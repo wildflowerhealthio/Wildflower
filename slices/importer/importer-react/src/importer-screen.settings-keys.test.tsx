@@ -13,6 +13,7 @@ import {
   Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
+import type { DateTime } from 'effect'
 import { Effect, Option, Schema } from 'effect'
 import type { JSX, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -74,10 +75,13 @@ const detached = (fields: object): ImportedCopy.Type['resource'] => ({
  * A DICOM decode keying each file's Patient by the equipment time zone. A
  * function declaration, so the hoisted registry mock can call it.
  */
-function decodeKeyedByZone(): DecodeFunction.Type<{ readonly timeZone: string }, 'dicom'> {
+function decodeKeyedByZone(): DecodeFunction.Type<
+  { readonly timeZone: DateTime.TimeZone.Named },
+  'dicom'
+> {
   return DecodeFunction.make({
     format: 'dicom',
-    decodeFileSet: ([file], settings: { readonly timeZone: string }) =>
+    decodeFileSet: ([file], settings: { readonly timeZone: DateTime.TimeZone.Named }) =>
       Effect.succeed({
         pickedFiles: [DecodedFileSet.unidentified(file)],
         sectionedList: SectionedList.make([
@@ -86,7 +90,7 @@ function decodeKeyedByZone(): DecodeFunction.Type<{ readonly timeZone: string },
               localKey: 'patient',
               resource: detached({
                 resourceType: 'Patient',
-                identifier: [{ system: 'https://zone.example/id', value: settings.timeZone }],
+                identifier: [{ system: 'https://zone.example/id', value: settings.timeZone.id }],
                 name: [{ text: 'Zone Patient' }],
               }),
               sourceUrl: Option.none(),
