@@ -164,4 +164,36 @@ describe('RecordRow', () => {
     expect(screen.queryAllByRole('button')).toEqual([])
     expect(getSelect()).toBeDefined()
   })
+
+  it('offers one more action beside Reset, which the choice does not list', async () => {
+    // Arrange
+    const onPickOther = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <RecordRow
+        {...lines}
+        choices={choices}
+        choice="create"
+        onChoose={vi.fn()}
+        choiceLabel="On import: Dr. Brown"
+        onReset={vi.fn()}
+        action={{ label: 'Choose another existing record…', onClick: onPickOther }}
+      />
+    )
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Choose another existing record…' }))
+
+    // Assert
+    expect(onPickOther).toHaveBeenCalledOnce()
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Reset',
+      'Choose another existing record…',
+    ])
+    expect(Array.from(getSelect().options, (option) => option.text)).toEqual([
+      'Use Dr. Brown',
+      'Save as a new record',
+      "Don't add",
+    ])
+  })
 })
