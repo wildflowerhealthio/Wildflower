@@ -18,7 +18,6 @@ import {
   Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
-import { checkTimeZone } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Effect, Either, Option, ParseResult, Schema } from 'effect'
 
 import { dicomCalendarDate } from './fhir/dates.ts'
@@ -270,9 +269,8 @@ const linkToPatientAndStudy = (
  *   could not be extracted and what each file contributed, and each picked
  *   file identified as its SOP Instance UID ({@link sopInstanceIdentifier});
  *   fails with a
- *   `ParseError` when a header does not parse, when the time zone is not one
- *   the runtime resolves, or when a synthesized resource does not satisfy its
- *   schema
+ *   `ParseError` when a header does not parse or when a synthesized resource
+ *   does not satisfy its schema
  *
  * @remarks
  * Each picked file's header is parsed here, having already been parsed once in
@@ -283,19 +281,12 @@ const linkToPatientAndStudy = (
  * The local keys are fixed — `patient`, `service-request`,
  * `imaging-study` — and are unique only *within* one study; the import
  * stage prefixes them by the set's first picked file.
- *
- * The time zone is rejected rather than substituted — a guess would write
- * `started` instants hours from what the equipment recorded — and it is one
- * setting for every study the format claimed, so an unresolvable zone fails
- * every set.
  */
 const decodeStudy = (
   pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>,
   settings: DicomSettings
 ): Effect.Effect<DecodedFileSet.Type, ParseResult.ParseError> =>
   Effect.gen(function* () {
-    yield* checkTimeZone(settings.timeZone)
-
     const pickedFilesWithHeaders = yield* Effect.forEach(pickedFiles, (pickedFile) =>
       Effect.map(headerOf(pickedFile), (header) => ({ pickedFile, header }))
     )

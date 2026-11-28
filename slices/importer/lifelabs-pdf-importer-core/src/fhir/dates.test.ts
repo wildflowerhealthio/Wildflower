@@ -37,6 +37,8 @@ describe('parsePrintedDate', () => {
   })
 })
 
+const TORONTO = DateTime.zoneUnsafeMakeNamed('America/Toronto')
+
 /**
  * Whether a wall-clock time happens in `timeZone` at all: the hour a
  * spring-forward skips (02:00–02:59 in Toronto on a DST start day) never
@@ -50,10 +52,10 @@ const existsInZone = (
     readonly hours: number
     readonly minutes: number
   },
-  timeZone: string
+  timeZone: DateTime.TimeZone.Named
 ): boolean => {
   const zoned = DateTime.unsafeMakeZoned(wall, {
-    timeZone: DateTime.zoneUnsafeMakeNamed(timeZone),
+    timeZone,
     adjustForTimeZone: true,
     disambiguation: 'earlier',
   })
@@ -63,7 +65,11 @@ const existsInZone = (
 
 describe('parsePrintedDateTime', () => {
   it('property: a printed clock time in a zone is that wall-clock time when read back in the zone', () => {
-    const zone = fc.constantFrom('America/Toronto', 'America/Vancouver', 'UTC')
+    const zone = fc.constantFrom(
+      TORONTO,
+      DateTime.zoneUnsafeMakeNamed('America/Vancouver'),
+      DateTime.zoneUnsafeMakeNamed('UTC')
+    )
     const clock = fc.record({
       hours: fc.integer({ min: 0, max: 23 }),
       minutes: fc.integer({ min: 0, max: 59 }),
@@ -77,7 +83,7 @@ describe('parsePrintedDateTime', () => {
 
         expect(Option.isSome(utc)).toBe(true)
         if (Option.isNone(utc)) return
-        const zoned = DateTime.setZone(utc.value, DateTime.zoneUnsafeMakeNamed(timeZone))
+        const zoned = DateTime.setZone(utc.value, timeZone)
         const parts = DateTime.toParts(zoned)
         expect([parts.year, parts.month, parts.day, parts.hours, parts.minutes]).toEqual([
           date.year,
@@ -93,30 +99,29 @@ describe('parsePrintedDateTime', () => {
 
   it('applies the zone: 13:02 in Toronto in August is 17:02Z', () => {
     expect(
-      Option.map(parsePrintedDateTime('Aug 13 2026 13:02', 'America/Toronto'), DateTime.formatIso)
+      Option.map(parsePrintedDateTime('Aug 13 2026 13:02', TORONTO), DateTime.formatIso)
     ).toEqual(Option.some('2026-08-13T17:02:00.000Z'))
   })
 
   it('reads a clock time the spring-forward skips as the time after the gap', () => {
     expect(
-      Option.map(parsePrintedDateTime('Apr 3 1994 02:00', 'America/Toronto'), DateTime.formatIso)
+      Option.map(parsePrintedDateTime('Apr 3 1994 02:00', TORONTO), DateTime.formatIso)
     ).toEqual(Option.some('1994-04-03T07:00:00.000Z'))
   })
 
   it('reads a printed date with no time as midnight in the zone', () => {
-    expect(
-      Option.map(parsePrintedDateTime('Jan 19 2024', 'America/Toronto'), DateTime.formatIso)
-    ).toEqual(Option.some('2024-01-19T05:00:00.000Z'))
+    expect(Option.map(parsePrintedDateTime('Jan 19 2024', TORONTO), DateTime.formatIso)).toEqual(
+      Option.some('2024-01-19T05:00:00.000Z')
+    )
   })
 
   it('is None for a clock time past the hour or the day, rather than rolling it forward', () => {
-    expect(parsePrintedDateTime('Aug 13 2026 13:75', 'America/Toronto')).toEqual(Option.none())
-    expect(parsePrintedDateTime('Aug 13 2026 24:00', 'America/Toronto')).toEqual(Option.none())
+    expect(parsePrintedDateTime('Aug 13 2026 13:75', TORONTO)).toEqual(Option.none())
+    expect(parsePrintedDateTime('Aug 13 2026 24:00', TORONTO)).toEqual(Option.none())
   })
 
-  it('is None for a masked value or an unknown zone', () => {
-    expect(parsePrintedDateTime('Xxx 00 0000 00:00', 'America/Toronto')).toEqual(Option.none())
-    expect(parsePrintedDateTime('Aug 13 2026 13:02', 'Not/AZone')).toEqual(Option.none())
-    expect(parsePrintedDateTime('', 'America/Toronto')).toEqual(Option.none())
+  it('is None for a masked value', () => {
+    expect(parsePrintedDateTime('Xxx 00 0000 00:00', TORONTO)).toEqual(Option.none())
+    expect(parsePrintedDateTime('', TORONTO)).toEqual(Option.none())
   })
 })

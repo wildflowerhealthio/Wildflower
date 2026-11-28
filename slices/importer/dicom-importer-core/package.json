@@ -49,7 +49,6 @@
     "@wildflowerhealthio/fhir-r4": "workspace:*",
     "@wildflowerhealthio/fhir-r4-adoption": "workspace:*",
     "@wildflowerhealthio/importer-fundamentals": "workspace:*",
-    "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "effect": "catalog:"
   }
 }

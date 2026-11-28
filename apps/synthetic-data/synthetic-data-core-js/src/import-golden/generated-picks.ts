@@ -133,7 +133,7 @@ const STORY: Story.Story = {
 const LABORATORY: Laboratory.Laboratory = {
   addressLines: ['1 Example Blvd.', 'Toronto, Ontario', 'Canada M0M 0M0'],
   licence: '#5687',
-  timeZone: 'America/Toronto',
+  timeZone: DateTime.zoneUnsafeMakeNamed('America/Toronto'),
   tests: [
     {
       storyTest: 'sodium',

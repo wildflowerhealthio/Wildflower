@@ -10,7 +10,7 @@ import {
 } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { PositionedTextExtractor, UnreadablePdf } from '@wildflowerhealthio/positioned-text'
-import { Effect, Either, Layer, Option, ParseResult } from 'effect'
+import { DateTime, Effect, Either, Layer, Option, ParseResult } from 'effect'
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -32,7 +32,10 @@ import { layoutDocument } from './test-helpers.ts'
  * inverse, and `decodeLifeLabsPdf` under a fake extractor.
  */
 
-const SETTINGS = { timeZone: 'America/Vancouver', healthCardProvince: 'ON' } as const
+const SETTINGS = {
+  timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver'),
+  healthCardProvince: 'ON',
+} as const
 
 /** A one-page report with no results: its header is all a page-level test reads. */
 const headerOnly: Report.Type = {
@@ -286,15 +289,6 @@ describe('decodeLifeLabsPdfDocument', () => {
 
     const outcome = Effect.runSync(Effect.either(decodeLifeLabsPdfDocument(document, SETTINGS)))
 
-    expect(Either.isLeft(outcome)).toBe(true)
-    if (Either.isLeft(outcome)) expect(ParseResult.isParseError(outcome.left)).toBe(true)
-  })
-
-  it('fails with a ParseError for an invalid time zone', () => {
-    const document = layoutDocument([])
-    const outcome = Effect.runSync(
-      Effect.either(decodeLifeLabsPdfDocument(document, { ...SETTINGS, timeZone: 'Not/A_Zone' }))
-    )
     expect(Either.isLeft(outcome)).toBe(true)
     if (Either.isLeft(outcome)) expect(ParseResult.isParseError(outcome.left)).toBe(true)
   })

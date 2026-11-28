@@ -1,5 +1,4 @@
 import type { DecodedFileSet, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
-import { checkTimeZone } from '@wildflowerhealthio/kitchen-sink'
 import {
   type Document,
   PositionedTextExtractor,
@@ -59,11 +58,10 @@ const decodeLifeLabsPdfDocument = (
   settings: LifeLabsPdfSettings
 ): Effect.Effect<Omit<DecodedFileSet.Type, 'pickedFiles'>, ParseResult.ParseError> =>
   Effect.gen(function* () {
-    const timeZone = yield* checkTimeZone(settings.timeZone)
     const { reports, pagesWithoutLabNo } = yield* Report.tryFromDocument(document).pipe(
       Effect.mapError(asParseError)
     )
-    const decoded = yield* decodedReportsOf(reports, { ...settings, timeZone })
+    const decoded = yield* decodedReportsOf(reports, settings)
     return { ...decoded, notes: [...pagesWithoutLabNo.map(pageWithoutLabNoNote), ...decoded.notes] }
   })
 

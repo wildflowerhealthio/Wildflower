@@ -14,7 +14,7 @@ import type { Wire } from './wire/shared.ts'
 /** The per-import inputs the synthesis needs beyond the reports themselves. */
 interface SynthesisOptions {
   /** The IANA zone the report's printed clock is in (`America/Toronto`). */
-  readonly timeZone: string
+  readonly timeZone: DateTime.TimeZone.Named
   /** The province that issued the health card the report prints as `HC #`. */
   readonly healthCardProvince: HealthCardProvince.Type
 }
@@ -63,7 +63,7 @@ const recordOf = (
  */
 const latestReportByPatientKey = (
   reportsWithPatientKeys: readonly (readonly [Report.Type, DetachedResource.Key])[],
-  timeZone: string
+  timeZone: DateTime.TimeZone.Named
 ): Readonly<Record<string, Report.Type>> => {
   const byReportedOn = Order.mapInput(
     Option.getOrder(DateTime.Order),

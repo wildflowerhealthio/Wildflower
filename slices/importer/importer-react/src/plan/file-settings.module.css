@@ -29,9 +29,8 @@
 }
 
 /*
- * The panel the registered picker renders into. A picker is the format's
- * own markup, its labels and fields unclassed, so the panel lays them out:
- * each label over its field, a field as wide as the panel.
+ * The panel the registered picker renders into: the picker's react-tundraish
+ * fields are its children, so the panel's gap spaces them.
  */
 .file-settings__panel {
   display: flex;
@@ -42,36 +41,4 @@
   background: var(--card-color-background);
   border: 1px solid var(--card-color-border);
   border-radius: var(--radius-4);
-}
-
-.file-settings__panel :where(label) {
-  display: block;
-  margin-top: var(--space-4);
-  margin-bottom: var(--space-2);
-  font-size: var(--font-size-2);
-  font-weight: var(--font-weight-2);
-  color: var(--color-neutral-4);
-}
-
-.file-settings__panel :where(label):first-child {
-  margin-top: 0;
-}
-
-.file-settings__panel :where(input, select) {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 36px;
-  padding: var(--space-2) var(--space-3);
-  font: inherit;
-  font-size: var(--font-size-3);
-  color: inherit;
-  background: var(--color-background);
-  border: 1px solid var(--color-divider);
-  border-radius: var(--radius-1);
-}
-
-.file-settings__panel :where(p[role='alert']) {
-  margin: var(--space-2) 0 0;
-  font-size: var(--font-size-2);
-  color: var(--color-red-3);
 }
