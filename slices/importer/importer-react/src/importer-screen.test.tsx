@@ -1203,17 +1203,15 @@ describe('ImporterScreen', () => {
       // Act
       await setTimeZone('DICOM image I1.dcm', CHATHAM)
 
-      // Assert — both sections say it, the second's field shows it, the first keeps its focus
+      // Assert — both sections say it, the second's field shows it in place, the first keeps its focus
       expect([settingsSummaryOf(first), settingsSummaryOf(second)]).toEqual([
         `${SETTINGS_LABEL}${CHATHAM} · for every DICOM image in this import`,
         `${SETTINGS_LABEL}${CHATHAM} · for every DICOM image in this import`,
       ])
-      expect(within(second).getByLabelText<HTMLInputElement>('Equipment time zone').value).toBe(
-        CHATHAM
-      )
+      expect(secondZone.value).toBe(CHATHAM)
+      expect(within(second).getByLabelText('Equipment time zone')).toBe(secondZone)
       expect(within(first).getByLabelText('Equipment time zone')).toBe(firstZone)
       expect(document.activeElement).toBe(firstZone)
-      expect(secondZone.isConnected).toBe(false)
     })
 
     it('keeps the plan and says once, above the import bar, that the settings were not applied when the search of the read again fails', async () => {

@@ -299,12 +299,12 @@ The importer has no HTTP wire union to derive, so there is no separate
     file sets'; its panel holds the format's registered picker, wired to
     `applySettings`. The summary says the settings as the reviewer set them;
     whether the plan shown was read under them is said once, above the import
-    bar. Whether it is open is the element's own state. A
-    picker holding a draft of its own (DICOM's) is remounted, by its key,
-    when the format's settings change other than through it, so every
-    section of the format shows a change made in one, while the picker being
-    typed in keeps its element, focus and draft. The panel lays the
-    picker's unclassed labels and fields out (`file-settings.module.css`).
+    bar. Whether it is open is the element's own state. Every section of
+    the format shows a change made in one, and the picker being typed in
+    keeps its element, focus and draft: both are `react-tundraish`'s
+    `TimeZoneField`'s own rule, which takes a zone set from outside and
+    leaves its own report echoing back alone. The panel is a card whose gap
+    spaces the picker's fields (`file-settings.module.css`).
   - `plan-sections.ts` — the `PlanSections` namespace, pure: the sections of
     Decided automatically read off a review (`sectionsOf`), every record
     that does not need a decision in exactly one group, so a card's record
