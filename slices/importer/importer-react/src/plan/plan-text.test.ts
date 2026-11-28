@@ -10,6 +10,18 @@ import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
+  CHOOSE_ANOTHER_EXISTING_LABEL,
+  chooseExistingForLine,
+  chooseExistingHeading,
+  existingRecordsCutOffLine,
+  GRADE_LABELS,
+  GRADED_ON_LINES,
+  NO_FIELDS_DIFFER,
+  noExistingRecords,
+  noRecordsMatch,
+  SEARCH_PLACEHOLDERS,
+  updatedOnText,
+  USE_EXISTING_LINK_LABEL,
   dicomSettingsLine,
   lifeLabsSettingsLine,
   choicesNotKeptLine,
@@ -478,6 +490,54 @@ describe('a file’s settings’ text', () => {
     expect([choicesNotKeptLine(1), choicesNotKeptLine(2)]).toEqual([
       '1 choice was not kept: its record changed under the new settings.',
       '2 choices were not kept: their records changed under the new settings.',
+    ])
+  })
+})
+
+describe('the existing-record picker’s text', () => {
+  it('heads the picker with the type and the record it picks for', () => {
+    expect([
+      chooseExistingHeading('Patient'),
+      chooseExistingForLine({ title: 'Tyra Banks', fileTitle: 'lifelabs-2026-09-14.pdf' }),
+    ]).toEqual(['Choose an existing Patient record', 'For Tyra Banks from lifelabs-2026-09-14.pdf'])
+  })
+
+  it('says what a search looks at and what a grade is read off, by type', () => {
+    expect([SEARCH_PLACEHOLDERS, GRADED_ON_LINES]).toEqual([
+      { Patient: 'Name, birthDate or identifier', Practitioner: 'Name or identifier' },
+      {
+        Patient: 'Graded on name, birthDate and identifier.',
+        Practitioner: 'Graded on name and identifier.',
+      },
+    ])
+    expect(GRADE_LABELS).toEqual({
+      certain: 'Certain',
+      probable: 'Probable',
+      possible: 'Possible',
+      'certainly-not': 'Certainly not',
+    })
+  })
+
+  it('says when nothing matches, nothing is stored, the list is cut off, when a record was updated, and when a merge changes no field', () => {
+    expect([
+      noRecordsMatch(' Tyra '),
+      noExistingRecords('Practitioner'),
+      existingRecordsCutOffLine(500),
+      updatedOnText('2026-06-02'),
+      NO_FIELDS_DIFFER,
+    ]).toEqual([
+      'No records match “Tyra”.',
+      'There are no existing Practitioner records.',
+      'Only the first 500 records found are listed.',
+      'updated 2026-06-02',
+      'No fields differ',
+    ])
+  })
+
+  it('names the links into the picker by whether the record has an existing record', () => {
+    expect([USE_EXISTING_LINK_LABEL, CHOOSE_ANOTHER_EXISTING_LABEL]).toEqual([
+      'Use existing…',
+      'Choose another existing record…',
     ])
   })
 })
