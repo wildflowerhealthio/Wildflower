@@ -10,7 +10,7 @@ import {
   Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, Effect, Either, Option, ParseResult, Schema } from 'effect'
+import { Array as Arr, DateTime, Effect, Either, Option, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -123,8 +123,8 @@ const unreadableOf = (unreadableFiles: readonly FormatDecode.UnreadableFile[]): 
 const notesOf = (notes: readonly FileSetNotes[]): readonly object[] =>
   notes.map(({ origin, notes: noted }) => [origin.pickedFiles.map(({ id }) => id).join(','), noted])
 
-/** A LifeLabs settings' time zone that no report can be read in. */
-const NOWHERE = 'Nowhere/At_All'
+/** A LifeLabs settings' time zone the fake decode reads no report in. */
+const NOWHERE = 'Antarctica/Troll'
 
 /**
  * A fake LifeLabs decode that reads its settings: each file one Patient
@@ -134,10 +134,10 @@ const NOWHERE = 'Nowhere/At_All'
 const decodeInZone = DecodeFunction.make({
   format: 'lifelabs-pdf',
   decodeFileSet: ([file], settings: FormatSettings['lifelabs-pdf']) =>
-    settings.timeZone === NOWHERE
+    settings.timeZone.id === NOWHERE
       ? Effect.fail(
           new ParseResult.ParseError({
-            issue: new ParseResult.Type(Schema.Unknown.ast, settings.timeZone, 'unknown zone'),
+            issue: new ParseResult.Type(Schema.Unknown.ast, settings.timeZone.id, 'no report here'),
           })
         )
       : Effect.succeed({
@@ -151,7 +151,7 @@ const decodeInZone = DecodeFunction.make({
               },
             ]),
           ]),
-          notes: [`read ${file.fileName} in ${settings.timeZone}`],
+          notes: [`read ${file.fileName} in ${settings.timeZone.id}`],
         }),
 })
 
@@ -161,10 +161,13 @@ const zonedRegistry: ReadRegistry<never> = {
   'lifelabs-pdf': { ...registry['lifelabs-pdf'], decode: decodeInZone },
 }
 
-/** Every format's default settings, LifeLabs' time zone `timeZone`. */
-const settingsInZone = (timeZone: string): FormatSettings => ({
+/** Every format's default settings, LifeLabs' time zone the one named `name`. */
+const settingsInZone = (name: string): FormatSettings => ({
   ...defaultFormatSettings,
-  'lifelabs-pdf': { ...defaultFormatSettings['lifelabs-pdf'], timeZone },
+  'lifelabs-pdf': {
+    ...defaultFormatSettings['lifelabs-pdf'],
+    timeZone: DateTime.zoneUnsafeMakeNamed(name),
+  },
 })
 
 describe('readBatchCopies', () => {
