@@ -90,6 +90,48 @@ describe('TimeZoneField', () => {
     expect(onChange.mock.calls).toEqual([['America/Vancouver']])
   })
 
+  it('reports the zone the typed name makes, as an effect named zone', () => {
+    const onChange = vi.fn<(timeZone: DateTime.TimeZone.Named) => void>()
+    render(
+      <TimeZoneField
+        label={LABEL}
+        value={DateTime.zoneUnsafeMakeNamed('UTC')}
+        suggestions={SUGGESTIONS}
+        onChange={onChange}
+      />
+    )
+
+    typeZone(zoneInput(), 'America/Toronto')
+    wait(TIME_ZONE_COMMIT_DELAY_MS)
+
+    const [[reported]] = onChange.mock.calls
+    expect(DateTime.isTimeZoneNamed(reported)).toBe(true)
+    expect(reported?.id).toBe('America/Toronto')
+  })
+
+  it('reports the runtime’s spelling of a zone and keeps showing the name as typed', () => {
+    const onChange = vi.fn()
+    render(<Harness initial="UTC" onChange={onChange} />)
+    const input = zoneInput()
+
+    typeZone(input, 'america/toronto')
+    wait(TIME_ZONE_COMMIT_DELAY_MS)
+
+    expect(onChange.mock.calls).toEqual([['America/Toronto']])
+    expect(input.value).toBe('america/toronto')
+  })
+
+  it('does not report another name for the zone it was given', () => {
+    // `US/Eastern` is a link to `America/New_York`: the same zone, so nothing to re-read.
+    const onChange = vi.fn()
+    render(<Harness initial="America/New_York" onChange={onChange} />)
+
+    typeZone(zoneInput(), 'US/Eastern')
+    wait(TIME_ZONE_COMMIT_DELAY_MS * 2)
+
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
   it('reports nothing while the name typed is not a zone, and flags it', () => {
     const onChange = vi.fn()
     render(<Harness initial="UTC" onChange={onChange} />)
