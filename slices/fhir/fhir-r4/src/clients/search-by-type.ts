@@ -22,7 +22,9 @@ import {
   type FhirR4ResourcesClientShape,
 } from './fhir-r4-resources-http-api-client.ts'
 import {
+  matchesIn,
   type MatchWithoutResource,
+  nextPageToken,
   type PageTokenRepeated,
   searchAllPages,
   searchEveryPage,
@@ -96,10 +98,13 @@ interface TypeSearch<ResourceType extends SearchableResourceType> {
     SearchParamsByType[ResourceType],
     Record<string, string | undefined>
   >
-  /** One page of `POST <Type>/_search` through `client`, by the parameters every type shares. */
+  /**
+   * One page of `POST <Type>/_search` through `client`, by the parameters
+   * every type shares or by any of this type's own.
+   */
   readonly search: (
     client: FhirR4ResourcesClientShape,
-    params: SharedSearchParams
+    params: SharedSearchParams | SearchParamsByType[ResourceType]
   ) => Effect.Effect<SearchsetPage<SearchableResource<ResourceType>>, SearchFailure>
 }
 
@@ -306,19 +311,35 @@ const searchAllOfType = <ResourceType extends SearchableResourceType>(
   )
 
 /**
- * The stored resources of `resourceType`, `pageSize` to a page, read page
- * after page up to `pageLimit` pages (`searchAllPages`), and whether the
- * limit left pages unread: a list offered as it is, said to be cut off.
+ * The search parameters a list of a type's stored resources is read under:
+ * any of the type's own (`name`, `birthdate`, `identifier`, …), paging
+ * aside, which the list sets itself.
+ */
+type ListedWhere<ResourceType extends SearchableResourceType> = Omit<
+  SearchParamsByType[ResourceType],
+  '_count' | '_cursor'
+>
+
+/**
+ * The stored resources of `resourceType` that `where` finds (every one
+ * without it), `pageSize` to a page, read page after page up to `pageLimit`
+ * pages (`searchAllPages`), and whether the limit left pages unread: a list
+ * offered as it is, said to be cut off.
  *
  * @param resourceType - The type of the resources listed
  * @param options - `pageSize`: how many resources one page asks for;
- *   `pageLimit`: how many pages are read at most
+ *   `pageLimit`: how many pages are read at most; `where`: the type's own
+ *   search parameters, the same on every page
  * @returns The resources of the pages read, in page order, and whether the
  *   limit cut the list off
  */
 const searchPagesOfType = <ResourceType extends SearchableResourceType>(
   resourceType: ResourceType,
-  options: { readonly pageSize: number; readonly pageLimit: number }
+  options: {
+    readonly pageSize: number
+    readonly pageLimit: number
+    readonly where?: ListedWhere<ResourceType>
+  }
 ): Effect.Effect<
   SearchPages<SearchableResource<ResourceType>>,
   SearchFailure | MatchWithoutResource | PageTokenRepeated,
@@ -329,10 +350,58 @@ const searchPagesOfType = <ResourceType extends SearchableResourceType>(
       resourceType,
       (pageToken) =>
         searchesByType[resourceType].search(client, {
+          ...options.where,
           _count: options.pageSize,
           ...cursorParam(pageToken),
         }),
       { pageLimit: options.pageLimit }
+    )
+  )
+
+/** One page of a list: its matches, and the token that continues it, `None` on the last page. */
+interface SearchPage<TResource> {
+  readonly matches: readonly TResource[]
+  readonly nextPageToken: Option.Option<string>
+}
+
+/**
+ * One page of the stored resources of `resourceType` that `where` finds
+ * (every one without it), `pageSize` to a page: the first for no
+ * `pageToken`, else the page it continues to. For a list a reader pages
+ * through as it scrolls, where {@link searchPagesOfType} reads every page up
+ * front.
+ *
+ * @param resourceType - The type of the resources listed
+ * @param options - `pageSize`: how many resources the page asks for;
+ *   `pageToken`: the token a previous page's {@link SearchPage.nextPageToken}
+ *   gave, `None` for the first page; `where`: the type's own search
+ *   parameters
+ * @returns The page's matches and the token of the page after it
+ */
+const searchPageOfType = <ResourceType extends SearchableResourceType>(
+  resourceType: ResourceType,
+  options: {
+    readonly pageSize: number
+    readonly pageToken: Option.Option<string>
+    readonly where?: ListedWhere<ResourceType>
+  }
+): Effect.Effect<
+  SearchPage<SearchableResource<ResourceType>>,
+  SearchFailure | MatchWithoutResource,
+  FhirR4ResourcesHttpApiClient
+> =>
+  Effect.flatMap(FhirR4ResourcesHttpApiClient, (client) =>
+    searchesByType[resourceType].search(client, {
+      ...options.where,
+      _count: options.pageSize,
+      ...cursorParam(options.pageToken),
+    })
+  ).pipe(
+    Effect.flatMap((page) =>
+      Effect.map(matchesIn(resourceType, page), (matches) => ({
+        matches,
+        nextPageToken: Option.fromNullable(nextPageToken(page.link)),
+      }))
     )
   )
 
@@ -342,14 +411,17 @@ export {
   OR_VALUES_PER_SEARCH,
   searchAllOfType,
   searchAnyOf,
+  searchPageOfType,
   searchPagesOfType,
   searchByIdentifiers,
   searchesByType,
 }
 export type {
+  ListedWhere,
   Paging,
   SearchableResource,
   SearchableResourceType,
   SearchFailure,
+  SearchPage,
   SearchParamsByType,
 }
