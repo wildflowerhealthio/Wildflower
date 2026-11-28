@@ -7,7 +7,7 @@ import {
 } from '@wildflowerhealthio/importer-fundamentals'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { RadioCard, RadioCardGroup } from '@wildflowerhealthio/react-tundraish'
-import { DateTime, type HashSet, Match, Option } from 'effect'
+import { type DateTime, type HashSet, Match, Option } from 'effect'
 import { type JSX, type ReactNode, useId } from 'react'
 
 import { DifferencesTray } from './differences-tray.tsx'
@@ -164,13 +164,6 @@ const OptionBody = ({
   </>
 )
 
-/** When `resource` was last updated, `YYYY-MM-DD` in UTC; `None` when it does not say. */
-const updatedOnOf = (resource: FhirResource): Option.Option<string> =>
-  Option.fromNullable(resource.meta).pipe(
-    Option.flatMapNullable(({ lastUpdated }) => lastUpdated),
-    Option.map(DateTime.formatIsoDateUtc)
-  )
-
 /** The option of one existing record: use it, its differences in its tray. */
 const ExistingOption = ({
   name,
@@ -222,7 +215,7 @@ const ExistingOption = ({
       trayTone={Option.exists(taken, (count) => count > 0) ? 'success' : 'neutral'}
     >
       <OptionBody
-        kicker={existingKicker({ updatedOn: updatedOnOf(existing), knownBy })}
+        kicker={existingKicker({ updatedOn: RecordText.updatedOnOf(existing), knownBy })}
         title={RecordText.titleOfResource(now, inPlan.kept)}
         rows={existingRowsOf(now, fields, candidate)}
         notes={PlanDifferences.identifiersAddedBy(candidate).map(({ system, value }) => (
