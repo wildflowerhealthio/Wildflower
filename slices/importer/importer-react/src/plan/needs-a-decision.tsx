@@ -1,3 +1,4 @@
+import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   PlannedRecord,
   type RecordChoice,
@@ -19,6 +20,8 @@ interface NeedsADecisionProps {
   /** Whether the write is in flight: no choice can be made until it settles. */
   readonly importing: boolean
   readonly onChoose: (keys: Iterable<RecordKey.Type>, choice: RecordChoice.Type) => void
+  /** Merge the record under `key` into `existing`, an existing record the reviewer picked. */
+  readonly onChooseExisting: (key: RecordKey.Type, existing: FhirResourceWithId) => void
 }
 
 /**
@@ -31,6 +34,7 @@ const NeedsADecision = ({
   review,
   importing,
   onChoose,
+  onChooseExisting,
 }: NeedsADecisionProps): JSX.Element | null => {
   const records = review.plan.records.flatMap((planned, index) =>
     PlannedRecord.needsDecision(planned) ? [{ planned, index }] : []
@@ -47,6 +51,9 @@ const NeedsADecision = ({
         const handleChoose = (choice: RecordChoice.Type): void => {
           onChoose([key], choice)
         }
+        const handleChooseExisting = (existing: FhirResourceWithId): void => {
+          onChooseExisting(key, existing)
+        }
         return (
           <DecisionCard
             key={recordKeyText(key)}
@@ -56,7 +63,9 @@ const NeedsADecision = ({
             candidates={PlanDifferences.candidatesOf(review.differences, key)}
             domId={decisionCardDomId(index)}
             importing={importing}
+            plan={review.plan}
             onChoose={handleChoose}
+            onChooseExisting={handleChooseExisting}
           />
         )
       })}

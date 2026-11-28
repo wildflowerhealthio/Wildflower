@@ -1,3 +1,4 @@
+import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import type { FormatKind, FormatSettings } from '@wildflowerhealthio/importer-core'
 import type { RecordChoice, RecordKey } from '@wildflowerhealthio/importer-fundamentals'
 import { LinkButton } from '@wildflowerhealthio/react-tundraish'
@@ -28,6 +29,8 @@ interface ImportPlanPageProps {
   readonly choicesNotKept: number
   /** Make `choice` the reviewer's choice for every record under one of `keys`. */
   readonly onChoose: (keys: Iterable<RecordKey.Type>, choice: RecordChoice.Type) => void
+  /** Merge the record under `key` into `existing`, an existing record the reviewer picked. */
+  readonly onChooseExisting: (key: RecordKey.Type, existing: FhirResourceWithId) => void
   /** Clear the reviewer's choice for every record under one of `keys`, back to its suggestion. */
   readonly onReset: (keys: Iterable<RecordKey.Type>) => void
   /** Make `formatSettings` `format`'s settings, and read its files again under them. */
@@ -59,6 +62,7 @@ const ImportPlanPage = ({
   settingsStatus,
   choicesNotKept,
   onChoose,
+  onChooseExisting,
   onReset,
   onApplySettings,
   onApplySettingsAgain,
@@ -67,7 +71,12 @@ const ImportPlanPage = ({
 }: ImportPlanPageProps): JSX.Element => (
   <section aria-label="Import plan" className={styles['import-plan-page']}>
     <SummaryCard totals={review.totals} batchCopies={review.batchCopies} />
-    <NeedsADecision review={review} importing={importing} onChoose={onChoose} />
+    <NeedsADecision
+      review={review}
+      importing={importing}
+      onChoose={onChoose}
+      onChooseExisting={onChooseExisting}
+    />
     <ImportBar
       review={review}
       writeFailure={writeFailure}
@@ -82,6 +91,7 @@ const ImportPlanPage = ({
       importing={importing}
       settings={settings}
       onChoose={onChoose}
+      onChooseExisting={onChooseExisting}
       onReset={onReset}
       onApplySettings={onApplySettings}
     />

@@ -1,21 +1,29 @@
-import { type FhirResource, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  type FhirResource,
+  type FhirResourceWithId,
+  literalReferenceOf,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import {
   ImportedRecord,
+  type ImportPlan,
   PlannedRecord,
   RecordChoice,
   StoredMatch,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
-import { RadioCard, RadioCardGroup } from '@wildflowerhealthio/react-tundraish'
+import { LinkButton, RadioCard, RadioCardGroup } from '@wildflowerhealthio/react-tundraish'
 import { type DateTime, type HashSet, Match, Option } from 'effect'
-import { type JSX, type ReactNode, useId } from 'react'
+import { type JSX, type ReactNode, useId, useState } from 'react'
 
 import { DifferencesTray } from './differences-tray.tsx'
+import { ExistingPicker } from './existing-picker.tsx'
+import * as ExistingRecordQuery from './existing-record-query.ts'
 import * as FieldValueText from './field-value-text.ts'
 import { FieldValue } from './field-value.tsx'
 import * as PlanDifferences from './plan-differences.ts'
 import {
   ADDS_IDENTIFIER_LEAD,
+  CHOOSE_ANOTHER_EXISTING_LABEL,
   DecisionMatches,
   decisionMetaLine,
   DONT_ADD_LABEL,
@@ -48,6 +56,10 @@ interface DecisionCardProps {
   /** Whether the write is in flight: every control is disabled until it settles. */
   readonly importing: boolean
   readonly onChoose: (choice: RecordChoice.Type) => void
+  /** Merge the record into `existing`, an existing record the reviewer picked. */
+  readonly onChooseExisting: (existing: FhirResourceWithId) => void
+  /** The plan under review, which the existing-record picker shows a merge's differences in. */
+  readonly plan: ImportPlan.Type
 }
 
 /** One field an option shows: its value in that option's resource, and whether it is one of that option's differences. */
@@ -259,7 +271,10 @@ const matchesOf = (
  * One record that needs a decision: its title and what is known of it, then
  * one option per way to import it, side by side: save it as a new record,
  * use one of the existing records it could merge into, or, on a line of its
- * own, don't add it. Its edge is the warning colour while nothing is chosen.
+ * own, don't add it; then, for a Patient or a Practitioner, a link
+ * that opens the existing-record picker, whose record, once picked, is one
+ * of the options, selected. Its edge is the warning colour while nothing is
+ * chosen.
  *
  * @remarks
  * Each option shows the fields the options differ on, an existing record's
@@ -276,8 +291,11 @@ const DecisionCard = ({
   candidates,
   domId,
   importing,
+  plan,
   onChoose,
+  onChooseExisting,
 }: DecisionCardProps): JSX.Element => {
+  const [isPicking, setIsPicking] = useState(false)
   const radioName = useId()
   const titleDomId = useId()
   const { record } = planned
@@ -296,6 +314,10 @@ const DecisionCard = ({
   const handleDontAdd = (): void => {
     onChoose(RecordChoice.DontAdd())
   }
+  const handlePickExisting = (): void => {
+    setIsPicking(true)
+  }
+  const personType = ExistingRecordQuery.personTypeOf(record)
   return (
     <section
       id={domId}
@@ -372,7 +394,36 @@ const DecisionCard = ({
             )}
           </label>
         </RadioCardGroup>
+        {personType.pipe(
+          Option.map(() => (
+            <LinkButton
+              key="pick-existing"
+              className={styles['decision-card__pick-existing']}
+              onClick={handlePickExisting}
+            >
+              {CHOOSE_ANOTHER_EXISTING_LABEL}
+            </LinkButton>
+          )),
+          Option.getOrNull
+        )}
       </fieldset>
+      {personType.pipe(
+        Option.filter(() => isPicking),
+        Option.map((searchedType) => (
+          <ExistingPicker
+            key="existing-picker"
+            now={now}
+            plan={plan}
+            planned={planned}
+            resourceType={searchedType}
+            onPick={onChooseExisting}
+            onClosed={() => {
+              setIsPicking(false)
+            }}
+          />
+        )),
+        Option.getOrNull
+      )}
     </section>
   )
 }
