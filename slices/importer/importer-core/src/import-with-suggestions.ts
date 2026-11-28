@@ -85,8 +85,8 @@ const undecidedRecordsOf = (
  *
  * @remarks
  * A file set the import stage cannot import is reported as an unreadable row
- * per picked file of its format, as `readBatch` reports it, and the rest of
- * the batch is imported.
+ * per picked file of its format, as `readBatchCopies` reports it, and the
+ * rest of the batch is imported.
  */
 const importWithSuggestions = <E, R, RMatch>(
   registry: ReadRegistry<R>,

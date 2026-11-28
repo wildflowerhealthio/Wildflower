@@ -527,8 +527,8 @@ describe('harImporter.decode over a Shoppers capture', () => {
 
 // ---------------------------------------------------------------------------
 // The source file the import stage mints for this format — the schema driven
-// under `harImporter`'s own format constants, which is what `importDecoded`
-// provides it under.
+// under `harImporter`'s own format constants, which is what the import stage
+// (`importer-core`'s `finishEachFileSet`) provides it under.
 // ---------------------------------------------------------------------------
 
 const mintSourceFile = (

@@ -427,7 +427,7 @@ const decode = dicomImporter.decode
 
 const SETTINGS: DicomSettings = { timeZone: DateTime.zoneUnsafeMakeNamed('America/Toronto') }
 
-/** The picks with the ids `readBatch` stamps them with, in pick order. */
+/** The picks with the ids `claimPicks` stamps them with, in pick order. */
 const asBatch = (files: readonly PickedFile.NamedBytes[]): readonly PickedFile.Type[] =>
   files.map((file, index) => ({ ...file, id: `${index}:${file.fileName}` }))
 

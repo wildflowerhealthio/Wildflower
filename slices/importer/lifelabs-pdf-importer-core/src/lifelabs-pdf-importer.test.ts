@@ -242,8 +242,8 @@ describe('lifeLabsPdfImporter decode', () => {
 
 // ---------------------------------------------------------------------------
 // The source file the import stage mints for this format — the schema driven
-// under `lifeLabsPdfImporter`'s own format constants, which is what
-// `importDecoded` provides it under.
+// under `lifeLabsPdfImporter`'s own format constants, which is what the
+// import stage (`importer-core`'s `finishEachFileSet`) provides it under.
 // ---------------------------------------------------------------------------
 
 const mintSourceFile = (

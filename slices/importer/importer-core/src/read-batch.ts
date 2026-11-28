@@ -4,20 +4,19 @@ import {
   FormatDetector,
   type PickedFile,
 } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, Effect, Option, pipe, Record } from 'effect'
+import { Array as Arr, Effect, Option } from 'effect'
 
-import { importDecoded, type ImportingFormat } from './import-decoded.ts'
+import type { ImportingFormat } from './import-decoded.ts'
 import { type FormatKind, formatKinds, type FormatSettings } from './registry.ts'
-import type * as ReviewGroup from './review-group.ts'
 
 /**
- * The read half of an import as pure functions over the registry: split a
- * picked batch by the format that claims each file, run every format's
- * `decode` under its current settings and import what it decoded
- * (`importDecoded`), and re-decode one format when its settings change. No
- * writes, and no services but what the registry's decodes require —
- * `DecodeRequirements` for the real registry — which the shell provides when
- * it runs these and holds the result.
+ * The steps of the read half of an import, as pure functions over the
+ * registry: split a picked batch by the format that claims each file, and run
+ * one format's `decode` under its current settings and hand what it decoded
+ * to the import stage. `readBatchCopies` and `rereadFormatCopies` are built
+ * from them. No writes, and no services but what the registry's decodes
+ * require — `DecodeRequirements` for the real registry — which the shell
+ * provides when it runs the read and holds the result.
  *
  * @remarks
  * The registry is a record keyed by {@link FormatKind}, so a caller holding a
@@ -28,9 +27,8 @@ import type * as ReviewGroup from './review-group.ts'
  * `settings[kind]` its `FormatSettings[K]`, with no per-format branch to keep
  * in step with the registry.
  *
- * Past the decode the correlation is gone: every format's review group is
- * one type, so the batch's groups are its claimed picks' record mapped
- * (`Record.fromEntries`), and a re-decode replaces one key of it.
+ * Past the decode the correlation is gone: every format's copies are one
+ * type (`FormatCopies`), so the batch holds them as one list.
  *
  * @packageDocumentation
  */
@@ -70,24 +68,10 @@ interface ClaimedPicks {
 interface UnrecognizedFile {
   /** Distinguishes this pick from every other in the batch — the row's React key and result id. */
   readonly id: string
-  /** The file's name, as the preview and the results head the row with. */
+  /** The file's name, as the import plan names the file it could not read. */
   readonly title: string
   /** The one pick, kept as a list so it reads like every other result's `files`. */
   readonly files: readonly PickedFile.Type[]
-}
-
-/**
- * A picked batch as decoded: each claimed format's review group, which holds
- * the picks it was read from, and the files no format recognised. A format
- * took part exactly when it has a group. A decoded batch holds no linked
- * records and no link targets: those are a resolved batch's
- * (`resolveMentions`).
- */
-interface DecodedBatch {
-  /** Each claimed format's review group, keyed by format. */
-  readonly groups: ReviewGroup.Groups<FormatKind>
-  /** The picks no registered format claimed, in pick order. */
-  readonly unrecognizedFiles: readonly UnrecognizedFile[]
 }
 
 /**
@@ -118,8 +102,8 @@ const identifyPick = (
  * **The one place a pick's id is minted.** It is the pick's position in the
  * whole batch and its file name, so two picks of the same name (two
  * `report.pdf`s out of two folders) stay distinct, and a settings re-decode —
- * which hands the same files back — yields the same ids, so every review key,
- * result id and unreadable row derived from one survives.
+ * which hands the same files back — yields the same ids, so every review key
+ * and unreadable row derived from one survives.
  */
 const claimPicks = (
   registry: ReadRegistry,
@@ -152,9 +136,8 @@ const claimPicks = (
  * @param settings - Every format's current settings
  * @param kind - The format to decode with
  * @param files - The files that format claimed
- * @param importStep - What the import stage makes of the decode: the
- *   format's review group (`importDecoded`), or its copies of records
- *   (`fileCopiesOf`)
+ * @param importStep - What the import stage makes of the decode: its copies
+ *   of records (`fileCopiesOf`)
  * @returns What `importStep` made, requiring what the registry's decodes
  *   require
  */
@@ -180,28 +163,6 @@ const claimedEntries = (
     Option.map(Option.fromNullable(claimed[kind]), (files) => [kind, files] as const)
   )
 
-/**
- * The formats of `claimed`, each decoded into its review group: the groups
- * keyed by format, decoded concurrently.
- */
-const decodeFormats = <R>(
-  registry: ReadRegistry<R>,
-  settings: FormatSettings,
-  claimed: ClaimedByFormat
-): Effect.Effect<ReviewGroup.Groups<FormatKind>, never, R> =>
-  Effect.map(
-    Effect.forEach(
-      claimedEntries(claimed),
-      ([kind, files]) =>
-        Effect.map(
-          decodeFormat(registry, settings, kind, files, importDecoded),
-          (group) => [kind, group] as const
-        ),
-      { concurrency: 'unbounded' }
-    ),
-    Record.fromEntries
-  )
-
 /** The row a pick no format claimed is reported as. */
 const unrecognizedFileOf = (pick: PickedFile.Type): UnrecognizedFile => ({
   id: FormatDecode.makeFileId('unrecognized', pick),
@@ -209,84 +170,13 @@ const unrecognizedFileOf = (pick: PickedFile.Type): UnrecognizedFile => ({
   files: [pick],
 })
 
-/**
- * Read a freshly picked batch: split it by the format that claims each pick,
- * decode each format's picks under its current settings, and yield a
- * {@link DecodedBatch} with one review group per claimed format plus any
- * unrecognized files.
- *
- * @param registry - The registered formats' `detect`s and `decode`s
- * @param settings - Every format's current settings
- * @param picks - The batch, in pick order
- * @returns The batch's review groups, each holding its picks, and its
- *   unrecognized files, requiring what the registry's decodes require
- *
- * @remarks
- * Formats decode concurrently. Every id and review key is built on a pick's
- * id ({@link claimPicks}), so a settings re-decode produces the same ones
- * by construction.
- */
-const readBatch = <R>(
-  registry: ReadRegistry<R>,
-  settings: FormatSettings,
-  picks: readonly PickedFile.NamedBytes[]
-): Effect.Effect<DecodedBatch, never, R> => {
-  const { claimed, unrecognized } = claimPicks(registry, picks)
-  return Effect.map(decodeFormats(registry, settings, claimed), (groups): DecodedBatch => ({
-    groups,
-    unrecognizedFiles: unrecognized.map(unrecognizedFileOf),
-  }))
-}
-
-/**
- * Re-decode one format's picks, as its group holds them, under new settings,
- * leaving every other format untouched.
- *
- * @param registry - The registered formats' `decode`s
- * @param settings - Every format's settings, the changed one included
- * @param kind - The format whose settings changed
- * @param batch - The batch's current result
- * @returns The batch with that format's group replaced, requiring what the
- *   registry's decodes require; the batch itself when the format claimed
- *   nothing
- *
- * @remarks
- * Every other format's group is passed straight back, by reference, so
- * nothing else re-decodes. Every id and review key is built on a pick's id,
- * so the same files produce the same ones under any settings: the
- * reviewer's selection survives by construction.
- */
-const redecodeFormat = <R>(
-  registry: ReadRegistry<R>,
-  settings: FormatSettings,
-  kind: FormatKind,
-  batch: DecodedBatch
-): Effect.Effect<DecodedBatch, never, R> =>
-  pipe(
-    Option.fromNullable(batch.groups[kind]),
-    Option.match({
-      onNone: () => Effect.succeed(batch),
-      onSome: ({ files }) =>
-        Effect.map(
-          decodeFormat(registry, settings, kind, files, importDecoded),
-          (group): DecodedBatch => ({
-            ...batch,
-            groups: { ...batch.groups, [kind]: group },
-          })
-        ),
-    })
-  )
-
 export {
   claimedEntries,
   claimPicks,
   type ClaimedPicks,
-  type DecodedBatch,
   decodeFormat,
   identifyPick,
-  readBatch,
   type ReadRegistry,
-  redecodeFormat,
   type UnrecognizedFile,
   unrecognizedFileOf,
 }

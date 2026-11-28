@@ -1,37 +1,30 @@
 import {
-  AdoptedFileSet,
-  DecodedFileSet,
+  type AdoptedFileSet,
+  type DecodedFileSet,
   type FileImporter,
   FormatDecode,
   MetaSource,
   PickedFile,
   type ReviewRow,
-  Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Effect, Function, Option, Order, type ParseResult, Schema } from 'effect'
 
-import type * as ReviewGroup from './review-group.ts'
-
 /**
- * The import stage: one format's decode, file set by file set, made the
- * device's own. The one place a record is adopted. Its other steps (minting
- * source files, linking and stamping `meta.source`, and reading a set it
- * cannot finish as unreadable rows) are shared with the import plan's copies
- * (`fileCopiesOf`).
+ * The import stage's steps, which the import plan's copies (`fileCopiesOf`)
+ * run over each file set of a format's decode: mint a source file for every
+ * picked file, link and stamp `meta.source`, and read a set it cannot finish
+ * as unreadable rows.
  *
  * @remarks
- * Per set, {@link importFileSet} mints a source file for every picked file
+ * Per set, {@link mintSourceFiles} mints a source file for every picked file
  * (`PickedFile.FromDocumentReference`'s encode, its `masterIdentifier` what the
- * picked file identified itself as), adopts its records under review keys
- * prefixed by the set's first picked file (`DecodedFileSet.adopt`: a keyed record under the id its key derives, a
- * keyless one under a minted id, each logical reference to a record of the set
- * resolved to a literal one, a dispense with no subject filed on its
- * prescription's), runs the format's `linkSourceFile` over every source file
- * and its `linkToSourceFiles` over every record, stamps every
- * record's `meta.source` with the set's representative source file, and leads
- * with the source files as the set's own section. Each set's records are keyed
- * as they are: nothing is de-duplicated across sets or files.
+ * picked file identified itself as), and {@link linkAndStamp} runs the
+ * format's `linkSourceFile` over every source file and its
+ * `linkToSourceFiles` over every record, then stamps every record's
+ * `meta.source` with the set's representative source file.
+ * {@link finishEachFileSet} runs a step over every set of a decode, each on
+ * its own.
  *
  * @packageDocumentation
  */
@@ -41,12 +34,6 @@ type ImportingFormat = Pick<
   FileImporter.Type<unknown, string, unknown>,
   'sourceFileFormat' | 'linkSourceFile' | 'linkToSourceFiles'
 >
-
-/** The section title one picked file's source file is reviewed under. */
-const SOURCE_FILE_SECTION_TITLE = 'Source file'
-
-/** The section title several source files read together are reviewed under. */
-const SOURCE_FILES_SECTION_TITLE = 'Source files'
 
 /** A picked file's source file, as `PickedFile.FromDocumentReference` stores it. */
 const sourceFileOf = Schema.encode(PickedFile.FromDocumentReference)
@@ -128,50 +115,6 @@ const linkAndStamp = <TRow extends ReviewRow.Type>(
   })
 
 /**
- * Import one file set: mint its picked files' source files, adopt its records,
- * link and stamp ({@link linkAndStamp}), and lead with the source files it is
- * about to store.
- */
-const importFileSet = (
-  importer: ImportingFormat,
-  fileSet: DecodedFileSet.Type
-): Effect.Effect<
-  AdoptedFileSet.Type,
-  ParseResult.ParseError | FileImporter.SourceFileNotFound,
-  PickedFile.Format
-> =>
-  Effect.gen(function* () {
-    const sourceFiles = yield* mintSourceFiles(fileSet)
-    const adopted = yield* DecodedFileSet.adopt(
-      fileSet,
-      FormatDecode.keyPrefix(fileSet.pickedFiles[0].pickedFile)
-    )
-    const { sourceFiles: linked, records: stamped } = yield* linkAndStamp(
-      importer,
-      sourceFiles,
-      adopted
-    )
-
-    const sourceFileRows = linked.map(({ pickedFile, sourceFile }): ReviewRow.Type => ({
-      reviewKey: FormatDecode.sourceFileKey(pickedFile),
-      title: pickedFile.fileName,
-      isImplied: false,
-      resource: sourceFile,
-    }))
-    // Their own section ahead of what was read out of them, so the reviewer
-    // sees what is about to be stored before what it yielded.
-    const title =
-      sourceFileRows.length === 1 ? SOURCE_FILE_SECTION_TITLE : SOURCE_FILES_SECTION_TITLE
-    return {
-      ...stamped,
-      sectionedList: SectionedList.prepend(
-        stamped.sectionedList,
-        Section.make(title, sourceFileRows)
-      ),
-    }
-  })
-
-/**
  * The file sets of one format's decode the import stage finished, and a row
  * per picked file it could not read.
  */
@@ -223,32 +166,5 @@ const finishEachFileSet = <TFormat extends string, TFinished>(
     Effect.provideService(PickedFile.Format, importer.sourceFileFormat)
   )
 
-/**
- * Import one format's decode: every file set through {@link importFileSet},
- * merged into the format's one review group, which holds the picks the
- * format's decode read (`decoded.files`).
- *
- * @param importer - The format's importer, whose source-file constants and
- *   hooks the import reads
- * @param decoded - The format's decode, as its `decode` returned it
- * @returns The format's review group, never failing
- *
- * @remarks
- * Sets are imported as {@link finishEachFileSet} finishes them: a set that
- * cannot be imported is unreadable rows, while the rest stay reviewable.
- */
-const importDecoded = <TFormat extends string>(
-  importer: ImportingFormat,
-  decoded: FormatDecode.Decoded<TFormat>
-): Effect.Effect<ReviewGroup.Type> =>
-  Effect.map(
-    finishEachFileSet(importer, decoded, (fileSet) => importFileSet(importer, fileSet)),
-    ({ finished, unreadableFiles }): ReviewGroup.Type => ({
-      ...AdoptedFileSet.concatenateAll(finished),
-      unreadableFiles,
-      files: decoded.files,
-    })
-  )
-
-export { finishEachFileSet, importDecoded, linkAndStamp, mintSourceFiles }
+export { finishEachFileSet, linkAndStamp, mintSourceFiles }
 export type { ImportingFormat }
