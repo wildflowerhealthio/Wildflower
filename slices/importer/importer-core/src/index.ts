@@ -27,7 +27,7 @@
  *
  * @packageDocumentation
  */
-export { defaultFormatSettings, formatKinds, formatRegistry } from './registry.ts'
+export { defaultFormatSettings, formatKinds, formatRegistry, isSourceFileOf } from './registry.ts'
 export type { BoundFormat, DecodeRequirements, FormatKind, FormatSettings } from './registry.ts'
 // `identifyPick`, `claimPicks` and `decodeFormat` are steps of `readBatch`
 // and `readBatchCopies`, not a surface: the shell drives the whole read,
@@ -73,7 +73,6 @@ export * as ReviewGroup from './review-group.ts'
 export {
   decodedRowsOf,
   discoverReferents,
-  isSourceFileOf,
   resolveMentions,
   resolveMentionsWithFallback,
   type ResolvedBatch,

@@ -1,8 +1,8 @@
-// oxlint-disable import/max-dependencies -- every source's generator, through its importer and the import stage
+// oxlint-disable import/max-dependencies -- every source's generator, through its importer and the import plan
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { harImporter } from '@wildflowerhealthio/har-importer-core'
-import { importDecoded, ReviewGroup } from '@wildflowerhealthio/importer-core'
-import { sha256Base64 } from '@wildflowerhealthio/importer-fundamentals'
+import { fileCopiesOf, noStore, planImport } from '@wildflowerhealthio/importer-core'
+import { ImportWrite, resolvePlan, sha256Base64 } from '@wildflowerhealthio/importer-fundamentals'
 import type { DateTime } from 'effect'
 import { Effect, Either } from 'effect'
 import * as fc from 'fast-check'
@@ -35,13 +35,27 @@ import * as Reader from './snapshot-reader.ts'
  * snapshot's files served to a reader from memory.
  */
 
-/** Every resource `bytes` imports to through the HAR importer and the import stage, picked as `fileName`. */
+/**
+ * Every resource the one transaction writes when `bytes`, picked as
+ * `fileName`, is read through the HAR importer and imported with every
+ * suggestion taken onto a store that holds nothing (`fileCopiesOf`,
+ * `planImport` with `noStore`, `resolvePlan`).
+ */
 const importHar = (bytes: Uint8Array, fileName: string): Promise<readonly FhirResource[]> =>
   Effect.runPromise(
-    harImporter
-      .decode([{ id: `0:${fileName}`, fileName, bytes }], null)
-      .pipe(Effect.flatMap((decoded) => importDecoded(harImporter, decoded)))
-  ).then((group) => ReviewGroup.rows(group).map((row) => row.resource))
+    harImporter.decode([{ id: `0:${fileName}`, fileName, bytes }], null).pipe(
+      Effect.flatMap((decoded) => fileCopiesOf(harImporter, decoded)),
+      Effect.flatMap(({ copies }) => planImport(copies, noStore)),
+      Effect.flatMap((plan) => resolvePlan(plan))
+    )
+  ).then((resolution) =>
+    ImportWrite.match(ImportWrite.of(resolution), {
+      Ready: ({ resources }) => resources,
+      Blocked: () => {
+        throw new Error('An import onto no store left a record undecided')
+      },
+    })
+  )
 
 /** A generated person's Rexall records, and a chest image re-identified as them. */
 interface RexallPersonCase {

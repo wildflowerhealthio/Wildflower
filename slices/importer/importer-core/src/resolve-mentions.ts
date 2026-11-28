@@ -1,11 +1,9 @@
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   FileResolution,
   type LinkChoice,
   type LinkChoiceSet,
   LinkPlan,
   type MentionLinkChoiceSet,
-  PickedFile,
   Referent,
   ReferentLinkChoiceSet,
   type ReviewRow,
@@ -13,7 +11,7 @@ import {
 import { Array as Arr, Effect, HashMap, Record } from 'effect'
 
 import type { DecodedBatch } from './read-batch.ts'
-import { type FormatKind, formatKinds, formatRegistry } from './registry.ts'
+import { formatKinds } from './registry.ts'
 import * as ReviewGroup from './review-group.ts'
 
 /**
@@ -70,16 +68,6 @@ interface ResolvedBatch {
    */
   readonly decoded: DecodedBatch
 }
-
-/**
- * Whether `resource` is `kind`'s own source file: the `DocumentReference` the
- * import stage minted for a picked file, filed under a patient by the format's
- * `linkSourceFile` or deliberately under none, so never one the review asks a
- * patient for.
- */
-const isSourceFileOf = (kind: FormatKind, resource: FhirResourceWithId): boolean =>
-  resource.resourceType === 'DocumentReference' &&
-  PickedFile.isSourceFile(formatRegistry[kind].sourceFileFormat)(resource)
 
 /** `group` with its rows resolved on `plan`; the group itself when nothing moved in it. */
 const resolveGroup = (plan: LinkPlan.Type, group: ReviewGroup.Type): ReviewGroup.Type => {
@@ -210,11 +198,5 @@ const resolveMentionsWithFallback = (
   )
 }
 
-export {
-  decodedRowsOf,
-  discoverReferents,
-  isSourceFileOf,
-  resolveMentions,
-  resolveMentionsWithFallback,
-}
+export { decodedRowsOf, discoverReferents, resolveMentions, resolveMentionsWithFallback }
 export type { ResolvedBatch }

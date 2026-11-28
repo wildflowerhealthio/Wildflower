@@ -7,7 +7,7 @@ import {
 } from '@wildflowerhealthio/importer-fundamentals'
 
 import type { FormatKind } from './registry.ts'
-import { isSourceFileOf } from './resolve-mentions.ts'
+import { isSourceFileOf } from './registry.ts'
 import * as ReviewGroup from './review-group.ts'
 
 /**

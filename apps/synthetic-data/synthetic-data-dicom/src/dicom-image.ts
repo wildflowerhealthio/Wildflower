@@ -2,8 +2,12 @@ import { DataElement, Part10 } from '@wildflowerhealthio/dicom'
 import { dicomImporter } from '@wildflowerhealthio/dicom-importer-core'
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResource, withSubject } from '@wildflowerhealthio/fhir-r4/resources'
-import { importDecoded } from '@wildflowerhealthio/importer-core'
-import { type FormatDecode, SectionedList } from '@wildflowerhealthio/importer-fundamentals'
+import { fileCopiesOf, noStore, planImport } from '@wildflowerhealthio/importer-core'
+import {
+  type FormatDecode,
+  ImportWrite,
+  resolvePlan,
+} from '@wildflowerhealthio/importer-fundamentals'
 import * as Seeding from '@wildflowerhealthio/synthetic-data-fundamentals/seeding'
 import { Person, StoryDay } from '@wildflowerhealthio/synthetic-data-fundamentals/story'
 import { Data, DateTime, Effect, Either } from 'effect'
@@ -380,8 +384,10 @@ const reidentify = (
 
 /**
  * Read a re-identified file as an import of it does, through the DICOM
- * importer and the import stage, and file what it makes on a Patient another
- * source's import made for the person.
+ * importer and the import plan with every suggestion taken onto a store that
+ * holds nothing (`importer-core`'s `fileCopiesOf`, `planImport` with
+ * `noStore`, then `resolvePlan` and `ImportWrite`), and file what it makes on
+ * a Patient another source's import made for the person.
  *
  * @param reidentifiedFile - A file {@link reidentify} wrote
  * @param fileName - The name the file is picked under, which the source-file
@@ -389,11 +395,12 @@ const reidentify = (
  * @param subject - A reference to the person's Patient from another source's
  *   import (`rexallPatientReferenceOf`, `shoppersPatientReferenceOf`); every
  *   resource is filed on it
- * @returns What the import makes of the file — the source-file
+ * @returns What the import writes of the file — the source-file
  *   `DocumentReference` carrying its bytes, the `ImagingStudy` and, when an
- *   accession number was written, the `ServiceRequest` — adopted under
- *   the identifiers its file carries, with no `Patient` and every `subject` replaced by
- *   `subject`; an {@link UnreadableReidentifiedFile} if the importer rejects it
+ *   accession number was written, the `ServiceRequest` — under the ids the
+ *   identifiers its file carries derive, with no `Patient` and every `subject`
+ *   replaced by `subject`; an {@link UnreadableReidentifiedFile} if the
+ *   importer rejects it
  *
  * @remarks
  * The import reads `StudyDate`/`StudyTime` in {@link EQUIPMENT_TIME_ZONE}, not
@@ -405,17 +412,24 @@ const importWithSubject = (
   subject: ReferenceType
 ): Effect.Effect<readonly FhirResource[], UnreadableReidentifiedFile> =>
   Effect.gen(function* () {
-    const result = yield* dicomImporter
+    const formatCopies = yield* dicomImporter
       .decode([{ id: `0:${fileName}`, fileName, bytes: reidentifiedFile }], {
         timeZone: EQUIPMENT_TIME_ZONE,
       })
-      .pipe(Effect.flatMap((decoded) => importDecoded(dicomImporter, decoded)))
-    const [unreadable] = result.unreadableFiles
+      .pipe(Effect.flatMap((decoded) => fileCopiesOf(dicomImporter, decoded)))
+    const [unreadable] = formatCopies.unreadableFiles
     if (unreadable !== undefined) {
       return yield* new UnreadableReidentifiedFile({ error: unreadable.error })
     }
-    return SectionedList.rows(result.sectionedList)
-      .map((row) => row.resource)
+    const resolution = yield* Effect.flatMap(planImport(formatCopies.copies, noStore), (plan) =>
+      resolvePlan(plan)
+    )
+    const resources = yield* ImportWrite.match(ImportWrite.of(resolution), {
+      Ready: ({ resources: ready }) => Effect.succeed(ready),
+      // With no store every record is saved as new, so none waits on a reviewer.
+      Blocked: () => Effect.dieMessage('An import onto no store left a record undecided'),
+    })
+    return resources
       .filter((resource) => resource.resourceType !== 'Patient')
       .map(withSubject(subject))
   })

@@ -4,8 +4,17 @@ import type {
   Patient,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { harImporter } from '@wildflowerhealthio/har-importer-core'
-import { importDecoded } from '@wildflowerhealthio/importer-core'
-import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import {
+  fileCopiesOf,
+  isSourceFileOf,
+  noStore,
+  planImport,
+} from '@wildflowerhealthio/importer-core'
+import {
+  ImportWrite,
+  type PickedFile,
+  resolvePlan,
+} from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import {
   dinOf,
@@ -52,12 +61,10 @@ const ROUND_TRIP_TIMEOUT_MILLIS = 60_000
 /** Days a prescription stays valid from the day it is written, as Ontario pharmacies apply. */
 const VALID_DAYS = 365
 
-/** What one import extracted, source file excluded, and the sections it came in. */
+/** What one import extracted, source file excluded. */
 interface Imported {
   readonly notes: readonly string[]
   readonly unreadableFiles: readonly unknown[]
-  /** One per response the import read. */
-  readonly sections: readonly (readonly FhirResource[])[]
   readonly resources: readonly FhirResource[]
   readonly requests: readonly MedicationRequestWithId[]
   readonly dispenses: readonly MedicationDispense.Type[]
@@ -70,26 +77,35 @@ const isDispense = (
 ): resource is MedicationDispense.Type & { readonly id: string } =>
   resource.resourceType === 'MedicationDispense'
 
-/** `har` through the HAR importer and the import stage, as one picked file. */
+/**
+ * `har` through the HAR importer as one picked file, imported with every
+ * suggestion taken onto a store that holds nothing: what the one transaction
+ * writes, source file excluded.
+ */
 const importHar = async (har: string): Promise<Imported> => {
   const picked: PickedFile.Type = {
     id: '0:shoppers.har',
     fileName: 'shoppers.har',
     bytes: new TextEncoder().encode(har),
   }
-  const result = await Effect.runPromise(
+  const formatCopies = await Effect.runPromise(
     harImporter
       .decode([picked], null)
-      .pipe(Effect.flatMap((decoded) => importDecoded(harImporter, decoded)))
+      .pipe(Effect.flatMap((decoded) => fileCopiesOf(harImporter, decoded)))
   )
-  const sections = result.sectionedList.sections
-    .filter((section) => section.title !== 'Source file')
-    .map((section) => section.rows.map((row) => row.resource))
-  const resources = sections.flat()
+  const resolution = await Effect.runPromise(
+    Effect.flatMap(planImport(formatCopies.copies, noStore), (plan) => resolvePlan(plan))
+  )
+  const resources = ImportWrite.match(ImportWrite.of(resolution), {
+    Ready: ({ resources: written }) =>
+      written.filter((resource) => !isSourceFileOf('har', resource)),
+    Blocked: () => {
+      throw new Error('An import onto no store left a record undecided')
+    },
+  })
   return {
-    notes: result.notes,
-    unreadableFiles: result.unreadableFiles,
-    sections,
+    notes: formatCopies.notes.flatMap((fileSet) => fileSet.notes),
+    unreadableFiles: formatCopies.unreadableFiles,
     resources,
     requests: resources.flatMap((resource) =>
       resource.resourceType === 'MedicationRequest' && resource.id !== null

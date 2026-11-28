@@ -1,8 +1,17 @@
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import type { FhirResource, Patient } from '@wildflowerhealthio/fhir-r4/resources'
 import { harImporter } from '@wildflowerhealthio/har-importer-core'
-import { importDecoded } from '@wildflowerhealthio/importer-core'
-import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import {
+  fileCopiesOf,
+  isSourceFileOf,
+  noStore,
+  planImport,
+} from '@wildflowerhealthio/importer-core'
+import {
+  ImportWrite,
+  type PickedFile,
+  resolvePlan,
+} from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import type { Story } from '@wildflowerhealthio/synthetic-data-fundamentals/story'
 import {
@@ -53,21 +62,32 @@ const labsArbitrary = (
       .map((labDraws) => ({ laboratory, labDraws }))
   )
 
-/** Every resource `har` imports as, source file excluded. */
+/**
+ * Every resource `har` imports as with every suggestion taken onto a store
+ * that holds nothing, source file excluded.
+ */
 const importHar = async (har: string): Promise<readonly FhirResource[]> => {
   const picked: PickedFile.Type = {
     id: '0:pharmacy.har',
     fileName: 'pharmacy.har',
     bytes: new TextEncoder().encode(har),
   }
-  const result = await Effect.runPromise(
+  const formatCopies = await Effect.runPromise(
     harImporter
       .decode([picked], null)
-      .pipe(Effect.flatMap((decoded) => importDecoded(harImporter, decoded)))
+      .pipe(Effect.flatMap((decoded) => fileCopiesOf(harImporter, decoded)))
   )
-  return result.sectionedList.sections
-    .filter((section) => section.title !== 'Source file')
-    .flatMap((section) => section.rows.map((row) => row.resource))
+  const resolution = await Effect.runPromise(
+    Effect.flatMap(planImport(formatCopies.copies, noStore), (plan) => resolvePlan(plan))
+  )
+  const resources = ImportWrite.match(ImportWrite.of(resolution), {
+    Ready: ({ resources: written }) =>
+      written.filter((resource) => !isSourceFileOf('har', resource)),
+    Blocked: () => {
+      throw new Error('An import onto no store left a record undecided')
+    },
+  })
+  return resources
 }
 
 const patientsIn = (resources: readonly FhirResource[]): readonly Patient.Type[] =>

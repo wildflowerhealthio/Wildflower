@@ -1,6 +1,7 @@
 import { type DicomSettings, dicomImporter } from '@wildflowerhealthio/dicom-importer-core'
+import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { harImporter } from '@wildflowerhealthio/har-importer-core'
-import type { FileImporter } from '@wildflowerhealthio/importer-fundamentals'
+import { type FileImporter, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import {
   type LifeLabsPdfSettings,
   lifeLabsPdfImporter,
@@ -119,5 +120,14 @@ const isFormatKind = (key: string): key is FormatKind => Object.hasOwn(formatReg
  */
 const formatKinds: readonly FormatKind[] = Object.keys(formatRegistry).filter(isFormatKind)
 
-export { defaultFormatSettings, formatKinds, formatRegistry }
+/**
+ * Whether `resource` is `kind`'s own source file: the `DocumentReference` the
+ * import stage minted for a picked file (`PickedFile.isSourceFile` under the
+ * format's constants).
+ */
+const isSourceFileOf = (kind: FormatKind, resource: FhirResourceWithId): boolean =>
+  resource.resourceType === 'DocumentReference' &&
+  PickedFile.isSourceFile(formatRegistry[kind].sourceFileFormat)(resource)
+
+export { defaultFormatSettings, formatKinds, formatRegistry, isSourceFileOf }
 export type { BoundFormat, DecodeRequirements, FormatKind, FormatSettings }
