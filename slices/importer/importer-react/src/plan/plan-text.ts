@@ -7,7 +7,7 @@
  */
 import type { DicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import { HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
-import type { BatchEntryOutcome } from '@wildflowerhealthio/fhir-r4/clients'
+import type { BatchEntryOutcome, MatchGrade } from '@wildflowerhealthio/fhir-r4/clients'
 import { type ExistingRecord, PlanTotals } from '@wildflowerhealthio/importer-fundamentals'
 import type { LifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
 import { Array as Arr, Data, Match, Option } from 'effect'
@@ -214,6 +214,9 @@ const referredText = (referrers: number): string | null =>
 /** The kicker of the imported record's option, before its file's title. */
 const IMPORTED_KICKER = 'Imported'
 
+/** When an existing record was last updated: "updated 2026-06-02". */
+const updatedOnText = (date: string): string => `updated ${date}`
+
 /**
  * The parts of an existing record's option's kicker, shown joined by " · "
  * and never broken inside one: "Existing", "updated 2026-06-02", "probable
@@ -229,7 +232,7 @@ const existingKicker = ({
   readonly knownBy: ExistingRecord.KnownBy
 }): readonly string[] => [
   'Existing',
-  ...Option.toArray(Option.map(updatedOn, (date) => `updated ${date}`)),
+  ...Option.toArray(Option.map(updatedOn, updatedOnText)),
   ...Match.value(knownBy).pipe(
     Match.tag('MatchedBySearch', ({ grade }) => [`${grade} match`]),
     Match.tag('StoredUnderDerivedId', 'ChosenByReviewer', (): readonly string[] => []),
@@ -505,6 +508,90 @@ const NO_REFERENCES = 'No references'
 const referencesDetail = (parts: readonly string[]): string =>
   parts.length === 0 ? NO_REFERENCES : parts.join(' · ')
 
+/** A row's link that opens the existing-record picker, for a person with no existing record. */
+const USE_EXISTING_LINK_LABEL = 'Use existing…'
+
+/**
+ * The link that opens the existing-record picker, for a person with an
+ * existing record: a row's, and a card's under its options.
+ */
+const CHOOSE_ANOTHER_EXISTING_LABEL = 'Choose another existing record…'
+
+/** The existing-record picker's dialog title. */
+const EXISTING_RECORDS_TITLE = 'Existing records'
+
+/** The existing-record picker's heading: "Choose an existing Patient record". */
+const chooseExistingHeading = (resourceType: string): string =>
+  `Choose an existing ${resourceType} record`
+
+/** Under the picker's heading, the record it chooses for: "For Tyra Banks from a.har". */
+const chooseExistingForLine = ({
+  title,
+  fileTitle,
+}: Omit<RecordToSelect, 'resourceType'>): string => `For ${title} from ${fileTitle}`
+
+/** The picker's search field's label. */
+const SEARCH_LABEL = 'Search'
+
+/**
+ * The picker's search field's placeholder, what a search of the type
+ * looks at: a Patient's name, birthDate or identifier, a Practitioner's name
+ * or identifier.
+ */
+const SEARCH_PLACEHOLDERS: Readonly<Record<'Patient' | 'Practitioner', string>> = {
+  Patient: 'Name, birthDate or identifier',
+  Practitioner: 'Name or identifier',
+}
+
+/** The picker's group of the existing records the plan already knows of for the record. */
+const SIMILAR_RECORDS_HEADING = 'Similar records'
+
+/** The picker's group of the other stored records of the type. */
+const OTHER_EXISTING_RECORDS_HEADING = 'Other existing records'
+
+/** A match grade as the picker's badge says it: "Certain", "Probable", "Possible". */
+const GRADE_LABELS: Readonly<Record<MatchGrade.Type, string>> = {
+  certain: 'Certain',
+  probable: 'Probable',
+  possible: 'Possible',
+  'certainly-not': 'Certainly not',
+}
+
+/** Under the picker's records, what a grade is read off, by the record's type. */
+const GRADED_ON_LINES: Readonly<Record<'Patient' | 'Practitioner', string>> = {
+  Patient: 'Graded on name, birthDate and identifier.',
+  Practitioner: 'Graded on name and identifier.',
+}
+
+/** Said when a search finds no record: "No records match “Tyra”.". */
+const noRecordsMatch = (text: string): string => `No records match “${text.trim()}”.`
+
+/** Said when the store holds no record of the type: "There are no existing Patient records.". */
+const noExistingRecords = (resourceType: string): string =>
+  `There are no existing ${resourceType} records.`
+
+/** Said while the picker's records are read. */
+const SEARCHING_EXISTING_MESSAGE = 'Searching the existing records…'
+
+/** Said when the picker's records could not be read. */
+const EXISTING_SEARCH_FAILED_MESSAGE = 'The existing records could not be searched.'
+
+/** Said under a list the page limit cut off: "Only the first 500 records found are listed.". */
+const existingRecordsCutOffLine = (listed: number): string =>
+  `Only the first ${countOf(listed, 'record')} found are listed.`
+
+/** Said in the picker when merging into the record selected would change no field. */
+const NO_FIELDS_DIFFER = 'No fields differ'
+
+/** The picker's button that leaves the record's choice as it was. */
+const CANCEL_LABEL = 'Cancel'
+
+/** The picker's button that merges the record into the existing record selected. */
+const USE_THIS_RECORD_LABEL = 'Use this record'
+
+/** The picker's button while no existing record is selected, disabled. */
+const CHOOSE_A_RECORD_LABEL = 'Choose a record'
+
 /** The summary of a file's settings, which opens them. */
 const SETTINGS_LABEL = 'Settings'
 
@@ -582,7 +669,12 @@ const refusalMessagesOf = (outcomes: readonly BatchEntryOutcome[]): readonly str
 export {
   ADDS_IDENTIFIER_LEAD,
   CANCEL_IMPORT_LABEL,
+  CANCEL_LABEL,
   CHANGED_CHIP,
+  CHOOSE_A_RECORD_LABEL,
+  CHOOSE_ANOTHER_EXISTING_LABEL,
+  chooseExistingForLine,
+  chooseExistingHeading,
   CHOOSE_OTHER_FILES_LABEL,
   choicesNotKeptLine,
   COMPLETE_HEADING,
@@ -600,10 +692,15 @@ export {
   DONT_ADD_LABEL,
   dicomSettingsLine,
   dontAddOutcome,
+  EXISTING_RECORDS_TITLE,
+  EXISTING_SEARCH_FAILED_MESSAGE,
   existingKicker,
+  existingRecordsCutOffLine,
   fileSetLine,
   GAINS_WORD,
   GO_TO_RECORD_LABEL,
+  GRADED_ON_LINES,
+  GRADE_LABELS,
   HIDE_LABEL,
   IDENTIFIER_MATCH_ADDS_TAG,
   identifierMatchTag,
@@ -614,16 +711,20 @@ export {
   KICKER_SEPARATOR,
   lifeLabsSettingsLine,
   NEEDS_A_DECISION_LINE,
+  NO_FIELDS_DIFFER,
   NO_IDENTIFIER,
   NO_MATCH_TAG,
   NO_RECORDS_READ_SENTENCE,
   NO_REFERENCES,
+  noExistingRecords,
+  noRecordsMatch,
   NOT_RECOGNISED_LINE,
   NOT_RECORDED,
   NOT_REFERENCED_TAG,
   NOTHING_TO_IMPORT_SENTENCE,
   onImportLabel,
   openLine,
+  OTHER_EXISTING_RECORDS_HEADING,
   patientDetail,
   PEOPLE_HEADING,
   PEOPLE_LINE,
@@ -643,6 +744,9 @@ export {
   sameAsExistingLine,
   SAVE_AS_NEW_LABEL,
   saveAsNewOutcome,
+  SEARCH_LABEL,
+  SEARCHING_EXISTING_MESSAGE,
+  SEARCH_PLACEHOLDERS,
   SELECT_PLACEHOLDER,
   selectRecordLead,
   selectRecordTitle,
@@ -652,14 +756,18 @@ export {
   settingsSummaryLine,
   SHOW_LABEL,
   showMoreLabel,
+  SIMILAR_RECORDS_HEADING,
   summaryTitle,
   TRY_AGAIN_LABEL,
   UNANSWERED_MESSAGE,
   undecidedRecordLine,
   UNNEEDED_LINE,
   UNREADABLE_LINE,
+  updatedOnText,
   updateWithImportLabel,
   USE_EXISTING_LABEL,
+  USE_EXISTING_LINK_LABEL,
+  USE_THIS_RECORD_LABEL,
   useRecordLabel,
   existingRecordOutcome,
   writeFailureMessage,
