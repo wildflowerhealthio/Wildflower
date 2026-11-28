@@ -37,11 +37,14 @@ export {
 } from './search-pages.ts'
 export {
   distinctByReference,
+  type ListedWhere,
   searchAllOfType,
   type SearchableResource,
   type SearchableResourceType,
   searchByIdentifiers,
   type SearchFailure,
+  type SearchPage,
+  searchPageOfType,
   searchPagesOfType,
   type SearchParamsByType,
 } from './search-by-type.ts'

@@ -70,7 +70,9 @@ const renderPlanned = (
       candidates={PlanDifferences.candidatesOf(differences, planned.record.key)}
       domId="import-plan-record-0"
       importing={false}
+      plan={ImportPlan.make([planned], StoredMatch.empty)}
       onChoose={onChoose}
+      onChooseExisting={vi.fn()}
     />
   )
   return { onChoose }

@@ -67,6 +67,12 @@
   border: 0;
 }
 
+/* "Choose another existing record…", on its own line under the options. */
+.decision-card__pick-existing {
+  display: block;
+  margin-top: var(--space-5);
+}
+
 .decision-card__meta {
   margin: 0;
   font-size: var(--font-size-2);

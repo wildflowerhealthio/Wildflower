@@ -11,6 +11,7 @@ import {
   type FhirR4ResourcesHttpApiClient,
   persistTransactionBundle,
 } from '@wildflowerhealthio/fhir-r4/clients'
+import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   type BatchCopies,
   copiesOf,
@@ -27,13 +28,14 @@ import {
 import {
   carryChoices,
   countTotals,
+  differencesInPlan,
   ImportPlan,
   ImportWrite,
   locateReferences,
   type PickedFile,
   type PlanResolution,
   type PlanTotals,
-  type RecordChoice,
+  RecordChoice,
   type RecordKey,
   type RecordReferences,
   resolvePlan,
@@ -155,6 +157,13 @@ interface ImportPlanPage {
    * `keys`, while reviewing, keeping the last write's failure.
    */
   readonly choose: (keys: Iterable<RecordKey.Type>, choice: RecordChoice.Type) => void
+  /**
+   * Merge the record under `key` into `existing`, an existing record the
+   * reviewer picked, taking the fields that fill a gap in it, as `choose`
+   * makes a choice; nothing when the plan under review no longer holds a
+   * record under `key`.
+   */
+  readonly chooseExisting: (key: RecordKey.Type, existing: FhirResourceWithId) => void
   /**
    * Clear the reviewer's choice for every record under one of `keys`, back
    * to its suggestion, while reviewing, keeping the last write's failure.
@@ -297,8 +306,10 @@ const logFailure = (action: string, failure: unknown): void => {
  * The state and the settings live in a ref beside the React state, written
  * together, so an action reads what the next action needs rather than what
  * the last render showed: two settings changes in one tick compose. A
- * choice, or a reset back to the suggestion, is only taken while reviewing,
- * never while the write is in flight. The last write's failure stays on
+ * choice, an existing record the reviewer picked, or a reset back to the
+ * suggestion, is only taken while reviewing, a read again in flight or not,
+ * never while the write is in flight, and clears the choices a read again
+ * could not keep. The last write's failure stays on
  * screen through later choices, resets and reads again, since the reviewer
  * reads it while fixing the plan and what it says stays true; pressing
  * Import again or starting over clears it.
@@ -378,6 +389,25 @@ const useImportPlanPage = (): ImportPlanPage => {
       revise((plan) => ImportPlan.choose(plan, keys, choice))
     },
     [revise]
+  )
+
+  const chooseExisting = useCallback(
+    (key: RecordKey.Type, existing: FhirResourceWithId): void => {
+      const pageState = current.current.page
+      if (pageState._tag !== 'Reviewing') return
+      // A record a read again left out of the plan has nothing to merge:
+      // nothing changes, as for any action on a record no longer reviewed.
+      const planned = ImportPlan.get(pageState.review.plan, key)
+      if (Option.isNone(planned)) return
+      choose(
+        [key],
+        RecordChoice.mergeFillingGaps(
+          existing,
+          differencesInPlan(pageState.review.plan, planned.value, existing).differences
+        )
+      )
+    },
+    [choose]
   )
 
   const reset = useCallback(
@@ -474,6 +504,7 @@ const useImportPlanPage = (): ImportPlanPage => {
     settings,
     read,
     choose,
+    chooseExisting,
     reset,
     applySettings,
     applySettingsAgain: readAgain,

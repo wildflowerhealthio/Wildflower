@@ -1,4 +1,8 @@
-import { type Difference, RecordChoice } from '@wildflowerhealthio/importer-fundamentals'
+import {
+  type Difference,
+  type DifferencesInPlan,
+  RecordChoice,
+} from '@wildflowerhealthio/importer-fundamentals'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { Checkbox } from '@wildflowerhealthio/react-tundraish'
 import { type DateTime, type HashSet, Match, Option } from 'effect'
@@ -28,14 +32,14 @@ interface DifferencesTrayProps {
  */
 const DifferenceLine = ({
   now,
-  candidate,
+  inPlan,
   difference,
 }: {
   readonly now: DateTime.DateTime
-  readonly candidate: PlanDifferences.Candidate
+  readonly inPlan: DifferencesInPlan
   readonly difference: Difference.Type
 }): JSX.Element => {
-  const { incoming, kept } = candidate.inPlan
+  const { incoming, kept } = inPlan
   const { field } = difference
   const texts = FieldValueText.differenceTextsOf(now, field, kept, incoming)
   const valueClassName = FieldValueText.isMonospaced(field)
@@ -108,24 +112,24 @@ const UpdateWithImportCheckbox = ({
   )
 }
 
-/** What the import would change in the existing record, one line per difference. */
+/**
+ * What the import would change in an existing record, one line per
+ * difference of a merge into it (`inPlan`, `differencesInPlan`'s): in a
+ * card's tray, and in the existing-record picker for the record selected.
+ */
 const DifferenceList = ({
   now,
-  candidate,
+  inPlan,
   className,
 }: {
   readonly now: DateTime.DateTime
-  readonly candidate: PlanDifferences.Candidate
-  readonly className: string
+  readonly inPlan: DifferencesInPlan
+  /** Joins the list's own class: the tray's indent under its checkbox. */
+  readonly className?: string
 }): JSX.Element => (
-  <ul className={className}>
-    {candidate.inPlan.differences.map((difference) => (
-      <DifferenceLine
-        key={difference.field}
-        now={now}
-        candidate={candidate}
-        difference={difference}
-      />
+  <ul className={cn(styles['differences-tray__list'], className)}>
+    {inPlan.differences.map((difference) => (
+      <DifferenceLine key={difference.field} now={now} inPlan={inPlan} difference={difference} />
     ))}
   </ul>
 )
@@ -148,25 +152,18 @@ const DifferencesTray = ({
         <UpdateWithImportCheckbox candidate={candidate} fieldsTaken={fields} onChoose={onChoose} />
         <DifferenceList
           now={now}
-          candidate={candidate}
-          className={cn(
-            styles['differences-tray__list'],
-            styles['differences-tray__list--under-update']
-          )}
+          inPlan={candidate.inPlan}
+          className={styles['differences-tray__list--under-update']}
         />
       </>
     )),
     Option.getOrElse(() => (
       <>
         <p className={styles['differences-tray__heading']}>{DIFFERENCES_HEADING}</p>
-        <DifferenceList
-          now={now}
-          candidate={candidate}
-          className={styles['differences-tray__list']}
-        />
+        <DifferenceList now={now} inPlan={candidate.inPlan} />
       </>
     ))
   )
 
-export { DifferencesTray }
+export { DifferenceList, DifferencesTray }
 export type { DifferencesTrayProps }

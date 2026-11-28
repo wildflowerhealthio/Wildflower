@@ -47,12 +47,20 @@ type RecordRowProps<T extends string> = Omit<
   readonly onOpen?: () => void
   /** Shows a Reset link before the choice, for a row the reader has changed. */
   readonly onReset?: () => void
+  /**
+   * One more link-text action, under the choice, for what the choice's
+   * options cannot hold (opening a picker of more records).
+   */
+  readonly action?: { readonly label: string; readonly onClick: () => void }
 }
 
 /**
  * A row for one record: a title with optional chips, a detail line and a
  * reason tag, with a native `<select>` of what to do with it at the end,
- * coloured by the picked option's tone. Below 768px the select drops under
+ * coloured by the picked option's tone, a Reset link before it and one more
+ * link-text action under it when given. The select holds choices only: an
+ * action in its list would run as a keyboard reader arrows past it, since a
+ * closed select changes its value per option on Windows and in Firefox. Below 768px the select drops under
  * the text at full width.
  */
 const RecordRow = <T extends string>({
@@ -67,6 +75,7 @@ const RecordRow = <T extends string>({
   choiceLabel,
   onOpen,
   onReset,
+  action,
   className,
   ...rootProps
 }: RecordRowProps<T>): JSX.Element => {
@@ -99,38 +108,45 @@ const RecordRow = <T extends string>({
           Reset
         </LinkButton>
       )}
-      <span
-        className={cn(
-          styles['record-row__choice'],
-          styles[`record-row__choice--${picked?.tone ?? 'warning'}`]
+      <span className={styles['record-row__end']}>
+        <span
+          className={cn(
+            styles['record-row__choice'],
+            styles[`record-row__choice--${picked?.tone ?? 'warning'}`]
+          )}
+        >
+          <select
+            className={styles['record-row__select']}
+            aria-label={choiceLabel}
+            value={picked?.value ?? ''}
+            onChange={handleChoiceChange}
+          >
+            {picked === undefined ? (
+              <option value="" disabled={true}>
+                {placeholder}
+              </option>
+            ) : null}
+            {choices.map((option) => (
+              <option key={option.value} value={option.value} disabled={option.disabled}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <svg
+            aria-hidden="true"
+            className={styles['record-row__chevron']}
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+          >
+            <path d="M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z" />
+          </svg>
+        </span>
+        {action === undefined ? null : (
+          <LinkButton className={styles['record-row__action']} onClick={action.onClick}>
+            {action.label}
+          </LinkButton>
         )}
-      >
-        <select
-          className={styles['record-row__select']}
-          aria-label={choiceLabel}
-          value={picked?.value ?? ''}
-          onChange={handleChoiceChange}
-        >
-          {picked === undefined ? (
-            <option value="" disabled={true}>
-              {placeholder}
-            </option>
-          ) : null}
-          {choices.map((option) => (
-            <option key={option.value} value={option.value} disabled={option.disabled}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-        <svg
-          aria-hidden="true"
-          className={styles['record-row__chevron']}
-          viewBox="0 0 24 24"
-          width="18"
-          height="18"
-        >
-          <path d="M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z" />
-        </svg>
       </span>
     </div>
   )

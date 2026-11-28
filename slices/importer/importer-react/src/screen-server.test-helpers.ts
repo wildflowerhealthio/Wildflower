@@ -114,7 +114,9 @@ const folded = (text: string): string =>
 
 /**
  * Whether `wire` passes a typed search's `form` as HFS answers it: carrying
- * any of its `identifier` tokens, born on any of its `birthdate` dates, and
+ * any of its `identifier` tokens (`system|value`, or a bare value of any
+ * system), born on any of its `birthdate` dates (within a year or a month
+ * for a partial one, as the period its precision implies), and
  * with a name part (family, a given name or text) starting with any of its
  * `name` values, case and accents folded; a parameter the form leaves out
  * filters nothing.
@@ -126,8 +128,11 @@ const passesSearch = (wire: unknown, form: URLSearchParams): boolean => {
   const names = form.get('name')?.split(',')
   return (
     (tokens === undefined ||
-      identifier.some(({ system, value }) => tokens.includes(`${system}|${value}`))) &&
-    (birthDates === undefined || (birthDate !== undefined && birthDates.includes(birthDate))) &&
+      identifier.some(
+        ({ system, value }) => tokens.includes(`${system}|${value}`) || tokens.includes(value)
+      )) &&
+    (birthDates === undefined ||
+      (birthDate !== undefined && birthDates.some((date) => birthDate.startsWith(date)))) &&
     (names === undefined ||
       name
         .flatMap(({ family, given, text }) => [family, ...given, text])
@@ -157,7 +162,9 @@ const isTransaction = (request: HttpClientRequest.HttpClientRequest): boolean =>
  * what is written to it: a `category` search answers with the configured
  * source files, a typed `POST <Type>/_search` with the held resources of its
  * type it finds as HFS would (`passesSearch`: by `identifier`, `birthdate` or
- * `name`; one with none of them, every held resource of its type), a `GET`
+ * `name`; one with none of them, every held resource of its type), `_count`
+ * to a page, each later page by the `_cursor` the last one's `next` link
+ * carries, a `GET`
  * `identifier` search with the held resources of its type carrying any of
  * its `system|value` tokens, a `GET` `_count`-only search with every held
  * resource of its type, a read with the held resource, and a PUT
@@ -165,7 +172,7 @@ const isTransaction = (request: HttpClientRequest.HttpClientRequest): boolean =>
  * `transaction` bundle one of whose entries `failWrite` rejects is refused
  * as a whole, as HFS refuses one: a 400 with an OperationOutcome, nothing
  * stored and no entry recorded as written. With `failSearches`, every typed
- * search answers 500; with `transactionsHeldUntil`, a transaction is answered
+ * search answers 500, and with `failSearch`, each typed search it says so of; with `transactionsHeldUntil`, a transaction is answered
  * once that promise settles. Enough to drive the whole flow twice over and read the
  * log back.
  */
@@ -174,6 +181,10 @@ const routingServer = (config: {
   readonly stored?: readonly unknown[]
   readonly failWrite?: (request: { readonly method: string; readonly url: string }) => boolean
   readonly failSearches?: boolean
+  readonly failSearch?: (search: {
+    readonly resourceType: string
+    readonly form: URLSearchParams
+  }) => boolean
   readonly transactionsHeldUntil?: Promise<void>
 }): RunSmart => {
   const sourceFiles = config.sourceFiles ?? []
@@ -288,11 +299,27 @@ const routingServer = (config: {
     if (request.method === 'POST' && segments.at(-1) === '_search') {
       const form = new URLSearchParams(body)
       recorded.push({ method: 'SEARCH', url: `${path}?${form.toString()}`, body: '' })
-      if (config.failSearches === true) {
+      if (
+        config.failSearches === true ||
+        config.failSearch?.({ resourceType: segments.at(-2) ?? '', form }) === true
+      ) {
         return Effect.succeed(HttpClientResponse.fromWeb(request, jsonResponse(null, 500)))
       }
       const hits = heldOfType(segments.at(-2) ?? '').filter((wire) => passesSearch(wire, form))
-      return Effect.succeed(HttpClientResponse.fromWeb(request, jsonResponse(searchset(hits))))
+      const count = Number(form.get('_count') ?? hits.length)
+      const offset = Number(form.get('_cursor') ?? 0)
+      const next = offset + count
+      return Effect.succeed(
+        HttpClientResponse.fromWeb(
+          request,
+          jsonResponse(
+            searchset(
+              hits.slice(offset, next),
+              next < hits.length ? [{ relation: 'next', url: `${path}?_cursor=${next}` }] : []
+            )
+          )
+        )
+      )
     }
     recorded.push({ method: request.method, url: urlWithParams(request), body })
     if (request.method === 'GET' && params['category'] !== undefined) {
@@ -347,11 +374,14 @@ const routingServer = (config: {
   ).runSmart
 }
 
-const searchset = (resources: readonly unknown[]): unknown => ({
+const searchset = (
+  resources: readonly unknown[],
+  link: readonly { readonly relation: string; readonly url: string }[] = []
+): unknown => ({
   resourceType: 'Bundle',
   type: 'searchset',
   entry: resources.map((resource) => ({ resource })),
-  link: [],
+  link,
 })
 
 /** What the stub server reads off a `POST`ed Bundle: its `type` and each entry's request and resource. */

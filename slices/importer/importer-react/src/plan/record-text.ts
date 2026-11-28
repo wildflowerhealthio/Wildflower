@@ -11,7 +11,7 @@ import {
   literalReferenceOf,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { FormatDecode, ImportedRecord } from '@wildflowerhealthio/importer-fundamentals'
-import { type DateTime, Option, Record } from 'effect'
+import { DateTime, Option, Record } from 'effect'
 
 import * as FieldValueText from './field-value-text.ts'
 
@@ -41,6 +41,13 @@ const titleOf = (now: DateTime.DateTime, record: ImportedRecord.Type): string =>
 const titleOfResource = (now: DateTime.DateTime, resource: FhirResourceWithId): string =>
   Option.getOrElse(personNameOf(now, resource), () => literalReferenceOf(resource))
 
+/** When `resource` was last updated, `YYYY-MM-DD` in UTC; `None` when it does not say. */
+const updatedOnOf = (resource: FhirResource): Option.Option<string> =>
+  Option.fromNullable(resource.meta).pipe(
+    Option.flatMapNullable(({ lastUpdated }) => lastUpdated),
+    Option.map(DateTime.formatIsoDateUtc)
+  )
+
 /** The title of the file set `record` is listed under: its picked files' names. */
 const fileTitleOf = (record: ImportedRecord.Type): string =>
   FormatDecode.titleOf(ImportedRecord.originOf(record).pickedFiles)
@@ -64,4 +71,4 @@ const statedIdentityFieldsOf = (resource: FhirResource): readonly string[] =>
     (fields) => fields.filter((field) => Option.isSome(FieldValueText.valueOf(resource, field)))
   )
 
-export { fileTitleOf, statedIdentityFieldsOf, titleOf, titleOfResource }
+export { fileTitleOf, statedIdentityFieldsOf, titleOf, titleOfResource, updatedOnOf }

@@ -22,9 +22,10 @@ const IMPORTER_QUERY_KEY = ['importer'] as const
 const SOURCE_FILES_QUERY_KEY = [...IMPORTER_QUERY_KEY, 'source-files'] as const
 
 /**
- * Key root for the stored Patients and Practitioners the referent rows offer,
- * one key per resource type under it. Read once per review and invalidated by
- * a confirm, the one thing that changes them.
+ * Key root for the stored records the importer lists: the stored Patients and
+ * Practitioners the referent rows offer, one key per resource type under it,
+ * and the existing-record picker's lists and searches. Invalidated by a write,
+ * the one thing that changes them.
  */
 const STORED_RESOURCES_QUERY_KEY = [...IMPORTER_QUERY_KEY, 'stored'] as const
 

@@ -130,10 +130,17 @@ The importer has no HTTP wire union to derive, so there is no separate
     `readBatchCopies` under them, `planImport` with
     `findStoredMatch`, and `reviewOf`, through `useRunAuthed`.
     `choose(keys, choice)` makes `choice` the reviewer's for every record
-    under one of `keys` (`ImportPlan.choose`), and `reset(keys)` clears the
+    under one of `keys` (`ImportPlan.choose`), `reset(keys)` clears the
     reviewer's choice for each, back to its suggestion (`ImportPlan.reset`),
-    both only while `Reviewing`: each runs `reviewOf` synchronously in the
-    handler and commits the new review keeping the last `writeFailure`,
+    and `chooseExisting(key, existing)` merges the record under `key` into
+    `existing`, an existing record the reviewer picked in the
+    existing-record picker, taking the fields that fill a gap in it
+    (`RecordChoice.mergeFillingGaps` over `differencesInPlan`, which works
+    for any existing record), nothing when the plan no longer holds a record
+    under `key`; all three only while `Reviewing`, a read again
+    in flight or not, and none advancing the ticket: each runs `reviewOf`
+    synchronously in the handler and commits the new review keeping the last
+    `writeFailure`,
     since the reviewer reads it while fixing the plan and what it says stays
     true (a read again keeps it too); Import pressed again, or starting
     over, clears it. A choice or reset clears the choices not kept.
@@ -238,7 +245,12 @@ The importer has no HTTP wire union to derive, so there is no separate
     nothing is chosen. While the write is in flight one `<fieldset
     disabled>` disables every control in it, and react-tundraish's
     `RadioCard` picks nothing for a click on a card whose radio is
-    disabled.
+    disabled. Under the options, outside the radio group but inside the
+    fieldset, a link "Choose another existing record…" opens the
+    existing-record picker, for a Patient or a Practitioner; the
+    record picked is then an option of the card, selected, since a record
+    the reviewer's choice merges into that nothing else lists is one of its
+    existing records (`ExistingRecord.ChosenByReviewer`).
   - `differences-tray.tsx` — an existing record's differences, in its
     option's tray: "Differences" over one line per difference (`field gains
     value` for a gap, green; `field kept → incoming` for an overwrite, each
@@ -365,7 +377,93 @@ The importer has no HTTP wire union to derive, so there is no separate
     neutral tone otherwise), then Save
     as a new record (accent) and Don't add (muted). The selected option is
     the record's choice: a merge selects its existing record's option
-    whatever fields it takes.
+    whatever fields it takes. The select holds choices only. A Patient's or
+    a Practitioner's row also carries a link into the existing-record
+    picker, `RecordRow`'s `action` under its select: "Use existing…" while the
+    record has no existing record, else "Choose another existing record…".
+    It is a link rather than an option because arrowing through a closed
+    select changes its value per option on Windows and in Firefox, so an
+    option that opened the picker would open it under a keyboard reader.
+    The picker puts focus back on the link when it closes; the link keeps
+    its element when the row moves among the changed rows.
+  - `existing-picker.tsx` — the **existing-record picker**: point an
+    imported Patient or Practitioner at an existing record the matcher did
+    not offer. It is for people only: a record of another type is someone's,
+    and the picker cannot yet show whose (the record sheet, #1464). It is
+    react-tundraish's `Dialog`, titled "Existing records", since there is no
+    sheet component yet (#1464, the record sheet, which reuses the picker,
+    brings one). It heads "Choose an existing Patient record", "For Tyra
+    Banks from a.har", then a search field ("Search", its placeholder what
+    a search of the type looks at), then the records as radio rows in two
+    groups: **Similar records**, the record's existing records
+    (`PlannedRecord.existingRecordsOf`: the search's matches, each with its
+    grade as a badge in a tone no screen reader announces as a success or a
+    warning, Certain and Probable info, Possible neutral, then
+    the record under its derived id and the one the reviewer chose, with no
+    grade), filtered by the search's words over their title, detail and
+    identifiers; and **Other existing records**, the stored records of the
+    type the search finds, those already listed left out. A row shows the
+    record's title (`existingRecordTitleOf`), its detail
+    (`existingDetailOf`: a Patient's birthDate and gender, a Practitioner's
+    first identifier, any other record's references as they show by
+    themselves), its qualified identifiers' values in mono, and "updated
+    YYYY-MM-DD" when it says. Under the groups, never inside one, so it is
+    there when a group lists none: the list's end, which reads the next
+    page as it scrolls into view (infinite scroll) or says the page limit
+    cut the list off; one status line, always mounted so it is announced,
+    saying "Searching the existing records…" while nothing is read yet,
+    while a new search is read under the last one's records (which stay
+    listed, the selection with them), or while more pages are read for a
+    list that lists none yet; a danger `Notice` when a search fails (never
+    an empty list); and, only once the list is read to its end, "No records
+    match “q”." or, with no text, "There are no existing Patient records.".
+    A selected record the search no longer lists once it lands is not
+    selected. Once one is, what merging into it would change, worked out
+    in the plan under review (`differencesInPlan`, once per selection): the
+    card tray's list of differences (`DifferenceList`), or "No fields
+    differ", and each identifier the merge adds. Last, a footnote saying
+    what a grade is read off, while a record listed has one, over Cancel
+    and Use this record, which reads "Choose a record" and is disabled until
+    a record listed is selected. Using it calls the hook's
+    `chooseExisting` and closes the dialog; Cancel, Escape and the × close it
+    leaving the choice as it was. The search field takes focus once the
+    dialog opens, and the `Dialog` puts focus back on what opened it (the
+    row's link, the card's link) when it closes. The opener mounts the
+    picker while it is open and unmounts it once it has closed, so a read
+    again that drops the record takes its picker away with its row or
+    card. The lists it shows are worked out once per search and selection,
+    not per keystroke. A third
+    group, "Other imported records", picking which would merge two imported
+    records, is #1470 and not built.
+  - `use-existing-record-search.ts` — `useExistingRecordSearch`, the
+    picker's records: the search field's text, searched once typing pauses
+    300ms (`useDebouncedCallback`), through TanStack Query and
+    `useRunAuthed`, keyed under `STORED_RESOURCES_QUERY_KEY` so a write
+    invalidates it, never stale on its own, and the last search's records
+    kept while the next is read (`keepPreviousData`). Its paging
+    (`ListPaging`, `LIST_PAGING`: 50 to a page, 10 pages at most) is a
+    parameter, which a test makes short. No text lists the type's stored
+    records a page at a time (`fhir-r4/clients`' `searchPageOfType`), up to
+    the page limit, then said to be cut off. Any other text is searched in
+    the store, each search read whole up to the page limit
+    (`searchPagesOfType` under the type's own search parameters: the
+    importer builds only the parameters). What it finds is `Searching`,
+    `Failed` or `Found` with its records, where its list ends (`ListEnd`:
+    `Complete`, `MorePages` with a stable way to read the next page,
+    `CutOff`) and whether they are the last search's (`isUpdating`).
+  - `existing-record-query.ts` — the `ExistingRecordQuery` namespace, pure:
+    what the text asks for, by the person type searched
+    (`PersonResourceType`: Patient or Practitioner; `of`): blank text every record
+    (`Everything`); for a Patient, text typed as a date (`1990`, `1990-01`,
+    `1990-01-02`) those born on it, within the year or month for a partial
+    one, and for a bare year those carrying it as an identifier's value too
+    (`BornOn`, a `birthdate` search, and an `identifier` search); for a
+    Patient or a Practitioner, any other text those whose name holds every
+    word (a `name` search for any of the words, each found kept only when
+    its title holds them all) and, for one word, those carrying it as an
+    identifier's value of any system (`NameOrIdentifier`). Also
+    `holdsEveryWord` (case and accents aside) and `personTypeOf`, a record's
+    type when it is a person the picker searches for.
   - `reason-tag.ts` — a row's tag, the suggestion's whatever the reviewer
     chose since: "Identifier match · same as existing", "Identifier match ·
     N field(s) differ" (`suggestedDifferences`), or, with no field differing
@@ -375,10 +473,15 @@ The importer has no HTTP wire union to derive, so there is no separate
     `Suggestion.needsDecision` does not list under Needs a decision, so a
     row's tag is exhaustive over what a row can have. A person's last line adds its file and its
     referrers; a record that is `Unneeded` adds that it is not written.
+  - `row-detail-text.tsx` — `RowDetailText`, a row's or an existing
+    record's detail as shown: its text, or an identifier's value in mono.
   - `row-text.ts` — a row's title (a person's name, else the resource's
     one-line summary, `describe-resource.ts`' `summaryIfDescribed`, else
     the plan's title for it), an existing record's title in an option (the
-    same, else its literal reference), and its detail (`RowDetail`): a
+    same, else its literal reference), an existing record's detail in
+    the existing-record picker (`existingDetailOf`, read off the stored
+    resource, its references as they show by themselves), and a row's
+    detail (`RowDetail`): a
     Patient's birthDate and gender ("No birthDate"), a Practitioner's key
     identifier in mono ("No identifier"), any other record's resolved
     references as `field: display` ("No references" for none), the display
@@ -396,8 +499,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     `record-text.ts` — how a record or resource is named in a sentence:
     `titleOf` (a record: a Patient's or Practitioner's name, else the plan's
     title for it), `titleOfResource` (a stored resource: a person's name,
-    else its literal reference), `fileTitleOf` (the file set it is listed
-    under) and `statedIdentityFieldsOf` (name, birthDate, gender for a
+    else its literal reference), `updatedOnOf` (when a stored resource was
+    last updated), `fileTitleOf` (the file set it is listed under) and `statedIdentityFieldsOf` (name, birthDate, gender for a
     Patient; name for a Practitioner). `field-value-text.ts` — a top-level
     field's value as text: each name as shown, an address as its lines,
     each contact point as its system and value, each with its `use`;
@@ -943,7 +1046,25 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   match whose field differs, its update selected and written; a folded
   row's select keeping focus when it is changed, and getting it back on
   Reset; every select and menu disabled while a held transaction is in
-  flight), a file's Settings (a DICOM study read again when its time zone
+  flight), the existing-record picker (a Patient with no birth date, which
+  no search matches, merged into a stored Patient picked from every
+  existing Patient through the row's link, its select listing choices
+  only, focus in the search field and back on the link, the same element
+  once the row is changed,
+  written as one Patient under the stored id carrying both identifiers that
+  both subjects name; a row's identifier match, graded Certain, merged into
+  another stored Patient picked, both then its options; a card's stored
+  record picked, then an option of the card, selected; Cancel and Escape
+  leaving the choice and putting focus back; a search finding none, and a
+  failed search's notice; a person found by every word of a name, a birth
+  date, a bare year (born in it, or carrying it as an identifier), a year
+  and month, and an identifier's value; Reset taking the record picked
+  away; a record picked still merged into it once a study is read again
+  under another time zone; a record picked while the files are read again
+  taken at once and kept on the plan read again; what merging would change
+  shown before it is used, and only the field that fills a gap written,
+  the stored phone number kept; Escape as a `cancel` event closing it), a
+  file's Settings (a DICOM study read again when its time zone
   changes, the plan read before kept on screen and Import disabled until
   the read lands, the settings field keeping its element and focus, a
   capture's row keeping its Don't add, a choice made while the read is in
@@ -967,8 +1088,10 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   stage's `birthdate` and `name` searches (as HFS does: any of the dates; a
   name part starting with any of the words, case and accents folded), paged
   lists and batch reads from that; it refuses a `transaction` one of whose
-  entries fails as a whole, as HFS does, fails every typed search when told
-  to, and holds a transaction's answer until a promise it is given settles.
+  entries fails as a whole, as HFS does, fails every typed search, or each
+  one a predicate names, when told to, finds an identifier by a bare value
+  of any system, a partial birth date as the year or month it names, pages
+  a typed search `_count` to a page by `_cursor`, and holds a transaction's answer until a promise it is given settles.
   It reads a `POST`ed body with `tryParseBundle`, a Schema decode that is
   `None` for a body that is not a Bundle, so a non-bundle `POST /` falls
   through to the other routes.
@@ -1003,10 +1126,20 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   `plan/row-options.test.ts` pins the option each choice selects, ", updated"
   exactly when the merge an option stands for takes a current difference,
   and an option's merge filling that candidate's gaps;
+  `plan/existing-record-query.test.ts` pins what text asks for by type
+  (and, as a property, exactly the words typed whatever the spacing), the
+  words a text holds and the person types; `plan/existing-picker.test.tsx`
+  renders the picker searching, with no stored record, with a failed
+  search, paging as its end comes into view until a short page limit cuts
+  it off (three reads), saying a search was cut off though nothing it read
+  holds every word, and keeping
+  the last search's records and selection while the next is read, the
+  selection dropped once it lands without it;
   `plan/record-group.test.tsx` sets every record of a group from its menu,
   the rows not shown and those folded included;
   `plan/plan-record-row.test.tsx` renders a row suggested new, an
-  identifier match's update, and a changed row reset;
+  identifier match's update, each with its choices only and its link into
+  the existing-record picker, and a changed row reset;
   `plan/decision-card.test.tsx` renders a
   card not selected, with an existing record selected, with Don't add
   selected, and for a record several existing records carry the identifier
