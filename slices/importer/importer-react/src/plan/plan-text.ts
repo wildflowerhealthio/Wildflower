@@ -509,7 +509,7 @@ const referencesDetail = (parts: readonly string[]): string =>
 const SETTINGS_LABEL = 'Settings'
 
 /** What a DICOM image's settings say: its equipment's time zone, "America/Toronto". */
-const dicomSettingsLine = ({ timeZone }: DicomSettings): string => timeZone
+const dicomSettingsLine = ({ timeZone }: DicomSettings): string => timeZone.id
 
 /**
  * What a LifeLabs report's settings say: its printed clock's time zone and
@@ -517,7 +517,7 @@ const dicomSettingsLine = ({ timeZone }: DicomSettings): string => timeZone
  * health card".
  */
 const lifeLabsSettingsLine = ({ timeZone, healthCardProvince }: LifeLabsPdfSettings): string =>
-  `${timeZone} · ${HealthCardProvince.names[healthCardProvince]} health card`
+  `${timeZone.id} · ${HealthCardProvince.names[healthCardProvince]} health card`
 
 /**
  * The muted line beside Settings: what the settings say, then, when the

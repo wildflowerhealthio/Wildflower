@@ -1,4 +1,5 @@
 import type { AdministrativeGender } from '@wildflowerhealthio/fhir-r4/data-types'
+import type { DateTime } from 'effect'
 
 import type { PrintedRange } from './printed-range.ts'
 
@@ -40,7 +41,7 @@ interface Laboratory {
    * The IANA zone the lab's printed clock is in: LifeLabs runs labs in Ontario
    * (`America/Toronto`) and British Columbia (`America/Vancouver`).
    */
-  readonly timeZone: string
+  readonly timeZone: DateTime.TimeZone.Named
   /**
    * Every test the lab prints, in the order a report prints them; the tests
    * sharing a section and group heading sit together.
