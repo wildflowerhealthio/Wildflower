@@ -6,9 +6,8 @@ import { flushSync } from 'react-dom'
 
 import * as PlanSections from './plan-sections.ts'
 import { CHANGED_CHIP, onImportLabel, SELECT_PLACEHOLDER } from './plan-text.ts'
+import { RowDetailText } from './row-detail-text.tsx'
 import { type RowOptionValue, rowOptionsOf, selectedValueOf } from './row-options.ts'
-import { RowDetail } from './row-text.ts'
-import styles from './plan-record-row.module.css'
 
 /** What {@link PlanRecordRow} shows and does. */
 interface PlanRecordRowProps {
@@ -19,15 +18,6 @@ interface PlanRecordRowProps {
   /** Clear the reviewer's choice, back to the suggestion. */
   readonly onReset: () => void
 }
-
-/** A row's detail: its text, or an identifier's value in mono. */
-const RowDetailText = ({ detail }: { readonly detail: RowDetail }): JSX.Element =>
-  RowDetail.$match(detail, {
-    Text: ({ text }) => <>{text}</>,
-    Identifier: ({ value }) => (
-      <span className={styles['plan-record-row__identifier']}>{value}</span>
-    ),
-  })
 
 /**
  * One record decided automatically: its title, with a Changed chip once the
