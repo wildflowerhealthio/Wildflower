@@ -6,9 +6,7 @@ import { Extraction, type HttpResponseKind } from '@wildflowerhealthio/http-extr
  * The HAR-specific preview pipeline: given decoded responses, route each
  * response to its top-ranked kind in the pool (`Extraction.routeTo`) and parse
  * it through that kind into previewed records. The importer's decode folds these
- * previews into the sections and notes the shell reviews; the per-resource
- * selection (exclude/edit) lives in `importer-fundamentals`' `StagedImport`
- * namespace.
+ * previews into the sections and notes of the archive's file set.
  *
  * @packageDocumentation
  */

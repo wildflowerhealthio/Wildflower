@@ -5384,9 +5384,6 @@ importers:
 
   slices/importer/importer-fundamentals:
     devDependencies:
-      '@effect/platform':
-        specifier: 'catalog:'
-        version: 0.97.4(effect@3.22.5)
       '@types/fhir':
         specifier: 'catalog:'
         version: 0.0.44

@@ -287,7 +287,7 @@ describe('LifeLabs.reportsOf', () => {
             healthCardProvince: LifeLabs.HEALTH_CARD_PROVINCE,
           })
         )
-        // Adopted as the import stage adopts them, without its source file.
+        // Adopted as `render` adopts them (`DecodedFileSet.adopt`), with no source file.
         const imported = SectionedList.rows(
           Effect.runSync(DecodedFileSet.adopt(decoded, KEY_PREFIX)).sectionedList
         ).map((row) => row.resource)

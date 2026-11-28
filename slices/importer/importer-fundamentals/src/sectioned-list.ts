@@ -1,21 +1,15 @@
 /**
- * Titled sections of rows: the one container every stage of an import
- * carries its records in, from a binding's decode to the write.
+ * Titled sections of rows: the container a binding's decode carries a file
+ * set's records in, through the import stage's placing, linking and stamping.
  *
  * @remarks
- * Section order is meaning: the review lists a file set's source files first
- * and its implied records last, so every function here keeps the order of
- * sections and of the rows in each, and {@link concatenateAll} never merges
- * two sections that share a title.
- *
- * {@link modify} keeps reference identity: when `f` returns every row of a
- * section unchanged, that section comes back as the same object, and a list
- * none of whose sections changed comes back as itself. A memoized row, and a resolve
- * pass that tells whether anything moved by comparing objects, rely on it.
+ * Section order is meaning: a file set's records come in section order and
+ * its implied records last, so every function here keeps the order of
+ * sections and of the rows in each.
  *
  * @packageDocumentation
  */
-import { Array as Arr, Effect, type Types } from 'effect'
+import { Effect, type Types } from 'effect'
 
 import * as Section from './section.ts'
 
@@ -33,26 +27,6 @@ const make = <E>(sections: readonly Section.Type<E>[]): Type<E> => ({ sections }
 /** `list` with `f` applied to every row, sections and their titles kept. */
 const map = <A, B>(list: Type<A>, f: (row: A) => B): Type<B> =>
   make(list.sections.map(({ title, rows }) => Section.make(title, rows.map(f))))
-
-/** Whether `after` holds the very values `before` does, at every position. */
-const sameElements = (before: readonly unknown[], after: readonly unknown[]): boolean =>
-  before.length === after.length && before.every((value, at) => Object.is(value, after[at]))
-
-/**
- * {@link map} with a row of the same type out as in, keeping reference
- * identity.
- *
- * @remarks
- * A section whose every row `f` returns as itself comes back as the same
- * object, and `list` comes back as itself when every section does.
- */
-const modify = <A>(list: Type<A>, f: (row: A) => A): Type<A> => {
-  const sections = list.sections.map((section) => {
-    const rows = section.rows.map(f)
-    return sameElements(section.rows, rows) ? section : Section.make(section.title, rows)
-  })
-  return sameElements(list.sections, sections) ? list : make(sections)
-}
 
 /** {@link map} with an effect: every row through `f`, in section and row order. */
 const forEach = <A, B, E, R>(
@@ -92,17 +66,9 @@ const groupBy = <E>(ungrouped: Iterable<E>, titleOf: (row: E) => string): Type<E
   return make(Array.from(byTitle, ([title, grouped]) => Section.make(title, grouped)))
 }
 
-/** Every list's sections, in order: two sections that share a title stay two. */
-const concatenateAll = <E>(all: Iterable<Type<E>>): Type<E> =>
-  make(Arr.flatMap(Arr.fromIterable(all), (one) => one.sections))
-
-/** `section` ahead of `list`'s sections. */
-const prepend = <E>(list: Type<E>, section: Section.Type<E>): Type<E> =>
-  make([section, ...list.sections])
-
 /** `section` after `list`'s sections. */
 const append = <E>(list: Type<E>, section: Section.Type<E>): Type<E> =>
   make([...list.sections, section])
 
-export { append, concatenateAll, empty, forEach, groupBy, make, map, modify, prepend, rows }
+export { append, empty, forEach, groupBy, make, map, rows }
 export type { Type }
