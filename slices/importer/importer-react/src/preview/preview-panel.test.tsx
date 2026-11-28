@@ -716,7 +716,7 @@ const settingsRegistry: SettingsRegistry = {
         change lifelabs settings
       </button>
     ),
-    settingsLineOf: ({ timeZone }) => timeZone,
+    settingsLineOf: ({ timeZone }) => timeZone.id,
   },
   dicom: {
     display: { title: 'DICOM image', description: 'DICOM' },
@@ -725,7 +725,7 @@ const settingsRegistry: SettingsRegistry = {
         change dicom settings
       </button>
     ),
-    settingsLineOf: ({ timeZone }) => timeZone,
+    settingsLineOf: ({ timeZone }) => timeZone.id,
   },
 }
 

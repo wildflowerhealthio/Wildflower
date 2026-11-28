@@ -19,7 +19,8 @@ module as in `synthetic-data-fundamentals/story`:
   lab prints each test a story draws (`LifeLabsTest`: the story's test name,
   the printed name, section and group heading, decimals, the reference range
   per administrative gender, comment lines), its address block, licence, and
-  `timeZone` (the IANA zone its printed clock is in); `testOf` finds the test
+  `timeZone` (the zone its printed clock is in, a
+  `DateTime.TimeZone.Named`); `testOf` finds the test
   a story's draw prints as. A catalogue of real tests is data, and lives with
   the stories.
 - `src/story/printed-range.ts` — `PrintedRange`: a reference range as its

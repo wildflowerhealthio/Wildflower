@@ -8,7 +8,7 @@ import { personArbitrary } from '@wildflowerhealthio/synthetic-data-fundamentals
  *
  * @packageDocumentation
  */
-import { FastCheck as fc } from 'effect'
+import { DateTime, FastCheck as fc } from 'effect'
 
 import { type LabRequisition, type Laboratory, PrintedRange } from './story/index.ts'
 
@@ -86,7 +86,10 @@ const laboratoryArbitrary: fc.Arbitrary<Laboratory.Laboratory> = fc
   .record({
     addressLines: fc.constantFrom(...LAB_ADDRESSES),
     licence: fc.constantFrom('#5687', '#5407'),
-    timeZone: fc.constantFrom('America/Toronto', 'America/Vancouver'),
+    timeZone: fc.constantFrom(
+      DateTime.zoneUnsafeMakeNamed('America/Toronto'),
+      DateTime.zoneUnsafeMakeNamed('America/Vancouver')
+    ),
     headings: fc
       .uniqueArray(fc.constantFrom(...LAB_SECTIONS), { minLength: 1, maxLength: 3 })
       .chain((sections) =>

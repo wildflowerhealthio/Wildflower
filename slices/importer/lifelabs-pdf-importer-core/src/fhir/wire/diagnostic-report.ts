@@ -1,7 +1,7 @@
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { Practitioner } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, pipe } from 'effect'
+import { Array as Arr, type DateTime, pipe } from 'effect'
 
 import type * as Report from '../../entities/report.ts'
 import { LifeLabsIdentifierSystem } from '../../source-system.ts'
@@ -53,7 +53,7 @@ const diagnosticReportWire = (
   report: Report.Type,
   patientKey: DetachedResource.Key,
   observationKeys: readonly DetachedResource.Key[],
-  timeZone: string
+  timeZone: DateTime.TimeZone.Named
 ): Wire => {
   const sections = report.sections.map((section) => section.name).filter((name) => name !== '')
   const wire: Wire = {

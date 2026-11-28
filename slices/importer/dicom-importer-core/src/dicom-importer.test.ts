@@ -86,10 +86,14 @@ describe('dicomImporter', () => {
     expect(dicomImporter.detect(json, 'capture.har')).toBe(false)
   })
 
-  it('defaultSettings carries a time zone the runtime can resolve', () => {
+  it('defaultSettings carries the runtime’s own zone', () => {
     expect(dicomImporter.defaultSettings).toEqual(defaultDicomSettings)
     expect(Object.keys(dicomImporter.defaultSettings)).toEqual(['timeZone'])
-    expect(Option.isSome(DateTime.zoneMakeNamed(defaultDicomSettings.timeZone))).toBe(true)
+    expect(defaultDicomSettings.timeZone.id).toBe(
+      DateTime.zoneMakeNamed(Intl.DateTimeFormat().resolvedOptions().timeZone).pipe(
+        Option.match({ onNone: () => 'UTC', onSome: (zone) => zone.id })
+      )
+    )
   })
 
   describe('decode', () => {

@@ -5,7 +5,7 @@ import {
   PlanTotals,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Option } from 'effect'
+import { DateTime, Option } from 'effect'
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -433,9 +433,15 @@ describe('a row’s text', () => {
 describe('a file’s settings’ text', () => {
   it('says a DICOM image’s time zone, and a LifeLabs report’s time zone and health card province', () => {
     expect([
-      dicomSettingsLine({ timeZone: 'Pacific/Chatham' }),
-      lifeLabsSettingsLine({ timeZone: 'America/Toronto', healthCardProvince: 'ON' }),
-      lifeLabsSettingsLine({ timeZone: 'America/Vancouver', healthCardProvince: 'Other' }),
+      dicomSettingsLine({ timeZone: DateTime.zoneUnsafeMakeNamed('Pacific/Chatham') }),
+      lifeLabsSettingsLine({
+        timeZone: DateTime.zoneUnsafeMakeNamed('America/Toronto'),
+        healthCardProvince: 'ON',
+      }),
+      lifeLabsSettingsLine({
+        timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver'),
+        healthCardProvince: 'Other',
+      }),
     ]).toEqual([
       'Pacific/Chatham',
       'America/Toronto · Ontario health card',

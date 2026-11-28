@@ -91,7 +91,7 @@ const fhirDate = (da: string | undefined): string | undefined =>
 const fhirDateTime = (
   da: string | undefined,
   tm: string | undefined,
-  timeZone: string
+  timeZone: DateTime.TimeZone.Named
 ): string | undefined => {
   const instant = dicomInstant(da, tm, timeZone)
   if (Option.isSome(instant)) return DateTime.formatIso(instant.value)
@@ -488,7 +488,7 @@ const imagingStudyWire = (
   instances: readonly StudyInstance[],
   patientKey: DetachedResource.Key,
   serviceRequestKey: Option.Option<DetachedResource.Key>,
-  timeZone: string
+  timeZone: DateTime.TimeZone.Named
 ): Wire => {
   const series = studySeries(instances)
   const head = series[0].instances[0].header

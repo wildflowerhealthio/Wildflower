@@ -129,7 +129,7 @@ const ACQUISITION_HOURS = { from: 8, to: 18 } as const
  * The zone the equipment's clock is set to, which the import reads each
  * `StudyDate`/`StudyTime` in — Toronto, as the data set's other sources.
  */
-const EQUIPMENT_TIME_ZONE = 'America/Toronto'
+const EQUIPMENT_TIME_ZONE = DateTime.zoneUnsafeMakeNamed('America/Toronto')
 
 const Tag = {
   MediaStorageSOPInstanceUID: 0x0002_0003,

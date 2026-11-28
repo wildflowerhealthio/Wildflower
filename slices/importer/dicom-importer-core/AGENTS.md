@@ -39,11 +39,13 @@ carrying the one `ImagingStudy` its files make up.
   a missing type, or a value naming no URI), for the decode's note.
 - `src/detect.ts` — DICM magic bytes at offset 128 (PS3.10 preamble + magic)
   or a `.dcm` extension fallback.
-- `src/settings.ts` — `DicomSettings`: the one knob, `timeZone`, the IANA zone
-  the acquiring equipment's clock was set to. `defaultDicomSettings` seeds it
-  from `runtimeTimeZone()` — this runtime's own zone via `Intl` (`UTC` if the
-  runtime reports one `effect/DateTime` cannot resolve), since a study is
-  usually imported near where it was acquired.
+- `src/settings.ts` — `DicomSettings`: the one knob, `timeZone`, the zone
+  the acquiring equipment's clock was set to, as an `effect`
+  `DateTime.TimeZone.Named`, so it is always one the runtime resolves.
+  `defaultDicomSettings` seeds it from `runtimeTimeZone()` — this runtime's
+  own zone via `Intl` (`UTC` if the runtime reports one `effect/DateTime`
+  cannot resolve), since a study is usually imported near where it was
+  acquired; built once, at module scope.
 - `src/fhir/dates.ts` — **`dicomCalendarDate`** (`DA` → the `YYYY-MM-DD` FHIR
   `date` carries) and **`dicomInstant`** (`DA` + `TM` + zone → a
   `DateTime.Utc`). The header's strings become `effect/DateTime` values here
@@ -139,12 +141,8 @@ carrying the one `ImagingStudy` its files make up.
   (its number keyed under the fallback), an absent `AccessionNumber`, one the
   files disagree on (number or issuer), and — for a
   study of more than one file — what each file contributed.
-  It rejects a `settings.timeZone` the runtime cannot resolve
-  (`checkTimeZone` from `kitchen-sink`, a `ParseError`) rather than
-  substituting one — every `started` it emits is resolved against that zone,
-  so a guess would write instants hours away from what the equipment
-  recorded; one setting for every study the format claimed, so an
-  unresolvable zone fails every set, and with it every file. A study that fails to decode becomes one
+  Every `started` it emits is resolved against `settings.timeZone`, which
+  the settings type keeps to a zone the runtime resolves. A study that fails to decode becomes one
   `unreadableFiles` row per file of it, leaving the other studies reviewable.
   **`linkToPatientAndStudy`**, the importer's `linkSourceFile`, links each
   source file to the study's own records:
@@ -191,8 +189,9 @@ carrying the one `ImagingStudy` its files make up.
 - **Depends on**: `dicom` (DICOM tag parsing), `importer-fundamentals`
   (`DecodeFunction.make`, the `FileImporter` contract, the `PickedFile`
   vocabulary, `DecodedFileSet`), `fhir-r4` (resource types
-  and identity), `fhir-r4-adoption` (`DetachedResource`), `kitchen-sink`
-  (`checkTimeZone`), `effect`.
+  and identity), `fhir-r4-adoption` (`DetachedResource`), `effect`
+  (`DateTime`, the zone the settings hold); `kitchen-sink` in tests
+  (`numRunsFor`).
 - **Depended on by**: `dicom-importer-react` (settings picker),
   `importer-react` (registry entry).
 - **Does not depend on**: any DOM, `fs`, or React package. Does not depend on

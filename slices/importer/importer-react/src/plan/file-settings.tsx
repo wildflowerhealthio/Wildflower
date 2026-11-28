@@ -1,6 +1,5 @@
 import type { FormatKind, FormatSettings } from '@wildflowerhealthio/importer-core'
-import { Option } from 'effect'
-import { type JSX, useState } from 'react'
+import type { JSX } from 'react'
 
 import { type FormatSettingsPicker, formatRegistry } from '../registry.ts'
 import { SETTINGS_LABEL, settingsSummaryLine } from './plan-text.ts'
@@ -28,32 +27,6 @@ interface FormatSettingsSlot<K extends FormatKind> {
 }
 
 /**
- * The key a picker is mounted under: a new one whenever the format's
- * settings change other than by this picker, so a picker that holds a
- * draft of its own (DICOM's) shows a change another section's picker made,
- * while the picker being typed in keeps its element, its focus and its
- * draft.
- */
-const usePickerGeneration = <TSettings,>(
-  formatSettings: TSettings
-): { readonly generation: number; readonly handleReported: (reported: TSettings) => void } => {
-  const [reported, setReported] = useState<Option.Option<TSettings>>(Option.none())
-  const [shown, setShown] = useState({ formatSettings, generation: 0 })
-  if (shown.formatSettings !== formatSettings) {
-    setShown({
-      formatSettings,
-      generation: Option.exists(reported, (sent) => sent === formatSettings)
-        ? shown.generation
-        : shown.generation + 1,
-    })
-  }
-  return {
-    generation: shown.generation,
-    handleReported: (next) => setReported(Option.some(next)),
-  }
-}
-
-/**
  * A file's Settings, at the end of its section: a `<details>` whose summary
  * reads "Settings" and what they say on one line, which says too that they
  * are every file's of the format when the format brings several file sets;
@@ -73,14 +46,9 @@ const FileSettings = <K extends FormatKind>({
   onApplySettings,
 }: FileSettingsProps<K>): JSX.Element | null => {
   const formatSettings = settings[format]
-  const { generation, handleReported } = usePickerGeneration(formatSettings)
   const slot: FormatSettingsSlot<K> = formatRegistry[format]
   const { SettingsPicker: Picker, settingsLineOf } = slot
   if (Picker === undefined || settingsLineOf === undefined) return null
-  const handleChange = (next: FormatSettings[K]): void => {
-    handleReported(next)
-    onApplySettings(format, next)
-  }
   return (
     <details className={styles['file-settings']}>
       <summary className={styles['file-settings__summary']}>
@@ -94,7 +62,7 @@ const FileSettings = <K extends FormatKind>({
         </span>
       </summary>
       <div className={styles['file-settings__panel']}>
-        <Picker key={generation} settings={formatSettings} onChange={handleChange} />
+        <Picker settings={formatSettings} onChange={(next) => onApplySettings(format, next)} />
       </div>
     </details>
   )

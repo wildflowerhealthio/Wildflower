@@ -20,7 +20,7 @@ import {
   type PlanResolution,
   type Suggestion,
 } from '@wildflowerhealthio/importer-fundamentals'
-import { Effect, Option, Order, Schema } from 'effect'
+import { DateTime, Effect, Option, Order, Schema } from 'effect'
 
 /**
  * A picked batch imported headless through `importer-core` with every
@@ -70,7 +70,7 @@ interface EmptyStoreImport {
  */
 const SETTINGS: FormatSettings = {
   ...defaultFormatSettings,
-  dicom: { timeZone: 'America/Toronto' },
+  dicom: { timeZone: DateTime.zoneUnsafeMakeNamed('America/Toronto') },
 }
 
 const encodeResource = Schema.encodeSync(FhirResourceSchema)

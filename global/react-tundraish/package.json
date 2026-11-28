@@ -66,6 +66,7 @@
     "@types/react-dom": "catalog:",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/react-kitchen-sink": "workspace:*",
+    "effect": "catalog:",
     "fast-check": "catalog:",
     "jsdom": "catalog:",
     "react": "catalog:",
@@ -81,6 +82,7 @@
     "@tanstack/react-router": "catalog:",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/react-kitchen-sink": "workspace:*",
+    "effect": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "tundra-css": "catalog:"
