@@ -1,7 +1,8 @@
 /*
- * A record row: three lines of text, then the choice. Narrow (the default),
- * the choice wraps under the text at full width, indented to the text and
- * tall enough to tap; from 768px it sits at the row's end.
+ * A record row: three lines of text, then the choice, with its action under
+ * it. Narrow (the default), the choice wraps under the text at full width,
+ * indented to the text and tall enough to tap; from 768px it sits at the
+ * row's end, its action aligned to its end.
  */
 
 .record-row {
@@ -67,13 +68,25 @@ button.record-row__text:focus-visible {
   align-self: center;
 }
 
+/* The choice and the action under it, one column. */
+.record-row__end {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  margin-inline-start: var(--space-6);
+}
+
+.record-row__end > .record-row__action {
+  align-self: flex-start;
+}
+
 /* The tone sets `color`; the select and its chevron both read it. */
 .record-row__choice {
   position: relative;
   display: flex;
-  flex: 1 1 100%;
   min-width: 0;
-  margin-inline-start: var(--space-6);
   --record-row-choice-background: var(--color-raised);
   --record-row-choice-border: var(--element-color-border);
 }
@@ -139,10 +152,14 @@ button.record-row__text:focus-visible {
     padding-bottom: 0;
   }
 
-  .record-row__choice {
+  .record-row__end {
     flex: 0 1 auto;
     max-width: 260px;
     margin-inline-start: 0;
+  }
+
+  .record-row__end > .record-row__action {
+    align-self: flex-end;
   }
 
   .record-row__select {

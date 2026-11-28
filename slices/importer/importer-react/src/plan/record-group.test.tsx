@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { recordKeyText } from './decision-card-ids.ts'
 import * as PlanSections from './plan-sections.ts'
 import { DONT_ADD_ANY_LABEL, RESET_TO_SUGGESTED_LABEL, setEveryLabel } from './plan-text.ts'
-import { importedRecordOf, reviewedPlanOf, storedOf } from './plan.test-helpers.ts'
+import { importedRecordOf, READ_AT, reviewedPlanOf, storedOf } from './plan.test-helpers.ts'
 import { RecordGroup } from './record-group.tsx'
 
 /** The wire of the `index`th Observation. */
@@ -68,7 +68,17 @@ describe('RecordGroup', () => {
     )
     const onChoose = vi.fn<(keys: Iterable<RecordKey.Type>, choice: RecordChoice.Type) => void>()
     const onReset = vi.fn<(keys: Iterable<RecordKey.Type>) => void>()
-    render(<RecordGroup group={group} sectionTag="FileSet" onChoose={onChoose} onReset={onReset} />)
+    render(
+      <RecordGroup
+        group={group}
+        sectionTag="FileSet"
+        now={READ_AT}
+        plan={plan}
+        onChoose={onChoose}
+        onChooseExisting={vi.fn()}
+        onReset={onReset}
+      />
+    )
     expect([screen.getAllByRole('combobox').length, group.folded.length]).toEqual([6, 2])
 
     // Act
