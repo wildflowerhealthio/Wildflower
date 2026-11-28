@@ -51,6 +51,7 @@ const ImporterScreen = (): JSX.Element => {
         settingsStatus={settingsStatusOf(review, isRereading, page.settings)}
         choicesNotKept={choicesNotKept.length}
         onChoose={page.choose}
+        onChooseExisting={page.chooseExisting}
         onReset={page.reset}
         onApplySettings={page.applySettings}
         onApplySettingsAgain={page.applySettingsAgain}
@@ -67,6 +68,7 @@ const ImporterScreen = (): JSX.Element => {
         settingsStatus={settingsStatusOf(review, false, page.settings)}
         choicesNotKept={0}
         onChoose={page.choose}
+        onChooseExisting={page.chooseExisting}
         onReset={page.reset}
         onApplySettings={page.applySettings}
         onApplySettingsAgain={page.applySettingsAgain}

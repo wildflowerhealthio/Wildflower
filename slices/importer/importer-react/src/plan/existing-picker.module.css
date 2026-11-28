@@ -1,0 +1,177 @@
+/*
+ * The existing-record picker, in react-tundraish's Dialog: the heading and
+ * the record it picks for, the search field, the groups of records as one
+ * bordered list of radio rows each, then the footnote over Cancel and Use
+ * this record. The Dialog's body stacks these with its own gap.
+ */
+.existing-picker__heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.existing-picker__title {
+  margin: 0;
+  font-size: var(--font-size-5);
+  font-weight: var(--font-weight-3);
+  letter-spacing: var(--letter-spacing-2);
+  line-height: var(--line-height-3);
+}
+
+.existing-picker__for {
+  margin: 0;
+  color: var(--color-neutral-3);
+  font-size: var(--font-size-3);
+  line-height: var(--line-height-4);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.existing-picker__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.existing-picker__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.existing-picker__subheading {
+  margin: 0;
+  color: var(--color-neutral-4);
+  font-size: var(--font-size-2);
+  font-weight: var(--font-weight-2);
+  letter-spacing: var(--letter-spacing-4);
+}
+
+.existing-picker__records {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--card-color-border);
+  border-radius: var(--radius-4);
+  background: var(--card-color-background);
+}
+
+.existing-picker__record {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+  padding: var(--space-5) var(--space-6);
+  cursor: pointer;
+}
+
+.existing-picker__record + .existing-picker__record {
+  border-top: 1px solid var(--color-divider);
+}
+
+.existing-picker__record:has(input:checked) {
+  background: var(--color-accent-9);
+}
+
+.existing-picker__record > input {
+  flex: none;
+  margin-top: 2px;
+}
+
+.existing-picker__record-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.existing-picker__record-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  font-size: var(--font-size-4);
+  font-weight: var(--font-weight-2);
+  line-height: var(--line-height-3);
+  overflow-wrap: anywhere;
+}
+
+.existing-picker__record-detail {
+  color: var(--color-neutral-3);
+  font-size: var(--font-size-3);
+  overflow-wrap: anywhere;
+}
+
+/* Each identifier whole, in mono; a long one breaks anywhere rather than widen the dialog. */
+.existing-picker__record-identifiers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  color: var(--color-neutral-4);
+  font-size: var(--font-size-2);
+}
+
+.existing-picker__identifier {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.existing-picker__record-updated {
+  color: var(--color-neutral-5);
+  font-size: var(--font-size-2);
+}
+
+.existing-picker__line {
+  margin: 0;
+  color: var(--color-neutral-3);
+  font-size: var(--font-size-3);
+}
+
+/* Always there, so what it says is announced; while it says nothing it takes no room. */
+.existing-picker__status {
+  margin: 0;
+  color: var(--color-neutral-3);
+  font-size: var(--font-size-3);
+}
+
+.existing-picker__status:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.existing-picker__differences {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.existing-picker__footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.existing-picker__footnote {
+  margin: 0;
+  color: var(--color-neutral-5);
+  font-size: var(--font-size-2);
+}
+
+.existing-picker__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: flex-end;
+}
+
+.existing-picker__buttons > button {
+  min-height: 44px;
+}
+
+/* The dialog keeps the page column's width rather than the screen's; the element in the selector outranks the dialog's own width. */
+dialog.existing-picker {
+  width: min(calc(100vw - 2 * var(--space-6)), 720px);
+}

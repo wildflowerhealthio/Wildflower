@@ -239,5 +239,36 @@ const detailOf = (
   )
 }
 
-export { detailOf, existingRecordTitleOf, RowDetail, referencedRecordsOf, rowTitleOf, titleOf }
+/**
+ * The detail under an existing person's title in the existing-record
+ * picker, read off the stored resource as {@link detailOf} reads a row's: a
+ * Patient's birthDate and gender ("No birthDate" when it states none); a
+ * Practitioner's first qualified identifier, in mono ("No identifier" when
+ * it has none).
+ */
+const existingDetailOf = (now: DateTime.DateTime, existing: FhirResourceWithId): RowDetail =>
+  existing.resourceType === 'Patient'
+    ? RowDetail.Text({
+        text: patientDetail({
+          birthDate: Option.map(
+            FieldValueText.textOf(now, existing, 'birthDate'),
+            ({ text }) => text
+          ),
+          gender: Option.map(FieldValueText.textOf(now, existing, 'gender'), ({ text }) => text),
+        }),
+      })
+    : Option.match(Arr.head(MatchQuery.qualifiedIdentifiersOf(existing)), {
+        onNone: () => RowDetail.Text({ text: NO_IDENTIFIER }),
+        onSome: ({ value }) => RowDetail.Identifier({ value }),
+      })
+
+export {
+  detailOf,
+  existingDetailOf,
+  existingRecordTitleOf,
+  RowDetail,
+  referencedRecordsOf,
+  rowTitleOf,
+  titleOf,
+}
 export type { ReferencedRecord, ReferencedRecords }
