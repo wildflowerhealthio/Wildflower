@@ -90,7 +90,7 @@ describe('acceptLocalFile', () => {
     const result = await runAccept(jsonHar)
     if (Either.isLeft(result)) throw new Error('expected an accepted pick')
     // Both detectors would claim; the picker itself does not tag with the format
-    // — that is `useImportRun`'s job — so we just assert the file was accepted.
+    // — that is the batch read's job — so we just assert the file was accepted.
     expect(result.right.fileName).toBe('capture.har')
   })
 })

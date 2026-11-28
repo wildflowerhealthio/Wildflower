@@ -43,7 +43,7 @@ import { ServerSourceFileList, UNDATED_LABEL } from './server-source-file-list.t
  *   - the bottom sentinel fetches the next page when it scrolls into view.
  *
  * jsdom does not implement `<dialog>`, so the two methods `Dialog` calls
- * are patched per-test — same trick `resource-editor.test.tsx` uses.
+ * are patched per-test.
  *
  * jsdom also does not implement `URL.createObjectURL`; the preview blob
  * plumbing calls it, so we install a synthetic implementation that hands

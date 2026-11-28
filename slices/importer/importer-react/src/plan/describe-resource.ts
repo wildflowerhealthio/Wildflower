@@ -8,9 +8,9 @@ import {
 import { type FhirResource, FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
 
 /**
- * The one-line description one previewed FHIR resource is listed under, on its
- * own row inside the URL group it came from. Pure — the review body reads it,
- * and the summaries are asserted per resource type in this module's test.
+ * The one-line summary of one FHIR resource, which a plan record row reads
+ * when its record is not a person ({@link summaryIfDescribed}). Pure — the
+ * summaries are asserted per resource type in this module's test.
  *
  * @remarks
  * A decoded `FhirResource` is read in its wire form, which is what the
@@ -20,28 +20,14 @@ import { type FhirResource, FhirResourceSchema } from '@wildflowerhealthio/fhir-
  * per-type Effect
  * Schema decode against the summary fields we care about (never the whole
  * resource), so a partial or mis-typed field folds cleanly to `''` instead
- * of throwing, and the summary falls back to `resourceType/id` when nothing
- * survives.
- *
- * The subject is named by a label the caller hands in for its literal
- * reference (the resource it is redirected to once resolved), else by its `display`,
- * never by its `Patient/<id>`.
+ * of throwing, and there is no summary when nothing survives.
  *
  * @packageDocumentation
  */
 
-/** One resource's description: its type (a heading label), a one-line summary, and its subject. */
-interface ResourceDescription {
-  readonly type: string
-  readonly summary: string
-  /** Who the resource is about, by label; `None` without a `subject` or one nothing names. */
-  readonly subject: Option.Option<string>
-}
-
-/** The permissive shape every resource shares — enough to read the type and id. */
+/** The permissive shape every resource shares — enough to read the type. */
 const ResourceHeader = Schema.Struct({
   resourceType: Schema.optional(Schema.String),
-  id: Schema.optional(Schema.String),
 })
 
 /** Any value at all, decoded as absent. */
@@ -78,16 +64,6 @@ const HumanNames = Schema.Array(
     period: OptionalOrIgnored(Schema.Struct({ end: Schema.optional(Schema.String) })),
   })
 )
-
-/** The `subject` fields the description reads. */
-const SubjectSummary = Schema.Struct({
-  subject: OptionalOrIgnored(
-    Schema.Struct({
-      reference: OptionalOrIgnored(Schema.String),
-      display: OptionalOrIgnored(Schema.String),
-    })
-  ),
-})
 
 /** The Patient summary fields. */
 const PatientSummary = Schema.Struct({
@@ -162,10 +138,6 @@ const decode = <A, I>(schema: Schema.Schema<A, I>, resource: unknown): A | undef
   return Either.isRight(result) ? result.right : undefined
 }
 
-/** A parsed FHIR resource's `id`, or `'?'` when it was omitted. */
-const idOrUnknown = (id: string | undefined): string =>
-  id === undefined || id.length === 0 ? '?' : id
-
 /** A CodeableConcept's user-facing text: prefer `text`, else `coding.display`, else `coding.code`. */
 const codeableText = (concept: typeof CodeableFields.Type | undefined): string => {
   if (concept === undefined) return ''
@@ -197,54 +169,18 @@ const joinSummary = (parts: readonly string[]): string =>
     .filter((part) => part.length > 0)
     .join(' · ')
 
-/**
- * Read just a resource's `resourceType` — the cheap tally-only path that skips
- * every per-type decode {@link describeResource} does. Falls back to
- * `'Unknown'` when the field is missing or not a string; the reviewer's
- * per-type tally reads it once per resource on every render.
- */
-const resourceTypeOf = (resource: unknown): string => {
-  if (typeof resource !== 'object' || resource === null || !('resourceType' in resource)) {
-    return 'Unknown'
-  }
-  const value: unknown = (resource as { readonly resourceType: unknown }).resourceType
-  return typeof value === 'string' ? value : 'Unknown'
-}
-
 /** A decoded `FhirResource` in its wire form; throws when it does not encode. */
 const wireOf: (resource: FhirResource) => unknown = Schema.encodeSync(FhirResourceSchema)
-
-/** The subject's label: the one `labels` holds for its literal reference, else its `display`. */
-const subjectOf = (
-  resource: unknown,
-  labels: ReadonlyMap<string, string>
-): Option.Option<string> => {
-  const subject = decode(SubjectSummary, resource)?.subject
-  const labelled = Option.fromNullable(subject?.reference).pipe(
-    Option.flatMapNullable((literalReference) => labels.get(literalReference))
-  )
-  return Option.orElse(labelled, () =>
-    Option.fromNullable(subject?.display?.trim()).pipe(Option.filter((display) => display !== ''))
-  )
-}
 
 /** `text`; `None` when it is empty. */
 const nonEmpty = (text: string): Option.Option<string> =>
   Option.liftPredicate(text, (summary) => summary.length > 0)
 
-/** What a resource read in its wire form is listed under when nothing summarises it: `resourceType/id`. */
-const literalOrUnknownOf = (resource: unknown): string => {
-  const header = decode(ResourceHeader, resource) ?? {}
-  return `${header.resourceType ?? 'Unknown'}/${idOrUnknown(header.id)}`
-}
-
 /**
- * The type of a resource read in its wire form, and its summary; `None` for
- * a type with no summary, or one whose summary fields say nothing.
+ * The summary of a resource read in its wire form; `None` for a type with no
+ * summary, or one whose summary fields say nothing.
  */
-const typeAndSummaryOf = (
-  resource: unknown
-): { readonly type: string; readonly summary: Option.Option<string> } => {
+const summaryOf = (resource: unknown): Option.Option<string> => {
   const header = decode(ResourceHeader, resource) ?? {}
   const resourceType = header.resourceType ?? 'Unknown'
   switch (resourceType) {
@@ -253,30 +189,21 @@ const typeAndSummaryOf = (
       const primary = HumanName.displayName(patient?.name ?? []) ?? ''
       const birthDate = (patient?.birthDate ?? '').trim()
       const summary = joinSummary([primary, birthDate])
-      return {
-        type: 'Patient',
-        summary: nonEmpty(summary),
-      }
+      return nonEmpty(summary)
     }
     case 'MedicationRequest': {
       const medication = decode(MedicationSummary, resource)
       const medicationText = codeableText(medication?.medicationCodeableConcept)
       const status = (medication?.status ?? '').trim()
       const summary = joinSummary([medicationText, status])
-      return {
-        type: 'MedicationRequest',
-        summary: nonEmpty(summary),
-      }
+      return nonEmpty(summary)
     }
     case 'MedicationDispense': {
       const medication = decode(MedicationSummary, resource)
       const medicationText = codeableText(medication?.medicationCodeableConcept)
       const status = (medication?.status ?? '').trim()
       const summary = joinSummary([medicationText, status])
-      return {
-        type: 'MedicationDispense',
-        summary: nonEmpty(summary),
-      }
+      return nonEmpty(summary)
     }
     case 'Observation': {
       const observation = decode(ObservationSummary, resource)
@@ -287,10 +214,7 @@ const typeAndSummaryOf = (
       const value =
         [valueQuantity, valueCode, valueString].find((part) => part.trim().length > 0) ?? ''
       const summary = joinSummary([code, value])
-      return {
-        type: 'Observation',
-        summary: nonEmpty(summary),
-      }
+      return nonEmpty(summary)
     }
     case 'DiagnosticReport': {
       const report = decode(DiagnosticReportSummary, resource)
@@ -313,53 +237,24 @@ const typeAndSummaryOf = (
           : `${results.length} ${results.length === 1 ? 'result' : 'results'}`
       const status = (report?.status ?? '').trim()
       const summary = joinSummary([code, effective, resultCount, status])
-      return {
-        type: 'DiagnosticReport',
-        summary: nonEmpty(summary),
-      }
+      return nonEmpty(summary)
     }
     case 'Practitioner': {
       const practitioner = decode(PractitionerSummary, resource)
       const primary = HumanName.displayName(practitioner?.name ?? []) ?? ''
-      return {
-        type: 'Practitioner',
-        summary: nonEmpty(primary),
-      }
+      return nonEmpty(primary)
     }
     default:
-      return { type: resourceType, summary: Option.none() }
+      return Option.none()
   }
 }
 
 /**
- * Describe one FHIR resource for the interactive review. Pure — a summary
- * field that does not read folds away rather than throwing, so it always
- * returns a {@link ResourceDescription} the row can render for a resource
- * that encodes.
- *
- * @param resource - The resource as reviewed
- * @param labels - The label of each resource a subject may be redirected to, by its
- *   literal reference
- */
-const describeResource = (
-  resource: FhirResource,
-  labels: ReadonlyMap<string, string>
-): ResourceDescription => {
-  const wire = wireOf(resource)
-  const { type, summary } = typeAndSummaryOf(wire)
-  return {
-    type,
-    summary: Option.getOrElse(summary, () => literalOrUnknownOf(wire)),
-    subject: subjectOf(wire, labels),
-  }
-}
-
-/**
- * `resource`'s one-line summary ({@link describeResource}); `None` for a type
- * with no summary, or one whose summary fields say nothing, where
- * `describeResource` falls back to `resourceType/id`.
+ * `resource`'s one-line summary, read in its wire form; `None` for a type
+ * with no summary, or one whose summary fields say nothing. Throws when
+ * `resource` does not encode.
  */
 const summaryIfDescribed = (resource: FhirResource): Option.Option<string> =>
-  typeAndSummaryOf(wireOf(resource)).summary
+  summaryOf(wireOf(resource))
 
-export { describeResource, resourceTypeOf, summaryIfDescribed, type ResourceDescription }
+export { summaryIfDescribed }
