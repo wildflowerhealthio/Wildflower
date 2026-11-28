@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { LifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
 import { TIME_ZONE_COMMIT_DELAY_MS } from '@wildflowerhealthio/react-tundraish'
+import { DateTime } from 'effect'
 import { type JSX, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -8,6 +9,16 @@ import { LifeLabsPdfSettingsPicker } from './index.ts'
 
 const ZONE_FIELD = 'Report time zone'
 const PROVINCE_FIELD = 'Health card province'
+
+const zone = DateTime.zoneUnsafeMakeNamed
+
+/** Settings with the zone as its id, so a whole-value assertion can name it. */
+type WithZoneId = Omit<LifeLabsPdfSettings, 'timeZone'> & { readonly timeZone: string }
+
+const withZoneId = (settings: LifeLabsPdfSettings): WithZoneId => ({
+  ...settings,
+  timeZone: settings.timeZone.id,
+})
 
 /**
  * The picker under a parent that owns the settings, the way the shell does —
@@ -57,11 +68,11 @@ describe('LifeLabsPdfSettingsPicker', () => {
   })
 
   it('reports nothing while the zone typed is not one the runtime recognizes', () => {
-    const changes: LifeLabsPdfSettings[] = []
+    const changes: WithZoneId[] = []
     render(
       <Harness
-        initial={{ timeZone: 'America/Vancouver', healthCardProvince: 'ON' }}
-        onChange={(s) => changes.push(s)}
+        initial={{ timeZone: zone('America/Vancouver'), healthCardProvince: 'ON' }}
+        onChange={(s) => changes.push(withZoneId(s))}
       />
     )
     const input = screen.getByLabelText<HTMLInputElement>(ZONE_FIELD)
@@ -75,11 +86,11 @@ describe('LifeLabsPdfSettingsPicker', () => {
   })
 
   it('reports a recognized zone once, a wait after the last keystroke', () => {
-    const changes: LifeLabsPdfSettings[] = []
+    const changes: WithZoneId[] = []
     render(
       <Harness
-        initial={{ timeZone: 'America/Vancouver', healthCardProvince: 'ON' }}
-        onChange={(s) => changes.push(s)}
+        initial={{ timeZone: zone('America/Vancouver'), healthCardProvince: 'ON' }}
+        onChange={(s) => changes.push(withZoneId(s))}
       />
     )
     const input = screen.getByLabelText<HTMLInputElement>(ZONE_FIELD)
@@ -94,11 +105,11 @@ describe('LifeLabsPdfSettingsPicker', () => {
   })
 
   it('reports the pending zone at once when the field is left', () => {
-    const changes: LifeLabsPdfSettings[] = []
+    const changes: WithZoneId[] = []
     render(
       <Harness
-        initial={{ timeZone: 'America/Toronto', healthCardProvince: 'ON' }}
-        onChange={(s) => changes.push(s)}
+        initial={{ timeZone: zone('America/Toronto'), healthCardProvince: 'ON' }}
+        onChange={(s) => changes.push(withZoneId(s))}
       />
     )
     const input = screen.getByLabelText<HTMLInputElement>(ZONE_FIELD)
@@ -112,14 +123,14 @@ describe('LifeLabsPdfSettingsPicker', () => {
   it('shows a zone set from outside', () => {
     const Outer = (): JSX.Element => {
       const [settings, setSettings] = useState<LifeLabsPdfSettings>({
-        timeZone: 'America/Toronto',
+        timeZone: zone('America/Toronto'),
         healthCardProvince: 'ON',
       })
       return (
         <>
           <button
             type="button"
-            onClick={() => setSettings({ ...settings, timeZone: 'America/Vancouver' })}
+            onClick={() => setSettings({ ...settings, timeZone: zone('America/Vancouver') })}
           >
             set elsewhere
           </button>
@@ -135,11 +146,11 @@ describe('LifeLabsPdfSettingsPicker', () => {
   })
 
   it('reports a change of health card province at once', () => {
-    const changes: LifeLabsPdfSettings[] = []
+    const changes: WithZoneId[] = []
     render(
       <Harness
-        initial={{ timeZone: 'America/Vancouver', healthCardProvince: 'ON' }}
-        onChange={(s) => changes.push(s)}
+        initial={{ timeZone: zone('America/Vancouver'), healthCardProvince: 'ON' }}
+        onChange={(s) => changes.push(withZoneId(s))}
       />
     )
     const select = screen.getByLabelText<HTMLSelectElement>(PROVINCE_FIELD)
@@ -161,11 +172,11 @@ describe('LifeLabsPdfSettingsPicker', () => {
   })
 
   it('keeps a province picked while a zone is pending when the zone is reported', () => {
-    const changes: LifeLabsPdfSettings[] = []
+    const changes: WithZoneId[] = []
     render(
       <Harness
-        initial={{ timeZone: 'America/Vancouver', healthCardProvince: 'ON' }}
-        onChange={(s) => changes.push(s)}
+        initial={{ timeZone: zone('America/Vancouver'), healthCardProvince: 'ON' }}
+        onChange={(s) => changes.push(withZoneId(s))}
       />
     )
 

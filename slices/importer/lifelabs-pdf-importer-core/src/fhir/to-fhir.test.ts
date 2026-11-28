@@ -2,7 +2,7 @@ import { HealthCardIdentifier } from '@wildflowerhealthio/fhir-ca-infoway'
 import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, Option } from 'effect'
+import { DateTime, Effect, Option } from 'effect'
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -21,7 +21,10 @@ import {
 } from './to-fhir.ts'
 import { UCUM_SYSTEM } from './units.ts'
 
-const OPTIONS: SynthesisOptions = { timeZone: 'America/Toronto', healthCardProvince: 'ON' }
+const OPTIONS: SynthesisOptions = {
+  timeZone: DateTime.zoneUnsafeMakeNamed('America/Toronto'),
+  healthCardProvince: 'ON',
+}
 
 const ONTARIO_HEALTH_CARD = HealthCardIdentifier.HealthCardNumberSystem.ON
 

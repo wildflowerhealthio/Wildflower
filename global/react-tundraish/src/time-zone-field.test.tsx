@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { DateTime } from 'effect'
 import { type JSX, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -14,19 +15,23 @@ const ELSEWHERE_ZONE = 'America/Regina'
 /**
  * The field under a parent that owns the reported zone, the way a settings
  * form does — so a report round-trips back in as `value` — with a button that
- * sets the zone from outside the field.
+ * sets the zone from outside the field. It hands the test each reported
+ * zone's id.
  */
 const Harness = ({
   initial,
   onChange,
 }: {
   readonly initial: string
-  readonly onChange: (timeZone: string) => void
+  readonly onChange: (timeZoneId: string) => void
 }): JSX.Element => {
-  const [timeZone, setTimeZone] = useState(initial)
+  const [timeZone, setTimeZone] = useState(() => DateTime.zoneUnsafeMakeNamed(initial))
   return (
     <>
-      <button type="button" onClick={() => setTimeZone(ELSEWHERE_ZONE)}>
+      <button
+        type="button"
+        onClick={() => setTimeZone(DateTime.zoneUnsafeMakeNamed(ELSEWHERE_ZONE))}
+      >
         set elsewhere
       </button>
       <TimeZoneField
@@ -35,7 +40,7 @@ const Harness = ({
         suggestions={SUGGESTIONS}
         onChange={(next) => {
           setTimeZone(next)
-          onChange(next)
+          onChange(next.id)
         }}
       />
     </>
@@ -218,8 +223,9 @@ describe('TimeZoneField', () => {
   })
 
   it('clears the flag once the name is a zone', () => {
-    render(<Harness initial="Mars/Olympus" onChange={() => {}} />)
+    render(<Harness initial="UTC" onChange={() => {}} />)
     const input = zoneInput()
+    typeZone(input, 'Mars/Olympus')
     expect(input.getAttribute('aria-invalid')).toBe('true')
 
     typeZone(input, 'America/Vancouver')
@@ -243,7 +249,7 @@ describe('TimeZoneField', () => {
         className="extra"
         data-anchor="zone"
         label={LABEL}
-        value="UTC"
+        value={DateTime.zoneUnsafeMakeNamed('UTC')}
         suggestions={SUGGESTIONS}
         onChange={() => {}}
       />

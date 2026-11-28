@@ -2,7 +2,7 @@ import { HealthCardIdentifier, type HealthCardProvince } from '@wildflowerhealth
 import { PickedFile, SectionedList } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { PositionedTextExtractor, UnreadablePdf } from '@wildflowerhealthio/positioned-text'
-import { Effect, Layer, Option, ParseResult, Schema } from 'effect'
+import { DateTime, Effect, Layer, Option, ParseResult, Schema } from 'effect'
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -37,14 +37,18 @@ describe('lifeLabsPdfImporter', () => {
 
   it("defaultSettings are Toronto's zone and Ontario's health card", () => {
     expect(lifeLabsPdfImporter.defaultSettings).toEqual(defaultLifeLabsPdfSettings)
-    expect(lifeLabsPdfImporter.defaultSettings).toEqual({
+    const { timeZone, ...rest } = lifeLabsPdfImporter.defaultSettings
+    expect({ timeZone: timeZone.id, ...rest }).toEqual({
       timeZone: 'America/Toronto',
       healthCardProvince: 'ON',
     })
   })
 })
 
-const SETTINGS = { timeZone: 'America/Vancouver', healthCardProvince: 'ON' } as const
+const SETTINGS = {
+  timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver'),
+  healthCardProvince: 'ON',
+} as const
 
 /** An extractor that reads any PDF as `reports` printed. */
 const extractorPrinting = (reports: readonly Report.Type[]): Layer.Layer<PositionedTextExtractor> =>

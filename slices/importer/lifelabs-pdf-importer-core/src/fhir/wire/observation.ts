@@ -1,4 +1,5 @@
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import type { DateTime } from 'effect'
 
 import type * as Report from '../../entities/report.ts'
 import type * as TestTableRow from '../../entities/test-table-row.ts'
@@ -73,7 +74,7 @@ interface ObservationSource {
   /** The key of the report's Patient, the Observation's subject. */
   readonly patientKey: DetachedResource.Key
   /** The IANA time zone the report's printed clock is in. */
-  readonly timeZone: string
+  readonly timeZone: DateTime.TimeZone.Named
 }
 
 const observationWire = ({

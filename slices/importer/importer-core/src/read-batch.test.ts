@@ -11,7 +11,7 @@ import {
 } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { PositionedTextExtractor } from '@wildflowerhealthio/positioned-text'
-import { Array as Arr, Effect, Layer, Option, ParseResult, Schema } from 'effect'
+import { Array as Arr, DateTime, Effect, Layer, Option, ParseResult, Schema } from 'effect'
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -197,7 +197,10 @@ describe('readBatch', () => {
   it('should decode each format under its own settings', async () => {
     const settings = {
       ...defaultFormatSettings,
-      'lifelabs-pdf': { ...defaultFormatSettings['lifelabs-pdf'], timeZone: 'America/Vancouver' },
+      'lifelabs-pdf': {
+        ...defaultFormatSettings['lifelabs-pdf'],
+        timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver'),
+      },
     }
     const batch = await Effect.runPromise(
       readBatch(fakeRegistry, settings, [{ fileName: 'pdf-a', bytes: new Uint8Array([1]) }])

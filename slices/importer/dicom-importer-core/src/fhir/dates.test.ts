@@ -5,7 +5,11 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { dicomCalendarDate, dicomInstant } from './dates.ts'
 
-const ZONES = ['America/Toronto', 'America/Vancouver', 'UTC', 'Australia/Eucla'] as const
+const zone = DateTime.zoneUnsafeMakeNamed
+const TORONTO = zone('America/Toronto')
+const VANCOUVER = zone('America/Vancouver')
+const UTC = zone('UTC')
+const ZONES = [TORONTO, VANCOUVER, UTC, zone('Australia/Eucla')]
 
 const pad = (value: number, width: number): string => String(value).padStart(width, '0')
 
@@ -68,43 +72,39 @@ describe('dicomCalendarDate', () => {
 
 describe('dicomInstant', () => {
   it('resolves the wall clock against the zone', () => {
-    const instant = dicomInstant('20240315', '143022', 'America/Toronto')
+    const instant = dicomInstant('20240315', '143022', TORONTO)
     expect(Option.map(instant, DateTime.formatIso)).toEqual(Option.some('2024-03-15T18:30:22.000Z'))
   })
 
   it('reads the TM fraction by its own width, not as a count of milliseconds', () => {
-    const half = dicomInstant('20240315', '143022.5', 'UTC')
+    const half = dicomInstant('20240315', '143022.5', UTC)
     expect(Option.map(half, DateTime.formatIso)).toEqual(Option.some('2024-03-15T14:30:22.500Z'))
-    const milli = dicomInstant('20240315', '143022.001', 'UTC')
+    const milli = dicomInstant('20240315', '143022.001', UTC)
     expect(Option.map(milli, DateTime.formatIso)).toEqual(Option.some('2024-03-15T14:30:22.001Z'))
   })
 
   it('truncates the fraction to the millisecond rather than rounding into the next day', () => {
-    const instant = dicomInstant('20240315', '235959.9996', 'UTC')
+    const instant = dicomInstant('20240315', '235959.9996', UTC)
     expect(Option.map(instant, DateTime.formatIso)).toEqual(Option.some('2024-03-15T23:59:59.999Z'))
   })
 
   it('is None when TM names no clock time, rather than rolling it forward', () => {
-    expect(dicomInstant('20240315', '1275', 'UTC')).toEqual(Option.none())
-    expect(dicomInstant('20240315', '2400', 'UTC')).toEqual(Option.none())
-    expect(dicomInstant('20240315', '143061', 'UTC')).toEqual(Option.none())
+    expect(dicomInstant('20240315', '1275', UTC)).toEqual(Option.none())
+    expect(dicomInstant('20240315', '2400', UTC)).toEqual(Option.none())
+    expect(dicomInstant('20240315', '143061', UTC)).toEqual(Option.none())
   })
 
   it('defaults omitted seconds to zero', () => {
-    const instant = dicomInstant('20240315', '1430', 'UTC')
+    const instant = dicomInstant('20240315', '1430', UTC)
     expect(Option.map(instant, DateTime.formatIso)).toEqual(Option.some('2024-03-15T14:30:00.000Z'))
   })
 
   it('is None when TM names only an hour', () => {
-    expect(dicomInstant('20240315', '14', 'UTC')).toEqual(Option.none())
+    expect(dicomInstant('20240315', '14', UTC)).toEqual(Option.none())
   })
 
   it('is None when TM is absent', () => {
-    expect(dicomInstant('20240315', undefined, 'UTC')).toEqual(Option.none())
-  })
-
-  it('is None when the zone is not a zone', () => {
-    expect(dicomInstant('20240315', '143022', 'Mars/Olympus')).toEqual(Option.none())
+    expect(dicomInstant('20240315', undefined, UTC)).toEqual(Option.none())
   })
 
   it('reads back as the same wall clock in the zone it was resolved against (property)', () => {
@@ -113,7 +113,7 @@ describe('dicomInstant', () => {
         const instant = dicomInstant(daOf(d), tmOf(t), timeZone)
         expect(Option.isSome(instant)).toBe(true)
         if (!Option.isSome(instant)) return
-        const zoned = DateTime.setZone(instant.value, DateTime.zoneUnsafeMakeNamed(timeZone))
+        const zoned = DateTime.setZone(instant.value, timeZone)
         const parts = DateTime.toParts(zoned)
         // A DST spring-forward gap is the one wall clock that does not exist,
         // and `adjustForTimeZone` shifts out of it; everything else round-trips.
@@ -128,8 +128,8 @@ describe('dicomInstant', () => {
   it('never reads the same wall clock as the same instant in two different zones (property)', () => {
     fc.assert(
       fc.property(calendarDate, clock, (d, t) => {
-        const toronto = dicomInstant(daOf(d), tmOf(t), 'America/Toronto')
-        const vancouver = dicomInstant(daOf(d), tmOf(t), 'America/Vancouver')
+        const toronto = dicomInstant(daOf(d), tmOf(t), TORONTO)
+        const vancouver = dicomInstant(daOf(d), tmOf(t), VANCOUVER)
         expect(Option.isSome(toronto) && Option.isSome(vancouver)).toBe(true)
         if (!Option.isSome(toronto) || !Option.isSome(vancouver)) return
         expect(DateTime.toEpochMillis(toronto.value)).not.toBe(

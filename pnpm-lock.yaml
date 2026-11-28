@@ -4032,6 +4032,9 @@ importers:
       '@wildflowerhealthio/react-kitchen-sink':
         specifier: workspace:*
         version: link:../react-kitchen-sink
+      effect:
+        specifier: 'catalog:'
+        version: 3.22.5
       fast-check:
         specifier: 'catalog:'
         version: 3.23.2
@@ -5603,6 +5606,9 @@ importers:
       '@wildflowerhealthio/react-tundraish':
         specifier: workspace:*
         version: link:../../../global/react-tundraish
+      effect:
+        specifier: 'catalog:'
+        version: 3.22.5
       jsdom:
         specifier: 'catalog:'
         version: 31.0.1(@napi-rs/canvas@1.1.0)

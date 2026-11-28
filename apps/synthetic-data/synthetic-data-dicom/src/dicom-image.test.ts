@@ -473,7 +473,7 @@ describe('DicomImage.importWithSubject', () => {
           )
           // The day the importer's instant falls on, on the equipment's clock.
           const startedDay = new Intl.DateTimeFormat('en-CA', {
-            timeZone: DicomImage.EQUIPMENT_TIME_ZONE,
+            timeZone: DicomImage.EQUIPMENT_TIME_ZONE.id,
           }).format(new Date(String(study.started)))
           expect(startedDay.replaceAll('-', '')).toBe(expectedDaOf(asOf, reidentification.studyDay))
 

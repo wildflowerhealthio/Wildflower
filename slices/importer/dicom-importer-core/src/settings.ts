@@ -9,7 +9,7 @@ import { DateTime, Option } from 'effect'
 
 interface DicomSettings {
   /** The IANA time zone the acquiring equipment's clock was set to. */
-  readonly timeZone: string
+  readonly timeZone: DateTime.TimeZone.Named
 }
 
 /**
@@ -18,13 +18,13 @@ interface DicomSettings {
  *
  * @remarks
  * `Intl` rather than anything DOM, so `-core` stays adapter-free. A runtime
- * reporting a zone `effect/DateTime` cannot resolve falls back to `UTC`, so
- * the default is always a value `decodeDicom` accepts.
+ * reporting a zone `effect/DateTime` cannot resolve falls back to `UTC`,
+ * which every runtime resolves.
  */
-const runtimeTimeZone = (): string => {
-  const resolved = Intl.DateTimeFormat().resolvedOptions().timeZone
-  return Option.isSome(DateTime.zoneMakeNamed(resolved)) ? resolved : 'UTC'
-}
+const runtimeTimeZone = (): DateTime.TimeZone.Named =>
+  DateTime.zoneMakeNamed(Intl.DateTimeFormat().resolvedOptions().timeZone).pipe(
+    Option.getOrElse(() => DateTime.zoneUnsafeMakeNamed('UTC'))
+  )
 
 /** The default settings: the zone this runtime is in. */
 const defaultDicomSettings: DicomSettings = { timeZone: runtimeTimeZone() }

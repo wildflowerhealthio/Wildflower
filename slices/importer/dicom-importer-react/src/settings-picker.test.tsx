@@ -9,6 +9,16 @@ import { DicomSettingsPicker, NORTH_AMERICAN_TIME_ZONES, suggestedTimeZones } fr
 
 const ZONE_FIELD = 'Equipment time zone'
 
+const zone = DateTime.zoneUnsafeMakeNamed
+
+/** Settings with the zone as its id, so a whole-value assertion can name it. */
+type WithZoneId = Omit<DicomSettings, 'timeZone'> & { readonly timeZone: string }
+
+const withZoneId = (settings: DicomSettings): WithZoneId => ({
+  ...settings,
+  timeZone: settings.timeZone.id,
+})
+
 /**
  * The picker under a parent that owns the settings, the way the shell does —
  * so a report round-trips back in as a prop and the test sees what the
@@ -57,8 +67,10 @@ describe('DicomSettingsPicker', () => {
   })
 
   it('reports a recognized equipment zone a wait after the last keystroke, and no half-typed one', () => {
-    const changes: DicomSettings[] = []
-    render(<Harness initial={{ timeZone: 'UTC' }} onChange={(s) => changes.push(s)} />)
+    const changes: WithZoneId[] = []
+    render(
+      <Harness initial={{ timeZone: zone('UTC') }} onChange={(s) => changes.push(withZoneId(s))} />
+    )
     const input = screen.getByLabelText<HTMLInputElement>(ZONE_FIELD)
 
     typeZone(input, 'America/Vancouver')
@@ -72,7 +84,7 @@ describe('DicomSettingsPicker', () => {
   })
 
   it('offers every suggestion as a datalist option', () => {
-    render(<Harness initial={{ timeZone: 'UTC' }} onChange={() => {}} />)
+    render(<Harness initial={{ timeZone: zone('UTC') }} onChange={() => {}} />)
     const input = screen.getByLabelText<HTMLInputElement>(ZONE_FIELD)
     const list = document.getElementById(input.getAttribute('list') ?? '')
 
@@ -83,15 +95,15 @@ describe('DicomSettingsPicker', () => {
 
 describe('suggestedTimeZones', () => {
   it('offers only zones the runtime can actually resolve', () => {
-    for (const zone of suggestedTimeZones()) {
-      expect(Option.isSome(DateTime.zoneMakeNamed(zone))).toBe(true)
+    for (const name of suggestedTimeZones()) {
+      expect(Option.isSome(DateTime.zoneMakeNamed(name))).toBe(true)
     }
   })
 
   it('covers the North American zones with no duplicate', () => {
     const suggested = suggestedTimeZones()
     expect(new Set(suggested).size).toBe(suggested.length)
-    for (const zone of NORTH_AMERICAN_TIME_ZONES) expect(suggested).toContain(zone)
+    for (const name of NORTH_AMERICAN_TIME_ZONES) expect(suggested).toContain(name)
   })
 
   it('includes the zones that do not observe DST, the ones most easily got wrong', () => {

@@ -344,7 +344,7 @@ describe('LifeLabs.reportsOf', () => {
     const laboratory: Laboratory.Laboratory = {
       addressLines: [],
       licence: '#5687',
-      timeZone: 'America/Toronto',
+      timeZone: DateTime.zoneUnsafeMakeNamed('America/Toronto'),
       tests: [],
     }
     const story = storyDrawing({ day: -1, test: 'Sodium', value: 140, unit: 'mmol/L' })
@@ -366,7 +366,7 @@ describe('LifeLabs.reportsOf flag', () => {
     const laboratory: Laboratory.Laboratory = {
       addressLines: [],
       licence: '#5687',
-      timeZone: 'America/Toronto',
+      timeZone: DateTime.zoneUnsafeMakeNamed('America/Toronto'),
       tests: [
         {
           storyTest: 'TSH',

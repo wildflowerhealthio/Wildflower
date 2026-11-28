@@ -25,7 +25,7 @@ import {
 } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import type { Array as Arr } from 'effect'
-import { Effect, Either, Option, Schema } from 'effect'
+import { DateTime, Effect, Either, Option, Schema } from 'effect'
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -48,7 +48,9 @@ import { DICOM_PRACTITIONER_NAME_SYSTEM, DicomIdentifierSystem } from './source-
  * an assertion on a resolved `started` has to name the zone it was resolved
  * against or it passes only on the machine that wrote it.
  */
-const defaultDicomSettings: DicomSettings = { timeZone: 'America/Toronto' }
+const defaultDicomSettings: DicomSettings = {
+  timeZone: DateTime.zoneUnsafeMakeNamed('America/Toronto'),
+}
 
 /**
  * A stored source file with the given id — the shape the import stage hands
@@ -121,8 +123,10 @@ describe('decodeStudy', () => {
   })
 
   it('reads the same file as a different instant under a different zone', async () => {
-    const startedIn = async (timeZone: string): Promise<string | null | undefined> => {
-      const result = await Effect.runPromise(decodeStudy(sample(), { timeZone }))
+    const startedIn = async (name: string): Promise<string | null | undefined> => {
+      const result = await Effect.runPromise(
+        decodeStudy(sample(), { timeZone: DateTime.zoneUnsafeMakeNamed(name) })
+      )
       const study = adoptedOf(result).sectionedList.sections[0].rows.find(
         (r) => r.reviewKey === reviewKeyOf(result, 'imaging-study')
       )?.resource
@@ -424,7 +428,7 @@ describe('sectionTitle', () => {
  */
 const decode = dicomImporter.decode
 
-const SETTINGS: DicomSettings = { timeZone: 'America/Toronto' }
+const SETTINGS: DicomSettings = { timeZone: DateTime.zoneUnsafeMakeNamed('America/Toronto') }
 
 /** The picks with the ids `readBatch` stamps them with, in pick order. */
 const asBatch = (files: readonly PickedFile.NamedBytes[]): readonly PickedFile.Type[] =>
@@ -677,13 +681,6 @@ describe('the DICOM decode', () => {
     expect(result.unreadableFiles.map((one) => one.title)).toEqual(['yamada.dcm'])
     expect(result.unreadableFiles[0]?.error.message).toContain('ISO 2022')
     expect(studiesOf(result)).toHaveLength(1)
-  })
-
-  it('fails every file rather than guessing when the time zone is not a zone', async () => {
-    const files = [file('1', { SOPInstanceUID: 'I1' }), file('2', { SOPInstanceUID: 'I2' })]
-    const result = await Effect.runPromise(decode(asBatch(files), { timeZone: 'Mars/Olympus' }))
-    expect(result.unreadableFiles).toHaveLength(2)
-    expect(result.fileSets).toEqual([])
   })
 
   describe('over a generated study', () => {

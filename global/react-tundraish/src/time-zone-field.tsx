@@ -1,5 +1,5 @@
-import { isKnownTimeZone } from '@wildflowerhealthio/kitchen-sink'
 import { useDebouncedCallback } from '@wildflowerhealthio/react-kitchen-sink'
+import { DateTime, Option } from 'effect'
 import { useId, useState, type ComponentProps, type JSX, type ReactNode } from 'react'
 
 import { Field, FieldDescription } from './field.tsx'
@@ -29,11 +29,11 @@ const TIME_ZONE_COMMIT_DELAY_MS = 400
 interface TimeZoneFieldProps extends Omit<ComponentProps<'div'>, 'children' | 'onChange'> {
   /** Label rendered above the input as the Field eyebrow. */
   readonly label: ReactNode
-  /** The caller's IANA zone: what the field shows until the reviewer types, and whenever it changes. */
-  readonly value: string
-  /** Called with a zone the runtime recognizes, once typing pauses or the field is left. */
-  readonly onChange: (timeZone: string) => void
-  /** Zones offered through a `datalist`, most likely first. */
+  /** The caller's zone: its id is what the field shows until the reviewer types, and whenever it changes. */
+  readonly value: DateTime.TimeZone.Named
+  /** Called with the zone the typed name makes, once typing pauses or the field is left. */
+  readonly onChange: (timeZone: DateTime.TimeZone.Named) => void
+  /** Zone names offered through a `datalist`, most likely first. */
   readonly suggestions: readonly string[]
   /** Secondary helper rendered beneath the input via `<FieldDescription>`. */
   readonly description?: ReactNode
@@ -46,7 +46,7 @@ interface TimeZoneFieldProps extends Omit<ComponentProps<'div'>, 'children' | 'o
  *
  * @remarks
  * What is typed is the field's own draft, and the field reports a zone up
- * only when the runtime recognizes it (`isKnownTimeZone`), on a
+ * only when the runtime makes one of the name (`DateTime.zoneMakeNamed`), on a
  * {@link TIME_ZONE_COMMIT_DELAY_MS} wait after the last keystroke, flushed on
  * blur or Enter. Every half-typed prefix of `America/Toronto` is itself a
  * name the runtime rejects, so reporting them would hand the caller a run of
@@ -55,7 +55,7 @@ interface TimeZoneFieldProps extends Omit<ComponentProps<'div'>, 'children' | 'o
  * {@link UNKNOWN_TIME_ZONE_MESSAGE}), and the caller keeps the last zone that
  * was recognized.
  *
- * A zone equal to `value` is not reported: deleting a letter and typing it
+ * A zone with `value`'s id is not reported: deleting a letter and typing it
  * back changes nothing the caller holds. A `value` changed from outside while
  * the field is mounted (the same setting edited in another place) replaces
  * the draft and drops any pending report; a report echoing back as `value`
@@ -73,33 +73,36 @@ const TimeZoneField = ({
   const listId = useId()
   const messageId = useId()
 
-  const [draft, setDraft] = useState(value)
-  // The zone the field and its caller last agreed on: the one it last
+  const [draft, setDraft] = useState(value.id)
+  // The zone id the field and its caller last agreed on: the one it last
   // reported, or the `value` it last took in. A `value` that differs from it
   // was set from outside; one that equals it is a report echoing back.
-  const [agreed, setAgreed] = useState(value)
-  if (value !== agreed) {
-    setAgreed(value)
-    setDraft(value)
+  const [agreed, setAgreed] = useState(value.id)
+  if (value.id !== agreed) {
+    setAgreed(value.id)
+    setDraft(value.id)
   }
 
   // A report pending when the draft was replaced from outside no longer
-  // matches the draft, so it is dropped when it fires or is flushed.
-  const commit = useDebouncedCallback((timeZone: string) => {
-    if (timeZone !== draft || timeZone === value) return
-    setAgreed(timeZone)
+  // matches the draft, so it is dropped when it fires or is flushed. The
+  // name typed is what is compared, not the zone's id, which the runtime may
+  // spell differently (`america/toronto` makes `America/Toronto`).
+  const commit = useDebouncedCallback((name: string, timeZone: DateTime.TimeZone.Named) => {
+    if (name !== draft || timeZone.id === value.id) return
+    setAgreed(timeZone.id)
     onChange(timeZone)
   }, TIME_ZONE_COMMIT_DELAY_MS)
 
-  const edit = (timeZone: string): void => {
-    setDraft(timeZone)
+  const edit = (name: string): void => {
+    setDraft(name)
     // Cancel rather than leave an earlier recognized prefix scheduled: typing
     // on past `UTC` into `UTC-nonsense` must not report `UTC` a beat later.
-    if (isKnownTimeZone(timeZone) && timeZone !== value) commit.call(timeZone)
+    const zone = DateTime.zoneMakeNamed(name)
+    if (Option.isSome(zone) && zone.value.id !== value.id) commit.call(name, zone.value)
     else commit.cancel()
   }
 
-  const known = isKnownTimeZone(draft)
+  const known = Option.isSome(DateTime.zoneMakeNamed(draft))
   return (
     <Field {...rest} label={label} htmlFor={inputId}>
       <input
