@@ -13,7 +13,13 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { PlanRecordRow } from './plan-record-row.tsx'
 import * as PlanSections from './plan-sections.ts'
-import { importedRecordOf, reviewedPlanOf, storedOf, tyraWire } from './plan.test-helpers.ts'
+import {
+  importedRecordOf,
+  READ_AT,
+  reviewedPlanOf,
+  storedOf,
+  tyraWire,
+} from './plan.test-helpers.ts'
 
 /** Tyra's Patient as `a.har` brings it, giving her a gender. */
 const tyra = importedRecordOf(tyraWire({ gender: 'female' }), 'Patient/pat-7')
@@ -50,8 +56,11 @@ const renderRow = (
   render(
     <PlanRecordRow
       row={row}
+      now={READ_AT}
+      plan={plan}
       reasonLine={PlanSections.reasonLineOf('People', row)}
       onChoose={onChoose}
+      onChooseExisting={vi.fn()}
       onReset={onReset}
     />
   )
@@ -69,7 +78,7 @@ const optionLabels = (): readonly (string | null)[] =>
 afterEach(cleanup)
 
 describe('PlanRecordRow', () => {
-  it('offers a new record its two choices, selects its suggestion, and has no chip or Reset', () => {
+  it('offers a new record its two choices and a link to use an existing record, selects its suggestion, and has no chip or Reset', () => {
     renderRow(
       plannedOf(
         Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch()),
@@ -80,7 +89,9 @@ describe('PlanRecordRow', () => {
     expect(optionLabels()).toEqual(['Save as a new record', "Don't add"])
     expect(choice().value).toBe('save-as-new')
     expect(screen.queryByText('Changed')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull()
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Use existing…',
+    ])
   })
 
   it('selects an identifier match’s update, and chooses another option', async () => {
@@ -97,6 +108,7 @@ describe('PlanRecordRow', () => {
     )
 
     expect(optionLabels()).toEqual(['Use Tyra Banks, updated', 'Save as a new record', "Don't add"])
+    expect(screen.getByRole('button', { name: 'Choose another existing record…' })).toBeDefined()
     expect(choice().value).toBe('existing-0')
     expect(screen.getByText('a.har · Identifier match · 1 field differs')).toBeDefined()
 

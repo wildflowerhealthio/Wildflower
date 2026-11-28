@@ -143,7 +143,7 @@ const fieldsTakenInto = (
  */
 const identifiersAddedBy = ({
   inPlan,
-}: Candidate): readonly IdentifierAndReference.QualifiedIdentifierType[] =>
+}: Pick<Candidate, 'inPlan'>): readonly IdentifierAndReference.QualifiedIdentifierType[] =>
   IdentifierUnion.missingFrom(MatchQuery.qualifiedIdentifiersOf(inPlan.kept), inPlan.incoming)
 
 /**

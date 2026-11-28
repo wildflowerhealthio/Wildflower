@@ -1,3 +1,4 @@
+import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import type { FormatKind, FormatSettings } from '@wildflowerhealthio/importer-core'
 import {
   FormatDecode,
@@ -26,6 +27,8 @@ interface DecidedAutomaticallyProps {
   /** Every format's settings as the reviewer last set them. */
   readonly settings: FormatSettings
   readonly onChoose: (keys: Iterable<RecordKey.Type>, choice: RecordChoice.Type) => void
+  /** Merge the record under `key` into `existing`, an existing record the reviewer picked. */
+  readonly onChooseExisting: (key: RecordKey.Type, existing: FhirResourceWithId) => void
   readonly onReset: (keys: Iterable<RecordKey.Type>) => void
   readonly onApplySettings: <K extends FormatKind>(
     format: K,
@@ -46,6 +49,7 @@ const DecidedAutomatically = ({
   importing,
   settings,
   onChoose,
+  onChooseExisting,
   onReset,
   onApplySettings,
 }: DecidedAutomaticallyProps): JSX.Element | null => {
@@ -76,7 +80,15 @@ const DecidedAutomatically = ({
         {sections.map((section) =>
           Match.value(section).pipe(
             Match.tag('People', ({ groups }) => (
-              <PeopleSection key="people" groups={groups} onChoose={onChoose} onReset={onReset} />
+              <PeopleSection
+                key="people"
+                groups={groups}
+                now={review.readAt}
+                plan={review.plan}
+                onChoose={onChoose}
+                onChooseExisting={onChooseExisting}
+                onReset={onReset}
+              />
             )),
             Match.tag('FileSet', ({ origin, format, groups, notes, formatFileSets }) => (
               <FileSection
@@ -87,7 +99,10 @@ const DecidedAutomatically = ({
                 notes={notes}
                 formatFileSets={formatFileSets}
                 settings={settings}
+                now={review.readAt}
+                plan={review.plan}
                 onChoose={onChoose}
+                onChooseExisting={onChooseExisting}
                 onReset={onReset}
                 onApplySettings={onApplySettings}
               />
