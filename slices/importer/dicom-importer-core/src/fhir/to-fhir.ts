@@ -121,8 +121,8 @@ const humanNameWire = (pn: PersonName.Type): Wire => {
  *
  * @remarks
  * The PN `text` prints the family name first, so a name matched against
- * other sources is built from the parsed parts instead, by the same rule the
- * identity map renders a `Practitioner`'s name by. The parser keeps only the
+ * other sources is built from the parsed parts instead, by the same rule a
+ * `Practitioner`'s name is displayed by (`HumanName.displayName`). The parser keeps only the
  * family and given components apart, so the middle name, prefix and suffix the
  * `text` carries are left out.
  */

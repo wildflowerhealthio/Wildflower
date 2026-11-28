@@ -117,9 +117,9 @@ and `rexall-be-well-source` alike:
   prescriber only by that name: a logical reference stating `type`
   Practitioner, the name identifier and its value, the name as keyed, in `display`. No
   Practitioner is synthesized; the import stage implies one per name
-  (`DecodedFileSet.adopt`), named by that display. The system is Shoppers'
-  own, so the same name from another source is another referent until the
-  reviewer links them. A blank or absent name writes no `requester`.
+  (`DecodedFileSet.placedRecordsOf`), named by that display. The system is
+  Shoppers' own, so the same name from another source is another record of
+  the import plan. A blank or absent name writes no `requester`.
 - **DIN** — one coding on `medicationCodeableConcept` under `fhir-r4`'s
   canonical `CanadianCodingSystem.Din`
   (`http://hl7.org/fhir/NamingSystem/ca-hc-din`). The portal does not namespace

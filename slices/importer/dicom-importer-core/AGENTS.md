@@ -67,8 +67,8 @@ carrying the one `ImagingStudy` its files make up.
   (`<DICOM_SYSTEM>/practitioner-name`) of the physician's given names, then
   family name (`Smith^Jane` is `Jane Smith`, as a prescription prints it;
   middle name, prefix and suffix left out), so the import stage implies one
-  Practitioner per name, a referent the reviewer can link to the same
-  provider named elsewhere, and no requester for a PN with neither; the Patient's `name` keeps the PN `text`,
+  Practitioner per name, a record of the import plan matched by name against
+  the device's providers, and no requester for a PN with neither; the Patient's `name` keeps the PN `text`,
   family first), and
   `ImagingStudy` (status available, identifier `urn:dicom:uid` /
   `urn:oid:<StudyInstanceUID>`, `started` from StudyDate+StudyTime resolved

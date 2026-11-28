@@ -1054,7 +1054,7 @@ describe('adopt', () => {
 
   // As a FHIR server leaves a conditional reference that matches nothing in
   // the transaction: the target was never served, so nothing is stored under
-  // the id its key would derive, and the identity map gets the reference.
+  // the id its key would derive, and the import plan lands the reference.
   test('leaves a reference to a record the file set does not hold logical', () => {
     const observation = asObservation(
       detachThenAdopt({

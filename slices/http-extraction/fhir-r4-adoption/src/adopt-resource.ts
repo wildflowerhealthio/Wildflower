@@ -63,7 +63,7 @@ const resolveReferences = <TResource extends FhirResource>(
  * same id, or a minted one for a keyless record. A logical reference the
  * plan does not resolve (a target the source never served, an account
  * number, a provider's printed name) stays logical, for the importer's
- * identity map. A literal one (a server's absolute URL for a `Binary` the
+ * import plan to land. A literal one (a server's absolute URL for a `Binary` the
  * set does not hold) keeps its literal, which points at the server's
  * record. Nothing else changes: the record's identifiers, its key first, are
  * written as they are.

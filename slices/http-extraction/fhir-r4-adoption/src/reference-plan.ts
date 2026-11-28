@@ -83,7 +83,7 @@ const unambiguous = (
  * Two entries for one logical reference, or for one source URL, with
  * different literal references make it ambiguous: the plan resolves it to
  * nothing, so a reference by it stays as it is (a logical one for the
- * importer's identity map), as a FHIR conditional reference matching several
+ * importer's import plan to land), as a FHIR conditional reference matching several
  * records is an error, except that it fails nothing here. The same entry
  * given twice is not ambiguous.
  */
