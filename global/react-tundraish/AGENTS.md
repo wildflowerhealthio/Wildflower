@@ -56,16 +56,21 @@ module styles only the disclosure.
 ## Time-zone field
 
 `TimeZoneField` is the one input for an IANA time zone: a `Field` over a
-free-text input with the caller's `suggestions` in a `datalist`. What is typed
-is its own draft, and `onChange` runs only with a zone `kitchen-sink`'s
-`isKnownTimeZone` accepts (the rule `checkTimeZone` applies), on a
+free-text input with the caller's `suggestions` (names) in a `datalist`. Its
+`value` and what `onChange` reports are `effect` `DateTime.TimeZone.Named`s,
+so a caller never holds a zone the runtime cannot resolve. What is typed is
+its own draft, and `onChange` runs only with the zone
+`DateTime.zoneMakeNamed` makes of it (the runtime's spelling:
+`america/toronto` reports `America/Toronto`), on a
 `TIME_ZONE_COMMIT_DELAY_MS` (400ms) wait after the last keystroke, or at once
 on blur or Enter. A recognized zone typed past (`UTC` on the way to `UTCx`) is
 dropped, not reported late. An unrecognized name is marked `aria-invalid` and
 described by a danger `Notice` saying `UNKNOWN_TIME_ZONE_MESSAGE`; the caller
-keeps the last zone that was recognized. A zone equal to `value` is not
-reported, so deleting a letter and typing it back sets off nothing. The field
-holds in state the zone it and its caller last agreed on (the one it last
+keeps the last zone that was recognized. A zone with `value`'s id is not
+reported, so deleting a letter and typing it back sets off nothing, nor does
+a link name the runtime resolves to that id (`US/Eastern` for
+`America/New_York`, where the runtime does). The field holds in
+state the zone id it and its caller last agreed on (the one it last
 reported, or the `value` it last took in): a `value` that differs from it was
 set from outside, replaces the draft and drops any pending report, while a
 report echoing back equals it and leaves what has been typed since alone. Its

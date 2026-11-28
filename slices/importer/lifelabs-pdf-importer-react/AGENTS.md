@@ -14,8 +14,8 @@ per-resource include/edit) covers it.
   `SettingsPickerProps<LifeLabsPdfSettings>`: `react-tundraish`'s
   `TimeZoneField` with the two LifeLabs provinces' zones (`America/Toronto`,
   `America/Vancouver`) suggested. The field keeps what is typed as its own
-  draft and reports only a zone the runtime recognizes (the
-  `isKnownTimeZone` rule the import's `checkTimeZone` applies), 400ms after
+  draft and reports only a zone the runtime makes of it, as the
+  `DateTime.TimeZone.Named` the settings hold, 400ms after
   the last keystroke (flushed on blur or Enter): each report re-reads every
   LifeLabs file, and a half-typed zone would make each report unreadable,
   dropping its records from the import plan and the reviewer's choices on

@@ -173,7 +173,11 @@ that hands back a hand-written positioned-text document.
   this format has no routing decisions to interpose, and the write is the
   shell's one `persistTransactionBundle`, not an importer field.
 - `src/settings.ts` — **`LifeLabsPdfSettings`** `{ timeZone,
-  healthCardProvince }`, default `America/Toronto` and Ontario (`'ON'`): the
+  healthCardProvince }`, the zone an `effect` `DateTime.TimeZone.Named`, so
+  a settings value holds only a zone the runtime resolves; default
+  `America/Toronto`
+  (`DateTime.zoneUnsafeMakeNamed`, a name every runtime's zone data carries)
+  and Ontario (`'ON'`): the
   report prints local clock times with no zone, and FHIR's
   `dateTime`-with-time / `instant` need one; and it prints the `HC #` but not
   which province issued the card (LifeLabs runs labs in Ontario and British
@@ -198,7 +202,7 @@ decode requires), `fhir-r4` (resource schemas), `fhir-r4-adoption` (`DetachedRes
 `importer-fundamentals` (`DecodeFunction.make`, `DecodedFileSet`, `PickedFile`),
 `fhir-ca-infoway` (`HealthCardIdentifier`, `HealthCardProvince`),
 `kitchen-sink`
-(`checkTimeZone`, `numRunsFor` in tests), and `effect`
+(`numRunsFor`, in tests only), and `effect`
 (peer; `Report.tryFromDocument` returns an `Effect`). `fast-check` is a
 test-only `devDependency`, reached only from the `*-arbitrary.ts` modules,
 and must stay out of the production bundle. Never imports `har-importer-core`,
