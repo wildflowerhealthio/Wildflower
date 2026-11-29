@@ -7,7 +7,7 @@
 import { MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
 import { LogicalReference, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
 import { groupInOrder, onlyElement } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Data, Equal, HashMap, Option, pipe } from 'effect'
+import { Array as Arr, Data, Equal, HashMap, identity, Option, pipe } from 'effect'
 
 import * as IncomingRecord from './incoming-record.ts'
 import * as RecordKey from './record-key.ts'
@@ -46,7 +46,11 @@ interface Held {
   readonly unlinkedReference: LogicalReference.Type
 }
 
-/** One record holding a logical reference that names another record of the import. */
+/**
+ * One record holding a logical reference that names another record of the
+ * import, built as a `Data` struct so two referrals by one record to one
+ * record are equal.
+ */
 interface Referral {
   readonly referenced: RecordKey.Type
   readonly referrer: RecordKey.Type
@@ -103,10 +107,10 @@ const carriedBy = (record: IncomingRecord.Type): readonly Carried[] =>
 const namedRecordKeyOf = (
   carrying: Arr.NonEmptyReadonlyArray<Carried>
 ): Option.Option<RecordKey.Type> => {
-  const records = Arr.dedupeWith(
+  const records = groupInOrder(
     carrying.map(({ record }) => record),
-    (a, b) => Equal.equals(a.key, b.key)
-  )
+    ({ key }) => key
+  ).map(({ items }) => Arr.headNonEmpty(items))
   const decodedRecords = records.filter((record) => !IncomingRecord.isPlaceholder(record))
   const placeholders = records.filter(IncomingRecord.isPlaceholder)
   const contenders = decodedRecords.length > 0 ? decodedRecords : placeholders
@@ -147,10 +151,11 @@ const heldBy = (record: IncomingRecord.Type): readonly Held[] =>
  * each distinct one appears once, its first-seen value beside its
  * {@link Outcome} by its identifier, which gives `external`; and group the
  * references held that name another record of the import by the record
- * they name, which gives `referrers`, each record's holders in plan order,
- * each once. A record's referrers are the holders of a reference pointing at
- * it other than itself, so a record that only names itself is not
- * referenced.
+ * they name, each holder and the record it names once (a
+ * {@link Referral}), which gives `referrers`, each record's holders in plan
+ * order, each once. A record's referrers are the holders of a reference
+ * pointing at it other than itself, so a record that only names itself is
+ * not referenced.
  */
 const locateReferences = (records: readonly IncomingRecord.Type[]): RecordReferences.Type => {
   const identified = groupInOrder(records.flatMap(carriedBy), ({ logicalReference }) =>
@@ -179,9 +184,12 @@ const locateReferences = (records: readonly IncomingRecord.Type[]): RecordRefere
   const referralOf = ({ holder, unlinkedReference }: Held): Option.Option<Referral> => {
     const outcome = outcomeOf(unlinkedReference)
     return isOutcome('InImport')(outcome) && !Equal.equals(holder, outcome.key)
-      ? Option.some({ referenced: outcome.key, referrer: holder })
+      ? Option.some(Data.struct({ referenced: outcome.key, referrer: holder }))
       : Option.none()
   }
+  const distinctReferrals = groupInOrder(Arr.filterMap(held, referralOf), identity).map(
+    ({ key: referral }) => referral
+  )
   const located = groupInOrder(held, ({ unlinkedReference }) =>
     LogicalReference.key(unlinkedReference)
   ).map(({ items }): Located => {
@@ -190,9 +198,9 @@ const locateReferences = (records: readonly IncomingRecord.Type[]): RecordRefere
   })
   return RecordReferences.make({
     referrers: HashMap.fromIterable(
-      groupInOrder(Arr.filterMap(held, referralOf), ({ referenced }) => referenced).map(
+      groupInOrder(distinctReferrals, ({ referenced }) => referenced).map(
         ({ key, items: referrals }) =>
-          [key, Arr.dedupe(Arr.map(referrals, ({ referrer }) => referrer))] as const
+          [key, Arr.map(referrals, ({ referrer }) => referrer)] as const
       )
     ),
     named: Arr.filterMap(identified, ([, { logicalReference, named }]) =>

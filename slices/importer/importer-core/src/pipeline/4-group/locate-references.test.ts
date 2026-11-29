@@ -443,6 +443,40 @@ describe('locateReferences, referrers', () => {
     ])
   })
 
+  it('should give a referrer once however many of its references, in however many copies, name the record', () => {
+    // Arrange — a1c-2 names Tyra as its subject and its performer, in two files
+    const tyraTwice = (fileName: string): PlacedResource.Type =>
+      copyOf(
+        detached({
+          resourceType: 'Observation',
+          identifier: [{ system: SOURCE, value: 'a1c-2' }],
+          status: 'final',
+          code: { text: 'A1c' },
+          subject: { type: 'Patient', identifier: { system: SOURCE, value: 'tyra' } },
+          performer: [{ type: 'Patient', identifier: { system: SOURCE, value: 'tyra' } }],
+        }),
+        'a1c-2',
+        fileName
+      )
+    const records = IncomingRecord.fromCopies([
+      tyraTwice('a.har'),
+      observationAbout('a1c-1', { system: SOURCE, value: 'tyra' }),
+      selfNamingTyra,
+      tyraTwice('b.har'),
+      observationAbout('a1c-1', { system: SOURCE, value: 'tyra' }, 'c.har'),
+    ])
+
+    // Act
+    const references = locateReferences(records)
+
+    // Assert
+    expect(records.map(({ key }) => RecordReferences.referrersOf(references, key))).toEqual([
+      [],
+      [],
+      [records[0]?.key, records[1]?.key],
+    ])
+  })
+
   it('should make every referrer another record holding a reference that names the record, and a record referenced exactly when it has one', () => {
     fc.assert(
       fc.property(fc.shuffledSubarray([...REFERRING_COPIES]), (copies) => {
