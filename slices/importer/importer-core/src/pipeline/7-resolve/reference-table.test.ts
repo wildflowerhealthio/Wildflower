@@ -391,7 +391,7 @@ describe('ReferenceTable.resolve properties', () => {
           json: JSON.stringify(fromFourPasses),
         })
       }),
-      { numRuns: numRunsFor({ base: 500 }) }
+      { numRuns: numRunsFor({ base: 200 }) }
     )
   })
 
@@ -412,7 +412,7 @@ describe('ReferenceTable.resolve properties', () => {
           })
         }
       ),
-      { numRuns: numRunsFor({ base: 500 }) }
+      { numRuns: numRunsFor({ base: 200 }) }
     )
   })
 

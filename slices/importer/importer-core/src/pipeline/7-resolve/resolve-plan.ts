@@ -4,15 +4,17 @@
  *
  * @packageDocumentation
  */
-import { type FhirResourceWithId, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
+import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, type DateTime, HashMap, HashSet, Match, Option, pipe } from 'effect'
 
+import * as Memo from '../../memo.ts'
 import * as IncomingRecord from '../4-group/incoming-record.ts'
 import type * as RecordKey from '../4-group/record-key.ts'
 import * as KeptRecords from '../merging/kept-records.ts'
 import * as ImportPlan from '../plan/import-plan.ts'
 import * as PlannedRecord from '../plan/planned-record.ts'
 import * as RecordChoice from '../plan/record-choice.ts'
+import { collectedReferencesOf } from './collected-references.ts'
 import { landReferences } from './land-references.ts'
 import * as PlanResolution from './plan-resolution.ts'
 import * as ReferenceTable from './reference-table.ts'
@@ -58,7 +60,21 @@ const keptRecordsOf = (records: readonly PlanResolution.LandedRecord[]): KeptRec
     records.map(({ planned, resolved }) => ({ planned, resourceMergedIn: resolved }))
   )
 
-/** What is written for `record` when it is saved as new: its resolved resource under its id. */
+/**
+ * Each resolved resource as written for a record saved as new, by the
+ * resolved resource and the id it is written under.
+ *
+ * @remarks
+ * The one mutable value of the module, private to it and written only by
+ * {@link newRecordWriteOf}.
+ */
+const newRecordWrites = Memo.make<FhirResourceWithId>()
+
+/**
+ * What is written for `record` when it is saved as new: its resolved
+ * resource under its id, the same object each time for the same resolved
+ * resource and id.
+ */
 const newRecordWriteOf = ({
   planned,
   id,
@@ -68,7 +84,12 @@ const newRecordWriteOf = ({
     PlannedRecord.effectiveChoice(planned),
     Option.filter(RecordChoice.is('SaveAsNewRecord')),
     Option.flatMap(() => id),
-    Option.map((writtenId) => ({ ...resolved, id: writtenId }))
+    Option.map((writtenId) =>
+      Memo.getOrWorkOut(newRecordWrites, [resolved, writtenId], () => ({
+        ...resolved,
+        id: writtenId,
+      }))
+    )
   )
 
 /**
@@ -88,7 +109,7 @@ const resourcesWritten = (
 const literalReferencesIn = (resources: readonly FhirResourceWithId[]): HashSet.HashSet<string> =>
   HashSet.fromIterable(
     resources.flatMap((resource) =>
-      Arr.filterMap(ResourceReferences.collect(resource), ({ reference: heldReference }) =>
+      Arr.filterMap(collectedReferencesOf(resource), ({ reference: heldReference }) =>
         Option.fromNullable(heldReference.reference)
       )
     )

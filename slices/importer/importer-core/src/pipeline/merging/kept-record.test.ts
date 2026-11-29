@@ -103,6 +103,35 @@ const demographicsOf = (resource: FhirResourceWithId): unknown =>
       }
     : null
 
+describe('KeptRecord.asMerged, merged again', () => {
+  it('should give the same object for the same merges, and merge again when one takes other fields or is an edit', () => {
+    // Arrange
+    const merged = detached(tyraWire('tyra', { gender: 'female' }))
+    const mergeOf = (fieldsTaken: readonly string[], isEdit: boolean): KeptRecord.Merge => ({
+      resourceMergedIn: merged,
+      fieldsTaken: HashSet.fromIterable(fieldsTaken),
+      isEdit,
+    })
+    const takingGender = KeptRecord.asMerged(
+      KeptRecord.make(storedTyra, [mergeOf(['gender'], false)])
+    )
+
+    // Act
+    const [again, takingNothing, asAnEdit] = [
+      mergeOf(['gender'], false),
+      mergeOf([], false),
+      mergeOf([], true),
+    ].map((merge) => KeptRecord.asMerged(KeptRecord.make(storedTyra, [merge])))
+
+    // Assert
+    expect({
+      again: again === takingGender,
+      takingNothing: takingNothing === storedTyra,
+      asAnEdit: asAnEdit !== takingGender && asAnEdit !== storedTyra,
+    }).toEqual({ again: true, takingNothing: true, asAnEdit: true })
+  })
+})
+
 describe('KeptRecord.asMerged, an edit among the merges', () => {
   it('should replace the kept record’s content with the last edit, lay later taken fields over it, and keep every identifier', () => {
     // Arrange

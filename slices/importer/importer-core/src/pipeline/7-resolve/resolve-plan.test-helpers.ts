@@ -61,4 +61,4 @@ const resolvedOf = (
   return resolved
 }
 
-export { planOf, planWith, resolutionOf, resolvedOf }
+export { NOW, planOf, planWith, resolutionOf, resolvedOf }
