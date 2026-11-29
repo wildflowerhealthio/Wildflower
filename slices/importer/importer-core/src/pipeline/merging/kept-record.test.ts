@@ -1,14 +1,7 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
-import {
-  type FhirResourceWithId,
-  literalReferenceOf,
-  LogicalReference,
-  ResourceReferences,
-} from '@wildflowerhealthio/fhir-r4/resources'
-import { HashSet, Option } from 'effect'
+import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import { HashSet } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ReferenceTable from '../7-resolve/reference-table.ts'
 import {
   detached,
   OTHER_SOURCE,
@@ -20,7 +13,7 @@ import * as KeptRecord from './kept-record.ts'
 
 /**
  * Covers a kept record as merged once the import's records merge into it, in
- * order, an edit among them, and what is written for it.
+ * order, and an edit among them.
  */
 
 const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
@@ -160,146 +153,5 @@ describe('KeptRecord.asMerged, an edit among the merges', () => {
       birthDate: '1991-01-01',
       identifiers: ['tyra', 'kept'],
     })
-  })
-})
-
-/** A reference table landing nothing, so no reference gains a link. */
-const NO_LINKS = ReferenceTable.make({
-  logicalReferences: [],
-  provisionalLiterals: [],
-  sourceUrls: [],
-})
-
-describe('KeptRecord.writtenOf', () => {
-  it.each([
-    { name: 'nothing merges into it', merge: Option.none(), written: false },
-    {
-      name: 'a merge takes nothing and adds no identifier',
-      merge: Option.some({
-        resourceMergedIn: detached(tyraWire('tyra')),
-        fieldsTaken: HashSet.empty(),
-        isEdit: false,
-      }),
-      written: false,
-    },
-    {
-      name: 'a merge only adds an identifier',
-      merge: Option.some({
-        resourceMergedIn: detached(tyraWire('tyra-at-other', {}, OTHER_SOURCE)),
-        fieldsTaken: HashSet.empty(),
-        isEdit: false,
-      }),
-      written: true,
-    },
-    {
-      name: 'a merge takes a field',
-      merge: Option.some({
-        resourceMergedIn: detached(tyraWire('tyra', { gender: 'female' })),
-        fieldsTaken: HashSet.make('gender'),
-        isEdit: false,
-      }),
-      written: true,
-    },
-    {
-      name: 'the reviewer edits it',
-      merge: Option.some({
-        resourceMergedIn: detached(tyraWire('tyra')),
-        fieldsTaken: HashSet.empty(),
-        isEdit: true,
-      }),
-      written: true,
-    },
-  ])(
-    'should write the kept record only when a merge writes something: $name',
-    ({ merge, written }) => {
-      // Arrange
-      const keptRecord = KeptRecord.make(storedTyra, Option.toArray(merge))
-
-      // Act
-      const writtenForm = KeptRecord.writtenOf(NO_LINKS, keptRecord)
-
-      // Assert
-      expect(Option.map(writtenForm, literalReferenceOf)).toEqual(
-        written ? Option.some('Patient/p-1') : Option.none()
-      )
-    }
-  )
-})
-
-describe('KeptRecord.writtenOf, an unlinked reference of the kept record', () => {
-  /** Tyra as the server holds her, her general practitioner named by identifier alone. */
-  const storedWithUnlinked = stored({
-    ...tyraWire('tyra'),
-    id: 'p-1',
-    generalPractitioner: [
-      { type: 'Practitioner', identifier: { system: SOURCE, value: 'dr-brown' }, display: 'Dr. B' },
-    ],
-  })
-  const drBrownReference = LogicalReference.make(
-    'Practitioner',
-    Option.getOrThrow(
-      DetachedResource.keyIdentifierOf(
-        detached({
-          resourceType: 'Practitioner',
-          identifier: [{ system: SOURCE, value: 'dr-brown' }],
-        })
-      )
-    )
-  )
-  /** A merge that takes nothing and adds no identifier, so only a link can cause a write. */
-  const mergingNothing = KeptRecord.make(storedWithUnlinked, [
-    { resourceMergedIn: detached(tyraWire('tyra')), fieldsTaken: HashSet.empty(), isEdit: false },
-  ])
-  const tableLanding = (target: ReferenceTable.Target): ReferenceTable.Type =>
-    ReferenceTable.make({
-      logicalReferences: [{ logicalReference: drBrownReference, target }],
-      provisionalLiterals: [],
-      sourceUrls: [],
-    })
-
-  it('should write the kept record with the reference linked, its type, identifier and display kept, when the table lands it on a literal', () => {
-    // Arrange
-    const table = tableLanding(ReferenceTable.Literal({ literalReference: 'Practitioner/pr-1' }))
-
-    // Act
-    const written = KeptRecord.writtenOf(table, mergingNothing)
-
-    // Assert
-    expect(
-      Option.map(written, (resource) =>
-        ResourceReferences.collect(resource).map(({ reference }) => ({
-          reference: reference.reference,
-          type: reference.type,
-          identifier: reference.identifier?.value,
-          display: reference.display,
-        }))
-      )
-    ).toEqual(
-      Option.some([
-        {
-          reference: 'Practitioner/pr-1',
-          type: 'Practitioner',
-          identifier: 'dr-brown',
-          display: 'Dr. B',
-        },
-      ])
-    )
-  })
-
-  it('should write nothing when the table lands the reference on a stub', () => {
-    // Arrange
-    const table = tableLanding(
-      ReferenceTable.Stub({
-        resourceType: 'Practitioner',
-        keyIdentifier: Option.some(drBrownReference.identifier[0]),
-        display: Option.some('Dr. Brown'),
-      })
-    )
-
-    // Act
-    const written = KeptRecord.writtenOf(table, mergingNothing)
-
-    // Assert
-    expect(written).toEqual(Option.none())
   })
 })

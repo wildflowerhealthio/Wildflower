@@ -6,19 +6,15 @@
  */
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { encodedFieldsOf, IdentifierUnion } from '@wildflowerhealthio/fhir-r4/clients'
-import { IdentifierAndReference, type ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
+import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResource,
   type FhirResourceWithId,
-  ResourceReferences,
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, HashMap, HashSet, Option, Order, Record, Schema } from 'effect'
+import { Array as Arr, HashSet, Option, Order, Record, Schema } from 'effect'
 
 import * as Memo from '../../memo.ts'
-import { collectedReferencesOf } from '../7-resolve/collected-references.ts'
-import { logicalReferenceOf } from '../7-resolve/logical-reference-of.ts'
-import * as ReferenceTable from '../7-resolve/reference-table.ts'
 
 /**
  * One merge into the kept record: the resource merged in, the top-level
@@ -178,8 +174,8 @@ const mergedKeyOf = (keptRecord: Type): Memo.Key => [
  * ({@link mergedKeyOf}).
  *
  * @remarks
- * One of the module's two mutable values, its memos, private to it and
- * written only by {@link mergedOf}.
+ * The one mutable value of the module, private to it and written only by
+ * {@link mergedOf}.
  */
 const mergedRecords = Memo.make<Merged>()
 
@@ -213,87 +209,5 @@ const mergedOf = (keptRecord: Type): Merged =>
 /** The kept record once its merges are made ({@link mergedOf}); the kept record itself when they do not change it. */
 const asMerged = (keptRecord: Type): FhirResourceWithId => mergedOf(keptRecord).resource
 
-/**
- * The link `heldReference` gains: the literal `table` lands it on, when it
- * is unlinked, naming its target by a type and a qualified identifier alone
- * with no literal (`LogicalReference.tryFromReference`). `None` for any
- * other reference, and for an unlinked one the table lands on a stub or
- * nowhere.
- */
-const linkFor = (table: ReferenceTable.Type, heldReference: ReferenceType): Option.Option<string> =>
-  Option.flatMap(logicalReferenceOf(heldReference), (unlinkedReference) =>
-    ReferenceTable.literalReferenceFor(table, unlinkedReference)
-  )
-
-/** A link a reference of a resource gains: the reference's path, and the literal it gains ({@link linkFor}). */
-interface Link {
-  readonly path: string
-  readonly link: string
-}
-
-/**
- * The links `table` gives `resource`'s references: one for each unlinked
- * reference it lands on a literal ({@link linkFor}), in the order
- * `resource` holds them.
- */
-const linksOf = (table: ReferenceTable.Type, resource: FhirResourceWithId): readonly Link[] =>
-  Arr.filterMap(collectedReferencesOf(resource), ({ path, reference: heldReference }) =>
-    Option.map(linkFor(table, heldReference), (link) => ({ path, link }))
-  )
-
-/**
- * `resource` with each reference `links` names by its path given its link,
- * keeping its `type`, `identifier` and `display`; every other reference as
- * it is. So the links are completed and nothing the server record says is
- * replaced.
- */
-const withLinksLanded = (
-  resource: FhirResourceWithId,
-  links: readonly Link[]
-): FhirResourceWithId => {
-  const linkByPath = HashMap.fromIterable(links.map(({ path, link }) => [path, link] as const))
-  return ResourceReferences.mapReferences(resource, (heldReference, path) =>
-    Option.match(HashMap.get(linkByPath, path), {
-      onNone: () => heldReference,
-      onSome: (link) => ({ ...heldReference, reference: link }),
-    })
-  )
-}
-
-/**
- * What is written for each kept record as merged, by the record as merged,
- * whether its merges change it, and its links.
- *
- * @remarks
- * One of the module's two mutable values, its memos, private to it and
- * written only by {@link writtenOf}.
- */
-const writtenRecords = Memo.make<Option.Option<FhirResourceWithId>>()
-
-/**
- * What is written for the kept record: the record as merged
- * ({@link mergedOf}) with its links landed by `table`
- * ({@link withLinksLanded}); `None` when its merges do not change it and no
- * reference gains its link.
- *
- * @remarks
- * Links are always added, as identifiers are: whatever fields its merges
- * take, a kept record is linked to the records and server records its
- * unlinked references land on. A display alone writes nothing. The record
- * as merged, the same object, with the same links gives the same write.
- */
-const writtenOf = (
-  table: ReferenceTable.Type,
-  keptRecord: Type
-): Option.Option<FhirResourceWithId> => {
-  const { resource, isChanged } = mergedOf(keptRecord)
-  const links = linksOf(table, resource)
-  return Memo.getOrWorkOut(writtenRecords, [resource, JSON.stringify([isChanged, links])], () =>
-    isChanged || Arr.isNonEmptyReadonlyArray(links)
-      ? Option.some(withLinksLanded(resource, links))
-      : Option.none()
-  )
-}
-
-export { asMerged, make, withMerge, writtenOf }
+export { asMerged, make, mergedOf, withMerge }
 export type { Merge, Type }
