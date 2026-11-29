@@ -6,7 +6,7 @@
  */
 import type { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 
-import type * as IncomingRecord from '../4-group/incoming-record.ts'
+import type { IncomingRecord } from '../4-group/index.ts'
 import * as MatchedExternalReference from './matched-external-reference.ts'
 import * as MatchedRecord from './matched-record.ts'
 

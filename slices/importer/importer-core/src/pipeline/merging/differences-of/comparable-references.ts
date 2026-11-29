@@ -15,8 +15,8 @@ import {
 import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, HashMap, Option, pipe, Record } from 'effect'
 
-import * as IncomingRecord from '../../4-group/incoming-record.ts'
-import * as MatchedRecord from '../../5-match/matched-record.ts'
+import { IncomingRecord } from '../../4-group/index.ts'
+import { MatchedRecord } from '../../5-match/index.ts'
 
 /**
  * For each literal reference that names a record of the import, the literal

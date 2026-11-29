@@ -8,8 +8,8 @@ import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio
 import { dedupeInOrderBy } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Data, Option } from 'effect'
 
-import type * as RecordKey from '../4-group/record-key.ts'
-import * as PlannedRecord from '../plan/planned-record.ts'
+import type { RecordKey } from '../4-group/index.ts'
+import { PlannedRecord } from '../plan/index.ts'
 import type * as PlanResolution from './plan-resolution.ts'
 
 /**

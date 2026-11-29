@@ -6,8 +6,8 @@
  */
 import { Data, type Option } from 'effect'
 
-import type * as RecordKey from '../pipeline/4-group/record-key.ts'
-import type * as WriteFailure from '../pipeline/8-write/write-failure.ts'
+import type { RecordKey } from '../pipeline/4-group/index.ts'
+import type { WriteFailure } from '../pipeline/8-write/index.ts'
 import type { FormatSettings } from '../registry.ts'
 import type { PlanUnderReview } from './review.ts'
 import type * as Work from './work.ts'

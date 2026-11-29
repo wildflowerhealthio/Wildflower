@@ -2,8 +2,8 @@ import type { FormatDecode, PickedFile } from '@wildflowerhealthio/importer-fund
 import { Effect } from 'effect'
 
 import type { FormatKind, FormatSettings } from '../../registry.ts'
-import type { ReadRegistry } from '../1-batch/claim-picks.ts'
-import type { PlacingFormat } from '../3-place/place-decoded.ts'
+import type { ReadRegistry } from '../1-batch/index.ts'
+import type { PlacingFormat } from '../3-place/index.ts'
 
 /**
  * The step of the read half of an import that runs one format's `decode`

@@ -8,7 +8,7 @@
 import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Effect, Equal, Option, pipe } from 'effect'
 
-import * as IncomingRecord from '../4-group/incoming-record.ts'
+import { IncomingRecord } from '../4-group/index.ts'
 import type * as MatchedRecords from './matched-records.ts'
 import type { Matcher } from './matcher.ts'
 

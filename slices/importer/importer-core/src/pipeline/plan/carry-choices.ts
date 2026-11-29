@@ -7,8 +7,8 @@
 import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, HashMap, HashSet, Match, Option } from 'effect'
 
-import type * as RecordKey from '../4-group/record-key.ts'
-import type * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
+import type { RecordKey } from '../4-group/index.ts'
+import type { ComparableReferences } from '../merging/index.ts'
 import { differencesFromKept } from './differences-in-plan.ts'
 import { foldInMergeOrder } from './fold-in-merge-order.ts'
 import * as ImportPlan from './import-plan.ts'

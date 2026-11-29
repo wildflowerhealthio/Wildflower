@@ -9,10 +9,9 @@ import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Data, type DateTime } from 'effect'
 
-import type * as RecordKey from '../pipeline/4-group/record-key.ts'
-import type * as ImportPlan from '../pipeline/plan/import-plan.ts'
-import type * as RecordChoice from '../pipeline/plan/record-choice.ts'
-import type { BatchCopies } from '../read/read-batch-copies.ts'
+import type { RecordKey } from '../pipeline/4-group/index.ts'
+import type { ImportPlan, RecordChoice } from '../pipeline/plan/index.ts'
+import type { BatchCopies } from '../read/index.ts'
 import type { FormatKind, FormatSettings } from '../registry.ts'
 
 /**

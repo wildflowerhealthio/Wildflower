@@ -6,7 +6,7 @@
  */
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 
-import type * as PlacedResource from '../3-place/placed-resource.ts'
+import type { PlacedResource } from '../3-place/index.ts'
 import * as IncomingRecord from './incoming-record.ts'
 import { type GroupedRecord, locateReferences } from './locate-references.ts'
 import type * as RecordReferences from './record-references.ts'

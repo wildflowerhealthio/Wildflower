@@ -4,14 +4,10 @@
  *
  * @packageDocumentation
  */
-import * as RecordReferences from '../4-group/record-references.ts'
-import type * as MatchedRecord from '../5-match/matched-record.ts'
-import type * as MatchedRecords from '../5-match/matched-records.ts'
-import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
-import { foldInMergeOrder } from '../plan/fold-in-merge-order.ts'
-import * as ImportPlan from '../plan/import-plan.ts'
-import type * as KeptRecords from '../plan/kept-records.ts'
-import * as PlannedRecord from '../plan/planned-record.ts'
+import { RecordReferences } from '../4-group/index.ts'
+import type { MatchedRecord, MatchedRecords } from '../5-match/index.ts'
+import { ComparableReferences } from '../merging/index.ts'
+import { foldInMergeOrder, ImportPlan, type KeptRecords, PlannedRecord } from '../plan/index.ts'
 import { suggestRecord } from './suggest-record.ts'
 
 /**

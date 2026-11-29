@@ -11,8 +11,7 @@ import type { ResourceType } from '@wildflowerhealthio/fhir-r4/resources'
 import { dedupeInOrderBy } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Option, Order } from 'effect'
 
-import * as FileSetOrigin from '../3-place/file-set-origin.ts'
-import * as PlacedResource from '../3-place/placed-resource.ts'
+import { FileSetOrigin, PlacedResource } from '../3-place/index.ts'
 import * as RecordKey from './record-key.ts'
 
 /**

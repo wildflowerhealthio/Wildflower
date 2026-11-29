@@ -8,7 +8,7 @@ import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Data } from 'effect'
 
-import type { BatchCopies } from '../read/read-batch-copies.ts'
+import type { BatchCopies } from '../read/index.ts'
 import type { FormatKind, FormatSettings } from '../registry.ts'
 import * as ImportEvent from './import-event.ts'
 

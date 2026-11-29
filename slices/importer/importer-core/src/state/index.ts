@@ -1,7 +1,9 @@
 /**
  * The state of an import: one opaque value, changed only by events through
  * one pure reducer, read through its queries; the work it asks for, and the
- * effectful function that runs a piece of it and reports it as an event.
+ * effectful function that runs a piece of it and reports it as an event; the
+ * copies planned ({@link planImport}), and, with no reviewer, imported
+ * through the plan with every suggestion taken.
  *
  * @packageDocumentation
  */

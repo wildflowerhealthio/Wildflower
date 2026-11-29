@@ -5,14 +5,15 @@
  */
 import { type Data, type DateTime, Option } from 'effect'
 
-import { countTotals } from '../pipeline/7-resolve/count-totals.ts'
-import * as ImportWrite from '../pipeline/7-resolve/import-write.ts'
-import type * as PlanResolution from '../pipeline/7-resolve/plan-resolution.ts'
-import type * as PlanTotals from '../pipeline/7-resolve/plan-totals.ts'
-import { resolvePlan } from '../pipeline/7-resolve/resolve-plan.ts'
-import { type PossibleMerges, possibleMergesOf } from '../pipeline/plan/differences-in-plan.ts'
-import type * as ImportPlan from '../pipeline/plan/import-plan.ts'
-import type { BatchCopies } from '../read/read-batch-copies.ts'
+import {
+  countTotals,
+  ImportWrite,
+  type PlanResolution,
+  type PlanTotals,
+  resolvePlan,
+} from '../pipeline/7-resolve/index.ts'
+import { type ImportPlan, type PossibleMerges, possibleMergesOf } from '../pipeline/plan/index.ts'
+import type { BatchCopies } from '../read/index.ts'
 import type { FormatSettings } from '../registry.ts'
 
 /**

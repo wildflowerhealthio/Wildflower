@@ -14,8 +14,8 @@ import {
 import { Array as Arr, HashMap, Option } from 'effect'
 
 import * as Memo from '../../memo.ts'
-import * as KeptRecord from '../merging/kept-record.ts'
-import type * as KeptRecords from '../plan/kept-records.ts'
+import { KeptRecord } from '../merging/index.ts'
+import type { KeptRecords } from '../plan/index.ts'
 import { collectedReferencesOf } from './collected-references.ts'
 import { logicalReferenceOf } from './logical-reference-of.ts'
 import * as ReferenceTable from './reference-table.ts'

@@ -12,8 +12,8 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, HashMap, Option, pipe, Record } from 'effect'
 
-import * as IncomingRecord from '../4-group/incoming-record.ts'
-import * as KeptRecord from '../merging/kept-record.ts'
+import { IncomingRecord } from '../4-group/index.ts'
+import { KeptRecord } from '../merging/index.ts'
 import * as PlannedRecord from './planned-record.ts'
 import * as RecordChoice from './record-choice.ts'
 

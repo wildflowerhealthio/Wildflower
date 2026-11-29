@@ -39,18 +39,76 @@
  */
 export { defaultFormatSettings, formatKinds, formatRegistry, isSourceFileOf } from './registry.ts'
 export type { BoundFormat, DecodeRequirements, FormatKind, FormatSettings } from './registry.ts'
-// `identifyPick`, `claimPicks` and `decodeFormat` are steps of
-// `readBatchCopies`, not a surface: the shell drives the whole read, never a
-// leg of it. They stay module-level exports for it and for
-// `read-batch.test.ts` and are not re-exported here.
-export * from './pipeline/1-batch/index.ts'
-export * from './pipeline/3-place/index.ts'
-export * from './read/index.ts'
-export * from './pipeline/4-group/index.ts'
-export * from './pipeline/5-match/index.ts'
-export * from './pipeline/6-suggest/index.ts'
-export * from './pipeline/merging/index.ts'
-export * from './pipeline/7-resolve/index.ts'
-export * from './pipeline/8-write/index.ts'
-export * from './pipeline/plan/index.ts'
-export * from './state/index.ts'
+// Each folder's index is what the folders after it read of it. The names
+// below are the package's: a step one folder hands the folders after it
+// (`claimPicks`, `decodeFormat`, `differencesOf`, `foldInMergeOrder`) is
+// not, since the shell drives the whole read and the whole plan, never a
+// leg of them.
+export type { UnrecognizedFile } from './pipeline/1-batch/index.ts'
+export {
+  fileCopiesOf,
+  type FileSetNotes,
+  FileSetOrigin,
+  type FormatCopies,
+  PlacedResource,
+  type PlacingFormat,
+} from './pipeline/3-place/index.ts'
+export { type BatchCopies, copiesOf, readBatchCopies, rereadFormatCopies } from './read/index.ts'
+export {
+  groupPlacedResources,
+  IncomingRecord,
+  RecordKey,
+  RecordReferences,
+} from './pipeline/4-group/index.ts'
+export {
+  ExistingRecord,
+  matchAgainstServer,
+  MatchedExternalReference,
+  MatchedRecord,
+  MatchedRecords,
+  type Matcher,
+  type MatchFailure,
+  noServer,
+} from './pipeline/5-match/index.ts'
+export { ComparableReferences, Difference, KeptRecord } from './pipeline/merging/index.ts'
+export {
+  type CarriedChoices,
+  carryChoices,
+  differencesInPlan,
+  type DifferencesInPlan,
+  ImportPlan,
+  KeptRecords,
+  PlannedRecord,
+  type PossibleMerge,
+  type PossibleMerges,
+  possibleMergesOf,
+  RecordChoice,
+  Suggestion,
+} from './pipeline/plan/index.ts'
+export { suggestPlan } from './pipeline/6-suggest/index.ts'
+export {
+  countTotals,
+  ImportWrite,
+  PlanResolution,
+  PlanTotals,
+  ReferenceTable,
+  resolvePlan,
+} from './pipeline/7-resolve/index.ts'
+export { WriteFailure } from './pipeline/8-write/index.ts'
+export {
+  importCopiesWithSuggestions,
+  ImportEvent,
+  ImportState,
+  importWithSuggestions,
+  planImport,
+  type Review,
+  runWork,
+  type RunWork,
+  SettingsStatus,
+  type SuggestedImport,
+  type SuggestedWrite,
+  type UndecidedRecord,
+  UndecidedRecords,
+  Work,
+  type WorkEnvironment,
+} from './state/index.ts'
