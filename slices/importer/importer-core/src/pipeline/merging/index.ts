@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+export * as ComparableReferences from './differences-of/comparable-references.ts'
 export * as Difference from './difference.ts'
 export * as KeptRecord from './kept-record.ts'
 export * as KeptRecords from './kept-records.ts'

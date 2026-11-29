@@ -98,6 +98,7 @@ const suggestPlan = (
   return ImportPlan.make({
     records: Arr.map(Arr.sort(planned, byPosition), ({ value }) => value),
     recordReferences,
+    comparableReferences,
     matchedExternalReferences: matchedRecords.externalReferences,
     freshIds,
   })

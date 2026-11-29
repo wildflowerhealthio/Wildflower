@@ -27,6 +27,7 @@ import * as MatchedRecord from '../5-match/matched-record.ts'
 import * as MatchedRecords from '../5-match/matched-records.ts'
 import { matchAgainstServer, type Matcher, noServer } from '../5-match/matcher.ts'
 import * as ImportWrite from '../7-resolve/import-write.ts'
+import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
 import { differencesInPlan } from './differences-in-plan.ts'
 import * as ImportPlan from './import-plan.ts'
 import {
@@ -186,6 +187,7 @@ const reasonsAndDifferencesOf = ({ formats, resolution }: SuggestedImport): read
   const plan = ImportPlan.make({
     records,
     recordReferences,
+    comparableReferences: ComparableReferences.of(records),
     matchedExternalReferences: recordReferences.external.map(MatchedExternalReference.unmatched),
     freshIds: HashMap.empty(),
   })

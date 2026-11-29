@@ -11,11 +11,10 @@ import { Array as Arr, Either, Equal, HashMap, HashSet, Option, Order, Schema } 
 import fc from 'fast-check'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
-import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
-import type * as IncomingRecord from '../4-group/incoming-record.ts'
-import * as RecordKey from '../4-group/record-key.ts'
+import { IncomingRecord, RecordKey, groupPlacedResources } from '../4-group/index.ts'
 import { MatchedExternalReference, MatchedRecord, MatchedRecords } from '../5-match/index.ts'
 import * as Suggestion from '../6-suggest/suggestion.ts'
+import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
 import * as ImportPlan from './import-plan.ts'
 import * as PlannedRecord from './planned-record.ts'
 import * as RecordChoice from './record-choice.ts'
@@ -228,6 +227,7 @@ const samplePlan = (): ImportPlan.Type => {
   return ImportPlan.make({
     records,
     recordReferences,
+    comparableReferences: ComparableReferences.of(records),
     matchedExternalReferences: recordReferences.external.map(MatchedExternalReference.unmatched),
     freshIds: HashMap.empty(),
   })

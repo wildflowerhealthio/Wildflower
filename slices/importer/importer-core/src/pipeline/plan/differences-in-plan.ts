@@ -9,7 +9,6 @@ import { Array as Arr, Equal } from 'effect'
 
 import * as IncomingRecord from '../4-group/incoming-record.ts'
 import type * as Difference from '../merging/difference.ts'
-import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
 import { differencesOf } from '../merging/differences-of/differences-of.ts'
 import * as KeptRecords from '../merging/kept-records.ts'
 import type * as ImportPlan from './import-plan.ts'
@@ -79,10 +78,8 @@ const keptAhead = (
  * then plan order) merges into `existing` by its effective choice, the
  * reviewer's else the suggestion's, with its reviewed resource; `planned`
  * itself and the records after it never do. References compare by what they
- * name (`ComparableReferences`), as `suggestPlan` compares them.
- *
- * It rebuilds the comparable references of the whole plan on each call, so
- * a caller showing many rows should cache the results.
+ * name, by the comparable references the plan holds, as `suggestPlan`
+ * compares them.
  */
 const differencesInPlan = (
   plan: ImportPlan.Type,
@@ -94,7 +91,7 @@ const differencesInPlan = (
   return {
     incoming,
     kept,
-    differences: differencesOf(incoming, kept, ComparableReferences.of(plan.records)),
+    differences: differencesOf(incoming, kept, plan.comparableReferences),
   }
 }
 

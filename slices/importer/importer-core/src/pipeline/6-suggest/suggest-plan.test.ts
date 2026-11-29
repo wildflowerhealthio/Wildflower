@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import * as PlacedResource from '../3-place/placed-resource.ts'
 import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
 import { MatchedExternalReference, MatchedRecord, MatchedRecords } from '../5-match/index.ts'
+import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
 import {
   candidate,
   copyOf,
@@ -104,7 +105,7 @@ describe('suggestPlan', () => {
     expect(suggestionsOf(plan)).toEqual(suggestionsOf(samplePlan()))
   })
 
-  it('should hold each record as matched', () => {
+  it('should hold each record as matched, and the comparable references of the records as matched', () => {
     // Arrange
     const { records, recordReferences } = groupPlacedResources(SAMPLE_COPIES)
     const matched = sampleServer()(records, recordReferences.external)
@@ -113,13 +114,17 @@ describe('suggestPlan', () => {
     const plan = suggestPlan(matched, recordReferences, HashMap.empty())
 
     // Assert
-    expect(
-      plan.records.map(({ record, candidates, serverRecordUnderDerivedId }) => ({
+    expect({
+      records: plan.records.map(({ record, candidates, serverRecordUnderDerivedId }) => ({
         record,
         candidates,
         serverRecordUnderDerivedId,
-      }))
-    ).toEqual(matched.records)
+      })),
+      comparableReferences: plan.comparableReferences,
+    }).toEqual({
+      records: matched.records,
+      comparableReferences: ComparableReferences.of(matched.records),
+    })
   })
 
   it('should measure a second record merging into one server record after the first takes its fields', () => {

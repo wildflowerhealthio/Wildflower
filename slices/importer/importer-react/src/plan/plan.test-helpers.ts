@@ -12,6 +12,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   type BatchCopies,
+  ComparableReferences,
   type FormatKind,
   formatKinds,
   type PlacedResource,
@@ -136,8 +137,8 @@ const formatKindOf = (format: string): FormatKind =>
 
 /**
  * The plan of `records`, in plan order, beside the references between them
- * (`groupPlacedResources`, of the placed resources they were made of), nothing
- * found for any external reference.
+ * (`groupPlacedResources`) and how their references compare, nothing found for
+ * any external reference.
  */
 const planOfRecords = (records: readonly PlannedRecord.Type[]): ImportPlan.Type => {
   const recordReferences = groupPlacedResources(
@@ -146,6 +147,7 @@ const planOfRecords = (records: readonly PlannedRecord.Type[]): ImportPlan.Type 
   return ImportPlan.make({
     records,
     recordReferences,
+    comparableReferences: ComparableReferences.of(records),
     matchedExternalReferences: recordReferences.external.map(MatchedExternalReference.unmatched),
     freshIds: HashMap.empty(),
   })

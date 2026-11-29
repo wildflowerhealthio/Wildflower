@@ -13,19 +13,22 @@ import type * as RecordKey from '../4-group/record-key.ts'
 import type * as RecordReferences from '../4-group/record-references.ts'
 import type * as MatchedExternalReference from '../5-match/matched-external-reference.ts'
 import type * as MatchedRecord from '../5-match/matched-record.ts'
+import type * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
 import * as PlannedRecord from './planned-record.ts'
 import type * as RecordChoice from './record-choice.ts'
 
 /**
  * Every record of an import, in plan order, each beside what the server
- * holds of it, the references between them (`groupPlacedResources`), each
- * external reference beside the server records found for its target, and
- * the fresh ids drawn for the plan.
+ * holds of it, the references between them (`groupPlacedResources`) and how
+ * their references compare (`ComparableReferences`), each external
+ * reference beside the server records found for its target, and the fresh
+ * ids drawn for the plan.
  *
  * @remarks
  * Plan order is the order the records' first copies came in. The record
- * references depend on the records alone, never on a choice, so a plan
- * holds the ones its records were suggested with. `freshIds` holds, by its
+ * references depend on the records alone and the comparable references on
+ * what Match gave, never on a choice, so a plan holds the ones its records
+ * were suggested with, which every difference in it is measured by. `freshIds` holds, by its
  * key, one id for each record a server record sits under the id Place
  * derived for it ({@link drawFreshIds}): the id it is saved as new under, so
  * resolving one plan always writes it under the same id.
@@ -33,19 +36,29 @@ import type * as RecordChoice from './record-choice.ts'
 interface Type {
   readonly records: readonly PlannedRecord.Type[]
   readonly recordReferences: RecordReferences.Type
+  readonly comparableReferences: ComparableReferences.Type
   readonly matchedExternalReferences: readonly MatchedExternalReference.Type[]
   readonly freshIds: HashMap.HashMap<RecordKey.Type, string>
 }
 
 /**
  * The plan of `records`, in plan order, beside the references between them
- * (`recordReferences`), the import's `matchedExternalReferences`, one per
+ * (`recordReferences`), how their references compare
+ * (`comparableReferences`, `ComparableReferences.of` the records), the
+ * import's `matchedExternalReferences`, one per
  * `recordReferences`' external reference, and the `freshIds` drawn for its
  * records ({@link drawFreshIds}).
  */
-const make = ({ records, recordReferences, matchedExternalReferences, freshIds }: Type): Type => ({
+const make = ({
   records,
   recordReferences,
+  comparableReferences,
+  matchedExternalReferences,
+  freshIds,
+}: Type): Type => ({
+  records,
+  recordReferences,
+  comparableReferences,
   matchedExternalReferences,
   freshIds,
 })
