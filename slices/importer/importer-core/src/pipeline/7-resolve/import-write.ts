@@ -7,9 +7,9 @@
 import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Data, Option } from 'effect'
 
+import type * as RecordKey from '../4-group/record-key.ts'
 import type * as PlanResolution from './plan-resolution.ts'
 import * as PlannedRecord from './planned-record.ts'
-import type * as RecordKey from './record-key.ts'
 
 /**
  * `Ready` with the resources of one transaction, each once, in plan order,

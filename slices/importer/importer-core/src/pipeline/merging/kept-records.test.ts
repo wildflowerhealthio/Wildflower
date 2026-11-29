@@ -12,9 +12,9 @@ import {
 } from '../../import-plan.test-helpers.ts'
 import type * as ImportedCopy from '../3-place/imported-copy.ts'
 import * as Suggestion from '../6-suggest/suggestion.ts'
+import * as ReferenceTable from '../7-resolve/reference-table.ts'
 import * as KeptRecords from './kept-records.ts'
 import * as RecordChoice from './record-choice.ts'
-import * as ReferenceTable from './reference-table.ts'
 
 /**
  * Covers the kept records of an import: built whole from the records'

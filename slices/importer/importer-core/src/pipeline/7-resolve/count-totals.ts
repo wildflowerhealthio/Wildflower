@@ -6,10 +6,10 @@
  */
 import { Array as Arr, Option, Record } from 'effect'
 
-import * as FileSetOrigin from '../entities/file-set-origin.ts'
-import type * as PlanResolution from '../entities/plan-resolution.ts'
-import * as PlanTotals from '../entities/plan-totals.ts'
-import * as PlannedRecord from '../entities/planned-record.ts'
+import * as PlannedRecord from '../../entities/planned-record.ts'
+import * as FileSetOrigin from '../3-place/file-set-origin.ts'
+import type * as PlanResolution from './plan-resolution.ts'
+import * as PlanTotals from './plan-totals.ts'
 
 /**
  * The counts of `records`: grouped by their resolution's label, a label no

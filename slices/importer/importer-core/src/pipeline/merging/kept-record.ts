@@ -16,7 +16,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, HashSet, Option, Record, Schema } from 'effect'
 
-import * as ReferenceTable from './reference-table.ts'
+import * as ReferenceTable from '../7-resolve/reference-table.ts'
 
 /**
  * One merge into the kept record: the incoming record's resource, the

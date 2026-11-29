@@ -10,13 +10,13 @@ import {
   storedTyra,
   tyraA,
   tyraWire,
-} from '../import-plan.test-helpers.ts'
+} from '../../import-plan.test-helpers.ts'
+import * as ImportedCopy from '../3-place/imported-copy.ts'
+import * as ImportedRecord from '../4-group/imported-record.ts'
+import * as Suggestion from '../6-suggest/suggestion.ts'
 import * as ImportWrite from './import-write.ts'
-import * as ImportedCopy from './imported-copy.ts'
-import * as ImportedRecord from './imported-record.ts'
 import * as PlanResolution from './plan-resolution.ts'
 import type * as PlannedRecord from './planned-record.ts'
-import * as Suggestion from './suggestion.ts'
 
 /**
  * Covers the write over a resolved plan: blocked by the records with no

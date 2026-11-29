@@ -13,9 +13,8 @@ import {
   ResourceReferences,
   type ResourceType,
 } from '@wildflowerhealthio/fhir-r4/resources'
+import { MetaSource } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Data, HashMap, Match, Option, pipe } from 'effect'
-
-import * as MetaSource from '../../meta-source.ts'
 
 /**
  * Where a reference to one record lands: a literal reference to where the

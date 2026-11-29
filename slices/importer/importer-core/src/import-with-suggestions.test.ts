@@ -12,10 +12,8 @@ import {
   differencesInPlan,
   FileImporter,
   ImportPlan,
-  ImportWrite,
   type PickedFile,
   PlannedRecord,
-  type PlanResolution,
   RecordChoice,
   Section,
   SectionedList,
@@ -32,6 +30,8 @@ import {
   noStore,
 } from './pipeline/5-match/find-stored-match.ts'
 import * as StoredMatch from './pipeline/5-match/stored-match.ts'
+import * as ImportWrite from './pipeline/7-resolve/import-write.ts'
+import type * as PlanResolution from './pipeline/7-resolve/plan-resolution.ts'
 import { runAgainst } from './plan-import.test-helpers.ts'
 import { defaultFormatSettings } from './registry.ts'
 

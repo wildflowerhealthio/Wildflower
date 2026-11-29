@@ -19,15 +19,15 @@ import {
   Record,
 } from 'effect'
 
-import type * as ImportPlan from '../entities/import-plan.ts'
-import * as ImportedRecord from '../entities/imported-record.ts'
-import * as KeptRecords from '../entities/kept-records.ts'
-import * as PlanResolution from '../entities/plan-resolution.ts'
-import * as PlannedRecord from '../entities/planned-record.ts'
-import * as RecordChoice from '../entities/record-choice.ts'
-import type * as RecordKey from '../entities/record-key.ts'
-import * as ReferenceTable from '../entities/reference-table.ts'
+import type * as ImportPlan from '../../entities/import-plan.ts'
+import * as PlannedRecord from '../../entities/planned-record.ts'
+import * as RecordChoice from '../../entities/record-choice.ts'
+import * as ImportedRecord from '../4-group/imported-record.ts'
+import type * as RecordKey from '../4-group/record-key.ts'
+import * as KeptRecords from '../merging/kept-records.ts'
 import { landReferences } from './land-references.ts'
+import * as PlanResolution from './plan-resolution.ts'
+import * as ReferenceTable from './reference-table.ts'
 
 /**
  * The id `planned` is saved as new under: the id the import stage gave it,

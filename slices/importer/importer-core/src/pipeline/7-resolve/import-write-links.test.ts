@@ -4,19 +4,14 @@ import {
   DecodedFileSet,
   type FormatDecode,
   ImportPlan,
-  ImportWrite,
   type PickedFile,
-  type PlanResolution,
   RecordChoice,
-  resolvePlan,
   Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Effect, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { fileCopiesOf } from './pipeline/3-place/file-copies-of.ts'
-import { findStoredMatch } from './pipeline/5-match/find-stored-match.ts'
 import {
   detached,
   observationWire,
@@ -25,8 +20,13 @@ import {
   SOURCE,
   sourceFileFormat,
   tyraWire,
-} from './plan-import.test-helpers.ts'
-import { planImport } from './plan-import.ts'
+} from '../../plan-import.test-helpers.ts'
+import { planImport } from '../../plan-import.ts'
+import { fileCopiesOf } from '../3-place/file-copies-of.ts'
+import { findStoredMatch } from '../5-match/find-stored-match.ts'
+import * as ImportWrite from './import-write.ts'
+import type * as PlanResolution from './plan-resolution.ts'
+import { resolvePlan } from './resolve-plan.ts'
 
 /**
  * Covers a stored record linked by a later import: a reference the store

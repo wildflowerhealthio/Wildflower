@@ -6,7 +6,7 @@
  */
 import { Number as Num, Record, Schema } from 'effect'
 
-import type * as FileSetOrigin from './file-set-origin.ts'
+import type * as FileSetOrigin from '../3-place/file-set-origin.ts'
 import * as PlanResolution from './plan-resolution.ts'
 
 /** How many records carry each label, every label present. */
