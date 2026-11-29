@@ -36,6 +36,7 @@ import {
   RecordChoice,
   type RecordKey,
   resolvePlan,
+  WriteFailure,
 } from '@wildflowerhealthio/importer-core'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { positionedTextExtractorPdfjs } from '@wildflowerhealthio/positioned-text-web'
@@ -44,7 +45,6 @@ import { useCallback, useRef, useState } from 'react'
 
 import { SOURCE_FILES_QUERY_KEY, SERVER_RESOURCES_QUERY_KEY } from '../queries/keys.ts'
 import { formatRegistry } from '../registry.ts'
-import * as WriteFailure from './write-failure.ts'
 
 /**
  * A plan under review: the picked files as read and the settings they were

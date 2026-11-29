@@ -10,6 +10,7 @@ import {
   ImportWrite,
   PlanTotals,
   type RecordKey,
+  type WriteFailure,
 } from '@wildflowerhealthio/importer-core'
 
 import { formatRegistry } from '../registry.ts'
@@ -30,7 +31,6 @@ import {
 } from './plan-text.ts'
 import * as RecordText from './record-text.ts'
 import type { Review, SettingsStatus } from './use-import-plan-page.ts'
-import type * as WriteFailure from './write-failure.ts'
 import styles from './import-bar.module.css'
 
 /** What {@link ImportBar} shows and does. */

@@ -1,5 +1,10 @@
 import { type BatchEntryOutcome, NO_RESPONSE_STATUS } from '@wildflowerhealthio/fhir-r4/clients'
-import { ExistingRecord, PlanResolution, PlanTotals } from '@wildflowerhealthio/importer-core'
+import {
+  ExistingRecord,
+  PlanResolution,
+  PlanTotals,
+  WriteFailure,
+} from '@wildflowerhealthio/importer-core'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { DateTime, Option } from 'effect'
 import * as fc from 'fast-check'
@@ -59,7 +64,6 @@ import {
   updateWithImportLabel,
   writeFailureMessage,
 } from './plan-text.ts'
-import * as WriteFailure from './write-failure.ts'
 
 /** Counts with `byLabel` as given, every label left out counting zero. */
 const countsOf = (

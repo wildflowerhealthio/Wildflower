@@ -4,6 +4,7 @@ import type {
   FormatSettings,
   RecordChoice,
   RecordKey,
+  WriteFailure,
 } from '@wildflowerhealthio/importer-core'
 import { LinkButton } from '@wildflowerhealthio/react-tundraish'
 import type { Option } from 'effect'
@@ -15,7 +16,6 @@ import { NeedsADecision } from './needs-a-decision.tsx'
 import { CANCEL_IMPORT_LABEL } from './plan-text.ts'
 import { SummaryCard } from './summary-card.tsx'
 import type { Review, SettingsStatus } from './use-import-plan-page.ts'
-import type * as WriteFailure from './write-failure.ts'
 import styles from './import-plan-page.module.css'
 
 /** What {@link ImportPlanPage} shows and does. */
