@@ -45,7 +45,7 @@ describe('fileCopiesOf', () => {
     })
   })
 
-  it('should read a file set as its source file, then its records, then the records they imply, all detached', async () => {
+  it('should read a file set as its source file, then its records, then its placeholders, all detached', async () => {
     // Arrange
     const decoded = decodedOf([
       ['tyra', detached(tyraWire)],
@@ -57,11 +57,11 @@ describe('fileCopiesOf', () => {
 
     // Assert
     expect(
-      copies.map(({ reviewKey, resource, isImplied, stageId }) => ({
+      copies.map(({ reviewKey, resource, isPlaceholder, stageId }) => ({
         reviewKey,
         resourceType: resource.resourceType,
         id: resource.id,
-        isImplied,
+        isPlaceholder,
         stage: stageId._tag,
       }))
     ).toEqual([
@@ -69,28 +69,28 @@ describe('fileCopiesOf', () => {
         reviewKey: '0:a.test/source-file/a.test',
         resourceType: 'DocumentReference',
         id: null,
-        isImplied: false,
+        isPlaceholder: false,
         stage: 'Derived',
       },
       {
         reviewKey: '0:a.test/tyra',
         resourceType: 'Patient',
         id: null,
-        isImplied: false,
+        isPlaceholder: false,
         stage: 'Derived',
       },
       {
         reviewKey: '0:a.test/rx-1',
         resourceType: 'MedicationRequest',
         id: null,
-        isImplied: false,
+        isPlaceholder: false,
         stage: 'Derived',
       },
       {
         reviewKey: `0:a.test/rx-1#implied:Practitioner|${NAMES}|Dr. Brown`,
         resourceType: 'Practitioner',
         id: null,
-        isImplied: true,
+        isPlaceholder: true,
         stage: 'Derived',
       },
     ])

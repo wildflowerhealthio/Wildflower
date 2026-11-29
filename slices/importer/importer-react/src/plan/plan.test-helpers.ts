@@ -47,7 +47,7 @@ const incomingRecordOf = (
     },
     reviewKey: `0:${fileName}/${title}`,
     title,
-    isImplied: false,
+    isPlaceholder: false,
     resource,
     sourceUrl: Option.none(),
     stageId: { _tag: 'Minted', id: 'stage-id' },

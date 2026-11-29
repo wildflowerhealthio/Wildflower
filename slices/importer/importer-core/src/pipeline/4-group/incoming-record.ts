@@ -33,41 +33,41 @@ const fromCopies = (copies: readonly PlacedResource.Type[]): readonly Type[] =>
 
 /**
  * The copy that is the record: the last decoded copy in plan order, else,
- * when every copy is implied, the last one.
+ * when every copy is a placeholder, the last one.
  *
  * @remarks
- * A decoded copy says more than one a reference implied. Among decoded copies
+ * A decoded copy says more than a placeholder does. Among decoded copies
  * the last wins, as a transaction bundle keeps the last entry under one id.
  */
 const recordCopyOf = ({ copies }: Type): PlacedResource.Type =>
   Option.getOrElse(
-    Arr.findLast(copies, (copy) => !copy.isImplied),
+    Arr.findLast(copies, (copy) => !copy.isPlaceholder),
     () => Arr.lastNonEmpty(copies)
   )
 
 /** The id the import stage gave the record: its record copy's ({@link recordCopyOf}). */
 const stageIdOf = (record: Type): PlacedResource.StageId => recordCopyOf(record).stageId
 
-/** Whether every copy of the record is implied: no file decoded it, a reference only named it. */
-const isImplied = (record: Type): boolean => recordCopyOf(record).isImplied
+/** Whether every copy of the record is a placeholder: no file decoded it, a reference only named it. */
+const isPlaceholder = (record: Type): boolean => recordCopyOf(record).isPlaceholder
 
 /**
  * The order records merge into one kept record in: decoded records
- * ({@link isImplied} false) before implied ones, so a sort keeping equal
+ * ({@link isPlaceholder} false) before placeholders, so a sort keeping equal
  * records in place (`Array.sort` is stable) leaves each group in plan order.
  *
  * @remarks
- * A decoded record says more than one a reference implied, as a decoded
- * copy does ({@link recordCopyOf}), and an implied record is written only
+ * A decoded record says more than a placeholder does, as a decoded
+ * copy does ({@link recordCopyOf}), and a placeholder is written only
  * when something written names it, so no merge a decoded record makes may
  * wait on one. Plan order itself does not change: only the order in which
  * the records merging into one kept record are merged.
  */
-const mergeOrder: Order.Order<Type> = Order.mapInput(Order.boolean, isImplied)
+const mergeOrder: Order.Order<Type> = Order.mapInput(Order.boolean, isPlaceholder)
 
 /**
  * `values` in merge order ({@link mergeOrder}), each read as its record by
- * `recordOf`: decoded records first, implied ones after, each group in the
+ * `recordOf`: decoded records first, placeholders after, each group in the
  * order `values` came in, which for values in plan order is plan order.
  */
 const inMergeOrder = <A>(values: readonly A[], recordOf: (value: A) => Type): readonly A[] =>
@@ -132,7 +132,7 @@ const resourceOf = (record: Type): DetachedResource.Type => {
         ...resource,
         identifier: IdentifierUnion.union(
           resource.identifier,
-          record.copies.filter((copy) => !copy.isImplied).map((copy) => copy.resource)
+          record.copies.filter((copy) => !copy.isPlaceholder).map((copy) => copy.resource)
         ),
       }
     : resource
@@ -141,7 +141,7 @@ const resourceOf = (record: Type): DetachedResource.Type => {
 export {
   fromCopies,
   inMergeOrder,
-  isImplied,
+  isPlaceholder,
   literalReferenceIfDerived,
   literalReferenceUnder,
   keyIdentifierOf,

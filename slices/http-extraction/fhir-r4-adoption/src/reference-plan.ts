@@ -140,7 +140,7 @@ const literalReferenceForSourceUrl = (plan: Type, url: string): Option.Option<st
  *
  * @remarks
  * Matches as {@link literalReferenceFor} does. The question the import stage
- * asks before implying a record a reference names: a record the set holds,
+ * asks before adding a placeholder for a record a reference names: a record the set holds,
  * once or twice, is no record the set never saw.
  */
 const holds = (plan: Type, logicalReference: LogicalReference.Type): boolean =>

@@ -86,7 +86,7 @@ const copyOf = (resource: DetachedResource.Type, localKey: string): PlacedResour
   origin: { format: 'test', pickedFiles: [PICKED_FILE] },
   reviewKey: `${PICKED_FILE.id}/${localKey}`,
   title: localKey,
-  isImplied: false,
+  isPlaceholder: false,
   resource,
   sourceUrl: Option.none(),
   stageId: Option.match(DetachedResource.keyIdentifierOf(resource), {

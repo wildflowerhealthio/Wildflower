@@ -70,7 +70,7 @@ const mergeOf = ({ planned, incoming }: PlannedIncoming): Option.Option<MergeInt
  * @remarks
  * The one place "the records that merge into one kept record do so in merge
  * order" is kept: the records are put in merge order here
- * (`IncomingRecord.inMergeOrder`: decoded records before implied ones, each
+ * (`IncomingRecord.inMergeOrder`: decoded records before placeholders, each
  * group in the order given), whatever order they come in.
  */
 const fromRecordChoices = (plannedIncomings: readonly PlannedIncoming[]): Type =>

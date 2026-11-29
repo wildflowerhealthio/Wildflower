@@ -32,7 +32,7 @@ import { DateTime, Effect, Option, Order, Schema } from 'effect'
 
 /**
  * One record of the plan as resolved: the review keys of its copies, its
- * title, why it is suggested what it is, its label, whether it is implied,
+ * title, why it is suggested what it is, its label, whether it is a placeholder,
  * and the resource written for it (`null` when nothing is).
  */
 interface PlannedRow {
@@ -40,6 +40,10 @@ interface PlannedRow {
   readonly title: string
   readonly reason: Suggestion.Reason['_tag']
   readonly label: PlanResolution.Label
+  /**
+   * Whether the record is a placeholder (`IncomingRecord.isPlaceholder`),
+   * under the goldens' `isImplied` key.
+   */
   readonly isImplied: boolean
   readonly written: string | null
 }
@@ -114,7 +118,7 @@ const plannedRowsOf = (imported: SuggestedImport): readonly PlannedRow[] =>
     title: IncomingRecord.titleOf(planned.record),
     reason: planned.suggestion.reason._tag,
     label,
-    isImplied: IncomingRecord.isImplied(planned.record),
+    isImplied: IncomingRecord.isPlaceholder(planned.record),
     written: Option.getOrNull(Option.map(written, literalReferenceOf)),
   }))
 

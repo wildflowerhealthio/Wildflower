@@ -29,8 +29,8 @@ interface SynthesisOptions {
  * `<Type>/<value>`, which a settings re-decode keeps. A `Patient` several
  * reports share appears once, in the group of the first report that names it
  * (deduplicated by key across the whole document). A provider is no record:
- * each report names its providers by printed name, and the import stage
- * implies their Practitioners.
+ * each report names its providers by printed name, and Place adds
+ * their placeholder Practitioners.
  */
 interface ReportResources {
   readonly report: Report.Type

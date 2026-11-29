@@ -32,7 +32,7 @@ import { suggestPlan } from './suggest-plan.ts'
 
 /**
  * Covers suggesting a plan: every record suggested by its rule, decoded
- * records before implied ones and each in plan order, a stored record two
+ * records before placeholders and each in plan order, a stored record two
  * records merge into measured as the earlier one's merge leaves it, the plan's
  * records in plan order.
  */
@@ -154,14 +154,16 @@ describe('suggestPlan', () => {
     ])
   })
 
-  it('should suggest a stored record’s gap to a decoded record before an implied one ahead of it in plan order, the records in plan order', () => {
+  it('should suggest a stored record’s gap to a decoded record before a placeholder ahead of it in plan order, the records in plan order', () => {
     // Arrange
     const namelessStored = stored({
       resourceType: 'Practitioner',
       id: 'pr-1',
       identifier: [...drBrownWire.identifier, { system: OTHER_SOURCE, value: 'brown' }],
     })
-    const implied = copyOf(detached(drBrownWire), 'rx-1#implied', 'a.har', { isImplied: true })
+    const placeholder = copyOf(detached(drBrownWire), 'rx-1#implied', 'a.har', {
+      isPlaceholder: true,
+    })
     const decoded = copyOf(
       detached({
         resourceType: 'Practitioner',
@@ -172,12 +174,15 @@ describe('suggestPlan', () => {
       'b.pdf'
     )
     const match = matchOf([
-      [PlacedResource.recordKeyOf(implied), [candidate(namelessStored, 'certain', 'identifier')]],
+      [
+        PlacedResource.recordKeyOf(placeholder),
+        [candidate(namelessStored, 'certain', 'identifier')],
+      ],
       [PlacedResource.recordKeyOf(decoded), [candidate(namelessStored, 'certain', 'identifier')]],
     ])
 
     // Act
-    const plan = planOf([implied, decoded], match)
+    const plan = planOf([placeholder, decoded], match)
 
     // Assert
     expect(

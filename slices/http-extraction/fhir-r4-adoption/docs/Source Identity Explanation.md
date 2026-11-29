@@ -242,7 +242,7 @@ one where it is written: its **resource plan** (`importer-fundamentals`'
   is a second record.
 
 It then adds the records the set's references name and none of its records
-is, each planned from the reference that implies it ([Implied records](#implied-records), below).
+is, each planned from the reference that calls for it ([Placeholders](#placeholders), below).
 From those plans a set adopted on its own (`DecodedFileSet.adopt`) builds
 the set's **reference plan** (`ReferencePlan`, here): for each logical reference (`fhir-r4`'s `LogicalReference`, a resource
 type and one qualified identifier), the literal reference it resolves to,
@@ -294,7 +294,7 @@ not ambiguous.
 This is a FHIR server processing a transaction bundle: a conditional reference
 resolves against the bundle's own entries, and one that matches none of them
 stays as it is. So a reference to a record the set neither holds nor
-implies — a FHIR `Observation`'s `Encounter/1`, a fill's
+adds a placeholder for — a FHIR `Observation`'s `Encounter/1`, a fill's
 `authorizingPrescription` by a prescription number the set lacks — stays
 logical, and so does one by an identifier two of its records share. They are
 left for the import plan (below), which lands a reference to a record of
@@ -328,24 +328,25 @@ its import stores (a synthetic lab result filed on the Patient a
 pharmacy import made); `fhir-r4/resources`' `withSubject` files such a
 resource on it.
 
-### Implied records
+### Placeholders
 
 A reference can name a record its source never sends: a provider a pharmacy
 label or a lab report knows only by a printed name, or a Rexall prescriber
 carebook names as `Practitioner/<id>` and never serves. The reference says
 what the record is (its type), who it is (its identifier) and what it is
 called (its `display`), which for a person or a provider is a record. So
-before any reference is resolved, the import stage implies that record
-(`DecodedFileSet.placedRecordsOf`'s `impliedSectionOf`):
+before any reference is resolved, the import stage adds that record as a
+placeholder
+(`DecodedFileSet.placedRecordsOf`'s `placeholderSectionOf`):
 
 - Every logical reference of the set (`ResourceReferences.collect`, then
   `LogicalReference.tryFromReference`: typed, by a qualified identifier and
   with no literal) that carries a `display` and whose target no record of
-  the set holds by any of its identifiers (`ReferencePlan.holds`) implies
-  one record per distinct logical reference, built from the first reference
+  the set holds by any of its identifiers (`ReferencePlan.holds`) calls for
+  one placeholder per distinct logical reference, built from the first reference
   to name it.
-- `importer-fundamentals`' `ImpliedRecord.tryFromLogicalReference` reads an
-  exhaustive per-type table of `ImpliedRecordMaker`s: a `Patient` or
+- `importer-fundamentals`' `Placeholder.tryFromLogicalReference` reads an
+  exhaustive per-type table of `PlaceholderMaker`s: a `Patient` or
   `Practitioner` is the reference's identifier and one `name` whose `text` is
   the display, a `Practitioner`'s name with the `family`, `given`, `prefix`
   and `suffix` the display reads as (`HumanName.partsOfText`; "OSEI DR.
@@ -355,13 +356,13 @@ before any reference is resolved, the import stage implies that record
   `MedicationRequest`'s `subject`, `status`, `intent` and `medication[x]`,
   for one). So a Shoppers history fill's `authorizingPrescription` by a
   prescription the set lacks stays logical.
-- The implied record's local key is
+- The placeholder's local key is
   `<referencing local key>#implied:<Type>|<system>|<value>`, a stable key and
-  nothing more. The implied records come in a section of their own,
+  nothing more. The placeholders come in a section of their own,
   `Implied records`, after the set's decoded sections, and each row says
-  it is implied by its `isImplied` (`ReviewRow`).
+  it is a placeholder by its `isPlaceholder` (`ReviewRow`).
 
-It is keyed by the identifier of the reference that implies it, so its plan
+It is keyed by the identifier of the reference that calls for it, so its plan
 is `Derived` (`ResourcePlan.derived`) and every reference to it resolves to
 it as a literal, as if the source had sent it. The import plan holds it as a
 record of its own; a decoded copy of the same record, from any file of the
@@ -486,7 +487,7 @@ then its records, placed but with no reference between them resolved
 key identifier, its `identifier[0]` under its type, so every file's copy of
 one record is one record of the plan; else, for a keyless record a source
 served at a URL, by that URL; else by a key the importer gives that copy
-alone. The copy that is the record is its last decoded copy, an implied one
+alone. The copy that is the record is its last decoded copy, a placeholder
 only when no file decoded it.
 
 How a source names a person or a provider is the reference's own business. A
@@ -498,7 +499,7 @@ only by a printed name therefore writes
 (`tryReferenceWireFromName` when it builds wire): `type` Practitioner,
 `Practitioner.nameIdentifier(<system>, <name>)` as the `identifier`, the name
 as `display`, and no reference at all for a blank name. The import stage
-implies the Practitioner it names ([Implied records](#implied-records)). The
+adds a placeholder for the Practitioner it names ([Placeholders](#placeholders)). The
 Shoppers prescriber, the Rexall prescriber, LifeLabs' ordering and CC'd
 providers and the DICOM referring physician all do. DICOM builds the name
 from the parsed PN, given names first and then family, because the PN text

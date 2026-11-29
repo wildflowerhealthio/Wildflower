@@ -55,8 +55,8 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   its picked files, its records in sections (`SectionedList`) under local keys
   unique within the set, and its notes), plus an `unreadableFiles` row per
   picked file that rejected. `DecodedFileSet.placedRecordsOf` is the import
-  stage's step that gives each record its id and adds the records the set's
-  references imply; its review row (`ReviewRow`) is keyed by the set's key
+  stage's step that gives each record its id and adds the placeholders the set's
+  references call for; its review row (`ReviewRow`) is keyed by the set's key
   prefix before its local key, so one set's keys cannot collide with
   another's (`DecodedFileSet.adopt` also resolves a set's references within
   it, for a set read on its own). Also the `PickedFile` vocabulary and the
@@ -189,8 +189,8 @@ sits above `http-extraction` and below every binding.
   reference that states its `type` and carries an `identifier` with a
   `system` and a `value` (`Practitioner.tryReferenceFromName` in the
   source's own name system for a provider known only by a printed name; with
-  a `display`, the import stage implies the record such a reference names
-  when the set holds none). See the
+  a `display`, the import stage adds a placeholder for the record such a
+  reference names when the set holds none). See the
   [Source Identity Explanation](../http-extraction/fhir-r4-adoption/docs/Source%20Identity%20Explanation.md#the-import-plan)
   for the model.
 - **The picker takes bytes, and identifies against every registered

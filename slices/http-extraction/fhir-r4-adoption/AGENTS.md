@@ -31,7 +31,7 @@ vocabulary) stays FHIR-free and below it.
   `decodeUnknown(schema)` to decode that wire as a detached record, failing
   one that carries an `id` (`decodeUnknownEither(schema)` the same as an
   `Either`, for a record built synchronously, such as the import stage's
-  implied records). `keyIdentifier(system, value)` is the decoded
+  placeholders). `keyIdentifier(system, value)` is the decoded
   `Identifier` a record is keyed by, every other element empty. How a kind
   whose response is a FHIR server's records detaches one: `fromServerRecord(baseUrl)` drops its `id`, prepends
   `{ system: <baseUrl>/<Type>, value: id }` as `identifier[0]` when it had one
@@ -72,7 +72,7 @@ vocabulary) stays FHIR-free and below it.
   one it holds with two different literal references; a plan with no source
   URL entries parses nothing. **`holds(plan, logicalReference)`** is whether
   the plan has any entry for it, one or several that disagree: a record the
-  set holds, which the import stage implies no record for.
+  set holds, which Place adds no placeholder for.
   **`literalReferenceIfResolved(plan, reference)`** is what a reference
   resolves to: for a literal reference, what `literalReferenceForSourceUrl`
   resolves its literal to; otherwise `None` unless it is a logical reference
@@ -137,7 +137,7 @@ everything is read off the records.
   source URL for it to resolve.
 - **A logical reference only resolves against its file set.** One naming a record
   the file set does not hold stays logical here, by design: nothing is stored
-  under the id it would derive. The import stage implies a Patient or
+  under the id it would derive. Place adds a placeholder Patient or
   Practitioner such a reference names with a `display` before it builds the
   plan, so the set then holds it; any other stays logical.
 - **The reference and attachment walks keep a resource's shape by

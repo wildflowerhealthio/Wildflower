@@ -152,7 +152,7 @@ set (`FormatCopies`). Exports `FileSetOrigin`, `PlacedResource`,
   format's decode as `PlacedResource`s, file set by file set, through the
   import stage's steps: each set's source files minted
   (`mintSourceFiles`), its records placed (`DecodedFileSet.placedRecordsOf`:
-  implied records added, dispenses filed) and put in their rows under the
+  placeholders added, dispenses filed) and put in their rows under the
   ids placing decided with their references as decoded
   (`DecodedFileSet.placedRowsOf`), then linked and stamped
   (`linkAndStamp`), so a format's hooks see the ids
@@ -170,7 +170,7 @@ set (`FormatCopies`). Exports `FileSetOrigin`, `PlacedResource`,
   noted something), so the page shows each set's notes in its own
   section. It reports a set the stage cannot
   finish (`finishEachFileSet`: a source file that
-  cannot be minted, an implied record its schema rejects,
+  cannot be minted, a placeholder its schema rejects,
   `FileImporter.SourceFileNotFound` from a hook) as an unreadable row per
   picked file of the set, after the decode's own, and keeps the other sets'
   copies and notes.
@@ -183,7 +183,7 @@ set (`FormatCopies`). Exports `FileSetOrigin`, `PlacedResource`,
   files one id; **`keyPrefixOf`**, the prefix every review key of the set
   starts with (`FormatDecode.keyPrefix` of its first picked file).
 - **`PlacedResource`** (`placed-resource.ts`) — one copy of a record from one file set, as the
-  import stage finished it: its `origin`, review key, title, `isImplied`,
+  import stage finished it: its `origin`, review key, title, `isPlaceholder`,
   the resource detached, `sourceUrl` and its **`StageId`**, the id the
   stage gave it: **`Derived`**, the same on every import, from the key of
   a record keyed by identifier or from a source file's content, or
@@ -254,11 +254,11 @@ references between them (`RecordReferences`). Exports `RecordKey`,
   of it in plan order. **`fromCopies`** groups copies by record, the records in the order
   of their first copies (`kitchen-sink`'s `groupInOrder`, by `RecordKey`).
   It owns which copy is the record: the last decoded copy in plan order,
-  else the last copy when every copy is implied. **`isImplied`** is
-  whether every copy is implied. **`mergeOrder`** (an `Order`) is the
+  else the last copy when every copy is a placeholder. **`isPlaceholder`** is
+  whether every copy is a placeholder. **`mergeOrder`** (an `Order`) is the
   order the records merging into one kept record merge in: decoded
-  records before implied ones, each group in plan order (a stable sort),
-  since an implied record is written only when something written names it
+  records before placeholders, each group in plan order (a stable sort),
+  since a placeholder is written only when something written names it
   and no decoded record's merge may wait on it. Plan order itself does not
   change. **`inMergeOrder(values, recordOf)`** sorts values by it, each
   group keeping the order the values came in, so plan order within it; it
@@ -273,7 +273,7 @@ references between them (`RecordReferences`). Exports `RecordKey`,
   `Derived`, where a stored copy from an earlier import sits, so a record
   keyed by its source URL, its ids minted, has none. What the record copy
   says of the record: **`stageIdOf`**, **`titleOf`**, **`sourceUrlOf`**,
-  **`isImplied`** (every copy implied), **`originOf`** (the
+  **`isPlaceholder`** (every copy a placeholder), **`originOf`** (the
   `FileSetOrigin` the record is listed under), **`resourceTypeOf`** and
   **`keyIdentifierOf`** (`DetachedResource.keyIdentifierOf` of its
   resource); and **`literalReferenceUnder(record, id)`**, `<Type>/<id>`.
@@ -292,7 +292,7 @@ references between them (`RecordReferences`). Exports `RecordKey`,
 - **`locateReferences(records)`** (`locate-references.ts`) —
   the `RecordReferences` of an import, in one pass. It decides once per
   identifier which record carrying it the identifier names (a record
-  with a decoded copy beats one whose every copy is implied; among those
+  with a decoded copy beats one whose every copy is a placeholder; among those
   left, the record keyed by that identifier wins; else the only one left;
   else none), which gives `named`; groups the logical references the
   records hold so each distinct one appears once (its first-seen value,
@@ -382,8 +382,8 @@ record planned with its `Suggestion`. Exports `Suggestion` and `suggestPlan`;
   `suggestNext`, which adds each suggestion's merge with
   `KeptRecords.withRecordChoice`, so a record merging into a stored record
   one ahead of it merges into is compared with it as merged so far: a gap
-  two records could fill is suggested to the decoded one, never to an
-  implied one the write may drop.
+  two records could fill is suggested to the decoded one, never to a
+  placeholder the write may drop.
 
 ### `src/merging/` — how a record merges into a kept one
 
@@ -506,8 +506,8 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
   (records merging into one stored record share its one write). Totals and the
   write map over that list; nothing joins it by key. Its **`Label`**
   (**`LabelSchema`**, whose literals are **`labels`**) is
-  `PlannedRecord.Label` plus **`Unneeded`**: a record a reference only
-  implied that nothing written names, whose choice would otherwise have
+  `PlannedRecord.Label` plus **`Unneeded`**: a placeholder that
+  nothing written names, whose choice would otherwise have
   written something (saved it as new, or added a field, an edit, an
   identifier or a link to the stored record it merges into), so nothing is
   written for it. **`makeRecord(landed, written)`** labels a
@@ -562,7 +562,7 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
   stage's id); `landReferences` says where a reference to each lands;
   each record as reviewed (`PlannedRecord.reviewedResourceOf`), its edit
   or its resource, is resolved by that table (a
-  `PlanResolution.LandedRecord`); a record a reference only implied is
+  `PlanResolution.LandedRecord`); a placeholder is
   left out unless a decoded record's write names it by literal reference;
   each stored record the remaining records merge into is written once
   (`KeptRecords.writesOf` of `KeptRecords.fromRecordChoices`); and each
@@ -575,7 +575,7 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
   a literal, nothing when no merge writes anything; don't add, and no
   choice, nothing. A record that is left out has nothing written and its
   merge is not made; it is `Unneeded` when its choice, made alone, would
-  have written something, else labelled by its choice (an implied record
+  have written something, else labelled by its choice (a placeholder
   that merges into a stored record and has nothing to add stays
   `LinkToExisting`). "What do these records write" is one function,
   `writesOf(table, records)`, asked of the decoded records, of one record

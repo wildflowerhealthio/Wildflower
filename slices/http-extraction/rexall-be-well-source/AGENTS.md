@@ -198,7 +198,7 @@ Three things ride along, none of them moving an extension:
   of that name in `REXALL_PRACTITIONER_NAME_SYSTEM`
   (`https://wildflowerhealth.io/fhir/sid/rexall-be-well/practitioner-name`;
   a logical reference: `type` Practitioner, the name identifier, and the name
-  as `display`), so the import stage implies one Practitioner per name,
+  as `display`), so the import stage adds one placeholder Practitioner per name,
   named by that display, which the import plan matches by name against the
   device's records. The system is Rexall's own: the same name from another
   source is another record of the plan. A `display`-only requester with a blank
@@ -350,8 +350,8 @@ Observed, not acted on — worth knowing before trusting a field:
 - A request's `requester` can be a literal `Practitioner/<id>` to a
   practitioner carebook does not serve. It detaches to the logical reference by
   that id's key in `<base>/Practitioner`, keeping its `display`, and since no
-  record of the import holds that key the import stage implies the
-  Practitioner, keyed by it and named by the display: a record of the import
+  record of the import holds that key the import stage adds a
+  placeholder Practitioner, keyed by it and named by the display: a record of the import
   plan like any other.
 - `requester.agent.reference` and `subject.display` arrive as empty strings
   where the field should simply be absent.

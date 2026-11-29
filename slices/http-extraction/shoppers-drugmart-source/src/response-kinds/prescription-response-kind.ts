@@ -241,7 +241,7 @@ const statusReasonWire = (rx: SourcePrescription): Record<string, unknown> | und
  * `fhir-r4`'s `Practitioner.tryReferenceWireFromName` in
  * `ShoppersIdentifierSystem.PractitionerName`, a logical reference that
  * states its type, names the provider by the name identifier and shows the
- * name as printed, so the import stage implies the Practitioner it names.
+ * name as printed, so Place adds a placeholder for the Practitioner it names.
  * `undefined` for a blank name.
  */
 const requesterWireOfName = (

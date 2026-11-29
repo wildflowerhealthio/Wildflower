@@ -189,7 +189,7 @@ describe('decodeLifeLabsPdfDocument', () => {
     )
   })
 
-  it('property: it holds each Patient and each provider it names, each provider implied once', () => {
+  it('property: it holds each Patient and each provider it names, each provider a placeholder once', () => {
     fc.assert(
       fc.property(reportsArbitrary, (reports) => {
         const document = layoutDocument(reports)

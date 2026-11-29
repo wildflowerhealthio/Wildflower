@@ -68,7 +68,7 @@ describe('MetaSource.stampAdopted', () => {
               fc.record({
                 reviewKey: fc.string(),
                 title: fc.string(),
-                isImplied: fc.constant(false),
+                isPlaceholder: fc.constant(false),
                 resource: fc.string().map(fakeResource),
               })
             ),

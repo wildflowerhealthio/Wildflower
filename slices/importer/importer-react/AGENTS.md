@@ -812,7 +812,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   with no existing record) and what is read off them (a field taken that
   no longer differs counting for nothing); `plan/plan-sections.test.ts`
   pins as properties over arbitrary plans (records two file sets bring,
-  implied copies, records not needed, identifier matches whose suggestion
+  placeholder copies, records not needed, identifier matches whose suggestion
   fills gaps) that every record that needs no decision is in exactly one
   group and none that needs one is, that the people's section holds
   exactly the Patients and Practitioners and each file set's section its

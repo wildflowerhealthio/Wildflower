@@ -48,8 +48,8 @@ interface Type {
   readonly reviewKey: string
   /** The title the plan shows the copy under. */
   readonly title: string
-  /** Whether the import built the record from a reference to it (`ReviewRow.Type`'s `isImplied`). */
-  readonly isImplied: boolean
+  /** Whether the record is a placeholder, built from a reference to it (`ReviewRow.Type`'s `isPlaceholder`). */
+  readonly isPlaceholder: boolean
   readonly resource: DetachedResource.Type
   /** The URL a source served the record at (`FileSetRecord.Type`'s `sourceUrl`). */
   readonly sourceUrl: Option.Option<URL>
@@ -63,12 +63,12 @@ interface Type {
  */
 const fromPlacedRow = (
   origin: FileSetOrigin.Type,
-  { reviewKey, title, isImplied, resource, placed }: DecodedFileSet.PlacedRow
+  { reviewKey, title, isPlaceholder, resource, placed }: DecodedFileSet.PlacedRow
 ): Type => ({
   origin,
   reviewKey,
   title,
-  isImplied,
+  isPlaceholder,
   resource: { ...resource, id: null },
   sourceUrl: placed.record.sourceUrl,
   stageId: ResourcePlan.match(placed.plan, {
@@ -90,7 +90,7 @@ const fromSourceFile = (
   origin,
   reviewKey: FormatDecode.sourceFileKey(pickedFile),
   title: pickedFile.fileName,
-  isImplied: false,
+  isPlaceholder: false,
   resource: { ...sourceFile, id: null },
   sourceUrl: Option.none(),
   stageId: Derived({ id: sourceFile.id }),

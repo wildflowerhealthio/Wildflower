@@ -26,7 +26,7 @@ const prescription = copyOf(
   detached(prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' })),
   'rx-1'
 )
-const drBrown = copyOf(detached(drBrownWire), 'rx-1#implied', 'a.har', { isImplied: true })
+const drBrown = copyOf(detached(drBrownWire), 'rx-1#implied', 'a.har', { isPlaceholder: true })
 
 const HCN = 'https://health-card.example/hcn'
 const hcn = { system: HCN, value: '3648223849' }
@@ -126,17 +126,17 @@ describe('locateReferences', () => {
     expect(references).toEqual({ referenced: ['lab.pdf/patient'], external: 0 })
   })
 
-  it('should name the decoded record carrying a reference’s identifier over the record the reference implied', () => {
+  it('should name the decoded record carrying a reference’s identifier over the placeholder the reference names', () => {
     // Arrange
-    const impliedTyra = copyOf(
+    const placeholderTyra = copyOf(
       detached({ resourceType: 'Patient', identifier: [hcn], name: [{ text: 'Tyra Ashford' }] }),
       'a1c-1#implied',
       'lab.pdf',
-      { isImplied: true }
+      { isPlaceholder: true }
     )
 
     // Act
-    const references = referencesOf([ehrTyra, labObservation, impliedTyra])
+    const references = referencesOf([ehrTyra, labObservation, placeholderTyra])
 
     // Assert
     expect(references).toEqual({ referenced: ['ehr.har/tyra'], external: 0 })
@@ -407,7 +407,7 @@ const holdsUnambiguousReferenceTo = (
   return heldKeysOf(holder).some((key) => carried.has(key) && !carriedByOthers.has(key))
 }
 
-/** Copies an import may hold: Tyra naming herself, results, a prescription and the Dr. Brown it implies. */
+/** Copies an import may hold: Tyra naming herself, results, a prescription and the placeholder Dr. Brown it names. */
 const REFERRING_COPIES: readonly PlacedResource.Type[] = [
   selfNamingTyra,
   observationAbout('a1c-1', { system: SOURCE, value: 'tyra' }),

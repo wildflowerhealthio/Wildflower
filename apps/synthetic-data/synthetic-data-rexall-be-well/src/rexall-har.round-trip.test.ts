@@ -200,7 +200,7 @@ describe(
         ])
         const count = storyCase.expected.length
         // carebook names each prescriber by `Practitioner/<id>` and never
-        // serves one, so the import implies one Practitioner per prescriber.
+        // serves one, so the import adds one placeholder Practitioner per prescriber.
         const prescriberCount = new Set(
           storyCase.story.prescriptions.map(({ prescriber }) => prescriber.key)
         ).size

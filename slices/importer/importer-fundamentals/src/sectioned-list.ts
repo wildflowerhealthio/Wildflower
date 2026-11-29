@@ -4,7 +4,7 @@
  *
  * @remarks
  * Section order is meaning: a file set's records come in section order and
- * its implied records last, so every function here keeps the order of
+ * its placeholders last, so every function here keeps the order of
  * sections and of the rows in each.
  *
  * @packageDocumentation

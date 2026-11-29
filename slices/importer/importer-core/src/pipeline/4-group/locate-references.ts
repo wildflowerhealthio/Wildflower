@@ -93,9 +93,9 @@ const carriedBy = (record: IncomingRecord.Type): readonly Carried[] =>
  * (`carrying`, one entry per copy's identifier); `None` when it names none.
  *
  * @remarks
- * A decoded record beats an implied one: when any record carrying it has a
- * decoded copy, the records whose every copy is implied are out
- * (`IncomingRecord.isImplied`). Among those left, the record keyed by that
+ * A decoded record beats a placeholder: when any record carrying it has a
+ * decoded copy, the records whose every copy is a placeholder are out
+ * (`IncomingRecord.isPlaceholder`). Among those left, the record keyed by that
  * identifier wins; else the one left is named. Several left, none keyed by
  * that identifier, name none: a reference to it stays logical until two
  * incoming records can be merged (#1470).
@@ -107,9 +107,9 @@ const namedRecordKeyOf = (
     carrying.map(({ record }) => record),
     (a, b) => Equal.equals(a.key, b.key)
   )
-  const decodedRecords = records.filter((record) => !IncomingRecord.isImplied(record))
-  const impliedRecords = records.filter(IncomingRecord.isImplied)
-  const contenders = decodedRecords.length > 0 ? decodedRecords : impliedRecords
+  const decodedRecords = records.filter((record) => !IncomingRecord.isPlaceholder(record))
+  const placeholders = records.filter(IncomingRecord.isPlaceholder)
+  const contenders = decodedRecords.length > 0 ? decodedRecords : placeholders
   const keyedByIdentifier = RecordKey.fromLogicalReference(
     Arr.headNonEmpty(carrying).logicalReference
   )

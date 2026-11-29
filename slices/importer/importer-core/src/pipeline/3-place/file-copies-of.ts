@@ -60,7 +60,7 @@ interface FinishedFileSet {
 
 /**
  * One file set's copies: its source files first, then its records in
- * section order, the records they imply last.
+ * section order, their placeholders last.
  *
  * @remarks
  * The import stage's own steps: its source files are minted
@@ -109,7 +109,7 @@ const fileSetCopiesOf = (
  * @param decoded - The format's decode, as its `decode` returned it
  * @returns The format's copies, never failing: through
  *   `finishEachFileSet`, a set the import stage cannot finish (a source
- *   file that cannot be minted, an implied record its schema rejects, a
+ *   file that cannot be minted, a placeholder its schema rejects, a
  *   record naming a file no picked file of the set identifies as) is an
  *   unreadable row per picked file of the set, after the rows the decode
  *   reported, while the other sets keep their copies and notes

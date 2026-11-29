@@ -83,14 +83,14 @@ describe('IncomingRecord.fromCopies by source URL', () => {
 })
 
 describe('IncomingRecord.mergeOrder', () => {
-  it('should put decoded records before implied ones, each in plan order, a record with a decoded copy counting as decoded', () => {
+  it('should put decoded records before placeholders, each in plan order, a record with a decoded copy counting as decoded', () => {
     // Arrange
     const tyraAs = (
       value: string,
-      isImplied: boolean,
+      isPlaceholder: boolean,
       fileName = 'a.har'
     ): ReturnType<typeof copyOf> =>
-      copyOf(detached(tyraWire(value)), value, fileName, { isImplied })
+      copyOf(detached(tyraWire(value)), value, fileName, { isPlaceholder })
     const records = IncomingRecord.fromCopies([
       tyraAs('implied-1', true),
       tyraAs('decoded-1', false),
@@ -115,12 +115,12 @@ describe('IncomingRecord.mergeOrder', () => {
 })
 
 describe('IncomingRecord.resourceOf', () => {
-  it('should make the last decoded copy the record, an implied copy after it not counting', () => {
+  it('should make the last decoded copy the record, a placeholder copy after it not counting', () => {
     // Arrange
     const record = recordOf([
       tyraCopy('a.har', { gender: 'male' }, 'p'),
       tyraCopy('b.pdf', { gender: 'female' }, 'p'),
-      { ...tyraCopy('c.pdf', { gender: 'other' }, 'p'), isImplied: true },
+      { ...tyraCopy('c.pdf', { gender: 'other' }, 'p'), isPlaceholder: true },
     ])
 
     // Act
@@ -130,11 +130,11 @@ describe('IncomingRecord.resourceOf', () => {
     expect(resource.resourceType === 'Patient' ? resource.gender : null).toBe('female')
   })
 
-  it('should make the last copy the record when every copy is implied', () => {
+  it('should make the last copy the record when every copy is a placeholder', () => {
     // Arrange
     const record = recordOf([
-      { ...tyraCopy('a.har', { gender: 'male' }, 'p'), isImplied: true },
-      { ...tyraCopy('b.pdf', { gender: 'female' }, 'p'), isImplied: true },
+      { ...tyraCopy('a.har', { gender: 'male' }, 'p'), isPlaceholder: true },
+      { ...tyraCopy('b.pdf', { gender: 'female' }, 'p'), isPlaceholder: true },
     ])
 
     // Act
@@ -169,7 +169,7 @@ describe('IncomingRecord.resourceOf', () => {
           },
           'p'
         ),
-        isImplied: true,
+        isPlaceholder: true,
       },
     ])
 
@@ -209,11 +209,11 @@ describe('IncomingRecord.stageLiteralOf and literalReferenceIfDerived', () => {
 })
 
 describe('IncomingRecord, what its record copy says of it', () => {
-  it('should read its stage id, title, source URL and whether it is implied off its record copy, and name it under any id', () => {
+  it('should read its stage id, title, source URL and whether it is a placeholder off its record copy, and name it under any id', () => {
     // Arrange
     const sourceUrl = new URL('https://source.example/fhir/Patient/tyra')
-    const implied = copyOf(detached(tyraWire('tyra')), 'rx-1#implied', 'a.har', {
-      isImplied: true,
+    const placeholder = copyOf(detached(tyraWire('tyra')), 'rx-1#implied', 'a.har', {
+      isPlaceholder: true,
       title: 'Tyra (implied)',
       stageId: { _tag: 'Derived', id: 'p' },
     })
@@ -222,41 +222,46 @@ describe('IncomingRecord, what its record copy says of it', () => {
       sourceUrl: Option.some(sourceUrl),
       stageId: { _tag: 'Derived', id: 'p' },
     })
-    const record = recordOf([decoded, implied])
-    const onlyImplied = recordOf([implied])
+    const record = recordOf([decoded, placeholder])
+    const onlyPlaceholders = recordOf([placeholder])
 
     // Act / Assert
     expect({
       stageId: IncomingRecord.stageIdOf(record),
       title: IncomingRecord.titleOf(record),
       sourceUrl: IncomingRecord.sourceUrlOf(record),
-      isImplied: [IncomingRecord.isImplied(record), IncomingRecord.isImplied(onlyImplied)],
+      isPlaceholder: [
+        IncomingRecord.isPlaceholder(record),
+        IncomingRecord.isPlaceholder(onlyPlaceholders),
+      ],
       under: IncomingRecord.literalReferenceUnder(record, 'p-1'),
     }).toEqual({
       stageId: { _tag: 'Derived', id: 'p' },
       title: 'Tyra Ashford',
       sourceUrl: Option.some(sourceUrl),
-      isImplied: [false, true],
+      isPlaceholder: [false, true],
       under: 'Patient/p-1',
     })
   })
 })
 
 describe('IncomingRecord.originOf', () => {
-  it('should list a record under the file set of its last decoded copy, else of its last copy when every copy is implied', () => {
+  it('should list a record under the file set of its last decoded copy, else of its last copy when every copy is a placeholder', () => {
     // Arrange
-    const impliedIn = (fileName: string): ReturnType<typeof copyOf> =>
-      copyOf(detached(tyraWire('tyra')), 'rx-1#implied', fileName, { isImplied: true })
+    const placeholderIn = (fileName: string): ReturnType<typeof copyOf> =>
+      copyOf(detached(tyraWire('tyra')), 'rx-1#implied', fileName, { isPlaceholder: true })
     const fromA = copyOf(detached(tyraWire('tyra')), 'tyra', 'a.har')
     const fromB = copyOf(detached(tyraWire('tyra')), 'tyra', 'b.pdf')
 
     // Act
     const origins = {
-      decoded: IncomingRecord.originOf(recordOf([fromA, fromB, impliedIn('c.har')])),
-      implied: IncomingRecord.originOf(recordOf([impliedIn('c.har'), impliedIn('d.har')])),
+      decoded: IncomingRecord.originOf(recordOf([fromA, fromB, placeholderIn('c.har')])),
+      placeholder: IncomingRecord.originOf(
+        recordOf([placeholderIn('c.har'), placeholderIn('d.har')])
+      ),
     }
 
     // Assert
-    expect(origins).toEqual({ decoded: fromB.origin, implied: impliedIn('d.har').origin })
+    expect(origins).toEqual({ decoded: fromB.origin, placeholder: placeholderIn('d.har').origin })
   })
 })

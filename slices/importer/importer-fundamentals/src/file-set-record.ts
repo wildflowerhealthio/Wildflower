@@ -1,5 +1,5 @@
 /**
- * A file set's record: one record read from a file set or implied by it, not
+ * A file set's record: one record read from a file set or a placeholder its references call for, not
  * yet given an id, beside its local key.
  *
  * @packageDocumentation

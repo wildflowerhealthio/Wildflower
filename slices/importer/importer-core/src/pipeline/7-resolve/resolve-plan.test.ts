@@ -35,7 +35,7 @@ import { planOf, planWith, resolutionOf, resolvedOf } from './resolve-plan.test-
 /**
  * Covers resolving a plan: the id each record is written under, what each
  * choice writes, records that use one stored record writing it once, and
- * when a record a reference only implied is written.
+ * when a placeholder is written.
  */
 
 /** A stored match holding `underDerivedId` under `copy`'s derived id, and `candidates` for it. */
@@ -428,7 +428,7 @@ describe('resolvePlan, what each choice writes', () => {
     })
   })
 
-  it('should make a decoded record’s merge into a stored record before an implied one’s, whatever their plan order, as the suggestions did', () => {
+  it('should make a decoded record’s merge into a stored record before a placeholder’s, whatever their plan order, as the suggestions did', () => {
     // Arrange
     const decodedBrown = copyOf(
       detached({
@@ -577,7 +577,7 @@ describe('resolvePlan, a stored record’s unlinked references', () => {
   })
 })
 
-describe('resolvePlan, a record a reference only implied', () => {
+describe('resolvePlan, a placeholder', () => {
   it('should write it only while a written record names it, else label it unneeded', () => {
     // Arrange
     const kept = planWith([prescription, drBrown])
@@ -642,7 +642,7 @@ describe('resolvePlan, a record a reference only implied', () => {
       }),
       'rx-1#implied',
       'a.har',
-      { isImplied: true }
+      { isPlaceholder: true }
     )
     const plan = planWith(
       [prescription, brownWithLicence],

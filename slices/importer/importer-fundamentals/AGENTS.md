@@ -88,13 +88,13 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   **`forEach`** (the `Effect` traversal) work row by row;
   **`rows`** flattens; **`groupBy`** sections rows by title in the order each
   first appears; **`make`**, **`empty`** and **`append`** build. Section order
-  is meaning (a set's records in section order, its implied records last), so
+  is meaning (a set's records in section order, its placeholders last), so
   every function keeps the order of sections and of the rows in each.
 - `src/section.ts` — the **`Section`** namespace: **`Type<E>`**, one titled
   group of rows `{ title, rows }`, and **`make(title, rows)`**.
 - `src/file-set-record.ts` — the **`FileSetRecord`** namespace: **`Type`**,
   one record of a file set `{ localKey, resource, sourceUrl }`, read from the
-  set or implied by it, not yet given an id. `resource` is the record **detached**
+  set or a placeholder its references call for, not yet given an id. `resource` is the record **detached**
   (`fhir-r4-adoption`'s `DetachedResource`: no id, keyed by its first
   identifier, naming every other record of the set by a logical reference).
   `localKey` is the decoder's stable name for the record within its set: it
@@ -107,10 +107,10 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   `Attachment.url` naming it is detached to; `None` for every other record.
 - `src/review-row.ts` — the **`ReviewRow`** namespace: **`Type`**, one record
   of a file set as the import stage addresses, titles and places it,
-  `{ reviewKey, title, isImplied, resource }`: the `reviewKey` its copy is
+  `{ reviewKey, title, isPlaceholder, resource }`: the `reviewKey` its copy is
   keyed by in the import plan (`PlacedResource`), the `title` the plan shows it
-  under, `isImplied` (the import built the record from a reference to a
-  record no file of its set holds; a set's source file is not implied), and
+  under, `isPlaceholder` (the record is a placeholder, built from a reference to a
+  record no file of its set holds; a set's source file is not one), and
   the record, with an id to be written under.
 - `src/adopted-file-set.ts` — the **`AdoptedFileSet`** namespace, type-only:
   **`Type`**, one file set's records under the ids they are written under,
@@ -142,23 +142,23 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   **`adopt(decoded, keyPrefix, mintId?)`** makes a file set's records the
   device's own: given the set's `sectionedList` and
   `notes` and the prefix every review key of the set starts with, an Effect
-  of an `AdoptedFileSet` failing with the `ParseError` an implied record's
+  of an `AdoptedFileSet` failing with the `ParseError` a placeholder's
   schema rejects it with. It first places the set's records
   (**`placedRecordsOf(sectionedList, mintId)`**, each a **`PlacedRecord`**
-  `{ record, plan, isImplied }`, the step the import plan reads a set's
+  `{ record, plan, isPlaceholder }`, the step the import plan reads a set's
   records through too). Placing plans every record (`planRecords`:
-  `ResourcePlan.make`, none implied). It implies
-  the records the set's references name and no record of the set is
-  (`impliedSectionOf`, a pipeline over the placed records' references,
+  `ResourcePlan.make`, none a placeholder). It adds a placeholder for
+  each record the set's references name and no record of the set is
+  (`placeholderSectionOf`, a pipeline over the placed records' references,
   `ResourceReferences.collect`: each logical reference,
   `LogicalReference.tryFromReference`, that has a `display` and whose target
   no record of the set holds by any identifier, `ReferencePlan.holds`,
-  implies one record per distinct logical reference, built by
-  `ImpliedRecord.tryFromLogicalReference` from the first reference to name
-  it, under the local key `ImpliedRecord.localKeyOf` gives, planned by
-  `ResourcePlan.derived` from the reference's own identifier, and implied),
+  calls for one placeholder per distinct logical reference, built by
+  `Placeholder.tryFromLogicalReference` from the first reference to name
+  it, under the local key `Placeholder.localKeyOf` gives, planned by
+  `ResourcePlan.derived` from the reference's own identifier, and marked a placeholder),
   in a section of their own titled `Implied records`, the last of the set's
-  sections, added only when the set implies a record. It builds the set's
+  sections, added only when the set calls for a placeholder. It builds the set's
   `fhir-r4-adoption` `ReferencePlan` from the `Derived` plans
   (`referencePlanOf`; one entry for each qualified identifier of a keyed
   record, its key and every other, each resolving to its plan's literal
@@ -172,7 +172,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   `fhir-r4-adoption`'s `adopt` over each record with its plan's `id`
   (`adoptRecords`, over `SectionedList.forEach`), each in its `ReviewRow`
   (`rowOf`: keyed by `keyPrefix` before the record's local key, titled by
-  `writtenReferenceTitle`, keeping whether it is implied). So a keyed record lands on the id its key derives, a keyless one
+  `writtenReferenceTitle`, keeping whether it is a placeholder). So a keyed record lands on the id its key derives, a keyless one
   on an id `mintId` mints (a random UUID unless a test injects one), in
   record order, and a logical reference resolves when
   the set holds a keyed record it names by any of that record's identifiers,
@@ -184,8 +184,8 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   an `Attachment.url` that spells a keyless record's source URL resolves to
   that record, as a FHIR server resolves a transaction bundle's reference to
   an entry by its `fullUrl`; one spelling none keeps its literal, the
-  source's absolute URL for its target. Since the set holds every record it
-  implies, a provider a source names only by a printed name, or a Rexall prescriber carebook names as
+  source's absolute URL for its target. Since the set holds every placeholder it
+  calls for, a provider a source names only by a printed name, or a Rexall prescriber carebook names as
   `Practitioner/<id>` and never serves, is a row of its own, and every
   reference to it resolves to it. The last step of placing, with the
   reference plan over every record in force (`fileDispenses`), files each
@@ -207,12 +207,12 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   resolved. It is what the import plan's copies are linked and stamped
   through, since there the reviewer's choices decide where each reference
   lands.
-- `src/implied-record.ts` — the **`ImpliedRecord`** namespace: the record a
+- `src/placeholder.ts` — the **`Placeholder`** namespace: the record a
   reference names when no record of its file set is that record, built from
   what the reference says of it.
   **`tryFromLogicalReference(logicalReference, display)`** reads an
   exhaustive table over `fhir-r4`'s `FhirResource` of an `Option` of an
-  **`ImpliedRecordMaker`** per type: a `Patient` or `Practitioner`'s maker
+  **`PlaceholderMaker`** per type: a `Patient` or `Practitioner`'s maker
   builds its `identifier` and one `name` whose `text` is the display; a
   `Practitioner`'s name also carries the `family`, `given`, `prefix` and
   `suffix` the display reads as (`HumanName.partsOfText`, casing as printed:
@@ -223,12 +223,12 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   has none, its row stating the R4-required elements a reference cannot
   carry (a `MedicationRequest`'s `subject` among them, so a Shoppers
   history-only fill's `authorizingPrescription` stays logical). A type the
-  table does not list (one `fhir-r4` does not model) implies none too.
+  table does not list (one `fhir-r4` does not model) calls for none too.
   **`localKeyOf(referencingLocalKey, logicalReference)`** is
   `<referencingLocalKey>#implied:<Type>|<system>|<value>`, only a key: stable
   across a settings re-decode, and unique within the set since the
   referencing record's local key is. Nothing reads it back; a row says it is
-  implied by its `isImplied`.
+  a placeholder by its `isPlaceholder`.
 - `src/resource-plan.ts` — the **`ResourcePlan`** namespace: where one
   decoded record is written, decided before any record of its set is
   adopted, as a FHIR server decides each transaction entry's id before
@@ -242,9 +242,9 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   every import), matched with `ResourcePlan.match`.
   **`derived(resourceType, identifier)`** is the plan of a record keyed by
   `identifier`, its id derived there, once; **`make(resource, mintId)`** plans
-  one record, `derived` from its key or minting a keyless one's id; an implied
-  record's plan is `derived` from the identifier of the reference that
-  implies it. **`literalReference(plan)`** is `<Type>/<id>`.
+  one record, `derived` from its key or minting a keyless one's id; a
+  placeholder's plan is `derived` from the identifier of the reference that
+  calls for it. **`literalReference(plan)`** is `<Type>/<id>`.
 - `src/decode-function.ts` — the **`DecodeFunction`** namespace: a format's
   decode's signature **and the one constructor that builds it**. **`Type`** is
   the signature a `FileImporter` exposes (files and settings in, one
@@ -312,16 +312,16 @@ Depends on `effect`, `kitchen-sink` (its test helpers alone), `fhir-r4-adoption`
 `DetachedResource`, `ReferencePlan`, `adopt` and
 `randomResourceId` alone (a
 `FileSetRecord`'s record, `ResourcePlan`'s keys,
-`DecodedFileSet.adopt` and the records `ImpliedRecord` builds; it depends on no importer package), plus `fhir-r4` for the
+`DecodedFileSet.adopt` and the records `Placeholder` builds; it depends on no importer package), plus `fhir-r4` for the
 `DocumentReference` schema and the `Identifier` a picked file identifies itself
 as, `fhir-r4/resources` for
 `FhirResourceWithId` (`review-row.ts` is concrete over
 it, not generic — every format binds it, so there is no `TParsed` left to
-abstract over; a reviewed resource always has the id it is written under), for the `Patient` and `Practitioner` schemas an implied record decodes through, and for
+abstract over; a reviewed resource always has the id it is written under), for the `Patient` and `Practitioner` schemas a placeholder decodes through, and for
 `ResourceReferences`, its one reference walk,
 `fhir-r4/data-types` for `Meta` (the slot `MetaSource.stamp` writes into),
 `IdentifierAndReference`, and `HumanName`, the parts an
-implied Practitioner's name reads as, `fhir-r4/identity` for the shared id
+placeholder Practitioner's name reads as, `fhir-r4/identity` for the shared id
 derivation, and `fhir`'s wire types. Hosting the source file codec is what widened
 `fhir-r4` from a type-only import to the `DocumentReference` runtime schema
 (it builds and decodes the resource). No `persistResources`: the write sink stays at the

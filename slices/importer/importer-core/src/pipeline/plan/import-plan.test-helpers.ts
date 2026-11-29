@@ -54,7 +54,7 @@ const copyOf = (
   origin: { format: 'har', pickedFiles: [pickedFile(fileName)] },
   reviewKey: `${fileName}/${reviewKey}`,
   title: reviewKey,
-  isImplied: false,
+  isPlaceholder: false,
   resource,
   sourceUrl: Option.none(),
   stageId: { _tag: 'Minted', id: `minted/${fileName}/${reviewKey}` },
@@ -131,19 +131,19 @@ const prescription = copyOf(
   'rx-1',
   'a.har'
 )
-/** The Dr. Brown the prescription implies. */
-const drBrown = copyOf(detached(drBrownWire), 'rx-1#implied', 'a.har', { isImplied: true })
+/** The placeholder Dr. Brown the prescription names. */
+const drBrown = copyOf(detached(drBrownWire), 'rx-1#implied', 'a.har', { isPlaceholder: true })
 
 /** Tyra as the store holds her. */
 const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
-/** A stored Dr. Brown, who matches the implied one by name. */
+/** A stored Dr. Brown, who matches the placeholder by name. */
 const storedBrown = stored({
   resourceType: 'Practitioner',
   id: 'pr-1',
   name: [{ family: 'Brown', given: ['Jonathan'] }],
 })
 
-/** The sample import's copies, in plan order: Tyra from two files, a prescription, and the Dr. Brown it implies. */
+/** The sample import's copies, in plan order: Tyra from two files, a prescription, and the placeholder Dr. Brown it names. */
 const SAMPLE_COPIES: readonly PlacedResource.Type[] = [tyraA, prescription, drBrown, tyraB]
 
 /** What the store holds of the sample import: Tyra by identifier, Dr. Brown by name. */

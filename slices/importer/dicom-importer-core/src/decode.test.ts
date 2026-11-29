@@ -275,7 +275,7 @@ describe('decodeStudy', () => {
     expect(await keysOf()).toEqual(await keysOf())
   })
 
-  it("implies the referring physician's Practitioner, named by the PN, and requests the study of it", async () => {
+  it('adds a placeholder Practitioner for the referring physician, named by the PN, and requests the study of it', async () => {
     const result = await Effect.runPromise(
       decodeStudy(
         sample({ ReferringPhysicianName: { family: 'Smith', given: 'Jane', text: 'Smith Jane' } }),

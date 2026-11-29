@@ -79,16 +79,16 @@ describe('KeptRecords.fromRecordChoices', () => {
     })
   })
 
-  it('should merge a decoded record before an implied one, whatever order they come in', () => {
+  it('should merge a decoded record before a placeholder, whatever order they come in', () => {
     // Arrange
-    const implied = incomingOf(
-      tyraStating('tyra-implied', 'male', { isImplied: true }),
+    const placeholder = incomingOf(
+      tyraStating('tyra-implied', 'male', { isPlaceholder: true }),
       takingGender
     )
     const decoded = incomingOf(tyraStating('tyra', 'female'), takingGender)
 
     // Act
-    const keptRecords = KeptRecords.fromRecordChoices([implied, decoded])
+    const keptRecords = KeptRecords.fromRecordChoices([placeholder, decoded])
 
     // Assert
     expect(genderOf(KeptRecords.asMergedIn(keptRecords, storedTyra))).toBe('male')

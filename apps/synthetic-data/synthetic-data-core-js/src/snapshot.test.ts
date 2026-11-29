@@ -332,7 +332,7 @@ describe('Snapshot.assemble', () => {
         },
       ])
       // The first path they differ at: the HAR, or a prescriber both name, which
-      // each import implies under one id from a different source file.
+      // each import adds as a placeholder under one id from a different source file.
       expect(Either.getLeft(result)).toMatchObject({
         _tag: 'Some',
         value: { _tag: 'ConflictingFiles' },

@@ -1,7 +1,6 @@
 /**
  * Resolve a plan: which id each record of an import plan is written under,
- * what each choice writes, and when a record a reference only implied is
- * written.
+ * what each choice writes, and when a placeholder is written.
  *
  * @packageDocumentation
  */
@@ -110,8 +109,8 @@ const literalReferencesIn = (resources: readonly FhirResourceWithId[]): HashSet.
   )
 
 /**
- * Whether `record` is left out: a record a reference only implied
- * (`IncomingRecord.isImplied`), written or linked under an id, that no
+ * Whether `record` is left out: a placeholder
+ * (`IncomingRecord.isPlaceholder`), written or linked under an id, that no
  * decoded record's write names by literal reference among `named`. Nothing
  * is written for it and its merge is not made.
  */
@@ -119,7 +118,7 @@ const isLeftOut = (
   named: HashSet.HashSet<string>,
   { planned, id }: PlanResolution.LandedRecord
 ): boolean =>
-  IncomingRecord.isImplied(planned.record) &&
+  IncomingRecord.isPlaceholder(planned.record) &&
   Option.exists(
     id,
     (written) => !HashSet.has(named, IncomingRecord.literalReferenceUnder(planned.record, written))
@@ -179,7 +178,7 @@ const writtenOf = (
  *    (`landReferences`).
  * 3. Each record as reviewed, its edit or its resource, has its references
  *    resolved by that table.
- * 4. A record a reference only implied is left out unless a decoded
+ * 4. A placeholder is left out unless a decoded
  *    record's write names it ({@link isLeftOut}).
  * 5. Each stored record the remaining records merge into is written once
  *    (`KeptRecords.writesOf`).
@@ -190,7 +189,7 @@ const writtenOf = (
  * - save as new: the resolved resource under its id;
  * - merge into existing: the kept record with the taken fields of every
  *   record that merges into it laid over it in merge order (decoded records
- *   before implied ones, each in plan order), later winning, an edit
+ *   before placeholders, each in plan order), later winning, an edit
  *   replacing its content whole, every identifier they carry added, and each
  *   of its unlinked references linked where the table lands it on a literal;
  *   nothing when none of them takes a field, edits it or adds an identifier
@@ -213,7 +212,7 @@ const resolvePlan = (
       id: HashMap.get(ids, planned.record.key),
       resolved: ReferenceTable.resolve(table, PlannedRecord.reviewedResourceOf(planned)),
     }))
-    const decoded = landed.filter(({ planned }) => !IncomingRecord.isImplied(planned.record))
+    const decoded = landed.filter(({ planned }) => !IncomingRecord.isPlaceholder(planned.record))
     const namedByDecodedWrites = literalReferencesIn(writesOf(table, decoded))
     const included = landed.filter((record) => !isLeftOut(namedByDecodedWrites, record))
     const keptWrites = KeptRecords.writesOf(table, keptRecordsOf(included))
