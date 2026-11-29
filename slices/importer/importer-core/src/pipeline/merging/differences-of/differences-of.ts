@@ -8,7 +8,7 @@ import { diffJson, normalizedFieldsOf } from '@wildflowerhealthio/fhir-r4/client
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { HashSet, Option, type Record } from 'effect'
 
-import * as Difference from '../../entities/difference.ts'
+import * as Difference from '../difference.ts'
 import * as ComparableReferences from './comparable-references.ts'
 
 /**

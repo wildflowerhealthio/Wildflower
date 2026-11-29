@@ -9,12 +9,12 @@ import {
   stored,
   storedTyra,
   tyraWire,
-} from '../import-plan.test-helpers.ts'
-import type * as ImportedCopy from './imported-copy.ts'
+} from '../../import-plan.test-helpers.ts'
+import type * as ImportedCopy from '../3-place/imported-copy.ts'
+import * as Suggestion from '../6-suggest/suggestion.ts'
 import * as KeptRecords from './kept-records.ts'
 import * as RecordChoice from './record-choice.ts'
 import * as ReferenceTable from './reference-table.ts'
-import * as Suggestion from './suggestion.ts'
 
 /**
  * Covers the kept records of an import: built whole from the records'

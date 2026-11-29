@@ -2,10 +2,6 @@ import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-
 import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as Difference from '../../entities/difference.ts'
-import * as ImportedRecord from '../../entities/imported-record.ts'
-import * as KeptRecord from '../../entities/kept-record.ts'
-import * as StoredMatch from '../../entities/stored-match.ts'
 import {
   candidate,
   copyOf,
@@ -16,7 +12,11 @@ import {
   SOURCE,
   stored,
   tyraWire,
-} from '../../import-plan.test-helpers.ts'
+} from '../../../import-plan.test-helpers.ts'
+import * as ImportedRecord from '../../4-group/imported-record.ts'
+import * as StoredMatch from '../../5-match/stored-match.ts'
+import * as Difference from '../difference.ts'
+import * as KeptRecord from '../kept-record.ts'
 import * as ComparableReferences from './comparable-references.ts'
 import { differencesOf } from './differences-of.ts'
 

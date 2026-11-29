@@ -7,12 +7,12 @@
 import { Array as Arr, Order } from 'effect'
 
 import * as ImportPlan from '../../entities/import-plan.ts'
-import * as KeptRecords from '../../entities/kept-records.ts'
 import * as PlannedRecord from '../../entities/planned-record.ts'
 import * as ImportedRecord from '../4-group/imported-record.ts'
 import * as RecordReferences from '../4-group/record-references.ts'
 import * as StoredMatch from '../5-match/stored-match.ts'
-import * as ComparableReferences from './differences-of/comparable-references.ts'
+import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
+import * as KeptRecords from '../merging/kept-records.ts'
 import { suggestRecord } from './suggest-record.ts'
 
 /**

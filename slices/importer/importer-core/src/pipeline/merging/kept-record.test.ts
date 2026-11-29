@@ -8,7 +8,7 @@ import {
 import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { detached, OTHER_SOURCE, SOURCE, stored, tyraWire } from '../import-plan.test-helpers.ts'
+import { detached, OTHER_SOURCE, SOURCE, stored, tyraWire } from '../../import-plan.test-helpers.ts'
 import * as KeptRecord from './kept-record.ts'
 import * as ReferenceTable from './reference-table.ts'
 
