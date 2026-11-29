@@ -1,3 +1,4 @@
+import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   DecodedFileSet,
   type FileSetRecord,
@@ -6,13 +7,18 @@ import {
   Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, Effect, Option, Schema } from 'effect'
+import { Array as Arr, Cause, Effect, Exit, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { fileCopiesOf } from '../3-place/file-copies-of.ts'
-import * as IncomingRecord from '../4-group/incoming-record.ts'
-import * as RecordReferences from '../4-group/record-references.ts'
-import { matchAgainstServer, noServer } from '../5-match/matcher.ts'
+import { IncomingRecord, RecordReferences, groupPlacedResources } from '../4-group/index.ts'
+import {
+  matchAgainstServer,
+  type MatchedRecord,
+  MatchedRecords,
+  type Matcher,
+  noServer,
+} from '../5-match/index.ts'
 import { differencesInPlan } from './differences-in-plan.ts'
 import type * as ImportPlan from './import-plan.ts'
 import { importCopiesWithSuggestions } from './import-with-suggestions.ts'
@@ -270,5 +276,93 @@ describe('planImport', () => {
       requests,
       reasons: result.records.map((planned) => planned.suggestion.reason._tag),
     }).toEqual({ requests: [], reasons: Array.from({ length: 4 }, () => 'NoMatch') })
+  })
+
+  it.each<{
+    readonly what: string
+    readonly given: (records: readonly MatchedRecord.Type[]) => readonly MatchedRecord.Type[]
+    readonly at: (titles: readonly string[]) => string
+  }>([
+    {
+      what: 'drops its first record',
+      given: (records) => records.slice(1),
+      at: ([first, second]) => `at 0, ${first} was asked and ${second} given`,
+    },
+    {
+      what: 'swaps its first two records',
+      given: ([first, second, ...rest]) =>
+        [second, first, ...rest].filter((record) => record !== undefined),
+      at: ([first, second]) => `at 0, ${first} was asked and ${second} given`,
+    },
+    {
+      what: 'drops its last record',
+      given: (records) => records.slice(0, -1),
+      at: (titles) => `at ${titles.length - 1}, ${titles.at(-1)} was asked and nothing given`,
+    },
+  ])(
+    'should die, naming the first record that differs, with a matcher that $what',
+    async ({ given, at }) => {
+      // Arrange
+      const { copies } = await Effect.runPromise(
+        fileCopiesOf(
+          { sourceFileFormat },
+          decodedOf([
+            ['tyra', detached(tyraWire)],
+            ['rx-1', detached(prescriptionWire)],
+          ])
+        )
+      )
+      const titles = groupPlacedResources(copies).records.map(IncomingRecord.titleOf)
+      const outOfStep: Matcher<never, never> = (records, externalReferences) =>
+        Effect.map(noServer(records, externalReferences), (matched) =>
+          MatchedRecords.make({ ...matched, records: given(matched.records) })
+        )
+
+      // Act
+      const exit = await Effect.runPromiseExit(planImport(copies, outOfStep))
+
+      // Assert
+      expect(
+        Exit.match(exit, {
+          onSuccess: () => 'planned',
+          onFailure: (cause) =>
+            Option.match(Cause.dieOption(cause), {
+              onNone: () => 'another ending',
+              onSome: (defect) => (defect instanceof Error ? defect.message : 'not an Error'),
+            }),
+        })
+      ).toEqual(`The matcher's records are not the ones asked: ${at(titles)}`)
+    }
+  )
+
+  it('should die, naming the first external reference that differs, with a matcher that drops one', async () => {
+    // Arrange: a prescription for Tyra, whom no record of the import carries
+    const { copies } = await Effect.runPromise(
+      fileCopiesOf({ sourceFileFormat }, decodedOf([['rx-1', detached(prescriptionWire)]]))
+    )
+    const [tyraReference] = groupPlacedResources(copies).recordReferences.external
+    if (tyraReference === undefined)
+      throw new Error('The prescription names Tyra outside the import')
+    const withoutReferences: Matcher<never, never> = (records, externalReferences) =>
+      Effect.map(noServer(records, externalReferences), (matched) =>
+        MatchedRecords.make({ ...matched, externalReferences: [] })
+      )
+
+    // Act
+    const exit = await Effect.runPromiseExit(planImport(copies, withoutReferences))
+
+    // Assert
+    expect(
+      Exit.match(exit, {
+        onSuccess: () => 'planned',
+        onFailure: (cause) =>
+          Option.match(Cause.dieOption(cause), {
+            onNone: () => 'another ending',
+            onSome: (defect) => (defect instanceof Error ? defect.message : 'not an Error'),
+          }),
+      })
+    ).toEqual(
+      `The matcher's external references are not the ones asked: at 0, ${LogicalReference.key(tyraReference)} was asked and nothing given`
+    )
   })
 })
