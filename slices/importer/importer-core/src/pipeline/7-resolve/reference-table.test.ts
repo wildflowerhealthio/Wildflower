@@ -218,7 +218,14 @@ const brownReference = LogicalReference.make(
 /** A target a table can give: a literal, among them a source URL, or a stub with or without a key identifier and a display. */
 const targetArbitrary: fc.Arbitrary<ReferenceTable.Target> = fc.oneof(
   fc
-    .constantFrom('Patient/p-1', 'Practitioner/pr-1', 'Binary/b-new', SOURCE_URL)
+    .constantFrom(
+      'Patient/p-1',
+      'Practitioner/pr-1',
+      'Binary/b-new',
+      'DocumentReference/f-1',
+      'DocumentReference/f-2',
+      SOURCE_URL
+    )
     .map((literalReference) => ReferenceTable.Literal({ literalReference })),
   fc
     .record({
@@ -319,6 +326,57 @@ const resourceArbitrary: fc.Arbitrary<DetachedResource.Type> = fc
     })
   )
 
+/**
+ * A few resources the property below resolves again and again, by every
+ * table it is handed across all its runs, so what a resource was resolved to
+ * before is there to be given back.
+ */
+const RESOLVED_AGAIN: readonly DetachedResource.Type[] = fc.sample(resourceArbitrary, {
+  numRuns: 16,
+  seed: 1566,
+})
+
+describe('ReferenceTable.resolve, a resource resolved again', () => {
+  it('should land the references inside the identifier a stub fills in by the table it is resolved by', () => {
+    // Arrange
+    const tableLandingBrownOn = (literalReference: string): ReferenceTable.Type =>
+      ReferenceTable.make({
+        logicalReferences: [
+          {
+            logicalReference: brownReference,
+            target: ReferenceTable.Literal({ literalReference }),
+          },
+        ],
+        provisionalLiterals: [
+          {
+            provisionalLiteral: 'Patient/stage-tyra',
+            target: ReferenceTable.Stub({
+              resourceType: 'Patient',
+              keyIdentifier: Option.some(assignedTyraIdentifier),
+              display: Option.none(),
+            }),
+          },
+        ],
+        sourceUrls: [],
+      })
+    const naming = detached({
+      resourceType: 'Observation',
+      status: 'final',
+      code: { text: 'A1c' },
+      subject: { reference: 'Patient/stage-tyra' },
+    })
+    ReferenceTable.resolve(tableLandingBrownOn('Practitioner/pr-1'), naming)
+
+    // Act
+    const resolved = ReferenceTable.resolve(tableLandingBrownOn('Practitioner/pr-2'), naming)
+
+    // Assert
+    expect(resolved).toMatchObject({
+      subject: { identifier: { assigner: { reference: 'Practitioner/pr-2' } } },
+    })
+  })
+})
+
 describe('ReferenceTable.resolve properties', () => {
   it('should resolve every resource as the four passes one after another do', () => {
     fc.assert(
@@ -334,6 +392,53 @@ describe('ReferenceTable.resolve properties', () => {
         })
       }),
       { numRuns: numRunsFor({ base: 500 }) }
+    )
+  })
+
+  it('should resolve a resource resolved before, by one table after another, as the four passes do', () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom(...RESOLVED_AGAIN),
+        fc.array(tableArbitrary, { minLength: 1, maxLength: 4 }),
+        (resource, tables) => {
+          // Act
+          const resolved = tables.map((table) => ReferenceTable.resolve(table, resource))
+
+          // Assert
+          const fromFourPasses = tables.map((table) => resolvedByFourPasses(table, resource))
+          expect({ resolved, json: JSON.stringify(resolved) }).toEqual({
+            resolved: fromFourPasses,
+            json: JSON.stringify(fromFourPasses),
+          })
+        }
+      ),
+      { numRuns: numRunsFor({ base: 500 }) }
+    )
+  })
+
+  it('should give back the same resolved object for a resource whose places land as they did, by a table built anew', () => {
+    fc.assert(
+      fc.property(tableArbitrary, resourceArbitrary, (table, resource) => {
+        // Arrange
+        const rebuilt = ReferenceTable.make({
+          logicalReferences: [],
+          provisionalLiterals: [],
+          sourceUrls: [],
+        })
+        const first = ReferenceTable.resolve(table, resource)
+        const sameTableAgain = ReferenceTable.resolve(table, resource)
+
+        // Act
+        const byEmptyTable = ReferenceTable.resolve(rebuilt, resource)
+        const byEmptyTableAgain = ReferenceTable.resolve(rebuilt, resource)
+
+        // Assert
+        expect({
+          sameTableAgain: sameTableAgain === first,
+          byEmptyTableAgain: byEmptyTableAgain === byEmptyTable,
+        }).toEqual({ sameTableAgain: true, byEmptyTableAgain: true })
+      }),
+      { numRuns: numRunsFor({ base: 100 }) }
     )
   })
 })

@@ -234,6 +234,108 @@ const literalReferenceFor = (
   LiteralReferenceMap.literalReferenceFor(table.literalReferenceMap, logicalReference)
 
 /**
+ * The places of one resource a table lands, as the walk that resolved it
+ * met them: each reference as the resource holds it, those inside what a
+ * stub fills in included, and each `Attachment.url`.
+ */
+interface Places {
+  readonly references: readonly ReferenceType[]
+  readonly urls: readonly string[]
+}
+
+/** One reference of a resource as the resource holds it, beside the reference it lands on. */
+interface ReferenceLanding {
+  readonly heldReference: ReferenceType
+  readonly landed: ReferenceType
+}
+
+/**
+ * What a resource's places land on, as one string: each reference's
+ * landing, each `Attachment.url`'s and its `meta.source`'s. Two are equal
+ * exactly when every place lands on values equal to the other's.
+ *
+ * @remarks
+ * A reference the table leaves as it is is written `null`, so only what
+ * changes is spelled out. The comparison relies on every landing being a
+ * plain decoded value, whose JSON spells all of it (a `URL` by its `href`).
+ */
+const landingsKeyOf = (
+  references: readonly ReferenceLanding[],
+  urls: readonly string[],
+  source: Option.Option<MetaSource.Reference>
+): string =>
+  JSON.stringify([
+    references.map(({ heldReference, landed }) => (landed === heldReference ? null : landed)),
+    urls,
+    Option.getOrNull(source),
+  ])
+
+/** What each of `places` of `resource`, and its `meta.source`, lands on by `table` ({@link landingsKeyOf}). */
+const landingsOf = (table: Type, resource: FhirResource, places: Places): string =>
+  landingsKeyOf(
+    places.references.map((heldReference) => ({
+      heldReference,
+      landed: referenceLandingOf(table, heldReference),
+    })),
+    places.urls.map((url) => urlLandingOf(table, url)),
+    sourceLandingOf(table, resource)
+  )
+
+/** A resource resolved by a table: the places its walk met, what they landed on ({@link landingsOf}), and the resource resolved. */
+interface Resolution<TResource extends FhirResource> {
+  readonly places: Places
+  readonly landings: string
+  readonly resolved: TResource
+}
+
+/**
+ * `resource` resolved by `table` in one walk over its references and one
+ * over its attachments, each place given what it lands on: a reference its
+ * {@link referenceLandingOf}, the references inside what that gives it
+ * included, an `Attachment.url` its {@link urlLandingOf}, and `meta.source`
+ * its {@link sourceLandingOf}; beside the places the walks met.
+ */
+const resolvedByWalking = <TResource extends FhirResource>(
+  table: Type,
+  resource: TResource
+): Resolution<TResource> => {
+  const references: ReferenceLanding[] = []
+  const urls: string[] = []
+  const urlLandings: string[] = []
+  const referencesLanded = ResourceReferences.mapReferences(resource, (heldReference) => {
+    const landed = referenceLandingOf(table, heldReference)
+    references.push({ heldReference, landed })
+    return landed
+  })
+  const urlsLanded = ResourceAttachments.mapUrls(referencesLanded, (url) => {
+    const landed = urlLandingOf(table, url)
+    urls.push(url)
+    urlLandings.push(landed)
+    return landed
+  })
+  const source = sourceLandingOf(table, resource)
+  return {
+    places: { references: references.map(({ heldReference }) => heldReference), urls },
+    landings: landingsKeyOf(references, urlLandings, source),
+    resolved: Option.match(source, {
+      onNone: () => urlsLanded,
+      onSome: (landed) => MetaSource.stamp(urlsLanded, landed),
+    }),
+  }
+}
+
+/**
+ * The last resolution of each resource resolved, by the resource.
+ *
+ * @remarks
+ * The one mutable value of the module, private to it and written only by
+ * {@link resolve}: a resource is never changed once made, so the places
+ * its walk met stay its places, and an entry is collected with its
+ * resource.
+ */
+const resolutions = new WeakMap<FhirResource, Resolution<FhirResource>>()
+
+/**
  * `resource` with its references resolved by `table`: each by a record's
  * provisional literal landed where the record's target says; each logical one to
  * a stub given its display; each logical one with a literal target made
@@ -243,23 +345,23 @@ const literalReferenceFor = (
  * other reference as it is.
  *
  * @remarks
- * One walk over the resource's references and one over its attachments,
- * each place given what it lands on: a reference its
- * {@link referenceLandingOf}, the references inside what that gives it
- * included, an `Attachment.url` its {@link urlLandingOf}, and `meta.source`
- * its {@link sourceLandingOf}.
+ * The same resource whose places all land on what they landed on when it
+ * was last resolved, by this table or another, gives the same resolved
+ * object: the walk would meet the same places and land them the same way
+ * ({@link resolvedByWalking}).
  */
 const resolve = <TResource extends FhirResource>(table: Type, resource: TResource): TResource => {
-  const referencesLanded = ResourceReferences.mapReferences(resource, (heldReference) =>
-    referenceLandingOf(table, heldReference)
-  )
-  const urlsLanded = ResourceAttachments.mapUrls(referencesLanded, (url) =>
-    urlLandingOf(table, url)
-  )
-  return Option.match(sourceLandingOf(table, resource), {
-    onNone: () => urlsLanded,
-    onSome: (landed) => MetaSource.stamp(urlsLanded, landed),
-  })
+  const remembered = resolutions.get(resource)
+  if (
+    remembered !== undefined &&
+    landingsOf(table, resource, remembered.places) === remembered.landings
+  ) {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- remembered under this very resource, whose type resolving keeps
+    return remembered.resolved as TResource
+  }
+  const resolution = resolvedByWalking(table, resource)
+  resolutions.set(resource, resolution)
+  return resolution.resolved
 }
 
 export { Literal, literalReferenceFor, make, resolve, Stub }
