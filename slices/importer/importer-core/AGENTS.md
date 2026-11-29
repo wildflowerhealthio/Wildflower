@@ -3,7 +3,7 @@
 The **pure core** of the importer slice: the closed format registry, the
 batch machinery a shell drives, and the **import plan**: one choice per
 record of an import, over every file that brought it, suggested from what
-the store holds and changed by the reviewer. It sits between the format bindings
+the server holds and changed by the reviewer. It sits between the format bindings
 (`har-importer-core`, `lifelabs-pdf-importer-core`, `dicom-importer-core`) and
 the React shell (`importer-react`), which adds each format's `SettingsPicker`
 (for a format that has settings) to the registry here and runs these functions
@@ -12,10 +12,10 @@ from its hooks.
 No DOM, no `fs`, no React. Every export is a value or an Effect whose only
 requirement is **`DecodeRequirements`**, what the registered formats' decodes
 need to read their bytes (LifeLabs' `PositionedTextExtractor`), but for
-`findStoredMatch`, which asks the store and so also requires the FHIR
+`matchAgainstServer`, which asks the server and so also requires the FHIR
 client, `FhirR4ResourcesHttpApiClient`, and for `planImport`,
-`importWithSuggestions` and `importCopiesWithSuggestions`, which also require what the `FindStoredMatch` they
-are handed requires (nothing for `noStore`). A headless host can run a
+`importWithSuggestions` and `importCopiesWithSuggestions`, which also require what the `MatchRecords` they
+are handed requires (nothing for `noServer`). A headless host can run a
 whole import with this package alone and a layer that provides those
 (`importWithSuggestions`, or `importCopiesWithSuggestions` over copies it
 read itself): it gets back the resources of one transaction
@@ -51,7 +51,7 @@ file. Tests sit beside the file whose behaviour they pin; the shared builders
 are in `pipeline/plan/import-plan.test-helpers.ts`, built from entities alone but
 for a plan's record references (`groupPlacedResources`), with
 `pipeline/7-resolve/resolve-plan.test-helpers.ts` (a resolved plan) and
-`pipeline/plan/plan-import.test-helpers.ts` (an in-memory store and decoded file
+`pipeline/plan/plan-import.test-helpers.ts` (an in-memory server, which can refuse a kind of request or hold an answer, and decoded file
 sets) beside the files they are named for.
 
 - `src/registry.ts` — the closed, compile-time **`formatRegistry`**:
@@ -289,7 +289,7 @@ and the references between them (`RecordReferences`). Exports `RecordKey`,
   one way `suggestPlan` and `differencesInPlan` walk a plan in merge
   order. **`provisionalLiteralOf`** is `<Type>/<id>` under the record's
   own provisional id; **`literalReferenceIfDerived`** is that literal when
-  the provisional id is `Derived`, where a stored copy from an earlier
+  the provisional id is `Derived`, where a server copy from an earlier
   import sits, so a record keyed by its source URL, its ids minted, has
   none. Readers of single fields: **`resourceOf`**, **`provisionalIdOf`**,
   **`titleOf`**, **`sourceUrlOf`**, **`isPlaceholder`**,
@@ -305,7 +305,7 @@ and the references between them (`RecordReferences`). Exports `RecordKey`,
   identifier in the order the identifiers are first carried; and
   `external`, the distinct external references in record order: the
   unlinked references that point outside the import, since no record of it
-  carries their identifier, which the store is asked about.
+  carries their identifier, which the server is asked about.
   **`make`**; **`isReferenced`** (it has a referrer) and **`referrersOf`**
   (none when nothing references it). `locateReferences` computes it.
 - **`locateReferences(groupedRecords)`** (`locate-references.ts`) —
@@ -320,8 +320,8 @@ and the references between them (`RecordReferences`). Exports `RecordKey`,
   as `kitchen-sink`'s `groupInOrder` groups); and gives each an outcome:
   **in the import** (one record named),
   **ambiguous in the import** (several carry its identifier and none is
-  named: linked to none, the store not asked; see Known gaps) or **not in
-  the import** (no record carries its identifier: the store is asked). A
+  named: linked to none, the server not asked; see Known gaps) or **not in
+  the import** (no record carries its identifier: the server is asked). A
   record's referrers are the records holding a reference that names it,
   other than itself, in plan order, each once, however many of its
   references name it, so one that only names itself is not referenced.
@@ -329,49 +329,79 @@ and the references between them (`RecordReferences`). Exports `RecordKey`,
 ### `src/match/` — Match
 
 Takes the records and the references that point outside the import; gives
-what the store holds of them (`StoredMatch`). Exports `ExistingRecord`,
-`StoredMatch`, `findStoredMatch`, `noStore`, `FindStoredMatch` and
-`StoredMatchFailure`.
+the matched records (`MatchedRecords`): each record and each external
+reference beside what the server holds of it. Exports `ExistingRecord`,
+`MatchedRecord`, `MatchedExternalReference`, `MatchedRecords`,
+`matchAgainstServer`, `noServer`, `MatchRecords` and `MatchFailure`. Match
+is three parts, and only the second sends anything:
 
-- `find-stored-match.ts` — **`findStoredMatch(records, externalReferences)`** is
-  a `StoredMatch`: one `ResourceMatch.findCandidates` over every record, by
-  its resource (`IncomingRecord.resourceOf`), and every external reference,
-  one that points outside the import (`RecordReferences.Type`'s
-  `external`, each by `MatchQuery.fromLogicalReference`), every grade;
-  then one `readInBatch` of the derived provisional id of every record that
-  has one (`IncomingRecord.literalReferenceIfDerived`), whatever was found
-  by identifier. It knows only the order it asked in and builds the match
-  with `StoredMatch.make`. A failed search or read fails it
-  (**`StoredMatchFailure`**). **`noStore`** is the match of an import with no
-  store: nothing stored matches, and nothing is sent. Both are a
-  **`FindStoredMatch`**, how an import finds what the store holds.
-- **`StoredMatch`** (`stored-match.ts`) — what the store holds of an import. An **`Entry`** per
-  record: its `candidates`, best grade first, and the stored record
-  `storedUnderDerivedId`, read for every record whose provisional id is derived.
-  **`make({ records, externalReferences })`** builds the match from
-  labelled entries, `{ key, entry }` for each record (**`makeEntry`**) and
-  `{ externalReference, candidates }` for each external reference;
-  **`ofRecord`** and **`ofReference`** read it, nothing found when there
-  is no entry; **`empty`**.
-  **`storedCopiesOf(entry)`** is the one answer to which stored records are
-  the record: those found by identifier and the one under its derived id,
-  each once (`sameStoredResource`); **`storedCopiesOfReference`** is the
-  same answer for an external reference, its candidates found by
-  identifier. **`nameMatchesOf(entry)`** is the name matches
-  `suggestRecord` counts: the stored records found by name graded
-  `MatchGrade.mayNotNeedAdditionalReview`; a `possible` match is not one.
+- **`buildMatchQueries(records, externalReferences)`**
+  (`build-match-queries.ts`) — takes the records and the external
+  references (`RecordReferences.Type`'s `external`); gives their
+  **`MatchQueries`** (`match-queries.ts`): for each record a
+  **`RecordQuery`**, its search by its resource
+  (`MatchQuery.fromResource(IncomingRecord.resourceOf(record))`) and the
+  read of its derived provisional id (`derivedIdRead`,
+  `IncomingRecord.literalReferenceIfDerived`; `None` when its id is
+  minted), and for each external reference an
+  **`ExternalReferenceQuery`**, the search for its target
+  (`MatchQuery.fromLogicalReference`). Pure. **`searchesOf`** lists every
+  search, the records' first; **`derivedIdReadsOf`** every read, in record
+  order.
+- **`askServer(queries)`** (`ask-server.ts`) — takes the queries; gives the
+  server's **`ServerAnswers`** `{ candidates, underDerivedIds }`, each in
+  the order asked: one `ResourceMatch.findCandidates` over every search,
+  every grade, and one `readInBatch` of every derived id, sent at once
+  (`Effect.all`, unbounded), since neither needs the other's answer. The
+  grading, certain, probable or possible, is `fhir-r4`'s
+  `findCandidates`' own: by identifier, then by name for a Patient or a
+  Practitioner nothing was found for by identifier. Any failed search or
+  read fails it (**`MatchFailure`**): a failed search is not "no match".
+  The only Effect of the step.
+- **`attributeAnswers(queries, answers)`** (`attribute-answers.ts`) — takes
+  the queries and the answers; gives the `MatchedRecords`: the searches'
+  answers split at the number of records, each record beside its
+  candidates and, when it has a derived id, the next read's answer, each
+  external reference beside its candidates. Pure.
+
+- **`matchAgainstServer(records, externalReferences)`** (`match-records.ts`)
+  composes the three. **`noServer`** is Match with no server: every record
+  `MatchedRecord.unmatched` and every external reference
+  `MatchedExternalReference.unmatched`, and nothing is sent. Both are a
+  **`MatchRecords`**, how an import is matched; `planImport` and the
+  imports with no reviewer take one.
+- **`MatchedRecord`** (`matched-record.ts`) — **`Type`** `{ record,
+  candidates, serverRecordUnderDerivedId }`: the incoming record, the
+  server records the matcher found for it in its order, best grade first,
+  and the server record under its derived id, read for every record whose
+  provisional id is derived. **`make`**; **`unmatched(record)`**, nothing
+  found. **`serverCopiesOf`** is the one answer to which server records
+  are the record: those found by identifier and the one under its derived
+  id, each once by literal reference. **`probableLookAlikesOf`** is the
+  look-alikes `suggestRecord` counts: the server records found by name
+  graded `MatchGrade.mayNotNeedAdditionalReview`; a `possible` match is not
+  one.
+- **`MatchedExternalReference`** (`matched-external-reference.ts`) —
+  **`Type`** `{ externalReference, candidates }`; **`make`**,
+  **`unmatched`**; **`serverCopiesOf`**, its candidates found by
+  identifier.
+- **`MatchedRecords`** (`matched-records.ts`) — **`Type`** `{ records,
+  externalReferences }`: one `MatchedRecord` per incoming record, in plan
+  order, and one `MatchedExternalReference` per external reference, in its
+  order, so no record's match is looked up by key. **`make`**;
+  **`unmatched(records, externalReferences)`**.
 - **`ExistingRecord`** (`existing-record.ts`) — an existing record an incoming record could merge
-  into: **`Type`** `{ resource, knownBy }`, its stored resource and how the
+  into: **`Type`** `{ resource, knownBy }`, its server resource and how the
   plan knows of it, a **`KnownBy`**: **`MatchedBySearch`**
   `{ grade, evidence }` (the matcher's grade and what it was found by),
-  **`StoredUnderDerivedId`** (stored under the id Place derived
+  **`FoundUnderDerivedId`** (the server holds it under the id Place derived
   for the record; no search found it) or **`ChosenByReviewer`** (nothing
-  the plan read from the store offered it).
+  the plan read from the server offered it).
 
 ### `src/suggest/` — Suggest
 
-Takes the records, their references and their stored match; gives each
-record planned with its `Suggestion`. Exports `Suggestion` and `suggestPlan`;
+Takes the matched records and the record references; gives each record
+planned with its `Suggestion`. Exports `Suggestion` and `suggestPlan`;
 `suggestRecord` is a step of `suggestPlan`.
 
 - **`Suggestion`** (`suggestion.ts`) — **`Type`** `{ choice, reason }`, the choice `None`
@@ -379,29 +409,28 @@ record planned with its `Suggestion`. Exports `Suggestion` and `suggestPlan`;
   with one reason per rule of `suggestRecord`, in rule order
   (`SeveralIdentifierMatches`, `OneIdentifierMatch`, `NoMatch`,
   `NameMatchReferenced`, `NameMatchNotReferenced`), none with a payload,
-  with its constructors. A stored record under the id Place
+  with its constructors. A server record under the id Place
   derived for the record counts for the identifier reasons too, until
   #1467. Whether fields differ is no part of a reason: it is read from
   `differencesOf`. **`make(choice, reason)`**; **`needsDecision(reason)`**
   (`NameMatchReferenced` and `SeveralIdentifierMatches`).
 - **`suggestRecord(facts)`** (`suggest-record.ts`, its
-  **`SuggestionFacts`**: the record's resource, its `StoredMatch.Entry`,
-  whether it is referenced, the kept records merged into so far and the
-  comparable references) reads as the rule list: several stored copies
+  **`SuggestionFacts`**: the matched record, whether it is referenced, the kept records merged into so far and the
+  comparable references) reads as the rule list: several server copies
   leave it undecided (`SeveralIdentifierMatches`); one is merged into
   (`OneIdentifierMatch`), taking the fields whose difference fills a gap
-  (`RecordChoice.mergeFillingGaps`); no name match
-  (`StoredMatch.nameMatchesOf`, so a `possible` match never counts) saves
-  it as new; name matches on a record another incoming record references
-  pre-select the one match, or leave several undecided; name matches on
+  (`RecordChoice.mergeFillingGaps`); no look-alike
+  (`MatchedRecord.probableLookAlikesOf`, so a `possible` match never counts) saves
+  it as new; look-alikes of a record another incoming record references
+  pre-select the one look-alike, or leave several undecided; look-alikes of
   one nothing references save it as new.
-- **`suggestPlan(records, recordReferences, storedMatch)`**
+- **`suggestPlan(matchedRecords, recordReferences)`**
   (`suggest-plan.ts`) suggests every record in merge order
   (`IncomingRecord.inMergeOrder`: `mergeOrder`, then plan order) and returns the planned
   records in plan order. It is a real fold, each suggestion reading the
   merges suggested before it: `Arr.mapAccum` over a named step,
   `suggestNext`, which adds each suggestion's merge with
-  `KeptRecords.withRecordChoice`, so a record merging into a stored record
+  `KeptRecords.withRecordChoice`, so a record merging into a server record
   one ahead of it merges into is compared with it as merged so far: a gap
   two records could fill is suggested to the decoded one, never to a
   placeholder the write may drop.
@@ -422,7 +451,7 @@ Merge vocabulary:
   are both merges.
 - The **kept** record is the one that survives a merge, and the
   **incoming** record the one merged in. "Kept" is the merge role only:
-  a record on the server is a **stored** record, and the stored record a
+  a record on the server is a **server** record, and the server record a
   merge goes into is the kept one.
 - Copies of one record under one key are not a merge: which copy is the
   record is `IncomingRecord`'s decision.
@@ -432,7 +461,7 @@ Merge vocabulary:
   kept record has no value) or **`Overwrites`** `{ field }`, with **`is`**.
   It carries no value: callers read values from the two records by field
   name. `differencesOf` computes them.
-- **`KeptRecord`** (`kept-record.ts`) — one stored record beside the merges into it, in the
+- **`KeptRecord`** (`kept-record.ts`) — one server record beside the merges into it, in the
   order they are made, each a **`Merge`** `{ incoming, fieldsTaken,
   isEdit }`. **`make(kept, merges)`**; **`withMerge`**. **`asMerged`** is
   the record once its merges are made: the last edit's fields, else its
@@ -451,20 +480,20 @@ Merge vocabulary:
   its link; a display alone writes nothing.
   Both read the private `mergedOf`, which gives the record as merged
   beside whether its merges change it, working out its identifiers once.
-- **`KeptRecords`** (`kept-records.ts`) — every stored record the import's records merge
+- **`KeptRecords`** (`kept-records.ts`) — every server record the import's records merge
   into, each a `KeptRecord`, by its literal reference. An
   **`PlannedIncoming`** `{ planned, incoming }` is a planned record beside
   the resource it brings into a merge; **`asReviewed(planned)`** brings
   its reviewed resource. **`fromRecordChoices(plannedIncomings)`** builds
   the collection whole: the records put in merge order
   (`IncomingRecord.inMergeOrder`), each effective choice that merges into
-  a stored record kept, grouped by that record. It is the one place "the
+  a server record kept, grouped by that record. It is the one place "the
   records that merge into one kept record do so in merge order" is kept;
   `resolvePlan` and `differencesInPlan` call it.
   **`withRecordChoice(keptRecords, plannedIncoming)`**, from **`empty`**,
   adds one record's merge after those already made, for `suggestPlan`
   alone, which reads the kept records between one suggestion and the
-  next. **`asMergedIn(keptRecords, existing)`** reads one stored record
+  next. **`asMergedIn(keptRecords, existing)`** reads one server record
   as merged, itself when nothing merges into it.
   **`writesOf(table, keptRecords)`** is what is written for each kept
   record that is written (**`Writes`**), worked out once per kept record,
@@ -492,7 +521,7 @@ Merge vocabulary:
   references compare by what they name:
   one with a type and a qualified identifier drops its literal, and a
   literal naming a record of the import (any of its copies' provisional literals,
-  or a stored copy's literal from `StoredMatch.storedCopiesOf`) becomes the
+  or a server copy's literal from `MatchedRecord.serverCopiesOf`) becomes the
   record's provisional literal; a literal several records claim names none. A
   reference that names its target by a literal or by a type and a
   qualified identifier compares without its `display`, FHIR's text
@@ -535,16 +564,16 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
   record, its `label`, the `id` it is written under or links to (`None`
   when not added or undecided), its `resolvedReferences` (every reference
   of the record as reviewed, once resolved) and what is `written` for it
-  (records merging into one stored record share its one write). Totals and the
+  (records merging into one server record share its one write). Totals and the
   write map over that list; nothing joins it by key. Its **`Label`**
   (**`LabelSchema`**, whose literals are **`labels`**) is
   `PlannedRecord.Label` plus **`Unneeded`**: a placeholder that
   nothing written names, whose choice would otherwise have
   written something (saved it as new, or added a field, an edit, an
-  identifier or a link to the stored record it merges into), so nothing is
+  identifier or a link to the server record it merges into), so nothing is
   written for it. **`makeRecord(landed, written)`** labels a
-  record by what happens to it: one that merges into a stored record is `Update`
-  when something is written for that stored record (a taken field, an
+  record by what happens to it: one that merges into a server record is `Update`
+  when something is written for that server record (a taken field, an
   edit, an identifier or a link it gains) and `LinkToExisting` when
   nothing is, any other by its choice; **`makeUnneededRecord(landed)`** labels it
   `Unneeded` and writes nothing, each from a **`LandedRecord`**
@@ -568,7 +597,7 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
 - **`landReferences(now, plan, ids)`** (`land-references.ts`) —
   where a reference lands for each choice, as a `ReferenceTable`; a plain
   function of the instant it is given. A record saved as new or merged
-  into a stored record lands on a literal to it under its id (`ids`); one
+  into a server record lands on a literal to it under its id (`ids`); one
   not added on a stub, shown by the reference's own display, else, for a
   Patient or a Practitioner, the name the person goes by at `now`
   (`HumanName.displayName`; which records have a name to show is this
@@ -583,22 +612,22 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
   lands nowhere), by the provisional literal of each of its copies, and by the
   URL a source served it at, so a `Binary` not added goes back to its
   source URL. An external reference lands on the one
-  stored record found for it by identifier
-  (`StoredMatch.storedCopiesOfReference`).
+  server record found for it by identifier, read off the plan's matched
+  external references (`MatchedExternalReference.serverCopiesOf`).
 - **`resolvePlan(plan, mintId?)`** (`resolve-plan.ts`) — the
   plan resolved. It is an Effect only to read the clock, once, for a
   stub's name; every step under it is a plain function, its parameters
   running from what changes least to what changes most. In order: each
-  record that is written or linked gets its id (a stored record's for
+  record that is written or linked gets its id (a server record's for
   merge into existing, the provisional id for save as new, minted,
-  `randomResourceId` outside tests, when a stored record sits under the
+  `randomResourceId` outside tests, when a server record sits under the
   provisional id); `landReferences` says where a reference to each lands;
   each record as reviewed (`PlannedRecord.reviewedResourceOf`), its edit
   or its resource, is resolved by that table (a
   `PlanResolution.LandedRecord`), the records split once into decoded
   records and placeholders; the decoded records' writes are worked out and
   a placeholder is left out unless one of them names it by literal
-  reference; each stored record the remaining records merge into is
+  reference; each server record the remaining records merge into is
   written once, the decoded records' write reused unless a placeholder
   not left out merges into it, when its merges are made after theirs
   (`KeptRecords.writesWithMergesAfter`); and each record is resolved in
@@ -612,7 +641,7 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
   choice, nothing. A record that is left out has nothing written and its
   merge is not made; it is `Unneeded` when its choice, made alone, would
   have written something, else labelled by its choice (a placeholder
-  that merges into a stored record and has nothing to add stays
+  that merges into a server record and has nothing to add stays
   `LinkToExisting`).
 - **`countTotals(resolution)`** (`count-totals.ts`) — the counts
   overall and per file set, grouping the resolved records by label; a
@@ -621,7 +650,7 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
   they first bring a record.
 - `import-write-links.test.ts` runs two imports through `fileCopiesOf`,
   `planImport`, `resolvePlan` and `ImportWrite.of`, the second against the
-  store the first wrote: a stored record's reference the first left
+  server the first wrote: a server record's reference the first left
   unlinked (a stub for a record not added, or a reference to a record in no
   file) is linked when the second brings its target, and the referrer reads
   `Update`.
@@ -639,16 +668,17 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   fieldsTaken }` (the top-level fields taken from the import; none taken
   links), **`SaveAsNewRecord`** or **`DontAdd`**; **`takesNoField`** (a
   merge taking no field; an edit can still replace the content) and an
-  **`equivalence`** (one stored record by `fhir-r4`'s `sameStoredResource`,
+  **`equivalence`** (one server record by `fhir-r4`'s `sameStoredResource`,
   the same fields). Undecided is the absence of a choice. The three merges
   a reviewer moves between, from a record's `Difference`s with `existing`:
   **`mergeFillingGaps(existing, differences)`** (the fields that fill a
   gap, as `suggestRecord` suggests), **`mergeTakingEveryField(existing,
   differences)`** (every differing field) and
   **`mergeTakingNoField(existing)`** (a link).
-- **`PlannedRecord`** (`planned-record.ts`) — **`Type`** `{ record, storedMatch, suggestion,
-  chosen, edit }`: the `IncomingRecord` whole and its `StoredMatch.Entry`.
-  **`make`** (nothing chosen or edited), **`effectiveChoice`** (the
+- **`PlannedRecord`** (`planned-record.ts`) — **`Type`** extends `MatchedRecord.Type` with
+  `{ suggestion, chosen, edit }`: the `IncomingRecord` whole, its candidates
+  and the server record under its derived id, as Match gave them.
+  **`make(matchedRecord, suggestion)`** (nothing chosen or edited), **`effectiveChoice`** (the
   reviewer's, else the suggestion's), **`labelOf`** (a **`Label`**, the
   label the choice alone gives: `Create`, `Update` (a field taken or an
   edit), `LinkToExisting`, `DontAdd` or `Open`, defined once as
@@ -660,17 +690,17 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   **`withChoice`**, **`withChoiceCleared`** and **`withEdit`**.
   **`existingRecordsOf(planned)`** is every `ExistingRecord` the record
   could merge into, each stored resource once (`sameStoredResource`, the
-  first kept): the entry's candidates in its order, best grade first,
+  first kept): its candidates in the matcher's order, best grade first,
   `possible` ones included though no suggestion counts them; then the
   record under its derived id when no candidate is it; then the existing
   record the reviewer's own choice (`chosen`) merges into when none of
   those is it, `ChosenByReviewer`.
-- **`ImportPlan`** (`import-plan.ts`) — **`Type`** `{ records, recordReferences, storedMatch }`,
+- **`ImportPlan`** (`import-plan.ts`) — **`Type`** `{ records, recordReferences, matchedExternalReferences }`,
   the records in plan order beside the references between them (the
   `RecordReferences` they were suggested with, which depend on the records
-  alone, so `landReferences` and the page read them off the plan) and the
-  import's whole stored match, which a reference's candidates are read off
-  (`StoredMatch.ofReference`). **`make`**,
+  alone, so `landReferences` and the page read them off the plan) and each
+  external reference beside the server records found for its target, one
+  per `recordReferences`' external reference, as Match gave them. **`make`**,
   **`get`**, **`choose(plan, keys, choice)`**, **`reset(plan, keys)`** and
   **`setEdit`**, each making a planned record's own transition on the
   records it names.
@@ -684,8 +714,8 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   choice with its reviewed resource (`KeptRecords.fromRecordChoices` of
   them as reviewed);
   the record itself and the records after it never contribute. References
-  compare through `ComparableReferences.of(the plan's records,
-  plan.storedMatch)`, as `suggestPlan` compares them. Pure; it returns
+  compare through `ComparableReferences.of(plan.records)`, as `suggestPlan`
+  compares them. Pure; it returns
   **`DifferencesInPlan`** `{ incoming, kept, differences }`, the two
   records as they are, so the page reads field values, and the identifiers
   the merge would add (`IdentifierUnion.missingFrom`), from them. It
@@ -700,12 +730,12 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   `previous` has is not carried, its key in `notCarried` (a setting that
   changes a record's key, a health card province changing a Patient's
   identifier, makes it another record). Save as new and don't add carry as
-  they are; a merge carries its stored record as `next` found it, when
-  `next` lists the same stored record for the record
+  they are; a merge carries its server record as `next` found it, when
+  `next` lists the same server record for the record
   (`sameStoredResource` over `PlannedRecord.existingRecordsOf`: its
   candidates and the record under its derived id), else the reviewer's own,
   which stays a `ChosenByReviewer` existing record, and, of its fields
-  taken, only those still differences from that stored record in the
+  taken, only those still differences from that server record in the
   carried plan (`differencesInPlan`), so a field that no longer differs
   never turns a link into an update. A record's differences depend on the
   records ahead of it in merge order, so the choices carry in merge order
@@ -716,42 +746,42 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   that every carried merge takes only fields that differ, that only choices carry and gone records' choices are named in
   `notCarried`, and that a record stays
   changed or unchanged when its suggestion and choice carry as they were;
-  and, as examples, a key that changes, a merge rebound to the stored
-  record as read again, and a hand-picked stored record kept.
-- `plan-import.ts` — **`planImport(copies, findMatch)`** groups the
+  and, as examples, a key that changes, a merge rebound to the server
+  record as read again, and a hand-picked server record kept.
+- `plan-import.ts` — **`planImport(copies, matchRecords)`** groups the
   copies into records and finds the references between them once
   (`groupPlacedResources`, by `RecordKey`: so two file sets bringing one
   record by its key identifier, or one `Binary` at one source URL, plan it
-  once), finds their stored match with `findMatch`
-  (`findStoredMatch` or `noStore`), and suggests the plan (`suggestPlan`).
+  once), matches them with `matchRecords`
+  (`matchAgainstServer` or `noServer`), and suggests the plan (`suggestPlan`).
   Its tests pin that a re-import is the same as existing: replaying what a
   first import through the plan wrote (`resolvePlan`, then
   `ImportWrite.of`), every record's reason is `OneIdentifierMatch` and
-  `differencesInPlan` finds no difference from the stored record it merges
+  `differencesInPlan` finds no difference from the server record it merges
   into.
 - `import-with-suggestions.ts` — an import with no reviewer.
-  **`importCopiesWithSuggestions(copies, findMatch)`** imports copies
-  already read: it plans them with `planImport` against the store
-  `findMatch` names, takes every suggestion, resolves the plan
+  **`importCopiesWithSuggestions(copies, matchRecords)`** imports copies
+  already read: it plans them with `planImport`, matched by
+  `matchRecords`, takes every suggestion, resolves the plan
   (`resolvePlan`) and writes it (`ImportWrite.of`), giving a
   **`SuggestedWrite`**, the resolution and the transaction's resources in
   plan order. **`importWithSuggestions(registry, settings, picks,
-  findMatch)`** reads the batch first (`readBatchCopies`) and imports its
+  matchRecords)`** reads the batch first (`readBatchCopies`) and imports its
   copies (`copiesOf`) through it. Neither sends anything: a
   **`SuggestedImport`** is the `BatchCopies` it read beside the
   `SuggestedWrite`, so its `formats[].copies` are the copies the plan
   was built from, the same resources the resolution's records hold; the
   caller persists the resources. A plan with records only a reviewer can
   decide fails either with **`UndecidedRecords`**, naming each
-  **`UndecidedRecord`** by its key and title. A second run against a store holding the first run's writes
+  **`UndecidedRecord`** by its key and title. A second run against a server holding the first run's writes
   has nothing to import, but for a `Binary`, which has no key identifier
   and is new on every import; its tests pin that the second run's every
   record is `OneIdentifierMatch` with no difference (`differencesInPlan`)
-  from the stored record it merges into. The import golden pin in
-  `synthetic-data-core-js` runs `importWithSuggestions` with `noStore`; the
+  from the server record it merges into. The import golden pin in
+  `synthetic-data-core-js` runs `importWithSuggestions` with `noServer`; the
   synthetic-data generators and their round-trip tests read one format's
   decode with `fileCopiesOf` and run `importCopiesWithSuggestions` over it
-  with `noStore`.
+  with `noServer`.
 
 ## Layering
 
@@ -762,11 +792,11 @@ registry lists), `fhir-r4` (the `FhirResource` types, and from `fhir-r4/resource
 import plan keys, walks and names records by), `fhir-r4-adoption`
 (`DetachedResource`, and `LiteralReferenceMap`, `resolveReferences` and
 `randomResourceId` for the import plan's `ReferenceTable` and `resolvePlan`),
-`kitchen-sink` (`onlyElement`, `groupInOrder`, and its test helpers), and
+`kitchen-sink` (`onlyElement`, `groupInOrder`, `dedupeInOrderBy`, and its test helpers), and
 `effect`. The import plan reads `fhir-r4/clients` for its match and diff
 vocabulary (`ResourceMatch`, `MatchGrade`, `MatchQuery`, `IdentifierUnion`,
 `diffJson`) and `fhir-r4/data-types`' `HumanName` for the name its stubs show
-a person by; of the whole package, only `findStoredMatch` sends a request. Depended on by
+a person by; of the whole package, only `matchAgainstServer` (its `askServer`) sends a request. Depended on by
 `importer-react` and by `apps/synthetic-data`, which imports what it generates
 through `importWithSuggestions` (the import golden) and
 `importCopiesWithSuggestions` (the DICOM generator and the round-trip tests). Imports no `*-importer-react` and no `web-trace-core`.
@@ -805,9 +835,9 @@ through `importWithSuggestions` (the import golden) and
 - **A logical reference several incoming records match and none is named
   by stays logical.** When the records left by `locateReferences`' rule are
   several decoded records carrying the identifier, none keyed by it, the
-  reference names none of them, links to nothing and asks the store for
+  reference names none of them, links to nothing and asks the server for
   nothing, until two incoming records can be merged (#1470).
-- **Stored-record matching across imports has three gaps.** A
+- **Server-record matching across imports has three gaps.** A
   DICOM source file's `gridfsFileId` extension does not follow the source
   file to another id; a `Binary`, which has no key identifier, is minted new
   on every import, so its referrer reads as differing on a re-import; and a

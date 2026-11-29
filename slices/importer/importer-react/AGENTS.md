@@ -13,9 +13,9 @@ runner out of router context:
   rows.
 
 The read and the plan — splitting a batch by the format that claims each
-pick, running each format's `decode`, matching the records against the store,
+pick, running each format's `decode`, matching the records against the server,
 suggesting a choice per record and resolving the plan — are `importer-core`'s,
-and pure but for the store's searches. This
+and pure but for the server's searches and reads. This
 package is the React state, the views, and the write around them.
 
 The anonymize surface is the anonymizer's shell
@@ -33,7 +33,7 @@ walkthrough itself is the host's.
 `importer-react` is an adapter and follows the rule in
 [slices/AGENTS.md](../../../slices/AGENTS.md): it depends on its sources, never the reverse.
 It depends on `importer-core` (the importer registry, `readBatchCopies`,
-`rereadFormatCopies`, `planImport` and `findStoredMatch`, and the import plan:
+`rereadFormatCopies`, `planImport` and `matchAgainstServer`, and the import plan:
 `ImportPlan`, `resolvePlan`, `countTotals`, `PlanTotals`, `ImportWrite`,
 `IncomingRecord`, `RecordChoice`, `differencesInPlan`,
 `carryChoices`), `importer-fundamentals` (the `PickedFile` vocabulary and
@@ -53,7 +53,7 @@ only place `http-archive` and `web-trace-core` appear at all.
 The seam between this package and a format is its **`FileImporter`** (reached
 through `importer-core`'s registry) and the import plan: the read runs
 `readBatchCopies` (no writes) into each claimed format's copies of records,
-`planImport` matches them against the store and suggests a choice per record,
+`planImport` matches them against the server and suggests a choice per record,
 `resolvePlan` resolves it, and the write sends the resolution's
 `ImportWrite.Ready` resources through one `persistTransactionBundle`. If a
 component needs more than those expose, widen them rather than reaching around
@@ -127,7 +127,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     differences, and the components only read them. The hook holds the format `settings`, from `defaultFormatSettings`, as the
     reviewer last set them. `read(picks)` runs
     `readBatchCopies` under them, `planImport` with
-    `findStoredMatch`, and `reviewOf`, through `useRunAuthed`.
+    `matchAgainstServer`, and `reviewOf`, through `useRunAuthed`.
     `choose(keys, choice)` makes `choice` the reviewer's for every record
     under one of `keys` (`ImportPlan.choose`), `reset(keys)` clears the
     reviewer's choice for each, back to its suggestion (`ImportPlan.reset`),
@@ -154,7 +154,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     differ from those the review was read under (`rereadFormatCopies`, so a
     change made while another read is in flight is not lost), with the pdfjs
     layer as `read` has it, plans the whole batch again (`planImport` with
-    `findStoredMatch`, since a setting can change a record's identifier,
+    `matchAgainstServer`, since a setting can change a record's identifier,
     the LifeLabs health card province, and so its matches), locates the
     references again, carries the reviewer's choices over from the plan under
     review when the read lands (`carryChoices`, so a choice made meanwhile
@@ -173,7 +173,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     reviewer, a read again keeps the review it started from, the settings
     staying as set, so they read as not applied, and a write goes back to
     `Reviewing` with `Unanswered`. A write
-    that was sent invalidates the source-file list and the stored records
+    that was sent invalidates the source-file list and the server records
     before the stale check, since it may have landed either way.
   - `plan-differences.ts` — the `PlanDifferences` namespace: each record's
     **candidates**, the existing records it could merge into, worked out
@@ -400,7 +400,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     warning, Certain and Probable info, Possible neutral, then
     the record under its derived id and the one the reviewer chose, with no
     grade), filtered by the search's words over their title, detail and
-    identifiers; and **Other existing records**, the stored records of the
+    identifiers; and **Other existing records**, the server records of the
     type the search finds, those already listed left out. A row shows the
     record's title (`existingRecordTitleOf`), its detail
     (`existingDetailOf`: a Patient's birthDate and gender, a Practitioner's
@@ -437,14 +437,14 @@ The importer has no HTTP wire union to derive, so there is no separate
   - `use-existing-record-search.ts` — `useExistingRecordSearch`, the
     picker's records: the search field's text, searched once typing pauses
     300ms (`useDebouncedCallback`), through TanStack Query and
-    `useRunAuthed`, keyed under `STORED_RESOURCES_QUERY_KEY` so a write
+    `useRunAuthed`, keyed under `SERVER_RESOURCES_QUERY_KEY` so a write
     invalidates it, never stale on its own, and the last search's records
     kept while the next is read (`keepPreviousData`). Its paging
     (`ListPaging`, `LIST_PAGING`: 50 to a page, 10 pages at most) is a
     parameter, which a test makes short. No text lists the type's stored
     records a page at a time (`fhir-r4/clients`' `searchPageOfType`), up to
-    the page limit, then said to be cut off. Any other text is searched in
-    the store, each search read whole up to the page limit
+    the page limit, then said to be cut off. Any other text is searched on
+    the server, each search read whole up to the page limit
     (`searchPagesOfType` under the type's own search parameters: the
     importer builds only the parameters). What it finds is `Searching`,
     `Failed` or `Found` with its records, where its list ends (`ListEnd`:
@@ -568,7 +568,7 @@ The importer has no HTTP wire union to derive, so there is no separate
 
 - **The read half writes nothing, and the split is the whole product.**
   Reaching the import plan issues no writes — `decode` requires no client,
-  only the PDF extractor, and planning only searches and reads the store —
+  only the PDF extractor, and planning only searches and reads the server —
   and Import writes exactly the resolution on screen (`ImportWrite.of`) with
   no re-parse. A test pins this on the wire (no writes to reach the plan, and
   the reads are the source list, one identifier search per type and one batch
@@ -724,7 +724,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   complete notice, a refused transaction keeping the plan and Import pressed
   again, a re-import with nothing to import and no Import button, a source
   file re-picked off the server linked rather than written, a Patient two
-  stored records carry the identifier of left open and blocking Import, the
+  server records carry the identifier of left open and blocking Import, the
   Needs a decision cards (a capture of one person off a second FHIR server,
   `screen-fixtures.ts`' `tyraBanksHar` over `SERVER_A` and `SERVER_B`,
   offered the stored Patient already selected and written as one Patient
@@ -744,7 +744,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   row's select keeping focus when it is changed, and getting it back on
   Reset; every select and menu disabled while a held transaction is in
   flight), the existing-record picker (a Patient with no birth date, which
-  no search matches, merged into a stored Patient picked from every
+  no search matches, merged into a server Patient picked from every
   existing Patient through the row's link, its select listing choices
   only, focus in the search field and back on the link, the same element
   once the row is changed,
@@ -826,7 +826,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   `plan/existing-record-query.test.ts` pins what text asks for by type
   (and, as a property, exactly the words typed whatever the spacing), the
   words a text holds and the person types; `plan/existing-picker.test.tsx`
-  renders the picker searching, with no stored record, with a failed
+  renders the picker searching, with no server record, with a failed
   search, paging as its end comes into view until a short page limit cuts
   it off (three reads), saying a search was cut off though nothing it read
   holds every word, and keeping
