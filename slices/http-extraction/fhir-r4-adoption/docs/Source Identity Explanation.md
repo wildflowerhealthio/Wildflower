@@ -88,7 +88,7 @@ loudly.
 
 ## Detached resources
 
-A decoder hands the import stage **detached resources**: FHIR resources as
+A decoder hands Place **detached resources**: FHIR resources as
 they stand outside any server (`DetachedResource` in this package).
 
 - **`id` is `null`.** FHIR's logical id only means something within the
@@ -228,10 +228,10 @@ A detached record is stored with `adopt`, which takes no base URL or system:
 everything it needs is on the records, the id each is stored under, and the
 reference plan in force.
 
-A file set is placed as one: before any of its records is written the import
-stage (`importer-fundamentals`' `DecodedFileSet.placedRecordsOf`) plans each
-one where it is written: its **resource plan** (`importer-fundamentals`'
-`ResourcePlan`), kept beside its record.
+A file set is placed as one: before any of its records is written Place
+(`importer-fundamentals`' `DecodedFileSet.placedRecordsOf`) plans each one where
+it is written: its **resource plan** (`importer-fundamentals`' `ResourcePlan`),
+kept beside its record.
 
 - **A keyed record** is `Derived`: stored under
   `localResourceId(key.system, resourceType, key.value)`, the derivation
@@ -335,7 +335,7 @@ label or a lab report knows only by a printed name, or a Rexall prescriber
 carebook names as `Practitioner/<id>` and never serves. The reference says
 what the record is (its type), who it is (its identifier) and what it is
 called (its `display`), which for a person or a provider is a record. So
-before any reference is resolved, the import stage adds that record as a
+before any reference is resolved, Place adds that record as a
 placeholder
 (`DecodedFileSet.placedRecordsOf`'s `placeholderSectionOf`):
 
@@ -373,13 +373,13 @@ batch, is the record over it (`IncomingRecord`).
 `fromServerRecord` rewrites a resource's references with `fhir-r4`'s
 `ResourceReferences.mapReferences`; `adopt` with a `ReferenceRewrite` (the
 reference plan's, `ReferencePlan.toRewrite`), which gives each reference only
-its new literal reference and walks with `mapReferences` too. The import
-stage reads them with `ResourceReferences.collect`. It is a structural walk: it finds
-every decoded `Reference` by `fhir-r4`'s own `Reference` schema, at any
-depth, so `note[].authorReference` (`Annotation.author[x]`, one level down
-inside an array), a nested `PlanDefinition.action[].subjectReference`, an
-`Identifier.assigner` and an extension's `valueReference` are all reached, and
-a `Reference` field added to a resource schema is walked with no edit here.
+its new literal reference and walks with `mapReferences` too. Place reads them
+with `ResourceReferences.collect`. It is a structural walk: it finds every
+decoded `Reference` by `fhir-r4`'s own `Reference` schema, at any depth, so
+`note[].authorReference` (`Annotation.author[x]`, one level down inside an
+array), a nested `PlanDefinition.action[].subjectReference`, an
+`Identifier.assigner` and an extension's `valueReference` are all reached, and a
+`Reference` field added to a resource schema is walked with no edit here.
 `ResourceAttachments.mapUrls` walks every `Attachment` the same way, by
 `fhir-r4`'s `Attachment` schema, so `DocumentReference.content[].attachment`,
 `DiagnosticReport.presentedForm[]` and `Patient.photo[]` are all reached.
@@ -399,7 +399,7 @@ attachment fields it diffs around stay complete.
 `Reference`; a decoded `Identifier` injected there would write `null`s onto
 the wire) and `meta.source`.
 
-`meta.source` is not a rewrite site because the importer's import stage
+`meta.source` is not a rewrite site because the importer's Place step
 (`importer-core`'s `linkAndStamp`) sets it to a reference to the source-file
 `DocumentReference` once a set is placed, whatever the source wrote there.
 
@@ -425,7 +425,7 @@ or systems:
   synthesize their records detached, keyed by what the file prints and naming
   one another by logical reference.
 
-`importer-core`'s import stage then places every record of a file set
+`importer-core`'s Place step then places every record of a file set
 (`DecodedFileSet.placedRecordsOf`), knowing nothing of any source.
 
 ## web-trace mints its own ids, at its codec
@@ -498,7 +498,7 @@ only by a printed name therefore writes
 `Practitioner.tryReferenceFromName(<system>, <name>)`
 (`tryReferenceWireFromName` when it builds wire): `type` Practitioner,
 `Practitioner.nameIdentifier(<system>, <name>)` as the `identifier`, the name
-as `display`, and no reference at all for a blank name. The import stage
+as `display`, and no reference at all for a blank name. Place
 adds a placeholder for the Practitioner it names ([Placeholders](#placeholders)). The
 Shoppers prescriber, the Rexall prescriber, LifeLabs' ordering and CC'd
 providers and the DICOM referring physician all do. DICOM builds the name

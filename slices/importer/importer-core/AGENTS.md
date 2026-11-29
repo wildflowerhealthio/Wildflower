@@ -62,7 +62,7 @@ sets) beside the files they are named for.
   their union, and **`BoundFormat<K>`** is one format's importer with its own
   settings, tag and requirement. **`isSourceFileOf(kind, resource)`** says
   whether a resource is a format's own source file, the `DocumentReference`
-  the import stage minted for a picked file (`PickedFile.isSourceFile` under
+  Place minted for a picked file (`PickedFile.isSourceFile` under
   the format's constants).
   **`FormatSettings`** is the per-format settings record and the source of
   truth, `null` for a format with no settings (HAR) — **`FormatKind`** is its
@@ -86,7 +86,7 @@ picks each format claimed, each with its id. Exports `UnrecognizedFile`.
 - `claim-picks.ts` — the read half's claiming, as pure functions over a
   **`ReadRegistry<R>`** (`format`, `detect` and `decode` of each format's
   `FileImporter`, its decodes requiring `R`, and the `sourceFileFormat`,
-  `linkSourceFile` and `linkToSourceFiles` the import stage reads — deliberately not the whole
+  `linkSourceFile` and `linkToSourceFiles` Place reads — deliberately not the whole
   `BoundFormat`, so a test can stand up a fake registry with just those
   fields). A decode requires the `R` of the registry it is handed:
   `DecodeRequirements` for `formatRegistry`, `never` for a fake whose
@@ -125,7 +125,7 @@ Takes one format's decode; gives its copies of records, file set by file
 set (`FormatCopies`). Exports `FileSetOrigin`, `PlacedResource`,
 `ImportingFormat`, `fileCopiesOf`, `FileSetNotes` and `FormatCopies`.
 
-- `import-decoded.ts` — **the import stage**'s steps, which the import
+- `import-decoded.ts` — **Place**'s steps, which the import
   plan's copies (`fileCopiesOf`) run over each file set of a format's
   decode, reading the **`ImportingFormat`** off the format's importer
   (`sourceFileFormat`, `linkSourceFile`, `linkToSourceFiles`).
@@ -149,17 +149,15 @@ set (`FormatCopies`). Exports `FileSetOrigin`, `PlacedResource`,
   `PickedFile.Format` from the importer's `sourceFileFormat`, so what it
   returns requires nothing.
 - `file-copies-of.ts` — **`fileCopiesOf(importer, decoded)`** reads one
-  format's decode as `PlacedResource`s, file set by file set, through the
-  import stage's steps: each set's source files minted
-  (`mintSourceFiles`), its records placed (`DecodedFileSet.placedRecordsOf`:
-  placeholders added, dispenses filed) and put in their rows under the
-  ids placing decided with their references as decoded
-  (`DecodedFileSet.placedRowsOf`), then linked and stamped
-  (`linkAndStamp`), so a format's hooks see the ids
-  they read and `meta.source` is the set's representative. No reference
-  between a set's records is resolved: where it lands is the reviewer's
-  choice of the record it names. The copies are each set's source files
-  (`PlacedResource.fromSourceFile`), then its records
+  format's decode as `PlacedResource`s, file set by file set, through Place's
+  steps: each set's source files minted (`mintSourceFiles`), its records placed
+  (`DecodedFileSet.placedRecordsOf`: placeholders added, dispenses filed) and
+  put in their rows under the ids placing decided with their references as
+  decoded (`DecodedFileSet.placedRowsOf`), then linked and stamped
+  (`linkAndStamp`), so a format's hooks see the ids they read and `meta.source`
+  is the set's representative. No reference between a set's records is resolved:
+  where it lands is the reviewer's choice of the record it names. The copies are
+  each set's source files (`PlacedResource.fromSourceFile`), then its records
   (`PlacedResource.fromPlacedRow`). It never fails: its result,
   **`FormatCopies<TFormat>`** `{ format, files, copies, notes,
   unreadableFiles }`, its decode's format beside what it read, holds the
@@ -168,7 +166,7 @@ set (`FormatCopies`). Exports `FileSetOrigin`, `PlacedResource`,
   which reading the format again decodes, and its notes file set by file
   set (**`FileSetNotes`** `{ origin, notes }`, one per set whose decode
   noted something), so the page shows each set's notes in its own
-  section. It reports a set the stage cannot
+  section. It reports a set Place cannot
   finish (`finishEachFileSet`: a source file that
   cannot be minted, a placeholder its schema rejects,
   `FileImporter.SourceFileNotFound` from a hook) as an unreadable row per
@@ -182,11 +180,12 @@ set (`FormatCopies`). Exports `FileSetOrigin`, `PlacedResource`,
   being one set when `FormatDecode.makeId` gives their format and picked
   files one id; **`keyPrefixOf`**, the prefix every review key of the set
   starts with (`FormatDecode.keyPrefix` of its first picked file).
-- **`PlacedResource`** (`placed-resource.ts`) — one copy of a record from one file set, as the
-  import stage finished it: its `origin`, review key, title, `isPlaceholder`,
-  the resource detached, `sourceUrl` and its **`Id`**, the provisional id the
-  stage gave it: **`Derived`**, the same on every import, from the key of
-  a record keyed by identifier or from a source file's content, or
+- **`PlacedResource`** (`placed-resource.ts`) — one copy of a record from one
+  file set, as Place finished it: its `origin`, review key, title,
+  `isPlaceholder`, the resource detached, `sourceUrl` and its **`Id`**, the
+  provisional id the stage gave it: **`Derived`**, the same on every import,
+  from the key of a record keyed by identifier or from a source file's content,
+  or
   **`Minted`** for a decoded record with no key identifier. Not
   `ResourcePlan.Type`, because a source file's id has no key identifier yet
   is as stable as the id of a record keyed by identifier.
@@ -343,7 +342,7 @@ what the store holds of them (`StoredMatch`). Exports `ExistingRecord`,
   into: **`Type`** `{ resource, knownBy }`, its stored resource and how the
   plan knows of it, a **`KnownBy`**: **`MatchedBySearch`**
   `{ grade, evidence }` (the matcher's grade and what it was found by),
-  **`StoredUnderDerivedId`** (stored under the id the import stage derived
+  **`StoredUnderDerivedId`** (stored under the id Place derived
   for the record; no search found it) or **`ChosenByReviewer`** (nothing
   the plan read from the store offered it).
 
@@ -358,7 +357,7 @@ record planned with its `Suggestion`. Exports `Suggestion` and `suggestPlan`;
   with one reason per rule of `suggestRecord`, in rule order
   (`SeveralIdentifierMatches`, `OneIdentifierMatch`, `NoMatch`,
   `NameMatchReferenced`, `NameMatchNotReferenced`), none with a payload,
-  with its constructors. A stored record under the id the import stage
+  with its constructors. A stored record under the id Place
   derived for the record counts for the identifier reasons too, until
   #1467. Whether fields differ is no part of a reason: it is read from
   `differencesOf`. **`make(choice, reason)`**; **`needsDecision(reason)`**
@@ -557,9 +556,9 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
   stub's name; every step under it is a plain function, its parameters
   running from what changes least to what changes most. In order: each
   record that is written or linked gets its id (a stored record's for
-  merge into existing, the stage's for save as new, minted,
+  merge into existing, the provisional id for save as new, minted,
   `randomResourceId` outside tests, when a stored record sits under the
-  stage's id); `landReferences` says where a reference to each lands;
+  provisional id); `landReferences` says where a reference to each lands;
   each record as reviewed (`PlannedRecord.reviewedResourceOf`), its edit
   or its resource, is resolved by that table (a
   `PlanResolution.LandedRecord`); a placeholder is
@@ -737,7 +736,7 @@ through `importWithSuggestions` (the import golden) and
 - **Source files are minted here, and decided by each format.** What a source
   file is, which resources point at it, and what happens to those links when
   the reviewer excludes it are each format's decisions, stated on its importer
-  (`sourceFileFormat`, `linkSourceFile`, `linkToSourceFiles`); the import stage only runs
+  (`sourceFileFormat`, `linkSourceFile`, `linkToSourceFiles`); Place only runs
   them. The import plan treats a source file as any other record. Do not
   reintroduce a shell-side mint, a side map of source files, or a "primary
   file".

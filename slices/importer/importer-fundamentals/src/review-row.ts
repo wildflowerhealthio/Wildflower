@@ -1,5 +1,5 @@
 /**
- * A review row: one record of a file set as the import stage addresses,
+ * A review row: one record of a file set as Place addresses,
  * titles and places it.
  *
  * @packageDocumentation
@@ -7,7 +7,7 @@
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 
 /**
- * One record of a file set, as the import stage holds it: the `reviewKey` its
+ * One record of a file set, as Place holds it: the `reviewKey` its
  * copy is keyed by in the import plan (`PlacedResource`), the `title` the plan
  * shows it under, whether it is a placeholder, and the record, with an id to be
  * written under.

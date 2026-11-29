@@ -42,7 +42,7 @@ const { Literal, Stub } = Data.taggedEnum<Target>()
 
 /**
  * Each record's target by the spellings a reference names it by: a logical
- * reference (by `LogicalReference.key`), the literal the import stage wrote
+ * reference (by `LogicalReference.key`), the literal Place wrote
  * it under, and, through `fhir-r4-adoption`'s reference plan, the literal
  * targets of logical references and of the URLs a source served records at.
  */

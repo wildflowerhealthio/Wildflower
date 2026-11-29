@@ -79,8 +79,7 @@ const saveAsNew = (reason: Suggestion.Reason): Suggestion.Type =>
  *
  * 1. Several stored copies: Needs a decision, undecided, whether or not
  *    anything references it. That is several stored records found by
- *    identifier, or one found by identifier and another under the id the
- *    import stage derived for it.
+ *    identifier, or one found by identifier and another under the id Place derived for it.
  * 2. One stored copy: merge into it, taking the fields that fill a gap (none
  *    when no difference fills one).
  * 3. No name match that may not need more review: save as new (no match).

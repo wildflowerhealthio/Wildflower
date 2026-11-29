@@ -26,20 +26,20 @@ shell's shared `persistTransactionBundle`.
   `application/json`, and the web-trace raw `securityLabel` as its one
   `sourceFileFormat`, which `PickedFile.categoryToken` / `PickedFile.isSourceFile`
   / `PickedFile.FromDocumentReference` are read with and which
-  `importer-core`'s import stage mints the source file under.
+  `importer-core`'s Place step mints the source file under.
   A whole source file lives as one attachment under the `har-archive`
   category, disjoint from a trace on the same axis (this format's
   `isSourceFile` and `isWebTrace` never both hold).
-- **The source file is minted by the import stage.** `importer-core`'s import
-  stage mints every pick's source file `DocumentReference` under this
-  importer's `sourceFileFormat` — a deterministic id from the file's SHA-256 and name, no instant of any
-  kind, **no PUT** — leads the set's copies with it, and
-  stamps every extracted resource's `meta.source` with
-  `DocumentReference/<id>`. A file re-picked off the server mints exactly the
-  source file it came from, which the import plan finds stored under its own
-  id. The shell plans the minted resource like any other record and writes it
-  in the same `persistTransactionBundle` as the extracted resources; re-importing the same file
-  upserts rather than duplicating.
+- **The source file is minted by Place.** `importer-core`'s Place step mints
+  every pick's source file `DocumentReference` under this importer's
+  `sourceFileFormat` — a deterministic id from the file's SHA-256 and name, no
+  instant of any kind, **no PUT** — leads the set's copies with it, and stamps
+  every extracted resource's `meta.source` with `DocumentReference/<id>`. A file
+  re-picked off the server mints exactly the source file it came from, which the
+  import plan finds stored under its own id. The shell plans the minted resource
+  like any other record and writes it in the same `persistTransactionBundle` as
+  the extracted resources; re-importing the same file upserts rather than
+  duplicating.
 - `src/har-importer.ts` — **`harImporter`**, the one value the shell's
   registry lists — a `FileImporter.Type` literal whose `decode` is a
   `DecodeFunction.make` with no `groupBy` (a HAR stands alone), and which
@@ -58,20 +58,19 @@ shell's shared `persistTransactionBundle`.
   served, whose source URL is the read's URL less its query,
   `<root>/Binary/<id>` (`fhir-r4-adoption`'s
   `DetachedResource.serverBinaryUrlIfRead`): the server's URL for it, which a
-  reference or an `Attachment.url` naming it is detached to, so the import
-  stage resolves one to the other. Only the first record per source URL is
-  kept (`withRepeatedRecordsAsDuplicates`, after `mergeSharedResources`), so
-  a Binary read twice is one record, and a response left with none is noted
-  as a duplicate of the one that held it —
-  plus one diagnostic note per response that yielded nothing (no kind
-  matched, parse failure, body absent, duplicate, or a `Binary` read served
-  as its raw content, which parses to no record). The import stage adopts the
-  records and puts them under the source-file section described above. Never
-  fails: a malformed source file comes back as that file's `unreadableFiles`
-  entry, leaving the batch's other files reviewable. Local keys are
-  `responseId:index`, unique **within one decode of one source file**; the
-  import stage prefixes each set's keys with its slot in the batch, so
-  two source files in one pick cannot collide on `responseId:index`.
+  reference or an `Attachment.url` naming it is detached to, so Place resolves
+  one to the other. Only the first record per source URL is kept
+  (`withRepeatedRecordsAsDuplicates`, after `mergeSharedResources`), so a Binary
+  read twice is one record, and a response left with none is noted as a
+  duplicate of the one that held it — plus one diagnostic note per response that
+  yielded nothing (no kind matched, parse failure, body absent, duplicate, or a
+  `Binary` read served as its raw content, which parses to no record). Place
+  adopts the records and puts them under the source-file section described
+  above. Never fails: a malformed source file comes back as that file's
+  `unreadableFiles` entry, leaving the batch's other files reviewable. Local
+  keys are `responseId:index`, unique **within one decode of one source file**;
+  Place prefixes each set's keys with its slot in the batch, so two source files
+  in one pick cannot collide on `responseId:index`.
 - `src/review.ts` — the **HAR preview pipeline**: `preview(pool, responses)`
   routes each response to its top-specificity kind (`Extraction.routeTo` —
   there are no per-response overrides) and parses through it
@@ -143,7 +142,7 @@ codec still shares — transitional until #578 dissolves that slice), `fhir-r4`
   shared `persistTransactionBundle`, gated on a confirmed review; no importer field
   takes a write client.
 - **Records arrive detached.** Each kind detaches or writes its own records,
-  so nothing here, the sections and the import stage included, carries a
+  so nothing here, the sections and Place included, carries a
   source base URL or system.
 - **Per-URL, not per-archive.** Recognition against `fhirPool` is per response
   (highest specificity wins), so a mixed source file extracts every recognized

@@ -58,15 +58,14 @@ const resolveReferences = <TResource extends FhirResource>(
  * @returns Its stored form, requiring the reference plan in force
  *
  * @remarks
- * The id and the reference plan are decided before adoption, by the import
- * stage: the id a keyed record's key derives, so a re-import lands on the
- * same id, or a minted one for a keyless record. A logical reference the
- * plan does not resolve (a target the source never served, an account
- * number, a provider's printed name) stays logical, for the importer's
- * import plan to land. A literal one (a server's absolute URL for a `Binary` the
- * set does not hold) keeps its literal, which points at the server's
- * record. Nothing else changes: the record's identifiers, its key first, are
- * written as they are.
+ * The id and the reference plan are decided before adoption, by Place: the id a
+ * keyed record's key derives, so a re-import lands on the same id, or a minted
+ * one for a keyless record. A logical reference the plan does not resolve (a
+ * target the source never served, an account number, a provider's printed name)
+ * stays logical, for the importer's import plan to land. A literal one (a
+ * server's absolute URL for a `Binary` the set does not hold) keeps its
+ * literal, which points at the server's record. Nothing else changes: the
+ * record's identifiers, its key first, are written as they are.
  *
  * Takes no base URL: everything it needs is on the records.
  */

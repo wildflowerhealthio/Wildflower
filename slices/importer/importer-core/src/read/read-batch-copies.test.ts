@@ -75,7 +75,7 @@ const decodeOneEach = <K extends FormatKind>(kind: K): DecodeFunction.Type<unkno
 
 /**
  * The fake registry: HAR claims `.har` picks and fails a set named
- * `lost.har` at the import stage, as a record naming a file its set lacks;
+ * `lost.har` at Place, as a record naming a file its set lacks;
  * LifeLabs claims `.pdf` picks; DICOM claims nothing.
  */
 const registry: ReadRegistry<never> = {

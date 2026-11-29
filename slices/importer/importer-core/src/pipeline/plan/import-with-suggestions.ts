@@ -116,7 +116,7 @@ const importCopiesWithSuggestions = <E, R>(
  *   has to decide, and with whatever `findMatch` fails with
  *
  * @remarks
- * A file set the import stage cannot import is reported as an unreadable row
+ * A file set Place cannot import is reported as an unreadable row
  * per picked file of its format, as `readBatchCopies` reports it, and the
  * rest of the batch is imported.
  */

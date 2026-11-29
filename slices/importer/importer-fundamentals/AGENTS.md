@@ -25,13 +25,13 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   (which is how `importer-react`'s registry attaches a format's
   `SettingsPicker`), and a spread is only total when there is no prototype to
   lose. The **write direction is not a field**: minting the source file a
-  picked file is stored as is something only `importer-core`'s import stage does, through
+  picked file is stored as is something only `importer-core`'s Place step does, through
   `PickedFile`'s own codec, under the importer's `sourceFileFormat`. What a
   reader of the server's source-file list needs — `PickedFile.categoryToken`,
   `PickedFile.isSourceFile`, `PickedFile.FromDocumentReference` — it gets by
   applying those to the same `sourceFileFormat`, which is why that value is
   spelled **once** per binding. Two optional hooks sit beside it, both run by
-  the import stage, one each way between a set's source files and its
+  Place, one each way between a set's source files and its
   records. **`linkSourceFile(sourceFile, adopted)`** makes a source file name
   the records read out of it: it runs once per picked file of a set, with that
   file's source file, as minted, and the set's records, adopted, and returns
@@ -46,7 +46,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   (`DecodedFileSet.PickedFileIdentity`), since the decode that built the
   record never saw a source file; DICOM sets each `ImagingStudy` instance's
   `gridfsFileId` there. A record naming a file no source file of the set
-  identifies as fails with **`SourceFileNotFound`**, which the import stage
+  identifies as fails with **`SourceFileNotFound`**, which Place
   reports as an unreadable row per picked file of the set. An
   `UnreadableFile`'s `error` is that or a decode's `ParseError`.
 
@@ -75,16 +75,16 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   (two `report.pdf`s out of two folders) stay distinct and a settings re-decode
   yields the same ids. **`makeId`** names one format's picks, **`makeFileId`**
   one pick among them, and **`keyPrefix`** is the namespace every review key of
-  one file set carries: the import stage builds each row's review key as the
+  one file set carries: Place builds each row's review key as the
   prefix of the set's first picked file before the record's local key, which
   is what keeps a fixed local key like DICOM's `patient`, or HAR's per-archive
   `har-entry-<index>`, from colliding across the file sets one format claimed.
   **`sourceFileKey`** is the review key of a picked file's source file
   (`PlacedResource.fromSourceFile`), its own prefix before `source-file/<name>`.
 - `src/sectioned-list.ts` — the **`SectionedList`** namespace: the
-  container a binding's decode carries a file set's records in, through the
-  import stage's placing, linking and stamping. **`Type<E>`** is
-  `{ sections }`, each a `Section.Type<E>`. **`map`** and
+  container a binding's decode carries a file set's records in, through Place's
+  placing, linking and stamping. **`Type<E>`** is `{ sections }`, each a
+  `Section.Type<E>`. **`map`** and
   **`forEach`** (the `Effect` traversal) work row by row;
   **`rows`** flattens; **`groupBy`** sections rows by title in the order each
   first appears; **`make`**, **`empty`** and **`append`** build. Section order
@@ -99,14 +99,14 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   identifier, naming every other record of the set by a logical reference).
   `localKey` is the decoder's stable name for the record within its set: it
   only has to be unique within the set and stable across a settings
-  re-decode, and its one job is to become the record's review key, which the
-  import stage builds from it (`DecodedFileSet.placedRowsOf`; `adopt` too,
-  for a set read on its own). `sourceUrl` is the
-  URL a source served the record at, for a record nothing else names: a
-  FHIR server's `Binary`, at the server's URL for it, which a reference or an
-  `Attachment.url` naming it is detached to; `None` for every other record.
+  re-decode, and its one job is to become the record's review key, which Place
+  builds from it (`DecodedFileSet.placedRowsOf`; `adopt` too, for a set read on
+  its own). `sourceUrl` is the URL a source served the record at, for a record
+  nothing else names: a FHIR server's `Binary`, at the server's URL for it,
+  which a reference or an `Attachment.url` naming it is detached to; `None` for
+  every other record.
 - `src/review-row.ts` — the **`ReviewRow`** namespace: **`Type`**, one record
-  of a file set as the import stage addresses, titles and places it,
+  of a file set as Place addresses, titles and places it,
   `{ reviewKey, title, isPlaceholder, resource }`: the `reviewKey` its copy is
   keyed by in the import plan (`PlacedResource`), the `title` the plan shows it
   under, `isPlaceholder` (the record is a placeholder, built from a reference to a
@@ -114,7 +114,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   the record, with an id to be written under.
 - `src/adopted-file-set.ts` — the **`AdoptedFileSet`** namespace, type-only:
   **`Type`**, one file set's records under the ids they are written under,
-  what `DecodedFileSet.adopt` returns and what the import stage
+  what `DecodedFileSet.adopt` returns and what Place
   (`importer-core`'s `linkAndStamp`) hands a format's `linkSourceFile`: its
   **`sectionedList`**, a `SectionedList.Type` of `ReviewRow` (or of any row
   that is one, such as a `DecodedFileSet.PlacedRow`, the type parameter
@@ -127,15 +127,15 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   Each picked file is a **`PickedFileIdentity`**: the file beside
   `identifiedAs`, the FHIR `Identifier` its own content names it by (DICOM's
   SOP Instance UID as `urn:oid:`), or `None` for a format whose files do not
-  name themselves; the import stage writes it onto the file's source file as
+  name themselves; Place writes it onto the file's source file as
   `masterIdentifier`. **`unidentified(pickedFile)`** is a picked file
   identifying as nothing, which HAR and LifeLabs give for each of theirs. A
   decoder builds one section per report, study or response URL and writes or
   detaches its own records, so a section carries no source base URL or
-  system. A set's source files are minted by the import stage, never
+  system. A set's source files are minted by Place, never
   decoded. **`writtenReferenceTitle(plan, reviewKey)`** is every decoded
   record's review title, read off its `ResourcePlan`: for a `Derived` plan
-  the literal reference the import stage writes it under, `<Type>/<id>`, or
+  the literal reference Place writes it under, `<Type>/<id>`, or
   `<Type> (<reviewKey>)` for a `Minted` one, whose id changes on every
   re-decode; `adopt` titles each row with it, so no decoder titles its
   records.
@@ -254,22 +254,22 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   `FileImporter.Type` carries the same `R`, and `make` takes it from the
   `Config`'s `decodeFileSet`.
   **`make(config)`** takes one **`Config`**: the `format`, a `decodeFileSet`
-  (the picked files of one set in, a `DecodedFileSet.Type` out, as the import
-  stage receives it: its `pickedFiles`, each paired with what it identifies
-  as, `DecodedFileSet.unidentified` for a format whose files do not name
-  themselves; its records in sections under their local keys; and its
-  notes), and — optionally — a `groupBy`. **`groupBy`** is called per
-  file and returns the key it shares with its set-mates, or a `Left` that
-  reports it as its own `unreadableFiles` row (in the order the files were
-  picked, ahead of any failing set); left out, every file is its own set, keyed
-  by its own id. A format that needs a parse to state that key **parses
-  twice** — once here, once in `decodeFileSet` — which is the
-  deliberate price of a constructor with no parsed-value passthrough in it.
-  Per set, concurrently across sets, `make` runs `decodeFileSet` and folds a
-  `ParseError` into one `unreadableFiles` row per picked file of the failing
-  set. It returns each set apart, with its picked files and its records under
-  their local keys, because `importer-core`'s import stage builds each set's
-  source files and review keys and sets its records' `meta.source`.
+  (the picked files of one set in, a `DecodedFileSet.Type` out, as Place
+  receives it: its `pickedFiles`, each paired with what it identifies as,
+  `DecodedFileSet.unidentified` for a format whose files do not name themselves;
+  its records in sections under their local keys; and its notes), and —
+  optionally — a `groupBy`. **`groupBy`** is called per file and returns the key
+  it shares with its set-mates, or a `Left` that reports it as its own
+  `unreadableFiles` row (in the order the files were picked, ahead of any
+  failing set); left out, every file is its own set, keyed by its own id. A
+  format that needs a parse to state that key **parses twice** — once here, once
+  in `decodeFileSet` — which is the deliberate price of a constructor with no
+  parsed-value passthrough in it. Per set, concurrently across sets, `make` runs
+  `decodeFileSet` and folds a `ParseError` into one `unreadableFiles` row per
+  picked file of the failing set. It returns each set apart, with its picked
+  files and its records under their local keys, because `importer-core`'s Place
+  step builds each set's source files and review keys and sets its records'
+  `meta.source`.
 
 - `src/picked-file.ts` — the **`PickedFile`** namespace: the picked file
   vocabulary _and_ the codec that source files one. **`Type`**
@@ -347,9 +347,9 @@ but `fhir-r4-adoption`.
   knobs (the LifeLabs and DICOM time zones) are _settings_, and its decode
   folds everything that yielded no resources into notes — there is no
   per-format review state and no format review UI. Don't add either.
-- **`importer-core`'s import stage provides `PickedFile.Format`; the shell
+- **`importer-core`'s Place step provides `PickedFile.Format`; the shell
   provides it at its one read; no other production code does.** The codec is
-  parameterized by that tag, the import stage discharges it once per format
+  parameterized by that tag, Place discharges it once per format
   from the importer's `sourceFileFormat`, and `importer-react`'s read of a stored source file
   (`fetchSourceFile`) provides it from the registry entry's own
   `sourceFileFormat`. See "Bake an internal context requirement to reshape the
@@ -370,19 +370,19 @@ but `fhir-r4-adoption`.
   exposes each module as its namespace, and a flat re-export beside it would
   give the same symbol a second spelling. Only modules that are _not_
   namespaces (`sha256.ts`, `settings-picker-props.ts`) export flat.
-- **The source file is the format's, minted by the import stage.** What a
+- **The source file is the format's, minted by Place.** What a
   source file is, which resources point at it, and what happens to those links
   are each format's decisions, expressed through its importer's
   `sourceFileFormat`, `linkSourceFile` and `linkToSourceFiles` over the `picked-file.ts`
-  vocabulary and codec; `importer-core`'s import stage runs them. The shell has
+  vocabulary and codec; `importer-core`'s Place step runs them. The shell has
   no source file knowledge at all — it reviews the minted source file like any
   other record. Do not put the mint in the shell or in a decode.
-- **Review keys are namespaced per file set, in the import stage and nowhere
+- **Review keys are namespaced per file set, in Place and nowhere
   else.** A `decodeFileSet` gives local keys unique within _one_ set, because
   that is all it can see, while the import plan reads the copies of every
   file set of the batch together, and a copy's review key is the
   importer-assigned key a keyless record's `RecordKey` and the reviewer's
-  choices fall back to. The import stage builds each review key as the prefix
+  choices fall back to. Place builds each review key as the prefix
   of the set's first picked file (`FormatDecode.keyPrefix`) before the local
   key (`DecodedFileSet.placedRowsOf`, and `adopt`), which is what makes a
   fixed local key safe. Do not push that obligation down into a

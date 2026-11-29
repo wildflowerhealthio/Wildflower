@@ -1,7 +1,7 @@
 /**
  * One file set's records under the ids they are written under, its rows in
  * sections beside its notes: what `DecodedFileSet.adopt` makes of a set, and
- * what the import stage hands a format's `linkSourceFile`.
+ * what Place hands a format's `linkSourceFile`.
  *
  * @packageDocumentation
  */

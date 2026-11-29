@@ -235,7 +235,7 @@ const hasSettings = (format: FormatKind): boolean =>
 
 /**
  * Every file set of one format's read, in the order of its first picked
- * file among the files the format claimed: each set the import stage
+ * file among the files the format claimed: each set Place
  * finished, and, when the format has settings, each file it could not read
  * as a set of its own, since a setting may be why and its settings are
  * where that is put right.

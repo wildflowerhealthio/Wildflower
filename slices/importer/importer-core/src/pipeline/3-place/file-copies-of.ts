@@ -1,6 +1,6 @@
 /**
  * A format's decode read as copies of records: each file set's source files
- * and records as the import stage finishes them for the import plan, placed,
+ * and records as Place finishes them for the import plan, placed,
  * linked and stamped, with no reference between them resolved.
  *
  * @packageDocumentation
@@ -32,7 +32,7 @@ interface FileSetNotes {
 
 /**
  * What one format's decode brings to an import: its format, the picked
- * files it claimed, every copy of the file sets the import stage finished,
+ * files it claimed, every copy of the file sets Place finished,
  * in plan order, the notes of each finished set that left any, and a row
  * per picked file it could not read.
  *
@@ -52,7 +52,7 @@ interface FormatCopies<TFormat extends string> {
   readonly unreadableFiles: readonly FormatDecode.UnreadableFile[]
 }
 
-/** The copies and notes of one file set the import stage finished. */
+/** The copies and notes of one file set Place finished. */
 interface FinishedFileSet {
   readonly copies: readonly PlacedResource.Type[]
   readonly notes: Option.Option<FileSetNotes>
@@ -63,7 +63,7 @@ interface FinishedFileSet {
  * section order, their placeholders last.
  *
  * @remarks
- * The import stage's own steps: its source files are minted
+ * Place's own steps: its source files are minted
  * (`mintSourceFiles`), its records placed (`DecodedFileSet.placedRecordsOf`,
  * each under the id its plan decided) and both linked and stamped
  * (`linkAndStamp`), but no reference between the set's records is
@@ -105,10 +105,10 @@ const fileSetCopiesOf = (
  * Every copy one format's decode brings, file set by file set, in plan order.
  *
  * @param importer - The format's importer, whose source-file format and
- *   hooks the import stage runs
+ *   hooks Place runs
  * @param decoded - The format's decode, as its `decode` returned it
  * @returns The format's copies, never failing: through
- *   `finishEachFileSet`, a set the import stage cannot finish (a source
+ *   `finishEachFileSet`, a set Place cannot finish (a source
  *   file that cannot be minted, a placeholder its schema rejects, a
  *   record naming a file no picked file of the set identifies as) is an
  *   unreadable row per picked file of the set, after the rows the decode

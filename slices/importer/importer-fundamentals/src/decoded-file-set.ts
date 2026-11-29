@@ -1,6 +1,6 @@
 /**
  * One file set as its format decoded it: the picked files read together, and
- * the records read out of them, before the import stage makes them the
+ * the records read out of them, before Place makes them the
  * device's.
  *
  * @packageDocumentation
@@ -30,10 +30,10 @@ import * as SectionedList from './sectioned-list.ts'
 
 /**
  * A record's review title, the one title every record of a set is reviewed
- * under, read off its plan: for a keyed record, the literal reference the
- * import stage writes it under, `<Type>/<id>`, its derived id; for a keyless
- * record, whose minted id changes on every re-decode, its type and its review
- * key, `<Type> (<reviewKey>)`.
+ * under, read off its plan: for a keyed record, the literal reference Place
+ * writes it under, `<Type>/<id>`, its derived id; for a keyless record, whose
+ * minted id changes on every re-decode, its type and its review key, `<Type>
+ * (<reviewKey>)`.
  *
  * @param plan - The plan of the record
  * @param reviewKey - The record's review key
@@ -50,7 +50,7 @@ const writtenReferenceTitle = (plan: ResourcePlan.Type, reviewKey: string): stri
  * @remarks
  * `identifiedAs` is a FHIR `Identifier` the decode read out of the file, for a
  * format whose files name themselves (a DICOM file's SOP Instance UID), and
- * `None` for one whose files do not. The import stage writes it onto the
+ * `None` for one whose files do not. Place writes it onto the
  * file's source file as `DocumentReference.masterIdentifier`, which is how a
  * record names the source file it was read from without the decode knowing
  * that source file (`FileImporter`'s `linkToSourceFiles`).
@@ -69,9 +69,8 @@ interface PickedFileIdentity {
  * A decoder builds one section per report, study or response URL: LifeLabs
  * one per report, DICOM one per study, the HAR importer one per response URL.
  * Each decoder writes or detaches its records itself, so a section carries no
- * source base URL or system: everything the import stage needs to place a
- * record is on the record. A set's source files are minted by the import
- * stage, never decoded.
+ * source base URL or system: everything Place needs to place a
+ * record is on the record. A set's source files are minted by Place, never decoded.
  */
 interface Type {
   readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFileIdentity>

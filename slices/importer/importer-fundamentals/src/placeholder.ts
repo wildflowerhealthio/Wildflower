@@ -138,7 +138,7 @@ const tryFromLogicalReference = (
  *
  * @remarks
  * Only a key, stable and unique within the set, which the review tracks the
- * row by once the import stage makes it a review key: stable across a
+ * row by once Place makes it a review key: stable across a
  * settings re-decode, since it is read off the referencing record and the
  * reference, and unique within the set, since the referencing record's local
  * key is. Nothing reads it back: a row says it is a placeholder by its

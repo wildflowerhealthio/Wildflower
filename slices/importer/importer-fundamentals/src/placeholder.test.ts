@@ -130,7 +130,7 @@ describe('Placeholder.tryFromLogicalReference, over every type a reference calls
     expect(placeholder.length).toBeGreaterThan(0)
   })
 
-  // The import stage plans a placeholder from the reference that calls for
+  // Place plans a placeholder from the reference that calls for
   // it (`ResourcePlan.derived`), so the record has to be keyed by exactly
   // that reference's identifier.
   it.each(placeholder.map(({ resourceType, record }) => [resourceType, record] as const))(

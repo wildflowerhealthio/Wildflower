@@ -7,7 +7,7 @@ import type { ImportingFormat } from '../3-place/import-decoded.ts'
 
 /**
  * The step of the read half of an import that runs one format's `decode`
- * under its current settings and hands what it decoded to the import stage,
+ * under its current settings and hands what it decoded to Place,
  * as a pure function over the registry. `readBatchCopies` and
  * `rereadFormatCopies` are built from it, after `claimPicks`. No writes, and
  * no services but what the registry's decodes require — `DecodeRequirements`
@@ -40,7 +40,7 @@ import type { ImportingFormat } from '../3-place/import-decoded.ts'
  * @param settings - Every format's current settings
  * @param kind - The format to decode with
  * @param files - The files that format claimed
- * @param importStep - What the import stage makes of the decode: its copies
+ * @param importStep - What Place makes of the decode: its copies
  *   of records (`fileCopiesOf`)
  * @returns What `importStep` made, requiring what the registry's decodes
  *   require

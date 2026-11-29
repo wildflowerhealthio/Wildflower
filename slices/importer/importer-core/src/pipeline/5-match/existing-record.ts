@@ -15,7 +15,7 @@ type KnownBy = Data.TaggedEnum<{
     readonly grade: MatchGrade.Type
     readonly evidence: ResourceMatch.Evidence
   }
-  /** It is stored under the id the import stage derived for the record; no search found it. */
+  /** It is stored under the id Place derived for the record; no search found it. */
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   StoredUnderDerivedId: Record<never, never>
   /** The reviewer chose it; nothing the plan read from the store offered it. */

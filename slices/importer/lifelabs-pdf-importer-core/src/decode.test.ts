@@ -88,7 +88,7 @@ const PICKED_PDF: PickedFile.Type = {
   bytes: new Uint8Array(),
 }
 
-/** A document's decode adopted as the import stage adopts a picked PDF's. */
+/** A document's decode adopted as Place adopts a picked PDF's. */
 const adoptedOf = (decoded: DocumentDecode): AdoptedFileSet.Type =>
   Effect.runSync(DecodedFileSet.adopt(decoded, FormatDecode.keyPrefix(PICKED_PDF)))
 

@@ -7,7 +7,7 @@
  * @remarks
  * A plain data structure. It holds the entries it is given and decides
  * nothing about which identifiers or source URLs go in: that is its
- * builder's policy (the import stage's, for a file set). `adopt` resolves
+ * builder's policy (Place's, for a file set). `adopt` resolves
  * each reference of the records it adopts through its rewrite
  * ({@link toRewrite}), and each attachment URL through
  * {@link literalReferenceForSourceUrl}.
@@ -139,7 +139,7 @@ const literalReferenceForSourceUrl = (plan: Type, url: string): Option.Option<st
  * it resolves to nothing.
  *
  * @remarks
- * Matches as {@link literalReferenceFor} does. The question the import stage
+ * Matches as {@link literalReferenceFor} does. The question Place
  * asks before adding a placeholder for a record a reference names: a record the set holds,
  * once or twice, is no record the set never saw.
  */
@@ -156,7 +156,7 @@ const holds = (plan: Type, logicalReference: LogicalReference.Type): boolean =>
  * @remarks
  * As a FHIR server resolves a transaction bundle's references against the
  * bundle it processes: a literal one by an entry's `fullUrl`, a conditional
- * one by a match. `adopt` writes what it gives; the import stage also reads
+ * one by a match. `adopt` writes what it gives; Place also reads
  * it to ask whether a reference names a record of the set.
  */
 const literalReferenceIfResolved = (plan: Type, reference: ReferenceType): Option.Option<string> =>

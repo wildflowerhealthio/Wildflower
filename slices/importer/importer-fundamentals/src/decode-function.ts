@@ -7,7 +7,7 @@
  * {@link make} groups a format's picks into file sets, decodes each set, and
  * folds a set that fails into `unreadableFiles` rows. It returns each set's
  * decode apart, with its picked files and its records under their local keys,
- * because `importer-core`'s import stage (`fileCopiesOf`) mints each set's
+ * because `importer-core`'s Place step (`fileCopiesOf`) mints each set's
  * source files, builds its review keys and places its records under the ids
  * they are written under.
  *
@@ -59,7 +59,7 @@ interface Config<TFormat extends string, TSettings, R = never> {
     | ((file: PickedFile.Type) => Either.Either<string, ParseResult.ParseError>)
     | undefined
   /**
-   * One set's decode, as the import stage receives it: its picked files, each
+   * One set's decode, as Place receives it: its picked files, each
    * beside what its own content identifies it as
    * (`DecodedFileSet.PickedFileIdentity`; `DecodedFileSet.unidentified` for a
    * format whose files do not name themselves, DICOM pairing each file with

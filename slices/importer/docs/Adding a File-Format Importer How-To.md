@@ -35,7 +35,7 @@ note per thing that did not become a resource.
 | Importer        | `*-importer-core/src/<format>-importer.ts`     | one `FileImporter.Type` literal over `DecodeFunction.make`    |
 | Settings        | `*-importer-core/src/settings.ts`              | `TSettings` + `defaultSettings` (both `null` if none)         |
 | Persistence     | shell-owned                                    | one shared `persistTransactionBundle` — write no sink         |
-| Source file     | the `sourceFileFormat` you state               | minted by `importer-core`'s import stage                      |
+| Source file     | the `sourceFileFormat` you state               | minted by `importer-core`'s Place step                        |
 | Settings picker | `*-importer-react/src/settings-picker.tsx`     | `SettingsPickerProps<TSettings>` (only if it has settings)    |
 | Registry entry  | `importer-core/src/registry.ts`                | `FormatSettings` + `formatRegistry` + `defaultFormatSettings` |
 | Picker entry    | `importer-react/src/registry.ts`               | the same key's `SettingsPicker`                               |
@@ -96,13 +96,13 @@ and providers), never a digest (DICOM keys a Patient by its Patient ID under its
 issuer). A record nothing references may stay keyless.
 Decode each wire with `DetachedResource.decodeUnknown(<Type>.Schema)`, which
 fails a wire that carries an `id`. A section carries no source base URL or
-system: everything the import stage needs is on the records. A record's
+system: everything Place needs is on the records. A record's
 `localKey` is your stable name for it within the set: it only has to be unique
-within the set, and the import stage builds the record's review key from it;
-for a format with settings it must be stable across a settings re-decode. The
-import stage titles every row by the
-reference it will be written under (`DecodedFileSet.writtenReferenceTitle`), and
-makes every `wf-` id; the decode makes neither.
+within the set, and Place builds the record's review key from it;
+for a format with settings it must be stable across a settings re-decode. Place
+titles every row by the reference it will be written under
+(`DecodedFileSet.writtenReferenceTitle`), and makes every `wf-` id; the decode
+makes neither.
 
 A format whose files stand alone reads `pickedFiles[0]` and says nothing more:
 each picked file is its own set by default, in the order the files were picked.
@@ -117,7 +117,7 @@ the shell runs across the picks the format claimed. That lifted decode:
   failing set;
 - returns each set apart, as your `decodeFileSet` returned it.
 
-`importer-core`'s import stage (`fileCopiesOf`, which `readBatchCopies` runs
+`importer-core`'s Place step (`fileCopiesOf`, which `readBatchCopies` runs
 over every format's `decode`) then, per set:
 
 - mints a source file for **every** picked file, its `masterIdentifier` what
@@ -141,7 +141,7 @@ over every format's `decode`) then, per set:
   source files cannot be built or `linkToSourceFiles` fails
   (`FileImporter.SourceFileNotFound`), leaving the other sets in the plan.
 
-The decode and the import stage **never fail**, require **nothing but what your
+The decode and Place **never fail**, require **nothing but what your
 `decodeFileSet` requires**, and write nothing — so reading a batch can never
 reach the write client by construction, and one bad file in a batch of five
 leaves the other four in the plan. The whole opt-in seam rests on this.
@@ -163,7 +163,7 @@ never sees a source file. Its `decodeFileSet` instead says what each picked
 file's own content identifies it as: beside its sections it returns
 `pickedFiles`, each picked file it was handed paired with a FHIR `Identifier`
 as `identifiedAs` (`DecodedFileSet.PickedFileIdentity`; DICOM: the SOP Instance
-UID as `urn:oid:<uid>` under `urn:ietf:rfc:3986`). The import stage writes that
+UID as `urn:oid:<uid>` under `urn:ietf:rfc:3986`). Place writes that
 onto the file's source file as `masterIdentifier`, and the format's
 `linkToSourceFiles` (§4) matches each record to a source file by it. A format
 whose files name nothing returns `pickedFiles.map(DecodedFileSet.unidentified)`,
@@ -178,7 +178,7 @@ Four obligations:
   underlying resource is unchanged (DICOM names it by the resource's role),
   because a keyless record's choice is keyed by it and must survive a
   settings re-decode. Name records **within one set** and do not try to
-  make them unique across the format's other sets yourself — the import stage
+  make them unique across the format's other sets yourself — Place
   prefixes each set's local keys with its first picked file
   (`FormatDecode.keyPrefix`), which is what makes a
   fixed local key like `patient` safe when the reviewer picked eight images
@@ -200,7 +200,7 @@ Four obligations:
   system, the name identifier beside
   the `display`, as the Shoppers and Rexall prescribers, LifeLabs' providers
   and DICOM's referring physician are. The format emits no Practitioner for
-  such a name: the import stage adds one placeholder per name across the set
+  such a name: Place adds one placeholder per name across the set
   (`DecodedFileSet.placedRecordsOf`), named by the display. A `display`-only
   reference, or an identifier-only one that states no type, names no record.
   See the
@@ -237,7 +237,7 @@ what its decode requires to read its bytes (§1). The resolved import plan's
 write (`importer-core`'s `ImportWrite`) holds every record of every
 format once, and the shell sends it as one `POST /` transaction bundle when
 the reviewer presses Import. The write adds nothing to any resource: the
-`meta.source` links are already there, set by the import stage.
+`meta.source` links are already there, set by Place.
 
 ## 4. The source file
 
@@ -246,7 +246,7 @@ the bytes verbatim. It is **the format's**, not the shell's — but a binding do
 not write the encoding. You state one **`sourceFileFormat`** — a
 `PickedFile.FormatValue`: a `coding` (`{ system, code }`), a `contentType`, a
 `descriptionPrefix` (conventionally `` `${display.title}: ` ``), and optionally
-a `securityLabel` — on the importer, and the import stage mints under it.
+a `securityLabel` — on the importer, and Place mints under it.
 Everything else is `PickedFile`'s, read under those constants:
 
 | What you need                           | How to get it                                         |
@@ -255,7 +255,7 @@ Everything else is `PickedFile`'s, read under those constants:
 | the disjoint predicate for a server row | `PickedFile.isSourceFile(sourceFileFormat)(resource)` |
 | the name-and-bytes reader               | `Schema.decode(PickedFile.FromDocumentReference)`     |
 
-That schema requires the `PickedFile.Format` service. The import stage
+That schema requires the `PickedFile.Format` service. Place
 provides it internally from your importer's `sourceFileFormat`, so nothing
 your binding exports carries the requirement; a reader above the binding — the
 shell's server source-file list, or your binding's own test — provides it from
@@ -278,7 +278,7 @@ what the file _is_, and when it reached the device is the server's own
 source file back yields the stored one, so decode-then-encode is the identity on it.
 
 State **`linkSourceFile`** on the importer when the format's source files should
-point at what was read out of them. The import stage calls it once for each
+point at what was read out of them. Place calls it once for each
 picked file, with that file's source-file `DocumentReference` as built and
 the set's records, placed under the ids they are written under (an
 `AdoptedFileSet`), and stores the
@@ -309,7 +309,7 @@ keep their `meta.source`, because the import stamped them and nothing
 downstream rewrites them.
 
 State **`linkToSourceFiles`** on the importer when a record should name the
-file it was read from. The import stage calls it once for each record of a
+file it was read from. Place calls it once for each record of a
 set, after `linkSourceFile` has run, with the record and each picked file of
 the set beside its source file (`FileImporter.PickedSourceFile`), and stores
 the record its effect returns. It finds a record's file by the source file's
@@ -357,7 +357,7 @@ const myImporter: FileImporter.Type<MySettings, typeof format> = {
 
 The importer is a **literal**, not a constructor call: every field is either a
 constant you state or a function you already have. `sourceFileFormat` is spelled
-once, on the importer, where both the import stage's mint and a reader of the
+once, on the importer, where both Place's mint and a reader of the
 server list read it, so the two cannot disagree.
 
 **A format whose files are read together states a `groupBy`.** It is called per
@@ -366,7 +366,7 @@ when the file states none — which reports it as its own `unreadableFiles` row,
 ahead of any failing set, in the order the files were picked. Sets come out in
 the order the picked files that opened them arrived. Nothing else changes — the
 failure folding is the constructor's, and the key namespacing, the mint, the
-source file section and the `meta.source` stamp the import stage's, either way.
+source file section and the `meta.source` stamp Place's, either way.
 
 `dicom-importer-core` is the worked example. What decodes together there is a
 **study**: the files of one `StudyInstanceUID` (and patient) make up one

@@ -1,6 +1,6 @@
 /**
  * Titled sections of rows: the container a binding's decode carries a file
- * set's records in, through the import stage's placing, linking and stamping.
+ * set's records in, through Place's placing, linking and stamping.
  *
  * @remarks
  * Section order is meaning: a file set's records come in section order and

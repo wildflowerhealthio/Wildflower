@@ -45,7 +45,7 @@ const recordCopyOf = ({ copies }: Type): PlacedResource.Type =>
     () => Arr.lastNonEmpty(copies)
   )
 
-/** The id the import stage gave the record: its record copy's ({@link recordCopyOf}). */
+/** The id Place gave the record: its record copy's ({@link recordCopyOf}). */
 const provisionalIdOf = (record: Type): PlacedResource.Id => recordCopyOf(record).provisionalId
 
 /** Whether every copy of the record is a placeholder: no file decoded it, a reference only named it. */
@@ -91,7 +91,7 @@ const literalReferenceUnder = (record: Type, id: string): string =>
   `${resourceTypeOf(record)}/${id}`
 
 /**
- * The literal reference the import stage gives the record, `<Type>/<id>`
+ * The literal reference Place gives the record, `<Type>/<id>`
  * under its record copy's provisional id ({@link provisionalIdOf}): how a format's hooks
  * and `meta.source` name it.
  *

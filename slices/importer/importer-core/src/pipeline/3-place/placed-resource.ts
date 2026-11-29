@@ -1,6 +1,6 @@
 /**
  * A placed resource: one copy of a record, as one file set of an import brought
- * it through the import stage, before anything is chosen.
+ * it through Place, before anything is chosen.
  *
  * @packageDocumentation
  */
@@ -17,7 +17,7 @@ import * as RecordKey from '../4-group/record-key.ts'
 import type * as FileSetOrigin from './file-set-origin.ts'
 
 /**
- * The id the import stage gave a copy: `Derived`, the same on every import,
+ * The id Place gave a copy: `Derived`, the same on every import,
  * from the key of a record keyed by identifier or from a source file's
  * content, so a stored copy of the record from an earlier import sits under
  * it; or `Minted` for a decoded record with no key identifier, new on every
@@ -36,10 +36,10 @@ type Id = Data.TaggedEnum<{
 const { Derived, Minted, $is: isId } = Data.taggedEnum<Id>()
 
 /**
- * One copy of a record, from one file set: the record as the import stage
+ * One copy of a record, from one file set: the record as Place
  * finished it (placed, linked to its source files and stamped, its
  * references as decoded), detached, beside where it came from, how the plan
- * shows it, and the id the stage gave it.
+ * shows it, and the id Place gave it.
  */
 interface Type {
   /** The file set the copy came from. */
@@ -57,9 +57,9 @@ interface Type {
 }
 
 /**
- * The copy of a record of the set `origin` names, from its row as the import
- * stage finished it: given its review key, titled and given its id as
- * placing decided (`DecodedFileSet.placedRowsOf`), then linked and stamped.
+ * The copy of a record of the set `origin` names, from its row as Place
+ * finished it: given its review key, titled and given its id as placing decided
+ * (`DecodedFileSet.placedRowsOf`), then linked and stamped.
  */
 const fromPlacedRow = (
   origin: FileSetOrigin.Type,
@@ -79,7 +79,7 @@ const fromPlacedRow = (
 
 /**
  * The copy of the source file one picked file of the set `origin` names is
- * stored as, as the import stage finished it (minted, carrying what the file
+ * stored as, as Place finished it (minted, carrying what the file
  * identified itself as, linked to the set's records), its content-derived id
  * its provisional id.
  */
@@ -96,10 +96,10 @@ const fromSourceFile = (
   provisionalId: Derived({ id: sourceFile.id }),
 })
 
-/** Whether the import stage derived `copy`'s id ({@link Id}), so it is the same on every import. */
+/** Whether Place derived `copy`'s id ({@link Id}), so it is the same on every import. */
 const hasDerivedProvisionalId = (copy: Type): boolean => isId('Derived')(copy.provisionalId)
 
-/** The literal reference the import stage gives `copy`, `<Type>/<id>` under its provisional id. */
+/** The literal reference Place gives `copy`, `<Type>/<id>` under its provisional id. */
 const provisionalLiteralOf = ({ resource, provisionalId }: Type): string =>
   `${resource.resourceType}/${provisionalId.id}`
 

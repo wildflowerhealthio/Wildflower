@@ -1,6 +1,6 @@
 /**
- * The import plan's stage work: an import's copies matched against the store
- * the caller names and suggested from what it holds.
+ * Building the import plan: an import's copies matched against the store the
+ * caller names and suggested from what it holds.
  *
  * @packageDocumentation
  */

@@ -70,7 +70,7 @@ const detachFhir = DetachedResource.fromServerRecord(BASE)
 const KEYLESS_ID = 'keyless-1'
 
 /**
- * An adoption over `fileSet`, as the import stage runs one over a file set with
+ * An adoption over `fileSet`, as Place runs one over a file set with
  * its resource plans: a keyed record is stored under the id its key derives
  * and a keyless one under {@link KEYLESS_ID}, and a logical reference
  * resolves when `fileSet` holds the record of its type keyed by its identifier.
@@ -1508,7 +1508,7 @@ describe('writing a record detached', () => {
 
   // The parity a decoder that writes its records detached relies on: what it
   // writes is what `fromServerRecord` makes of the server-shaped record it stands for,
-  // so the records it hands the import stage are stored exactly as before.
+  // so the records it hands Place are stored exactly as before.
   // The wire is minimal on purpose: a sampled Observation carries literal
   // references of its own, which `fromServerRecord` rewrites and a direct write would
   // have to spell too.

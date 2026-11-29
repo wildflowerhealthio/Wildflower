@@ -28,7 +28,7 @@ import type * as PlacedResource from './placed-resource.ts'
 
 // The source file schema itself — the mint, the encode, the read-back — is
 // `importer-fundamentals`' `picked-file.ts`'s and is tested there. What this
-// file covers is the import stage's own steps, as `fileCopiesOf` runs them
+// file covers is Place's own steps, as `fileCopiesOf` runs them
 // over a decode: what each set contributes, the source files it mints, the
 // links and stamps, and what a rejecting set does to its neighbours.
 
@@ -91,7 +91,7 @@ const sourceFileFormat: PickedFile.FormatValue = {
   descriptionPrefix: 'Example: ',
 }
 
-/** A format's decode, then the import stage over it, as `readBatchCopies` runs them. */
+/** A format's decode, then Place over it, as `readBatchCopies` runs them. */
 type DecodeAndImport = (
   files: readonly PickedFile.Type[],
   settings: null
@@ -131,7 +131,7 @@ const fileArbitrary: fc.Arbitrary<PickedFile.Type> = fc
 const asBatch = (files: readonly PickedFile.Type[]): readonly PickedFile.Type[] =>
   files.map((file, index) => pickedFile(index, file.fileName, file.bytes))
 
-/** A source file's copy as the source file it stores, under the id the stage minted it. */
+/** A source file's copy as the source file it stores, under the id Place minted it. */
 const sourceFileOf = ({ resource, provisionalId }: PlacedResource.Type): PickedFile.SourceFile => {
   if (resource.resourceType !== 'DocumentReference')
     throw expect.fail('Expected a source file DocumentReference')
@@ -649,7 +649,7 @@ describe('a grouped decode', () => {
 })
 
 // ---------------------------------------------------------------------------
-// The ids the stage places records under
+// The ids Place places records under
 // ---------------------------------------------------------------------------
 
 const SOURCE_BASE_URL = 'https://example.test/fhir/source'

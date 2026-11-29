@@ -11,7 +11,7 @@ import {
 import { Array as Arr, Effect, Function, Option, Order, type ParseResult, Schema } from 'effect'
 
 /**
- * The import stage's steps, which the import plan's copies (`fileCopiesOf`)
+ * Place's steps, which the import plan's copies (`fileCopiesOf`)
  * run over each file set of a format's decode: mint a source file for every
  * picked file, link and stamp `meta.source`, and read a set it cannot finish
  * as unreadable rows.
@@ -29,7 +29,7 @@ import { Array as Arr, Effect, Function, Option, Order, type ParseResult, Schema
  * @packageDocumentation
  */
 
-/** What the import stage reads off a format's importer: its source-file constants and hooks. */
+/** What Place reads off a format's importer: its source-file constants and hooks. */
 type ImportingFormat = Pick<
   FileImporter.Type<unknown, string, unknown>,
   'sourceFileFormat' | 'linkSourceFile' | 'linkToSourceFiles'
@@ -115,7 +115,7 @@ const linkAndStamp = <TRow extends ReviewRow.Type>(
   })
 
 /**
- * The file sets of one format's decode the import stage finished, and a row
+ * The file sets of one format's decode Place finished, and a row
  * per picked file it could not read.
  */
 interface FinishedFileSets<TFinished> {
@@ -132,7 +132,7 @@ interface FinishedFileSets<TFinished> {
  * @param importer - The format's importer, whose `sourceFileFormat` is the
  *   `PickedFile.Format` provided to `finishFileSet`
  * @param decoded - The format's decode, as its `decode` returned it
- * @param finishFileSet - What the import stage makes of one set
+ * @param finishFileSet - What Place makes of one set
  * @returns The sets finished, never failing: a set `finishFileSet` fails on
  *   (a source file that cannot be built, a record naming a file none of its
  *   picked files identifies as) is an `unreadableFiles` row per picked file,

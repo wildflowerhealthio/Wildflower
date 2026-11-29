@@ -24,7 +24,7 @@ import * as Section from './section.ts'
 import * as SectionedList from './sectioned-list.ts'
 
 /**
- * Covers the import stage's half of a decoded set: adopting every section's
+ * Covers Place's half of a decoded set: adopting every section's
  * detached records under one adoption, and the titles a decoder gives them.
  */
 
@@ -802,7 +802,7 @@ describe('DecodedFileSet.adopt, the placeholders its references call for', () =>
 })
 
 describe('DecodedFileSet.writtenReferenceTitle', () => {
-  it('names a keyed record by the reference the import stage writes it under', () => {
+  it('names a keyed record by the reference Place writes it under', () => {
     const [section] = Effect.runSync(
       DecodedFileSet.adopt(fileSetOf([sectionOf('people', [patient('pat-7')])]), KEY_PREFIX)
     ).sectionedList.sections

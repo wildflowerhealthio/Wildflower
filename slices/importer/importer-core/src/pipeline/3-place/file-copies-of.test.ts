@@ -26,7 +26,7 @@ import type * as PlacedResource from './placed-resource.ts'
 
 /**
  * Covers reading a format's decode as copies of records: each file set
- * placed, linked and stamped by the import stage's own steps, no reference
+ * placed, linked and stamped by Place's own steps, no reference
  * between its records resolved.
  */
 
@@ -121,7 +121,7 @@ describe('fileCopiesOf', () => {
     })
   })
 
-  it('should report a set the stage cannot finish as unreadable rows, keeping the other sets’ copies and notes', async () => {
+  it('should report a set Place cannot finish as unreadable rows, keeping the other sets’ copies and notes', async () => {
     // Arrange
     const goodFile: PickedFile.Type = {
       id: '0:good.test',

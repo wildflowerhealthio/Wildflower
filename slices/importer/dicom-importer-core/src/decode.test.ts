@@ -52,7 +52,7 @@ const defaultDicomSettings: DicomSettings = {
 }
 
 /**
- * A stored source file with the given id — the shape the import stage hands
+ * A stored source file with the given id — the shape Place hands
  * `linkToPatientAndStudy`. Only its `id` matters here.
  */
 const sourceFileWithId = (id: string): PickedFile.SourceFile =>
@@ -95,7 +95,7 @@ const sample = (overrides: DicomTagMap = {}): Arr.NonEmptyReadonlyArray<PickedFi
   studyFile({ ...SAMPLE_TAGS, ...overrides }),
 ]
 
-/** A decode's records adopted as the import stage adopts them. */
+/** A decode's records adopted as Place adopts them. */
 const adoptedOf = (decoded: DecodedFileSet.Type): AdoptedFileSet.Type =>
   Effect.runSync(
     DecodedFileSet.adopt(decoded, FormatDecode.keyPrefix(decoded.pickedFiles[0].pickedFile))
@@ -105,7 +105,7 @@ const adoptedOf = (decoded: DecodedFileSet.Type): AdoptedFileSet.Type =>
 const localKeysOf = (decoded: DecodedFileSet.Type): readonly string[] =>
   SectionedList.rows(decoded.sectionedList).map(({ localKey }) => localKey)
 
-/** The review key the import stage gives the record of `decoded` under `localKey`. */
+/** The review key Place gives the record of `decoded` under `localKey`. */
 const reviewKeyOf = (decoded: DecodedFileSet.Type, localKey: string): string =>
   `${FormatDecode.keyPrefix(decoded.pickedFiles[0].pickedFile)}${localKey}`
 
@@ -420,8 +420,8 @@ describe('sectionTitle', () => {
 })
 
 /**
- * The format's decode as the importer exposes it, its file sets apart. The
- * import stage over it, source files and all, is `importer-core`'s to test.
+ * The format's decode as the importer exposes it, its file sets apart. Place
+ * over it, source files and all, is `importer-core`'s to test.
  */
 const decode = dicomImporter.decode
 

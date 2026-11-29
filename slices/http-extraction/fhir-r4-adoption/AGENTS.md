@@ -30,7 +30,7 @@ vocabulary) stays FHIR-free and below it.
   `logicalReferenceWire(Type, key)` for a reference to another record, and
   `decodeUnknown(schema)` to decode that wire as a detached record, failing
   one that carries an `id` (`decodeUnknownEither(schema)` the same as an
-  `Either`, for a record built synchronously, such as the import stage's
+  `Either`, for a record built synchronously, such as Place's
   placeholders). `keyIdentifier(system, value)` is the decoded
   `Identifier` a record is keyed by, every other element empty. How a kind
   whose response is a FHIR server's records detaches one: `fromServerRecord(baseUrl)` drops its `id`, prepends
@@ -50,7 +50,7 @@ vocabulary) stays FHIR-free and below it.
   `ResourceReferences.mapReferences` and its attachments with
   `ResourceAttachments.mapUrls`, and `adopt` with `ReferenceRewrite.apply` and
   `ResourceAttachments.mapUrls`; both reach every reference and attachment at
-  any depth (an `Identifier.assigner` included), and the import stage reads
+  any depth (an `Identifier.assigner` included), and Place reads
   references with `ResourceReferences.collect`.
 - `src/reference-plan.ts` — the **`ReferencePlan`** namespace, a plain data
   structure: for each logical reference (`fhir-r4`'s **`LogicalReference`**,
@@ -76,16 +76,16 @@ vocabulary) stays FHIR-free and below it.
   **`literalReferenceIfResolved(plan, reference)`** is what a reference
   resolves to: for a literal reference, what `literalReferenceForSourceUrl`
   resolves its literal to; otherwise `None` unless it is a logical reference
-  (`LogicalReference.tryFromReference`) `literalReferenceFor` resolves; the
-  import stage reads it to ask whether a reference names a record of the
-  set. **`toRewrite(plan)`** is the plan as a `fhir-r4` `ReferenceRewrite`:
-  each reference it resolves pointed at its literal reference, every other
-  left; `adopt` rewrites by it. Its literal references are keyed by
-  `LogicalReference.Key`. **`InForce`** is the `Context.Tag` of the plan a
-  file set's records are adopted by: the import stage builds the plan once
-  and provides it, and every adoption step reads it from the environment.
+  (`LogicalReference.tryFromReference`) `literalReferenceFor` resolves; Place
+  reads it to ask whether a reference names a record of the set.
+  **`toRewrite(plan)`** is the plan as a `fhir-r4` `ReferenceRewrite`: each
+  reference it resolves pointed at its literal reference, every other left;
+  `adopt` rewrites by it. Its literal references are keyed by
+  `LogicalReference.Key`. **`InForce`** is the `Context.Tag` of the plan a file
+  set's records are adopted by: Place builds the plan once and provides it, and
+  every adoption step reads it from the environment.
 - `src/adopt-resource.ts` — `adopt(record, id)` stores a
-  record under the id it is given (the import stage's resource plan decides
+  record under the id it is given (Place's resource plan decides
   it: `localResourceId(key.system, Type, key.value)` for a keyed record, a
   minted one for a keyless record, `randomResourceId`, a UUID, outside
   tests), and rewrites its references by `ReferencePlan.toRewrite` of the
@@ -116,9 +116,9 @@ records, the rest writing them detached) and the file importers
 `DecodedFileSet.adopt` builds the set's `ReferencePlan`, puts it in force
 (`ReferencePlan.InForce`) and adopts with it, and
 the synthetic-data generators spell references with it. It must never import
-from `slices/importer` or `http-extraction-fundamentals`, so `adopt` takes the
-import stage's decisions as plain inputs (an id, and the `ReferencePlan` of
-plain entries in force). Nothing on the import side takes a base URL or a system:
+from `slices/importer` or `http-extraction-fundamentals`, so `adopt` takes
+Place's decisions as plain inputs (an id, and the `ReferencePlan` of plain
+entries in force). Nothing on the import side takes a base URL or a system:
 everything is read off the records.
 
 ## Traps

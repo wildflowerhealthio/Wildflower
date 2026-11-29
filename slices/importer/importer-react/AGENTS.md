@@ -327,7 +327,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     Patient, then Practitioner). The file sets are the batch's as read,
     format by format in registry order, each format's in the order of their
     first picked files among those it claimed (so a section keeps its place
-    when a format is read again): each set the import stage finished and,
+    when a format is read again): each set Place finished and,
     for a format with settings (`hasSettings`), each file it could not read
     as a set of its own, since a setting may be why and its settings are
     where that is put right. A set has a section when it has a row, notes or
@@ -553,18 +553,17 @@ The importer has no HTTP wire union to derive, so there is no separate
   The continuation cursor comes out of a bundle's `next` link through
   `fhir-r4/clients`' `nextPageToken` (see the trap); `keys.ts` holds the
   query-key roots.
-- **The source file is a record of the plan the import stage minted.**
+- **The source file is a record of the plan Place minted.**
   Every pick's source file `DocumentReference` is minted by `importer-core`'s
-  import stage, which `readBatchCopies` runs over every format's `decode`,
-  under that format's constants, and is its file set's first copy, keyed
-  `<pick id>/source-file/<fileName>`. The shell neither mints it nor keys it,
-  and dispatches on no format tag to get it: the plan suggests a choice for it
-  like any other record. Its id is deterministic in the file, so the
-  `meta.source` links survive a re-read, and a file re-picked off the server
-  mints the source file it came from, which the plan links to rather than
-  writes again. The source-file list query is invalidated after every write
-  that was sent (a fresh source file is a new `DocumentReference` the picker
-  should see next pick).
+  Place step, which `readBatchCopies` runs over every format's `decode`, under
+  that format's constants, and is its file set's first copy, keyed `<pick
+  id>/source-file/<fileName>`. The shell neither mints it nor keys it, and
+  dispatches on no format tag to get it: the plan suggests a choice for it like
+  any other record. Its id is deterministic in the file, so the `meta.source`
+  links survive a re-read, and a file re-picked off the server mints the source
+  file it came from, which the plan links to rather than writes again. The
+  source-file list query is invalidated after every write that was sent (a fresh
+  source file is a new `DocumentReference` the picker should see next pick).
 
 ## Traps
 
@@ -640,7 +639,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   the bytes verbatim.** `fetchSourceFile` decodes
   `PickedFile.FromDocumentReference` with the row's format's
   `sourceFileFormat` provided as the `PickedFile.Format` service, as
-  `importer-core`'s import stage (`fileCopiesOf`) provides it to build each
+  `importer-core`'s Place step (`fileCopiesOf`) provides it to build each
   pick's source file — so a
   resource that is not a source file of that format fails as a `ParseError`,
   never yields nonsense. It hands on the stored file's own name and bytes and
@@ -657,7 +656,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   editing — a preview is inspection, not another entry point to the
   review flow.
 - **A source file's id is derived from its bytes and name, so re-importing upserts.**
-  The import stage's mint derives the resource id with `localResourceId` over the file's SHA-256 and
+  Place's mint derives the resource id with `localResourceId` over the file's SHA-256 and
   name — deterministic, not a per-pick uuid — so its bundle entry is a PUT to a
   stable `DocumentReference/<id>` and re-importing the same file under the same
   name overwrites in place rather than piling up duplicates; a file re-picked

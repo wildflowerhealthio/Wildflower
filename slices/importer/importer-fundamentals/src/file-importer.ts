@@ -11,7 +11,7 @@ import type * as AdoptedFileSet from './adopted-file-set.ts'
 import type * as DecodeFunction from './decode-function.ts'
 import type * as PickedFile from './picked-file.ts'
 
-/** One picked file of a set, beside the source file the import stage stores it as. */
+/** One picked file of a set, beside the source file Place stores it as. */
 interface PickedSourceFile {
   readonly pickedFile: PickedFile.Type
   readonly sourceFile: PickedFile.SourceFile
@@ -22,7 +22,7 @@ interface PickedSourceFile {
  * identifies as, so `linkToSourceFiles` has no source file to point it at.
  *
  * @remarks
- * The import stage reports the set's picked files as unreadable rather than
+ * Place reports the set's picked files as unreadable rather than
  * store a record pointing at a file that is not there.
  */
 class SourceFileNotFound extends Data.TaggedError('SourceFileNotFound')<{
@@ -50,7 +50,7 @@ class SourceFileNotFound extends Data.TaggedError('SourceFileNotFound')<{
  * There is no constructor: every field is either a constant the binding states
  * or a function it already has. `decode` comes from `DecodeFunction.make`;
  * the source-file constants and the two hooks below are what `importer-core`'s
- * import stage reads when it builds and stores a set's source files.
+ * Place step reads when it builds and stores a set's source files.
  *
  * `R` is what `decode` requires of whoever runs it: `never` for a format that
  * reads its bytes itself, a platform service (LifeLabs' PDF extraction) for
@@ -77,7 +77,7 @@ interface Type<TSettings, TFormat extends string, R = never> {
    * files it was decoded with.
    *
    * @remarks
-   * The import stage calls it once for each picked file, after it has decoded
+   * Place calls it once for each picked file, after it has decoded
    * the file's set and built the file's source-file `DocumentReference`. It is
    * given that `DocumentReference` and every record of the set, adopted, and
    * returns the `DocumentReference` to store. DICOM's sets `subject` to the
@@ -101,7 +101,7 @@ interface Type<TSettings, TFormat extends string, R = never> {
    * records name their own file.
    *
    * @remarks
-   * The import stage calls it once for each record of a set, after
+   * Place calls it once for each record of a set, after
    * `linkSourceFile` has run on every source file of the set. It is given the
    * record and, for each picked file of the set, the picked file and its
    * source-file `DocumentReference` ({@link PickedSourceFile}), and returns the
@@ -115,7 +115,7 @@ interface Type<TSettings, TFormat extends string, R = never> {
    * Instance UID, so the OHIF viewer can fetch that instance's image.
    *
    * A record naming a file that no source file of the set identifies as fails
-   * with {@link SourceFileNotFound}; the import stage then reports every
+   * with {@link SourceFileNotFound}; Place then reports every
    * picked file of that set as unreadable and the rest of the batch stays
    * reviewable.
    *

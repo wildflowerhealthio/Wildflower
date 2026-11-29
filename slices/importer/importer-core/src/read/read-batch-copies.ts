@@ -1,6 +1,6 @@
 /**
  * A picked batch read into copies of records: each claimed format's decode
- * finished by the import stage for the import plan, with nothing planned.
+ * finished by Place for the import plan, with nothing planned.
  *
  * @packageDocumentation
  */
@@ -29,7 +29,7 @@ interface BatchCopies {
 
 /**
  * Read `picks` as copies of records: each format that claims a pick decodes
- * its picks under its settings, and the import stage finishes what it
+ * its picks under its settings, and Place finishes what it
  * decoded as copies (`fileCopiesOf`).
  *
  * @param registry - The registered formats' `detect`s and `decode`s
@@ -39,7 +39,7 @@ interface BatchCopies {
  *   requiring what the registry's decodes require
  *
  * @remarks
- * Formats decode concurrently. A file set the import stage cannot import is
+ * Formats decode concurrently. A file set Place cannot import is
  * an unreadable row per picked file of its format (`fileCopiesOf`), and the
  * rest of the batch is read.
  */

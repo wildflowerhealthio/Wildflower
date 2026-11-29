@@ -74,7 +74,7 @@ const useStoredTyra = (fieldsTaken: readonly string[] = []): RecordChoice.Type =
   })
 
 describe('resolvePlan, the id each record is written under', () => {
-  it('should write a record saved as new under the id the import stage gave it', () => {
+  it('should write a record saved as new under the id Place gave it', () => {
     // Arrange
     const plan = planWith([tyra])
 

@@ -29,7 +29,7 @@ import * as PlanResolution from './plan-resolution.ts'
 import * as ReferenceTable from './reference-table.ts'
 
 /**
- * The id `planned` is saved as new under: the id the import stage gave it,
+ * The id `planned` is saved as new under: the id Place gave it,
  * unless a stored record sits under that id, when one is minted.
  */
 const newRecordIdOf = (mintId: () => string, planned: PlannedRecord.Type): string =>
@@ -166,7 +166,7 @@ const writtenOf = (
  *
  * @param plan - The plan, the reviewer's choices made
  * @param mintId - Mints the id of a record saved as new over a stored record
- *   under the id the import stage gave it; random outside tests
+ *   under the id Place gave it; random outside tests
  * @returns The resolution. It mints ids and reads the clock once (for the
  *   name a stub shows a person by, `landReferences`), so one resolution is
  *   the one a preview shows and the write writes.
