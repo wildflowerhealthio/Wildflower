@@ -43,7 +43,7 @@ const fakeResource = (id: string): DetachedResource.Type =>
     Schema.decodeUnknownSync(Patient.Schema)({ resourceType: 'Patient', id })
   )
 
-/** The id the import stores {@link fakeResource}`(id)` under. */
+/** The id Place stores {@link fakeResource}`(id)` under. */
 const fakeResourceId = (id: string): string =>
   localResourceId(`${FAKE_BASE_URL}/Patient`, 'Patient', id)
 
@@ -171,7 +171,7 @@ const readBack = (
     )
   )
 
-describe('the source files the import mints', () => {
+describe('the source files Place mints', () => {
   it('reads its own minted source file back, bytes and name recovered', async () => {
     const file = oneFile('scan.bin', new Uint8Array([1, 2]))
     const resource = await mintedSourceFile(decode, file)
@@ -685,7 +685,7 @@ const decodedOf = (
   unreadableFiles: [],
 })
 
-describe('the ids the import places records under', () => {
+describe('the ids Place places records under', () => {
   // The source gave the Observation no id and no identifier, so nothing names
   // it: it is placed under an id of its own, a fresh one on every import.
   it('places a keyless record under a fresh random id', async () => {

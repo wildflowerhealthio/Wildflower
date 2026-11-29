@@ -433,7 +433,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     again that drops the record takes its picker away with its row or
     card. The lists it shows are worked out once per search and selection,
     not per keystroke. A third
-    group, "Other incoming records", picking which would merge two incoming
+    group, "Other imported records", picking which would merge two incoming
     records, is #1470 and not built.
   - `use-existing-record-search.ts` — `useExistingRecordSearch`, the
     picker's records: the search field's text, searched once typing pauses

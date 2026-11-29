@@ -2,7 +2,7 @@
 
 The **format-agnostic upstream** of the importer slice: the
 contract every file-format binding implements, a file set's records under
-local keys and their placing into rows under per-set importer-assigned keys, and the
+local keys and their placing into file set rows under per-set importer-assigned keys, and the
 structural failure record the sinks report against. It is the
 layer a concrete binding (`har-importer-core`, `lifelabs-pdf-importer-core`)
 sits on top of.

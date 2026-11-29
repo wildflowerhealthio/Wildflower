@@ -30,9 +30,23 @@ Part of the offline FHIR HAR importer epic (#489).
   format, planned together and imported as one write.
 - **File set**: the picks one format decodes together (`DecodedFileSet`): a
   single file for HAR and LifeLabs, a study's files for DICOM.
-- **Copy**: one record as one file set brought it (`PlacedResource`); the
-  copies of one record, across every file of the batch, are one record of
-  the import plan.
+- **Copy**: one record as one file set brought it; the copies of one record,
+  across every file of the batch, are one record of the import plan. "Copy"
+  is the role word: the value is a placed resource.
+- **Placed resource**: one copy as Place leaves it, its resource detached
+  beside its file set, its importer-assigned key and its provisional id
+  (`PlacedResource`).
+- **Incoming record**: one record of the import beside every copy of it,
+  grouped by its key (`IncomingRecord`).
+- **Placeholder**: a record that only a reference names, which Place adds to
+  the file set from what the reference says of it (`Placeholder`,
+  `isPlaceholder`).
+- **Provisional id**: the id Place gives a resource before it is written,
+  derived from its key or its content, or minted (`ProvisionalId`,
+  `PlacedResource.ProvisionalId`).
+- **Importer-assigned key**: the key the importer gives each copy in a batch,
+  its file set's prefix before the decoder's local key
+  (`importerAssignedKey`, `RecordKey.ByImporterAssignedKey`).
 
 A batch holds picks; each format claims its picks (`claimPicks`) into file
 sets; each file set is read as copies of records (`fileCopiesOf`), and the
@@ -54,7 +68,7 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   `FormatDecode.Decoded` per format: each file set apart (`DecodedFileSet`:
   its picked files, its records in sections (`SectionedList`) under local keys
   unique within the set, and its notes), plus an `unreadableFiles` row per
-  picked file that rejected. `DecodedFileSet.placedRecordsOf` is Place's step
+  picked file that rejected. `DecodedFileSet.placedRecordsOf` is the part of Place
   that gives each record its id and adds the placeholders the set's references
   call for; its row (`FileSetRow`) is keyed by the set's key prefix before
   its local key, so one set's keys cannot collide with another's
@@ -98,7 +112,7 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   registry) and the batch machinery over it: `claimPicks` splits a batch's
   picks by the first claiming `detect`, `decodeFormat` runs one format's
   `decode` under its own settings and hands it to `fileCopiesOf`, which
-  reads it as copies of records through Place's steps (minting
+  reads it as copies of records through the parts of Place (minting
   each set's source files, placing its records, linking and stamping
   `meta.source`) with no reference between a set's records resolved;
   `readBatchCopies` reads a picked batch into each claimed format's copies
@@ -203,7 +217,7 @@ sits above `http-extraction` and below every binding.
   drop and yields the pick tagged with the first format that claims it, so
   a batch may span formats — `importer-core`'s `readBatchCopies` splits the batch by
   the format that claims each pick, runs each format's `decode` on the picks
-  it claimed under that format's settings, and imports what it decoded:
+  it claimed under that format's settings, and places what it decoded:
   `importer-core`'s Place step mints each picked file's source file
   `DocumentReference` under the format's constants, lets the format link it to
   the records and the records to it, makes it a copy of its file set, and stamps

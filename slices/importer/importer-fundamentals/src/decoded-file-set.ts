@@ -416,7 +416,7 @@ const fileDispenses = (
   )
 
 /**
- * Every record of a set as the import holds it before anything is chosen for
+ * Every record of a set as Place holds it before anything is chosen for
  * it: each decoded record beside its provisional id, then the records the set's
  * references call for, with each `MedicationDispense` with no `subject` filed
  * on its prescriptions' Patient.

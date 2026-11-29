@@ -2,7 +2,7 @@
   "name": "@wildflowerhealthio/importer-fundamentals",
   "version": "0.0.0",
   "private": true,
-  "description": "Format-agnostic upstream of the importer slice: the FileImporter contract (a format's decode built from one file set's decodeFileSet, the source-file DocumentReference mint and read-back) and a file set's records under local keys and their placing into rows under per-set importer-assigned keys. Names no archive format. No DOM, no fs, no React.",
+  "description": "Format-agnostic upstream of the importer slice: the FileImporter contract (a format's decode built from one file set's decodeFileSet, the source-file DocumentReference mint and read-back) and a file set's records under local keys and their placing into file set rows under per-set importer-assigned keys. Names no archive format. No DOM, no fs, no React.",
   "license": "MIT",
   "repository": {
     "type": "git",

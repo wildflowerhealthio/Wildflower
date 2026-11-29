@@ -39,7 +39,7 @@ interface BatchCopies {
  *   requiring what the registry's decodes require
  *
  * @remarks
- * Formats decode concurrently. A file set Place cannot import is
+ * Formats decode concurrently. A file set Place cannot finish is
  * an unreadable row per picked file of its format (`fileCopiesOf`), and the
  * rest of the batch is read.
  */

@@ -217,7 +217,7 @@ describe('importWithSuggestions', () => {
     expect(undecidedTitlesOf(exit)).toEqual([expect.stringMatching(/^Patient\//u)])
   })
 
-  it('should report a file set Place cannot import as unreadable, the other sets written', async () => {
+  it('should report a file set Place cannot finish as unreadable rows, the other sets written', async () => {
     // Arrange / Act
     const imported = await Effect.runPromise(
       importWithSuggestions(

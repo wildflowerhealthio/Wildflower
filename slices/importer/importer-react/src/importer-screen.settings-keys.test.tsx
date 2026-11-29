@@ -38,7 +38,7 @@ import { clearRecorded, routingServer } from './screen-server.test-helpers.ts'
  * reviewer's choice on it is not kept, and the page says so. No real format
  * a jsdom test can read does that, so the DICOM decode is replaced by one
  * that reads each file as one Patient keyed by the equipment time zone and
- * one Observation keyed by the file, through the real Place step, page
+ * one Observation keyed by the file, through the real Place, page
  * hook and settings picker.
  */
 

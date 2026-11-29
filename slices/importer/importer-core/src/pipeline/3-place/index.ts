@@ -1,6 +1,6 @@
 /**
  * Place: one format's decode read as copies of records, file set by file
- * set, through Place's steps.
+ * set, through the parts of Place.
  *
  * @packageDocumentation
  */

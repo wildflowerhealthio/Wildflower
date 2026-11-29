@@ -84,7 +84,7 @@ interface LinkedFileSet<TRow extends FileSetRow.Type> {
  * file id is lexicographically smallest. A source file's id is a content hash
  * of the file's bytes and name, so the smallest of them is a fact about the set
  * and not about the order it was picked in, which is what makes the same study,
- * picked any way round, import identical resources.
+ * picked any way round, come out as identical resources.
  */
 const linkAndStamp = <TRow extends FileSetRow.Type>(
   importer: PlacingFormat,
