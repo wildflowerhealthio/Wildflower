@@ -483,11 +483,11 @@ second sends anything:
 
 Not a step: the mechanics of one merge, knowing nothing of plans or
 reference tables, which the plan, Suggest and Resolve use. Exports
-`ComparableReferences`, `Difference`, `KeptRecord`, `differencesOf`,
-`mergedOf` and `Merged`; the package exports all but `differencesOf`, a
-step of `suggestRecord` and of the plan's differences
-(`differencesFromKept`), and `mergedOf` and `Merged`, which what is
-written for a kept record reads (`KeptRecordWrites.writtenOf`).
+`ComparableReferences`, `Difference`, `KeptRecord`, `differencesOf` and
+`mergedOf`; the package exports all but `differencesOf`, a step of
+`suggestRecord` and of the plan's differences (`differencesFromKept`), and
+`mergedOf`, which what is written for a kept record reads
+(`KeptRecordWrites.writtenOf`).
 
 Merge vocabulary:
 

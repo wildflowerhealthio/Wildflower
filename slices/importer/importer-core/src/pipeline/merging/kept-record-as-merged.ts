@@ -181,4 +181,3 @@ const mergedOf = (keptRecord: KeptRecord.Type): Merged =>
   })
 
 export { mergedOf }
-export type { Merged }
