@@ -15,4 +15,4 @@ export {
   resolveReferences,
 } from './adopt-resource.ts'
 export * as DetachedResource from './detached-resource.ts'
-export * as ReferencePlan from './reference-plan.ts'
+export * as LiteralReferenceMap from './literal-reference-map.ts'

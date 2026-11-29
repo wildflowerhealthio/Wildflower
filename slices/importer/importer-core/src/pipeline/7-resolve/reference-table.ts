@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import { ReferencePlan, resolveReferences } from '@wildflowerhealthio/fhir-r4-adoption'
+import { LiteralReferenceMap, resolveReferences } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { IdentifierAndReference, ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResource,
@@ -43,13 +43,13 @@ const { Literal, Stub } = Data.taggedEnum<Target>()
 /**
  * Each record's target by the spellings a reference names it by: a logical
  * reference (by `LogicalReference.key`), the literal Place wrote
- * it under, and, through `fhir-r4-adoption`'s reference plan, the literal
+ * it under, and, through `fhir-r4-adoption`'s literal reference map, the literal
  * targets of logical references and of the URLs a source served records at.
  */
 interface Type {
   readonly byLogicalReference: HashMap.HashMap<LogicalReference.Key, Target>
   readonly byProvisionalLiteral: HashMap.HashMap<string, Target>
-  readonly referencePlan: ReferencePlan.Type
+  readonly literalReferenceMap: LiteralReferenceMap.Type
 }
 
 /** `target`'s literal reference; `None` for a stub. */
@@ -94,7 +94,7 @@ const make = ({
       ({ provisionalLiteral, target }) => [provisionalLiteral, target] as const
     )
   ),
-  referencePlan: ReferencePlan.of(
+  literalReferenceMap: LiteralReferenceMap.of(
     Arr.filterMap(logicalReferences, ({ logicalReference, target }) =>
       Option.map(literalReferenceIfLiteral(target), (literalReference) => ({
         logicalReference,
@@ -193,12 +193,13 @@ const withSourceLanded = <TResource extends FhirResource>(
 /**
  * The literal reference `table` lands `logicalReference` on: `None` when it
  * lands on a stub or nowhere, or on several literals that disagree
- * (`ReferencePlan.literalReferenceFor`).
+ * (`LiteralReferenceMap.literalReferenceFor`).
  */
 const literalReferenceFor = (
   table: Type,
   logicalReference: LogicalReference.Type
-): Option.Option<string> => ReferencePlan.literalReferenceFor(table.referencePlan, logicalReference)
+): Option.Option<string> =>
+  LiteralReferenceMap.literalReferenceFor(table.literalReferenceMap, logicalReference)
 
 /**
  * `resource` with its references resolved by `table`: each by a record's
@@ -213,7 +214,7 @@ const resolve = <TResource extends FhirResource>(table: Type, resource: TResourc
   withSourceLanded(
     table,
     resolveReferences(
-      table.referencePlan,
+      table.literalReferenceMap,
       withStubDisplays(table, withProvisionalLiteralsLanded(table, resource))
     )
   )

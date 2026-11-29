@@ -486,7 +486,7 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
   as labelled entries (`{ logicalReference, target }`,
   `{ provisionalLiteral, target }`, `{ sourceUrl, target }`), the literal ones
   of logical references and source URLs as a `fhir-r4-adoption`
-  `ReferencePlan`. **`literalReferenceFor(table, logicalReference)`** is
+  `LiteralReferenceMap`. **`literalReferenceFor(table, logicalReference)`** is
   the literal a logical reference lands on, `None` for a stub or no
   target. **`resolve(table, resource)`**, a plain function: a
   reference by a record's provisional literal lands on the target's literal, or
@@ -721,7 +721,7 @@ decode and its placing), the three `*-importer-core` bindings (the importers the
 registry lists), `fhir-r4` (the `FhirResource` types, and from `fhir-r4/resources`
 `LogicalReference`, `ResourceReferences` and `literalReferenceOf`, which the
 import plan keys, walks and names records by), `fhir-r4-adoption`
-(`DetachedResource`, and `ReferencePlan`, `resolveReferences` and
+(`DetachedResource`, and `LiteralReferenceMap`, `resolveReferences` and
 `randomResourceId` for the import plan's `ReferenceTable` and `resolvePlan`),
 `kitchen-sink` (`onlyElement`, `groupInOrder`, and its test helpers), and
 `effect`. The import plan reads `fhir-r4/clients` for its match and diff

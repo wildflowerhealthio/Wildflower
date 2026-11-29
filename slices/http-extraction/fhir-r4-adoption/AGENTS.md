@@ -52,7 +52,7 @@ vocabulary) stays FHIR-free and below it.
   `ResourceAttachments.mapUrls`; both reach every reference and attachment at
   any depth (an `Identifier.assigner` included), and Place reads
   references with `ResourceReferences.collect`.
-- `src/reference-plan.ts` — the **`ReferencePlan`** namespace, a plain data
+- `src/literal-reference-map.ts` — the **`LiteralReferenceMap`** namespace, a plain data
   structure: for each logical reference (`fhir-r4`'s **`LogicalReference`**,
   a resource type and one qualified identifier), the literal reference it
   resolves to, and for each source URL, the literal reference a literal
@@ -61,42 +61,42 @@ vocabulary) stays FHIR-free and below it.
   `{ logicalReference, literalReference }` and each **`SourceUrlEntry`**
   `{ sourceUrl, literalReference }` it is given and decides nothing about
   which go in; its builder does.
-  **`literalReferenceFor(plan, logicalReference)`** matches on the type and
+  **`literalReferenceFor(literalReferenceMap, logicalReference)`** matches on the type and
   the identifier's `system` and `value` alone (`LogicalReference.key`), and
-  is `None` for one the plan does not hold or holds with two different
+  is `None` for one the map does not hold or holds with two different
   literal references: as a FHIR conditional reference matching several
   records, it is ambiguous, so the reference stays logical (the same entry
-  given twice is no clash). **`literalReferenceForSourceUrl(plan, url)`**
+  given twice is no clash). **`literalReferenceForSourceUrl(literalReferenceMap, url)`**
   matches an absolute URL on its `href`, so two spellings of one URL are one
-  source URL, and is `None` for a relative URL, one the plan does not hold, or
-  one it holds with two different literal references; a plan with no source
-  URL entries parses nothing. **`holds(plan, logicalReference)`** is whether
-  the plan has any entry for it, one or several that disagree: a record the
+  source URL, and is `None` for a relative URL, one the map does not hold, or
+  one it holds with two different literal references; a map with no source
+  URL entries parses nothing. **`holds(literalReferenceMap, logicalReference)`** is whether
+  the map has any entry for it, one or several that disagree: a record the
   set holds, which Place adds no placeholder for.
-  **`literalReferenceIfResolved(plan, reference)`** is what a reference
+  **`literalReferenceIfResolved(literalReferenceMap, reference)`** is what a reference
   resolves to: for a literal reference, what `literalReferenceForSourceUrl`
   resolves its literal to; otherwise `None` unless it is a logical reference
   (`LogicalReference.tryFromReference`) `literalReferenceFor` resolves; Place
   reads it to ask whether a reference names a record of the set.
-  **`toRewrite(plan)`** is the plan as a `fhir-r4` `ReferenceRewrite`: each
+  **`toRewrite(literalReferenceMap)`** is the map as a `fhir-r4` `ReferenceRewrite`: each
   reference it resolves pointed at its literal reference, every other left;
   `adopt` rewrites by it. Its literal references are keyed by
-  `LogicalReference.Key`. **`InForce`** is the `Context.Tag` of the plan a file
-  set's records are adopted by: Place builds the plan once and provides it, and
+  `LogicalReference.Key`. **`InForce`** is the `Context.Tag` of the map a file
+  set's records are adopted by: Place builds the map once and provides it, and
   every adoption step reads it from the environment.
 - `src/adopt-resource.ts` — `adopt(record, id)` stores a
   record under the id it is given (Place's provisional id decides
   it: `localResourceId(key.system, Type, key.value)` for a keyed record, a
   minted one for a keyless record, `randomResourceId`, a UUID, outside
-  tests), and rewrites its references by `ReferencePlan.toRewrite` of the
-  reference plan in force, an Effect requiring `ReferencePlan.InForce`: a
-  reference the plan resolves gets the literal reference it gives, keeping
+  tests), and rewrites its references by `LiteralReferenceMap.toRewrite` of the
+  literal reference map in force, an Effect requiring `LiteralReferenceMap.InForce`: a
+  reference the map resolves gets the literal reference it gives, keeping
   `type` and `identifier`, and an `Attachment.url` the one
-  `ReferencePlan.literalReferenceForSourceUrl` gives it; a logical reference
-  the plan does not resolve stays logical, for the importer's import plan,
+  `LiteralReferenceMap.literalReferenceForSourceUrl` gives it; a logical reference
+  the map does not resolve stays logical, for the importer's import plan,
   and a literal one or an attachment URL keeps its spelling, the server's URL
-  for its target. `resolveReferences(referencePlan, resource)` is that pass alone,
-  a plain function of the plan it is given, the resource kept as it is
+  for its target. `resolveReferences(literalReferenceMap, resource)` is that pass alone,
+  a plain function of the map it is given, the resource kept as it is
   otherwise, for a caller that resolves a resource it does not adopt (the
   importer's `ReferenceTable`).
   `adoptedReferenceOf(system, Type, id)` is the literal reference the
@@ -113,11 +113,11 @@ decoder writes its records with it: the source packages' response kinds
 records, the rest writing them detached) and the file importers
 (`dicom-importer-core`, `lifelabs-pdf-importer-core`).
 `importer-fundamentals`' `ProvisionalId` keys a file set's records with it and
-`DecodedFileSet.adopt` builds the set's `ReferencePlan`, puts it in force
-(`ReferencePlan.InForce`) and adopts with it, and
+`DecodedFileSet.adopt` builds the set's `LiteralReferenceMap`, puts it in force
+(`LiteralReferenceMap.InForce`) and adopts with it, and
 the synthetic-data generators spell references with it. It must never import
 from `slices/importer` or `http-extraction-fundamentals`, so `adopt` takes
-Place's decisions as plain inputs (an id, and the `ReferencePlan` of plain
+Place's decisions as plain inputs (an id, and the `LiteralReferenceMap` of plain
 entries in force). Nothing on the import side takes a base URL or a system:
 everything is read off the records.
 
@@ -139,7 +139,7 @@ everything is read off the records.
   the file set does not hold stays logical here, by design: nothing is stored
   under the id it would derive. Place adds a placeholder Patient or
   Practitioner such a reference names with a `display` before it builds the
-  plan, so the set then holds it; any other stays logical.
+  literal reference map, so the set then holds it; any other stays logical.
 - **The reference and attachment walks keep a resource's shape by
   construction, not by the type system.** `ResourceReferences.mapReferences`
   replaces a `Reference` only with what the rewrite returns for it, and

@@ -152,22 +152,22 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   (`placeholderSectionOf`, a pipeline over the placed records' references,
   `ResourceReferences.collect`: each logical reference,
   `LogicalReference.tryFromReference`, that has a `display` and whose target
-  no record of the set holds by any identifier, `ReferencePlan.holds`,
+  no record of the set holds by any identifier, `LiteralReferenceMap.holds`,
   calls for one placeholder per distinct logical reference, built by
   `Placeholder.tryFromLogicalReference` from the first reference to name
   it, under the local key `Placeholder.localKeyOf` gives, its provisional id
   `ProvisionalId.derived` from the reference's own identifier, and marked a placeholder),
   in a section of their own titled `Implied records`, the last of the set's
   sections, added only when the set calls for a placeholder. It builds the set's
-  `fhir-r4-adoption` `ReferencePlan` from the `Derived` provisional ids
-  (`referencePlanOf`; one entry for each qualified identifier of a keyed
+  `fhir-r4-adoption` `LiteralReferenceMap` from the `Derived` provisional ids
+  (`literalReferenceMapOf`; one entry for each qualified identifier of a keyed
   record, its key and every other, each resolving to its provisional id's literal
   reference: the one place that decides which identifiers resolve; a keyless
   record's identifiers stay out) and from the `Minted` provisional ids of records with a
   `sourceUrl` (`sourceUrlEntryOf`; one source URL entry each, resolving to
   its provisional id's literal reference; a keyed record is named by its identifiers
   alone), and puts it in force
-  (`Effect.provideService` of `ReferencePlan.InForce`, so every adoption step
+  (`Effect.provideService` of `LiteralReferenceMap.InForce`, so every adoption step
   reads it from the environment and none takes it as a parameter), then runs
   `fhir-r4-adoption`'s `adopt` over each record with its provisional id's `id`
   (`adoptRecords`, over `SectionedList.forEach`), each in its `FileSetRow`
@@ -179,7 +179,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   whichever section holds it, as a FHIR server resolves a conditional
   reference against a transaction bundle; one naming a record the set does
   not hold, a keyless one, or an identifier two records of the set share
-  (`ReferencePlan`'s ambiguous case; a record listing one identifier twice
+  (`LiteralReferenceMap`'s ambiguous case; a record listing one identifier twice
   is no clash), stays logical. A literal reference or
   an `Attachment.url` that spells a keyless record's source URL resolves to
   that record, as a FHIR server resolves a transaction bundle's reference to
@@ -188,11 +188,11 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   calls for, a provider a source names only by a printed name, or a Rexall prescriber carebook names as
   `Practitioner/<id>` and never serves, is a row of its own, and every
   reference to it resolves to it. The last step of placing, with the
-  reference plan over every record in force (`fileDispenses`), files each
+  literal reference map over every record in force (`fileDispenses`), files each
   `MedicationDispense` with no `subject` (`takeSubjectFromPrescription`): it
   takes its authorizing prescriptions' `subject`, as they spell it, when
   they agree: every
-  `authorizingPrescription` resolving (`ReferencePlan.literalReferenceIfResolved`)
+  `authorizingPrescription` resolving (`LiteralReferenceMap.literalReferenceIfResolved`)
   to a keyed `MedicationRequest` of the set has a copy whose `subject` names a
   Patient of the set (copies naming none are skipped), and every copy that
   names one names the same Patient; otherwise it is left with no `subject`.
@@ -312,7 +312,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
 ## Layering
 
 Depends on `effect`, `kitchen-sink` (its test helpers alone), `fhir-r4-adoption` for
-`DetachedResource`, `ReferencePlan`, `adopt` and
+`DetachedResource`, `LiteralReferenceMap`, `adopt` and
 `randomResourceId` alone (a
 `FileSetRecord`'s record, `ProvisionalId`'s keys,
 `DecodedFileSet.adopt` and the records `Placeholder` builds; it depends on no importer package), plus `fhir-r4` for the

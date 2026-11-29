@@ -226,7 +226,7 @@ stays on the request.
 
 A detached record is stored with `adopt`, which takes no base URL or system:
 everything it needs is on the records, the id each is stored under, and the
-reference plan in force.
+literal reference map in force.
 
 A file set is placed as one: before any of its records is written Place
 (`importer-fundamentals`' `DecodedFileSet.placedRecordsOf`) decides where each
@@ -244,44 +244,45 @@ kept beside its record.
 It then adds the records the set's references name and none of its records
 is, each given its provisional id from the reference that calls for it ([Placeholders](#placeholders), below).
 From those provisional ids a set adopted on its own (`DecodedFileSet.adopt`) builds
-the set's **reference plan** (`ReferencePlan`, here): for each logical reference (`fhir-r4`'s `LogicalReference`, a resource
-type and one qualified identifier), the literal reference it resolves to,
-and for each source URL, the literal reference a literal reference or an
-`Attachment.url` spelling it resolves to. The reference plan is a plain data
-structure that holds what it is given; which identifiers go in is the
-caller's choice, and `DecodedFileSet.adopt` puts in every qualified identifier of each keyed
-record, its key and every other, each resolving to the literal reference its
-record is written under, as a FHIR conditional reference matches a record by
-any of its identifiers. A keyless record's id is minted at import, so it puts
-no identifier in for one, whatever identifiers it carries; a keyless record
-a source served at a URL (a FHIR server's `Binary`) gets a source URL entry
-instead, resolving to the literal reference it is written under. A keyed
-record is named by its identifiers alone.
+the set's **literal reference map** (`LiteralReferenceMap`, here): for each
+logical reference (`fhir-r4`'s `LogicalReference`, a resource type and one
+qualified identifier), the literal reference it resolves to, and for each source
+URL, the literal reference a literal reference or an `Attachment.url` spelling
+it resolves to. The literal reference map is a plain data structure that holds
+what it is given; which identifiers go in is the caller's choice, and
+`DecodedFileSet.adopt` puts in every qualified identifier of each keyed record,
+its key and every other, each resolving to the literal reference its record is
+written under, as a FHIR conditional reference matches a record by any of its
+identifiers. A keyless record's id is minted at import, so it puts no identifier
+in for one, whatever identifiers it carries; a keyless record a source served at
+a URL (a FHIR server's `Binary`) gets a source URL entry instead, resolving to
+the literal reference it is written under. A keyed record is named by its
+identifiers alone.
 
-`DecodedFileSet.adopt` puts that reference plan in force (`ReferencePlan.InForce`)
+`DecodedFileSet.adopt` puts that literal reference map in force (`LiteralReferenceMap.InForce`)
 while it adopts the set. The import plan builds its reference table through
-a reference plan too, over every record of the whole import
+a literal reference map too, over every record of the whole import
 (`importer-core`'s `ReferenceTable`), and resolves each resource it
 writes by it. `adopt(record, id)` stores `record` under the id its
 provisional id gave it, and resolves each reference and attachment URL
-through the reference plan in force. A literal reference or an
+through the literal reference map in force. A literal reference or an
 `Attachment.url` that spells a record's source URL (matched on the URL's
 `href`, so two spellings of one URL match) becomes the literal reference
 that record is written under; one that spells none keeps its literal, the
 server's URL for a record the set does not hold. A logical reference
 resolves by its type and its own qualified identifier:
 
-- **A logical reference the reference plan resolves** becomes the literal
-  reference the plan gives it, its `type` and `identifier` kept:
+- **A logical reference the literal reference map resolves** becomes the literal
+  reference the map gives it, its `type` and `identifier` kept:
 
 ```text
 reference.reference is null, type is an R4 resource type, identifier has a
-system and a value, and the reference plan names exactly one literal
+system and a value, and the literal reference map names exactly one literal
 reference for that type, system and value → reference := that literal reference
 otherwise                                 → unchanged
 ```
 
-The reference plan matches on the type and the identifier's `system` and
+The literal reference map matches on the type and the identifier's `system` and
 `value` alone; `use`, `type`, `period` and the rest do not name what an
 identifier identifies. It reads a literal reference it already holds, so a
 reference whose target is not in the set costs no hash. Two entries for one
@@ -342,7 +343,7 @@ placeholder
 - Every logical reference of the set (`ResourceReferences.collect`, then
   `LogicalReference.tryFromReference`: typed, by a qualified identifier and
   with no literal) that carries a `display` and whose target no record of
-  the set holds by any of its identifiers (`ReferencePlan.holds`) calls for
+  the set holds by any of its identifiers (`LiteralReferenceMap.holds`) calls for
   one placeholder per distinct logical reference, built from the first reference
   to name it.
 - `importer-fundamentals`' `Placeholder.tryFromLogicalReference` reads an
@@ -372,7 +373,7 @@ batch, is the record over it (`IncomingRecord`).
 
 `fromServerRecord` rewrites a resource's references with `fhir-r4`'s
 `ResourceReferences.mapReferences`; `adopt` with a `ReferenceRewrite` (the
-reference plan's, `ReferencePlan.toRewrite`), which gives each reference only
+literal reference map's, `LiteralReferenceMap.toRewrite`), which gives each reference only
 its new literal reference and walks with `mapReferences` too. Place reads them
 with `ResourceReferences.collect`. It is a structural walk: it finds every
 decoded `Reference` by `fhir-r4`'s own `Reference` schema, at any depth, so
