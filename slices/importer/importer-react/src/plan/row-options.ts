@@ -10,11 +10,11 @@ import { PlannedRecord, RecordChoice, type PossibleMerge } from '@wildflowerheal
 import type { RecordRowTone } from '@wildflowerhealthio/react-tundraish'
 import { Array as Arr, Match, Option } from 'effect'
 
-import * as PlanDifferences from './plan-differences.ts'
+import * as MergeDifferences from './merge-differences.ts'
 import type * as PlanSections from './plan-sections.ts'
 import { DONT_ADD_LABEL, SAVE_AS_NEW_LABEL, useRecordLabel } from './plan-text.ts'
 
-/** An option's value in the row's `<select>`: an existing record by its place among the candidates, or a choice of no existing record. */
+/** An option's value in the row's `<select>`: an existing record by its place among the possible merges, or a choice of no existing record. */
 type RowOptionValue = `existing-${number}` | 'save-as-new' | 'dont-add'
 
 /** One option of a row: its value, its label, its tone, and the choice picking it makes. */
@@ -25,35 +25,35 @@ interface RowOption {
   readonly choice: RecordChoice.Type
 }
 
-/** The value of the option of the candidate at `index`. */
+/** The value of the option of the possible merge at `index`. */
 const existingValue = (index: number): RowOptionValue => `existing-${index}`
 
 /** A choice that merges into an existing record. */
 type Merge = Extract<RecordChoice.Type, { readonly _tag: 'MergeIntoExistingRecord' }>
 
-/** Whether `merge` merges into `candidate`'s existing record. */
-const mergesInto = (merge: Merge, candidate: PossibleMerge): boolean =>
-  sameStoredResource(candidate.existing, merge.existing)
+/** Whether `merge` merges into `possibleMerge`'s existing record. */
+const mergesInto = (merge: Merge, possibleMerge: PossibleMerge): boolean =>
+  sameStoredResource(possibleMerge.existing, merge.existing)
 
 /** The merge `planned`'s choice is, when it merges into an existing record. */
 const effectiveMergeOf = (planned: PlannedRecord.Type): Option.Option<Merge> =>
   Option.filter(PlannedRecord.effectiveChoice(planned), RecordChoice.is('MergeIntoExistingRecord'))
 
 /**
- * The value of the option `planned`'s choice is: the candidate a merge
+ * The value of the option `planned`'s choice is: the possible merge a merge
  * merges into, else save as new or don't add; `None` when it has no choice,
- * or merges into none of `candidates`.
+ * or merges into none of `possibleMerges`.
  */
 const selectedValueOf = (
   planned: PlannedRecord.Type,
-  candidates: readonly PossibleMerge[]
+  possibleMerges: readonly PossibleMerge[]
 ): Option.Option<RowOptionValue> =>
   Option.flatMap(PlannedRecord.effectiveChoice(planned), (choice) =>
     Match.value(choice).pipe(
       Match.tagsExhaustive({
         MergeIntoExistingRecord: (merge) =>
           Option.map(
-            Arr.findFirstIndex(candidates, (candidate) => mergesInto(merge, candidate)),
+            Arr.findFirstIndex(possibleMerges, (possibleMerge) => mergesInto(merge, possibleMerge)),
             existingValue
           ),
         SaveAsNewRecord: (): Option.Option<RowOptionValue> => Option.some('save-as-new'),
@@ -63,22 +63,22 @@ const selectedValueOf = (
   )
 
 /**
- * Whether `choice` updates `candidate`: it merges into it and takes at least
- * one of the candidate's current differences (`PlanDifferences.takenAmong`).
+ * Whether `choice` updates `possibleMerge`: it merges into it and takes at least
+ * one of the possible merge's current differences (`MergeDifferences.takenAmong`).
  */
-const updates = (choice: RecordChoice.Type, candidate: PossibleMerge): boolean =>
+const updates = (choice: RecordChoice.Type, possibleMerge: PossibleMerge): boolean =>
   Option.exists(
-    PlanDifferences.fieldsTakenInto(Option.some(choice), candidate.existing),
-    (fieldsTaken) => PlanDifferences.takenAmong(candidate.inPlan.differences, fieldsTaken) > 0
+    MergeDifferences.fieldsTakenInto(Option.some(choice), possibleMerge.existing),
+    (fieldsTaken) => MergeDifferences.takenAmong(possibleMerge.inPlan.differences, fieldsTaken) > 0
   )
 
 /**
- * The options of `row`, in order: one per candidate, "Use Tyra Banks", with
+ * The options of `row`, in order: one per possible merge, "Use Tyra Banks", with
  * ", updated" when the merge it stands for {@link updates} the existing
  * record; then save as new; then don't add.
  *
  * @remarks
- * A candidate's option stands for the record's own merge when that merges
+ * A possible merge's option stands for the record's own merge when that merges
  * into it, else for the merge picking it makes: taking the fields that fill
  * a gap among its current differences (`RecordChoice.mergeFillingGaps`).
  * The tones are the choice's: save as new is `accent`, a merge that updates
@@ -87,13 +87,16 @@ const updates = (choice: RecordChoice.Type, candidate: PossibleMerge): boolean =
 const rowOptionsOf = (row: PlanSections.Row): readonly RowOption[] => {
   const ownMerge = effectiveMergeOf(row.resolved.planned)
   return [
-    ...row.candidates.map(({ candidate, title }, index): RowOption => {
-      const choice = RecordChoice.mergeFillingGaps(candidate.existing, candidate.inPlan.differences)
+    ...row.possibleMerges.map(({ possibleMerge, title }, index): RowOption => {
+      const choice = RecordChoice.mergeFillingGaps(
+        possibleMerge.existing,
+        possibleMerge.inPlan.differences
+      )
       const standsFor = Option.getOrElse(
-        Option.filter(ownMerge, (own) => mergesInto(own, candidate)),
+        Option.filter(ownMerge, (own) => mergesInto(own, possibleMerge)),
         (): RecordChoice.Type => choice
       )
-      const isUpdate = updates(standsFor, candidate)
+      const isUpdate = updates(standsFor, possibleMerge)
       return {
         value: existingValue(index),
         label: useRecordLabel({ title, updates: isUpdate }),

@@ -12,7 +12,7 @@ import { DateTime, Option } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { DecisionCard } from './decision-card.tsx'
-import * as PlanDifferences from './plan-differences.ts'
+import * as MergeDifferences from './merge-differences.ts'
 import {
   incomingRecordOf,
   needingDecision,
@@ -68,7 +68,7 @@ const renderPlanned = (
       planned={planned}
       now={NOW}
       referrers={referrers}
-      candidates={PlanDifferences.candidatesOf(differences, planned.record.key)}
+      possibleMerges={MergeDifferences.possibleMergesOfRecord(differences, planned.record.key)}
       domId="import-plan-record-0"
       importing={false}
       onChoose={onChoose}

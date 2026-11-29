@@ -8,7 +8,7 @@ import { useResolvedPlan } from '../import-state/use-resolved-plan.ts'
 
 import { decisionCardDomId, recordKeyText } from './decision-card-ids.ts'
 import { DecisionCard } from './decision-card.tsx'
-import * as PlanDifferences from './plan-differences.ts'
+import * as MergeDifferences from './merge-differences.ts'
 import { CountLabel, NEEDS_A_DECISION_LINE } from './plan-text.ts'
 import styles from './needs-a-decision.module.css'
 
@@ -41,7 +41,7 @@ const NeedsADecision = (): JSX.Element | null => {
             planned={planned}
             now={readAt}
             referrers={RecordReferences.referrersOf(plan.recordReferences, key).length}
-            candidates={PlanDifferences.candidatesOf(differences, key)}
+            possibleMerges={MergeDifferences.possibleMergesOfRecord(differences, key)}
             domId={decisionCardDomId(index)}
             importing={isImporting}
             onChoose={choose}

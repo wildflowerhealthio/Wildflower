@@ -1,7 +1,7 @@
 /**
- * Plan differences: the page's reading of what merging each record of an
- * import plan into each existing record it could merge into would change
- * (importer-core's `possibleMergesOf`).
+ * Merge differences: the page's reading of what merging each record of an
+ * import plan into each existing record it could merge into would change,
+ * off the plan's possible merges (importer-core's `possibleMergesOf`).
  *
  * @packageDocumentation
  */
@@ -17,30 +17,33 @@ import {
 } from '@wildflowerhealthio/importer-core'
 import { Array as Arr, HashMap, HashSet, Match, Option } from 'effect'
 
+/** No possible merge: one empty list for every record with no existing record, so a memoised component handed it is handed the same value. */
+const NO_POSSIBLE_MERGES: readonly PossibleMerge[] = []
+
 /** The possible merges of the record under `key`; none when it has no existing record. */
-const candidatesOf = (
-  planDifferences: PossibleMerges,
+const possibleMergesOfRecord = (
+  possibleMerges: PossibleMerges,
   key: RecordKey.Type
 ): readonly PossibleMerge[] =>
-  HashMap.get(planDifferences, key).pipe(Option.getOrElse((): readonly PossibleMerge[] => []))
+  HashMap.get(possibleMerges, key).pipe(Option.getOrElse(() => NO_POSSIBLE_MERGES))
 
-/** The candidate of the record under `key` that is `existing`; `None` when none is. */
-const candidateOf = (
-  planDifferences: PossibleMerges,
+/** The possible merge of the record under `key` into `existing`; `None` when it has none. */
+const possibleMergeInto = (
+  possibleMerges: PossibleMerges,
   key: RecordKey.Type,
   existing: FhirResourceWithId
 ): Option.Option<PossibleMerge> =>
-  Arr.findFirst(candidatesOf(planDifferences, key), (candidate) =>
-    sameStoredResource(candidate.existing, existing)
+  Arr.findFirst(possibleMergesOfRecord(possibleMerges, key), (possibleMerge) =>
+    sameStoredResource(possibleMerge.existing, existing)
   )
 
-/** Whether `field` is one of `candidate`'s differences. */
-const differsOn = (candidate: PossibleMerge, field: string): boolean =>
-  candidate.inPlan.differences.some((difference) => difference.field === field)
+/** Whether `field` is one of `possibleMerge`'s differences. */
+const differsOn = (possibleMerge: PossibleMerge, field: string): boolean =>
+  possibleMerge.inPlan.differences.some((difference) => difference.field === field)
 
-/** Every field any of `candidates` differs on, each once, in the order they first come. */
-const differingFieldsOf = (candidates: readonly PossibleMerge[]): readonly string[] =>
-  Arr.dedupe(candidates.flatMap(({ inPlan }) => inPlan.differences.map(({ field }) => field)))
+/** Every field any of `possibleMerges` differs on, each once, in the order they first come. */
+const differingFieldsOf = (possibleMerges: readonly PossibleMerge[]): readonly string[] =>
+  Arr.dedupe(possibleMerges.flatMap(({ inPlan }) => inPlan.differences.map(({ field }) => field)))
 
 /**
  * How many of `differences` a merge taking `fieldsTaken` takes. A field
@@ -52,7 +55,7 @@ const takenAmong = (
   fieldsTaken: HashSet.HashSet<string>
 ): number => Arr.filter(differences, ({ field }) => HashSet.has(fieldsTaken, field)).length
 
-/** How much of a candidate's differences a merge into it takes ({@link takenShareOf}). */
+/** How much of a possible merge's differences a merge into it takes ({@link takenShareOf}). */
 interface TakenShare {
   readonly share: 'Every' | 'Some' | 'None'
   readonly taken: number
@@ -93,7 +96,7 @@ const fieldsTakenInto = (
   )
 
 /**
- * The qualified identifiers merging into `candidate` adds to it: those the
+ * The qualified identifiers merging into `possibleMerge` adds to it: those the
  * incoming record carries that the kept record lacks
  * (`IdentifierUnion.missingFrom`).
  */
@@ -104,21 +107,21 @@ const identifiersAddedBy = ({
 
 /**
  * Those of `statedIdentityFields`, the identity fields the incoming record
- * states, that none of `candidates` differs on; none when there are no
- * candidates to agree with.
+ * states, that none of `possibleMerges` differs on; none when there are no
+ * possible merges to agree with.
  */
 const sameIdentityFieldsOf = (
   statedIdentityFields: readonly string[],
-  candidates: readonly PossibleMerge[]
+  possibleMerges: readonly PossibleMerge[]
 ): readonly string[] => {
-  if (candidates.length === 0) return []
-  const differing = differingFieldsOf(candidates)
+  if (possibleMerges.length === 0) return []
+  const differing = differingFieldsOf(possibleMerges)
   return statedIdentityFields.filter((field) => !differing.includes(field))
 }
 
 export {
-  candidateOf,
-  candidatesOf,
+  possibleMergeInto,
+  possibleMergesOfRecord,
   differingFieldsOf,
   differsOn,
   fieldsTakenInto,

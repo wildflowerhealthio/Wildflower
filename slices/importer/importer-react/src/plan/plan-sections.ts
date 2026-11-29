@@ -26,7 +26,7 @@ import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Data, HashMap, Number as Num, Option, Order } from 'effect'
 
 import { formatRegistry } from '../registry.ts'
-import * as PlanDifferences from './plan-differences.ts'
+import * as MergeDifferences from './merge-differences.ts'
 import { personReasonLine, recordReasonLine } from './plan-text.ts'
 import * as ReasonTag from './reason-tag.ts'
 import * as RecordText from './record-text.ts'
@@ -54,15 +54,15 @@ interface Row {
   /** How many records of the import reference it. */
   readonly referrers: number
   /** The existing records it could merge into, each with the title its option names it by. */
-  readonly candidates: readonly RowCandidate[]
+  readonly possibleMerges: readonly RowPossibleMerge[]
 }
 
 /** How the plan counts a record decided automatically: any label but `Open`. */
 type RowLabel = Exclude<PlanResolution.Label, 'Open'>
 
 /** An existing record a row's record could merge into, and its title (`RowText.existingRecordTitleOf`). */
-interface RowCandidate {
-  readonly candidate: PossibleMerge
+interface RowPossibleMerge {
+  readonly possibleMerge: PossibleMerge
   readonly title: string
 }
 
@@ -168,7 +168,7 @@ const suggestedDifferencesOf = (
   planned.suggestion.choice.pipe(
     Option.filter(RecordChoice.is('MergeIntoExistingRecord')),
     Option.flatMap(({ existing }) =>
-      PlanDifferences.candidateOf(differences, planned.record.key, existing)
+      MergeDifferences.possibleMergeInto(differences, planned.record.key, existing)
     ),
     Option.map(({ inPlan }) => inPlan.differences),
     Option.getOrElse((): readonly Difference.Type[] => [])
@@ -210,10 +210,12 @@ const rowsOf = (review: ReviewedPlan): readonly Row[] => {
         title: RowText.titleOf(referencedRecords, key),
         detail: RowText.detailOf(review.readAt, referencedRecords, resolved),
         referrers: RecordReferences.referrersOf(review.plan.recordReferences, key).length,
-        candidates: PlanDifferences.candidatesOf(review.differences, key).map((candidate) => ({
-          candidate,
-          title: RowText.existingRecordTitleOf(review.readAt, candidate.existing),
-        })),
+        possibleMerges: MergeDifferences.possibleMergesOfRecord(review.differences, key).map(
+          (possibleMerge) => ({
+            possibleMerge,
+            title: RowText.existingRecordTitleOf(review.readAt, possibleMerge.existing),
+          })
+        ),
       })
     )
   })
@@ -379,4 +381,4 @@ export {
   Section,
   sectionsOf,
 }
-export type { Group, ListedPage, ReviewedPlan, Row, RowCandidate, RowLabel }
+export type { Group, ListedPage, ReviewedPlan, Row, RowPossibleMerge, RowLabel }

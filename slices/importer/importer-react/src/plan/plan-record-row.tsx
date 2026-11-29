@@ -82,7 +82,7 @@ const PlanRecordRow = memo(
           choice={Option.getOrNull(
             selectedValueOf(
               planned,
-              row.candidates.map(({ candidate }) => candidate)
+              row.possibleMerges.map(({ possibleMerge }) => possibleMerge)
             )
           )}
           placeholder={SELECT_PLACEHOLDER}
@@ -92,7 +92,7 @@ const PlanRecordRow = memo(
           action={Option.getOrUndefined(
             Option.map(personType, () => ({
               label:
-                row.candidates.length === 0
+                row.possibleMerges.length === 0
                   ? USE_EXISTING_LINK_LABEL
                   : CHOOSE_ANOTHER_EXISTING_LABEL,
               onClick: handlePickExisting,
