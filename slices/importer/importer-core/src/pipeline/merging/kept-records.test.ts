@@ -169,3 +169,43 @@ describe('KeptRecords.writesWithMergesAfter', () => {
     })
   })
 })
+
+describe('KeptRecords.writesWithMergesAfter, a kept record only the later merge into', () => {
+  it('should write a kept record no earlier record merges into with the later merges alone', () => {
+    // Arrange
+    const earlierIncomings = [incomingOf(tyraStating('tyra', 'male'), takingGender)]
+    const thirdTyra = stored({ ...tyraWire('tyra'), id: 'p-3' })
+    const laterIncomings = [
+      incomingOf(
+        tyraStating('tyra-placeholder', 'female', { isPlaceholder: true }),
+        Option.some(
+          RecordChoice.MergeIntoExistingRecord({
+            existing: thirdTyra,
+            fieldsTaken: HashSet.make('gender'),
+          })
+        )
+      ),
+    ]
+    const earlier = KeptRecords.fromRecordChoices(earlierIncomings)
+
+    // Act
+    const writes = KeptRecords.writesWithMergesAfter(
+      NO_LINKS,
+      earlier,
+      KeptRecords.writesOf(NO_LINKS, earlier),
+      KeptRecords.fromRecordChoices(laterIncomings)
+    )
+
+    // Assert
+    expect({
+      writes,
+      thirdGender: Option.map(KeptRecords.writeFor(writes, thirdTyra), genderOf),
+    }).toEqual({
+      writes: KeptRecords.writesOf(
+        NO_LINKS,
+        KeptRecords.fromRecordChoices([...earlierIncomings, ...laterIncomings])
+      ),
+      thirdGender: Option.some('female'),
+    })
+  })
+})
