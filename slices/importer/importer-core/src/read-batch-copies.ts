@@ -11,11 +11,11 @@ import { fileCopiesOf, type FormatCopies } from './file-copies-of.ts'
 import {
   claimedEntries,
   claimPicks,
-  decodeFormat,
   type ReadRegistry,
   type UnrecognizedFile,
   unrecognizedFileOf,
 } from './pipeline/1-batch/claim-picks.ts'
+import { decodeFormat } from './pipeline/2-decode/decode-format.ts'
 import type { FormatKind, FormatSettings } from './registry.ts'
 
 /** A picked batch read as copies: what each claimed format read, and the picks no format claimed. */
