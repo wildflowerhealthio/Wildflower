@@ -6,7 +6,7 @@
  */
 import { Array as Arr, Order } from 'effect'
 
-import * as ImportedRecord from '../4-group/imported-record.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import * as RecordReferences from '../4-group/record-references.ts'
 import * as StoredMatch from '../5-match/stored-match.ts'
 import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
@@ -25,14 +25,14 @@ const planRecord = (
   recordReferences: RecordReferences.Type,
   comparableReferences: ComparableReferences.Type,
   mergedSoFar: KeptRecords.Type,
-  record: ImportedRecord.Type
+  record: IncomingRecord.Type
 ): PlannedRecord.Type => {
   const recordMatch = StoredMatch.ofRecord(storedMatch, record.key)
   return PlannedRecord.make({
     record,
     storedMatch: recordMatch,
     suggestion: suggestRecord({
-      resource: ImportedRecord.resourceOf(record),
+      resource: IncomingRecord.resourceOf(record),
       storedMatch: recordMatch,
       isReferenced: RecordReferences.isReferenced(recordReferences, record.key),
       mergedSoFar,
@@ -54,14 +54,14 @@ const byPosition = Order.mapInput(Order.number, ({ position }: PlacedInPlan<unkn
  * The plan of `records`, every record suggested from `storedMatch`, nothing
  * chosen and nothing edited, the records in plan order.
  *
- * @param records - The import's records, in plan order (`ImportedRecord.fromCopies`)
+ * @param records - The import's records, in plan order (`IncomingRecord.fromCopies`)
  * @param recordReferences - The references between them (`locateReferences`)
  * @param storedMatch - What the store holds of the import's records and of
  *   its external references
  *
  * @remarks
- * Records are suggested in merge order (`ImportedRecord.inMergeOrder`:
- * `ImportedRecord.mergeOrder`, then plan order): decoded records first,
+ * Records are suggested in merge order (`IncomingRecord.inMergeOrder`:
+ * `IncomingRecord.mergeOrder`, then plan order): decoded records first,
  * implied ones after. A record suggested to merge into a stored record a record ahead of
  * it is suggested to merge into has its differences measured against that
  * kept record as the earlier merge leaves it (`KeptRecords.asMergedIn`), so two
@@ -70,19 +70,19 @@ const byPosition = Order.mapInput(Order.number, ({ position }: PlacedInPlan<unkn
  * what they name (`ComparableReferences`), not by their literal.
  */
 const suggestPlan = (
-  records: readonly ImportedRecord.Type[],
+  records: readonly IncomingRecord.Type[],
   recordReferences: RecordReferences.Type,
   storedMatch: StoredMatch.Type
 ): ImportPlan.Type => {
   const comparableReferences = ComparableReferences.of(records, storedMatch)
-  const inMergeOrder = ImportedRecord.inMergeOrder(
-    Arr.map(records, (value, position): PlacedInPlan<ImportedRecord.Type> => ({ position, value })),
+  const inMergeOrder = IncomingRecord.inMergeOrder(
+    Arr.map(records, (value, position): PlacedInPlan<IncomingRecord.Type> => ({ position, value })),
     ({ value }) => value
   )
   /** The next record suggested against the merges suggested so far, and those merges with its own. */
   const suggestNext = (
     mergedSoFar: KeptRecords.Type,
-    { position, value: record }: PlacedInPlan<ImportedRecord.Type>
+    { position, value: record }: PlacedInPlan<IncomingRecord.Type>
   ): [KeptRecords.Type, PlacedInPlan<PlannedRecord.Type>] => {
     const planned = planRecord(
       storedMatch,

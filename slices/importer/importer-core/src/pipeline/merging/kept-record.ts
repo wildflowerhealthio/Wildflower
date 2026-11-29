@@ -24,7 +24,7 @@ import * as ReferenceTable from '../7-resolve/reference-table.ts'
  * reviewer's edit, which replaces the kept record's content whole.
  *
  * @remarks
- * A merge is an imported record, the incoming one, going into a record that
+ * A merge is an incoming record, the incoming one, going into a record that
  * is kept. The kept record keeps its id and gains the incoming record's
  * identifiers whatever is taken; its content changes only by the fields
  * taken, or by an edit.

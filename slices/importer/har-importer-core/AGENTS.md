@@ -86,7 +86,7 @@ shell's shared `persistTransactionBundle`.
   merged record under the first copy's local key and in its place, the later
   copies dropped. A keyless record never merges. A response's pick is matched
   to its source by kind name. A source without a merge keeps every copy, and
-  the import plan writes the later one (`ImportedRecord`'s last decoded copy
+  the import plan writes the later one (`IncomingRecord`'s last decoded copy
   is the record).
 - `src/decode-har.ts` — **`decodeHar`** (the byte-level parse step) and
   `toInput`. `HttpArchive.LogFromHarJson` (`http-archive`) decodes the

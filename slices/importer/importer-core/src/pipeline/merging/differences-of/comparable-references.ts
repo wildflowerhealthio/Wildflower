@@ -16,12 +16,12 @@ import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, HashMap, Option, pipe, Record } from 'effect'
 
 import * as PlacedResource from '../../3-place/placed-resource.ts'
-import * as ImportedRecord from '../../4-group/imported-record.ts'
+import * as IncomingRecord from '../../4-group/incoming-record.ts'
 import * as StoredMatch from '../../5-match/stored-match.ts'
 
 /**
  * For each literal reference that names a record of the import, the literal
- * the record is compared by: its stage literal (`ImportedRecord.stageLiteralOf`).
+ * the record is compared by: its stage literal (`IncomingRecord.stageLiteralOf`).
  *
  * @remarks
  * A record is named by the stage literal of each of its copies
@@ -36,10 +36,10 @@ interface Type {
 }
 
 /** The comparable references of `records`, each record's stored copies read off `storedMatch`. */
-const of = (records: readonly ImportedRecord.Type[], storedMatch: StoredMatch.Type): Type =>
+const of = (records: readonly IncomingRecord.Type[], storedMatch: StoredMatch.Type): Type =>
   pipe(
     records.flatMap((record) => {
-      const recordLiteral = ImportedRecord.stageLiteralOf(record)
+      const recordLiteral = IncomingRecord.stageLiteralOf(record)
       return [
         ...record.copies.map(PlacedResource.stageLiteralOf),
         ...StoredMatch.storedCopiesOf(StoredMatch.ofRecord(storedMatch, record.key)).map(

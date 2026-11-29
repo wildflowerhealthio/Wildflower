@@ -147,7 +147,7 @@ const identifiersAddedBy = ({
   IdentifierUnion.missingFrom(MatchQuery.qualifiedIdentifiersOf(inPlan.kept), inPlan.incoming)
 
 /**
- * Those of `statedIdentityFields`, the identity fields the imported record
+ * Those of `statedIdentityFields`, the identity fields the incoming record
  * states, that none of `candidates` differs on; none when there are no
  * candidates to agree with.
  */

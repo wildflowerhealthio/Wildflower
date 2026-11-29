@@ -26,7 +26,7 @@ import * as KeptRecords from './kept-records.ts'
 const incomingOf = (
   copy: PlacedResource.Type,
   choice: Option.Option<RecordChoice.Type>
-): KeptRecords.IncomingRecord =>
+): KeptRecords.PlannedIncoming =>
   KeptRecords.asReviewed(plannedOf([copy], Suggestion.make(choice, Suggestion.NoMatch())))
 
 /** A copy of Tyra keyed by `value`, stating `gender`. */
@@ -52,7 +52,7 @@ const genderOf = (resource: FhirResourceWithId): unknown =>
 describe('KeptRecords.fromRecordChoices', () => {
   it('should make each choice that merges into a stored record a merge into it, in order, and none for any other choice', () => {
     // Arrange
-    const incomingRecords = [
+    const plannedIncomings = [
       incomingOf(tyraStating('tyra', 'male'), takingGender),
       incomingOf(tyraStating('x', 'other'), Option.some(RecordChoice.SaveAsNewRecord())),
       incomingOf(tyraStating('y', 'other'), Option.none()),
@@ -60,7 +60,7 @@ describe('KeptRecords.fromRecordChoices', () => {
     ]
 
     // Act
-    const keptRecords = KeptRecords.fromRecordChoices(incomingRecords)
+    const keptRecords = KeptRecords.fromRecordChoices(plannedIncomings)
 
     // Assert
     expect({

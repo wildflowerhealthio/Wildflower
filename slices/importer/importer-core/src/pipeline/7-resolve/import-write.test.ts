@@ -3,7 +3,7 @@ import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
-import * as ImportedRecord from '../4-group/imported-record.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import * as Suggestion from '../6-suggest/suggestion.ts'
 import {
   drBrown,
@@ -32,7 +32,7 @@ const resolutionOf = (
   PlanResolution.make(
     records.map((planned, index) =>
       PlanResolution.makeRecord(
-        { planned, id: Option.none(), resolved: ImportedRecord.resourceOf(planned.record) },
+        { planned, id: Option.none(), resolved: IncomingRecord.resourceOf(planned.record) },
         Option.fromNullable(writes[index])
       )
     )

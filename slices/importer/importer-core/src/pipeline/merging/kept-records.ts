@@ -1,7 +1,7 @@
 /**
  * The kept records of an import: each stored record the import's records
  * merge into, as a kept record with their merges in merge order
- * (`ImportedRecord.mergeOrder`).
+ * (`IncomingRecord.mergeOrder`).
  *
  * @packageDocumentation
  */
@@ -12,7 +12,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Option, pipe, Record } from 'effect'
 
-import * as ImportedRecord from '../4-group/imported-record.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import type * as ReferenceTable from '../7-resolve/reference-table.ts'
 import * as PlannedRecord from '../plan/planned-record.ts'
 import * as RecordChoice from '../plan/record-choice.ts'
@@ -29,13 +29,13 @@ const empty: Type = Record.empty()
  * resource as reviewed ({@link asReviewed}), or that resource with its
  * references resolved.
  */
-interface IncomingRecord {
+interface PlannedIncoming {
   readonly planned: PlannedRecord.Type
   readonly incoming: FhirResource
 }
 
 /** `planned` bringing its resource as reviewed (`PlannedRecord.reviewedResourceOf`). */
-const asReviewed = (planned: PlannedRecord.Type): IncomingRecord => ({
+const asReviewed = (planned: PlannedRecord.Type): PlannedIncoming => ({
   planned,
   incoming: PlannedRecord.reviewedResourceOf(planned),
 })
@@ -47,13 +47,13 @@ interface MergeInto {
 }
 
 /**
- * The merge `incomingRecord` makes: by its effective choice
+ * The merge `plannedIncoming` makes: by its effective choice
  * (`PlannedRecord.effectiveChoice`), when that merges it into a stored
  * record, its resource with the fields the choice takes, replacing the kept
  * record's content whole when the resource is the reviewer's edit. `None`
  * for any other choice, or none.
  */
-const mergeOf = ({ planned, incoming }: IncomingRecord): Option.Option<MergeInto> =>
+const mergeOf = ({ planned, incoming }: PlannedIncoming): Option.Option<MergeInto> =>
   pipe(
     PlannedRecord.effectiveChoice(planned),
     Option.filter(RecordChoice.is('MergeIntoExistingRecord')),
@@ -64,18 +64,18 @@ const mergeOf = ({ planned, incoming }: IncomingRecord): Option.Option<MergeInto
   )
 
 /**
- * The kept records `incomingRecords` merge into, each with every merge into
+ * The kept records `plannedIncomings` merge into, each with every merge into
  * it ({@link mergeOf}) in merge order.
  *
  * @remarks
  * The one place "the records that merge into one kept record do so in merge
  * order" is kept: the records are put in merge order here
- * (`ImportedRecord.inMergeOrder`: decoded records before implied ones, each
+ * (`IncomingRecord.inMergeOrder`: decoded records before implied ones, each
  * group in the order given), whatever order they come in.
  */
-const fromRecordChoices = (incomingRecords: readonly IncomingRecord[]): Type =>
+const fromRecordChoices = (plannedIncomings: readonly PlannedIncoming[]): Type =>
   pipe(
-    ImportedRecord.inMergeOrder(incomingRecords, ({ planned }) => planned.record),
+    IncomingRecord.inMergeOrder(plannedIncomings, ({ planned }) => planned.record),
     Arr.filterMap(mergeOf),
     Arr.groupBy(({ existing }) => literalReferenceOf(existing)),
     Record.map((mergesInto) =>
@@ -87,7 +87,7 @@ const fromRecordChoices = (incomingRecords: readonly IncomingRecord[]): Type =>
   )
 
 /**
- * `keptRecords` with the merge `incomingRecord` makes ({@link mergeOf}) made
+ * `keptRecords` with the merge `plannedIncoming` makes ({@link mergeOf}) made
  * after the merges already in them; as they are when it makes none.
  *
  * @remarks
@@ -96,8 +96,8 @@ const fromRecordChoices = (incomingRecords: readonly IncomingRecord[]): Type =>
  * order itself. Any other caller builds them whole
  * ({@link fromRecordChoices}).
  */
-const withRecordChoice = (keptRecords: Type, incomingRecord: IncomingRecord): Type =>
-  Option.match(mergeOf(incomingRecord), {
+const withRecordChoice = (keptRecords: Type, plannedIncoming: PlannedIncoming): Type =>
+  Option.match(mergeOf(plannedIncoming), {
     onNone: () => keptRecords,
     onSome: ({ existing, merge }) => {
       const storedLiteral = literalReferenceOf(existing)
@@ -133,4 +133,4 @@ const writeFor = (
 ): Option.Option<FhirResourceWithId> => Record.get(writes, literalReferenceOf(existing))
 
 export { asMergedIn, asReviewed, empty, fromRecordChoices, withRecordChoice, writeFor, writesOf }
-export type { IncomingRecord, Type, Writes }
+export type { PlannedIncoming, Type, Writes }

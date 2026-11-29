@@ -17,7 +17,7 @@ import {
   SOURCE,
   tyraWire,
 } from '../plan/import-plan.test-helpers.ts'
-import * as ImportedRecord from './imported-record.ts'
+import * as IncomingRecord from './incoming-record.ts'
 import { locateReferences } from './locate-references.ts'
 import type * as RecordKey from './record-key.ts'
 import * as RecordReferences from './record-references.ts'
@@ -60,7 +60,7 @@ const ehrTyra = tyraCarrying([{ system: SOURCE, value: 'tyra' }, hcn], 'tyra', '
 const referencesOf = (
   copies: readonly PlacedResource.Type[]
 ): { readonly referenced: readonly string[]; readonly external: number } => {
-  const records = ImportedRecord.fromCopies(copies)
+  const records = IncomingRecord.fromCopies(copies)
   const references = locateReferences(records)
   return {
     referenced: records
@@ -73,7 +73,7 @@ const referencesOf = (
 describe('locateReferences', () => {
   it('should find the records another record references and the references that name no record', () => {
     // Arrange
-    const records = ImportedRecord.fromCopies([prescription, drBrown])
+    const records = IncomingRecord.fromCopies([prescription, drBrown])
     const tyraReference = LogicalReference.make(
       'Patient',
       Option.getOrThrow(DetachedResource.keyIdentifierOf(detached(tyraWire('tyra'))))
@@ -107,7 +107,7 @@ describe('locateReferences', () => {
     )
 
     // Act
-    const references = locateReferences(ImportedRecord.fromCopies([byLicence, brownByLicence]))
+    const references = locateReferences(IncomingRecord.fromCopies([byLicence, brownByLicence]))
 
     // Assert
     expect([...HashMap.keys(references.referrers)]).toEqual([
@@ -202,7 +202,7 @@ describe('locateReferences', () => {
     )
 
     // Act
-    const references = locateReferences(ImportedRecord.fromCopies([tyra, twin]))
+    const references = locateReferences(IncomingRecord.fromCopies([tyra, twin]))
 
     // Assert
     expect(
@@ -233,7 +233,7 @@ describe('locateReferences', () => {
     )
 
     // Act
-    const references = locateReferences(ImportedRecord.fromCopies([selfNaming]))
+    const references = locateReferences(IncomingRecord.fromCopies([selfNaming]))
 
     // Assert
     expect({
@@ -278,7 +278,7 @@ describe('locateReferences, by outcome', () => {
     ]
 
     // Act
-    const references = locateReferences(ImportedRecord.fromCopies(copies))
+    const references = locateReferences(IncomingRecord.fromCopies(copies))
 
     // Assert
     expect({
@@ -298,7 +298,7 @@ describe('locateReferences, its rules', () => {
     ]
 
     // Act
-    const { external } = locateReferences(ImportedRecord.fromCopies(copies))
+    const { external } = locateReferences(IncomingRecord.fromCopies(copies))
 
     // Assert
     expect(external.map(({ identifier: [{ value }] }) => value)).toEqual(['b', 'a'])
@@ -336,7 +336,7 @@ describe('locateReferences, its rules', () => {
     ]
 
     // Act
-    const { external } = locateReferences(ImportedRecord.fromCopies(copies))
+    const { external } = locateReferences(IncomingRecord.fromCopies(copies))
 
     // Assert
     expect(external.map(({ identifier: [{ value, use }] }) => ({ value, use }))).toEqual([
@@ -361,7 +361,7 @@ const selfNamingTyra = copyOf(
 )
 
 /** Each qualified identifier a copy of `record` carries, under its type, as a `LogicalReference.key`. */
-const carriedKeysOf = (record: ImportedRecord.Type): ReadonlySet<string> =>
+const carriedKeysOf = (record: IncomingRecord.Type): ReadonlySet<string> =>
   new Set(
     record.copies.flatMap(({ resource }) =>
       MatchQuery.qualifiedIdentifiersOf(resource).map((identifier) =>
@@ -371,7 +371,7 @@ const carriedKeysOf = (record: ImportedRecord.Type): ReadonlySet<string> =>
   )
 
 /** Each unlinked reference a copy of `record` holds, as a `LogicalReference.key`. */
-const heldKeysOf = (record: ImportedRecord.Type): readonly string[] =>
+const heldKeysOf = (record: IncomingRecord.Type): readonly string[] =>
   record.copies.flatMap(({ resource }) =>
     Arr.filterMap(ResourceReferences.collect(resource), ({ reference }) =>
       Option.map(LogicalReference.tryFromReference(reference), LogicalReference.key)
@@ -383,7 +383,7 @@ const heldKeysOf = (record: ImportedRecord.Type): readonly string[] =>
  * type, a copy of `named` carries: what naming a record takes, read without
  * the naming rule.
  */
-const holdsReferenceTo = (holder: ImportedRecord.Type, named: ImportedRecord.Type): boolean => {
+const holdsReferenceTo = (holder: IncomingRecord.Type, named: IncomingRecord.Type): boolean => {
   const carried = carriedKeysOf(named)
   return heldKeysOf(holder).some((key) => carried.has(key))
 }
@@ -394,9 +394,9 @@ const holdsReferenceTo = (holder: ImportedRecord.Type, named: ImportedRecord.Typ
  * naming rule decides between several carriers.
  */
 const holdsUnambiguousReferenceTo = (
-  records: readonly ImportedRecord.Type[],
-  holder: ImportedRecord.Type,
-  named: ImportedRecord.Type
+  records: readonly IncomingRecord.Type[],
+  holder: IncomingRecord.Type,
+  named: IncomingRecord.Type
 ): boolean => {
   const carried = carriedKeysOf(named)
   const carriedByOthers = new Set(
@@ -423,7 +423,7 @@ const REFERRING_COPIES: readonly PlacedResource.Type[] = [
 describe('locateReferences, referrers', () => {
   it('should give each record’s referrers in plan order, each once, and never the record itself', () => {
     // Arrange
-    const records = ImportedRecord.fromCopies([
+    const records = IncomingRecord.fromCopies([
       observationAbout('a1c-2', { system: SOURCE, value: 'tyra' }, 'b.har'),
       selfNamingTyra,
       observationAbout('a1c-1', { system: SOURCE, value: 'tyra' }),
@@ -447,7 +447,7 @@ describe('locateReferences, referrers', () => {
     fc.assert(
       fc.property(fc.shuffledSubarray([...REFERRING_COPIES]), (copies) => {
         // Arrange
-        const records = ImportedRecord.fromCopies(copies)
+        const records = IncomingRecord.fromCopies(copies)
         const planIndexOf = (key: RecordKey.Type): number =>
           records.findIndex((record) => Equal.equals(record.key, key))
 
@@ -488,7 +488,7 @@ describe('locateReferences, referrers', () => {
     fc.assert(
       fc.property(fc.shuffledSubarray([...REFERRING_COPIES]), (copies) => {
         // Arrange
-        const records = ImportedRecord.fromCopies(copies)
+        const records = IncomingRecord.fromCopies(copies)
 
         // Act
         const references = locateReferences(records)

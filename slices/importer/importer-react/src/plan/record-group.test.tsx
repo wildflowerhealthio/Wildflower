@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { recordKeyText } from './decision-card-ids.ts'
 import * as PlanSections from './plan-sections.ts'
 import { DONT_ADD_ANY_LABEL, RESET_TO_SUGGESTED_LABEL, setEveryLabel } from './plan-text.ts'
-import { importedRecordOf, READ_AT, reviewedPlanOf, storedOf } from './plan.test-helpers.ts'
+import { incomingRecordOf, READ_AT, reviewedPlanOf, storedOf } from './plan.test-helpers.ts'
 import { RecordGroup } from './record-group.tsx'
 
 /** The wire of the `index`th Observation. */
@@ -27,7 +27,7 @@ const observationWire = (index: number): object => ({
 /** A new Observation, suggested to be saved as new. */
 const newObservation = (index: number): PlannedRecord.Type =>
   PlannedRecord.make({
-    record: importedRecordOf(observationWire(index), `Observation/new-${index}`),
+    record: incomingRecordOf(observationWire(index), `Observation/new-${index}`),
     storedMatch: StoredMatch.makeEntry([], Option.none()),
     suggestion: Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch()),
   })
@@ -36,7 +36,7 @@ const newObservation = (index: number): PlannedRecord.Type =>
 const storedObservation = (index: number): PlannedRecord.Type => {
   const stored = storedOf({ ...observationWire(index), id: `s-${index}` })
   return PlannedRecord.make({
-    record: importedRecordOf(observationWire(index), `Observation/same-${index}`),
+    record: incomingRecordOf(observationWire(index), `Observation/same-${index}`),
     storedMatch: StoredMatch.makeEntry(
       [{ resource: stored, grade: 'certain', by: 'identifier' }],
       Option.none()

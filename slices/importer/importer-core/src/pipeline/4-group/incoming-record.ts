@@ -1,5 +1,5 @@
 /**
- * An imported record: one record of an import, under its key, beside every
+ * An incoming record: one record of an import, under its key, beside every
  * copy of it the import's file sets brought.
  *
  * @packageDocumentation

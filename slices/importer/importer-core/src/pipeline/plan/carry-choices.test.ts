@@ -5,7 +5,7 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
-import * as ImportedRecord from '../4-group/imported-record.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import { planOf } from '../7-resolve/resolve-plan.test-helpers.ts'
 import { carryChoices } from './carry-choices.ts'
 import { differencesInPlan } from './differences-in-plan.ts'
@@ -228,7 +228,7 @@ const consistentPlanArbitrary: fc.Arbitrary<ImportPlan.Type> = fc
   )
   .map((picks) => {
     const suggested = planOfCopies(COPIES_AND_REREAD.map(([asRead]) => asRead))
-    return ImportedRecord.inMergeOrder(suggested.records, ({ record }) => record).reduce(
+    return IncomingRecord.inMergeOrder(suggested.records, ({ record }) => record).reduce(
       (reviewed, planned, index) => {
         const { pick, existing } = picks[index] ?? { pick: 'None', existing: sharedTyra }
         return Option.match(choiceOfPick(reviewed, planned, existing, pick), {

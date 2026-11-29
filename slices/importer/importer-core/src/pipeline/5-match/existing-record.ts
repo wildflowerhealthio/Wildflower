@@ -1,5 +1,5 @@
 /**
- * An existing record: a stored record an imported record could merge into,
+ * An existing record: a stored record an incoming record could merge into,
  * and how the plan comes to know of it.
  *
  * @packageDocumentation
@@ -25,7 +25,7 @@ type KnownBy = Data.TaggedEnum<{
 
 const { MatchedBySearch, StoredUnderDerivedId, ChosenByReviewer } = Data.taggedEnum<KnownBy>()
 
-/** An existing record an imported record could merge into: its stored resource, and how the plan knows of it. */
+/** An existing record an incoming record could merge into: its stored resource, and how the plan knows of it. */
 interface Type {
   readonly resource: FhirResourceWithId
   readonly knownBy: KnownBy

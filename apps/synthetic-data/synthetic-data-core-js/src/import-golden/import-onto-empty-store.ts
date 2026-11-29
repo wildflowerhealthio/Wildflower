@@ -13,7 +13,7 @@ import {
   isSourceFileOf,
   noStore,
   type SuggestedImport,
-  ImportedRecord,
+  IncomingRecord,
   type PlanResolution,
   type Suggestion,
 } from '@wildflowerhealthio/importer-core'
@@ -111,10 +111,10 @@ const rePickedIdsOf = (
 const plannedRowsOf = (imported: SuggestedImport): readonly PlannedRow[] =>
   imported.resolution.records.map(({ planned, label, written }) => ({
     keys: planned.record.copies.map(({ reviewKey }) => reviewKey),
-    title: ImportedRecord.titleOf(planned.record),
+    title: IncomingRecord.titleOf(planned.record),
     reason: planned.suggestion.reason._tag,
     label,
-    isImplied: ImportedRecord.isImplied(planned.record),
+    isImplied: IncomingRecord.isImplied(planned.record),
     written: Option.getOrNull(Option.map(written, literalReferenceOf)),
   }))
 

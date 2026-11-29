@@ -15,7 +15,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/clients'
 import type { FhirResourceWithId, LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Effect, HashMap, Option, type ParseResult } from 'effect'
-import * as ImportedRecord from '../4-group/imported-record.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import * as StoredMatch from './stored-match.ts'
 
 /** What finding an import's stored match can fail with: any failed search or read. */
@@ -31,7 +31,7 @@ type StoredMatchFailure =
  * {@link findStoredMatch} against the FHIR server, or {@link noStore}.
  */
 type FindStoredMatch<E, R> = (
-  records: readonly ImportedRecord.Type[],
+  records: readonly IncomingRecord.Type[],
   externalReferences: readonly LogicalReference.Type[]
 ) => Effect.Effect<StoredMatch.Type, E, R>
 
@@ -40,12 +40,12 @@ const noStore: FindStoredMatch<never, never> = () => Effect.succeed(StoredMatch.
 
 /**
  * The stored record under each of `records`' derived stage ids
- * (`ImportedRecord.literalReferenceIfDerived`), in record order, `None` for a
+ * (`IncomingRecord.literalReferenceIfDerived`), in record order, `None` for a
  * record whose id is minted or under whose id nothing is stored: one batch
  * of reads, sent only when there is one.
  */
 const storedUnderDerivedIdsOf = (
-  records: readonly ImportedRecord.Type[]
+  records: readonly IncomingRecord.Type[]
 ): Effect.Effect<
   readonly Option.Option<FhirResourceWithId>[],
   StoredMatchFailure,
@@ -53,7 +53,7 @@ const storedUnderDerivedIdsOf = (
 > => {
   const reads = Arr.filterMap(records, (record) =>
     Option.map(
-      ImportedRecord.literalReferenceIfDerived(record),
+      IncomingRecord.literalReferenceIfDerived(record),
       (literalReference) => [record.key, literalReference] as const
     )
   )
@@ -71,7 +71,7 @@ const storedUnderDerivedIdsOf = (
 /**
  * What the store holds of `records` and of `externalReferences`: one
  * `ResourceMatch.findCandidates` over every record, by its resource
- * (`ImportedRecord.resourceOf`), and every external reference,
+ * (`IncomingRecord.resourceOf`), and every external reference,
  * every grade; then one batch of reads for the stored records under the
  * derived stage ids of every record that has one.
  *
@@ -91,7 +91,7 @@ const findStoredMatch: FindStoredMatch<StoredMatchFailure, FhirR4ResourcesHttpAp
 ) =>
   Effect.gen(function* () {
     const queries: readonly MatchQuery.Type[] = [
-      ...records.map((record) => MatchQuery.fromResource(ImportedRecord.resourceOf(record))),
+      ...records.map((record) => MatchQuery.fromResource(IncomingRecord.resourceOf(record))),
       ...externalReferences.map(MatchQuery.fromLogicalReference),
     ]
     const candidates = yield* ResourceMatch.findCandidates(queries, {

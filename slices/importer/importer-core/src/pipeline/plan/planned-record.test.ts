@@ -2,7 +2,7 @@ import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
-import * as ImportedRecord from '../4-group/imported-record.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import type * as RecordKey from '../4-group/record-key.ts'
 import * as Suggestion from '../6-suggest/suggestion.ts'
 import {
@@ -147,6 +147,6 @@ describe('PlannedRecord.reviewedResourceOf', () => {
     )
 
     // Assert
-    expect(reviewed).toEqual([ImportedRecord.resourceOf(suggested.record), edit])
+    expect(reviewed).toEqual([IncomingRecord.resourceOf(suggested.record), edit])
   })
 })

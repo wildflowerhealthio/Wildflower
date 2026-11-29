@@ -10,16 +10,16 @@ import {
   SOURCE,
   tyraWire,
 } from '../plan/import-plan.test-helpers.ts'
-import * as ImportedRecord from './imported-record.ts'
+import * as IncomingRecord from './incoming-record.ts'
 
 /**
- * Covers an imported record: the records copies make in plan order, which
+ * Covers an incoming record: the records copies make in plan order, which
  * copy is the record, and the identifiers its resource carries.
  */
 
 /** The single record `copies` make. */
-const recordOf = (copies: Parameters<typeof ImportedRecord.fromCopies>[0]): ImportedRecord.Type => {
-  const [record] = ImportedRecord.fromCopies(copies)
+const recordOf = (copies: Parameters<typeof IncomingRecord.fromCopies>[0]): IncomingRecord.Type => {
+  const [record] = IncomingRecord.fromCopies(copies)
   if (record === undefined) throw new Error('The copies make no record')
   return record
 }
@@ -30,14 +30,14 @@ const tyraCopy = (fileName: string, fields: object, id: string): ReturnType<type
     stageId: { _tag: 'Derived', id },
   })
 
-describe('ImportedRecord.fromCopies', () => {
+describe('IncomingRecord.fromCopies', () => {
   it('should give each record where its first copy is, its copies in plan order', () => {
     // Arrange
     const tyraA = tyraCopy('a.har', {}, 'p')
     const tyraB = tyraCopy('b.pdf', {}, 'p')
 
     // Act
-    const records = ImportedRecord.fromCopies([tyraA, prescription, tyraB, drBrown])
+    const records = IncomingRecord.fromCopies([tyraA, prescription, tyraB, drBrown])
 
     // Assert
     expect(records.map(({ copies }) => copies.map(({ reviewKey }) => reviewKey))).toEqual([
@@ -48,7 +48,7 @@ describe('ImportedRecord.fromCopies', () => {
   })
 })
 
-describe('ImportedRecord.fromCopies by source URL', () => {
+describe('IncomingRecord.fromCopies by source URL', () => {
   /** The copy of a Binary of `contentType` the file `fileName` brings, served at one URL. */
   const binaryCopy = (fileName: string, contentType: string): ReturnType<typeof copyOf> =>
     copyOf(detached({ resourceType: 'Binary', contentType }), 'binary', fileName, {
@@ -61,15 +61,15 @@ describe('ImportedRecord.fromCopies by source URL', () => {
     const fromSecondCapture = binaryCopy('b.har', 'application/pdf')
 
     // Act
-    const records = ImportedRecord.fromCopies([fromFirstCapture, fromSecondCapture])
+    const records = IncomingRecord.fromCopies([fromFirstCapture, fromSecondCapture])
 
     // Assert
     expect(
       records.map((record) => ({
         copies: record.copies.map(({ reviewKey }) => reviewKey),
-        resource: ImportedRecord.resourceOf(record),
-        stageLiteral: ImportedRecord.stageLiteralOf(record),
-        literalReferenceIfDerived: ImportedRecord.literalReferenceIfDerived(record),
+        resource: IncomingRecord.resourceOf(record),
+        stageLiteral: IncomingRecord.stageLiteralOf(record),
+        literalReferenceIfDerived: IncomingRecord.literalReferenceIfDerived(record),
       }))
     ).toEqual([
       {
@@ -82,7 +82,7 @@ describe('ImportedRecord.fromCopies by source URL', () => {
   })
 })
 
-describe('ImportedRecord.mergeOrder', () => {
+describe('IncomingRecord.mergeOrder', () => {
   it('should put decoded records before implied ones, each in plan order, a record with a decoded copy counting as decoded', () => {
     // Arrange
     const tyraAs = (
@@ -91,7 +91,7 @@ describe('ImportedRecord.mergeOrder', () => {
       fileName = 'a.har'
     ): ReturnType<typeof copyOf> =>
       copyOf(detached(tyraWire(value)), value, fileName, { isImplied })
-    const records = ImportedRecord.fromCopies([
+    const records = IncomingRecord.fromCopies([
       tyraAs('implied-1', true),
       tyraAs('decoded-1', false),
       tyraAs('both', true),
@@ -101,7 +101,7 @@ describe('ImportedRecord.mergeOrder', () => {
     ])
 
     // Act
-    const inMergeOrder = Arr.sort(records, ImportedRecord.mergeOrder)
+    const inMergeOrder = Arr.sort(records, IncomingRecord.mergeOrder)
 
     // Assert
     expect(inMergeOrder.map(({ copies: [first] }) => first.reviewKey)).toEqual([
@@ -114,7 +114,7 @@ describe('ImportedRecord.mergeOrder', () => {
   })
 })
 
-describe('ImportedRecord.resourceOf', () => {
+describe('IncomingRecord.resourceOf', () => {
   it('should make the last decoded copy the record, an implied copy after it not counting', () => {
     // Arrange
     const record = recordOf([
@@ -124,7 +124,7 @@ describe('ImportedRecord.resourceOf', () => {
     ])
 
     // Act
-    const resource = ImportedRecord.resourceOf(record)
+    const resource = IncomingRecord.resourceOf(record)
 
     // Assert
     expect(resource.resourceType === 'Patient' ? resource.gender : null).toBe('female')
@@ -138,7 +138,7 @@ describe('ImportedRecord.resourceOf', () => {
     ])
 
     // Act
-    const resource = ImportedRecord.resourceOf(record)
+    const resource = IncomingRecord.resourceOf(record)
 
     // Assert
     expect(resource.resourceType === 'Patient' ? resource.gender : null).toBe('female')
@@ -174,7 +174,7 @@ describe('ImportedRecord.resourceOf', () => {
     ])
 
     // Act
-    const resource = ImportedRecord.resourceOf(record)
+    const resource = IncomingRecord.resourceOf(record)
 
     // Assert
     expect(
@@ -183,7 +183,7 @@ describe('ImportedRecord.resourceOf', () => {
   })
 })
 
-describe('ImportedRecord.stageLiteralOf and literalReferenceIfDerived', () => {
+describe('IncomingRecord.stageLiteralOf and literalReferenceIfDerived', () => {
   it('should name the record by its record copy’s stage id, and give it as derived only when it is', () => {
     // Arrange
     const derived = recordOf([tyraCopy('a.har', {}, 'p-derived')])
@@ -194,12 +194,12 @@ describe('ImportedRecord.stageLiteralOf and literalReferenceIfDerived', () => {
     // Act / Assert
     expect({
       derived: [
-        ImportedRecord.stageLiteralOf(derived),
-        ImportedRecord.literalReferenceIfDerived(derived),
+        IncomingRecord.stageLiteralOf(derived),
+        IncomingRecord.literalReferenceIfDerived(derived),
       ],
       minted: [
-        ImportedRecord.stageLiteralOf(minted),
-        ImportedRecord.literalReferenceIfDerived(minted),
+        IncomingRecord.stageLiteralOf(minted),
+        IncomingRecord.literalReferenceIfDerived(minted),
       ],
     }).toEqual({
       derived: ['Patient/p-derived', Option.some('Patient/p-derived')],
@@ -208,7 +208,7 @@ describe('ImportedRecord.stageLiteralOf and literalReferenceIfDerived', () => {
   })
 })
 
-describe('ImportedRecord, what its record copy says of it', () => {
+describe('IncomingRecord, what its record copy says of it', () => {
   it('should read its stage id, title, source URL and whether it is implied off its record copy, and name it under any id', () => {
     // Arrange
     const sourceUrl = new URL('https://source.example/fhir/Patient/tyra')
@@ -227,11 +227,11 @@ describe('ImportedRecord, what its record copy says of it', () => {
 
     // Act / Assert
     expect({
-      stageId: ImportedRecord.stageIdOf(record),
-      title: ImportedRecord.titleOf(record),
-      sourceUrl: ImportedRecord.sourceUrlOf(record),
-      isImplied: [ImportedRecord.isImplied(record), ImportedRecord.isImplied(onlyImplied)],
-      under: ImportedRecord.literalReferenceUnder(record, 'p-1'),
+      stageId: IncomingRecord.stageIdOf(record),
+      title: IncomingRecord.titleOf(record),
+      sourceUrl: IncomingRecord.sourceUrlOf(record),
+      isImplied: [IncomingRecord.isImplied(record), IncomingRecord.isImplied(onlyImplied)],
+      under: IncomingRecord.literalReferenceUnder(record, 'p-1'),
     }).toEqual({
       stageId: { _tag: 'Derived', id: 'p' },
       title: 'Tyra Ashford',
@@ -242,7 +242,7 @@ describe('ImportedRecord, what its record copy says of it', () => {
   })
 })
 
-describe('ImportedRecord.originOf', () => {
+describe('IncomingRecord.originOf', () => {
   it('should list a record under the file set of its last decoded copy, else of its last copy when every copy is implied', () => {
     // Arrange
     const impliedIn = (fileName: string): ReturnType<typeof copyOf> =>
@@ -252,8 +252,8 @@ describe('ImportedRecord.originOf', () => {
 
     // Act
     const origins = {
-      decoded: ImportedRecord.originOf(recordOf([fromA, fromB, impliedIn('c.har')])),
-      implied: ImportedRecord.originOf(recordOf([impliedIn('c.har'), impliedIn('d.har')])),
+      decoded: IncomingRecord.originOf(recordOf([fromA, fromB, impliedIn('c.har')])),
+      implied: IncomingRecord.originOf(recordOf([impliedIn('c.har'), impliedIn('d.har')])),
     }
 
     // Assert

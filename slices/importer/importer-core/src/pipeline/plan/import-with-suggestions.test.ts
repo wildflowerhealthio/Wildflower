@@ -20,7 +20,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { defaultFormatSettings } from '../../registry.ts'
 import type { ReadRegistry } from '../1-batch/claim-picks.ts'
-import * as ImportedRecord from '../4-group/imported-record.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import { type FindStoredMatch, findStoredMatch, noStore } from '../5-match/find-stored-match.ts'
 import * as StoredMatch from '../5-match/stored-match.ts'
 import * as ImportWrite from '../7-resolve/import-write.ts'
@@ -137,7 +137,7 @@ const twoNamesakes: FindStoredMatch<never, never> = (records) =>
   Effect.succeed(
     StoredMatch.make({
       records: records
-        .filter((record) => ImportedRecord.resourceOf(record).resourceType === 'Patient')
+        .filter((record) => IncomingRecord.resourceOf(record).resourceType === 'Patient')
         .map(({ key }) => ({
           key,
           entry: StoredMatch.makeEntry([namesake('p-1'), namesake('p-2')], Option.none()),

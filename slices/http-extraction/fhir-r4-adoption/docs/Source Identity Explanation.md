@@ -365,7 +365,7 @@ It is keyed by the identifier of the reference that implies it, so its plan
 is `Derived` (`ResourcePlan.derived`) and every reference to it resolves to
 it as a literal, as if the source had sent it. The import plan holds it as a
 record of its own; a decoded copy of the same record, from any file of the
-batch, is the record over it (`ImportedRecord`).
+batch, is the record over it (`IncomingRecord`).
 
 ### The reference walk
 
@@ -535,14 +535,14 @@ name from two sources is two Practitioners, two records of the plan.
 Each record has one **choice**: **merge** it into an existing record,
 taking the fields the reviewer takes from the import; **save** it as a new
 record; or **don't add** it. A merge keeps the existing record's id, adds
-the imported record's identifiers to it and lands every reference to the
-imported record on it; a merge that takes no field links to the existing
+the incoming record's identifiers to it and lands every reference to the
+incoming record on it; a merge that takes no field links to the existing
 record. Each record's suggestion comes from what the store holds of it:
 
 - several stored copies: it needs a decision, with nothing chosen;
 - one stored copy: merge into it, taking the fields that fill a gap;
 - no name match: save as new;
-- name matches, and another imported record references it: it needs a
+- name matches, and another incoming record references it: it needs a
   decision, the one match chosen, nothing when there are several;
 - name matches, and nothing references it: save as new.
 

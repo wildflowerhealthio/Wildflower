@@ -13,7 +13,7 @@ import { type BatchCopies, copiesOf, readBatchCopies } from '../../read/read-bat
 import type { FormatSettings } from '../../registry.ts'
 import type { ReadRegistry } from '../1-batch/claim-picks.ts'
 import type * as PlacedResource from '../3-place/placed-resource.ts'
-import * as ImportedRecord from '../4-group/imported-record.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import type * as RecordKey from '../4-group/record-key.ts'
 import type { FindStoredMatch } from '../5-match/find-stored-match.ts'
 import * as ImportWrite from '../7-resolve/import-write.ts'
@@ -69,7 +69,7 @@ const undecidedRecordsOf = (
   Arr.filterMap(keys, (key) =>
     Option.map(ImportPlan.get(plan, key), ({ record }) => ({
       key,
-      title: ImportedRecord.titleOf(record),
+      title: IncomingRecord.titleOf(record),
     }))
   )
 

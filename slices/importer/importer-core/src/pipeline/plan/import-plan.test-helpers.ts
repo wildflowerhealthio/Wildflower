@@ -10,7 +10,7 @@ import { Array as Arr, Either, HashSet, Option, Order, Schema } from 'effect'
 import fc from 'fast-check'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
-import * as ImportedRecord from '../4-group/imported-record.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import * as RecordKey from '../4-group/record-key.ts'
 import * as StoredMatch from '../5-match/stored-match.ts'
 import * as Suggestion from '../6-suggest/suggestion.ts'
@@ -158,7 +158,7 @@ const plannedOf = (
   copies: readonly PlacedResource.Type[],
   suggestion: Suggestion.Type
 ): PlannedRecord.Type => {
-  const [record] = ImportedRecord.fromCopies(copies)
+  const [record] = IncomingRecord.fromCopies(copies)
   if (record === undefined) throw new Error('A planned record needs a copy')
   return PlannedRecord.make({
     record,
@@ -208,7 +208,7 @@ const samplePlan = (): ImportPlan.Type =>
     sampleMatch()
   )
 
-/** Tyra as the store holds her under `id`, so several stored resources can match one imported record. */
+/** Tyra as the store holds her under `id`, so several stored resources can match one incoming record. */
 const storedTyraUnder = (id: string): FhirResourceWithId => ({ ...storedTyra, id })
 
 /** A candidate from a few stored Tyras, some under one id, found by either evidence at any grade a search gives. */

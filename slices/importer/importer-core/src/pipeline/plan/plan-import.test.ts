@@ -10,7 +10,7 @@ import { Array as Arr, Effect, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { fileCopiesOf } from '../3-place/file-copies-of.ts'
-import * as ImportedRecord from '../4-group/imported-record.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import { locateReferences } from '../4-group/locate-references.ts'
 import * as RecordReferences from '../4-group/record-references.ts'
 import { findStoredMatch, noStore } from '../5-match/find-stored-match.ts'
@@ -215,7 +215,7 @@ describe('planImport', () => {
       records
         .filter(({ copies: [first] }) => first.resource.resourceType === 'Patient')
         .map((record) => ({
-          isImplied: ImportedRecord.isImplied(record),
+          isImplied: IncomingRecord.isImplied(record),
           isReferenced: RecordReferences.isReferenced(references, record.key),
         }))
     ).toEqual([

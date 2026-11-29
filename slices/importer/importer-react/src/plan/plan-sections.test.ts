@@ -5,7 +5,7 @@ import {
   Difference,
   FileSetOrigin,
   type PlacedResource,
-  ImportedRecord,
+  IncomingRecord,
   ImportPlan,
   PlannedRecord,
   RecordChoice,
@@ -85,7 +85,7 @@ const recordOf = (
   fields: object,
   stageId: string,
   { fileName, alsoIn, isImplied }: Pick<RecordShape, 'fileName' | 'alsoIn' | 'isImplied'>
-): ImportedRecord.Type => {
+): IncomingRecord.Type => {
   const resource: PlacedResource.Type['resource'] = {
     ...Schema.decodeUnknownSync(FhirResourceSchema)({ id: stageId, ...fields }),
     id: null,
@@ -104,7 +104,7 @@ const recordOf = (
   })
   return Option.getOrThrow(
     Arr.head(
-      ImportedRecord.fromCopies([
+      IncomingRecord.fromCopies([
         ...Option.toArray(Option.map(alsoIn, (file) => copyFrom(file, false))),
         copyFrom(fileName, isImplied),
       ])
@@ -232,7 +232,7 @@ describe('PlanSections.sectionsOf', () => {
             plan.records.some(
               (planned) =>
                 !PlannedRecord.needsDecision(planned) &&
-                ImportedRecord.resourceTypeOf(planned.record) === type
+                IncomingRecord.resourceTypeOf(planned.record) === type
             )
           )
         )
@@ -240,11 +240,11 @@ describe('PlanSections.sectionsOf', () => {
           if (section._tag !== 'FileSet') continue
           for (const row of section.groups.flatMap(PlanSections.rowsOfGroup)) {
             expect(['Patient', 'Practitioner']).not.toContain(
-              ImportedRecord.resourceTypeOf(row.resolved.planned.record)
+              IncomingRecord.resourceTypeOf(row.resolved.planned.record)
             )
             expect(
               FileSetOrigin.equivalence(
-                ImportedRecord.originOf(row.resolved.planned.record),
+                IncomingRecord.originOf(row.resolved.planned.record),
                 section.origin
               )
             ).toBe(true)
@@ -367,7 +367,7 @@ describe('PlanSections.sectionsOf, a file set’s notes and settings', () => {
       stageId: { _tag: 'Minted', id: `stage-${file.id}` },
     }
     return PlannedRecord.make({
-      record: Option.getOrThrow(Arr.head(ImportedRecord.fromCopies([copy]))),
+      record: Option.getOrThrow(Arr.head(IncomingRecord.fromCopies([copy]))),
       storedMatch: StoredMatch.makeEntry([], Option.none()),
       suggestion:
         reason === 'NoMatch'

@@ -19,7 +19,7 @@ import {
   Record,
 } from 'effect'
 
-import * as ImportedRecord from '../4-group/imported-record.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import type * as RecordKey from '../4-group/record-key.ts'
 import * as KeptRecords from '../merging/kept-records.ts'
 import type * as ImportPlan from '../plan/import-plan.ts'
@@ -36,7 +36,7 @@ import * as ReferenceTable from './reference-table.ts'
 const newRecordIdOf = (mintId: () => string, planned: PlannedRecord.Type): string =>
   Option.isSome(planned.storedMatch.storedUnderDerivedId)
     ? mintId()
-    : ImportedRecord.stageIdOf(planned.record).id
+    : IncomingRecord.stageIdOf(planned.record).id
 
 /**
  * The id each record of `plan` that is written or linked is written under or
@@ -111,7 +111,7 @@ const literalReferencesIn = (resources: readonly FhirResourceWithId[]): HashSet.
 
 /**
  * Whether `record` is left out: a record a reference only implied
- * (`ImportedRecord.isImplied`), written or linked under an id, that no
+ * (`IncomingRecord.isImplied`), written or linked under an id, that no
  * decoded record's write names by literal reference among `named`. Nothing
  * is written for it and its merge is not made.
  */
@@ -119,10 +119,10 @@ const isLeftOut = (
   named: HashSet.HashSet<string>,
   { planned, id }: PlanResolution.LandedRecord
 ): boolean =>
-  ImportedRecord.isImplied(planned.record) &&
+  IncomingRecord.isImplied(planned.record) &&
   Option.exists(
     id,
-    (written) => !HashSet.has(named, ImportedRecord.literalReferenceUnder(planned.record, written))
+    (written) => !HashSet.has(named, IncomingRecord.literalReferenceUnder(planned.record, written))
   )
 
 /**
@@ -213,7 +213,7 @@ const resolvePlan = (
       id: HashMap.get(ids, planned.record.key),
       resolved: ReferenceTable.resolve(table, PlannedRecord.reviewedResourceOf(planned)),
     }))
-    const decoded = landed.filter(({ planned }) => !ImportedRecord.isImplied(planned.record))
+    const decoded = landed.filter(({ planned }) => !IncomingRecord.isImplied(planned.record))
     const namedByDecodedWrites = literalReferencesIn(writesOf(table, decoded))
     const included = landed.filter((record) => !isLeftOut(namedByDecodedWrites, record))
     const keptWrites = KeptRecords.writesOf(table, keptRecordsOf(included))

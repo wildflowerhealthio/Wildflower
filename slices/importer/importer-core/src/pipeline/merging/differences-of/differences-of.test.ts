@@ -2,7 +2,7 @@ import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-
 import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ImportedRecord from '../../4-group/imported-record.ts'
+import * as IncomingRecord from '../../4-group/incoming-record.ts'
 import * as StoredMatch from '../../5-match/stored-match.ts'
 import {
   candidate,
@@ -255,7 +255,7 @@ describe('differencesOf', () => {
       stageId: { _tag: 'Derived', id: 'p-derived' },
     })
     const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
-    const records = ImportedRecord.fromCopies([tyra])
+    const records = IncomingRecord.fromCopies([tyra])
     const comparable = ComparableReferences.of(
       records,
       StoredMatch.make({
@@ -296,7 +296,7 @@ describe('differencesOf', () => {
         sourceUrl: Option.some(new URL('https://fhir.example/r4/Binary/report-1')),
       })
     const comparable = ComparableReferences.of(
-      ImportedRecord.fromCopies([binaryCopy('a.har'), binaryCopy('b.har')]),
+      IncomingRecord.fromCopies([binaryCopy('a.har'), binaryCopy('b.har')]),
       StoredMatch.empty
     )
     const observationWire = {

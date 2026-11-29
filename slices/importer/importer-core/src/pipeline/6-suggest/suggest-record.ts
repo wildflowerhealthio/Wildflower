@@ -18,11 +18,11 @@ import * as Suggestion from './suggestion.ts'
 
 /** The facts a record's suggestion is read from. */
 interface SuggestionFacts {
-  /** The record's resource (`ImportedRecord.resourceOf`). */
+  /** The record's resource (`IncomingRecord.resourceOf`). */
   readonly resource: FhirResource
   /** What the store holds of it. */
   readonly storedMatch: StoredMatch.Entry
-  /** Whether another imported record references it. */
+  /** Whether another incoming record references it. */
   readonly isReferenced: boolean
   /**
    * Each kept record the records ahead of this one in merge order merge
@@ -85,7 +85,7 @@ const saveAsNew = (reason: Suggestion.Reason): Suggestion.Type =>
  *    when no difference fills one).
  * 3. No name match that may not need more review: save as new (no match).
  *    Only `possible` matches count as none.
- * 4. Name matches, and another imported record references it: Needs a
+ * 4. Name matches, and another incoming record references it: Needs a
  *    decision, the one match pre-selected, undecided when there are several.
  * 5. Name matches, and nothing references it: save as new (name match not
  *    referenced).

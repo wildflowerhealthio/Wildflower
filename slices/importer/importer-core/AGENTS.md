@@ -226,9 +226,9 @@ Takes the registry, every format's settings and a picked batch; gives a
 
 ### `src/group/` — Group
 
-Takes the batch's copies; gives its records (`ImportedRecord`) and the
+Takes the batch's copies; gives its records (`IncomingRecord`) and the
 references between them (`RecordReferences`). Exports `RecordKey`,
-`ImportedRecord`, `RecordReferences` and `locateReferences`.
+`IncomingRecord`, `RecordReferences` and `locateReferences`.
 
 - **`RecordKey`** (`record-key.ts`) — what the plan addresses a record by, so one key covers
   every file's copy and survives a settings re-decode. Two kinds are
@@ -250,7 +250,7 @@ references between them (`RecordReferences`). Exports `RecordKey`,
   has a key identifier); **`logicalReferenceIfKeyedByIdentifier(resource)`**,
   the logical reference a record keyed by identifier is keyed by, `None`
   for one with no key identifier.
-- **`ImportedRecord`** (`imported-record.ts`) — `{ key, copies }`, one record beside every copy
+- **`IncomingRecord`** (`incoming-record.ts`) — `{ key, copies }`, one record beside every copy
   of it in plan order. **`fromCopies`** groups copies by record, the records in the order
   of their first copies (`kitchen-sink`'s `groupInOrder`, by `RecordKey`).
   It owns which copy is the record: the last decoded copy in plan order,
@@ -314,11 +314,11 @@ what the store holds of them (`StoredMatch`). Exports `ExistingRecord`,
 
 - `find-stored-match.ts` — **`findStoredMatch(records, externalReferences)`** is
   a `StoredMatch`: one `ResourceMatch.findCandidates` over every record, by
-  its resource (`ImportedRecord.resourceOf`), and every external reference,
+  its resource (`IncomingRecord.resourceOf`), and every external reference,
   one that points outside the import (`RecordReferences.Type`'s
   `external`, each by `MatchQuery.fromLogicalReference`), every grade;
   then one `readInBatch` of the derived stage id of every record that
-  has one (`ImportedRecord.literalReferenceIfDerived`), whatever was found
+  has one (`IncomingRecord.literalReferenceIfDerived`), whatever was found
   by identifier. It knows only the order it asked in and builds the match
   with `StoredMatch.make`. A failed search or read fails it
   (**`StoredMatchFailure`**). **`noStore`** is the match of an import with no
@@ -339,7 +339,7 @@ what the store holds of them (`StoredMatch`). Exports `ExistingRecord`,
   identifier. **`nameMatchesOf(entry)`** is the name matches
   `suggestRecord` counts: the stored records found by name graded
   `MatchGrade.mayNotNeedAdditionalReview`; a `possible` match is not one.
-- **`ExistingRecord`** (`existing-record.ts`) — an existing record an imported record could merge
+- **`ExistingRecord`** (`existing-record.ts`) — an existing record an incoming record could merge
   into: **`Type`** `{ resource, knownBy }`, its stored resource and how the
   plan knows of it, a **`KnownBy`**: **`MatchedBySearch`**
   `{ grade, evidence }` (the matcher's grade and what it was found by),
@@ -371,12 +371,12 @@ record planned with its `Suggestion`. Exports `Suggestion` and `suggestPlan`;
   (`OneIdentifierMatch`), taking the fields whose difference fills a gap
   (`RecordChoice.mergeFillingGaps`); no name match
   (`StoredMatch.nameMatchesOf`, so a `possible` match never counts) saves
-  it as new; name matches on a record another imported record references
+  it as new; name matches on a record another incoming record references
   pre-select the one match, or leave several undecided; name matches on
   one nothing references save it as new.
 - **`suggestPlan(records, recordReferences, storedMatch)`**
   (`suggest-plan.ts`) suggests every record in merge order
-  (`ImportedRecord.inMergeOrder`: `mergeOrder`, then plan order) and returns the planned
+  (`IncomingRecord.inMergeOrder`: `mergeOrder`, then plan order) and returns the planned
   records in plan order. It is a real fold, each suggestion reading the
   merges suggested before it: `Arr.mapAccum` over a named step,
   `suggestNext`, which adds each suggestion's merge with
@@ -393,7 +393,7 @@ Not a step: Suggest, Resolve and the page's differences use it. Exports
 
 Merge vocabulary:
 
-- A **merge** is an imported record going into a record that is kept.
+- A **merge** is an incoming record going into a record that is kept.
   Identity always merges: the kept record keeps its id, the incoming
   record's identifiers are added to it, and references to the incoming
   record land on it. Content merges only when fields are taken
@@ -404,7 +404,7 @@ Merge vocabulary:
   a record on the server is a **stored** record, and the stored record a
   merge goes into is the kept one.
 - Copies of one record under one key are not a merge: which copy is the
-  record is `ImportedRecord`'s decision.
+  record is `IncomingRecord`'s decision.
 
 - **`Difference`** (`difference.ts`) — one top-level field where an incoming record says
   something other than the kept record: **`FillsGap`** `{ field }` (the
@@ -428,15 +428,15 @@ Merge vocabulary:
   its link; a display alone writes nothing.
 - **`KeptRecords`** (`kept-records.ts`) — every stored record the import's records merge
   into, each a `KeptRecord`, by its literal reference. An
-  **`IncomingRecord`** `{ planned, incoming }` is a planned record beside
+  **`PlannedIncoming`** `{ planned, incoming }` is a planned record beside
   the resource it brings into a merge; **`asReviewed(planned)`** brings
-  its reviewed resource. **`fromRecordChoices(incomingRecords)`** builds
+  its reviewed resource. **`fromRecordChoices(plannedIncomings)`** builds
   the collection whole: the records put in merge order
-  (`ImportedRecord.inMergeOrder`), each effective choice that merges into
+  (`IncomingRecord.inMergeOrder`), each effective choice that merges into
   a stored record kept, grouped by that record. It is the one place "the
   records that merge into one kept record do so in merge order" is kept;
   `resolvePlan` and `differencesInPlan` call it.
-  **`withRecordChoice(keptRecords, incomingRecord)`**, from **`empty`**,
+  **`withRecordChoice(keptRecords, plannedIncoming)`**, from **`empty`**,
   adds one record's merge after those already made, for `suggestPlan`
   alone, which reads the kept records between one suggestion and the
   next. **`asMergedIn(keptRecords, existing)`** reads one stored record
@@ -543,8 +543,8 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
   identifier, its title, else with no display (never the title of a
   record keyed by identifier, which is the literal it would be written
   under); one with no choice nowhere, so its references stay logical. A
-  stub names the record by `ImportedRecord.resourceTypeOf` and
-  `ImportedRecord.keyIdentifierOf`. Each record's
+  stub names the record by `IncomingRecord.resourceTypeOf` and
+  `IncomingRecord.keyIdentifierOf`. Each record's
   target is reached by a logical reference that names it
   (`RecordReferences`' `named`, from `locateReferences`; an ambiguous one
   lands nowhere), by the stage literal of each of its copies, and by the
@@ -611,7 +611,7 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   differences)`** (every differing field) and
   **`mergeTakingNoField(existing)`** (a link).
 - **`PlannedRecord`** (`planned-record.ts`) — **`Type`** `{ record, storedMatch, suggestion,
-  chosen, edit }`: the `ImportedRecord` whole and its `StoredMatch.Entry`.
+  chosen, edit }`: the `IncomingRecord` whole and its `StoredMatch.Entry`.
   **`make`** (nothing chosen or edited), **`effectiveChoice`** (the
   reviewer's, else the suggestion's), **`labelOf`** (a **`Label`**, the
   label the choice alone gives: `Create`, `Update` (a field taken or an
@@ -641,7 +641,7 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   current choice), the differences given the choices made so far: the
   record as reviewed (`PlannedRecord.reviewedResourceOf`) against
   `existing` as the records ahead of it in merge order
-  (`ImportedRecord.inMergeOrder`) leave it, each merging by its effective
+  (`IncomingRecord.inMergeOrder`) leave it, each merging by its effective
   choice with its reviewed resource (`KeptRecords.fromRecordChoices` of
   them as reviewed);
   the record itself and the records after it never contribute. References
@@ -670,7 +670,7 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   carried plan (`differencesInPlan`), so a field that no longer differs
   never turns a link into an update. A record's differences depend on the
   records ahead of it in merge order, so the choices carry in merge order
-  (`ImportedRecord.inMergeOrder`, a fold over a named step): each
+  (`IncomingRecord.inMergeOrder`, a fold over a named step): each
   record's differences are then those of the plan returned. A reviewer's
   edit does not carry. Its tests pin, as properties, that a plan whose
   merges take only their differences carried onto itself is unchanged,
@@ -680,7 +680,7 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   and, as examples, a key that changes, a merge rebound to the stored
   record as read again, and a hand-picked stored record kept.
 - `plan-import.ts` — **`planImport(copies, findMatch)`** groups the
-  copies into records once (`ImportedRecord.fromCopies`, by `RecordKey`: so
+  copies into records once (`IncomingRecord.fromCopies`, by `RecordKey`: so
   two file sets bringing one record by its key identifier, or one `Binary`
   at one source URL, plan it once), finds the references between them
   (`locateReferences`), finds their stored match with `findMatch`
@@ -763,11 +763,11 @@ through `importWithSuggestions` (the import golden) and
 
 ## Known gaps
 
-- **A logical reference several imported records match and none is named
+- **A logical reference several incoming records match and none is named
   by stays logical.** When the records left by `locateReferences`' rule are
   several decoded records carrying the identifier, none keyed by it, the
   reference names none of them, links to nothing and asks the store for
-  nothing, until two imported records can be merged (#1470).
+  nothing, until two incoming records can be merged (#1470).
 - **Stored-record matching across imports has three gaps.** A
   DICOM source file's `gridfsFileId` extension does not follow the source
   file to another id; a `Binary`, which has no key identifier, is minted new

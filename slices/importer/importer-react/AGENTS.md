@@ -35,7 +35,7 @@ walkthrough itself is the host's.
 It depends on `importer-core` (the importer registry, `readBatchCopies`,
 `rereadFormatCopies`, `planImport` and `findStoredMatch`, and the import plan:
 `ImportPlan`, `resolvePlan`, `countTotals`, `PlanTotals`, `ImportWrite`,
-`ImportedRecord`, `RecordChoice`, `locateReferences`, `differencesInPlan`,
+`IncomingRecord`, `RecordChoice`, `locateReferences`, `differencesInPlan`,
 `carryChoices`), `importer-fundamentals` (the `PickedFile` vocabulary and
 `FormatDecode`),
 each format's React package for its settings picker only
@@ -238,7 +238,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     fields any candidate differs on (never `name`, the option's title), its
     own value, "Not recorded" when it has none, an existing record's bold
     where the field is one of its differences, and as JSON where it would
-    read alike with the imported record's though it differs; the selected
+    read alike with the incoming record's though it differs; the selected
     option says what the choice does. Using an existing record takes the
     fields that fill a gap and none that overwrite one
     (`RecordChoice.mergeFillingGaps`). Its edge is the warning colour while
@@ -332,7 +332,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     as a set of its own, since a setting may be why and its settings are
     where that is put right. A set has a section when it has a row, notes or
     settings. A record several sets bring is under its record copy's
-    (`ImportedRecord.originOf`). A `Row` is the resolved record, its
+    (`IncomingRecord.originOf`). A `Row` is the resolved record, its
     label (`RowLabel`, never `Open`, since a record decided automatically
     always has a choice), its suggestion's reason narrowed to a
     `DecidedReason`, the differences of the merge its suggestion makes
@@ -433,7 +433,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     again that drops the record takes its picker away with its row or
     card. The lists it shows are worked out once per search and selection,
     not per keystroke. A third
-    group, "Other imported records", picking which would merge two imported
+    group, "Other incoming records", picking which would merge two imported
     records, is #1470 and not built.
   - `use-existing-record-search.ts` — `useExistingRecordSearch`, the
     picker's records: the search field's text, searched once typing pauses

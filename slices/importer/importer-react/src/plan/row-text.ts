@@ -14,7 +14,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   PlacedResource,
-  ImportedRecord,
+  IncomingRecord,
   type PlanResolution,
   PlannedRecord,
   type RecordKey,
@@ -52,11 +52,11 @@ const nameIfAny = (now: DateTime.DateTime, resource: FhirResource): Option.Optio
 /**
  * The name a row lists `planned` under, read off the record as reviewed
  * ({@link nameIfAny}), else the title the plan shows it under
- * (`ImportedRecord.titleOf`).
+ * (`IncomingRecord.titleOf`).
  */
 const rowTitleOf = (now: DateTime.DateTime, planned: PlannedRecord.Type): string =>
   nameIfAny(now, PlannedRecord.reviewedResourceOf(planned)).pipe(
-    Option.getOrElse(() => ImportedRecord.titleOf(planned.record))
+    Option.getOrElse(() => IncomingRecord.titleOf(planned.record))
   )
 
 /**
@@ -109,7 +109,7 @@ const referencedRecordsOf = (
       ...records.flatMap(({ resolved, referenced }) =>
         Option.toArray(resolved.id).map(
           (id) =>
-            [ImportedRecord.literalReferenceUnder(resolved.planned.record, id), referenced] as const
+            [IncomingRecord.literalReferenceUnder(resolved.planned.record, id), referenced] as const
         )
       ),
       ...records.flatMap(({ resolved, referenced }) =>
@@ -120,7 +120,7 @@ const referencedRecordsOf = (
     ]),
     byLogicalReference: firstKept(
       records.flatMap(({ resolved, referenced }) => {
-        const resource = ImportedRecord.resourceOf(resolved.planned.record)
+        const resource = IncomingRecord.resourceOf(resolved.planned.record)
         return MatchQuery.qualifiedIdentifiersOf(resource).map(
           (identifier) =>
             [
@@ -200,7 +200,7 @@ const referenceDisplayOf = (
 /**
  * The detail under a row's title, read off its record as reviewed: a
  * Patient's birthDate and gender ("No birthDate" when it states none); a
- * Practitioner's key identifier (`ImportedRecord.keyIdentifierOf`), in mono
+ * Practitioner's key identifier (`IncomingRecord.keyIdentifierOf`), in mono
  * ("No identifier" when it has none); any other record's references,
  * resolved, each as `field: display` ({@link referenceDisplayOf}), "No
  * references" when none has anything to show.
@@ -220,7 +220,7 @@ const detailOf = (
       })
     ),
     Match.when('Practitioner', () =>
-      Option.match(ImportedRecord.keyIdentifierOf(resolved.planned.record), {
+      Option.match(IncomingRecord.keyIdentifierOf(resolved.planned.record), {
         onNone: () => RowDetail.Text({ text: NO_IDENTIFIER }),
         onSome: ({ value }) => RowDetail.Identifier({ value }),
       })

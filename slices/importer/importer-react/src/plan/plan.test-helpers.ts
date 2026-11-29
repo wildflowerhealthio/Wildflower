@@ -1,5 +1,5 @@
 /**
- * Builders for the import plan page's tests: imported records, stored
+ * Builders for the import plan page's tests: incoming records, stored
  * resources and planned records, built from the model's own entities.
  *
  * @packageDocumentation
@@ -15,7 +15,7 @@ import {
   type FormatKind,
   formatKinds,
   type PlacedResource,
-  ImportedRecord,
+  IncomingRecord,
   type ImportPlan,
   locateReferences,
   PlannedRecord,
@@ -31,11 +31,11 @@ import * as PlanDifferences from './plan-differences.ts'
 import type * as PlanSections from './plan-sections.ts'
 
 /** The one record the file `fileName` brings, a copy of the resource of the wire `fields`, titled `title`. */
-const importedRecordOf = (
+const incomingRecordOf = (
   fields: object,
   title: string,
   fileName = 'a.har'
-): ImportedRecord.Type => {
+): IncomingRecord.Type => {
   const resource: PlacedResource.Type['resource'] = {
     ...Schema.decodeUnknownSync(FhirResourceSchema)({ id: 'stage-id', ...fields }),
     id: null,
@@ -52,7 +52,7 @@ const importedRecordOf = (
     sourceUrl: Option.none(),
     stageId: { _tag: 'Minted', id: 'stage-id' },
   }
-  return Option.getOrThrow(Arr.head(ImportedRecord.fromCopies([copy])))
+  return Option.getOrThrow(Arr.head(IncomingRecord.fromCopies([copy])))
 }
 
 /** A stored resource of the wire `fields`, decoded. */
@@ -71,7 +71,7 @@ const probableMatch = (resource: FhirResourceWithId): ResourceMatch.Candidate =>
  * referencing it, and suggested `suggested` (`None` to leave it undecided).
  */
 const needingDecision = (
-  record: ImportedRecord.Type,
+  record: IncomingRecord.Type,
   candidates: readonly ResourceMatch.Candidate[],
   suggested: Option.Option<RecordChoice.Type> = Option.none()
 ): PlannedRecord.Type =>
@@ -129,7 +129,7 @@ const reviewedPlanOf = (plan: ImportPlan.Type): PlanSections.ReviewedPlan => ({
 
 export {
   batchCopiesOf,
-  importedRecordOf,
+  incomingRecordOf,
   needingDecision,
   probableMatch,
   READ_AT,

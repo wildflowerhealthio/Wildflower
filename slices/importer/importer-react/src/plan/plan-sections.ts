@@ -11,7 +11,7 @@ import {
   type FormatKind,
   type Difference,
   FileSetOrigin,
-  ImportedRecord,
+  IncomingRecord,
   type PlanResolution,
   PlanTotals,
   PlannedRecord,
@@ -156,7 +156,7 @@ const groupOf = (resourceType: string, rows: readonly Row[]): Group => {
 }
 
 /** The resource type of the record a row shows. */
-const resourceTypeOf = (row: Row): string => ImportedRecord.resourceTypeOf(plannedOf(row).record)
+const resourceTypeOf = (row: Row): string => IncomingRecord.resourceTypeOf(plannedOf(row).record)
 
 /** The differences of the merge `planned`'s suggestion makes, given the plan's choices; none when it merges into none. */
 const suggestedDifferencesOf = (
@@ -227,7 +227,7 @@ const idOfOrigin = ({ format, pickedFiles }: FileSetOrigin.Type): string =>
   FormatDecode.makeId(format, pickedFiles)
 
 /** The file set a row's record is listed under, by its id. */
-const fileSetIdOf = (row: Row): string => idOfOrigin(ImportedRecord.originOf(plannedOf(row).record))
+const fileSetIdOf = (row: Row): string => idOfOrigin(IncomingRecord.originOf(plannedOf(row).record))
 
 /** Whether `format` has settings a reviewer can change: a settings picker in the registry. */
 const hasSettings = (format: FormatKind): boolean =>
@@ -272,7 +272,7 @@ const fileSetsOfFormat = (
  * ({@link fileSetsOfFormat}), so a section keeps its place when a format is
  * read again. A set's records are in groups by type in the order the types
  * first come; a record several file sets bring is listed under its record
- * copy's (`ImportedRecord.originOf`). A set has a section when it has a
+ * copy's (`IncomingRecord.originOf`). A set has a section when it has a
  * record, when its decode noted something, or when its format has settings,
  * so its notes and its settings have a home.
  */
