@@ -8,5 +8,6 @@
 export * as ImportState from './import-state.ts'
 export * as ImportEvent from './import-event.ts'
 export * as Work from './work.ts'
+export { runWork, type RunWork, type WorkEnvironment } from './run-work.ts'
 export type { Review } from './review.ts'
 export { SettingsStatus, settingsStatusOf } from './settings-status.ts'
