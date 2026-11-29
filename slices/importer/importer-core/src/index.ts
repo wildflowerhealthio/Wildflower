@@ -15,10 +15,11 @@
  * the import's work ({@link runWork}), whose answer the write step reads
  * (`WriteFailure`); and the state of an import as a page
  * holds it ({@link ImportState}), changed by events through one pure
- * reducer, whose work {@link runWork} runs. Each step is one folder
- * (`batch`, `decode`, `place`, `read`, `group`, `match`, `suggest`,
- * `resolve`, `write`, with `merging` beside them, then `plan` and
- * `state`); entities export as namespaces, operations as one flat verb
+ * reducer, whose work {@link runWork} runs. Each step is one folder, in
+ * the order they depend on each other (`batch`, `place`, `decode`, `read`,
+ * `group`, `match`, `merging`, `plan`, `suggest`, `resolve`, `write`,
+ * `state`), each importing only the folders before it, through their
+ * indexes; entities export as namespaces, operations as one flat verb
  * each.
  *
  * @remarks

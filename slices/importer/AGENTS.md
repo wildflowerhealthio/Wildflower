@@ -129,10 +129,10 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   choice per record across files, each suggested from what the server holds
   of it, resolved by those choices into a `PlanResolution` and written as one
   `ImportWrite`, and its `PlanTotals`), and lays its code out as the
-  pipeline: `src/pipeline/` holds one numbered folder per step (`1-batch`,
-  `2-decode`, `3-place`, `4-group`, `5-match`, `6-suggest`, `7-resolve`,
-  `8-write`) with `merging` and `plan` beside them, and `src/read/` composes
-  the first three. It holds the **state of an import** (`ImportState`): one opaque
+  pipeline, one folder per step, each importing only the folders before it
+  and only through their indexes (`batch`, `place`, `decode`, `read`,
+  `group`, `match`, `merging`, `plan`, `suggest`, `resolve`, `write`,
+  `state`), and holds the **state of an import** (`ImportState`): one opaque
   value the page's events change through one pure reducer, which asks for
   its asynchronous work, run by `runWork` (reading, matching, and sending
   the write as one `persistTransactionBundle`).

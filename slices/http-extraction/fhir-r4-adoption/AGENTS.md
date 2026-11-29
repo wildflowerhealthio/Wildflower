@@ -97,8 +97,10 @@ vocabulary) stays FHIR-free and below it.
   and a literal one or an attachment URL keeps its spelling, the server's URL
   for its target. `resolveReferences(literalReferenceMap, resource)` is that pass alone,
   a plain function of the map it is given, the resource kept as it is
-  otherwise, for a caller that resolves a resource it does not adopt (the
-  importer's `ReferenceTable`).
+  otherwise, which `adopt` runs. Outside this package only a test calls it:
+  the oracle `importer-core`'s `ReferenceTable` tests resolve by
+  (`resolve/reference-table.test-helpers.ts`), since the table's own
+  `resolve` makes a reference literal as this pass does.
   `adoptedReferenceOf(system, Type, id)` is the literal reference the
   import stores the record with that key under, for a resource written
   outside that source; `originalIdOf(system, resource)` reads the value of a
