@@ -2,7 +2,7 @@
   "name": "@wildflowerhealthio/importer-core",
   "version": "0.0.0",
   "private": true,
-  "description": "The pure core of the importer slice: the closed format registry (every registered FileImporter, typed per format) and the batch machinery the shell drives — split a batch's picks by the format that claims each and read them into copies of records through the import stage, read one format again under new settings, match the copies against the store and plan them, and, with no reviewer, import a batch through its plan with every suggestion taken. No DOM, no fs, no React.",
+  "description": "The pure core of the importer slice: the closed format registry (every registered FileImporter, typed per format) and the batch machinery the shell drives — split a batch's picks by the format that claims each and read them into copies of records through the import stage, read one format again under new settings, match the copies against the store and plan them, and, with no reviewer, import a batch through its plan with every suggestion taken; and the import plan itself, one folder per step (batch, decode, place, read, group, match, suggest, resolve, plan, with merging beside them), that groups each record's copies, matches them against the device's records, suggests and resolves a choice for each, and writes them as one transaction. No DOM, no fs, no React.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -50,8 +50,10 @@
     "@wildflowerhealthio/dicom-importer-core": "workspace:*",
     "@wildflowerhealthio/fhir-ca-infoway": "workspace:*",
     "@wildflowerhealthio/fhir-r4": "workspace:*",
+    "@wildflowerhealthio/fhir-r4-adoption": "workspace:*",
     "@wildflowerhealthio/har-importer-core": "workspace:*",
     "@wildflowerhealthio/importer-fundamentals": "workspace:*",
+    "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/lifelabs-pdf-importer-core": "workspace:*",
     "@wildflowerhealthio/positioned-text": "workspace:*",
     "effect": "catalog:"

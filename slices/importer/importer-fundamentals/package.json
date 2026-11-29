@@ -2,7 +2,7 @@
   "name": "@wildflowerhealthio/importer-fundamentals",
   "version": "0.0.0",
   "private": true,
-  "description": "Format-agnostic upstream of the importer slice: the FileImporter contract (a format's decode built from one file set's decodeFileSet, the source-file DocumentReference mint and read-back), a file set's records under local keys and their placing into review rows under per-set review keys, and the import plan that matches each record's copies against the device's records, suggests and resolves a choice for each, and writes them as one transaction. Names no archive format. No DOM, no fs, no React.",
+  "description": "Format-agnostic upstream of the importer slice: the FileImporter contract (a format's decode built from one file set's decodeFileSet, the source-file DocumentReference mint and read-back) and a file set's records under local keys and their placing into review rows under per-set review keys. Names no archive format. No DOM, no fs, no React.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -42,7 +42,6 @@
   "peerDependencies": {
     "@wildflowerhealthio/fhir-r4": "workspace:*",
     "@wildflowerhealthio/fhir-r4-adoption": "workspace:*",
-    "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "effect": "catalog:"
   }
 }
