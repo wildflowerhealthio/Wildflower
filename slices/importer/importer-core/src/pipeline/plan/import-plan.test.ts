@@ -7,6 +7,7 @@ import * as PlacedResource from '../3-place/placed-resource.ts'
 import { groupPlacedResources, type RecordKey } from '../4-group/index.ts'
 import { MatchedRecord } from '../5-match/index.ts'
 import * as Suggestion from '../6-suggest/suggestion.ts'
+import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
 import {
   afterSteps,
   drBrown,
@@ -136,6 +137,7 @@ describe('ImportPlan.freshIdOf', () => {
     )
     return ImportPlan.make({
       records: [tyra],
+      comparableReferences: ComparableReferences.of([tyra]),
       recordReferences: groupPlacedResources([tyraA]).recordReferences,
       matchedExternalReferences: [],
     })

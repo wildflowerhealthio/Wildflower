@@ -38,7 +38,9 @@ const planRecord = (
 /**
  * The plan of `matchedRecords`, every record suggested from what the server
  * holds of it, nothing chosen and nothing edited, the records in plan order
- * beside `recordReferences`.
+ * beside `recordReferences` and the comparable references of the matched
+ * records (`ComparableReferences.of`), the ones every suggestion was
+ * measured with; no fresh id drawn yet (`ImportPlan.drawFreshIds`).
  *
  * @param matchedRecords - The import's records, in plan order, each beside
  *   what the server holds of it, and its external references beside the
@@ -71,6 +73,7 @@ const suggestPlan = (
   return ImportPlan.make({
     records: foldInMergeOrder(matchedRecords.records, suggestNext),
     recordReferences,
+    comparableReferences,
     matchedExternalReferences: matchedRecords.externalReferences,
   })
 }

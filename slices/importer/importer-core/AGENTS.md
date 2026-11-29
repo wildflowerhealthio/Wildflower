@@ -440,7 +440,9 @@ planned with its `Suggestion`. Exports `Suggestion` and `suggestPlan`;
   (`suggest-plan.ts`) suggests every record in merge order, its references
   compared by `ComparableReferences.of` the matched records, and returns
   the plan (`ImportPlan.make`), its records in plan order beside the record
-  references and the matched external references, no fresh id drawn yet.
+  references, those comparable references, the ones every suggestion was
+  measured with, and the matched external references, no fresh id drawn
+  yet.
   It is a step, `suggestNext`, over the plan's one fold in merge order
   (`foldInMergeOrder`), each suggestion reading the merges suggested before
   it, so a record merging into a server record one ahead of it merges into
@@ -450,7 +452,7 @@ planned with its `Suggestion`. Exports `Suggestion` and `suggestPlan`;
 ### `src/merging/` — how a record merges into a kept one
 
 Not a step: Suggest, Resolve and the page's differences use it. Exports
-`Difference`, `KeptRecord` and `KeptRecords`;
+`ComparableReferences`, `Difference`, `KeptRecord` and `KeptRecords`;
 `differencesOf` is a step of `suggestRecord` and of the plan's differences
 (`differencesFromKept`), and `foldInMergeOrder` of `suggestPlan`, the plan's
 differences and `carryChoices`.
@@ -734,9 +736,10 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   `recordReferences`' external reference, as Match gave them, and the
   **fresh ids**: by its key, one id for each record a server record sits
   under its derived provisional id, the id it is saved as new under.
-  **`make({ records, recordReferences, matchedExternalReferences })`**
-  works the comparable references out of the records, so no caller can
-  hand in others, and draws no fresh id; **`drawFreshIds(plan, mintId)`**
+  **`make({ records, recordReferences, comparableReferences,
+  matchedExternalReferences })`** takes the comparable references of the
+  records (`ComparableReferences.of` them), the ones their suggestions were
+  measured with, and draws no fresh id; **`drawFreshIds(plan, mintId)`**
   gives the plan its fresh ids, drawn once each in plan order, as
   `planImport` and the test builders do; **`freshIdOf`** reads one, and
   throws for a record that needs one when the plan holds none.

@@ -12,7 +12,7 @@ import * as IncomingRecord from '../4-group/incoming-record.ts'
 import type * as RecordKey from '../4-group/record-key.ts'
 import type * as RecordReferences from '../4-group/record-references.ts'
 import type * as MatchedExternalReference from '../5-match/matched-external-reference.ts'
-import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
+import type * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
 import * as PlannedRecord from './planned-record.ts'
 import type * as RecordChoice from './record-choice.ts'
 
@@ -44,18 +44,23 @@ interface Type {
 /**
  * The plan of `records`, in plan order, beside the references between them
  * (`recordReferences`), how their references compare
- * (`ComparableReferences.of` the records) and the import's
- * `matchedExternalReferences`, one per `recordReferences`' external
- * reference; no fresh id drawn yet ({@link drawFreshIds}).
+ * (`comparableReferences`) and the import's `matchedExternalReferences`,
+ * one per `recordReferences`' external reference; no fresh id drawn yet
+ * ({@link drawFreshIds}).
+ *
+ * @param comparableReferences - The comparable references of `records`
+ *   (`ComparableReferences.of` them): the ones their suggestions were
+ *   measured with
  */
 const make = ({
   records,
   recordReferences,
+  comparableReferences,
   matchedExternalReferences,
-}: Pick<Type, 'records' | 'recordReferences' | 'matchedExternalReferences'>): Type => ({
+}: Omit<Type, 'freshIds'>): Type => ({
   records,
   recordReferences,
-  comparableReferences: ComparableReferences.of(records),
+  comparableReferences,
   matchedExternalReferences,
   freshIds: HashMap.empty(),
 })

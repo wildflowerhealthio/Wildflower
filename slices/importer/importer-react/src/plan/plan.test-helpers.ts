@@ -11,6 +11,7 @@ import {
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
+  ComparableReferences,
   type BatchCopies,
   type FormatKind,
   formatKinds,
@@ -147,6 +148,7 @@ const planOfRecords = (records: readonly PlannedRecord.Type[]): ImportPlan.Type 
   return ImportPlan.drawFreshIds(
     ImportPlan.make({
       records,
+      comparableReferences: ComparableReferences.of(records),
       recordReferences,
       matchedExternalReferences: recordReferences.external.map(MatchedExternalReference.unmatched),
     }),

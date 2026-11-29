@@ -1,12 +1,13 @@
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
-import { HashSet, Match, Option } from 'effect'
+import { HashMap, HashSet, Match, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
 import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
 import { MatchedExternalReference, MatchedRecord, MatchedRecords } from '../5-match/index.ts'
 import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
+import { differencesOf } from '../merging/differences-of/differences-of.ts'
 import {
   candidate,
   copyOf,
@@ -27,9 +28,7 @@ import {
   tyraA,
   tyraWire,
 } from '../plan/import-plan.test-helpers.ts'
-import * as ImportPlan from '../plan/import-plan.ts'
-import * as PlannedRecord from '../plan/planned-record.ts'
-import * as RecordChoice from '../plan/record-choice.ts'
+import { ImportPlan, PlannedRecord, possibleMergesOf, RecordChoice } from '../plan/index.ts'
 import { suggestPlan } from './suggest-plan.ts'
 
 /**
@@ -120,6 +119,36 @@ describe('suggestPlan', () => {
     }).toEqual({
       records: matched.records,
       comparableReferences: ComparableReferences.of(matched.records),
+    })
+  })
+
+  it('should hold the comparable references its suggestions were measured with, so the plan’s differences of a suggested merge are the ones the suggestion took its fields from', () => {
+    // Arrange
+    const plan = planOf(SAMPLE_COPIES, sampleServer())
+    const tyra = Option.getOrThrow(ImportPlan.get(plan, PlacedResource.recordKeyOf(tyraA)))
+
+    // Act
+    const [possibleMerge] = Option.getOrThrow(HashMap.get(possibleMergesOf(plan), tyra.record.key))
+
+    // Assert
+    const measured = differencesOf(
+      PlannedRecord.reviewedResourceOf(tyra),
+      storedTyra,
+      plan.comparableReferences
+    )
+    expect({
+      existing: possibleMerge?.existing,
+      sameDifferences: possibleMerge?.inPlan.differences === measured,
+      fieldsTaken: Option.map(
+        Option.filter(tyra.suggestion.choice, RecordChoice.is('MergeIntoExistingRecord')),
+        ({ fieldsTaken }) => [...fieldsTaken]
+      ),
+    }).toEqual({
+      existing: storedTyra,
+      sameDifferences: true,
+      fieldsTaken: Option.some(
+        measured.filter(({ _tag }) => _tag === 'FillsGap').map(({ field }) => field)
+      ),
     })
   })
 
