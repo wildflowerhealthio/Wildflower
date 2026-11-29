@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Option, Record } from 'effect'
 
 import * as FileSetOrigin from '../3-place/file-set-origin.ts'
@@ -26,28 +27,32 @@ const countsOf = (records: readonly PlanResolution.ResolvedRecord[]): PlanTotals
   )
 }
 
-/** Whether one of `resolved`'s copies came from the file set `origin` names. */
-const broughtBy = (
-  { planned }: PlanResolution.ResolvedRecord,
-  origin: FileSetOrigin.Type
-): boolean => planned.record.copies.some((copy) => FileSetOrigin.equivalence(copy.origin, origin))
+/** A resolved record beside one file set that brought a copy of it. */
+interface BroughtRecord {
+  readonly origin: FileSetOrigin.Type
+  readonly resolved: PlanResolution.ResolvedRecord
+}
+
+/** `resolved` beside each file set its copies came from, each set once, in the order of its copies. */
+const broughtBy = (resolved: PlanResolution.ResolvedRecord): readonly BroughtRecord[] =>
+  groupInOrder(resolved.planned.record.copies, ({ origin }) => FileSetOrigin.idOf(origin)).map(
+    ({ items: [{ origin }] }) => ({ origin, resolved })
+  )
 
 /**
  * `resolution`'s counts: overall, and for each file set the records it
- * brought a copy of, so a record two sets bring counts in each set's line.
+ * brought a copy of, so a record two sets bring counts in each set's line,
+ * the sets in the order they first bring a record.
  */
 const countTotals = (resolution: PlanResolution.Type): PlanTotals.Type =>
   PlanTotals.make(
     countsOf(resolution.records),
-    Arr.dedupeWith(
-      resolution.records.flatMap(({ planned }) =>
-        planned.record.copies.map(({ origin }) => origin)
-      ),
-      FileSetOrigin.equivalence
-    ).map((origin) =>
+    groupInOrder(resolution.records.flatMap(broughtBy), ({ origin }) =>
+      FileSetOrigin.idOf(origin)
+    ).map(({ items: brought }) =>
       PlanTotals.makeFileSetCounts(
-        origin,
-        countsOf(resolution.records.filter((resolved) => broughtBy(resolved, origin)))
+        Arr.headNonEmpty(brought).origin,
+        countsOf(brought.map(({ resolved }) => resolved))
       )
     )
   )
