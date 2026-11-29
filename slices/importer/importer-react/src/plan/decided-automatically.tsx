@@ -1,13 +1,8 @@
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import type {
-  FormatKind,
-  FormatSettings,
-  RecordChoice,
-  RecordKey,
-} from '@wildflowerhealthio/importer-core'
 import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import { Match } from 'effect'
-import { type JSX, useId, useMemo } from 'react'
+import { type JSX, useId } from 'react'
+
+import { useImportWriting } from '../import-state/use-import-writing.ts'
 
 import { FileSection } from './file-section.tsx'
 import { PeopleSection } from './people-section.tsx'
@@ -17,25 +12,8 @@ import {
   DECIDED_AUTOMATICALLY_KICKER,
   decidedAutomaticallyLine,
 } from './plan-text.ts'
-import type { Review } from './use-import-plan-page.ts'
+import { usePlanSections } from './use-plan-sections.ts'
 import styles from './decided-automatically.module.css'
-
-/** What {@link DecidedAutomatically} shows and does. */
-interface DecidedAutomaticallyProps {
-  readonly review: Review
-  /** Whether the write is in flight: nothing can be changed until it settles. */
-  readonly importing: boolean
-  /** Every format's settings as the reviewer last set them. */
-  readonly settings: FormatSettings
-  readonly onChoose: (keys: Iterable<RecordKey.Type>, choice: RecordChoice.Type) => void
-  /** Merge the record under `key` into `existing`, an existing record the reviewer picked. */
-  readonly onChooseExisting: (key: RecordKey.Type, existing: FhirResourceWithId) => void
-  readonly onReset: (keys: Iterable<RecordKey.Type>) => void
-  readonly onApplySettings: <K extends FormatKind>(
-    format: K,
-    formatSettings: FormatSettings[K]
-  ) => void
-}
 
 /**
  * The records that need no decision (`PlanSections.sectionsOf`), under a
@@ -45,16 +23,9 @@ interface DecidedAutomaticallyProps {
  * in flight one `<fieldset disabled>` disables every control in it, the
  * settings among them.
  */
-const DecidedAutomatically = ({
-  review,
-  importing,
-  settings,
-  onChoose,
-  onChooseExisting,
-  onReset,
-  onApplySettings,
-}: DecidedAutomaticallyProps): JSX.Element | null => {
-  const sections = useMemo(() => PlanSections.sectionsOf(review), [review])
+const DecidedAutomatically = (): JSX.Element | null => {
+  const sections = usePlanSections()
+  const { isImporting } = useImportWriting()
   const headingDomId = useId()
   if (sections.length === 0) return null
   const records = PlanSections.recordCountOf(sections)
@@ -74,23 +45,13 @@ const DecidedAutomatically = ({
         )}
       </div>
       <fieldset
-        disabled={importing}
+        disabled={isImporting}
         aria-labelledby={headingDomId}
         className={styles['decided-automatically__sections']}
       >
         {sections.map((section) =>
           Match.value(section).pipe(
-            Match.tag('People', ({ groups }) => (
-              <PeopleSection
-                key="people"
-                groups={groups}
-                now={review.readAt}
-                plan={review.plan}
-                onChoose={onChoose}
-                onChooseExisting={onChooseExisting}
-                onReset={onReset}
-              />
-            )),
+            Match.tag('People', ({ groups }) => <PeopleSection key="people" groups={groups} />),
             Match.tag('FileSet', ({ origin, format, groups, notes, formatFileSets }) => (
               <FileSection
                 key={FormatDecode.makeId(origin.format, origin.pickedFiles)}
@@ -99,13 +60,6 @@ const DecidedAutomatically = ({
                 groups={groups}
                 notes={notes}
                 formatFileSets={formatFileSets}
-                settings={settings}
-                now={review.readAt}
-                plan={review.plan}
-                onChoose={onChoose}
-                onChooseExisting={onChooseExisting}
-                onReset={onReset}
-                onApplySettings={onApplySettings}
               />
             )),
             Match.exhaustive
@@ -117,4 +71,3 @@ const DecidedAutomatically = ({
 }
 
 export { DecidedAutomatically }
-export type { DecidedAutomaticallyProps }

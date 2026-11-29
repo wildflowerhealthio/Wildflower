@@ -1,14 +1,5 @@
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import type {
-  FormatKind,
-  FormatSettings,
-  FileSetOrigin,
-  ImportPlan,
-  RecordChoice,
-  RecordKey,
-} from '@wildflowerhealthio/importer-core'
+import type { FormatKind, FileSetOrigin } from '@wildflowerhealthio/importer-core'
 import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
-import type { DateTime } from 'effect'
 import { type JSX, useId } from 'react'
 
 import { formatRegistry } from '../registry.ts'
@@ -28,20 +19,6 @@ interface FileSectionProps {
   readonly notes: readonly string[]
   /** How many file sets of its format the import holds. */
   readonly formatFileSets: number
-  /** Every format's settings as the reviewer last set them. */
-  readonly settings: FormatSettings
-  /** The instant a person's name in use is judged at. */
-  readonly now: DateTime.DateTime
-  /** The plan under review, which the existing-record picker shows a merge's differences in. */
-  readonly plan: ImportPlan.Type
-  readonly onChoose: (keys: Iterable<RecordKey.Type>, choice: RecordChoice.Type) => void
-  /** Merge the record under `key` into `existing`, an existing record the reviewer picked. */
-  readonly onChooseExisting: (key: RecordKey.Type, existing: FhirResourceWithId) => void
-  readonly onReset: (keys: Iterable<RecordKey.Type>) => void
-  readonly onApplySettings: <K extends FormatKind>(
-    format: K,
-    formatSettings: FormatSettings[K]
-  ) => void
 }
 
 /**
@@ -56,13 +33,6 @@ const FileSection = ({
   groups,
   notes,
   formatFileSets,
-  settings,
-  now,
-  plan,
-  onChoose,
-  onChooseExisting,
-  onReset,
-  onApplySettings,
 }: FileSectionProps): JSX.Element => {
   const headingDomId = useId()
   const filesDomId = useId()
@@ -77,16 +47,7 @@ const FileSection = ({
         </span>
       </div>
       {groups.map((group) => (
-        <RecordGroup
-          key={group.resourceType}
-          group={group}
-          sectionTag="FileSet"
-          now={now}
-          plan={plan}
-          onChoose={onChoose}
-          onChooseExisting={onChooseExisting}
-          onReset={onReset}
-        />
+        <RecordGroup key={group.resourceType} group={group} sectionTag="FileSet" />
       ))}
       {notes.length === 0 ? null : (
         <ul className={styles['file-section__notes']}>
@@ -97,12 +58,7 @@ const FileSection = ({
           ))}
         </ul>
       )}
-      <FileSettings
-        format={format}
-        settings={settings}
-        formatFileSets={formatFileSets}
-        onApplySettings={onApplySettings}
-      />
+      <FileSettings format={format} formatFileSets={formatFileSets} />
     </section>
   )
 }

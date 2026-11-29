@@ -1,28 +1,16 @@
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import {
-  PlannedRecord,
-  type RecordChoice,
-  type RecordKey,
-  RecordReferences,
-} from '@wildflowerhealthio/importer-core'
+import { PlannedRecord, RecordReferences } from '@wildflowerhealthio/importer-core'
 import type { JSX } from 'react'
+
+import { useFilesRead } from '../import-state/use-files-read.ts'
+import { useImportChoices } from '../import-state/use-import-choices.ts'
+import { useImportWriting } from '../import-state/use-import-writing.ts'
+import { useResolvedPlan } from '../import-state/use-resolved-plan.ts'
 
 import { decisionCardDomId, recordKeyText } from './decision-card-ids.ts'
 import { DecisionCard } from './decision-card.tsx'
 import * as PlanDifferences from './plan-differences.ts'
 import { CountLabel, NEEDS_A_DECISION_LINE } from './plan-text.ts'
-import type { Review } from './use-import-plan-page.ts'
 import styles from './needs-a-decision.module.css'
-
-/** What {@link NeedsADecision} shows and does. */
-interface NeedsADecisionProps {
-  readonly review: Review
-  /** Whether the write is in flight: no choice can be made until it settles. */
-  readonly importing: boolean
-  readonly onChoose: (keys: Iterable<RecordKey.Type>, choice: RecordChoice.Type) => void
-  /** Merge the record under `key` into `existing`, an existing record the reviewer picked. */
-  readonly onChooseExisting: (key: RecordKey.Type, existing: FhirResourceWithId) => void
-}
 
 /**
  * The records that need a decision, one card each in plan order, under the
@@ -30,13 +18,12 @@ interface NeedsADecisionProps {
  * A record stays listed once it is decided. Each card's DOM id is the
  * record's index in the plan, which the import bar finds it by.
  */
-const NeedsADecision = ({
-  review,
-  importing,
-  onChoose,
-  onChooseExisting,
-}: NeedsADecisionProps): JSX.Element | null => {
-  const records = review.plan.records.flatMap((planned, index) =>
+const NeedsADecision = (): JSX.Element | null => {
+  const { plan, differences } = useResolvedPlan()
+  const { readAt } = useFilesRead()
+  const { choose } = useImportChoices()
+  const { isImporting } = useImportWriting()
+  const records = plan.records.flatMap((planned, index) =>
     PlannedRecord.needsDecision(planned) ? [{ planned, index }] : []
   )
   if (records.length === 0) return null
@@ -48,24 +35,16 @@ const NeedsADecision = ({
       </div>
       {records.map(({ planned, index }) => {
         const { key } = planned.record
-        const handleChoose = (choice: RecordChoice.Type): void => {
-          onChoose([key], choice)
-        }
-        const handleChooseExisting = (existing: FhirResourceWithId): void => {
-          onChooseExisting(key, existing)
-        }
         return (
           <DecisionCard
             key={recordKeyText(key)}
             planned={planned}
-            now={review.readAt}
-            referrers={RecordReferences.referrersOf(review.plan.recordReferences, key).length}
-            candidates={PlanDifferences.candidatesOf(review.differences, key)}
+            now={readAt}
+            referrers={RecordReferences.referrersOf(plan.recordReferences, key).length}
+            candidates={PlanDifferences.candidatesOf(differences, key)}
             domId={decisionCardDomId(index)}
-            importing={importing}
-            plan={review.plan}
-            onChoose={handleChoose}
-            onChooseExisting={handleChooseExisting}
+            importing={isImporting}
+            onChoose={choose}
           />
         )
       })}
@@ -74,4 +53,3 @@ const NeedsADecision = ({
 }
 
 export { NeedsADecision }
-export type { NeedsADecisionProps }

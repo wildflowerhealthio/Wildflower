@@ -71,9 +71,7 @@ const renderPlanned = (
       candidates={PlanDifferences.candidatesOf(differences, planned.record.key)}
       domId="import-plan-record-0"
       importing={false}
-      plan={planOfRecords([planned])}
       onChoose={onChoose}
-      onChooseExisting={vi.fn()}
     />
   )
   return { onChoose }
@@ -132,7 +130,10 @@ describe('DecisionCard', () => {
 
     // Assert
     expect(onChoose.mock.calls).toEqual([
-      [RecordChoice.mergeTakingEveryField(withPhone, [Difference.FillsGap({ field: 'gender' })])],
+      [
+        [tyra.key],
+        RecordChoice.mergeTakingEveryField(withPhone, [Difference.FillsGap({ field: 'gender' })]),
+      ],
     ])
   })
 

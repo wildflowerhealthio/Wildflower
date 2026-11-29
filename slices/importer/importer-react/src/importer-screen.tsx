@@ -1,11 +1,14 @@
 import { GateCard, Notice } from '@wildflowerhealthio/react-tundraish'
-import { Match, Option } from 'effect'
+import { Match } from 'effect'
 import type { JSX } from 'react'
 
+import { ImportStateProvider } from './import-state/import-state-provider.tsx'
+import { useReadPicks } from './import-state/use-files-read.ts'
+import { useImportPhase } from './import-state/use-import-phase.ts'
+import { useResolvedPlan } from './import-state/use-resolved-plan.ts'
 import { ImportCompleteNotice } from './plan/import-complete-notice.tsx'
 import { ImportPlanPage } from './plan/import-plan-page.tsx'
 import { CHOOSE_OTHER_FILES_LABEL, READ_FAILED_MESSAGE, READING_MESSAGE } from './plan/plan-text.ts'
-import { settingsStatusOf, useImportPlanPage } from './plan/use-import-plan-page.ts'
 import { formatRegistry } from './registry.ts'
 import { SourcePicker } from './sources/source-picker.tsx'
 import styles from './importer-screen.module.css'
@@ -29,59 +32,43 @@ import styles from './importer-screen.module.css'
 /** The registered formats' detectors, in registry (priority) order. */
 const registeredDetectors = Object.values(formatRegistry)
 
-/** The importer flow. Takes no props — it reads everything from router context. */
-const ImporterScreen = (): JSX.Element => {
-  const page = useImportPlanPage()
-  const body = Match.value(page.state).pipe(
-    Match.tag('ChoosingFiles', () => (
-      <SourcePicker detectors={registeredDetectors} onPick={page.read} />
+/** What was imported, and the way to import more files. */
+const ImportedNotice = (): JSX.Element => {
+  const { totals } = useResolvedPlan()
+  const { startOver } = useImportPhase()
+  return <ImportCompleteNotice totals={totals} onImportMore={startOver} />
+}
+
+/** The step of the flow the import is at, one component per phase. */
+const ImporterFlow = (): JSX.Element => {
+  const { phase, startOver } = useImportPhase()
+  const read = useReadPicks()
+  const body = Match.value(phase).pipe(
+    Match.when('ChoosingFiles', () => (
+      <SourcePicker detectors={registeredDetectors} onPick={read} />
     )),
-    Match.tag('Reading', () => <GateCard title={READING_MESSAGE} />),
-    Match.tag('ReadFailed', () => (
-      <Notice tone="danger" action={{ label: CHOOSE_OTHER_FILES_LABEL, onClick: page.startOver }}>
+    Match.when('Reading', () => <GateCard title={READING_MESSAGE} />),
+    Match.when('ReadFailed', () => (
+      <Notice tone="danger" action={{ label: CHOOSE_OTHER_FILES_LABEL, onClick: startOver }}>
         {READ_FAILED_MESSAGE}
       </Notice>
     )),
-    Match.tag('Reviewing', ({ review, writeFailure, isRereading, choicesNotKept }) => (
-      <ImportPlanPage
-        review={review}
-        writeFailure={writeFailure}
-        importing={false}
-        settings={page.settings}
-        settingsStatus={settingsStatusOf(review, isRereading, page.settings)}
-        choicesNotKept={choicesNotKept.length}
-        onChoose={page.choose}
-        onChooseExisting={page.chooseExisting}
-        onReset={page.reset}
-        onApplySettings={page.applySettings}
-        onApplySettingsAgain={page.applySettingsAgain}
-        onImport={page.importPlan}
-        onCancel={page.startOver}
-      />
-    )),
-    Match.tag('Importing', ({ review }) => (
-      <ImportPlanPage
-        review={review}
-        writeFailure={Option.none()}
-        importing
-        settings={page.settings}
-        settingsStatus={settingsStatusOf(review, false, page.settings)}
-        choicesNotKept={0}
-        onChoose={page.choose}
-        onChooseExisting={page.chooseExisting}
-        onReset={page.reset}
-        onApplySettings={page.applySettings}
-        onApplySettingsAgain={page.applySettingsAgain}
-        onImport={page.importPlan}
-        onCancel={page.startOver}
-      />
-    )),
-    Match.tag('Imported', ({ review }) => (
-      <ImportCompleteNotice totals={review.totals} onImportMore={page.startOver} />
-    )),
+    Match.when('Reviewing', () => <ImportPlanPage />),
+    Match.when('Importing', () => <ImportPlanPage />),
+    Match.when('Imported', () => <ImportedNotice />),
     Match.exhaustive
   )
   return <div className={styles['importer-screen']}>{body}</div>
 }
+
+/**
+ * The importer flow, over one import's state (`ImportStateProvider`). Takes
+ * no props — it reads everything from router context.
+ */
+const ImporterScreen = (): JSX.Element => (
+  <ImportStateProvider>
+    <ImporterFlow />
+  </ImportStateProvider>
+)
 
 export { ImporterScreen }

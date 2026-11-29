@@ -1,9 +1,8 @@
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import { type ImportPlan, RecordChoice, type RecordKey } from '@wildflowerhealthio/importer-core'
+import { RecordChoice } from '@wildflowerhealthio/importer-core'
 import { Menu, type MenuItem } from '@wildflowerhealthio/react-tundraish'
-import type { DateTime } from 'effect'
 import { type JSX, useState } from 'react'
 
+import { useImportChoices } from '../import-state/use-import-choices.ts'
 import { recordKeyText } from './decision-card-ids.ts'
 import { PlanRecordRow } from './plan-record-row.tsx'
 import * as PlanSections from './plan-sections.ts'
@@ -26,14 +25,6 @@ interface RecordGroupProps {
   readonly group: PlanSections.Group
   /** Which section it is in: a file set's groups offer to set every record of the group at once. */
   readonly sectionTag: PlanSections.Section['_tag']
-  /** The instant a person's name in use is judged at. */
-  readonly now: DateTime.DateTime
-  /** The plan under review, which the existing-record picker shows a merge's differences in. */
-  readonly plan: ImportPlan.Type
-  readonly onChoose: (keys: Iterable<RecordKey.Type>, choice: RecordChoice.Type) => void
-  /** Merge the record under `key` into `existing`, an existing record the reviewer picked. */
-  readonly onChooseExisting: (key: RecordKey.Type, existing: FhirResourceWithId) => void
-  readonly onReset: (keys: Iterable<RecordKey.Type>) => void
 }
 
 /**
@@ -49,17 +40,13 @@ interface RecordGroupProps {
  * component's own state, so they survive a choice: the group is keyed by
  * its type within its section. Its rows, "Show more" and the fold line are
  * one keyed list, so a row keeps its element, and its select its focus,
- * when a choice moves it between the folded and the listed rows.
+ * when a choice moves it between the folded and the listed rows. Each row
+ * is handed the import's own `choose` and `reset`, the same functions
+ * every render, so a row whose record is unchanged is not rendered again
+ * when the group is.
  */
-const RecordGroup = ({
-  group,
-  sectionTag,
-  now,
-  plan,
-  onChoose,
-  onChooseExisting,
-  onReset,
-}: RecordGroupProps): JSX.Element => {
+const RecordGroup = ({ group, sectionTag }: RecordGroupProps): JSX.Element => {
+  const { choose, reset } = useImportChoices()
   const [shown, setShown] = useState(PlanSections.FIRST_PAGE_SIZE)
   const [isUnfolded, setUnfolded] = useState(false)
   const keys = PlanSections.keysOf(group)
@@ -70,14 +57,14 @@ const RecordGroup = ({
       id: 'create-all',
       label: createAllLabel(keys.length),
       onSelect: () => {
-        onChoose(keys, RecordChoice.SaveAsNewRecord())
+        choose(keys, RecordChoice.SaveAsNewRecord())
       },
     },
     {
       id: 'reset',
       label: RESET_TO_SUGGESTED_LABEL,
       onSelect: () => {
-        onReset(keys)
+        reset(keys)
       },
     },
     {
@@ -85,7 +72,7 @@ const RecordGroup = ({
       label: DONT_ADD_ANY_LABEL,
       destructive: true,
       onSelect: () => {
-        onChoose(keys, RecordChoice.DontAdd())
+        choose(keys, RecordChoice.DontAdd())
       },
     },
   ]
@@ -95,28 +82,19 @@ const RecordGroup = ({
   const handleToggleFold = (): void => {
     setUnfolded((previous) => !previous)
   }
-  const rowItem = (row: PlanSections.Row): JSX.Element => {
-    const { key } = row.resolved.planned.record
-    return (
-      <li key={recordKeyText(key)} className={styles['record-group__item']}>
-        <PlanRecordRow
-          row={row}
-          now={now}
-          plan={plan}
-          reasonLine={PlanSections.reasonLineOf(sectionTag, row)}
-          onChoose={(choice) => {
-            onChoose([key], choice)
-          }}
-          onChooseExisting={(existing) => {
-            onChooseExisting(key, existing)
-          }}
-          onReset={() => {
-            onReset([key])
-          }}
-        />
-      </li>
-    )
-  }
+  const rowItem = (row: PlanSections.Row): JSX.Element => (
+    <li
+      key={recordKeyText(row.resolved.planned.record.key)}
+      className={styles['record-group__item']}
+    >
+      <PlanRecordRow
+        row={row}
+        reasonLine={PlanSections.reasonLineOf(sectionTag, row)}
+        onChoose={choose}
+        onReset={reset}
+      />
+    </li>
+  )
   const showMoreItem = (
     <li key="show-more" className={styles['record-group__item']}>
       <button type="button" className={styles['record-group__more']} onClick={handleShowMore}>

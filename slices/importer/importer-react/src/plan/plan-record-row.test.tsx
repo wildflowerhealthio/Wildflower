@@ -15,7 +15,6 @@ import * as PlanSections from './plan-sections.ts'
 import {
   incomingRecordOf,
   planOfRecords,
-  READ_AT,
   reviewedPlanOf,
   storedOf,
   tyraWire,
@@ -42,8 +41,7 @@ const plannedOf = (suggestion: Suggestion.Type, isFound: boolean): PlannedRecord
 const renderRow = (
   planned: PlannedRecord.Type
 ): { readonly onChoose: ReturnType<typeof vi.fn>; readonly onReset: ReturnType<typeof vi.fn> } => {
-  const plan = planOfRecords([planned])
-  const reviewed = reviewedPlanOf(plan)
+  const reviewed = reviewedPlanOf(planOfRecords([planned]))
   const row = Option.getOrThrow(
     Arr.head(
       PlanSections.sectionsOf(reviewed).flatMap(({ groups }) =>
@@ -56,11 +54,8 @@ const renderRow = (
   render(
     <PlanRecordRow
       row={row}
-      now={READ_AT}
-      plan={plan}
       reasonLine={PlanSections.reasonLineOf('People', row)}
       onChoose={onChoose}
-      onChooseExisting={vi.fn()}
       onReset={onReset}
     />
   )
@@ -114,7 +109,7 @@ describe('PlanRecordRow', () => {
 
     await userEvent.selectOptions(choice(), "Don't add")
 
-    expect(onChoose.mock.calls).toEqual([[RecordChoice.DontAdd()]])
+    expect(onChoose.mock.calls).toEqual([[[tyra.key], RecordChoice.DontAdd()]])
   })
 
   it('marks a changed row and resets it', async () => {
@@ -133,6 +128,6 @@ describe('PlanRecordRow', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Reset' }))
 
-    expect(onReset).toHaveBeenCalledOnce()
+    expect(onReset.mock.calls).toEqual([[[tyra.key]]])
   })
 })

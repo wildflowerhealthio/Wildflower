@@ -1,13 +1,9 @@
-import {
-  type FhirResource,
-  type FhirResourceWithId,
-  literalReferenceOf,
-} from '@wildflowerhealthio/fhir-r4/resources'
+import { type FhirResource, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   IncomingRecord,
-  type ImportPlan,
   PlannedRecord,
   RecordChoice,
+  type RecordKey,
   MatchedRecord,
   type PossibleMerge,
 } from '@wildflowerhealthio/importer-core'
@@ -17,11 +13,11 @@ import { type DateTime, type HashSet, Match, Option } from 'effect'
 import { type JSX, type ReactNode, useId, useState } from 'react'
 
 import { DifferencesTray } from './differences-tray.tsx'
-import { ExistingPicker } from './existing-picker.tsx'
 import * as ExistingRecordQuery from './existing-record-query.ts'
 import * as FieldValueText from './field-value-text.ts'
 import { FieldValue } from './field-value.tsx'
 import * as PlanDifferences from './plan-differences.ts'
+import { PlanExistingPicker } from './plan-existing-picker.tsx'
 import {
   ADDS_IDENTIFIER_LEAD,
   CHOOSE_ANOTHER_EXISTING_LABEL,
@@ -56,11 +52,8 @@ interface DecisionCardProps {
   readonly domId: string
   /** Whether the write is in flight: every control is disabled until it settles. */
   readonly importing: boolean
-  readonly onChoose: (choice: RecordChoice.Type) => void
-  /** Merge the record into `existing`, an existing record the reviewer picked. */
-  readonly onChooseExisting: (existing: FhirResourceWithId) => void
-  /** The plan under review, which the existing-record picker shows a merge's differences in. */
-  readonly plan: ImportPlan.Type
+  /** Make `choice` the reviewer's choice for every record under one of `keys`: the card's own key. */
+  readonly onChoose: (keys: Iterable<RecordKey.Type>, choice: RecordChoice.Type) => void
 }
 
 /** One field an option shows: its value in that option's resource, and whether it is one of that option's differences. */
@@ -292,9 +285,7 @@ const DecisionCard = ({
   candidates,
   domId,
   importing,
-  plan,
   onChoose,
-  onChooseExisting,
 }: DecisionCardProps): JSX.Element => {
   const [isPicking, setIsPicking] = useState(false)
   const radioName = useId()
@@ -309,11 +300,14 @@ const DecisionCard = ({
   const fields = PlanDifferences.differingFieldsOf(candidates).filter((field) => field !== 'name')
   const isSaveAsNew = Option.exists(choice, RecordChoice.is('SaveAsNewRecord'))
   const isDontAdd = Option.exists(choice, RecordChoice.is('DontAdd'))
+  const handleChoose = (chosen: RecordChoice.Type): void => {
+    onChoose([record.key], chosen)
+  }
   const handleSaveAsNew = (): void => {
-    onChoose(RecordChoice.SaveAsNewRecord())
+    handleChoose(RecordChoice.SaveAsNewRecord())
   }
   const handleDontAdd = (): void => {
-    onChoose(RecordChoice.DontAdd())
+    handleChoose(RecordChoice.DontAdd())
   }
   const handlePickExisting = (): void => {
     setIsPicking(true)
@@ -371,7 +365,7 @@ const DecisionCard = ({
               fields={fields}
               fieldsTaken={PlanDifferences.fieldsTakenInto(choice, candidate.existing)}
               referrers={referrers}
-              onChoose={onChoose}
+              onChoose={handleChoose}
             />
           ))}
           <label className={cn('radio-row', styles['decision-card__dont-add'])}>
@@ -411,13 +405,10 @@ const DecisionCard = ({
       {personType.pipe(
         Option.filter(() => isPicking),
         Option.map((searchedType) => (
-          <ExistingPicker
+          <PlanExistingPicker
             key="existing-picker"
-            now={now}
-            plan={plan}
             planned={planned}
             resourceType={searchedType}
-            onPick={onChooseExisting}
             onClosed={() => {
               setIsPicking(false)
             }}

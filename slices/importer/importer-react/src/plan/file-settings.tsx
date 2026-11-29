@@ -1,6 +1,7 @@
 import type { FormatKind, FormatSettings } from '@wildflowerhealthio/importer-core'
 import type { JSX } from 'react'
 
+import { useImportSettings } from '../import-state/use-import-settings.ts'
 import { type FormatSettingsPicker, formatRegistry } from '../registry.ts'
 import { SETTINGS_LABEL, settingsSummaryLine } from './plan-text.ts'
 import styles from './file-settings.module.css'
@@ -9,11 +10,8 @@ import styles from './file-settings.module.css'
 interface FileSettingsProps<K extends FormatKind> {
   /** The format whose settings these are. */
   readonly format: K
-  /** Every format's settings as the reviewer last set them. */
-  readonly settings: FormatSettings
   /** How many file sets of the format the import holds: the settings are each one's. */
   readonly formatFileSets: number
-  readonly onApplySettings: (format: K, formatSettings: FormatSettings[K]) => void
 }
 
 /**
@@ -31,7 +29,7 @@ interface FormatSettingsSlot<K extends FormatKind> {
  * reads "Settings" and what they say on one line, which says too that they
  * are every file's of the format when the format brings several file sets;
  * its panel holds the format's registered settings picker, which applies a
- * change through `onApplySettings`. Nothing for a format with no settings.
+ * change through the import's `applySettings`. Nothing for a format with no settings.
  * The summary says the settings as the reviewer set them; whether the plan
  * shown was read under them is said once, above the import bar.
  *
@@ -41,10 +39,9 @@ interface FormatSettingsSlot<K extends FormatKind> {
  */
 const FileSettings = <K extends FormatKind>({
   format,
-  settings,
   formatFileSets,
-  onApplySettings,
 }: FileSettingsProps<K>): JSX.Element | null => {
+  const { settings, applySettings } = useImportSettings()
   const formatSettings = settings[format]
   const slot: FormatSettingsSlot<K> = formatRegistry[format]
   const { SettingsPicker: Picker, settingsLineOf } = slot
@@ -62,7 +59,7 @@ const FileSettings = <K extends FormatKind>({
         </span>
       </summary>
       <div className={styles['file-settings__panel']}>
-        <Picker settings={formatSettings} onChange={(next) => onApplySettings(format, next)} />
+        <Picker settings={formatSettings} onChange={(next) => applySettings(format, next)} />
       </div>
     </details>
   )

@@ -1,19 +1,22 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import {
+  type ImportEvent,
   PlannedRecord,
   RecordChoice,
-  type RecordKey,
   MatchedRecord,
   Suggestion,
 } from '@wildflowerhealthio/importer-core'
-import { Array as Arr, Option } from 'effect'
+import { Array as Arr, Match, Option } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import { TestImportStateProvider } from '../import-state/import-state-provider.test-helpers.tsx'
+import { reviewingState } from '../import-state/import-state.test-helpers.ts'
 import { recordKeyText } from './decision-card-ids.ts'
 import * as PlanSections from './plan-sections.ts'
 import { DONT_ADD_ANY_LABEL, RESET_TO_SUGGESTED_LABEL, setEveryLabel } from './plan-text.ts'
 import {
+  batchCopiesOf,
   incomingRecordOf,
   planOfRecords,
   READ_AT,
@@ -70,18 +73,14 @@ describe('RecordGroup', () => {
     const group = Option.getOrThrow(
       Arr.head(PlanSections.sectionsOf(reviewedPlanOf(plan)).flatMap(({ groups }) => groups))
     )
-    const onChoose = vi.fn<(keys: Iterable<RecordKey.Type>, choice: RecordChoice.Type) => void>()
-    const onReset = vi.fn<(keys: Iterable<RecordKey.Type>) => void>()
+    const onEvent = vi.fn<(event: ImportEvent.Type) => void>()
     render(
-      <RecordGroup
-        group={group}
-        sectionTag="FileSet"
-        now={READ_AT}
-        plan={plan}
-        onChoose={onChoose}
-        onChooseExisting={vi.fn()}
-        onReset={onReset}
-      />
+      <TestImportStateProvider
+        state={reviewingState({ batchCopies: batchCopiesOf(plan), plan, readAt: READ_AT })}
+        onEvent={onEvent}
+      >
+        <RecordGroup group={group} sectionTag="FileSet" />
+      </TestImportStateProvider>
     )
     expect([screen.getAllByRole('combobox').length, group.folded.length]).toEqual([6, 2])
 
@@ -90,12 +89,24 @@ describe('RecordGroup', () => {
     await chooseFromMenu(RESET_TO_SUGGESTED_LABEL)
 
     // Assert
-    const everyKey = plan.records.map(({ record }) => recordKeyText(record.key))
+    const everyKey = plan.records.map(({ record }) => recordKeyText(record.key)).toSorted()
     expect(
-      onChoose.mock.calls.map(([keys, choice]) => [[...keys].map(recordKeyText).toSorted(), choice])
-    ).toEqual([[everyKey.toSorted(), RecordChoice.DontAdd()]])
-    expect(onReset.mock.calls.map(([keys]) => [...keys].map(recordKeyText).toSorted())).toEqual([
-      everyKey.toSorted(),
+      onEvent.mock.calls.map(([event]) =>
+        Match.value(event).pipe(
+          Match.tag('ChoiceMade', ({ keys, choice }) => ({
+            keys: keys.map(recordKeyText).toSorted(),
+            choice: Option.some(choice),
+          })),
+          Match.tag('ChoicesReset', ({ keys }) => ({
+            keys: keys.map(recordKeyText).toSorted(),
+            choice: Option.none(),
+          })),
+          Match.orElse((other) => other)
+        )
+      )
+    ).toEqual([
+      { keys: everyKey, choice: Option.some(RecordChoice.DontAdd()) },
+      { keys: everyKey, choice: Option.none() },
     ])
   })
 })

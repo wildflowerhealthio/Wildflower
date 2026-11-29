@@ -1,12 +1,11 @@
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import type { ImportPlan, RecordChoice } from '@wildflowerhealthio/importer-core'
+import type { RecordChoice, RecordKey } from '@wildflowerhealthio/importer-core'
 import { Chip, RecordRow } from '@wildflowerhealthio/react-tundraish'
-import { type DateTime, Option } from 'effect'
+import { Option } from 'effect'
 import { type JSX, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 
-import { ExistingPicker } from './existing-picker.tsx'
 import * as ExistingRecordQuery from './existing-record-query.ts'
+import { PlanExistingPicker } from './plan-existing-picker.tsx'
 import * as PlanSections from './plan-sections.ts'
 import {
   CHANGED_CHIP,
@@ -21,17 +20,12 @@ import { type RowOptionValue, rowOptionsOf, selectedValueOf } from './row-option
 /** What {@link PlanRecordRow} shows and does. */
 interface PlanRecordRowProps {
   readonly row: PlanSections.Row
-  /** The instant a person's name in use is judged at. */
-  readonly now: DateTime.DateTime
-  /** The plan under review, which the existing-record picker shows a merge's differences in. */
-  readonly plan: ImportPlan.Type
   /** The row's last line: its reason tag, and what its section adds to it. */
   readonly reasonLine: string
-  readonly onChoose: (choice: RecordChoice.Type) => void
-  /** Merge the record into `existing`, an existing record the reviewer picked. */
-  readonly onChooseExisting: (existing: FhirResourceWithId) => void
-  /** Clear the reviewer's choice, back to the suggestion. */
-  readonly onReset: () => void
+  /** Make `choice` the reviewer's choice for every record under one of `keys`: the row's own key. */
+  readonly onChoose: (keys: Iterable<RecordKey.Type>, choice: RecordChoice.Type) => void
+  /** Clear the reviewer's choice for every record under one of `keys`, back to its suggestion: the row's own key. */
+  readonly onReset: (keys: Iterable<RecordKey.Type>) => void
 }
 
 /**
@@ -44,30 +38,25 @@ interface PlanRecordRowProps {
  * existing…" while it has no existing record, else "Choose another existing
  * record…"; the picker puts focus back on the link when it closes.
  */
-const PlanRecordRow = ({
-  row,
-  now,
-  plan,
-  reasonLine,
-  onChoose,
-  onChooseExisting,
-  onReset,
-}: PlanRecordRowProps): JSX.Element => {
+const PlanRecordRow = ({ row, reasonLine, onChoose, onReset }: PlanRecordRowProps): JSX.Element => {
   const options = rowOptionsOf(row)
   const isChanged = PlanSections.isChanged(row)
   const rowRef = useRef<HTMLDivElement>(null)
   const [isPicking, setIsPicking] = useState(false)
   const { planned } = row.resolved
+  const { key } = planned.record
   const personType = ExistingRecordQuery.personTypeOf(planned.record)
   const handleReset = (): void => {
     // The Reset link takes itself away: commit the reset now, then focus the
     // row's choice, so focus is not left on nothing.
-    flushSync(onReset)
+    flushSync(() => {
+      onReset([key])
+    })
     rowRef.current?.querySelector('select')?.focus()
   }
   const handleChoose = (value: RowOptionValue): void => {
     const picked = options.find((option) => option.value === value)
-    if (picked !== undefined) onChoose(picked.choice)
+    if (picked !== undefined) onChoose([key], picked.choice)
   }
   const handlePickExisting = (): void => {
     setIsPicking(true)
@@ -102,13 +91,10 @@ const PlanRecordRow = ({
       {personType.pipe(
         Option.filter(() => isPicking),
         Option.map((resourceType) => (
-          <ExistingPicker
+          <PlanExistingPicker
             key="existing-picker"
-            now={now}
-            plan={plan}
             planned={planned}
             resourceType={resourceType}
-            onPick={onChooseExisting}
             onClosed={() => {
               setIsPicking(false)
             }}

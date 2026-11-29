@@ -10,9 +10,15 @@ import {
   ImportWrite,
   PlanTotals,
   type RecordKey,
+  type SettingsStatus,
   type WriteFailure,
 } from '@wildflowerhealthio/importer-core'
 
+import { useFilesRead } from '../import-state/use-files-read.ts'
+import { useImportChoices } from '../import-state/use-import-choices.ts'
+import { useImportSettings } from '../import-state/use-import-settings.ts'
+import { useImportWriting } from '../import-state/use-import-writing.ts'
+import { useResolvedPlan } from '../import-state/use-resolved-plan.ts'
 import { formatRegistry } from '../registry.ts'
 import { decisionCardDomIdOf } from './decision-card-ids.ts'
 import {
@@ -30,27 +36,7 @@ import {
   writeFailureMessage,
 } from './plan-text.ts'
 import * as RecordText from './record-text.ts'
-import type { Review, SettingsStatus } from './use-import-plan-page.ts'
 import styles from './import-bar.module.css'
-
-/** What {@link ImportBar} shows and does. */
-interface ImportBarProps {
-  readonly review: Review
-  /** Why the last write did not end in an import, when one was sent. */
-  readonly writeFailure: Option.Option<WriteFailure.Type>
-  /** Whether the write is in flight. */
-  readonly importing: boolean
-  /**
-   * Whether the plan shown was read under the reviewer's settings: while it
-   * is read again Import waits, and settings not applied are said above it.
-   */
-  readonly settingsStatus: SettingsStatus
-  /** How many of the reviewer's choices the last read again could not keep, said above it. */
-  readonly choicesNotKept: number
-  /** Read again every format whose settings were not applied. */
-  readonly onApplySettingsAgain: () => void
-  readonly onImport: () => void
-}
 
 /** The line naming the record under `key`, the first that has no choice. */
 const undecidedLineOf = (
@@ -165,23 +151,20 @@ const ImportButton = ({
  * warning line sits inside the action, so it stays with the button it
  * disables.
  */
-const ImportBar = ({
-  review,
-  writeFailure,
-  importing,
-  settingsStatus,
-  choicesNotKept,
-  onApplySettingsAgain,
-  onImport,
-}: ImportBarProps): JSX.Element => {
+const ImportBar = (): JSX.Element => {
+  const { plan, totals, write } = useResolvedPlan()
+  const { readAt } = useFilesRead()
+  const { status: settingsStatus, applySettingsAgain } = useImportSettings()
+  const { choicesNotKept } = useImportChoices()
+  const { writeFailure, isImporting, importPlan } = useImportWriting()
   const rereading = settingsStatus._tag === 'Rereading'
   const sentenceId = useId()
-  const { overall } = review.totals
+  const { overall } = totals
   const label = importButtonLabel(overall)
-  const content = Match.value(review.write).pipe(
+  const content = Match.value(write).pipe(
     Match.tag('Blocked', ({ undecided }) => (
       <div className={`${styles['import-bar__action']} ${styles['import-bar__action--blocked']}`}>
-        {undecidedLineOf(review.plan, review.readAt, undecided[0]).pipe(
+        {undecidedLineOf(plan, readAt, undecided[0]).pipe(
           Option.map((line) => (
             <p
               key="undecided"
@@ -194,8 +177,8 @@ const ImportBar = ({
           )),
           Option.getOrNull
         )}
-        <GoToRecordButton plan={review.plan} recordKey={undecided[0]} />
-        <ImportButton label={label} disabled sentenceId={sentenceId} onImport={onImport} />
+        <GoToRecordButton plan={plan} recordKey={undecided[0]} />
+        <ImportButton label={label} disabled sentenceId={sentenceId} onImport={importPlan} />
       </div>
     )),
     Match.tag('Ready', (ready) =>
@@ -213,9 +196,9 @@ const ImportBar = ({
           <div className={styles['import-bar__action']}>
             <ImportButton
               label={label}
-              disabled={importing || rereading}
+              disabled={isImporting || rereading}
               sentenceId={sentenceId}
-              onImport={onImport}
+              onImport={importPlan}
             />
           </div>
         </>
@@ -234,7 +217,7 @@ const ImportBar = ({
           <Notice
             key="settings-not-applied"
             tone="danger"
-            action={{ label: TRY_AGAIN_LABEL, onClick: onApplySettingsAgain }}
+            action={{ label: TRY_AGAIN_LABEL, onClick: applySettingsAgain }}
           >
             {settingsNotAppliedMessage(
               formats.map((format) => formatRegistry[format].display.title)
@@ -243,8 +226,10 @@ const ImportBar = ({
         )),
         Option.getOrNull
       )}
-      {choicesNotKept === 0 ? null : (
-        <p className={styles['import-bar__not-kept']}>{choicesNotKeptLine(choicesNotKept)}</p>
+      {choicesNotKept.length === 0 ? null : (
+        <p className={styles['import-bar__not-kept']}>
+          {choicesNotKeptLine(choicesNotKept.length)}
+        </p>
       )}
       <div className={styles['import-bar']}>{content}</div>
     </>
@@ -252,4 +237,3 @@ const ImportBar = ({
 }
 
 export { ImportBar }
-export type { ImportBarProps }

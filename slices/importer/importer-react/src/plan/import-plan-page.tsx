@@ -1,51 +1,22 @@
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import type {
-  FormatKind,
-  FormatSettings,
-  RecordChoice,
-  RecordKey,
-  WriteFailure,
-} from '@wildflowerhealthio/importer-core'
 import { LinkButton } from '@wildflowerhealthio/react-tundraish'
-import type { Option } from 'effect'
 import type { JSX } from 'react'
 
+import { useFilesRead } from '../import-state/use-files-read.ts'
+import { useImportPhase } from '../import-state/use-import-phase.ts'
+import { useImportWriting } from '../import-state/use-import-writing.ts'
+import { useResolvedPlan } from '../import-state/use-resolved-plan.ts'
 import { DecidedAutomatically } from './decided-automatically.tsx'
 import { ImportBar } from './import-bar.tsx'
 import { NeedsADecision } from './needs-a-decision.tsx'
 import { CANCEL_IMPORT_LABEL } from './plan-text.ts'
 import { SummaryCard } from './summary-card.tsx'
-import type { Review, SettingsStatus } from './use-import-plan-page.ts'
 import styles from './import-plan-page.module.css'
 
-/** What {@link ImportPlanPage} shows and does. */
-interface ImportPlanPageProps {
-  readonly review: Review
-  /** Why the last write did not end in an import, when one was sent. */
-  readonly writeFailure: Option.Option<WriteFailure.Type>
-  /** Whether the write is in flight: there is no way to leave the page until it settles. */
-  readonly importing: boolean
-  /** Every format's settings as the reviewer last set them. */
-  readonly settings: FormatSettings
-  /** Whether the plan shown was read under `settings`: Import waits while it is read again. */
-  readonly settingsStatus: SettingsStatus
-  /** How many of the reviewer's choices the last read again could not keep. */
-  readonly choicesNotKept: number
-  /** Make `choice` the reviewer's choice for every record under one of `keys`. */
-  readonly onChoose: (keys: Iterable<RecordKey.Type>, choice: RecordChoice.Type) => void
-  /** Merge the record under `key` into `existing`, an existing record the reviewer picked. */
-  readonly onChooseExisting: (key: RecordKey.Type, existing: FhirResourceWithId) => void
-  /** Clear the reviewer's choice for every record under one of `keys`, back to its suggestion. */
-  readonly onReset: (keys: Iterable<RecordKey.Type>) => void
-  /** Make `formatSettings` `format`'s settings, and read its files again under them. */
-  readonly onApplySettings: <K extends FormatKind>(
-    format: K,
-    formatSettings: FormatSettings[K]
-  ) => void
-  /** Read again every format whose settings were not applied. */
-  readonly onApplySettingsAgain: () => void
-  readonly onImport: () => void
-  readonly onCancel: () => void
+/** The summary of the plan under review and the files it was read from. */
+const PlanSummary = (): JSX.Element => {
+  const { totals } = useResolvedPlan()
+  const { batchCopies } = useFilesRead()
+  return <SummaryCard totals={totals} batchCopies={batchCopies} />
 }
 
 /**
@@ -57,55 +28,27 @@ interface ImportPlanPageProps {
  * settings the plan under review stays and Import waits; settings that were
  * not applied, and choices a read again could not keep, are said above the
  * import bar.
+ *
+ * @remarks
+ * The page reads no step that a choice changes, so a choice renders again
+ * only the parts that read the plan.
  */
-const ImportPlanPage = ({
-  review,
-  writeFailure,
-  importing,
-  settings,
-  settingsStatus,
-  choicesNotKept,
-  onChoose,
-  onChooseExisting,
-  onReset,
-  onApplySettings,
-  onApplySettingsAgain,
-  onImport,
-  onCancel,
-}: ImportPlanPageProps): JSX.Element => (
-  <section aria-label="Import plan" className={styles['import-plan-page']}>
-    <SummaryCard totals={review.totals} batchCopies={review.batchCopies} />
-    <NeedsADecision
-      review={review}
-      importing={importing}
-      onChoose={onChoose}
-      onChooseExisting={onChooseExisting}
-    />
-    <ImportBar
-      review={review}
-      writeFailure={writeFailure}
-      importing={importing}
-      settingsStatus={settingsStatus}
-      choicesNotKept={choicesNotKept}
-      onApplySettingsAgain={onApplySettingsAgain}
-      onImport={onImport}
-    />
-    <DecidedAutomatically
-      review={review}
-      importing={importing}
-      settings={settings}
-      onChoose={onChoose}
-      onChooseExisting={onChooseExisting}
-      onReset={onReset}
-      onApplySettings={onApplySettings}
-    />
-    {importing ? null : (
-      <LinkButton className={styles['import-plan-page__cancel']} onClick={onCancel}>
-        {CANCEL_IMPORT_LABEL}
-      </LinkButton>
-    )}
-  </section>
-)
+const ImportPlanPage = (): JSX.Element => {
+  const { isImporting } = useImportWriting()
+  const { startOver } = useImportPhase()
+  return (
+    <section aria-label="Import plan" className={styles['import-plan-page']}>
+      <PlanSummary />
+      <NeedsADecision />
+      <ImportBar />
+      <DecidedAutomatically />
+      {isImporting ? null : (
+        <LinkButton className={styles['import-plan-page__cancel']} onClick={startOver}>
+          {CANCEL_IMPORT_LABEL}
+        </LinkButton>
+      )}
+    </section>
+  )
+}
 
 export { ImportPlanPage }
-export type { ImportPlanPageProps }
