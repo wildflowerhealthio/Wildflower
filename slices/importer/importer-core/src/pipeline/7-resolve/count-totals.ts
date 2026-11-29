@@ -4,7 +4,7 @@
  *
  * @packageDocumentation
  */
-import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
+import { dedupeInOrderBy, groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Option, Record } from 'effect'
 
 import * as FileSetOrigin from '../3-place/file-set-origin.ts'
@@ -35,8 +35,8 @@ interface BroughtRecord {
 
 /** `resolved` beside each file set its copies came from, each set once, in the order of its copies. */
 const broughtBy = (resolved: PlanResolution.ResolvedRecord): readonly BroughtRecord[] =>
-  groupInOrder(resolved.planned.record.copies, ({ origin }) => FileSetOrigin.idOf(origin)).map(
-    ({ items: [{ origin }] }) => ({ origin, resolved })
+  dedupeInOrderBy(resolved.planned.record.copies, ({ origin }) => FileSetOrigin.idOf(origin)).map(
+    ({ origin }) => ({ origin, resolved })
   )
 
 /**

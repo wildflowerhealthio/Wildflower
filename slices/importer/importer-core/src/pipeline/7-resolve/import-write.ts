@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
-import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
+import { dedupeInOrderBy } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Data, Option } from 'effect'
 
 import type * as RecordKey from '../4-group/record-key.ts'
@@ -40,10 +40,10 @@ const of = (resolution: PlanResolution.Type): Type => {
   return Arr.isNonEmptyReadonlyArray(undecided)
     ? Blocked({ undecided })
     : Ready({
-        resources: groupInOrder(
+        resources: dedupeInOrderBy(
           Arr.flatMap(resolution, ({ written }) => Option.toArray(written)),
           literalReferenceOf
-        ).map(({ items: [first] }) => first),
+        ),
       })
 }
 

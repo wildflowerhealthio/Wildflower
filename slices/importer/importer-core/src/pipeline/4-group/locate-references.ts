@@ -6,7 +6,7 @@
  */
 import { MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
 import { LogicalReference, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
-import { groupInOrder, onlyElement } from '@wildflowerhealthio/kitchen-sink'
+import { dedupeInOrderBy, groupInOrder, onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Data, Equal, HashMap, identity, Option, pipe } from 'effect'
 
 import * as IncomingRecord from './incoming-record.ts'
@@ -107,10 +107,10 @@ const carriedBy = (record: IncomingRecord.Type): readonly Carried[] =>
 const namedRecordKeyOf = (
   carrying: Arr.NonEmptyReadonlyArray<Carried>
 ): Option.Option<RecordKey.Type> => {
-  const records = groupInOrder(
+  const records = dedupeInOrderBy(
     carrying.map(({ record }) => record),
     ({ key }) => key
-  ).map(({ items }) => Arr.headNonEmpty(items))
+  )
   const decodedRecords = records.filter((record) => !IncomingRecord.isPlaceholder(record))
   const placeholders = records.filter(IncomingRecord.isPlaceholder)
   const contenders = decodedRecords.length > 0 ? decodedRecords : placeholders
@@ -187,9 +187,7 @@ const locateReferences = (records: readonly IncomingRecord.Type[]): RecordRefere
       ? Option.some(Data.struct({ referenced: outcome.key, referrer: holder }))
       : Option.none()
   }
-  const distinctReferrals = groupInOrder(Arr.filterMap(held, referralOf), identity).map(
-    ({ key: referral }) => referral
-  )
+  const distinctReferrals = dedupeInOrderBy(Arr.filterMap(held, referralOf), identity)
   const located = groupInOrder(held, ({ unlinkedReference }) =>
     LogicalReference.key(unlinkedReference)
   ).map(({ items }): Located => {
