@@ -31,14 +31,15 @@ per step, numbered in pipeline order, with `merging` and `plan` beside
 them; `read` and `state` sit above it in `src/`. The folders depend on
 each other in this order:
 
-`batch` → `place` → `decode` → `read` → `group` → `match` → `merging` →
-`plan` → `suggest` → `resolve` → `write` → `state`
+`1-batch` → `2-decode` → `3-place` → `read` → `4-group` → `5-match` →
+`merging` → `plan` → `6-suggest` → `7-resolve` → `8-write` → `state`
 
-**Batch** (`pipeline/1-batch/`), **Place** (`pipeline/3-place/`) and **Decode** (`pipeline/2-decode/`),
-which `read/` composes into the read of a batch (a batch is claimed, each
-format decoded, then placed: Decode comes after Place in the order because
-it is handed Place's step and the `PlacingFormat` it reads); then **Group**
-(`pipeline/4-group/`) and **Match** (`pipeline/5-match/`). `pipeline/merging/` is not a step: it is how
+**Batch** (`pipeline/1-batch/`), **Decode** (`pipeline/2-decode/`) and **Place** (`pipeline/3-place/`),
+which `read/` composes into the read of a batch: Decode hands the step it
+is given the format's registry entry and what it decoded, and knows
+nothing of Place, whose `PlacingFormat` is what it requires of that entry,
+so the two meet at the call in `read/`. Then **Group** (`pipeline/4-group/`) and
+**Match** (`pipeline/5-match/`). `pipeline/merging/` is not a step: it is how
 one incoming record merges into a kept one, knowing nothing of plans.
 `pipeline/plan/` is the import plan as a value, and the machinery over it: its
 records' suggestions, the kept records its merges make, the one fold over it
@@ -158,6 +159,21 @@ picks each format claimed, each with its id. Its index exports
   `read/`, `pipeline/2-decode/` and `state/`, and **not** in the package's: the shell
   drives the whole read, never a leg of it.
 
+### `src/decode/` — Decode
+
+Takes the picks one format claimed and every format's settings; gives what
+the import step it is handed makes of that format's decode. Its index
+exports `decodeFormat`, for `read/`; the package exports nothing of it.
+
+- `decode-format.ts` — **`decodeFormat`** runs one format's `decode` on the
+  picks it claimed under its own settings (generic in `K` so `registry[kind]`
+  and `settings[kind]` stay correlated with no per-format `Match` branch),
+  then the import step it is handed, which gets the format's registry entry
+  (`ReadRegistry<R>[K]`) beside what it decoded: `fileCopiesOf` in
+  `readBatchCopies` and `rereadFormatCopies`, which reads of the entry the
+  `PlacingFormat` it requires. **Not** in
+  the package's index: the shell drives the whole read, never a leg of it.
+
 ### `src/place/` — Place
 
 Takes one format's decode; gives its copies of records, file set by file
@@ -237,19 +253,6 @@ set (`FormatCopies`). Exports `FileSetOrigin`, `PlacedResource`,
   **`hasDerivedProvisionalId`**; **`provisionalLiteralOf`**, `<Type>/<id>` under its
   provisional id. The key of the record it is a copy of is Group's
   (`IncomingRecord.recordKeyOf`).
-
-### `src/decode/` — Decode
-
-Takes the picks one format claimed and every format's settings; gives what
-the import step it is handed makes of that format's decode. Its index
-exports `decodeFormat`, for `read/`; the package exports nothing of it.
-
-- `decode-format.ts` — **`decodeFormat`** runs one format's `decode` on the
-  picks it claimed under its own settings (generic in `K` so `registry[kind]`
-  and `settings[kind]` stay correlated with no per-format `Match` branch),
-  then the import step it is handed, typed by Place's `PlacingFormat`:
-  `fileCopiesOf` in `readBatchCopies` and `rereadFormatCopies`. **Not** in
-  the package's index: the shell drives the whole read, never a leg of it.
 
 ### `src/read/` — the read: Batch, Decode and Place
 

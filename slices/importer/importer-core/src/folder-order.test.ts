@@ -17,8 +17,8 @@ import { describe, expect, it } from 'vite-plus/test'
  */
 const FOLDER_ORDER: readonly string[] = [
   'batch',
-  'place',
   'decode',
+  'place',
   'read',
   'group',
   'match',
