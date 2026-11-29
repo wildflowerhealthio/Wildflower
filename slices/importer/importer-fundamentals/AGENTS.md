@@ -133,8 +133,8 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   decoder builds one section per report, study or response URL and writes or
   detaches its own records, so a section carries no source base URL or
   system. A set's source files are minted by Place, never
-  decoded. **`writtenReferenceTitle(plan, importerAssignedKey)`** is every decoded
-  record's review title, read off its `ResourcePlan`: for a `Derived` plan
+  decoded. **`writtenReferenceTitle(provisionalId, importerAssignedKey)`** is every decoded
+  record's review title, read off its `ProvisionalId`: for a `Derived` one
   the literal reference Place writes it under, `<Type>/<id>`, or
   `<Type> (<importerAssignedKey>)` for a `Minted` one, whose id changes on every
   re-decode; `adopt` titles each row with it, so no decoder titles its
@@ -145,9 +145,9 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   of an `AdoptedFileSet` failing with the `ParseError` a placeholder's
   schema rejects it with. It first places the set's records
   (**`placedRecordsOf(sectionedList, mintId)`**, each a **`PlacedRecord`**
-  `{ record, plan, isPlaceholder }`, the step the import plan reads a set's
-  records through too). Placing plans every record (`planRecords`:
-  `ResourcePlan.make`, none a placeholder). It adds a placeholder for
+  `{ record, provisionalId, isPlaceholder }`, the step the import plan reads a set's
+  records through too). Placing gives every record its provisional id
+  (`assignProvisionalIds`: `ProvisionalId.make`, none a placeholder). It adds a placeholder for
   each record the set's references name and no record of the set is
   (`placeholderSectionOf`, a pipeline over the placed records' references,
   `ResourceReferences.collect`: each logical reference,
@@ -155,21 +155,21 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   no record of the set holds by any identifier, `ReferencePlan.holds`,
   calls for one placeholder per distinct logical reference, built by
   `Placeholder.tryFromLogicalReference` from the first reference to name
-  it, under the local key `Placeholder.localKeyOf` gives, planned by
-  `ResourcePlan.derived` from the reference's own identifier, and marked a placeholder),
+  it, under the local key `Placeholder.localKeyOf` gives, its provisional id
+  `ProvisionalId.derived` from the reference's own identifier, and marked a placeholder),
   in a section of their own titled `Implied records`, the last of the set's
   sections, added only when the set calls for a placeholder. It builds the set's
-  `fhir-r4-adoption` `ReferencePlan` from the `Derived` plans
+  `fhir-r4-adoption` `ReferencePlan` from the `Derived` provisional ids
   (`referencePlanOf`; one entry for each qualified identifier of a keyed
-  record, its key and every other, each resolving to its plan's literal
+  record, its key and every other, each resolving to its provisional id's literal
   reference: the one place that decides which identifiers resolve; a keyless
-  record's identifiers stay out) and from the `Minted` plans of records with a
+  record's identifiers stay out) and from the `Minted` provisional ids of records with a
   `sourceUrl` (`sourceUrlEntryOf`; one source URL entry each, resolving to
-  its plan's literal reference; a keyed record is named by its identifiers
+  its provisional id's literal reference; a keyed record is named by its identifiers
   alone), and puts it in force
   (`Effect.provideService` of `ReferencePlan.InForce`, so every adoption step
   reads it from the environment and none takes it as a parameter), then runs
-  `fhir-r4-adoption`'s `adopt` over each record with its plan's `id`
+  `fhir-r4-adoption`'s `adopt` over each record with its provisional id's `id`
   (`adoptRecords`, over `SectionedList.forEach`), each in its `FileSetRow`
   (`rowOf`: keyed by `keyPrefix` before the record's local key, titled by
   `writtenReferenceTitle`, keeping whether it is a placeholder). So a keyed record lands on the id its key derives, a keyless one
@@ -203,7 +203,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   and the format decode tests adopt through it.
   **`placedRowsOf(placed, keyPrefix)`** is each placed record in the same
   row, a **`PlacedRow`** (the `FileSetRow` beside its `PlacedRecord`), under
-  the id its plan decided with its references as decoded: no reference is
+  its provisional id with its references as decoded: no reference is
   resolved. It is what the import plan's copies are linked and stamped
   through, since there the reviewer's choices decide where each reference
   lands.
@@ -229,22 +229,25 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   across a settings re-decode, and unique within the set since the
   referencing record's local key is. Nothing reads it back; a row says it is
   a placeholder by its `isPlaceholder`.
-- `src/resource-plan.ts` — the **`ResourcePlan`** namespace: where one
-  decoded record is written, decided before any record of its set is
-  adopted, as a FHIR server decides each transaction entry's id before
+- `src/provisional-id.ts` — the **`ProvisionalId`** namespace: where one
+  decoded record is written, decided by Place before any record of its set
+  is adopted, as a FHIR server decides each transaction entry's id before
   rewriting the references between them. **`Type`** is **`Derived`**
   (`{ resourceType, id, identifier }`: a keyed record, the same location on
   every import, its `id` `localResourceId(key.system, Type, key.value)` and
   its `identifier` its key alone, `[identifier[0]]` as a
-  `QualifiedIdentifier`, so a `Derived` plan is the `LogicalReference` to its
+  `QualifiedIdentifier`, so a `Derived` provisional id is the `LogicalReference` to its
   record)
   or **`Minted`** (`{ resourceType, id }`: a keyless record, a new location
-  every import), matched with `ResourcePlan.match`.
-  **`derived(resourceType, identifier)`** is the plan of a record keyed by
-  `identifier`, its id derived there, once; **`make(resource, mintId)`** plans
-  one record, `derived` from its key or minting a keyless one's id; a
-  placeholder's plan is `derived` from the identifier of the reference that
-  calls for it. **`literalReference(plan)`** is `<Type>/<id>`.
+  every import), matched with `ProvisionalId.match`.
+  **`derived(resourceType, identifier)`** is the provisional id of a record keyed by
+  `identifier`, its id derived there, once; **`make(resource, mintId)`** gives
+  one record its own, `derived` from its key or minting a keyless one's id; a
+  placeholder's provisional id is `derived` from the identifier of the reference that
+  calls for it. **`literalReference(provisionalId)`** is `<Type>/<id>`.
+  `importer-core`'s `PlacedResource.Id` is the provisional id of any placed
+  resource, a source file included; a decoded record's is this one without
+  its key.
 - `src/decode-function.ts` — the **`DecodeFunction`** namespace: a format's
   decode's signature **and the one constructor that builds it**. **`Type`** is
   the signature a `FileImporter` exposes (files and settings in, one
@@ -311,7 +314,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
 Depends on `effect`, `kitchen-sink` (its test helpers alone), `fhir-r4-adoption` for
 `DetachedResource`, `ReferencePlan`, `adopt` and
 `randomResourceId` alone (a
-`FileSetRecord`'s record, `ResourcePlan`'s keys,
+`FileSetRecord`'s record, `ProvisionalId`'s keys,
 `DecodedFileSet.adopt` and the records `Placeholder` builds; it depends on no importer package), plus `fhir-r4` for the
 `DocumentReference` schema and the `Identifier` a picked file identifies itself
 as, `fhir-r4/resources` for

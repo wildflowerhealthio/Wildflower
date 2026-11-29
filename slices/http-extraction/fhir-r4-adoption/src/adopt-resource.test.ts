@@ -71,7 +71,7 @@ const KEYLESS_ID = 'keyless-1'
 
 /**
  * An adoption over `fileSet`, as Place runs one over a file set with
- * its resource plans: a keyed record is stored under the id its key derives
+ * its provisional ids: a keyed record is stored under the id its key derives
  * and a keyless one under {@link KEYLESS_ID}, and a logical reference
  * resolves when `fileSet` holds the record of its type keyed by its identifier.
  */

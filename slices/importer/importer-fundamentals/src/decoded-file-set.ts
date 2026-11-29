@@ -24,23 +24,26 @@ import type * as FileSetRecord from './file-set-record.ts'
 import type * as FileSetRow from './file-set-row.ts'
 import type * as PickedFile from './picked-file.ts'
 import * as Placeholder from './placeholder.ts'
-import * as ResourcePlan from './resource-plan.ts'
+import * as ProvisionalId from './provisional-id.ts'
 import * as Section from './section.ts'
 import * as SectionedList from './sectioned-list.ts'
 
 /**
  * A record's review title, the one title every record of a set is reviewed
- * under, read off its plan: for a keyed record, the literal reference Place
+ * under, read off its provisional id: for a keyed record, the literal reference Place
  * writes it under, `<Type>/<id>`, its derived id; for a keyless record, whose
  * minted id changes on every re-decode, its type and its importer-assigned key, `<Type>
  * (<importerAssignedKey>)`.
  *
- * @param plan - The plan of the record
+ * @param provisionalId - The provisional id of the record
  * @param importerAssignedKey - The record's importer-assigned key
  */
-const writtenReferenceTitle = (plan: ResourcePlan.Type, importerAssignedKey: string): string =>
-  ResourcePlan.match(plan, {
-    Derived: ResourcePlan.literalReference,
+const writtenReferenceTitle = (
+  provisionalId: ProvisionalId.Type,
+  importerAssignedKey: string
+): string =>
+  ProvisionalId.match(provisionalId, {
+    Derived: ProvisionalId.literalReference,
     Minted: ({ resourceType }) => `${resourceType} (${importerAssignedKey})`,
   })
 
@@ -96,33 +99,33 @@ const unidentified = (pickedFile: PickedFile.Type): PickedFileIdentity => ({
  * listed twice gives the same entry twice, which `ReferencePlan.of` holds as
  * one; an identifier two records share is the clash it holds as ambiguous.
  *
- * @param plan - The plan of `resource`
- * @param resource - The detached record `plan` was planned from
+ * @param provisionalId - The provisional id of `resource`
+ * @param resource - The detached record `provisionalId` was made from
  */
 const referencePlanEntriesOf = (
-  plan: ResourcePlan.Type,
+  provisionalId: ProvisionalId.Type,
   resource: DetachedResource.Type
 ): readonly ReferencePlan.Entry[] =>
-  ResourcePlan.match(plan, {
+  ProvisionalId.match(provisionalId, {
     Derived: (derived) =>
       DetachedResource.hasIdentifier(resource)
         ? resource.identifier
             .filter(IdentifierAndReference.isQualifiedIdentifier)
             .map((identifier) => ({
               logicalReference: LogicalReference.make(derived.resourceType, identifier),
-              literalReference: ResourcePlan.literalReference(derived),
+              literalReference: ProvisionalId.literalReference(derived),
             }))
         : [],
     Minted: () => [],
   })
 
 /**
- * One record of a set beside its plan, decided before any record of the set is
+ * One record of a set beside its provisional id, decided before any record of the set is
  * adopted, and whether it is a placeholder the set's references call for (no decoder read it).
  */
 interface PlacedRecord {
   readonly record: FileSetRecord.Type
-  readonly plan: ResourcePlan.Type
+  readonly provisionalId: ProvisionalId.Type
   readonly isPlaceholder: boolean
 }
 
@@ -134,14 +137,14 @@ interface PlacedRecord {
  */
 const sourceUrlEntryOf = ({
   record,
-  plan,
+  provisionalId,
 }: PlacedRecord): Option.Option<ReferencePlan.SourceUrlEntry> =>
-  ResourcePlan.match(plan, {
+  ProvisionalId.match(provisionalId, {
     Derived: () => Option.none(),
     Minted: (minted) =>
       Option.map(record.sourceUrl, (sourceUrl) => ({
         sourceUrl,
-        literalReference: ResourcePlan.literalReference(minted),
+        literalReference: ProvisionalId.literalReference(minted),
       })),
   })
 
@@ -152,7 +155,9 @@ const sourceUrlEntryOf = ({
  */
 const referencePlanOf = (placedRecords: readonly PlacedRecord[]): ReferencePlan.Type =>
   ReferencePlan.of(
-    placedRecords.flatMap(({ record, plan }) => referencePlanEntriesOf(plan, record.resource)),
+    placedRecords.flatMap(({ record, provisionalId }) =>
+      referencePlanEntriesOf(provisionalId, record.resource)
+    ),
     Arr.filterMap(placedRecords, sourceUrlEntryOf)
   )
 
@@ -160,7 +165,7 @@ const referencePlanOf = (placedRecords: readonly PlacedRecord[]): ReferencePlan.
 const PLACEHOLDER_SECTION_TITLE = 'Implied records'
 
 /**
- * Plan ids: each decoded record beside its plan (`ResourcePlan.make`), a keyed
+ * Provisional ids: each decoded record beside its provisional id (`ProvisionalId.make`), a keyed
  * record's id derived from its key and a keyless one's minted, in record
  * order, none a placeholder.
  *
@@ -168,13 +173,13 @@ const PLACEHOLDER_SECTION_TITLE = 'Implied records'
  * As a FHIR server processing a transaction bundle first decides the id
  * every entry is stored under, before it rewrites any reference between them.
  */
-const planRecords = (
+const assignProvisionalIds = (
   sectionedList: SectionedList.Type<FileSetRecord.Type>,
   mintId: () => string
 ): SectionedList.Type<PlacedRecord> =>
   SectionedList.map(sectionedList, (record): PlacedRecord => ({
     record,
-    plan: ResourcePlan.make(record.resource, mintId),
+    provisionalId: ProvisionalId.make(record.resource, mintId),
     isPlaceholder: false,
   }))
 
@@ -219,8 +224,8 @@ const placeholderTargetsOf = (
  * names and no record of the set holds ({@link placeholderTargetsOf}), built for
  * its type by `Placeholder.tryFromLogicalReference`, keyed by the
  * reference's identifier and named by its display, under a local key read off
- * the record holding it (`Placeholder.localKeyOf`), and a placeholder. Its plan is
- * the reference's own (`ResourcePlan.derived`): a placeholder is keyed by
+ * the record holding it (`Placeholder.localKeyOf`), and a placeholder. Its provisional id is
+ * the reference's own (`ProvisionalId.derived`): a placeholder is keyed by
  * the identifier of the reference that calls for it. One record covers every
  * reference to one target: the first to name it, in record order, is the one
  * it is built from.
@@ -256,7 +261,10 @@ const placeholderSectionOf = (
             resource,
             sourceUrl: Option.none(),
           },
-          plan: ResourcePlan.derived(resource.resourceType, logicalReference.identifier[0]),
+          provisionalId: ProvisionalId.derived(
+            resource.resourceType,
+            logicalReference.identifier[0]
+          ),
           isPlaceholder: true,
         }))
       )
@@ -312,11 +320,11 @@ const prescriptionSubjectsOf = (
   Effect.reduce(
     placedRecords,
     new Map<string, readonly PrescriptionSubject[]>(),
-    (prescriptionSubjects, { record: { resource }, plan }) => {
-      if (resource.resourceType !== 'MedicationRequest' || plan._tag !== 'Derived') {
+    (prescriptionSubjects, { record: { resource }, provisionalId }) => {
+      if (resource.resourceType !== 'MedicationRequest' || provisionalId._tag !== 'Derived') {
         return Effect.succeed(prescriptionSubjects)
       }
-      const literalReference = ResourcePlan.literalReference(plan)
+      const literalReference = ProvisionalId.literalReference(provisionalId)
       const { subject } = resource
       return Effect.map(patientReferenceIfInSet(subject), (patient) =>
         prescriptionSubjects.set(literalReference, [
@@ -404,7 +412,7 @@ const fileDispenses = (
 
 /**
  * Every record of a set as the import holds it before anything is chosen for
- * it: each decoded record beside its plan, then the records the set's
+ * it: each decoded record beside its provisional id, then the records the set's
  * references call for, with each `MedicationDispense` with no `subject` filed
  * on its prescriptions' Patient.
  *
@@ -414,7 +422,7 @@ const fileDispenses = (
  *   schema rejects it with
  *
  * @remarks
- * Three steps: plan every record's id ({@link planRecords}); add the
+ * Three steps: give every record its provisional id ({@link assignProvisionalIds}); add the
  * records the set's references name and no record of the set is, in a
  * section of their own, last ({@link placeholderSectionOf}); and, with the
  * reference plan over every record in force ({@link referencePlanOf}), file
@@ -427,7 +435,7 @@ const placedRecordsOf = (
   mintId: () => string
 ): Effect.Effect<SectionedList.Type<PlacedRecord>, ParseResult.ParseError> =>
   Effect.gen(function* () {
-    const decodedPlaced = planRecords(sectionedList, mintId)
+    const decodedPlaced = assignProvisionalIds(sectionedList, mintId)
     const placeholdersPlaced = yield* placeholderSectionOf(SectionedList.rows(decodedPlaced))
     const allPlaced = Option.match(placeholdersPlaced, {
       onNone: () => decodedPlaced,
@@ -445,20 +453,20 @@ const placedRecordsOf = (
  */
 const rowOf = (
   keyPrefix: string,
-  { record, plan, isPlaceholder }: PlacedRecord,
+  { record, provisionalId, isPlaceholder }: PlacedRecord,
   resource: FhirResourceWithId
 ): FileSetRow.Type => {
   const importerAssignedKey = `${keyPrefix}${record.localKey}`
   return {
     importerAssignedKey,
-    title: writtenReferenceTitle(plan, importerAssignedKey),
+    title: writtenReferenceTitle(provisionalId, importerAssignedKey),
     isPlaceholder,
     resource,
   }
 }
 
 /**
- * Adopt: each placed record of `allPlaced` given its plan's id, its logical
+ * Adopt: each placed record of `allPlaced` given its provisional id, its logical
  * references the reference plan in force resolves made literal, in its
  * row ({@link rowOf}).
  */
@@ -467,13 +475,13 @@ const adoptRecords = (
   keyPrefix: string
 ): Effect.Effect<SectionedList.Type<FileSetRow.Type>, never, ReferencePlan.InForce> =>
   SectionedList.forEach(allPlaced, (placed) =>
-    Effect.map(adoptRecord(placed.record.resource, placed.plan.id), (resource) =>
+    Effect.map(adoptRecord(placed.record.resource, placed.provisionalId.id), (resource) =>
       rowOf(keyPrefix, placed, resource)
     )
   )
 
 /**
- * A placed record in its row (a `FileSetRow`), under the id its plan decided and with
+ * A placed record in its row (a `FileSetRow`), under its provisional id and with
  * its references as decoded: what a format's hooks are given when the import
  * plan, not the set, decides where each reference lands.
  */
@@ -483,21 +491,21 @@ interface PlacedRow extends FileSetRow.Type {
 
 /**
  * Each placed record of `allPlaced` in its row ({@link rowOf}), its
- * record given its plan's id and nothing else: no reference is resolved.
+ * record given its provisional id and nothing else: no reference is resolved.
  */
 const placedRowsOf = (
   allPlaced: SectionedList.Type<PlacedRecord>,
   keyPrefix: string
 ): SectionedList.Type<PlacedRow> =>
   SectionedList.map(allPlaced, (placed) => ({
-    ...rowOf(keyPrefix, placed, { ...placed.record.resource, id: placed.plan.id }),
+    ...rowOf(keyPrefix, placed, { ...placed.record.resource, id: placed.provisionalId.id }),
     placed,
   }))
 
 /**
  * A file set's records adopted beside its notes: the set read on its own, as
- * one transaction of it alone would write it, each record under the id its
- * plan decided and its references to records of the set resolved. The import
+ * one transaction of it alone would write it, each record under its
+ * provisional id and its references to records of the set resolved. The import
  * plan reads a set through {@link placedRecordsOf} instead and lands its
  * references across the whole batch; a set adopted here is one read outside
  * an import (the LifeLabs synthetic-data generator's reports).
@@ -510,7 +518,7 @@ const placedRowsOf = (
  *
  * @remarks
  * As a FHIR server processes one transaction bundle: place every record
- * ({@link placedRecordsOf}: each record's id planned, the records the set's
+ * ({@link placedRecordsOf}: each record given its provisional id, the records the set's
  * references call for added, each `MedicationDispense` with no `subject` filed
  * on the Patient of the prescriptions of the set it names); build the
  * reference plan over every record, the placeholders included

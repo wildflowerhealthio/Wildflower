@@ -183,12 +183,13 @@ set (`FormatCopies`). Exports `FileSetOrigin`, `PlacedResource`,
 - **`PlacedResource`** (`placed-resource.ts`) — one copy of a record from one
   file set, as Place finished it: its `origin`, importer-assigned key, title,
   `isPlaceholder`, the resource detached, `sourceUrl` and its **`Id`**, the
-  provisional id the stage gave it: **`Derived`**, the same on every import,
+  provisional id Place gave it: **`Derived`**, the same on every import,
   from the key of a record keyed by identifier or from a source file's content,
-  or
-  **`Minted`** for a decoded record with no key identifier. Not
-  `ResourcePlan.Type`, because a source file's id has no key identifier yet
-  is as stable as the id of a record keyed by identifier.
+  or **`Minted`** for a decoded record with no key identifier. Not
+  `importer-fundamentals`' `ProvisionalId.Type`, a decoded record's
+  provisional id with its key, because a source file's id has no key
+  identifier yet is as stable as the id of a record keyed by identifier; a
+  decoded record's `Id` is its `ProvisionalId` without the key.
   **`fromPlacedRow(origin, row)`** (a `DecodedFileSet.PlacedRow`, linked
   and stamped) and **`fromSourceFile(origin, pickedSourceFile)`** build
   one, composing its importer-assigned key, which is unique within the batch;

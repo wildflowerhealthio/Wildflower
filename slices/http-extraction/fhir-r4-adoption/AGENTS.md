@@ -85,7 +85,7 @@ vocabulary) stays FHIR-free and below it.
   set's records are adopted by: Place builds the plan once and provides it, and
   every adoption step reads it from the environment.
 - `src/adopt-resource.ts` — `adopt(record, id)` stores a
-  record under the id it is given (Place's resource plan decides
+  record under the id it is given (Place's provisional id decides
   it: `localResourceId(key.system, Type, key.value)` for a keyed record, a
   minted one for a keyless record, `randomResourceId`, a UUID, outside
   tests), and rewrites its references by `ReferencePlan.toRewrite` of the
@@ -112,7 +112,7 @@ decoder writes its records with it: the source packages' response kinds
 (`fhir-r4-source` and Rexall's medication list detaching a FHIR server's
 records, the rest writing them detached) and the file importers
 (`dicom-importer-core`, `lifelabs-pdf-importer-core`).
-`importer-fundamentals`' `ResourcePlan` keys a file set's records with it and
+`importer-fundamentals`' `ProvisionalId` keys a file set's records with it and
 `DecodedFileSet.adopt` builds the set's `ReferencePlan`, puts it in force
 (`ReferencePlan.InForce`) and adopts with it, and
 the synthetic-data generators spell references with it. It must never import

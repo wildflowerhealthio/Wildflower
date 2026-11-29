@@ -9,7 +9,7 @@ export * as SectionedList from './sectioned-list.ts'
 export * as FileSetRecord from './file-set-record.ts'
 export * as DecodedFileSet from './decoded-file-set.ts'
 export * as Placeholder from './placeholder.ts'
-export * as ResourcePlan from './resource-plan.ts'
+export * as ProvisionalId from './provisional-id.ts'
 export * as FormatDecode from './format-decode.ts'
 export * as DecodeFunction from './decode-function.ts'
 // Namespaced symbols are reached through their namespace above — a flat

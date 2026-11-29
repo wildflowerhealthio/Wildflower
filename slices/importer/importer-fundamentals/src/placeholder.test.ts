@@ -5,7 +5,7 @@ import { Either, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as Placeholder from './placeholder.ts'
-import * as ResourcePlan from './resource-plan.ts'
+import * as ProvisionalId from './provisional-id.ts'
 
 /**
  * Covers the placeholder: the placeholder a logical reference and its display call for
@@ -130,8 +130,8 @@ describe('Placeholder.tryFromLogicalReference, over every type a reference calls
     expect(placeholder.length).toBeGreaterThan(0)
   })
 
-  // Place plans a placeholder from the reference that calls for
-  // it (`ResourcePlan.derived`), so the record has to be keyed by exactly
+  // Place gives a placeholder its provisional id from the reference that calls for
+  // it (`ProvisionalId.derived`), so the record has to be keyed by exactly
   // that reference's identifier.
   it.each(placeholder.map(({ resourceType, record }) => [resourceType, record] as const))(
     'keys the placeholder %s by the identifier of the reference that calls for it',
@@ -141,8 +141,8 @@ describe('Placeholder.tryFromLogicalReference, over every type a reference calls
       expect(Option.map(key, ({ system, value }) => [system.href, value])).toEqual(
         Option.some([SMITH.system.href, SMITH.value])
       )
-      expect(ResourcePlan.make(record, () => 'unused')).toEqual(
-        ResourcePlan.derived(record.resourceType, SMITH)
+      expect(ProvisionalId.make(record, () => 'unused')).toEqual(
+        ProvisionalId.derived(record.resourceType, SMITH)
       )
     }
   )

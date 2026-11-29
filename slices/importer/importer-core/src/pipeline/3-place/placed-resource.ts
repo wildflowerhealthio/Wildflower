@@ -9,7 +9,7 @@ import {
   type DecodedFileSet,
   type FileImporter,
   FormatDecode,
-  ResourcePlan,
+  ProvisionalId,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Data, Option } from 'effect'
 
@@ -17,16 +17,19 @@ import * as RecordKey from '../4-group/record-key.ts'
 import type * as FileSetOrigin from './file-set-origin.ts'
 
 /**
- * The id Place gave a copy: `Derived`, the same on every import,
- * from the key of a record keyed by identifier or from a source file's
- * content, so a stored copy of the record from an earlier import sits under
- * it; or `Minted` for a decoded record with no key identifier, new on every
- * import.
+ * A placed resource's provisional id, the id Place gave a copy: `Derived`,
+ * the same on every import, from the key of a record keyed by identifier or
+ * from a source file's content, so a stored copy of the record from an
+ * earlier import sits under it; or `Minted` for a decoded record with no key
+ * identifier, new on every import.
  *
  * @remarks
- * Not `ResourcePlan.Type`: a source file's id is derived from its content and
- * has no key identifier to make a `ResourcePlan.Derived` of, yet it is as
- * stable across imports as the id of a record keyed by identifier.
+ * Not `importer-fundamentals`' `ProvisionalId.Type`, a decoded record's
+ * provisional id, which a `Derived` one carries the key of: a source file's
+ * id is derived from its content and has no key identifier to make a
+ * `ProvisionalId.Derived` of, yet it is as stable across imports as the id
+ * of a record keyed by identifier. A decoded record's is its
+ * `ProvisionalId` without the key.
  */
 type Id = Data.TaggedEnum<{
   Derived: { readonly id: string }
@@ -71,7 +74,7 @@ const fromPlacedRow = (
   isPlaceholder,
   resource: { ...resource, id: null },
   sourceUrl: placed.record.sourceUrl,
-  provisionalId: ResourcePlan.match(placed.plan, {
+  provisionalId: ProvisionalId.match(placed.provisionalId, {
     Derived: ({ id }) => Derived({ id }),
     Minted: ({ id }) => Minted({ id }),
   }),

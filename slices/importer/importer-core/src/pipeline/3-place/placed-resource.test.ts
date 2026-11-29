@@ -65,11 +65,11 @@ describe('PlacedResource.fromPlacedRow', () => {
     expect({ ...copy, resource: copy.resource.id }).toEqual({
       origin: ORIGIN,
       importerAssignedKey: '0:a.har/record-0',
-      title: `Patient/${row.placed.plan.id}`,
+      title: `Patient/${row.placed.provisionalId.id}`,
       isPlaceholder: false,
       resource: null,
       sourceUrl: Option.none(),
-      provisionalId: { _tag: 'Derived', id: row.placed.plan.id },
+      provisionalId: { _tag: 'Derived', id: row.placed.provisionalId.id },
     })
     expect(PlacedResource.hasDerivedProvisionalId(copy)).toBe(true)
   })

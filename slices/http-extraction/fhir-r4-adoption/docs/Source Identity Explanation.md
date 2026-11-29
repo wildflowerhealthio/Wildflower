@@ -229,21 +229,21 @@ everything it needs is on the records, the id each is stored under, and the
 reference plan in force.
 
 A file set is placed as one: before any of its records is written Place
-(`importer-fundamentals`' `DecodedFileSet.placedRecordsOf`) plans each one where
-it is written: its **resource plan** (`importer-fundamentals`' `ResourcePlan`),
+(`importer-fundamentals`' `DecodedFileSet.placedRecordsOf`) decides where each
+one is written: its **provisional id** (`importer-fundamentals`' `ProvisionalId`),
 kept beside its record.
 
 - **A keyed record** is `Derived`: stored under
   `localResourceId(key.system, resourceType, key.value)`, the derivation
-  above, so a re-import of the same record lands on the same id. Its plan
-  derives it once, and carries the key as a qualified identifier.
+  above, so a re-import of the same record lands on the same id. Its provisional
+  id derives it once, and carries the key as a qualified identifier.
 - **A keyless record** is `Minted`: stored under an id minted for it, a random
   UUID (`randomResourceId`, injected so a test can count). A re-import of it
   is a second record.
 
 It then adds the records the set's references name and none of its records
-is, each planned from the reference that calls for it ([Placeholders](#placeholders), below).
-From those plans a set adopted on its own (`DecodedFileSet.adopt`) builds
+is, each given its provisional id from the reference that calls for it ([Placeholders](#placeholders), below).
+From those provisional ids a set adopted on its own (`DecodedFileSet.adopt`) builds
 the set's **reference plan** (`ReferencePlan`, here): for each logical reference (`fhir-r4`'s `LogicalReference`, a resource
 type and one qualified identifier), the literal reference it resolves to,
 and for each source URL, the literal reference a literal reference or an
@@ -263,7 +263,7 @@ while it adopts the set. The import plan builds its reference table through
 a reference plan too, over every record of the whole import
 (`importer-core`'s `ReferenceTable`), and resolves each resource it
 writes by it. `adopt(record, id)` stores `record` under the id its
-resource plan gave it, and resolves each reference and attachment URL
+provisional id gave it, and resolves each reference and attachment URL
 through the reference plan in force. A literal reference or an
 `Attachment.url` that spells a record's source URL (matched on the URL's
 `href`, so two spellings of one URL match) becomes the literal reference
@@ -362,8 +362,8 @@ placeholder
   `Implied records`, after the set's decoded sections, and each row says
   it is a placeholder by its `isPlaceholder` (`FileSetRow`).
 
-It is keyed by the identifier of the reference that calls for it, so its plan
-is `Derived` (`ResourcePlan.derived`) and every reference to it resolves to
+It is keyed by the identifier of the reference that calls for it, so its provisional id
+is `Derived` (`ProvisionalId.derived`) and every reference to it resolves to
 it as a literal, as if the source had sent it. The import plan holds it as a
 record of its own; a decoded copy of the same record, from any file of the
 batch, is the record over it (`IncomingRecord`).
