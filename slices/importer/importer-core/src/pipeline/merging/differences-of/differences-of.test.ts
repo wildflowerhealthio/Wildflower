@@ -46,6 +46,21 @@ const summaryOf = (differences: readonly Difference.Type[]): DifferencesSummary 
 })
 
 describe('differencesOf', () => {
+  it('should give the same list for the same three arguments, and an equal one for equal arguments', () => {
+    // Arrange
+    const incoming = detached(tyraWire('tyra', { gender: 'female' }))
+    const kept = stored({ ...tyraWire('tyra'), id: 'p-1' })
+    const keptAgain = stored({ ...tyraWire('tyra'), id: 'p-1' })
+
+    // Act
+    const [first, again, ofEqual] = [kept, kept, keptAgain].map((keptRecord) =>
+      differencesOf(incoming, keptRecord, NO_RECORDS)
+    )
+
+    // Assert
+    expect({ same: first === again, equal: ofEqual }).toEqual({ same: true, equal: first })
+  })
+
   it('should count a field the kept record has no value for as a difference that fills a gap', () => {
     // Arrange
     const incoming = detached(tyraWire('tyra', { gender: 'female' }))

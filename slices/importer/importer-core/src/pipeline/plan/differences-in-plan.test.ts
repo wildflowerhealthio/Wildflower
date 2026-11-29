@@ -294,6 +294,33 @@ describe('possibleMergesOf', () => {
     )
   })
 
+  it('should give a record whose kept records a choice leaves as they were the same differences, the same objects, after that choice', () => {
+    // Arrange
+    const plan = fourRecords()
+    const firstKey = PlacedResource.recordKeyOf(first)
+    const before = possibleMergesOf(plan)
+    const chosen = ImportPlan.choose(
+      plan,
+      [PlacedResource.recordKeyOf(unmatchedPrescription)],
+      RecordChoice.DontAdd()
+    )
+
+    // Act
+    const after = possibleMergesOf(chosen)
+
+    // Assert
+    const inPlanOf = (possibleMerges: typeof before): readonly DifferencesInPlan[] =>
+      Option.getOrThrow(HashMap.get(possibleMerges, firstKey)).map(({ inPlan }) => inPlan)
+    expect(
+      Arr.zipWith(inPlanOf(before), inPlanOf(after), (earlier, later) => ({
+        incoming: earlier.incoming === later.incoming,
+        kept: earlier.kept === later.kept,
+        differences: earlier.differences === later.differences,
+        differing: later.differences.length,
+      }))
+    ).toEqual([{ incoming: true, kept: true, differences: true, differing: 1 }])
+  })
+
   it('should measure the later of two records into one existing record after the earlier one’s merge', () => {
     // Arrange
     const plan = twoRecordsIntoOne()

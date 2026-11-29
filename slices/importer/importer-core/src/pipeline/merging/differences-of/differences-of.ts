@@ -43,23 +43,8 @@ const fieldsOf = (resource: FhirResource): Record.ReadonlyRecord<string, unknown
 const hasValue = (value: unknown): boolean =>
   value !== undefined && value !== null && !(Array.isArray(value) && value.length === 0)
 
-/**
- * The differences of `incoming` from `kept`: each top-level field that
- * differs between them (`diffJson`) and that `incoming` has a value for, in
- * the order `incoming`'s schema encodes its fields, filling a gap when
- * `kept` has no value for it and overwriting one otherwise.
- *
- * @param incoming - The incoming record merged in
- * @param kept - The record it merges into, as it stands
- * @param comparable - How the references of both are compared
- *   (`ComparableReferences`): by what they name, not by their literal
- *
- * @remarks
- * `resourceType`, `id`, `meta`, `identifier` and `text` are never a
- * difference. The identifiers a merge adds are those `kept` lacks
- * (`IdentifierUnion.missingFrom`), whatever the differences are.
- */
-const differencesOf = (
+/** The differences of `incoming` from `kept`, worked out ({@link differencesOf}). */
+const differencesWorkedOut = (
   incoming: FhirResource,
   kept: FhirResource,
   comparable: ComparableReferences.Type
@@ -83,6 +68,60 @@ const differencesOf = (
         ? Difference.Overwrites({ field })
         : Difference.FillsGap({ field })
     )
+}
+
+/**
+ * Each result of {@link differencesWorkedOut}, by the identity of its
+ * incoming resource, then its kept resource, then its comparable references.
+ *
+ * @remarks
+ * The one mutable value of the folder, private to this module and written
+ * only by {@link differencesOf}: a resource and a comparable references
+ * value are never changed once made, so the result held under them stays
+ * theirs, and an entry is collected with its key.
+ */
+const workedOut = new WeakMap<
+  FhirResource,
+  WeakMap<FhirResource, WeakMap<ComparableReferences.Type, readonly Difference.Type[]>>
+>()
+
+/** What `map` holds at `key`, first set there from `make` when it holds nothing. */
+const getOrSet = <K extends object, V>(map: WeakMap<K, V>, key: K, make: () => V): V => {
+  const held = map.get(key)
+  if (held !== undefined) return held
+  const made = make()
+  map.set(key, made)
+  return made
+}
+
+/**
+ * The differences of `incoming` from `kept`: each top-level field that
+ * differs between them (`diffJson`) and that `incoming` has a value for, in
+ * the order `incoming`'s schema encodes its fields, filling a gap when
+ * `kept` has no value for it and overwriting one otherwise.
+ *
+ * @param incoming - The incoming record merged in
+ * @param kept - The record it merges into, as it stands
+ * @param comparable - How the references of both are compared
+ *   (`ComparableReferences`): by what they name, not by their literal
+ *
+ * @remarks
+ * `resourceType`, `id`, `meta`, `identifier` and `text` are never a
+ * difference. The identifiers a merge adds are those `kept` lacks
+ * (`IdentifierUnion.missingFrom`), whatever the differences are. The same
+ * three arguments always give the same list.
+ */
+const differencesOf = (
+  incoming: FhirResource,
+  kept: FhirResource,
+  comparable: ComparableReferences.Type
+): readonly Difference.Type[] => {
+  const byComparable = getOrSet(
+    getOrSet(workedOut, incoming, () => new WeakMap()),
+    kept,
+    () => new WeakMap()
+  )
+  return getOrSet(byComparable, comparable, () => differencesWorkedOut(incoming, kept, comparable))
 }
 
 export { differencesOf }
