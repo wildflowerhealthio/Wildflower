@@ -1,7 +1,7 @@
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
 import { LogicalReference, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
-import { Deferred, Effect, Exit, Option } from 'effect'
+import { Cause, Deferred, Effect, Exit, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
@@ -313,9 +313,12 @@ describe('matchAgainstServer', () => {
     })
   })
 
-  it.each<RequestKind>(['search', 'read'])(
-    'should fail when the server refuses a %s, rather than find nothing',
-    async (refused) => {
+  it.each<{ readonly refused: RequestKind; readonly failure: string }>([
+    { refused: 'search', failure: 'ResponseError' },
+    { refused: 'read', failure: 'ResponseError' },
+  ])(
+    'should fail with $failure when the server refuses a $refused, rather than find nothing',
+    async ({ refused, failure }) => {
       // Arrange
       const { records, external } = sampleImport()
 
@@ -326,14 +329,20 @@ describe('matchAgainstServer', () => {
       })
 
       // Assert
-      expect(Exit.isFailure(exit)).toBe(true)
+      expect(
+        Exit.match(exit, {
+          onSuccess: () => Option.none(),
+          onFailure: (cause) => Option.map(Cause.failureOption(cause), ({ _tag }) => _tag),
+        })
+      ).toEqual(Option.some(failure))
     }
   )
 
   it('should send the searches and the reads without either waiting for the other’s answer', async () => {
     // Arrange: a server that answers a search only once a read has been
     // sent, and a read only once a search has, so Match finishes only if
-    // it sends both before either is answered
+    // it sends both before either is answered; should it ever wait, the
+    // held answer gives up after a bound and says which came first
     const sent = {
       search: Effect.runSync(Deferred.make<void>()),
       read: Effect.runSync(Deferred.make<void>()),
@@ -347,16 +356,26 @@ describe('matchAgainstServer', () => {
       beforeAnswering: (kind) =>
         Effect.zipRight(
           Deferred.succeed(sent[kind], undefined),
-          Deferred.await(sent[otherKind[kind]])
+          Deferred.await(sent[otherKind[kind]]).pipe(
+            Effect.timeoutFail({
+              duration: '500 millis',
+              onTimeout: () =>
+                new Error(`the ${kind} was answered before any ${otherKind[kind]} was sent`),
+            }),
+            Effect.orDie
+          )
         ),
     })
 
     // Assert
     expect({
-      succeeded: Exit.isSuccess(exit),
+      ended: Exit.match(exit, {
+        onSuccess: () => 'matched',
+        onFailure: (cause) => Cause.pretty(cause),
+      }),
       reads: requests.filter((request) => request.startsWith('read')).length,
     }).toEqual({
-      succeeded: true,
+      ended: 'matched',
       reads: 1,
     })
   })
