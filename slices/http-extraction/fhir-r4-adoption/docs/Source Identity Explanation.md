@@ -5,7 +5,7 @@ replaces that id, and how an import decides which of the records already on
 the device each record its sources name is. The derivation is `fhir-r4`'s
 (`fhir-r4/identity`); detaching a decoded resource from its source and
 adopting it into the store under that derivation are this package's; the
-import plan is `importer-fundamentals`', stated here as a model.
+import plan is `importer-core`'s, stated here as a model.
 
 ## Why a source's id is not the store's id
 
@@ -261,7 +261,7 @@ record is named by its identifiers alone.
 `DecodedFileSet.adopt` puts that reference plan in force (`ReferencePlan.InForce`)
 while it adopts the set. The import plan builds its reference table through
 a reference plan too, over every record of the whole import
-(`importer-fundamentals`' `ReferenceTable`), and resolves each resource it
+(`importer-core`'s `ReferenceTable`), and resolves each resource it
 writes by it. `adopt(record, id)` stores `record` under the id its
 resource plan gave it, and resolves each reference and attachment URL
 through the reference plan in force. A literal reference or an
@@ -473,9 +473,9 @@ and a LifeLabs report arrives as three Patients, each source's `subject`
 pointing at its own; a provider a lab report names and the same provider on a
 prescription are two. The importer's **import plan** decides, once per batch
 and before anything is written, which record each one is. It lives in
-`importer-fundamentals` (see its
-[AGENTS.md](../../../importer/importer-fundamentals/AGENTS.md)) and is planned
-against the store by `importer-core`'s `planImport`; this section is the
+`importer-core` (see its
+[AGENTS.md](../../../importer/importer-core/AGENTS.md)) and is planned
+against the store by its `planImport`; this section is the
 model.
 
 ### Records and their copies
@@ -567,5 +567,5 @@ identifier.
   parse.
 - [web-trace-core AGENTS.md](../../../web-trace-core/AGENTS.md) — the codec that
   mints trace ids.
-- [importer-fundamentals AGENTS.md](../../../importer/importer-fundamentals/AGENTS.md)
+- [importer-core AGENTS.md](../../../importer/importer-core/AGENTS.md)
   — the import plan's entities and operations.
