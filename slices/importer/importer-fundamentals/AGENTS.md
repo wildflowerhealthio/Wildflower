@@ -80,7 +80,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   is what keeps a fixed local key like DICOM's `patient`, or HAR's per-archive
   `har-entry-<index>`, from colliding across the file sets one format claimed.
   **`sourceFileKey`** is the review key of a picked file's source file
-  (`ImportedCopy.fromSourceFile`), its own prefix before `source-file/<name>`.
+  (`PlacedResource.fromSourceFile`), its own prefix before `source-file/<name>`.
 - `src/sectioned-list.ts` — the **`SectionedList`** namespace: the
   container a binding's decode carries a file set's records in, through the
   import stage's placing, linking and stamping. **`Type<E>`** is
@@ -108,7 +108,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
 - `src/review-row.ts` — the **`ReviewRow`** namespace: **`Type`**, one record
   of a file set as the import stage addresses, titles and places it,
   `{ reviewKey, title, isImplied, resource }`: the `reviewKey` its copy is
-  keyed by in the import plan (`ImportedCopy`), the `title` the plan shows it
+  keyed by in the import plan (`PlacedResource`), the `title` the plan shows it
   under, `isImplied` (the import built the record from a reference to a
   record no file of its set holds; a set's source file is not implied), and
   the record, with an id to be written under.

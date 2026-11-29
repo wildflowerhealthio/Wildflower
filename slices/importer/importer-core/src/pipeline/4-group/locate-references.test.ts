@@ -6,7 +6,7 @@ import { Array as Arr, Equal, HashMap, Option, Order } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ImportedCopy from '../3-place/imported-copy.ts'
+import * as PlacedResource from '../3-place/placed-resource.ts'
 import {
   copyOf,
   detached,
@@ -37,7 +37,7 @@ const tyraCarrying = (
   reviewKey: string,
   fileName: string,
   fields: object = {}
-): ImportedCopy.Type =>
+): PlacedResource.Type =>
   copyOf(detached(tyraWire('tyra', { identifier, ...fields })), reviewKey, fileName)
 
 /** The lab file's Observation, its `subject` Tyra by her health card number alone. */
@@ -58,7 +58,7 @@ const ehrTyra = tyraCarrying([{ system: SOURCE, value: 'tyra' }, hcn], 'tyra', '
 
 /** What `copies` reference: the review keys of the referenced records' first copies, and how many references are external. */
 const referencesOf = (
-  copies: readonly ImportedCopy.Type[]
+  copies: readonly PlacedResource.Type[]
 ): { readonly referenced: readonly string[]; readonly external: number } => {
   const records = ImportedRecord.fromCopies(copies)
   const references = locateReferences(records)
@@ -87,7 +87,7 @@ describe('locateReferences', () => {
       referenced: [...HashMap.keys(references.referrers)],
       external: references.external.map(LogicalReference.key),
     }).toEqual({
-      referenced: [ImportedCopy.recordKeyOf(drBrown)],
+      referenced: [PlacedResource.recordKeyOf(drBrown)],
       external: [LogicalReference.key(tyraReference)],
     })
   })
@@ -111,7 +111,7 @@ describe('locateReferences', () => {
 
     // Assert
     expect([...HashMap.keys(references.referrers)]).toEqual([
-      ImportedCopy.recordKeyOf(brownByLicence),
+      PlacedResource.recordKeyOf(brownByLicence),
     ])
   })
 
@@ -211,8 +211,8 @@ describe('locateReferences', () => {
         key,
       }))
     ).toEqual([
-      { value: 'tyra', key: ImportedCopy.recordKeyOf(tyra) },
-      { value: 'twin', key: ImportedCopy.recordKeyOf(twin) },
+      { value: 'tyra', key: PlacedResource.recordKeyOf(tyra) },
+      { value: 'twin', key: PlacedResource.recordKeyOf(twin) },
     ])
   })
 
@@ -244,7 +244,11 @@ describe('locateReferences', () => {
 })
 
 /** An Observation keyed by `value`, its `subject` the Patient keyed by `subject` under the source's system. */
-const observationAbout = (value: string, subject: object, fileName = 'a.har'): ImportedCopy.Type =>
+const observationAbout = (
+  value: string,
+  subject: object,
+  fileName = 'a.har'
+): PlacedResource.Type =>
   copyOf(
     detached({
       resourceType: 'Observation',
@@ -280,7 +284,7 @@ describe('locateReferences, by outcome', () => {
     expect({
       referenced: [...HashMap.keys(references.referrers)],
       external: references.external.map(({ identifier: [{ value }] }) => value),
-    }).toEqual({ referenced: [ImportedCopy.recordKeyOf(ehrTyra)], external: ['someone-else'] })
+    }).toEqual({ referenced: [PlacedResource.recordKeyOf(ehrTyra)], external: ['someone-else'] })
   })
 })
 
@@ -404,7 +408,7 @@ const holdsUnambiguousReferenceTo = (
 }
 
 /** Copies an import may hold: Tyra naming herself, results, a prescription and the Dr. Brown it implies. */
-const REFERRING_COPIES: readonly ImportedCopy.Type[] = [
+const REFERRING_COPIES: readonly PlacedResource.Type[] = [
   selfNamingTyra,
   observationAbout('a1c-1', { system: SOURCE, value: 'tyra' }),
   observationAbout('a1c-1', { system: SOURCE, value: 'tyra' }, 'b.har'),

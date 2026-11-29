@@ -3,7 +3,7 @@ import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { HashSet, Match, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ImportedCopy from '../3-place/imported-copy.ts'
+import * as PlacedResource from '../3-place/placed-resource.ts'
 import * as ImportedRecord from '../4-group/imported-record.ts'
 import { locateReferences } from '../4-group/locate-references.ts'
 import * as StoredMatch from '../5-match/stored-match.ts'
@@ -39,7 +39,7 @@ import { suggestPlan } from './suggest-plan.ts'
 
 /** The plan of `copies`, grouped into records as `planImport` groups them, suggested from `storedMatch`. */
 const planOf = (
-  copies: readonly ImportedCopy.Type[],
+  copies: readonly PlacedResource.Type[],
   storedMatch: StoredMatch.Type
 ): ImportPlan.Type => {
   const records = ImportedRecord.fromCopies(copies)
@@ -80,7 +80,7 @@ describe('suggestPlan', () => {
 
   it('should key each record with no key identifier or source URL by an importer-assigned key', () => {
     // Arrange
-    const binary = (reviewKey: string): ImportedCopy.Type =>
+    const binary = (reviewKey: string): PlacedResource.Type =>
       copyOf(detached({ resourceType: 'Binary', contentType: 'text/plain' }), reviewKey)
 
     // Act
@@ -131,8 +131,8 @@ describe('suggestPlan', () => {
       'b.pdf'
     )
     const match = matchOf([
-      [ImportedCopy.recordKeyOf(first), [candidate(sharedStored, 'certain', 'identifier')]],
-      [ImportedCopy.recordKeyOf(second), [candidate(sharedStored, 'certain', 'identifier')]],
+      [PlacedResource.recordKeyOf(first), [candidate(sharedStored, 'certain', 'identifier')]],
+      [PlacedResource.recordKeyOf(second), [candidate(sharedStored, 'certain', 'identifier')]],
     ])
 
     // Act
@@ -172,8 +172,8 @@ describe('suggestPlan', () => {
       'b.pdf'
     )
     const match = matchOf([
-      [ImportedCopy.recordKeyOf(implied), [candidate(namelessStored, 'certain', 'identifier')]],
-      [ImportedCopy.recordKeyOf(decoded), [candidate(namelessStored, 'certain', 'identifier')]],
+      [PlacedResource.recordKeyOf(implied), [candidate(namelessStored, 'certain', 'identifier')]],
+      [PlacedResource.recordKeyOf(decoded), [candidate(namelessStored, 'certain', 'identifier')]],
     ])
 
     // Act

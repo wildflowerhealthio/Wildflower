@@ -3,7 +3,7 @@ import { Equal, Option } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ImportedCopy from '../3-place/imported-copy.ts'
+import * as PlacedResource from '../3-place/placed-resource.ts'
 import type * as RecordKey from '../4-group/record-key.ts'
 import {
   afterSteps,
@@ -23,8 +23,8 @@ import * as RecordChoice from './record-choice.ts'
  * reviewer's choice, a reset back to the suggestion, and an edit.
  */
 
-const prescriptionKey = ImportedCopy.recordKeyOf(prescription)
-const drBrownKey = ImportedCopy.recordKeyOf(drBrown)
+const prescriptionKey = PlacedResource.recordKeyOf(prescription)
+const drBrownKey = PlacedResource.recordKeyOf(drBrown)
 
 /** The record under `key`, which the test's plan holds. */
 const recordOf = (plan: ImportPlan.Type, key: RecordKey.Type): PlannedRecord.Type =>
@@ -36,7 +36,7 @@ describe('ImportPlan.get', () => {
     const plan = samplePlan()
 
     // Act
-    const found = ImportPlan.get(plan, ImportedCopy.recordKeyOf(tyraA))
+    const found = ImportPlan.get(plan, PlacedResource.recordKeyOf(tyraA))
     const missing = ImportPlan.get(plan, keyByImporterAssignedKey('nowhere'))
 
     // Assert

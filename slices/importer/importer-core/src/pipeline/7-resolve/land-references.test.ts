@@ -4,7 +4,7 @@ import { LogicalReference, ResourceReferences } from '@wildflowerhealthio/fhir-r
 import { DateTime, HashMap, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ImportedCopy from '../3-place/imported-copy.ts'
+import * as PlacedResource from '../3-place/placed-resource.ts'
 import type * as RecordKey from '../4-group/record-key.ts'
 import * as StoredMatch from '../5-match/stored-match.ts'
 import {
@@ -34,11 +34,11 @@ import { planWith } from './resolve-plan.test-helpers.ts'
 /** The instant a stub's name for a person is judged at. */
 const NOW = DateTime.unsafeMake('2026-01-01T00:00:00Z')
 
-type Ids = readonly (readonly [ImportedCopy.Type, string])[]
+type Ids = readonly (readonly [PlacedResource.Type, string])[]
 
 /** The ids `ids` gives each copy's record, by key. */
 const idsOf = (ids: Ids): HashMap.HashMap<RecordKey.Type, string> =>
-  HashMap.fromIterable(ids.map(([copy, id]) => [ImportedCopy.recordKeyOf(copy), id] as const))
+  HashMap.fromIterable(ids.map(([copy, id]) => [PlacedResource.recordKeyOf(copy), id] as const))
 
 /** `resource` resolved by the reference table `plan` lands, its records under `ids`. */
 const resolvedBy = <TResource extends DetachedResource.Type>(
@@ -145,7 +145,7 @@ describe('landReferences, a logical reference to a record of the import', () => 
       resourceType: 'Observation',
       status: 'final',
       code: { text: 'A1c' },
-      derivedFrom: [{ reference: ImportedCopy.stageLiteralOf(report) }],
+      derivedFrom: [{ reference: PlacedResource.stageLiteralOf(report) }],
     })
     const plan = planWith([report], [[report, RecordChoice.DontAdd()]])
 
@@ -180,7 +180,7 @@ describe('landReferences, a logical reference to a record of the import', () => 
       StoredMatch.make({
         records: [
           {
-            key: ImportedCopy.recordKeyOf(drBrown),
+            key: PlacedResource.recordKeyOf(drBrown),
             entry: StoredMatch.makeEntry(
               [
                 candidate(storedBrown, 'probable', 'name'),
@@ -375,7 +375,7 @@ describe('landReferences, a record’s stage literal, source URL and meta.source
 
   it('should land a reference by the stage literal of any copy of a record a source served at one URL', () => {
     // Arrange
-    const binaryCopy = (fileName: string): ImportedCopy.Type =>
+    const binaryCopy = (fileName: string): PlacedResource.Type =>
       copyOf(detached({ resourceType: 'Binary', contentType: 'text/plain' }), 'b-1', fileName, {
         sourceUrl: Option.some(new URL('https://source.example/fhir/Binary/b-1')),
       })

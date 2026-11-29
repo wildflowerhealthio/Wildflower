@@ -14,7 +14,7 @@ import {
   type BatchCopies,
   type FormatKind,
   formatKinds,
-  type ImportedCopy,
+  type PlacedResource,
   ImportedRecord,
   type ImportPlan,
   locateReferences,
@@ -36,11 +36,11 @@ const importedRecordOf = (
   title: string,
   fileName = 'a.har'
 ): ImportedRecord.Type => {
-  const resource: ImportedCopy.Type['resource'] = {
+  const resource: PlacedResource.Type['resource'] = {
     ...Schema.decodeUnknownSync(FhirResourceSchema)({ id: 'stage-id', ...fields }),
     id: null,
   }
-  const copy: ImportedCopy.Type = {
+  const copy: PlacedResource.Type = {
     origin: {
       format: 'har',
       pickedFiles: [{ id: `0:${fileName}`, fileName, bytes: new Uint8Array() }],

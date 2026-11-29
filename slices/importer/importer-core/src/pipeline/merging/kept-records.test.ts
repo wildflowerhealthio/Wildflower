@@ -2,7 +2,7 @@ import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio
 import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import type * as ImportedCopy from '../3-place/imported-copy.ts'
+import type * as PlacedResource from '../3-place/placed-resource.ts'
 import * as Suggestion from '../6-suggest/suggestion.ts'
 import * as ReferenceTable from '../7-resolve/reference-table.ts'
 import {
@@ -24,7 +24,7 @@ import * as KeptRecords from './kept-records.ts'
 
 /** A record of `copy` alone, bringing its resource as reviewed, with `choice` suggested for it. */
 const incomingOf = (
-  copy: ImportedCopy.Type,
+  copy: PlacedResource.Type,
   choice: Option.Option<RecordChoice.Type>
 ): KeptRecords.IncomingRecord =>
   KeptRecords.asReviewed(plannedOf([copy], Suggestion.make(choice, Suggestion.NoMatch())))
@@ -33,8 +33,8 @@ const incomingOf = (
 const tyraStating = (
   value: string,
   gender: string,
-  overrides: Partial<ImportedCopy.Type> = {}
-): ImportedCopy.Type => copyOf(detached(tyraWire(value, { gender })), value, 'a.har', overrides)
+  overrides: Partial<PlacedResource.Type> = {}
+): PlacedResource.Type => copyOf(detached(tyraWire(value, { gender })), value, 'a.har', overrides)
 
 const takingGender = Option.some(
   RecordChoice.MergeIntoExistingRecord({

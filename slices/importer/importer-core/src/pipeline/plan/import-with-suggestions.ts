@@ -12,7 +12,7 @@ import { Array as Arr, Data, Effect, Option } from 'effect'
 import { type BatchCopies, copiesOf, readBatchCopies } from '../../read/read-batch-copies.ts'
 import type { FormatSettings } from '../../registry.ts'
 import type { ReadRegistry } from '../1-batch/claim-picks.ts'
-import type * as ImportedCopy from '../3-place/imported-copy.ts'
+import type * as PlacedResource from '../3-place/placed-resource.ts'
 import * as ImportedRecord from '../4-group/imported-record.ts'
 import type * as RecordKey from '../4-group/record-key.ts'
 import type { FindStoredMatch } from '../5-match/find-stored-match.ts'
@@ -87,7 +87,7 @@ const undecidedRecordsOf = (
  *   has to decide, and with whatever `findMatch` fails with
  */
 const importCopiesWithSuggestions = <E, R>(
-  copies: readonly ImportedCopy.Type[],
+  copies: readonly PlacedResource.Type[],
   findMatch: FindStoredMatch<E, R>
 ): Effect.Effect<SuggestedWrite, E | UndecidedRecords, R> =>
   Effect.gen(function* () {

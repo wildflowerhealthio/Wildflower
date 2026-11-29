@@ -24,7 +24,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { fileCopiesOf, type FormatCopies } from './file-copies-of.ts'
 import type { ImportingFormat } from './import-decoded.ts'
-import type * as ImportedCopy from './imported-copy.ts'
+import type * as PlacedResource from './placed-resource.ts'
 
 // The source file schema itself — the mint, the encode, the read-back — is
 // `importer-fundamentals`' `picked-file.ts`'s and is tested there. What this
@@ -132,18 +132,18 @@ const asBatch = (files: readonly PickedFile.Type[]): readonly PickedFile.Type[] 
   files.map((file, index) => pickedFile(index, file.fileName, file.bytes))
 
 /** A source file's copy as the source file it stores, under the id the stage minted it. */
-const sourceFileOf = ({ resource, stageId }: ImportedCopy.Type): PickedFile.SourceFile => {
+const sourceFileOf = ({ resource, stageId }: PlacedResource.Type): PickedFile.SourceFile => {
   if (resource.resourceType !== 'DocumentReference')
     throw expect.fail('Expected a source file DocumentReference')
   return { ...resource, id: stageId.id }
 }
 
 /** The copies of `result` that are source files, in copy order. */
-const sourceFileCopiesOf = (result: FormatCopies<string>): readonly ImportedCopy.Type[] =>
+const sourceFileCopiesOf = (result: FormatCopies<string>): readonly PlacedResource.Type[] =>
   result.copies.filter(({ resource }) => resource.resourceType === 'DocumentReference')
 
 /** The copies of `result` read out of its files, the source files left out. */
-const recordCopiesOf = (result: FormatCopies<string>): readonly ImportedCopy.Type[] =>
+const recordCopiesOf = (result: FormatCopies<string>): readonly PlacedResource.Type[] =>
   result.copies.filter(({ resource }) => resource.resourceType !== 'DocumentReference')
 
 /** Every note of `result`, set by set. */

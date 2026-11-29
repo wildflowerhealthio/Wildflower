@@ -22,7 +22,7 @@ import {
   linkAndStamp,
   mintSourceFiles,
 } from './import-decoded.ts'
-import * as ImportedCopy from './imported-copy.ts'
+import * as PlacedResource from './placed-resource.ts'
 
 /** The notes one file set's decode left, beside the file set (its `origin`). */
 interface FileSetNotes {
@@ -47,14 +47,14 @@ interface FileSetNotes {
 interface FormatCopies<TFormat extends string> {
   readonly format: TFormat
   readonly files: readonly PickedFile.Type[]
-  readonly copies: readonly ImportedCopy.Type[]
+  readonly copies: readonly PlacedResource.Type[]
   readonly notes: readonly FileSetNotes[]
   readonly unreadableFiles: readonly FormatDecode.UnreadableFile[]
 }
 
 /** The copies and notes of one file set the import stage finished. */
 interface FinishedFileSet {
-  readonly copies: readonly ImportedCopy.Type[]
+  readonly copies: readonly PlacedResource.Type[]
   readonly notes: Option.Option<FileSetNotes>
 }
 
@@ -89,9 +89,9 @@ const fileSetCopiesOf = (
     })
     return {
       copies: [
-        ...linked.map((sourceFile) => ImportedCopy.fromSourceFile(origin, sourceFile)),
+        ...linked.map((sourceFile) => PlacedResource.fromSourceFile(origin, sourceFile)),
         ...SectionedList.rows(records.sectionedList).map((row) =>
-          ImportedCopy.fromPlacedRow(origin, row)
+          PlacedResource.fromPlacedRow(origin, row)
         ),
       ],
       notes: Option.map(

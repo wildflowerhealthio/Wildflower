@@ -1,5 +1,5 @@
 /**
- * An imported copy: one copy of a record, as one file set of an import brought
+ * A placed resource: one copy of a record, as one file set of an import brought
  * it through the import stage, before anything is chosen.
  *
  * @packageDocumentation

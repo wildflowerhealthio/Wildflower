@@ -22,7 +22,7 @@ import {
   tyraWire,
 } from '../plan/plan-import.test-helpers.ts'
 import { fileCopiesOf } from './file-copies-of.ts'
-import type * as ImportedCopy from './imported-copy.ts'
+import type * as PlacedResource from './placed-resource.ts'
 
 /**
  * Covers reading a format's decode as copies of records: each file set
@@ -204,9 +204,9 @@ const studyFile = (instance: number): PickedFile.Type => ({
 
 /** The copy of `resourceType` among `copies`. */
 const copyOfType = (
-  copies: readonly ImportedCopy.Type[],
+  copies: readonly PlacedResource.Type[],
   resourceType: string
-): ImportedCopy.Type => {
+): PlacedResource.Type => {
   const found = copies.find(({ resource }) => resource.resourceType === resourceType)
   if (found === undefined) throw new Error(`No ${resourceType} copy`)
   return found

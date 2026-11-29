@@ -9,7 +9,7 @@ import { type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Either, HashSet, Option, Order, Schema } from 'effect'
 import fc from 'fast-check'
 
-import * as ImportedCopy from '../3-place/imported-copy.ts'
+import * as PlacedResource from '../3-place/placed-resource.ts'
 import * as ImportedRecord from '../4-group/imported-record.ts'
 import * as RecordKey from '../4-group/record-key.ts'
 import * as StoredMatch from '../5-match/stored-match.ts'
@@ -49,8 +49,8 @@ const copyOf = (
   resource: DetachedResource.Type,
   reviewKey: string,
   fileName = 'a.har',
-  overrides: Partial<ImportedCopy.Type> = {}
-): ImportedCopy.Type => ({
+  overrides: Partial<PlacedResource.Type> = {}
+): PlacedResource.Type => ({
   origin: { format: 'har', pickedFiles: [pickedFile(fileName)] },
   reviewKey: `${fileName}/${reviewKey}`,
   title: reviewKey,
@@ -144,18 +144,18 @@ const storedBrown = stored({
 })
 
 /** The sample import's copies, in plan order: Tyra from two files, a prescription, and the Dr. Brown it implies. */
-const SAMPLE_COPIES: readonly ImportedCopy.Type[] = [tyraA, prescription, drBrown, tyraB]
+const SAMPLE_COPIES: readonly PlacedResource.Type[] = [tyraA, prescription, drBrown, tyraB]
 
 /** What the store holds of the sample import: Tyra by identifier, Dr. Brown by name. */
 const sampleMatch = (): StoredMatch.Type =>
   matchOf([
-    [ImportedCopy.recordKeyOf(tyraA), [candidate(storedTyra, 'certain', 'identifier')]],
-    [ImportedCopy.recordKeyOf(drBrown), [candidate(storedBrown, 'probable', 'name')]],
+    [PlacedResource.recordKeyOf(tyraA), [candidate(storedTyra, 'certain', 'identifier')]],
+    [PlacedResource.recordKeyOf(drBrown), [candidate(storedBrown, 'probable', 'name')]],
   ])
 
 /** The planned record of `copies`, one record's copies, suggested `suggestion`. */
 const plannedOf = (
-  copies: readonly ImportedCopy.Type[],
+  copies: readonly PlacedResource.Type[],
   suggestion: Suggestion.Type
 ): PlannedRecord.Type => {
   const [record] = ImportedRecord.fromCopies(copies)

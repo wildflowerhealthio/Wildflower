@@ -4,7 +4,7 @@ import {
   formatKinds,
   Difference,
   FileSetOrigin,
-  type ImportedCopy,
+  type PlacedResource,
   ImportedRecord,
   ImportPlan,
   PlannedRecord,
@@ -86,11 +86,11 @@ const recordOf = (
   stageId: string,
   { fileName, alsoIn, isImplied }: Pick<RecordShape, 'fileName' | 'alsoIn' | 'isImplied'>
 ): ImportedRecord.Type => {
-  const resource: ImportedCopy.Type['resource'] = {
+  const resource: PlacedResource.Type['resource'] = {
     ...Schema.decodeUnknownSync(FhirResourceSchema)({ id: stageId, ...fields }),
     id: null,
   }
-  const copyFrom = (file: string, isImpliedCopy: boolean): ImportedCopy.Type => ({
+  const copyFrom = (file: string, isImpliedCopy: boolean): PlacedResource.Type => ({
     origin: {
       format: 'har',
       pickedFiles: [{ id: `0:${file}`, fileName: file, bytes: new Uint8Array() }],
@@ -351,7 +351,7 @@ describe('PlanSections.sectionsOf, a file set’s notes and settings', () => {
     file: PickedFile.Type,
     reason: 'NameMatchReferenced' | 'NoMatch'
   ): PlannedRecord.Type => {
-    const copy: ImportedCopy.Type = {
+    const copy: PlacedResource.Type = {
       origin: FileSetOrigin.fromPickedFiles(format, [file]),
       reviewKey: `${file.id}/observation`,
       title: `Observation of ${file.fileName}`,

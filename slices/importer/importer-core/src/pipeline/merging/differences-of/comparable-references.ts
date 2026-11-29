@@ -15,7 +15,7 @@ import {
 import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, HashMap, Option, pipe, Record } from 'effect'
 
-import * as ImportedCopy from '../../3-place/imported-copy.ts'
+import * as PlacedResource from '../../3-place/placed-resource.ts'
 import * as ImportedRecord from '../../4-group/imported-record.ts'
 import * as StoredMatch from '../../5-match/stored-match.ts'
 
@@ -25,7 +25,7 @@ import * as StoredMatch from '../../5-match/stored-match.ts'
  *
  * @remarks
  * A record is named by the stage literal of each of its copies
- * (`ImportedCopy.stageLiteralOf`, how a format's hooks name it in that
+ * (`PlacedResource.stageLiteralOf`, how a format's hooks name it in that
  * copy's file set; a record keyed by its source URL has one per file set)
  * and by the literal of each of its stored copies
  * (`StoredMatch.storedCopiesOf`). A literal several records claim names none
@@ -41,7 +41,7 @@ const of = (records: readonly ImportedRecord.Type[], storedMatch: StoredMatch.Ty
     records.flatMap((record) => {
       const recordLiteral = ImportedRecord.stageLiteralOf(record)
       return [
-        ...record.copies.map(ImportedCopy.stageLiteralOf),
+        ...record.copies.map(PlacedResource.stageLiteralOf),
         ...StoredMatch.storedCopiesOf(StoredMatch.ofRecord(storedMatch, record.key)).map(
           literalReferenceOf
         ),

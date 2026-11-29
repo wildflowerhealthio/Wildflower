@@ -2,7 +2,7 @@ import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ImportedCopy from '../3-place/imported-copy.ts'
+import * as PlacedResource from '../3-place/placed-resource.ts'
 import * as ImportedRecord from '../4-group/imported-record.ts'
 import * as Suggestion from '../6-suggest/suggestion.ts'
 import {
@@ -58,7 +58,7 @@ const tyraWithGender = stored({ ...tyraWire('tyra', { gender: 'female' }), id: '
 describe('ImportWrite.of', () => {
   it('should block the write on every record with no choice, in plan order', () => {
     // Arrange
-    const undecided = (copies: readonly ImportedCopy.Type[]): PlannedRecord.Type =>
+    const undecided = (copies: readonly PlacedResource.Type[]): PlannedRecord.Type =>
       plannedOf(copies, { choice: Option.none(), reason: Suggestion.SeveralIdentifierMatches() })
     const [, prescriptionRecord] = samplePlan().records
     const records = [
@@ -76,7 +76,7 @@ describe('ImportWrite.of', () => {
         Ready: () => [],
         Blocked: ({ undecided: keys }) => keys,
       })
-    ).toEqual([ImportedCopy.recordKeyOf(tyraA), ImportedCopy.recordKeyOf(drBrown)])
+    ).toEqual([PlacedResource.recordKeyOf(tyraA), PlacedResource.recordKeyOf(drBrown)])
   })
 
   it('should write each resource once, in plan order, a stored record two records share once', () => {

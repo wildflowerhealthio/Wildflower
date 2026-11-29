@@ -9,7 +9,7 @@ import { type LogicalReference, literalReferenceOf } from '@wildflowerhealthio/f
 import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, type DateTime, HashMap, Match, Option } from 'effect'
 
-import * as ImportedCopy from '../3-place/imported-copy.ts'
+import * as PlacedResource from '../3-place/placed-resource.ts'
 import * as ImportedRecord from '../4-group/imported-record.ts'
 import { locateReferences } from '../4-group/locate-references.ts'
 import type * as RecordKey from '../4-group/record-key.ts'
@@ -176,7 +176,7 @@ const landReferences = (
       ...externalTargetsOf(recordReferences, plan.storedMatch),
     ],
     stageLiterals: recordTargets.flatMap(({ record, target }) =>
-      record.copies.map((copy) => ({ stageLiteral: ImportedCopy.stageLiteralOf(copy), target }))
+      record.copies.map((copy) => ({ stageLiteral: PlacedResource.stageLiteralOf(copy), target }))
     ),
     sourceUrls: Arr.filterMap(recordTargets, ({ record, target }) =>
       Option.map(ImportedRecord.sourceUrlOf(record), (sourceUrl) => ({ sourceUrl, target }))

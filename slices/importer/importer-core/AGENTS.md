@@ -122,7 +122,7 @@ the import step it is handed makes of that format's decode. Exports nothing.
 ### `src/place/` — Place
 
 Takes one format's decode; gives its copies of records, file set by file
-set (`FormatCopies`). Exports `FileSetOrigin`, `ImportedCopy`,
+set (`FormatCopies`). Exports `FileSetOrigin`, `PlacedResource`,
 `ImportingFormat`, `fileCopiesOf`, `FileSetNotes` and `FormatCopies`.
 
 - `import-decoded.ts` — **the import stage**'s steps, which the import
@@ -149,7 +149,7 @@ set (`FormatCopies`). Exports `FileSetOrigin`, `ImportedCopy`,
   `PickedFile.Format` from the importer's `sourceFileFormat`, so what it
   returns requires nothing.
 - `file-copies-of.ts` — **`fileCopiesOf(importer, decoded)`** reads one
-  format's decode as `ImportedCopy`s, file set by file set, through the
+  format's decode as `PlacedResource`s, file set by file set, through the
   import stage's steps: each set's source files minted
   (`mintSourceFiles`), its records placed (`DecodedFileSet.placedRecordsOf`:
   implied records added, dispenses filed) and put in their rows under the
@@ -159,8 +159,8 @@ set (`FormatCopies`). Exports `FileSetOrigin`, `ImportedCopy`,
   they read and `meta.source` is the set's representative. No reference
   between a set's records is resolved: where it lands is the reviewer's
   choice of the record it names. The copies are each set's source files
-  (`ImportedCopy.fromSourceFile`), then its records
-  (`ImportedCopy.fromPlacedRow`). It never fails: its result,
+  (`PlacedResource.fromSourceFile`), then its records
+  (`PlacedResource.fromPlacedRow`). It never fails: its result,
   **`FormatCopies<TFormat>`** `{ format, files, copies, notes,
   unreadableFiles }`, its decode's format beside what it read, holds the
   picked files the format claimed (`files`, as its decode's
@@ -182,7 +182,7 @@ set (`FormatCopies`). Exports `FileSetOrigin`, `ImportedCopy`,
   being one set when `FormatDecode.makeId` gives their format and picked
   files one id; **`keyPrefixOf`**, the prefix every review key of the set
   starts with (`FormatDecode.keyPrefix` of its first picked file).
-- **`ImportedCopy`** (`imported-copy.ts`) — one copy of a record from one file set, as the
+- **`PlacedResource`** (`placed-resource.ts`) — one copy of a record from one file set, as the
   import stage finished it: its `origin`, review key, title, `isImplied`,
   the resource detached, `sourceUrl` and its **`StageId`**, the id the
   stage gave it: **`Derived`**, the same on every import, from the key of

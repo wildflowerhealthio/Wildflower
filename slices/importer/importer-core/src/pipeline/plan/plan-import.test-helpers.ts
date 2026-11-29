@@ -15,7 +15,7 @@ import {
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Effect, Either, Layer, Option, Schema } from 'effect'
-import type * as ImportedCopy from '../3-place/imported-copy.ts'
+import type * as PlacedResource from '../3-place/placed-resource.ts'
 
 /**
  * Builders for the import plan's stage tests: the test format, its one
@@ -82,7 +82,7 @@ const derivedId = (resourceType: string, value: string): string =>
   localResourceId(SOURCE, resourceType, value)
 
 /** The copy of `resource` the test's one file brings under `localKey`. */
-const copyOf = (resource: DetachedResource.Type, localKey: string): ImportedCopy.Type => ({
+const copyOf = (resource: DetachedResource.Type, localKey: string): PlacedResource.Type => ({
   origin: { format: 'test', pickedFiles: [PICKED_FILE] },
   reviewKey: `${PICKED_FILE.id}/${localKey}`,
   title: localKey,

@@ -1,6 +1,6 @@
 import { Effect, Equal } from 'effect'
 
-import * as ImportedCopy from '../3-place/imported-copy.ts'
+import * as PlacedResource from '../3-place/placed-resource.ts'
 import * as ImportedRecord from '../4-group/imported-record.ts'
 import { locateReferences } from '../4-group/locate-references.ts'
 import * as StoredMatch from '../5-match/stored-match.ts'
@@ -18,7 +18,7 @@ import { resolvePlan } from './resolve-plan.ts'
 
 /** The plan of `copies`, grouped into records as `planImport` groups them, suggested from `storedMatch`. */
 const planOf = (
-  copies: readonly ImportedCopy.Type[],
+  copies: readonly PlacedResource.Type[],
   storedMatch: StoredMatch.Type = StoredMatch.empty
 ): ImportPlan.Type => {
   const records = ImportedRecord.fromCopies(copies)
@@ -28,13 +28,13 @@ const planOf = (
 /** `plan` with the record of `copy` given `choice`. */
 const withChoiceFor = (
   plan: ImportPlan.Type,
-  [copy, choice]: readonly [ImportedCopy.Type, RecordChoice.Type]
-): ImportPlan.Type => ImportPlan.choose(plan, [ImportedCopy.recordKeyOf(copy)], choice)
+  [copy, choice]: readonly [PlacedResource.Type, RecordChoice.Type]
+): ImportPlan.Type => ImportPlan.choose(plan, [PlacedResource.recordKeyOf(copy)], choice)
 
 /** {@link planOf} `copies`, the record of each copy of `choices` given its choice ({@link withChoiceFor}). */
 const planWith = (
-  copies: readonly ImportedCopy.Type[],
-  choices: readonly (readonly [ImportedCopy.Type, RecordChoice.Type])[] = [],
+  copies: readonly PlacedResource.Type[],
+  choices: readonly (readonly [PlacedResource.Type, RecordChoice.Type])[] = [],
   storedMatch: StoredMatch.Type = StoredMatch.empty
 ): ImportPlan.Type => choices.reduce(withChoiceFor, planOf(copies, storedMatch))
 
@@ -54,9 +54,9 @@ const resolutionOf = (plan: ImportPlan.Type): PlanResolution.Type =>
 /** The resolved record of `copy`'s record in `resolution`. */
 const resolvedOf = (
   resolution: PlanResolution.Type,
-  copy: ImportedCopy.Type
+  copy: PlacedResource.Type
 ): PlanResolution.ResolvedRecord => {
-  const key = ImportedCopy.recordKeyOf(copy)
+  const key = PlacedResource.recordKeyOf(copy)
   const resolved = resolution.records.find(({ planned }) => Equal.equals(planned.record.key, key))
   if (resolved === undefined) throw new Error(`No record of ${copy.reviewKey} is resolved`)
   return resolved

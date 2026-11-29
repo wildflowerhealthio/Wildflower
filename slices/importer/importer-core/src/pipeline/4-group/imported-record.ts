@@ -12,21 +12,21 @@ import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Option, Order } from 'effect'
 
 import type * as FileSetOrigin from '../3-place/file-set-origin.ts'
-import * as ImportedCopy from '../3-place/imported-copy.ts'
+import * as PlacedResource from '../3-place/placed-resource.ts'
 import type * as RecordKey from './record-key.ts'
 
 /** One record's key beside every copy of it, in plan order. */
 interface Type {
   readonly key: RecordKey.Type
-  readonly copies: Arr.NonEmptyReadonlyArray<ImportedCopy.Type>
+  readonly copies: Arr.NonEmptyReadonlyArray<PlacedResource.Type>
 }
 
 /**
  * The records `copies` are copies of, each where its first copy is, each
  * record's copies in the order of `copies`.
  */
-const fromCopies = (copies: readonly ImportedCopy.Type[]): readonly Type[] =>
-  groupInOrder(copies, ImportedCopy.recordKeyOf).map(({ key, items }): Type => ({
+const fromCopies = (copies: readonly PlacedResource.Type[]): readonly Type[] =>
+  groupInOrder(copies, PlacedResource.recordKeyOf).map(({ key, items }): Type => ({
     key,
     copies: items,
   }))
@@ -39,14 +39,14 @@ const fromCopies = (copies: readonly ImportedCopy.Type[]): readonly Type[] =>
  * A decoded copy says more than one a reference implied. Among decoded copies
  * the last wins, as a transaction bundle keeps the last entry under one id.
  */
-const recordCopyOf = ({ copies }: Type): ImportedCopy.Type =>
+const recordCopyOf = ({ copies }: Type): PlacedResource.Type =>
   Option.getOrElse(
     Arr.findLast(copies, (copy) => !copy.isImplied),
     () => Arr.lastNonEmpty(copies)
   )
 
 /** The id the import stage gave the record: its record copy's ({@link recordCopyOf}). */
-const stageIdOf = (record: Type): ImportedCopy.StageId => recordCopyOf(record).stageId
+const stageIdOf = (record: Type): PlacedResource.StageId => recordCopyOf(record).stageId
 
 /** Whether every copy of the record is implied: no file decoded it, a reference only named it. */
 const isImplied = (record: Type): boolean => recordCopyOf(record).isImplied
@@ -76,7 +76,7 @@ const inMergeOrder = <A>(values: readonly A[], recordOf: (value: A) => Type): re
 /** The title the plan shows the record under: its record copy's. */
 const titleOf = (record: Type): string => recordCopyOf(record).title
 
-/** The URL a source served the record at: its record copy's (`ImportedCopy.Type`'s `sourceUrl`). */
+/** The URL a source served the record at: its record copy's (`PlacedResource.Type`'s `sourceUrl`). */
 const sourceUrlOf = (record: Type): Option.Option<URL> => recordCopyOf(record).sourceUrl
 
 /** The file set the record is listed under: its record copy's origin. */
@@ -99,7 +99,7 @@ const literalReferenceUnder = (record: Type, id: string): string =>
  * The copies of a record keyed by its source URL each have the id minted in
  * their own file set; the record is under its record copy's.
  */
-const stageLiteralOf = (record: Type): string => ImportedCopy.stageLiteralOf(recordCopyOf(record))
+const stageLiteralOf = (record: Type): string => PlacedResource.stageLiteralOf(recordCopyOf(record))
 
 /**
  * The literal reference a stored copy of the record from an earlier import
@@ -108,7 +108,7 @@ const stageLiteralOf = (record: Type): string => ImportedCopy.stageLiteralOf(rec
  */
 const literalReferenceIfDerived = (record: Type): Option.Option<string> =>
   Option.liftPredicate(stageLiteralOf(record), () =>
-    ImportedCopy.hasDerivedStageId(recordCopyOf(record))
+    PlacedResource.hasDerivedStageId(recordCopyOf(record))
   )
 
 /**

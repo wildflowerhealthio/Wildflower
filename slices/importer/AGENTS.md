@@ -30,7 +30,7 @@ Part of the offline FHIR HAR importer epic (#489).
   format, planned together and imported as one write.
 - **File set**: the picks one format decodes together (`DecodedFileSet`): a
   single file for HAR and LifeLabs, a study's files for DICOM.
-- **Copy**: one record as one file set brought it (`ImportedCopy`); the
+- **Copy**: one record as one file set brought it (`PlacedResource`); the
   copies of one record, across every file of the batch, are one record of
   the import plan.
 

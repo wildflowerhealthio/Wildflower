@@ -25,7 +25,7 @@ import type * as RecordKey from '../4-group/record-key.ts'
  *
  * @remarks
  * `storedUnderDerivedId` is read for every record whose stage id is derived
- * (`ImportedCopy.StageId`), whatever was found for it by identifier; `None`
+ * (`PlacedResource.StageId`), whatever was found for it by identifier; `None`
  * when its id is minted or nothing is stored there.
  */
 interface Entry {

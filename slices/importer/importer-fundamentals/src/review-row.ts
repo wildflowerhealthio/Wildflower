@@ -8,7 +8,7 @@ import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 
 /**
  * One record of a file set, as the import stage holds it: the `reviewKey` its
- * copy is keyed by in the import plan (`ImportedCopy`), the `title` the plan
+ * copy is keyed by in the import plan (`PlacedResource`), the `title` the plan
  * shows it under, whether it is implied, and the record, with an id to be
  * written under.
  *

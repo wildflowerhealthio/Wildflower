@@ -9,7 +9,7 @@ import { HashSet, Option, Schema } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ImportedCopy from '../3-place/imported-copy.ts'
+import * as PlacedResource from '../3-place/placed-resource.ts'
 import * as StoredMatch from '../5-match/stored-match.ts'
 import {
   candidate,
@@ -40,14 +40,14 @@ import { planOf, planWith, resolutionOf, resolvedOf } from './resolve-plan.test-
 
 /** A stored match holding `underDerivedId` under `copy`'s derived id, and `candidates` for it. */
 const storedUnder = (
-  copy: ImportedCopy.Type,
+  copy: PlacedResource.Type,
   underDerivedId: FhirResourceWithId,
   candidates: Parameters<typeof StoredMatch.makeEntry>[0] = []
 ): StoredMatch.Type =>
   StoredMatch.make({
     records: [
       {
-        key: ImportedCopy.recordKeyOf(copy),
+        key: PlacedResource.recordKeyOf(copy),
         entry: StoredMatch.makeEntry(candidates, Option.some(underDerivedId)),
       },
     ],
@@ -55,7 +55,7 @@ const storedUnder = (
   })
 
 /** The written form of `copy`'s record in `plan` as wire JSON, or `None`. */
-const writtenWireOf = (plan: ImportPlan.Type, copy: ImportedCopy.Type): Option.Option<unknown> =>
+const writtenWireOf = (plan: ImportPlan.Type, copy: PlacedResource.Type): Option.Option<unknown> =>
   Option.map(resolvedOf(resolutionOf(plan), copy).written, (resource) =>
     Schema.encodeSync(FhirResourceSchema)(resource)
   )
@@ -331,7 +331,7 @@ describe('resolvePlan, what each choice writes', () => {
           ],
         ]
       ),
-      ImportedCopy.recordKeyOf(tyra),
+      PlacedResource.recordKeyOf(tyra),
       Option.some(edit)
     )
 
@@ -357,7 +357,7 @@ describe('resolvePlan, what each choice writes', () => {
     const edit = detached(tyraWire('tyra', { gender: 'other', birthDate: '1991-01-01' }))
     const plan = ImportPlan.setEdit(
       planWith([tyra], [[tyra, RecordChoice.SaveAsNewRecord()]]),
-      ImportedCopy.recordKeyOf(tyra),
+      PlacedResource.recordKeyOf(tyra),
       Option.some(edit)
     )
 
@@ -378,7 +378,7 @@ describe('resolvePlan, what each choice writes', () => {
     })
     const plan = ImportPlan.setEdit(
       planWith([prescription, tyra]),
-      ImportedCopy.recordKeyOf(prescription),
+      PlacedResource.recordKeyOf(prescription),
       Option.some(edit)
     )
 
@@ -486,7 +486,7 @@ describe('resolvePlan, what each choice writes', () => {
         resourceType: 'Observation',
         status: 'final',
         code: { text: 'A1c' },
-        derivedFrom: [{ reference: ImportedCopy.stageLiteralOf(report) }],
+        derivedFrom: [{ reference: PlacedResource.stageLiteralOf(report) }],
       }),
       'observation'
     )

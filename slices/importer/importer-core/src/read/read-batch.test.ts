@@ -16,7 +16,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { claimPicks, type ReadRegistry } from '../pipeline/1-batch/claim-picks.ts'
 import { type FormatCopies } from '../pipeline/3-place/file-copies-of.ts'
-import type * as ImportedCopy from '../pipeline/3-place/imported-copy.ts'
+import type * as PlacedResource from '../pipeline/3-place/placed-resource.ts'
 import { defaultFormatSettings, type FormatKind, formatKinds, formatRegistry } from '../registry.ts'
 import { type BatchCopies, readBatchCopies, rereadFormatCopies } from './read-batch-copies.ts'
 
@@ -70,7 +70,7 @@ const reviewKeys = (formatCopies: FormatCopies<FormatKind>): readonly string[] =
   formatCopies.copies.map(({ reviewKey }) => reviewKey)
 
 /** The copies a format's decode read out of its files, its source files left out. */
-const recordCopiesOf = (formatCopies: FormatCopies<FormatKind>): readonly ImportedCopy.Type[] =>
+const recordCopiesOf = (formatCopies: FormatCopies<FormatKind>): readonly PlacedResource.Type[] =>
   formatCopies.copies.filter(({ resource }) => resource.resourceType !== 'DocumentReference')
 
 /** Every note a format's file sets left, set by set. */
