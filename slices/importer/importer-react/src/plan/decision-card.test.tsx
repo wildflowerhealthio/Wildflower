@@ -61,14 +61,14 @@ const renderPlanned = (
   planned: PlannedRecord.Type,
   referrers: number
 ): { readonly onChoose: ReturnType<typeof vi.fn> } => {
-  const differences = possibleMergesOf(planOfRecords([planned]))
+  const possibleMerges = possibleMergesOf(planOfRecords([planned]))
   const onChoose = vi.fn()
   render(
     <DecisionCard
       planned={planned}
       now={NOW}
       referrers={referrers}
-      possibleMerges={MergeDifferences.possibleMergesOfRecord(differences, planned.record.key)}
+      possibleMerges={MergeDifferences.possibleMergesOfRecord(possibleMerges, planned.record.key)}
       domId="import-plan-record-0"
       importing={false}
       onChoose={onChoose}

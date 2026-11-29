@@ -162,13 +162,13 @@ const resourceTypeOf = (row: Row): string => IncomingRecord.resourceTypeOf(plann
 
 /** The differences of the merge `planned`'s suggestion makes, given the plan's choices; none when it merges into none. */
 const suggestedDifferencesOf = (
-  differences: PossibleMerges,
+  possibleMerges: PossibleMerges,
   planned: PlannedRecord.Type
 ): readonly Difference.Type[] =>
   planned.suggestion.choice.pipe(
     Option.filter(RecordChoice.is('MergeIntoExistingRecord')),
     Option.flatMap(({ existing }) =>
-      MergeDifferences.possibleMergeInto(differences, planned.record.key, existing)
+      MergeDifferences.possibleMergeInto(possibleMerges, planned.record.key, existing)
     ),
     Option.map(({ inPlan }) => inPlan.differences),
     Option.getOrElse((): readonly Difference.Type[] => [])
@@ -177,9 +177,12 @@ const suggestedDifferencesOf = (
 /**
  * What the sections are read from: a review's files as read, its plan
  * (whose record references say who references each record), its
- * resolution and differences, and when it was read.
+ * resolution and possible merges, and when it was read.
  */
-type ReviewedPlan = Pick<Review, 'batchCopies' | 'plan' | 'resolution' | 'differences' | 'readAt'>
+type ReviewedPlan = Pick<
+  Review,
+  'batchCopies' | 'plan' | 'resolution' | 'possibleMerges' | 'readAt'
+>
 
 /**
  * `label` as a row's.
@@ -206,11 +209,11 @@ const rowsOf = (review: ReviewedPlan): readonly Row[] => {
         resolved,
         label: rowLabelOf(resolved.label),
         reason,
-        suggestedDifferences: suggestedDifferencesOf(review.differences, resolved.planned),
+        suggestedDifferences: suggestedDifferencesOf(review.possibleMerges, resolved.planned),
         title: RowText.titleOf(referencedRecords, key),
         detail: RowText.detailOf(review.readAt, referencedRecords, resolved),
         referrers: RecordReferences.referrersOf(review.plan.recordReferences, key).length,
-        possibleMerges: MergeDifferences.possibleMergesOfRecord(review.differences, key).map(
+        possibleMerges: MergeDifferences.possibleMergesOfRecord(review.possibleMerges, key).map(
           (possibleMerge) => ({
             possibleMerge,
             title: RowText.existingRecordTitleOf(review.readAt, possibleMerge.existing),

@@ -12,10 +12,10 @@ import { ReviewContext } from './import-state-contexts.ts'
 /**
  * The plan under review (who references each record among them), its
  * resolution, the resolution's totals and write (ready, or blocked by the
- * records with no choice), and its `differences`: what merging each record
+ * records with no choice), and its `possibleMerges`: what merging each record
  * into each existing record it could merge into would change.
  */
-type ResolvedPlan = Pick<Review, 'plan' | 'resolution' | 'totals' | 'write' | 'differences'>
+type ResolvedPlan = Pick<Review, 'plan' | 'resolution' | 'totals' | 'write' | 'possibleMerges'>
 
 /**
  * The resolved plan of the import of the surrounding `ImportStateProvider`:

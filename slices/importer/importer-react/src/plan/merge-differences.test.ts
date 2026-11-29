@@ -100,11 +100,11 @@ describe('possibleMergesOf', () => {
     )
 
     // Act
-    const differences = possibleMergesOf(planOf(planned))
+    const possibleMerges = possibleMergesOf(planOf(planned))
 
     // Assert
     expect(
-      MergeDifferences.possibleMergesOfRecord(differences, tyra.key).map(
+      MergeDifferences.possibleMergesOfRecord(possibleMerges, tyra.key).map(
         ({ inPlan }) => inPlan.differences
       )
     ).toEqual([
@@ -120,10 +120,10 @@ describe('possibleMergesOf', () => {
     )
 
     // Act
-    const differences = possibleMergesOf(planOf(planned))
+    const possibleMerges = possibleMergesOf(planOf(planned))
 
     // Assert
-    expect(HashMap.has(differences, tyra.key)).toBe(false)
+    expect(HashMap.has(possibleMerges, tyra.key)).toBe(false)
   })
 })
 
@@ -165,14 +165,16 @@ describe('possibleMergesOf, two records into one existing record', () => {
 
 describe('MergeDifferences.possibleMergeInto', () => {
   it('finds the possible merge into a server record, and none into a record that is not one', () => {
-    const differences = possibleMergesOf(planOf(needingDecision(tyra, [probableMatch(withPhone)])))
+    const possibleMerges = possibleMergesOf(
+      planOf(needingDecision(tyra, [probableMatch(withPhone)]))
+    )
 
     expect([
       Option.map(
-        MergeDifferences.possibleMergeInto(differences, tyra.key, withPhone),
+        MergeDifferences.possibleMergeInto(possibleMerges, tyra.key, withPhone),
         ({ existing }) => existing
       ),
-      MergeDifferences.possibleMergeInto(differences, tyra.key, bare),
+      MergeDifferences.possibleMergeInto(possibleMerges, tyra.key, bare),
     ]).toEqual([Option.some(withPhone), Option.none()])
   })
 })

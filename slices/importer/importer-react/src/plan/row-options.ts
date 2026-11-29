@@ -40,9 +40,10 @@ const effectiveMergeOf = (planned: PlannedRecord.Type): Option.Option<Merge> =>
   Option.filter(PlannedRecord.effectiveChoice(planned), RecordChoice.is('MergeIntoExistingRecord'))
 
 /**
- * The value of the option `planned`'s choice is: the possible merge a merge
- * merges into, else save as new or don't add; `None` when it has no choice,
- * or merges into none of `possibleMerges`.
+ * The value of the option `planned`'s choice selects: for a merge, the
+ * option of the possible merge into the record it merges into; else save
+ * as new or don't add. `None` when it has no choice, or merges into a record
+ * none of `possibleMerges` is into.
  */
 const selectedValueOf = (
   planned: PlannedRecord.Type,

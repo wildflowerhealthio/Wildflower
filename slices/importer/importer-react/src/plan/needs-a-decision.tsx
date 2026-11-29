@@ -19,7 +19,7 @@ import styles from './needs-a-decision.module.css'
  * record's index in the plan, which the import bar finds it by.
  */
 const NeedsADecision = (): JSX.Element | null => {
-  const { plan, differences } = useResolvedPlan()
+  const { plan, possibleMerges } = useResolvedPlan()
   const { readAt } = useFilesRead()
   const { choose } = useImportChoices()
   const { isImporting } = useImportWriting()
@@ -41,7 +41,7 @@ const NeedsADecision = (): JSX.Element | null => {
             planned={planned}
             now={readAt}
             referrers={RecordReferences.referrersOf(plan.recordReferences, key).length}
-            possibleMerges={MergeDifferences.possibleMergesOfRecord(differences, key)}
+            possibleMerges={MergeDifferences.possibleMergesOfRecord(possibleMerges, key)}
             domId={decisionCardDomId(index)}
             importing={isImporting}
             onChoose={choose}

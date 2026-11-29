@@ -19,11 +19,11 @@ import type { FormatSettings } from '../registry.ts'
  * A plan under review: the picked files as read and the settings they were
  * read under, the plan of their records (who references each record among
  * them), its resolution with the resolution's totals and write, the
- * differences the cards and rows show, and the instant the files were read
+ * possible merges the cards and rows show, and the instant the files were read
  * at.
  *
  * @remarks
- * `resolution`, `totals`, `write` and `differences` are always those of
+ * `resolution`, `totals`, `write` and `possibleMerges` are always those of
  * `plan`: a review is only built by {@link reviewOfPlan}, which resolves the plan
  * and derives the rest.
  */
@@ -35,8 +35,8 @@ interface Review {
   readonly resolution: PlanResolution.Type
   readonly totals: PlanTotals.Type
   readonly write: ImportWrite.Type
-  /** What merging each record that has an existing record into each of its candidates would change. */
-  readonly differences: PossibleMerges
+  /** What merging each record that has an existing record into each of its existing records would change. */
+  readonly possibleMerges: PossibleMerges
   /**
    * When the files were first read: the instant a person's name in use is
    * judged at, so the page names a person the same way however often the
@@ -53,8 +53,8 @@ const reviews = new WeakMap<PlanUnderReview, Review>()
 
 /**
  * The review of `planUnderReview`: its plan resolved at the instant its
- * files were read (`readAt`), with its totals, its write and its
- * differences; the same object each time for the same plan under review.
+ * files were read (`readAt`), with its totals, its write and its possible
+ * merges; the same object each time for the same plan under review.
  */
 const reviewOfPlan = (planUnderReview: PlanUnderReview): Review => {
   const built = reviews.get(planUnderReview)
@@ -65,7 +65,7 @@ const reviewOfPlan = (planUnderReview: PlanUnderReview): Review => {
     resolution,
     totals: countTotals(resolution),
     write: ImportWrite.of(resolution),
-    differences: possibleMergesOf(planUnderReview.plan),
+    possibleMerges: possibleMergesOf(planUnderReview.plan),
   }
   reviews.set(planUnderReview, review)
   return review
