@@ -16,9 +16,9 @@ import * as ImportPlan from './import-plan.ts'
 
 /**
  * The import plan of `copies`: their records (`groupPlacedResources`)
- * matched by `matcher`, a fresh id drawn for each record a server
- * record sits under its derived id (`ImportPlan.drawFreshIds`), and
- * suggested from what it finds ({@link suggestPlan}).
+ * matched by `matcher` and suggested from what it finds
+ * ({@link suggestPlan}), a fresh id drawn for each record a server record
+ * sits under its derived id (`ImportPlan.drawFreshIds`).
  *
  * @param copies - Every copy of every record of the import, in plan order
  * @param matcher - `matchAgainstServer` to match against the FHIR
@@ -38,11 +38,7 @@ const planImport = <E, R>(
   const { records, recordReferences } = groupPlacedResources(copies)
   return thatThrowsIfAnswersDifferFromInput(matcher)(records, recordReferences.external).pipe(
     Effect.map((matchedRecords) =>
-      suggestPlan(
-        matchedRecords,
-        recordReferences,
-        ImportPlan.drawFreshIds(matchedRecords.records, mintId)
-      )
+      ImportPlan.drawFreshIds(suggestPlan(matchedRecords, recordReferences), mintId)
     )
   )
 }

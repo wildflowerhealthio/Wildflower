@@ -436,12 +436,11 @@ planned with its `Suggestion`. Exports `Suggestion` and `suggestPlan`;
   it as new; look-alikes of a record another incoming record references
   pre-select the one look-alike, or leave several undecided; look-alikes of
   one nothing references save it as new.
-- **`suggestPlan(matchedRecords, recordReferences, freshIds)`**
-  (`suggest-plan.ts`) suggests every record in merge order and returns the
-  plan, its records in plan order beside the record references, the
-  comparable references it suggested them with
-  (`ComparableReferences.of`, worked out once here), the matched external
-  references and the `freshIds` it is handed (`ImportPlan.drawFreshIds`).
+- **`suggestPlan(matchedRecords, recordReferences)`**
+  (`suggest-plan.ts`) suggests every record in merge order, its references
+  compared by `ComparableReferences.of` the matched records, and returns
+  the plan (`ImportPlan.make`), its records in plan order beside the record
+  references and the matched external references, no fresh id drawn yet.
   It is a step, `suggestNext`, over the plan's one fold in merge order
   (`foldInMergeOrder`), each suggestion reading the merges suggested before
   it, so a record merging into a server record one ahead of it merges into
@@ -451,7 +450,7 @@ planned with its `Suggestion`. Exports `Suggestion` and `suggestPlan`;
 ### `src/merging/` — how a record merges into a kept one
 
 Not a step: Suggest, Resolve and the page's differences use it. Exports
-`ComparableReferences`, `Difference`, `KeptRecord` and `KeptRecords`;
+`Difference`, `KeptRecord` and `KeptRecords`;
 `differencesOf` is a step of `suggestRecord` and of the plan's differences
 (`differencesFromKept`), and `foldInMergeOrder` of `suggestPlan`, the plan's
 differences and `carryChoices`.
@@ -735,11 +734,17 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   `recordReferences`' external reference, as Match gave them, and the
   **fresh ids**: by its key, one id for each record a server record sits
   under its derived provisional id, the id it is saved as new under.
-  **`make`** takes them labelled; **`drawFreshIds(matchedRecords, mintId)`**
-  draws the fresh ids once each, in plan order, and **`freshIdOf`** reads
-  one (a missing one is a defect). **`get`**, **`choose(plan, keys,
-  choice)`**, **`reset(plan, keys)`** and **`setEdit`** each make a planned
-  record's own transition on the records it names.
+  **`make({ records, recordReferences, matchedExternalReferences })`**
+  works the comparable references out of the records, so no caller can
+  hand in others, and draws no fresh id; **`drawFreshIds(plan, mintId)`**
+  gives the plan its fresh ids, drawn once each in plan order, as
+  `planImport` and the test builders do; **`freshIdOf`** reads one, and
+  throws for a record that needs one when the plan holds none.
+  **`withRecords(plan, records)`** puts its records, maybe with other
+  choices, in place, keeping the rest (`carryChoices`). **`get`**,
+  **`choose(plan, keys, choice)`**, **`reset(plan, keys)`** and
+  **`setEdit`** each make a planned record's own transition on the records
+  it names.
 - `differences-in-plan.ts` — what merging a record of a plan into an
   existing record would change given the choices made so far: the record
   as reviewed (`PlannedRecord.reviewedResourceOf`) against the existing
@@ -796,9 +801,9 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   (`groupPlacedResources`, by `RecordKey`: so two file sets bringing one
   record by its key identifier, or one `Binary` at one source URL, plan it
   once), matches them with `matcher`
-  (`matchAgainstServer` or `noServer`), and suggests the plan (`suggestPlan`)
-  with a fresh id drawn from `mintId` (`randomResourceId` outside tests)
-  for each record a server record sits under its derived id
+  (`matchAgainstServer` or `noServer`), suggests the plan (`suggestPlan`)
+  and draws a fresh id from `mintId` (`randomResourceId` outside tests) for
+  each record a server record sits under its derived id
   (`ImportPlan.drawFreshIds`).
   The plan is of the records it was asked about: it runs the matcher
   through `thatThrowsIfAnswersDifferFromInput`, so a matcher that answers

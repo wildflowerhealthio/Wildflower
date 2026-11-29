@@ -1,6 +1,6 @@
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
-import { HashMap, HashSet, Match, Option } from 'effect'
+import { HashSet, Match, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
@@ -43,11 +43,7 @@ import { suggestPlan } from './suggest-plan.ts'
 const planOf = (copies: readonly PlacedResource.Type[], matchedBy: MatchedBy): ImportPlan.Type => {
   const { records, recordReferences } = groupPlacedResources(copies)
   const matchedRecords = matchedBy(records, recordReferences.external)
-  return suggestPlan(
-    matchedRecords,
-    recordReferences,
-    ImportPlan.drawFreshIds(matchedRecords.records, countingMinter())
-  )
+  return ImportPlan.drawFreshIds(suggestPlan(matchedRecords, recordReferences), countingMinter())
 }
 
 /** A plan's records by what a reviewer sees of their suggestion. */
@@ -111,7 +107,7 @@ describe('suggestPlan', () => {
     const matched = sampleServer()(records, recordReferences.external)
 
     // Act
-    const plan = suggestPlan(matched, recordReferences, HashMap.empty())
+    const plan = suggestPlan(matched, recordReferences)
 
     // Assert
     expect({

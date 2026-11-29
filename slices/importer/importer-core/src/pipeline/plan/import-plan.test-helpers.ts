@@ -7,14 +7,13 @@ import {
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, Either, Equal, HashMap, HashSet, Option, Order, Schema } from 'effect'
+import { Array as Arr, Either, Equal, HashSet, Option, Order, Schema } from 'effect'
 import fc from 'fast-check'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
 import { type IncomingRecord, RecordKey, groupPlacedResources } from '../4-group/index.ts'
 import { MatchedExternalReference, MatchedRecord, MatchedRecords } from '../5-match/index.ts'
 import * as Suggestion from '../6-suggest/suggestion.ts'
-import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
 import * as ImportPlan from './import-plan.ts'
 import * as PlannedRecord from './planned-record.ts'
 import * as RecordChoice from './record-choice.ts'
@@ -224,13 +223,14 @@ const samplePlan = (): ImportPlan.Type => {
     ),
   ]
   const recordReferences = groupPlacedResources(SAMPLE_COPIES).recordReferences
-  return ImportPlan.make({
-    records,
-    recordReferences,
-    comparableReferences: ComparableReferences.of(records),
-    matchedExternalReferences: recordReferences.external.map(MatchedExternalReference.unmatched),
-    freshIds: HashMap.empty(),
-  })
+  return ImportPlan.drawFreshIds(
+    ImportPlan.make({
+      records,
+      recordReferences,
+      matchedExternalReferences: recordReferences.external.map(MatchedExternalReference.unmatched),
+    }),
+    countingMinter()
+  )
 }
 
 /** A minter that counts: `minted-1`, `minted-2`, …. */

@@ -12,8 +12,7 @@ import * as IncomingRecord from '../4-group/incoming-record.ts'
 import type * as RecordKey from '../4-group/record-key.ts'
 import type * as RecordReferences from '../4-group/record-references.ts'
 import type * as MatchedExternalReference from '../5-match/matched-external-reference.ts'
-import type * as MatchedRecord from '../5-match/matched-record.ts'
-import type * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
+import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
 import * as PlannedRecord from './planned-record.ts'
 import type * as RecordChoice from './record-choice.ts'
 
@@ -28,10 +27,11 @@ import type * as RecordChoice from './record-choice.ts'
  * Plan order is the order the records' first copies came in. The record
  * references depend on the records alone and the comparable references on
  * what Match gave, never on a choice, so a plan holds the ones its records
- * were suggested with, which every difference in it is measured by. `freshIds` holds, by its
- * key, one id for each record a server record sits under the id Place
- * derived for it ({@link drawFreshIds}): the id it is saved as new under, so
- * resolving one plan always writes it under the same id.
+ * were suggested with, which every difference in it is measured by.
+ * `freshIds` holds, by its key, one id for each record a server record sits
+ * under the id Place derived for it ({@link drawFreshIds}): the id it is
+ * saved as new under, so resolving one plan always writes it under the same
+ * id.
  */
 interface Type {
   readonly records: readonly PlannedRecord.Type[]
@@ -44,56 +44,62 @@ interface Type {
 /**
  * The plan of `records`, in plan order, beside the references between them
  * (`recordReferences`), how their references compare
- * (`comparableReferences`, `ComparableReferences.of` the records), the
- * import's `matchedExternalReferences`, one per
- * `recordReferences`' external reference, and the `freshIds` drawn for its
- * records ({@link drawFreshIds}).
+ * (`ComparableReferences.of` the records) and the import's
+ * `matchedExternalReferences`, one per `recordReferences`' external
+ * reference; no fresh id drawn yet ({@link drawFreshIds}).
  */
 const make = ({
   records,
   recordReferences,
-  comparableReferences,
   matchedExternalReferences,
-  freshIds,
-}: Type): Type => ({
+}: Pick<Type, 'records' | 'recordReferences' | 'matchedExternalReferences'>): Type => ({
   records,
   recordReferences,
-  comparableReferences,
+  comparableReferences: ComparableReferences.of(records),
   matchedExternalReferences,
-  freshIds,
+  freshIds: HashMap.empty(),
 })
 
 /**
- * A fresh id for each of `matchedRecords` that a server record sits under the
- * id Place derived for it (`MatchedRecord.serverRecordUnderDerivedId`), by
- * its key, drawn from `mintId` once each, in plan order.
+ * `plan` with a fresh id for each of its records that a server record sits
+ * under the id Place derived for it (`MatchedRecord.serverRecordUnderDerivedId`),
+ * drawn from `mintId` once each, in plan order, in place of any it held.
  *
- * @param matchedRecords - The import's records, in plan order, as Match gave them
+ * @param plan - The plan, as suggested
  * @param mintId - Draws one id each time it is called; `randomResourceId`
  *   outside tests
  */
-const drawFreshIds = (
-  matchedRecords: readonly MatchedRecord.Type[],
-  mintId: () => string
-): HashMap.HashMap<RecordKey.Type, string> =>
-  HashMap.fromIterable(
-    Arr.filterMap(matchedRecords, ({ record, serverRecordUnderDerivedId }) =>
+const drawFreshIds = (plan: Type, mintId: () => string): Type => ({
+  ...plan,
+  freshIds: HashMap.fromIterable(
+    Arr.filterMap(plan.records, ({ record, serverRecordUnderDerivedId }) =>
       Option.map(serverRecordUnderDerivedId, () => [record.key, mintId()] as const)
     )
-  )
+  ),
+})
 
 /**
  * The fresh id `plan` holds for `planned`, one of its records that a server
  * record sits under the id Place derived for it.
  *
- * @throws When `plan` holds none for it. A plan's fresh ids are drawn for
- *   every such record ({@link drawFreshIds}), so that is a defect.
+ * @throws When `plan` holds none for it: its fresh ids were never drawn
+ *   ({@link drawFreshIds}), a defect of whoever built it.
  */
 const freshIdOf = (plan: Type, planned: PlannedRecord.Type): string =>
   Option.getOrThrowWith(
     HashMap.get(plan.freshIds, planned.record.key),
     () => new Error(`The plan holds no fresh id for ${IncomingRecord.titleOf(planned.record)}`)
   )
+
+/**
+ * `plan` with `records` in place of its own, each the record of `plan` under
+ * its key, in plan order, maybe with another choice: its references,
+ * matched external references and fresh ids kept.
+ */
+const withRecords = (plan: Type, records: readonly PlannedRecord.Type[]): Type => ({
+  ...plan,
+  records,
+})
 
 /** The record of `plan` under `key`. */
 const get = (plan: Type, key: RecordKey.Type): Option.Option<PlannedRecord.Type> =>
@@ -126,5 +132,5 @@ const reset = (plan: Type, keys: Iterable<RecordKey.Type>): Type =>
 const setEdit = (plan: Type, key: RecordKey.Type, edit: Option.Option<FhirResource>): Type =>
   modifyRecords(plan, [key], (planned) => PlannedRecord.withEdit(planned, edit))
 
-export { choose, drawFreshIds, freshIdOf, get, make, reset, setEdit }
+export { choose, drawFreshIds, freshIdOf, get, make, reset, setEdit, withRecords }
 export type { Type }

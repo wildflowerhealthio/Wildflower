@@ -30,11 +30,7 @@ const planOf = (
 ): ImportPlan.Type => {
   const { records, recordReferences } = groupPlacedResources(copies)
   const matchedRecords = matchedBy(records, recordReferences.external)
-  return suggestPlan(
-    matchedRecords,
-    recordReferences,
-    ImportPlan.drawFreshIds(matchedRecords.records, countingMinter())
-  )
+  return ImportPlan.drawFreshIds(suggestPlan(matchedRecords, recordReferences), countingMinter())
 }
 
 /** `plan` with the record of `copy` given `choice`. */

@@ -4,9 +4,6 @@
  *
  * @packageDocumentation
  */
-import type { HashMap } from 'effect'
-
-import type * as RecordKey from '../4-group/record-key.ts'
 import * as RecordReferences from '../4-group/record-references.ts'
 import type * as MatchedRecord from '../5-match/matched-record.ts'
 import type * as MatchedRecords from '../5-match/matched-records.ts'
@@ -47,9 +44,6 @@ const planRecord = (
  *   what the server holds of it, and its external references beside the
  *   server records found for their targets (Match)
  * @param recordReferences - The references between the records (`groupPlacedResources`)
- * @param freshIds - The fresh id of each record a server record sits under
- *   its derived id, by its key (`ImportPlan.drawFreshIds`), which the plan
- *   holds
  *
  * @remarks
  * Records are suggested in merge order, a step over the plan's one fold
@@ -63,8 +57,7 @@ const planRecord = (
  */
 const suggestPlan = (
   matchedRecords: MatchedRecords.Type,
-  recordReferences: RecordReferences.Type,
-  freshIds: HashMap.HashMap<RecordKey.Type, string>
+  recordReferences: RecordReferences.Type
 ): ImportPlan.Type => {
   const comparableReferences = ComparableReferences.of(matchedRecords.records)
   /** One record suggested against the merges suggested ahead of it, beside it merging by its suggestion. */
@@ -78,9 +71,7 @@ const suggestPlan = (
   return ImportPlan.make({
     records: foldInMergeOrder(matchedRecords.records, suggestNext),
     recordReferences,
-    comparableReferences,
     matchedExternalReferences: matchedRecords.externalReferences,
-    freshIds,
   })
 }
 

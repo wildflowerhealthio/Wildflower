@@ -152,10 +152,7 @@ const carryChoices = (previous: ImportPlan.Type, next: ImportPlan.Type): Carried
     return [carried, carried]
   }
   return {
-    plan: ImportPlan.make({
-      ...next,
-      records: foldInMergeOrder(next.records, carryNext),
-    }),
+    plan: ImportPlan.withRecords(next, foldInMergeOrder(next.records, carryNext)),
     notCarried: notCarriedOf(previous, next),
   }
 }

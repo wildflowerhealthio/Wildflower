@@ -12,7 +12,6 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   type BatchCopies,
-  ComparableReferences,
   type FormatKind,
   formatKinds,
   type PlacedResource,
@@ -28,7 +27,7 @@ import {
   possibleMergesOf,
 } from '@wildflowerhealthio/importer-core'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, DateTime, HashMap, Option, Schema } from 'effect'
+import { Array as Arr, DateTime, Option, Schema } from 'effect'
 
 import type * as PlanSections from './plan-sections.ts'
 
@@ -137,20 +136,25 @@ const formatKindOf = (format: string): FormatKind =>
 
 /**
  * The plan of `records`, in plan order, beside the references between them
- * (`groupPlacedResources`) and how their references compare, nothing found for
- * any external reference.
+ * (`groupPlacedResources`), nothing found for any external reference, its fresh
+ * ids drawn `minted-1`, `minted-2`, … as `planImport` draws them.
  */
 const planOfRecords = (records: readonly PlannedRecord.Type[]): ImportPlan.Type => {
   const recordReferences = groupPlacedResources(
     placedResourcesOf(records.map(({ record }) => record))
   ).recordReferences
-  return ImportPlan.make({
-    records,
-    recordReferences,
-    comparableReferences: ComparableReferences.of(records),
-    matchedExternalReferences: recordReferences.external.map(MatchedExternalReference.unmatched),
-    freshIds: HashMap.empty(),
-  })
+  let drawn = 0
+  return ImportPlan.drawFreshIds(
+    ImportPlan.make({
+      records,
+      recordReferences,
+      matchedExternalReferences: recordReferences.external.map(MatchedExternalReference.unmatched),
+    }),
+    () => {
+      drawn += 1
+      return `minted-${drawn}`
+    }
+  )
 }
 
 /**
