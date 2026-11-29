@@ -16,9 +16,9 @@ import {
 import { Array as Arr, Effect, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { fileCopiesOf } from './file-copies-of.ts'
 import { findStoredMatch, noStore } from './find-stored-match.ts'
 import { importCopiesWithSuggestions } from './import-with-suggestions.ts'
+import { fileCopiesOf } from './pipeline/3-place/file-copies-of.ts'
 import {
   decodedOf,
   derivedId,

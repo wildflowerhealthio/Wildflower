@@ -4,7 +4,6 @@ import { type FhirResourceWithId, Patient } from '@wildflowerhealthio/fhir-r4/re
 import {
   DecodedFileSet,
   DecodeFunction,
-  type ImportedCopy,
   type PickedFile,
   Section,
   SectionedList,
@@ -15,8 +14,9 @@ import { DateTime, Effect, Layer, Option, ParseResult, Schema } from 'effect'
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { type FormatCopies } from './file-copies-of.ts'
 import { claimPicks, type ReadRegistry } from './pipeline/1-batch/claim-picks.ts'
+import { type FormatCopies } from './pipeline/3-place/file-copies-of.ts'
+import type * as ImportedCopy from './pipeline/3-place/imported-copy.ts'
 import { type BatchCopies, readBatchCopies, rereadFormatCopies } from './read-batch-copies.ts'
 import { defaultFormatSettings, type FormatKind, formatKinds, formatRegistry } from './registry.ts'
 

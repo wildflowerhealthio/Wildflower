@@ -7,7 +7,6 @@
  */
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  type ImportedCopy,
   ImportedRecord,
   ImportPlan,
   ImportWrite,
@@ -20,6 +19,7 @@ import { Array as Arr, Data, Effect, Option } from 'effect'
 
 import type { FindStoredMatch } from './find-stored-match.ts'
 import type { ReadRegistry } from './pipeline/1-batch/claim-picks.ts'
+import type * as ImportedCopy from './pipeline/3-place/imported-copy.ts'
 import { planImport } from './plan-import.ts'
 import { type BatchCopies, copiesOf, readBatchCopies } from './read-batch-copies.ts'
 import type { FormatSettings } from './registry.ts'

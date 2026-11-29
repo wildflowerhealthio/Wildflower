@@ -1,8 +1,10 @@
+import {
+  DecodedFileSet,
+  type PickedFile,
+  SectionedList,
+} from '@wildflowerhealthio/importer-fundamentals'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as DecodedFileSet from '../../decoded-file-set.ts'
-import type * as PickedFile from '../../picked-file.ts'
-import * as SectionedList from '../../sectioned-list.ts'
 import * as FileSetOrigin from './file-set-origin.ts'
 
 /** Covers a file set's origin: what it is read off, when two are one set, and its key prefix. */

@@ -15,8 +15,8 @@ import {
 import { Array as Arr, Effect, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { fileCopiesOf } from './file-copies-of.ts'
 import { findStoredMatch } from './find-stored-match.ts'
+import { fileCopiesOf } from './pipeline/3-place/file-copies-of.ts'
 import {
   detached,
   observationWire,

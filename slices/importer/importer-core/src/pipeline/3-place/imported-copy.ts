@@ -5,12 +5,14 @@
  * @packageDocumentation
  */
 import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import {
+  type DecodedFileSet,
+  type FileImporter,
+  FormatDecode,
+  ResourcePlan,
+} from '@wildflowerhealthio/importer-fundamentals'
 import { Data, Option } from 'effect'
 
-import type * as DecodedFileSet from '../../decoded-file-set.ts'
-import type * as FileImporter from '../../file-importer.ts'
-import * as FormatDecode from '../../format-decode.ts'
-import * as ResourcePlan from '../../resource-plan.ts'
 import type * as FileSetOrigin from './file-set-origin.ts'
 import * as RecordKey from './record-key.ts'
 

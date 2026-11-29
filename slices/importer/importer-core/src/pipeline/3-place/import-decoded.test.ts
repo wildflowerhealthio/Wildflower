@@ -13,7 +13,6 @@ import {
   FileImporter,
   type FileSetRecord,
   FormatDecode,
-  type ImportedCopy,
   PickedFile,
   Section,
   SectionedList,
@@ -25,6 +24,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { fileCopiesOf, type FormatCopies } from './file-copies-of.ts'
 import type { ImportingFormat } from './import-decoded.ts'
+import type * as ImportedCopy from './imported-copy.ts'
 
 // The source file schema itself — the mint, the encode, the read-back — is
 // `importer-fundamentals`' `picked-file.ts`'s and is tested there. What this

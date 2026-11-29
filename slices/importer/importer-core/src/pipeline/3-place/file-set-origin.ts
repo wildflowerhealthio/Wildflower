@@ -4,11 +4,12 @@
  *
  * @packageDocumentation
  */
+import {
+  type DecodedFileSet,
+  FormatDecode,
+  type PickedFile,
+} from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Equivalence } from 'effect'
-
-import type * as DecodedFileSet from '../../decoded-file-set.ts'
-import * as FormatDecode from '../../format-decode.ts'
-import type * as PickedFile from '../../picked-file.ts'
 
 /** The format that decoded a file set, and the set's picked files in pick order. */
 interface Type {

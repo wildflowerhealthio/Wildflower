@@ -4,10 +4,9 @@
  *
  * @packageDocumentation
  */
-import type { ImportedCopy, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Effect, Option } from 'effect'
 
-import { fileCopiesOf, type FormatCopies } from './file-copies-of.ts'
 import {
   claimedEntries,
   claimPicks,
@@ -16,6 +15,8 @@ import {
   unrecognizedFileOf,
 } from './pipeline/1-batch/claim-picks.ts'
 import { decodeFormat } from './pipeline/2-decode/decode-format.ts'
+import { fileCopiesOf, type FormatCopies } from './pipeline/3-place/file-copies-of.ts'
+import type * as ImportedCopy from './pipeline/3-place/imported-copy.ts'
 import type { FormatKind, FormatSettings } from './registry.ts'
 
 /** A picked batch read as copies: what each claimed format read, and the picks no format claimed. */

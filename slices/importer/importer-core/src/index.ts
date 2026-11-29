@@ -31,9 +31,13 @@ export type { BoundFormat, DecodeRequirements, FormatKind, FormatSettings } from
 // `readBatchCopies`, not a surface: the shell drives the whole read, never a
 // leg of it. They stay module-level exports for it and for
 // `read-batch.test.ts` and are not re-exported here.
-export type { ImportingFormat } from './import-decoded.ts'
+export type { ImportingFormat } from './pipeline/3-place/import-decoded.ts'
 export type { UnrecognizedFile } from './pipeline/1-batch/claim-picks.ts'
-export { type FileSetNotes, fileCopiesOf, type FormatCopies } from './file-copies-of.ts'
+export {
+  type FileSetNotes,
+  fileCopiesOf,
+  type FormatCopies,
+} from './pipeline/3-place/file-copies-of.ts'
 export {
   type FindStoredMatch,
   findStoredMatch,

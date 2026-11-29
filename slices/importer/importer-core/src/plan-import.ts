@@ -5,7 +5,6 @@
  * @packageDocumentation
  */
 import {
-  type ImportedCopy,
   ImportedRecord,
   type ImportPlan,
   locateReferences,
@@ -14,6 +13,7 @@ import {
 import { Effect } from 'effect'
 
 import type { FindStoredMatch } from './find-stored-match.ts'
+import type * as ImportedCopy from './pipeline/3-place/imported-copy.ts'
 
 /**
  * The import plan of `copies`: their records (`ImportedRecord.fromCopies`)

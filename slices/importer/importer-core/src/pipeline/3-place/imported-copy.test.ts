@@ -1,13 +1,15 @@
 import { withMandatoryId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { DocumentReference } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  DecodedFileSet,
+  type PickedFile,
+  Section,
+  SectionedList,
+} from '@wildflowerhealthio/importer-fundamentals'
 import { Effect, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as DecodedFileSet from '../../decoded-file-set.ts'
-import type * as PickedFile from '../../picked-file.ts'
-import * as Section from '../../section.ts'
-import * as SectionedList from '../../sectioned-list.ts'
-import { detached, tyraWire } from '../import-plan.test-helpers.ts'
+import { detached, tyraWire } from '../../import-plan.test-helpers.ts'
 import * as FileSetOrigin from './file-set-origin.ts'
 import * as ImportedCopy from './imported-copy.ts'
 

@@ -9,20 +9,20 @@ import { randomResourceId } from '@wildflowerhealthio/fhir-r4-adoption'
 import {
   DecodedFileSet,
   type FileImporter,
-  FileSetOrigin,
   type FormatDecode,
-  ImportedCopy,
   type PickedFile,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Effect, Option, type ParseResult } from 'effect'
 
+import * as FileSetOrigin from './file-set-origin.ts'
 import {
   finishEachFileSet,
   type ImportingFormat,
   linkAndStamp,
   mintSourceFiles,
 } from './import-decoded.ts'
+import * as ImportedCopy from './imported-copy.ts'
 
 /** The notes one file set's decode left, beside the file set (its `origin`). */
 interface FileSetNotes {

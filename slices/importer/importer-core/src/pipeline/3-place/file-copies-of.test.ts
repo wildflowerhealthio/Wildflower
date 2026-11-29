@@ -5,7 +5,6 @@ import {
   DecodedFileSet,
   FileImporter,
   type FormatDecode,
-  type ImportedCopy,
   type PickedFile,
   Section,
   SectionedList,
@@ -13,7 +12,6 @@ import {
 import { Effect, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { fileCopiesOf } from './file-copies-of.ts'
 import {
   decodedOf,
   detached,
@@ -21,8 +19,10 @@ import {
   prescriptionWire,
   sourceFileFormat,
   tyraWire,
-} from './plan-import.test-helpers.ts'
-import { defaultFormatSettings, formatRegistry } from './registry.ts'
+} from '../../plan-import.test-helpers.ts'
+import { defaultFormatSettings, formatRegistry } from '../../registry.ts'
+import { fileCopiesOf } from './file-copies-of.ts'
+import type * as ImportedCopy from './imported-copy.ts'
 
 /**
  * Covers reading a format's decode as copies of records: each file set
