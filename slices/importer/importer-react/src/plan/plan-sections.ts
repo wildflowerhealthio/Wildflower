@@ -20,6 +20,7 @@ import {
   RecordReferences,
   type PossibleMerge,
   type PossibleMerges,
+  type Review,
 } from '@wildflowerhealthio/importer-core'
 import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
@@ -31,7 +32,6 @@ import { personReasonLine, recordReasonLine } from './plan-text.ts'
 import * as ReasonTag from './reason-tag.ts'
 import * as RecordText from './record-text.ts'
 import * as RowText from './row-text.ts'
-import type { Review } from './use-import-plan-page.ts'
 
 /**
  * One record decided automatically, as its row shows it.
