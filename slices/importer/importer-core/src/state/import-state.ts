@@ -8,7 +8,9 @@
  * the reducer kept. Every query answers the same object for the same state,
  * so a component or an effect can depend on what it answers: `phaseOf`,
  * `reviewOf` and `settingsStatusOf` remember what they work out, once per
- * state, and the others answer values the state holds. The state asks for
+ * state; `filesReadOf` and `settingsAsSetOf` answer the same object for as
+ * long as what they answer is the same, a choice made meanwhile included;
+ * and the others answer values the state holds. The state asks for
  * asynchronous work ({@link pendingWorkOf}) and never starts it: `runWork`
  * runs it and gives back the event that reports it.
  *
@@ -18,10 +20,11 @@ import { Data, Option } from 'effect'
 
 import type * as RecordKey from '../pipeline/4-group/record-key.ts'
 import type * as WriteFailure from '../pipeline/8-write/write-failure.ts'
+import type { BatchCopies } from '../read/read-batch-copies.ts'
 import type { FormatSettings } from '../registry.ts'
 import { applyToPhase } from './apply-to-phase.ts'
 import type * as ImportEvent from './import-event.ts'
-import { HeldPhase, type Held, hold, type Inside, insideOf } from './inside.ts'
+import { HeldPhase, type Held, hold, type Inside, insideOf, NO_CHOICES_NOT_KEPT } from './inside.ts'
 import { type PlanUnderReview, type Review, reviewOfPlan } from './review.ts'
 import {
   type SettingsStatus,
@@ -156,6 +159,87 @@ const settingsStatusOf: (state: Type) => Option.Option<SettingsStatus> = answere
     )
 )
 
+/** The files a plan under review was read from, as read, and the instant they were first read at. */
+type FilesRead = Pick<Review, 'batchCopies' | 'readAt'>
+
+/** Each files read answered, by the batch it holds. */
+const filesReads = new WeakMap<BatchCopies, Option.Option<FilesRead>>()
+
+/**
+ * The files the plan under review was read from, and when, while
+ * reviewing, importing or imported: the same object for as long as the
+ * batch as read and its instant are the same, a choice or a settings change
+ * made meanwhile included; a new one once a read again lands.
+ */
+const filesReadOf = (state: Type): Option.Option<FilesRead> =>
+  Option.flatMap(planUnderReviewOf(insideOf(state).phase), ({ batchCopies, readAt }) => {
+    const answered = filesReads.get(batchCopies)
+    if (
+      answered !== undefined &&
+      Option.exists(answered, (filesRead) => filesRead.readAt === readAt)
+    )
+      return answered
+    const answer = Option.some({ batchCopies, readAt })
+    filesReads.set(batchCopies, answer)
+    return answer
+  })
+
+/**
+ * Every format's settings as the person last set them, and whether the plan
+ * under review was read under them.
+ */
+interface SettingsAsSet {
+  readonly settings: FormatSettings
+  readonly status: SettingsStatus
+}
+
+/** Settings as set answered, by whether a read again runs. */
+type SettingsAsSetByRereading = Map<boolean, Option.Option<SettingsAsSet>>
+
+/**
+ * Each settings as set answered, by the settings as set, then the settings
+ * the plan under review was read under, then whether a read again runs.
+ */
+const settingsAsSets = new WeakMap<
+  FormatSettings,
+  WeakMap<FormatSettings, SettingsAsSetByRereading>
+>()
+
+/** The answers kept for `settings` as set and the plan under review read under `readUnder`. */
+const settingsAsSetsFor = (
+  settings: FormatSettings,
+  readUnder: FormatSettings
+): SettingsAsSetByRereading => {
+  const byReadUnder =
+    settingsAsSets.get(settings) ?? new WeakMap<FormatSettings, SettingsAsSetByRereading>()
+  settingsAsSets.set(settings, byReadUnder)
+  const byRereading = byReadUnder.get(readUnder) ?? new Map<boolean, Option.Option<SettingsAsSet>>()
+  byReadUnder.set(readUnder, byRereading)
+  return byRereading
+}
+
+/**
+ * Every format's settings as set and whether the plan under review was read
+ * under them, while reviewing, importing or imported: the same object for
+ * as long as the settings as set, the settings the plan was read under and
+ * whether a read again runs are the same, a choice made meanwhile included.
+ */
+const settingsAsSetOf = (state: Type): Option.Option<SettingsAsSet> => {
+  const inside = insideOf(state)
+  return Option.flatMap(planUnderReviewOf(inside.phase), (planUnderReview) => {
+    const rereading = isReadingAgain(inside)
+    const answers = settingsAsSetsFor(inside.settings, planUnderReview.settings)
+    const answered = answers.get(rereading)
+    if (answered !== undefined) return answered
+    const answer = Option.some({
+      settings: inside.settings,
+      status: settingsStatusOfReview(reviewOfPlan(planUnderReview), rereading, inside.settings),
+    })
+    answers.set(rereading, answer)
+    return answer
+  })
+}
+
 /**
  * Why the last write did not end in an import, while reviewing after one
  * was sent; it stays through later choices, resets and reads again.
@@ -165,13 +249,11 @@ const writeFailureOf = (state: Type): Option.Option<WriteFailure.Type> => {
   return phase._tag === 'Reviewing' ? phase.writeFailure : Option.none()
 }
 
-/** No record's choice: what {@link choicesNotKeptOf} answers outside reviewing, one list for every state. */
-const NO_CHOICES_NOT_KEPT: readonly RecordKey.Type[] = []
-
 /**
  * The keys of the records whose choice the last read again could not keep,
  * while reviewing, until the next choice, reset, read again or import;
- * empty in every other phase.
+ * empty in every other phase: one empty list whenever no choice is unkept,
+ * so the same object across choices and settings changes.
  */
 const choicesNotKeptOf = (state: Type): readonly RecordKey.Type[] => {
   const { phase } = insideOf(state)
@@ -205,13 +287,15 @@ const pendingWorkOf = (state: Type): Option.Option<Work.Type> => {
 export {
   apply,
   choicesNotKeptOf,
+  filesReadOf,
   initial,
   pendingWorkOf,
   Phase,
   phaseOf,
   reviewOf,
+  settingsAsSetOf,
   settingsOf,
   settingsStatusOf,
   writeFailureOf,
 }
-export type { Type }
+export type { FilesRead, SettingsAsSet, Type }

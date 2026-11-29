@@ -44,6 +44,13 @@ type HeldPhase = Data.TaggedEnum<{
 const HeldPhase = Data.taggedEnum<HeldPhase>()
 
 /**
+ * No record's choice not kept: the one empty list every phase holds or
+ * answers while no choice is unkept, so a query answering it is the same
+ * object across choices and settings changes.
+ */
+const NO_CHOICES_NOT_KEPT: readonly RecordKey.Type[] = []
+
+/**
  * An import's state: every format's settings as last set, the generation
  * the last work was started under, and its phase.
  */
@@ -67,5 +74,5 @@ const hold = (inside: Inside): Held => ({ [insideKey]: inside })
 /** What `held` holds. */
 const insideOf = (held: Held): Inside => held[insideKey]
 
-export { HeldPhase, hold, insideOf }
+export { HeldPhase, hold, insideOf, NO_CHOICES_NOT_KEPT }
 export type { Held, Inside, ReadAgain }

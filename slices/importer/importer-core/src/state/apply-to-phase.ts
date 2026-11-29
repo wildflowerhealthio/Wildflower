@@ -7,7 +7,7 @@ import * as ImportPlan from '../pipeline/plan/import-plan.ts'
 import * as RecordChoice from '../pipeline/plan/record-choice.ts'
 import type { FormatSettings } from '../registry.ts'
 import * as ImportEvent from './import-event.ts'
-import { HeldPhase, type ReadAgain } from './inside.ts'
+import { HeldPhase, NO_CHOICES_NOT_KEPT, type ReadAgain } from './inside.ts'
 import { type PlanUnderReview, revisedWith, writeToSendOf } from './review.ts'
 import { formatsChangedBetween } from './settings-status.ts'
 import * as Work from './work.ts'
@@ -38,7 +38,7 @@ const reviewingSettled = (
     planUnderReview,
     writeFailure,
     readAgain: Option.none(),
-    choicesNotKept: [],
+    choicesNotKept: NO_CHOICES_NOT_KEPT,
   })
 
 /** `phase` moved on by `step` while it is reviewing, a read again under way or not; else `phase`. */
@@ -81,7 +81,7 @@ const revised = (
   HeldPhase.Reviewing({
     ...reviewing,
     planUnderReview: revisedWith(reviewing.planUnderReview, revisePlan),
-    choicesNotKept: [],
+    choicesNotKept: NO_CHOICES_NOT_KEPT,
   })
 
 /**
@@ -124,7 +124,7 @@ const readingAgain = (reviewing: Reviewing, { settings, nextGeneration }: PhaseS
         settings,
       })
     ),
-    choicesNotKept: [],
+    choicesNotKept: NO_CHOICES_NOT_KEPT,
   })
 }
 
@@ -149,7 +149,7 @@ const readAgainLanded = (
       plan: carried.plan,
     },
     readAgain: Option.none(),
-    choicesNotKept: carried.notCarried,
+    choicesNotKept: carried.notCarried.length === 0 ? NO_CHOICES_NOT_KEPT : carried.notCarried,
   })
 }
 

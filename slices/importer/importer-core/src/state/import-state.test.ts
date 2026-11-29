@@ -531,7 +531,54 @@ describe('ImportState queries', () => {
     }).toEqual({ sameTwice: true, samePhaseTwice: true, newAfterChoice: true })
   })
 
-  it('should answer the same pending work while the state awaits the same work, a choice meanwhile included, and one empty list of choices not kept outside reviewing', () => {
+  it('should answer the same files read and settings as set across a choice, and new ones once the settings change and the read again lands', () => {
+    // Arrange
+    const before = reviewing()
+
+    // Act
+    const chosen = ImportState.apply(
+      before,
+      ImportEvent.ChoiceMade({ keys: [keyOf(prescription)], choice: RecordChoice.DontAdd() })
+    )
+    const rereading = ImportState.apply(chosen, lifeLabsZoneChanged())
+    const readAgain = reported(rereading, (generation) =>
+      ImportEvent.ReadAgainLanded({
+        generation,
+        batchCopies: { formats: [], unrecognizedFiles: [] },
+        plan: reviewIn(rereading).plan,
+      })
+    )
+
+    // Assert
+    expect({
+      sameFilesReadAfterChoice: ImportState.filesReadOf(chosen) === ImportState.filesReadOf(before),
+      sameSettingsAfterChoice:
+        ImportState.settingsAsSetOf(chosen) === ImportState.settingsAsSetOf(before),
+      sameFilesReadWhileRereading:
+        ImportState.filesReadOf(rereading) === ImportState.filesReadOf(before),
+      settingsWhileRereading: ImportState.settingsAsSetOf(rereading),
+      settingsOnceReadAgain: ImportState.settingsAsSetOf(readAgain),
+      newFilesReadOnceReadAgain:
+        ImportState.filesReadOf(readAgain) !== ImportState.filesReadOf(before),
+      noneBeforeAPlan: ImportState.filesReadOf(foldOf([])),
+    }).toEqual({
+      sameFilesReadAfterChoice: true,
+      sameSettingsAfterChoice: true,
+      sameFilesReadWhileRereading: true,
+      settingsWhileRereading: Option.some({
+        settings: SETTINGS_WITH_VANCOUVER,
+        status: SettingsStatus.Rereading(),
+      }),
+      settingsOnceReadAgain: Option.some({
+        settings: SETTINGS_WITH_VANCOUVER,
+        status: SettingsStatus.Applied(),
+      }),
+      newFilesReadOnceReadAgain: true,
+      noneBeforeAPlan: Option.none(),
+    })
+  })
+
+  it('should answer the same pending work while the state awaits the same work, a choice meanwhile included, and one empty list of choices not kept outside reviewing and while none is unkept', () => {
     // Arrange
     const rereading = ImportState.apply(reviewing(), lifeLabsZoneChanged())
 
@@ -547,6 +594,14 @@ describe('ImportState queries', () => {
       sameNoneKeptOutsideReviewing:
         ImportState.choicesNotKeptOf(ImportState.initial(defaultFormatSettings)) ===
         ImportState.choicesNotKeptOf(foldOf([ImportEvent.FilesPicked({ picks: PICKS })])),
-    }).toEqual({ sameWork: true, sameNoneKeptOutsideReviewing: true })
+      sameNoneKeptAcrossAChoiceAndASettingsChange:
+        ImportState.choicesNotKeptOf(chosen) === ImportState.choicesNotKeptOf(rereading) &&
+        ImportState.choicesNotKeptOf(rereading) ===
+          ImportState.choicesNotKeptOf(ImportState.initial(defaultFormatSettings)),
+    }).toEqual({
+      sameWork: true,
+      sameNoneKeptOutsideReviewing: true,
+      sameNoneKeptAcrossAChoiceAndASettingsChange: true,
+    })
   })
 })
