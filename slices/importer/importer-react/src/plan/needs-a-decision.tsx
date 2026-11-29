@@ -3,7 +3,7 @@ import type { JSX } from 'react'
 
 import { useFilesRead } from '../import-state/use-files-read.ts'
 import { useImportChoices } from '../import-state/use-import-choices.ts'
-import { useImportWriting } from '../import-state/use-import-writing.ts'
+import { usePlanImport } from '../import-state/use-plan-import.ts'
 import { useResolvedPlan } from '../import-state/use-resolved-plan.ts'
 
 import { decisionCardDomId, recordKeyText } from './decision-card-ids.ts'
@@ -22,7 +22,7 @@ const NeedsADecision = (): JSX.Element | null => {
   const { plan, possibleMerges } = useResolvedPlan()
   const { readAt } = useFilesRead()
   const { choose } = useImportChoices()
-  const { isImporting } = useImportWriting()
+  const { isImporting } = usePlanImport()
   const records = plan.records.flatMap((planned, index) =>
     PlannedRecord.needsDecision(planned) ? [{ planned, index }] : []
   )

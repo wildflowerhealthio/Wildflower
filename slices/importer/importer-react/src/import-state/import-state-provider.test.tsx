@@ -15,11 +15,12 @@ import type { ImportMethods } from './import-methods.ts'
 import { ImportMethodsContext } from './import-state-contexts.ts'
 import { ImportStateProvider } from './import-state-provider.tsx'
 import { ReviewStepsProvider } from './review-steps-provider.tsx'
-import { type ReadPicks, useFilesRead, useReadPicks } from './use-files-read.ts'
+import { useFilesRead } from './use-files-read.ts'
 import { type ImportChoices, useImportChoices } from './use-import-choices.ts'
 import { type ImportPhase, useImportPhase } from './use-import-phase.ts'
 import { type ImportSettings, useImportSettings } from './use-import-settings.ts'
-import { type ImportWriting, useImportWriting } from './use-import-writing.ts'
+import { type PlanImport, usePlanImport } from './use-plan-import.ts'
+import { type ReadPicks, useReadPicks } from './use-read-picks.ts'
 import { type ResolvedPlan, useResolvedPlan } from './use-resolved-plan.ts'
 
 /**
@@ -54,7 +55,7 @@ beforeEach(() => {
     phase: 'ChoosingFiles',
     read: () => {},
     settings: Option.none(),
-    writing: Option.none(),
+    planImport: Option.none(),
   }
   clearRecorded()
   currentRunAuthed = routingServer({})
@@ -82,15 +83,15 @@ interface Read {
   phase: ImportPhase['phase']
   read: ReadPicks
   settings: Option.Option<ImportSettings>
-  writing: Option.Option<ImportWriting>
+  planImport: Option.Option<PlanImport>
 }
 
 let lastRead: Read
 
-/** Reads the settings and the writing, which there are only while there is a review. */
+/** Reads the settings and the plan's import, which there are only while there is a review. */
 const ReviewProbe = (): null => {
   lastRead.settings = Option.some(useImportSettings())
-  lastRead.writing = Option.some(useImportWriting())
+  lastRead.planImport = Option.some(usePlanImport())
   return null
 }
 
@@ -107,9 +108,9 @@ const PhaseProbe = (): JSX.Element | null => {
 }
 
 /** What the probes last read while there is a review. */
-const reviewRead = (): { readonly settings: ImportSettings; readonly writing: ImportWriting } => ({
+const reviewRead = (): { readonly settings: ImportSettings; readonly planImport: PlanImport } => ({
   settings: Option.getOrThrow(lastRead.settings),
-  writing: Option.getOrThrow(lastRead.writing),
+  planImport: Option.getOrThrow(lastRead.planImport),
 })
 
 /** The picks the tests read: one recognised capture. */
@@ -139,7 +140,7 @@ describe('ImportStateProvider', () => {
 
     // Act
     act(() => {
-      reviewRead().writing.importPlan()
+      reviewRead().planImport.importPlan()
     })
     act(() => {
       const { settings, applySettings } = reviewRead().settings
@@ -182,7 +183,7 @@ describe('ImportStateProvider', () => {
       expect(lastRead.phase).toBe('Reviewing')
     })
     act(() => {
-      reviewRead().writing.importPlan()
+      reviewRead().planImport.importPlan()
     })
     await waitFor(() => {
       expect(lastRead.phase).toBe('Imported')

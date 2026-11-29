@@ -1,6 +1,6 @@
 /**
- * The write step: writing the plan, whether it is being written, and why the
- * last write did not end in an import.
+ * The import of the plan: how to start it, whether it is in flight, and why
+ * the last one did not end in an import.
  *
  * @packageDocumentation
  */
@@ -15,8 +15,8 @@ import {
   WriteFailureContext,
 } from './import-state-contexts.ts'
 
-/** Writing the plan under review: the way to, whether it is in flight, and why the last write did not end in an import. */
-interface ImportWriting extends Pick<ImportMethods, 'importPlan'> {
+/** The import of the plan under review: how to start it, whether it is in flight, and why the last one did not end in an import. */
+interface PlanImport extends Pick<ImportMethods, 'importPlan'> {
   /** Why the last write did not end in an import, while reviewing after one was sent. */
   readonly writeFailure: Option.Option<WriteFailure.Type>
   /** Whether the write is in flight: nothing can be changed until it settles. */
@@ -24,17 +24,18 @@ interface ImportWriting extends Pick<ImportMethods, 'importPlan'> {
 }
 
 /**
- * The writing of the import of the surrounding `ImportStateProvider`.
+ * The import of the plan under review of the surrounding
+ * `ImportStateProvider`.
  *
  * @throws When no `<ReviewStepsProvider>` is in the tree: the screen
  *   renders one only while there is a review
  */
-const useImportWriting = (): ImportWriting => {
+const usePlanImport = (): PlanImport => {
   const writeFailure = useContextOrThrow(WriteFailureContext)
   const phase = useContextOrThrow(ImportPhaseContext)
   const { importPlan } = useContextOrThrow(ImportMethodsContext)
   return { importPlan, writeFailure, isImporting: phase === 'Importing' }
 }
 
-export { useImportWriting }
-export type { ImportWriting }
+export { usePlanImport }
+export type { PlanImport }

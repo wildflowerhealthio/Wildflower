@@ -2,7 +2,7 @@ import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import { Match } from 'effect'
 import { type JSX, useId } from 'react'
 
-import { useImportWriting } from '../import-state/use-import-writing.ts'
+import { usePlanImport } from '../import-state/use-plan-import.ts'
 
 import { FileSection } from './file-section.tsx'
 import { PeopleSection } from './people-section.tsx'
@@ -25,7 +25,7 @@ import styles from './decided-automatically.module.css'
  */
 const DecidedAutomatically = (): JSX.Element | null => {
   const sections = usePlanSections()
-  const { isImporting } = useImportWriting()
+  const { isImporting } = usePlanImport()
   const headingDomId = useId()
   if (sections.length === 0) return null
   const records = PlanSections.recordCountOf(sections)

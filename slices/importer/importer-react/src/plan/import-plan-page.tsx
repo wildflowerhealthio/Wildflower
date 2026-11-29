@@ -3,7 +3,7 @@ import type { JSX } from 'react'
 
 import { useFilesRead } from '../import-state/use-files-read.ts'
 import { useImportPhase } from '../import-state/use-import-phase.ts'
-import { useImportWriting } from '../import-state/use-import-writing.ts'
+import { usePlanImport } from '../import-state/use-plan-import.ts'
 import { useResolvedPlan } from '../import-state/use-resolved-plan.ts'
 import { DecidedAutomatically } from './decided-automatically.tsx'
 import { ImportBar } from './import-bar.tsx'
@@ -34,7 +34,7 @@ const PlanSummary = (): JSX.Element => {
  * only the parts that read the plan.
  */
 const ImportPlanPage = (): JSX.Element => {
-  const { isImporting } = useImportWriting()
+  const { isImporting } = usePlanImport()
   const { startOver } = useImportPhase()
   return (
     <section aria-label="Import plan" className={styles['import-plan-page']}>

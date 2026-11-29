@@ -17,7 +17,7 @@ import {
 import { useFilesRead } from '../import-state/use-files-read.ts'
 import { useImportChoices } from '../import-state/use-import-choices.ts'
 import { useImportSettings } from '../import-state/use-import-settings.ts'
-import { useImportWriting } from '../import-state/use-import-writing.ts'
+import { usePlanImport } from '../import-state/use-plan-import.ts'
 import { useResolvedPlan } from '../import-state/use-resolved-plan.ts'
 import { formatRegistry } from '../registry.ts'
 import { decisionCardDomIdOf } from './decision-card-ids.ts'
@@ -156,7 +156,7 @@ const ImportBar = (): JSX.Element => {
   const { readAt } = useFilesRead()
   const { status: settingsStatus, applySettingsAgain } = useImportSettings()
   const { choicesNotKept } = useImportChoices()
-  const { writeFailure, isImporting, importPlan } = useImportWriting()
+  const { writeFailure, isImporting, importPlan } = usePlanImport()
   const rereading = settingsStatus._tag === 'Rereading'
   const sentenceId = useId()
   const { overall } = totals
