@@ -40,7 +40,8 @@ const noServer: Matcher<never, never> = (records, externalReferences) =>
  *   (`RecordReferences.Type`'s `external`)
  * @returns One matched record per record and one matched external reference
  *   per external reference; fails when any search or read fails, since a
- *   failed search is not "no match"
+ *   failed search is not "no match", and dies when the server's answers
+ *   are not one per question asked (`attributeAnswers`)
  */
 const matchAgainstServer: Matcher<MatchFailure, FhirR4ResourcesHttpApiClient> = (
   records,
