@@ -48,7 +48,7 @@ interface Type {
   readonly importerAssignedKey: string
   /** The title the plan shows the copy under. */
   readonly title: string
-  /** Whether the record is a placeholder, built from a reference to it (`ReviewRow.Type`'s `isPlaceholder`). */
+  /** Whether the record is a placeholder, built from a reference to it (`FileSetRow.Type`'s `isPlaceholder`). */
   readonly isPlaceholder: boolean
   readonly resource: DetachedResource.Type
   /** The URL a source served the record at (`FileSetRecord.Type`'s `sourceUrl`). */

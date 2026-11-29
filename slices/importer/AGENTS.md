@@ -56,7 +56,7 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   unique within the set, and its notes), plus an `unreadableFiles` row per
   picked file that rejected. `DecodedFileSet.placedRecordsOf` is Place's step
   that gives each record its id and adds the placeholders the set's references
-  call for; its review row (`ReviewRow`) is keyed by the set's key prefix before
+  call for; its row (`FileSetRow`) is keyed by the set's key prefix before
   its local key, so one set's keys cannot collide with another's
   (`DecodedFileSet.adopt` also resolves a set's references within it, for a set
   read on its own). Also the `PickedFile` vocabulary and the codec that stores a

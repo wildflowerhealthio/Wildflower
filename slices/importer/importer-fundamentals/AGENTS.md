@@ -38,7 +38,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   the source file to list and stamp with (its `id` must not change; left out,
   the source file is stored exactly as minted). **`linkToSourceFiles(resource,
   sourceFiles)`** makes a record name the source files it was read from: an
-  effect run over every adopted record of the set once its source files are
+  effect run over every row of the set once its source files are
   linked, with each **`PickedSourceFile`** (`{ pickedFile, sourceFile }`) of
   the set, and returning the record to write (left out, every record is kept
   as it is). A record matches a source file by the source file's
@@ -105,8 +105,8 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   nothing else names: a FHIR server's `Binary`, at the server's URL for it,
   which a reference or an `Attachment.url` naming it is detached to; `None` for
   every other record.
-- `src/review-row.ts` — the **`ReviewRow`** namespace: **`Type`**, one record
-  of a file set as Place addresses, titles and places it,
+- `src/file-set-row.ts` — the **`FileSetRow`** namespace: **`Type`**, one row
+  of a file set once its records have ids,
   `{ importerAssignedKey, title, isPlaceholder, resource }`: the `importerAssignedKey` its copy is
   keyed by in the import plan (`PlacedResource`), the `title` the plan shows it
   under, `isPlaceholder` (the record is a placeholder, built from a reference to a
@@ -116,9 +116,9 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   **`Type`**, one file set's records under the ids they are written under,
   what `DecodedFileSet.adopt` returns and what Place
   (`importer-core`'s `linkAndStamp`) hands a format's `linkSourceFile`: its
-  **`sectionedList`**, a `SectionedList.Type` of `ReviewRow` (or of any row
+  **`sectionedList`**, a `SectionedList.Type` of `FileSetRow` (or of any row
   that is one, such as a `DecodedFileSet.PlacedRow`, the type parameter
-  defaulting to `ReviewRow`), beside its `notes`.
+  defaulting to `FileSetRow`), beside its `notes`.
 - `src/decoded-file-set.ts` — the **`DecodedFileSet`** namespace: one file
   set as its format decoded it. **`Type`** is exactly what a format's
   `decodeFileSet` returns: its `pickedFiles` (read together, in the order
@@ -170,7 +170,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   (`Effect.provideService` of `ReferencePlan.InForce`, so every adoption step
   reads it from the environment and none takes it as a parameter), then runs
   `fhir-r4-adoption`'s `adopt` over each record with its plan's `id`
-  (`adoptRecords`, over `SectionedList.forEach`), each in its `ReviewRow`
+  (`adoptRecords`, over `SectionedList.forEach`), each in its `FileSetRow`
   (`rowOf`: keyed by `keyPrefix` before the record's local key, titled by
   `writtenReferenceTitle`, keeping whether it is a placeholder). So a keyed record lands on the id its key derives, a keyless one
   on an id `mintId` mints (a random UUID unless a test injects one), in
@@ -202,7 +202,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   fill. The LifeLabs synthetic-data generator (`synthetic-data-lifelabs`)
   and the format decode tests adopt through it.
   **`placedRowsOf(placed, keyPrefix)`** is each placed record in the same
-  row, a **`PlacedRow`** (the `ReviewRow` beside its `PlacedRecord`), under
+  row, a **`PlacedRow`** (the `FileSetRow` beside its `PlacedRecord`), under
   the id its plan decided with its references as decoded: no reference is
   resolved. It is what the import plan's copies are linked and stamped
   through, since there the reviewer's choices decide where each reference
@@ -315,7 +315,7 @@ Depends on `effect`, `kitchen-sink` (its test helpers alone), `fhir-r4-adoption`
 `DecodedFileSet.adopt` and the records `Placeholder` builds; it depends on no importer package), plus `fhir-r4` for the
 `DocumentReference` schema and the `Identifier` a picked file identifies itself
 as, `fhir-r4/resources` for
-`FhirResourceWithId` (`review-row.ts` is concrete over
+`FhirResourceWithId` (`file-set-row.ts` is concrete over
 it, not generic — every format binds it, so there is no `TParsed` left to
 abstract over; a reviewed resource always has the id it is written under), for the `Patient` and `Practitioner` schemas a placeholder decodes through, and for
 `ResourceReferences`, its one reference walk,

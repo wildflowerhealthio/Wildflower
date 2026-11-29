@@ -5,17 +5,17 @@
  *
  * @packageDocumentation
  */
-import type * as ReviewRow from './review-row.ts'
+import type * as FileSetRow from './file-set-row.ts'
 import type * as SectionedList from './sectioned-list.ts'
 
 /**
  * One file set's rows, each record with an id to be written under, in
  * sections, beside its notes.
  *
- * @typeParam TRow - The rows: review rows, or rows carrying more beside
- *   what a review row holds (`DecodedFileSet.PlacedRow`)
+ * @typeParam TRow - The rows: file set rows, or rows carrying more beside
+ *   what a file set row holds (`DecodedFileSet.PlacedRow`)
  */
-interface Type<TRow extends ReviewRow.Type = ReviewRow.Type> {
+interface Type<TRow extends FileSetRow.Type = FileSetRow.Type> {
   readonly sectionedList: SectionedList.Type<TRow>
   readonly notes: readonly string[]
 }

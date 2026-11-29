@@ -172,7 +172,7 @@ each picked file identifying as nothing.
 Four obligations:
 
 - **Stable local keys.** A record's `localKey` becomes its importer-assigned key when
-  it is placed (`ReviewRow`'s `importerAssignedKey`), so it must be unique within one
+  it is placed (`FileSetRow`'s `importerAssignedKey`), so it must be unique within one
   decode of a set (HAR uses `<response id>:<index>`). For a format with
   settings it must also be stable across settings changes where the
   underlying resource is unchanged (DICOM names it by the resource's role),

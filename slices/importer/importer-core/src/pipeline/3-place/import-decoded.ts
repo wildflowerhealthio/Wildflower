@@ -5,7 +5,7 @@ import {
   FormatDecode,
   MetaSource,
   PickedFile,
-  type ReviewRow,
+  type FileSetRow,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Effect, Function, Option, Order, type ParseResult, Schema } from 'effect'
@@ -63,7 +63,7 @@ const mintSourceFiles = (
   )
 
 /** A set's source files, each linked to its records, beside its records, each linked to its source files and stamped. */
-interface LinkedFileSet<TRow extends ReviewRow.Type> {
+interface LinkedFileSet<TRow extends FileSetRow.Type> {
   readonly sourceFiles: Arr.NonEmptyReadonlyArray<FileImporter.PickedSourceFile>
   readonly records: AdoptedFileSet.Type<TRow>
 }
@@ -86,7 +86,7 @@ interface LinkedFileSet<TRow extends ReviewRow.Type> {
  * and not about the order it was picked in, which is what makes the same study,
  * picked any way round, import identical resources.
  */
-const linkAndStamp = <TRow extends ReviewRow.Type>(
+const linkAndStamp = <TRow extends FileSetRow.Type>(
   importer: ImportingFormat,
   sourceFiles: Arr.NonEmptyReadonlyArray<FileImporter.PickedSourceFile>,
   records: AdoptedFileSet.Type<TRow>

@@ -16,9 +16,9 @@ import {
   type AdoptedFileSet,
   DecodedFileSet,
   type FileImporter,
+  type FileSetRow,
   FormatDecode,
   type PickedFile,
-  type ReviewRow,
   type Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
@@ -436,7 +436,7 @@ const asBatch = (files: readonly PickedFile.NamedBytes[]): readonly PickedFile.T
 const run = (files: readonly PickedFile.NamedBytes[]): Promise<FormatDecode.Decoded<string>> =>
   Effect.runPromise(decode(asBatch(files), SETTINGS))
 
-const rowsOf = (result: FormatDecode.Decoded<string>): readonly ReviewRow.Type[] =>
+const rowsOf = (result: FormatDecode.Decoded<string>): readonly FileSetRow.Type[] =>
   result.fileSets.flatMap((fileSet) => SectionedList.rows(adoptedOf(fileSet).sectionedList))
 
 /** Every decoded resource of one type, across every section. */
@@ -457,7 +457,7 @@ const studiesOf = (result: FormatDecode.Decoded<string>): readonly ImagingStudy.
 /** The sections a study was decoded into. */
 const studySections = (
   result: FormatDecode.Decoded<string>
-): readonly Section.Type<ReviewRow.Type>[] =>
+): readonly Section.Type<FileSetRow.Type>[] =>
   result.fileSets
     .flatMap((fileSet) => adoptedOf(fileSet).sectionedList.sections)
     .filter((section) =>

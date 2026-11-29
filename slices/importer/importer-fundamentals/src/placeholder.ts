@@ -142,7 +142,7 @@ const tryFromLogicalReference = (
  * settings re-decode, since it is read off the referencing record and the
  * reference, and unique within the set, since the referencing record's local
  * key is. Nothing reads it back: a row says it is a placeholder by its
- * `isPlaceholder` (`ReviewRow.Type`).
+ * `isPlaceholder` (`FileSetRow.Type`).
  */
 const localKeyOf = (
   referencingLocalKey: string,

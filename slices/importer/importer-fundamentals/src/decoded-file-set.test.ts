@@ -17,9 +17,9 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import * as DecodedFileSet from './decoded-file-set.ts'
 import type * as FileSetRecord from './file-set-record.ts'
+import type * as FileSetRow from './file-set-row.ts'
 import * as FormatDecode from './format-decode.ts'
 import type * as PickedFile from './picked-file.ts'
-import type * as ReviewRow from './review-row.ts'
 import * as Section from './section.ts'
 import * as SectionedList from './sectioned-list.ts'
 
@@ -513,7 +513,7 @@ describe('DecodedFileSet.adopt, the placeholders its references call for', () =>
   /** Every adopted row of `sections`, with its section's title. */
   const rowsIn = (
     sections: readonly Section.Type<FileSetRecord.Type>[]
-  ): readonly (ReviewRow.Type & { readonly section: string })[] =>
+  ): readonly (FileSetRow.Type & { readonly section: string })[] =>
     Effect.runSync(
       DecodedFileSet.adopt(fileSetOf(sections), KEY_PREFIX, countingMinter())
     ).sectionedList.sections.flatMap(({ title, rows }) =>
@@ -524,7 +524,7 @@ describe('DecodedFileSet.adopt, the placeholders its references call for', () =>
     resource?.resourceType === 'MedicationRequest' ? resource.requester : undefined
 
   const practitionersIn = (
-    rows: readonly ReviewRow.Type[]
+    rows: readonly FileSetRow.Type[]
   ): readonly Extract<FhirResourceWithId, { readonly resourceType: 'Practitioner' }>[] =>
     rows.flatMap(({ resource }) => (resource.resourceType === 'Practitioner' ? [resource] : []))
 

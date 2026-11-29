@@ -1,6 +1,8 @@
 /**
- * A review row: one record of a file set as Place addresses,
- * titles and places it.
+ * A file set row: one row of a file set once its records have ids — its
+ * importer-assigned key, its title, whether it is a placeholder, and the
+ * resource under its id. An `AdoptedFileSet` is sections of these rows after
+ * `adopt`, and a `DecodedFileSet.PlacedRow` is one beside how it was placed.
  *
  * @packageDocumentation
  */

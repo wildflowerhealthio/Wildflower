@@ -185,7 +185,7 @@ that hands back a hand-written positioned-text document.
   from anywhere else). Both are passed to
   `decode` as settings and to the synthesis as `SynthesisOptions`. Changing
   the province re-decodes, and a Patient keyed by its `HC #` changes key, so
-  its review row and any choice made on it reset.
+  its row on the import plan page and any choice made on it reset.
 - `src/test-helpers.ts` (`./test-helpers` subpath) — `layoutReport` /
   `layoutDocument`, the print's inverse: a `LifeLabsReport` laid out as
   positioned text at the real column x's, header labels and footer. The
