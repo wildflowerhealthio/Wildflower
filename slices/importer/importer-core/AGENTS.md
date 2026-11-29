@@ -11,11 +11,12 @@ No DOM, no `fs`, no React. Every export is a value or an Effect whose only
 requirement is **`DecodeRequirements`**, what the registered formats' decodes
 need to read their bytes (LifeLabs' `PositionedTextExtractor`), but for
 `findStoredMatch`, which asks the store and so also requires the FHIR
-client, `FhirR4ResourcesHttpApiClient`, and for `planImport` and
-`importWithSuggestions`, which also require what the `FindStoredMatch` they
+client, `FhirR4ResourcesHttpApiClient`, and for `planImport`,
+`importWithSuggestions` and `importCopiesWithSuggestions`, which also require what the `FindStoredMatch` they
 are handed requires (nothing for `noStore`). A headless host can run a
 whole import with this package alone and a layer that provides those
-(`importWithSuggestions`): it gets back the resources of one transaction
+(`importWithSuggestions`, or `importCopiesWithSuggestions` over copies it
+read itself): it gets back the resources of one transaction
 and persists them itself.
 
 ## Shape
@@ -57,8 +58,9 @@ and persists them itself.
   with the set's **representative**, the picked file whose source file id
   is lexicographically smallest (a source file id is a content hash, so the
   stamp is independent of the order the files were picked in,
-  `MetaSource.stampAdopted`). Nothing is de-duplicated across sets or
-  files: each set's records are kept as they are. Every set goes through
+  `MetaSource.stampAdopted`). The copies keep each set's records as they
+  are; the copies of one record across sets and files are grouped into one
+  record by the plan (`planImport`). Every set goes through
   **`finishEachFileSet(importer, decoded, finishFileSet)`**, which runs one
   set's step over each set concurrently: a set whose source file cannot be
   minted, or whose `linkToSourceFiles` fails with
@@ -166,23 +168,29 @@ and persists them itself.
   on one, comes out as before. The files live on the entry because it is the one value that says what the format read:
   a caller re-claiming them from the original picks would hold the picks
   beside the batch and claim them a second time.
-- `src/import-with-suggestions.ts` — **`importWithSuggestions(registry,
-  settings, picks, findMatch)`**, an import with no reviewer: it reads the
-  batch (`readBatchCopies`), plans its copies (`copiesOf`) with
-  `planImport` against the store `findMatch` names, takes every
-  suggestion, resolves the plan (`resolvePlan`) and writes it
-  (`ImportWrite.of`). It sends nothing: a **`SuggestedImport`** is the
-  `BatchCopies` it read beside the resolution and the transaction's
-  resources in plan order, so its `formats[].copies` are the copies the plan
+- `src/import-with-suggestions.ts` — an import with no reviewer.
+  **`importCopiesWithSuggestions(copies, findMatch)`** imports copies
+  already read: it plans them with `planImport` against the store
+  `findMatch` names, takes every suggestion, resolves the plan
+  (`resolvePlan`) and writes it (`ImportWrite.of`), giving a
+  **`SuggestedWrite`**, the resolution and the transaction's resources in
+  plan order. **`importWithSuggestions(registry, settings, picks,
+  findMatch)`** reads the batch first (`readBatchCopies`) and imports its
+  copies (`copiesOf`) through it. Neither sends anything: a
+  **`SuggestedImport`** is the `BatchCopies` it read beside the
+  `SuggestedWrite`, so its `formats[].copies` are the copies the plan
   was built from, the same resources the resolution's records hold; the
   caller persists the resources. A plan with records only a reviewer can
-  decide fails it with **`UndecidedRecords`**, naming each
+  decide fails either with **`UndecidedRecords`**, naming each
   **`UndecidedRecord`** by its key and title. A second run against a store holding the first run's writes
   has nothing to import, but for a `Binary`, which has no key identifier
   and is new on every import; its tests pin that the second run's every
   record is `OneIdentifierMatch` with no difference (`differencesInPlan`)
   from the stored record it merges into. The import golden pin in
-  `synthetic-data-core-js` runs it with `noStore`.
+  `synthetic-data-core-js` runs `importWithSuggestions` with `noStore`; the
+  synthetic-data generators and their round-trip tests read one format's
+  decode with `fileCopiesOf` and run `importCopiesWithSuggestions` over it
+  with `noStore`.
 
 ## Layering
 
@@ -190,7 +198,8 @@ Depends on `importer-fundamentals` (the contract, `PickedFile`, the import
 plan), the three `*-importer-core` bindings (the importers the
 registry lists), `fhir-r4` (the `FhirResource` type), and `effect`. Depended on by
 `importer-react` and by `apps/synthetic-data`, which imports what it generates
-through `importWithSuggestions`. Imports no `*-importer-react` and no `web-trace-core`.
+through `importWithSuggestions` (the import golden) and
+`importCopiesWithSuggestions` (the DICOM generator and the round-trip tests). Imports no `*-importer-react` and no `web-trace-core`.
 
 ## Guardrails
 

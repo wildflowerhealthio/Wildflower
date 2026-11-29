@@ -3,15 +3,11 @@ import type { FhirResource, Patient } from '@wildflowerhealthio/fhir-r4/resource
 import { harImporter } from '@wildflowerhealthio/har-importer-core'
 import {
   fileCopiesOf,
+  importCopiesWithSuggestions,
   isSourceFileOf,
   noStore,
-  planImport,
 } from '@wildflowerhealthio/importer-core'
-import {
-  ImportWrite,
-  type PickedFile,
-  resolvePlan,
-} from '@wildflowerhealthio/importer-fundamentals'
+import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import type { Story } from '@wildflowerhealthio/synthetic-data-fundamentals/story'
 import {
@@ -77,16 +73,10 @@ const importHar = async (har: string): Promise<readonly FhirResource[]> => {
       .decode([picked], null)
       .pipe(Effect.flatMap((decoded) => fileCopiesOf(harImporter, decoded)))
   )
-  const resolution = await Effect.runPromise(
-    Effect.flatMap(planImport(formatCopies.copies, noStore), (plan) => resolvePlan(plan))
+  const { resources: written } = await Effect.runPromise(
+    importCopiesWithSuggestions(formatCopies.copies, noStore)
   )
-  const resources = ImportWrite.match(ImportWrite.of(resolution), {
-    Ready: ({ resources: written }) =>
-      written.filter((resource) => !isSourceFileOf('har', resource)),
-    Blocked: () => {
-      throw new Error('An import onto no store left a record undecided')
-    },
-  })
+  const resources = written.filter((resource) => !isSourceFileOf('har', resource))
   return resources
 }
 

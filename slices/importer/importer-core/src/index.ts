@@ -7,7 +7,8 @@
  * settings ({@link rereadFormatCopies}); the copies matched against the store
  * and planned ({@link planImport}); and, with no reviewer, the batch imported
  * through its plan, every suggestion taken, against the store the caller
- * names ({@link importWithSuggestions}).
+ * names ({@link importWithSuggestions}), or copies already read imported the
+ * same way ({@link importCopiesWithSuggestions}).
  *
  * @remarks
  * Sits between the format bindings (`har-importer-core`,
@@ -18,8 +19,8 @@
  * requirement is what a registered format's decode needs to read its bytes
  * ({@link DecodeRequirements}), which the host provides, but for
  * `findStoredMatch`, which asks the store and so also requires the FHIR
- * client (`FhirR4ResourcesHttpApiClient`), and for `planImport` and
- * {@link importWithSuggestions}, which also require what the
+ * client (`FhirR4ResourcesHttpApiClient`), and for `planImport`,
+ * {@link importWithSuggestions} and {@link importCopiesWithSuggestions}, which also require what the
  * `FindStoredMatch` they are handed requires (nothing for `noStore`).
  *
  * @packageDocumentation
@@ -47,8 +48,10 @@ export {
   rereadFormatCopies,
 } from './read-batch-copies.ts'
 export {
+  importCopiesWithSuggestions,
   importWithSuggestions,
   type SuggestedImport,
+  type SuggestedWrite,
   type UndecidedRecord,
   UndecidedRecords,
 } from './import-with-suggestions.ts'

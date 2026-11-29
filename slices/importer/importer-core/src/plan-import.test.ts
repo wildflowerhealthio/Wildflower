@@ -5,14 +5,12 @@ import {
   type FormatDecode,
   type ImportPlan,
   ImportedRecord,
-  ImportWrite,
   locateReferences,
   PickedFile,
   PlannedRecord,
   RecordChoice,
   RecordReferences,
   Section,
-  resolvePlan,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Effect, Option, Schema } from 'effect'
@@ -20,6 +18,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { fileCopiesOf } from './file-copies-of.ts'
 import { findStoredMatch, noStore } from './find-stored-match.ts'
+import { importCopiesWithSuggestions } from './import-with-suggestions.ts'
 import {
   decodedOf,
   derivedId,
@@ -232,13 +231,9 @@ describe('planImport', () => {
       ['rx-1', detached(prescriptionWire)],
     ])
     const { copies } = await Effect.runPromise(fileCopiesOf({ sourceFileFormat }, decoded))
-    const firstResolution = await Effect.runPromise(
-      Effect.flatMap(planImport(copies, noStore), (plan) => resolvePlan(plan))
+    const { resources: written } = await Effect.runPromise(
+      importCopiesWithSuggestions(copies, noStore)
     )
-    const written = ImportWrite.match(ImportWrite.of(firstResolution), {
-      Ready: ({ resources }) => resources,
-      Blocked: () => [],
-    })
 
     // Act
     const { result } = await runAgainst(planImport(copies, findStoredMatch), written)

@@ -2,12 +2,12 @@ import { DataElement, Part10 } from '@wildflowerhealthio/dicom'
 import { dicomImporter } from '@wildflowerhealthio/dicom-importer-core'
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResource, withSubject } from '@wildflowerhealthio/fhir-r4/resources'
-import { fileCopiesOf, noStore, planImport } from '@wildflowerhealthio/importer-core'
 import {
-  type FormatDecode,
-  ImportWrite,
-  resolvePlan,
-} from '@wildflowerhealthio/importer-fundamentals'
+  fileCopiesOf,
+  importCopiesWithSuggestions,
+  noStore,
+} from '@wildflowerhealthio/importer-core'
+import type { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import * as Seeding from '@wildflowerhealthio/synthetic-data-fundamentals/seeding'
 import { Person, StoryDay } from '@wildflowerhealthio/synthetic-data-fundamentals/story'
 import { Data, DateTime, Effect, Either } from 'effect'
@@ -385,9 +385,9 @@ const reidentify = (
 /**
  * Read a re-identified file as an import of it does, through the DICOM
  * importer and the import plan with every suggestion taken onto a store that
- * holds nothing (`importer-core`'s `fileCopiesOf`, `planImport` with
- * `noStore`, then `resolvePlan` and `ImportWrite`), and file what it makes on
- * a Patient another source's import made for the person.
+ * holds nothing (`importer-core`'s `fileCopiesOf`, then
+ * `importCopiesWithSuggestions` with `noStore`), and file what it makes on a
+ * Patient another source's import made for the person.
  *
  * @param reidentifiedFile - A file {@link reidentify} wrote
  * @param fileName - The name the file is picked under, which the source-file
@@ -421,14 +421,10 @@ const importWithSubject = (
     if (unreadable !== undefined) {
       return yield* new UnreadableReidentifiedFile({ error: unreadable.error })
     }
-    const resolution = yield* Effect.flatMap(planImport(formatCopies.copies, noStore), (plan) =>
-      resolvePlan(plan)
+    // With no store every record is saved as new, so none waits on a reviewer.
+    const { resources } = yield* Effect.orDie(
+      importCopiesWithSuggestions(formatCopies.copies, noStore)
     )
-    const resources = yield* ImportWrite.match(ImportWrite.of(resolution), {
-      Ready: ({ resources: ready }) => Effect.succeed(ready),
-      // With no store every record is saved as new, so none waits on a reviewer.
-      Blocked: () => Effect.dieMessage('An import onto no store left a record undecided'),
-    })
     return resources
       .filter((resource) => resource.resourceType !== 'Patient')
       .map(withSubject(subject))
