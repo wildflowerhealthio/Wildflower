@@ -3,15 +3,16 @@ import { type FhirResourceWithId, ResourceReferences } from '@wildflowerhealthio
 import {
   DecodedFileSet,
   type FormatDecode,
-  ImportPlan,
   type PickedFile,
-  RecordChoice,
   Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Effect, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import { fileCopiesOf } from '../3-place/file-copies-of.ts'
+import { findStoredMatch } from '../5-match/find-stored-match.ts'
+import * as ImportPlan from '../plan/import-plan.ts'
 import {
   detached,
   observationWire,
@@ -20,10 +21,9 @@ import {
   SOURCE,
   sourceFileFormat,
   tyraWire,
-} from '../../plan-import.test-helpers.ts'
-import { planImport } from '../../plan-import.ts'
-import { fileCopiesOf } from '../3-place/file-copies-of.ts'
-import { findStoredMatch } from '../5-match/find-stored-match.ts'
+} from '../plan/plan-import.test-helpers.ts'
+import { planImport } from '../plan/plan-import.ts'
+import * as RecordChoice from '../plan/record-choice.ts'
 import * as ImportWrite from './import-write.ts'
 import type * as PlanResolution from './plan-resolution.ts'
 import { resolvePlan } from './resolve-plan.ts'

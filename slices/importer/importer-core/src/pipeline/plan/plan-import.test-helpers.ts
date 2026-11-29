@@ -15,7 +15,7 @@ import {
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Effect, Either, Layer, Option, Schema } from 'effect'
-import type * as ImportedCopy from './pipeline/3-place/imported-copy.ts'
+import type * as ImportedCopy from '../3-place/imported-copy.ts'
 
 /**
  * Builders for the import plan's stage tests: the test format, its one

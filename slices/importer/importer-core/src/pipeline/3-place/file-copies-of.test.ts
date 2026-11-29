@@ -12,6 +12,7 @@ import {
 import { Effect, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import { defaultFormatSettings, formatRegistry } from '../../registry.ts'
 import {
   decodedOf,
   detached,
@@ -19,8 +20,7 @@ import {
   prescriptionWire,
   sourceFileFormat,
   tyraWire,
-} from '../../plan-import.test-helpers.ts'
-import { defaultFormatSettings, formatRegistry } from '../../registry.ts'
+} from '../plan/plan-import.test-helpers.ts'
 import { fileCopiesOf } from './file-copies-of.ts'
 import type * as ImportedCopy from './imported-copy.ts'
 

@@ -9,8 +9,8 @@ import { HashSet, Option, Schema } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ImportPlan from '../../entities/import-plan.ts'
-import * as RecordChoice from '../../entities/record-choice.ts'
+import * as ImportedCopy from '../3-place/imported-copy.ts'
+import * as StoredMatch from '../5-match/stored-match.ts'
 import {
   candidate,
   copyOf,
@@ -26,9 +26,9 @@ import {
   storedTyra,
   tyraA as tyra,
   tyraWire,
-} from '../../import-plan.test-helpers.ts'
-import * as ImportedCopy from '../3-place/imported-copy.ts'
-import * as StoredMatch from '../5-match/stored-match.ts'
+} from '../plan/import-plan.test-helpers.ts'
+import * as ImportPlan from '../plan/import-plan.ts'
+import * as RecordChoice from '../plan/record-choice.ts'
 import * as ImportWrite from './import-write.ts'
 import { planOf, planWith, resolutionOf, resolvedOf } from './resolve-plan.test-helpers.ts'
 

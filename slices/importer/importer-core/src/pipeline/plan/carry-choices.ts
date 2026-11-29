@@ -7,12 +7,12 @@
 import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, HashMap, HashSet, Match, Option } from 'effect'
 
-import * as ImportPlan from '../entities/import-plan.ts'
-import * as ImportedRecord from '../entities/imported-record.ts'
-import * as PlannedRecord from '../entities/planned-record.ts'
-import * as RecordChoice from '../entities/record-choice.ts'
-import type * as RecordKey from '../entities/record-key.ts'
+import * as ImportedRecord from '../4-group/imported-record.ts'
+import type * as RecordKey from '../4-group/record-key.ts'
 import { differencesInPlan } from './differences-in-plan.ts'
+import * as ImportPlan from './import-plan.ts'
+import * as PlannedRecord from './planned-record.ts'
+import * as RecordChoice from './record-choice.ts'
 
 /**
  * The reviewer's choices carried onto a plan read again: the plan, and the

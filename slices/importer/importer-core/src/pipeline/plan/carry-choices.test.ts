@@ -4,11 +4,11 @@ import { Array as Arr, HashSet, Option } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ImportPlan from '../entities/import-plan.ts'
-import * as ImportedCopy from '../entities/imported-copy.ts'
-import * as ImportedRecord from '../entities/imported-record.ts'
-import * as PlannedRecord from '../entities/planned-record.ts'
-import * as RecordChoice from '../entities/record-choice.ts'
+import * as ImportedCopy from '../3-place/imported-copy.ts'
+import * as ImportedRecord from '../4-group/imported-record.ts'
+import { planOf } from '../7-resolve/resolve-plan.test-helpers.ts'
+import { carryChoices } from './carry-choices.ts'
+import { differencesInPlan } from './differences-in-plan.ts'
 import {
   candidate,
   copyOf,
@@ -23,10 +23,10 @@ import {
   stored,
   storedBrown,
   tyraWire,
-} from '../import-plan.test-helpers.ts'
-import { carryChoices } from './carry-choices.ts'
-import { differencesInPlan } from './differences-in-plan.ts'
-import { planOf } from './resolve-plan.test-helpers.ts'
+} from './import-plan.test-helpers.ts'
+import * as ImportPlan from './import-plan.ts'
+import * as PlannedRecord from './planned-record.ts'
+import * as RecordChoice from './record-choice.ts'
 
 /**
  * Covers the reviewer's choices carried from one plan of a batch onto a plan

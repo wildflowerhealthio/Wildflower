@@ -6,20 +6,21 @@
  * @packageDocumentation
  */
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import { ImportPlan, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Data, Effect, Option } from 'effect'
 
-import type { ReadRegistry } from './pipeline/1-batch/claim-picks.ts'
-import type * as ImportedCopy from './pipeline/3-place/imported-copy.ts'
-import * as ImportedRecord from './pipeline/4-group/imported-record.ts'
-import type * as RecordKey from './pipeline/4-group/record-key.ts'
-import type { FindStoredMatch } from './pipeline/5-match/find-stored-match.ts'
-import * as ImportWrite from './pipeline/7-resolve/import-write.ts'
-import type * as PlanResolution from './pipeline/7-resolve/plan-resolution.ts'
-import { resolvePlan } from './pipeline/7-resolve/resolve-plan.ts'
+import { type BatchCopies, copiesOf, readBatchCopies } from '../../read/read-batch-copies.ts'
+import type { FormatSettings } from '../../registry.ts'
+import type { ReadRegistry } from '../1-batch/claim-picks.ts'
+import type * as ImportedCopy from '../3-place/imported-copy.ts'
+import * as ImportedRecord from '../4-group/imported-record.ts'
+import type * as RecordKey from '../4-group/record-key.ts'
+import type { FindStoredMatch } from '../5-match/find-stored-match.ts'
+import * as ImportWrite from '../7-resolve/import-write.ts'
+import type * as PlanResolution from '../7-resolve/plan-resolution.ts'
+import { resolvePlan } from '../7-resolve/resolve-plan.ts'
+import * as ImportPlan from './import-plan.ts'
 import { planImport } from './plan-import.ts'
-import { type BatchCopies, copiesOf, readBatchCopies } from './read/read-batch-copies.ts'
-import type { FormatSettings } from './registry.ts'
 
 /** One record with no choice, as a failure names it: its key and its title. */
 interface UndecidedRecord {

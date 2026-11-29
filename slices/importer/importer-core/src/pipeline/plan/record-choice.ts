@@ -6,7 +6,7 @@
 import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { Data, Equal, type Equivalence, HashSet } from 'effect'
 
-import * as Difference from './difference.ts'
+import * as Difference from '../merging/difference.ts'
 
 /**
  * Merge the record into an existing record, taking `fieldsTaken` from the

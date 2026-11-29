@@ -1,10 +1,10 @@
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { samplePlan, stored, tyraWire } from '../../import-plan.test-helpers.ts'
 import * as ImportedRecord from '../4-group/imported-record.ts'
+import { samplePlan, stored, tyraWire } from '../plan/import-plan.test-helpers.ts'
+import type * as PlannedRecord from '../plan/planned-record.ts'
 import * as PlanResolution from './plan-resolution.ts'
-import type * as PlannedRecord from './planned-record.ts'
 
 /**
  * Covers a resolved record's label: its choice's, a record that merges into a

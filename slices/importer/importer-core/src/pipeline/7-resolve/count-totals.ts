@@ -6,8 +6,8 @@
  */
 import { Array as Arr, Option, Record } from 'effect'
 
-import * as PlannedRecord from '../../entities/planned-record.ts'
 import * as FileSetOrigin from '../3-place/file-set-origin.ts'
+import * as PlannedRecord from '../plan/planned-record.ts'
 import type * as PlanResolution from './plan-resolution.ts'
 import * as PlanTotals from './plan-totals.ts'
 

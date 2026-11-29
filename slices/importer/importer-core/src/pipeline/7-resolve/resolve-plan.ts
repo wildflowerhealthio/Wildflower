@@ -19,12 +19,12 @@ import {
   Record,
 } from 'effect'
 
-import type * as ImportPlan from '../../entities/import-plan.ts'
-import * as PlannedRecord from '../../entities/planned-record.ts'
-import * as RecordChoice from '../../entities/record-choice.ts'
 import * as ImportedRecord from '../4-group/imported-record.ts'
 import type * as RecordKey from '../4-group/record-key.ts'
 import * as KeptRecords from '../merging/kept-records.ts'
+import type * as ImportPlan from '../plan/import-plan.ts'
+import * as PlannedRecord from '../plan/planned-record.ts'
+import * as RecordChoice from '../plan/record-choice.ts'
 import { landReferences } from './land-references.ts'
 import * as PlanResolution from './plan-resolution.ts'
 import * as ReferenceTable from './reference-table.ts'

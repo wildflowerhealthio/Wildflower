@@ -1,12 +1,12 @@
 import { Effect, Equal } from 'effect'
 
-import * as ImportPlan from '../../entities/import-plan.ts'
-import type * as RecordChoice from '../../entities/record-choice.ts'
 import * as ImportedCopy from '../3-place/imported-copy.ts'
 import * as ImportedRecord from '../4-group/imported-record.ts'
 import { locateReferences } from '../4-group/locate-references.ts'
 import * as StoredMatch from '../5-match/stored-match.ts'
 import { suggestPlan } from '../6-suggest/suggest-plan.ts'
+import * as ImportPlan from '../plan/import-plan.ts'
+import type * as RecordChoice from '../plan/record-choice.ts'
 import type * as PlanResolution from './plan-resolution.ts'
 import { resolvePlan } from './resolve-plan.ts'
 

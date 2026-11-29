@@ -1,6 +1,10 @@
 import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import * as ImportedCopy from '../3-place/imported-copy.ts'
+import * as ImportedRecord from '../4-group/imported-record.ts'
+import type * as RecordKey from '../4-group/record-key.ts'
+import * as Suggestion from '../6-suggest/suggestion.ts'
 import {
   detached,
   drBrown,
@@ -9,14 +13,10 @@ import {
   prescription,
   samplePlan,
   storedBrown,
-} from '../import-plan.test-helpers.ts'
+} from './import-plan.test-helpers.ts'
 import * as ImportPlan from './import-plan.ts'
-import * as ImportedCopy from './imported-copy.ts'
-import * as ImportedRecord from './imported-record.ts'
 import * as PlannedRecord from './planned-record.ts'
 import * as RecordChoice from './record-choice.ts'
-import type * as RecordKey from './record-key.ts'
-import * as Suggestion from './suggestion.ts'
 
 /**
  * Covers what a planned record says of itself: its effective choice, its

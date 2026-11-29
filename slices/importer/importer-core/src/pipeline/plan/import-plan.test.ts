@@ -3,6 +3,8 @@ import { Equal, Option } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
+import * as ImportedCopy from '../3-place/imported-copy.ts'
+import type * as RecordKey from '../4-group/record-key.ts'
 import {
   afterSteps,
   drBrown,
@@ -11,12 +13,10 @@ import {
   reviewerStepArbitrary,
   samplePlan,
   tyraA,
-} from '../import-plan.test-helpers.ts'
+} from './import-plan.test-helpers.ts'
 import * as ImportPlan from './import-plan.ts'
-import * as ImportedCopy from './imported-copy.ts'
 import * as PlannedRecord from './planned-record.ts'
 import * as RecordChoice from './record-choice.ts'
-import type * as RecordKey from './record-key.ts'
 
 /**
  * Covers the plan's own transitions: reading a record by its key, the

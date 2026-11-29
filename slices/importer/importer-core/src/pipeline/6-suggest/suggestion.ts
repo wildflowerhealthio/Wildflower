@@ -5,7 +5,7 @@
  */
 import { Data, type Option } from 'effect'
 
-import type * as RecordChoice from './record-choice.ts'
+import type * as RecordChoice from '../plan/record-choice.ts'
 
 /**
  * Why a record is suggested what it is: one reason per rule of

@@ -5,18 +5,18 @@ import {
   type FhirResourceWithId,
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
+import { type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Either, HashSet, Option, Order, Schema } from 'effect'
 import fc from 'fast-check'
 
-import type * as PickedFile from '../picked-file.ts'
-import * as ImportPlan from './entities/import-plan.ts'
-import * as ImportedCopy from './entities/imported-copy.ts'
-import * as ImportedRecord from './entities/imported-record.ts'
-import * as PlannedRecord from './entities/planned-record.ts'
-import * as RecordChoice from './entities/record-choice.ts'
-import * as RecordKey from './entities/record-key.ts'
-import * as StoredMatch from './entities/stored-match.ts'
-import * as Suggestion from './entities/suggestion.ts'
+import * as ImportedCopy from '../3-place/imported-copy.ts'
+import * as ImportedRecord from '../4-group/imported-record.ts'
+import * as RecordKey from '../4-group/record-key.ts'
+import * as StoredMatch from '../5-match/stored-match.ts'
+import * as Suggestion from '../6-suggest/suggestion.ts'
+import * as ImportPlan from './import-plan.ts'
+import * as PlannedRecord from './planned-record.ts'
+import * as RecordChoice from './record-choice.ts'
 
 /**
  * Builders for the import plan's tests, entities and operations alike:

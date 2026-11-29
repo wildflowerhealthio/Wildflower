@@ -3,7 +3,7 @@ import { Record } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { tyraA } from '../../import-plan.test-helpers.ts'
+import { tyraA } from '../plan/import-plan.test-helpers.ts'
 import * as PlanResolution from './plan-resolution.ts'
 import * as PlanTotals from './plan-totals.ts'
 

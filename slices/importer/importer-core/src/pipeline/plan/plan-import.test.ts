@@ -1,24 +1,22 @@
 import {
   DecodedFileSet,
-  differencesInPlan,
   type FileSetRecord,
   type FormatDecode,
-  type ImportPlan,
   PickedFile,
-  PlannedRecord,
-  RecordChoice,
   Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Effect, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import { fileCopiesOf } from '../3-place/file-copies-of.ts'
+import * as ImportedRecord from '../4-group/imported-record.ts'
+import { locateReferences } from '../4-group/locate-references.ts'
+import * as RecordReferences from '../4-group/record-references.ts'
+import { findStoredMatch, noStore } from '../5-match/find-stored-match.ts'
+import { differencesInPlan } from './differences-in-plan.ts'
+import type * as ImportPlan from './import-plan.ts'
 import { importCopiesWithSuggestions } from './import-with-suggestions.ts'
-import { fileCopiesOf } from './pipeline/3-place/file-copies-of.ts'
-import * as ImportedRecord from './pipeline/4-group/imported-record.ts'
-import { locateReferences } from './pipeline/4-group/locate-references.ts'
-import * as RecordReferences from './pipeline/4-group/record-references.ts'
-import { findStoredMatch, noStore } from './pipeline/5-match/find-stored-match.ts'
 import {
   decodedOf,
   derivedId,
@@ -33,6 +31,8 @@ import {
   tyraWire,
 } from './plan-import.test-helpers.ts'
 import { planImport } from './plan-import.ts'
+import * as PlannedRecord from './planned-record.ts'
+import * as RecordChoice from './record-choice.ts'
 
 /**
  * Covers building an import's plan: its copies grouped into records, matched

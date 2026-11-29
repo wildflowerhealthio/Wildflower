@@ -14,9 +14,9 @@ import { Array as Arr, Option, pipe, Record } from 'effect'
 
 import * as ImportedRecord from '../4-group/imported-record.ts'
 import type * as ReferenceTable from '../7-resolve/reference-table.ts'
+import * as PlannedRecord from '../plan/planned-record.ts'
+import * as RecordChoice from '../plan/record-choice.ts'
 import * as KeptRecord from './kept-record.ts'
-import * as PlannedRecord from './planned-record.ts'
-import * as RecordChoice from './record-choice.ts'
 
 /** Each kept record, by its stored literal: the `Type/id` it is stored under. */
 type Type = Record.ReadonlyRecord<string, KeptRecord.Type>

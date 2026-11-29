@@ -3,8 +3,8 @@ import { HashSet } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { stored, storedBrown, storedTyra, tyraWire } from '../import-plan.test-helpers.ts'
-import * as Difference from './difference.ts'
+import * as Difference from '../merging/difference.ts'
+import { stored, storedBrown, storedTyra, tyraWire } from './import-plan.test-helpers.ts'
 import * as RecordChoice from './record-choice.ts'
 
 /**

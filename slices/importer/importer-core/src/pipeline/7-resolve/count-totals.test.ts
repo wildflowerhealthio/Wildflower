@@ -3,8 +3,7 @@ import { HashSet } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ImportPlan from '../../entities/import-plan.ts'
-import * as RecordChoice from '../../entities/record-choice.ts'
+import * as ImportedCopy from '../3-place/imported-copy.ts'
 import {
   afterSteps,
   drBrown,
@@ -13,8 +12,9 @@ import {
   reviewerStepArbitrary,
   samplePlan,
   stored,
-} from '../../import-plan.test-helpers.ts'
-import * as ImportedCopy from '../3-place/imported-copy.ts'
+} from '../plan/import-plan.test-helpers.ts'
+import * as ImportPlan from '../plan/import-plan.ts'
+import * as RecordChoice from '../plan/record-choice.ts'
 import { countTotals } from './count-totals.ts'
 import * as PlanTotals from './plan-totals.ts'
 import { planWith, resolutionOf } from './resolve-plan.test-helpers.ts'

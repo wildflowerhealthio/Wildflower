@@ -2,10 +2,10 @@ import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as Difference from '../entities/difference.ts'
-import * as ImportPlan from '../entities/import-plan.ts'
-import * as ImportedCopy from '../entities/imported-copy.ts'
-import * as RecordChoice from '../entities/record-choice.ts'
+import * as ImportedCopy from '../3-place/imported-copy.ts'
+import { planOf } from '../7-resolve/resolve-plan.test-helpers.ts'
+import * as Difference from '../merging/difference.ts'
+import { differencesInPlan, type DifferencesInPlan } from './differences-in-plan.ts'
 import {
   candidate,
   copyOf,
@@ -15,9 +15,9 @@ import {
   SOURCE,
   stored,
   tyraWire,
-} from '../import-plan.test-helpers.ts'
-import { differencesInPlan, type DifferencesInPlan } from './differences-in-plan.ts'
-import { planOf } from './resolve-plan.test-helpers.ts'
+} from './import-plan.test-helpers.ts'
+import * as ImportPlan from './import-plan.ts'
+import * as RecordChoice from './record-choice.ts'
 
 /**
  * Covers a planned record's differences from a record it could merge into,

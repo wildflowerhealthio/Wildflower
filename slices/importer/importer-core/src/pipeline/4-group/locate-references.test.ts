@@ -6,6 +6,7 @@ import { Array as Arr, Equal, HashMap, Option, Order } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
+import * as ImportedCopy from '../3-place/imported-copy.ts'
 import {
   copyOf,
   detached,
@@ -15,8 +16,7 @@ import {
   prescriptionWire,
   SOURCE,
   tyraWire,
-} from '../../import-plan.test-helpers.ts'
-import * as ImportedCopy from '../3-place/imported-copy.ts'
+} from '../plan/import-plan.test-helpers.ts'
 import * as ImportedRecord from './imported-record.ts'
 import { locateReferences } from './locate-references.ts'
 import type * as RecordKey from './record-key.ts'

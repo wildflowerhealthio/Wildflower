@@ -3,7 +3,7 @@ import { LogicalReference, ResourceReferences } from '@wildflowerhealthio/fhir-r
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { detached, SOURCE, tyraWire } from '../../import-plan.test-helpers.ts'
+import { detached, SOURCE, tyraWire } from '../plan/import-plan.test-helpers.ts'
 import * as ReferenceTable from './reference-table.ts'
 
 /**

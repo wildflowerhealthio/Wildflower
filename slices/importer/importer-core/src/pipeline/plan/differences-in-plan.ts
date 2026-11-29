@@ -7,13 +7,13 @@
 import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Equal } from 'effect'
 
-import type * as Difference from '../entities/difference.ts'
-import type * as ImportPlan from '../entities/import-plan.ts'
-import * as ImportedRecord from '../entities/imported-record.ts'
-import * as KeptRecords from '../entities/kept-records.ts'
-import * as PlannedRecord from '../entities/planned-record.ts'
-import * as ComparableReferences from './differences-of/comparable-references.ts'
-import { differencesOf } from './differences-of/differences-of.ts'
+import * as ImportedRecord from '../4-group/imported-record.ts'
+import type * as Difference from '../merging/difference.ts'
+import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
+import { differencesOf } from '../merging/differences-of/differences-of.ts'
+import * as KeptRecords from '../merging/kept-records.ts'
+import type * as ImportPlan from './import-plan.ts'
+import * as PlannedRecord from './planned-record.ts'
 
 /**
  * The two records a merge would compare, as they are, beside their

@@ -2,6 +2,9 @@ import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio
 import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import type * as ImportedCopy from '../3-place/imported-copy.ts'
+import * as Suggestion from '../6-suggest/suggestion.ts'
+import * as ReferenceTable from '../7-resolve/reference-table.ts'
 import {
   copyOf,
   detached,
@@ -9,12 +12,9 @@ import {
   stored,
   storedTyra,
   tyraWire,
-} from '../../import-plan.test-helpers.ts'
-import type * as ImportedCopy from '../3-place/imported-copy.ts'
-import * as Suggestion from '../6-suggest/suggestion.ts'
-import * as ReferenceTable from '../7-resolve/reference-table.ts'
+} from '../plan/import-plan.test-helpers.ts'
+import * as RecordChoice from '../plan/record-choice.ts'
 import * as KeptRecords from './kept-records.ts'
-import * as RecordChoice from './record-choice.ts'
 
 /**
  * Covers the kept records of an import: built whole from the records'

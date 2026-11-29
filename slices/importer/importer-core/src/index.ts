@@ -44,7 +44,7 @@ export {
   noStore,
   type StoredMatchFailure,
 } from './pipeline/5-match/find-stored-match.ts'
-export { planImport } from './plan-import.ts'
+export { planImport } from './pipeline/plan/plan-import.ts'
 export {
   type BatchCopies,
   copiesOf,
@@ -58,4 +58,4 @@ export {
   type SuggestedWrite,
   type UndecidedRecord,
   UndecidedRecords,
-} from './import-with-suggestions.ts'
+} from './pipeline/plan/import-with-suggestions.ts'

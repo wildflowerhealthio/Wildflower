@@ -10,7 +10,10 @@ import { HashSet, Match, Option } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as RecordChoice from '../../entities/record-choice.ts'
+import * as StoredMatch from '../5-match/stored-match.ts'
+import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
+import * as KeptRecord from '../merging/kept-record.ts'
+import * as KeptRecords from '../merging/kept-records.ts'
 import {
   candidate,
   detached,
@@ -18,11 +21,8 @@ import {
   stored,
   tyraEntryArbitrary,
   tyraWire,
-} from '../../import-plan.test-helpers.ts'
-import * as StoredMatch from '../5-match/stored-match.ts'
-import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
-import * as KeptRecord from '../merging/kept-record.ts'
-import * as KeptRecords from '../merging/kept-records.ts'
+} from '../plan/import-plan.test-helpers.ts'
+import * as RecordChoice from '../plan/record-choice.ts'
 import { type SuggestionFacts, suggestRecord } from './suggest-record.ts'
 import * as Suggestion from './suggestion.ts'
 

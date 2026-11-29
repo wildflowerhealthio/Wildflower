@@ -5,18 +5,18 @@ import { Array as Arr, Match, Option } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
+import * as ImportedRecord from '../4-group/imported-record.ts'
+import type * as ExistingRecord from '../5-match/existing-record.ts'
+import * as StoredMatch from '../5-match/stored-match.ts'
+import * as Suggestion from '../6-suggest/suggestion.ts'
 import {
   candidate,
   storedTyraUnder,
   tyraA,
   tyraEntryArbitrary,
-} from '../import-plan.test-helpers.ts'
-import type * as ExistingRecord from './existing-record.ts'
-import * as ImportedRecord from './imported-record.ts'
+} from './import-plan.test-helpers.ts'
 import * as PlannedRecord from './planned-record.ts'
 import * as RecordChoice from './record-choice.ts'
-import * as StoredMatch from './stored-match.ts'
-import * as Suggestion from './suggestion.ts'
 
 /**
  * Covers the existing records a planned record could merge into: the

@@ -3,6 +3,7 @@ import { LogicalReference, literalReferenceOf } from '@wildflowerhealthio/fhir-r
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import * as ImportedCopy from '../3-place/imported-copy.ts'
 import {
   candidate,
   detached,
@@ -12,8 +13,7 @@ import {
   storedTyraUnder,
   tyraA,
   tyraWire,
-} from '../../import-plan.test-helpers.ts'
-import * as ImportedCopy from '../3-place/imported-copy.ts'
+} from '../plan/import-plan.test-helpers.ts'
 import * as StoredMatch from './stored-match.ts'
 
 /**

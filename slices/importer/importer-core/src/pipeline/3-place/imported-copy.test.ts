@@ -9,7 +9,7 @@ import {
 import { Effect, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { detached, tyraWire } from '../../import-plan.test-helpers.ts'
+import { detached, tyraWire } from '../plan/import-plan.test-helpers.ts'
 import * as FileSetOrigin from './file-set-origin.ts'
 import * as ImportedCopy from './imported-copy.ts'
 

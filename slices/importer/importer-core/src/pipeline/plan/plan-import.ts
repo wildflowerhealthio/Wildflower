@@ -4,14 +4,14 @@
  *
  * @packageDocumentation
  */
-import type { ImportPlan } from '@wildflowerhealthio/importer-fundamentals'
 import { Effect } from 'effect'
 
-import type * as ImportedCopy from './pipeline/3-place/imported-copy.ts'
-import * as ImportedRecord from './pipeline/4-group/imported-record.ts'
-import { locateReferences } from './pipeline/4-group/locate-references.ts'
-import type { FindStoredMatch } from './pipeline/5-match/find-stored-match.ts'
-import { suggestPlan } from './pipeline/6-suggest/suggest-plan.ts'
+import type * as ImportedCopy from '../3-place/imported-copy.ts'
+import * as ImportedRecord from '../4-group/imported-record.ts'
+import { locateReferences } from '../4-group/locate-references.ts'
+import type { FindStoredMatch } from '../5-match/find-stored-match.ts'
+import { suggestPlan } from '../6-suggest/suggest-plan.ts'
+import type * as ImportPlan from './import-plan.ts'
 
 /**
  * The import plan of `copies`: their records (`ImportedRecord.fromCopies`)

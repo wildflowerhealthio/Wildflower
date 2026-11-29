@@ -8,10 +8,10 @@
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Equal, HashSet, type Option } from 'effect'
 
+import type * as RecordKey from '../4-group/record-key.ts'
+import type * as StoredMatch from '../5-match/stored-match.ts'
 import * as PlannedRecord from './planned-record.ts'
 import type * as RecordChoice from './record-choice.ts'
-import type * as RecordKey from './record-key.ts'
-import type * as StoredMatch from './stored-match.ts'
 
 /**
  * Every record of an import, in plan order, and what the store holds of the

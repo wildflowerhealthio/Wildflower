@@ -1,7 +1,7 @@
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as RecordChoice from './record-choice.ts'
+import * as RecordChoice from '../plan/record-choice.ts'
 import * as Suggestion from './suggestion.ts'
 
 /** Covers what a suggestion holds and which of its reasons need a decision. */

@@ -2,6 +2,8 @@ import { literalReferenceOf, type LogicalReference } from '@wildflowerhealthio/f
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import * as ImportedRecord from '../4-group/imported-record.ts'
+import { locateReferences } from '../4-group/locate-references.ts'
 import {
   copyOf,
   derivedId,
@@ -13,9 +15,7 @@ import {
   SOURCE,
   stored,
   tyraWire,
-} from '../../plan-import.test-helpers.ts'
-import * as ImportedRecord from '../4-group/imported-record.ts'
-import { locateReferences } from '../4-group/locate-references.ts'
+} from '../plan/plan-import.test-helpers.ts'
 import { findStoredMatch } from './find-stored-match.ts'
 import * as StoredMatch from './stored-match.ts'
 

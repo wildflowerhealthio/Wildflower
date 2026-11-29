@@ -9,31 +9,27 @@ import {
 import {
   DecodedFileSet,
   DecodeFunction,
-  differencesInPlan,
   FileImporter,
-  ImportPlan,
   type PickedFile,
-  PlannedRecord,
-  RecordChoice,
   Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Cause, Effect, Either, Exit, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import { defaultFormatSettings } from '../../registry.ts'
+import type { ReadRegistry } from '../1-batch/claim-picks.ts'
+import * as ImportedRecord from '../4-group/imported-record.ts'
+import { type FindStoredMatch, findStoredMatch, noStore } from '../5-match/find-stored-match.ts'
+import * as StoredMatch from '../5-match/stored-match.ts'
+import * as ImportWrite from '../7-resolve/import-write.ts'
+import type * as PlanResolution from '../7-resolve/plan-resolution.ts'
+import { differencesInPlan } from './differences-in-plan.ts'
+import * as ImportPlan from './import-plan.ts'
 import { importWithSuggestions, UndecidedRecords } from './import-with-suggestions.ts'
-import type { ReadRegistry } from './pipeline/1-batch/claim-picks.ts'
-import * as ImportedRecord from './pipeline/4-group/imported-record.ts'
-import {
-  type FindStoredMatch,
-  findStoredMatch,
-  noStore,
-} from './pipeline/5-match/find-stored-match.ts'
-import * as StoredMatch from './pipeline/5-match/stored-match.ts'
-import * as ImportWrite from './pipeline/7-resolve/import-write.ts'
-import type * as PlanResolution from './pipeline/7-resolve/plan-resolution.ts'
 import { runAgainst } from './plan-import.test-helpers.ts'
-import { defaultFormatSettings } from './registry.ts'
+import * as PlannedRecord from './planned-record.ts'
+import * as RecordChoice from './record-choice.ts'
 
 /**
  * Covers the import with every suggestion taken over a fake registry: each
