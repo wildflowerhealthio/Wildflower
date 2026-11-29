@@ -360,6 +360,62 @@ describe('possibleMergesOf', () => {
     ).toEqual([{ incoming: true, kept: true, differences: true, differing: 1 }])
   })
 
+  it('should give another record the same possible merges, the same array, after one record’s choice changes', () => {
+    // Arrange
+    const plan = fourRecords()
+    const firstKey = PlacedResource.recordKeyOf(first)
+    const before = possibleMergesOf(plan)
+    const chosen = ImportPlan.choose(
+      plan,
+      [PlacedResource.recordKeyOf(unmatchedPrescription)],
+      RecordChoice.DontAdd()
+    )
+
+    // Act
+    const after = possibleMergesOf(chosen)
+
+    // Assert
+    const [earlier, later] = [before, after].map((possibleMerges) =>
+      Option.getOrThrow(HashMap.get(possibleMerges, firstKey))
+    )
+    expect({ isSameArray: earlier === later, merges: later?.length }).toEqual({
+      isSameArray: true,
+      merges: 1,
+    })
+  })
+
+  it('should give a record a new list once a record ahead of it changes the kept record it would merge into', () => {
+    // Arrange
+    const plan = twoRecordsIntoOne()
+    const secondKey = PlacedResource.recordKeyOf(second)
+    const before = possibleMergesOf(plan)
+    const chosen = ImportPlan.choose(
+      plan,
+      [PlacedResource.recordKeyOf(first)],
+      RecordChoice.DontAdd()
+    )
+
+    // Act
+    const after = possibleMergesOf(chosen)
+
+    // Assert
+    const [earlier, later] = [before, after].map((possibleMerges) =>
+      Option.getOrThrow(HashMap.get(possibleMerges, secondKey))
+    )
+    expect({
+      isSameArray: earlier === later,
+      differences: [earlier, later].map((merges) =>
+        merges?.map(({ inPlan }) => inPlan.differences)
+      ),
+    }).toEqual({
+      isSameArray: false,
+      differences: [
+        [[Difference.Overwrites({ field: 'gender' })]],
+        [[Difference.FillsGap({ field: 'gender' })]],
+      ],
+    })
+  })
+
   it('should measure the later of two records into one existing record after the earlier one’s merge', () => {
     // Arrange
     const plan = twoRecordsIntoOne()

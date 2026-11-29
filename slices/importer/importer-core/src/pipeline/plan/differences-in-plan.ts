@@ -9,6 +9,7 @@
 import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Equal, HashMap, Option } from 'effect'
 
+import * as Memo from '../../memo.ts'
 import type * as RecordKey from '../4-group/record-key.ts'
 import type * as ExistingRecord from '../5-match/existing-record.ts'
 import type * as Difference from '../merging/difference.ts'
@@ -74,6 +75,48 @@ interface PossibleMerge {
 type PossibleMerges = HashMap.HashMap<RecordKey.Type, readonly PossibleMerge[]>
 
 /**
+ * Each possible merge, by its existing record, its incoming and kept
+ * resources and its differences, then, as a string, how the plan knows of
+ * the existing record.
+ *
+ * @remarks
+ * One of the module's two mutable values, its memos, private to it and
+ * written only by {@link possibleMergeOf}.
+ */
+const possibleMergesWorkedOut = Memo.make<PossibleMerge>()
+
+/**
+ * The possible merge into `existing`, known by `knownBy`, with what
+ * merging into it would change: the same object each time for the same
+ * existing record, the same way the plan knows of it, and the same incoming
+ * resource, kept resource and differences.
+ */
+const possibleMergeOf = (
+  existing: FhirResourceWithId,
+  knownBy: ExistingRecord.KnownBy,
+  { incoming, kept, differences }: DifferencesInPlan
+): PossibleMerge =>
+  Memo.getOrWorkOut(
+    possibleMergesWorkedOut,
+    [existing, incoming, kept, differences, JSON.stringify(knownBy)],
+    () => ({ existing, knownBy, inPlan: { incoming, kept, differences } })
+  )
+
+/**
+ * Each record's possible merges, by each of them in order.
+ *
+ * @remarks
+ * One of the module's two mutable values, its memos, private to it and
+ * written only by {@link possibleMergesInOrder}.
+ */
+const possibleMergeLists = Memo.make<readonly PossibleMerge[]>()
+
+/** `merges`, the same array each time for the same possible merges in the same order. */
+const possibleMergesInOrder = (
+  merges: Arr.NonEmptyReadonlyArray<PossibleMerge>
+): readonly PossibleMerge[] => Memo.getOrWorkOut(possibleMergeLists, merges, () => merges)
+
+/**
  * The possible merges of every record of `plan` that has an existing record
  * it could merge into (`PlannedRecord.existingRecordsOf`): each such
  * existing record, in that order, with how the plan knows of it and the
@@ -81,6 +124,15 @@ type PossibleMerges = HashMap.HashMap<RecordKey.Type, readonly PossibleMerge[]>
  * {@link differencesInPlan} gives them, all in one fold over the plan in
  * merge order (`foldInMergeOrder`). A record with no existing record has no
  * entry.
+ *
+ * @remarks
+ * A possible merge is the same object each time for the same existing
+ * record, the same way the plan knows of it, and the same incoming resource,
+ * kept resource and differences; a record's list is the same array for the
+ * same possible merges in the same order. So once one record's choice
+ * changes, a record whose resource as reviewed, existing records and kept
+ * records as the records ahead of it leave them are as they were keeps its
+ * list. The map is a new one for each plan.
  */
 const possibleMergesOf = (plan: ImportPlan.Type): PossibleMerges => {
   /** `planned`'s possible merges against the kept records ahead of it, beside it merging by its choice. */
@@ -88,11 +140,13 @@ const possibleMergesOf = (plan: ImportPlan.Type): PossibleMerges => {
     keptRecords: KeptRecords.Type,
     planned: PlannedRecord.Type
   ): readonly [readonly PossibleMerge[], PlannedRecord.Type] => [
-    PlannedRecord.existingRecordsOf(planned).map(({ resource, knownBy }): PossibleMerge => ({
-      existing: resource,
-      knownBy,
-      inPlan: differencesFromKept(plan.comparableReferences, keptRecords, planned, resource),
-    })),
+    PlannedRecord.existingRecordsOf(planned).map(({ resource, knownBy }) =>
+      possibleMergeOf(
+        resource,
+        knownBy,
+        differencesFromKept(plan.comparableReferences, keptRecords, planned, resource)
+      )
+    ),
     planned,
   ]
   return HashMap.fromIterable(
@@ -100,7 +154,7 @@ const possibleMergesOf = (plan: ImportPlan.Type): PossibleMerges => {
       Arr.zip(plan.records, foldInMergeOrder(plan.records, possibleMergesNext)),
       ([{ record }, possibleMerges]) =>
         Arr.isNonEmptyReadonlyArray(possibleMerges)
-          ? Option.some([record.key, possibleMerges] as const)
+          ? Option.some([record.key, possibleMergesInOrder(possibleMerges)] as const)
           : Option.none()
     )
   )
