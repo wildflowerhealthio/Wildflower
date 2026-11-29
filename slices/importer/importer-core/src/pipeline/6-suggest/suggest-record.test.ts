@@ -1,6 +1,5 @@
 import type { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
-  type FhirResource,
   type FhirResourceWithId,
   literalReferenceOf,
   sameStoredResource,
@@ -10,40 +9,45 @@ import { HashSet, Match, Option } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as StoredMatch from '../5-match/stored-match.ts'
+import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
+import * as MatchedRecord from '../5-match/matched-record.ts'
 import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
 import * as KeptRecord from '../merging/kept-record.ts'
 import * as KeptRecords from '../merging/kept-records.ts'
 import {
   candidate,
+  copyOf,
   detached,
   drBrownWire,
   stored,
-  tyraEntryArbitrary,
+  tyraMatchedArbitrary,
   tyraWire,
 } from '../plan/import-plan.test-helpers.ts'
 import * as RecordChoice from '../plan/record-choice.ts'
 import { type SuggestionFacts, suggestRecord } from './suggest-record.ts'
 import * as Suggestion from './suggestion.ts'
 
-/** The facts of `resource` with `candidates`, nothing under its derived id unless given, nothing taken earlier. */
+/** The facts of the record of `resource` with `candidates`, nothing under its derived id unless given, nothing taken earlier. */
 const factsFor = (
-  resource: FhirResource,
+  resource: Parameters<typeof copyOf>[0],
   candidates: readonly ResourceMatch.Candidate[],
   {
-    storedUnderDerivedId = Option.none(),
+    serverRecordUnderDerivedId = Option.none(),
     ...overrides
-  }: Partial<Omit<SuggestionFacts, 'storedMatch'>> & {
-    readonly storedUnderDerivedId?: Option.Option<FhirResourceWithId>
+  }: Partial<Omit<SuggestionFacts, 'matchedRecord'>> & {
+    readonly serverRecordUnderDerivedId?: Option.Option<FhirResourceWithId>
   } = {}
-): SuggestionFacts => ({
-  resource,
-  storedMatch: StoredMatch.makeEntry(candidates, storedUnderDerivedId),
-  isReferenced: false,
-  mergedSoFar: KeptRecords.empty,
-  comparableReferences: ComparableReferences.of([], StoredMatch.empty),
-  ...overrides,
-})
+): SuggestionFacts => {
+  const [record] = groupPlacedResources([copyOf(resource, 'record')]).records
+  if (record === undefined) throw new Error('A resource makes a record')
+  return {
+    matchedRecord: MatchedRecord.make({ record, candidates, serverRecordUnderDerivedId }),
+    isReferenced: false,
+    mergedSoFar: KeptRecords.empty,
+    comparableReferences: ComparableReferences.of([]),
+    ...overrides,
+  }
+}
 
 /** A suggestion as its reason's tag, whether it needs a decision, and its choice summarised. */
 const summaryOf = (suggestion: Suggestion.Type): unknown => ({
@@ -104,7 +108,7 @@ describe('suggestRecord', () => {
   it('should merge into the stored record under the derived id when nothing was found by identifier', () => {
     // Arrange / Act
     const suggestion = suggestRecord(
-      factsFor(tyra, [], { storedUnderDerivedId: Option.some(storedTyra) })
+      factsFor(tyra, [], { serverRecordUnderDerivedId: Option.some(storedTyra) })
     )
 
     // Assert
@@ -225,7 +229,7 @@ describe('suggestRecord', () => {
       const suggestion = suggestRecord(
         factsFor(tyra, candidates, {
           isReferenced,
-          storedUnderDerivedId: Option.some(storedTyra),
+          serverRecordUnderDerivedId: Option.some(storedTyra),
         })
       )
 
@@ -245,7 +249,7 @@ describe('suggestRecord', () => {
     // Act
     const suggestion = suggestRecord(
       factsFor(tyra, [candidate(storedTyra, 'certain', 'identifier')], {
-        storedUnderDerivedId: Option.some(underDerivedId),
+        serverRecordUnderDerivedId: Option.some(underDerivedId),
       })
     )
 
@@ -261,7 +265,7 @@ describe('suggestRecord', () => {
     // Arrange / Act
     const suggestion = suggestRecord(
       factsFor(tyra, [candidate(storedTyra, 'certain', 'identifier')], {
-        storedUnderDerivedId: Option.some(storedTyra),
+        serverRecordUnderDerivedId: Option.some(storedTyra),
       })
     )
 
@@ -302,7 +306,7 @@ describe('suggestRecord, one reason per rule', () => {
   it('should give rule 1, several stored copies, the reason SeveralIdentifierMatches', () => {
     // Arrange
     const facts = factsFor(tyra, [candidate(storedTyra, 'certain', 'identifier')], {
-      storedUnderDerivedId: Option.some(stored({ ...tyraWire('tyra'), id: 'p-derived' })),
+      serverRecordUnderDerivedId: Option.some(stored({ ...tyraWire('tyra'), id: 'p-derived' })),
     })
 
     // Act
@@ -366,17 +370,17 @@ describe('suggestRecord, one reason per rule', () => {
 })
 
 describe('suggestRecord, merging into an existing record', () => {
-  it('should only suggest merging into one of the entry’s candidates or its record under the derived id', () => {
+  it('should only suggest merging into one of the matched record’s candidates or its record under the derived id', () => {
     fc.assert(
-      fc.property(tyraEntryArbitrary, fc.boolean(), (entry, isReferenced) => {
+      fc.property(tyraMatchedArbitrary, fc.boolean(), (matched, isReferenced) => {
         // Arrange
-        const facts = factsFor(tyra, entry.candidates, {
-          storedUnderDerivedId: entry.storedUnderDerivedId,
+        const facts = factsFor(tyra, matched.candidates, {
+          serverRecordUnderDerivedId: matched.serverRecordUnderDerivedId,
           isReferenced,
         })
         const held = [
-          ...entry.candidates.map(({ resource }) => resource),
-          ...Option.toArray(entry.storedUnderDerivedId),
+          ...matched.candidates.map(({ resource }) => resource),
+          ...Option.toArray(matched.serverRecordUnderDerivedId),
         ]
 
         // Act

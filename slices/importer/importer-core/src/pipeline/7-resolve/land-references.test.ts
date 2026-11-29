@@ -6,9 +6,10 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
 import type * as RecordKey from '../4-group/record-key.ts'
-import * as StoredMatch from '../5-match/stored-match.ts'
+import { MatchedExternalReference, MatchedRecord, MatchedRecords } from '../5-match/index.ts'
 import {
   candidate,
+  serverHolding,
   copyOf,
   detached,
   drBrown,
@@ -177,21 +178,15 @@ describe('landReferences, a logical reference to a record of the import', () => 
     const plan = planWith(
       [prescription, drBrown],
       [],
-      StoredMatch.make({
-        records: [
-          {
-            key: PlacedResource.recordKeyOf(drBrown),
-            entry: StoredMatch.makeEntry(
-              [
-                candidate(storedBrown, 'probable', 'name'),
-                candidate({ ...storedBrown, id: 'pr-2' }, 'probable', 'name'),
-              ],
-              Option.none()
-            ),
-          },
+      serverHolding([
+        [
+          PlacedResource.recordKeyOf(drBrown),
+          [
+            candidate(storedBrown, 'probable', 'name'),
+            candidate({ ...storedBrown, id: 'pr-2' }, 'probable', 'name'),
+          ],
         ],
-        externalReferences: [],
-      })
+      ])
     )
 
     // Act
@@ -276,12 +271,12 @@ describe('landReferences, a logical reference naming no record of the import', (
       candidate(storedTyra, count > 1 ? 'probable' : 'certain', 'identifier'),
       candidate({ ...storedTyra, id: 'p-2' }, 'probable', 'identifier'),
     ].slice(0, count)
-    const plan = planWith(
-      [prescription],
-      [],
-      StoredMatch.make({
-        records: [],
-        externalReferences: [{ externalReference: tyraReference, candidates }],
+    const plan = planWith([prescription], [], (records) =>
+      MatchedRecords.make({
+        records: records.map(MatchedRecord.unmatched),
+        externalReferences: [
+          MatchedExternalReference.make({ externalReference: tyraReference, candidates }),
+        ],
       })
     )
 

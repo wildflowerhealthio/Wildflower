@@ -14,7 +14,7 @@ import {
   copyOf,
   detached,
   drBrown,
-  matchOf,
+  serverHolding,
   OTHER_SOURCE,
   prescription,
   prescriptionWire,
@@ -99,7 +99,7 @@ const COPIES_AND_REREAD: readonly (readonly [PlacedResource.Type, PlacedResource
 ]
 
 /** What the store holds of the batch: each Tyra by identifier as the shared Tyra, Dr. Brown by name. */
-const MATCH = matchOf([
+const MATCH = serverHolding([
   ...[placeholderTyra, first, second].map(
     (copy) =>
       [PlacedResource.recordKeyOf(copy), [candidate(sharedTyra, 'certain', 'identifier')]] as const
@@ -379,7 +379,7 @@ describe('carryChoices', () => {
     )
     const next = planOf(
       [first],
-      matchOf([
+      serverHolding([
         [PlacedResource.recordKeyOf(first), [candidate(sharedTyraNow, 'certain', 'identifier')]],
       ])
     )

@@ -1,3 +1,4 @@
+import type { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   FhirResourceSchema,
   type FhirResourceWithId,
@@ -5,17 +6,19 @@ import {
   ResourceReferences,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { HashSet, Option, Schema } from 'effect'
+import { Equal, HashSet, Option, Schema } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
-import * as StoredMatch from '../5-match/stored-match.ts'
+import * as MatchedRecord from '../5-match/matched-record.ts'
+import * as MatchedRecords from '../5-match/matched-records.ts'
 import {
   candidate,
   copyOf,
   detached,
   drBrown,
+  type MatchedBy,
   OTHER_SOURCE,
   prescription,
   prescriptionWire,
@@ -38,21 +41,28 @@ import { planOf, planWith, resolutionOf, resolvedOf } from './resolve-plan.test-
  * when a placeholder is written.
  */
 
-/** A stored match holding `underDerivedId` under `copy`'s derived id, and `candidates` for it. */
-const storedUnder = (
-  copy: PlacedResource.Type,
-  underDerivedId: FhirResourceWithId,
-  candidates: Parameters<typeof StoredMatch.makeEntry>[0] = []
-): StoredMatch.Type =>
-  StoredMatch.make({
-    records: [
-      {
-        key: PlacedResource.recordKeyOf(copy),
-        entry: StoredMatch.makeEntry(candidates, Option.some(underDerivedId)),
-      },
-    ],
-    externalReferences: [],
-  })
+/** Match against a server holding `underDerivedId` under `copy`'s derived id and finding `candidates` for it, nothing for any other record. */
+const serverUnder =
+  (
+    copy: PlacedResource.Type,
+    underDerivedId: FhirResourceWithId,
+    candidates: readonly ResourceMatch.Candidate[] = []
+  ): MatchedBy =>
+  (records, externalReferences) => {
+    const unmatched = MatchedRecords.unmatched(records, externalReferences)
+    return MatchedRecords.make({
+      ...unmatched,
+      records: unmatched.records.map((matchedRecord) =>
+        Equal.equals(matchedRecord.record.key, PlacedResource.recordKeyOf(copy))
+          ? MatchedRecord.make({
+              record: matchedRecord.record,
+              candidates,
+              serverRecordUnderDerivedId: Option.some(underDerivedId),
+            })
+          : matchedRecord
+      ),
+    })
+  }
 
 /** The written form of `copy`'s record in `plan` as wire JSON, or `None`. */
 const writtenWireOf = (plan: ImportPlan.Type, copy: PlacedResource.Type): Option.Option<unknown> =>
@@ -101,7 +111,7 @@ describe('resolvePlan, the id each record is written under', () => {
     const plan = planWith(
       [tyra],
       [[tyra, RecordChoice.SaveAsNewRecord()]],
-      storedUnder(tyra, underDerivedId)
+      serverUnder(tyra, underDerivedId)
     )
 
     // Act
@@ -136,7 +146,7 @@ describe('resolvePlan, the id each record is written under', () => {
       const plan = planWith(
         [tyra],
         [[tyra, RecordChoice.SaveAsNewRecord()]],
-        storedUnder(tyra, underDerivedId, candidates(underDerivedId))
+        serverUnder(tyra, underDerivedId, candidates(underDerivedId))
       )
 
       // Act
@@ -163,7 +173,7 @@ describe('resolvePlan, the id each record is written under', () => {
           }),
         ],
       ],
-      storedUnder(tyra, underDerivedId)
+      serverUnder(tyra, underDerivedId)
     )
 
     // Act
@@ -227,7 +237,7 @@ describe('resolvePlan, what each choice writes', () => {
     const plan = planWith(
       [sourceFile, stamped],
       [[sourceFile, RecordChoice.SaveAsNewRecord()]],
-      storedUnder(
+      serverUnder(
         sourceFile,
         stored({
           resourceType: 'DocumentReference',
@@ -722,7 +732,7 @@ describe('resolvePlan properties', () => {
           // Arrange
           const suggested = planOf(
             [prescription, drBrown, tyra, result],
-            storedUnder(tyra, storedUnderTyrasDerivedId)
+            serverUnder(tyra, storedUnderTyrasDerivedId)
           )
           const plan = suggested.records.reduce(
             (chosen, { record }, index) =>

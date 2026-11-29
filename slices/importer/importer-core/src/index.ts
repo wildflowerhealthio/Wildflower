@@ -24,10 +24,10 @@
  * hooks. No DOM, no `fs`, no React. Every export is a value or an Effect whose only
  * requirement is what a registered format's decode needs to read its bytes
  * ({@link DecodeRequirements}), which the host provides, but for
- * `findStoredMatch`, which asks the store and so also requires the FHIR
+ * `matchAgainstServer`, which asks the server and so also requires the FHIR
  * client (`FhirR4ResourcesHttpApiClient`), and for `planImport`,
  * {@link importWithSuggestions} and {@link importCopiesWithSuggestions}, which also require what the
- * `FindStoredMatch` they are handed requires (nothing for `noStore`).
+ * `MatchRecords` they are handed requires (nothing for `noServer`).
  *
  * @packageDocumentation
  */

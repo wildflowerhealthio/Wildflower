@@ -18,10 +18,11 @@ import {
   groupPlacedResources,
   type IncomingRecord,
   ImportPlan,
+  MatchedExternalReference,
   PlannedRecord,
   type RecordChoice,
   resolvePlan,
-  StoredMatch,
+  MatchedRecord,
   Suggestion,
 } from '@wildflowerhealthio/importer-core'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
@@ -109,11 +110,14 @@ const needingDecision = (
   candidates: readonly ResourceMatch.Candidate[],
   suggested: Option.Option<RecordChoice.Type> = Option.none()
 ): PlannedRecord.Type =>
-  PlannedRecord.make({
-    record,
-    storedMatch: StoredMatch.makeEntry(candidates, Option.none()),
-    suggestion: Suggestion.make(suggested, Suggestion.NameMatchReferenced()),
-  })
+  PlannedRecord.make(
+    MatchedRecord.make({
+      record: record,
+      candidates: candidates,
+      serverRecordUnderDerivedId: Option.none(),
+    }),
+    Suggestion.make(suggested, Suggestion.NameMatchReferenced())
+  )
 
 /** Tyra Banks's Patient wire, born 1990-01-02, with `fields` over it. */
 const tyraWire = (fields: object = {}): object => ({
@@ -132,18 +136,19 @@ const formatKindOf = (format: string): FormatKind =>
 
 /**
  * The plan of `records`, in plan order, beside the references between them
- * (`groupPlacedResources`, of the placed resources they were made of) and
- * `storedMatch`, nothing stored by default.
+ * (`groupPlacedResources`, of the placed resources they were made of), nothing
+ * found for any external reference.
  */
-const planOfRecords = (
-  records: readonly PlannedRecord.Type[],
-  storedMatch: StoredMatch.Type = StoredMatch.empty
-): ImportPlan.Type =>
-  ImportPlan.make(
-    records,
-    groupPlacedResources(placedResourcesOf(records.map(({ record }) => record))).recordReferences,
-    storedMatch
+const planOfRecords = (records: readonly PlannedRecord.Type[]): ImportPlan.Type => {
+  const { recordReferences } = groupPlacedResources(
+    placedResourcesOf(records.map(({ record }) => record))
   )
+  return ImportPlan.make(
+    records,
+    recordReferences,
+    recordReferences.external.map(MatchedExternalReference.unmatched)
+  )
+}
 
 /**
  * The batch `plan`'s copies were read from: each format its copies' origins

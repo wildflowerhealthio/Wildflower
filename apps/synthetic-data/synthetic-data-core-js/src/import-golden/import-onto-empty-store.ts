@@ -11,7 +11,7 @@ import {
   type FormatSettings,
   importWithSuggestions,
   isSourceFileOf,
-  noStore,
+  noServer,
   type SuggestedImport,
   IncomingRecord,
   type PlanResolution,
@@ -23,7 +23,7 @@ import { DateTime, Effect, Option, Order, Schema } from 'effect'
 /**
  * A picked batch imported headless through `importer-core` with every
  * suggestion taken, onto a device that holds nothing
- * (`importWithSuggestions` with `noStore`), so every record is saved as new.
+ * (`importWithSuggestions` with `noServer`), so every record is saved as new.
  * What comes back is what the transaction writes and the plan it is written
  * from, as the golden JSON the import golden pin compares.
  *
@@ -78,7 +78,7 @@ const encodeResource = Schema.encodeSync(FhirResourceSchema)
 const suggestedImportOf = (
   picks: readonly PickedFile.NamedBytes[]
 ): Effect.Effect<SuggestedImport, unknown, DecodeRequirements> =>
-  importWithSuggestions(formatRegistry, SETTINGS, picks, noStore)
+  importWithSuggestions(formatRegistry, SETTINGS, picks, noServer)
 
 /** Every source file among `imported`'s resources, beside the claimed format it is a source file of. */
 const sourceFilesOf = (

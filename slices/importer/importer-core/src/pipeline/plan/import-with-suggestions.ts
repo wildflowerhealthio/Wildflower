@@ -15,7 +15,7 @@ import type { ReadRegistry } from '../1-batch/claim-picks.ts'
 import type * as PlacedResource from '../3-place/placed-resource.ts'
 import * as IncomingRecord from '../4-group/incoming-record.ts'
 import type * as RecordKey from '../4-group/record-key.ts'
-import type { FindStoredMatch } from '../5-match/find-stored-match.ts'
+import type { MatchRecords } from '../5-match/match-records.ts'
 import * as ImportWrite from '../7-resolve/import-write.ts'
 import type * as PlanResolution from '../7-resolve/plan-resolution.ts'
 import { resolvePlan } from '../7-resolve/resolve-plan.ts'
@@ -75,23 +75,24 @@ const undecidedRecordsOf = (
 
 /**
  * Import copies already read with every suggestion taken: the copies are
- * matched by `findMatch` and planned (`planImport`), resolved
+ * matched by `matchRecords` and planned (`planImport`), resolved
  * (`resolvePlan`) and written (`ImportWrite.of`).
  *
  * @param copies - Every copy of the import, in plan order (`copiesOf`, or
  *   one format's `fileCopiesOf`)
- * @param findMatch - `findStoredMatch` to match against the FHIR server, or
- *   `noStore` for an import with no store, every record then saved as new
+ * @param matchRecords - `matchAgainstServer` to match against the FHIR
+ *   server, or `noServer` for an import with no server, every record then
+ *   saved as new
  * @returns The resolution and the resources to write, which nothing here
  *   sends; fails with {@link UndecidedRecords} naming every record a reviewer
- *   has to decide, and with whatever `findMatch` fails with
+ *   has to decide, and with whatever `matchRecords` fails with
  */
 const importCopiesWithSuggestions = <E, R>(
   copies: readonly PlacedResource.Type[],
-  findMatch: FindStoredMatch<E, R>
+  matchRecords: MatchRecords<E, R>
 ): Effect.Effect<SuggestedWrite, E | UndecidedRecords, R> =>
   Effect.gen(function* () {
-    const plan = yield* planImport(copies, findMatch)
+    const plan = yield* planImport(copies, matchRecords)
     const resolution = yield* resolvePlan(plan)
     const resources = yield* ImportWrite.match(ImportWrite.of(resolution), {
       Ready: ({ resources: ready }) => Effect.succeed(ready),
@@ -109,11 +110,12 @@ const importCopiesWithSuggestions = <E, R>(
  * @param registry - The registered formats
  * @param settings - Every format's settings
  * @param picks - The batch, in pick order
- * @param findMatch - `findStoredMatch` to match against the FHIR server, or
- *   `noStore` for an import with no store, every record then saved as new
+ * @param matchRecords - `matchAgainstServer` to match against the FHIR
+ *   server, or `noServer` for an import with no server, every record then
+ *   saved as new
  * @returns The resolution and the resources to write, which nothing here
  *   sends; fails with {@link UndecidedRecords} naming every record a reviewer
- *   has to decide, and with whatever `findMatch` fails with
+ *   has to decide, and with whatever `matchRecords` fails with
  *
  * @remarks
  * A file set Place cannot finish is reported as an unreadable row
@@ -124,11 +126,11 @@ const importWithSuggestions = <E, R, RMatch>(
   registry: ReadRegistry<R>,
   settings: FormatSettings,
   picks: readonly PickedFile.NamedBytes[],
-  findMatch: FindStoredMatch<E, RMatch>
+  matchRecords: MatchRecords<E, RMatch>
 ): Effect.Effect<SuggestedImport, E | UndecidedRecords, R | RMatch> =>
   Effect.gen(function* () {
     const batchCopies = yield* readBatchCopies(registry, settings, picks)
-    const suggestedWrite = yield* importCopiesWithSuggestions(copiesOf(batchCopies), findMatch)
+    const suggestedWrite = yield* importCopiesWithSuggestions(copiesOf(batchCopies), matchRecords)
     return { ...batchCopies, ...suggestedWrite }
   })
 

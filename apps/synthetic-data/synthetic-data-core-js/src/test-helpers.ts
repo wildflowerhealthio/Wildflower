@@ -4,7 +4,7 @@ import { harImporter } from '@wildflowerhealthio/har-importer-core'
 import {
   fileCopiesOf,
   importCopiesWithSuggestions,
-  noStore,
+  noServer,
 } from '@wildflowerhealthio/importer-core'
 import { sha256Base64 } from '@wildflowerhealthio/importer-fundamentals'
 import type { DateTime } from 'effect'
@@ -43,13 +43,13 @@ import * as Reader from './snapshot-reader.ts'
  * Every resource the one transaction writes when `bytes`, picked as
  * `fileName`, is read through the HAR importer and imported with every
  * suggestion taken onto a store that holds nothing (`fileCopiesOf`, then
- * `importCopiesWithSuggestions` with `noStore`).
+ * `importCopiesWithSuggestions` with `noServer`).
  */
 const importHar = (bytes: Uint8Array, fileName: string): Promise<readonly FhirResource[]> =>
   Effect.runPromise(
     harImporter.decode([{ id: `0:${fileName}`, fileName, bytes }], null).pipe(
       Effect.flatMap((decoded) => fileCopiesOf(harImporter, decoded)),
-      Effect.flatMap(({ copies }) => importCopiesWithSuggestions(copies, noStore))
+      Effect.flatMap(({ copies }) => importCopiesWithSuggestions(copies, noServer))
     )
   ).then(({ resources }) => resources)
 

@@ -33,7 +33,7 @@ import type { SmartAppTelemetry } from '@wildflowerhealthio/smart-app-react'
  *   picks a server-held archive, and searches and lists the server's
  *   `Patient`s and `Practitioner`s (`SearchByGet`, by `identifier`, by name and
  *   paged) for the import plan: its match of the incoming records against the
- *   store (`importer-core`'s `findStoredMatch`) and the existing-record
+ *   server (`importer-core`'s `matchAgainstServer`) and the existing-record
  *   picker's lists and searches.
  * - Every write is a `PUT /{type}/{client-minted-uuid}` (the `.Update` endpoint /
  *   `fhir-r4`'s `upsertResource`), i.e. update-as-create. The full `.cruds`

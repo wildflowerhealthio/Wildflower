@@ -5,7 +5,7 @@ import {
   ExistingRecord,
   PlannedRecord,
   RecordChoice,
-  StoredMatch,
+  MatchedRecord,
   Suggestion,
 } from '@wildflowerhealthio/importer-core'
 import { HashMap, HashSet, Option } from 'effect'
@@ -86,14 +86,17 @@ describe('PlanDifferences.ofPlan', () => {
 
   it('compares a record that does not need a decision with its existing records too', () => {
     // Arrange
-    const planned = PlannedRecord.make({
-      record: tyra,
-      storedMatch: StoredMatch.makeEntry([probableMatch(withPhone)], Option.none()),
-      suggestion: Suggestion.make(
+    const planned = PlannedRecord.make(
+      MatchedRecord.make({
+        record: tyra,
+        candidates: [probableMatch(withPhone)],
+        serverRecordUnderDerivedId: Option.none(),
+      }),
+      Suggestion.make(
         Option.some(RecordChoice.SaveAsNewRecord()),
         Suggestion.NameMatchNotReferenced()
-      ),
-    })
+      )
+    )
 
     // Act
     const differences = PlanDifferences.ofPlan(planOf(planned))
@@ -108,14 +111,10 @@ describe('PlanDifferences.ofPlan', () => {
 
   it('works out nothing for a record with no existing record', () => {
     // Arrange
-    const planned = PlannedRecord.make({
-      record: tyra,
-      storedMatch: StoredMatch.makeEntry([], Option.none()),
-      suggestion: Suggestion.make(
-        Option.some(RecordChoice.SaveAsNewRecord()),
-        Suggestion.NoMatch()
-      ),
-    })
+    const planned = PlannedRecord.make(
+      MatchedRecord.unmatched(tyra),
+      Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
+    )
 
     // Act
     const differences = PlanDifferences.ofPlan(planOf(planned))

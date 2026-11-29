@@ -6,7 +6,7 @@ import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import {
   PlannedRecord,
   RecordChoice,
-  StoredMatch,
+  MatchedRecord,
   Suggestion,
 } from '@wildflowerhealthio/importer-core'
 import { Array as Arr, Option } from 'effect'
@@ -40,11 +40,10 @@ const SHORT_PAGING: ListPaging = { pageSize: 2, pageLimit: 3 }
 let queryClient: QueryClient
 
 /** Tyra Banks as `a.har` brings her, matched to nothing and suggested new. */
-const tyra = PlannedRecord.make({
-  record: incomingRecordOf(tyraWire(), 'Tyra Banks'),
-  storedMatch: StoredMatch.makeEntry([], Option.none()),
-  suggestion: Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch()),
-})
+const tyra = PlannedRecord.make(
+  MatchedRecord.unmatched(incomingRecordOf(tyraWire(), 'Tyra Banks')),
+  Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
+)
 
 /** A stored Patient under `p-{index}`. */
 const storedPatient = (index: number): object => ({

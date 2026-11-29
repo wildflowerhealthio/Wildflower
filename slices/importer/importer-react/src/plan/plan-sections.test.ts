@@ -9,7 +9,7 @@ import {
   IncomingRecord,
   PlannedRecord,
   RecordChoice,
-  StoredMatch,
+  MatchedRecord,
   Suggestion,
 } from '@wildflowerhealthio/importer-core'
 import { FormatDecode, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
@@ -173,11 +173,14 @@ const plannedOf = (shape: RecordShape, index: number): PlannedRecord.Type => {
       ),
     },
   }[shape.reason]
-  const planned = PlannedRecord.make({
-    record,
-    storedMatch: StoredMatch.makeEntry(candidates, Option.none()),
-    suggestion,
-  })
+  const planned = PlannedRecord.make(
+    MatchedRecord.make({
+      record: record,
+      candidates: candidates,
+      serverRecordUnderDerivedId: Option.none(),
+    }),
+    suggestion
+  )
   const chosen = {
     None: Option.none(),
     SaveAsNewRecord: Option.some(RecordChoice.SaveAsNewRecord()),
@@ -365,14 +368,12 @@ describe('PlanSections.sectionsOf, a file set’s notes and settings', () => {
       sourceUrl: Option.none(),
       provisionalId: { _tag: 'Minted', id: `stage-${file.id}` },
     }
-    return PlannedRecord.make({
-      record: recordOfPlacedResources([copy]),
-      storedMatch: StoredMatch.makeEntry([], Option.none()),
-      suggestion:
-        reason === 'NoMatch'
-          ? Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
-          : Suggestion.make(Option.none(), Suggestion.NameMatchReferenced()),
-    })
+    return PlannedRecord.make(
+      MatchedRecord.unmatched(recordOfPlacedResources([copy])),
+      reason === 'NoMatch'
+        ? Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
+        : Suggestion.make(Option.none(), Suggestion.NameMatchReferenced())
+    )
   }
 
   const withRow = pickedFile(0, 'with-row.har')

@@ -4,11 +4,12 @@
  *
  * @packageDocumentation
  */
-import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Option } from 'effect'
 
-import * as StoredMatch from '../5-match/stored-match.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
+import * as MatchedRecord from '../5-match/matched-record.ts'
 import type * as Difference from '../merging/difference.ts'
 import type * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
 import { differencesOf } from '../merging/differences-of/differences-of.ts'
@@ -18,10 +19,8 @@ import * as Suggestion from './suggestion.ts'
 
 /** The facts a record's suggestion is read from. */
 interface SuggestionFacts {
-  /** The record's resource (`IncomingRecord.resourceOf`). */
-  readonly resource: FhirResource
-  /** What the store holds of it. */
-  readonly storedMatch: StoredMatch.Entry
+  /** The record beside what the server holds of it. */
+  readonly matchedRecord: MatchedRecord.Type
   /** Whether another incoming record references it. */
   readonly isReferenced: boolean
   /**
@@ -34,15 +33,16 @@ interface SuggestionFacts {
 }
 
 /**
- * The differences of `facts.resource` from `existing` as merged once the
- * records ahead of it merged into it (`KeptRecords.asMergedIn`).
+ * The differences of the record's resource (`IncomingRecord.resourceOf`)
+ * from `existing` as merged once the records ahead of it merged into it
+ * (`KeptRecords.asMergedIn`).
  */
 const differencesFor = (
   facts: SuggestionFacts,
   existing: FhirResourceWithId
 ): readonly Difference.Type[] =>
   differencesOf(
-    facts.resource,
+    IncomingRecord.resourceOf(facts.matchedRecord.record),
     KeptRecords.asMergedIn(facts.mergedSoFar, existing),
     facts.comparableReferences
   )
@@ -75,7 +75,7 @@ const saveAsNew = (reason: Suggestion.Reason): Suggestion.Type =>
 
 /**
  * The suggestion for one record, from its stored copies
- * (`StoredMatch.storedCopiesOf`):
+ * (`MatchedRecord.serverCopiesOf`):
  *
  * 1. Several stored copies: Needs a decision, undecided, whether or not
  *    anything references it. That is several stored records found by
@@ -90,13 +90,13 @@ const saveAsNew = (reason: Suggestion.Reason): Suggestion.Type =>
  *    referenced).
  */
 const suggestRecord = (facts: SuggestionFacts): Suggestion.Type => {
-  const storedCopies = StoredMatch.storedCopiesOf(facts.storedMatch)
+  const storedCopies = MatchedRecord.serverCopiesOf(facts.matchedRecord)
   if (storedCopies.length > 1) {
     return Suggestion.make(Option.none(), Suggestion.SeveralIdentifierMatches())
   }
   const storedCopy = onlyElement(storedCopies)
   if (Option.isSome(storedCopy)) return suggestIdentifierMatch(facts, storedCopy.value)
-  const nameMatches = StoredMatch.nameMatchesOf(facts.storedMatch)
+  const nameMatches = MatchedRecord.probableLookAlikesOf(facts.matchedRecord)
   if (nameMatches.length === 0) return saveAsNew(Suggestion.NoMatch())
   return facts.isReferenced
     ? suggestNameMatchReferenced(facts, nameMatches)

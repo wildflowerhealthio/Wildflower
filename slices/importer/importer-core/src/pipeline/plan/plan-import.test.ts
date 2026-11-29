@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import { fileCopiesOf } from '../3-place/file-copies-of.ts'
 import * as IncomingRecord from '../4-group/incoming-record.ts'
 import * as RecordReferences from '../4-group/record-references.ts'
-import { findStoredMatch, noStore } from '../5-match/find-stored-match.ts'
+import { matchAgainstServer, noServer } from '../5-match/match-records.ts'
 import { differencesInPlan } from './differences-in-plan.ts'
 import type * as ImportPlan from './import-plan.ts'
 import { importCopiesWithSuggestions } from './import-with-suggestions.ts'
@@ -156,7 +156,7 @@ describe('planImport', () => {
     const storedTyra = stored({ ...tyraWire, identifier: [], id: derivedId('Patient', 'tyra') })
 
     // Act
-    const { result } = await runAgainst(planImport(copies, findStoredMatch), [
+    const { result } = await runAgainst(planImport(copies, matchAgainstServer), [
       storedSourceFile,
       storedTyra,
     ])
@@ -181,7 +181,7 @@ describe('planImport', () => {
     )
 
     // Act
-    const { result } = await runAgainst(planImport(copies, findStoredMatch), [])
+    const { result } = await runAgainst(planImport(copies, matchAgainstServer), [])
 
     // Assert
     expect(
@@ -205,7 +205,7 @@ describe('planImport', () => {
     const { copies } = await Effect.runPromise(fileCopiesOf({ sourceFileFormat }, ehrAndLabFile()))
 
     // Act
-    const { result } = await runAgainst(planImport(copies, findStoredMatch), [])
+    const { result } = await runAgainst(planImport(copies, matchAgainstServer), [])
 
     // Assert
     const records = result.records.map(({ record }) => record)
@@ -231,11 +231,11 @@ describe('planImport', () => {
     ])
     const { copies } = await Effect.runPromise(fileCopiesOf({ sourceFileFormat }, decoded))
     const { resources: written } = await Effect.runPromise(
-      importCopiesWithSuggestions(copies, noStore)
+      importCopiesWithSuggestions(copies, noServer)
     )
 
     // Act
-    const { result } = await runAgainst(planImport(copies, findStoredMatch), written)
+    const { result } = await runAgainst(planImport(copies, matchAgainstServer), written)
 
     // Assert
     expect({
@@ -263,7 +263,7 @@ describe('planImport', () => {
     )
 
     // Act
-    const { result, requests } = await runAgainst(planImport(copies, noStore), [])
+    const { result, requests } = await runAgainst(planImport(copies, noServer), [])
 
     // Assert
     expect({

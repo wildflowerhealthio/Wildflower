@@ -33,7 +33,7 @@ import * as ReferenceTable from './reference-table.ts'
  * unless a stored record sits under that id, when one is minted.
  */
 const newRecordIdOf = (mintId: () => string, planned: PlannedRecord.Type): string =>
-  Option.isSome(planned.storedMatch.storedUnderDerivedId)
+  Option.isSome(planned.serverRecordUnderDerivedId)
     ? mintId()
     : IncomingRecord.provisionalIdOf(planned.record).id
 

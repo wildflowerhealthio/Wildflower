@@ -3,7 +3,8 @@ import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { groupPlacedResources } from '../../4-group/group-placed-resources.ts'
-import * as StoredMatch from '../../5-match/stored-match.ts'
+import * as MatchedRecord from '../../5-match/matched-record.ts'
+import * as MatchedRecords from '../../5-match/matched-records.ts'
 import {
   candidate,
   copyOf,
@@ -37,7 +38,7 @@ const asMergedAfter = (
   )
 
 /** No record of an import to compare references by: each compared as it is, or by its identifier. */
-const NO_RECORDS = ComparableReferences.of([], StoredMatch.empty)
+const NO_RECORDS = ComparableReferences.of([])
 
 const summaryOf = (differences: readonly Difference.Type[]): DifferencesSummary => ({
   gapFilling: differences.filter(({ _tag }) => _tag === 'FillsGap').map(({ field }) => field),
@@ -255,19 +256,14 @@ describe('differencesOf', () => {
       provisionalId: { _tag: 'Derived', id: 'p-derived' },
     })
     const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
-    const records = groupPlacedResources([tyra]).records
     const comparable = ComparableReferences.of(
-      records,
-      StoredMatch.make({
-        records: records.map(({ key }) => ({
-          key,
-          entry: StoredMatch.makeEntry(
-            [candidate(storedTyra, 'certain', 'identifier')],
-            Option.none()
-          ),
-        })),
-        externalReferences: [],
-      })
+      groupPlacedResources([tyra]).records.map((record) =>
+        MatchedRecord.make({
+          record,
+          candidates: [candidate(storedTyra, 'certain', 'identifier')],
+          serverRecordUnderDerivedId: Option.none(),
+        })
+      )
     )
     const observationWire = {
       resourceType: 'Observation',
@@ -296,8 +292,10 @@ describe('differencesOf', () => {
         sourceUrl: Option.some(new URL('https://fhir.example/r4/Binary/report-1')),
       })
     const comparable = ComparableReferences.of(
-      groupPlacedResources([binaryCopy('a.har'), binaryCopy('b.har')]).records,
-      StoredMatch.empty
+      MatchedRecords.unmatched(
+        groupPlacedResources([binaryCopy('a.har'), binaryCopy('b.har')]).records,
+        []
+      ).records
     )
     const observationWire = {
       resourceType: 'Observation',

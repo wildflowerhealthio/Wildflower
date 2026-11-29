@@ -9,12 +9,13 @@ import { Array as Arr, Match, Option, Schema } from 'effect'
 
 import * as IncomingRecord from '../4-group/incoming-record.ts'
 import * as ExistingRecord from '../5-match/existing-record.ts'
-import type * as StoredMatch from '../5-match/stored-match.ts'
+import type * as MatchedRecord from '../5-match/matched-record.ts'
 import * as Suggestion from '../6-suggest/suggestion.ts'
 import * as RecordChoice from './record-choice.ts'
 
 /**
- * One record of the plan.
+ * One record of the plan: a matched record, its suggestion, and what the
+ * reviewer made of it.
  *
  * @remarks
  * `record` is the incoming record whole, every copy of it, matched, suggested
@@ -22,10 +23,7 @@ import * as RecordChoice from './record-choice.ts'
  * reviewer's choice, over the suggestion's. `edit` is the reviewer's edit of
  * the record, which replaces it as it stands.
  */
-interface Type {
-  readonly record: IncomingRecord.Type
-  /** What the store holds of it. */
-  readonly storedMatch: StoredMatch.Entry
+interface Type extends MatchedRecord.Type {
   readonly suggestion: Suggestion.Type
   readonly chosen: Option.Option<RecordChoice.Type>
   readonly edit: Option.Option<FhirResource>
@@ -40,14 +38,14 @@ const LabelSchema = Schema.Literal('Create', 'Update', 'LinkToExisting', 'DontAd
 
 type Label = typeof LabelSchema.Type
 
-/** A record of the plan as suggested: nothing chosen and nothing edited. */
-const make = ({
+/** `matchedRecord` in the plan as suggested `suggestion`: nothing chosen and nothing edited. */
+const make = (
+  { record, candidates, serverRecordUnderDerivedId }: MatchedRecord.Type,
+  suggestion: Suggestion.Type
+): Type => ({
   record,
-  storedMatch,
-  suggestion,
-}: Pick<Type, 'record' | 'storedMatch' | 'suggestion'>): Type => ({
-  record,
-  storedMatch,
+  candidates,
+  serverRecordUnderDerivedId,
   suggestion,
   chosen: Option.none(),
   edit: Option.none(),
@@ -76,26 +74,26 @@ const effectiveChoice = (planned: Type): Option.Option<RecordChoice.Type> =>
 /**
  * Every existing record `planned` could merge into, each stored resource once
  * (`sameStoredResource`, the first kept): the search's candidates in the
- * entry's order, best grade first, `possible` ones included; then the record
+ * matcher's order, best grade first, `possible` ones included; then the record
  * stored under its derived id, when no candidate is that stored resource;
  * then the existing record the reviewer's own choice merges into, when
  * none of those is it.
  *
  * @remarks
  * A `possible` match is listed though no suggestion counts it
- * (`StoredMatch.nameMatchesOf`).
+ * (`MatchedRecord.probableLookAlikesOf`).
  */
 const existingRecordsOf = (planned: Type): readonly ExistingRecord.Type[] =>
   Arr.dedupeWith(
     [
-      ...planned.storedMatch.candidates.map(({ resource, grade, by }): ExistingRecord.Type => ({
+      ...planned.candidates.map(({ resource, grade, by }): ExistingRecord.Type => ({
         resource,
         knownBy: ExistingRecord.MatchedBySearch({ grade, evidence: by }),
       })),
-      ...Option.toArray(planned.storedMatch.storedUnderDerivedId).map(
+      ...Option.toArray(planned.serverRecordUnderDerivedId).map(
         (resource): ExistingRecord.Type => ({
           resource,
-          knownBy: ExistingRecord.StoredUnderDerivedId(),
+          knownBy: ExistingRecord.FoundUnderDerivedId(),
         })
       ),
       ...Option.toArray(

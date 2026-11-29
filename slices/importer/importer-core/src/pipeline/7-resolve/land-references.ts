@@ -12,7 +12,7 @@ import { Array as Arr, type DateTime, HashMap, Match, Option } from 'effect'
 import * as IncomingRecord from '../4-group/incoming-record.ts'
 import type * as RecordKey from '../4-group/record-key.ts'
 import type * as RecordReferences from '../4-group/record-references.ts'
-import * as StoredMatch from '../5-match/stored-match.ts'
+import * as MatchedExternalReference from '../5-match/matched-external-reference.ts'
 import type * as ImportPlan from '../plan/import-plan.ts'
 import * as PlannedRecord from '../plan/planned-record.ts'
 import * as ReferenceTable from './reference-table.ts'
@@ -117,21 +117,19 @@ const namedTargetsOf = (
 }
 
 /**
- * The target of each external reference (`RecordReferences.Type`'s
- * `external`): a literal to the one stored copy of the record it names
- * (`StoredMatch.storedCopiesOfReference`), none when there are several or
- * none.
+ * The target of each matched external reference: a literal to the one server
+ * copy of the record it names (`MatchedExternalReference.serverCopiesOf`),
+ * none when there are several or none.
  */
 const externalTargetsOf = (
-  recordReferences: RecordReferences.Type,
-  storedMatch: StoredMatch.Type
+  matchedExternalReferences: readonly MatchedExternalReference.Type[]
 ): readonly LogicalReferenceTarget[] =>
-  Arr.filterMap(recordReferences.external, (externalReference) =>
+  Arr.filterMap(matchedExternalReferences, (matchedExternalReference) =>
     Option.map(
-      onlyElement(StoredMatch.storedCopiesOfReference(storedMatch, externalReference)),
-      (stored) => ({
-        logicalReference: externalReference,
-        target: ReferenceTable.Literal({ literalReference: literalReferenceOf(stored) }),
+      onlyElement(MatchedExternalReference.serverCopiesOf(matchedExternalReference)),
+      (serverCopy) => ({
+        logicalReference: matchedExternalReference.externalReference,
+        target: ReferenceTable.Literal({ literalReference: literalReferenceOf(serverCopy) }),
       })
     )
   )
@@ -154,8 +152,8 @@ const externalTargetsOf = (
  *   spells, for a record a source served (a `Binary`); a record not added
  *   keeps the source's URL.
  *
- * An external reference (the plan's record references' `external`) lands
- * on the one stored record found for it by identifier.
+ * An external reference (the plan's matched external references) lands
+ * on the one server record found for it by identifier.
  */
 const landReferences = (
   now: DateTime.DateTime,
@@ -171,7 +169,7 @@ const landReferences = (
   return ReferenceTable.make({
     logicalReferences: [
       ...namedTargetsOf(plan.recordReferences, recordTargets),
-      ...externalTargetsOf(plan.recordReferences, plan.storedMatch),
+      ...externalTargetsOf(plan.matchedExternalReferences),
     ],
     provisionalLiterals: recordTargets.flatMap(({ record, target }) =>
       record.provisionalLiterals.map((provisionalLiteral) => ({ provisionalLiteral, target }))

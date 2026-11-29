@@ -16,14 +16,14 @@ import {
   type BatchCopies,
   copiesOf,
   defaultFormatSettings,
-  findStoredMatch,
   type FormatKind,
   formatKinds,
   type FormatSettings,
+  type MatchFailure,
+  matchAgainstServer,
   planImport,
   readBatchCopies,
   rereadFormatCopies,
-  type StoredMatchFailure,
   carryChoices,
   countTotals,
   differencesInPlan,
@@ -200,12 +200,12 @@ interface PlannedBatch {
 
 /**
  * `batchCopies` planned against the store: its copies of records, matched by
- * `findStoredMatch`. A failed search fails it, never "no match".
+ * `matchAgainstServer`. A failed search fails it, never "no match".
  */
 const planBatch = (
   batchCopies: BatchCopies
-): Effect.Effect<PlannedBatch, StoredMatchFailure, FhirR4ResourcesHttpApiClient> =>
-  Effect.map(planImport(copiesOf(batchCopies), findStoredMatch), (plan) => ({
+): Effect.Effect<PlannedBatch, MatchFailure, FhirR4ResourcesHttpApiClient> =>
+  Effect.map(planImport(copiesOf(batchCopies), matchAgainstServer), (plan) => ({
     batchCopies,
     plan,
   }))
@@ -217,7 +217,7 @@ const planBatch = (
 const readReview = (
   settings: FormatSettings,
   picks: readonly PickedFile.NamedBytes[]
-): Effect.Effect<Review, StoredMatchFailure, FhirR4ResourcesHttpApiClient> =>
+): Effect.Effect<Review, MatchFailure, FhirR4ResourcesHttpApiClient> =>
   Effect.all({
     readAt: DateTime.now,
     planned: readBatchCopies(formatRegistry, settings, picks).pipe(
@@ -246,7 +246,7 @@ const formatsChangedBetween = (
 const rereadBatch = (
   review: Review,
   settings: FormatSettings
-): Effect.Effect<PlannedBatch, StoredMatchFailure, FhirR4ResourcesHttpApiClient> =>
+): Effect.Effect<PlannedBatch, MatchFailure, FhirR4ResourcesHttpApiClient> =>
   Effect.reduce(
     formatsChangedBetween(review.settings, settings),
     review.batchCopies,

@@ -16,7 +16,7 @@ import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, HashMap, Option, pipe, Record } from 'effect'
 
 import * as IncomingRecord from '../../4-group/incoming-record.ts'
-import * as StoredMatch from '../../5-match/stored-match.ts'
+import * as MatchedRecord from '../../5-match/matched-record.ts'
 
 /**
  * For each literal reference that names a record of the import, the literal
@@ -28,21 +28,19 @@ import * as StoredMatch from '../../5-match/stored-match.ts'
  * it in each file set that brought it; a record keyed by its source URL has
  * one per file set)
  * and by the literal of each of its stored copies
- * (`StoredMatch.storedCopiesOf`). A literal several records claim names none
+ * (`MatchedRecord.serverCopiesOf`). A literal several records claim names none
  * of them.
  */
 type Type = HashMap.HashMap<string, string>
 
-/** The comparable references of `records`, each record's stored copies read off `storedMatch`. */
-const of = (records: readonly IncomingRecord.Type[], storedMatch: StoredMatch.Type): Type =>
+/** The comparable references of `matchedRecords`, each named by its copies and its server copies. */
+const of = (matchedRecords: readonly MatchedRecord.Type[]): Type =>
   pipe(
-    records.flatMap((record) => {
-      const recordLiteral = IncomingRecord.provisionalLiteralOf(record)
+    matchedRecords.flatMap((matchedRecord) => {
+      const recordLiteral = IncomingRecord.provisionalLiteralOf(matchedRecord.record)
       return [
-        ...record.provisionalLiterals,
-        ...StoredMatch.storedCopiesOf(StoredMatch.ofRecord(storedMatch, record.key)).map(
-          literalReferenceOf
-        ),
+        ...matchedRecord.record.provisionalLiterals,
+        ...MatchedRecord.serverCopiesOf(matchedRecord).map(literalReferenceOf),
       ].map((literal) => [literal, recordLiteral] as const)
     }),
     Arr.groupBy(([literal]) => literal),
