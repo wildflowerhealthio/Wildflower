@@ -500,8 +500,9 @@ Merge vocabulary:
 - **`KeptRecords`** (`kept-records.ts`) — every server record the import's records merge
   into, each a `KeptRecord`, in a `HashMap` by its stored literal. A
   **`MergingRecord`** `{ planned, resourceMergedIn }` is a planned record
-  beside the resource it merges in by its choice; **`asReviewed(planned)`**
-  merges its reviewed resource. **`fromRecordChoices(mergingRecords)`**
+  beside the resource it merges in by its choice: **`asReviewed(planned)`**
+  merges its reviewed resource, as the fold does, and `resolvePlan` its
+  resolved one. **`fromRecordChoices(mergingRecords)`**
   builds the collection whole: the records put in merge order
   (`IncomingRecord.inMergeOrder`), each effective choice that merges into
   a server record kept, grouped by that record; `resolvePlan` calls it.
@@ -517,12 +518,14 @@ Merge vocabulary:
   reusing `earlierWrites` for every kept record `later` makes no merge
   into; `resolvePlan` calls it with its decoded records, then its
   placeholders.
-- **`foldInMergeOrder(values, recordOf, step)`** (`fold-in-merge-order.ts`)
-  — the one walk of a plan in merge order (`IncomingRecord.inMergeOrder`):
-  each record's `step` (a **`MergeStep`**) is handed the kept records as
-  the merges of the records ahead of it leave them, and gives its result
-  beside the `MergingRecord` whose merge the records after it see made
-  (`KeptRecords.withRecordChoice`); the results come back in plan order.
+- **`foldInMergeOrder(values, step)`** (`fold-in-merge-order.ts`)
+  — the one walk of a plan in merge order (`IncomingRecord.inMergeOrder`)
+  over values that each hold their `record`: each record's `step` is
+  handed the kept records as the merges of the records ahead of it leave
+  them, and gives its result beside the record as planned, whose merge by
+  its effective choice, its resource as reviewed (`KeptRecords.asReviewed`),
+  the records after it see made (`KeptRecords.withRecordChoice`); the
+  results come back in plan order.
   `suggestPlan`, the plan's differences (`possibleMergesOf`,
   `differencesInPlan`) and `carryChoices` are steps over it.
 - **`differencesOf(incoming, kept, comparable)`**

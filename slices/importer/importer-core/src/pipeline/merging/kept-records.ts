@@ -26,8 +26,9 @@ const empty: Type = HashMap.empty()
 
 /**
  * A record of the plan beside the resource it merges in by its choice: its
- * resource as reviewed ({@link asReviewed}), or that resource with its
- * references resolved.
+ * resource as reviewed ({@link asReviewed}), as the fold over a plan in merge
+ * order (`foldInMergeOrder`) merges it, or, when a plan is resolved, that
+ * resource with its references resolved.
  */
 interface MergingRecord {
   readonly planned: PlannedRecord.Type

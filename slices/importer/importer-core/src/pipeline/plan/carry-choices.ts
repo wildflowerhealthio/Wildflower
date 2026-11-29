@@ -10,7 +10,7 @@ import { Array as Arr, HashMap, HashSet, Match, Option } from 'effect'
 import type * as RecordKey from '../4-group/record-key.ts'
 import type * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
 import { foldInMergeOrder } from '../merging/fold-in-merge-order.ts'
-import * as KeptRecords from '../merging/kept-records.ts'
+import type * as KeptRecords from '../merging/kept-records.ts'
 import { differencesFromKept } from './differences-in-plan.ts'
 import * as ImportPlan from './import-plan.ts'
 import * as PlannedRecord from './planned-record.ts'
@@ -140,7 +140,7 @@ const carryChoices = (previous: ImportPlan.Type, next: ImportPlan.Type): Carried
   const carryNext = (
     keptRecords: KeptRecords.Type,
     planned: PlannedRecord.Type
-  ): readonly [PlannedRecord.Type, KeptRecords.MergingRecord] => {
+  ): readonly [PlannedRecord.Type, PlannedRecord.Type] => {
     const carried = Option.match(HashMap.get(reviewerChoices, planned.record.key), {
       onNone: () => planned,
       onSome: (choice) =>
@@ -149,12 +149,12 @@ const carryChoices = (previous: ImportPlan.Type, next: ImportPlan.Type): Carried
           carriedChoiceOf(next.comparableReferences, keptRecords, planned, choice)
         ),
     })
-    return [carried, KeptRecords.asReviewed(carried)]
+    return [carried, carried]
   }
   return {
     plan: ImportPlan.make({
       ...next,
-      records: foldInMergeOrder(next.records, ({ record }) => record, carryNext),
+      records: foldInMergeOrder(next.records, carryNext),
     }),
     notCarried: notCarriedOf(previous, next),
   }

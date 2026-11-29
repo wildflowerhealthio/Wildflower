@@ -44,12 +44,9 @@ const tyraTakingGender = (
 const genderSeen = (
   keptRecords: KeptRecords.Type,
   planned: PlannedRecord.Type
-): readonly [unknown, KeptRecords.MergingRecord] => {
+): readonly [unknown, PlannedRecord.Type] => {
   const kept = KeptRecords.asMergedIn(keptRecords, storedTyra)
-  return [
-    kept.resourceType === 'Patient' ? (kept.gender ?? null) : null,
-    KeptRecords.asReviewed(planned),
-  ]
+  return [kept.resourceType === 'Patient' ? (kept.gender ?? null) : null, planned]
 }
 
 describe('foldInMergeOrder', () => {
@@ -62,7 +59,7 @@ describe('foldInMergeOrder', () => {
     ]
 
     // Act
-    const seen = foldInMergeOrder(records, ({ record }) => record, genderSeen)
+    const seen = foldInMergeOrder(records, genderSeen)
 
     // Assert
     expect(seen).toEqual(['female', null, 'male'])

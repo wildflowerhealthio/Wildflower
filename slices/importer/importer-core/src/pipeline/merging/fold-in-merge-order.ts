@@ -7,18 +7,8 @@
 import { Array as Arr, Order } from 'effect'
 
 import * as IncomingRecord from '../4-group/incoming-record.ts'
+import type * as PlannedRecord from '../plan/planned-record.ts'
 import * as KeptRecords from './kept-records.ts'
-
-/**
- * One record's step of the fold: given the kept records as the records ahead
- * of it in merge order leave them and the record's `value`, the record's
- * result beside the record it merges in (`KeptRecords.MergingRecord`),
- * whose merge, by its choice, the records after it see made.
- */
-type MergeStep<A, B> = (
-  keptRecords: KeptRecords.Type,
-  value: A
-) => readonly [B, KeptRecords.MergingRecord]
 
 /** A value beside its position in plan order. */
 interface InPlanOrder<A> {
@@ -35,10 +25,12 @@ const byPosition = Order.mapInput(Order.number, ({ position }: InPlanOrder<unkno
  * each group in plan order), each handed the kept records as the merges of
  * the records ahead of it leave them; the results in plan order.
  *
- * @param values - One value per record, in plan order
- * @param recordOf - The record a value is of
- * @param step - Decides one record's result and the merge it makes
- *   ({@link MergeStep})
+ * @param values - One value per record, each holding its `record`, in plan
+ *   order
+ * @param step - From the kept records so far and one value, that record's
+ *   result beside the record as planned, whose merge by its effective
+ *   choice, its resource as reviewed (`KeptRecords.asReviewed`), the
+ *   records after it see made
  *
  * @remarks
  * The one walk of a plan in merge order: suggesting a plan, the differences
@@ -46,22 +38,24 @@ const byPosition = Order.mapInput(Order.number, ({ position }: InPlanOrder<unkno
  * kept records grow by one merge per record (`KeptRecords.withRecordChoice`),
  * and a record's own merge is never among those it sees.
  */
-const foldInMergeOrder = <A, B>(
+const foldInMergeOrder = <A extends { readonly record: IncomingRecord.Type }, B>(
   values: readonly A[],
-  recordOf: (value: A) => IncomingRecord.Type,
-  step: MergeStep<A, B>
+  step: (keptSoFar: KeptRecords.Type, value: A) => readonly [B, PlannedRecord.Type]
 ): readonly B[] => {
   /** The next record's result, and the kept records with its merge made. */
   const stepNext = (
     keptRecords: KeptRecords.Type,
     { position, value }: InPlanOrder<A>
   ): [KeptRecords.Type, InPlanOrder<B>] => {
-    const [result, mergingRecord] = step(keptRecords, value)
-    return [KeptRecords.withRecordChoice(keptRecords, mergingRecord), { position, value: result }]
+    const [result, planned] = step(keptRecords, value)
+    return [
+      KeptRecords.withRecordChoice(keptRecords, KeptRecords.asReviewed(planned)),
+      { position, value: result },
+    ]
   }
   const inMergeOrder = IncomingRecord.inMergeOrder(
     Arr.map(values, (value, position): InPlanOrder<A> => ({ position, value })),
-    ({ value }) => recordOf(value)
+    ({ value }) => value.record
   )
   const [, results] = Arr.mapAccum(inMergeOrder, KeptRecords.empty, stepNext)
   return Arr.map(Arr.sort(results, byPosition), ({ value }) => value)

@@ -12,7 +12,7 @@ import type * as MatchedRecord from '../5-match/matched-record.ts'
 import type * as MatchedRecords from '../5-match/matched-records.ts'
 import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
 import { foldInMergeOrder } from '../merging/fold-in-merge-order.ts'
-import * as KeptRecords from '../merging/kept-records.ts'
+import type * as KeptRecords from '../merging/kept-records.ts'
 import * as ImportPlan from '../plan/import-plan.ts'
 import * as PlannedRecord from '../plan/planned-record.ts'
 import { suggestRecord } from './suggest-record.ts'
@@ -71,12 +71,12 @@ const suggestPlan = (
   const suggestNext = (
     mergedSoFar: KeptRecords.Type,
     matchedRecord: MatchedRecord.Type
-  ): readonly [PlannedRecord.Type, KeptRecords.MergingRecord] => {
+  ): readonly [PlannedRecord.Type, PlannedRecord.Type] => {
     const planned = planRecord(recordReferences, comparableReferences, mergedSoFar, matchedRecord)
-    return [planned, KeptRecords.asReviewed(planned)]
+    return [planned, planned]
   }
   return ImportPlan.make({
-    records: foldInMergeOrder(matchedRecords.records, ({ record }) => record, suggestNext),
+    records: foldInMergeOrder(matchedRecords.records, suggestNext),
     recordReferences,
     comparableReferences,
     matchedExternalReferences: matchedRecords.externalReferences,

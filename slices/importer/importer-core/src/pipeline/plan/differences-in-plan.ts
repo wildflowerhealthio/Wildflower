@@ -88,20 +88,17 @@ const possibleMergesOf = (plan: ImportPlan.Type): PossibleMerges => {
   const possibleMergesNext = (
     keptRecords: KeptRecords.Type,
     planned: PlannedRecord.Type
-  ): readonly [readonly PossibleMerge[], KeptRecords.MergingRecord] => [
+  ): readonly [readonly PossibleMerge[], PlannedRecord.Type] => [
     PlannedRecord.existingRecordsOf(planned).map(({ resource, knownBy }): PossibleMerge => ({
       existing: resource,
       knownBy,
       inPlan: differencesFromKept(plan.comparableReferences, keptRecords, planned, resource),
     })),
-    KeptRecords.asReviewed(planned),
+    planned,
   ]
   return HashMap.fromIterable(
     Arr.filterMap(
-      Arr.zip(
-        plan.records,
-        foldInMergeOrder(plan.records, ({ record }) => record, possibleMergesNext)
-      ),
+      Arr.zip(plan.records, foldInMergeOrder(plan.records, possibleMergesNext)),
       ([{ record }, possibleMerges]) =>
         Arr.isNonEmptyReadonlyArray(possibleMerges)
           ? Option.some([record.key, possibleMerges] as const)
@@ -144,16 +141,14 @@ const differencesInPlan = (
   const differencesAtPlanned = (
     keptRecords: KeptRecords.Type,
     inPlan: PlannedRecord.Type
-  ): readonly [Option.Option<DifferencesInPlan>, KeptRecords.MergingRecord] => [
+  ): readonly [Option.Option<DifferencesInPlan>, PlannedRecord.Type] => [
     Equal.equals(inPlan.record.key, planned.record.key)
       ? Option.some(differencesFromKept(plan.comparableReferences, keptRecords, planned, existing))
       : Option.none(),
-    KeptRecords.asReviewed(inPlan),
+    inPlan,
   ]
   return Option.getOrThrowWith(
-    Arr.head(
-      Arr.getSomes(foldInMergeOrder(plan.records, ({ record }) => record, differencesAtPlanned))
-    ),
+    Arr.head(Arr.getSomes(foldInMergeOrder(plan.records, differencesAtPlanned))),
     () => new Error(`${IncomingRecord.titleOf(planned.record)} is not a record of the plan`)
   )
 }
