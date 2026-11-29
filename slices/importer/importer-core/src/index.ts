@@ -50,7 +50,7 @@ export {
   copiesOf,
   readBatchCopies,
   rereadFormatCopies,
-} from './read-batch-copies.ts'
+} from './read/read-batch-copies.ts'
 export {
   importCopiesWithSuggestions,
   importWithSuggestions,

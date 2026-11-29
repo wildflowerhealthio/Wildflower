@@ -19,9 +19,9 @@ import {
   type FileSetNotes,
   readBatchCopies,
   rereadFormatCopies,
-} from './index.ts'
-import type { ReadRegistry } from './pipeline/1-batch/claim-picks.ts'
-import { defaultFormatSettings, type FormatKind, type FormatSettings } from './registry.ts'
+} from '../index.ts'
+import type { ReadRegistry } from '../pipeline/1-batch/claim-picks.ts'
+import { defaultFormatSettings, type FormatKind, type FormatSettings } from '../registry.ts'
 
 /**
  * Covers a batch read into copies of records over a fake registry: what each
