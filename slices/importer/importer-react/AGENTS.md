@@ -45,7 +45,8 @@ no React package), the settings types of `lifelabs-pdf-importer-core` and
 beside a file's Settings words, `fhir-r4` (the typed client and
 `HumanName`), `fhir-r4-react` (the authed runner and the slice runtime layer),
 `positioned-text-web` (the pdfjs `PositionedTextExtractor` layer the read runs
-under), `react-kitchen-sink` (`cn`, `prefersReducedMotion`) and
+under), `kitchen-sink` (`groupInOrder`, and `Memo` for the page's
+memos), `react-kitchen-sink` (`cn`, `prefersReducedMotion`) and
 `react-tundraish`. It names no format's core package and no
 `web-trace-core` at runtime — HAR fixtures in `screen-fixtures.ts` are the
 only place `http-archive` and `web-trace-core` appear at all.
@@ -221,11 +222,18 @@ The importer has no HTTP wire union to derive, so there is no separate
   under a provider; their tests do not. `PlanRecordRow` and `DecisionCard`
   are memoised (`React.memo`) and handed the import's own `choose` (and
   `reset`), the same functions every render, which they call with their
-  record's key. After a choice every row and card renders again, since the
-  sections and the possible merges are worked out again for each review;
-  the memo spares a row or card when its parent renders again with the
-  same review and nothing it is handed changes (a row when its group shows
-  a page more or opens its fold).
+  record's key. Everything else they are handed stays the same object or
+  value while what it shows does: a row does (`plan-sections.ts`), and so
+  do a card's record as planned and its possible merges (importer-core's),
+  so after a choice a row or card renders again only when its record's resolution, its
+  text or its possible merges change. That is the record chosen for; a
+  record naming it, whose detail shows its title and whether it is added;
+  a record sharing a server record with it; a placeholder it names, whose
+  label follows whether a written record still names it; and a record
+  whose possible merges it changes (one after it in merge order that could
+  merge into a server record it merges into or stops merging into). Every
+  card renders again when the write starts or settles, and a group's rows
+  do not when it shows a page more or opens its fold.
   - `use-plan-sections.ts` — `usePlanSections`, the sections of Decided
     automatically (`plan-sections.ts`' `sectionsOf`), worked out once per
     review whichever component asks.
@@ -233,8 +241,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     reading of each record's **possible merges**, the existing records it
     could merge into, which the review holds as its `possibleMerges`,
     `importer-core`'s `PossibleMerges` (`possibleMergesOf`, worked out once per plan value in
-    one fold over the plan: every choice makes a new plan and works them
-    out again). A possible merge is a `PossibleMerge`: the stored resource
+    one fold over the plan, each possible merge and each record's list the
+    same object while what it is worked out from is). A possible merge is a `PossibleMerge`: the stored resource
     a choice names (`existing`), how the plan knows of it (`knownBy`, an
     `ExistingRecord.KnownBy`), and `inPlan`, its `DifferencesInPlan`
     (`incoming`, `kept` and `differences`). The possible merges of a record
@@ -389,7 +397,13 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`suggestedDifferences`, from the review's possible merges), its title and
     detail (`row-text.ts`, every record of the plan titled once per review),
     how many records reference it, and its possible merges, each with the title
-    its option names it by. A group's `listed` rows run changed first, then by
+    its option names it by. A row is the same object while its resolved
+    record, its possible merges and the text it shows are the same: the
+    text (title, detail, referrer count) is worked out for each review and
+    compared by value, and each list of possible merges with their titles
+    is the same array for the same possible merges and `readAt`. Both
+    memos are the module's mutable values, private to it (kitchen-sink's
+    `Memo`). A group's `listed` rows run changed first, then by
     label (Update, Create, Don't add and not needed, Link to existing), plan
     order among equals (`rowOrder`); its `folded` rows are those the same as
     existing (`isSameAsExisting`: one identifier match, no differences from
@@ -545,7 +559,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     that names nothing, else the reference's own display, else its literal.
   - `describe-resource.ts` — a resource's one-line summary per type, read in
     its wire form (`summaryIfDescribed`, `None` for a type with no summary
-    or one whose summary fields say nothing).
+    or one whose summary fields say nothing), worked out once per resource
+    object and remembered by it (its one mutable value, kitchen-sink's
+    `Memo`), since a record's resource is the same object from one review
+    to the next.
   - `import-complete-notice.tsx` — a section labelled by its heading,
     **Import complete**, then a success `Notice` of what was created,
     updated and linked, with **Import more files** as its action.
@@ -868,10 +885,18 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   fills gaps) that every record that needs no decision is in exactly one
   group and none that needs one is, that the people's section holds
   exactly the Patients and Practitioners and each file set's section its
-  own records, and that changed rows come first and the fold holds exactly the unchanged identifier matches with nothing to merge, and as examples the order by label and the pages, and a file set
+  own records, and that changed rows come first and the fold holds exactly the unchanged identifier matches with nothing to merge, and as examples the order by label and the pages, a choice on one record leaving the row of a record that neither is it nor names it the same object, and a row naming that record a new one once it shows that record otherwise (not added, or edited to another name with the row's own resolution the same), and a file set
   with a row, with notes alone, or of a format with settings (an unreadable
   file of one included) getting a section, in the order of its files, and
-  one with none of them not; `plan/reason-tag.test.ts` and
+  one with none of them not;
+  `plan/plan-sections.worked-out-again.test.ts` holds, as a property over
+  reviewer steps (choices, resets, a person renamed by an edit, and a read
+  again carrying the choices onto a fresh plan), what the last plan's
+  sections show (each row, its last line, its options, the one selected,
+  whether it is changed) to what a fresh instance of the modules gives,
+  every memo empty; `plan/describe-resource.test.ts` pins each type's
+  summary and that a resource is described once, a lookalike afresh;
+  `plan/reason-tag.test.ts` and
   `plan/row-text.test.ts` pin the tags, titles and details whole (a
   reference to a record with no choice yet titled by that record);
   `plan/row-options.test.ts` pins the option each choice selects, ", updated"
@@ -899,7 +924,14 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   `plan/decision-card.test.tsx` renders a
   card not selected, with an existing record selected, with Don't add
   selected, and for a record several existing records carry the identifier
-  of. They build
+  of; `plan/decided-automatically.test.tsx` and
+  `plan/needs-a-decision.test.tsx`, under `TestImportStateProvider`, pin
+  that a choice renders again the row or card of the record chosen for, a
+  row naming it, a row sharing a server record with it, a placeholder's
+  row once it is no longer needed and a card whose possible merges it
+  changes, and not one it leaves as it was, and that every card renders
+  again when the import starts (each counts renders per row by its
+  select's name, per card by its radio group's). They build
   records and plans with `plan/plan.test-helpers.ts`.
 - `import-state/import-state-provider.test.tsx` drives the provider through
   the step hooks, reading a capture with the real runner over the screen

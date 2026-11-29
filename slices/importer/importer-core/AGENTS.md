@@ -833,8 +833,14 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   existing record (`PlannedRecord.existingRecordsOf`), in one fold over the
   plan (`foldInMergeOrder`): **`PossibleMerges`**, by record key, each a
   **`PossibleMerge`** `{ existing, knownBy, inPlan }`, in the order of the
-  record's existing records; a record with none has no entry. The page
-  holds them. **`differencesInPlan(plan, key, existing)`** is the
+  record's existing records; a record with none has no entry. A possible
+  merge is the same object for the same existing record, the same way the
+  plan knows of it, and the same incoming resource, kept resource and
+  differences, and a record's list the same array for the same possible
+  merges in the same order; the map is a new one per plan. So after one
+  record's choice, a record whose resource as reviewed, existing records
+  and kept records as the records ahead of it leave them are as they were
+  keeps its list. The page holds them. **`differencesInPlan(plan, key, existing)`** is the
   single-pair form on the same fold, for a server record that need not be
   among the record's existing records (one the reviewer picked), `None`
   when the plan holds no record under `key`: the page's `chooseExisting`
@@ -845,7 +851,8 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   whole, their kept records built whole), that the single-pair form gives
   `None` for a record not in the plan, and that after one record's choice a
   record whose kept records it leaves as they were gets the same objects
-  back.
+  back, its list of possible merges the same array, while one whose kept
+  record a record ahead of it changed gets a new list.
 - **`carryChoices(previous, next)`** (`carry-choices.ts`) — the
   reviewer's choices on `previous` carried onto `next`, a plan of the same
   batch read again under other settings, as **`CarriedChoices`** `{ plan,
