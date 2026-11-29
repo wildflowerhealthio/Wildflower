@@ -19,9 +19,9 @@ import {
 import { Array as Arr, Data, Effect, Option } from 'effect'
 
 import type { FindStoredMatch } from './find-stored-match.ts'
+import type { ReadRegistry } from './pipeline/1-batch/claim-picks.ts'
 import { planImport } from './plan-import.ts'
 import { type BatchCopies, copiesOf, readBatchCopies } from './read-batch-copies.ts'
-import type { ReadRegistry } from './read-batch.ts'
 import type { FormatSettings } from './registry.ts'
 
 /** One record with no choice, as a failure names it: its key and its title. */

@@ -32,7 +32,7 @@ export type { BoundFormat, DecodeRequirements, FormatKind, FormatSettings } from
 // leg of it. They stay module-level exports for it and for
 // `read-batch.test.ts` and are not re-exported here.
 export type { ImportingFormat } from './import-decoded.ts'
-export type { UnrecognizedFile } from './read-batch.ts'
+export type { UnrecognizedFile } from './pipeline/1-batch/claim-picks.ts'
 export { type FileSetNotes, fileCopiesOf, type FormatCopies } from './file-copies-of.ts'
 export {
   type FindStoredMatch,

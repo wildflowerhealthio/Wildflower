@@ -16,8 +16,8 @@ import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { type FormatCopies } from './file-copies-of.ts'
+import { claimPicks, type ReadRegistry } from './pipeline/1-batch/claim-picks.ts'
 import { type BatchCopies, readBatchCopies, rereadFormatCopies } from './read-batch-copies.ts'
-import { claimPicks, type ReadRegistry } from './read-batch.ts'
 import { defaultFormatSettings, type FormatKind, formatKinds, formatRegistry } from './registry.ts'
 
 /**

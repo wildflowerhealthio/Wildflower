@@ -15,7 +15,7 @@ import {
   type ReadRegistry,
   type UnrecognizedFile,
   unrecognizedFileOf,
-} from './read-batch.ts'
+} from './pipeline/1-batch/claim-picks.ts'
 import type { FormatKind, FormatSettings } from './registry.ts'
 
 /** A picked batch read as copies: what each claimed format read, and the picks no format claimed. */

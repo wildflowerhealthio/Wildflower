@@ -6,8 +6,8 @@ import {
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Effect, Option } from 'effect'
 
-import type { ImportingFormat } from './import-decoded.ts'
-import { type FormatKind, formatKinds, type FormatSettings } from './registry.ts'
+import type { ImportingFormat } from '../../import-decoded.ts'
+import { type FormatKind, formatKinds, type FormatSettings } from '../../registry.ts'
 
 /**
  * The steps of the read half of an import, as pure functions over the

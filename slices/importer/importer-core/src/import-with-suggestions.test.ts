@@ -27,8 +27,8 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { type FindStoredMatch, findStoredMatch, noStore } from './find-stored-match.ts'
 import { importWithSuggestions, UndecidedRecords } from './import-with-suggestions.ts'
+import type { ReadRegistry } from './pipeline/1-batch/claim-picks.ts'
 import { runAgainst } from './plan-import.test-helpers.ts'
-import type { ReadRegistry } from './read-batch.ts'
 import { defaultFormatSettings } from './registry.ts'
 
 /**

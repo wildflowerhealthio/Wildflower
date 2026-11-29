@@ -20,7 +20,7 @@ import {
   readBatchCopies,
   rereadFormatCopies,
 } from './index.ts'
-import type { ReadRegistry } from './read-batch.ts'
+import type { ReadRegistry } from './pipeline/1-batch/claim-picks.ts'
 import { defaultFormatSettings, type FormatKind, type FormatSettings } from './registry.ts'
 
 /**
