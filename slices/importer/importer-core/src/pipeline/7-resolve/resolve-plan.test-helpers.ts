@@ -58,7 +58,8 @@ const resolvedOf = (
 ): PlanResolution.ResolvedRecord => {
   const key = PlacedResource.recordKeyOf(copy)
   const resolved = resolution.records.find(({ planned }) => Equal.equals(planned.record.key, key))
-  if (resolved === undefined) throw new Error(`No record of ${copy.reviewKey} is resolved`)
+  if (resolved === undefined)
+    throw new Error(`No record of ${copy.importerAssignedKey} is resolved`)
   return resolved
 }
 

@@ -7,7 +7,7 @@
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 
 /**
- * One record of a file set, as Place holds it: the `reviewKey` its
+ * One record of a file set, as Place holds it: the `importerAssignedKey` its
  * copy is keyed by in the import plan (`PlacedResource`), the `title` the plan
  * shows it under, whether it is a placeholder, and the record, with an id to be
  * written under.
@@ -20,7 +20,7 @@ import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
  * file.
  */
 interface Type {
-  readonly reviewKey: string
+  readonly importerAssignedKey: string
   readonly title: string
   readonly isPlaceholder: boolean
   readonly resource: FhirResourceWithId

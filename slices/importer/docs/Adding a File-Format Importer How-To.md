@@ -98,7 +98,7 @@ Decode each wire with `DetachedResource.decodeUnknown(<Type>.Schema)`, which
 fails a wire that carries an `id`. A section carries no source base URL or
 system: everything Place needs is on the records. A record's
 `localKey` is your stable name for it within the set: it only has to be unique
-within the set, and Place builds the record's review key from it;
+within the set, and Place builds the record's importer-assigned key from it;
 for a format with settings it must be stable across a settings re-decode. Place
 titles every row by the reference it will be written under
 (`DecodedFileSet.writtenReferenceTitle`), and makes every `wf-` id; the decode
@@ -123,7 +123,7 @@ over every format's `decode`) then, per set:
 - mints a source file for **every** picked file, its `masterIdentifier` what
   the picked file identified itself as (§1);
 - places the set's records (`DecodedFileSet.placedRecordsOf`): each record's
-  review key is the set's first picked file's prefix
+  importer-assigned key is the set's first picked file's prefix
   (`FormatDecode.keyPrefix`) before its local key, so two sets cannot collide
   on a key (see the obligations below); a keyed record is placed under the
   `wf-` id its key derives and a keyless one under a random id, so every
@@ -171,8 +171,8 @@ each picked file identifying as nothing.
 
 Four obligations:
 
-- **Stable local keys.** A record's `localKey` becomes its review key when
-  it is placed (`ReviewRow`'s `reviewKey`), so it must be unique within one
+- **Stable local keys.** A record's `localKey` becomes its importer-assigned key when
+  it is placed (`ReviewRow`'s `importerAssignedKey`), so it must be unique within one
   decode of a set (HAR uses `<response id>:<index>`). For a format with
   settings it must also be stable across settings changes where the
   underlying resource is unchanged (DICOM names it by the resource's role),
@@ -476,7 +476,7 @@ Changes must include tests (see [AGENTS.md](../../../AGENTS.md) and the
   `importWithSuggestions` onto an empty store, every suggestion taken, and
   compares the result byte for byte with its golden under
   `src/import-golden/__golden__/`: every resource the transaction writes, as
-  JSON, the plan's records with their review keys, suggestion reasons and
+  JSON, the plan's records with their importer-assigned keys, suggestion reasons and
   labels, the decode notes, and the id each written source file mints when it
   is picked again. Add a case
   for a new format. A golden that changes is a change to what an import

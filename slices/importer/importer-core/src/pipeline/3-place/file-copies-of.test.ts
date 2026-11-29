@@ -57,8 +57,8 @@ describe('fileCopiesOf', () => {
 
     // Assert
     expect(
-      copies.map(({ reviewKey, resource, isPlaceholder, provisionalId }) => ({
-        reviewKey,
+      copies.map(({ importerAssignedKey, resource, isPlaceholder, provisionalId }) => ({
+        importerAssignedKey,
         resourceType: resource.resourceType,
         id: resource.id,
         isPlaceholder,
@@ -66,28 +66,28 @@ describe('fileCopiesOf', () => {
       }))
     ).toEqual([
       {
-        reviewKey: '0:a.test/source-file/a.test',
+        importerAssignedKey: '0:a.test/source-file/a.test',
         resourceType: 'DocumentReference',
         id: null,
         isPlaceholder: false,
         stage: 'Derived',
       },
       {
-        reviewKey: '0:a.test/tyra',
+        importerAssignedKey: '0:a.test/tyra',
         resourceType: 'Patient',
         id: null,
         isPlaceholder: false,
         stage: 'Derived',
       },
       {
-        reviewKey: '0:a.test/rx-1',
+        importerAssignedKey: '0:a.test/rx-1',
         resourceType: 'MedicationRequest',
         id: null,
         isPlaceholder: false,
         stage: 'Derived',
       },
       {
-        reviewKey: `0:a.test/rx-1#implied:Practitioner|${NAMES}|Dr. Brown`,
+        importerAssignedKey: `0:a.test/rx-1#implied:Practitioner|${NAMES}|Dr. Brown`,
         resourceType: 'Practitioner',
         id: null,
         isPlaceholder: true,
@@ -173,7 +173,7 @@ describe('fileCopiesOf', () => {
 
     // Assert
     expect({
-      copies: result.copies.map(({ reviewKey }) => reviewKey),
+      copies: result.copies.map(({ importerAssignedKey }) => importerAssignedKey),
       files: result.files,
       notes: result.notes,
       unreadable: result.unreadableFiles.map(({ title, error }) => [title, error._tag]),

@@ -32,16 +32,16 @@ import * as SectionedList from './sectioned-list.ts'
  * A record's review title, the one title every record of a set is reviewed
  * under, read off its plan: for a keyed record, the literal reference Place
  * writes it under, `<Type>/<id>`, its derived id; for a keyless record, whose
- * minted id changes on every re-decode, its type and its review key, `<Type>
- * (<reviewKey>)`.
+ * minted id changes on every re-decode, its type and its importer-assigned key, `<Type>
+ * (<importerAssignedKey>)`.
  *
  * @param plan - The plan of the record
- * @param reviewKey - The record's review key
+ * @param importerAssignedKey - The record's importer-assigned key
  */
-const writtenReferenceTitle = (plan: ResourcePlan.Type, reviewKey: string): string =>
+const writtenReferenceTitle = (plan: ResourcePlan.Type, importerAssignedKey: string): string =>
   ResourcePlan.match(plan, {
     Derived: ResourcePlan.literalReference,
-    Minted: ({ resourceType }) => `${resourceType} (${reviewKey})`,
+    Minted: ({ resourceType }) => `${resourceType} (${importerAssignedKey})`,
   })
 
 /**
@@ -439,7 +439,7 @@ const placedRecordsOf = (
   })
 
 /**
- * The review row of `placed` holding `resource`: keyed by its review key (the
+ * The review row of `placed` holding `resource`: keyed by its importer-assigned key (the
  * set's `keyPrefix` and its local key), titled by {@link writtenReferenceTitle}
  * and saying whether it is a placeholder.
  */
@@ -448,8 +448,13 @@ const rowOf = (
   { record, plan, isPlaceholder }: PlacedRecord,
   resource: FhirResourceWithId
 ): ReviewRow.Type => {
-  const reviewKey = `${keyPrefix}${record.localKey}`
-  return { reviewKey, title: writtenReferenceTitle(plan, reviewKey), isPlaceholder, resource }
+  const importerAssignedKey = `${keyPrefix}${record.localKey}`
+  return {
+    importerAssignedKey,
+    title: writtenReferenceTitle(plan, importerAssignedKey),
+    isPlaceholder,
+    resource,
+  }
 }
 
 /**
@@ -498,7 +503,7 @@ const placedRowsOf = (
  * an import (the LifeLabs synthetic-data generator's reports).
  *
  * @param decoded - The set's records and notes, as its format decoded them
- * @param keyPrefix - What every review key of the set starts with
+ * @param keyPrefix - What every importer-assigned key of the set starts with
  * @param mintId - Mints the id of a keyless record; random outside tests
  * @returns The adopted file set, or the `ParseError` a placeholder's schema
  *   rejects it with
@@ -519,7 +524,7 @@ const placedRowsOf = (
  * a keyless record of the set ({@link sourceUrlEntryOf}): a `Binary` a
  * FHIR server served, by the server's URL for it.
  *
- * Each row's review key is `keyPrefix` before the record's local key; the
+ * Each row's importer-assigned key is `keyPrefix` before the record's local key; the
  * prefix of the set's first picked file (`FormatDecode.keyPrefix`) keeps one
  * set's keys from colliding with another's.
  */

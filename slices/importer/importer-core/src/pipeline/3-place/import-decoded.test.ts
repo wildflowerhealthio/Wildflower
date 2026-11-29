@@ -203,7 +203,7 @@ describe('the source files the import mints', () => {
     const result = await Effect.runPromise(decode([file], null))
     const labeled = result.copies[0]
 
-    expect(labeled?.reviewKey).toBe(`${FormatDecode.keyPrefix(file)}source-file/scan.bin`)
+    expect(labeled?.importerAssignedKey).toBe(`${FormatDecode.keyPrefix(file)}source-file/scan.bin`)
     expect(labeled?.title).toBe('scan.bin')
   })
 
@@ -313,7 +313,7 @@ describe("decode and import (across a format's files)", () => {
         async (file) => {
           const result = await Effect.runPromise(decode([file], null))
           const [sourceFile, ...extracted] = result.copies
-          expect(sourceFile?.reviewKey).toBe(
+          expect(sourceFile?.importerAssignedKey).toBe(
             `${FormatDecode.keyPrefix(file)}source-file/${file.fileName}`
           )
           expect(sourceFile?.resource.resourceType).toBe('DocumentReference')
@@ -384,7 +384,7 @@ describe("decode and import (across a format's files)", () => {
     expect(unidentified.masterIdentifier).toBeNull()
   })
 
-  it("property: every review key across a format's files is distinct", async () => {
+  it("property: every importer-assigned key across a format's files is distinct", async () => {
     await fc.assert(
       fc.asyncProperty(
         fc.array(
@@ -393,7 +393,7 @@ describe("decode and import (across a format's files)", () => {
         ),
         async (picked) => {
           const result = await Effect.runPromise(decode(asBatch(picked), null))
-          const keys = result.copies.map(({ reviewKey }) => reviewKey)
+          const keys = result.copies.map(({ importerAssignedKey }) => importerAssignedKey)
           expect(new Set(keys).size).toBe(keys.length)
         }
       ),
@@ -413,7 +413,7 @@ describe("decode and import (across a format's files)", () => {
         null
       )
     )
-    const keys = result.copies.map(({ reviewKey }) => reviewKey)
+    const keys = result.copies.map(({ importerAssignedKey }) => importerAssignedKey)
     expect(keys.length).toBe(4)
     expect(new Set(keys).size).toBe(4)
   })
@@ -497,7 +497,11 @@ const stampsOf = (result: FormatCopies<string>): ReadonlySet<string> =>
 
 /** The key namespaces the *extracted* resources carry — one per set. */
 const keyNamespacesOf = (result: FormatCopies<string>): ReadonlySet<string> =>
-  new Set(recordCopiesOf(result).map(({ reviewKey }) => reviewKey.split('/')[0] ?? reviewKey))
+  new Set(
+    recordCopiesOf(result).map(
+      ({ importerAssignedKey }) => importerAssignedKey.split('/')[0] ?? importerAssignedKey
+    )
+  )
 
 describe('a grouped decode', () => {
   it('property: N sets yield N key namespaces and N stamps', async () => {
@@ -531,13 +535,15 @@ describe('a grouped decode', () => {
     if (first === undefined || second === undefined) throw expect.fail('two files expected')
     const result = await Effect.runPromise(groupedDecode(files, null))
     const prefix = FormatDecode.keyPrefix(first)
-    expect(recordCopiesOf(result).map(({ reviewKey }) => reviewKey)).toEqual([
+    expect(recordCopiesOf(result).map(({ importerAssignedKey }) => importerAssignedKey)).toEqual([
       `${prefix}file/${first.id}`,
       `${prefix}file/${second.id}`,
     ])
     expect(stampsOf(result).size).toBe(1)
     // Both source files are listed, each keyed by its own pick.
-    expect(sourceFileCopiesOf(result).map(({ reviewKey }) => reviewKey)).toEqual([
+    expect(
+      sourceFileCopiesOf(result).map(({ importerAssignedKey }) => importerAssignedKey)
+    ).toEqual([
       `${prefix}source-file/s-1.bin`,
       `${FormatDecode.keyPrefix(second)}source-file/s-2.bin`,
     ])

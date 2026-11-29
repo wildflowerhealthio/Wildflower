@@ -33,7 +33,7 @@ const givesMerge = (
   source: SourceDescriptor.SourceDescriptor<DetachedResource.Type>
 ): source is MergingSource => source.mergeResources !== undefined
 
-/** One identity's records merged so far, and the review key of the first to arrive. */
+/** One identity's records merged so far, and the importer-assigned key of the first to arrive. */
 interface MergedIdentity {
   readonly firstKey: string
   readonly resource: DetachedResource.Type
@@ -47,7 +47,7 @@ interface MergedIdentity {
  *   source by kind name
  * @param previews - Every response's preview, in archive order
  * @returns The same previews, where each identity with a merge is held once:
- *   the merged record under the first copy's review key and in its place, the
+ *   the merged record under the first copy's importer-assigned key and in its place, the
  *   later copies dropped. A source without a merge keeps every copy, and so
  *   does every keyless record.
  */

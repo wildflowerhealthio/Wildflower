@@ -188,7 +188,7 @@ describe('planImport', () => {
     expect(
       result.records.map(({ record }) => ({
         resourceType: record.copies[0].resource.resourceType,
-        copies: record.copies.map(({ reviewKey }) => reviewKey),
+        copies: record.copies.map(({ importerAssignedKey }) => importerAssignedKey),
       }))
     ).toEqual([
       { resourceType: 'DocumentReference', copies: ['1:first.test/source-file/first.test'] },

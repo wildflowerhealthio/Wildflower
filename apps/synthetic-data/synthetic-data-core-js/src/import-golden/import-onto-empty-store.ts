@@ -31,7 +31,7 @@ import { DateTime, Effect, Option, Order, Schema } from 'effect'
  */
 
 /**
- * One record of the plan as resolved: the review keys of its copies, its
+ * One record of the plan as resolved: the importer-assigned keys of its copies, its
  * title, why it is suggested what it is, its label, whether it is a placeholder,
  * and the resource written for it (`null` when nothing is).
  */
@@ -114,7 +114,7 @@ const rePickedIdsOf = (
 /** Every record of `imported`'s resolution as a {@link PlannedRow}, in plan order. */
 const plannedRowsOf = (imported: SuggestedImport): readonly PlannedRow[] =>
   imported.resolution.records.map(({ planned, label, written }) => ({
-    keys: planned.record.copies.map(({ reviewKey }) => reviewKey),
+    keys: planned.record.copies.map(({ importerAssignedKey }) => importerAssignedKey),
     title: IncomingRecord.titleOf(planned.record),
     reason: planned.suggestion.reason._tag,
     label,

@@ -95,7 +95,7 @@ const recordOf = (
       format: 'har',
       pickedFiles: [{ id: `0:${file}`, fileName: file, bytes: new Uint8Array() }],
     },
-    reviewKey: provisionalId,
+    importerAssignedKey: provisionalId,
     title: `${resource.resourceType}/${provisionalId}`,
     isPlaceholder: isPlaceholderCopy,
     resource,
@@ -353,7 +353,7 @@ describe('PlanSections.sectionsOf, a file set’s notes and settings', () => {
   ): PlannedRecord.Type => {
     const copy: PlacedResource.Type = {
       origin: FileSetOrigin.fromPickedFiles(format, [file]),
-      reviewKey: `${file.id}/observation`,
+      importerAssignedKey: `${file.id}/observation`,
       title: `Observation of ${file.fileName}`,
       isPlaceholder: false,
       resource: {

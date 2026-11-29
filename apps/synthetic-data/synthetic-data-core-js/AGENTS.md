@@ -116,7 +116,7 @@ as-of), imported headless onto an empty store (`import-onto-empty-store.ts`:
 saved as new), and compared byte for byte with the goldens in `__golden__/`
 (sorted keys, two-space indent, a trailing newline; `vp fmt` leaves them
 alone). A golden holds what the transaction writes (`written`), the plan it
-is written from (`plan`: each record's copies' review keys, its title, its
+is written from (`plan`: each record's copies' importer-assigned keys, its title, its
 suggestion's reason, its resolved label, whether it is a placeholder, and what is
 written for it), each format's decode notes, and each written source file's
 id beside the ids it mints when picked again. A LifeLabs pick is `%PDF-` and the

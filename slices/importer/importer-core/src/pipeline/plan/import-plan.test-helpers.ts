@@ -44,20 +44,20 @@ const pickedFile = (fileName: string): PickedFile.Type => ({
   bytes: new Uint8Array(),
 })
 
-/** The copy of `resource` the file `fileName` brings under `reviewKey`. */
+/** The copy of `resource` the file `fileName` brings under `importerAssignedKey`. */
 const copyOf = (
   resource: DetachedResource.Type,
-  reviewKey: string,
+  importerAssignedKey: string,
   fileName = 'a.har',
   overrides: Partial<PlacedResource.Type> = {}
 ): PlacedResource.Type => ({
   origin: { format: 'har', pickedFiles: [pickedFile(fileName)] },
-  reviewKey: `${fileName}/${reviewKey}`,
-  title: reviewKey,
+  importerAssignedKey: `${fileName}/${importerAssignedKey}`,
+  title: importerAssignedKey,
   isPlaceholder: false,
   resource,
   sourceUrl: Option.none(),
-  provisionalId: { _tag: 'Minted', id: `minted/${fileName}/${reviewKey}` },
+  provisionalId: { _tag: 'Minted', id: `minted/${fileName}/${importerAssignedKey}` },
   ...overrides,
 })
 

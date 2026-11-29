@@ -65,9 +65,9 @@ const formatCopiesOf = (batch: BatchCopies, kind: FormatKind): FormatCopies<Form
   return formatCopies
 }
 
-/** Every review key a format's copies carry, in plan order. */
-const reviewKeys = (formatCopies: FormatCopies<FormatKind>): readonly string[] =>
-  formatCopies.copies.map(({ reviewKey }) => reviewKey)
+/** Every importer-assigned key a format's copies carry, in plan order. */
+const importerAssignedKeys = (formatCopies: FormatCopies<FormatKind>): readonly string[] =>
+  formatCopies.copies.map(({ importerAssignedKey }) => importerAssignedKey)
 
 /** The copies a format's decode read out of its files, its source files left out. */
 const recordCopiesOf = (formatCopies: FormatCopies<FormatKind>): readonly PlacedResource.Type[] =>
@@ -250,7 +250,7 @@ describe('rereadFormatCopies', () => {
             expect(copiesAfter.unreadableFiles.map((file) => file.id)).toEqual(
               copiesBefore.unreadableFiles.map((file) => file.id)
             )
-            expect(reviewKeys(copiesAfter)).toEqual(reviewKeys(copiesBefore))
+            expect(importerAssignedKeys(copiesAfter)).toEqual(importerAssignedKeys(copiesBefore))
             for (const note of notesOf(copiesAfter)) {
               expect(note).toBe(`${changed}:${JSON.stringify(settings[changed])}`)
             }

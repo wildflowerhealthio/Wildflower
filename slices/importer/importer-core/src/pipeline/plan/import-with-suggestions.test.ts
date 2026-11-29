@@ -234,7 +234,7 @@ describe('importWithSuggestions', () => {
         unreadableFiles.map(({ title }) => title)
       ),
       keys: imported.resolution.records.flatMap(({ planned }) =>
-        planned.record.copies.map(({ reviewKey }) => reviewKey)
+        planned.record.copies.map(({ importerAssignedKey }) => importerAssignedKey)
       ),
     }).toEqual({
       unreadable: ['lost.har'],

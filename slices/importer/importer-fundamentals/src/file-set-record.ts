@@ -16,7 +16,7 @@ import type { Option } from 'effect'
  * @remarks
  * `localKey` is the decoder's stable name for the record within its set: it
  * only has to be unique within the set, and it is stable across a settings
- * re-decode. Its one job is to become the record's review key, which Place
+ * re-decode. Its one job is to become the record's importer-assigned key, which Place
  * builds from it (`DecodedFileSet.placedRowsOf`; `adopt` too, for a set read on
  * its own). It is not the record's `id`: `id: null` is what marks a record
  * detached.

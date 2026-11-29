@@ -45,7 +45,7 @@ const incomingRecordOf = (
       format: 'har',
       pickedFiles: [{ id: `0:${fileName}`, fileName, bytes: new Uint8Array() }],
     },
-    reviewKey: `0:${fileName}/${title}`,
+    importerAssignedKey: `0:${fileName}/${title}`,
     title,
     isPlaceholder: false,
     resource,

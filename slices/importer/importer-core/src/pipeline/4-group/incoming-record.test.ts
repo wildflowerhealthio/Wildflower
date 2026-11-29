@@ -40,11 +40,9 @@ describe('IncomingRecord.fromCopies', () => {
     const records = IncomingRecord.fromCopies([tyraA, prescription, tyraB, drBrown])
 
     // Assert
-    expect(records.map(({ copies }) => copies.map(({ reviewKey }) => reviewKey))).toEqual([
-      ['a.har/tyra', 'b.pdf/tyra'],
-      ['a.har/rx-1'],
-      ['a.har/rx-1#implied'],
-    ])
+    expect(
+      records.map(({ copies }) => copies.map(({ importerAssignedKey }) => importerAssignedKey))
+    ).toEqual([['a.har/tyra', 'b.pdf/tyra'], ['a.har/rx-1'], ['a.har/rx-1#implied']])
   })
 })
 
@@ -66,7 +64,7 @@ describe('IncomingRecord.fromCopies by source URL', () => {
     // Assert
     expect(
       records.map((record) => ({
-        copies: record.copies.map(({ reviewKey }) => reviewKey),
+        copies: record.copies.map(({ importerAssignedKey }) => importerAssignedKey),
         resource: IncomingRecord.resourceOf(record),
         provisionalLiteral: IncomingRecord.provisionalLiteralOf(record),
         literalReferenceIfDerived: IncomingRecord.literalReferenceIfDerived(record),
@@ -104,7 +102,7 @@ describe('IncomingRecord.mergeOrder', () => {
     const inMergeOrder = Arr.sort(records, IncomingRecord.mergeOrder)
 
     // Assert
-    expect(inMergeOrder.map(({ copies: [first] }) => first.reviewKey)).toEqual([
+    expect(inMergeOrder.map(({ copies: [first] }) => first.importerAssignedKey)).toEqual([
       'a.har/decoded-1',
       'a.har/both',
       'a.har/decoded-2',

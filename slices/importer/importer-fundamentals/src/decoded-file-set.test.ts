@@ -82,7 +82,7 @@ const sectionOf = (
 /** The one picked file every set here was read from. */
 const PICKED_FILE: PickedFile.Type = { id: '0:a.har', fileName: 'a.har', bytes: new Uint8Array() }
 
-/** The prefix of every review key of a set read from {@link PICKED_FILE}. */
+/** The prefix of every importer-assigned key of a set read from {@link PICKED_FILE}. */
 const KEY_PREFIX = FormatDecode.keyPrefix(PICKED_FILE)
 
 /** The file set of `sections`, read from {@link PICKED_FILE}, with no notes. */
@@ -551,7 +551,7 @@ describe('DecodedFileSet.adopt, the placeholders its references call for', () =>
       name: [{ text: 'Dr. A Smith', family: 'Smith', given: ['A'] }],
     })
     const placeholderRow = rows.find(({ resource }) => resource.resourceType === 'Practitioner')
-    expect([placeholderRow?.reviewKey, placeholderRow?.title]).toEqual([
+    expect([placeholderRow?.importerAssignedKey, placeholderRow?.title]).toEqual([
       `${KEY_PREFIX}prescriptions:1#implied:Practitioner|${NAME_SYSTEM}|Dr. A Smith`,
       `Practitioner/${practitionerId}`,
     ])
@@ -713,7 +713,7 @@ describe('DecodedFileSet.adopt, the placeholders its references call for', () =>
 
     const placeholderRow = rows.find(({ isPlaceholder }) => isPlaceholder)
     expect([
-      placeholderRow?.reviewKey,
+      placeholderRow?.importerAssignedKey,
       practitionersIn(rows).map(({ name }) => name[0]?.text),
     ]).toEqual([
       `${KEY_PREFIX}prescriptions:1#implied:Practitioner|${NAME_SYSTEM}|Dr. A Smith`,
@@ -811,7 +811,7 @@ describe('DecodedFileSet.writtenReferenceTitle', () => {
     ])
   })
 
-  it('names a keyless record by its type and its review key, which a re-decode keeps', () => {
+  it('names a keyless record by its type and its importer-assigned key, which a re-decode keeps', () => {
     const [section] = Effect.runSync(
       DecodedFileSet.adopt(
         fileSetOf([sectionOf('people', [patient(null)])]),
@@ -825,7 +825,7 @@ describe('DecodedFileSet.writtenReferenceTitle', () => {
   })
 })
 
-describe('DecodedFileSet.adopt, review keys', () => {
+describe('DecodedFileSet.adopt, importer-assigned keys', () => {
   it('keys each row by the key prefix before its local key', () => {
     const [section] = Effect.runSync(
       DecodedFileSet.adopt(
@@ -833,7 +833,7 @@ describe('DecodedFileSet.adopt, review keys', () => {
         KEY_PREFIX
       )
     ).sectionedList.sections
-    expect(section?.rows.map(({ reviewKey }) => reviewKey)).toEqual([
+    expect(section?.rows.map(({ importerAssignedKey }) => importerAssignedKey)).toEqual([
       '0:a.har/people:0',
       '0:a.har/people:1',
     ])

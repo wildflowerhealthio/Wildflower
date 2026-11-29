@@ -183,7 +183,7 @@ describe('readBatchCopies', () => {
       formats: read.formats.map(({ format, files, copies, notes, unreadableFiles }) => ({
         format,
         files: files.map(({ fileName }) => fileName),
-        copies: copies.map(({ reviewKey }) => reviewKey),
+        copies: copies.map(({ importerAssignedKey }) => importerAssignedKey),
         notes: notesOf(notes),
         unreadable: unreadableOf(unreadableFiles),
       })),
@@ -217,7 +217,7 @@ describe('readBatchCopies', () => {
     const read = await Effect.runPromise(readBatchCopies(registry, defaultFormatSettings, picks))
 
     // Assert
-    expect(copiesOf(read).map(({ reviewKey }) => reviewKey)).toEqual([
+    expect(copiesOf(read).map(({ importerAssignedKey }) => importerAssignedKey)).toEqual([
       '1:a.har/source-file/a.har',
       '1:a.har/patient',
       '2:b.har/source-file/b.har',
@@ -264,7 +264,7 @@ describe('rereadFormatCopies', () => {
       Option.getOrThrow(
         Arr.findFirst(batchCopies.formats, ({ format }) => format === 'lifelabs-pdf').pipe(
           Option.map(({ copies, notes, unreadableFiles }) => ({
-            copies: copies.map(({ reviewKey }) => reviewKey),
+            copies: copies.map(({ importerAssignedKey }) => importerAssignedKey),
             notes: notesOf(notes),
             unreadable: unreadableOf(unreadableFiles),
           }))

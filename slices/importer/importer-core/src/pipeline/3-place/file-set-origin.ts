@@ -40,7 +40,7 @@ const equivalence: Equivalence.Equivalence<Type> = Equivalence.mapInput(
 )
 
 /**
- * What every review key of the set starts with: its first picked file's
+ * What every importer-assigned key of the set starts with: its first picked file's
  * prefix (`FormatDecode.keyPrefix`), as Place keys the set's rows.
  */
 const keyPrefixOf = ({ pickedFiles }: Type): string =>

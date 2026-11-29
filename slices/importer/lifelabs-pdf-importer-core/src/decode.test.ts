@@ -135,10 +135,10 @@ describe('decodeLifeLabsPdfDocument', () => {
         )
         const written = SectionedList.rows(adoptedOf(decoded).sectionedList)
         expect(written.map(({ title }) => title)).toEqual(
-          written.map(({ reviewKey, resource }) =>
+          written.map(({ importerAssignedKey, resource }) =>
             Option.isSome(DetachedResource.keyOf({ ...resource, id: null }))
               ? `${resource.resourceType}/${resource.id}`
-              : `${resource.resourceType} (${reviewKey})`
+              : `${resource.resourceType} (${importerAssignedKey})`
           )
         )
       }),

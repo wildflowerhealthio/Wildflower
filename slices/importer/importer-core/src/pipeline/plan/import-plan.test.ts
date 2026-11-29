@@ -41,7 +41,9 @@ describe('ImportPlan.get', () => {
 
     // Assert
     expect({
-      found: Option.map(found, ({ record }) => record.copies.map(({ reviewKey }) => reviewKey)),
+      found: Option.map(found, ({ record }) =>
+        record.copies.map(({ importerAssignedKey }) => importerAssignedKey)
+      ),
       missing: Option.isNone(missing),
     }).toEqual({ found: Option.some(['a.har/tyra', 'b.pdf/tyra']), missing: true })
   })

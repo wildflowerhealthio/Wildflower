@@ -49,7 +49,7 @@ interface NamedBytes {
  *
  * @remarks
  * The id is assigned in exactly one place — `importer-core`'s `claimPicks`,
- * over the whole batch in pick order — so every review key and unreadable
+ * over the whole batch in pick order — so every importer-assigned key and unreadable
  * row derived from it is stable across a settings re-decode.
  */
 interface Type extends NamedBytes {

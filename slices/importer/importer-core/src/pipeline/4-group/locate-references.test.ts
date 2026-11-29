@@ -31,14 +31,14 @@ const drBrown = copyOf(detached(drBrownWire), 'rx-1#implied', 'a.har', { isPlace
 const HCN = 'https://health-card.example/hcn'
 const hcn = { system: HCN, value: '3648223849' }
 
-/** Tyra's Patient as `fileName` holds her under `reviewKey`, carrying `identifier`. */
+/** Tyra's Patient as `fileName` holds her under `importerAssignedKey`, carrying `identifier`. */
 const tyraCarrying = (
   identifier: readonly object[],
-  reviewKey: string,
+  importerAssignedKey: string,
   fileName: string,
   fields: object = {}
 ): PlacedResource.Type =>
-  copyOf(detached(tyraWire('tyra', { identifier, ...fields })), reviewKey, fileName)
+  copyOf(detached(tyraWire('tyra', { identifier, ...fields })), importerAssignedKey, fileName)
 
 /** The lab file's Observation, its `subject` Tyra by her health card number alone. */
 const labObservation = copyOf(
@@ -56,7 +56,7 @@ const labObservation = copyOf(
 /** The EHR file's Tyra: keyed in the source's system, carrying her health card number too. */
 const ehrTyra = tyraCarrying([{ system: SOURCE, value: 'tyra' }, hcn], 'tyra', 'ehr.har')
 
-/** What `copies` reference: the review keys of the referenced records' first copies, and how many references are external. */
+/** What `copies` reference: the importer-assigned keys of the referenced records' first copies, and how many references are external. */
 const referencesOf = (
   copies: readonly PlacedResource.Type[]
 ): { readonly referenced: readonly string[]; readonly external: number } => {
@@ -65,7 +65,7 @@ const referencesOf = (
   return {
     referenced: records
       .filter(({ key }) => RecordReferences.isReferenced(references, key))
-      .map(({ copies: [first] }) => first.reviewKey),
+      .map(({ copies: [first] }) => first.importerAssignedKey),
     external: references.external.length,
   }
 }

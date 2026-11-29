@@ -69,7 +69,7 @@ describe('suggestPlan', () => {
             ByImporterAssignedKey: ({ importerAssignedKey }) => importerAssignedKey,
           })
         ),
-        copies: copies.map(({ reviewKey }) => reviewKey),
+        copies: copies.map(({ importerAssignedKey }) => importerAssignedKey),
       }))
     ).toEqual([
       { key: 'by identifier', copies: ['a.har/tyra', 'b.pdf/tyra'] },
@@ -80,8 +80,8 @@ describe('suggestPlan', () => {
 
   it('should key each record with no key identifier or source URL by an importer-assigned key', () => {
     // Arrange
-    const binary = (reviewKey: string): PlacedResource.Type =>
-      copyOf(detached({ resourceType: 'Binary', contentType: 'text/plain' }), reviewKey)
+    const binary = (importerAssignedKey: string): PlacedResource.Type =>
+      copyOf(detached({ resourceType: 'Binary', contentType: 'text/plain' }), importerAssignedKey)
 
     // Act
     const plan = planOf([binary('first'), binary('second')], StoredMatch.empty)
@@ -187,7 +187,7 @@ describe('suggestPlan', () => {
     // Assert
     expect(
       plan.records.map(({ record, suggestion }) => ({
-        reviewKey: record.copies[0].reviewKey,
+        importerAssignedKey: record.copies[0].importerAssignedKey,
         reason: suggestion.reason._tag,
         fieldsTaken: Option.map(suggestion.choice, (choice) =>
           RecordChoice.is('MergeIntoExistingRecord')(choice)
@@ -197,12 +197,12 @@ describe('suggestPlan', () => {
       }))
     ).toEqual([
       {
-        reviewKey: 'a.har/rx-1#implied',
+        importerAssignedKey: 'a.har/rx-1#implied',
         reason: 'OneIdentifierMatch',
         fieldsTaken: Option.some([]),
       },
       {
-        reviewKey: 'b.pdf/brown',
+        importerAssignedKey: 'b.pdf/brown',
         reason: 'OneIdentifierMatch',
         fieldsTaken: Option.some(['name']),
       },

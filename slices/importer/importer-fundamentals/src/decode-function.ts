@@ -8,7 +8,7 @@
  * folds a set that fails into `unreadableFiles` rows. It returns each set's
  * decode apart, with its picked files and its records under their local keys,
  * because `importer-core`'s Place step (`fileCopiesOf`) mints each set's
- * source files, builds its review keys and places its records under the ids
+ * source files, builds its importer-assigned keys and places its records under the ids
  * they are written under.
  *
  * What differs between formats is {@link Config.groupBy} — which files are

@@ -14,7 +14,7 @@
  * `decodeFileSet` keys resources within *one* set — DICOM's fixed `patient`,
  * HAR's per-archive `har-entry-<index>` — because that is all it can see, while
  * the import plan reads the copies of every file set of the batch together,
- * and a copy's review key is the importer-assigned key a keyless record's
+ * and a copy's importer-assigned key is the importer-assigned key a keyless record's
  * `RecordKey` and the reviewer's choices fall back to. Prefixing by the set's
  * first picked file is what keeps those keys distinct across sets, so one
  * file's keyless record is never taken for another's.
@@ -38,10 +38,10 @@ const titleOf = (files: readonly PickedFile.Type[]): string =>
 /** The id of one file among the picks its format claimed — an {@link UnreadableFile} row's, and an unrecognized picked file's. */
 const makeFileId = (format: string, file: PickedFile.Type): string => `${format}/${file.id}`
 
-/** The namespace every review key decoded out of one file set carries — see the module remarks. */
+/** The namespace every importer-assigned key decoded out of one file set carries — see the module remarks. */
 const keyPrefix = (file: PickedFile.Type): string => `${file.id}/`
 
-/** The review key of a picked file's source file row, stable across a settings re-decode. */
+/** The importer-assigned key of a picked file's source file row, stable across a settings re-decode. */
 const sourceFileKey = (file: PickedFile.Type): string =>
   `${keyPrefix(file)}source-file/${file.fileName}`
 

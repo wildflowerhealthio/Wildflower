@@ -44,8 +44,8 @@ const { Derived, Minted, $is: isId } = Data.taggedEnum<Id>()
 interface Type {
   /** The file set the copy came from. */
   readonly origin: FileSetOrigin.Type
-  /** The copy's review key, unique within the batch. */
-  readonly reviewKey: string
+  /** The copy's importer-assigned key, unique within the batch. */
+  readonly importerAssignedKey: string
   /** The title the plan shows the copy under. */
   readonly title: string
   /** Whether the record is a placeholder, built from a reference to it (`ReviewRow.Type`'s `isPlaceholder`). */
@@ -58,15 +58,15 @@ interface Type {
 
 /**
  * The copy of a record of the set `origin` names, from its row as Place
- * finished it: given its review key, titled and given its id as placing decided
+ * finished it: given its importer-assigned key, titled and given its id as placing decided
  * (`DecodedFileSet.placedRowsOf`), then linked and stamped.
  */
 const fromPlacedRow = (
   origin: FileSetOrigin.Type,
-  { reviewKey, title, isPlaceholder, resource, placed }: DecodedFileSet.PlacedRow
+  { importerAssignedKey, title, isPlaceholder, resource, placed }: DecodedFileSet.PlacedRow
 ): Type => ({
   origin,
-  reviewKey,
+  importerAssignedKey,
   title,
   isPlaceholder,
   resource: { ...resource, id: null },
@@ -88,7 +88,7 @@ const fromSourceFile = (
   { pickedFile, sourceFile }: FileImporter.PickedSourceFile
 ): Type => ({
   origin,
-  reviewKey: FormatDecode.sourceFileKey(pickedFile),
+  importerAssignedKey: FormatDecode.sourceFileKey(pickedFile),
   title: pickedFile.fileName,
   isPlaceholder: false,
   resource: { ...sourceFile, id: null },
@@ -104,8 +104,8 @@ const provisionalLiteralOf = ({ resource, provisionalId }: Type): string =>
   `${resource.resourceType}/${provisionalId.id}`
 
 /** The key of the record `copy` is a copy of (`RecordKey.make`). */
-const recordKeyOf = ({ resource, sourceUrl, reviewKey }: Type): RecordKey.Type =>
-  RecordKey.make({ resource, sourceUrl, importerAssignedKey: reviewKey })
+const recordKeyOf = ({ resource, sourceUrl, importerAssignedKey }: Type): RecordKey.Type =>
+  RecordKey.make({ resource, sourceUrl, importerAssignedKey })
 
 export { fromPlacedRow, fromSourceFile, hasDerivedProvisionalId, recordKeyOf, provisionalLiteralOf }
 export type { Id, Type }

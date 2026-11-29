@@ -2,7 +2,7 @@
 
 The **format-agnostic upstream** of the importer slice: the
 contract every file-format binding implements, a file set's records under
-local keys and their placing into rows under per-set review keys, and the
+local keys and their placing into rows under per-set importer-assigned keys, and the
 structural failure record the sinks report against. It is the
 layer a concrete binding (`har-importer-core`, `lifelabs-pdf-importer-core`)
 sits on top of.
@@ -68,18 +68,18 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   (what a format's `decode` returns: its files, its **`DecodedFileSet`**s
   apart, and its **`UnreadableFile`** rows), **`makeUnreadableFile`** (the
   row one pick is reported as), **`titleOf`** (the title a format's picks are
-  reported under), and the identity derivations every id and review key is
+  reported under), and the identity derivations every id and importer-assigned key is
   built from.
   They all read a picked file's **`id`** — minted once, over the whole batch in
   pick order, by `importer-core`'s `claimPicks`, so two picks of the same name
   (two `report.pdf`s out of two folders) stay distinct and a settings re-decode
   yields the same ids. **`makeId`** names one format's picks, **`makeFileId`**
-  one pick among them, and **`keyPrefix`** is the namespace every review key of
-  one file set carries: Place builds each row's review key as the
+  one pick among them, and **`keyPrefix`** is the namespace every importer-assigned key of
+  one file set carries: Place builds each row's importer-assigned key as the
   prefix of the set's first picked file before the record's local key, which
   is what keeps a fixed local key like DICOM's `patient`, or HAR's per-archive
   `har-entry-<index>`, from colliding across the file sets one format claimed.
-  **`sourceFileKey`** is the review key of a picked file's source file
+  **`sourceFileKey`** is the importer-assigned key of a picked file's source file
   (`PlacedResource.fromSourceFile`), its own prefix before `source-file/<name>`.
 - `src/sectioned-list.ts` — the **`SectionedList`** namespace: the
   container a binding's decode carries a file set's records in, through Place's
@@ -99,7 +99,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   identifier, naming every other record of the set by a logical reference).
   `localKey` is the decoder's stable name for the record within its set: it
   only has to be unique within the set and stable across a settings
-  re-decode, and its one job is to become the record's review key, which Place
+  re-decode, and its one job is to become the record's importer-assigned key, which Place
   builds from it (`DecodedFileSet.placedRowsOf`; `adopt` too, for a set read on
   its own). `sourceUrl` is the URL a source served the record at, for a record
   nothing else names: a FHIR server's `Binary`, at the server's URL for it,
@@ -107,7 +107,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   every other record.
 - `src/review-row.ts` — the **`ReviewRow`** namespace: **`Type`**, one record
   of a file set as Place addresses, titles and places it,
-  `{ reviewKey, title, isPlaceholder, resource }`: the `reviewKey` its copy is
+  `{ importerAssignedKey, title, isPlaceholder, resource }`: the `importerAssignedKey` its copy is
   keyed by in the import plan (`PlacedResource`), the `title` the plan shows it
   under, `isPlaceholder` (the record is a placeholder, built from a reference to a
   record no file of its set holds; a set's source file is not one), and
@@ -133,15 +133,15 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   decoder builds one section per report, study or response URL and writes or
   detaches its own records, so a section carries no source base URL or
   system. A set's source files are minted by Place, never
-  decoded. **`writtenReferenceTitle(plan, reviewKey)`** is every decoded
+  decoded. **`writtenReferenceTitle(plan, importerAssignedKey)`** is every decoded
   record's review title, read off its `ResourcePlan`: for a `Derived` plan
   the literal reference Place writes it under, `<Type>/<id>`, or
-  `<Type> (<reviewKey>)` for a `Minted` one, whose id changes on every
+  `<Type> (<importerAssignedKey>)` for a `Minted` one, whose id changes on every
   re-decode; `adopt` titles each row with it, so no decoder titles its
   records.
   **`adopt(decoded, keyPrefix, mintId?)`** makes a file set's records the
   device's own: given the set's `sectionedList` and
-  `notes` and the prefix every review key of the set starts with, an Effect
+  `notes` and the prefix every importer-assigned key of the set starts with, an Effect
   of an `AdoptedFileSet` failing with the `ParseError` a placeholder's
   schema rejects it with. It first places the set's records
   (**`placedRecordsOf(sectionedList, mintId)`**, each a **`PlacedRecord`**
@@ -268,7 +268,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   `decodeFileSet` and folds a `ParseError` into one `unreadableFiles` row per
   picked file of the failing set. It returns each set apart, with its picked
   files and its records under their local keys, because `importer-core`'s Place
-  step builds each set's source files and review keys and sets its records'
+  step builds each set's source files and importer-assigned keys and sets its records'
   `meta.source`.
 
 - `src/picked-file.ts` — the **`PickedFile`** namespace: the picked file
@@ -377,12 +377,11 @@ but `fhir-r4-adoption`.
   vocabulary and codec; `importer-core`'s Place step runs them. The shell has
   no source file knowledge at all — it reviews the minted source file like any
   other record. Do not put the mint in the shell or in a decode.
-- **Review keys are namespaced per file set, in Place and nowhere
+- **Importer-assigned keys are namespaced per file set, in Place and nowhere
   else.** A `decodeFileSet` gives local keys unique within _one_ set, because
   that is all it can see, while the import plan reads the copies of every
-  file set of the batch together, and a copy's review key is the
-  importer-assigned key a keyless record's `RecordKey` and the reviewer's
-  choices fall back to. Place builds each review key as the prefix
+  file set of the batch together, and a copy's importer-assigned key is what
+  a keyless record's `RecordKey` and the reviewer's choices fall back to. Place builds each importer-assigned key as the prefix
   of the set's first picked file (`FormatDecode.keyPrefix`) before the local
   key (`DecodedFileSet.placedRowsOf`, and `adopt`), which is what makes a
   fixed local key safe. Do not push that obligation down into a

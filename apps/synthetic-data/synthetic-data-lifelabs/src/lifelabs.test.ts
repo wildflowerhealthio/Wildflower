@@ -31,7 +31,7 @@ import { labStoryArbitrary, requisitionArbitrary } from './test-helpers.ts'
 
 const RUNS = numRunsFor({ base: 25 })
 
-/** The key prefix the tests adopt a decode under: nothing here reads a review key. */
+/** The key prefix the tests adopt a decode under: nothing here reads an importer-assigned key. */
 const KEY_PREFIX = 'test/'
 
 /** A Patient some other source's import adopted, keyed by a uuid. */

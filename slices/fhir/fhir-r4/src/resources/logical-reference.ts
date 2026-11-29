@@ -43,7 +43,7 @@ const make = <TResourceType extends ResourceType.Type>(
 
 /**
  * A logical reference spelt as a key ({@link key}): a string no other string
- * passes for, so a map keyed by logical references takes no review key, no
+ * passes for, so a map keyed by logical references takes no importer-assigned key, no
  * literal reference and no hand-spelt key.
  */
 type Key = string & Brand.Brand<'LogicalReferenceKey'>

@@ -178,10 +178,10 @@ set (`FormatCopies`). Exports `FileSetOrigin`, `PlacedResource`,
   those picked files, which the import plan page gives a file its format
   could not read); **`equivalence`**, two origins
   being one set when `FormatDecode.makeId` gives their format and picked
-  files one id; **`keyPrefixOf`**, the prefix every review key of the set
+  files one id; **`keyPrefixOf`**, the prefix every importer-assigned key of the set
   starts with (`FormatDecode.keyPrefix` of its first picked file).
 - **`PlacedResource`** (`placed-resource.ts`) — one copy of a record from one
-  file set, as Place finished it: its `origin`, review key, title,
+  file set, as Place finished it: its `origin`, importer-assigned key, title,
   `isPlaceholder`, the resource detached, `sourceUrl` and its **`Id`**, the
   provisional id the stage gave it: **`Derived`**, the same on every import,
   from the key of a record keyed by identifier or from a source file's content,
@@ -191,7 +191,7 @@ set (`FormatCopies`). Exports `FileSetOrigin`, `PlacedResource`,
   is as stable as the id of a record keyed by identifier.
   **`fromPlacedRow(origin, row)`** (a `DecodedFileSet.PlacedRow`, linked
   and stamped) and **`fromSourceFile(origin, pickedSourceFile)`** build
-  one, composing its review key, which is unique within the batch;
+  one, composing its importer-assigned key, which is unique within the batch;
   **`hasDerivedProvisionalId`**; **`provisionalLiteralOf`**, `<Type>/<id>` under its
   provisional id; **`recordKeyOf`**, from its resource, `sourceUrl` and review
   key.
@@ -218,7 +218,7 @@ Takes the registry, every format's settings and a picked batch; gives a
   entry replaced in its place and every other format's passed back as it
   was, since decoding a PDF's text or a study's headers is the cost; the
   batch as it was for a format that claimed nothing. The picks keep the ids
-  `claimPicks` gave them, so every review key, and every record key built
+  `claimPicks` gave them, so every importer-assigned key, and every record key built
   on one, comes out as before. The files live on the entry because it is the one value that says what the format read:
   a caller re-claiming them from the original picks would hold the picks
   beside the batch and claim them a second time.
@@ -238,7 +238,7 @@ references between them (`RecordReferences`). Exports `RecordKey`,
   identifier that a source served at a URL, so each file set's copy of one
   `Binary` is one record. Any other record is keyed by an importer-assigned
   key, **`ByImporterAssignedKey`** `{ importerAssignedKey }`: its copy's
-  `reviewKey`, which the importer assigns to this copy in this batch (the
+  `importerAssignedKey`, which the importer assigns to this copy in this batch (the
   batch reader numbers the picks, the format's decoder names the record
   within its file), unique within the batch, meaningless outside it, and
   shared by no other copy. A `Data` tagged enum, so it keys a `HashMap`.
@@ -744,7 +744,7 @@ through `importWithSuggestions` (the import golden) and
   the format tag and the picked files' own ids — which `claimPicks` mints
   from each file's position in the batch and its name, so two picks of the same
   name stay distinct — and a re-read reads the same picks back off the
-  format's entry (`files`), so the same ids come out and every review key,
+  format's entry (`files`), so the same ids come out and every importer-assigned key,
   and every record key built on one, comes out as before.
 - **`decode` never fails.** A malformed file is an `unreadableFiles` entry,
   folded by `DecodeFunction.make`; there is no `catchAll` in the read half, and a

@@ -79,7 +79,7 @@ const readBatchCopies = <R>(
  * Decoding is the cost (a PDF's text, a DICOM study's headers), so nothing
  * else is decoded. The format's entry holds the picked files it claimed
  * (`FormatCopies.files`), so the same picks are decoded, under the ids
- * `claimPicks` gave them, and each copy's review key and record key are
+ * `claimPicks` gave them, and each copy's importer-assigned key and record key are
  * built on them as before.
  */
 const rereadFormatCopies = <R>(

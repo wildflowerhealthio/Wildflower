@@ -84,7 +84,7 @@ const derivedId = (resourceType: string, value: string): string =>
 /** The copy of `resource` the test's one file brings under `localKey`. */
 const copyOf = (resource: DetachedResource.Type, localKey: string): PlacedResource.Type => ({
   origin: { format: 'test', pickedFiles: [PICKED_FILE] },
-  reviewKey: `${PICKED_FILE.id}/${localKey}`,
+  importerAssignedKey: `${PICKED_FILE.id}/${localKey}`,
   title: localKey,
   isPlaceholder: false,
   resource,

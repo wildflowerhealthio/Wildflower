@@ -117,10 +117,10 @@ const choiceText = (choice: RecordChoice.Type): string =>
     ? `Merge into ${choice.existing.id} taking [${[...choice.fieldsTaken].toSorted().join(', ')}]`
     : choice._tag
 
-/** Each record of `plan` by its first copy's review key beside the reviewer's choice as text, `null` for none. */
+/** Each record of `plan` by its first copy's importer-assigned key beside the reviewer's choice as text, `null` for none. */
 const reviewerChoicesOf = (plan: ImportPlan.Type): readonly (readonly [string, string | null])[] =>
   plan.records.map(({ record, chosen }) => [
-    Arr.headNonEmpty(record.copies).reviewKey,
+    Arr.headNonEmpty(record.copies).importerAssignedKey,
     Option.getOrNull(Option.map(chosen, choiceText)),
   ])
 
