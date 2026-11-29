@@ -5,7 +5,7 @@
  * @remarks
  * This is a decoded record's provisional id, made from its key
  * identifier, which a `Derived` one carries. `importer-core`'s
- * `PlacedResource.Id` is the provisional id of any placed resource, a source
+ * `PlacedResource.ProvisionalId` is the provisional id of any placed resource, a source
  * file included: a decoded record's is this one without its key.
  *
  * As a FHIR server processes a transaction bundle: it first decides the id

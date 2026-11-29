@@ -245,7 +245,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   one record its own, `derived` from its key or minting a keyless one's id; a
   placeholder's provisional id is `derived` from the identifier of the reference that
   calls for it. **`literalReference(provisionalId)`** is `<Type>/<id>`.
-  `importer-core`'s `PlacedResource.Id` is the provisional id of any placed
+  `importer-core`'s `PlacedResource.ProvisionalId` is the provisional id of any placed
   resource, a source file included; a decoded record's is this one without
   its key.
 - `src/decode-function.ts` — the **`DecodeFunction`** namespace: a format's

@@ -46,7 +46,8 @@ const recordCopyOf = ({ copies }: Type): PlacedResource.Type =>
   )
 
 /** The id Place gave the record: its record copy's ({@link recordCopyOf}). */
-const provisionalIdOf = (record: Type): PlacedResource.Id => recordCopyOf(record).provisionalId
+const provisionalIdOf = (record: Type): PlacedResource.ProvisionalId =>
+  recordCopyOf(record).provisionalId
 
 /** Whether every copy of the record is a placeholder: no file decoded it, a reference only named it. */
 const isPlaceholder = (record: Type): boolean => recordCopyOf(record).isPlaceholder
