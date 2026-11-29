@@ -22,40 +22,51 @@ import type {
   WriteFailure,
 } from '@wildflowerhealthio/importer-core'
 import type { Option } from 'effect'
-import { createContext } from 'react'
+import { type Context, createContext } from 'react'
 
 import type { ImportMethods } from './import-methods.ts'
 
 /** The import's methods: one object for as long as the provider is mounted. */
-const ImportMethodsContext = createContext<ImportMethods | null>(null)
+const ImportMethodsContext: Context<ImportMethods | null> = createContext<ImportMethods | null>(
+  null
+)
 ImportMethodsContext.displayName = 'ImportMethodsContext'
 
 /** The import's state, read only by `ReviewStepsProvider` to feed the review steps. */
-const ImportStateContext = createContext<ImportState.Type | null>(null)
+const ImportStateContext: Context<ImportState.Type | null> = createContext<ImportState.Type | null>(
+  null
+)
 ImportStateContext.displayName = 'ImportStateContext'
 
 /** Where the import is (`ImportState.phaseOf`'s tag). */
-const ImportPhaseContext = createContext<ImportState.Phase['_tag'] | null>(null)
+const ImportPhaseContext: Context<ImportState.Phase['_tag'] | null> = createContext<
+  ImportState.Phase['_tag'] | null
+>(null)
 ImportPhaseContext.displayName = 'ImportPhaseContext'
 
 /** The files the plan under review was read from, and when (`ImportState.filesReadOf`). */
-const FilesReadContext = createContext<ImportState.FilesRead | null>(null)
+const FilesReadContext: Context<ImportState.FilesRead | null> =
+  createContext<ImportState.FilesRead | null>(null)
 FilesReadContext.displayName = 'FilesReadContext'
 
 /** Every format's settings as set, and whether the plan under review was read under them (`ImportState.settingsAsSetOf`). */
-const SettingsAsSetContext = createContext<ImportState.SettingsAsSet | null>(null)
+const SettingsAsSetContext: Context<ImportState.SettingsAsSet | null> =
+  createContext<ImportState.SettingsAsSet | null>(null)
 SettingsAsSetContext.displayName = 'SettingsAsSetContext'
 
 /** The keys of the choices the last read again could not keep (`ImportState.choicesNotKeptOf`). */
-const ChoicesNotKeptContext = createContext<readonly RecordKey.Type[] | null>(null)
+const ChoicesNotKeptContext: Context<readonly RecordKey.Type[] | null> = createContext<
+  readonly RecordKey.Type[] | null
+>(null)
 ChoicesNotKeptContext.displayName = 'ChoicesNotKeptContext'
 
 /** The review of the plan, resolved (`ImportState.reviewOf`). */
-const ReviewContext = createContext<Review | null>(null)
+const ReviewContext: Context<Review | null> = createContext<Review | null>(null)
 ReviewContext.displayName = 'ReviewContext'
 
 /** Why the last write did not end in an import, when one was sent (`ImportState.writeFailureOf`). */
-const WriteFailureContext = createContext<Option.Option<WriteFailure.Type> | null>(null)
+const WriteFailureContext: Context<Option.Option<WriteFailure.Type> | null> =
+  createContext<Option.Option<WriteFailure.Type> | null>(null)
 WriteFailureContext.displayName = 'WriteFailureContext'
 
 export {
