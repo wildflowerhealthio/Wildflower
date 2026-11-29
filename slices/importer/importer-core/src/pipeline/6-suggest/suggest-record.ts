@@ -15,7 +15,7 @@ import type * as ComparableReferences from '../merging/differences-of/comparable
 import { differencesOf } from '../merging/differences-of/differences-of.ts'
 import * as KeptRecords from '../merging/kept-records.ts'
 import * as RecordChoice from '../plan/record-choice.ts'
-import * as Suggestion from './suggestion.ts'
+import * as Suggestion from '../plan/suggestion.ts'
 
 /** The facts a record's suggestion is read from. */
 interface SuggestionFacts {

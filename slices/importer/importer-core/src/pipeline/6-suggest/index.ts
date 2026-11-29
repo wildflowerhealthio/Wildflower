@@ -4,5 +4,4 @@
  *
  * @packageDocumentation
  */
-export * as Suggestion from './suggestion.ts'
 export { suggestPlan } from './suggest-plan.ts'

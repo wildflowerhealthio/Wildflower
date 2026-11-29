@@ -7,6 +7,7 @@
  * @packageDocumentation
  */
 export * as RecordChoice from './record-choice.ts'
+export * as Suggestion from './suggestion.ts'
 export * as PlannedRecord from './planned-record.ts'
 export * as ImportPlan from './import-plan.ts'
 export { differencesInPlan, possibleMergesOf } from './differences-in-plan.ts'

@@ -8,7 +8,6 @@ import { describe, expect, it } from 'vite-plus/test'
 import type { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import type * as ExistingRecord from '../5-match/existing-record.ts'
 import * as MatchedRecord from '../5-match/matched-record.ts'
-import * as Suggestion from '../6-suggest/suggestion.ts'
 import {
   candidate,
   storedTyraUnder,
@@ -17,6 +16,7 @@ import {
 } from './import-plan.test-helpers.ts'
 import * as PlannedRecord from './planned-record.ts'
 import * as RecordChoice from './record-choice.ts'
+import * as Suggestion from './suggestion.ts'
 
 /**
  * Covers the existing records a planned record could merge into: the

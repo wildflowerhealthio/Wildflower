@@ -2,7 +2,6 @@ import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import type * as PlacedResource from '../3-place/placed-resource.ts'
-import * as Suggestion from '../6-suggest/suggestion.ts'
 import {
   copyOf,
   detached,
@@ -12,6 +11,7 @@ import {
 } from '../plan/import-plan.test-helpers.ts'
 import type * as PlannedRecord from '../plan/planned-record.ts'
 import * as RecordChoice from '../plan/record-choice.ts'
+import * as Suggestion from '../plan/suggestion.ts'
 import { foldInMergeOrder } from './fold-in-merge-order.ts'
 import * as KeptRecords from './kept-records.ts'
 

@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import * as IncomingRecord from '../4-group/incoming-record.ts'
 import type * as RecordKey from '../4-group/record-key.ts'
-import * as Suggestion from '../6-suggest/suggestion.ts'
 import {
   detached,
   drBrown,
@@ -16,6 +15,7 @@ import {
 import * as ImportPlan from './import-plan.ts'
 import * as PlannedRecord from './planned-record.ts'
 import * as RecordChoice from './record-choice.ts'
+import * as Suggestion from './suggestion.ts'
 
 /**
  * Covers what a planned record says of itself: its effective choice, its

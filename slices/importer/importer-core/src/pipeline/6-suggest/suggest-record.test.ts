@@ -24,8 +24,8 @@ import {
   tyraWire,
 } from '../plan/import-plan.test-helpers.ts'
 import * as RecordChoice from '../plan/record-choice.ts'
+import * as Suggestion from '../plan/suggestion.ts'
 import { type SuggestionFacts, suggestRecord } from './suggest-record.ts'
-import * as Suggestion from './suggestion.ts'
 
 /** The facts of the record of `resource` with `candidates`, nothing under its derived id unless given, nothing taken earlier. */
 const factsFor = (

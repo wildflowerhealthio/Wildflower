@@ -13,11 +13,11 @@ import fc from 'fast-check'
 import type * as PlacedResource from '../3-place/placed-resource.ts'
 import { IncomingRecord, RecordKey, groupPlacedResources } from '../4-group/index.ts'
 import { MatchedExternalReference, MatchedRecord, MatchedRecords } from '../5-match/index.ts'
-import * as Suggestion from '../6-suggest/suggestion.ts'
 import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
 import * as ImportPlan from './import-plan.ts'
 import * as PlannedRecord from './planned-record.ts'
 import * as RecordChoice from './record-choice.ts'
+import * as Suggestion from './suggestion.ts'
 
 /**
  * Builders for the import plan's tests, entities and operations alike:

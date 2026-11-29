@@ -3,7 +3,6 @@ import { Array as Arr, HashMap, HashSet, Option, Record } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import type * as PlacedResource from '../3-place/placed-resource.ts'
-import * as Suggestion from '../6-suggest/suggestion.ts'
 import * as ReferenceTable from '../7-resolve/reference-table.ts'
 import {
   copyOf,
@@ -14,6 +13,7 @@ import {
   tyraWire,
 } from '../plan/import-plan.test-helpers.ts'
 import * as RecordChoice from '../plan/record-choice.ts'
+import * as Suggestion from '../plan/suggestion.ts'
 import * as KeptRecords from './kept-records.ts'
 
 /**

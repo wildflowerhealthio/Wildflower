@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vite-plus/test'
 import * as IncomingRecord from '../4-group/incoming-record.ts'
 import { type RecordKey, groupPlacedResources } from '../4-group/index.ts'
 import { MatchedRecord } from '../5-match/index.ts'
-import * as Suggestion from '../6-suggest/suggestion.ts'
 import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
 import {
   afterSteps,
@@ -22,6 +21,7 @@ import {
 import * as ImportPlan from './import-plan.ts'
 import * as PlannedRecord from './planned-record.ts'
 import * as RecordChoice from './record-choice.ts'
+import * as Suggestion from './suggestion.ts'
 
 /**
  * Covers the plan's own transitions: reading a record by its key, the
