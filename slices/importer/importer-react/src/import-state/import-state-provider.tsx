@@ -27,7 +27,9 @@ const WORK_ENVIRONMENT = { registry: formatRegistry, matcher: matchAgainstServer
 /**
  * Holds one import's state (`ImportState`) from the default settings, runs
  * the work it asks for against the server through the authed runner from
- * router context, and offers it to the step hooks below.
+ * router context, and offers its methods and where it is to the hooks
+ * below, in every phase, and the state itself to a `ReviewStepsProvider`,
+ * which offers the review's steps where there is a review.
  *
  * @remarks
  * The state is held in `useReducer(ImportState.apply, …)`; the methods

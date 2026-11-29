@@ -26,8 +26,8 @@ interface ImportWriting extends Pick<ImportMethods, 'importPlan'> {
 /**
  * The writing of the import of the surrounding `ImportStateProvider`.
  *
- * @throws When there is no review (choosing files, reading, a read
- *   failed), or no `<ImportStateProvider>` is in the tree
+ * @throws When no `<ReviewStepsProvider>` is in the tree: the screen
+ *   renders one only while there is a review
  */
 const useImportWriting = (): ImportWriting => {
   const writeFailure = useContextOrThrow(WriteFailureContext)

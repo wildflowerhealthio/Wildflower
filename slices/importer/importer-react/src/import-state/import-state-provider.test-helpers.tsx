@@ -3,10 +3,11 @@ import { type JSX, type ReactNode, useMemo, useReducer } from 'react'
 
 import { methodsOf } from './import-methods.ts'
 import { ImportStateContextsProvider } from './import-state-contexts-provider.tsx'
+import { ReviewStepsProvider } from './review-steps-provider.tsx'
 
 /** What {@link TestImportStateProvider} holds. */
 interface TestImportStateProviderProps {
-  /** The state it starts from. */
+  /** The state it starts from: one with a review, since it offers the review's steps. */
   readonly state: ImportState.Type
   /** Told of each event a method dispatches, before the state takes it. */
   readonly onEvent?: (event: ImportEvent.Type) => void
@@ -18,8 +19,10 @@ const ignoreEvent = (): void => {}
 
 /**
  * Holds `state` in `useReducer(ImportState.apply, …)` and offers it to the
- * step hooks below as `ImportStateProvider` does, but runs no work: the
- * state moves on only by the methods' events.
+ * hooks below as `ImportStateProvider` does, with a `ReviewStepsProvider`
+ * around `children` as the screen puts one around what it shows while
+ * there is a review, but runs no work: the state moves on only by the
+ * methods' events.
  */
 const TestImportStateProvider = ({
   state,
@@ -37,7 +40,7 @@ const TestImportStateProvider = ({
   )
   return (
     <ImportStateContextsProvider state={importState} methods={methods}>
-      {children}
+      <ReviewStepsProvider>{children}</ReviewStepsProvider>
     </ImportStateContextsProvider>
   )
 }

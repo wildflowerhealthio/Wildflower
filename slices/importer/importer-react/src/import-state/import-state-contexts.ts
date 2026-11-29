@@ -1,14 +1,17 @@
 /**
  * The contexts an import's state is offered through: one for the methods,
- * whose value never changes, and one per step for its data, each fed by a
- * query that answers the same object while the data is the same, so a
- * component reading one step re-renders only when that step changes.
+ * whose value never changes, one for where the import is, and one per
+ * review step for its data, each fed by a query that answers the same
+ * object while the data is the same, so a component reading one step
+ * re-renders only when that step changes.
  *
  * @remarks
- * Only the step hooks beside this file read these; components call the
- * hooks. Each data context but the phase's is `null` while there is no
- * review (choosing files, reading, a read failed), so a hook reading one
- * throws there, as it does outside an `ImportStateProvider`.
+ * Only the hooks and providers beside this file read these; components call
+ * the hooks. `ImportStateProvider` offers the methods, the phase and the
+ * state itself at the top; the review steps' contexts are offered only by a
+ * `ReviewStepsProvider`, which the screen renders only around what it shows
+ * while there is a review, so a review step's hook called anywhere else
+ * throws for want of its provider.
  *
  * @packageDocumentation
  */
@@ -26,6 +29,10 @@ import type { ImportMethods } from './import-methods.ts'
 /** The import's methods: one object for as long as the provider is mounted. */
 const ImportMethodsContext = createContext<ImportMethods | null>(null)
 ImportMethodsContext.displayName = 'ImportMethodsContext'
+
+/** The import's state, read only by `ReviewStepsProvider` to feed the review steps. */
+const ImportStateContext = createContext<ImportState.Type | null>(null)
+ImportStateContext.displayName = 'ImportStateContext'
 
 /** Where the import is (`ImportState.phaseOf`'s tag). */
 const ImportPhaseContext = createContext<ImportState.Phase['_tag'] | null>(null)
@@ -56,6 +63,7 @@ export {
   FilesReadContext,
   ImportMethodsContext,
   ImportPhaseContext,
+  ImportStateContext,
   ReviewContext,
   SettingsAsSetContext,
   WriteFailureContext,

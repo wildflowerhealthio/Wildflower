@@ -18,8 +18,8 @@ const sectionsByPlan = new WeakMap<ResolvedPlan, readonly PlanSections.Section[]
  * Keyed by the resolved plan alone: it is a new object whenever the review
  * is, and the files read are the same whenever it is.
  *
- * @throws When there is no review (choosing files, reading, a read
- *   failed), or no `<ImportStateProvider>` is in the tree
+ * @throws When no `<ReviewStepsProvider>` is in the tree: the screen
+ *   renders one only while there is a review
  */
 const usePlanSections = (): readonly PlanSections.Section[] => {
   const resolvedPlan = useResolvedPlan()

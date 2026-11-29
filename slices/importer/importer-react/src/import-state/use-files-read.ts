@@ -27,8 +27,8 @@ const useReadPicks = (): ReadPicks => useContextOrThrow(ImportMethodsContext).re
  * the same object until a read again lands, a choice or a settings change
  * made meanwhile included.
  *
- * @throws When there is no review (choosing files, reading, a read
- *   failed), or no `<ImportStateProvider>` is in the tree
+ * @throws When no `<ReviewStepsProvider>` is in the tree: the screen
+ *   renders one only while there is a review
  */
 const useFilesRead = (): ImportState.FilesRead => useContextOrThrow(FilesReadContext)
 

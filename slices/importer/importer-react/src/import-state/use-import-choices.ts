@@ -24,8 +24,8 @@ interface ImportChoices extends Pick<ImportMethods, 'choose' | 'chooseExisting' 
  * methods are the same functions for as long as the provider is mounted,
  * so a component can hand them to a memoised one.
  *
- * @throws When there is no review (choosing files, reading, a read
- *   failed), or no `<ImportStateProvider>` is in the tree
+ * @throws When no `<ReviewStepsProvider>` is in the tree: the screen
+ *   renders one only while there is a review
  */
 const useImportChoices = (): ImportChoices => {
   const choicesNotKept = useContextOrThrow(ChoicesNotKeptContext)

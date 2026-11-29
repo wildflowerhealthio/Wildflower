@@ -23,8 +23,8 @@ interface ImportSettings
  * meanwhile included; the methods are the same functions for as long as the
  * provider is mounted.
  *
- * @throws When there is no review (choosing files, reading, a read
- *   failed), or no `<ImportStateProvider>` is in the tree
+ * @throws When no `<ReviewStepsProvider>` is in the tree: the screen
+ *   renders one only while there is a review
  */
 const useImportSettings = (): ImportSettings => {
   const { settings, status } = useContextOrThrow(SettingsAsSetContext)

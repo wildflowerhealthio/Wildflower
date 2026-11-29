@@ -22,8 +22,8 @@ type ResolvedPlan = Pick<Review, 'plan' | 'resolution' | 'totals' | 'write' | 'd
  * the same object while the plan is the same, a settings change or a read
  * again under way included; a new one after each choice.
  *
- * @throws When there is no review (choosing files, reading, a read
- *   failed), or no `<ImportStateProvider>` is in the tree
+ * @throws When no `<ReviewStepsProvider>` is in the tree: the screen
+ *   renders one only while there is a review
  */
 const useResolvedPlan = (): ResolvedPlan => useContextOrThrow(ReviewContext)
 

@@ -14,6 +14,7 @@ import { bundleTypes, clearRecorded, routingServer } from '../screen-server.test
 import type { ImportMethods } from './import-methods.ts'
 import { ImportMethodsContext } from './import-state-contexts.ts'
 import { ImportStateProvider } from './import-state-provider.tsx'
+import { ReviewStepsProvider } from './review-steps-provider.tsx'
 import { type ReadPicks, useFilesRead, useReadPicks } from './use-files-read.ts'
 import { type ImportChoices, useImportChoices } from './use-import-choices.ts'
 import { type ImportPhase, useImportPhase } from './use-import-phase.ts'
@@ -99,7 +100,9 @@ const PhaseProbe = (): JSX.Element | null => {
   lastRead.phase = phase
   lastRead.read = useReadPicks()
   return phase === 'Reviewing' || phase === 'Importing' || phase === 'Imported' ? (
-    <ReviewProbe />
+    <ReviewStepsProvider>
+      <ReviewProbe />
+    </ReviewStepsProvider>
   ) : null
 }
 
@@ -220,12 +223,12 @@ describe('ImportStateProvider', () => {
     }
     const StepProbes = (): JSX.Element | null =>
       useImportPhase().phase === 'Reviewing' ? (
-        <>
+        <ReviewStepsProvider>
           <PlanProbe />
           <FilesReadProbe />
           <SettingsProbe />
           <ChoicesProbe />
-        </>
+        </ReviewStepsProvider>
       ) : null
     render(
       <QueryClientProvider client={queryClient}>

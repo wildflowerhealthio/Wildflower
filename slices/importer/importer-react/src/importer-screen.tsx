@@ -3,6 +3,7 @@ import { Match } from 'effect'
 import type { JSX } from 'react'
 
 import { ImportStateProvider } from './import-state/import-state-provider.tsx'
+import { ReviewStepsProvider } from './import-state/review-steps-provider.tsx'
 import { useReadPicks } from './import-state/use-files-read.ts'
 import { useImportPhase } from './import-state/use-import-phase.ts'
 import { useResolvedPlan } from './import-state/use-resolved-plan.ts'
@@ -39,7 +40,11 @@ const ImportedNotice = (): JSX.Element => {
   return <ImportCompleteNotice totals={totals} onImportMore={startOver} />
 }
 
-/** The step of the flow the import is at, one component per phase. */
+/**
+ * The step of the flow the import is at, one component per phase; what is
+ * shown while there is a review is under a `ReviewStepsProvider`, one
+ * element across reviewing and importing, so the page stays mounted.
+ */
 const ImporterFlow = (): JSX.Element => {
   const { phase, startOver } = useImportPhase()
   const read = useReadPicks()
@@ -53,9 +58,21 @@ const ImporterFlow = (): JSX.Element => {
         {READ_FAILED_MESSAGE}
       </Notice>
     )),
-    Match.when('Reviewing', () => <ImportPlanPage />),
-    Match.when('Importing', () => <ImportPlanPage />),
-    Match.when('Imported', () => <ImportedNotice />),
+    Match.when('Reviewing', () => (
+      <ReviewStepsProvider>
+        <ImportPlanPage />
+      </ReviewStepsProvider>
+    )),
+    Match.when('Importing', () => (
+      <ReviewStepsProvider>
+        <ImportPlanPage />
+      </ReviewStepsProvider>
+    )),
+    Match.when('Imported', () => (
+      <ReviewStepsProvider>
+        <ImportedNotice />
+      </ReviewStepsProvider>
+    )),
     Match.exhaustive
   )
   return <div className={styles['importer-screen']}>{body}</div>
