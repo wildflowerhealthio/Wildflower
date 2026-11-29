@@ -39,38 +39,49 @@ which `read/` composes into the read of a batch: Decode hands the step it
 is given the format's registry entry and what it decoded, and knows
 nothing of Place, whose `PlacingFormat` is what it requires of that entry,
 so the two meet at the call in `read/`. Then **Group** (`pipeline/4-group/`) and
-**Match** (`pipeline/5-match/`). `pipeline/merging/` is not a step: it is how
-one incoming record merges into a kept one, knowing nothing of plans.
-`pipeline/plan/` is the import plan as a value, and the machinery over it: its
-records' suggestions, the kept records its merges make, the one fold over it
-in merge order, the differences a merge would make and the choices carried
+**Match** (`pipeline/5-match/`). `pipeline/merging/` is not a step: it is how one incoming
+record merges into a kept one, knowing nothing of plans. `pipeline/plan/` is the
+import plan as a value, and the machinery over it: its records'
+suggestions, the kept records its merges make, the one fold over it in
+merge order, the differences a merge would make and the choices carried
 onto a plan read again. Then **Suggest** (`pipeline/6-suggest/`), the rules that
-suggest a plan, **Resolve** (`pipeline/7-resolve/`) and **Write** (`pipeline/8-write/`). `state/`
-is the state of an import as the page holds it: the one value the person's
-events and the reports of its work change, beside what composes the steps,
-`planImport` and the imports with no reviewer.
+suggest a plan and `planImport`, which groups, matches and suggests an
+import's copies into their plan; **Resolve** (`pipeline/7-resolve/`) and **Write**
+(`pipeline/8-write/`). `state/` is the state of an import as the page holds it: the
+one value the person's events and the reports of its work change, beside
+the imports with no reviewer, which fold it or compose the steps its
+review is built from.
 
-Two rules hold the folders apart, for every production file under
-`src/<folder>/` (tests and test helpers may import any file of any folder,
-so a test of an early step can build its values with a later folder's
-helper):
+Four rules hold the files apart, for every production file under `src/`
+(tests and test helpers may import any file of any folder, so a test of
+an early step can build its values with a later folder's helper):
 
 - **A folder imports only folders before it**, beside `registry.ts`,
-  `memo.ts` and other packages; never the package's own `index.ts`.
-- **A file outside a folder imports from it only through its `index.ts`.**
-  So a folder's index is its face to the folders after it, and every other
-  file in it is internal: each index exports what the folders after it and
-  `src/index.ts` read of it, and nothing only its own folder uses. Inside a
-  folder a file imports its siblings directly.
+  `memo.ts` and other packages; never the package's own `index.ts`, by
+  path or by the package's name, nor its own folder's index.
+- **A file outside a folder imports from it only through its `index.ts`**,
+  `src/index.ts` included. So a folder's index is its face to the folders
+  after it, and every other file in it is internal: each index exports
+  what the folders after it and `src/index.ts` read of it, and nothing
+  only its own folder uses. Inside a folder a file imports its siblings
+  directly.
+- **`registry.ts` and `memo.ts` import no folder**, since every folder may
+  import them.
+- **No production file imports a test or a test helper.**
 
-`src/folder-order.test.ts` checks both: the order is written there once, as
-a list it also holds to name every folder of `src/`, and an import that
-breaks a rule fails the test with a line naming the file, the import and
-the rule. With the folders ordered, no import cycle crosses a folder. `src/index.ts` names the package's own names, folder by folder: a
-step one folder hands the folders after it (`claimPicks`, `decodeFormat`,
-`differencesOf`, `foldInMergeOrder`) is in that folder's index but not the
-package's. Each folder below says what its index exports; the package
-exports all of it but where the folder says otherwise.
+`src/folder-order.test.ts` checks them: the order is written there once, as
+a list it also holds to name every folder of `src/`; every import is read
+as TypeScript reads it (`ts.preProcessFile`: static, type-only,
+side-effect and dynamic imports and re-exports, a specifier with no
+extension, the package's own name); and an import that breaks a rule
+fails the test with a line naming the file, the import and the rule.
+With the folders ordered, no import cycle crosses a folder.
+
+`src/index.ts` names the package's own names, folder by folder: a step one
+folder hands the folders after it (`claimPicks`, `decodeFormat`,
+`differencesOf`, `mergedOf`, `foldInMergeOrder`) is in that folder's index
+but not the package's. Each folder below says what its index exports; the
+package exports all of it but where the folder says otherwise.
 
 A **resource** is a FHIR value in hand and a **record** the identity several
 resources are copies of, so the plan is about records.
@@ -88,10 +99,10 @@ for a plan's record references (`groupPlacedResources`), with
 `pipeline/7-resolve/resolve-plan.test-helpers.ts` (a resolved plan),
 `pipeline/7-resolve/generated-import.test-helpers.ts` (a generated import, its server
 and a reviewer's steps over its plan) and
-`state/plan-import.test-helpers.ts` (an in-memory server, which can refuse a kind of request or hold an answer, and decoded file
-sets) beside the files they are named for, in a folder no earlier than
-what they build, so the tests of earlier folders import them across the
-order.
+`pipeline/5-match/in-memory-server.test-helpers.ts` (an in-memory server, which can
+refuse a kind of request or hold an answer, the test format and decoded
+file sets), each in a folder no earlier than what it builds, so the tests
+of earlier folders import them across the order.
 `pipeline/7-resolve/reference-table.test-helpers.ts` is an oracle: it resolves a
 resource by a reference table as four whole passes, one after another.
 
@@ -133,7 +144,10 @@ resource by a reference table as four whole passes, one after another.
 Takes the picker's `PickedFile.NamedBytes`; gives a `ClaimedPicks`, the
 picks each format claimed, each with its id. Its index exports
 `claimPicks`, `claimedEntries`, `unrecognizedFileOf`, `ReadRegistry` and
-`UnrecognizedFile`; the package exports `UnrecognizedFile` alone.
+`UnrecognizedFile`; the package exports `UnrecognizedFile` and
+`ReadRegistry`, the type `readBatchCopies`, `rereadFormatCopies` and
+`importWithSuggestions` take, so a caller can name the registry it hands
+them.
 
 - `claim-picks.ts` — the read half's claiming, as pure functions over a
   **`ReadRegistry<R>`** (`format`, `detect` and `decode` of each format's
@@ -469,9 +483,11 @@ second sends anything:
 
 Not a step: the mechanics of one merge, knowing nothing of plans or
 reference tables, which the plan, Suggest and Resolve use. Exports
-`ComparableReferences`, `Difference`, `KeptRecord` and `differencesOf`; the
-package exports all but `differencesOf`, a step of `suggestRecord` and of
-the plan's differences (`differencesFromKept`).
+`ComparableReferences`, `Difference`, `KeptRecord`, `differencesOf`,
+`mergedOf` and `Merged`; the package exports all but `differencesOf`, a
+step of `suggestRecord` and of the plan's differences
+(`differencesFromKept`), and `mergedOf` and `Merged`, which what is
+written for a kept record reads (`KeptRecordWrites.writtenOf`).
 
 Merge vocabulary:
 
@@ -505,10 +521,12 @@ Merge vocabulary:
   an edit, takes a field or adds an identifier; and the same object each
   time for the same kept resource with merges of the same resources, each
   taking the same fields and an edit or not alike.
-  **`mergedOf`** is the record as merged beside whether its merges change
-  it (`{ resource, isChanged }`), its identifiers worked out once, which
-  `asMerged` and what is written for it read
-  (`KeptRecordWrites.writtenOf`).
+- **`mergedOf(keptRecord)`** (`kept-record-as-merged.ts`) — a kept record
+  as merged, a **`Merged`** `{ resource, isChanged }`: the record once
+  its merges are made, beside whether they change it (an edit, a taken
+  field or an identifier it lacks), its identifiers worked out once for
+  both, and the whole worked out once per kept resource and merges in the
+  module's one memo. `KeptRecord.asMerged` is its `resource`.
 - **`differencesOf(incoming, kept, comparable)`**
   (`differences-of/`) — the gap rule over two plain resources,
   the incoming record's and the kept record as it stands; it knows
@@ -701,8 +719,9 @@ exports all but `foldInMergeOrder`, which `suggestPlan` is a step over.
 ### `src/suggest/` — Suggest
 
 The rules: takes the matched records and the record references; gives the
-plan, each record planned with its `Suggestion`. Exports `suggestPlan`;
-`suggestRecord` is a step of it.
+plan, each record planned with its `Suggestion`; and the plan of an
+import's copies, through Group, Match and the rules. Exports `suggestPlan`
+and `planImport`; `suggestRecord` is a step of `suggestPlan`.
 
 - **`suggestRecord(facts)`** (`suggest-record.ts`, its
   **`SuggestionFacts`**: the matched record, whether it is referenced, the kept records merged into so far and the
@@ -726,6 +745,23 @@ plan, each record planned with its `Suggestion`. Exports `suggestPlan`;
   it, so a record merging into a server record one ahead of it merges into
   is compared with it as merged so far: a gap two records could fill is
   suggested to the decoded one, never to a placeholder the write may drop.
+- `plan-import.ts` — **`planImport(copies, matcher, mintId?)`** groups the
+  copies into records and finds the references between them once
+  (`groupPlacedResources`, by `RecordKey`: so two file sets bringing one
+  record by its key identifier, or one `Binary` at one source URL, plan it
+  once), matches them with `matcher`
+  (`matchAgainstServer` or `noServer`), suggests the plan (`suggestPlan`)
+  and draws a fresh id from `mintId` (`randomResourceId` outside tests) for
+  each record a server record sits under its derived id
+  (`ImportPlan.drawFreshIds`).
+  The plan is of the records it was asked about: it runs the matcher
+  through `thatThrowsIfAnswersDifferFromInput`, so a matcher that answers
+  about other records is a defect. Its tests pin that
+  a re-import is the same as existing: replaying what a first import
+  through the plan wrote (`resolvePlan`, then
+  `ImportWrite.of`), every record's reason is `OneIdentifierMatch` and
+  `differencesInPlan` finds no difference from the server record it merges
+  into.
 
 ### `src/resolve/` — Resolve
 
@@ -776,7 +812,7 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
 - **`KeptRecordWrites`** (`kept-record-writes.ts`, not exported) — what is
   written for the kept records once a reference table lands their links.
   **`writtenOf(table, keptRecord)`** is what is written for one: its record
-  as merged (`KeptRecord.mergedOf`) with each of its unlinked references (a type
+  as merged (`mergedOf`) with each of its unlinked references (a type
   and a qualified identifier, no literal) given the literal the plan's
   `ReferenceTable` lands it on (`ReferenceTable.literalReferenceFor`),
   keeping the reference's `type`, `identifier` and `display`. Links are
@@ -788,8 +824,9 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
   then laid on; the same record as merged with the same links gives the
   same write, the same object.
   **`writesOf(table, keptRecords)`** is what is written for each of a
-  plan's kept records (`KeptRecords`) that is written (**`Writes`**), worked out once per kept record,
-  and **`writeFor(writes, existing)`** reads one.
+  plan's kept records (`KeptRecords`) that is written (**`Writes`**),
+  worked out once per kept record, and **`writeFor(writes, existing)`**
+  reads one.
   **`writesWithMergesAfter(table, earlier, earlierWrites, later)`** is
   what is written once `later`'s merges are made after `earlier`'s,
   reusing `earlierWrites` for every kept record `later` makes no merge
@@ -932,13 +969,12 @@ not end in an import. Exports `WriteFailure`.
 The state of an import as the page holds it, the one value the person's
 events and the reports of its work change. Exports `ImportState`,
 `ImportEvent`, `Work`, `runWork`, `RunWork`, `WorkEnvironment`, `Review`
-and `SettingsStatus`, and `planImport`, `importCopiesWithSuggestions`,
+and `SettingsStatus`, and `importCopiesWithSuggestions`,
 `importWithSuggestions`, `SuggestedImport`, `SuggestedWrite`,
-`UndecidedRecord` and `UndecidedRecords`. `planImport` composes Group,
-Match and Suggest, the run of the work plans each read with it, and the
-imports with no reviewer fold the state's events or compose the steps its
-review is built from, so they sit here, after every step they run. What the
-state holds is private to the folder:
+`UndecidedRecord` and `UndecidedRecords`. The imports with no reviewer fold
+the state's events or compose the steps its review is built from, so they
+sit here, after every step they run. What the state holds is private to
+the folder:
 `inside.ts` (the representation: every format's settings as last set, the
 generation of the last work started, and the phase, a `HeldPhase`, each
 phase that awaits work holding the `Work` as it was started, and the one
@@ -1038,22 +1074,6 @@ caller changing.
   `NotApplied { formats }`, derived (by `settingsStatusOf(review,
   isRereading, settings)`, private to `state/`) for `settingsAsSetOf`.
 
-- `plan-import.ts` — **`planImport(copies, matcher, mintId?)`** groups the
-  copies into records and finds the references between them once
-  (`groupPlacedResources`, by `RecordKey`: so two file sets bringing one
-  record by its key identifier, or one `Binary` at one source URL, plan it
-  once), matches them with `matcher`
-  (`matchAgainstServer` or `noServer`), suggests the plan (`suggestPlan`)
-  and draws a fresh id from `mintId` (`randomResourceId` outside tests) for
-  each record a server record sits under its derived id
-  (`ImportPlan.drawFreshIds`).
-  The plan is of the records it was asked about: it runs the matcher
-  through `thatThrowsIfAnswersDifferFromInput`, so a matcher that answers
-  about other records is a defect. Its tests pin that a re-import is the same as existing: replaying what a
-  first import through the plan wrote (`resolvePlan`, then
-  `ImportWrite.of`), every record's reason is `OneIdentifierMatch` and
-  `differencesInPlan` finds no difference from the server record it merges
-  into.
 - `import-with-suggestions.ts` — an import with no reviewer.
   **`importWithSuggestions(registry, settings, picks, matcher)`** is the
   page's import with no reviewer: an import's state (`ImportState`)

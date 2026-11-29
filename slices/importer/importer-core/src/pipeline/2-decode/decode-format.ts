@@ -6,8 +6,9 @@ import type { ReadRegistry } from '../1-batch/index.ts'
 
 /**
  * The step of the read half of an import that runs one format's `decode`
- * under its current settings and hands what it decoded to Place,
- * as a pure function over the registry. `readBatchCopies` and
+ * under its current settings and hands what it decoded, beside the
+ * format's registry entry, to the step it is given, as a pure function
+ * over the registry. `readBatchCopies` and
  * `rereadFormatCopies` are built from it, after `claimPicks`. No writes, and
  * no services but what the registry's decodes require — `DecodeRequirements`
  * for the real registry — which the shell provides when it runs the read and
