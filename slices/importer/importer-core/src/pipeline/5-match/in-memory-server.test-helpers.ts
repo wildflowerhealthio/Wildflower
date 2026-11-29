@@ -15,11 +15,12 @@ import {
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Effect, Either, type Exit, Layer, Option, Schema } from 'effect'
-import type * as PlacedResource from '../pipeline/3-place/placed-resource.ts'
+import type * as PlacedResource from '../3-place/placed-resource.ts'
 
 /**
- * Builders for the tests of building the import plan: the test format, its one
- * picked file, the records it decodes, copies of them, and an in-memory
+ * Builders for the tests that place, match, plan and import against a
+ * server: the test format, its one picked file, the records it decodes,
+ * copies of them, and an in-memory
  * FHIR server that answers `POST <Type>/_search` by `identifier` (every
  * stored resource of the type for a name-stage search) and a `POST /` batch
  * of reads by literal reference, recording each request.

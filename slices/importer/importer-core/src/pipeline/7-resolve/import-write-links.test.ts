@@ -10,6 +10,7 @@ import {
 import { Array as Arr, DateTime, Effect, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import { fileCopiesOf } from '../3-place/file-copies-of.ts'
 import {
   detached,
   observationWire,
@@ -18,10 +19,9 @@ import {
   SOURCE,
   sourceFileFormat,
   tyraWire,
-} from '../../state/plan-import.test-helpers.ts'
-import { planImport } from '../../state/plan-import.ts'
-import { fileCopiesOf } from '../3-place/file-copies-of.ts'
+} from '../5-match/in-memory-server.test-helpers.ts'
 import { matchAgainstServer } from '../5-match/matcher.ts'
+import { planImport } from '../6-suggest/plan-import.ts'
 import * as ImportPlan from '../plan/import-plan.ts'
 import * as RecordChoice from '../plan/record-choice.ts'
 import * as ImportWrite from './import-write.ts'

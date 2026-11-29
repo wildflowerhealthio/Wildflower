@@ -21,6 +21,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import type { ReadRegistry } from '../pipeline/1-batch/claim-picks.ts'
 import { groupPlacedResources } from '../pipeline/4-group/group-placed-resources.ts'
 import * as IncomingRecord from '../pipeline/4-group/incoming-record.ts'
+import { runAgainst } from '../pipeline/5-match/in-memory-server.test-helpers.ts'
 import * as MatchedExternalReference from '../pipeline/5-match/matched-external-reference.ts'
 import * as MatchedRecord from '../pipeline/5-match/matched-record.ts'
 import * as MatchedRecords from '../pipeline/5-match/matched-records.ts'
@@ -37,7 +38,6 @@ import {
   type SuggestedImport,
   UndecidedRecords,
 } from './import-with-suggestions.ts'
-import { runAgainst } from './plan-import.test-helpers.ts'
 
 /**
  * Covers the import with every suggestion taken over a fake registry: each

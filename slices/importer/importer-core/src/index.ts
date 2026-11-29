@@ -42,7 +42,8 @@ export { defaultFormatSettings, formatKinds, formatRegistry, isSourceFileOf } fr
 export type { BoundFormat, DecodeRequirements, FormatKind, FormatSettings } from './registry.ts'
 // Each folder's index is what the folders after it read of it. The names
 // below are the package's: a step one folder hands the folders after it
-// (`claimPicks`, `decodeFormat`, `differencesOf`, `foldInMergeOrder`) is
+// (`claimPicks`, `decodeFormat`, `differencesOf`, `mergedOf`,
+// `foldInMergeOrder`) is
 // not, since the shell drives the whole read and the whole plan, never a
 // leg of them.
 export type { UnrecognizedFile } from './pipeline/1-batch/index.ts'
@@ -86,7 +87,7 @@ export {
   RecordChoice,
   Suggestion,
 } from './pipeline/plan/index.ts'
-export { suggestPlan } from './pipeline/6-suggest/index.ts'
+export { planImport, suggestPlan } from './pipeline/6-suggest/index.ts'
 export {
   countTotals,
   ImportWrite,
@@ -101,7 +102,6 @@ export {
   ImportEvent,
   ImportState,
   importWithSuggestions,
-  planImport,
   type Review,
   runWork,
   type RunWork,

@@ -12,10 +12,10 @@ import { type Data, DateTime, Effect } from 'effect'
 
 import type { ReadRegistry } from '../pipeline/1-batch/index.ts'
 import type { Matcher } from '../pipeline/5-match/index.ts'
+import { planImport } from '../pipeline/6-suggest/index.ts'
 import type { ImportPlan } from '../pipeline/plan/index.ts'
 import { type BatchCopies, copiesOf, readBatchCopies, rereadFormatCopies } from '../read/index.ts'
 import * as ImportEvent from './import-event.ts'
-import { planImport } from './plan-import.ts'
 import * as Work from './work.ts'
 
 /**
