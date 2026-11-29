@@ -233,12 +233,10 @@ const resolvePlan = (
       keptRecordsOf(includedPlaceholders)
     )
     const leftOutKeys = HashSet.fromIterable(leftOut.map(({ planned }) => planned.record.key))
-    return PlanResolution.make(
-      landed.map((record) =>
-        HashSet.has(leftOutKeys, record.planned.record.key)
-          ? leftOutRecordOf(table, record)
-          : PlanResolution.makeRecord(record, writtenOf(keptWrites, record))
-      )
+    return landed.map((record) =>
+      HashSet.has(leftOutKeys, record.planned.record.key)
+        ? leftOutRecordOf(table, record)
+        : PlanResolution.makeRecord(record, writtenOf(keptWrites, record))
     )
   })
 

@@ -31,9 +31,7 @@ import * as StoredMatch from '../../5-match/stored-match.ts'
  * (`StoredMatch.storedCopiesOf`). A literal several records claim names none
  * of them.
  */
-interface Type {
-  readonly recordLiterals: HashMap.HashMap<string, string>
-}
+type Type = HashMap.HashMap<string, string>
 
 /** The comparable references of `records`, each record's stored copies read off `storedMatch`. */
 const of = (records: readonly IncomingRecord.Type[], storedMatch: StoredMatch.Type): Type =>
@@ -55,8 +53,7 @@ const of = (records: readonly IncomingRecord.Type[], storedMatch: StoredMatch.Ty
         (recordLiteral) => [literal, recordLiteral] as const
       )
     ),
-    HashMap.fromIterable,
-    (recordLiterals) => ({ recordLiterals })
+    HashMap.fromIterable
   )
 
 /** Whether `heldReference` names its target by a type and a qualified identifier. */
@@ -75,7 +72,7 @@ const comparableTargetOf = (comparable: Type, heldReference: ReferenceType): Ref
     ? { ...heldReference, reference: null }
     : pipe(
         Option.fromNullable(heldReference.reference),
-        Option.flatMap((literal) => HashMap.get(comparable.recordLiterals, literal)),
+        Option.flatMap((literal) => HashMap.get(comparable, literal)),
         Option.match({
           onNone: () => heldReference,
           onSome: (recordLiteral) => ({ ...heldReference, reference: recordLiteral }),

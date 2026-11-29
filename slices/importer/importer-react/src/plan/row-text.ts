@@ -95,7 +95,7 @@ const referencedRecordsOf = (
   now: DateTime.DateTime,
   resolution: PlanResolution.Type
 ): ReferencedRecords => {
-  const records = resolution.records.map((resolved) => ({
+  const records = resolution.map((resolved) => ({
     resolved,
     referenced: {
       key: resolved.planned.record.key,

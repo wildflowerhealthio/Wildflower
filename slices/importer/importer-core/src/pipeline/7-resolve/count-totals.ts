@@ -46,14 +46,13 @@ const broughtBy = (resolved: PlanResolution.ResolvedRecord): readonly BroughtRec
  */
 const countTotals = (resolution: PlanResolution.Type): PlanTotals.Type =>
   PlanTotals.make(
-    countsOf(resolution.records),
-    groupInOrder(resolution.records.flatMap(broughtBy), ({ origin }) =>
-      FileSetOrigin.idOf(origin)
-    ).map(({ items: brought }) =>
-      PlanTotals.makeFileSetCounts(
-        Arr.headNonEmpty(brought).origin,
-        countsOf(brought.map(({ resolved }) => resolved))
-      )
+    countsOf(resolution),
+    groupInOrder(resolution.flatMap(broughtBy), ({ origin }) => FileSetOrigin.idOf(origin)).map(
+      ({ items: brought }) =>
+        PlanTotals.makeFileSetCounts(
+          Arr.headNonEmpty(brought).origin,
+          countsOf(brought.map(({ resolved }) => resolved))
+        )
     )
   )
 

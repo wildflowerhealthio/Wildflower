@@ -110,7 +110,7 @@ const rePickedIdsOf = (
 
 /** Every record of `imported`'s resolution as a {@link PlannedRow}, in plan order. */
 const plannedRowsOf = (imported: SuggestedImport): readonly PlannedRow[] =>
-  imported.resolution.records.map(({ planned, label, written }) => ({
+  imported.resolution.map(({ planned, label, written }) => ({
     keys: planned.record.copies.map(({ importerAssignedKey }) => importerAssignedKey),
     title: IncomingRecord.titleOf(planned.record),
     reason: planned.suggestion.reason._tag,

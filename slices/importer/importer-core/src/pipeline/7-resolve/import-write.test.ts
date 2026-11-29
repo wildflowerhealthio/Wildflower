@@ -29,12 +29,10 @@ const resolutionOf = (
   records: readonly PlannedRecord.Type[],
   writes: readonly (FhirResourceWithId | null)[]
 ): PlanResolution.Type =>
-  PlanResolution.make(
-    records.map((planned, index) =>
-      PlanResolution.makeRecord(
-        { planned, id: Option.none(), resolved: IncomingRecord.resourceOf(planned.record) },
-        Option.fromNullable(writes[index])
-      )
+  records.map((planned, index) =>
+    PlanResolution.makeRecord(
+      { planned, id: Option.none(), resolved: IncomingRecord.resourceOf(planned.record) },
+      Option.fromNullable(writes[index])
     )
   )
 

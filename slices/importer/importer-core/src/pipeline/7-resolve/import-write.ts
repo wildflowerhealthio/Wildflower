@@ -34,14 +34,14 @@ const { Ready, Blocked, $match: match } = Data.taggedEnum<Type>()
  * once.
  */
 const of = (resolution: PlanResolution.Type): Type => {
-  const undecided = resolution.records
+  const undecided = resolution
     .filter(({ planned }) => Option.isNone(PlannedRecord.effectiveChoice(planned)))
     .map(({ planned }) => planned.record.key)
   return Arr.isNonEmptyReadonlyArray(undecided)
     ? Blocked({ undecided })
     : Ready({
         resources: groupInOrder(
-          Arr.flatMap(resolution.records, ({ written }) => Option.toArray(written)),
+          Arr.flatMap(resolution, ({ written }) => Option.toArray(written)),
           literalReferenceOf
         ).map(({ items: [first] }) => first),
       })

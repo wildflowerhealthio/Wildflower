@@ -171,7 +171,7 @@ const undecidedTitlesOf = <A, E>(exit: Exit.Exit<A, E>): unknown =>
  * which is all the comparison reads of what the store holds.
  */
 const reasonsAndDifferencesOf = (resolution: PlanResolution.Type): readonly unknown[] => {
-  const records = resolution.records.map(({ planned }) => planned)
+  const records = resolution.map(({ planned }) => planned)
   const plan = ImportPlan.make(
     records,
     locateReferences(records.map(({ record }) => record)),
@@ -201,7 +201,7 @@ describe('importWithSuggestions', () => {
 
     // Assert
     expect({
-      labels: imported.resolution.records.map(({ label }) => label),
+      labels: imported.resolution.map(({ label }) => label),
       written: imported.resources.map(({ resourceType }) => resourceType),
     }).toEqual({
       labels: ['Create', 'Create', 'Create'],
@@ -235,7 +235,7 @@ describe('importWithSuggestions', () => {
       unreadable: imported.formats.flatMap(({ unreadableFiles }) =>
         unreadableFiles.map(({ title }) => title)
       ),
-      keys: imported.resolution.records.flatMap(({ planned }) =>
+      keys: imported.resolution.flatMap(({ planned }) =>
         planned.record.copies.map(({ importerAssignedKey }) => importerAssignedKey)
       ),
     }).toEqual({
@@ -283,7 +283,7 @@ describe('importWithSuggestions', () => {
     }).toEqual({
       nothingToImport: true,
       written: [],
-      records: first.resolution.records.map(() => ({
+      records: first.resolution.map(() => ({
         reason: 'OneIdentifierMatch',
         differences: Option.some([]),
       })),

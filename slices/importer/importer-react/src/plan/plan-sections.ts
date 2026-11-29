@@ -196,7 +196,7 @@ const rowLabelOf = (label: PlanResolution.Label): RowLabel => {
  */
 const rowsOf = (review: ReviewedPlan): readonly Row[] => {
   const referencedRecords = RowText.referencedRecordsOf(review.readAt, review.resolution)
-  return Arr.filterMap(review.resolution.records, (resolved) => {
+  return Arr.filterMap(review.resolution, (resolved) => {
     const { key } = resolved.planned.record
     return Option.map(
       ReasonTag.decidedReasonOf(resolved.planned.suggestion.reason),

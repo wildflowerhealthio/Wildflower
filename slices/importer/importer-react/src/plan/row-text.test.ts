@@ -75,7 +75,7 @@ const order = resolvedOf(
   'Open',
   Option.none()
 )
-const resolution: PlanResolution.Type = { records: [tyra, brown, order] }
+const resolution: PlanResolution.Type = [tyra, brown, order]
 const referencedRecords = RowText.referencedRecordsOf(READ_AT, resolution)
 
 describe('RowText.rowTitleOf', () => {

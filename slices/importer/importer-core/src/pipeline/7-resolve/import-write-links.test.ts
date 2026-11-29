@@ -119,9 +119,8 @@ const referenceAt = (resource: FhirResourceWithId, path: string): ReferenceType 
 
 /** The resolved label of the record of `resourceType` in `resolution`. */
 const labelOf = (resolution: PlanResolution.Type, resourceType: string): string | undefined =>
-  resolution.records.find(
-    ({ planned }) => planned.record.copies[0].resource.resourceType === resourceType
-  )?.label
+  resolution.find(({ planned }) => planned.record.copies[0].resource.resourceType === resourceType)
+    ?.label
 
 const observation = {
   ...observationWire,
