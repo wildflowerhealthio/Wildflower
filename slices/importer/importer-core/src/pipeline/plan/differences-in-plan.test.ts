@@ -39,11 +39,7 @@ const differencesOfCopy = (
   copy: PlacedResource.Type,
   existing: FhirResourceWithId
 ): DifferencesInPlan =>
-  differencesInPlan(
-    plan,
-    Option.getOrThrow(ImportPlan.get(plan, PlacedResource.recordKeyOf(copy))),
-    existing
-  )
+  Option.getOrThrow(differencesInPlan(plan, PlacedResource.recordKeyOf(copy), existing))
 
 const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
 
@@ -170,6 +166,17 @@ describe('differencesInPlan', () => {
     })
   })
 
+  it('should give nothing for a record the plan does not hold', () => {
+    // Arrange
+    const plan = planOf([first])
+
+    // Act
+    const differences = differencesInPlan(plan, PlacedResource.recordKeyOf(second), storedTyra)
+
+    // Assert
+    expect(differences).toEqual(Option.none())
+  })
+
   it('should never let a record see its own merge or a later record’s', () => {
     // Arrange
     const plan = ImportPlan.choose(
@@ -284,7 +291,7 @@ describe('possibleMergesOf', () => {
                 existingRecords.map(({ resource, knownBy }) => ({
                   existing: resource,
                   knownBy,
-                  inPlan: differencesInPlan(plan, planned, resource),
+                  inPlan: Option.getOrThrow(differencesInPlan(plan, planned.record.key, resource)),
                 }))
             )
           )

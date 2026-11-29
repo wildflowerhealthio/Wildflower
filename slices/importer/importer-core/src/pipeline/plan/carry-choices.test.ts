@@ -135,7 +135,9 @@ const differingFieldsOf = (
   existing: FhirResourceWithId
 ): HashSet.HashSet<string> =>
   HashSet.fromIterable(
-    differencesInPlan(plan, planned, existing).differences.map(({ field }) => field)
+    Option.getOrThrow(differencesInPlan(plan, planned.record.key, existing)).differences.map(
+      ({ field }) => field
+    )
   )
 
 const FIELDS = ['gender', 'birthDate', 'name', 'status'] as const
@@ -194,7 +196,7 @@ const choiceOfPick = (
   existing: FhirResourceWithId,
   pick: ConsistentPick
 ): Option.Option<RecordChoice.Type> => {
-  const { differences } = differencesInPlan(plan, planned, existing)
+  const { differences } = Option.getOrThrow(differencesInPlan(plan, planned.record.key, existing))
   const choices: Record<ConsistentPick, Option.Option<RecordChoice.Type>> = {
     None: Option.none(),
     SaveAsNew: Option.some(RecordChoice.SaveAsNewRecord()),

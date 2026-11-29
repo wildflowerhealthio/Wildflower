@@ -402,8 +402,8 @@ const ExistingPicker = ({
   const selectedResource = Option.getOrNull(selectedListed)
   const selectedInPlan = useMemo(
     () =>
-      Option.map(Option.fromNullable(selectedResource), (existing) =>
-        differencesInPlan(plan, planned, existing)
+      Option.flatMap(Option.fromNullable(selectedResource), (existing) =>
+        differencesInPlan(plan, planned.record.key, existing)
       ),
     [plan, planned, selectedResource]
   )

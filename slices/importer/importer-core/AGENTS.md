@@ -760,10 +760,11 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   plan (`foldInMergeOrder`): **`PossibleMerges`**, by record key, each a
   **`PossibleMerge`** `{ existing, knownBy, inPlan }`, in the order of the
   record's existing records; a record with none has no entry. The page
-  holds them. **`differencesInPlan(plan, planned, existing)`** is the
+  holds them. **`differencesInPlan(plan, key, existing)`** is the
   single-pair form on the same fold, for a server record that need not be
-  among the record's existing records (one the reviewer picked); it dies
-  for a record not in the plan. **`differencesFromKept`** is the step both,
+  among the record's existing records (one the reviewer picked), `None`
+  when the plan holds no record under `key`: the page's `chooseExisting`
+  then changes nothing and the picker previews nothing. **`differencesFromKept`** is the step both,
   and `carryChoices`, take. Their tests pin, as a property over reviewed
   plans with edits, that `possibleMergesOf` gives every pair what
   `differencesInPlan` gives it, and that after one record's choice a record

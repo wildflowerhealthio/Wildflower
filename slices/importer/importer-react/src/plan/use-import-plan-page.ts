@@ -391,15 +391,9 @@ const useImportPlanPage = (): ImportPlanPage => {
       if (pageState._tag !== 'Reviewing') return
       // A record a read again left out of the plan has nothing to merge:
       // nothing changes, as for any action on a record no longer reviewed.
-      const planned = ImportPlan.get(pageState.review.plan, key)
-      if (Option.isNone(planned)) return
-      choose(
-        [key],
-        RecordChoice.mergeFillingGaps(
-          existing,
-          differencesInPlan(pageState.review.plan, planned.value, existing).differences
-        )
-      )
+      const inPlan = differencesInPlan(pageState.review.plan, key, existing)
+      if (Option.isNone(inPlan)) return
+      choose([key], RecordChoice.mergeFillingGaps(existing, inPlan.value.differences))
     },
     [choose]
   )

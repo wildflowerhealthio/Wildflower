@@ -9,7 +9,6 @@
 import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Equal, HashMap, Option } from 'effect'
 
-import * as IncomingRecord from '../4-group/incoming-record.ts'
 import type * as RecordKey from '../4-group/record-key.ts'
 import type * as ExistingRecord from '../5-match/existing-record.ts'
 import type * as Difference from '../merging/difference.ts'
@@ -108,49 +107,43 @@ const possibleMergesOf = (plan: ImportPlan.Type): PossibleMerges => {
 }
 
 /**
- * The differences of `planned`, a record of `plan`, from `existing`, a
+ * The differences of the record of `plan` under `key` from `existing`, a
  * record it could merge into, given the choices made so far in the plan.
  *
  * @param plan - The plan, the reviewer's choices made
- * @param planned - The record merged in, one of `plan`'s
+ * @param key - The key of the record merged in
  * @param existing - The record it would merge into: any server record,
  *   such as one the reviewer picked that is not among its existing records
  *   ({@link possibleMergesOf} gives those)
  * @returns The record as reviewed (`incoming`), `existing` as the records
- *   ahead of `planned` in merge order leave it (`kept`), and the differences
- *   between them
- *
- * @throws When `plan` has no record under `planned`'s key: the records ahead
- *   of a record not in the plan are none of its.
+ *   ahead of it in merge order leave it (`kept`), and the differences
+ *   between them; `None` when `plan` holds no record under `key`
  *
  * @remarks
- * Each record ahead of `planned` in merge order (`IncomingRecord.mergeOrder`,
- * then plan order) merges into `existing` by its effective choice, the
+ * Each record ahead of it in merge order (`IncomingRecord.mergeOrder`, then
+ * plan order) merges into `existing` by its effective choice, the
  * reviewer's else the suggestion's, with its reviewed resource, as the fold
- * over the plan in merge order makes them (`foldInMergeOrder`); `planned`
+ * over the plan in merge order makes them (`foldInMergeOrder`); the record
  * itself and the records after it never do. References compare by what they
  * name, by the comparable references the plan holds, as `suggestPlan`
  * compares them.
  */
 const differencesInPlan = (
   plan: ImportPlan.Type,
-  planned: PlannedRecord.Type,
+  key: RecordKey.Type,
   existing: FhirResourceWithId
-): DifferencesInPlan => {
-  /** `planned`'s differences when the fold reaches its record, nothing for any other. */
-  const differencesAtPlanned = (
+): Option.Option<DifferencesInPlan> => {
+  /** The differences of the record under `key` when the fold reaches it, nothing for any other. */
+  const differencesAtKey = (
     keptRecords: KeptRecords.Type,
-    inPlan: PlannedRecord.Type
+    planned: PlannedRecord.Type
   ): readonly [Option.Option<DifferencesInPlan>, PlannedRecord.Type] => [
-    Equal.equals(inPlan.record.key, planned.record.key)
+    Equal.equals(planned.record.key, key)
       ? Option.some(differencesFromKept(plan.comparableReferences, keptRecords, planned, existing))
       : Option.none(),
-    inPlan,
+    planned,
   ]
-  return Option.getOrThrowWith(
-    Arr.head(Arr.getSomes(foldInMergeOrder(plan.records, differencesAtPlanned))),
-    () => new Error(`${IncomingRecord.titleOf(planned.record)} is not a record of the plan`)
-  )
+  return Arr.head(Arr.getSomes(foldInMergeOrder(plan.records, differencesAtKey)))
 }
 
 export { differencesFromKept, differencesInPlan, possibleMergesOf }

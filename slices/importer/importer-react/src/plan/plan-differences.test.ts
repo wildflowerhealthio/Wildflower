@@ -65,17 +65,17 @@ describe('possibleMergesOf', () => {
       {
         existing: withPhone,
         knownBy: ExistingRecord.MatchedBySearch({ grade: 'probable', evidence: 'name' }),
-        inPlan: differencesInPlan(plan, planned, withPhone),
+        inPlan: Option.getOrThrow(differencesInPlan(plan, planned.record.key, withPhone)),
       },
       {
         existing: bare,
         knownBy: ExistingRecord.MatchedBySearch({ grade: 'probable', evidence: 'name' }),
-        inPlan: differencesInPlan(plan, planned, bare),
+        inPlan: Option.getOrThrow(differencesInPlan(plan, planned.record.key, bare)),
       },
       {
         existing: picked,
         knownBy: ExistingRecord.ChosenByReviewer(),
-        inPlan: differencesInPlan(plan, planned, picked),
+        inPlan: Option.getOrThrow(differencesInPlan(plan, planned.record.key, picked)),
       },
     ])
     expect(candidates.map(({ inPlan }) => inPlan.differences)).toEqual([

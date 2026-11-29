@@ -195,7 +195,8 @@ const reasonsAndDifferencesOf = ({ formats, resolution }: SuggestedImport): read
         PlannedRecord.effectiveChoice(planned),
         RecordChoice.is('MergeIntoExistingRecord')
       ),
-      ({ existing }) => differencesInPlan(plan, planned, existing).differences
+      ({ existing }) =>
+        Option.getOrThrow(differencesInPlan(plan, planned.record.key, existing)).differences
     ),
   }))
 }
