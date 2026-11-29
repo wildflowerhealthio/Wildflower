@@ -8,6 +8,7 @@ import {
   Suggestion,
 } from '@wildflowerhealthio/importer-core'
 import { Array as Arr, Option } from 'effect'
+import { type JSX, useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { PlanRecordRow } from './plan-record-row.tsx'
@@ -19,6 +20,21 @@ import {
   storedOf,
   tyraWire,
 } from './plan.test-helpers.ts'
+import type * as RowDetailTextModule from './row-detail-text.tsx'
+
+/** How many times a row's detail has rendered: once per render of its row. */
+const detailRenders = vi.hoisted(() => ({ count: 0 }))
+
+vi.mock('./row-detail-text.tsx', async (importOriginal) => {
+  const actual = await importOriginal<typeof RowDetailTextModule>()
+  return {
+    ...actual,
+    RowDetailText: (props: Parameters<typeof actual.RowDetailText>[0]): JSX.Element => {
+      detailRenders.count += 1
+      return actual.RowDetailText(props)
+    },
+  }
+})
 
 /** Tyra's Patient as `a.har` brings it, giving her a gender. */
 const tyra = incomingRecordOf(tyraWire({ gender: 'female' }), 'Patient/pat-7')
@@ -37,18 +53,21 @@ const plannedOf = (suggestion: Suggestion.Type, isFound: boolean): PlannedRecord
     suggestion
   )
 
-/** The row of `planned`, alone in its plan, rendered. */
-const renderRow = (
-  planned: PlannedRecord.Type
-): { readonly onChoose: ReturnType<typeof vi.fn>; readonly onReset: ReturnType<typeof vi.fn> } => {
-  const reviewed = reviewedPlanOf(planOfRecords([planned]))
-  const row = Option.getOrThrow(
+/** The row of `planned`, alone in its plan. */
+const rowOf = (planned: PlannedRecord.Type): PlanSections.Row =>
+  Option.getOrThrow(
     Arr.head(
-      PlanSections.sectionsOf(reviewed).flatMap(({ groups }) =>
+      PlanSections.sectionsOf(reviewedPlanOf(planOfRecords([planned]))).flatMap(({ groups }) =>
         groups.flatMap(PlanSections.rowsOfGroup)
       )
     )
   )
+
+/** The row of `planned`, alone in its plan, rendered. */
+const renderRow = (
+  planned: PlannedRecord.Type
+): { readonly onChoose: ReturnType<typeof vi.fn>; readonly onReset: ReturnType<typeof vi.fn> } => {
+  const row = rowOf(planned)
   const onChoose = vi.fn()
   const onReset = vi.fn()
   render(
@@ -129,5 +148,54 @@ describe('PlanRecordRow', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Reset' }))
 
     expect(onReset.mock.calls).toEqual([[[tyra.key]]])
+  })
+
+  it('is not rendered again with its parent while its props are unchanged, and is once one changes', async () => {
+    // Arrange — a parent that renders again on a click, its row's reason line changing or not
+    const row = rowOf(
+      plannedOf(
+        Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch()),
+        false
+      )
+    )
+    const onChoose = vi.fn()
+    const onReset = vi.fn()
+    const Parent = ({ isReasonChanging }: { readonly isReasonChanging: boolean }): JSX.Element => {
+      const [renders, setRenders] = useState(0)
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setRenders((previous) => previous + 1)
+            }}
+          >
+            Render again
+          </button>
+          <PlanRecordRow
+            row={row}
+            reasonLine={isReasonChanging ? `Reason ${renders}` : 'Reason'}
+            onChoose={onChoose}
+            onReset={onReset}
+          />
+        </>
+      )
+    }
+    /** How many times the row renders when its parent renders again once. */
+    const rowRendersOnParentRender = async (isReasonChanging: boolean): Promise<number> => {
+      render(<Parent isReasonChanging={isReasonChanging} />)
+      const before = detailRenders.count
+      await userEvent.click(screen.getByRole('button', { name: 'Render again' }))
+      const rendered = detailRenders.count - before
+      cleanup()
+      return rendered
+    }
+
+    // Act
+    const unchanged = await rowRendersOnParentRender(false)
+    const changed = await rowRendersOnParentRender(true)
+
+    // Assert
+    expect({ unchanged, changed }).toEqual({ unchanged: 0, changed: 1 })
   })
 })

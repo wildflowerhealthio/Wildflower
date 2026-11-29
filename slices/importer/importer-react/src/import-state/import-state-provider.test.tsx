@@ -1,26 +1,35 @@
+// oxlint-disable import/max-dependencies -- reads one hook of every step through probes
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, waitFor } from '@testing-library/react'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
+import { RecordChoice } from '@wildflowerhealthio/importer-core'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { DateTime, Option } from 'effect'
-import { type JSX, type ReactNode, StrictMode } from 'react'
+import { type JSX, type ReactNode, StrictMode, useContext } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { RECOGNIZED_HAR } from '../screen-fixtures.ts'
 import { bundleTypes, clearRecorded, routingServer } from '../screen-server.test-helpers.ts'
+import type { ImportMethods } from './import-methods.ts'
+import { ImportMethodsContext } from './import-state-contexts.ts'
 import { ImportStateProvider } from './import-state-provider.tsx'
-import { type ReadPicks, useReadPicks } from './use-files-read.ts'
+import { type ReadPicks, useFilesRead, useReadPicks } from './use-files-read.ts'
+import { type ImportChoices, useImportChoices } from './use-import-choices.ts'
 import { type ImportPhase, useImportPhase } from './use-import-phase.ts'
 import { type ImportSettings, useImportSettings } from './use-import-settings.ts'
 import { type ImportWriting, useImportWriting } from './use-import-writing.ts'
+import { type ResolvedPlan, useResolvedPlan } from './use-resolved-plan.ts'
 
 /**
  * Covers what the screen tests cannot reach of the provider: a piece of
  * work is started once, whatever renders while it is in flight (here a
  * settings change while the write is held), so one Import sends one
- * transaction. The provider is rendered under StrictMode, as the page is in
- * development.
+ * transaction, the provider rendered under StrictMode, as the page is in
+ * development; the methods are one object whatever the state; and a
+ * reviewer's choice renders again what reads the resolved plan, and not
+ * what reads the files read or the settings. Each test reads a capture
+ * through the real runner over the screen tests' stub server.
  */
 
 vi.mock('@wildflowerhealthio/fhir-r4-react', async (importOriginal) => {
@@ -143,5 +152,126 @@ describe('ImportStateProvider', () => {
 
     // Assert
     expect(bundleTypes().filter((type) => type === 'transaction')).toEqual(['transaction'])
+  })
+
+  it('should offer one methods object whatever the state, a read landing and a choice included', async () => {
+    // Arrange — a probe holding every methods object it is given, rendered again at each phase
+    const methodsGiven: ImportMethods[] = []
+    const MethodsProbe = (): null => {
+      methodsGiven.push(Option.getOrThrow(Option.fromNullable(useContext(ImportMethodsContext))))
+      useImportPhase()
+      return null
+    }
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ImportStateProvider>
+          <MethodsProbe />
+          <PhaseProbe />
+        </ImportStateProvider>
+      </QueryClientProvider>
+    )
+
+    // Act
+    act(() => {
+      lastRead.read(capturePicks())
+    })
+    await waitFor(() => {
+      expect(lastRead.phase).toBe('Reviewing')
+    })
+    act(() => {
+      reviewRead().writing.importPlan()
+    })
+    await waitFor(() => {
+      expect(lastRead.phase).toBe('Imported')
+    })
+
+    // Assert — rendered again as the state moved on, and given one object every time
+    expect({
+      renderedAgain: methodsGiven.length > 1,
+      objects: new Set(methodsGiven).size,
+    }).toEqual({ renderedAgain: true, objects: 1 })
+  })
+
+  it('should render again what reads the resolved plan on a choice, and not what reads the files read or the settings, and a settings change not what reads the choices', async () => {
+    // Arrange — one probe per step, each counting its renders, mounted once there is a review
+    const renders = { plan: 0, filesRead: 0, settings: 0, choices: 0 }
+    let resolvedPlan = Option.none<ResolvedPlan>()
+    let choices = Option.none<ImportChoices>()
+    let importSettings = Option.none<ImportSettings>()
+    const PlanProbe = (): null => {
+      resolvedPlan = Option.some(useResolvedPlan())
+      renders.plan += 1
+      return null
+    }
+    const FilesReadProbe = (): null => {
+      useFilesRead()
+      renders.filesRead += 1
+      return null
+    }
+    const SettingsProbe = (): null => {
+      importSettings = Option.some(useImportSettings())
+      renders.settings += 1
+      return null
+    }
+    const ChoicesProbe = (): null => {
+      choices = Option.some(useImportChoices())
+      renders.choices += 1
+      return null
+    }
+    const StepProbes = (): JSX.Element | null =>
+      useImportPhase().phase === 'Reviewing' ? (
+        <>
+          <PlanProbe />
+          <FilesReadProbe />
+          <SettingsProbe />
+          <ChoicesProbe />
+        </>
+      ) : null
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ImportStateProvider>
+          <PhaseProbe />
+          <StepProbes />
+        </ImportStateProvider>
+      </QueryClientProvider>
+    )
+    act(() => {
+      lastRead.read(capturePicks())
+    })
+    await waitFor(() => {
+      expect(lastRead.phase).toBe('Reviewing')
+    })
+    const [firstRecord] = Option.getOrThrow(resolvedPlan).plan.records
+    if (firstRecord === undefined) throw new Error('The capture read no record')
+    const before = { ...renders }
+
+    // Act — a choice, then a settings change
+    act(() => {
+      Option.getOrThrow(choices).choose([firstRecord.record.key], RecordChoice.DontAdd())
+    })
+    const afterChoice = { ...renders }
+    act(() => {
+      const { settings, applySettings } = Option.getOrThrow(importSettings)
+      applySettings('lifelabs-pdf', {
+        ...settings['lifelabs-pdf'],
+        timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver'),
+      })
+    })
+
+    // Assert
+    expect({
+      choice: {
+        plan: afterChoice.plan - before.plan,
+        filesRead: afterChoice.filesRead - before.filesRead,
+        settings: afterChoice.settings - before.settings,
+      },
+      settingsChange: {
+        settings: renders.settings - afterChoice.settings,
+        choices: renders.choices - afterChoice.choices,
+      },
+    }).toEqual({
+      choice: { plan: 1, filesRead: 0, settings: 0 },
+      settingsChange: { settings: 1, choices: 0 },
+    })
   })
 })
