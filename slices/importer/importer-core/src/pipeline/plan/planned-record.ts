@@ -74,7 +74,7 @@ const effectiveChoice = (planned: Type): Option.Option<RecordChoice.Type> =>
 /**
  * Every existing record `planned` could merge into, each stored resource once
  * (`sameStoredResource`, the first kept): the search's candidates in the
- * matcher's order, best grade first, `possible` ones included; then the record
+ * search's order, best grade first, `possible` ones included; then the record
  * stored under its derived id, when no candidate is that stored resource;
  * then the existing record the reviewer's own choice merges into, when
  * none of those is it.

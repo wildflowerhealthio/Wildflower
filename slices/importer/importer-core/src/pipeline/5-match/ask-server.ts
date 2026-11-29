@@ -27,7 +27,7 @@ interface ServerAnswers {
   /** Each search's candidates, best grade first, in the order of `MatchQueries.searchesOf`. */
   readonly candidates: readonly (readonly ResourceMatch.Candidate[])[]
   /** What each read found, in the order of `MatchQueries.derivedIdReadsOf`. */
-  readonly underDerivedIds: readonly Option.Option<FhirResourceWithId>[]
+  readonly serverRecordsUnderDerivedIds: readonly Option.Option<FhirResourceWithId>[]
 }
 
 /**
@@ -52,7 +52,7 @@ const askServer = (
         onlyCertainMatches: false,
         count: Option.none(),
       }),
-      underDerivedIds: readInBatch(MatchQueries.derivedIdReadsOf(queries)),
+      serverRecordsUnderDerivedIds: readInBatch(MatchQueries.derivedIdReadsOf(queries)),
     },
     { concurrency: 'unbounded' }
   )

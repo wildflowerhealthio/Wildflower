@@ -27,7 +27,7 @@
  * `matchAgainstServer`, which asks the server and so also requires the FHIR
  * client (`FhirR4ResourcesHttpApiClient`), and for `planImport`,
  * {@link importWithSuggestions} and {@link importCopiesWithSuggestions}, which also require what the
- * `MatchRecords` they are handed requires (nothing for `noServer`).
+ * `Matcher` they are handed requires (nothing for `noServer`).
  *
  * @packageDocumentation
  */

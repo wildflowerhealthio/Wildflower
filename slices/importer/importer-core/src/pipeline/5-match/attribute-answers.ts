@@ -14,15 +14,15 @@ import * as MatchedRecord from './matched-record.ts'
 import * as MatchedRecords from './matched-records.ts'
 
 /**
- * What the read of `recordQuery`'s derived id found, taken from the front of
- * the reads not yet given, and the reads left: nothing, and every read left,
- * when it has no derived id.
+ * What the read of a record's derived id (`derivedIdRead`) found, taken from
+ * the front of the reads not yet given, and the reads left: nothing, and
+ * every read left, when it has no derived id.
  */
 const takeUnderDerivedId = (
   readsLeft: readonly Option.Option<FhirResourceWithId>[],
-  recordQuery: MatchQueries.RecordQuery
+  derivedIdRead: Option.Option<string>
 ): [readonly Option.Option<FhirResourceWithId>[], Option.Option<FhirResourceWithId>] =>
-  Option.isSome(recordQuery.derivedIdRead)
+  Option.isSome(derivedIdRead)
     ? [Arr.drop(readsLeft, 1), Option.flatten(Arr.head(readsLeft))]
     : [readsLeft, Option.none()]
 
@@ -49,15 +49,15 @@ const attributeAnswers = (
     answers.candidates,
     queries.records.length
   )
-  const [, underDerivedIds] = Arr.mapAccum(
-    queries.records,
-    answers.underDerivedIds,
+  const [, serverRecordsUnderDerivedIds] = Arr.mapAccum(
+    queries.records.map(({ derivedIdRead }) => derivedIdRead),
+    answers.serverRecordsUnderDerivedIds,
     takeUnderDerivedId
   )
   return MatchedRecords.make({
     records: Arr.zipWith(
       queries.records,
-      Arr.zip(candidatesOfRecords, underDerivedIds),
+      Arr.zip(candidatesOfRecords, serverRecordsUnderDerivedIds),
       ({ record }, [candidates, serverRecordUnderDerivedId]) =>
         MatchedRecord.make({ record, candidates, serverRecordUnderDerivedId })
     ),

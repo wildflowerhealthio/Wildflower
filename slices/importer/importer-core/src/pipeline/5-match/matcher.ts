@@ -15,17 +15,17 @@ import { buildMatchQueries } from './build-match-queries.ts'
 import * as MatchedRecords from './matched-records.ts'
 
 /**
- * How an import's records and its external references
- * (`RecordReferences.Type`'s `external`) are matched: {@link matchAgainstServer},
- * or {@link noServer}.
+ * How an import finds what the server holds of its records and of its
+ * external references (`RecordReferences.Type`'s `external`):
+ * {@link matchAgainstServer}, or {@link noServer}.
  */
-type MatchRecords<E, R> = (
+type Matcher<E, R> = (
   records: readonly IncomingRecord.Type[],
   externalReferences: readonly LogicalReference.Type[]
 ) => Effect.Effect<MatchedRecords.Type, E, R>
 
 /** There is no server: every record and every external reference has nothing found, and nothing is sent. */
-const noServer: MatchRecords<never, never> = (records, externalReferences) =>
+const noServer: Matcher<never, never> = (records, externalReferences) =>
   Effect.succeed(MatchedRecords.unmatched(records, externalReferences))
 
 /**
@@ -42,7 +42,7 @@ const noServer: MatchRecords<never, never> = (records, externalReferences) =>
  *   per external reference; fails when any search or read fails, since a
  *   failed search is not "no match"
  */
-const matchAgainstServer: MatchRecords<MatchFailure, FhirR4ResourcesHttpApiClient> = (
+const matchAgainstServer: Matcher<MatchFailure, FhirR4ResourcesHttpApiClient> = (
   records,
   externalReferences
 ) => {
@@ -51,4 +51,4 @@ const matchAgainstServer: MatchRecords<MatchFailure, FhirR4ResourcesHttpApiClien
 }
 
 export { matchAgainstServer, noServer }
-export type { MatchRecords }
+export type { Matcher }

@@ -24,8 +24,8 @@ import {
 import { attributeAnswers } from './attribute-answers.ts'
 import { buildMatchQueries } from './build-match-queries.ts'
 import * as MatchQueries from './match-queries.ts'
-import { matchAgainstServer, noServer } from './match-records.ts'
 import type * as MatchedRecords from './matched-records.ts'
+import { matchAgainstServer, noServer } from './matcher.ts'
 
 /**
  * Covers Match: its three parts (the queries built, the server asked, the
@@ -147,7 +147,7 @@ describe('attributeAnswers', () => {
         [],
         [{ resource: storedBrown, grade: 'certain', by: 'identifier' }],
       ],
-      underDerivedIds: [Option.none(), Option.some(storedObservation)],
+      serverRecordsUnderDerivedIds: [Option.none(), Option.some(storedObservation)],
     })
 
     // Assert

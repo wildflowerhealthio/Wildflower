@@ -15,11 +15,11 @@ import type * as IncomingRecord from '../4-group/incoming-record.ts'
  * One incoming record and what the server holds of it.
  *
  * @remarks
- * `candidates` are the server records the matcher found for it, in its
- * order, best grade first. `serverRecordUnderDerivedId` is read for every
- * record whose provisional id is derived (`PlacedResource.ProvisionalId`),
- * whatever was found for it by identifier; `None` when its id is minted or
- * the server holds nothing there.
+ * `candidates` are the server records `ResourceMatch.findCandidates` found
+ * for it, in its order, best grade first. `serverRecordUnderDerivedId` is
+ * read for every record whose provisional id is derived
+ * (`PlacedResource.ProvisionalId`), whatever was found for it by identifier;
+ * `None` when its id is minted or the server holds nothing there.
  */
 interface Type {
   readonly record: IncomingRecord.Type

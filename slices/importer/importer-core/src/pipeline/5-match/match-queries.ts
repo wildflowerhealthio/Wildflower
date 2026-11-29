@@ -58,4 +58,4 @@ const derivedIdReadsOf = (queries: Type): readonly string[] =>
   Arr.getSomes(queries.records.map(({ derivedIdRead }) => derivedIdRead))
 
 export { derivedIdReadsOf, make, makeExternalReferenceQuery, makeRecordQuery, searchesOf }
-export type { RecordQuery, Type }
+export type { Type }

@@ -22,10 +22,10 @@ import { defaultFormatSettings } from '../../registry.ts'
 import type { ReadRegistry } from '../1-batch/claim-picks.ts'
 import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
 import * as IncomingRecord from '../4-group/incoming-record.ts'
-import { matchAgainstServer, type MatchRecords, noServer } from '../5-match/match-records.ts'
 import * as MatchedExternalReference from '../5-match/matched-external-reference.ts'
 import * as MatchedRecord from '../5-match/matched-record.ts'
 import * as MatchedRecords from '../5-match/matched-records.ts'
+import { matchAgainstServer, type Matcher, noServer } from '../5-match/matcher.ts'
 import * as ImportWrite from '../7-resolve/import-write.ts'
 import { differencesInPlan } from './differences-in-plan.ts'
 import * as ImportPlan from './import-plan.ts'
@@ -139,7 +139,7 @@ const namesake = (id: string): ResourceMatch.Candidate => ({
 })
 
 /** A server in which two Patients match every Patient of the import by name, and nothing else matches. */
-const twoNamesakes: MatchRecords<never, never> = (records, externalReferences) =>
+const twoNamesakes: Matcher<never, never> = (records, externalReferences) =>
   Effect.succeed(
     MatchedRecords.make({
       externalReferences: externalReferences.map(MatchedExternalReference.unmatched),

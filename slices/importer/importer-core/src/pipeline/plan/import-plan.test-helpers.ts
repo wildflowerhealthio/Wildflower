@@ -249,7 +249,7 @@ const tyraCandidateArbitrary: fc.Arbitrary<ResourceMatch.Candidate> = fc
  * sorted best grade first, and maybe a server Tyra under her derived id, one
  * of the candidates' or another. It includes shapes no one search gives,
  * such as one server resource found twice by different evidence or grade,
- * so a property holds over more than the matcher yields.
+ * so a property holds over more than `findCandidates` yields.
  */
 const tyraMatchedArbitrary: fc.Arbitrary<MatchedRecord.Type> = fc
   .record({

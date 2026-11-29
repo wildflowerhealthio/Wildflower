@@ -11,7 +11,7 @@ import { Array as Arr, Effect, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { fileCopiesOf } from '../3-place/file-copies-of.ts'
-import { matchAgainstServer } from '../5-match/match-records.ts'
+import { matchAgainstServer } from '../5-match/matcher.ts'
 import * as ImportPlan from '../plan/import-plan.ts'
 import {
   detached,

@@ -14,7 +14,7 @@ requirement is **`DecodeRequirements`**, what the registered formats' decodes
 need to read their bytes (LifeLabs' `PositionedTextExtractor`), but for
 `matchAgainstServer`, which asks the server and so also requires the FHIR
 client, `FhirR4ResourcesHttpApiClient`, and for `planImport`,
-`importWithSuggestions` and `importCopiesWithSuggestions`, which also require what the `MatchRecords` they
+`importWithSuggestions` and `importCopiesWithSuggestions`, which also require what the `Matcher` they
 are handed requires (nothing for `noServer`). A headless host can run a
 whole import with this package alone and a layer that provides those
 (`importWithSuggestions`, or `importCopiesWithSuggestions` over copies it
@@ -332,7 +332,7 @@ Takes the records and the references that point outside the import; gives
 the matched records (`MatchedRecords`): each record and each external
 reference beside what the server holds of it. Exports `ExistingRecord`,
 `MatchedRecord`, `MatchedExternalReference`, `MatchedRecords`,
-`matchAgainstServer`, `noServer`, `MatchRecords` and `MatchFailure`. Match
+`matchAgainstServer`, `noServer`, `Matcher` and `MatchFailure`. Match
 is three parts, and only the second sends anything:
 
 - **`buildMatchQueries(records, externalReferences)`**
@@ -349,7 +349,7 @@ is three parts, and only the second sends anything:
   search, the records' first; **`derivedIdReadsOf`** every read, in record
   order.
 - **`askServer(queries)`** (`ask-server.ts`) — takes the queries; gives the
-  server's **`ServerAnswers`** `{ candidates, underDerivedIds }`, each in
+  server's **`ServerAnswers`** `{ candidates, serverRecordsUnderDerivedIds }`, each in
   the order asked: one `ResourceMatch.findCandidates` over every search,
   every grade, and one `readInBatch` of every derived id, sent at once
   (`Effect.all`, unbounded), since neither needs the other's answer. The
@@ -364,15 +364,16 @@ is three parts, and only the second sends anything:
   candidates and, when it has a derived id, the next read's answer, each
   external reference beside its candidates. Pure.
 
-- **`matchAgainstServer(records, externalReferences)`** (`match-records.ts`)
+- **`matchAgainstServer(records, externalReferences)`** (`matcher.ts`)
   composes the three. **`noServer`** is Match with no server: every record
   `MatchedRecord.unmatched` and every external reference
   `MatchedExternalReference.unmatched`, and nothing is sent. Both are a
-  **`MatchRecords`**, how an import is matched; `planImport` and the
+  **`Matcher`**, how an import finds what the server holds of its records;
+  `planImport` and the
   imports with no reviewer take one.
 - **`MatchedRecord`** (`matched-record.ts`) — **`Type`** `{ record,
   candidates, serverRecordUnderDerivedId }`: the incoming record, the
-  server records the matcher found for it in its order, best grade first,
+  server records `findCandidates` found for it in its order, best grade first,
   and the server record under its derived id, read for every record whose
   provisional id is derived. **`make`**; **`unmatched(record)`**, nothing
   found. **`serverCopiesOf`** is the one answer to which server records
@@ -393,7 +394,7 @@ is three parts, and only the second sends anything:
 - **`ExistingRecord`** (`existing-record.ts`) — an existing record an incoming record could merge
   into: **`Type`** `{ resource, knownBy }`, its server resource and how the
   plan knows of it, a **`KnownBy`**: **`MatchedBySearch`**
-  `{ grade, evidence }` (the matcher's grade and what it was found by),
+  `{ grade, evidence }` (the search's grade and what it was found by),
   **`FoundUnderDerivedId`** (the server holds it under the id Place derived
   for the record; no search found it) or **`ChosenByReviewer`** (nothing
   the plan read from the server offered it).
@@ -690,7 +691,7 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   **`withChoice`**, **`withChoiceCleared`** and **`withEdit`**.
   **`existingRecordsOf(planned)`** is every `ExistingRecord` the record
   could merge into, each stored resource once (`sameStoredResource`, the
-  first kept): its candidates in the matcher's order, best grade first,
+  first kept): its candidates in the search's order, best grade first,
   `possible` ones included though no suggestion counts them; then the
   record under its derived id when no candidate is it; then the existing
   record the reviewer's own choice (`chosen`) merges into when none of
@@ -748,11 +749,11 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   changed or unchanged when its suggestion and choice carry as they were;
   and, as examples, a key that changes, a merge rebound to the server
   record as read again, and a hand-picked server record kept.
-- `plan-import.ts` — **`planImport(copies, matchRecords)`** groups the
+- `plan-import.ts` — **`planImport(copies, matcher)`** groups the
   copies into records and finds the references between them once
   (`groupPlacedResources`, by `RecordKey`: so two file sets bringing one
   record by its key identifier, or one `Binary` at one source URL, plan it
-  once), matches them with `matchRecords`
+  once), matches them with `matcher`
   (`matchAgainstServer` or `noServer`), and suggests the plan (`suggestPlan`).
   Its tests pin that a re-import is the same as existing: replaying what a
   first import through the plan wrote (`resolvePlan`, then
@@ -760,13 +761,13 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   `differencesInPlan` finds no difference from the server record it merges
   into.
 - `import-with-suggestions.ts` — an import with no reviewer.
-  **`importCopiesWithSuggestions(copies, matchRecords)`** imports copies
+  **`importCopiesWithSuggestions(copies, matcher)`** imports copies
   already read: it plans them with `planImport`, matched by
-  `matchRecords`, takes every suggestion, resolves the plan
+  `matcher`, takes every suggestion, resolves the plan
   (`resolvePlan`) and writes it (`ImportWrite.of`), giving a
   **`SuggestedWrite`**, the resolution and the transaction's resources in
   plan order. **`importWithSuggestions(registry, settings, picks,
-  matchRecords)`** reads the batch first (`readBatchCopies`) and imports its
+  matcher)`** reads the batch first (`readBatchCopies`) and imports its
   copies (`copiesOf`) through it. Neither sends anything: a
   **`SuggestedImport`** is the `BatchCopies` it read beside the
   `SuggestedWrite`, so its `formats[].copies` are the copies the plan
