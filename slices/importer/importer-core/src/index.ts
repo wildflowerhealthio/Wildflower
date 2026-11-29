@@ -8,7 +8,13 @@
  * and planned ({@link planImport}); and, with no reviewer, the batch imported
  * through its plan, every suggestion taken, against the store the caller
  * names ({@link importWithSuggestions}), or copies already read imported the
- * same way ({@link importCopiesWithSuggestions}).
+ * same way ({@link importCopiesWithSuggestions}). Beside them, the import
+ * plan those steps build: one choice per record of an import, over every file
+ * that brought it, suggested from what the store holds, changed by the
+ * reviewer, and resolved into the resources of one transaction. Each step is
+ * one folder (`batch`, `decode`, `place`, `read`, `group`, `match`,
+ * `suggest`, `resolve`, `plan`, with `merging` beside them); entities export
+ * as namespaces, operations as one flat verb each.
  *
  * @remarks
  * Sits between the format bindings (`har-importer-core`,
@@ -31,31 +37,12 @@ export type { BoundFormat, DecodeRequirements, FormatKind, FormatSettings } from
 // `readBatchCopies`, not a surface: the shell drives the whole read, never a
 // leg of it. They stay module-level exports for it and for
 // `read-batch.test.ts` and are not re-exported here.
-export type { ImportingFormat } from './pipeline/3-place/import-decoded.ts'
-export type { UnrecognizedFile } from './pipeline/1-batch/claim-picks.ts'
-export {
-  type FileSetNotes,
-  fileCopiesOf,
-  type FormatCopies,
-} from './pipeline/3-place/file-copies-of.ts'
-export {
-  type FindStoredMatch,
-  findStoredMatch,
-  noStore,
-  type StoredMatchFailure,
-} from './pipeline/5-match/find-stored-match.ts'
-export { planImport } from './pipeline/plan/plan-import.ts'
-export {
-  type BatchCopies,
-  copiesOf,
-  readBatchCopies,
-  rereadFormatCopies,
-} from './read/read-batch-copies.ts'
-export {
-  importCopiesWithSuggestions,
-  importWithSuggestions,
-  type SuggestedImport,
-  type SuggestedWrite,
-  type UndecidedRecord,
-  UndecidedRecords,
-} from './pipeline/plan/import-with-suggestions.ts'
+export * from './pipeline/1-batch/index.ts'
+export * from './pipeline/3-place/index.ts'
+export * from './read/index.ts'
+export * from './pipeline/4-group/index.ts'
+export * from './pipeline/5-match/index.ts'
+export * from './pipeline/6-suggest/index.ts'
+export * from './pipeline/merging/index.ts'
+export * from './pipeline/7-resolve/index.ts'
+export * from './pipeline/plan/index.ts'
