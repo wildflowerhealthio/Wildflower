@@ -9,11 +9,18 @@ import {
 import { Array as Arr, Cause, Effect, Exit, HashMap, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { fileCopiesOf } from '../3-place/file-copies-of.ts'
-import { IncomingRecord, RecordReferences } from '../4-group/index.ts'
-import { matchAgainstServer, MatchedRecords, type Matcher, noServer } from '../5-match/index.ts'
-import { differencesInPlan } from './differences-in-plan.ts'
-import type * as ImportPlan from './import-plan.ts'
+import { fileCopiesOf } from '../pipeline/3-place/file-copies-of.ts'
+import { IncomingRecord, RecordReferences } from '../pipeline/4-group/index.ts'
+import {
+  matchAgainstServer,
+  MatchedRecords,
+  type Matcher,
+  noServer,
+} from '../pipeline/5-match/index.ts'
+import { differencesInPlan } from '../pipeline/plan/differences-in-plan.ts'
+import type * as ImportPlan from '../pipeline/plan/import-plan.ts'
+import * as PlannedRecord from '../pipeline/plan/planned-record.ts'
+import * as RecordChoice from '../pipeline/plan/record-choice.ts'
 import { importCopiesWithSuggestions } from './import-with-suggestions.ts'
 import {
   decodedOf,
@@ -29,8 +36,6 @@ import {
   tyraWire,
 } from './plan-import.test-helpers.ts'
 import { planImport } from './plan-import.ts'
-import * as PlannedRecord from './planned-record.ts'
-import * as RecordChoice from './record-choice.ts'
 
 /**
  * Covers building an import's plan: its copies grouped into records, matched

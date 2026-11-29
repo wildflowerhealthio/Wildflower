@@ -15,7 +15,7 @@ import {
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Effect, Either, type Exit, Layer, Option, Schema } from 'effect'
-import type * as PlacedResource from '../3-place/placed-resource.ts'
+import type * as PlacedResource from '../pipeline/3-place/placed-resource.ts'
 
 /**
  * Builders for the tests of building the import plan: the test format, its one

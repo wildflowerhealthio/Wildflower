@@ -15,12 +15,3 @@ export { differencesInPlan, possibleMergesOf } from './differences-in-plan.ts'
 export { carryChoices } from './carry-choices.ts'
 export type { CarriedChoices } from './carry-choices.ts'
 export type { DifferencesInPlan, PossibleMerge, PossibleMerges } from './differences-in-plan.ts'
-export { planImport } from './plan-import.ts'
-export {
-  importCopiesWithSuggestions,
-  importWithSuggestions,
-  type SuggestedImport,
-  type SuggestedWrite,
-  type UndecidedRecord,
-  UndecidedRecords,
-} from './import-with-suggestions.ts'

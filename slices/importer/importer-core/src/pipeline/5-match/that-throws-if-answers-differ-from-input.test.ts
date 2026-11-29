@@ -2,15 +2,15 @@ import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { Cause, Effect, Exit, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
-import * as IncomingRecord from '../4-group/incoming-record.ts'
 import {
   copyOf,
   detached,
   observationWire,
   prescriptionWire,
   tyraWire,
-} from '../plan/plan-import.test-helpers.ts'
+} from '../../state/plan-import.test-helpers.ts'
+import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import type * as MatchedRecord from './matched-record.ts'
 import * as MatchedRecords from './matched-records.ts'
 import { type Matcher, noServer } from './matcher.ts'
