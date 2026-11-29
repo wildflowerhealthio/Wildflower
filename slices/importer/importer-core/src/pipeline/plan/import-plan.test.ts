@@ -1,10 +1,12 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Equal, Option } from 'effect'
+import { Array as Arr, Equal, Option } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
-import type * as RecordKey from '../4-group/record-key.ts'
+import { groupPlacedResources, type RecordKey } from '../4-group/index.ts'
+import { MatchedRecord } from '../5-match/index.ts'
+import * as Suggestion from '../6-suggest/suggestion.ts'
 import {
   afterSteps,
   drBrown,
@@ -12,7 +14,9 @@ import {
   prescription,
   reviewerStepArbitrary,
   samplePlan,
+  storedTyra,
   tyraA,
+  tyraRecord,
 } from './import-plan.test-helpers.ts'
 import * as ImportPlan from './import-plan.ts'
 import * as PlannedRecord from './planned-record.ts'
@@ -116,5 +120,35 @@ describe('ImportPlan properties', () => {
       }),
       { numRuns: numRunsFor({ base: 50 }) }
     )
+  })
+})
+
+describe('ImportPlan.freshIdOf', () => {
+  /** Tyra's record with a server record under her derived id, suggested new, in a plan of her alone. */
+  const planOfTyraOverServerRecord = (): ImportPlan.Type => {
+    const tyra = PlannedRecord.make(
+      MatchedRecord.make({
+        record: tyraRecord,
+        candidates: [],
+        serverRecordUnderDerivedId: Option.some(storedTyra),
+      }),
+      Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
+    )
+    return ImportPlan.make({
+      records: [tyra],
+      recordReferences: groupPlacedResources([tyraA]).recordReferences,
+      matchedExternalReferences: [],
+    })
+  }
+
+  it('should read the fresh id drawn for a record over a server record, and throw when none was drawn', () => {
+    // Arrange
+    const undrawn = planOfTyraOverServerRecord()
+    const drawn = ImportPlan.drawFreshIds(undrawn, () => 'fresh-1')
+    const planned = Option.getOrThrow(Arr.head(undrawn.records))
+
+    // Act / Assert
+    expect(ImportPlan.freshIdOf(drawn, planned)).toBe('fresh-1')
+    expect(() => ImportPlan.freshIdOf(undrawn, planned)).toThrow('The plan holds no fresh id for')
   })
 })

@@ -766,9 +766,12 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   when the plan holds no record under `key`: the page's `chooseExisting`
   then changes nothing and the picker previews nothing. **`differencesFromKept`** is the step both,
   and `carryChoices`, take. Their tests pin, as a property over reviewed
-  plans with edits, that `possibleMergesOf` gives every pair what
-  `differencesInPlan` gives it, and that after one record's choice a record
-  whose kept records it leaves as they were gets the same objects back.
+  plans with edits, that `possibleMergesOf` gives every pair what working it
+  out with no fold gives (the records ahead taken from the plan sorted
+  whole, their kept records built whole), that the single-pair form gives
+  `None` for a record not in the plan, and that after one record's choice a
+  record whose kept records it leaves as they were gets the same objects
+  back.
 - **`carryChoices(previous, next)`** (`carry-choices.ts`) — the
   reviewer's choices on `previous` carried onto `next`, a plan of the same
   batch read again under other settings, as **`CarriedChoices`** `{ plan,

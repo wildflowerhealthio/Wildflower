@@ -1,11 +1,12 @@
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, HashSet, Option } from 'effect'
+import { Array as Arr, HashMap, HashSet, Option } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
 import * as IncomingRecord from '../4-group/incoming-record.ts'
+import { MatchedRecord, MatchedRecords } from '../5-match/index.ts'
 import { planOf } from '../7-resolve/resolve-plan.test-helpers.ts'
 import { carryChoices } from './carry-choices.ts'
 import { differencesInPlan } from './differences-in-plan.ts'
@@ -458,6 +459,39 @@ describe('carryChoices', () => {
       ['a.har/tyra#placeholder', 'Merge into p-1 taking [gender]'],
       ['a.har/tyra', 'DontAdd'],
     ])
+  })
+})
+
+describe('carryChoices, the plan read again', () => {
+  it('should keep the fresh ids and the comparable references of the plan read again', () => {
+    // Arrange
+    const firstKey = PlacedResource.recordKeyOf(first)
+    const previous = ImportPlan.choose(
+      planOfCopies([first]),
+      [firstKey],
+      RecordChoice.SaveAsNewRecord()
+    )
+    const next = planOf([first], (records, externalReferences) => {
+      const matched = MATCH(records, externalReferences)
+      return MatchedRecords.make({
+        ...matched,
+        records: matched.records.map((matchedRecord) =>
+          MatchedRecord.make({
+            ...matchedRecord,
+            serverRecordUnderDerivedId: Option.some(sharedTyra),
+          })
+        ),
+      })
+    })
+
+    // Act
+    const { plan: carried } = carryChoices(previous, next)
+
+    // Assert
+    expect({
+      freshId: HashMap.get(carried.freshIds, firstKey),
+      comparableReferences: carried.comparableReferences === next.comparableReferences,
+    }).toEqual({ freshId: Option.some('minted-1'), comparableReferences: true })
   })
 })
 

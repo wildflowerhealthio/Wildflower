@@ -1,17 +1,15 @@
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, HashMap, HashSet, Option } from 'effect'
+import { Array as Arr, Equal, HashMap, HashSet, Option } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import { planOf } from '../7-resolve/resolve-plan.test-helpers.ts'
-import * as Difference from '../merging/difference.ts'
-import {
-  differencesInPlan,
-  type DifferencesInPlan,
-  possibleMergesOf,
-} from './differences-in-plan.ts'
+import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
+import { differencesOf } from '../merging/differences-of/differences-of.ts'
+import { Difference, KeptRecords } from '../merging/index.ts'
 import {
   candidate,
   copyOf,
@@ -23,14 +21,20 @@ import {
   stored,
   tyraWire,
 } from './import-plan.test-helpers.ts'
-import * as ImportPlan from './import-plan.ts'
-import * as PlannedRecord from './planned-record.ts'
-import * as RecordChoice from './record-choice.ts'
+import {
+  differencesInPlan,
+  type DifferencesInPlan,
+  ImportPlan,
+  PlannedRecord,
+  possibleMergesOf,
+  RecordChoice,
+} from './index.ts'
 
 /**
  * Covers a planned record's differences from a record it could merge into,
  * after the merges of the records ahead of it in merge order, by their
- * effective choices.
+ * effective choices: for one pair, and for every record's existing records
+ * at once against the same differences worked out with no fold.
  */
 
 /** The differences of `copy`'s record in `plan` from `existing`. */
@@ -275,8 +279,36 @@ const reviewedPlanArbitrary: fc.Arbitrary<ImportPlan.Type> = fc
     }, suggested)
   })
 
+/**
+ * The differences of `planned` from `existing` as worked out with no fold:
+ * the records ahead of it in merge order taken from the plan sorted whole
+ * (`IncomingRecord.inMergeOrder`, `Arr.takeWhile`), their kept records built
+ * whole as reviewed (`KeptRecords.fromRecordChoices`), and the comparable
+ * references worked out of the records again.
+ */
+const differencesAheadOf = (
+  plan: ImportPlan.Type,
+  planned: PlannedRecord.Type,
+  existing: FhirResourceWithId
+): DifferencesInPlan => {
+  const ahead = Arr.takeWhile(
+    IncomingRecord.inMergeOrder(plan.records, ({ record }) => record),
+    ({ record }) => !Equal.equals(record.key, planned.record.key)
+  )
+  const incoming = PlannedRecord.reviewedResourceOf(planned)
+  const kept = KeptRecords.asMergedIn(
+    KeptRecords.fromRecordChoices(ahead.map(KeptRecords.asReviewed)),
+    existing
+  )
+  return {
+    incoming,
+    kept,
+    differences: differencesOf(incoming, kept, ComparableReferences.of(plan.records)),
+  }
+}
+
 describe('possibleMergesOf', () => {
-  it('should give every record and existing record the differences differencesInPlan gives the pair, and no entry for a record with no existing record', () => {
+  it('should give every record and existing record its differences from the existing record as the records ahead of it in merge order leave it, and no entry for a record with no existing record', () => {
     fc.assert(
       fc.property(reviewedPlanArbitrary, (plan) => {
         const possibleMerges = possibleMergesOf(plan)
@@ -291,7 +323,7 @@ describe('possibleMergesOf', () => {
                 existingRecords.map(({ resource, knownBy }) => ({
                   existing: resource,
                   knownBy,
-                  inPlan: Option.getOrThrow(differencesInPlan(plan, planned.record.key, resource)),
+                  inPlan: differencesAheadOf(plan, planned, resource),
                 }))
             )
           )
