@@ -13,13 +13,16 @@ No DOM, no `fs`, no React. Every export is a value or an Effect whose only
 requirement is **`DecodeRequirements`**, what the registered formats' decodes
 need to read their bytes (LifeLabs' `PositionedTextExtractor`), but for
 `matchAgainstServer`, which asks the server and so also requires the FHIR
-client, `FhirR4ResourcesHttpApiClient`, and for `planImport`,
-`importWithSuggestions` and `importCopiesWithSuggestions`, which also require what the `Matcher` they
-are handed requires (nothing for `noServer`). A headless host can run a
+client, `FhirR4ResourcesHttpApiClient`, and for `planImport`, `runWork`,
+`importWithSuggestions` and
+`importCopiesWithSuggestions`, which also require what the `Matcher` they
+are handed requires (nothing for `noServer`), and, for `runWork`'s write,
+the FHIR client. A headless host can run a
 whole import with this package alone and a layer that provides those
 (`importWithSuggestions`, or `importCopiesWithSuggestions` over copies it
 read itself): it gets back the resources of one transaction
-and persists them itself.
+and persists them itself. The page holds an import's state
+(`ImportState`) and runs the work it asks for with `runWork`.
 
 ## Shape
 
@@ -27,12 +30,12 @@ The package reads as the import pipeline: `src/pipeline/` holds one folder
 per step, numbered in pipeline order: **Batch** (`pipeline/1-batch/`), **Decode** (`pipeline/2-decode/`) and
 **Place** (`pipeline/3-place/`), which `read/` composes into the read of a batch; then
 **Group** (`pipeline/4-group/`), **Match** (`pipeline/5-match/`), **Suggest** (`pipeline/6-suggest/`) and
-**Resolve** (`pipeline/7-resolve/`). **Write** is the shell's one
-`persistTransactionBundle` (`fhir-r4`), which nothing here implements, so it
-has no folder. `pipeline/merging/` is not a step: it is how an incoming record merges
-into a kept one, which Suggest, Resolve and the page's differences use.
-`pipeline/plan/` holds the import plan itself, beside `planImport` and the imports
-with no reviewer. Each folder's `index.ts` re-exports its public names
+**Resolve** (`pipeline/7-resolve/`), and **Write** (`pipeline/8-write/`). `pipeline/merging/` is not a
+step: it is how an incoming record merges into a kept one, which Suggest,
+Resolve and the page's differences use. `pipeline/plan/` holds the import plan
+itself, beside `planImport` and the imports with no reviewer, and `state/`
+the state of an import as the page holds it: the one value the person's
+events and the reports of its work change. Each folder's `index.ts` re-exports its public names
 (`pipeline/2-decode/` has none, so it has no index), and
 `src/index.ts` re-exports every folder's; inside the package a file imports
 another folder's file directly, never its index.
@@ -683,6 +686,22 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
   file) is linked when the second brings its target, and the referrer reads
   `Update`.
 
+### `src/write/` — Write
+
+The write is sent by the import's work (`state/`'s `runWork`) as one FHIR
+`transaction`, `fhir-r4`'s `persistTransactionBundle`, every entry landing
+or none; it never fails, a round trip with no readable answer being an
+outcome of `NO_RESPONSE_STATUS`. This folder reads the answer: it takes
+every entry's `BatchEntryOutcome` and gives why a write that was sent did
+not end in an import. Exports `WriteFailure`.
+
+- **`WriteFailure`** (`write-failure.ts`) — **`Type`**, `Refused
+  { outcomes }` when the server answered and refused the transaction, so
+  nothing was written, or `Unanswered` when no readable answer came back,
+  so it may have been written. **`fromOutcomes(outcomes)`** reads a sent
+  write's outcomes: `None` when every one is ok, `Unanswered` when any is
+  `NO_RESPONSE_STATUS`, else `Refused`; **`match`** and **`Unanswered`**.
+
 ### `src/plan/` — the import plan
 
 The plan the steps build and the reviewer changes, and the functions that
@@ -820,16 +839,22 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   `differencesInPlan` finds no difference from the server record it merges
   into.
 - `import-with-suggestions.ts` — an import with no reviewer.
-  **`importCopiesWithSuggestions(copies, matcher)`** imports copies
-  already read: it plans them with `planImport`, matched by
-  `matcher`, takes every suggestion, resolves the plan
+  **`importWithSuggestions(registry, settings, picks, matcher)`** is the
+  page's import with no reviewer: an import's state (`ImportState`)
+  started under `settings`, the picks picked, its read run by `runWork`
+  with `registry` and `matcher` and reported, and the write of the plan it
+  then reviews read: every suggestion taken, the plan resolved at the
+  instant the picks were read. No picks import nothing; a read that failed,
+  a failed match included, dies with its cause, which `runWork` logged.
+  **`importCopiesWithSuggestions(copies, matcher)`**, for copies placed
+  already (one format's `fileCopiesOf`), is a direct composition of the
+  steps the state's review is built from: it plans them with `planImport`,
+  matched by `matcher`, takes every suggestion, resolves the plan
   (`resolvePlan`) at the clock's instant, read once, and writes it
   (`ImportWrite.of`), giving a
   **`SuggestedWrite`**, the resolution and the transaction's resources in
-  plan order. **`importWithSuggestions(registry, settings, picks,
-  matcher)`** reads the batch first (`readBatchCopies`) and imports its
-  copies (`copiesOf`) through it. Neither sends anything: a
-  **`SuggestedImport`** is the `BatchCopies` it read beside the
+  plan order; it fails with what `matcher` fails with. Neither sends
+  anything: a **`SuggestedImport`** is the `BatchCopies` read beside the
   `SuggestedWrite`, so its `formats[].copies` are the copies the plan
   was built from, the same resources the resolution's records hold; the
   caller persists the resources. A plan with records only a reviewer can
@@ -843,6 +868,111 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   synthetic-data generators and their round-trip tests read one format's
   decode with `fileCopiesOf` and run `importCopiesWithSuggestions` over it
   with `noServer`.
+
+### `src/state/` — an import's state
+
+The state of an import as the page holds it, the one value the person's
+events and the reports of its work change. Exports `ImportState`,
+`ImportEvent`, `Work`, `runWork`, `RunWork`, `WorkEnvironment`, `Review`,
+`SettingsStatus` and `settingsStatusOf`. What the state holds is private
+to the folder: `inside.ts` (the representation: every format's settings as
+last set, the generation of the last work started, and the phase, a
+`HeldPhase`, each phase that awaits work holding the `Work` as it was
+started), the phase's reducer (`apply-to-phase.ts`), `review.ts`'s builder
+and `performWork` are not exported from its `index.ts`, so the
+representation and the caches the queries keep can change without a
+caller changing.
+
+- **`ImportState`** (`import-state.ts`) — **`Type`** is opaque: an
+  interface whose one field sits under a symbol `state/` does not export.
+  **`initial(settings)`** is a fresh import choosing files;
+  **`apply(state, event)`**, the one reducer, sets the settings a
+  `SettingsChanged` sets, moves the phase on (`applyToPhase`) and keeps the
+  highest generation yet (after starting over no phase awaits work, and the
+  next must still run under a generation no earlier report carries); it
+  gives `state` itself when nothing changes. Every query answers the same
+  object for the same state, so a component or an effect can depend on what
+  it answers: `phaseOf`, `reviewOf` and `settingsStatusOf` work theirs out
+  once per state (a private `WeakMap` each), and the others answer values
+  the state holds. The queries: **`phaseOf`** (a **`Phase`**: `ChoosingFiles`,
+  `Reading`, `ReadFailed`, `Reviewing`, `Importing` or `Imported`, the last
+  three with the `review`), **`settingsOf`**, **`reviewOf`** (`None`
+  before a plan; the same `Review` while the plan is, a settings change or
+  a read again under way included), **`settingsStatusOf`**,
+  **`writeFailureOf`** (while reviewing after a write was sent),
+  **`choicesNotKeptOf`** (one empty list outside reviewing) and
+  **`pendingWorkOf`**, the work the state asks for: the same object for as
+  long as the state awaits the same work, a choice during a read again
+  included, so the effect that runs it depends on it alone.
+  What each event does: picking no files nothing; picking files reads them
+  under the settings as set (`Reading`), the read landing reviewing with
+  nothing read again, no write failure and no choice not kept, or failing
+  `ReadFailed`. A choice, a reset or an existing record picked is taken only
+  while reviewing, a read again under way or not, and clears the choices not
+  kept; an existing record picked merges the record into it taking the
+  fields that fill a gap (`RecordChoice.mergeFillingGaps` over
+  `differencesInPlan`), and changes nothing when the plan no longer holds
+  the record. The last write's failure stays through later choices,
+  resets and reads again. A settings change always sets the settings, and
+  while reviewing reads again every format whose settings differ from
+  those the review was read under, the plan under review staying; a read
+  again asked for does the same. When it lands, the choices are carried
+  from the plan under review as it is then (`carryChoices`) and the keys
+  not carried kept as the choices not kept; when it fails the plan and the
+  settings stay, so the status reads not applied. Import is taken only
+  while reviewing with nothing read again and a ready write that writes
+  something (`Importing`): every entry accepted ends `Imported`; a refusal,
+  or no answer (`Unanswered`), goes back to reviewing with that failure.
+  Starting over keeps only the settings. Work an event starts runs under
+  the generation after the last, and a report is taken only while the
+  phase awaits that work under the report's generation, so a report a
+  later event overtook changes nothing.
+- **`ImportEvent`** (`import-event.ts`) — **`Type`**, a `Data.TaggedEnum`
+  of what happened: the person's `FilesPicked { picks }`,
+  `SettingsChanged { format, settings }` (built by its generic constructor
+  alone, so a format's settings have its own type), `ReadAgainAsked`,
+  `ChoiceMade { keys, choice }`, `ChoicesReset { keys }`,
+  `ExistingRecordPicked { key, existing }`, `ImportAsked` and
+  `StartedOver`; and the reports of work, each with its `generation`:
+  `ReadLanded { batchCopies, plan, readAt }`, `ReadFailed`,
+  `ReadAgainLanded { batchCopies, plan }`, `ReadAgainFailed`,
+  `WriteAnswered { outcomes }` and `WriteUnanswered`.
+- **`Work`** (`work.ts`) — **`Type`**: `ReadPicks { picks, settings }`,
+  `ReadFormatsAgain { batchCopies, formats, settings }` or
+  `SendWrite { resources }`, each with the `generation` it is started
+  under; **`Read`** is the two reads. **`failureMessageOf`** is what the
+  log says when a piece did not finish, **`failureReportOf(work)`**
+  the event that reports it.
+- **`runWork(environment)`** (`run-work.ts`) — the effectful step: a
+  **`WorkEnvironment`** `{ registry, matcher }`, what differs between the
+  page and a run with no reviewer, gives a **`RunWork`** that runs a piece
+  and gives the event reporting it under its generation. It runs
+  `performWork` (internal: the work done, failing with what the matcher
+  fails with and logging nothing, which `importWithSuggestions` does its
+  read with): a read (`readBatchCopies`, at the clock's instant) or a read
+  again (`rereadFormatCopies` of each format asked) planned with
+  `planImport`, or the write sent (`persistTransactionBundle`). `runWork`
+  never fails: a failure, a defect included, is logged with
+  `Effect.logError` and reported as the work's failure. Read work requires
+  what the environment requires; a write the FHIR client besides (the
+  overloads say so, so a run with no server needs no client).
+- **`Review`** (`review.ts`) — the plan under review: the batch as read
+  and the settings it was read under, the `plan`, its `resolution` at
+  `readAt` (the instant the files were first read), its `totals`, `write`
+  and `differences` (`possibleMergesOf`), built once per plan under review.
+- **`SettingsStatus`** (`settings-status.ts`) — `Applied`, `Rereading` or
+  `NotApplied { formats }`; **`settingsStatusOf(review, isRereading,
+  settings)`** derives it.
+
+Its tests fold events over the sample plan, each report built by hand
+under the generation the state asks for (`import-state.test-helpers.ts`).
+`import-state.reads-again.test.ts` pins, as a property over choices,
+resets, existing records picked and reads again landed in any order, that
+every query on the state they leave answers what it answers on a state
+rebuilt from the last plan read with the choices in force made, the
+choices followed by a model that carries them over each read again as
+`carryChoices` does, and that the choices not kept are the model's.
+`run-work.test.ts` runs each kind of work over a fake registry.
 
 ## Layering
 
@@ -858,7 +988,9 @@ ids and `planImport`'s fresh ids),
 `effect`. The import plan reads `fhir-r4/clients` for its match and diff
 vocabulary (`ResourceMatch`, `MatchGrade`, `MatchQuery`, `IdentifierUnion`,
 `diffJson`) and `fhir-r4/data-types`' `HumanName` for the name its stubs show
-a person by; of the whole package, only `matchAgainstServer` (its `askServer`) sends a request. Depended on by
+a person by; of the whole package, only `matchAgainstServer` (its
+`askServer`) and `runWork`'s write (`fhir-r4/clients`'
+`persistTransactionBundle`) send a request. Depended on by
 `importer-react` and by `apps/synthetic-data`, which imports what it generates
 through `importWithSuggestions` (the import golden) and
 `importCopiesWithSuggestions` (the DICOM generator and the round-trip tests). Imports no `*-importer-react` and no `web-trace-core`.

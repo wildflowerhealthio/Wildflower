@@ -32,17 +32,17 @@ walkthrough itself is the host's.
 
 `importer-react` is an adapter and follows the rule in
 [slices/AGENTS.md](../../../slices/AGENTS.md): it depends on its sources, never the reverse.
-It depends on `importer-core` (the importer registry, `readBatchCopies`,
-`rereadFormatCopies`, `planImport` and `matchAgainstServer`, and the import plan:
-`ImportPlan`, `resolvePlan`, `countTotals`, `PlanTotals`, `ImportWrite`,
-`IncomingRecord`, `RecordChoice`, `possibleMergesOf`, `differencesInPlan`,
-`carryChoices`), `importer-fundamentals` (the `PickedFile` vocabulary and
+It depends on `importer-core` (the importer registry, `matchAgainstServer`,
+the import's state, `ImportState`, `ImportEvent`, `Work`, `runWork`,
+`Review` and `SettingsStatus`, the write's `WriteFailure`, and the import
+plan the components read: `ImportPlan`, `PlanTotals`, `ImportWrite`,
+`IncomingRecord`, `RecordChoice`, `differencesInPlan`), `importer-fundamentals` (the `PickedFile` vocabulary and
 `FormatDecode`),
 each format's React package for its settings picker only
 (`lifelabs-pdf-importer-react`, `dicom-importer-react`; HAR has no settings and
 no React package), the settings types of `lifelabs-pdf-importer-core` and
 `dicom-importer-core` and `fhir-ca-infoway`'s province names, which the line
-beside a file's Settings words, `fhir-r4` (the typed client, `persistTransactionBundle`,
+beside a file's Settings words, `fhir-r4` (the typed client and
 `HumanName`), `fhir-r4-react` (the authed runner and the slice runtime layer),
 `positioned-text-web` (the pdfjs `PositionedTextExtractor` layer the read runs
 under), `react-kitchen-sink` (`cn`, `prefersReducedMotion`) and
@@ -51,11 +51,10 @@ under), `react-kitchen-sink` (`cn`, `prefersReducedMotion`) and
 only place `http-archive` and `web-trace-core` appear at all.
 
 The seam between this package and a format is its **`FileImporter`** (reached
-through `importer-core`'s registry) and the import plan: the read runs
-`readBatchCopies` (no writes) into each claimed format's copies of records,
-`planImport` matches them against the server and suggests a choice per record,
-`resolvePlan` resolves it, and the write sends the resolution's
-`ImportWrite.Ready` resources through one `persistTransactionBundle`. If a
+through `importer-core`'s registry) and the import's state: `runWork` reads
+the picks (no writes) into each claimed format's copies of records, matches
+them against the server and plans them, and sends the review's
+`ImportWrite.Ready` resources as one `persistTransactionBundle`. If a
 component needs more than those expose, widen them rather than reaching around
 them.
 
@@ -103,79 +102,51 @@ The importer has no HTTP wire union to derive, so there is no separate
   and announces as an `ErrorBanner` does.
   It reads everything from router context (no props).
 - **`src/plan/`** — the import plan page.
-  - `use-import-plan-page.ts` — `useImportPlanPage`, the page's logic. Its
-    state is `ImportPlanPageState`, a `Data.TaggedEnum`: `ChoosingFiles`,
-    `Reading`, `ReadFailed`, `Reviewing { review, writeFailure, isRereading,
-    choicesNotKept }`, `Importing { review }` and `Imported { review }`.
-    `Reviewing` keeps only what cannot be read off the review and the
-    settings: why the last write did not end in an import, whether the files
-    are being read again, and the keys of the choices the last read again
-    could not keep (`CarriedChoices.notCarried`). Whether the plan shown was
-    read under the reviewer's settings is derived, never kept:
-    `settingsStatusOf(review, isRereading, settings)` is a `SettingsStatus`,
-    `Rereading`, `Applied`, or `NotApplied { formats }` for the formats
-    whose settings differ from those the review was read under, whichever
-    way the page got there (a read again that failed, a write that failed
-    after one, a settings report while the write was in flight). A `Review` is the batch
-    as read (`BatchCopies`) and the `settings` it was read under, its `plan` (whose
-    `recordReferences` say who references each record, since a choice changes
-    where a reference lands, never which record it names), the plan's `resolution` with its
-    `totals` (`countTotals`) and its `write` (`ImportWrite.of`), its
-    `differences` (`plan-differences.ts`), and `readAt`, the instant the files were first read, at which a person's name
-    in use is judged and the plan is resolved at (`resolvePlan(plan, readAt)`).
-    `reviewOf`, a plain function, builds one from a plan and is the one way a
-    plan becomes a `Review`, so the hook owns the totals, the write and the
-    differences, and the components only read them. The hook holds the format `settings`, from `defaultFormatSettings`, as the
-    reviewer last set them. `read(picks)` runs
-    `readBatchCopies` under them, `planImport` with
-    `matchAgainstServer`, and `reviewOf`, through `useRunAuthed`.
-    `choose(keys, choice)` makes `choice` the reviewer's for every record
-    under one of `keys` (`ImportPlan.choose`), `reset(keys)` clears the
-    reviewer's choice for each, back to its suggestion (`ImportPlan.reset`),
-    and `chooseExisting(key, existing)` merges the record under `key` into
-    `existing`, an existing record the reviewer picked in the
-    existing-record picker, taking the fields that fill a gap in it
-    (`RecordChoice.mergeFillingGaps` over `differencesInPlan`, which works
-    for any existing record), nothing when the plan no longer holds a record
-    under `key`; all three only while `Reviewing`, a read again
-    in flight or not, and none advancing the ticket: each runs `reviewOf`
-    in the handler and commits the new review keeping the last
-    `writeFailure`,
-    since the reviewer reads it while fixing the plan and what it says stays
-    true (a read again keeps it too); Import pressed again, or starting
-    over, clears it. A choice or reset clears the choices not kept.
-    `importPlan()` writes the review's `ImportWrite.Ready` resources as one
-    `persistTransactionBundle`: every outcome ok is `Imported`; otherwise it
-    is `Reviewing` again with its `writeFailure` (`write-failure.ts`:
-    `Refused`, or `Unanswered` when an outcome got no readable answer) and
-    the plan untouched, nothing being read again and no choice not kept. `startOver()` goes back
-    to `ChoosingFiles` and keeps the settings for the next files read.
-    `applySettings(format, formatSettings)` makes them that format's
-    settings and, while `Reviewing`, reads again every format whose settings
-    differ from those the review was read under (`rereadFormatCopies`, so a
-    change made while another read is in flight is not lost), with the pdfjs
-    layer as `read` has it, plans the whole batch again (`planImport` with
-    `matchAgainstServer`, since a setting can change a record's identifier,
-    the LifeLabs health card province, and so its matches), locates the
-    references again, carries the reviewer's choices over from the plan under
-    review when the read lands (`carryChoices`, so a choice made meanwhile
-    is kept) and commits it through `reviewOf`, keeping the last
-    `writeFailure`, with the keys of the choices it could not carry;
-    `applySettingsAgain()` (the not-applied notice's Try again) reads again
-    under the settings as they are. While it runs the review is
-    `isRereading`, the plan shown stays and Import is disabled, and the page is never unmounted, so the
-    settings field being typed in keeps its element and focus. The state
-    and the settings live in a ref beside the React state, written together,
-    so an action reads what the next action needs (two settings changes in
-    one tick compose); one ticket drops a stale read, read again or write.
-    Any failure of a run, a failed search, a defect or the runner's own
-    rejection, is logged (`Effect.logError`): a read ends in `ReadFailed`,
-    which holds nothing, since nothing in a failure is worth showing a
-    reviewer, a read again keeps the review it started from, the settings
-    staying as set, so they read as not applied, and a write goes back to
-    `Reviewing` with `Unanswered`. A write
-    that was sent invalidates the source-file list and the server records
-    before the stale check, since it may have landed either way.
+  - `use-import-plan-page.ts` — `useImportPlanPage`, the page's logic,
+    over `importer-core`'s import state (`ImportState`, `ImportEvent`,
+    `runWork`; the behaviour of every action in every phase is the
+    reducer's, described in importer-core's AGENTS.md). It holds an
+    `ImportState.Type` in `useReducer(ImportState.apply, …)`, started from
+    `defaultFormatSettings`, and each action dispatches one event:
+    `read(picks)` `FilesPicked`, `choose(keys, choice)`
+    `ChoiceMade`, `reset(keys)` `ChoicesReset`, `chooseExisting(key,
+    existing)` `ExistingRecordPicked`, `applySettings(format,
+    formatSettings)` `SettingsChanged`, `applySettingsAgain()` (the
+    not-applied notice's Try again) `ReadAgainAsked`, `importPlan()`
+    `ImportAsked` and `startOver()` `StartedOver`. Two actions in one tick
+    compose, each seeing what the one before left.
+    One effect runs the work the state asks for (`ImportState.pendingWorkOf`)
+    through `useRunAuthed` with `runWork` over this package's
+    `formatRegistry` and `matchAgainstServer`, under the pdfjs layer, and
+    dispatches the event it reports. It starts each piece once, by
+    generation (`lastStartedGeneration`, a ref of the last generation
+    started). The effect depends on the pending work, which is the same
+    object while the state awaits the same work; the ref keeps a write from
+    being sent twice whatever re-runs the effect. The reducer drops a report a later action overtook. A write that
+    was sent invalidates the source-file list and the server records
+    whatever its report, since it may have landed either way. `runWork`
+    logs a failure, a failed search or a defect; a rejection of the runner
+    itself is logged here (`Effect.logError` under the work's
+    `Work.failureMessageOf`) and dispatched as the work's failure
+    (`Work.failureReportOf`).
+    The hook gives the page its state as `ImportPlanPageState`, a
+    `Data.TaggedEnum` read off the queries once per state: `ChoosingFiles`,
+    `Reading`, `ReadFailed`, `Reviewing { review, writeFailure,
+    isRereading, choicesNotKept }`, `Importing { review }` and
+    `Imported { review }`; and `settings`, every format's as last set. The
+    `Review` (importer-core's: the batch as read and the settings it was
+    read under, the `plan`, its `resolution`, `totals` and `write`, its
+    `differences`, and `readAt`) is the same object while the plan is, so
+    the components read the totals, the write and the differences off it
+    and work none out. Whether the plan shown was read under the reviewer's
+    settings is derived, never kept: `settingsStatusOf(review,
+    isRereading, settings)` is a `SettingsStatus`, `Rereading`, `Applied`,
+    or `NotApplied { formats }`. The hook re-exports `SettingsStatus`,
+    `settingsStatusOf` and `Review` from importer-core for the components.
+    While a read again runs the plan shown stays and Import is disabled,
+    and the page is never unmounted, so the settings field being typed in
+    keeps its element and focus. A read that failed holds nothing, since
+    nothing in a failure is worth showing a reviewer.
   - `plan-differences.ts` — the `PlanDifferences` namespace: the page's
     reading of each record's **candidates**, the existing records it could
     merge into, which the review holds as `importer-core`'s
@@ -197,8 +168,6 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`takenShareOf`: `Every`, `Some` or `None`, over its current differences
     only), and the identifiers a merge into one adds
     (`IdentifierUnion.missingFrom`).
-  - `write-failure.ts` — the `WriteFailure` namespace: why a write did not
-    end in an import, read off its outcomes (`fromOutcomes`).
   - `import-plan-page.tsx` — the `Reviewing` / `Importing` view: one column
     at most 720px wide holding the summary, the records that need a
     decision, the import bar, the records decided automatically with each
@@ -574,13 +543,11 @@ The importer has no HTTP wire union to derive, so there is no separate
   reading what is stored under the ids the import would write); do not add a
   write to the read path (e.g. an "auto-upload on pick") that would collapse
   the opt-in seam.
-- **A plan is resolved in actions, never in render.** `resolvePlan` is a
-  plain function of the plan and the review's `readAt`, the plan holding
-  the fresh ids it writes records under, so the resolution on screen is the
-  one the write sends; every action that produces a plan resolves it in its
-  handler or continuation and commits the plan, its resolution and its
-  differences together, and the write sends exactly the resolution
-  committed.
+- **A plan is resolved by importer-core, never in a component.**
+  `resolvePlan` is a plain function of the plan and the review's `readAt`,
+  the plan holding the fresh ids it writes records under, and the import
+  state's review is the one value the page shows and the write is read
+  from, so the write sends exactly the resolution on screen.
 - **The write lands whole or not at all, and a failed write keeps the
   plan.** The plan is one `transaction` bundle, which the server lands every
   entry of or none (`fhir-r4-rust`'s `batch_bundle_at_base.rs` pins HFS doing

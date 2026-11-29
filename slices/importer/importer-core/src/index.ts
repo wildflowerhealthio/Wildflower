@@ -11,10 +11,15 @@
  * same way ({@link importCopiesWithSuggestions}). Beside them, the import
  * plan those steps build: one choice per record of an import, over every file
  * that brought it, suggested from what the server holds, changed by the
- * reviewer, and resolved into the resources of one transaction. Each step is
- * one folder (`batch`, `decode`, `place`, `read`, `group`, `match`,
- * `suggest`, `resolve`, `plan`, with `merging` beside them); entities export
- * as namespaces, operations as one flat verb each.
+ * reviewer, and resolved into the resources of one transaction, sent by
+ * the import's work ({@link runWork}), whose answer the write step reads
+ * (`WriteFailure`); and the state of an import as a page
+ * holds it ({@link ImportState}), changed by events through one pure
+ * reducer, whose work {@link runWork} runs. Each step is one folder
+ * (`batch`, `decode`, `place`, `read`, `group`, `match`, `suggest`,
+ * `resolve`, `write`, with `merging` beside them, then `plan` and
+ * `state`); entities export as namespaces, operations as one flat verb
+ * each.
  *
  * @remarks
  * Sits between the format bindings (`har-importer-core`,
@@ -25,7 +30,8 @@
  * requirement is what a registered format's decode needs to read its bytes
  * ({@link DecodeRequirements}), which the host provides, but for
  * `matchAgainstServer`, which asks the server and so also requires the FHIR
- * client (`FhirR4ResourcesHttpApiClient`), and for `planImport`,
+ * client (`FhirR4ResourcesHttpApiClient`), and for
+ * `planImport`, {@link runWork},
  * {@link importWithSuggestions} and {@link importCopiesWithSuggestions}, which also require what the
  * `Matcher` they are handed requires (nothing for `noServer`).
  *
