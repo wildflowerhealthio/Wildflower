@@ -43,10 +43,10 @@ export type { BoundFormat, DecodeRequirements, FormatKind, FormatSettings } from
 // Each folder's index is what the folders after it read of it. The names
 // below are the package's: a step one folder hands the folders after it
 // (`claimPicks`, `decodeFormat`, `differencesOf`, `mergedOf`,
-// `foldInMergeOrder`) is
-// not, since the shell drives the whole read and the whole plan, never a
-// leg of them.
-export type { UnrecognizedFile } from './pipeline/1-batch/index.ts'
+// `foldInMergeOrder`) is not, since the shell drives the whole read and
+// the whole plan, never a leg of them. `ReadRegistry` is, because the
+// read and the import with no reviewer take one.
+export type { ReadRegistry, UnrecognizedFile } from './pipeline/1-batch/index.ts'
 export {
   fileCopiesOf,
   type FileSetNotes,
