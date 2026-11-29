@@ -3,7 +3,8 @@ import { Array as Arr, type DateTime, Option } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
-import * as PlacedResource from '../3-place/placed-resource.ts'
+import type * as PlacedResource from '../3-place/placed-resource.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import * as MatchedRecord from '../5-match/matched-record.ts'
 import * as MatchedRecords from '../5-match/matched-records.ts'
 import {
@@ -201,7 +202,7 @@ describe('resolvePlan, the same objects', () => {
     const before = resolvePlan(plan, NOW)
     const changed = ImportPlan.choose(
       plan,
-      [PlacedResource.recordKeyOf(namedTyra)],
+      [IncomingRecord.recordKeyOf(namedTyra)],
       RecordChoice.DontAdd()
     )
 
@@ -222,7 +223,7 @@ describe('resolvePlan, the same objects', () => {
     // Arrange
     const notAdded = ImportPlan.choose(
       plan,
-      [PlacedResource.recordKeyOf(namedTyra)],
+      [IncomingRecord.recordKeyOf(namedTyra)],
       RecordChoice.DontAdd()
     )
     const now = resolvePlan(notAdded, NOW)

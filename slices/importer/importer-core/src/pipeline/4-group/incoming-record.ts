@@ -13,7 +13,7 @@ import { Array as Arr, Option, Order } from 'effect'
 
 import * as FileSetOrigin from '../3-place/file-set-origin.ts'
 import * as PlacedResource from '../3-place/placed-resource.ts'
-import type * as RecordKey from './record-key.ts'
+import * as RecordKey from './record-key.ts'
 
 /**
  * One record of an import, as Group settles it from the placed resources
@@ -56,6 +56,14 @@ interface Type {
   /** The key the importer assigned each placed resource of the record, in plan order. */
   readonly importerAssignedKeys: Arr.NonEmptyReadonlyArray<string>
 }
+
+/** The key of the record `placedResource` is: what makes it and another the same record (`RecordKey.make`). */
+const recordKeyOf = ({
+  resource,
+  sourceUrl,
+  importerAssignedKey,
+}: PlacedResource.Type): RecordKey.Type =>
+  RecordKey.make({ resource, sourceUrl, importerAssignedKey })
 
 /**
  * The placed resource that prevails among those that are one record: the
@@ -225,6 +233,7 @@ export {
   sourceUrlOf,
   provisionalIdOf,
   provisionalLiteralOf,
+  recordKeyOf,
   titleOf,
 }
 export type { Type }

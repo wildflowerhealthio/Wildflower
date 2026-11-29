@@ -4,7 +4,7 @@ import { Array as Arr, Equal, HashMap, HashSet, Option } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as PlacedResource from '../3-place/placed-resource.ts'
+import type * as PlacedResource from '../3-place/placed-resource.ts'
 import * as IncomingRecord from '../4-group/incoming-record.ts'
 import { planOf } from '../7-resolve/resolve-plan.test-helpers.ts'
 import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
@@ -43,7 +43,7 @@ const differencesOfCopy = (
   copy: PlacedResource.Type,
   existing: FhirResourceWithId
 ): DifferencesInPlan =>
-  Option.getOrThrow(differencesInPlan(plan, PlacedResource.recordKeyOf(copy), existing))
+  Option.getOrThrow(differencesInPlan(plan, IncomingRecord.recordKeyOf(copy), existing))
 
 const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
 
@@ -72,8 +72,8 @@ const twoRecordsIntoOne = (): ImportPlan.Type =>
   planOf(
     [first, second],
     serverHolding([
-      [PlacedResource.recordKeyOf(first), [candidate(sharedStored, 'certain', 'identifier')]],
-      [PlacedResource.recordKeyOf(second), [candidate(sharedStored, 'certain', 'identifier')]],
+      [IncomingRecord.recordKeyOf(first), [candidate(sharedStored, 'certain', 'identifier')]],
+      [IncomingRecord.recordKeyOf(second), [candidate(sharedStored, 'certain', 'identifier')]],
     ])
   )
 
@@ -87,7 +87,7 @@ describe('differencesInPlan', () => {
     const plan = planOf(
       [tyra],
       serverHolding([
-        [PlacedResource.recordKeyOf(tyra), [candidate(storedTyra, 'certain', 'identifier')]],
+        [IncomingRecord.recordKeyOf(tyra), [candidate(storedTyra, 'certain', 'identifier')]],
       ])
     )
 
@@ -129,7 +129,7 @@ describe('differencesInPlan', () => {
     const plan = twoRecordsIntoOne()
     const withFirstNotAdded = ImportPlan.choose(
       plan,
-      [PlacedResource.recordKeyOf(first)],
+      [IncomingRecord.recordKeyOf(first)],
       RecordChoice.DontAdd()
     )
 
@@ -153,10 +153,10 @@ describe('differencesInPlan', () => {
       planOf(
         [tyra],
         serverHolding([
-          [PlacedResource.recordKeyOf(tyra), [candidate(storedTyra, 'certain', 'identifier')]],
+          [IncomingRecord.recordKeyOf(tyra), [candidate(storedTyra, 'certain', 'identifier')]],
         ])
       ),
-      PlacedResource.recordKeyOf(tyra),
+      IncomingRecord.recordKeyOf(tyra),
       Option.some(edit)
     )
 
@@ -175,7 +175,7 @@ describe('differencesInPlan', () => {
     const plan = planOf([first])
 
     // Act
-    const differences = differencesInPlan(plan, PlacedResource.recordKeyOf(second), storedTyra)
+    const differences = differencesInPlan(plan, IncomingRecord.recordKeyOf(second), storedTyra)
 
     // Assert
     expect(differences).toEqual(Option.none())
@@ -185,7 +185,7 @@ describe('differencesInPlan', () => {
     // Arrange
     const plan = ImportPlan.choose(
       twoRecordsIntoOne(),
-      [PlacedResource.recordKeyOf(second)],
+      [IncomingRecord.recordKeyOf(second)],
       RecordChoice.MergeIntoExistingRecord({
         existing: sharedStored,
         fieldsTaken: HashSet.make('gender'),
@@ -223,14 +223,14 @@ const fourRecords = (): ImportPlan.Type =>
     [placeholderTyra, first, unmatchedPrescription, second],
     serverHolding([
       [
-        PlacedResource.recordKeyOf(placeholderTyra),
+        IncomingRecord.recordKeyOf(placeholderTyra),
         [
           candidate(sharedStored, 'certain', 'identifier'),
           candidate(stored({ ...tyraWire('tyra'), id: 'p-2' }), 'probable', 'name'),
         ],
       ],
-      [PlacedResource.recordKeyOf(first), [candidate(sharedStored, 'certain', 'identifier')]],
-      [PlacedResource.recordKeyOf(second), [candidate(sharedStored, 'certain', 'identifier')]],
+      [IncomingRecord.recordKeyOf(first), [candidate(sharedStored, 'certain', 'identifier')]],
+      [IncomingRecord.recordKeyOf(second), [candidate(sharedStored, 'certain', 'identifier')]],
     ])
   )
 
@@ -336,11 +336,11 @@ describe('possibleMergesOf', () => {
   it('should give a record whose kept records a choice leaves as they were the same differences, the same objects, after that choice', () => {
     // Arrange
     const plan = fourRecords()
-    const firstKey = PlacedResource.recordKeyOf(first)
+    const firstKey = IncomingRecord.recordKeyOf(first)
     const before = possibleMergesOf(plan)
     const chosen = ImportPlan.choose(
       plan,
-      [PlacedResource.recordKeyOf(unmatchedPrescription)],
+      [IncomingRecord.recordKeyOf(unmatchedPrescription)],
       RecordChoice.DontAdd()
     )
 
@@ -363,11 +363,11 @@ describe('possibleMergesOf', () => {
   it('should give another record the same possible merges, the same array, after one record’s choice changes', () => {
     // Arrange
     const plan = fourRecords()
-    const firstKey = PlacedResource.recordKeyOf(first)
+    const firstKey = IncomingRecord.recordKeyOf(first)
     const before = possibleMergesOf(plan)
     const chosen = ImportPlan.choose(
       plan,
-      [PlacedResource.recordKeyOf(unmatchedPrescription)],
+      [IncomingRecord.recordKeyOf(unmatchedPrescription)],
       RecordChoice.DontAdd()
     )
 
@@ -387,11 +387,11 @@ describe('possibleMergesOf', () => {
   it('should give a record a new list once a record ahead of it changes the kept record it would merge into', () => {
     // Arrange
     const plan = twoRecordsIntoOne()
-    const secondKey = PlacedResource.recordKeyOf(second)
+    const secondKey = IncomingRecord.recordKeyOf(second)
     const before = possibleMergesOf(plan)
     const chosen = ImportPlan.choose(
       plan,
-      [PlacedResource.recordKeyOf(first)],
+      [IncomingRecord.recordKeyOf(first)],
       RecordChoice.DontAdd()
     )
 
@@ -426,7 +426,7 @@ describe('possibleMergesOf', () => {
     // Assert
     expect(
       [first, second].map((copy) =>
-        HashMap.get(possibleMerges, PlacedResource.recordKeyOf(copy)).pipe(
+        HashMap.get(possibleMerges, IncomingRecord.recordKeyOf(copy)).pipe(
           Option.map((merges) => merges.map(({ inPlan }) => inPlan.differences))
         )
       )

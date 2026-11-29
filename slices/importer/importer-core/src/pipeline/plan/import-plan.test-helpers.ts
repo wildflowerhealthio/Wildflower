@@ -10,8 +10,8 @@ import { type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Either, Equal, HashSet, Option, Order, Schema } from 'effect'
 import fc from 'fast-check'
 
-import * as PlacedResource from '../3-place/placed-resource.ts'
-import { type IncomingRecord, RecordKey, groupPlacedResources } from '../4-group/index.ts'
+import type * as PlacedResource from '../3-place/placed-resource.ts'
+import { IncomingRecord, RecordKey, groupPlacedResources } from '../4-group/index.ts'
 import { MatchedExternalReference, MatchedRecord, MatchedRecords } from '../5-match/index.ts'
 import * as Suggestion from '../6-suggest/suggestion.ts'
 import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
@@ -171,8 +171,8 @@ const SAMPLE_COPIES: readonly PlacedResource.Type[] = [tyraA, prescription, drBr
 /** Match against what the server holds of the sample import: Tyra by identifier, Dr. Brown by name. */
 const sampleServer = (): MatchedBy =>
   serverHolding([
-    [PlacedResource.recordKeyOf(tyraA), [candidate(storedTyra, 'certain', 'identifier')]],
-    [PlacedResource.recordKeyOf(drBrown), [candidate(storedBrown, 'probable', 'name')]],
+    [IncomingRecord.recordKeyOf(tyraA), [candidate(storedTyra, 'certain', 'identifier')]],
+    [IncomingRecord.recordKeyOf(drBrown), [candidate(storedBrown, 'probable', 'name')]],
   ])
 
 /** The planned record of `copies`, one record's copies, suggested `suggestion`. */

@@ -13,7 +13,6 @@ import {
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Data, Option } from 'effect'
 
-import * as RecordKey from '../4-group/record-key.ts'
 import type * as FileSetOrigin from './file-set-origin.ts'
 
 /**
@@ -108,9 +107,5 @@ const hasDerivedProvisionalId = (copy: Type): boolean =>
 const provisionalLiteralOf = ({ resource, provisionalId }: Type): string =>
   `${resource.resourceType}/${provisionalId.id}`
 
-/** The key of the record `copy` is a copy of (`RecordKey.make`). */
-const recordKeyOf = ({ resource, sourceUrl, importerAssignedKey }: Type): RecordKey.Type =>
-  RecordKey.make({ resource, sourceUrl, importerAssignedKey })
-
-export { fromPlacedRow, fromSourceFile, hasDerivedProvisionalId, recordKeyOf, provisionalLiteralOf }
+export { fromPlacedRow, fromSourceFile, hasDerivedProvisionalId, provisionalLiteralOf }
 export type { ProvisionalId, Type }
