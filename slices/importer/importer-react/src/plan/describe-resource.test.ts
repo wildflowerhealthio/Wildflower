@@ -180,4 +180,30 @@ describe('summaryIfDescribed', () => {
     // Act / Assert
     expect(summaryIfDescribed(patient)).toEqual(Option.some('Tyra Banks · 1990-01-02'))
   })
+
+  it('describes a resource once, giving the same summary after, and a lookalike resource afresh', () => {
+    // Arrange
+    const wire = {
+      resourceType: 'Patient',
+      id: 'pat-7',
+      name: [{ given: ['Tyra'], family: 'Banks' }],
+      birthDate: '1990-01-02',
+    }
+    const patient = decoded(wire)
+    const lookalike = decoded(wire)
+
+    // Act
+    const [first, again, other] = [patient, patient, lookalike].map(summaryIfDescribed)
+
+    // Assert
+    expect({
+      isSameAgain: first === again,
+      isSameForLookalike: first === other,
+      summaries: [first, again, other],
+    }).toEqual({
+      isSameAgain: true,
+      isSameForLookalike: false,
+      summaries: Array.from({ length: 3 }, () => Option.some('Tyra Banks · 1990-01-02')),
+    })
+  })
 })

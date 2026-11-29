@@ -6,11 +6,14 @@ import {
   HumanName,
 } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResource, FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
+import { Memo } from '@wildflowerhealthio/kitchen-sink'
 
 /**
  * The one-line summary of one FHIR resource, which a plan record row reads
  * when its record is not a person ({@link summaryIfDescribed}). Pure — the
- * summaries are asserted per resource type in this module's test.
+ * summaries are asserted per resource type in this module's test — and
+ * remembered by the resource, since a record's resource is the same object
+ * from one review to the next.
  *
  * @remarks
  * A decoded `FhirResource` is read in its wire form, which is what the
@@ -250,11 +253,21 @@ const summaryOf = (resource: unknown): Option.Option<string> => {
 }
 
 /**
+ * Each resource's summary, by the resource.
+ *
+ * @remarks
+ * The one mutable value of the module, private to it and written only by
+ * {@link summaryIfDescribed}.
+ */
+const summaries = Memo.make<Option.Option<string>>()
+
+/**
  * `resource`'s one-line summary, read in its wire form; `None` for a type
- * with no summary, or one whose summary fields say nothing. Throws when
+ * with no summary, or one whose summary fields say nothing; worked out
+ * once per resource object, the same `Option` each time after. Throws when
  * `resource` does not encode.
  */
 const summaryIfDescribed = (resource: FhirResource): Option.Option<string> =>
-  summaryOf(wireOf(resource))
+  Memo.getOrWorkOut(summaries, [resource], () => summaryOf(wireOf(resource)))
 
 export { summaryIfDescribed }
