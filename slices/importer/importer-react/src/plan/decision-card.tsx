@@ -278,12 +278,15 @@ const matchesOf = (
  * is the option's title and never a row. While the write is in flight every
  * control is disabled (one `<fieldset disabled>`). Using an existing record takes the fields that fill a gap
  * in it and none that overwrite one. Memoised: it renders again only when a
- * prop changes. After a choice every card renders again, since the possible
- * merges are worked out again for each review; the memo spares a card only
- * when its parent renders again with the same review and nothing it is
- * handed changes. It is
- * handed the import's own `choose`, the same function every render, and
- * calls it with its record's key.
+ * prop changes. Its planned record and its possible merges are the same
+ * objects while the plan leaves them as they were (importer-core's
+ * `possibleMergesOf`), so after a choice only the card of the record chosen
+ * for renders again, and the card of a record whose possible merges the
+ * choice changes (one after it in merge order that could merge into a server
+ * record the choice merges into or stops merging into); every card renders
+ * again when the write starts or settles. It is handed the import's own
+ * `choose`, the same function every render, and calls it with its record's
+ * key.
  */
 const DecisionCard = memo(
   ({

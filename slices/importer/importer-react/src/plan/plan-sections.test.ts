@@ -24,6 +24,7 @@ import * as PlanSections from './plan-sections.ts'
 import {
   batchCopiesOf,
   planOfRecords,
+  recordOfPlacedResources,
   reviewedPlanOf,
   storedOf,
   suggestedNewOf,

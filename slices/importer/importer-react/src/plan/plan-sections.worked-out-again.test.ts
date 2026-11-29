@@ -11,7 +11,6 @@ import {
   RecordChoice,
   resolvePlan,
   Suggestion,
-  groupPlacedResources,
 } from '@wildflowerhealthio/importer-core'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, HashSet, Option, Schema } from 'effect'
@@ -20,7 +19,14 @@ import { describe, expect, it, vi } from 'vite-plus/test'
 
 import { recordKeyText } from './decision-card-ids.ts'
 import * as PlanSections from './plan-sections.ts'
-import { batchCopiesOf, planOfRecords, READ_AT, storedOf, tyraWire } from './plan.test-helpers.ts'
+import {
+  batchCopiesOf,
+  planOfRecords,
+  READ_AT,
+  recordOfPlacedResources,
+  storedOf,
+  tyraWire,
+} from './plan.test-helpers.ts'
 import * as RowOptions from './row-options.ts'
 
 /**
@@ -44,24 +50,20 @@ const recordOf = (
     ...Schema.decodeUnknownSync(FhirResourceSchema)({ id: provisionalId, ...fields }),
     id: null,
   }
-  return Option.getOrThrow(
-    Arr.head(
-      groupPlacedResources([
-        {
-          origin: {
-            format: 'har',
-            pickedFiles: [{ id: `0:${fileName}`, fileName, bytes: new Uint8Array() }],
-          },
-          importerAssignedKey: provisionalId,
-          title: `${resource.resourceType}/${provisionalId}`,
-          isPlaceholder,
-          resource,
-          sourceUrl: Option.none(),
-          provisionalId: { _tag: 'Minted', id: provisionalId },
-        },
-      ]).records
-    )
-  )
+  return recordOfPlacedResources([
+    {
+      origin: {
+        format: 'har',
+        pickedFiles: [{ id: `0:${fileName}`, fileName, bytes: new Uint8Array() }],
+      },
+      importerAssignedKey: provisionalId,
+      title: `${resource.resourceType}/${provisionalId}`,
+      isPlaceholder,
+      resource,
+      sourceUrl: Option.none(),
+      provisionalId: { _tag: 'Minted', id: provisionalId },
+    },
+  ])
 }
 
 /** The stored Tyra the import's two Tyras carry the identifiers of, with no gender. */

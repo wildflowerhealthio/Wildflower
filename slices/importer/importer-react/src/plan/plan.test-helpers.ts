@@ -66,30 +66,39 @@ const placedResourcesOf = (
     )
   )
 
-/** The one record the file `fileName` brings, a copy of the resource of the wire `fields`, titled `title`. */
-const incomingRecordOf = (
+/** The one record of the copy `copy`. */
+const recordOfCopy = (copy: PlacedResource.Type): IncomingRecord.Type =>
+  recordOfPlacedResources([copy])
+
+/** A copy, from the file `fileName`, of the resource of the wire `fields`, titled `title`; a placeholder when `isPlaceholder`. */
+const copyOf = (
   fields: object,
   title: string,
-  fileName = 'a.har'
-): IncomingRecord.Type => {
-  const resource: PlacedResource.Type['resource'] = {
+  fileName: string,
+  isPlaceholder: boolean
+): PlacedResource.Type => ({
+  origin: {
+    format: 'har',
+    pickedFiles: [{ id: `0:${fileName}`, fileName, bytes: new Uint8Array() }],
+  },
+  importerAssignedKey: `0:${fileName}/${title}`,
+  title,
+  isPlaceholder,
+  resource: {
     ...Schema.decodeUnknownSync(FhirResourceSchema)({ id: 'stage-id', ...fields }),
     id: null,
-  }
-  const copy: PlacedResource.Type = {
-    origin: {
-      format: 'har',
-      pickedFiles: [{ id: `0:${fileName}`, fileName, bytes: new Uint8Array() }],
-    },
-    importerAssignedKey: `0:${fileName}/${title}`,
-    title,
-    isPlaceholder: false,
-    resource,
-    sourceUrl: Option.none(),
-    provisionalId: { _tag: 'Minted', id: 'stage-id' },
-  }
-  return recordOfPlacedResources([copy])
-}
+  },
+  sourceUrl: Option.none(),
+  provisionalId: { _tag: 'Minted', id: 'stage-id' },
+})
+
+/** The one record the file `fileName` brings, a copy of the resource of the wire `fields`, titled `title`. */
+const incomingRecordOf = (fields: object, title: string, fileName = 'a.har'): IncomingRecord.Type =>
+  recordOfCopy(copyOf(fields, title, fileName, false))
+
+/** The record `a.har` brings only as a placeholder, a stub of the resource of the wire `fields` some record names, titled `title`. */
+const placeholderRecordOf = (fields: object, title: string): IncomingRecord.Type =>
+  recordOfCopy(copyOf(fields, title, 'a.har', true))
 
 /** A stored resource of the wire `fields`, decoded. */
 const storedOf = (fields: object): FhirResourceWithId =>
@@ -201,6 +210,7 @@ export {
   batchCopiesOf,
   incomingRecordOf,
   needingDecision,
+  placeholderRecordOf,
   planOfRecords,
   probableMatch,
   recordOfPlacedResources,

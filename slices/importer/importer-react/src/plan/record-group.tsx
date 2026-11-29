@@ -42,8 +42,9 @@ interface RecordGroupProps {
  * one keyed list, so a row keeps its element, and its select its focus,
  * when a choice moves it between the folded and the listed rows. Each row
  * is handed the import's own `choose` and `reset`, the same functions
- * every render, so a row whose record is unchanged is not rendered again
- * when the group is.
+ * every render, beside its row and its reason line, so a row the sections
+ * give as the same object as before (`PlanSections.sectionsOf`) is not
+ * rendered again when the group is.
  */
 const RecordGroup = ({ group, sectionTag }: RecordGroupProps): JSX.Element => {
   const { choose, reset } = useImportChoices()

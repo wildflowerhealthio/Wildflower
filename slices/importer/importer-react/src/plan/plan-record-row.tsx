@@ -39,10 +39,13 @@ interface PlanRecordRowProps {
  * record…"; the picker puts focus back on the link when it closes.
  *
  * @remarks
- * Memoised: it renders again only when a prop changes. After a choice every
- * row renders again, since the sections are worked out again for each
- * review; the memo spares a row when its group renders again with the same
- * review (a page more, the fold). It is handed the
+ * Memoised: it renders again only when a prop changes. Its row is the same
+ * object while its resolved record, its text and its possible merges are
+ * (`PlanSections.sectionsOf`), so after a choice only the rows whose record
+ * the choice touches render again: the row of the record chosen for; of a
+ * record naming it, whose detail shows its title and whether it is added;
+ * of a record sharing a server record with it; of a placeholder it names;
+ * and of a record whose possible merges the choice changes. It is handed the
  * import's own `choose` and `reset`, the same functions every render, and
  * calls them with its record's key.
  */
