@@ -196,7 +196,7 @@ set (`FormatCopies`). Exports `FileSetOrigin`, `PlacedResource`,
   and stamped) and **`fromSourceFile(origin, pickedSourceFile)`** build
   one, composing its importer-assigned key, which is unique within the batch;
   **`hasDerivedProvisionalId`**; **`provisionalLiteralOf`**, `<Type>/<id>` under its
-  provisional id; **`recordKeyOf`**, from its resource, `sourceUrl` and review
+  provisional id; **`recordKeyOf`**, from its resource, `sourceUrl` and importer-assigned
   key.
 
 ### `src/read/` — the read: Batch, Decode and Place

@@ -62,7 +62,7 @@ describe('fileCopiesOf', () => {
         resourceType: resource.resourceType,
         id: resource.id,
         isPlaceholder,
-        stage: provisionalId._tag,
+        provisionalId: provisionalId._tag,
       }))
     ).toEqual([
       {
@@ -70,28 +70,28 @@ describe('fileCopiesOf', () => {
         resourceType: 'DocumentReference',
         id: null,
         isPlaceholder: false,
-        stage: 'Derived',
+        provisionalId: 'Derived',
       },
       {
         importerAssignedKey: '0:a.test/tyra',
         resourceType: 'Patient',
         id: null,
         isPlaceholder: false,
-        stage: 'Derived',
+        provisionalId: 'Derived',
       },
       {
         importerAssignedKey: '0:a.test/rx-1',
         resourceType: 'MedicationRequest',
         id: null,
         isPlaceholder: false,
-        stage: 'Derived',
+        provisionalId: 'Derived',
       },
       {
         importerAssignedKey: `0:a.test/rx-1#implied:Practitioner|${NAMES}|Dr. Brown`,
         resourceType: 'Practitioner',
         id: null,
         isPlaceholder: true,
-        stage: 'Derived',
+        provisionalId: 'Derived',
       },
     ])
   })

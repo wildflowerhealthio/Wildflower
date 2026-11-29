@@ -1,6 +1,6 @@
 /**
- * One format's decode result, and the identity derivations every id and review
- * key in it is built from.
+ * One format's decode result, and the identity derivations every id and
+ * importer-assigned key in it is built from.
  *
  * @remarks
  * All of them are built on a picked file's `id` — minted once, over the whole

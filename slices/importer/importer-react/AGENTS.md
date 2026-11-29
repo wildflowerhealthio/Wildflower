@@ -229,7 +229,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     several existing records carry the identifier of, else "N possible
     matches" and the identity fields no match differs on; the referrers),
     and one
-    react-tundraish `RadioCardGroup` named by the title: the imported
+    react-tundraish `RadioCardGroup` named by the title: the incoming
     record's dashed option (Save as a new record), one raised option per
     candidate (Use this existing record: its kicker's parts, each kept
     whole, its last-updated date and grade,
@@ -387,7 +387,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     The picker puts focus back on the link when it closes; the link keeps
     its element when the row moves among the changed rows.
   - `existing-picker.tsx` — the **existing-record picker**: point an
-    imported Patient or Practitioner at an existing record the matcher did
+    incoming Patient or Practitioner at an existing record the matcher did
     not offer. It is for people only: a record of another type is someone's,
     and the picker cannot yet show whose (the record sheet, #1464). It is
     react-tundraish's `Dialog`, titled "Existing records", since there is no
@@ -433,7 +433,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     again that drops the record takes its picker away with its row or
     card. The lists it shows are worked out once per search and selection,
     not per keystroke. A third
-    group, "Other incoming records", picking which would merge two imported
+    group, "Other incoming records", picking which would merge two incoming
     records, is #1470 and not built.
   - `use-existing-record-search.ts` — `useExistingRecordSearch`, the
     picker's records: the search field's text, searched once typing pauses
