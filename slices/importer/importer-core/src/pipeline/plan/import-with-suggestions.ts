@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- the two runs with no reviewer compose every step, one directly and one through the import's state
 /**
  * An import run with no reviewer: a picked batch, or copies already read,
  * planned with every suggestion taken, resolved and written as one
@@ -9,8 +10,13 @@ import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Data, DateTime, Effect, Option } from 'effect'
 
-import { type BatchCopies, copiesOf, readBatchCopies } from '../../read/read-batch-copies.ts'
+import type { BatchCopies } from '../../read/read-batch-copies.ts'
 import type { FormatSettings } from '../../registry.ts'
+import * as ImportEvent from '../../state/import-event.ts'
+import * as ImportState from '../../state/import-state.ts'
+import type { Review } from '../../state/review.ts'
+import { performWork } from '../../state/run-work.ts'
+import * as Work from '../../state/work.ts'
 import type { ReadRegistry } from '../1-batch/claim-picks.ts'
 import type * as PlacedResource from '../3-place/placed-resource.ts'
 import * as IncomingRecord from '../4-group/incoming-record.ts'
@@ -77,7 +83,9 @@ const undecidedRecordsOf = (
  * Import copies already read with every suggestion taken: the copies are
  * matched by `matcher` and planned (`planImport`), resolved
  * (`resolvePlan`) at the clock's instant, read once, and written
- * (`ImportWrite.of`).
+ * (`ImportWrite.of`). A direct composition of the steps an import's state
+ * also reads its review with (`ImportState`), for copies placed already,
+ * which no picked file reads.
  *
  * @param copies - Every copy of the import, in plan order (`copiesOf`, or
  *   one format's `fileCopiesOf`)
@@ -104,10 +112,32 @@ const importCopiesWithSuggestions = <E, R>(
     return { resolution, resources }
   })
 
+/** What an import with no review imports, a run of no picks: nothing read, nothing planned, nothing to write. */
+const NOTHING_REVIEWED: SuggestedImport = {
+  formats: [],
+  unrecognizedFiles: [],
+  resolution: [],
+  resources: [],
+}
+
 /**
- * Read `picks` and import them with every suggestion taken: the batch is
- * read as copies of records (`readBatchCopies`) and its copies imported
- * ({@link importCopiesWithSuggestions}).
+ * `review` imported with every suggestion taken: the batch as read beside
+ * the resolution and the resources of its write when it is ready; fails with
+ * {@link UndecidedRecords} when a record is left for a reviewer.
+ */
+const suggestedImportOf = (review: Review): Effect.Effect<SuggestedImport, UndecidedRecords> =>
+  ImportWrite.match(review.write, {
+    Ready: ({ resources }) =>
+      Effect.succeed({ ...review.batchCopies, resolution: review.resolution, resources }),
+    Blocked: ({ undecided }) =>
+      Effect.fail(new UndecidedRecords({ records: undecidedRecordsOf(review.plan, undecided) })),
+  })
+
+/**
+ * Read `picks` and import them with every suggestion taken: an import's
+ * state with no reviewer, the picks picked (`ImportState`), its read done
+ * (`performWork`) and reported, and the write of the plan it then reviews
+ * read.
  *
  * @param registry - The registered formats
  * @param settings - Every format's settings
@@ -116,25 +146,43 @@ const importCopiesWithSuggestions = <E, R>(
  *   server, or `noServer` for an import with no server, every record then
  *   saved as new
  * @returns The resolution and the resources to write, which nothing here
- *   sends; fails with {@link UndecidedRecords} naming every record a reviewer
- *   has to decide, and with whatever `matcher` fails with
+ *   sends, resolved at the instant the picks were read; fails with
+ *   {@link UndecidedRecords} naming every record a reviewer has to decide,
+ *   and with whatever `matcher` fails with
  *
  * @remarks
  * A file set Place cannot finish is reported as an unreadable row
  * per picked file of its format, as `readBatchCopies` reports it, and the
- * rest of the batch is imported.
+ * rest of the batch is imported. A state with no review, which no picks
+ * leave, imports nothing.
  */
 const importWithSuggestions = <E, R, RMatch>(
   registry: ReadRegistry<R>,
   settings: FormatSettings,
   picks: readonly PickedFile.NamedBytes[],
   matcher: Matcher<E, RMatch>
-): Effect.Effect<SuggestedImport, E | UndecidedRecords, R | RMatch> =>
-  Effect.gen(function* () {
-    const batchCopies = yield* readBatchCopies(registry, settings, picks)
-    const suggestedWrite = yield* importCopiesWithSuggestions(copiesOf(batchCopies), matcher)
-    return { ...batchCopies, ...suggestedWrite }
-  })
+): Effect.Effect<SuggestedImport, E | UndecidedRecords, R | RMatch> => {
+  const picked = ImportState.apply(
+    ImportState.initial(settings),
+    ImportEvent.FilesPicked({ picks })
+  )
+  const read = Option.match(
+    Option.filter(ImportState.pendingWorkOf(picked), Work.is('ReadPicks')),
+    {
+      onNone: () => Effect.succeed(picked),
+      onSome: (work) =>
+        Effect.map(performWork({ registry, matcher })(work), (report) =>
+          ImportState.apply(picked, report)
+        ),
+    }
+  )
+  return Effect.flatMap(read, (state) =>
+    Option.match(ImportState.reviewOf(state), {
+      onNone: () => Effect.succeed(NOTHING_REVIEWED),
+      onSome: suggestedImportOf,
+    })
+  )
+}
 
 export { importCopiesWithSuggestions, importWithSuggestions, UndecidedRecords }
 export type { SuggestedImport, SuggestedWrite, UndecidedRecord }

@@ -230,6 +230,31 @@ describe('importWithSuggestions', () => {
     expect(undecidedTitlesOf(exit)).toEqual([expect.stringMatching(/^Patient\//u)])
   })
 
+  it('should fail with what the match fails with, and import nothing when nothing is picked', async () => {
+    // Arrange
+    const unreachable: Matcher<string, never> = () => Effect.fail('unreachable')
+
+    // Act
+    const [failed, nothing] = await Promise.all([
+      Effect.runPromiseExit(
+        importWithSuggestions(registry, defaultFormatSettings, [pick('a.har')], unreachable)
+      ),
+      Effect.runPromise(importWithSuggestions(registry, defaultFormatSettings, [], noServer)),
+    ])
+
+    // Assert
+    expect({
+      failed: Exit.match(failed, {
+        onSuccess: () => 'written',
+        onFailure: (cause) => Cause.failureOption(cause),
+      }),
+      nothing,
+    }).toEqual({
+      failed: Option.some('unreachable'),
+      nothing: { formats: [], unrecognizedFiles: [], resolution: [], resources: [] },
+    })
+  })
+
   it('should report a file set Place cannot finish as unreadable rows, the other sets written', async () => {
     // Arrange / Act
     const imported = await Effect.runPromise(
