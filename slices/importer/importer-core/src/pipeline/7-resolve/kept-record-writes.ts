@@ -14,7 +14,7 @@ import {
 import { Array as Arr, HashMap, Option } from 'effect'
 
 import * as Memo from '../../memo.ts'
-import { KeptRecord } from '../merging/index.ts'
+import { KeptRecord, mergedOf } from '../merging/index.ts'
 import type { KeptRecords } from '../plan/index.ts'
 import { collectedReferencesOf } from './collected-references.ts'
 import { logicalReferenceOf } from './logical-reference-of.ts'
@@ -93,7 +93,7 @@ const writtenOf = (
   table: ReferenceTable.Type,
   keptRecord: KeptRecord.Type
 ): Option.Option<FhirResourceWithId> => {
-  const { resource, isChanged } = KeptRecord.mergedOf(keptRecord)
+  const { resource, isChanged } = mergedOf(keptRecord)
   const links = linksOf(table, resource)
   return Memo.getOrWorkOut(writtenRecords, [resource, JSON.stringify([isChanged, links])], () =>
     isChanged || Arr.isNonEmptyReadonlyArray(links)

@@ -8,4 +8,5 @@
 export * as ComparableReferences from './differences-of/comparable-references.ts'
 export * as Difference from './difference.ts'
 export * as KeptRecord from './kept-record.ts'
+export { type Merged, mergedOf } from './kept-record-as-merged.ts'
 export { differencesOf } from './differences-of/differences-of.ts'
