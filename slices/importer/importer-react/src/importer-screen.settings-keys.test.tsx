@@ -6,10 +6,10 @@ import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type * as FhirR4Smart from '@wildflowerhealthio/fhir-r4-react/smart'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
+import type { ImportedCopy } from '@wildflowerhealthio/importer-core'
 import {
   DecodedFileSet,
   DecodeFunction,
-  type ImportedCopy,
   Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'

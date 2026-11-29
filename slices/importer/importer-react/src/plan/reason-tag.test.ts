@@ -1,4 +1,4 @@
-import { Difference, Suggestion } from '@wildflowerhealthio/importer-fundamentals'
+import { Difference, Suggestion } from '@wildflowerhealthio/importer-core'
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 

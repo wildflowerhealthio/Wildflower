@@ -7,7 +7,7 @@
  */
 import type { SearchableResourceType } from '@wildflowerhealthio/fhir-r4/clients'
 import { DateSearchParam } from '@wildflowerhealthio/fhir-r4/resources'
-import { ImportedRecord } from '@wildflowerhealthio/importer-fundamentals'
+import { ImportedRecord } from '@wildflowerhealthio/importer-core'
 import { Array as Arr, Data, Option, Schema } from 'effect'
 
 /**

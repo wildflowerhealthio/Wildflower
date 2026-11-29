@@ -4,7 +4,7 @@ import {
   type RecordChoice,
   type RecordKey,
   RecordReferences,
-} from '@wildflowerhealthio/importer-fundamentals'
+} from '@wildflowerhealthio/importer-core'
 import type { JSX } from 'react'
 
 import { decisionCardDomId, recordKeyText } from './decision-card-ids.ts'
