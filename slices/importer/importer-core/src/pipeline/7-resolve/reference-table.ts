@@ -5,11 +5,12 @@
  *
  * @packageDocumentation
  */
-import { LiteralReferenceMap, resolveReferences } from '@wildflowerhealthio/fhir-r4-adoption'
+import { LiteralReferenceMap } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { IdentifierAndReference, ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResource,
   LogicalReference,
+  ResourceAttachments,
   ResourceReferences,
   type ResourceType,
 } from '@wildflowerhealthio/fhir-r4/resources'
@@ -130,64 +131,95 @@ const provisionalLiteralLanded = (heldReference: ReferenceType, target: Target):
     })
   )
 
-/** `resource` with each reference by a record's provisional literal landed ({@link provisionalLiteralLanded}). */
-const withProvisionalLiteralsLanded = <TResource extends FhirResource>(
-  table: Type,
-  resource: TResource
-): TResource =>
-  ResourceReferences.mapReferences(resource, (heldReference) =>
-    pipe(
-      Option.fromNullable(heldReference.reference),
-      Option.flatMap((provisionalLiteral) =>
-        HashMap.get(table.byProvisionalLiteral, provisionalLiteral)
-      ),
-      Option.match({
-        onNone: () => heldReference,
-        onSome: (target) => provisionalLiteralLanded(heldReference, target),
-      })
-    )
+/**
+ * Where `heldReference` lands when it names a record by its provisional
+ * literal ({@link provisionalLiteralLanded}); itself for any other reference.
+ */
+const provisionalLiteralLandingOf = (table: Type, heldReference: ReferenceType): ReferenceType =>
+  pipe(
+    Option.fromNullable(heldReference.reference),
+    Option.flatMap((provisionalLiteral) =>
+      HashMap.get(table.byProvisionalLiteral, provisionalLiteral)
+    ),
+    Option.match({
+      onNone: () => heldReference,
+      onSome: (target) => provisionalLiteralLanded(heldReference, target),
+    })
   )
 
 /**
- * `resource` with each logical reference to a record with a stub target
- * given the stub's display, when there is one, if it has no `display` of its
- * own.
+ * `reference` given the display of the stub a logical reference to a record
+ * lands on, when there is one, if it has no `display` of its own; itself
+ * otherwise.
  */
-const withStubDisplays = <TResource extends FhirResource>(
-  table: Type,
-  resource: TResource
-): TResource =>
-  ResourceReferences.mapReferences(resource, (heldReference) =>
-    pipe(
-      Option.liftPredicate(heldReference, ({ display }) => display === null),
-      Option.flatMap(LogicalReference.tryFromReference),
-      Option.flatMap((unlinkedReference) =>
-        HashMap.get(table.byLogicalReference, LogicalReference.key(unlinkedReference))
-      ),
-      Option.flatMap(displayIfStub),
-      Option.map((display) => ({ ...heldReference, display })),
-      Option.getOrElse(() => heldReference)
-    )
+const stubDisplayLandingOf = (table: Type, reference: ReferenceType): ReferenceType =>
+  pipe(
+    Option.liftPredicate(reference, ({ display }) => display === null),
+    Option.flatMap(LogicalReference.tryFromReference),
+    Option.flatMap((unlinkedReference) =>
+      HashMap.get(table.byLogicalReference, LogicalReference.key(unlinkedReference))
+    ),
+    Option.flatMap(displayIfStub),
+    Option.map((display) => ({ ...reference, display })),
+    Option.getOrElse(() => reference)
   )
 
 /**
- * `resource` with its `meta.source`, the provisional literal of the source file it
- * was read from (`MetaSource.sourceOf`), stamped where that source file lands
- * when it lands on a literal; otherwise as it is.
+ * `reference` made literal where the table's literal reference map resolves
+ * it (`LiteralReferenceMap.literalReferenceIfResolved`: a logical reference
+ * with a literal target, or a literal spelling a source URL with one), its
+ * `type`, `identifier` and `display` kept; itself when the map resolves it
+ * to nothing or to the literal it holds, as `resolveReferences` keeps it.
  */
-const withSourceLanded = <TResource extends FhirResource>(
+const literalLandingOf = (table: Type, reference: ReferenceType): ReferenceType =>
+  pipe(
+    LiteralReferenceMap.literalReferenceIfResolved(table.literalReferenceMap, reference),
+    Option.filter((literal) => literal !== reference.reference),
+    Option.match({
+      onNone: () => reference,
+      onSome: (literal) => ({ ...reference, reference: literal }),
+    })
+  )
+
+/**
+ * The reference `heldReference` lands on: by a record's provisional literal
+ * where the record's target says ({@link provisionalLiteralLandingOf}), then
+ * given a stub's display ({@link stubDisplayLandingOf}), then made literal
+ * where it has a literal target ({@link literalLandingOf}); itself, the same
+ * object, when the table changes none of it.
+ */
+const referenceLandingOf = (table: Type, heldReference: ReferenceType): ReferenceType =>
+  literalLandingOf(
+    table,
+    stubDisplayLandingOf(table, provisionalLiteralLandingOf(table, heldReference))
+  )
+
+/**
+ * The URL an `Attachment.url` lands on: the literal its source URL's record
+ * lands on (`LiteralReferenceMap.literalReferenceForSourceUrl`), else `url`
+ * itself.
+ */
+const urlLandingOf = (table: Type, url: string): string =>
+  Option.getOrElse(
+    LiteralReferenceMap.literalReferenceForSourceUrl(table.literalReferenceMap, url),
+    () => url
+  )
+
+/**
+ * Where `resource`'s `meta.source`, the provisional literal of the source
+ * file it was read from (`MetaSource.sourceOf`), lands: that source file's
+ * literal when it lands on one; `None` when it names no source file or its
+ * source file lands on a stub or nowhere.
+ */
+const sourceLandingOf = (
   table: Type,
-  resource: TResource
-): TResource =>
+  resource: FhirResource
+): Option.Option<MetaSource.Reference> =>
   pipe(
     MetaSource.sourceOf(resource),
     Option.flatMap((source) => HashMap.get(table.byProvisionalLiteral, source)),
     Option.flatMap(literalReferenceIfLiteral),
-    Option.filter(MetaSource.isReference),
-    Option.match({
-      onNone: () => resource,
-      onSome: (landed) => MetaSource.stamp(resource, landed),
-    })
+    Option.filter(MetaSource.isReference)
   )
 
 /**
@@ -206,18 +238,29 @@ const literalReferenceFor = (
  * provisional literal landed where the record's target says; each logical one to
  * a stub given its display; each logical one with a literal target made
  * literal, and every `Attachment.url` or literal spelling a source URL with
- * a literal target pointed at it (`resolveReferences`, the pass a file set
- * is adopted by); its `meta.source` landed with its source file; every other
- * reference as it is.
+ * a literal target pointed at it (as `resolveReferences`, the pass a file set
+ * is adopted by, does); its `meta.source` landed with its source file; every
+ * other reference as it is.
+ *
+ * @remarks
+ * One walk over the resource's references and one over its attachments,
+ * each place given what it lands on: a reference its
+ * {@link referenceLandingOf}, the references inside what that gives it
+ * included, an `Attachment.url` its {@link urlLandingOf}, and `meta.source`
+ * its {@link sourceLandingOf}.
  */
-const resolve = <TResource extends FhirResource>(table: Type, resource: TResource): TResource =>
-  withSourceLanded(
-    table,
-    resolveReferences(
-      table.literalReferenceMap,
-      withStubDisplays(table, withProvisionalLiteralsLanded(table, resource))
-    )
+const resolve = <TResource extends FhirResource>(table: Type, resource: TResource): TResource => {
+  const referencesLanded = ResourceReferences.mapReferences(resource, (heldReference) =>
+    referenceLandingOf(table, heldReference)
   )
+  const urlsLanded = ResourceAttachments.mapUrls(referencesLanded, (url) =>
+    urlLandingOf(table, url)
+  )
+  return Option.match(sourceLandingOf(table, resource), {
+    onNone: () => urlsLanded,
+    onSome: (landed) => MetaSource.stamp(urlsLanded, landed),
+  })
+}
 
 export { Literal, literalReferenceFor, make, resolve, Stub }
 export type { Target, Type }

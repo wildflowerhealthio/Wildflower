@@ -1,14 +1,19 @@
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { LogicalReference, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
+import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Option } from 'effect'
+import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { detached, SOURCE, tyraWire } from '../plan/import-plan.test-helpers.ts'
+import { detached, NAMES, SOURCE, tyraWire } from '../plan/import-plan.test-helpers.ts'
+import { resolvedByFourPasses } from './reference-table.test-helpers.ts'
 import * as ReferenceTable from './reference-table.ts'
 
 /**
  * Covers applying a reference table to one resource: each spelling of a
- * record landed on its target, a stub's display, and what a stub leaves.
+ * record landed on its target, a stub's display, and what a stub leaves;
+ * and, over generated tables and resources, that it lands each as the four
+ * passes it is made of do one after another.
  */
 
 const SOURCE_URL = 'https://source.example/fhir/Binary/b-1'
@@ -166,5 +171,169 @@ describe('ReferenceTable.resolve', () => {
       [{ reference: null, display: null }],
       [{ reference: null, display: null }],
     ])
+  })
+})
+
+/** The provisional literals the generated tables and resources spell records by. */
+const PROVISIONAL_LITERALS = [
+  'Patient/stage-tyra',
+  'Practitioner/stage-brown',
+  'Binary/stage-binary',
+  'DocumentReference/stage-file',
+] as const
+
+const OTHER_SOURCE_URL = 'https://source.example/fhir/Binary/b-2'
+
+/** Dr. Brown by his printed name, as a logical reference spells him. */
+const brownWire = { type: 'Practitioner', identifier: { system: NAMES, value: 'Dr. Brown' } }
+
+/**
+ * Tyra's key identifier, its assigner Dr. Brown by a logical reference, so a
+ * stub that fills it in brings a reference the table can land. (By a
+ * provisional literal whose stub fills in this identifier again, the
+ * references would nest without end.)
+ */
+const assignedTyraIdentifier = Option.getOrThrow(
+  DetachedResource.keyIdentifierOf(
+    detached(
+      tyraWire('tyra', {
+        identifier: [{ system: SOURCE, value: 'tyra', assigner: brownWire }],
+      })
+    )
+  )
+)
+
+const brownReference = LogicalReference.make(
+  'Practitioner',
+  Option.getOrThrow(
+    DetachedResource.keyIdentifierOf(
+      detached({
+        resourceType: 'Practitioner',
+        identifier: [{ system: NAMES, value: 'Dr. Brown' }],
+      })
+    )
+  )
+)
+
+/** A target a table can give: a literal, among them a source URL, or a stub with or without a key identifier and a display. */
+const targetArbitrary: fc.Arbitrary<ReferenceTable.Target> = fc.oneof(
+  fc
+    .constantFrom('Patient/p-1', 'Practitioner/pr-1', 'Binary/b-new', SOURCE_URL)
+    .map((literalReference) => ReferenceTable.Literal({ literalReference })),
+  fc
+    .record({
+      resourceType: fc.constantFrom('Patient' as const, 'Practitioner' as const),
+      keyIdentifier: fc.constantFrom(
+        Option.none(),
+        Option.some(tyraReference.identifier[0]),
+        Option.some(assignedTyraIdentifier)
+      ),
+      display: fc.constantFrom(Option.none(), Option.some('Tyra Ashford')),
+    })
+    .map(ReferenceTable.Stub)
+)
+
+/**
+ * A table over the provisional literals, Tyra's and Dr. Brown's logical
+ * references and two source URLs, each spelling given a target or none, a
+ * logical reference or a source URL maybe twice.
+ */
+const tableArbitrary: fc.Arbitrary<ReferenceTable.Type> = fc
+  .record({
+    provisionalLiterals: fc.array(
+      fc.record({
+        provisionalLiteral: fc.constantFrom(...PROVISIONAL_LITERALS),
+        target: targetArbitrary,
+      }),
+      { maxLength: 4 }
+    ),
+    logicalReferences: fc.array(
+      fc.record({
+        logicalReference: fc.constantFrom(tyraReference, brownReference),
+        target: targetArbitrary,
+      }),
+      { maxLength: 3 }
+    ),
+    sourceUrls: fc.array(
+      fc.record({
+        sourceUrl: fc.constantFrom(SOURCE_URL, OTHER_SOURCE_URL).map((url) => new URL(url)),
+        target: targetArbitrary,
+      }),
+      { maxLength: 2 }
+    ),
+  })
+  .map(ReferenceTable.make)
+
+/** A wire reference: by a provisional literal or a source URL, logical, display only, or with an assigned identifier. */
+const wireReferenceArbitrary: fc.Arbitrary<object> = fc.oneof(
+  fc.record(
+    {
+      reference: fc.constantFrom(...PROVISIONAL_LITERALS, SOURCE_URL),
+      type: fc.constantFrom('Patient', 'Practitioner'),
+      display: fc.constantFrom('Shown'),
+    },
+    { requiredKeys: ['reference'] }
+  ),
+  fc.record(
+    {
+      type: fc.constantFrom('Patient', 'Practitioner'),
+      identifier: fc.constantFrom(
+        { system: SOURCE, value: 'tyra' },
+        { system: NAMES, value: 'Dr. Brown' },
+        { system: SOURCE, value: 'tyra', assigner: { reference: 'Practitioner/stage-brown' } },
+        { system: SOURCE, value: 'tyra', assigner: brownWire }
+      ),
+      display: fc.constantFrom('Shown'),
+    },
+    { requiredKeys: ['type', 'identifier'] }
+  ),
+  fc.constant({ display: 'Only shown' })
+)
+
+/** A DocumentReference holding generated references at several depths, attachments by source URL and maybe a `meta.source`. */
+const resourceArbitrary: fc.Arbitrary<DetachedResource.Type> = fc
+  .record({
+    source: fc.option(
+      fc.constantFrom('DocumentReference/stage-file', 'DocumentReference/elsewhere'),
+      { nil: undefined }
+    ),
+    subject: fc.option(wireReferenceArbitrary, { nil: undefined }),
+    author: fc.array(wireReferenceArbitrary, { maxLength: 4 }),
+    related: fc.array(wireReferenceArbitrary, { maxLength: 2 }),
+    urls: fc.array(fc.constantFrom(SOURCE_URL, OTHER_SOURCE_URL, 'Binary/stage-binary'), {
+      maxLength: 2,
+    }),
+  })
+  .map(({ source, subject, author, related, urls }) =>
+    detached({
+      resourceType: 'DocumentReference',
+      status: 'current',
+      ...(source === undefined ? {} : { meta: { source } }),
+      ...(subject === undefined ? {} : { subject }),
+      author,
+      relatesTo: related.map((target) => ({ code: 'appends', target })),
+      content: [
+        { attachment: { contentType: 'text/plain' } },
+        ...urls.map((url) => ({ attachment: { contentType: 'text/plain', url } })),
+      ],
+    })
+  )
+
+describe('ReferenceTable.resolve properties', () => {
+  it('should resolve every resource as the four passes one after another do', () => {
+    fc.assert(
+      fc.property(tableArbitrary, resourceArbitrary, (table, resource) => {
+        // Act
+        const resolved = ReferenceTable.resolve(table, resource)
+
+        // Assert
+        const fromFourPasses = resolvedByFourPasses(table, resource)
+        expect({ resolved, json: JSON.stringify(resolved) }).toEqual({
+          resolved: fromFourPasses,
+          json: JSON.stringify(fromFourPasses),
+        })
+      }),
+      { numRuns: numRunsFor({ base: 500 }) }
+    )
   })
 })
