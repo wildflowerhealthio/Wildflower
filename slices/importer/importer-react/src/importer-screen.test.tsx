@@ -1877,7 +1877,7 @@ const openZoneField = async (section: HTMLElement): Promise<HTMLInputElement> =>
 
 /** The time zone of the section named `sectionName` set to `timeZone`, once the plan read again under it is up. */
 const setTimeZone = async (sectionName: string, timeZone: string): Promise<void> => {
-  const zoneInput = await openZoneField(screen.getByRole('region', { name: sectionName }))
+  const zoneInput = await openZoneField(await screen.findByRole('region', { name: sectionName }))
   await userEvent.clear(zoneInput)
   await userEvent.type(zoneInput, `${timeZone}{Enter}`)
   await waitFor(() => {
