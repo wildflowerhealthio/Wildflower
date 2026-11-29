@@ -14,7 +14,7 @@ import * as FileSetOrigin from './file-set-origin.ts'
 import * as PlacedResource from './placed-resource.ts'
 
 /**
- * Covers the two copy constructors: the review key, title, stage id and
+ * Covers the two copy constructors: the review key, title, provisional id and
  * detached resource each gives a copy.
  */
 
@@ -69,9 +69,9 @@ describe('PlacedResource.fromPlacedRow', () => {
       isPlaceholder: false,
       resource: null,
       sourceUrl: Option.none(),
-      stageId: { _tag: 'Derived', id: row.placed.plan.id },
+      provisionalId: { _tag: 'Derived', id: row.placed.plan.id },
     })
-    expect(PlacedResource.hasDerivedStageId(copy)).toBe(true)
+    expect(PlacedResource.hasDerivedProvisionalId(copy)).toBe(true)
   })
 
   it('should give a record with no key identifier a minted id, titled by its type and review key', () => {
@@ -86,13 +86,13 @@ describe('PlacedResource.fromPlacedRow', () => {
     expect({
       reviewKey: copy.reviewKey,
       title: copy.title,
-      stageId: copy.stageId,
-      hasDerivedStageId: PlacedResource.hasDerivedStageId(copy),
+      provisionalId: copy.provisionalId,
+      hasDerivedProvisionalId: PlacedResource.hasDerivedProvisionalId(copy),
     }).toEqual({
       reviewKey: '0:a.har/record-0',
       title: 'Binary (0:a.har/record-0)',
-      stageId: { _tag: 'Minted', id: 'minted-1' },
-      hasDerivedStageId: false,
+      provisionalId: { _tag: 'Minted', id: 'minted-1' },
+      hasDerivedProvisionalId: false,
     })
   })
 })
@@ -118,8 +118,8 @@ describe('PlacedResource.fromSourceFile', () => {
       isPlaceholder: false,
       resource: { ...sourceFile, id: null },
       sourceUrl: Option.none(),
-      stageId: { _tag: 'Derived', id: 'content-hash' },
+      provisionalId: { _tag: 'Derived', id: 'content-hash' },
     })
-    expect(PlacedResource.hasDerivedStageId(copy)).toBe(true)
+    expect(PlacedResource.hasDerivedProvisionalId(copy)).toBe(true)
   })
 })

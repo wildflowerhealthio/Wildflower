@@ -77,17 +77,17 @@ const arbitraryShape: fc.Arbitrary<RecordShape> = fc.record({
 })
 
 /**
- * The record of the wire `fields` under the stage id `stageId`: a decoded
+ * The record of the wire `fields` under the provisional id `provisionalId`: a decoded
  * copy from `alsoIn` first, when given, then a copy from `fileName`,
  * a placeholder when `isPlaceholder`.
  */
 const recordOf = (
   fields: object,
-  stageId: string,
+  provisionalId: string,
   { fileName, alsoIn, isPlaceholder }: Pick<RecordShape, 'fileName' | 'alsoIn' | 'isPlaceholder'>
 ): IncomingRecord.Type => {
   const resource: PlacedResource.Type['resource'] = {
-    ...Schema.decodeUnknownSync(FhirResourceSchema)({ id: stageId, ...fields }),
+    ...Schema.decodeUnknownSync(FhirResourceSchema)({ id: provisionalId, ...fields }),
     id: null,
   }
   const copyFrom = (file: string, isPlaceholderCopy: boolean): PlacedResource.Type => ({
@@ -95,12 +95,12 @@ const recordOf = (
       format: 'har',
       pickedFiles: [{ id: `0:${file}`, fileName: file, bytes: new Uint8Array() }],
     },
-    reviewKey: stageId,
-    title: `${resource.resourceType}/${stageId}`,
+    reviewKey: provisionalId,
+    title: `${resource.resourceType}/${provisionalId}`,
     isPlaceholder: isPlaceholderCopy,
     resource,
     sourceUrl: Option.none(),
-    stageId: { _tag: 'Minted', id: stageId },
+    provisionalId: { _tag: 'Minted', id: provisionalId },
   })
   return Option.getOrThrow(
     Arr.head(
@@ -364,7 +364,7 @@ describe('PlanSections.sectionsOf, a file set’s notes and settings', () => {
         id: null,
       },
       sourceUrl: Option.none(),
-      stageId: { _tag: 'Minted', id: `stage-${file.id}` },
+      provisionalId: { _tag: 'Minted', id: `stage-${file.id}` },
     }
     return PlannedRecord.make({
       record: Option.getOrThrow(Arr.head(IncomingRecord.fromCopies([copy]))),

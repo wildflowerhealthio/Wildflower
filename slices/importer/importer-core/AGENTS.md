@@ -184,7 +184,7 @@ set (`FormatCopies`). Exports `FileSetOrigin`, `PlacedResource`,
   starts with (`FormatDecode.keyPrefix` of its first picked file).
 - **`PlacedResource`** (`placed-resource.ts`) — one copy of a record from one file set, as the
   import stage finished it: its `origin`, review key, title, `isPlaceholder`,
-  the resource detached, `sourceUrl` and its **`StageId`**, the id the
+  the resource detached, `sourceUrl` and its **`Id`**, the provisional id the
   stage gave it: **`Derived`**, the same on every import, from the key of
   a record keyed by identifier or from a source file's content, or
   **`Minted`** for a decoded record with no key identifier. Not
@@ -193,8 +193,8 @@ set (`FormatCopies`). Exports `FileSetOrigin`, `PlacedResource`,
   **`fromPlacedRow(origin, row)`** (a `DecodedFileSet.PlacedRow`, linked
   and stamped) and **`fromSourceFile(origin, pickedSourceFile)`** build
   one, composing its review key, which is unique within the batch;
-  **`hasDerivedStageId`**; **`stageLiteralOf`**, `<Type>/<id>` under its
-  stage id; **`recordKeyOf`**, from its resource, `sourceUrl` and review
+  **`hasDerivedProvisionalId`**; **`provisionalLiteralOf`**, `<Type>/<id>` under its
+  provisional id; **`recordKeyOf`**, from its resource, `sourceUrl` and review
   key.
 
 ### `src/read/` — the read: Batch, Decode and Place
@@ -265,14 +265,14 @@ references between them (`RecordReferences`). Exports `RecordKey`,
   is the one way `suggestPlan` and `differencesInPlan` walk a plan in merge
   order. **`resourceOf`** is that
   copy's resource carrying every qualified identifier of every decoded
-  copy (`fhir-r4`'s `IdentifierUnion.union`); **`stageLiteralOf`** is
-  `<Type>/<id>` under the record copy's stage id, how a format's hooks name
+  copy (`fhir-r4`'s `IdentifierUnion.union`); **`provisionalLiteralOf`** is
+  `<Type>/<id>` under the record copy's provisional id, how a format's hooks name
   it (a record keyed by its source URL has a copy under each file set's
   minted id, and is under its record copy's);
-  **`literalReferenceIfDerived`** is that literal when the stage id is
+  **`literalReferenceIfDerived`** is that literal when the provisional id is
   `Derived`, where a stored copy from an earlier import sits, so a record
   keyed by its source URL, its ids minted, has none. What the record copy
-  says of the record: **`stageIdOf`**, **`titleOf`**, **`sourceUrlOf`**,
+  says of the record: **`provisionalIdOf`**, **`titleOf`**, **`sourceUrlOf`**,
   **`isPlaceholder`** (every copy a placeholder), **`originOf`** (the
   `FileSetOrigin` the record is listed under), **`resourceTypeOf`** and
   **`keyIdentifierOf`** (`DetachedResource.keyIdentifierOf` of its
@@ -317,7 +317,7 @@ what the store holds of them (`StoredMatch`). Exports `ExistingRecord`,
   its resource (`IncomingRecord.resourceOf`), and every external reference,
   one that points outside the import (`RecordReferences.Type`'s
   `external`, each by `MatchQuery.fromLogicalReference`), every grade;
-  then one `readInBatch` of the derived stage id of every record that
+  then one `readInBatch` of the derived provisional id of every record that
   has one (`IncomingRecord.literalReferenceIfDerived`), whatever was found
   by identifier. It knows only the order it asked in and builds the match
   with `StoredMatch.make`. A failed search or read fails it
@@ -326,7 +326,7 @@ what the store holds of them (`StoredMatch`). Exports `ExistingRecord`,
   **`FindStoredMatch`**, how an import finds what the store holds.
 - **`StoredMatch`** (`stored-match.ts`) — what the store holds of an import. An **`Entry`** per
   record: its `candidates`, best grade first, and the stored record
-  `storedUnderDerivedId`, read for every record whose stage id is derived.
+  `storedUnderDerivedId`, read for every record whose provisional id is derived.
   **`make({ records, externalReferences })`** builds the match from
   labelled entries, `{ key, entry }` for each record (**`makeEntry`**) and
   `{ externalReference, candidates }` for each external reference;
@@ -459,9 +459,9 @@ Merge vocabulary:
   `IdentifierUnion.missingFrom`. Beside it,
   **`ComparableReferences`** makes references compare by what they name:
   one with a type and a qualified identifier drops its literal, and a
-  literal naming a record of the import (any of its copies' stage literals,
+  literal naming a record of the import (any of its copies' provisional literals,
   or a stored copy's literal from `StoredMatch.storedCopiesOf`) becomes the
-  record's stage literal; a literal several records claim names none. A
+  record's provisional literal; a literal several records claim names none. A
   reference that names its target by a literal or by a type and a
   qualified identifier compares without its `display`, FHIR's text
   alternative, so a stub written with a display reads the same as the
@@ -481,15 +481,15 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
   `{ resourceType, keyIdentifier, display }` (its `type`, `identifier`
   and `display`, no literal; `keyIdentifier` is `None` for a record with
   no key identifier, and `display` is `None` when there is nothing to
-  show). **`make({ logicalReferences, stageLiterals,
+  show). **`make({ logicalReferences, provisionalLiterals,
   sourceUrls })`** builds the table from each spelling beside its target,
   as labelled entries (`{ logicalReference, target }`,
-  `{ stageLiteral, target }`, `{ sourceUrl, target }`), the literal ones
+  `{ provisionalLiteral, target }`, `{ sourceUrl, target }`), the literal ones
   of logical references and source URLs as a `fhir-r4-adoption`
   `ReferencePlan`. **`literalReferenceFor(table, logicalReference)`** is
   the literal a logical reference lands on, `None` for a stub or no
   target. **`resolve(table, resource)`**, a plain function: a
-  reference by a record's stage literal lands on the target's literal, or
+  reference by a record's provisional literal lands on the target's literal, or
   becomes a stub by the record's type and key identifier (by its type
   and display alone when it has none, so no literal to a record not
   written survives); a logical reference to a stub gets the stub's display, when
@@ -547,7 +547,7 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
   `IncomingRecord.keyIdentifierOf`. Each record's
   target is reached by a logical reference that names it
   (`RecordReferences`' `named`, from `locateReferences`; an ambiguous one
-  lands nowhere), by the stage literal of each of its copies, and by the
+  lands nowhere), by the provisional literal of each of its copies, and by the
   URL a source served it at, so a `Binary` not added goes back to its
   source URL. An external reference lands on the one
   stored record found for it by identifier

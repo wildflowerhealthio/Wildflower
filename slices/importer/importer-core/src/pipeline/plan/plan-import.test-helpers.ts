@@ -89,7 +89,7 @@ const copyOf = (resource: DetachedResource.Type, localKey: string): PlacedResour
   isPlaceholder: false,
   resource,
   sourceUrl: Option.none(),
-  stageId: Option.match(DetachedResource.keyIdentifierOf(resource), {
+  provisionalId: Option.match(DetachedResource.keyIdentifierOf(resource), {
     onNone: () => ({ _tag: 'Minted', id: `minted/${localKey}` }) as const,
     onSome: ({ value }) =>
       ({ _tag: 'Derived', id: derivedId(resource.resourceType, value) }) as const,

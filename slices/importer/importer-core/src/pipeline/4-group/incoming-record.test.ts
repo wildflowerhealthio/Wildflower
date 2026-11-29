@@ -24,10 +24,10 @@ const recordOf = (copies: Parameters<typeof IncomingRecord.fromCopies>[0]): Inco
   return record
 }
 
-/** Tyra's Patient as one file holds her, its stage id derived as `id`. */
+/** Tyra's Patient as one file holds her, its provisional id derived as `id`. */
 const tyraCopy = (fileName: string, fields: object, id: string): ReturnType<typeof copyOf> =>
   copyOf(detached(tyraWire('tyra', fields)), 'tyra', fileName, {
-    stageId: { _tag: 'Derived', id },
+    provisionalId: { _tag: 'Derived', id },
   })
 
 describe('IncomingRecord.fromCopies', () => {
@@ -68,14 +68,14 @@ describe('IncomingRecord.fromCopies by source URL', () => {
       records.map((record) => ({
         copies: record.copies.map(({ reviewKey }) => reviewKey),
         resource: IncomingRecord.resourceOf(record),
-        stageLiteral: IncomingRecord.stageLiteralOf(record),
+        provisionalLiteral: IncomingRecord.provisionalLiteralOf(record),
         literalReferenceIfDerived: IncomingRecord.literalReferenceIfDerived(record),
       }))
     ).toEqual([
       {
         copies: ['a.har/binary', 'b.har/binary'],
         resource: fromSecondCapture.resource,
-        stageLiteral: 'Binary/minted/b.har/binary',
+        provisionalLiteral: 'Binary/minted/b.har/binary',
         literalReferenceIfDerived: Option.none(),
       },
     ])
@@ -183,8 +183,8 @@ describe('IncomingRecord.resourceOf', () => {
   })
 })
 
-describe('IncomingRecord.stageLiteralOf and literalReferenceIfDerived', () => {
-  it('should name the record by its record copy’s stage id, and give it as derived only when it is', () => {
+describe('IncomingRecord.provisionalLiteralOf and literalReferenceIfDerived', () => {
+  it('should name the record by its record copy’s provisional id, and give it as derived only when it is', () => {
     // Arrange
     const derived = recordOf([tyraCopy('a.har', {}, 'p-derived')])
     const minted = recordOf([
@@ -194,11 +194,11 @@ describe('IncomingRecord.stageLiteralOf and literalReferenceIfDerived', () => {
     // Act / Assert
     expect({
       derived: [
-        IncomingRecord.stageLiteralOf(derived),
+        IncomingRecord.provisionalLiteralOf(derived),
         IncomingRecord.literalReferenceIfDerived(derived),
       ],
       minted: [
-        IncomingRecord.stageLiteralOf(minted),
+        IncomingRecord.provisionalLiteralOf(minted),
         IncomingRecord.literalReferenceIfDerived(minted),
       ],
     }).toEqual({
@@ -209,25 +209,25 @@ describe('IncomingRecord.stageLiteralOf and literalReferenceIfDerived', () => {
 })
 
 describe('IncomingRecord, what its record copy says of it', () => {
-  it('should read its stage id, title, source URL and whether it is a placeholder off its record copy, and name it under any id', () => {
+  it('should read its provisional id, title, source URL and whether it is a placeholder off its record copy, and name it under any id', () => {
     // Arrange
     const sourceUrl = new URL('https://source.example/fhir/Patient/tyra')
     const placeholder = copyOf(detached(tyraWire('tyra')), 'rx-1#implied', 'a.har', {
       isPlaceholder: true,
       title: 'Tyra (implied)',
-      stageId: { _tag: 'Derived', id: 'p' },
+      provisionalId: { _tag: 'Derived', id: 'p' },
     })
     const decoded = copyOf(detached(tyraWire('tyra')), 'tyra', 'b.pdf', {
       title: 'Tyra Ashford',
       sourceUrl: Option.some(sourceUrl),
-      stageId: { _tag: 'Derived', id: 'p' },
+      provisionalId: { _tag: 'Derived', id: 'p' },
     })
     const record = recordOf([decoded, placeholder])
     const onlyPlaceholders = recordOf([placeholder])
 
     // Act / Assert
     expect({
-      stageId: IncomingRecord.stageIdOf(record),
+      provisionalId: IncomingRecord.provisionalIdOf(record),
       title: IncomingRecord.titleOf(record),
       sourceUrl: IncomingRecord.sourceUrlOf(record),
       isPlaceholder: [
@@ -236,7 +236,7 @@ describe('IncomingRecord, what its record copy says of it', () => {
       ],
       under: IncomingRecord.literalReferenceUnder(record, 'p-1'),
     }).toEqual({
-      stageId: { _tag: 'Derived', id: 'p' },
+      provisionalId: { _tag: 'Derived', id: 'p' },
       title: 'Tyra Ashford',
       sourceUrl: Option.some(sourceUrl),
       isPlaceholder: [false, true],

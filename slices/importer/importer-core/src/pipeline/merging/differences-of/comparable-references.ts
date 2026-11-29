@@ -21,11 +21,11 @@ import * as StoredMatch from '../../5-match/stored-match.ts'
 
 /**
  * For each literal reference that names a record of the import, the literal
- * the record is compared by: its stage literal (`IncomingRecord.stageLiteralOf`).
+ * the record is compared by: its provisional literal (`IncomingRecord.provisionalLiteralOf`).
  *
  * @remarks
- * A record is named by the stage literal of each of its copies
- * (`PlacedResource.stageLiteralOf`, how a format's hooks name it in that
+ * A record is named by the provisional literal of each of its copies
+ * (`PlacedResource.provisionalLiteralOf`, how a format's hooks name it in that
  * copy's file set; a record keyed by its source URL has one per file set)
  * and by the literal of each of its stored copies
  * (`StoredMatch.storedCopiesOf`). A literal several records claim names none
@@ -39,9 +39,9 @@ interface Type {
 const of = (records: readonly IncomingRecord.Type[], storedMatch: StoredMatch.Type): Type =>
   pipe(
     records.flatMap((record) => {
-      const recordLiteral = IncomingRecord.stageLiteralOf(record)
+      const recordLiteral = IncomingRecord.provisionalLiteralOf(record)
       return [
-        ...record.copies.map(PlacedResource.stageLiteralOf),
+        ...record.copies.map(PlacedResource.provisionalLiteralOf),
         ...StoredMatch.storedCopiesOf(StoredMatch.ofRecord(storedMatch, record.key)).map(
           literalReferenceOf
         ),

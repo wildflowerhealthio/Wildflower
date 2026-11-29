@@ -50,7 +50,7 @@ const incomingRecordOf = (
     isPlaceholder: false,
     resource,
     sourceUrl: Option.none(),
-    stageId: { _tag: 'Minted', id: 'stage-id' },
+    provisionalId: { _tag: 'Minted', id: 'stage-id' },
   }
   return Option.getOrThrow(Arr.head(IncomingRecord.fromCopies([copy])))
 }

@@ -117,7 +117,11 @@ describe('KeptRecord.asMerged, an edit among the merges', () => {
 })
 
 /** A reference table landing nothing, so no reference gains a link. */
-const NO_LINKS = ReferenceTable.make({ logicalReferences: [], stageLiterals: [], sourceUrls: [] })
+const NO_LINKS = ReferenceTable.make({
+  logicalReferences: [],
+  provisionalLiterals: [],
+  sourceUrls: [],
+})
 
 describe('KeptRecord.writtenOf', () => {
   it.each([
@@ -202,7 +206,7 @@ describe('KeptRecord.writtenOf, an unlinked reference of the kept record', () =>
   const tableLanding = (target: ReferenceTable.Target): ReferenceTable.Type =>
     ReferenceTable.make({
       logicalReferences: [{ logicalReference: drBrownReference, target }],
-      stageLiterals: [],
+      provisionalLiterals: [],
       sourceUrls: [],
     })
 

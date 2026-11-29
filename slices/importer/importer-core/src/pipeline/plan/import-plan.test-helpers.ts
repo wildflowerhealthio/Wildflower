@@ -57,7 +57,7 @@ const copyOf = (
   isPlaceholder: false,
   resource,
   sourceUrl: Option.none(),
-  stageId: { _tag: 'Minted', id: `minted/${fileName}/${reviewKey}` },
+  provisionalId: { _tag: 'Minted', id: `minted/${fileName}/${reviewKey}` },
   ...overrides,
 })
 

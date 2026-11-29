@@ -57,12 +57,12 @@ describe('fileCopiesOf', () => {
 
     // Assert
     expect(
-      copies.map(({ reviewKey, resource, isPlaceholder, stageId }) => ({
+      copies.map(({ reviewKey, resource, isPlaceholder, provisionalId }) => ({
         reviewKey,
         resourceType: resource.resourceType,
         id: resource.id,
         isPlaceholder,
-        stage: stageId._tag,
+        stage: provisionalId._tag,
       }))
     ).toEqual([
       {
@@ -229,7 +229,7 @@ describe('fileCopiesOf over the DICOM importer', () => {
     )
     const patient = copyOfType(copies, 'Patient')
     const study = copyOfType(copies, 'ImagingStudy')
-    const sourceFileIds = sourceFiles.map(({ stageId }) => stageId.id)
+    const sourceFileIds = sourceFiles.map(({ provisionalId }) => provisionalId.id)
     expect({
       unreadableFiles,
       sourceFiles: sourceFiles.map(({ resource }) =>
@@ -254,8 +254,8 @@ describe('fileCopiesOf over the DICOM importer', () => {
     }).toEqual({
       unreadableFiles: [],
       sourceFiles: sourceFiles.map(() => [
-        `Patient/${patient.stageId.id}`,
-        [`ImagingStudy/${study.stageId.id}`],
+        `Patient/${patient.provisionalId.id}`,
+        [`ImagingStudy/${study.provisionalId.id}`],
       ]),
       gridfsFileIds: sourceFileIds,
       sources: [`DocumentReference/${sourceFileIds.toSorted()[0]}`],

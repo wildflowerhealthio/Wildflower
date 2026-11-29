@@ -333,7 +333,10 @@ describe('a DICOM study read over the real registry', () => {
       )
       const dicom = formatCopiesOf(batch, 'dicom')
       expect(dicom.unreadableFiles).toEqual([])
-      return recordCopiesOf(dicom).map(({ resource, stageId }) => ({ ...resource, id: stageId.id }))
+      return recordCopiesOf(dicom).map(({ resource, provisionalId }) => ({
+        ...resource,
+        id: provisionalId.id,
+      }))
     }
     expect(await recordsOf([studyFile(2), studyFile(1)])).toEqual(
       await recordsOf([studyFile(1), studyFile(2)])

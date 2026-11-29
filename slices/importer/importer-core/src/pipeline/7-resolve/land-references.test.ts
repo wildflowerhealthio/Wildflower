@@ -145,7 +145,7 @@ describe('landReferences, a logical reference to a record of the import', () => 
       resourceType: 'Observation',
       status: 'final',
       code: { text: 'A1c' },
-      derivedFrom: [{ reference: PlacedResource.stageLiteralOf(report) }],
+      derivedFrom: [{ reference: PlacedResource.provisionalLiteralOf(report) }],
     })
     const plan = planWith([report], [[report, RecordChoice.DontAdd()]])
 
@@ -293,7 +293,7 @@ describe('landReferences, a logical reference naming no record of the import', (
   })
 })
 
-describe('landReferences, a record’s stage literal, source URL and meta.source', () => {
+describe('landReferences, a record’s provisional literal, source URL and meta.source', () => {
   const sourceFile = copyOf(
     detached({
       resourceType: 'DocumentReference',
@@ -302,18 +302,18 @@ describe('landReferences, a record’s stage literal, source URL and meta.source
     }),
     'source-file',
     'a.har',
-    { stageId: { _tag: 'Derived', id: 'source-file-id' } }
+    { provisionalId: { _tag: 'Derived', id: 'source-file-id' } }
   )
 
-  /** A source file filed under Tyra by her stage literal, as DICOM's hook files one. */
+  /** A source file filed under Tyra by her provisional literal, as DICOM's hook files one. */
   const filedUnderTyra = detached({
     resourceType: 'DocumentReference',
     status: 'current',
-    subject: { reference: `Patient/${tyra.stageId.id}` },
+    subject: { reference: `Patient/${tyra.provisionalId.id}` },
     content: [{ attachment: { contentType: 'text/plain' } }],
   })
 
-  it('should land a reference by a record’s stage literal where the record’s choice puts it', () => {
+  it('should land a reference by a record’s provisional literal where the record’s choice puts it', () => {
     // Arrange
     const plan = planWith([sourceFile, tyra], [[tyra, useStoredTyra]])
 
@@ -324,7 +324,7 @@ describe('landReferences, a record’s stage literal, source URL and meta.source
     expect(subject).toMatchObject({ reference: 'Patient/p-1' })
   })
 
-  it('should make a reference by the stage literal of a record not added a stub by its key', () => {
+  it('should make a reference by the provisional literal of a record not added a stub by its key', () => {
     // Arrange
     const plan = planWith([sourceFile, tyra], [[tyra, RecordChoice.DontAdd()]])
 
@@ -373,7 +373,7 @@ describe('landReferences, a record’s stage literal, source URL and meta.source
     ])
   })
 
-  it('should land a reference by the stage literal of any copy of a record a source served at one URL', () => {
+  it('should land a reference by the provisional literal of any copy of a record a source served at one URL', () => {
     // Arrange
     const binaryCopy = (fileName: string): PlacedResource.Type =>
       copyOf(detached({ resourceType: 'Binary', contentType: 'text/plain' }), 'b-1', fileName, {
@@ -383,7 +383,7 @@ describe('landReferences, a record’s stage literal, source URL and meta.source
     const byFirstCopy = detached({
       resourceType: 'DocumentReference',
       status: 'current',
-      relatesTo: [{ code: 'appends', target: { reference: `Binary/${first.stageId.id}` } }],
+      relatesTo: [{ code: 'appends', target: { reference: `Binary/${first.provisionalId.id}` } }],
       content: [{ attachment: { contentType: 'text/plain' } }],
     })
 

@@ -44,7 +44,11 @@ const takingGender = Option.some(
 )
 
 /** A reference table landing nothing, so no reference gains a link. */
-const NO_LINKS = ReferenceTable.make({ logicalReferences: [], stageLiterals: [], sourceUrls: [] })
+const NO_LINKS = ReferenceTable.make({
+  logicalReferences: [],
+  provisionalLiterals: [],
+  sourceUrls: [],
+})
 
 const genderOf = (resource: FhirResourceWithId): unknown =>
   resource.resourceType === 'Patient' ? resource.gender : null

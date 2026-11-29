@@ -35,7 +35,7 @@ import * as ReferenceTable from './reference-table.ts'
 const newRecordIdOf = (mintId: () => string, planned: PlannedRecord.Type): string =>
   Option.isSome(planned.storedMatch.storedUnderDerivedId)
     ? mintId()
-    : IncomingRecord.stageIdOf(planned.record).id
+    : IncomingRecord.provisionalIdOf(planned.record).id
 
 /**
  * The id each record of `plan` that is written or linked is written under or

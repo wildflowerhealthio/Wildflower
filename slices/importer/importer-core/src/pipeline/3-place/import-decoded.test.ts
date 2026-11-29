@@ -132,10 +132,10 @@ const asBatch = (files: readonly PickedFile.Type[]): readonly PickedFile.Type[] 
   files.map((file, index) => pickedFile(index, file.fileName, file.bytes))
 
 /** A source file's copy as the source file it stores, under the id the stage minted it. */
-const sourceFileOf = ({ resource, stageId }: PlacedResource.Type): PickedFile.SourceFile => {
+const sourceFileOf = ({ resource, provisionalId }: PlacedResource.Type): PickedFile.SourceFile => {
   if (resource.resourceType !== 'DocumentReference')
     throw expect.fail('Expected a source file DocumentReference')
-  return { ...resource, id: stageId.id }
+  return { ...resource, id: provisionalId.id }
 }
 
 /** The copies of `result` that are source files, in copy order. */
@@ -319,7 +319,9 @@ describe("decode and import (across a format's files)", () => {
           expect(sourceFile?.resource.resourceType).toBe('DocumentReference')
           expect(extracted.length).toBe(file.bytes.length)
           for (const entry of extracted) {
-            expect(entry.resource.meta?.source).toBe(`DocumentReference/${sourceFile?.stageId.id}`)
+            expect(entry.resource.meta?.source).toBe(
+              `DocumentReference/${sourceFile?.provisionalId.id}`
+            )
           }
         }
       ),
@@ -699,10 +701,10 @@ describe('the ids the import places records under', () => {
       )
     )
     const [[first], [second]] = imported
-    expect(first?.stageId._tag).toBe('Minted')
-    expect(first?.stageId.id).toMatch(
+    expect(first?.provisionalId._tag).toBe('Minted')
+    expect(first?.provisionalId.id).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
     )
-    expect(second?.stageId.id).not.toBe(first?.stageId.id)
+    expect(second?.provisionalId.id).not.toBe(first?.provisionalId.id)
   })
 })

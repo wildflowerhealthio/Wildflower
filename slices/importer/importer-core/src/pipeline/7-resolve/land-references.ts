@@ -149,7 +149,7 @@ const externalTargetsOf = (
  * @remarks
  * Each record's target ({@link targetOf}) is where a reference names it by:
  * - a logical reference naming it, alone of the import's records;
- * - the literal the import stage wrote it under (its stage literal), as a
+ * - the literal the import stage wrote it under (its provisional literal), as a
  *   format's hooks and `meta.source` name it;
  * - the URL a source served it at, which an `Attachment.url` or a literal
  *   spells, for a record a source served (a `Binary`); a record not added
@@ -175,8 +175,11 @@ const landReferences = (
       ...namedTargetsOf(recordReferences, recordTargets),
       ...externalTargetsOf(recordReferences, plan.storedMatch),
     ],
-    stageLiterals: recordTargets.flatMap(({ record, target }) =>
-      record.copies.map((copy) => ({ stageLiteral: PlacedResource.stageLiteralOf(copy), target }))
+    provisionalLiterals: recordTargets.flatMap(({ record, target }) =>
+      record.copies.map((copy) => ({
+        provisionalLiteral: PlacedResource.provisionalLiteralOf(copy),
+        target,
+      }))
     ),
     sourceUrls: Arr.filterMap(recordTargets, ({ record, target }) =>
       Option.map(IncomingRecord.sourceUrlOf(record), (sourceUrl) => ({ sourceUrl, target }))

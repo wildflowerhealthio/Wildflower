@@ -86,14 +86,18 @@ describe('resolvePlan, the id each record is written under', () => {
       id: resolved.id,
       written: Option.map(resolved.written, literalReferenceOf),
     }).toEqual({
-      id: Option.some(tyra.stageId.id),
-      written: Option.some(`Patient/${tyra.stageId.id}`),
+      id: Option.some(tyra.provisionalId.id),
+      written: Option.some(`Patient/${tyra.provisionalId.id}`),
     })
   })
 
   it('should mint an id for a record saved as new over the stored record under its derived id, and leave that record unwritten', () => {
     // Arrange
-    const underDerivedId = stored({ ...tyraWire('tyra'), identifier: [], id: tyra.stageId.id })
+    const underDerivedId = stored({
+      ...tyraWire('tyra'),
+      identifier: [],
+      id: tyra.provisionalId.id,
+    })
     const plan = planWith(
       [tyra],
       [[tyra, RecordChoice.SaveAsNewRecord()]],
@@ -128,7 +132,7 @@ describe('resolvePlan, the id each record is written under', () => {
     'should mint an id for a record saved as new over a stored record $name, and write nothing under the stored id',
     ({ candidates }) => {
       // Arrange
-      const underDerivedId = stored({ ...tyraWire('tyra'), id: tyra.stageId.id })
+      const underDerivedId = stored({ ...tyraWire('tyra'), id: tyra.provisionalId.id })
       const plan = planWith(
         [tyra],
         [[tyra, RecordChoice.SaveAsNewRecord()]],
@@ -146,7 +150,7 @@ describe('resolvePlan, the id each record is written under', () => {
   it('should write a record saved as new under a minted id and another that merges into the stored record under its id, never two under one', () => {
     // Arrange
     const other = copyOf(detached(tyraWire('tyra-b', { gender: 'female' }, OTHER_SOURCE)), 'tyra-b')
-    const underDerivedId = stored({ ...tyraWire('tyra'), id: tyra.stageId.id })
+    const underDerivedId = stored({ ...tyraWire('tyra'), id: tyra.provisionalId.id })
     const plan = planWith(
       [tyra, other],
       [
@@ -167,7 +171,7 @@ describe('resolvePlan, the id each record is written under', () => {
 
     // Assert
     expect(written.toSorted()).toEqual(
-      ['Patient/minted-1', `Patient/${tyra.stageId.id}`].toSorted()
+      ['Patient/minted-1', `Patient/${tyra.provisionalId.id}`].toSorted()
     )
   })
 })
@@ -214,7 +218,7 @@ describe('resolvePlan, what each choice writes', () => {
       }),
       'source-file',
       'a.har',
-      { stageId: { _tag: 'Derived', id: 'source-file-id' } }
+      { provisionalId: { _tag: 'Derived', id: 'source-file-id' } }
     )
     const stamped = copyOf(
       detached({ ...tyraWire('tyra'), meta: { source: 'DocumentReference/source-file-id' } }),
@@ -366,7 +370,7 @@ describe('resolvePlan, what each choice writes', () => {
 
     // Assert
     expect(written).toMatchObject(
-      Option.some({ id: tyra.stageId.id, gender: 'other', birthDate: '1991-01-01' })
+      Option.some({ id: tyra.provisionalId.id, gender: 'other', birthDate: '1991-01-01' })
     )
   })
 
@@ -388,9 +392,9 @@ describe('resolvePlan, what each choice writes', () => {
     // Assert
     expect(written).toMatchObject(
       Option.some({
-        id: prescription.stageId.id,
+        id: prescription.provisionalId.id,
         medicationCodeableConcept: { text: 'Metformin XR' },
-        subject: { reference: `Patient/${tyra.stageId.id}` },
+        subject: { reference: `Patient/${tyra.provisionalId.id}` },
       })
     )
   })
@@ -486,7 +490,7 @@ describe('resolvePlan, what each choice writes', () => {
         resourceType: 'Observation',
         status: 'final',
         code: { text: 'A1c' },
-        derivedFrom: [{ reference: PlacedResource.stageLiteralOf(report) }],
+        derivedFrom: [{ reference: PlacedResource.provisionalLiteralOf(report) }],
       }),
       'observation'
     )
@@ -548,7 +552,7 @@ describe('resolvePlan, a stored record’s unlinked references', () => {
     }).toMatchObject({
       label: 'Update',
       subject: Option.some({
-        reference: `Patient/${tyra.stageId.id}`,
+        reference: `Patient/${tyra.provisionalId.id}`,
         type: 'Patient',
         identifier: { value: 'tyra' },
         display: 'Tyra Ashford',
@@ -699,7 +703,7 @@ const storedResult = stored({
   status: 'final',
   code: { text: 'A1c' },
 })
-const storedUnderTyrasDerivedId = stored({ ...tyraWire('tyra'), id: tyra.stageId.id })
+const storedUnderTyrasDerivedId = stored({ ...tyraWire('tyra'), id: tyra.provisionalId.id })
 
 /** Whether `literal` is a relative `Type/id` reference: a stored or written resource, not a URL. */
 const isRelative = (literal: string): boolean => !literal.includes('://')

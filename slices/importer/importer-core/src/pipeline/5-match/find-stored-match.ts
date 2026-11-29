@@ -39,7 +39,7 @@ type FindStoredMatch<E, R> = (
 const noStore: FindStoredMatch<never, never> = () => Effect.succeed(StoredMatch.empty)
 
 /**
- * The stored record under each of `records`' derived stage ids
+ * The stored record under each of `records`' derived provisional ids
  * (`IncomingRecord.literalReferenceIfDerived`), in record order, `None` for a
  * record whose id is minted or under whose id nothing is stored: one batch
  * of reads, sent only when there is one.
@@ -73,7 +73,7 @@ const storedUnderDerivedIdsOf = (
  * `ResourceMatch.findCandidates` over every record, by its resource
  * (`IncomingRecord.resourceOf`), and every external reference,
  * every grade; then one batch of reads for the stored records under the
- * derived stage ids of every record that has one.
+ * derived provisional ids of every record that has one.
  *
  * @param records - The import's records, each with its copies
  * @param externalReferences - The references that point outside the import

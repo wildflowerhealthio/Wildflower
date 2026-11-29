@@ -249,10 +249,10 @@ describe('differencesOf', () => {
     })
   })
 
-  it('should find a literal reference to a record’s stage id the same as a stored literal to its stored copy', () => {
+  it('should find a literal reference to a record’s provisional id the same as a stored literal to its stored copy', () => {
     // Arrange
     const tyra = copyOf(detached(tyraWire('tyra')), 'tyra', 'a.har', {
-      stageId: { _tag: 'Derived', id: 'p-derived' },
+      provisionalId: { _tag: 'Derived', id: 'p-derived' },
     })
     const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
     const records = IncomingRecord.fromCopies([tyra])
@@ -289,7 +289,7 @@ describe('differencesOf', () => {
     expect(summaryOf(differences)).toEqual({ gapFilling: [], overwriting: [] })
   })
 
-  it('should find a literal reference to any copy’s stage id of a record a source served at one URL the same as one to its record copy’s', () => {
+  it('should find a literal reference to any copy’s provisional id of a record a source served at one URL the same as one to its record copy’s', () => {
     // Arrange
     const binaryCopy = (fileName: string): ReturnType<typeof copyOf> =>
       copyOf(detached({ resourceType: 'Binary', contentType: 'text/plain' }), 'binary', fileName, {

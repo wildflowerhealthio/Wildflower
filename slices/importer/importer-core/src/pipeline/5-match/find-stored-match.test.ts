@@ -120,7 +120,7 @@ describe('findStoredMatch', () => {
     ])
   })
 
-  it('should read no keyless record, whose stage id is minted', async () => {
+  it('should read no keyless record, whose provisional id is minted', async () => {
     // Arrange
     const records = IncomingRecord.fromCopies([
       copyOf(detached({ resourceType: 'Binary', contentType: 'text/plain' }), 'binary'),

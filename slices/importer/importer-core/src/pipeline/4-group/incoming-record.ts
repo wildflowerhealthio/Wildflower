@@ -46,7 +46,7 @@ const recordCopyOf = ({ copies }: Type): PlacedResource.Type =>
   )
 
 /** The id the import stage gave the record: its record copy's ({@link recordCopyOf}). */
-const stageIdOf = (record: Type): PlacedResource.StageId => recordCopyOf(record).stageId
+const provisionalIdOf = (record: Type): PlacedResource.Id => recordCopyOf(record).provisionalId
 
 /** Whether every copy of the record is a placeholder: no file decoded it, a reference only named it. */
 const isPlaceholder = (record: Type): boolean => recordCopyOf(record).isPlaceholder
@@ -92,23 +92,24 @@ const literalReferenceUnder = (record: Type, id: string): string =>
 
 /**
  * The literal reference the import stage gives the record, `<Type>/<id>`
- * under its record copy's stage id ({@link stageIdOf}): how a format's hooks
+ * under its record copy's provisional id ({@link provisionalIdOf}): how a format's hooks
  * and `meta.source` name it.
  *
  * @remarks
  * The copies of a record keyed by its source URL each have the id minted in
  * their own file set; the record is under its record copy's.
  */
-const stageLiteralOf = (record: Type): string => PlacedResource.stageLiteralOf(recordCopyOf(record))
+const provisionalLiteralOf = (record: Type): string =>
+  PlacedResource.provisionalLiteralOf(recordCopyOf(record))
 
 /**
  * The literal reference a stored copy of the record from an earlier import
- * sits under ({@link stageLiteralOf}), when its record copy's stage id is
+ * sits under ({@link provisionalLiteralOf}), when its record copy's provisional id is
  * `Derived`.
  */
 const literalReferenceIfDerived = (record: Type): Option.Option<string> =>
-  Option.liftPredicate(stageLiteralOf(record), () =>
-    PlacedResource.hasDerivedStageId(recordCopyOf(record))
+  Option.liftPredicate(provisionalLiteralOf(record), () =>
+    PlacedResource.hasDerivedProvisionalId(recordCopyOf(record))
   )
 
 /**
@@ -150,8 +151,8 @@ export {
   resourceOf,
   resourceTypeOf,
   sourceUrlOf,
-  stageIdOf,
-  stageLiteralOf,
+  provisionalIdOf,
+  provisionalLiteralOf,
   titleOf,
 }
 export type { Type }

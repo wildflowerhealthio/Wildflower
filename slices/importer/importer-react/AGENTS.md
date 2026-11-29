@@ -486,7 +486,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     identifier in mono ("No identifier"), any other record's resolved
     references as `field: display` ("No references" for none), the display
     being the title of the record of the import a reference names by
-    literal (where it is written or linked, or a stage literal a reference
+    literal (where it is written or linked, or a provisional literal a reference
     to a record with no choice yet keeps) or by identifier, whatever its
     choice, with " (display only)" for a record not added or a reference
     that names nothing, else the reference's own display, else its literal.
