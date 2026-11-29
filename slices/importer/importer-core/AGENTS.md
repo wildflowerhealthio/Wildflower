@@ -48,7 +48,8 @@ struct and private helpers beside it, exported flat. Entities never import
 operations. Outside its own file nobody builds an entity with an object
 literal or re-derives a decision it owns, so every decision is written in one
 file. Tests sit beside the file whose behaviour they pin; the shared builders
-are in `pipeline/plan/import-plan.test-helpers.ts`, built from entities alone, with
+are in `pipeline/plan/import-plan.test-helpers.ts`, built from entities alone but
+for a plan's record references (`locateReferences`), with
 `pipeline/7-resolve/resolve-plan.test-helpers.ts` (a resolved plan) and
 `pipeline/plan/plan-import.test-helpers.ts` (an in-memory store and decoded file
 sets) beside the files they are named for.
@@ -252,10 +253,13 @@ references between them (`RecordReferences`). Exports `RecordKey`,
   has a key identifier); **`logicalReferenceIfKeyedByIdentifier(resource)`**,
   the logical reference a record keyed by identifier is keyed by, `None`
   for one with no key identifier.
-- **`IncomingRecord`** (`incoming-record.ts`) — `{ key, copies }`, one record beside every copy
-  of it in plan order. **`fromCopies`** groups copies by record, the records in the order
-  of their first copies (`kitchen-sink`'s `groupInOrder`, by `RecordKey`).
-  It owns which copy is the record: the last decoded copy in plan order,
+- **`IncomingRecord`** (`incoming-record.ts`) — `{ key, copies, recordCopy, resource }`, one
+  record beside every copy of it in plan order, the copy that is the record
+  and the record's resource. **`fromCopies`**, the one way a record is
+  built, groups copies by record, the records in the order of their first
+  copies (`kitchen-sink`'s `groupInOrder`, by `RecordKey`), and decides
+  each record's copy and resource once, which the record holds. It owns
+  which copy is the record: the last decoded copy in plan order,
   else the last copy when every copy is a placeholder. **`isPlaceholder`** is
   whether every copy is a placeholder. **`mergeOrder`** (an `Order`) is the
   order the records merging into one kept record merge in: decoded
@@ -304,8 +308,9 @@ references between them (`RecordReferences`). Exports `RecordKey`,
   named: linked to none, the store not asked; see Known gaps) or **not in
   the import** (no record carries its identifier: the store is asked). A
   record's referrers are the records holding a reference that names it,
-  other than itself, in plan order, each once, so one that only names
-  itself is not referenced.
+  other than itself, in plan order, each once (the distinct holder and
+  named record pairs, grouped once), so one that only names itself is not
+  referenced.
 
 ### `src/match/` — Match
 
@@ -419,7 +424,10 @@ Merge vocabulary:
   the record once its merges are made: the last edit's fields, else its
   own, with each later merge's taken fields laid over them, later ones
   winning, and its identifiers joined with every incoming record's, under
-  its own id. **`writtenOf(table, keptRecord)`** is what is written for
+  its own id; the kept record itself, nothing encoded or decoded, when no
+  merge is an edit, takes a field or adds an identifier, and a merge that
+  takes no field never encodes its incoming record.
+  **`writtenOf(table, keptRecord)`** is what is written for
   it: the record as merged with each of its unlinked references (a type
   and a qualified identifier, no literal) given the literal the plan's
   `ReferenceTable` lands it on (`ReferenceTable.literalReferenceFor`),
@@ -446,6 +454,11 @@ Merge vocabulary:
   **`writesOf(table, keptRecords)`** is what is written for each kept
   record that is written (**`Writes`**), worked out once per kept record,
   and **`writeFor(writes, existing)`** reads one.
+  **`writesWithMergesAfter(table, earlier, earlierWrites, later)`** is
+  what is written once `later`'s merges are made after `earlier`'s,
+  reusing `earlierWrites` for every kept record `later` makes no merge
+  into; `resolvePlan` calls it with its decoded records, then its
+  placeholders.
 - **`differencesOf(incoming, kept, comparable)`**
   (`differences-of/`) — the gap rule over two plain resources,
   the incoming record's and the kept record as it stands; it knows
@@ -459,7 +472,9 @@ Merge vocabulary:
   difference: a narrative describes the resource it was written for, so a
   merge never takes one as a field. The identifiers a merge adds are
   `IdentifierUnion.missingFrom`. Beside it,
-  **`ComparableReferences`** makes references compare by what they name:
+  **`ComparableReferences`** (its **`Type`** the map from each literal
+  naming a record of the import to the literal it compares by) makes
+  references compare by what they name:
   one with a type and a qualified identifier drops its literal, and a
   literal naming a record of the import (any of its copies' provisional literals,
   or a stored copy's literal from `StoredMatch.storedCopiesOf`) becomes the
@@ -500,7 +515,7 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
   is made literal (`resolveReferences`); `meta.source`, read and stamped
   through `MetaSource` (`sourceOf`, `stamp`), follows its source file to a
   literal; every other reference stays.
-- **`PlanResolution`** (`plan-resolution.ts`) — **`Type`** `{ records }`, one
+- **`PlanResolution`** (`plan-resolution.ts`) — **`Type`**, the resolved records, one
   **`ResolvedRecord`** per planned record, in plan order: its `planned`
   record, its `label`, the `id` it is written under or links to (`None`
   when not added or undecided), its `resolvedReferences` (every reference
@@ -519,9 +534,10 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
   nothing is, any other by its choice; **`makeUnneededRecord(landed)`** labels it
   `Unneeded` and writes nothing, each from a **`LandedRecord`**
   `{ planned, id, resolved }`, a record of the plan once its references
-  have landed; **`make`**.
+  have landed.
 - **`ImportWrite`** (`import-write.ts`) — **`Ready`** `{ resources }`, one transaction, each
-  resource once in plan order, or **`Blocked`** `{ undecided }`, the keys
+  resource once in plan order (the first written under its literal
+  reference, grouped once), or **`Blocked`** `{ undecided }`, the keys
   of the records with no choice, in plan order. **`of(resolution)`** is
   the one way to build one; **`isNothingToImport`**, a ready write of
   nothing; **`match`**.
@@ -548,7 +564,7 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
   stub names the record by `IncomingRecord.resourceTypeOf` and
   `IncomingRecord.keyIdentifierOf`. Each record's
   target is reached by a logical reference that names it
-  (`RecordReferences`' `named`, from `locateReferences`; an ambiguous one
+  (the plan's record references' `named`; an ambiguous one
   lands nowhere), by the provisional literal of each of its copies, and by the
   URL a source served it at, so a `Binary` not added goes back to its
   source URL. An external reference lands on the one
@@ -564,11 +580,14 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
   provisional id); `landReferences` says where a reference to each lands;
   each record as reviewed (`PlannedRecord.reviewedResourceOf`), its edit
   or its resource, is resolved by that table (a
-  `PlanResolution.LandedRecord`); a placeholder is
-  left out unless a decoded record's write names it by literal reference;
-  each stored record the remaining records merge into is written once
-  (`KeptRecords.writesOf` of `KeptRecords.fromRecordChoices`); and each
-  record is resolved in plan order. What each choice writes: save as new,
+  `PlanResolution.LandedRecord`), the records split once into decoded
+  records and placeholders; the decoded records' writes are worked out and
+  a placeholder is left out unless one of them names it by literal
+  reference; each stored record the remaining records merge into is
+  written once, the decoded records' write reused unless a placeholder
+  not left out merges into it, when its merges are made after theirs
+  (`KeptRecords.writesWithMergesAfter`); and each record is resolved in
+  plan order. What each choice writes: save as new,
   the resolved resource under its id; merge into existing, its kept
   record's write, shared by every record merging into it, with their
   merges made in merge order, as the suggestions assumed, an edit
@@ -579,12 +598,12 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
   merge is not made; it is `Unneeded` when its choice, made alone, would
   have written something, else labelled by its choice (a placeholder
   that merges into a stored record and has nothing to add stays
-  `LinkToExisting`). "What do these records write" is one function,
-  `writesOf(table, records)`, asked of the decoded records, of one record
-  alone and of the records not left out.
+  `LinkToExisting`).
 - **`countTotals(resolution)`** (`count-totals.ts`) — the counts
   overall and per file set, grouping the resolved records by label; a
-  record two sets bring counts in each set's line.
+  record two sets bring counts in each set's line, once however many
+  copies it brings, the sets grouped once by `FileSetOrigin.idOf` in the
+  order they first bring a record.
 - `import-write-links.test.ts` runs two imports through `fileCopiesOf`,
   `planImport`, `resolvePlan` and `ImportWrite.of`, the second against the
   store the first wrote: a stored record's reference the first left
@@ -631,9 +650,12 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   record under its derived id when no candidate is it; then the existing
   record the reviewer's own choice (`chosen`) merges into when none of
   those is it, `ChosenByReviewer`.
-- **`ImportPlan`** (`import-plan.ts`) — **`Type`** `{ records, storedMatch }`, the records in
-  plan order beside the import's whole stored match, which a reference's
-  candidates are read off (`StoredMatch.ofReference`). **`make`**,
+- **`ImportPlan`** (`import-plan.ts`) — **`Type`** `{ records, recordReferences, storedMatch }`,
+  the records in plan order beside the references between them (the
+  `RecordReferences` they were suggested with, which depend on the records
+  alone, so `landReferences` and the page read them off the plan) and the
+  import's whole stored match, which a reference's candidates are read off
+  (`StoredMatch.ofReference`). **`make`**,
   **`get`**, **`choose(plan, keys, choice)`**, **`reset(plan, keys)`** and
   **`setEdit`**, each making a planned record's own transition on the
   records it names.

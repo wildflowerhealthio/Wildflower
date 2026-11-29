@@ -35,7 +35,7 @@ walkthrough itself is the host's.
 It depends on `importer-core` (the importer registry, `readBatchCopies`,
 `rereadFormatCopies`, `planImport` and `findStoredMatch`, and the import plan:
 `ImportPlan`, `resolvePlan`, `countTotals`, `PlanTotals`, `ImportWrite`,
-`IncomingRecord`, `RecordChoice`, `locateReferences`, `differencesInPlan`,
+`IncomingRecord`, `RecordChoice`, `differencesInPlan`,
 `carryChoices`), `importer-fundamentals` (the `PickedFile` vocabulary and
 `FormatDecode`),
 each format's React package for its settings picker only
@@ -117,12 +117,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     whose settings differ from those the review was read under, whichever
     way the page got there (a read again that failed, a write that failed
     after one, a settings report while the write was in flight). A `Review` is the batch
-    as read (`BatchCopies`) and the `settings` it was read under, its `plan`, the plan's `resolution` with its
+    as read (`BatchCopies`) and the `settings` it was read under, its `plan` (whose
+    `recordReferences` say who references each record, since a choice changes
+    where a reference lands, never which record it names), the plan's `resolution` with its
     `totals` (`countTotals`) and its `write` (`ImportWrite.of`), its
-    `differences` (`plan-differences.ts`), its `recordReferences`
-    (`locateReferences`, located when the files are read, since a
-    choice changes where a reference lands, never which record it names),
-    and `readAt`, the instant the files were first read, at which a person's name
+    `differences` (`plan-differences.ts`), and `readAt`, the instant the files were first read, at which a person's name
     in use is judged. `reviewOf` builds one from a plan and is the one way a
     plan becomes a `Review`, so the hook owns the totals, the write and the
     differences, and the components only read them. The hook holds the format `settings`, from `defaultFormatSettings`, as the
