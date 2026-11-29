@@ -23,7 +23,6 @@ import {
 } from '../pipeline/plan/import-plan.test-helpers.ts'
 import * as ImportPlan from '../pipeline/plan/import-plan.ts'
 import * as RecordChoice from '../pipeline/plan/record-choice.ts'
-import type { FormatSettings } from '../registry.ts'
 import * as ImportEvent from './import-event.ts'
 import {
   afterEvents,
@@ -34,7 +33,6 @@ import {
 } from './import-state.test-helpers.ts'
 import * as ImportState from './import-state.ts'
 import type { Review } from './review.ts'
-import type { SettingsStatus } from './settings-status.ts'
 import type * as Work from './work.ts'
 
 /**
@@ -217,8 +215,7 @@ const rebuiltOf = (firstPlan: ImportPlan.Type, followed: Followed): ImportState.
 /** Every query's answer on a state, but the choices not kept. */
 interface Answers {
   readonly phase: ImportState.Phase
-  readonly settings: FormatSettings
-  readonly settingsStatus: Option.Option<SettingsStatus>
+  readonly settingsAsSet: Option.Option<ImportState.SettingsAsSet>
   readonly review: Option.Option<Review>
   readonly writeFailure: Option.Option<WriteFailure.Type>
   readonly pendingWork: Option.Option<Work.Type>
@@ -227,8 +224,7 @@ interface Answers {
 /** Every query's answer on `state`, but the choices not kept. */
 const answersOf = (state: ImportState.Type): Answers => ({
   phase: ImportState.phaseOf(state),
-  settings: ImportState.settingsOf(state),
-  settingsStatus: ImportState.settingsStatusOf(state),
+  settingsAsSet: ImportState.settingsAsSetOf(state),
   review: ImportState.reviewOf(state),
   writeFailure: ImportState.writeFailureOf(state),
   pendingWork: ImportState.pendingWorkOf(state),

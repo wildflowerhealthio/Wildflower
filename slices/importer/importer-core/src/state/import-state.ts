@@ -6,11 +6,11 @@
  * The value is opaque: nothing outside `state/` can see how it is held, or
  * whether a query works its answer out, remembers it, or reads something
  * the reducer kept. Every query answers the same object for the same state,
- * so a component or an effect can depend on what it answers: `phaseOf`,
- * `reviewOf` and `settingsStatusOf` remember what they work out, once per
- * state; `filesReadOf` and `settingsAsSetOf` answer the same object for as
- * long as what they answer is the same, a choice made meanwhile included;
- * and the others answer values the state holds. The state asks for
+ * so a component or an effect can depend on what it answers: `phaseOf` and
+ * `reviewOf` remember what they work out, once per state; `filesReadOf`
+ * and `settingsAsSetOf` answer the same object for as long as what they
+ * answer is the same, a choice made meanwhile included; and the others
+ * answer values the state holds. The state asks for
  * asynchronous work ({@link pendingWorkOf}) and never starts it: `runWork`
  * runs it and gives back the event that reports it.
  *
@@ -26,10 +26,7 @@ import { applyToPhase } from './apply-to-phase.ts'
 import type * as ImportEvent from './import-event.ts'
 import { HeldPhase, type Held, hold, type Inside, insideOf, NO_CHOICES_NOT_KEPT } from './inside.ts'
 import { type PlanUnderReview, type Review, reviewOfPlan } from './review.ts'
-import {
-  type SettingsStatus,
-  settingsStatusOf as settingsStatusOfReview,
-} from './settings-status.ts'
+import { type SettingsStatus, settingsStatusOf } from './settings-status.ts'
 import type * as Work from './work.ts'
 
 /** An import's state. Opaque: read it through this namespace's queries, change it with {@link apply}. */
@@ -132,9 +129,6 @@ const planUnderReviewOf = (phase: HeldPhase): Option.Option<PlanUnderReview> =>
     ? Option.some(phase.planUnderReview)
     : Option.none()
 
-/** Every format's settings as the person last set them: what the next read runs under. */
-const settingsOf = (state: Type): FormatSettings => insideOf(state).settings
-
 /**
  * The review of the plan, while reviewing, importing or imported; the same
  * object while the plan is the same, a settings change or a read again
@@ -147,17 +141,6 @@ const reviewOf: (state: Type) => Option.Option<Review> = answeredOncePerState(({
 /** Whether the files are being read again under the settings as set. */
 const isReadingAgain = ({ phase }: Inside): boolean =>
   phase._tag === 'Reviewing' && Option.isSome(phase.readAgain)
-
-/**
- * Whether the plan under review was read under the settings as set
- * (`settingsStatusOf` of the review): `None` with no review.
- */
-const settingsStatusOf: (state: Type) => Option.Option<SettingsStatus> = answeredOncePerState(
-  (inside) =>
-    Option.map(planUnderReviewOf(inside.phase), (planUnderReview) =>
-      settingsStatusOfReview(reviewOfPlan(planUnderReview), isReadingAgain(inside), inside.settings)
-    )
-)
 
 /** The files a plan under review was read from, as read, and the instant they were first read at. */
 type FilesRead = Pick<Review, 'batchCopies' | 'readAt'>
@@ -233,7 +216,7 @@ const settingsAsSetOf = (state: Type): Option.Option<SettingsAsSet> => {
     if (answered !== undefined) return answered
     const answer = Option.some({
       settings: inside.settings,
-      status: settingsStatusOfReview(reviewOfPlan(planUnderReview), rereading, inside.settings),
+      status: settingsStatusOf(reviewOfPlan(planUnderReview), rereading, inside.settings),
     })
     answers.set(rereading, answer)
     return answer
@@ -294,8 +277,6 @@ export {
   phaseOf,
   reviewOf,
   settingsAsSetOf,
-  settingsOf,
-  settingsStatusOf,
   writeFailureOf,
 }
 export type { FilesRead, SettingsAsSet, Type }

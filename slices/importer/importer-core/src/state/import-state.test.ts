@@ -65,10 +65,21 @@ interface Summary {
   readonly pendingWork: Option.Option<Work.Type['_tag']>
 }
 
+/** Whether the plan under review was read under the settings as set, with a review. */
+const settingsStatusIn = (state: ImportState.Type): Option.Option<SettingsStatus> =>
+  Option.map(ImportState.settingsAsSetOf(state), ({ status }) => status)
+
+/** The settings the next read of `state` runs under, or the work it asks for instead. */
+const nextReadUnder = (state: ImportState.Type): Option.Option<unknown> =>
+  Option.map(
+    ImportState.pendingWorkOf(ImportState.apply(state, ImportEvent.FilesPicked({ picks: PICKS }))),
+    (work) => (Work.is('ReadPicks')(work) ? work.settings : work._tag)
+  )
+
 /** What `state` says of where it is, apart from the review, which tests compare on their own. */
 const summaryOf = (state: ImportState.Type): Summary => ({
   phase: ImportState.phaseOf(state)._tag,
-  settingsStatus: ImportState.settingsStatusOf(state),
+  settingsStatus: settingsStatusIn(state),
   writeFailure: ImportState.writeFailureOf(state),
   choicesNotKept: ImportState.choicesNotKeptOf(state),
   pendingWork: Option.map(ImportState.pendingWorkOf(state), ({ _tag }) => _tag),
@@ -260,9 +271,9 @@ describe('ImportState: settings', () => {
 
     // Assert
     expect({
-      settings: ImportState.settingsOf(changed),
+      nextReadUnder: nextReadUnder(changed),
       pendingWork: ImportState.pendingWorkOf(changed),
-    }).toEqual({ settings: SETTINGS_WITH_VANCOUVER, pendingWork: Option.none() })
+    }).toEqual({ nextReadUnder: Option.some(SETTINGS_WITH_VANCOUVER), pendingWork: Option.none() })
   })
 
   it('should read the changed format again while reviewing, the plan under review staying', () => {
@@ -309,7 +320,7 @@ describe('ImportState: settings', () => {
     // Assert
     expect({
       chosen: chosenFor(landed, prescription),
-      settingsStatus: ImportState.settingsStatusOf(landed),
+      settingsStatus: settingsStatusIn(landed),
       readUnder: reviewIn(landed).settings,
       readAt: reviewIn(landed).readAt,
     }).toEqual({
@@ -357,7 +368,7 @@ describe('ImportState: settings', () => {
     // Assert
     expect({
       staleDropped: afterStale === secondChange,
-      settingsStatus: ImportState.settingsStatusOf(landed),
+      settingsStatus: settingsStatusIn(landed),
       readUnder: reviewIn(landed).settings,
     }).toEqual({
       staleDropped: true,
@@ -378,7 +389,7 @@ describe('ImportState: settings', () => {
     expect({
       summary: summaryOf(failed),
       sameReview: reviewIn(failed) === reviewIn(before),
-      settings: ImportState.settingsOf(failed),
+      settings: Option.map(ImportState.settingsAsSetOf(failed), ({ settings }) => settings),
     }).toEqual({
       summary: {
         phase: 'Reviewing',
@@ -388,7 +399,7 @@ describe('ImportState: settings', () => {
         pendingWork: Option.none(),
       },
       sameReview: true,
-      settings: SETTINGS_WITH_VANCOUVER,
+      settings: Option.some(SETTINGS_WITH_VANCOUVER),
     })
   })
 })
@@ -487,16 +498,12 @@ describe('ImportState: starting over', () => {
 
     // Act
     const startedOver = ImportState.apply(reviewed, ImportEvent.StartedOver())
-    const pickedAgain = ImportState.apply(startedOver, ImportEvent.FilesPicked({ picks: PICKS }))
 
     // Assert
     expect({
       summary: summaryOf(startedOver),
       review: ImportState.reviewOf(startedOver),
-      settings: ImportState.settingsOf(startedOver),
-      readUnder: Option.map(ImportState.pendingWorkOf(pickedAgain), (work) =>
-        Work.is('ReadPicks')(work) ? work.settings : work._tag
-      ),
+      readUnder: nextReadUnder(startedOver),
     }).toEqual({
       summary: {
         phase: 'ChoosingFiles',
@@ -506,7 +513,6 @@ describe('ImportState: starting over', () => {
         pendingWork: Option.none(),
       },
       review: Option.none(),
-      settings: SETTINGS_WITH_VANCOUVER,
       readUnder: Option.some(SETTINGS_WITH_VANCOUVER),
     })
   })
