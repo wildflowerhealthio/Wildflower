@@ -43,7 +43,7 @@ export {
   findStoredMatch,
   noStore,
   type StoredMatchFailure,
-} from './find-stored-match.ts'
+} from './pipeline/5-match/find-stored-match.ts'
 export { planImport } from './plan-import.ts'
 export {
   type BatchCopies,

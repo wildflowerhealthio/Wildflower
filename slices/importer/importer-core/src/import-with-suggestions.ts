@@ -15,11 +15,11 @@ import {
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Data, Effect, Option } from 'effect'
 
-import type { FindStoredMatch } from './find-stored-match.ts'
 import type { ReadRegistry } from './pipeline/1-batch/claim-picks.ts'
 import type * as ImportedCopy from './pipeline/3-place/imported-copy.ts'
 import * as ImportedRecord from './pipeline/4-group/imported-record.ts'
 import type * as RecordKey from './pipeline/4-group/record-key.ts'
+import type { FindStoredMatch } from './pipeline/5-match/find-stored-match.ts'
 import { planImport } from './plan-import.ts'
 import { type BatchCopies, copiesOf, readBatchCopies } from './read/read-batch-copies.ts'
 import type { FormatSettings } from './registry.ts'

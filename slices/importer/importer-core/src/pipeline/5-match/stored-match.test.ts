@@ -12,8 +12,8 @@ import {
   storedTyraUnder,
   tyraA,
   tyraWire,
-} from '../import-plan.test-helpers.ts'
-import * as ImportedCopy from './imported-copy.ts'
+} from '../../import-plan.test-helpers.ts'
+import * as ImportedCopy from '../3-place/imported-copy.ts'
 import * as StoredMatch from './stored-match.ts'
 
 /**

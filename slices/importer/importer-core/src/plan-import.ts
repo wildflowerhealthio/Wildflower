@@ -7,10 +7,10 @@
 import { type ImportPlan, suggestPlan } from '@wildflowerhealthio/importer-fundamentals'
 import { Effect } from 'effect'
 
-import type { FindStoredMatch } from './find-stored-match.ts'
 import type * as ImportedCopy from './pipeline/3-place/imported-copy.ts'
 import * as ImportedRecord from './pipeline/4-group/imported-record.ts'
 import { locateReferences } from './pipeline/4-group/locate-references.ts'
+import type { FindStoredMatch } from './pipeline/5-match/find-stored-match.ts'
 
 /**
  * The import plan of `copies`: their records (`ImportedRecord.fromCopies`)

@@ -17,7 +17,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, HashMap, Option } from 'effect'
 
-import type * as RecordKey from './record-key.ts'
+import type * as RecordKey from '../4-group/record-key.ts'
 
 /**
  * What the store holds of one record: its stored candidates and the stored

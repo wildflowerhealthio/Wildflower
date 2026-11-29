@@ -13,12 +13,12 @@ import {
 import { Array as Arr, Effect, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { findStoredMatch, noStore } from './find-stored-match.ts'
 import { importCopiesWithSuggestions } from './import-with-suggestions.ts'
 import { fileCopiesOf } from './pipeline/3-place/file-copies-of.ts'
 import * as ImportedRecord from './pipeline/4-group/imported-record.ts'
 import { locateReferences } from './pipeline/4-group/locate-references.ts'
 import * as RecordReferences from './pipeline/4-group/record-references.ts'
+import { findStoredMatch, noStore } from './pipeline/5-match/find-stored-match.ts'
 import {
   decodedOf,
   derivedId,
