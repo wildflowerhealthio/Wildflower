@@ -21,7 +21,7 @@ import {
   ImportPlan,
   MatchedExternalReference,
   PlannedRecord,
-  type RecordChoice,
+  RecordChoice,
   resolvePlan,
   MatchedRecord,
   Suggestion,
@@ -120,6 +120,13 @@ const needingDecision = (
     Suggestion.make(suggested, Suggestion.NameMatchReferenced())
   )
 
+/** The record of the wire `fields` that `a.har` brings, titled `title`, nothing found for it, suggested to be saved as new. */
+const suggestedNewOf = (fields: object, title: string): PlannedRecord.Type =>
+  PlannedRecord.make(
+    MatchedRecord.unmatched(incomingRecordOf(fields, title)),
+    Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
+  )
+
 /** Tyra Banks's Patient wire, born 1990-01-02, with `fields` over it. */
 const tyraWire = (fields: object = {}): object => ({
   resourceType: 'Patient',
@@ -200,5 +207,6 @@ export {
   READ_AT,
   reviewedPlanOf,
   storedOf,
+  suggestedNewOf,
   tyraWire,
 }

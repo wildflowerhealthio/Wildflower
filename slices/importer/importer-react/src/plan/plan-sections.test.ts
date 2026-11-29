@@ -1,6 +1,6 @@
 import { FhirResourceSchema, type FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  type ImportPlan,
+  ImportPlan,
   type FormatKind,
   formatKinds,
   Difference,
@@ -8,13 +8,14 @@ import {
   type PlacedResource,
   IncomingRecord,
   PlannedRecord,
+  type PlanResolution,
   RecordChoice,
   MatchedRecord,
   Suggestion,
 } from '@wildflowerhealthio/importer-core'
 import { FormatDecode, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, Option, ParseResult, Schema } from 'effect'
+import { Array as Arr, HashMap, Option, ParseResult, Schema } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -23,10 +24,12 @@ import * as PlanSections from './plan-sections.ts'
 import {
   batchCopiesOf,
   planOfRecords,
-  recordOfPlacedResources,
   reviewedPlanOf,
   storedOf,
+  suggestedNewOf,
+  tyraWire,
 } from './plan.test-helpers.ts'
+import { RowDetail } from './row-text.ts'
 
 /** The types the arbitrary plans' records are of: the two people types and two others. */
 const RESOURCE_TYPES = ['Patient', 'Practitioner', 'Observation', 'MedicationRequest'] as const
@@ -524,5 +527,123 @@ describe('PlanSections.listedPageOf', () => {
       [30, 0],
     ])
     expect(pages[0]?.rows).toEqual(group.listed.slice(0, 6))
+  })
+})
+
+describe('PlanSections.sectionsOf, after a choice', () => {
+  /** Tyra, a prescription for her (naming her by her provisional literal), and a weight, each new. */
+  const tyra = suggestedNewOf(tyraWire(), 'Patient/tyra')
+  const prescription = suggestedNewOf(
+    {
+      resourceType: 'MedicationRequest',
+      status: 'active',
+      intent: 'order',
+      subject: { reference: 'Patient/stage-id' },
+      medicationCodeableConcept: { text: 'Amoxicillin' },
+    },
+    'MedicationRequest/rx'
+  )
+  const weight = suggestedNewOf(
+    { resourceType: 'Observation', status: 'final', code: { text: 'Weight' } },
+    'Observation/weight'
+  )
+  const plan = planOfRecords([tyra, prescription, weight])
+
+  /** Every row of `reviewed`'s sections, by its record's key as text. */
+  const rowsByKey = (reviewed: ImportPlan.Type): HashMap.HashMap<string, PlanSections.Row> =>
+    HashMap.fromIterable(
+      groupsIn(PlanSections.sectionsOf(reviewedPlanOf(reviewed)))
+        .flatMap(PlanSections.rowsOfGroup)
+        .map((row) => [recordKeyText(row.resolved.planned.record.key), row] as const)
+    )
+
+  /** The three records, by the name each test calls them. */
+  const records = { tyra, prescription, weight }
+
+  /** For each of the three records, whether its row after is the same object as before, and its detail after. */
+  const comparedRows = (
+    before: ImportPlan.Type,
+    after: ImportPlan.Type
+  ): Readonly<Record<string, { readonly isSame: boolean; readonly detail: RowDetail }>> => {
+    const [earlier, later] = [rowsByKey(before), rowsByKey(after)]
+    return Object.fromEntries(
+      Object.entries(records).map(([name, { record }]) => {
+        const key = recordKeyText(record.key)
+        const laterRow = Option.getOrThrow(HashMap.get(later, key))
+        const isSame = Option.getOrThrow(HashMap.get(earlier, key)) === laterRow
+        return [name, { isSame, detail: laterRow.detail }] as const
+      })
+    )
+  }
+
+  it('gives a record the choice leaves as it was the same row, and the record chosen for a new one', () => {
+    // Arrange
+    const chosen = ImportPlan.choose(plan, [weight.record.key], RecordChoice.DontAdd())
+
+    // Act
+    const rows = comparedRows(plan, chosen)
+
+    // Assert
+    expect(rows).toEqual({
+      tyra: { isSame: true, detail: RowDetail.Text({ text: '1990-01-02' }) },
+      prescription: {
+        isSame: true,
+        detail: RowDetail.Text({ text: 'subject: Tyra Banks' }),
+      },
+      weight: { isSame: false, detail: RowDetail.Text({ text: 'No references' }) },
+    })
+  })
+
+  it('gives a row naming a record a new row when what it shows of that record changes', () => {
+    // Arrange
+    const notAdded = ImportPlan.choose(plan, [tyra.record.key], RecordChoice.DontAdd())
+
+    // Act
+    const rows = comparedRows(plan, notAdded)
+
+    // Assert
+    expect(rows).toEqual({
+      tyra: { isSame: false, detail: RowDetail.Text({ text: '1990-01-02' }) },
+      prescription: {
+        isSame: false,
+        detail: RowDetail.Text({ text: 'subject: Tyra Banks (display only)' }),
+      },
+      weight: { isSame: true, detail: RowDetail.Text({ text: 'No references' }) },
+    })
+  })
+
+  it('gives a row naming a record a new row once that record is renamed, though the row’s own resolution is the same', () => {
+    // Arrange
+    const renamed = ImportPlan.setEdit(
+      plan,
+      tyra.record.key,
+      Option.some(
+        Schema.decodeUnknownSync(FhirResourceSchema)(
+          tyraWire({ name: [{ family: 'Lee', given: ['Tyra'] }] })
+        )
+      )
+    )
+    const resolvedOf = (reviewed: ImportPlan.Type): PlanResolution.ResolvedRecord =>
+      Option.getOrThrow(HashMap.get(rowsByKey(reviewed), recordKeyText(prescription.record.key)))
+        .resolved
+
+    // Act
+    const rows = comparedRows(plan, renamed)
+
+    // Assert
+    expect({ rows, isSameResolution: resolvedOf(plan) === resolvedOf(renamed) }).toEqual({
+      rows: {
+        tyra: {
+          isSame: false,
+          detail: RowDetail.Text({ text: '1990-01-02' }),
+        },
+        prescription: {
+          isSame: false,
+          detail: RowDetail.Text({ text: 'subject: Tyra Lee' }),
+        },
+        weight: { isSame: true, detail: RowDetail.Text({ text: 'No references' }) },
+      },
+      isSameResolution: true,
+    })
   })
 })

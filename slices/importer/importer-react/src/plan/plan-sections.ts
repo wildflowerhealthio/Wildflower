@@ -23,8 +23,8 @@ import {
   type Review,
 } from '@wildflowerhealthio/importer-core'
 import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
-import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Data, HashMap, Number as Num, Option, Order } from 'effect'
+import { groupInOrder, Memo } from '@wildflowerhealthio/kitchen-sink'
+import { Array as Arr, Data, type DateTime, HashMap, Number as Num, Option, Order } from 'effect'
 
 import { formatRegistry } from '../registry.ts'
 import * as MergeDifferences from './merge-differences.ts'
@@ -160,6 +160,13 @@ const groupOf = (resourceType: string, rows: readonly Row[]): Group => {
 /** The resource type of the record a row shows. */
 const resourceTypeOf = (row: Row): string => IncomingRecord.resourceTypeOf(plannedOf(row).record)
 
+/**
+ * No difference: one empty list for every row whose suggestion merges into
+ * no existing record, so such a row is the same object while nothing else
+ * it shows changes.
+ */
+const NO_DIFFERENCES: readonly Difference.Type[] = []
+
 /** The differences of the merge `planned`'s suggestion makes, given the plan's choices; none when it merges into none. */
 const suggestedDifferencesOf = (
   possibleMerges: PossibleMerges,
@@ -171,7 +178,7 @@ const suggestedDifferencesOf = (
       MergeDifferences.possibleMergeInto(possibleMerges, planned.record.key, existing)
     ),
     Option.map(({ inPlan }) => inPlan.differences),
-    Option.getOrElse((): readonly Difference.Type[] => [])
+    Option.getOrElse(() => NO_DIFFERENCES)
   )
 
 /**
@@ -196,16 +203,71 @@ const rowLabelOf = (label: PlanResolution.Label): RowLabel => {
 }
 
 /**
+ * Each record's possible merges with their titles, by its possible merges
+ * and the instant the titles are read at.
+ *
+ * @remarks
+ * One of the module's two mutable values, its memos, private to it and
+ * written only by {@link rowPossibleMergesOf}.
+ */
+const titledPossibleMerges = Memo.make<readonly RowPossibleMerge[]>()
+
+/**
+ * `possibleMerges`, each with the title its option names it by at `now`
+ * (`RowText.existingRecordTitleOf`): the same array each time for the same
+ * possible merges and instant.
+ */
+const rowPossibleMergesOf = (
+  now: DateTime.DateTime,
+  possibleMerges: readonly PossibleMerge[]
+): readonly RowPossibleMerge[] =>
+  Memo.getOrWorkOut(titledPossibleMerges, [possibleMerges, now], () =>
+    possibleMerges.map((possibleMerge) => ({
+      possibleMerge,
+      title: RowText.existingRecordTitleOf(now, possibleMerge.existing),
+    }))
+  )
+
+/**
+ * Each row, by its resolved record, its suggested differences, its possible
+ * merges and, as one string, its title, detail and referrer count; its label
+ * and reason are its resolved record's.
+ *
+ * @remarks
+ * One of the module's two mutable values, its memos, private to it and
+ * written only by {@link rememberedRowOf}.
+ */
+const rowsWorkedOut = Memo.make<Row>()
+
+/**
+ * `row`, or the row worked out before that holds the same resolved record,
+ * suggested differences, possible merges (each with its title), title,
+ * detail and referrer count, so a row's component is not rendered again
+ * while what it shows is the same.
+ */
+const rememberedRowOf = (row: Row): Row =>
+  Memo.getOrWorkOut(
+    rowsWorkedOut,
+    [
+      row.resolved,
+      row.suggestedDifferences,
+      row.possibleMerges,
+      JSON.stringify([row.title, row.detail, row.referrers]),
+    ],
+    () => row
+  )
+
+/**
  * Every record of `review` that needs no decision, as its row, in plan
- * order, each record and each existing record titled once.
+ * order, each record and each existing record titled once; a row holding
+ * what a row worked out before held is that row ({@link rememberedRowOf}).
  */
 const rowsOf = (review: ReviewedPlan): readonly Row[] => {
   const referencedRecords = RowText.referencedRecordsOf(review.readAt, review.resolution)
   return Arr.filterMap(review.resolution, (resolved) => {
     const { key } = resolved.planned.record
-    return Option.map(
-      ReasonTag.decidedReasonOf(resolved.planned.suggestion.reason),
-      (reason): Row => ({
+    return Option.map(ReasonTag.decidedReasonOf(resolved.planned.suggestion.reason), (reason) =>
+      rememberedRowOf({
         resolved,
         label: rowLabelOf(resolved.label),
         reason,
@@ -213,11 +275,9 @@ const rowsOf = (review: ReviewedPlan): readonly Row[] => {
         title: RowText.titleOf(referencedRecords, key),
         detail: RowText.detailOf(review.readAt, referencedRecords, resolved),
         referrers: RecordReferences.referrersOf(review.plan.recordReferences, key).length,
-        possibleMerges: MergeDifferences.possibleMergesOfRecord(review.possibleMerges, key).map(
-          (possibleMerge) => ({
-            possibleMerge,
-            title: RowText.existingRecordTitleOf(review.readAt, possibleMerge.existing),
-          })
+        possibleMerges: rowPossibleMergesOf(
+          review.readAt,
+          MergeDifferences.possibleMergesOfRecord(review.possibleMerges, key)
         ),
       })
     )
