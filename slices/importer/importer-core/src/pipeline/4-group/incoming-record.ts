@@ -15,10 +15,63 @@ import type * as FileSetOrigin from '../3-place/file-set-origin.ts'
 import * as PlacedResource from '../3-place/placed-resource.ts'
 import type * as RecordKey from './record-key.ts'
 
-/** One record's key beside every copy of it, in plan order. */
+/**
+ * One record's key beside every copy of it, in plan order, the copy that is
+ * the record ({@link recordCopyOf}) and the record's resource
+ * ({@link resourceOf}), each decided once when the record is built
+ * ({@link fromCopies}).
+ */
 interface Type {
   readonly key: RecordKey.Type
   readonly copies: Arr.NonEmptyReadonlyArray<PlacedResource.Type>
+  readonly recordCopy: PlacedResource.Type
+  readonly resource: DetachedResource.Type
+}
+
+/**
+ * The copy that is the record among `copies`: the last decoded copy in plan
+ * order, else, when every copy is a placeholder, the last one.
+ *
+ * @remarks
+ * A decoded copy says more than a placeholder does. Among decoded copies
+ * the last wins, as a transaction bundle keeps the last entry under one id.
+ */
+const recordCopyAmong = (
+  copies: Arr.NonEmptyReadonlyArray<PlacedResource.Type>
+): PlacedResource.Type =>
+  Option.getOrElse(
+    Arr.findLast(copies, (copy) => !copy.isPlaceholder),
+    () => Arr.lastNonEmpty(copies)
+  )
+
+/**
+ * The record's resource among `copies`: `recordCopy`'s, carrying as well
+ * every qualified identifier another decoded copy carries and it lacks,
+ * after its own (`IdentifierUnion.union`).
+ */
+const resourceAmong = (
+  copies: Arr.NonEmptyReadonlyArray<PlacedResource.Type>,
+  recordCopy: PlacedResource.Type
+): DetachedResource.Type => {
+  const { resource } = recordCopy
+  return DetachedResource.hasIdentifier(resource)
+    ? {
+        ...resource,
+        identifier: IdentifierUnion.union(
+          resource.identifier,
+          copies.filter((copy) => !copy.isPlaceholder).map((copy) => copy.resource)
+        ),
+      }
+    : resource
+}
+
+/** The record under `key` of `copies`, its record copy and its resource decided. */
+const ofCopies = (
+  key: RecordKey.Type,
+  copies: Arr.NonEmptyReadonlyArray<PlacedResource.Type>
+): Type => {
+  const recordCopy = recordCopyAmong(copies)
+  return { key, copies, recordCopy, resource: resourceAmong(copies, recordCopy) }
 }
 
 /**
@@ -26,24 +79,13 @@ interface Type {
  * record's copies in the order of `copies`.
  */
 const fromCopies = (copies: readonly PlacedResource.Type[]): readonly Type[] =>
-  groupInOrder(copies, PlacedResource.recordKeyOf).map(({ key, items }): Type => ({
-    key,
-    copies: items,
-  }))
+  groupInOrder(copies, PlacedResource.recordKeyOf).map(({ key, items }) => ofCopies(key, items))
 
 /**
  * The copy that is the record: the last decoded copy in plan order, else,
- * when every copy is a placeholder, the last one.
- *
- * @remarks
- * A decoded copy says more than a placeholder does. Among decoded copies
- * the last wins, as a transaction bundle keeps the last entry under one id.
+ * when every copy is a placeholder, the last one ({@link recordCopyAmong}).
  */
-const recordCopyOf = ({ copies }: Type): PlacedResource.Type =>
-  Option.getOrElse(
-    Arr.findLast(copies, (copy) => !copy.isPlaceholder),
-    () => Arr.lastNonEmpty(copies)
-  )
+const recordCopyOf = (record: Type): PlacedResource.Type => record.recordCopy
 
 /** The id Place gave the record: its record copy's ({@link recordCopyOf}). */
 const provisionalIdOf = (record: Type): PlacedResource.ProvisionalId =>
@@ -125,20 +167,9 @@ const keyIdentifierOf = (
 /**
  * The record's resource: its record copy's ({@link recordCopyOf}), carrying
  * as well every qualified identifier another decoded copy carries and it
- * lacks, after its own (`IdentifierUnion.union`).
+ * lacks, after its own ({@link resourceAmong}).
  */
-const resourceOf = (record: Type): DetachedResource.Type => {
-  const { resource } = recordCopyOf(record)
-  return DetachedResource.hasIdentifier(resource)
-    ? {
-        ...resource,
-        identifier: IdentifierUnion.union(
-          resource.identifier,
-          record.copies.filter((copy) => !copy.isPlaceholder).map((copy) => copy.resource)
-        ),
-      }
-    : resource
-}
+const resourceOf = (record: Type): DetachedResource.Type => record.resource
 
 export {
   fromCopies,

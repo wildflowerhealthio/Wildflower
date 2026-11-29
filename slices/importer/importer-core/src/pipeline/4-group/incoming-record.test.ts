@@ -46,6 +46,41 @@ describe('IncomingRecord.fromCopies', () => {
   })
 })
 
+describe('IncomingRecord.fromCopies, what a record holds', () => {
+  it('should hold its record copy, the last decoded one, and its resource, which resourceOf reads back', () => {
+    // Arrange
+    const fromA = tyraCopy(
+      'a.har',
+      {
+        identifier: [
+          { system: SOURCE, value: 'tyra' },
+          { system: OTHER_SOURCE, value: 'tyra-at-other' },
+        ],
+      },
+      'p'
+    )
+    const fromB = tyraCopy('b.pdf', {}, 'p')
+    const placeholder = { ...tyraCopy('c.pdf', {}, 'p'), isPlaceholder: true }
+
+    // Act
+    const record = recordOf([fromA, fromB, placeholder])
+
+    // Assert
+    expect({
+      recordCopyIsTheLastDecoded: record.recordCopy === fromB,
+      resourceOfIsHeld: IncomingRecord.resourceOf(record) === record.resource,
+      identifiers:
+        record.resource.resourceType === 'Patient'
+          ? record.resource.identifier.map(({ value }) => value)
+          : [],
+    }).toEqual({
+      recordCopyIsTheLastDecoded: true,
+      resourceOfIsHeld: true,
+      identifiers: ['tyra', 'tyra-at-other'],
+    })
+  })
+})
+
 describe('IncomingRecord.fromCopies by source URL', () => {
   /** The copy of a Binary of `contentType` the file `fileName` brings, served at one URL. */
   const binaryCopy = (fileName: string, contentType: string): ReturnType<typeof copyOf> =>
