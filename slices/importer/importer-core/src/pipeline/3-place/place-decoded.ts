@@ -2,16 +2,16 @@ import {
   type AdoptedFileSet,
   type DecodedFileSet,
   type FileImporter,
+  type FileSetRow,
   FormatDecode,
   MetaSource,
   PickedFile,
-  type FileSetRow,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Effect, Function, Option, Order, type ParseResult, Schema } from 'effect'
 
 /**
- * Place's steps, which the import plan's copies (`fileCopiesOf`)
+ * The parts of Place that the import plan's copies (`fileCopiesOf`)
  * run over each file set of a format's decode: mint a source file for every
  * picked file, link and stamp `meta.source`, and read a set it cannot finish
  * as unreadable rows.
@@ -30,7 +30,7 @@ import { Array as Arr, Effect, Function, Option, Order, type ParseResult, Schema
  */
 
 /** What Place reads off a format's importer: its source-file constants and hooks. */
-type ImportingFormat = Pick<
+type PlacingFormat = Pick<
   FileImporter.Type<unknown, string, unknown>,
   'sourceFileFormat' | 'linkSourceFile' | 'linkToSourceFiles'
 >
@@ -87,7 +87,7 @@ interface LinkedFileSet<TRow extends FileSetRow.Type> {
  * picked any way round, import identical resources.
  */
 const linkAndStamp = <TRow extends FileSetRow.Type>(
-  importer: ImportingFormat,
+  importer: PlacingFormat,
   sourceFiles: Arr.NonEmptyReadonlyArray<FileImporter.PickedSourceFile>,
   records: AdoptedFileSet.Type<TRow>
 ): Effect.Effect<LinkedFileSet<TRow>, FileImporter.SourceFileNotFound> =>
@@ -139,7 +139,7 @@ interface FinishedFileSets<TFinished> {
  *   after the rows the decode already reported, while the rest are finished
  */
 const finishEachFileSet = <TFormat extends string, TFinished>(
-  importer: ImportingFormat,
+  importer: PlacingFormat,
   decoded: FormatDecode.Decoded<TFormat>,
   finishFileSet: (
     fileSet: DecodedFileSet.Type
@@ -167,4 +167,4 @@ const finishEachFileSet = <TFormat extends string, TFinished>(
   )
 
 export { finishEachFileSet, linkAndStamp, mintSourceFiles }
-export type { ImportingFormat }
+export type { PlacingFormat }

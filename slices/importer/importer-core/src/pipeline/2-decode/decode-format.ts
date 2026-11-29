@@ -3,7 +3,7 @@ import { Effect } from 'effect'
 
 import type { FormatKind, FormatSettings } from '../../registry.ts'
 import type { ReadRegistry } from '../1-batch/claim-picks.ts'
-import type { ImportingFormat } from '../3-place/import-decoded.ts'
+import type { PlacingFormat } from '../3-place/place-decoded.ts'
 
 /**
  * The step of the read half of an import that runs one format's `decode`
@@ -31,7 +31,7 @@ import type { ImportingFormat } from '../3-place/import-decoded.ts'
 
 /**
  * Run one format's `decode` on its files under the format's current
- * settings, and import what it decoded with `importStep`, which is handed
+ * settings, and place what it decoded with `placeStep`, which is handed
  * the format's importer beside the decode.
  *
  * @typeParam K - The one format being decoded; generic so `registry[kind]`
@@ -40,23 +40,20 @@ import type { ImportingFormat } from '../3-place/import-decoded.ts'
  * @param settings - Every format's current settings
  * @param kind - The format to decode with
  * @param files - The files that format claimed
- * @param importStep - What Place makes of the decode: its copies
+ * @param placeStep - What Place makes of the decode: its copies
  *   of records (`fileCopiesOf`)
- * @returns What `importStep` made, requiring what the registry's decodes
+ * @returns What `placeStep` made, requiring what the registry's decodes
  *   require
  */
-const decodeFormat = <K extends FormatKind, R, TImported>(
+const decodeFormat = <K extends FormatKind, R, TPlaced>(
   registry: ReadRegistry<R>,
   settings: FormatSettings,
   kind: K,
   files: readonly PickedFile.Type[],
-  importStep: (
-    importer: ImportingFormat,
-    decoded: FormatDecode.Decoded<K>
-  ) => Effect.Effect<TImported>
-): Effect.Effect<TImported, never, R> =>
+  placeStep: (importer: PlacingFormat, decoded: FormatDecode.Decoded<K>) => Effect.Effect<TPlaced>
+): Effect.Effect<TPlaced, never, R> =>
   Effect.flatMap(registry[kind].decode(files, settings[kind]), (decoded) =>
-    importStep(registry[kind], decoded)
+    placeStep(registry[kind], decoded)
   )
 
 export { decodeFormat }

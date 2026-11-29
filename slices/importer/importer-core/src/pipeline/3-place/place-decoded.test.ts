@@ -23,7 +23,7 @@ import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { fileCopiesOf, type FormatCopies } from './file-copies-of.ts'
-import type { ImportingFormat } from './import-decoded.ts'
+import type { PlacingFormat } from './place-decoded.ts'
 import type * as PlacedResource from './placed-resource.ts'
 
 // The source file schema itself — the mint, the encode, the read-back — is
@@ -99,7 +99,7 @@ type DecodeAndImport = (
 
 const decodeAndImport =
   (
-    importer: ImportingFormat,
+    importer: PlacingFormat,
     decode: DecodeFunction.Type<null, typeof testFormat>
   ): DecodeAndImport =>
   (files, settings) =>

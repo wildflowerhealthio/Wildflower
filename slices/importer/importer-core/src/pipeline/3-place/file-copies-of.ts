@@ -18,10 +18,10 @@ import { Array as Arr, Effect, Option, type ParseResult } from 'effect'
 import * as FileSetOrigin from './file-set-origin.ts'
 import {
   finishEachFileSet,
-  type ImportingFormat,
+  type PlacingFormat,
   linkAndStamp,
   mintSourceFiles,
-} from './import-decoded.ts'
+} from './place-decoded.ts'
 import * as PlacedResource from './placed-resource.ts'
 
 /** The notes one file set's decode left, beside the file set (its `origin`). */
@@ -71,7 +71,7 @@ interface FinishedFileSet {
  * it names, so each copy names the set's other records as decoded.
  */
 const fileSetCopiesOf = (
-  importer: ImportingFormat,
+  importer: PlacingFormat,
   format: string,
   fileSet: DecodedFileSet.Type
 ): Effect.Effect<
@@ -115,7 +115,7 @@ const fileSetCopiesOf = (
  *   reported, while the other sets keep their copies and notes
  */
 const fileCopiesOf = <TFormat extends string>(
-  importer: ImportingFormat,
+  importer: PlacingFormat,
   decoded: FormatDecode.Decoded<TFormat>
 ): Effect.Effect<FormatCopies<TFormat>> =>
   Effect.map(

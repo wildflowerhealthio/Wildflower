@@ -123,11 +123,11 @@ the import step it is handed makes of that format's decode. Exports nothing.
 
 Takes one format's decode; gives its copies of records, file set by file
 set (`FormatCopies`). Exports `FileSetOrigin`, `PlacedResource`,
-`ImportingFormat`, `fileCopiesOf`, `FileSetNotes` and `FormatCopies`.
+`PlacingFormat`, `fileCopiesOf`, `FileSetNotes` and `FormatCopies`.
 
-- `import-decoded.ts` — **Place**'s steps, which the import
+- `place-decoded.ts` — **Place**'s steps, which the import
   plan's copies (`fileCopiesOf`) run over each file set of a format's
-  decode, reading the **`ImportingFormat`** off the format's importer
+  decode, reading the **`PlacingFormat`** off the format's importer
   (`sourceFileFormat`, `linkSourceFile`, `linkToSourceFiles`).
   **`mintSourceFiles`** mints a source file for **every** picked file
   (`Schema.encode(PickedFile.FromDocumentReference)`, its
