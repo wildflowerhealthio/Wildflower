@@ -5,9 +5,9 @@
  * @packageDocumentation
  */
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import { Memo } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, type DateTime, HashMap, HashSet, Match, Option, pipe } from 'effect'
 
-import * as Memo from '../../memo.ts'
 import { IncomingRecord, type RecordKey } from '../4-group/index.ts'
 import { ImportPlan, KeptRecords, PlannedRecord, RecordChoice } from '../plan/index.ts'
 import { collectedReferencesOf } from './collected-references.ts'

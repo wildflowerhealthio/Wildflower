@@ -5,8 +5,7 @@
  * @packageDocumentation
  */
 import { type FhirResource, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
-
-import * as Memo from '../../memo.ts'
+import { Memo } from '@wildflowerhealthio/kitchen-sink'
 
 /**
  * Each resource's references, by the resource.

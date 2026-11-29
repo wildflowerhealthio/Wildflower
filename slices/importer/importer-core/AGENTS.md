@@ -56,8 +56,8 @@ Four rules hold the files apart, for every production file under `src/`
 (tests and test helpers may import any file of any folder, so a test of
 an early step can build its values with a later folder's helper):
 
-- **A folder imports only folders before it**, beside `registry.ts`,
-  `memo.ts` and other packages; never the package's own `index.ts`, by
+- **A folder imports only folders before it**, beside `registry.ts` and
+  other packages; never the package's own `index.ts`, by
   path or by the package's name, nor its own folder's index.
 - **A file outside a folder imports from it only through its `index.ts`**,
   `src/index.ts` included. So a folder's index is its face to the folders
@@ -65,8 +65,7 @@ an early step can build its values with a later folder's helper):
   what the folders after it and `src/index.ts` read of it, and nothing
   only its own folder uses. Inside a folder a file imports its siblings
   directly.
-- **`registry.ts` and `memo.ts` import no folder**, since every folder may
-  import them.
+- **`registry.ts` imports no folder**, since every folder may import it.
 - **No production file imports a test or a test helper.**
 
 `src/folder-order.test.ts` checks them: the order is written there once, as
@@ -106,14 +105,12 @@ of earlier folders import them across the order.
 `pipeline/7-resolve/reference-table.test-helpers.ts` is an oracle: it resolves a
 resource by a reference table as four whole passes, one after another.
 
-- `src/memo.ts` — **`Memo`**, the results of a pure function, each kept
-  under the values it was worked out from (**`Key`**: an object first, then
+- **`Memo`** is `kitchen-sink`'s: the results of a pure function, each
+  kept under the values it was worked out from (an object first, then
   objects compared by identity and strings by value), so the same values
-  give back the same object: **`make`**, **`getOrWorkOut`**. A memo is
-  among the only mutable values of the module that holds it, private to
-  it. Every object of a key is held weakly and only its strings strongly,
-  so a result lives as long as every object in its key does. Not exported
-  from the package.
+  give back the same object. Each module here that remembers results holds
+  its memos privately, among its only mutable values, made once at module
+  level.
 - `src/registry.ts` — the closed, compile-time **`formatRegistry`**:
   `{ har, 'lifelabs-pdf', dicom }`, each entry the format's `FileImporter`,
   checked with `satisfies` so per-format concrete types survive without casts
@@ -1129,7 +1126,7 @@ registry lists), `fhir-r4` (the `FhirResource` types, and from `fhir-r4/resource
 import plan's `ReferenceTable`, whose test oracle resolves by
 `resolveReferences`, and `randomResourceId` for Place's minted
 ids and `planImport`'s fresh ids),
-`kitchen-sink` (`onlyElement`, `groupInOrder`, `dedupeInOrderBy`, and its test helpers), and
+`kitchen-sink` (`onlyElement`, `groupInOrder`, `dedupeInOrderBy`, `Memo`, and its test helpers), and
 `effect`. The import plan reads `fhir-r4/clients` for its match and diff
 vocabulary (`ResourceMatch`, `MatchGrade`, `MatchQuery`, `IdentifierUnion`,
 `diffJson`) and `fhir-r4/data-types`' `HumanName` for the name its stubs show

@@ -12,9 +12,9 @@ import {
   type FhirResourceWithId,
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
+import { Memo } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, HashSet, Option, Order, Record, Schema } from 'effect'
 
-import * as Memo from '../../memo.ts'
 import type * as KeptRecord from './kept-record.ts'
 
 /**

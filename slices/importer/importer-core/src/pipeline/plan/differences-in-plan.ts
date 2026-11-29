@@ -7,9 +7,9 @@
  * @packageDocumentation
  */
 import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import { Memo } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Equal, HashMap, Option } from 'effect'
 
-import * as Memo from '../../memo.ts'
 import type { RecordKey } from '../4-group/index.ts'
 import type { ExistingRecord } from '../5-match/index.ts'
 import { type ComparableReferences, type Difference, differencesOf } from '../merging/index.ts'

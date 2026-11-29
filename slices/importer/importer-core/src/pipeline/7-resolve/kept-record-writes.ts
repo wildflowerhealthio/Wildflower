@@ -11,9 +11,9 @@ import {
   literalReferenceOf,
   ResourceReferences,
 } from '@wildflowerhealthio/fhir-r4/resources'
+import { Memo } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, HashMap, Option } from 'effect'
 
-import * as Memo from '../../memo.ts'
 import { KeptRecord, mergedOf } from '../merging/index.ts'
 import type { KeptRecords } from '../plan/index.ts'
 import { collectedReferencesOf } from './collected-references.ts'

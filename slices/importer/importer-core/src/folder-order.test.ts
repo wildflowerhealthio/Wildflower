@@ -8,14 +8,14 @@ import { describe, expect, it } from 'vite-plus/test'
  * Holds the package's folders to their order: a production file outside a
  * folder imports from it only through its `index.ts`, and a file under
  * `src/<folder>/` only a folder that comes before its own; `registry.ts`
- * and `memo.ts` import no folder, and no production file imports a test or
- * a test helper. Tests and test helpers may reach any file of any folder.
+ * imports no folder, and no production file imports a test or a test
+ * helper. Tests and test helpers may reach any file of any folder.
  */
 
 /**
  * The folders of `src/`, in pipeline order: each one's production files
- * import only from the folders before it, beside `registry.ts`, `memo.ts`
- * and other packages.
+ * import only from the folders before it, beside `registry.ts` and other
+ * packages.
  */
 const FOLDER_ORDER: readonly string[] = [
   'batch',
@@ -33,7 +33,7 @@ const FOLDER_ORDER: readonly string[] = [
 ]
 
 /** The files at the root of `src/` a folder may import, and that import no folder themselves. */
-const ROOT_FILES = new Set(['registry.ts', 'memo.ts'])
+const ROOT_FILES = new Set(['registry.ts'])
 
 /** The package's own name, which resolves to its index, `src/index.ts`. */
 const PACKAGE_NAME = '@wildflowerhealthio/importer-core'
@@ -78,7 +78,7 @@ const violationOfImport = (file: string, specifier: string, target: string): rea
     return file === 'index.ts' ? [] : [`${imports}: the package's own index`]
   }
   if (targetFolder === undefined) {
-    return ROOT_FILES.has(target) ? [] : [`${imports}: neither registry.ts nor memo.ts`]
+    return ROOT_FILES.has(target) ? [] : [`${imports}: not registry.ts`]
   }
   if (folder === undefined) {
     if (file !== 'index.ts') return [`${imports}: ${file} imports no folder`]
@@ -193,10 +193,16 @@ describe('violationsOf', () => {
       violations: ['registry.ts imports ./place/index.ts: registry.ts imports no folder'],
     },
     {
-      name: 'the memo importing a folder',
-      file: 'memo.ts',
+      name: 'another root file importing a folder',
+      file: 'format-kinds.ts',
       source: "import type { RecordKey } from './pipeline/4-group/index.ts'\n",
-      violations: ['memo.ts imports ./group/index.ts: memo.ts imports no folder'],
+      violations: ['format-kinds.ts imports ./group/index.ts: format-kinds.ts imports no folder'],
+    },
+    {
+      name: 'a folder importing a root file other than the registry',
+      file: 'resolve/resolve-plan.ts',
+      source: "import * as Memo from '../memo.ts'\n",
+      violations: ['resolve/resolve-plan.ts imports ../memo.ts: not registry.ts'],
     },
     {
       name: 'a test helper of its own folder',
@@ -285,10 +291,10 @@ describe('violationsOf', () => {
       source: "import * as KeptRecordWrites from './kept-record-writes.ts'\n",
     },
     {
-      name: 'the registry and the memo',
+      name: 'the registry, and the memo from kitchen-sink',
       file: 'state/review.ts',
       source:
-        "import type { FormatSettings } from '../registry.ts'\nimport * as Memo from '../memo.ts'\n",
+        "import type { FormatSettings } from '../registry.ts'\nimport { Memo } from '@wildflowerhealthio/kitchen-sink'\n",
     },
     {
       name: "a test reaching a later folder's file",
