@@ -104,8 +104,8 @@ const takenFieldsOf = ({ incoming, fieldsTaken }: Merge): Record.ReadonlyRecord<
 
 /**
  * `fields` with the fields `merge` takes laid over them
- * ({@link takenFieldsOf}); `fields` as they are, its incoming record not
- * encoded, when it takes none.
+ * ({@link takenFieldsOf}); `fields` itself, the same object, when it takes
+ * none.
  */
 const withTakenFields = (
   fields: Record.ReadonlyRecord<string, unknown>,
@@ -152,9 +152,9 @@ const withMergesMade = (
  * The kept record as merged, `identifiers` its identifiers once merged
  * ({@link identifiersOf}): with its merges made ({@link withMergesMade})
  * when they write something into it ({@link mergesWriteSomething}), else
- * the kept record itself, nothing encoded or decoded.
+ * the kept record itself, the same object.
  */
-const mergedUnder = (
+const asMergedWith = (
   keptRecord: Type,
   identifiers: readonly IdentifierAndReference.IdentifierType[]
 ): FhirResourceWithId =>
@@ -174,7 +174,7 @@ const mergedUnder = (
  *   from decoded resources of one type, so that is a defect.
  */
 const asMerged = (keptRecord: Type): FhirResourceWithId =>
-  mergedUnder(keptRecord, identifiersOf(keptRecord))
+  asMergedWith(keptRecord, identifiersOf(keptRecord))
 
 /**
  * The link `heldReference` gains: the literal `table` lands it on, when it
@@ -227,7 +227,7 @@ const writtenOf = (
   keptRecord: Type
 ): Option.Option<FhirResourceWithId> => {
   const identifiers = identifiersOf(keptRecord)
-  const merged = mergedUnder(keptRecord, identifiers)
+  const merged = asMergedWith(keptRecord, identifiers)
   const isWritten = mergesWriteSomething(keptRecord, identifiers) || gainsLink(table, merged)
   return isWritten ? Option.some(withLinksLanded(table, merged)) : Option.none()
 }

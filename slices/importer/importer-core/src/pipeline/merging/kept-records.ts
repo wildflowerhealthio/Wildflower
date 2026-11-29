@@ -136,8 +136,8 @@ const writesOf = (table: ReferenceTable.Type, keptRecords: Type): Writes =>
  * @remarks
  * For a caller that has worked out what `earlier` writes and needs what it
  * writes with `later`'s merges made after, as resolving a plan does with its
- * decoded records and then its placeholders, so each kept record is written
- * once more only when `later` merges into it.
+ * decoded records and then its placeholders. The write of a kept record
+ * `later` makes no merge into is `earlierWrites`' own, the same object.
  */
 const writesWithMergesAfter = (
   table: ReferenceTable.Type,

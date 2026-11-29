@@ -308,9 +308,8 @@ references between them (`RecordReferences`). Exports `RecordKey`,
   named: linked to none, the store not asked; see Known gaps) or **not in
   the import** (no record carries its identifier: the store is asked). A
   record's referrers are the records holding a reference that names it,
-  other than itself, in plan order, each once (the distinct holder and
-  named record pairs, grouped once), so one that only names itself is not
-  referenced.
+  other than itself, in plan order, each once, however many of its
+  references name it, so one that only names itself is not referenced.
 
 ### `src/match/` — Match
 
@@ -424,9 +423,8 @@ Merge vocabulary:
   the record once its merges are made: the last edit's fields, else its
   own, with each later merge's taken fields laid over them, later ones
   winning, and its identifiers joined with every incoming record's, under
-  its own id; the kept record itself, nothing encoded or decoded, when no
-  merge is an edit, takes a field or adds an identifier, and a merge that
-  takes no field never encodes its incoming record.
+  its own id; the kept record itself, the same object, when no merge is
+  an edit, takes a field or adds an identifier.
   **`writtenOf(table, keptRecord)`** is what is written for
   it: the record as merged with each of its unlinked references (a type
   and a qualified identifier, no literal) given the literal the plan's
@@ -537,7 +535,7 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
   have landed.
 - **`ImportWrite`** (`import-write.ts`) — **`Ready`** `{ resources }`, one transaction, each
   resource once in plan order (the first written under its literal
-  reference, grouped once), or **`Blocked`** `{ undecided }`, the keys
+  reference), or **`Blocked`** `{ undecided }`, the keys
   of the records with no choice, in plan order. **`of(resolution)`** is
   the one way to build one; **`isNothingToImport`**, a ready write of
   nothing; **`match`**.
@@ -602,8 +600,8 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
 - **`countTotals(resolution)`** (`count-totals.ts`) — the counts
   overall and per file set, grouping the resolved records by label; a
   record two sets bring counts in each set's line, once however many
-  copies it brings, the sets grouped once by `FileSetOrigin.idOf` in the
-  order they first bring a record.
+  copies it brings, the sets (one per `FileSetOrigin.idOf`) in the order
+  they first bring a record.
 - `import-write-links.test.ts` runs two imports through `fileCopiesOf`,
   `planImport`, `resolvePlan` and `ImportWrite.of`, the second against the
   store the first wrote: a stored record's reference the first left
