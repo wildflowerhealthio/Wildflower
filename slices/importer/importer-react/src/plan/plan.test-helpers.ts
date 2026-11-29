@@ -181,7 +181,7 @@ const batchCopiesOf = (plan: ImportPlan.Type): BatchCopies => ({
   unrecognizedFiles: [],
 })
 
-/** `plan` reviewed as the page hook reviews it, read and resolved at {@link READ_AT} from {@link batchCopiesOf}. */
+/** `plan` reviewed as an import's state reviews it, read and resolved at {@link READ_AT} from {@link batchCopiesOf}. */
 const reviewedPlanOf = (plan: ImportPlan.Type): PlanSections.ReviewedPlan => ({
   batchCopies: batchCopiesOf(plan),
   plan,

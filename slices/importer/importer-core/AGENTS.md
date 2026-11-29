@@ -873,12 +873,12 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
 
 The state of an import as the page holds it, the one value the person's
 events and the reports of its work change. Exports `ImportState`,
-`ImportEvent`, `Work`, `runWork`, `RunWork`, `WorkEnvironment`, `Review`,
-`SettingsStatus` and `settingsStatusOf`. What the state holds is private
-to the folder: `inside.ts` (the representation: every format's settings as
-last set, the generation of the last work started, and the phase, a
-`HeldPhase`, each phase that awaits work holding the `Work` as it was
-started), the phase's reducer (`apply-to-phase.ts`), `review.ts`'s builder
+`ImportEvent`, `Work`, `runWork`, `RunWork`, `WorkEnvironment`, `Review`
+and `SettingsStatus`. What the state holds is private to the folder:
+`inside.ts` (the representation: every format's settings as last set, the
+generation of the last work started, and the phase, a `HeldPhase`, each
+phase that awaits work holding the `Work` as it was started, and the one
+empty list of choices not kept), the phase's reducer (`apply-to-phase.ts`), `review.ts`'s builder
 and `performWork` are not exported from its `index.ts`, so the
 representation and the caches the queries keep can change without a
 caller changing.
@@ -892,15 +892,24 @@ caller changing.
   next must still run under a generation no earlier report carries); it
   gives `state` itself when nothing changes. Every query answers the same
   object for the same state, so a component or an effect can depend on what
-  it answers: `phaseOf`, `reviewOf` and `settingsStatusOf` work theirs out
-  once per state (a private `WeakMap` each), and the others answer values
-  the state holds. The queries: **`phaseOf`** (a **`Phase`**: `ChoosingFiles`,
+  it answers: `phaseOf` and `reviewOf` work theirs out once per state (a
+  private `WeakMap` each); `filesReadOf` and
+  `settingsAsSetOf` answer the same object for as long as what they answer
+  is the same, a choice made meanwhile included (private `WeakMap`s keyed
+  by what they answer from), so a page can offer them to components a
+  choice should not render again; and the others answer values the state
+  holds. The queries: **`phaseOf`** (a **`Phase`**: `ChoosingFiles`,
   `Reading`, `ReadFailed`, `Reviewing`, `Importing` or `Imported`, the last
-  three with the `review`), **`settingsOf`**, **`reviewOf`** (`None`
+  three with the `review`), **`reviewOf`** (`None`
   before a plan; the same `Review` while the plan is, a settings change or
-  a read again under way included), **`settingsStatusOf`**,
-  **`writeFailureOf`** (while reviewing after a write was sent),
-  **`choicesNotKeptOf`** (one empty list outside reviewing) and
+  a read again under way included), **`filesReadOf`** (a **`FilesRead`**,
+  the review's `batchCopies` and `readAt`; `None` before a plan; a new one
+  once a read again lands), **`settingsAsSetOf`** (a **`SettingsAsSet`**:
+  every format's `settings` as set and whether the plan under review was
+  read under them, its `status`; `None` before a plan; the settings a read
+  runs under are its work's), **`writeFailureOf`** (while reviewing after
+  a write was sent), **`choicesNotKeptOf`** (one empty list whenever no
+  choice is unkept, outside reviewing included) and
   **`pendingWorkOf`**, the work the state asks for: the same object for as
   long as the state awaits the same work, a choice during a read again
   included, so the effect that runs it depends on it alone.
@@ -959,14 +968,18 @@ caller changing.
 - **`Review`** (`review.ts`) — the plan under review: the batch as read
   and the settings it was read under, the `plan`, its `resolution` at
   `readAt` (the instant the files were first read), its `totals`, `write`
-  and `differences` (`possibleMergesOf`), built once per plan under review.
+  and `possibleMerges` (`possibleMergesOf`), built once per plan under
+  review.
 - **`SettingsStatus`** (`settings-status.ts`) — `Applied`, `Rereading` or
-  `NotApplied { formats }`; **`settingsStatusOf(review, isRereading,
-  settings)`** derives it.
+  `NotApplied { formats }`, derived (by `settingsStatusOf(review,
+  isRereading, settings)`, private to `state/`) for `settingsAsSetOf`.
 
 Its tests fold events over the sample plan, each report built by hand
-under the generation the state asks for (`import-state.test-helpers.ts`).
-`import-state.reads-again.test.ts` pins, as a property over choices,
+under the generation the state asks for (`import-state.test-helpers.ts`);
+among them, that the files read and the settings as set are the same
+objects across a choice and new ones once the settings change and the read
+again lands, and that no choice not kept is one empty list across a choice
+and a settings change. `import-state.reads-again.test.ts` pins, as a property over choices,
 resets, existing records picked and reads again landed in any order, that
 every query on the state they leave answers what it answers on a state
 rebuilt from the last plan read with the choices in force made, the

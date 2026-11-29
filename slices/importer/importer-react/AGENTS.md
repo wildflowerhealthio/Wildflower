@@ -92,79 +92,161 @@ The importer has no HTTP wire union to derive, so there is no separate
 
 ## Module layout
 
-- **`src/importer-screen.tsx`** — the flow, top to bottom: one exhaustive
-  `Match` over the page hook's state (`useImportPlanPage`), one component per
-  case. Choosing files is the `SourcePicker`; reading is react-tundraish's
-  `GateCard`, the loader card; a failed read is a danger `Notice` with
-  **Choose other files** as its action; reviewing and importing are the
-  `ImportPlanPage`; imported is the `ImportCompleteNotice`. Every message
+- **`src/importer-screen.tsx`** — the flow, top to bottom: the screen mounts
+  the import's `ImportStateProvider` itself, and under it one exhaustive
+  `Match` over where the import is (`useImportPhase`), one component per
+  phase. Choosing files is the `SourcePicker`, handed `useReadPicks`' read;
+  reading is react-tundraish's `GateCard`, the loader card; a failed read is
+  a danger `Notice` with **Choose other files** as its action; reviewing and
+  importing are the `ImportPlanPage`; imported is the
+  `ImportCompleteNotice`, handed the resolved plan's totals. What it shows
+  while there is a review (reviewing, importing, imported) is under a
+  `ReviewStepsProvider`, one element across reviewing and importing, so the
+  page stays mounted when Import is pressed. Every message
   of the flow that is a notice is react-tundraish's `Notice`, so it looks
   and announces as an `ErrorBanner` does.
   It reads everything from router context (no props).
-- **`src/plan/`** — the import plan page.
-  - `use-import-plan-page.ts` — `useImportPlanPage`, the page's logic,
+- **`src/import-state/`** — an import's state offered to the page through
+  React context: one provider owns it, and each step of the import offers
+  its data and methods through its own hook. The page's logic lives here,
+  in the provider and the step hooks, rather than in one page hook beside
+  the page. Components call the hooks only, never the contexts or
+  `ImportState`, so the hooks could read a subscribing store instead
+  without a component changing.
+  - `import-state-provider.tsx` — `ImportStateProvider`, the page's logic,
     over `importer-core`'s import state (`ImportState`, `ImportEvent`,
-    `runWork`; the behaviour of every action in every phase is the
+    `runWork`; the behaviour of every event in every phase is the
     reducer's, described in importer-core's AGENTS.md). It holds an
     `ImportState.Type` in `useReducer(ImportState.apply, …)`, started from
-    `defaultFormatSettings`, and each action dispatches one event:
-    `read(picks)` `FilesPicked`, `choose(keys, choice)`
-    `ChoiceMade`, `reset(keys)` `ChoicesReset`, `chooseExisting(key,
-    existing)` `ExistingRecordPicked`, `applySettings(format,
-    formatSettings)` `SettingsChanged`, `applySettingsAgain()` (the
-    not-applied notice's Try again) `ReadAgainAsked`, `importPlan()`
-    `ImportAsked` and `startOver()` `StartedOver`. Two actions in one tick
-    compose, each seeing what the one before left.
-    One effect runs the work the state asks for (`ImportState.pendingWorkOf`)
-    through `useRunAuthed` with `runWork` over this package's
-    `formatRegistry` and `matchAgainstServer`, under the pdfjs layer, and
-    dispatches the event it reports. It starts each piece once, by
-    generation (`lastStartedGeneration`, a ref of the last generation
-    started). The effect depends on the pending work, which is the same
-    object while the state awaits the same work; the ref keeps a write from
-    being sent twice whatever re-runs the effect. The reducer drops a report a later action overtook. A write that
-    was sent invalidates the source-file list and the server records
-    whatever its report, since it may have landed either way. `runWork`
-    logs a failure, a failed search or a defect; a rejection of the runner
-    itself is logged here (`Effect.logError` under the work's
-    `Work.failureMessageOf`) and dispatched as the work's failure
-    (`Work.failureReportOf`).
-    The hook gives the page its state as `ImportPlanPageState`, a
-    `Data.TaggedEnum` read off the queries once per state: `ChoosingFiles`,
-    `Reading`, `ReadFailed`, `Reviewing { review, writeFailure,
-    isRereading, choicesNotKept }`, `Importing { review }` and
-    `Imported { review }`; and `settings`, every format's as last set. The
-    `Review` (importer-core's: the batch as read and the settings it was
-    read under, the `plan`, its `resolution`, `totals` and `write`, its
-    `differences`, and `readAt`) is the same object while the plan is, so
-    the components read the totals, the write and the differences off it
-    and work none out. Whether the plan shown was read under the reviewer's
-    settings is derived, never kept: `settingsStatusOf(review,
-    isRereading, settings)` is a `SettingsStatus`, `Rereading`, `Applied`,
-    or `NotApplied { formats }`. The hook re-exports `SettingsStatus`,
-    `settingsStatusOf` and `Review` from importer-core for the components.
-    While a read again runs the plan shown stays and Import is disabled,
+    `defaultFormatSettings`. One effect runs the work the state asks for
+    (`ImportState.pendingWorkOf`) through `useRunAuthed` with `runWork`
+    over this package's `formatRegistry` and `matchAgainstServer`, under
+    the pdfjs layer, and dispatches the event it reports. It starts each
+    piece once, by generation (`lastStartedGeneration`, a ref of the last
+    generation started). The effect depends on the pending work, which is
+    the same object while the state awaits the same work; the ref keeps a
+    write from being sent twice whatever re-runs the effect. The reducer
+    drops a report a later event overtook. A write that was sent
+    invalidates the source-file list and the server records whatever its
+    report, since it may have landed either way. `runWork` logs a failure,
+    a failed search or a defect; a rejection of the runner itself is logged
+    here (`Effect.logError` under the work's `Work.failureMessageOf`) and
+    dispatched as the work's failure (`Work.failureReportOf`).
+  - `import-methods.ts` — `ImportMethods`, every way a person changes the
+    import, each dispatching one event (`methodsOf(dispatch)`):
+    `read(picks)` `FilesPicked`, `choose(keys, choice)` `ChoiceMade`,
+    `reset(keys)` `ChoicesReset`, `chooseExisting(key, existing)`
+    `ExistingRecordPicked`, `applySettings(format, formatSettings)`
+    `SettingsChanged`, `applySettingsAgain()` (the not-applied notice's Try
+    again) `ReadAgainAsked`, `importPlan()` `ImportAsked` and `startOver()`
+    `StartedOver`. Two in one tick compose, each seeing what the one before
+    left. Components never build an event.
+  - `import-state-contexts.ts` — the contexts, read only by the hooks and
+    providers beside it: `ImportMethodsContext`, whose value is one object
+    for as long as the provider is mounted; `ImportPhaseContext`
+    (`phaseOf`'s tag); `ImportStateContext`, the state itself, read only by
+    `ReviewStepsProvider`; and one per review step for its data, each fed
+    by an `ImportState` query that answers the same object while that
+    step's data is the same: `FilesReadContext` (`filesReadOf`),
+    `SettingsAsSetContext` (`settingsAsSetOf`), `ChoicesNotKeptContext`
+    (`choicesNotKeptOf`, one empty list while no choice is unkept),
+    `ReviewContext` (`reviewOf`) and `WriteFailureContext`
+    (`writeFailureOf`).
+  - `import-state-contexts-provider.tsx` — `ImportStateContextsProvider`,
+    which the provider renders in every phase: the methods, the phase and
+    the state. `review-steps-provider.tsx` — `ReviewStepsProvider`, which
+    reads the state and offers the review steps' five contexts; the screen
+    renders it only around what it shows while there is a review, and it
+    throws if rendered with none.
+  - The hooks, one file per step. Data that exists only while there is a
+    review (reviewing, importing, imported) is offered only under a
+    `ReviewStepsProvider`, so a hook asking for it is callable only under a
+    component that renders while there is one: elsewhere it throws for want
+    of its provider, as every hook does outside `ImportStateProvider`; none
+    of them is an `Option`.
+    - `use-import-phase.ts` — `useImportPhase(): ImportPhase`, in every
+      phase: `phase` (`ChoosingFiles`, `Reading`, `ReadFailed`,
+      `Reviewing`, `Importing`, `Imported`) and `startOver`.
+    - `use-read-picks.ts` — `useReadPicks(): ReadPicks`, the method reading
+      picks, in every phase.
+    - `use-files-read.ts` — `useFilesRead(): ImportState.FilesRead`, the batch
+      the plan under review was read from (each format's file sets with
+      their notes and the files it could not read, and the files no format
+      recognised, `batchCopies`) and the instant it was first read at
+      (`readAt`), the instant a person's name in use is judged at.
+    - `use-import-settings.ts` — `useImportSettings(): ImportSettings`:
+      every format's `settings` as last set, whether the plan shown was
+      read under them (`status`, importer-core's `SettingsStatus`:
+      `Rereading`, `Applied` or `NotApplied { formats }`, derived, never
+      kept), `applySettings` and `applySettingsAgain`.
+    - `use-import-choices.ts` — `useImportChoices(): ImportChoices`:
+      `choose`, `chooseExisting`, `reset`, and `choicesNotKept`, the keys
+      of the choices the last read again could not keep.
+    - `use-resolved-plan.ts` — `useResolvedPlan(): ResolvedPlan`, the
+      review's (importer-core's `Review`) `plan`, `resolution`, `totals`,
+      `write` (ready or blocked) and `possibleMerges`: the same object
+      while the plan is, so the components read the totals, the write and
+      the possible merges off it and work none out.
+    - `use-plan-import.ts` — `usePlanImport(): PlanImport`, the import of
+      the plan: `importPlan` to start it, `isImporting`, whether it is in
+      flight, and `writeFailure`, why the last one did not end in an
+      import.
+  - What renders again: a choice changes the resolved plan, so what reads
+    `useResolvedPlan` renders again, and what reads only the files read,
+    the settings, the phase or the methods does not; what reads
+    `useImportChoices` renders again only when the choices not kept change.
+    A settings change renders again what reads the settings (and, once its
+    read again lands, the files read and the plan); a read landing renders
+    again every step.
+  - While a read again runs the plan shown stays and Import is disabled,
     and the page is never unmounted, so the settings field being typed in
     keeps its element and focus. A read that failed holds nothing, since
     nothing in a failure is worth showing a reviewer.
-  - `plan-differences.ts` — the `PlanDifferences` namespace: the page's
-    reading of each record's **candidates**, the existing records it could
-    merge into, which the review holds as `importer-core`'s
-    `PossibleMerges` (`possibleMergesOf`, worked out once per plan value in
+  - `import-state.test-helpers.ts` (`reviewingState`, a state reviewing a
+    plan, folded from a read's events) and
+    `import-state-provider.test-helpers.tsx` (`TestImportStateProvider`,
+    which holds a state as the provider does with a `ReviewStepsProvider`
+    around its children, runs no work, and tells a test each event
+    dispatched) are for the tests of containers.
+- **`src/plan/`** — the import plan page. Its **containers** read the step
+  hooks and take no data handed down beyond the section a parent lists:
+  `ImportPlanPage`, `NeedsADecision`, `ImportBar`, `DecidedAutomatically`,
+  `PeopleSection`, `FileSection`, `RecordGroup`, `FileSettings` and
+  `PlanExistingPicker`. Its **leaves** are presentational, taking data and
+  callbacks as props, so their tests render them directly: `SummaryCard`,
+  `DecisionCard`, `PlanRecordRow`, `DifferencesTray`,
+  `ImportCompleteNotice` and `ExistingPicker`. `DecisionCard` and
+  `PlanRecordRow` mount the container `PlanExistingPicker` once their link
+  opens the existing-record picker, so a test that opens it renders them
+  under a provider; their tests do not. `PlanRecordRow` and `DecisionCard`
+  are memoised (`React.memo`) and handed the import's own `choose` (and
+  `reset`), the same functions every render, which they call with their
+  record's key. After a choice every row and card renders again, since the
+  sections and the possible merges are worked out again for each review;
+  the memo spares a row or card when its parent renders again with the
+  same review and nothing it is handed changes (a row when its group shows
+  a page more or opens its fold).
+  - `use-plan-sections.ts` — `usePlanSections`, the sections of Decided
+    automatically (`plan-sections.ts`' `sectionsOf`), worked out once per
+    review whichever component asks.
+  - `merge-differences.ts` — the `MergeDifferences` namespace: the page's
+    reading of each record's **possible merges**, the existing records it
+    could merge into, which the review holds as its `possibleMerges`,
+    `importer-core`'s `PossibleMerges` (`possibleMergesOf`, worked out once per plan value in
     one fold over the plan: every choice makes a new plan and works them
-    out again). A candidate is a `PossibleMerge`: the stored resource a
-    choice names (`existing`), how the plan knows of it (`knownBy`, an
+    out again). A possible merge is a `PossibleMerge`: the stored resource
+    a choice names (`existing`), how the plan knows of it (`knownBy`, an
     `ExistingRecord.KnownBy`), and `inPlan`, its `DifferencesInPlan`
-    (`incoming`, `kept` and `differences`). The candidates of a record are
-    its existing records (`PlannedRecord.existingRecordsOf`): the search's
-    matches, best grade first, then the record under its derived id, then
-    the one the reviewer chose when it is none of those. Every record that
-    has an existing record has them, since a card's options and a row's
-    reason tag, fold and options all read them. `candidatesOf` and
-    `candidateOf` find a record's.
-    It also reads, off candidates, whether one differs on a field, the fields
-    they differ on, the identity fields none differs on, the fields a choice
-    takes into one, how much of its differences a merge takes
+    (`incoming`, `kept` and `differences`). The possible merges of a record
+    are into its existing records (`PlannedRecord.existingRecordsOf`): the
+    search's matches, best grade first, then the record under its derived
+    id, then the one the reviewer chose when it is none of those. Every
+    record that has an existing record has them, since a card's options and
+    a row's reason tag, fold and options all read them.
+    `possibleMergesOfRecord` and `possibleMergeInto` find a record's.
+    It also reads, off possible merges, whether one differs on a field, the
+    fields they differ on, the identity fields none differs on, the fields
+    a choice takes into one, how much of its differences a merge takes
     (`takenShareOf`: `Every`, `Some` or `None`, over its current differences
     only), and the identifiers a merge into one adds
     (`IdentifierUnion.missingFrom`).
@@ -172,9 +254,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     at most 720px wide holding the summary, the records that need a
     decision, the import bar, the records decided automatically with each
     file's notes and Settings, and a centred **Cancel import**, which is
-    gone while the write is in flight. It hands the import bar the settings status, the choices not kept and
-    `applySettingsAgain`, and the records decided automatically the settings
-    and `applySettings`.
+    gone while the write is in flight. It reads no step a choice changes
+    (the summary is its own `PlanSummary`), so a choice renders again only
+    the parts that read the plan; each part reads its own steps.
   - `summary-card.tsx` — the kicker, "N records from M files" (M counts every
     picked file, those nothing was read from included), the four counts
     (Create, Update, Link to existing, Needs a decision, the last
@@ -186,7 +268,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     suggestion, so a decided record stays listed): the heading, why these
     records are asked about, and one `DecisionCard` per record in plan
     order, each given how many records reference it
-    (`RecordReferences.referrersOf`), its candidates, its DOM id (its index
+    (`RecordReferences.referrersOf`), its possible merges, its DOM id (its index
     in the plan's records, which a choice never changes;
     `decision-card-ids.ts`, which also gives its React key, its record key
     as text) and whether the write is in flight.
@@ -198,11 +280,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     and one
     react-tundraish `RadioCardGroup` named by the title: the incoming
     record's dashed option (Save as a new record), one raised option per
-    candidate (Use this existing record: its kicker's parts, each kept
+    possible merge (Use this existing record: its kicker's parts, each kept
     whole, its last-updated date and grade,
     each identifier the merge adds, and a `DifferencesTray` when it has
     differences), then a full-width Don't add line. Each option shows the
-    fields any candidate differs on (never `name`, the option's title), its
+    fields any possible merge differs on (never `name`, the option's title), its
     own value, "Not recorded" when it has none, an existing record's bold
     where the field is one of its differences, and as JSON where it would
     read alike with the incoming record's though it differs; the selected
@@ -253,7 +335,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     the heading, "N records. Matched by identifier, or with no similar
     existing record. Change any; changes are listed first." when it lists a
     record, then its
-    sections (`plan-sections.ts`, worked out once per review), all in one
+    sections (`plan-sections.ts`, worked out once per review by
+    `usePlanSections`), all in one
     `<fieldset disabled>`, named by the heading, while the write is in
     flight, so every select, menu, Reset, Show more, fold line and settings
     field is disabled. Each section is a region named by its visible heading
@@ -303,9 +386,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     label (`RowLabel`, never `Open`, since a record decided automatically
     always has a choice), its suggestion's reason narrowed to a
     `DecidedReason`, the differences of the merge its suggestion makes
-    (`suggestedDifferences`, from the review's differences), its title and
+    (`suggestedDifferences`, from the review's possible merges), its title and
     detail (`row-text.ts`, every record of the plan titled once per review),
-    how many records reference it, and its candidates, each with the title
+    how many records reference it, and its possible merges, each with the title
     its option names it by. A group's `listed` rows run changed first, then by
     label (Update, Create, Don't add and not needed, Link to existing), plan
     order among equals (`rowOrder`); its `folded` rows are those the same as
@@ -330,7 +413,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     kept across a choice since the group is keyed by its type within its
     section.
   - `plan-record-row.tsx` — one row: react-tundraish's `RecordRow` with the
-    row's title, a Changed `Chip` and Reset (the hook's `reset`) only when
+    row's title, a Changed `Chip` and Reset (the import's `reset`) only when
     the reviewer changed its choice (`PlannedRecord.isChanged`; Reset takes
     itself away, so it commits the reset and moves focus to the row's
     select), its detail
@@ -340,7 +423,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     `RecordChoice.mergeFillingGaps` over its current differences; ", updated"
     and the success tone exactly when the merge the option stands for, the
     record's own when it merges into that record, else the one picking it
-    makes, takes at least one of that candidate's current differences, the
+    makes, takes at least one of that possible merge's current differences, the
     neutral tone otherwise), then Save
     as a new record (accent) and Don't add (muted). The selected option is
     the record's choice: a merge selects its existing record's option
@@ -391,11 +474,14 @@ The importer has no HTTP wire union to derive, so there is no separate
     differ", and each identifier the merge adds. Last, a footnote saying
     what a grade is read off, while a record listed has one, over Cancel
     and Use this record, which reads "Choose a record" and is disabled until
-    a record listed is selected. Using it calls the hook's
-    `chooseExisting` and closes the dialog; Cancel, Escape and the × close it
+    a record listed is selected. Using it calls its `onPick` and closes the
+    dialog; Cancel, Escape and the × close it
     leaving the choice as it was. The search field takes focus once the
     dialog opens, and the `Dialog` puts focus back on what opened it (the
-    row's link, the card's link) when it closes. The opener mounts the
+    row's link, the card's link) when it closes. The row and the card open
+    it as `plan-existing-picker.tsx`'s `PlanExistingPicker`, the container
+    that hands it the plan under review, `readAt`, and an `onPick` calling
+    the import's `chooseExisting` for its record. The opener mounts the
     picker while it is open and unmounts it once it has closed, so a read
     again that drops the record takes its picker away with its row or
     card. The lists it shows are worked out once per search and selection,
@@ -772,7 +858,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   properties that a scalar reads as itself and a value of no common shape as
   compact JSON cut short at 80 characters, and the two sides of a difference
   that would read alike shown as JSON;
-  `plan/plan-differences.test.ts` pins a record's candidates (a second
+  `plan/merge-differences.test.ts` pins a record's possible merges (a second
   record into one existing record compared with it as the first's merge
   leaves it, a record that needs no decision compared too, none for one
   with no existing record) and what is read off them (a field taken that
@@ -790,7 +876,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   reference to a record with no choice yet titled by that record);
   `plan/row-options.test.ts` pins the option each choice selects, ", updated"
   exactly when the merge an option stands for takes a current difference,
-  and an option's merge filling that candidate's gaps;
+  and an option's merge filling that possible merge's gaps;
   `plan/existing-record-query.test.ts` pins what text asks for by type
   (and, as a property, exactly the words typed whatever the spacing), the
   words a text holds and the person types; `plan/existing-picker.test.tsx`
@@ -800,16 +886,29 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   holds every word, and keeping
   the last search's records and selection while the next is read, the
   selection dropped once it lands without it;
-  `plan/record-group.test.tsx` sets every record of a group from its menu,
-  the rows not shown and those folded included;
+  `plan/record-group.test.tsx`, under `TestImportStateProvider` over a
+  state reviewing a plan, sets every record of a group from its menu, the
+  rows not shown and those folded included (read off the events
+  dispatched), and renders only the rows it unfolds when it renders again,
+  its listed rows' props and callbacks unchanged;
   `plan/plan-record-row.test.tsx` renders a row suggested new, an
   identifier match's update, each with its choices only and its link into
-  the existing-record picker, and a changed row reset;
+  the existing-record picker, and a changed row reset, and pins that a row
+  is not rendered again with its parent while its props are unchanged, and
+  is once one changes (each counts a row's renders by its detail's);
   `plan/decision-card.test.tsx` renders a
   card not selected, with an existing record selected, with Don't add
   selected, and for a record several existing records carry the identifier
   of. They build
   records and plans with `plan/plan.test-helpers.ts`.
+- `import-state/import-state-provider.test.tsx` drives the provider through
+  the step hooks, reading a capture with the real runner over the screen
+  tests' stub server, and pins one transaction sent for one Import asked,
+  a settings change while it is held included (under StrictMode); one
+  methods object at every render; that a choice renders again a probe
+  reading the resolved plan once and neither one reading the files read
+  nor one reading the settings; and that a settings change renders again
+  the one reading the settings and not one reading the choices.
 
 ## References
 
