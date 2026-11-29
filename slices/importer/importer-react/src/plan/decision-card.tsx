@@ -10,7 +10,7 @@ import {
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { LinkButton, RadioCard, RadioCardGroup } from '@wildflowerhealthio/react-tundraish'
 import { type DateTime, type HashSet, Match, Option } from 'effect'
-import { type JSX, type ReactNode, useId, useState } from 'react'
+import { type JSX, memo, type ReactNode, useId, useState } from 'react'
 
 import { DifferencesTray } from './differences-tray.tsx'
 import * as ExistingRecordQuery from './existing-record-query.ts'
@@ -276,149 +276,157 @@ const matchesOf = (
  * it would read alike with the incoming record's though it differs; `name`
  * is the option's title and never a row. While the write is in flight every
  * control is disabled (one `<fieldset disabled>`). Using an existing record takes the fields that fill a gap
- * in it and none that overwrite one.
+ * in it and none that overwrite one. Memoised: it renders again only when a
+ * prop changes. After a choice every card renders again, since the possible
+ * merges are worked out again for each review; the memo spares a card only
+ * when its parent renders again with the same review and nothing it is
+ * handed changes. It is
+ * handed the import's own `choose`, the same function every render, and
+ * calls it with its record's key.
  */
-const DecisionCard = ({
-  planned,
-  now,
-  referrers,
-  candidates,
-  domId,
-  importing,
-  onChoose,
-}: DecisionCardProps): JSX.Element => {
-  const [isPicking, setIsPicking] = useState(false)
-  const radioName = useId()
-  const titleDomId = useId()
-  const { record } = planned
-  const choice = PlannedRecord.effectiveChoice(planned)
-  const isOpen = Option.isNone(choice)
-  const incoming = PlannedRecord.reviewedResourceOf(planned)
-  const title = RecordText.titleOf(now, record)
-  const fileTitle = RecordText.fileTitleOf(record)
-  const resourceType = IncomingRecord.resourceTypeOf(record)
-  const fields = PlanDifferences.differingFieldsOf(candidates).filter((field) => field !== 'name')
-  const isSaveAsNew = Option.exists(choice, RecordChoice.is('SaveAsNewRecord'))
-  const isDontAdd = Option.exists(choice, RecordChoice.is('DontAdd'))
-  const handleChoose = (chosen: RecordChoice.Type): void => {
-    onChoose([record.key], chosen)
-  }
-  const handleSaveAsNew = (): void => {
-    handleChoose(RecordChoice.SaveAsNewRecord())
-  }
-  const handleDontAdd = (): void => {
-    handleChoose(RecordChoice.DontAdd())
-  }
-  const handlePickExisting = (): void => {
-    setIsPicking(true)
-  }
-  const personType = ExistingRecordQuery.personTypeOf(record)
-  return (
-    <section
-      id={domId}
-      aria-labelledby={titleDomId}
-      className={cn(styles['decision-card'], isOpen && styles['decision-card--open'])}
-    >
-      <div className={styles['decision-card__heading']}>
-        <h3 id={titleDomId} className={styles['decision-card__title']}>
-          {selectRecordLead({ resourceType, title })} <Code>{fileTitle}</Code>
-        </h3>
-        <p
-          className={cn(
-            styles['decision-card__meta'],
-            isOpen && styles['decision-card__meta--open']
-          )}
-        >
-          {decisionMetaLine({
-            isOpen,
-            matches: matchesOf(planned, candidates),
-            referrers,
-          })}
-        </p>
-      </div>
-      <fieldset disabled={importing} className={styles['decision-card__options']}>
-        <RadioCardGroup aria-label={selectRecordTitle({ resourceType, title, fileTitle })}>
-          <RadioCard
-            name={radioName}
-            value="save-as-new"
-            checked={isSaveAsNew}
-            onSelect={handleSaveAsNew}
-            label={SAVE_AS_NEW_LABEL}
-            variant="dashed"
-            outcome={Option.getOrUndefined(
-              Option.filter(saveAsNewOutcome(referrers), () => isSaveAsNew)
+const DecisionCard = memo(
+  ({
+    planned,
+    now,
+    referrers,
+    candidates,
+    domId,
+    importing,
+    onChoose,
+  }: DecisionCardProps): JSX.Element => {
+    const [isPicking, setIsPicking] = useState(false)
+    const radioName = useId()
+    const titleDomId = useId()
+    const { record } = planned
+    const choice = PlannedRecord.effectiveChoice(planned)
+    const isOpen = Option.isNone(choice)
+    const incoming = PlannedRecord.reviewedResourceOf(planned)
+    const title = RecordText.titleOf(now, record)
+    const fileTitle = RecordText.fileTitleOf(record)
+    const resourceType = IncomingRecord.resourceTypeOf(record)
+    const fields = PlanDifferences.differingFieldsOf(candidates).filter((field) => field !== 'name')
+    const isSaveAsNew = Option.exists(choice, RecordChoice.is('SaveAsNewRecord'))
+    const isDontAdd = Option.exists(choice, RecordChoice.is('DontAdd'))
+    const handleChoose = (chosen: RecordChoice.Type): void => {
+      onChoose([record.key], chosen)
+    }
+    const handleSaveAsNew = (): void => {
+      handleChoose(RecordChoice.SaveAsNewRecord())
+    }
+    const handleDontAdd = (): void => {
+      handleChoose(RecordChoice.DontAdd())
+    }
+    const handlePickExisting = (): void => {
+      setIsPicking(true)
+    }
+    const personType = ExistingRecordQuery.personTypeOf(record)
+    return (
+      <section
+        id={domId}
+        aria-labelledby={titleDomId}
+        className={cn(styles['decision-card'], isOpen && styles['decision-card--open'])}
+      >
+        <div className={styles['decision-card__heading']}>
+          <h3 id={titleDomId} className={styles['decision-card__title']}>
+            {selectRecordLead({ resourceType, title })} <Code>{fileTitle}</Code>
+          </h3>
+          <p
+            className={cn(
+              styles['decision-card__meta'],
+              isOpen && styles['decision-card__meta--open']
             )}
           >
-            <OptionBody
-              kicker={[IMPORTED_KICKER, <Code key="file">{fileTitle}</Code>]}
-              title={title}
-              rows={importedRowsOf(now, fields, incoming, candidates)}
-              notes={null}
-            />
-          </RadioCard>
-          {candidates.map((candidate) => (
-            <ExistingOption
-              key={literalReferenceOf(candidate.existing)}
+            {decisionMetaLine({
+              isOpen,
+              matches: matchesOf(planned, candidates),
+              referrers,
+            })}
+          </p>
+        </div>
+        <fieldset disabled={importing} className={styles['decision-card__options']}>
+          <RadioCardGroup aria-label={selectRecordTitle({ resourceType, title, fileTitle })}>
+            <RadioCard
               name={radioName}
-              now={now}
-              candidate={candidate}
-              fields={fields}
-              fieldsTaken={PlanDifferences.fieldsTakenInto(choice, candidate.existing)}
-              referrers={referrers}
-              onChoose={handleChoose}
-            />
-          ))}
-          <label className={cn('radio-row', styles['decision-card__dont-add'])}>
-            <input
-              type="radio"
-              className="radio-3"
-              name={radioName}
-              value="dont-add"
-              checked={isDontAdd}
-              onChange={handleDontAdd}
-            />
-            <span>{DONT_ADD_LABEL}</span>
-            {dontAddOutcome({ referrers, title }).pipe(
-              Option.filter(() => isDontAdd),
-              Option.map((outcome) => (
-                <span key="outcome" className={styles['decision-card__dont-add-outcome']}>
-                  · {outcome}
-                </span>
-              )),
-              Option.getOrNull
-            )}
-          </label>
-        </RadioCardGroup>
-        {personType.pipe(
-          Option.map(() => (
-            <LinkButton
-              key="pick-existing"
-              className={styles['decision-card__pick-existing']}
-              onClick={handlePickExisting}
+              value="save-as-new"
+              checked={isSaveAsNew}
+              onSelect={handleSaveAsNew}
+              label={SAVE_AS_NEW_LABEL}
+              variant="dashed"
+              outcome={Option.getOrUndefined(
+                Option.filter(saveAsNewOutcome(referrers), () => isSaveAsNew)
+              )}
             >
-              {CHOOSE_ANOTHER_EXISTING_LABEL}
-            </LinkButton>
+              <OptionBody
+                kicker={[IMPORTED_KICKER, <Code key="file">{fileTitle}</Code>]}
+                title={title}
+                rows={importedRowsOf(now, fields, incoming, candidates)}
+                notes={null}
+              />
+            </RadioCard>
+            {candidates.map((candidate) => (
+              <ExistingOption
+                key={literalReferenceOf(candidate.existing)}
+                name={radioName}
+                now={now}
+                candidate={candidate}
+                fields={fields}
+                fieldsTaken={PlanDifferences.fieldsTakenInto(choice, candidate.existing)}
+                referrers={referrers}
+                onChoose={handleChoose}
+              />
+            ))}
+            <label className={cn('radio-row', styles['decision-card__dont-add'])}>
+              <input
+                type="radio"
+                className="radio-3"
+                name={radioName}
+                value="dont-add"
+                checked={isDontAdd}
+                onChange={handleDontAdd}
+              />
+              <span>{DONT_ADD_LABEL}</span>
+              {dontAddOutcome({ referrers, title }).pipe(
+                Option.filter(() => isDontAdd),
+                Option.map((outcome) => (
+                  <span key="outcome" className={styles['decision-card__dont-add-outcome']}>
+                    · {outcome}
+                  </span>
+                )),
+                Option.getOrNull
+              )}
+            </label>
+          </RadioCardGroup>
+          {personType.pipe(
+            Option.map(() => (
+              <LinkButton
+                key="pick-existing"
+                className={styles['decision-card__pick-existing']}
+                onClick={handlePickExisting}
+              >
+                {CHOOSE_ANOTHER_EXISTING_LABEL}
+              </LinkButton>
+            )),
+            Option.getOrNull
+          )}
+        </fieldset>
+        {personType.pipe(
+          Option.filter(() => isPicking),
+          Option.map((searchedType) => (
+            <PlanExistingPicker
+              key="existing-picker"
+              planned={planned}
+              resourceType={searchedType}
+              onClosed={() => {
+                setIsPicking(false)
+              }}
+            />
           )),
           Option.getOrNull
         )}
-      </fieldset>
-      {personType.pipe(
-        Option.filter(() => isPicking),
-        Option.map((searchedType) => (
-          <PlanExistingPicker
-            key="existing-picker"
-            planned={planned}
-            resourceType={searchedType}
-            onClosed={() => {
-              setIsPicking(false)
-            }}
-          />
-        )),
-        Option.getOrNull
-      )}
-    </section>
-  )
-}
+      </section>
+    )
+  }
+)
 
 export { DecisionCard }
 export type { DecisionCardProps }

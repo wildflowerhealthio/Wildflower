@@ -1,7 +1,7 @@
 import type { RecordChoice, RecordKey } from '@wildflowerhealthio/importer-core'
 import { Chip, RecordRow } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
-import { type JSX, useRef, useState } from 'react'
+import { type JSX, memo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 
 import * as ExistingRecordQuery from './existing-record-query.ts'
@@ -37,74 +37,86 @@ interface PlanRecordRowProps {
  * or a Practitioner's row also links to the existing-record picker: "Use
  * existing…" while it has no existing record, else "Choose another existing
  * record…"; the picker puts focus back on the link when it closes.
+ *
+ * @remarks
+ * Memoised: it renders again only when a prop changes. After a choice every
+ * row renders again, since the sections are worked out again for each
+ * review; the memo spares a row when its group renders again with the same
+ * review (a page more, the fold). It is handed the
+ * import's own `choose` and `reset`, the same functions every render, and
+ * calls them with its record's key.
  */
-const PlanRecordRow = ({ row, reasonLine, onChoose, onReset }: PlanRecordRowProps): JSX.Element => {
-  const options = rowOptionsOf(row)
-  const isChanged = PlanSections.isChanged(row)
-  const rowRef = useRef<HTMLDivElement>(null)
-  const [isPicking, setIsPicking] = useState(false)
-  const { planned } = row.resolved
-  const { key } = planned.record
-  const personType = ExistingRecordQuery.personTypeOf(planned.record)
-  const handleReset = (): void => {
-    // The Reset link takes itself away: commit the reset now, then focus the
-    // row's choice, so focus is not left on nothing.
-    flushSync(() => {
-      onReset([key])
-    })
-    rowRef.current?.querySelector('select')?.focus()
-  }
-  const handleChoose = (value: RowOptionValue): void => {
-    const picked = options.find((option) => option.value === value)
-    if (picked !== undefined) onChoose([key], picked.choice)
-  }
-  const handlePickExisting = (): void => {
-    setIsPicking(true)
-  }
-  return (
-    <>
-      <RecordRow
-        ref={rowRef}
-        title={row.title}
-        badge={isChanged ? <Chip>{CHANGED_CHIP}</Chip> : null}
-        detail={<RowDetailText detail={row.detail} />}
-        reason={reasonLine}
-        choices={options}
-        choice={Option.getOrNull(
-          selectedValueOf(
-            planned,
-            row.candidates.map(({ candidate }) => candidate)
-          )
+const PlanRecordRow = memo(
+  ({ row, reasonLine, onChoose, onReset }: PlanRecordRowProps): JSX.Element => {
+    const options = rowOptionsOf(row)
+    const isChanged = PlanSections.isChanged(row)
+    const rowRef = useRef<HTMLDivElement>(null)
+    const [isPicking, setIsPicking] = useState(false)
+    const { planned } = row.resolved
+    const { key } = planned.record
+    const personType = ExistingRecordQuery.personTypeOf(planned.record)
+    const handleReset = (): void => {
+      // The Reset link takes itself away: commit the reset now, then focus the
+      // row's choice, so focus is not left on nothing.
+      flushSync(() => {
+        onReset([key])
+      })
+      rowRef.current?.querySelector('select')?.focus()
+    }
+    const handleChoose = (value: RowOptionValue): void => {
+      const picked = options.find((option) => option.value === value)
+      if (picked !== undefined) onChoose([key], picked.choice)
+    }
+    const handlePickExisting = (): void => {
+      setIsPicking(true)
+    }
+    return (
+      <>
+        <RecordRow
+          ref={rowRef}
+          title={row.title}
+          badge={isChanged ? <Chip>{CHANGED_CHIP}</Chip> : null}
+          detail={<RowDetailText detail={row.detail} />}
+          reason={reasonLine}
+          choices={options}
+          choice={Option.getOrNull(
+            selectedValueOf(
+              planned,
+              row.candidates.map(({ candidate }) => candidate)
+            )
+          )}
+          placeholder={SELECT_PLACEHOLDER}
+          onChoose={handleChoose}
+          choiceLabel={onImportLabel(row.title)}
+          onReset={isChanged ? handleReset : undefined}
+          action={Option.getOrUndefined(
+            Option.map(personType, () => ({
+              label:
+                row.candidates.length === 0
+                  ? USE_EXISTING_LINK_LABEL
+                  : CHOOSE_ANOTHER_EXISTING_LABEL,
+              onClick: handlePickExisting,
+            }))
+          )}
+        />
+        {personType.pipe(
+          Option.filter(() => isPicking),
+          Option.map((resourceType) => (
+            <PlanExistingPicker
+              key="existing-picker"
+              planned={planned}
+              resourceType={resourceType}
+              onClosed={() => {
+                setIsPicking(false)
+              }}
+            />
+          )),
+          Option.getOrNull
         )}
-        placeholder={SELECT_PLACEHOLDER}
-        onChoose={handleChoose}
-        choiceLabel={onImportLabel(row.title)}
-        onReset={isChanged ? handleReset : undefined}
-        action={Option.getOrUndefined(
-          Option.map(personType, () => ({
-            label:
-              row.candidates.length === 0 ? USE_EXISTING_LINK_LABEL : CHOOSE_ANOTHER_EXISTING_LABEL,
-            onClick: handlePickExisting,
-          }))
-        )}
-      />
-      {personType.pipe(
-        Option.filter(() => isPicking),
-        Option.map((resourceType) => (
-          <PlanExistingPicker
-            key="existing-picker"
-            planned={planned}
-            resourceType={resourceType}
-            onClosed={() => {
-              setIsPicking(false)
-            }}
-          />
-        )),
-        Option.getOrNull
-      )}
-    </>
-  )
-}
+      </>
+    )
+  }
+)
 
 export { PlanRecordRow }
 export type { PlanRecordRowProps }
