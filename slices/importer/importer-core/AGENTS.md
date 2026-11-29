@@ -477,7 +477,7 @@ Merge vocabulary:
   It carries no value: callers read values from the two records by field
   name. `differencesOf` computes them.
 - **`KeptRecord`** (`kept-record.ts`) — one server record beside the merges into it, in the
-  order they are made, each a **`Merge`** `{ mergedResource, fieldsTaken,
+  order they are made, each a **`Merge`** `{ resourceMergedIn, fieldsTaken,
   isEdit }`, the resource merged in (the incoming record as reviewed, or
   that resource with its references resolved). **`make(kept, merges)`**;
   **`withMerge`**. **`asMerged`** is
@@ -499,7 +499,7 @@ Merge vocabulary:
   beside whether its merges change it, working out its identifiers once.
 - **`KeptRecords`** (`kept-records.ts`) — every server record the import's records merge
   into, each a `KeptRecord`, in a `HashMap` by its stored literal. A
-  **`MergingRecord`** `{ planned, mergedResource }` is a planned record
+  **`MergingRecord`** `{ planned, resourceMergedIn }` is a planned record
   beside the resource it merges in by its choice; **`asReviewed(planned)`**
   merges its reviewed resource. **`fromRecordChoices(mergingRecords)`**
   builds the collection whole: the records put in merge order

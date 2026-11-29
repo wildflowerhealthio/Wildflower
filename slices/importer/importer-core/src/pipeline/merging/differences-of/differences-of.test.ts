@@ -34,7 +34,7 @@ const asMergedAfter = (
   fieldsTaken: HashSet.HashSet<string>
 ): FhirResourceWithId =>
   KeptRecord.asMerged(
-    KeptRecord.make(existing, [{ mergedResource: earlier, fieldsTaken, isEdit: false }])
+    KeptRecord.make(existing, [{ resourceMergedIn: earlier, fieldsTaken, isEdit: false }])
   )
 
 /** No record of an import to compare references by: each compared as it is, or by its identifier. */

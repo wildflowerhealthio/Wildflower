@@ -283,7 +283,7 @@ describe('suggestRecord', () => {
     const mergedSoFar: KeptRecords.Type = HashMap.make([
       literalReferenceOf(storedTyra),
       KeptRecord.make(storedTyra, [
-        { mergedResource: earlier, fieldsTaken: HashSet.make('gender'), isEdit: false },
+        { resourceMergedIn: earlier, fieldsTaken: HashSet.make('gender'), isEdit: false },
       ]),
     ])
 

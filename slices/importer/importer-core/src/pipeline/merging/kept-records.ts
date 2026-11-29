@@ -31,13 +31,13 @@ const empty: Type = HashMap.empty()
  */
 interface MergingRecord {
   readonly planned: PlannedRecord.Type
-  readonly mergedResource: FhirResource
+  readonly resourceMergedIn: FhirResource
 }
 
 /** `planned` merging its resource as reviewed (`PlannedRecord.reviewedResourceOf`). */
 const asReviewed = (planned: PlannedRecord.Type): MergingRecord => ({
   planned,
-  mergedResource: PlannedRecord.reviewedResourceOf(planned),
+  resourceMergedIn: PlannedRecord.reviewedResourceOf(planned),
 })
 
 /** One merge beside the server record it goes into. */
@@ -53,13 +53,13 @@ interface MergeInto {
  * record's content whole when the resource is the reviewer's edit. `None`
  * for any other choice, or none.
  */
-const mergeOf = ({ planned, mergedResource }: MergingRecord): Option.Option<MergeInto> =>
+const mergeOf = ({ planned, resourceMergedIn }: MergingRecord): Option.Option<MergeInto> =>
   pipe(
     PlannedRecord.effectiveChoice(planned),
     Option.filter(RecordChoice.is('MergeIntoExistingRecord')),
     Option.map(({ existing, fieldsTaken }) => ({
       existing,
-      merge: { mergedResource, fieldsTaken, isEdit: Option.isSome(planned.edit) },
+      merge: { resourceMergedIn, fieldsTaken, isEdit: Option.isSome(planned.edit) },
     }))
   )
 

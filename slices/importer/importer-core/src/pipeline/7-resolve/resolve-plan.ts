@@ -55,7 +55,7 @@ const idsOf = (plan: ImportPlan.Type): HashMap.HashMap<RecordKey.Type, string> =
  */
 const keptRecordsOf = (records: readonly PlanResolution.LandedRecord[]): KeptRecords.Type =>
   KeptRecords.fromRecordChoices(
-    records.map(({ planned, resolved }) => ({ planned, mergedResource: resolved }))
+    records.map(({ planned, resolved }) => ({ planned, resourceMergedIn: resolved }))
   )
 
 /** What is written for `record` when it is saved as new: its resolved resource under its id. */

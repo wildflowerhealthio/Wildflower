@@ -29,7 +29,7 @@ import * as ReferenceTable from '../7-resolve/reference-table.ts'
  * taken, or by an edit.
  */
 interface Merge {
-  readonly mergedResource: FhirResource
+  readonly resourceMergedIn: FhirResource
   readonly fieldsTaken: HashSet.HashSet<string>
   readonly isEdit: boolean
 }
@@ -74,7 +74,7 @@ const baseOf = (
     {
       onNone: () => ({ base: keptRecord.kept, fieldMerges: keptRecord.merges }),
       onSome: (lastEdit) => ({
-        base: Arr.unsafeGet(keptRecord.merges, lastEdit).mergedResource,
+        base: Arr.unsafeGet(keptRecord.merges, lastEdit).resourceMergedIn,
         fieldMerges: keptRecord.merges.slice(lastEdit + 1),
       }),
     }
@@ -92,7 +92,7 @@ const ownIdentifiersOf = (keptRecord: Type): readonly IdentifierAndReference.Ide
 const identifiersOf = (keptRecord: Type): readonly IdentifierAndReference.IdentifierType[] =>
   IdentifierUnion.union(
     ownIdentifiersOf(keptRecord),
-    keptRecord.merges.map(({ mergedResource }) => mergedResource)
+    keptRecord.merges.map(({ resourceMergedIn }) => resourceMergedIn)
   )
 
 const encodeIdentifier = Schema.encodeSync(IdentifierAndReference.IdentifierSchema)
@@ -100,10 +100,10 @@ const decodeStored = Schema.decodeUnknownSync(StoredResourceSchema)
 
 /** The fields `merge` takes from the resource it merges in, as that resource's schema encodes them. */
 const takenFieldsOf = ({
-  mergedResource,
+  resourceMergedIn,
   fieldsTaken,
 }: Merge): Record.ReadonlyRecord<string, unknown> =>
-  Record.filter(fieldsOf(mergedResource), (_, field) => HashSet.has(fieldsTaken, field))
+  Record.filter(fieldsOf(resourceMergedIn), (_, field) => HashSet.has(fieldsTaken, field))
 
 /**
  * `fields` with the fields `merge` takes laid over them
