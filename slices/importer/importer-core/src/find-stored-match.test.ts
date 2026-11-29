@@ -1,13 +1,11 @@
 import { literalReferenceOf, type LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
-import {
-  ImportedRecord,
-  locateReferences,
-  StoredMatch,
-} from '@wildflowerhealthio/importer-fundamentals'
+import { StoredMatch } from '@wildflowerhealthio/importer-fundamentals'
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { findStoredMatch } from './find-stored-match.ts'
+import * as ImportedRecord from './pipeline/4-group/imported-record.ts'
+import { locateReferences } from './pipeline/4-group/locate-references.ts'
 import {
   copyOf,
   derivedId,

@@ -13,8 +13,8 @@ import {
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Data, Option } from 'effect'
 
+import * as RecordKey from '../4-group/record-key.ts'
 import type * as FileSetOrigin from './file-set-origin.ts'
-import * as RecordKey from './record-key.ts'
 
 /**
  * The id the import stage gave a copy: `Derived`, the same on every import,

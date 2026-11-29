@@ -4,12 +4,9 @@ import {
   type FileSetRecord,
   type FormatDecode,
   type ImportPlan,
-  ImportedRecord,
-  locateReferences,
   PickedFile,
   PlannedRecord,
   RecordChoice,
-  RecordReferences,
   Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
@@ -19,6 +16,9 @@ import { describe, expect, it } from 'vite-plus/test'
 import { findStoredMatch, noStore } from './find-stored-match.ts'
 import { importCopiesWithSuggestions } from './import-with-suggestions.ts'
 import { fileCopiesOf } from './pipeline/3-place/file-copies-of.ts'
+import * as ImportedRecord from './pipeline/4-group/imported-record.ts'
+import { locateReferences } from './pipeline/4-group/locate-references.ts'
+import * as RecordReferences from './pipeline/4-group/record-references.ts'
 import {
   decodedOf,
   derivedId,

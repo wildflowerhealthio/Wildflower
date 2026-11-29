@@ -9,7 +9,7 @@ import {
   prescription,
   SOURCE,
   tyraWire,
-} from '../import-plan.test-helpers.ts'
+} from '../../import-plan.test-helpers.ts'
 import * as ImportedRecord from './imported-record.ts'
 
 /**

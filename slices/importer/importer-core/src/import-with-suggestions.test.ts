@@ -11,7 +11,6 @@ import {
   DecodeFunction,
   differencesInPlan,
   FileImporter,
-  ImportedRecord,
   ImportPlan,
   ImportWrite,
   type PickedFile,
@@ -28,6 +27,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import { type FindStoredMatch, findStoredMatch, noStore } from './find-stored-match.ts'
 import { importWithSuggestions, UndecidedRecords } from './import-with-suggestions.ts'
 import type { ReadRegistry } from './pipeline/1-batch/claim-picks.ts'
+import * as ImportedRecord from './pipeline/4-group/imported-record.ts'
 import { runAgainst } from './plan-import.test-helpers.ts'
 import { defaultFormatSettings } from './registry.ts'
 

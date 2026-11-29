@@ -6,10 +6,6 @@ import { Array as Arr, Equal, HashMap, Option, Order } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ImportedCopy from '../entities/imported-copy.ts'
-import * as ImportedRecord from '../entities/imported-record.ts'
-import type * as RecordKey from '../entities/record-key.ts'
-import * as RecordReferences from '../entities/record-references.ts'
 import {
   copyOf,
   detached,
@@ -19,8 +15,12 @@ import {
   prescriptionWire,
   SOURCE,
   tyraWire,
-} from '../import-plan.test-helpers.ts'
+} from '../../import-plan.test-helpers.ts'
+import * as ImportedCopy from '../3-place/imported-copy.ts'
+import * as ImportedRecord from './imported-record.ts'
 import { locateReferences } from './locate-references.ts'
+import type * as RecordKey from './record-key.ts'
+import * as RecordReferences from './record-references.ts'
 
 const prescription = copyOf(
   detached(prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' })),

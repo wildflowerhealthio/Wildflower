@@ -3,7 +3,7 @@ import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { Equal, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { detached, OTHER_SOURCE, tyraWire } from '../import-plan.test-helpers.ts'
+import { detached, OTHER_SOURCE, tyraWire } from '../../import-plan.test-helpers.ts'
 import * as RecordKey from './record-key.ts'
 
 /**

@@ -14,8 +14,9 @@ import {
   ResourceMatch,
 } from '@wildflowerhealthio/fhir-r4/clients'
 import type { FhirResourceWithId, LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
-import { ImportedRecord, StoredMatch } from '@wildflowerhealthio/importer-fundamentals'
+import { StoredMatch } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Effect, HashMap, Option, type ParseResult } from 'effect'
+import * as ImportedRecord from './pipeline/4-group/imported-record.ts'
 
 /** What finding an import's stored match can fail with: any failed search or read. */
 type StoredMatchFailure =

@@ -11,8 +11,8 @@ import type { ResourceType } from '@wildflowerhealthio/fhir-r4/resources'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Option, Order } from 'effect'
 
-import type * as FileSetOrigin from './file-set-origin.ts'
-import * as ImportedCopy from './imported-copy.ts'
+import type * as FileSetOrigin from '../3-place/file-set-origin.ts'
+import * as ImportedCopy from '../3-place/imported-copy.ts'
 import type * as RecordKey from './record-key.ts'
 
 /** One record's key beside every copy of it, in plan order. */
