@@ -5,11 +5,13 @@
  * @packageDocumentation
  */
 import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Equal } from 'effect'
+import { Array as Arr, Equal, Option } from 'effect'
 
 import * as IncomingRecord from '../4-group/incoming-record.ts'
 import type * as Difference from '../merging/difference.ts'
+import type * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
 import { differencesOf } from '../merging/differences-of/differences-of.ts'
+import { foldInMergeOrder } from '../merging/fold-in-merge-order.ts'
 import * as KeptRecords from '../merging/kept-records.ts'
 import type * as ImportPlan from './import-plan.ts'
 import * as PlannedRecord from './planned-record.ts'
@@ -33,33 +35,25 @@ interface DifferencesInPlan {
 }
 
 /**
- * The records of `plan` ahead of `planned` in merge order
- * (`IncomingRecord.inMergeOrder`): earlier in `IncomingRecord.mergeOrder`,
- * then in plan order.
+ * The differences of `planned` from `existing` as `keptRecords`, the kept
+ * records the records ahead of it in merge order leave, leave it: the record
+ * as reviewed against `existing` as merged (`KeptRecords.asMergedIn`), its
+ * references compared by `comparableReferences`.
+ *
+ * @remarks
+ * A step of the fold over a plan in merge order (`foldInMergeOrder`), for
+ * this file's functions and `carryChoices`.
  */
-const aheadOf = (
-  plan: ImportPlan.Type,
-  planned: PlannedRecord.Type
-): readonly PlannedRecord.Type[] =>
-  Arr.takeWhile(
-    IncomingRecord.inMergeOrder(plan.records, ({ record }) => record),
-    ({ record }) => !Equal.equals(record.key, planned.record.key)
-  )
-
-/**
- * `existing` as the records of `plan` ahead of `planned` leave it, each
- * merging into it by its effective choice with its reviewed resource
- * (`KeptRecords.fromRecordChoices` of them as reviewed).
- */
-const keptAhead = (
-  plan: ImportPlan.Type,
+const differencesFromKept = (
+  comparableReferences: ComparableReferences.Type,
+  keptRecords: KeptRecords.Type,
   planned: PlannedRecord.Type,
   existing: FhirResourceWithId
-): FhirResourceWithId =>
-  KeptRecords.asMergedIn(
-    KeptRecords.fromRecordChoices(aheadOf(plan, planned).map(KeptRecords.asReviewed)),
-    existing
-  )
+): DifferencesInPlan => {
+  const incoming = PlannedRecord.reviewedResourceOf(planned)
+  const kept = KeptRecords.asMergedIn(keptRecords, existing)
+  return { incoming, kept, differences: differencesOf(incoming, kept, comparableReferences) }
+}
 
 /**
  * The differences of `planned`, a record of `plan`, from `existing`, a
@@ -67,16 +61,20 @@ const keptAhead = (
  *
  * @param plan - The plan, the reviewer's choices made
  * @param planned - The record merged in, one of `plan`'s
- * @param existing - The record it would merge into: a candidate, which need
- *   not be the record's current choice
+ * @param existing - The record it would merge into: one the reviewer picked,
+ *   which need not be among its existing records or its current choice
  * @returns The record as reviewed (`incoming`), `existing` as the records
  *   ahead of `planned` in merge order leave it (`kept`), and the differences
  *   between them
  *
+ * @throws When `plan` has no record under `planned`'s key: the records ahead
+ *   of a record not in the plan are none of its.
+ *
  * @remarks
  * Each record ahead of `planned` in merge order (`IncomingRecord.mergeOrder`,
  * then plan order) merges into `existing` by its effective choice, the
- * reviewer's else the suggestion's, with its reviewed resource; `planned`
+ * reviewer's else the suggestion's, with its reviewed resource, as the fold
+ * over the plan in merge order makes them (`foldInMergeOrder`); `planned`
  * itself and the records after it never do. References compare by what they
  * name, by the comparable references the plan holds, as `suggestPlan`
  * compares them.
@@ -86,14 +84,23 @@ const differencesInPlan = (
   planned: PlannedRecord.Type,
   existing: FhirResourceWithId
 ): DifferencesInPlan => {
-  const incoming = PlannedRecord.reviewedResourceOf(planned)
-  const kept = keptAhead(plan, planned, existing)
-  return {
-    incoming,
-    kept,
-    differences: differencesOf(incoming, kept, plan.comparableReferences),
-  }
+  /** `planned`'s differences when the fold reaches its record, nothing for any other. */
+  const differencesAtPlanned = (
+    keptRecords: KeptRecords.Type,
+    inPlan: PlannedRecord.Type
+  ): readonly [Option.Option<DifferencesInPlan>, KeptRecords.MergingRecord] => [
+    Equal.equals(inPlan.record.key, planned.record.key)
+      ? Option.some(differencesFromKept(plan.comparableReferences, keptRecords, planned, existing))
+      : Option.none(),
+    KeptRecords.asReviewed(inPlan),
+  ]
+  return Option.getOrThrowWith(
+    Arr.head(
+      Arr.getSomes(foldInMergeOrder(plan.records, ({ record }) => record, differencesAtPlanned))
+    ),
+    () => new Error(`${IncomingRecord.titleOf(planned.record)} is not a record of the plan`)
+  )
 }
 
-export { differencesInPlan }
+export { differencesFromKept, differencesInPlan }
 export type { DifferencesInPlan }

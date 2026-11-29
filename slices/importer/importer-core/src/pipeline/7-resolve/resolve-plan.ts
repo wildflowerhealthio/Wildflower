@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 import { type FhirResourceWithId, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, type DateTime, HashMap, HashSet, Match, Option, pipe, Record } from 'effect'
+import { Array as Arr, type DateTime, HashMap, HashSet, Match, Option, pipe } from 'effect'
 
 import * as IncomingRecord from '../4-group/incoming-record.ts'
 import type * as RecordKey from '../4-group/record-key.ts'
@@ -55,7 +55,7 @@ const idsOf = (plan: ImportPlan.Type): HashMap.HashMap<RecordKey.Type, string> =
  */
 const keptRecordsOf = (records: readonly PlanResolution.LandedRecord[]): KeptRecords.Type =>
   KeptRecords.fromRecordChoices(
-    records.map(({ planned, resolved }) => ({ planned, incoming: resolved }))
+    records.map(({ planned, resolved }) => ({ planned, mergedResource: resolved }))
   )
 
 /** What is written for `record` when it is saved as new: its resolved resource under its id. */
@@ -81,7 +81,7 @@ const resourcesWritten = (
   keptWrites: KeptRecords.Writes
 ): readonly FhirResourceWithId[] => [
   ...Arr.getSomes(records.map(newRecordWriteOf)),
-  ...Record.values(keptWrites),
+  ...HashMap.values(keptWrites),
 ]
 
 /** The literal references `resources` hold, at any depth. */

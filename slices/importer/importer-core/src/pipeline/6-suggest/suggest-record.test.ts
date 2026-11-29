@@ -5,7 +5,7 @@ import {
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { HashSet, Match, Option } from 'effect'
+import { HashMap, HashSet, Match, Option } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -280,11 +280,12 @@ describe('suggestRecord', () => {
   it('should leave the fields an earlier record takes out of the gaps it fills', () => {
     // Arrange
     const earlier = detached(tyraWire('tyra-copy', { gender: 'female' }))
-    const mergedSoFar: KeptRecords.Type = {
-      [literalReferenceOf(storedTyra)]: KeptRecord.make(storedTyra, [
-        { incoming: earlier, fieldsTaken: HashSet.make('gender'), isEdit: false },
+    const mergedSoFar: KeptRecords.Type = HashMap.make([
+      literalReferenceOf(storedTyra),
+      KeptRecord.make(storedTyra, [
+        { mergedResource: earlier, fieldsTaken: HashSet.make('gender'), isEdit: false },
       ]),
-    }
+    ])
 
     // Act
     const suggestion = suggestRecord(

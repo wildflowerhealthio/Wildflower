@@ -37,9 +37,9 @@ describe('KeptRecord.asMerged', () => {
   it('should be the kept record itself when no merge is an edit, takes a field or adds an identifier', () => {
     // Arrange — two links, one from a copy saying more than the server record does
     const keptRecord = KeptRecord.make(storedTyra, [
-      { incoming: detached(tyraWire('tyra')), fieldsTaken: HashSet.empty(), isEdit: false },
+      { mergedResource: detached(tyraWire('tyra')), fieldsTaken: HashSet.empty(), isEdit: false },
       {
-        incoming: detached(tyraWire('tyra', { gender: 'female' })),
+        mergedResource: detached(tyraWire('tyra', { gender: 'female' })),
         fieldsTaken: HashSet.empty(),
         isEdit: false,
       },
@@ -66,8 +66,8 @@ describe('KeptRecord.asMerged', () => {
     )
     const second = detached(tyraWire('tyra', { gender: 'female' }))
     const keptRecord = KeptRecord.make(storedTyra, [
-      { incoming: first, fieldsTaken: HashSet.make('gender'), isEdit: false },
-      { incoming: second, fieldsTaken: HashSet.make('gender'), isEdit: false },
+      { mergedResource: first, fieldsTaken: HashSet.make('gender'), isEdit: false },
+      { mergedResource: second, fieldsTaken: HashSet.make('gender'), isEdit: false },
     ])
 
     // Act
@@ -117,8 +117,8 @@ describe('KeptRecord.asMerged, an edit among the merges', () => {
     const edit = detached(tyraWire('tyra', { gender: 'other', birthDate: '1991-01-01' }))
     const later = detached(tyraWire('tyra', { gender: 'female' }))
     const keptRecord = KeptRecord.make(storedWithOther, [
-      { incoming: edit, fieldsTaken: HashSet.make('birthDate'), isEdit: true },
-      { incoming: later, fieldsTaken: HashSet.make('gender'), isEdit: false },
+      { mergedResource: edit, fieldsTaken: HashSet.make('birthDate'), isEdit: true },
+      { mergedResource: later, fieldsTaken: HashSet.make('gender'), isEdit: false },
     ])
 
     // Act
@@ -147,7 +147,7 @@ describe('KeptRecord.writtenOf', () => {
     {
       name: 'a merge takes nothing and adds no identifier',
       merge: Option.some({
-        incoming: detached(tyraWire('tyra')),
+        mergedResource: detached(tyraWire('tyra')),
         fieldsTaken: HashSet.empty(),
         isEdit: false,
       }),
@@ -156,7 +156,7 @@ describe('KeptRecord.writtenOf', () => {
     {
       name: 'a merge only adds an identifier',
       merge: Option.some({
-        incoming: detached(tyraWire('tyra-at-other', {}, OTHER_SOURCE)),
+        mergedResource: detached(tyraWire('tyra-at-other', {}, OTHER_SOURCE)),
         fieldsTaken: HashSet.empty(),
         isEdit: false,
       }),
@@ -165,7 +165,7 @@ describe('KeptRecord.writtenOf', () => {
     {
       name: 'a merge takes a field',
       merge: Option.some({
-        incoming: detached(tyraWire('tyra', { gender: 'female' })),
+        mergedResource: detached(tyraWire('tyra', { gender: 'female' })),
         fieldsTaken: HashSet.make('gender'),
         isEdit: false,
       }),
@@ -174,7 +174,7 @@ describe('KeptRecord.writtenOf', () => {
     {
       name: 'the reviewer edits it',
       merge: Option.some({
-        incoming: detached(tyraWire('tyra')),
+        mergedResource: detached(tyraWire('tyra')),
         fieldsTaken: HashSet.empty(),
         isEdit: true,
       }),
@@ -219,7 +219,7 @@ describe('KeptRecord.writtenOf, an unlinked reference of the kept record', () =>
   )
   /** A merge that takes nothing and adds no identifier, so only a link can cause a write. */
   const mergingNothing = KeptRecord.make(storedWithUnlinked, [
-    { incoming: detached(tyraWire('tyra')), fieldsTaken: HashSet.empty(), isEdit: false },
+    { mergedResource: detached(tyraWire('tyra')), fieldsTaken: HashSet.empty(), isEdit: false },
   ])
   const tableLanding = (target: ReferenceTable.Target): ReferenceTable.Type =>
     ReferenceTable.make({

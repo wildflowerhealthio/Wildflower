@@ -19,9 +19,9 @@ import { Array as Arr, HashSet, Option, Record, Schema } from 'effect'
 import * as ReferenceTable from '../7-resolve/reference-table.ts'
 
 /**
- * One merge into the kept record: the incoming record's resource, the
- * top-level fields taken from it, and whether that resource is the
- * reviewer's edit, which replaces the kept record's content whole.
+ * One merge into the kept record: the resource merged in, the top-level
+ * fields taken from it, and whether that resource is the reviewer's edit,
+ * which replaces the kept record's content whole.
  *
  * @remarks
  * A merge is an incoming record going into a record that is kept. The kept record keeps its id and gains the incoming record's
@@ -29,7 +29,7 @@ import * as ReferenceTable from '../7-resolve/reference-table.ts'
  * taken, or by an edit.
  */
 interface Merge {
-  readonly incoming: FhirResource
+  readonly mergedResource: FhirResource
   readonly fieldsTaken: HashSet.HashSet<string>
   readonly isEdit: boolean
 }
@@ -74,7 +74,7 @@ const baseOf = (
     {
       onNone: () => ({ base: keptRecord.kept, fieldMerges: keptRecord.merges }),
       onSome: (lastEdit) => ({
-        base: Arr.unsafeGet(keptRecord.merges, lastEdit).incoming,
+        base: Arr.unsafeGet(keptRecord.merges, lastEdit).mergedResource,
         fieldMerges: keptRecord.merges.slice(lastEdit + 1),
       }),
     }
@@ -86,21 +86,24 @@ const ownIdentifiersOf = (keptRecord: Type): readonly IdentifierAndReference.Ide
 
 /**
  * The kept record's identifiers once its merges are made: its own, then each
- * qualified identifier an incoming record carries that they lack
+ * qualified identifier a resource merged in carries that they lack
  * (`IdentifierUnion.union`).
  */
 const identifiersOf = (keptRecord: Type): readonly IdentifierAndReference.IdentifierType[] =>
   IdentifierUnion.union(
     ownIdentifiersOf(keptRecord),
-    keptRecord.merges.map(({ incoming }) => incoming)
+    keptRecord.merges.map(({ mergedResource }) => mergedResource)
   )
 
 const encodeIdentifier = Schema.encodeSync(IdentifierAndReference.IdentifierSchema)
 const decodeStored = Schema.decodeUnknownSync(StoredResourceSchema)
 
-/** The fields `merge` takes from its incoming record, as that record's schema encodes them. */
-const takenFieldsOf = ({ incoming, fieldsTaken }: Merge): Record.ReadonlyRecord<string, unknown> =>
-  Record.filter(fieldsOf(incoming), (_, field) => HashSet.has(fieldsTaken, field))
+/** The fields `merge` takes from the resource it merges in, as that resource's schema encodes them. */
+const takenFieldsOf = ({
+  mergedResource,
+  fieldsTaken,
+}: Merge): Record.ReadonlyRecord<string, unknown> =>
+  Record.filter(fieldsOf(mergedResource), (_, field) => HashSet.has(fieldsTaken, field))
 
 /**
  * `fields` with the fields `merge` takes laid over them
@@ -160,7 +163,7 @@ interface Merged {
  * they change it: the last edit's fields, else its own, with the taken
  * fields of each merge after that laid over them in order, later ones
  * winning ({@link withTakenFields}), and its identifiers joined with every
- * qualified identifier an incoming record carries that it lacks
+ * qualified identifier a resource merged in carries that it lacks
  * ({@link identifiersOf}).
  *
  * @remarks

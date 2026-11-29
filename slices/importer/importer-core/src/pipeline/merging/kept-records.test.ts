@@ -1,5 +1,5 @@
 import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
-import { HashSet, Option } from 'effect'
+import { Array as Arr, HashMap, HashSet, Option, Record } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import type * as PlacedResource from '../3-place/placed-resource.ts'
@@ -23,10 +23,10 @@ import * as KeptRecords from './kept-records.ts'
  */
 
 /** A record of `copy` alone, bringing its resource as reviewed, with `choice` suggested for it. */
-const incomingOf = (
+const mergingRecordOf = (
   copy: PlacedResource.Type,
   choice: Option.Option<RecordChoice.Type>
-): KeptRecords.PlannedIncoming =>
+): KeptRecords.MergingRecord =>
   KeptRecords.asReviewed(plannedOf([copy], Suggestion.make(choice, Suggestion.NoMatch())))
 
 /** A copy of Tyra keyed by `value`, stating `gender`. */
@@ -50,25 +50,29 @@ const NO_LINKS = ReferenceTable.make({
   sourceUrls: [],
 })
 
+/** `map`'s entries as a record by stored literal, so two maps holding the same entries compare equal. */
+const byStoredLiteral = <V>(map: HashMap.HashMap<string, V>): Record.ReadonlyRecord<string, V> =>
+  Record.fromEntries(HashMap.toEntries(map))
+
 const genderOf = (resource: FhirResourceWithId): unknown =>
   resource.resourceType === 'Patient' ? resource.gender : null
 
 describe('KeptRecords.fromRecordChoices', () => {
   it('should make each choice that merges into a server record a merge into it, in order, and none for any other choice', () => {
     // Arrange
-    const plannedIncomings = [
-      incomingOf(tyraStating('tyra', 'male'), takingGender),
-      incomingOf(tyraStating('x', 'other'), Option.some(RecordChoice.SaveAsNewRecord())),
-      incomingOf(tyraStating('y', 'other'), Option.none()),
-      incomingOf(tyraStating('tyra-again', 'female'), takingGender),
+    const mergingRecords = [
+      mergingRecordOf(tyraStating('tyra', 'male'), takingGender),
+      mergingRecordOf(tyraStating('x', 'other'), Option.some(RecordChoice.SaveAsNewRecord())),
+      mergingRecordOf(tyraStating('y', 'other'), Option.none()),
+      mergingRecordOf(tyraStating('tyra-again', 'female'), takingGender),
     ]
 
     // Act
-    const keptRecords = KeptRecords.fromRecordChoices(plannedIncomings)
+    const keptRecords = KeptRecords.fromRecordChoices(mergingRecords)
 
     // Assert
     expect({
-      kept: Object.keys(keptRecords),
+      kept: Arr.fromIterable(HashMap.keys(keptRecords)),
       gender: genderOf(KeptRecords.asMergedIn(keptRecords, storedTyra)),
       written: Option.map(
         KeptRecords.writeFor(KeptRecords.writesOf(NO_LINKS, keptRecords), storedTyra),
@@ -85,11 +89,11 @@ describe('KeptRecords.fromRecordChoices', () => {
 
   it('should merge a decoded record before a placeholder, whatever order they come in', () => {
     // Arrange
-    const placeholder = incomingOf(
+    const placeholder = mergingRecordOf(
       tyraStating('tyra-placeholder', 'male', { isPlaceholder: true }),
       takingGender
     )
-    const decoded = incomingOf(tyraStating('tyra', 'female'), takingGender)
+    const decoded = mergingRecordOf(tyraStating('tyra', 'female'), takingGender)
 
     // Act
     const keptRecords = KeptRecords.fromRecordChoices([placeholder, decoded])
@@ -102,9 +106,12 @@ describe('KeptRecords.fromRecordChoices', () => {
 describe('KeptRecords.withRecordChoice', () => {
   it('should make a record’s merge after the merges already made, and leave the kept records as they are for a record that merges nothing', () => {
     // Arrange
-    const first = incomingOf(tyraStating('tyra', 'male'), takingGender)
-    const notMerging = incomingOf(tyraStating('x', 'other'), Option.some(RecordChoice.DontAdd()))
-    const second = incomingOf(tyraStating('tyra-again', 'female'), takingGender)
+    const first = mergingRecordOf(tyraStating('tyra', 'male'), takingGender)
+    const notMerging = mergingRecordOf(
+      tyraStating('x', 'other'),
+      Option.some(RecordChoice.DontAdd())
+    )
+    const second = mergingRecordOf(tyraStating('tyra-again', 'female'), takingGender)
 
     // Act
     const afterFirst = KeptRecords.withRecordChoice(KeptRecords.empty, first)
@@ -116,12 +123,12 @@ describe('KeptRecords.withRecordChoice', () => {
       afterFirst: genderOf(KeptRecords.asMergedIn(afterFirst, storedTyra)),
       unchanged: afterNotMerging === afterFirst,
       afterSecond: genderOf(KeptRecords.asMergedIn(afterSecond, storedTyra)),
-      sameAsBuiltWhole: afterSecond,
+      sameAsBuiltWhole: byStoredLiteral(afterSecond),
     }).toEqual({
       afterFirst: 'male',
       unchanged: true,
       afterSecond: 'female',
-      sameAsBuiltWhole: KeptRecords.fromRecordChoices([first, notMerging, second]),
+      sameAsBuiltWhole: byStoredLiteral(KeptRecords.fromRecordChoices([first, notMerging, second])),
     })
   })
 })
@@ -136,14 +143,17 @@ describe('KeptRecords.writesWithMergesAfter', () => {
         fieldsTaken: HashSet.make('gender'),
       })
     )
-    const earlierIncomings = [
-      incomingOf(tyraStating('tyra', 'male'), takingGender),
-      incomingOf(tyraStating('tyra-other', 'other'), intoOtherTyra),
+    const earlierMergingRecords = [
+      mergingRecordOf(tyraStating('tyra', 'male'), takingGender),
+      mergingRecordOf(tyraStating('tyra-other', 'other'), intoOtherTyra),
     ]
-    const laterIncomings = [
-      incomingOf(tyraStating('tyra-placeholder', 'female', { isPlaceholder: true }), takingGender),
+    const laterMergingRecords = [
+      mergingRecordOf(
+        tyraStating('tyra-placeholder', 'female', { isPlaceholder: true }),
+        takingGender
+      ),
     ]
-    const earlier = KeptRecords.fromRecordChoices(earlierIncomings)
+    const earlier = KeptRecords.fromRecordChoices(earlierMergingRecords)
     const earlierWrites = KeptRecords.writesOf(NO_LINKS, earlier)
 
     // Act
@@ -151,18 +161,22 @@ describe('KeptRecords.writesWithMergesAfter', () => {
       NO_LINKS,
       earlier,
       earlierWrites,
-      KeptRecords.fromRecordChoices(laterIncomings)
+      KeptRecords.fromRecordChoices(laterMergingRecords)
     )
 
     // Assert
     expect({
-      writes,
-      reusesEarlierWrite: writes['Patient/p-2'] === earlierWrites['Patient/p-2'],
+      writes: byStoredLiteral(writes),
+      reusesEarlierWrite:
+        HashMap.unsafeGet(writes, 'Patient/p-2') ===
+        HashMap.unsafeGet(earlierWrites, 'Patient/p-2'),
       tyraGender: Option.map(KeptRecords.writeFor(writes, storedTyra), genderOf),
     }).toEqual({
-      writes: KeptRecords.writesOf(
-        NO_LINKS,
-        KeptRecords.fromRecordChoices([...earlierIncomings, ...laterIncomings])
+      writes: byStoredLiteral(
+        KeptRecords.writesOf(
+          NO_LINKS,
+          KeptRecords.fromRecordChoices([...earlierMergingRecords, ...laterMergingRecords])
+        )
       ),
       reusesEarlierWrite: true,
       tyraGender: Option.some('female'),
@@ -173,10 +187,10 @@ describe('KeptRecords.writesWithMergesAfter', () => {
 describe('KeptRecords.writesWithMergesAfter, a kept record only the later merge into', () => {
   it('should write a kept record no earlier record merges into with the later merges alone', () => {
     // Arrange
-    const earlierIncomings = [incomingOf(tyraStating('tyra', 'male'), takingGender)]
+    const earlierMergingRecords = [mergingRecordOf(tyraStating('tyra', 'male'), takingGender)]
     const thirdTyra = stored({ ...tyraWire('tyra'), id: 'p-3' })
-    const laterIncomings = [
-      incomingOf(
+    const laterMergingRecords = [
+      mergingRecordOf(
         tyraStating('tyra-placeholder', 'female', { isPlaceholder: true }),
         Option.some(
           RecordChoice.MergeIntoExistingRecord({
@@ -186,24 +200,26 @@ describe('KeptRecords.writesWithMergesAfter, a kept record only the later merge 
         )
       ),
     ]
-    const earlier = KeptRecords.fromRecordChoices(earlierIncomings)
+    const earlier = KeptRecords.fromRecordChoices(earlierMergingRecords)
 
     // Act
     const writes = KeptRecords.writesWithMergesAfter(
       NO_LINKS,
       earlier,
       KeptRecords.writesOf(NO_LINKS, earlier),
-      KeptRecords.fromRecordChoices(laterIncomings)
+      KeptRecords.fromRecordChoices(laterMergingRecords)
     )
 
     // Assert
     expect({
-      writes,
+      writes: byStoredLiteral(writes),
       thirdGender: Option.map(KeptRecords.writeFor(writes, thirdTyra), genderOf),
     }).toEqual({
-      writes: KeptRecords.writesOf(
-        NO_LINKS,
-        KeptRecords.fromRecordChoices([...earlierIncomings, ...laterIncomings])
+      writes: byStoredLiteral(
+        KeptRecords.writesOf(
+          NO_LINKS,
+          KeptRecords.fromRecordChoices([...earlierMergingRecords, ...laterMergingRecords])
+        )
       ),
       thirdGender: Option.some('female'),
     })

@@ -7,9 +7,11 @@
 import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, HashMap, HashSet, Match, Option } from 'effect'
 
-import * as IncomingRecord from '../4-group/incoming-record.ts'
 import type * as RecordKey from '../4-group/record-key.ts'
-import { differencesInPlan } from './differences-in-plan.ts'
+import type * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
+import { foldInMergeOrder } from '../merging/fold-in-merge-order.ts'
+import * as KeptRecords from '../merging/kept-records.ts'
+import { differencesFromKept } from './differences-in-plan.ts'
 import * as ImportPlan from './import-plan.ts'
 import * as PlannedRecord from './planned-record.ts'
 import * as RecordChoice from './record-choice.ts'
@@ -53,14 +55,16 @@ const reboundExistingOf = (
   )
 
 /**
- * `choice` as it carries onto `planned`, a record of `carried`: a merge
- * merges into its server record as the plan read again found it
+ * `choice` as it carries onto `planned`, a record of the plan read again,
+ * `keptRecords` the kept records as the records ahead of it leave them: a
+ * merge merges into its server record as the plan read again found it
  * ({@link reboundExistingOf}) and, of its fields taken, keeps only those
- * that differ from it in `carried` (`differencesInPlan`); save as new and
- * don't add as they are.
+ * that differ from it as those records leave it (`differencesFromKept`);
+ * save as new and don't add as they are.
  */
 const carriedChoiceOf = (
-  carried: ImportPlan.Type,
+  comparableReferences: ComparableReferences.Type,
+  keptRecords: KeptRecords.Type,
   planned: PlannedRecord.Type,
   choice: RecordChoice.Type
 ): RecordChoice.Type =>
@@ -72,7 +76,12 @@ const carriedChoiceOf = (
         fieldsTaken: HashSet.intersection(
           fieldsTaken,
           HashSet.fromIterable(
-            differencesInPlan(carried, planned, rebound).differences.map(({ field }) => field)
+            differencesFromKept(
+              comparableReferences,
+              keptRecords,
+              planned,
+              rebound
+            ).differences.map(({ field }) => field)
           )
         ),
       })
@@ -116,8 +125,8 @@ const notCarriedOf = (
  * differs never turns a link into an update.
  *
  * A record's differences depend on the records ahead of it in merge order
- * (`differencesInPlan`), so the choices carry in merge order
- * (`IncomingRecord.inMergeOrder`): when a record's choice is carried, every
+ * (`differencesInPlan`), so the choices carry in merge order, a step over
+ * the plan's one fold (`foldInMergeOrder`): when a record's choice is carried, every
  * record ahead of it already holds its final choice and the records after it
  * do not count. So every carried merge's fields are a subset of its
  * differences in the plan returned.
@@ -127,19 +136,26 @@ const notCarriedOf = (
  */
 const carryChoices = (previous: ImportPlan.Type, next: ImportPlan.Type): CarriedChoices => {
   const reviewerChoices = reviewerChoicesOf(previous)
-  /** `carried` with the reviewer's choice of `planned`'s record carried onto it, when they made one. */
-  const carryNext = (carried: ImportPlan.Type, planned: PlannedRecord.Type): ImportPlan.Type =>
-    Option.match(HashMap.get(reviewerChoices, planned.record.key), {
-      onNone: () => carried,
+  /** `planned` with the reviewer's choice of its record carried onto it, when they made one, beside it merging by its choice. */
+  const carryNext = (
+    keptRecords: KeptRecords.Type,
+    planned: PlannedRecord.Type
+  ): readonly [PlannedRecord.Type, KeptRecords.MergingRecord] => {
+    const carried = Option.match(HashMap.get(reviewerChoices, planned.record.key), {
+      onNone: () => planned,
       onSome: (choice) =>
-        ImportPlan.choose(carried, [planned.record.key], carriedChoiceOf(carried, planned, choice)),
+        PlannedRecord.withChoice(
+          planned,
+          carriedChoiceOf(next.comparableReferences, keptRecords, planned, choice)
+        ),
     })
+    return [carried, KeptRecords.asReviewed(carried)]
+  }
   return {
-    plan: Arr.reduce(
-      IncomingRecord.inMergeOrder(next.records, ({ record }) => record),
-      next,
-      carryNext
-    ),
+    plan: ImportPlan.make({
+      ...next,
+      records: foldInMergeOrder(next.records, ({ record }) => record, carryNext),
+    }),
     notCarried: notCarriedOf(previous, next),
   }
 }

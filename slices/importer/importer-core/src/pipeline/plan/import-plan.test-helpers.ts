@@ -11,7 +11,7 @@ import { Array as Arr, Either, Equal, HashMap, HashSet, Option, Order, Schema } 
 import fc from 'fast-check'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
-import { IncomingRecord, RecordKey, groupPlacedResources } from '../4-group/index.ts'
+import { type IncomingRecord, RecordKey, groupPlacedResources } from '../4-group/index.ts'
 import { MatchedExternalReference, MatchedRecord, MatchedRecords } from '../5-match/index.ts'
 import * as Suggestion from '../6-suggest/suggestion.ts'
 import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
