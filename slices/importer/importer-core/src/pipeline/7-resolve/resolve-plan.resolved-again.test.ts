@@ -1,10 +1,19 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, type DateTime, Option } from 'effect'
 import fc from 'fast-check'
-import { describe, expect, it } from 'vite-plus/test'
+import { describe, expect, it, vi } from 'vite-plus/test'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
-import { copyOf, detached, prescription, tyraWire } from '../plan/import-plan.test-helpers.ts'
+import * as MatchedRecord from '../5-match/matched-record.ts'
+import * as MatchedRecords from '../5-match/matched-records.ts'
+import {
+  copyOf,
+  detached,
+  type MatchedBy,
+  prescription,
+  stored,
+  tyraWire,
+} from '../plan/import-plan.test-helpers.ts'
 import * as ImportPlan from '../plan/import-plan.ts'
 import * as RecordChoice from '../plan/record-choice.ts'
 import {
@@ -16,22 +25,15 @@ import {
   planStepArbitrary,
 } from './generated-import.test-helpers.ts'
 import type * as PlanResolution from './plan-resolution.ts'
-import { resolvePlanFromScratch } from './resolve-plan-from-scratch.test-helpers.ts'
 import { NOW, planWith, resolvedOf } from './resolve-plan.test-helpers.ts'
 import { resolvePlan } from './resolve-plan.ts'
 
 /**
- * Covers resolving a plan again and again as a reviewer changes it: each
- * resolution is the one worked out from scratch, whatever was resolved
- * before it, and a record whose inputs are as they were is the same object
+ * Covers resolving a plan again and again as a reviewer changes it: the
+ * resolution is the one a fresh instance of the module gives, whatever was
+ * resolved before it, and a record whose inputs are as they were is the same object
  * it was.
  */
-
-/**
- * How long the property may take: each run resolves up to nine plans twice,
- * once from scratch, so it runs for seconds on a loaded machine.
- */
-const SEQUENCES_TIMEOUT_MILLIS = 30_000
 
 /** A plan beside the instant it is resolved at. */
 interface PlanAt {
@@ -50,35 +52,50 @@ const jsonOf = (resolution: PlanResolution.Type): string =>
     }))
   )
 
+/**
+ * `resolvePlan` of a fresh instance of its module and every module under it,
+ * every memo empty: what resolving a plan gives with nothing resolved
+ * before.
+ */
+const freshResolvePlan = async (): Promise<typeof resolvePlan> => {
+  vi.resetModules()
+  const fresh = await import('./resolve-plan.ts')
+  return fresh.resolvePlan
+}
+
+/**
+ * How long the property may take: each run loads a fresh instance of the
+ * module, about 150 ms, beside resolving up to forty plans.
+ */
+const SEQUENCES_TIMEOUT_MILLIS = 30_000
+
 describe('resolvePlan, a plan resolved after each reviewer step', () => {
   it(
-    'should resolve every plan as it is resolved from scratch',
+    'should resolve the last plan as a fresh instance, every memo empty, resolves it',
     { timeout: SEQUENCES_TIMEOUT_MILLIS },
-    () => {
-      fc.assert(
-        fc.property(
+    async () => {
+      await fc.assert(
+        fc.asyncProperty(
           generatedImportArbitrary,
-          fc.array(planStepArbitrary, { minLength: 1, maxLength: 8 }),
-          (generated, steps) => {
+          fc.array(planStepArbitrary, { minLength: 1, maxLength: 40 }),
+          async (generated, steps) => {
             // Arrange
             const plans = Arr.scan(
               steps,
               { plan: generatedPlanOf(generated), now: NOW },
               ({ plan }, step): PlanAt => ({ plan: afterPlanStep(plan, step), now: nowAfter(step) })
             )
+            const { plan: lastPlan, now: lastNow } = Arr.lastNonEmpty(plans)
 
             // Act
-            const resolutions = plans.map(({ plan, now }) => resolvePlan(plan, now))
+            const last = Arr.lastNonEmpty(Arr.map(plans, ({ plan, now }) => resolvePlan(plan, now)))
 
             // Assert
-            const fromScratch = plans.map(({ plan, now }) => resolvePlanFromScratch(plan, now))
-            expect({ resolutions, json: resolutions.map(jsonOf) }).toEqual({
-              resolutions: fromScratch,
-              json: fromScratch.map(jsonOf),
-            })
+            const fresh = (await freshResolvePlan())(lastPlan, lastNow)
+            expect({ last, json: jsonOf(last) }).toEqual({ last: fresh, json: jsonOf(fresh) })
           }
         ),
-        { numRuns: numRunsFor({ base: 100 }) }
+        { numRuns: numRunsFor({ base: 20, minimum: 5 }) }
       )
     }
   )
@@ -123,6 +140,42 @@ const sameObjectsOf = (
 }
 
 describe('resolvePlan, the same objects', () => {
+  it('should write a record saved as new under the fresh id its plan holds, though the same resource was written under another before', () => {
+    // Arrange
+    const serverUnderDerivedId: MatchedBy = (records, externalReferences) =>
+      MatchedRecords.make({
+        ...MatchedRecords.unmatched(records, externalReferences),
+        records: records.map((record) =>
+          MatchedRecord.make({
+            record,
+            candidates: [],
+            serverRecordUnderDerivedId: Option.some(
+              stored({ ...tyraWire('tyra'), id: namedTyra.provisionalId.id })
+            ),
+          })
+        ),
+      })
+    const drawn = planWith(
+      [namedTyra],
+      [[namedTyra, RecordChoice.SaveAsNewRecord()]],
+      serverUnderDerivedId
+    )
+    const before = resolvePlan(drawn, NOW)
+
+    // Act
+    const after = resolvePlan(
+      ImportPlan.drawFreshIds(drawn, () => 'drawn-again'),
+      NOW
+    )
+
+    // Assert
+    expect(
+      [before, after].map((resolution) =>
+        Option.map(resolvedOf(resolution, namedTyra).written, ({ id }) => id)
+      )
+    ).toEqual([Option.some('minted-1'), Option.some('drawn-again')])
+  })
+
   const plan = planWith(
     [namedTyra, prescription, unrelated],
     [
