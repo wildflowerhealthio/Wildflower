@@ -36,8 +36,8 @@ const reviewerChoicesOf = (
 
 /**
  * `existing`, the server record a reviewer's merge names, as the plan read
- * again knows it: the resource `planned`'s entry lists for the same stored
- * record (its candidates and the record under its derived id,
+ * again knows it: the resource `planned` lists for the same server record
+ * (its candidates and the record under its derived id,
  * `PlannedRecord.existingRecordsOf`), else `existing` itself, which stays
  * the reviewer's own (`ChosenByReviewer`).
  */

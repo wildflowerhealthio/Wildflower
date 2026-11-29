@@ -346,7 +346,7 @@ describe('suggestRecord, one reason per rule', () => {
     expect(reason).toEqual(Suggestion.NoMatch())
   })
 
-  it('should give rule 4, a name match on a referenced record, the reason NameMatchReferenced', () => {
+  it('should give rule 4, a look-alike of a referenced record, the reason NameMatchReferenced', () => {
     // Arrange
     const facts = factsFor(tyra, [lookAlike], { isReferenced: true })
 
@@ -357,7 +357,7 @@ describe('suggestRecord, one reason per rule', () => {
     expect(reason).toEqual(Suggestion.NameMatchReferenced())
   })
 
-  it('should give rule 5, a name match on a record nothing references, the reason NameMatchNotReferenced', () => {
+  it('should give rule 5, a look-alike of a record nothing references, the reason NameMatchNotReferenced', () => {
     // Arrange
     const facts = factsFor(tyra, [lookAlike], { isReferenced: false })
 

@@ -25,7 +25,7 @@ type KnownBy = Data.TaggedEnum<{
 
 const { MatchedBySearch, FoundUnderDerivedId, ChosenByReviewer } = Data.taggedEnum<KnownBy>()
 
-/** An existing record an incoming record could merge into: its stored resource, and how the plan knows of it. */
+/** An existing record an incoming record could merge into: its server resource, and how the plan knows of it. */
 interface Type {
   readonly resource: FhirResourceWithId
   readonly knownBy: KnownBy

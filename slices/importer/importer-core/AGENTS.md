@@ -359,7 +359,9 @@ is three parts, and only the second sends anything:
   read fails it (**`MatchFailure`**): a failed search is not "no match".
   The only Effect of the step.
 - **`attributeAnswers(queries, answers)`** (`attribute-answers.ts`) — takes
-  the queries and the answers; gives the `MatchedRecords`: the searches'
+  the queries and the answers; gives the `MatchedRecords`, and throws, a
+  defect, when the answers are not exactly one per search and one per
+  read, so a short list never reads as nothing found: the searches'
   answers split at the number of records, each record beside its
   candidates and, when it has a derived id, the next read's answer, each
   external reference beside its candidates. Pure.
@@ -755,7 +757,9 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   record by its key identifier, or one `Binary` at one source URL, plan it
   once), matches them with `matcher`
   (`matchAgainstServer` or `noServer`), and suggests the plan (`suggestPlan`).
-  Its tests pin that a re-import is the same as existing: replaying what a
+  The plan is of the records it was asked about: when the matcher's records
+  or external references are not the ones asked, in order, by key, it dies
+  (`Effect.dieMessage`) naming the first that differs. Its tests pin that a re-import is the same as existing: replaying what a
   first import through the plan wrote (`resolvePlan`, then
   `ImportWrite.of`), every record's reason is `OneIdentifierMatch` and
   `differencesInPlan` finds no difference from the server record it merges
