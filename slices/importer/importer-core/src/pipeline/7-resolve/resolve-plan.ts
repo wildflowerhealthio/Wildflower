@@ -214,6 +214,17 @@ const writtenOf = (
  * A record that is left out has nothing written and its merge is not made.
  * It is unneeded (`PlanResolution.makeUnneededRecord`) when its choice
  * would have written something, else labelled by its choice.
+ *
+ * A resolved record is the same object as before when its planned record,
+ * label, id, write and resolved resource are; its resolved resource is the
+ * one its resource as reviewed was given when it was last resolved, if
+ * every place of it lands as it did then. So after one record's choice
+ * changes, a record that neither names it nor shares a server record with
+ * it is the same object, but for a placeholder it names, whose label and
+ * write follow whether a written record still names it; and only the last
+ * resolution of a resource is kept, so after a choice changes and changes
+ * back, a record naming that record is a new object, equal to the one
+ * before.
  */
 const resolvePlan = (plan: ImportPlan.Type, now: DateTime.DateTime): PlanResolution.Type => {
   const ids = idsOf(plan)

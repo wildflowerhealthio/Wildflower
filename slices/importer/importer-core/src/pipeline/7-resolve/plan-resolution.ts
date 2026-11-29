@@ -5,15 +5,17 @@
  *
  * @packageDocumentation
  */
-import {
-  type FhirResource,
-  type FhirResourceWithId,
+import type {
+  FhirResource,
+  FhirResourceWithId,
   ResourceReferences,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { Option, Schema } from 'effect'
 
+import * as Memo from '../../memo.ts'
 import * as PlannedRecord from '../plan/planned-record.ts'
 import * as RecordChoice from '../plan/record-choice.ts'
+import { collectedReferencesOf } from './collected-references.ts'
 
 /**
  * How the plan counts a resolved record: its choice's label
@@ -84,26 +86,60 @@ const labelOf = (
   return Option.isSome(written) ? 'Update' : 'LinkToExisting'
 }
 
-/** `planned` resolved, labelled by what happens to it ({@link labelOf}), `written` written for it. */
-const makeRecord = (
-  { planned, id, resolved }: LandedRecord,
-  written: Option.Option<FhirResourceWithId>
-): ResolvedRecord => ({
-  planned,
-  label: labelOf(planned, written),
-  id,
-  resolvedReferences: ResourceReferences.collect(resolved),
-  written,
-})
+/** The part of a resolved record's key that says nothing is written for it, where a record with a write has the resource written. */
+const NOTHING_WRITTEN = 'nothing written'
 
-/** `planned` resolved as unneeded: its choice would write something, but nothing written names it, so nothing is written for it. */
-const makeUnneededRecord = ({ planned, id, resolved }: LandedRecord): ResolvedRecord => ({
-  planned,
-  label: 'Unneeded',
-  id,
-  resolvedReferences: ResourceReferences.collect(resolved),
-  written: Option.none(),
-})
+/**
+ * Each resolved record, by its planned record, label, id, resolved
+ * references and what is written for it.
+ *
+ * @remarks
+ * The one mutable value of the module, private to it and written only by
+ * {@link resolvedRecordOf}.
+ */
+const resolvedRecords = Memo.make<ResolvedRecord>()
+
+/**
+ * `planned` resolved as `label`, with `id`, the references of `resolved`
+ * (its resource as reviewed, resolved) and `written`: the same object each
+ * time for the same planned record, label, id, resolved resource and write.
+ */
+const resolvedRecordOf = (
+  { planned, id, resolved }: LandedRecord,
+  label: Label,
+  written: Option.Option<FhirResourceWithId>
+): ResolvedRecord => {
+  const resolvedReferences = collectedReferencesOf(resolved)
+  return Memo.getOrWorkOut(
+    resolvedRecords,
+    [
+      planned,
+      label,
+      JSON.stringify(Option.getOrNull(id)),
+      resolvedReferences,
+      Option.getOrElse(written, (): FhirResourceWithId | string => NOTHING_WRITTEN),
+    ],
+    () => ({ planned, label, id, resolvedReferences, written })
+  )
+}
+
+/**
+ * `planned` resolved, labelled by what happens to it ({@link labelOf}),
+ * `written` written for it; the same object each time for the same planned
+ * record, id, resolved resource and write.
+ */
+const makeRecord = (
+  landed: LandedRecord,
+  written: Option.Option<FhirResourceWithId>
+): ResolvedRecord => resolvedRecordOf(landed, labelOf(landed.planned, written), written)
+
+/**
+ * `planned` resolved as unneeded: its choice would write something, but
+ * nothing written names it, so nothing is written for it; the same object
+ * each time for the same planned record, id and resolved resource.
+ */
+const makeUnneededRecord = (landed: LandedRecord): ResolvedRecord =>
+  resolvedRecordOf(landed, 'Unneeded', Option.none())
 
 export { LabelSchema, labels, makeRecord, makeUnneededRecord }
 export type { Label, LandedRecord, ResolvedRecord, Type }
