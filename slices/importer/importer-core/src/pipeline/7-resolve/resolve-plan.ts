@@ -108,15 +108,16 @@ const literalReferencesIn = (resources: readonly FhirResourceWithId[]): HashSet.
   )
 
 /**
- * Whether `placeholder`, a record whose every copy is a placeholder
- * (`IncomingRecord.isPlaceholder`), is left out: written or linked under an
- * id that no decoded record's write names by literal reference among
- * `named`. Nothing is written for it and its merge is not made.
+ * Whether `record` is left out: a placeholder
+ * (`IncomingRecord.isPlaceholder`), written or linked under an id, that no
+ * decoded record's write names by literal reference among `named`. Nothing
+ * is written for it and its merge is not made.
  */
 const isLeftOut = (
   named: HashSet.HashSet<string>,
   { planned, id }: PlanResolution.LandedRecord
 ): boolean =>
+  IncomingRecord.isPlaceholder(planned.record) &&
   Option.exists(
     id,
     (written) => !HashSet.has(named, IncomingRecord.literalReferenceUnder(planned.record, written))
