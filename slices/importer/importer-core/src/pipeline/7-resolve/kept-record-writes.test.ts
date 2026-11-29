@@ -10,7 +10,6 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import type * as PlacedResource from '../3-place/placed-resource.ts'
 import * as KeptRecord from '../merging/kept-record.ts'
-import * as KeptRecords from '../merging/kept-records.ts'
 import {
   copyOf,
   detached,
@@ -21,6 +20,7 @@ import {
   storedTyra,
   tyraWire,
 } from '../plan/import-plan.test-helpers.ts'
+import * as KeptRecords from '../plan/kept-records.ts'
 import * as RecordChoice from '../plan/record-choice.ts'
 import * as Suggestion from '../plan/suggestion.ts'
 import * as KeptRecordWrites from './kept-record-writes.ts'

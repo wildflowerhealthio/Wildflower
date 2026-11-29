@@ -13,7 +13,6 @@ import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
 import * as MatchedRecord from '../5-match/matched-record.ts'
 import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
 import * as KeptRecord from '../merging/kept-record.ts'
-import * as KeptRecords from '../merging/kept-records.ts'
 import {
   candidate,
   copyOf,
@@ -23,6 +22,7 @@ import {
   tyraMatchedArbitrary,
   tyraWire,
 } from '../plan/import-plan.test-helpers.ts'
+import * as KeptRecords from '../plan/kept-records.ts'
 import * as RecordChoice from '../plan/record-choice.ts'
 import * as Suggestion from '../plan/suggestion.ts'
 import { type SuggestionFacts, suggestRecord } from './suggest-record.ts'

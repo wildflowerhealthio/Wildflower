@@ -2,18 +2,12 @@ import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import type * as PlacedResource from '../3-place/placed-resource.ts'
-import {
-  copyOf,
-  detached,
-  plannedOf,
-  storedTyra,
-  tyraWire,
-} from '../plan/import-plan.test-helpers.ts'
-import type * as PlannedRecord from '../plan/planned-record.ts'
-import * as RecordChoice from '../plan/record-choice.ts'
-import * as Suggestion from '../plan/suggestion.ts'
 import { foldInMergeOrder } from './fold-in-merge-order.ts'
+import { copyOf, detached, plannedOf, storedTyra, tyraWire } from './import-plan.test-helpers.ts'
 import * as KeptRecords from './kept-records.ts'
+import type * as PlannedRecord from './planned-record.ts'
+import * as RecordChoice from './record-choice.ts'
+import * as Suggestion from './suggestion.ts'
 
 /**
  * Covers the fold over a plan in merge order: each record's step sees the

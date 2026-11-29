@@ -7,8 +7,8 @@
 import { Array as Arr, Order } from 'effect'
 
 import * as IncomingRecord from '../4-group/incoming-record.ts'
-import type * as PlannedRecord from '../plan/planned-record.ts'
 import * as KeptRecords from './kept-records.ts'
+import type * as PlannedRecord from './planned-record.ts'
 
 /** A value beside its position in plan order. */
 interface InPlanOrder<A> {

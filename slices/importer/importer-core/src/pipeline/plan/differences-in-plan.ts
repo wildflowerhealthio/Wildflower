@@ -15,9 +15,9 @@ import type * as ExistingRecord from '../5-match/existing-record.ts'
 import type * as Difference from '../merging/difference.ts'
 import type * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
 import { differencesOf } from '../merging/differences-of/differences-of.ts'
-import { foldInMergeOrder } from '../merging/fold-in-merge-order.ts'
-import * as KeptRecords from '../merging/kept-records.ts'
+import { foldInMergeOrder } from './fold-in-merge-order.ts'
 import type * as ImportPlan from './import-plan.ts'
+import * as KeptRecords from './kept-records.ts'
 import * as PlannedRecord from './planned-record.ts'
 
 /**

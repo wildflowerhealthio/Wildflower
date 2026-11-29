@@ -13,7 +13,7 @@ import * as MatchedRecord from '../5-match/matched-record.ts'
 import type * as Difference from '../merging/difference.ts'
 import type * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
 import { differencesOf } from '../merging/differences-of/differences-of.ts'
-import * as KeptRecords from '../merging/kept-records.ts'
+import * as KeptRecords from '../plan/kept-records.ts'
 import * as RecordChoice from '../plan/record-choice.ts'
 import * as Suggestion from '../plan/suggestion.ts'
 

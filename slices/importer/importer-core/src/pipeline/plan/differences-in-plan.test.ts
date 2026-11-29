@@ -9,7 +9,7 @@ import * as IncomingRecord from '../4-group/incoming-record.ts'
 import { planOf } from '../7-resolve/resolve-plan.test-helpers.ts'
 import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
 import { differencesOf } from '../merging/differences-of/differences-of.ts'
-import { Difference, KeptRecords } from '../merging/index.ts'
+import { Difference } from '../merging/index.ts'
 import {
   candidate,
   copyOf,
@@ -29,6 +29,7 @@ import {
   possibleMergesOf,
   RecordChoice,
 } from './index.ts'
+import * as KeptRecords from './kept-records.ts'
 
 /**
  * Covers a planned record's differences from a record it could merge into,
