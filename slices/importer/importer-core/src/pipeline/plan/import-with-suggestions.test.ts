@@ -41,7 +41,7 @@ import * as RecordChoice from './record-choice.ts'
 /**
  * Covers the import with every suggestion taken over a fake registry: each
  * pick a HAR of one person and one result, read as copies, planned against a
- * store the test names, resolved and written.
+ * server the test names, resolved and written.
  */
 
 const SOURCE = 'https://source.example/id'
@@ -138,7 +138,7 @@ const namesake = (id: string): ResourceMatch.Candidate => ({
   by: 'name',
 })
 
-/** A store in which two Patients match every Patient of the import by name, and nothing else matches. */
+/** A server in which two Patients match every Patient of the import by name, and nothing else matches. */
 const twoNamesakes: MatchRecords<never, never> = (records, externalReferences) =>
   Effect.succeed(
     MatchedRecords.make({
@@ -175,8 +175,8 @@ const undecidedTitlesOf = <A, E>(exit: Exit.Exit<A, E>): unknown =>
  * `None` for a record that merges into none.
  *
  * @remarks
- * The plan is rebuilt from the resolved records, their stored matches and
- * the references between the copies read, which is all the comparison reads.
+ * The plan is rebuilt from the resolved records and their stored matches,
+ * which is all the comparison reads of what the server holds.
  */
 const reasonsAndDifferencesOf = ({ formats, resolution }: SuggestedImport): readonly unknown[] => {
   const records = resolution.map(({ planned }) => planned)
@@ -199,7 +199,7 @@ const reasonsAndDifferencesOf = ({ formats, resolution }: SuggestedImport): read
 }
 
 describe('importWithSuggestions', () => {
-  it('should save every record as new with no store, writing each', async () => {
+  it('should save every record as new with no server, writing each', async () => {
     // Arrange / Act
     const imported = await Effect.runPromise(
       importWithSuggestions(registry, defaultFormatSettings, [pick('a.har')], noServer)
@@ -266,7 +266,7 @@ describe('importWithSuggestions', () => {
     }).toEqual({ formats: ['har'], unrecognized: ['notes.txt'] })
   })
 
-  it('should find every record the same as existing, results naming their Patient, when run again against a store holding the first run’s writes', async () => {
+  it('should find every record the same as existing, results naming their Patient, when run again against a server holding the first run’s writes', async () => {
     // Arrange
     const picks = [pick('a.har'), pick('b.har')]
     const first = await Effect.runPromise(

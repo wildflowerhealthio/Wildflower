@@ -75,7 +75,7 @@ describe('landReferences, a logical reference to a record of the import', () => 
     expect(subject).toMatchObject({ reference: 'Patient/new-tyra', type: 'Patient' })
   })
 
-  it('should land on a literal to the stored record the record merges into', () => {
+  it('should land on a literal to the server record the record merges into', () => {
     // Arrange
     const plan = planWith([prescription, tyra], [[tyra, useStoredTyra]])
 
@@ -258,10 +258,10 @@ describe('landReferences, a logical reference to a record of the import', () => 
 
 describe('landReferences, a logical reference naming no record of the import', () => {
   it.each([
-    { name: 'one stored record found by identifier', count: 1, reference: 'Patient/p-1' },
+    { name: 'one server record found by identifier', count: 1, reference: 'Patient/p-1' },
     { name: 'several', count: 2, reference: null },
     { name: 'none', count: 0, reference: null },
-  ])('should land when the store holds $name', ({ count, reference }) => {
+  ])('should land when the server holds $name', ({ count, reference }) => {
     // Arrange
     const tyraReference = LogicalReference.make(
       'Patient',

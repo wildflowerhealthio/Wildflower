@@ -189,7 +189,7 @@ const plannedOf = (
 /**
  * The sample import's plan as `suggestPlan` suggests it, built from entities
  * alone but for the references between its records (`groupPlacedResources`):
- * Tyra merges into her stored record taking her gender, the prescription is
+ * Tyra merges into her server record taking her gender, the prescription is
  * new, and Dr. Brown, referenced and matched by name, is in Needs a decision
  * with his one candidate.
  */

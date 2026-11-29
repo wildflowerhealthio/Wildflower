@@ -1,5 +1,5 @@
 /**
- * The kept records of an import: each stored record the import's records
+ * The kept records of an import: each server record the import's records
  * merge into, as a kept record with their merges in merge order
  * (`IncomingRecord.mergeOrder`).
  *
@@ -21,7 +21,7 @@ import * as KeptRecord from './kept-record.ts'
 /** Each kept record, by its stored literal: the `Type/id` it is stored under. */
 type Type = Record.ReadonlyRecord<string, KeptRecord.Type>
 
-/** No stored record merged into yet. */
+/** No server record merged into yet. */
 const empty: Type = Record.empty()
 
 /**
@@ -40,7 +40,7 @@ const asReviewed = (planned: PlannedRecord.Type): PlannedIncoming => ({
   incoming: PlannedRecord.reviewedResourceOf(planned),
 })
 
-/** One merge beside the stored record it goes into. */
+/** One merge beside the server record it goes into. */
 interface MergeInto {
   readonly existing: FhirResourceWithId
   readonly merge: KeptRecord.Merge

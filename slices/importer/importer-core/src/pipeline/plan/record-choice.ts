@@ -62,7 +62,7 @@ const takesNoField = (choice: Type): boolean =>
 
 /**
  * Two choices are one when they have one tag and, for a merge into an
- * existing record, name one stored record (by literal reference) and take
+ * existing record, name one server record (by literal reference) and take
  * the same fields.
  */
 const equivalence: Equivalence.Equivalence<Type> = (left, right) =>

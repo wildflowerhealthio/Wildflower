@@ -98,7 +98,7 @@ const COPIES_AND_REREAD: readonly (readonly [PlacedResource.Type, PlacedResource
   [drBrown, drBrown],
 ]
 
-/** What the store holds of the batch: each Tyra by identifier as the shared Tyra, Dr. Brown by name. */
+/** What the server holds of the batch: each Tyra by identifier as the shared Tyra, Dr. Brown by name. */
 const MATCH = serverHolding([
   ...[placeholderTyra, first, second].map(
     (copy) =>
@@ -366,7 +366,7 @@ describe('carryChoices', () => {
     }).toEqual({ keepsNext: true, external: ['tyra', 'Dr. Brown'] })
   })
 
-  it('should merge into the stored record as the plan read again found it, measuring its differences against it', () => {
+  it('should merge into the server record as the plan read again found it, measuring its differences against it', () => {
     // Arrange — the shared Tyra stored again with the gender the import gives
     const sharedTyraNow = stored({ ...sharedTyraWire, gender: 'female' })
     const previous = ImportPlan.choose(
@@ -397,7 +397,7 @@ describe('carryChoices', () => {
     }).toEqual({ choice: Option.some('Merge into p-1 taking []'), isTheFreshResource: true })
   })
 
-  it('should keep the reviewer’s own stored record when the plan read again does not list it', () => {
+  it('should keep the reviewer’s own server record when the plan read again does not list it', () => {
     // Arrange — a stored Tyra the reviewer picked by hand, no search lists
     const pickedByHand = stored({ ...tyraWire('tyra'), id: 'p-9' })
     const previous = ImportPlan.choose(

@@ -158,7 +158,7 @@ describe('PlanDifferences.ofPlan, two records into one existing record', () => {
 })
 
 describe('PlanDifferences.candidateOf', () => {
-  it('finds the candidate that is a stored record, and none for a record that is not one', () => {
+  it('finds the candidate that is a server record, and none for a record that is not one', () => {
     const differences = PlanDifferences.ofPlan(
       planOf(needingDecision(tyra, [probableMatch(withPhone)]))
     )
@@ -196,7 +196,7 @@ describe('PlanDifferences.sameIdentityFieldsOf', () => {
 })
 
 describe('PlanDifferences.fieldsTakenInto', () => {
-  it('is the fields a merge into the stored record takes, and nothing for any other choice', () => {
+  it('is the fields a merge into the server record takes, and nothing for any other choice', () => {
     const fillingGaps = RecordChoice.mergeTakingEveryField(withPhone, [
       Difference.FillsGap({ field: 'gender' }),
     ])

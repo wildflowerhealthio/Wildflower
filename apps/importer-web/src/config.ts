@@ -12,7 +12,7 @@ import type { SmartAppTelemetry } from '@wildflowerhealthio/smart-app-react'
  * `Observation` resources the registered `fhir-r4` source replays out of a
  * capture; the remaining types (`Practitioner`, `DiagnosticReport`,
  * `Medication`, `MedicationRequest`, `MedicationDispense`, `ServiceRequest`,
- * `ImagingStudy`) reach the store only through a resource the reviewer
+ * `ImagingStudy`) reach the server only through a resource the reviewer
  * hand-authors or edits into one of those types in the preview's inline JSON
  * editor — the grant runs slightly ahead of the extractors so the review can
  * write any handled type without a scope change.

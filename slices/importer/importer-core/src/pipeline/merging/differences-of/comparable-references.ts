@@ -1,5 +1,5 @@
 /**
- * Comparable references: an import record's and a stored record's references
+ * Comparable references: an import record's and a server record's references
  * read so that two naming one record compare equal, whatever literal each
  * carries.
  *
@@ -27,7 +27,7 @@ import * as MatchedRecord from '../../5-match/matched-record.ts'
  * (`IncomingRecord.Type`'s `provisionalLiterals`, how a format's hooks name
  * it in each file set that brought it; a record keyed by its source URL has
  * one per file set)
- * and by the literal of each of its stored copies
+ * and by the literal of each of its server copies
  * (`MatchedRecord.serverCopiesOf`). A literal several records claim names none
  * of them.
  */

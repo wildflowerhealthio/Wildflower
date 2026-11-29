@@ -29,11 +29,11 @@ import type * as PlanResolution from './plan-resolution.ts'
 import { resolvePlan } from './resolve-plan.ts'
 
 /**
- * Covers a stored record linked by a later import: a reference the store
+ * Covers a server record linked by a later import: a reference the server
  * holds by type and identifier alone, a stub "don't add" left or a reference
  * whose target no file held, gains its link when a later import brings its
  * target, through `fileCopiesOf`, `planImport`, `resolvePlan` and
- * `ImportWrite.of` against the store the first import wrote.
+ * `ImportWrite.of` against the server the first import wrote.
  */
 
 /** A decode of the test format holding one file set per entry, each from its own picked file. */
@@ -126,7 +126,7 @@ const observation = {
   subject: { type: 'Patient', identifier: { system: SOURCE, value: 'tyra' } },
 }
 
-describe('a stored record’s unlinked reference on a later import', () => {
+describe('a server record’s unlinked reference on a later import', () => {
   it('should link a stub "don’t add" left to the Patient a second import adds, the referrer an update', async () => {
     // Arrange
     const decoded = decodedOf([

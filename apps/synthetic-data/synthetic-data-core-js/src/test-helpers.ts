@@ -42,7 +42,7 @@ import * as Reader from './snapshot-reader.ts'
 /**
  * Every resource the one transaction writes when `bytes`, picked as
  * `fileName`, is read through the HAR importer and imported with every
- * suggestion taken onto a store that holds nothing (`fileCopiesOf`, then
+ * suggestion taken onto a server that holds nothing (`fileCopiesOf`, then
  * `importCopiesWithSuggestions` with `noServer`).
  */
 const importHar = (bytes: Uint8Array, fileName: string): Promise<readonly FhirResource[]> =>

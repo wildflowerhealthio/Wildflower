@@ -59,7 +59,7 @@ const labsArbitrary = (
   )
 
 /**
- * Every resource `har` imports as with every suggestion taken onto a store
+ * Every resource `har` imports as with every suggestion taken onto a server
  * that holds nothing, source file excluded.
  */
 const importHar = async (har: string): Promise<readonly FhirResource[]> => {

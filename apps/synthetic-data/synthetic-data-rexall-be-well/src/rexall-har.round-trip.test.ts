@@ -47,7 +47,7 @@ import { rexallAccountArbitrary } from './test-helpers.ts'
  * through `rexall-be-well-source`, decodes the carebook STU3 dialect to R4,
  * promotes its extensions and detaches the resources) and the import plan
  * (`importer-core`'s `fileCopiesOf` and `importCopiesWithSuggestions`, every suggestion taken
- * onto a store that holds nothing), then read the way the medication views
+ * onto a server that holds nothing), then read the way the medication views
  * read them (`medication-core`).
  *
  * @remarks
@@ -75,7 +75,7 @@ interface Imported {
 
 /**
  * `har` through the HAR importer as one picked file, imported with every
- * suggestion taken onto a store that holds nothing: what the one transaction
+ * suggestion taken onto a server that holds nothing: what the one transaction
  * writes, source file excluded.
  */
 const importHar = async (har: string): Promise<Imported> => {

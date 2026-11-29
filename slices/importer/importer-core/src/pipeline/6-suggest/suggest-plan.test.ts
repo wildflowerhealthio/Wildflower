@@ -32,7 +32,7 @@ import { suggestPlan } from './suggest-plan.ts'
 
 /**
  * Covers suggesting a plan: every record suggested by its rule, decoded
- * records before placeholders and each in plan order, a stored record two
+ * records before placeholders and each in plan order, a server record two
  * records merge into measured as the earlier one's merge leaves it, the plan's
  * records in plan order.
  */
@@ -116,7 +116,7 @@ describe('suggestPlan', () => {
     ).toEqual(matched.records)
   })
 
-  it('should measure a second record merging into one stored record after the first takes its fields', () => {
+  it('should measure a second record merging into one server record after the first takes its fields', () => {
     // Arrange
     const sharedStored = stored({
       ...tyraWire('tyra'),
@@ -156,7 +156,7 @@ describe('suggestPlan', () => {
     ])
   })
 
-  it('should suggest a stored record’s gap to a decoded record before a placeholder ahead of it in plan order, the records in plan order', () => {
+  it('should suggest a server record’s gap to a decoded record before a placeholder ahead of it in plan order, the records in plan order', () => {
     // Arrange
     const namelessStored = stored({
       resourceType: 'Practitioner',

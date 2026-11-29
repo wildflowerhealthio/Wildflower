@@ -75,7 +75,7 @@ const isDispense = (
 
 /**
  * `har` through the HAR importer as one picked file, imported with every
- * suggestion taken onto a store that holds nothing: what the one transaction
+ * suggestion taken onto a server that holds nothing: what the one transaction
  * writes, source file excluded.
  */
 const importHar = async (har: string): Promise<Imported> => {

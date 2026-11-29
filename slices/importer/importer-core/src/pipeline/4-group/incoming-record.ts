@@ -193,7 +193,7 @@ const provisionalLiteralOf = (record: Type): string =>
   literalReferenceUnder(record, record.provisionalId.id)
 
 /**
- * The literal reference a stored copy of the record from an earlier import
+ * The literal reference a server copy of the record from an earlier import
  * sits under ({@link provisionalLiteralOf}), when its provisional id is
  * `Derived`.
  */

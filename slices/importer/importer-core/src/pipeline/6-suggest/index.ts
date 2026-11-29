@@ -1,6 +1,6 @@
 /**
  * Suggest: a choice suggested for each record of an import, from what the
- * store holds.
+ * server holds.
  *
  * @packageDocumentation
  */

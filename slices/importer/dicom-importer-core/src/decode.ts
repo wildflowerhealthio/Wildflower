@@ -221,7 +221,7 @@ const emptyContext = Schema.decodeSync(DocumentReferenceContext.Schema)({})
  *
  * @param sourceFile - The source file as `PickedFile.FromDocumentReference` minted it
  * @param adopted - The whole study's records, adopted
- * @returns The source file to store and list, with the same id it was minted under
+ * @returns The source file to write and list, with the same id it was minted under
  *
  * @remarks
  * `subject` is the epic's deliberate departure from the HAR/PDF source file

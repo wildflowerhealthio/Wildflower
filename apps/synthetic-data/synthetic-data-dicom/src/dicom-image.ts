@@ -385,7 +385,7 @@ const reidentify = (
 
 /**
  * Read a re-identified file as an import of it does, through the DICOM
- * importer and the import plan with every suggestion taken onto a store that
+ * importer and the import plan with every suggestion taken onto a server that
  * holds nothing (`importer-core`'s `fileCopiesOf`, then
  * `importCopiesWithSuggestions` with `noServer`), and file what it makes on a
  * Patient another source's import made for the person.
@@ -403,7 +403,7 @@ const reidentify = (
  *   replaced by `subject`; an {@link UnreadableReidentifiedFile} if the
  *   importer rejects it, or `importer-core`'s `UndecidedRecords` if the plan
  *   leaves a record for a reviewer to decide, which no record of an import
- *   onto a store that holds nothing is expected to
+ *   onto a server that holds nothing is expected to
  *
  * @remarks
  * The import reads `StudyDate`/`StudyTime` in {@link EQUIPMENT_TIME_ZONE}, not

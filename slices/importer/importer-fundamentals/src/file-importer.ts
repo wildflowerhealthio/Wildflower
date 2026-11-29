@@ -23,7 +23,7 @@ interface PickedSourceFile {
  *
  * @remarks
  * Place reports the set's picked files as unreadable rather than
- * store a record pointing at a file that is not there.
+ * write a record pointing at a file that is not there.
  */
 class SourceFileNotFound extends Data.TaggedError('SourceFileNotFound')<{
   readonly identifier: IdentifierAndReference.IdentifierType
@@ -80,13 +80,13 @@ interface Type<TSettings, TFormat extends string, R = never> {
    * Place calls it once for each picked file, after it has decoded
    * the file's set and built the file's source-file `DocumentReference`. It is
    * given that `DocumentReference` and every record of the set, adopted, and
-   * returns the `DocumentReference` to store. DICOM's sets `subject` to the
+   * returns the `DocumentReference` to write. DICOM's sets `subject` to the
    * study's `Patient` and `context.related` to its `ImagingStudy`, so the
    * stored file sits in the patient's record beside the study it holds.
    *
    * **It must return the `id` it was given.** That id is a hash of the file's
    * bytes and name, which is what makes importing the same file again update
-   * the one stored copy instead of adding a second; its file set row and every
+   * the one server copy instead of adding a second; its file set row and every
    * record's `meta.source` use whatever id comes back.
    *
    * Left out, the source file is stored as built, with no `subject` and no
@@ -105,7 +105,7 @@ interface Type<TSettings, TFormat extends string, R = never> {
    * `linkSourceFile` has run on every source file of the set. It is given the
    * record and, for each picked file of the set, the picked file and its
    * source-file `DocumentReference` ({@link PickedSourceFile}), and returns the
-   * record to store. The decode never sees a source file's id, so the hook
+   * record to write. The decode never sees a source file's id, so the hook
    * finds a record's file by `masterIdentifier`: each `DocumentReference`
    * carries there what the decode said its picked file identifies as
    * (`DecodedFileSet.PickedFileIdentity`).

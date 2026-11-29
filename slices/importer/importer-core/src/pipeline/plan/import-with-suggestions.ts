@@ -30,7 +30,7 @@ interface UndecidedRecord {
 
 /**
  * The run's plan left records with no choice: their suggestions need a
- * reviewer (several stored records are the record, or several name matches
+ * reviewer (several server records are the record, or several look-alikes
  * on a record other records reference), so nothing can be written.
  */
 class UndecidedRecords extends Data.TaggedError('UndecidedRecords')<{

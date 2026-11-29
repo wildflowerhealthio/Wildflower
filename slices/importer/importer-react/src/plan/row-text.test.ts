@@ -100,7 +100,7 @@ describe('RowText.rowTitleOf', () => {
 })
 
 describe('RowText.existingRecordTitleOf', () => {
-  it('names a stored person by name, any other stored record by its summary, else by its literal reference', () => {
+  it('names a person the server holds by name, any other server record by its summary, else by its literal reference', () => {
     expect([
       RowText.existingRecordTitleOf(READ_AT, storedOf({ ...tyraWire(), id: 's-1' })),
       RowText.existingRecordTitleOf(

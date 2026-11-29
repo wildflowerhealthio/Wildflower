@@ -35,7 +35,7 @@ import * as RecordChoice from './record-choice.ts'
 
 /**
  * Covers building an import's plan: its copies grouped into records, matched
- * once against the store the caller names, and suggested.
+ * once against the server the caller names, and suggested.
  */
 
 /**
@@ -250,7 +250,7 @@ describe('planImport', () => {
     })
   })
 
-  it('should suggest saving every record as new with no store, sending nothing', async () => {
+  it('should suggest saving every record as new with no server, sending nothing', async () => {
     // Arrange
     const { copies } = await Effect.runPromise(
       fileCopiesOf(

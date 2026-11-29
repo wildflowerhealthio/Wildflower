@@ -1,5 +1,5 @@
 /**
- * An existing record: a stored record an incoming record could merge into,
+ * An existing record: a server record an incoming record could merge into,
  * and how the plan comes to know of it.
  *
  * @packageDocumentation
@@ -18,7 +18,7 @@ type KnownBy = Data.TaggedEnum<{
   /** The server holds it under the id Place derived for the record; no search found it. */
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   FoundUnderDerivedId: Record<never, never>
-  /** The reviewer chose it; nothing the plan read from the store offered it. */
+  /** The reviewer chose it; nothing the plan read from the server offered it. */
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   ChosenByReviewer: Record<never, never>
 }>

@@ -546,7 +546,7 @@ const SEARCH_PLACEHOLDERS: Readonly<Record<'Patient' | 'Practitioner', string>> 
 /** The picker's group of the existing records the plan already knows of for the record. */
 const SIMILAR_RECORDS_HEADING = 'Similar records'
 
-/** The picker's group of the other stored records of the type. */
+/** The picker's group of the other server records of the type. */
 const OTHER_EXISTING_RECORDS_HEADING = 'Other existing records'
 
 /** A match grade as the picker's badge says it: "Certain", "Probable", "Possible". */
@@ -566,7 +566,7 @@ const GRADED_ON_LINES: Readonly<Record<'Patient' | 'Practitioner', string>> = {
 /** Said when a search finds no record: "No records match “Tyra”.". */
 const noRecordsMatch = (text: string): string => `No records match “${text.trim()}”.`
 
-/** Said when the store holds no record of the type: "There are no existing Patient records.". */
+/** Said when the server holds no record of the type: "There are no existing Patient records.". */
 const noExistingRecords = (resourceType: string): string =>
   `There are no existing ${resourceType} records.`
 

@@ -4,13 +4,13 @@
  * machinery a shell drives: a batch's picks split by the format that claims
  * each and read into copies of records through Place
  * ({@link readBatchCopies}), and one format of it read again under new
- * settings ({@link rereadFormatCopies}); the copies matched against the store
+ * settings ({@link rereadFormatCopies}); the copies matched against the server
  * and planned ({@link planImport}); and, with no reviewer, the batch imported
- * through its plan, every suggestion taken, against the store the caller
+ * through its plan, every suggestion taken, against the server the caller
  * names ({@link importWithSuggestions}), or copies already read imported the
  * same way ({@link importCopiesWithSuggestions}). Beside them, the import
  * plan those steps build: one choice per record of an import, over every file
- * that brought it, suggested from what the store holds, changed by the
+ * that brought it, suggested from what the server holds, changed by the
  * reviewer, and resolved into the resources of one transaction. Each step is
  * one folder (`batch`, `decode`, `place`, `read`, `group`, `match`,
  * `suggest`, `resolve`, `plan`, with `merging` beside them); entities export

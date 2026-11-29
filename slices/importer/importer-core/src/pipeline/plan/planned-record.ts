@@ -1,6 +1,6 @@
 /**
  * A planned record: one record of an import plan, every copy of it, what the
- * store holds of it, what it is suggested, and what the reviewer chose.
+ * server holds of it, what it is suggested, and what the reviewer chose.
  *
  * @packageDocumentation
  */

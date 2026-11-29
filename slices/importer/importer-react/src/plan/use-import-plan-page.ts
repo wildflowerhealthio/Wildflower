@@ -40,7 +40,7 @@ import { positionedTextExtractorPdfjs } from '@wildflowerhealthio/positioned-tex
 import { Data, DateTime, Effect, Option } from 'effect'
 import { useCallback, useRef, useState } from 'react'
 
-import { SOURCE_FILES_QUERY_KEY, STORED_RESOURCES_QUERY_KEY } from '../queries/keys.ts'
+import { SOURCE_FILES_QUERY_KEY, SERVER_RESOURCES_QUERY_KEY } from '../queries/keys.ts'
 import { formatRegistry } from '../registry.ts'
 import * as PlanDifferences from './plan-differences.ts'
 import * as WriteFailure from './write-failure.ts'
@@ -192,14 +192,14 @@ const reviewOf = (read: ReviewedRead, plan: ImportPlan.Type): Effect.Effect<Revi
     differences: PlanDifferences.ofPlan(plan),
   }))
 
-/** A batch as read under `settings` and its plan as suggested against the store. */
+/** A batch as read under `settings` and its plan as suggested against the server. */
 interface PlannedBatch {
   readonly batchCopies: BatchCopies
   readonly plan: ImportPlan.Type
 }
 
 /**
- * `batchCopies` planned against the store: its copies of records, matched by
+ * `batchCopies` planned against the server: its copies of records, matched by
  * `matchAgainstServer`. A failed search fails it, never "no match".
  */
 const planBatch = (
@@ -211,7 +211,7 @@ const planBatch = (
   }))
 
 /**
- * `picks` read now under `settings` and planned against the store, resolved.
+ * `picks` read now under `settings` and planned against the server, resolved.
  * A failed search fails it, never "no match".
  */
 const readReview = (
@@ -239,8 +239,8 @@ const formatsChangedBetween = (
 /**
  * `review`'s batch with every format whose settings differ in `settings`
  * read again under them (`rereadFormatCopies`), the other formats as read,
- * and the whole batch planned again against the store, as suggested: a
- * setting can change a record's identifier, and so what the store holds of
+ * and the whole batch planned again against the server, as suggested: a
+ * setting can change a record's identifier, and so what the server holds of
  * it. A failed search fails it.
  */
 const rereadBatch = (
@@ -457,7 +457,7 @@ const useImportPlanPage = (): ImportPlanPage => {
     commit(importing({ review }))
     const invalidateWritten = (): void => {
       void queryClient.invalidateQueries({ queryKey: SOURCE_FILES_QUERY_KEY })
-      void queryClient.invalidateQueries({ queryKey: STORED_RESOURCES_QUERY_KEY })
+      void queryClient.invalidateQueries({ queryKey: SERVER_RESOURCES_QUERY_KEY })
     }
     void runAuthed(persistTransactionBundle(write.resources)).then(
       (outcomes) => {

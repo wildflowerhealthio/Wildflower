@@ -250,7 +250,7 @@ describe('differencesOf', () => {
     })
   })
 
-  it('should find a literal reference to a record’s provisional id the same as a stored literal to its stored copy', () => {
+  it('should find a literal reference to a record’s provisional id the same as a server literal to its server copy', () => {
     // Arrange
     const tyra = copyOf(detached(tyraWire('tyra')), 'tyra', 'a.har', {
       provisionalId: { _tag: 'Derived', id: 'p-derived' },

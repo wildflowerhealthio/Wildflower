@@ -115,7 +115,7 @@ const recordOf = (
 }
 
 /**
- * The record of `shape`, the `index`th of its plan: one stored record of
+ * The record of `shape`, the `index`th of its plan: one server record of
  * its type it could merge into (two for several identifier matches), the
  * suggestion its reason makes, and the reviewer's choice.
  */
