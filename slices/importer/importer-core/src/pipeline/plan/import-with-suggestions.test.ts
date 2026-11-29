@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- runs a batch end to end, so it names an entity from most step folders
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'

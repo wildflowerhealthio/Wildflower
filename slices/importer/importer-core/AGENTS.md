@@ -32,7 +32,8 @@ in the order below: **Batch** (`pipeline/1-batch/`), **Decode** (`pipeline/2-dec
 has no folder. `pipeline/merging/` is not a step: it is how an incoming record merges
 into a kept one, which Suggest, Resolve and the page's differences use.
 `pipeline/plan/` holds the import plan itself, beside `planImport` and the imports
-with no reviewer. Each folder's `index.ts` re-exports its public names, and
+with no reviewer. Each folder's `index.ts` re-exports its public names
+(`pipeline/2-decode/` has none, so it has no index), and
 `src/index.ts` re-exports every folder's; inside the package a file imports
 another folder's file directly, never its index.
 
@@ -717,7 +718,9 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
 
 Depends on `importer-fundamentals` (the contract, `PickedFile`, a file set's
 decode and its placing), the three `*-importer-core` bindings (the importers the
-registry lists), `fhir-r4` (the `FhirResource` type), `fhir-r4-adoption`
+registry lists), `fhir-r4` (the `FhirResource` types, and from `fhir-r4/resources`
+`LogicalReference`, `ResourceReferences` and `literalReferenceOf`, which the
+import plan keys, walks and names records by), `fhir-r4-adoption`
 (`DetachedResource`, and `ReferencePlan`, `resolveReferences` and
 `randomResourceId` for the import plan's `ReferenceTable` and `resolvePlan`),
 `kitchen-sink` (`onlyElement`, `groupInOrder`, and its test helpers), and
@@ -749,9 +752,10 @@ through `importWithSuggestions` (the import golden) and
   format that raised would be a contract bug, not a case to handle here.
 - **Nothing here is re-exported twice.** A symbol has one route: each
   folder's `index.ts` exposes each entity as its namespace, and a flat
-  re-export beside it would give the same symbol a second spelling. Only
-  operations, each one verb, export flat; `src/index.ts` re-exports every
-  folder's index whole.
+  re-export beside it would give the same symbol a second spelling.
+  Everything else (an operation, a type beside it, the registry) exports
+  flat, once; `src/index.ts` re-exports every folder's index whole, beside
+  the registry's own names.
 - **Dispatch generically, not by `Match`.** Indexing the registry by a
   `FormatKind` union loses the per-format correlation; a generic
   `<K extends FormatKind>(kind: K)` helper keeps it. Add formats to the
