@@ -21,6 +21,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import { defaultFormatSettings } from '../../registry.ts'
 import type { ReadRegistry } from '../1-batch/claim-picks.ts'
 import * as IncomingRecord from '../4-group/incoming-record.ts'
+import { locateReferences } from '../4-group/locate-references.ts'
 import { type FindStoredMatch, findStoredMatch, noStore } from '../5-match/find-stored-match.ts'
 import * as StoredMatch from '../5-match/stored-match.ts'
 import * as ImportWrite from '../7-resolve/import-write.ts'
@@ -173,6 +174,7 @@ const reasonsAndDifferencesOf = (resolution: PlanResolution.Type): readonly unkn
   const records = resolution.records.map(({ planned }) => planned)
   const plan = ImportPlan.make(
     records,
+    locateReferences(records.map(({ record }) => record)),
     StoredMatch.make({
       records: records.map(({ record, storedMatch }) => ({ key: record.key, entry: storedMatch })),
       externalReferences: [],

@@ -29,12 +29,10 @@ import {
   differencesInPlan,
   ImportPlan,
   ImportWrite,
-  locateReferences,
   type PlanResolution,
   type PlanTotals,
   RecordChoice,
   type RecordKey,
-  type RecordReferences,
   resolvePlan,
 } from '@wildflowerhealthio/importer-core'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
@@ -49,9 +47,10 @@ import * as WriteFailure from './write-failure.ts'
 
 /**
  * A plan under review: the picked files as read and the settings they were
- * read under, the plan of their records, its resolution with the
- * resolution's totals and write, the differences the cards and rows show,
- * who references each record, and the instant the files were read at.
+ * read under, the plan of their records (who references each record among
+ * them), its resolution with the resolution's totals and write, the
+ * differences the cards and rows show, and the instant the files were read
+ * at.
  *
  * @remarks
  * `resolution`, `totals`, `write` and `differences` are always those of
@@ -69,11 +68,6 @@ interface Review {
   /** What merging each record that has an existing record into each of its candidates would change. */
   readonly differences: PlanDifferences.Type
   /**
-   * Who references each record, located when the files are read: a choice
-   * changes where a reference lands, never which record it names.
-   */
-  readonly recordReferences: RecordReferences.Type
-  /**
    * When the files were first read: the instant a person's name in use is
    * judged at, so the page names a person the same way however often the
    * plan is resolved or read again.
@@ -82,7 +76,7 @@ interface Review {
 }
 
 /** What a review is read from, the plan aside: what every plan of it is reviewed beside. */
-type ReviewedRead = Pick<Review, 'batchCopies' | 'settings' | 'readAt' | 'recordReferences'>
+type ReviewedRead = Pick<Review, 'batchCopies' | 'settings' | 'readAt'>
 
 /**
  * Whether the plan shown was read under the reviewer's settings: `Applied`
@@ -198,10 +192,6 @@ const reviewOf = (read: ReviewedRead, plan: ImportPlan.Type): Effect.Effect<Revi
     differences: PlanDifferences.ofPlan(plan),
   }))
 
-/** Who references each record of `plan`. */
-const recordReferencesOf = (plan: ImportPlan.Type): RecordReferences.Type =>
-  locateReferences(plan.records.map(({ record }) => record))
-
 /** A batch as read under `settings` and its plan as suggested against the store. */
 interface PlannedBatch {
   readonly batchCopies: BatchCopies
@@ -236,7 +226,7 @@ const readReview = (
     ),
   }).pipe(
     Effect.flatMap(({ readAt, planned: { batchCopies, plan } }) =>
-      reviewOf({ batchCopies, settings, readAt, recordReferences: recordReferencesOf(plan) }, plan)
+      reviewOf({ batchCopies, settings, readAt }, plan)
     )
   )
 
@@ -433,7 +423,6 @@ const useImportPlanPage = (): ImportPlanPage => {
               batchCopies,
               settings: settingsNow,
               readAt: landedOn.review.readAt,
-              recordReferences: recordReferencesOf(carried),
             },
             carried
           )

@@ -2,7 +2,6 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import {
   Difference,
-  ImportPlan,
   PlannedRecord,
   RecordChoice,
   StoredMatch,
@@ -16,6 +15,7 @@ import * as PlanDifferences from './plan-differences.ts'
 import {
   incomingRecordOf,
   needingDecision,
+  planOfRecords,
   probableMatch,
   storedOf,
   tyraWire,
@@ -60,7 +60,7 @@ const renderPlanned = (
   planned: PlannedRecord.Type,
   referrers: number
 ): { readonly onChoose: ReturnType<typeof vi.fn> } => {
-  const differences = PlanDifferences.ofPlan(ImportPlan.make([planned], StoredMatch.empty))
+  const differences = PlanDifferences.ofPlan(planOfRecords([planned]))
   const onChoose = vi.fn()
   render(
     <DecisionCard
@@ -70,7 +70,7 @@ const renderPlanned = (
       candidates={PlanDifferences.candidatesOf(differences, planned.record.key)}
       domId="import-plan-record-0"
       importing={false}
-      plan={ImportPlan.make([planned], StoredMatch.empty)}
+      plan={planOfRecords([planned])}
       onChoose={onChoose}
       onChooseExisting={vi.fn()}
     />

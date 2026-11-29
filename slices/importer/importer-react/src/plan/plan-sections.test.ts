@@ -1,12 +1,12 @@
 import { FhirResourceSchema, type FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
+  type ImportPlan,
   type FormatKind,
   formatKinds,
   Difference,
   FileSetOrigin,
   type PlacedResource,
   IncomingRecord,
-  ImportPlan,
   PlannedRecord,
   RecordChoice,
   StoredMatch,
@@ -20,7 +20,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { recordKeyText } from './decision-card-ids.ts'
 import * as PlanSections from './plan-sections.ts'
-import { batchCopiesOf, reviewedPlanOf, storedOf } from './plan.test-helpers.ts'
+import { batchCopiesOf, planOfRecords, reviewedPlanOf, storedOf } from './plan.test-helpers.ts'
 
 /** The types the arbitrary plans' records are of: the two people types and two others. */
 const RESOURCE_TYPES = ['Patient', 'Practitioner', 'Observation', 'MedicationRequest'] as const
@@ -190,7 +190,7 @@ const plannedOf = (shape: RecordShape, index: number): PlannedRecord.Type => {
 
 /** The plan of `shapes`, in order. */
 const planOf = (shapes: readonly RecordShape[]): ImportPlan.Type =>
-  ImportPlan.make(shapes.map(plannedOf), StoredMatch.empty)
+  planOfRecords(shapes.map(plannedOf))
 
 /** Every group of `sections`. */
 const groupsIn = (sections: readonly PlanSections.Section[]): readonly PlanSections.Group[] =>
@@ -390,15 +390,12 @@ describe('PlanSections.sectionsOf, a file set’s notes and settings', () => {
    * one unreadable.
    */
   const review = (): PlanSections.ReviewedPlan => {
-    const plan = ImportPlan.make(
-      [
-        observationOf('har', withRow, 'NoMatch'),
-        observationOf('har', withNotes, 'NameMatchReferenced'),
-        observationOf('har', withNothing, 'NameMatchReferenced'),
-        observationOf('lifelabs-pdf', report, 'NameMatchReferenced'),
-      ],
-      StoredMatch.empty
-    )
+    const plan = planOfRecords([
+      observationOf('har', withRow, 'NoMatch'),
+      observationOf('har', withNotes, 'NameMatchReferenced'),
+      observationOf('har', withNothing, 'NameMatchReferenced'),
+      observationOf('lifelabs-pdf', report, 'NameMatchReferenced'),
+    ])
     const reviewed = reviewedPlanOf(plan)
     const [har, lifeLabs] = batchCopiesOf(plan).formats
     if (har === undefined || lifeLabs === undefined) throw new Error('Two formats are read')

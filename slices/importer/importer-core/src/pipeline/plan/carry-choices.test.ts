@@ -346,6 +346,26 @@ describe('carryChoices', () => {
     })
   })
 
+  it('should keep the references between the records of the plan read again, not those of the plan the choices came from', () => {
+    // Arrange — read again, Tyra carries another identifier, so the prescription's reference to her points outside the import
+    const tyraUnderOtherKey = copyOf(detached(tyraWire('tyra-under-another-card')), 'tyra', 'a.har')
+    const previous = ImportPlan.choose(
+      planOfCopies([first, prescription]),
+      [PlacedResource.recordKeyOf(prescription)],
+      RecordChoice.DontAdd()
+    )
+    const next = planOfCopies([tyraUnderOtherKey, prescription])
+
+    // Act
+    const { plan: carried } = carryChoices(previous, next)
+
+    // Assert
+    expect({
+      keepsNext: carried.recordReferences === next.recordReferences,
+      external: carried.recordReferences.external.map(({ identifier: [{ value }] }) => value),
+    }).toEqual({ keepsNext: true, external: ['tyra', 'Dr. Brown'] })
+  })
+
   it('should merge into the stored record as the plan read again found it, measuring its differences against it', () => {
     // Arrange — the shared Tyra stored again with the gender the import gives
     const sharedTyraNow = stored({ ...sharedTyraWire, gender: 'female' })

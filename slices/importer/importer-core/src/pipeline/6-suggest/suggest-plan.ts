@@ -52,7 +52,8 @@ const byPosition = Order.mapInput(Order.number, ({ position }: PlacedInPlan<unkn
 
 /**
  * The plan of `records`, every record suggested from `storedMatch`, nothing
- * chosen and nothing edited, the records in plan order.
+ * chosen and nothing edited, the records in plan order beside
+ * `recordReferences`.
  *
  * @param records - The import's records, in plan order (`IncomingRecord.fromCopies`)
  * @param recordReferences - The references between them (`locateReferences`)
@@ -99,6 +100,7 @@ const suggestPlan = (
   const [, planned] = Arr.mapAccum(inMergeOrder, KeptRecords.empty, suggestNext)
   return ImportPlan.make(
     Arr.map(Arr.sort(planned, byPosition), ({ value }) => value),
+    recordReferences,
     storedMatch
   )
 }

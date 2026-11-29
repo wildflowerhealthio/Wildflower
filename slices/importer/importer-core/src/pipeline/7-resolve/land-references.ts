@@ -11,7 +11,6 @@ import { Array as Arr, type DateTime, HashMap, Match, Option } from 'effect'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
 import * as IncomingRecord from '../4-group/incoming-record.ts'
-import { locateReferences } from '../4-group/locate-references.ts'
 import type * as RecordKey from '../4-group/record-key.ts'
 import type * as RecordReferences from '../4-group/record-references.ts'
 import * as StoredMatch from '../5-match/stored-match.ts'
@@ -148,15 +147,16 @@ const externalTargetsOf = (
  *
  * @remarks
  * Each record's target ({@link targetOf}) is where a reference names it by:
- * - a logical reference naming it, alone of the import's records;
+ * - a logical reference naming it, alone of the import's records (the
+ *   plan's record references' `named`);
  * - the literal Place wrote it under (its provisional literal), as a
  *   format's hooks and `meta.source` name it;
  * - the URL a source served it at, which an `Attachment.url` or a literal
  *   spells, for a record a source served (a `Binary`); a record not added
  *   keeps the source's URL.
  *
- * An external reference lands on the one stored record found for it by
- * identifier.
+ * An external reference (the plan's record references' `external`) lands
+ * on the one stored record found for it by identifier.
  */
 const landReferences = (
   now: DateTime.DateTime,
@@ -169,11 +169,10 @@ const landReferences = (
       target,
     }))
   )
-  const recordReferences = locateReferences(plan.records.map(({ record }) => record))
   return ReferenceTable.make({
     logicalReferences: [
-      ...namedTargetsOf(recordReferences, recordTargets),
-      ...externalTargetsOf(recordReferences, plan.storedMatch),
+      ...namedTargetsOf(plan.recordReferences, recordTargets),
+      ...externalTargetsOf(plan.recordReferences, plan.storedMatch),
     ],
     provisionalLiterals: recordTargets.flatMap(({ record, target }) =>
       record.copies.map((copy) => ({

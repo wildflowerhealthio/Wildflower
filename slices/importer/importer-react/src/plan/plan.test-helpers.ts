@@ -16,7 +16,7 @@ import {
   formatKinds,
   type PlacedResource,
   IncomingRecord,
-  type ImportPlan,
+  ImportPlan,
   locateReferences,
   PlannedRecord,
   type RecordChoice,
@@ -97,6 +97,16 @@ const formatKindOf = (format: string): FormatKind =>
   Option.getOrThrow(Arr.findFirst(formatKinds, (kind) => kind === format))
 
 /**
+ * The plan of `records`, in plan order, beside the references between them
+ * (`locateReferences`) and `storedMatch`, nothing stored by default.
+ */
+const planOfRecords = (
+  records: readonly PlannedRecord.Type[],
+  storedMatch: StoredMatch.Type = StoredMatch.empty
+): ImportPlan.Type =>
+  ImportPlan.make(records, locateReferences(records.map(({ record }) => record)), storedMatch)
+
+/**
  * The batch `plan`'s copies were read from: each format its copies' origins
  * name, in the order they first come, holding those copies, the files of
  * their sets, and nothing noted or unreadable.
@@ -121,9 +131,9 @@ const batchCopiesOf = (plan: ImportPlan.Type): BatchCopies => ({
 /** `plan` resolved now and reviewed as the page hook reviews it, read at {@link READ_AT} from {@link batchCopiesOf}. */
 const reviewedPlanOf = (plan: ImportPlan.Type): PlanSections.ReviewedPlan => ({
   batchCopies: batchCopiesOf(plan),
+  plan,
   resolution: Effect.runSync(resolvePlan(plan)),
   differences: PlanDifferences.ofPlan(plan),
-  recordReferences: locateReferences(plan.records.map(({ record }) => record)),
   readAt: READ_AT,
 })
 
@@ -131,6 +141,7 @@ export {
   batchCopiesOf,
   incomingRecordOf,
   needingDecision,
+  planOfRecords,
   probableMatch,
   READ_AT,
   reviewedPlanOf,

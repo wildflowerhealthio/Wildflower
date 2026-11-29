@@ -1,7 +1,6 @@
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   Difference,
-  ImportPlan,
   PlannedRecord,
   RecordChoice,
   StoredMatch,
@@ -12,7 +11,13 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import * as PlanDifferences from './plan-differences.ts'
 import * as PlanSections from './plan-sections.ts'
-import { incomingRecordOf, reviewedPlanOf, storedOf, tyraWire } from './plan.test-helpers.ts'
+import {
+  incomingRecordOf,
+  planOfRecords,
+  reviewedPlanOf,
+  storedOf,
+  tyraWire,
+} from './plan.test-helpers.ts'
 import { rowOptionsOf, selectedValueOf } from './row-options.ts'
 
 /** Tyra as `a.har` brings her, giving her a gender and a phone number. */
@@ -61,18 +66,15 @@ const plannedWith = (chosen: Option.Option<RecordChoice.Type>): PlannedRecord.Ty
 const rowOf = (planned: PlannedRecord.Type): PlanSections.Row =>
   Option.getOrThrow(
     Arr.head(
-      PlanSections.sectionsOf(
-        reviewedPlanOf(ImportPlan.make([planned], StoredMatch.empty))
-      ).flatMap(({ groups }) => groups.flatMap(PlanSections.rowsOfGroup))
+      PlanSections.sectionsOf(reviewedPlanOf(planOfRecords([planned]))).flatMap(({ groups }) =>
+        groups.flatMap(PlanSections.rowsOfGroup)
+      )
     )
   )
 
 /** The candidates worked out for `planned`, alone in its plan. */
 const candidatesOf = (planned: PlannedRecord.Type): readonly PlanDifferences.Candidate[] =>
-  PlanDifferences.candidatesOf(
-    PlanDifferences.ofPlan(ImportPlan.make([planned], StoredMatch.empty)),
-    tyra.key
-  )
+  PlanDifferences.candidatesOf(PlanDifferences.ofPlan(planOfRecords([planned])), tyra.key)
 
 describe('selectedValueOf', () => {
   it('selects the option of every effective choice, and none for a merge into no candidate', () => {

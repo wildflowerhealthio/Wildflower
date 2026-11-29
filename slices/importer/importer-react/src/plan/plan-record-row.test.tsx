@@ -2,7 +2,6 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import {
   Difference,
-  ImportPlan,
   PlannedRecord,
   RecordChoice,
   StoredMatch,
@@ -15,6 +14,7 @@ import { PlanRecordRow } from './plan-record-row.tsx'
 import * as PlanSections from './plan-sections.ts'
 import {
   incomingRecordOf,
+  planOfRecords,
   READ_AT,
   reviewedPlanOf,
   storedOf,
@@ -42,7 +42,7 @@ const plannedOf = (suggestion: Suggestion.Type, isFound: boolean): PlannedRecord
 const renderRow = (
   planned: PlannedRecord.Type
 ): { readonly onChoose: ReturnType<typeof vi.fn>; readonly onReset: ReturnType<typeof vi.fn> } => {
-  const plan = ImportPlan.make([planned], StoredMatch.empty)
+  const plan = planOfRecords([planned])
   const reviewed = reviewedPlanOf(plan)
   const row = Option.getOrThrow(
     Arr.head(

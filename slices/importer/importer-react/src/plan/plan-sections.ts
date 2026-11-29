@@ -173,13 +173,11 @@ const suggestedDifferencesOf = (
   )
 
 /**
- * What the sections are read from: a review's files as read, its
- * resolution, differences and record references, and when it was read.
+ * What the sections are read from: a review's files as read, its plan
+ * (whose record references say who references each record), its
+ * resolution and differences, and when it was read.
  */
-type ReviewedPlan = Pick<
-  Review,
-  'batchCopies' | 'resolution' | 'differences' | 'recordReferences' | 'readAt'
->
+type ReviewedPlan = Pick<Review, 'batchCopies' | 'plan' | 'resolution' | 'differences' | 'readAt'>
 
 /**
  * `label` as a row's.
@@ -209,7 +207,7 @@ const rowsOf = (review: ReviewedPlan): readonly Row[] => {
         suggestedDifferences: suggestedDifferencesOf(review.differences, resolved.planned),
         title: RowText.titleOf(referencedRecords, key),
         detail: RowText.detailOf(review.readAt, referencedRecords, resolved),
-        referrers: RecordReferences.referrersOf(review.recordReferences, key).length,
+        referrers: RecordReferences.referrersOf(review.plan.recordReferences, key).length,
         candidates: PlanDifferences.candidatesOf(review.differences, key).map((candidate) => ({
           candidate,
           title: RowText.existingRecordTitleOf(review.readAt, candidate.existing),
