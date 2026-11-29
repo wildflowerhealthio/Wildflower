@@ -6,7 +6,7 @@ import {
   Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, Cause, Effect, Exit, Option, Schema } from 'effect'
+import { Array as Arr, Cause, Effect, Exit, HashMap, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { fileCopiesOf } from '../3-place/file-copies-of.ts'
@@ -171,6 +171,44 @@ describe('planImport', () => {
         differences: Option.some([]),
       })),
     })
+  })
+
+  it('should draw one fresh id, in plan order, for each record a server record sits under its derived id, and none for the others', async () => {
+    // Arrange
+    const { copies } = await Effect.runPromise(
+      fileCopiesOf(
+        { sourceFileFormat },
+        decodedOf([
+          ['tyra', detached(tyraWire)],
+          ['rx-1', detached(prescriptionWire)],
+        ])
+      )
+    )
+    const storedSourceFile = await Effect.runPromise(
+      Schema.encode(PickedFile.FromDocumentReference)(PICKED_FILE).pipe(
+        Effect.provideService(PickedFile.Format, sourceFileFormat)
+      )
+    )
+    const storedTyra = stored({ ...tyraWire, identifier: [], id: derivedId('Patient', 'tyra') })
+    let drawn = 0
+    const mintId = (): string => {
+      drawn += 1
+      return `minted-${drawn}`
+    }
+
+    // Act
+    const { result } = await runAgainst(planImport(copies, matchAgainstServer, mintId), [
+      storedSourceFile,
+      storedTyra,
+    ])
+
+    // Assert
+    expect(result.records.map(({ record }) => HashMap.get(result.freshIds, record.key))).toEqual([
+      Option.some('minted-1'),
+      Option.some('minted-2'),
+      Option.none(),
+      Option.none(),
+    ])
   })
 
   it('should plan one Binary record, not two, when two file sets bring the same DocumentReference and the same Binary at one URL', async () => {

@@ -7,7 +7,7 @@ import {
   Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, Effect, Option } from 'effect'
+import { Array as Arr, DateTime, Effect, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { fileCopiesOf } from '../3-place/file-copies-of.ts'
@@ -81,7 +81,9 @@ const importOnto = async (
 }> => {
   const { copies } = await Effect.runPromise(fileCopiesOf({ sourceFileFormat }, decoded))
   const { result: resolution } = await runAgainst(
-    Effect.flatMap(planImport(copies, matchAgainstServer), (plan) => resolvePlan(choose(plan))),
+    Effect.flatMap(planImport(copies, matchAgainstServer), (plan) =>
+      Effect.map(DateTime.now, (now) => resolvePlan(choose(plan), now))
+    ),
     stored
   )
   return {

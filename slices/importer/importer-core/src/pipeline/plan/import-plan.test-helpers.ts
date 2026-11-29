@@ -7,7 +7,7 @@ import {
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, Either, Equal, HashSet, Option, Order, Schema } from 'effect'
+import { Array as Arr, Either, Equal, HashMap, HashSet, Option, Order, Schema } from 'effect'
 import fc from 'fast-check'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
@@ -224,12 +224,22 @@ const samplePlan = (): ImportPlan.Type => {
       )
     ),
   ]
-  const { recordReferences } = groupPlacedResources(SAMPLE_COPIES)
-  return ImportPlan.make(
+  const recordReferences = groupPlacedResources(SAMPLE_COPIES).recordReferences
+  return ImportPlan.make({
     records,
     recordReferences,
-    recordReferences.external.map(MatchedExternalReference.unmatched)
-  )
+    matchedExternalReferences: recordReferences.external.map(MatchedExternalReference.unmatched),
+    freshIds: HashMap.empty(),
+  })
+}
+
+/** A minter that counts: `minted-1`, `minted-2`, …. */
+const countingMinter = (): (() => string) => {
+  let minted = 0
+  return () => {
+    minted += 1
+    return `minted-${minted}`
+  }
 }
 
 /** Tyra as the server holds her under `id`, so several server resources can match one incoming record. */
@@ -306,6 +316,7 @@ export {
   afterSteps,
   candidate,
   copyOf,
+  countingMinter,
   detached,
   drBrown,
   drBrownWire,

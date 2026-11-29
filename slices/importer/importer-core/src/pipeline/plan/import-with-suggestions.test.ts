@@ -15,7 +15,7 @@ import {
   Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
-import { Cause, Effect, Either, Exit, Option, Schema } from 'effect'
+import { Cause, Effect, Either, Exit, HashMap, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { defaultFormatSettings } from '../../registry.ts'
@@ -180,12 +180,15 @@ const undecidedTitlesOf = <A, E>(exit: Exit.Exit<A, E>): unknown =>
  */
 const reasonsAndDifferencesOf = ({ formats, resolution }: SuggestedImport): readonly unknown[] => {
   const records = resolution.map(({ planned }) => planned)
-  const { recordReferences } = groupPlacedResources(formats.flatMap(({ copies }) => copies))
-  const plan = ImportPlan.make(
+  const recordReferences = groupPlacedResources(
+    formats.flatMap(({ copies }) => copies)
+  ).recordReferences
+  const plan = ImportPlan.make({
     records,
     recordReferences,
-    recordReferences.external.map(MatchedExternalReference.unmatched)
-  )
+    matchedExternalReferences: recordReferences.external.map(MatchedExternalReference.unmatched),
+    freshIds: HashMap.empty(),
+  })
   return records.map((planned) => ({
     reason: planned.suggestion.reason._tag,
     differences: Option.map(

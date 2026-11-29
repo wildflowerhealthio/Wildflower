@@ -26,7 +26,7 @@ import {
   Suggestion,
 } from '@wildflowerhealthio/importer-core'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, DateTime, Effect, Option, Schema } from 'effect'
+import { Array as Arr, DateTime, HashMap, Option, Schema } from 'effect'
 
 import * as PlanDifferences from './plan-differences.ts'
 import type * as PlanSections from './plan-sections.ts'
@@ -140,14 +140,15 @@ const formatKindOf = (format: string): FormatKind =>
  * found for any external reference.
  */
 const planOfRecords = (records: readonly PlannedRecord.Type[]): ImportPlan.Type => {
-  const { recordReferences } = groupPlacedResources(
+  const recordReferences = groupPlacedResources(
     placedResourcesOf(records.map(({ record }) => record))
-  )
-  return ImportPlan.make(
+  ).recordReferences
+  return ImportPlan.make({
     records,
     recordReferences,
-    recordReferences.external.map(MatchedExternalReference.unmatched)
-  )
+    matchedExternalReferences: recordReferences.external.map(MatchedExternalReference.unmatched),
+    freshIds: HashMap.empty(),
+  })
 }
 
 /**
@@ -172,11 +173,11 @@ const batchCopiesOf = (plan: ImportPlan.Type): BatchCopies => ({
   unrecognizedFiles: [],
 })
 
-/** `plan` resolved now and reviewed as the page hook reviews it, read at {@link READ_AT} from {@link batchCopiesOf}. */
+/** `plan` reviewed as the page hook reviews it, read and resolved at {@link READ_AT} from {@link batchCopiesOf}. */
 const reviewedPlanOf = (plan: ImportPlan.Type): PlanSections.ReviewedPlan => ({
   batchCopies: batchCopiesOf(plan),
   plan,
-  resolution: Effect.runSync(resolvePlan(plan)),
+  resolution: resolvePlan(plan, READ_AT),
   differences: PlanDifferences.ofPlan(plan),
   readAt: READ_AT,
 })

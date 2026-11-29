@@ -1,10 +1,10 @@
-import { Effect, Equal } from 'effect'
+import { DateTime, Equal } from 'effect'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
 import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
 import * as MatchedRecords from '../5-match/matched-records.ts'
 import { suggestPlan } from '../6-suggest/suggest-plan.ts'
-import type { MatchedBy } from '../plan/import-plan.test-helpers.ts'
+import { countingMinter, type MatchedBy } from '../plan/import-plan.test-helpers.ts'
 import * as ImportPlan from '../plan/import-plan.ts'
 import type * as RecordChoice from '../plan/record-choice.ts'
 import type * as PlanResolution from './plan-resolution.ts'
@@ -12,17 +12,29 @@ import { resolvePlan } from './resolve-plan.ts'
 
 /**
  * Builders for the tests of resolving a plan: a plan of copies as
- * `planImport` suggests it, the reviewer's choices over it, a minter that
- * counts, and the plan resolved with it.
+ * `planImport` suggests it, its fresh ids counted, the reviewer's choices
+ * over it, and the plan resolved at one instant.
  */
 
-/** The plan of `copies`, grouped into records as `planImport` groups them, matched by `matchedBy` (nothing found by default) and suggested. */
+/** The instant the tests' plans are resolved at. */
+const NOW = DateTime.unsafeMake('2026-11-28T12:00:00Z')
+
+/**
+ * The plan of `copies`, grouped into records as `planImport` groups them,
+ * matched by `matchedBy` (nothing found by default) and suggested, its fresh
+ * ids drawn by a counting minter, `minted-1`, `minted-2`, … in plan order.
+ */
 const planOf = (
   copies: readonly PlacedResource.Type[],
   matchedBy: MatchedBy = MatchedRecords.unmatched
 ): ImportPlan.Type => {
   const { records, recordReferences } = groupPlacedResources(copies)
-  return suggestPlan(matchedBy(records, recordReferences.external), recordReferences)
+  const matchedRecords = matchedBy(records, recordReferences.external)
+  return suggestPlan(
+    matchedRecords,
+    recordReferences,
+    ImportPlan.drawFreshIds(matchedRecords.records, countingMinter())
+  )
 }
 
 /** `plan` with the record of `copy` given `choice`. */
@@ -38,18 +50,8 @@ const planWith = (
   matchedBy: MatchedBy = MatchedRecords.unmatched
 ): ImportPlan.Type => choices.reduce(withChoiceFor, planOf(copies, matchedBy))
 
-/** A minter that counts: `minted-1`, `minted-2`, …. */
-const countingMinter = (): (() => string) => {
-  let minted = 0
-  return () => {
-    minted += 1
-    return `minted-${minted}`
-  }
-}
-
-/** `plan` resolved with a counting minter. */
-const resolutionOf = (plan: ImportPlan.Type): PlanResolution.Type =>
-  Effect.runSync(resolvePlan(plan, countingMinter()))
+/** `plan` resolved at {@link NOW}. */
+const resolutionOf = (plan: ImportPlan.Type): PlanResolution.Type => resolvePlan(plan, NOW)
 
 /** The resolved record of `copy`'s record in `resolution`. */
 const resolvedOf = (

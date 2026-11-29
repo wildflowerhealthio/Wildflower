@@ -7,7 +7,7 @@
  */
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, Data, Effect, Option } from 'effect'
+import { Array as Arr, Data, DateTime, Effect, Option } from 'effect'
 
 import { type BatchCopies, copiesOf, readBatchCopies } from '../../read/read-batch-copies.ts'
 import type { FormatSettings } from '../../registry.ts'
@@ -76,7 +76,8 @@ const undecidedRecordsOf = (
 /**
  * Import copies already read with every suggestion taken: the copies are
  * matched by `matcher` and planned (`planImport`), resolved
- * (`resolvePlan`) and written (`ImportWrite.of`).
+ * (`resolvePlan`) at the clock's instant, read once, and written
+ * (`ImportWrite.of`).
  *
  * @param copies - Every copy of the import, in plan order (`copiesOf`, or
  *   one format's `fileCopiesOf`)
@@ -93,7 +94,8 @@ const importCopiesWithSuggestions = <E, R>(
 ): Effect.Effect<SuggestedWrite, E | UndecidedRecords, R> =>
   Effect.gen(function* () {
     const plan = yield* planImport(copies, matcher)
-    const resolution = yield* resolvePlan(plan)
+    const now = yield* DateTime.now
+    const resolution = resolvePlan(plan, now)
     const resources = yield* ImportWrite.match(ImportWrite.of(resolution), {
       Ready: ({ resources: ready }) => Effect.succeed(ready),
       Blocked: ({ undecided }) =>

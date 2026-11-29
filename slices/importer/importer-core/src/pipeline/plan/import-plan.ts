@@ -6,44 +6,81 @@
  * @packageDocumentation
  */
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Equal, HashSet, type Option } from 'effect'
+import { Array as Arr, Equal, HashMap, HashSet, Option } from 'effect'
 
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import type * as RecordKey from '../4-group/record-key.ts'
 import type * as RecordReferences from '../4-group/record-references.ts'
 import type * as MatchedExternalReference from '../5-match/matched-external-reference.ts'
+import type * as MatchedRecord from '../5-match/matched-record.ts'
 import * as PlannedRecord from './planned-record.ts'
 import type * as RecordChoice from './record-choice.ts'
 
 /**
  * Every record of an import, in plan order, each beside what the server
- * holds of it, the references between them (`groupPlacedResources`), and each
- * external reference beside the server records found for its target.
+ * holds of it, the references between them (`groupPlacedResources`), each
+ * external reference beside the server records found for its target, and
+ * the fresh ids drawn for the plan.
  *
  * @remarks
  * Plan order is the order the records' first copies came in. The record
  * references depend on the records alone, never on a choice, so a plan
- * holds the ones its records were suggested with.
+ * holds the ones its records were suggested with. `freshIds` holds, by its
+ * key, one id for each record a server record sits under the id Place
+ * derived for it ({@link drawFreshIds}): the id it is saved as new under, so
+ * resolving one plan always writes it under the same id.
  */
 interface Type {
   readonly records: readonly PlannedRecord.Type[]
   readonly recordReferences: RecordReferences.Type
   readonly matchedExternalReferences: readonly MatchedExternalReference.Type[]
+  readonly freshIds: HashMap.HashMap<RecordKey.Type, string>
 }
 
 /**
  * The plan of `records`, in plan order, beside the references between them
- * (`recordReferences`) and the import's `matchedExternalReferences`, one per
- * `recordReferences`' external reference.
+ * (`recordReferences`), the import's `matchedExternalReferences`, one per
+ * `recordReferences`' external reference, and the `freshIds` drawn for its
+ * records ({@link drawFreshIds}).
  */
-const make = (
-  records: readonly PlannedRecord.Type[],
-  recordReferences: RecordReferences.Type,
-  matchedExternalReferences: readonly MatchedExternalReference.Type[]
-): Type => ({
+const make = ({ records, recordReferences, matchedExternalReferences, freshIds }: Type): Type => ({
   records,
   recordReferences,
   matchedExternalReferences,
+  freshIds,
 })
+
+/**
+ * A fresh id for each of `matchedRecords` that a server record sits under the
+ * id Place derived for it (`MatchedRecord.serverRecordUnderDerivedId`), by
+ * its key, drawn from `mintId` once each, in plan order.
+ *
+ * @param matchedRecords - The import's records, in plan order, as Match gave them
+ * @param mintId - Draws one id each time it is called; `randomResourceId`
+ *   outside tests
+ */
+const drawFreshIds = (
+  matchedRecords: readonly MatchedRecord.Type[],
+  mintId: () => string
+): HashMap.HashMap<RecordKey.Type, string> =>
+  HashMap.fromIterable(
+    Arr.filterMap(matchedRecords, ({ record, serverRecordUnderDerivedId }) =>
+      Option.map(serverRecordUnderDerivedId, () => [record.key, mintId()] as const)
+    )
+  )
+
+/**
+ * The fresh id `plan` holds for `planned`, one of its records that a server
+ * record sits under the id Place derived for it.
+ *
+ * @throws When `plan` holds none for it. A plan's fresh ids are drawn for
+ *   every such record ({@link drawFreshIds}), so that is a defect.
+ */
+const freshIdOf = (plan: Type, planned: PlannedRecord.Type): string =>
+  Option.getOrThrowWith(
+    HashMap.get(plan.freshIds, planned.record.key),
+    () => new Error(`The plan holds no fresh id for ${IncomingRecord.titleOf(planned.record)}`)
+  )
 
 /** The record of `plan` under `key`. */
 const get = (plan: Type, key: RecordKey.Type): Option.Option<PlannedRecord.Type> =>
@@ -76,5 +113,5 @@ const reset = (plan: Type, keys: Iterable<RecordKey.Type>): Type =>
 const setEdit = (plan: Type, key: RecordKey.Type, edit: Option.Option<FhirResource>): Type =>
   modifyRecords(plan, [key], (planned) => PlannedRecord.withEdit(planned, edit))
 
-export { choose, get, make, reset, setEdit }
+export { choose, drawFreshIds, freshIdOf, get, make, reset, setEdit }
 export type { Type }

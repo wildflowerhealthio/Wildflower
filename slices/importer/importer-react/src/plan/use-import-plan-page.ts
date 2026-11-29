@@ -181,16 +181,21 @@ interface ImportPlanPage {
   readonly startOver: () => void
 }
 
-/** `plan` resolved, with its totals, its write and its differences, beside what it was `read` from. */
-const reviewOf = (read: ReviewedRead, plan: ImportPlan.Type): Effect.Effect<Review> =>
-  Effect.map(resolvePlan(plan), (resolution): Review => ({
+/**
+ * `plan` resolved at the instant its files were read (`readAt`), with its
+ * totals, its write and its differences, beside what it was `read` from.
+ */
+const reviewOf = (read: ReviewedRead, plan: ImportPlan.Type): Review => {
+  const resolution = resolvePlan(plan, read.readAt)
+  return {
     ...read,
     plan,
     resolution,
     totals: countTotals(resolution),
     write: ImportWrite.of(resolution),
     differences: PlanDifferences.ofPlan(plan),
-  }))
+  }
+}
 
 /** A batch as read under `settings` and its plan as suggested against the server. */
 interface PlannedBatch {
@@ -225,7 +230,7 @@ const readReview = (
       Effect.flatMap(planBatch)
     ),
   }).pipe(
-    Effect.flatMap(({ readAt, planned: { batchCopies, plan } }) =>
+    Effect.map(({ readAt, planned: { batchCopies, plan } }) =>
       reviewOf({ batchCopies, settings, readAt }, plan)
     )
   )
@@ -366,7 +371,7 @@ const useImportPlanPage = (): ImportPlanPage => {
     (revisePlan: (plan: ImportPlan.Type) => ImportPlan.Type): void => {
       const pageState = current.current.page
       if (pageState._tag !== 'Reviewing') return
-      const review = Effect.runSync(reviewOf(pageState.review, revisePlan(pageState.review.plan)))
+      const review = reviewOf(pageState.review, revisePlan(pageState.review.plan))
       commit(reviewing({ ...pageState, review, choicesNotKept: [] }))
     },
     [commit]
@@ -417,15 +422,9 @@ const useImportPlanPage = (): ImportPlanPage => {
         const landedOn = current.current.page
         if (latest.current !== ticket || landedOn._tag !== 'Reviewing') return
         const { plan: carried, notCarried } = carryChoices(landedOn.review.plan, plan)
-        const review = Effect.runSync(
-          reviewOf(
-            {
-              batchCopies,
-              settings: settingsNow,
-              readAt: landedOn.review.readAt,
-            },
-            carried
-          )
+        const review = reviewOf(
+          { batchCopies, settings: settingsNow, readAt: landedOn.review.readAt },
+          carried
         )
         commit(reviewing({ ...landedOn, review, isRereading: false, choicesNotKept: notCarried }))
       },

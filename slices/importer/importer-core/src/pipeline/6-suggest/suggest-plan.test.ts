@@ -1,6 +1,6 @@
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
-import { HashSet, Match, Option } from 'effect'
+import { HashMap, HashSet, Match, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
@@ -9,6 +9,7 @@ import { MatchedExternalReference, MatchedRecord, MatchedRecords } from '../5-ma
 import {
   candidate,
   copyOf,
+  countingMinter,
   detached,
   drBrownWire,
   keyByImporterAssignedKey,
@@ -25,7 +26,7 @@ import {
   tyraA,
   tyraWire,
 } from '../plan/import-plan.test-helpers.ts'
-import type * as ImportPlan from '../plan/import-plan.ts'
+import * as ImportPlan from '../plan/import-plan.ts'
 import * as PlannedRecord from '../plan/planned-record.ts'
 import * as RecordChoice from '../plan/record-choice.ts'
 import { suggestPlan } from './suggest-plan.ts'
@@ -40,7 +41,12 @@ import { suggestPlan } from './suggest-plan.ts'
 /** The plan of `copies`, grouped into records as `planImport` groups them, matched by `matchedBy` and suggested. */
 const planOf = (copies: readonly PlacedResource.Type[], matchedBy: MatchedBy): ImportPlan.Type => {
   const { records, recordReferences } = groupPlacedResources(copies)
-  return suggestPlan(matchedBy(records, recordReferences.external), recordReferences)
+  const matchedRecords = matchedBy(records, recordReferences.external)
+  return suggestPlan(
+    matchedRecords,
+    recordReferences,
+    ImportPlan.drawFreshIds(matchedRecords.records, countingMinter())
+  )
 }
 
 /** A plan's records by what a reviewer sees of their suggestion. */
@@ -104,7 +110,7 @@ describe('suggestPlan', () => {
     const matched = sampleServer()(records, recordReferences.external)
 
     // Act
-    const plan = suggestPlan(matched, recordReferences)
+    const plan = suggestPlan(matched, recordReferences, HashMap.empty())
 
     // Assert
     expect(

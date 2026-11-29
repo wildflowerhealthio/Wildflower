@@ -4,9 +4,10 @@
  *
  * @packageDocumentation
  */
-import { Array as Arr, Order } from 'effect'
+import { Array as Arr, type HashMap, Order } from 'effect'
 
 import * as IncomingRecord from '../4-group/incoming-record.ts'
+import type * as RecordKey from '../4-group/record-key.ts'
 import * as RecordReferences from '../4-group/record-references.ts'
 import type * as MatchedRecord from '../5-match/matched-record.ts'
 import type * as MatchedRecords from '../5-match/matched-records.ts'
@@ -55,6 +56,9 @@ const byPosition = Order.mapInput(Order.number, ({ position }: PlacedInPlan<unkn
  *   what the server holds of it, and its external references beside the
  *   server records found for their targets (Match)
  * @param recordReferences - The references between the records (`groupPlacedResources`)
+ * @param freshIds - The fresh id of each record a server record sits under
+ *   its derived id, by its key (`ImportPlan.drawFreshIds`), which the plan
+ *   holds
  *
  * @remarks
  * Records are suggested in merge order (`IncomingRecord.inMergeOrder`:
@@ -68,7 +72,8 @@ const byPosition = Order.mapInput(Order.number, ({ position }: PlacedInPlan<unkn
  */
 const suggestPlan = (
   matchedRecords: MatchedRecords.Type,
-  recordReferences: RecordReferences.Type
+  recordReferences: RecordReferences.Type,
+  freshIds: HashMap.HashMap<RecordKey.Type, string>
 ): ImportPlan.Type => {
   const comparableReferences = ComparableReferences.of(matchedRecords.records)
   const inMergeOrder = IncomingRecord.inMergeOrder(
@@ -90,11 +95,12 @@ const suggestPlan = (
     ]
   }
   const [, planned] = Arr.mapAccum(inMergeOrder, KeptRecords.empty, suggestNext)
-  return ImportPlan.make(
-    Arr.map(Arr.sort(planned, byPosition), ({ value }) => value),
+  return ImportPlan.make({
+    records: Arr.map(Arr.sort(planned, byPosition), ({ value }) => value),
     recordReferences,
-    matchedRecords.externalReferences
-  )
+    matchedExternalReferences: matchedRecords.externalReferences,
+    freshIds,
+  })
 }
 
 export { suggestPlan }
