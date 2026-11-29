@@ -34,6 +34,8 @@ import {
   RecordChoice,
   type RecordKey,
   resolvePlan,
+  possibleMergesOf,
+  type PossibleMerges,
 } from '@wildflowerhealthio/importer-core'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { positionedTextExtractorPdfjs } from '@wildflowerhealthio/positioned-text-web'
@@ -42,7 +44,6 @@ import { useCallback, useRef, useState } from 'react'
 
 import { SOURCE_FILES_QUERY_KEY, SERVER_RESOURCES_QUERY_KEY } from '../queries/keys.ts'
 import { formatRegistry } from '../registry.ts'
-import * as PlanDifferences from './plan-differences.ts'
 import * as WriteFailure from './write-failure.ts'
 
 /**
@@ -66,7 +67,7 @@ interface Review {
   readonly totals: PlanTotals.Type
   readonly write: ImportWrite.Type
   /** What merging each record that has an existing record into each of its candidates would change. */
-  readonly differences: PlanDifferences.Type
+  readonly differences: PossibleMerges
   /**
    * When the files were first read: the instant a person's name in use is
    * judged at, so the page names a person the same way however often the
@@ -193,7 +194,7 @@ const reviewOf = (read: ReviewedRead, plan: ImportPlan.Type): Review => {
     resolution,
     totals: countTotals(resolution),
     write: ImportWrite.of(resolution),
-    differences: PlanDifferences.ofPlan(plan),
+    differences: possibleMergesOf(plan),
   }
 }
 

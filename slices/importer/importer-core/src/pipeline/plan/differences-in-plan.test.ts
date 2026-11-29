@@ -1,22 +1,30 @@
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import { HashSet, Option } from 'effect'
+import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
+import { Array as Arr, HashMap, HashSet, Option } from 'effect'
+import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
 import { planOf } from '../7-resolve/resolve-plan.test-helpers.ts'
 import * as Difference from '../merging/difference.ts'
-import { differencesInPlan, type DifferencesInPlan } from './differences-in-plan.ts'
+import {
+  differencesInPlan,
+  type DifferencesInPlan,
+  possibleMergesOf,
+} from './differences-in-plan.ts'
 import {
   candidate,
   copyOf,
   detached,
   serverHolding,
   OTHER_SOURCE,
+  prescriptionWire,
   SOURCE,
   stored,
   tyraWire,
 } from './import-plan.test-helpers.ts'
 import * as ImportPlan from './import-plan.ts'
+import * as PlannedRecord from './planned-record.ts'
 import * as RecordChoice from './record-choice.ts'
 
 /**
@@ -181,5 +189,128 @@ describe('differencesInPlan', () => {
       kept: sharedStored,
       differences: [Difference.FillsGap({ field: 'gender' })],
     })
+  })
+})
+
+/** Tyra as the placeholder a reference names, keyed in the source of `first` and stating her birth date otherwise; last in merge order. */
+const placeholderTyra = copyOf(
+  detached(tyraWire('tyra-placeholder', { birthDate: '1990-01-05' })),
+  'tyra#placeholder',
+  'a.har',
+  { isPlaceholder: true }
+)
+
+/** A prescription nothing on the server is found for. */
+const unmatchedPrescription = copyOf(
+  detached(prescriptionWire('rx-1', { system: SOURCE, value: 'dr-1' })),
+  'rx-1'
+)
+
+/** The plan of Tyra's placeholder, `first`, a prescription and `second`, every Tyra found by identifier as `sharedStored` and the placeholder also by name as `storedTyra`. */
+const fourRecords = (): ImportPlan.Type =>
+  planOf(
+    [placeholderTyra, first, unmatchedPrescription, second],
+    serverHolding([
+      [
+        PlacedResource.recordKeyOf(placeholderTyra),
+        [
+          candidate(sharedStored, 'certain', 'identifier'),
+          candidate(stored({ ...tyraWire('tyra'), id: 'p-2' }), 'probable', 'name'),
+        ],
+      ],
+      [PlacedResource.recordKeyOf(first), [candidate(sharedStored, 'certain', 'identifier')]],
+      [PlacedResource.recordKeyOf(second), [candidate(sharedStored, 'certain', 'identifier')]],
+    ])
+  )
+
+/** A choice a reviewer can make of any record: a merge into the shared Tyra or another, with any fields taken. */
+const anyChoiceArbitrary: fc.Arbitrary<RecordChoice.Type> = fc.oneof(
+  fc.constant(RecordChoice.SaveAsNewRecord()),
+  fc.constant(RecordChoice.DontAdd()),
+  fc
+    .record({
+      existing: fc.constantFrom(sharedStored, stored({ ...tyraWire('other'), id: 'p-9' })),
+      fieldsTaken: fc.subarray(['gender', 'birthDate', 'name']),
+    })
+    .map(({ existing, fieldsTaken }) =>
+      RecordChoice.MergeIntoExistingRecord({
+        existing,
+        fieldsTaken: HashSet.fromIterable(fieldsTaken),
+      })
+    )
+)
+
+/** One record's review: a choice or none, and an edit stating another gender or none. */
+const reviewArbitrary = fc.record({
+  choice: fc.option(anyChoiceArbitrary, { nil: null }),
+  isEdited: fc.boolean(),
+})
+
+/** {@link fourRecords} with each record reviewed: its choice made and, when edited, its gender edited. */
+const reviewedPlanArbitrary: fc.Arbitrary<ImportPlan.Type> = fc
+  .array(reviewArbitrary, { minLength: 4, maxLength: 4 })
+  .map((reviews) => {
+    const suggested = fourRecords()
+    return suggested.records.reduce((reviewed, planned, index) => {
+      const review = reviews[index]
+      if (review === undefined) return reviewed
+      const chosen =
+        review.choice === null
+          ? reviewed
+          : ImportPlan.choose(reviewed, [planned.record.key], review.choice)
+      return review.isEdited
+        ? ImportPlan.setEdit(
+            chosen,
+            planned.record.key,
+            Option.some(detached({ ...tyraWire('edited'), gender: 'other' }))
+          )
+        : chosen
+    }, suggested)
+  })
+
+describe('possibleMergesOf', () => {
+  it('should give every record and existing record the differences differencesInPlan gives the pair, and no entry for a record with no existing record', () => {
+    fc.assert(
+      fc.property(reviewedPlanArbitrary, (plan) => {
+        const possibleMerges = possibleMergesOf(plan)
+        expect(plan.records.map(({ record }) => HashMap.get(possibleMerges, record.key))).toEqual(
+          plan.records.map((planned) =>
+            Option.map(
+              Option.liftPredicate(
+                PlannedRecord.existingRecordsOf(planned),
+                Arr.isNonEmptyReadonlyArray
+              ),
+              (existingRecords) =>
+                existingRecords.map(({ resource, knownBy }) => ({
+                  existing: resource,
+                  knownBy,
+                  inPlan: differencesInPlan(plan, planned, resource),
+                }))
+            )
+          )
+        )
+      }),
+      { numRuns: numRunsFor({ base: 60 }) }
+    )
+  })
+
+  it('should measure the later of two records into one existing record after the earlier one’s merge', () => {
+    // Arrange
+    const plan = twoRecordsIntoOne()
+
+    // Act
+    const possibleMerges = possibleMergesOf(plan)
+
+    // Assert
+    expect(
+      [first, second].map((copy) =>
+        HashMap.get(possibleMerges, PlacedResource.recordKeyOf(copy)).pipe(
+          Option.map((merges) => merges.map(({ inPlan }) => inPlan.differences))
+        )
+      )
+    ).toEqual([
+      Option.some([[Difference.FillsGap({ field: 'gender' })]]),
+      Option.some([[Difference.Overwrites({ field: 'gender' })]]),
+    ])
   })
 })

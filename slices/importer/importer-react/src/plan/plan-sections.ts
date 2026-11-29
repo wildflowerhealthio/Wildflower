@@ -18,6 +18,8 @@ import {
   RecordChoice,
   type RecordKey,
   RecordReferences,
+  type PossibleMerge,
+  type PossibleMerges,
 } from '@wildflowerhealthio/importer-core'
 import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
@@ -60,7 +62,7 @@ type RowLabel = Exclude<PlanResolution.Label, 'Open'>
 
 /** An existing record a row's record could merge into, and its title (`RowText.existingRecordTitleOf`). */
 interface RowCandidate {
-  readonly candidate: PlanDifferences.Candidate
+  readonly candidate: PossibleMerge
   readonly title: string
 }
 
@@ -160,7 +162,7 @@ const resourceTypeOf = (row: Row): string => IncomingRecord.resourceTypeOf(plann
 
 /** The differences of the merge `planned`'s suggestion makes, given the plan's choices; none when it merges into none. */
 const suggestedDifferencesOf = (
-  differences: PlanDifferences.Type,
+  differences: PossibleMerges,
   planned: PlannedRecord.Type
 ): readonly Difference.Type[] =>
   planned.suggestion.choice.pipe(

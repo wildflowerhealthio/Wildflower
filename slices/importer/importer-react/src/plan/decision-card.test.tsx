@@ -6,6 +6,7 @@ import {
   RecordChoice,
   MatchedRecord,
   Suggestion,
+  possibleMergesOf,
 } from '@wildflowerhealthio/importer-core'
 import { DateTime, Option } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -60,7 +61,7 @@ const renderPlanned = (
   planned: PlannedRecord.Type,
   referrers: number
 ): { readonly onChoose: ReturnType<typeof vi.fn> } => {
-  const differences = PlanDifferences.ofPlan(planOfRecords([planned]))
+  const differences = possibleMergesOf(planOfRecords([planned]))
   const onChoose = vi.fn()
   render(
     <DecisionCard

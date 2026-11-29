@@ -2,6 +2,7 @@ import {
   type Difference,
   type DifferencesInPlan,
   RecordChoice,
+  type PossibleMerge,
 } from '@wildflowerhealthio/importer-core'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { Checkbox } from '@wildflowerhealthio/react-tundraish'
@@ -19,7 +20,7 @@ interface DifferencesTrayProps {
   /** The instant a person's name in use is judged at. */
   readonly now: DateTime.DateTime
   /** The existing record, with what merging into it would change: at least one difference. */
-  readonly candidate: PlanDifferences.Candidate
+  readonly candidate: PossibleMerge
   /** The fields the chosen merge into it takes, while its option is selected; `None` while it is not. */
   readonly fieldsTaken: Option.Option<HashSet.HashSet<string>>
   readonly onChoose: (choice: RecordChoice.Type) => void
@@ -88,7 +89,7 @@ const UpdateWithImportCheckbox = ({
   fieldsTaken,
   onChoose,
 }: {
-  readonly candidate: PlanDifferences.Candidate
+  readonly candidate: PossibleMerge
   readonly fieldsTaken: HashSet.HashSet<string>
   readonly onChoose: (choice: RecordChoice.Type) => void
 }): JSX.Element => {

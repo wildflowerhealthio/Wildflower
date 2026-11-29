@@ -5,6 +5,8 @@ import {
   RecordChoice,
   MatchedRecord,
   Suggestion,
+  possibleMergesOf,
+  type PossibleMerge,
 } from '@wildflowerhealthio/importer-core'
 import { Array as Arr, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -73,8 +75,8 @@ const rowOf = (planned: PlannedRecord.Type): PlanSections.Row =>
   )
 
 /** The candidates worked out for `planned`, alone in its plan. */
-const candidatesOf = (planned: PlannedRecord.Type): readonly PlanDifferences.Candidate[] =>
-  PlanDifferences.candidatesOf(PlanDifferences.ofPlan(planOfRecords([planned])), tyra.key)
+const candidatesOf = (planned: PlannedRecord.Type): readonly PossibleMerge[] =>
+  PlanDifferences.candidatesOf(possibleMergesOf(planOfRecords([planned])), tyra.key)
 
 describe('selectedValueOf', () => {
   it('selects the option of every effective choice, and none for a merge into no candidate', () => {

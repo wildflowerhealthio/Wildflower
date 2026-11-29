@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 import { sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
-import { PlannedRecord, RecordChoice } from '@wildflowerhealthio/importer-core'
+import { PlannedRecord, RecordChoice, type PossibleMerge } from '@wildflowerhealthio/importer-core'
 import type { RecordRowTone } from '@wildflowerhealthio/react-tundraish'
 import { Array as Arr, Match, Option } from 'effect'
 
@@ -32,7 +32,7 @@ const existingValue = (index: number): RowOptionValue => `existing-${index}`
 type Merge = Extract<RecordChoice.Type, { readonly _tag: 'MergeIntoExistingRecord' }>
 
 /** Whether `merge` merges into `candidate`'s existing record. */
-const mergesInto = (merge: Merge, candidate: PlanDifferences.Candidate): boolean =>
+const mergesInto = (merge: Merge, candidate: PossibleMerge): boolean =>
   sameStoredResource(candidate.existing, merge.existing)
 
 /** The merge `planned`'s choice is, when it merges into an existing record. */
@@ -46,7 +46,7 @@ const effectiveMergeOf = (planned: PlannedRecord.Type): Option.Option<Merge> =>
  */
 const selectedValueOf = (
   planned: PlannedRecord.Type,
-  candidates: readonly PlanDifferences.Candidate[]
+  candidates: readonly PossibleMerge[]
 ): Option.Option<RowOptionValue> =>
   Option.flatMap(PlannedRecord.effectiveChoice(planned), (choice) =>
     Match.value(choice).pipe(
@@ -66,7 +66,7 @@ const selectedValueOf = (
  * Whether `choice` updates `candidate`: it merges into it and takes at least
  * one of the candidate's current differences (`PlanDifferences.takenAmong`).
  */
-const updates = (choice: RecordChoice.Type, candidate: PlanDifferences.Candidate): boolean =>
+const updates = (choice: RecordChoice.Type, candidate: PossibleMerge): boolean =>
   Option.exists(
     PlanDifferences.fieldsTakenInto(Option.some(choice), candidate.existing),
     (fieldsTaken) => PlanDifferences.takenAmong(candidate.inPlan.differences, fieldsTaken) > 0

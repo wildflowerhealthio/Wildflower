@@ -1,8 +1,9 @@
-import type { ImportPlan } from '@wildflowerhealthio/importer-core'
 import {
   Difference,
   differencesInPlan,
   ExistingRecord,
+  type ImportPlan,
+  possibleMergesOf,
   PlannedRecord,
   RecordChoice,
   MatchedRecord,
@@ -47,7 +48,7 @@ const picked = storedOf({ ...tyraWire({ gender: 'female' }), id: 's-3' })
 const planOf = (...records: readonly PlannedRecord.Type[]): ImportPlan.Type =>
   planOfRecords(records)
 
-describe('PlanDifferences.ofPlan', () => {
+describe('possibleMergesOf', () => {
   it('compares a record that needs a decision with each record a search matched, then the one the reviewer chose', () => {
     // Arrange
     const planned = PlannedRecord.withChoice(
@@ -57,7 +58,7 @@ describe('PlanDifferences.ofPlan', () => {
     const plan = planOf(planned)
 
     // Act
-    const candidates = PlanDifferences.candidatesOf(PlanDifferences.ofPlan(plan), tyra.key)
+    const candidates = PlanDifferences.candidatesOf(possibleMergesOf(plan), tyra.key)
 
     // Assert
     expect(candidates).toEqual([
@@ -99,7 +100,7 @@ describe('PlanDifferences.ofPlan', () => {
     )
 
     // Act
-    const differences = PlanDifferences.ofPlan(planOf(planned))
+    const differences = possibleMergesOf(planOf(planned))
 
     // Assert
     expect(
@@ -117,14 +118,14 @@ describe('PlanDifferences.ofPlan', () => {
     )
 
     // Act
-    const differences = PlanDifferences.ofPlan(planOf(planned))
+    const differences = possibleMergesOf(planOf(planned))
 
     // Assert
     expect(HashMap.has(differences, tyra.key)).toBe(false)
   })
 })
 
-describe('PlanDifferences.ofPlan, two records into one existing record', () => {
+describe('possibleMergesOf, two records into one existing record', () => {
   /** Tyra as `b.har` brings her off another server, giving her the same gender. */
   const tyraFromB = incomingRecordOf(
     tyraWire({
@@ -141,10 +142,10 @@ describe('PlanDifferences.ofPlan, two records into one existing record', () => {
       PlannedRecord.withChoice(needingDecision(tyra, [probableMatch(bare)]), firstChoice),
       needingDecision(tyraFromB, [probableMatch(bare)])
     )
-    return Option.match(
-      PlanDifferences.candidateOf(PlanDifferences.ofPlan(plan), tyraFromB.key, bare),
-      { onNone: () => [], onSome: ({ inPlan }) => inPlan.differences }
-    )
+    return Option.match(PlanDifferences.candidateOf(possibleMergesOf(plan), tyraFromB.key, bare), {
+      onNone: () => [],
+      onSome: ({ inPlan }) => inPlan.differences,
+    })
   }
 
   it("compares the second record with the existing record as the first one's merge leaves it", () => {
@@ -159,9 +160,7 @@ describe('PlanDifferences.ofPlan, two records into one existing record', () => {
 
 describe('PlanDifferences.candidateOf', () => {
   it('finds the candidate that is a server record, and none for a record that is not one', () => {
-    const differences = PlanDifferences.ofPlan(
-      planOf(needingDecision(tyra, [probableMatch(withPhone)]))
-    )
+    const differences = possibleMergesOf(planOf(needingDecision(tyra, [probableMatch(withPhone)])))
 
     expect([
       Option.map(
@@ -176,7 +175,7 @@ describe('PlanDifferences.candidateOf', () => {
 describe('PlanDifferences.differingFieldsOf', () => {
   it('is every field a candidate differs on, once, in the order they first come', () => {
     const plan = planOf(needingDecision(tyra, [probableMatch(picked), probableMatch(withPhone)]))
-    const candidates = PlanDifferences.candidatesOf(PlanDifferences.ofPlan(plan), tyra.key)
+    const candidates = PlanDifferences.candidatesOf(possibleMergesOf(plan), tyra.key)
 
     expect(PlanDifferences.differingFieldsOf(candidates)).toEqual(['telecom', 'gender'])
   })
@@ -185,7 +184,7 @@ describe('PlanDifferences.differingFieldsOf', () => {
 describe('PlanDifferences.sameIdentityFieldsOf', () => {
   it('keeps the identity fields no candidate differs on, and none without a candidate', () => {
     const plan = planOf(needingDecision(tyra, [probableMatch(picked), probableMatch(withPhone)]))
-    const candidates = PlanDifferences.candidatesOf(PlanDifferences.ofPlan(plan), tyra.key)
+    const candidates = PlanDifferences.candidatesOf(possibleMergesOf(plan), tyra.key)
     const stated = ['name', 'birthDate', 'gender']
 
     expect([
@@ -263,7 +262,7 @@ describe('PlanDifferences.takenShareOf', () => {
 describe('PlanDifferences.differsOn', () => {
   it("is whether a field is one of the candidate's differences", () => {
     const plan = planOf(needingDecision(tyra, [probableMatch(withPhone)]))
-    const [candidate] = PlanDifferences.candidatesOf(PlanDifferences.ofPlan(plan), tyra.key)
+    const [candidate] = PlanDifferences.candidatesOf(possibleMergesOf(plan), tyra.key)
 
     expect(
       ['gender', 'telecom', 'birthDate'].map(
@@ -280,7 +279,7 @@ describe('PlanDifferences.identifiersAddedBy', () => {
       id: 's-4',
     })
     const plan = planOf(needingDecision(tyra, [probableMatch(bare), probableMatch(carrying)]))
-    const candidates = PlanDifferences.candidatesOf(PlanDifferences.ofPlan(plan), tyra.key)
+    const candidates = PlanDifferences.candidatesOf(possibleMergesOf(plan), tyra.key)
 
     expect(
       candidates.map((candidate) =>

@@ -25,11 +25,11 @@ import {
   resolvePlan,
   MatchedRecord,
   Suggestion,
+  possibleMergesOf,
 } from '@wildflowerhealthio/importer-core'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, DateTime, HashMap, Option, Schema } from 'effect'
 
-import * as PlanDifferences from './plan-differences.ts'
 import type * as PlanSections from './plan-sections.ts'
 
 /**
@@ -180,7 +180,7 @@ const reviewedPlanOf = (plan: ImportPlan.Type): PlanSections.ReviewedPlan => ({
   batchCopies: batchCopiesOf(plan),
   plan,
   resolution: resolvePlan(plan, READ_AT),
-  differences: PlanDifferences.ofPlan(plan),
+  differences: possibleMergesOf(plan),
   readAt: READ_AT,
 })
 

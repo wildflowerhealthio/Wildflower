@@ -1,7 +1,7 @@
 /**
- * Plan differences: what merging a record of an import plan into each
- * existing record it could merge into would change, worked out once per
- * plan, since `differencesInPlan` reads the whole plan on every call.
+ * Plan differences: the page's reading of what merging each record of an
+ * import plan into each existing record it could merge into would change
+ * (importer-core's `possibleMergesOf`).
  *
  * @packageDocumentation
  */
@@ -10,80 +10,36 @@ import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-ty
 import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   type Difference,
-  type DifferencesInPlan,
-  differencesInPlan,
-  type ExistingRecord,
-  type ImportPlan,
-  PlannedRecord,
+  type PossibleMerge,
+  type PossibleMerges,
   RecordChoice,
   type RecordKey,
 } from '@wildflowerhealthio/importer-core'
 import { Array as Arr, HashMap, HashSet, Match, Option } from 'effect'
 
-/**
- * An existing record a record could merge into: the stored resource a choice
- * names, how the plan knows of it, and what merging into it would change.
- */
-interface Candidate {
-  readonly existing: FhirResourceWithId
-  readonly knownBy: ExistingRecord.KnownBy
-  readonly inPlan: DifferencesInPlan
-}
-
-/** The candidates of each record they were worked out for, by its key. */
-type Type = HashMap.HashMap<RecordKey.Type, readonly Candidate[]>
-
-/**
- * The candidates of each record of `plan` that has an existing record:
- * each existing record it could merge into
- * (`PlannedRecord.existingRecordsOf`), with the differences merging into it
- * would make given the plan's choices (`differencesInPlan`). A record with
- * no existing record has none worked out.
- *
- * @remarks
- * Computed once per plan value, synchronously: every choice makes a new
- * plan, so every choice computes it again, at a cost of the records that
- * have an existing record, times their candidates, times a pass over the
- * whole plan (`differencesInPlan`). Making that cheaper is #1566.
- */
-const ofPlan = (plan: ImportPlan.Type): Type =>
-  HashMap.fromIterable(
-    Arr.filterMap(plan.records, (planned) =>
-      Option.map(
-        Option.liftPredicate(PlannedRecord.existingRecordsOf(planned), Arr.isNonEmptyReadonlyArray),
-        (existingRecords) =>
-          [
-            planned.record.key,
-            existingRecords.map(({ resource, knownBy }): Candidate => ({
-              existing: resource,
-              knownBy,
-              inPlan: differencesInPlan(plan, planned, resource),
-            })),
-          ] as const
-      )
-    )
-  )
-
-/** The candidates of the record under `key`; none when none were worked out for it. */
-const candidatesOf = (planDifferences: Type, key: RecordKey.Type): readonly Candidate[] =>
-  HashMap.get(planDifferences, key).pipe(Option.getOrElse((): readonly Candidate[] => []))
+/** The possible merges of the record under `key`; none when it has no existing record. */
+const candidatesOf = (
+  planDifferences: PossibleMerges,
+  key: RecordKey.Type
+): readonly PossibleMerge[] =>
+  HashMap.get(planDifferences, key).pipe(Option.getOrElse((): readonly PossibleMerge[] => []))
 
 /** The candidate of the record under `key` that is `existing`; `None` when none is. */
 const candidateOf = (
-  planDifferences: Type,
+  planDifferences: PossibleMerges,
   key: RecordKey.Type,
   existing: FhirResourceWithId
-): Option.Option<Candidate> =>
+): Option.Option<PossibleMerge> =>
   Arr.findFirst(candidatesOf(planDifferences, key), (candidate) =>
     sameStoredResource(candidate.existing, existing)
   )
 
 /** Whether `field` is one of `candidate`'s differences. */
-const differsOn = (candidate: Candidate, field: string): boolean =>
+const differsOn = (candidate: PossibleMerge, field: string): boolean =>
   candidate.inPlan.differences.some((difference) => difference.field === field)
 
 /** Every field any of `candidates` differs on, each once, in the order they first come. */
-const differingFieldsOf = (candidates: readonly Candidate[]): readonly string[] =>
+const differingFieldsOf = (candidates: readonly PossibleMerge[]): readonly string[] =>
   Arr.dedupe(candidates.flatMap(({ inPlan }) => inPlan.differences.map(({ field }) => field)))
 
 /**
@@ -143,7 +99,7 @@ const fieldsTakenInto = (
  */
 const identifiersAddedBy = ({
   inPlan,
-}: Pick<Candidate, 'inPlan'>): readonly IdentifierAndReference.QualifiedIdentifierType[] =>
+}: Pick<PossibleMerge, 'inPlan'>): readonly IdentifierAndReference.QualifiedIdentifierType[] =>
   IdentifierUnion.missingFrom(MatchQuery.qualifiedIdentifiersOf(inPlan.kept), inPlan.incoming)
 
 /**
@@ -153,7 +109,7 @@ const identifiersAddedBy = ({
  */
 const sameIdentityFieldsOf = (
   statedIdentityFields: readonly string[],
-  candidates: readonly Candidate[]
+  candidates: readonly PossibleMerge[]
 ): readonly string[] => {
   if (candidates.length === 0) return []
   const differing = differingFieldsOf(candidates)
@@ -167,9 +123,8 @@ export {
   differsOn,
   fieldsTakenInto,
   identifiersAddedBy,
-  ofPlan,
   sameIdentityFieldsOf,
   takenAmong,
   takenShareOf,
 }
-export type { Candidate, TakenShare, Type }
+export type { TakenShare }

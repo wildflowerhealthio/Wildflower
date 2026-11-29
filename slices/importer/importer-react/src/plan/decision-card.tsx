@@ -9,6 +9,7 @@ import {
   PlannedRecord,
   RecordChoice,
   MatchedRecord,
+  type PossibleMerge,
 } from '@wildflowerhealthio/importer-core'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { LinkButton, RadioCard, RadioCardGroup } from '@wildflowerhealthio/react-tundraish'
@@ -50,7 +51,7 @@ interface DecisionCardProps {
   /** How many records of the import reference it. */
   readonly referrers: number
   /** The existing records it could merge into, with what merging into each would change. */
-  readonly candidates: readonly PlanDifferences.Candidate[]
+  readonly candidates: readonly PossibleMerge[]
   /** The card's DOM id, which the import bar scrolls to. */
   readonly domId: string
   /** Whether the write is in flight: every control is disabled until it settles. */
@@ -78,7 +79,7 @@ const importedRowsOf = (
   now: DateTime.DateTime,
   fields: readonly string[],
   incoming: FhirResource,
-  candidates: readonly PlanDifferences.Candidate[]
+  candidates: readonly PossibleMerge[]
 ): readonly FieldRow[] =>
   fields.map((field) => ({
     field,
@@ -100,7 +101,7 @@ const importedRowsOf = (
 const existingRowsOf = (
   now: DateTime.DateTime,
   fields: readonly string[],
-  candidate: PlanDifferences.Candidate
+  candidate: PossibleMerge
 ): readonly FieldRow[] =>
   fields.map((field) => {
     const { kept, incoming } = candidate.inPlan
@@ -188,7 +189,7 @@ const ExistingOption = ({
 }: {
   readonly name: string
   readonly now: DateTime.DateTime
-  readonly candidate: PlanDifferences.Candidate
+  readonly candidate: PossibleMerge
   readonly fields: readonly string[]
   /** The fields the chosen merge into it takes, while it is selected; `None` while it is not. */
   readonly fieldsTaken: Option.Option<HashSet.HashSet<string>>
@@ -248,7 +249,7 @@ const ExistingOption = ({
  */
 const matchesOf = (
   planned: PlannedRecord.Type,
-  candidates: readonly PlanDifferences.Candidate[]
+  candidates: readonly PossibleMerge[]
 ): DecisionMatches =>
   Match.value(planned.suggestion.reason).pipe(
     Match.tag('SeveralIdentifierMatches', () =>
