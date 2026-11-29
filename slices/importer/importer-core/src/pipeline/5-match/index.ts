@@ -5,6 +5,9 @@
  * @packageDocumentation
  */
 export * as ExistingRecord from './existing-record.ts'
+export * as MatchedExternalReference from './matched-external-reference.ts'
+export * as MatchedRecord from './matched-record.ts'
+export * as MatchedRecords from './matched-records.ts'
 export * as StoredMatch from './stored-match.ts'
 export {
   type FindStoredMatch,
