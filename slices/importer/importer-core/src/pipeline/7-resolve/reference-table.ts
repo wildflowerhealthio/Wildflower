@@ -17,6 +17,8 @@ import {
 import { MetaSource } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Data, HashMap, Match, Option, pipe } from 'effect'
 
+import { logicalReferenceOf } from './logical-reference-of.ts'
+
 /**
  * Where a reference to one record lands: a literal reference to where the
  * record is written or linked, or a name-only stub (its `type`, `identifier`
@@ -150,12 +152,16 @@ const provisionalLiteralLandingOf = (table: Type, heldReference: ReferenceType):
 /**
  * `reference` given the display of the stub a logical reference to a record
  * lands on, when there is one, if it has no `display` of its own; itself
- * otherwise.
+ * otherwise. `logicalReference` is the logical reference `reference` is.
  */
-const stubDisplayLandingOf = (table: Type, reference: ReferenceType): ReferenceType =>
+const stubDisplayLandingOf = (
+  table: Type,
+  reference: ReferenceType,
+  logicalReference: Option.Option<LogicalReference.Type>
+): ReferenceType =>
   pipe(
     Option.liftPredicate(reference, ({ display }) => display === null),
-    Option.flatMap(LogicalReference.tryFromReference),
+    Option.flatMap(() => logicalReference),
     Option.flatMap((unlinkedReference) =>
       HashMap.get(table.byLogicalReference, LogicalReference.key(unlinkedReference))
     ),
@@ -165,15 +171,41 @@ const stubDisplayLandingOf = (table: Type, reference: ReferenceType): ReferenceT
   )
 
 /**
- * `reference` made literal where the table's literal reference map resolves
- * it (`LiteralReferenceMap.literalReferenceIfResolved`: a logical reference
- * with a literal target, or a literal spelling a source URL with one), its
- * `type`, `identifier` and `display` kept; itself when the map resolves it
- * to nothing or to the literal it holds, as `resolveReferences` keeps it.
+ * The literal the table's literal reference map resolves `reference` to,
+ * as `LiteralReferenceMap.literalReferenceIfResolved` reads it: a logical
+ * reference's literal target, or the literal a literal spelling a source URL
+ * points at; `None` for any other. `logicalReference` is the logical
+ * reference `reference` is.
  */
-const literalLandingOf = (table: Type, reference: ReferenceType): ReferenceType =>
+const literalIfResolved = (
+  table: Type,
+  reference: ReferenceType,
+  logicalReference: Option.Option<LogicalReference.Type>
+): Option.Option<string> =>
+  reference.reference === null
+    ? Option.flatMap(logicalReference, (unlinkedReference) =>
+        LiteralReferenceMap.literalReferenceFor(table.literalReferenceMap, unlinkedReference)
+      )
+    : LiteralReferenceMap.literalReferenceForSourceUrl(
+        table.literalReferenceMap,
+        reference.reference
+      )
+
+/**
+ * `reference` made literal where the table's literal reference map resolves
+ * it ({@link literalIfResolved}: a logical reference with a literal target,
+ * or a literal spelling a source URL with one), its `type`, `identifier` and
+ * `display` kept; itself when the map resolves it to nothing or to the
+ * literal it holds, as `resolveReferences` keeps it. `logicalReference` is
+ * the logical reference `reference` is.
+ */
+const literalLandingOf = (
+  table: Type,
+  reference: ReferenceType,
+  logicalReference: Option.Option<LogicalReference.Type>
+): ReferenceType =>
   pipe(
-    LiteralReferenceMap.literalReferenceIfResolved(table.literalReferenceMap, reference),
+    literalIfResolved(table, reference, logicalReference),
     Option.filter((literal) => literal !== reference.reference),
     Option.match({
       onNone: () => reference,
@@ -187,12 +219,25 @@ const literalLandingOf = (table: Type, reference: ReferenceType): ReferenceType 
  * given a stub's display ({@link stubDisplayLandingOf}), then made literal
  * where it has a literal target ({@link literalLandingOf}); itself, the same
  * object, when the table changes none of it.
+ *
+ * @remarks
+ * Both later steps read the logical reference the first step leaves: the
+ * held reference's own (`logicalReferenceOf`) when that step leaves it as
+ * it is, else that of the reference it just landed, which a stub's display
+ * does not change.
  */
-const referenceLandingOf = (table: Type, heldReference: ReferenceType): ReferenceType =>
-  literalLandingOf(
+const referenceLandingOf = (table: Type, heldReference: ReferenceType): ReferenceType => {
+  const provisionalLanded = provisionalLiteralLandingOf(table, heldReference)
+  const logicalReference =
+    provisionalLanded === heldReference
+      ? logicalReferenceOf(heldReference)
+      : LogicalReference.tryFromReference(provisionalLanded)
+  return literalLandingOf(
     table,
-    stubDisplayLandingOf(table, provisionalLiteralLandingOf(table, heldReference))
+    stubDisplayLandingOf(table, provisionalLanded, logicalReference),
+    logicalReference
   )
+}
 
 /**
  * The URL an `Attachment.url` lands on: the literal its source URL's record

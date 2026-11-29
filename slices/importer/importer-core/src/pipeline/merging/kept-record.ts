@@ -10,7 +10,6 @@ import { IdentifierAndReference, type ReferenceType } from '@wildflowerhealthio/
 import {
   type FhirResource,
   type FhirResourceWithId,
-  LogicalReference,
   ResourceReferences,
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
@@ -18,6 +17,7 @@ import { Array as Arr, HashMap, HashSet, Option, Order, Record, Schema } from 'e
 
 import * as Memo from '../../memo.ts'
 import { collectedReferencesOf } from '../7-resolve/collected-references.ts'
+import { logicalReferenceOf } from '../7-resolve/logical-reference-of.ts'
 import * as ReferenceTable from '../7-resolve/reference-table.ts'
 
 /**
@@ -221,7 +221,7 @@ const asMerged = (keptRecord: Type): FhirResourceWithId => mergedOf(keptRecord).
  * nowhere.
  */
 const linkFor = (table: ReferenceTable.Type, heldReference: ReferenceType): Option.Option<string> =>
-  Option.flatMap(LogicalReference.tryFromReference(heldReference), (unlinkedReference) =>
+  Option.flatMap(logicalReferenceOf(heldReference), (unlinkedReference) =>
     ReferenceTable.literalReferenceFor(table, unlinkedReference)
   )
 
