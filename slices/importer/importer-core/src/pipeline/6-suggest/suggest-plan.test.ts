@@ -3,12 +3,9 @@ import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { HashSet, Match, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import type * as ImportPlan from '../entities/import-plan.ts'
-import * as ImportedCopy from '../entities/imported-copy.ts'
-import * as ImportedRecord from '../entities/imported-record.ts'
-import * as PlannedRecord from '../entities/planned-record.ts'
-import * as RecordChoice from '../entities/record-choice.ts'
-import * as StoredMatch from '../entities/stored-match.ts'
+import type * as ImportPlan from '../../entities/import-plan.ts'
+import * as PlannedRecord from '../../entities/planned-record.ts'
+import * as RecordChoice from '../../entities/record-choice.ts'
 import {
   candidate,
   copyOf,
@@ -26,8 +23,11 @@ import {
   storedTyra,
   tyraA,
   tyraWire,
-} from '../import-plan.test-helpers.ts'
-import { locateReferences } from './locate-references.ts'
+} from '../../import-plan.test-helpers.ts'
+import * as ImportedCopy from '../3-place/imported-copy.ts'
+import * as ImportedRecord from '../4-group/imported-record.ts'
+import { locateReferences } from '../4-group/locate-references.ts'
+import * as StoredMatch from '../5-match/stored-match.ts'
 import { suggestPlan } from './suggest-plan.ts'
 
 /**

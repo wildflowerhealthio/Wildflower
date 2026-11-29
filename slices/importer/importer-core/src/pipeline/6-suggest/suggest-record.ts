@@ -8,13 +8,13 @@ import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-
 import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Option } from 'effect'
 
-import type * as Difference from '../entities/difference.ts'
-import * as KeptRecords from '../entities/kept-records.ts'
-import * as RecordChoice from '../entities/record-choice.ts'
-import * as StoredMatch from '../entities/stored-match.ts'
-import * as Suggestion from '../entities/suggestion.ts'
+import type * as Difference from '../../entities/difference.ts'
+import * as KeptRecords from '../../entities/kept-records.ts'
+import * as RecordChoice from '../../entities/record-choice.ts'
+import * as StoredMatch from '../5-match/stored-match.ts'
 import type * as ComparableReferences from './differences-of/comparable-references.ts'
 import { differencesOf } from './differences-of/differences-of.ts'
+import * as Suggestion from './suggestion.ts'
 
 /** The facts a record's suggestion is read from. */
 interface SuggestionFacts {
