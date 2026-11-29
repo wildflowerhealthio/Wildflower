@@ -53,10 +53,22 @@ literal or re-derives a decision it owns, so every decision is written in one
 file. Tests sit beside the file whose behaviour they pin; the shared builders
 are in `pipeline/plan/import-plan.test-helpers.ts`, built from entities alone but
 for a plan's record references (`groupPlacedResources`), with
-`pipeline/7-resolve/resolve-plan.test-helpers.ts` (a resolved plan) and
+`pipeline/7-resolve/resolve-plan.test-helpers.ts` (a resolved plan),
+`pipeline/7-resolve/generated-import.test-helpers.ts` (a generated import, its server
+and a reviewer's steps over its plan) and
 `pipeline/plan/plan-import.test-helpers.ts` (an in-memory server, which can refuse a kind of request or hold an answer, and decoded file
 sets) beside the files they are named for.
+`pipeline/7-resolve/reference-table.test-helpers.ts` is an oracle: it resolves a
+resource by a reference table as four whole passes, one after another.
 
+- `src/memo.ts` — **`Memo`**, the results of a pure function, each kept
+  under the values it was worked out from (**`Key`**: an object first, then
+  objects compared by identity and strings by value), so the same values
+  give back the same object: **`make`**, **`getOrWorkOut`**. A memo is
+  among the only mutable values of the module that holds it, private to
+  it. Every object of a key is held weakly and only its strings strongly,
+  so a result lives as long as every object in its key does. Not exported
+  from the package.
 - `src/registry.ts` — the closed, compile-time **`formatRegistry`**:
   `{ har, 'lifelabs-pdf', dicom }`, each entry the format's `FileImporter`,
   checked with `satisfies` so per-format concrete types survive without casts
@@ -489,7 +501,9 @@ Merge vocabulary:
   own, with each later merge's taken fields laid over them, later ones
   winning, and its identifiers joined with every merged resource's, under
   its own id; the kept record itself, the same object, when no merge is
-  an edit, takes a field or adds an identifier.
+  an edit, takes a field or adds an identifier; and the same object each
+  time for the same kept resource with merges of the same resources, each
+  taking the same fields and an edit or not alike.
   **`writtenOf(table, keptRecord)`** is what is written for
   it: the record as merged with each of its unlinked references (a type
   and a qualified identifier, no literal) given the literal the plan's
@@ -498,7 +512,10 @@ Merge vocabulary:
   always added, as identifiers are, whatever fields are taken, and nothing
   the kept record says is replaced. It is `None` when no merge takes a
   field, edits it or adds an identifier it lacks and no reference gains
-  its link; a display alone writes nothing.
+  its link; a display alone writes nothing. The links are decided first,
+  one per unlinked reference the table lands on a literal, by its path,
+  then laid on; the same record as merged with the same links gives the
+  same write, the same object.
   Both read the private `mergedOf`, which gives the record as merged
   beside whether its merges change it, working out its identifiers once.
 - **`KeptRecords`** (`kept-records.ts`) — every server record the import's records merge
@@ -586,16 +603,34 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
   written survives); a logical reference to a stub gets the stub's display, when
   there is one, if it has none of its own; a logical reference, an
   `Attachment.url` or a literal spelling a source URL with a literal target
-  is made literal (`resolveReferences`); `meta.source`, read and stamped
+  is made literal (as `resolveReferences` makes it); `meta.source`, read and stamped
   through `MetaSource` (`sourceOf`, `stamp`), follows its source file to a
-  literal; every other reference stays.
+  literal; every other reference stays. Each kind of place has one rule
+  for what it lands on (a reference's, applied by provisional literal, then
+  stub display, then literal; an `Attachment.url`'s; `meta.source`'s), and
+  the resource is walked once over its references, the ones inside an
+  identifier a stub fills in included, and once over its attachments. Each
+  resource's last resolution, one per resource, is remembered beside the
+  places its walk met: the same resource whose places all land on what
+  they landed on when it was last resolved, by any table, gives the same
+  resolved object. The four passes it is the
+  composition of are the test oracle.
+- `collected-references.ts` and `logical-reference-of.ts` (not exported)
+  — `collectedReferencesOf(resource)`, `ResourceReferences.collect`'s
+  answer, the same array each time for the same resource; and
+  `logicalReferenceOf(heldReference)`, `LogicalReference.tryFromReference`'s,
+  the same value each time for the same reference. The reference table,
+  the kept records' links, the written literals and the resolved records
+  read through them.
 - **`PlanResolution`** (`plan-resolution.ts`) — **`Type`**, the resolved records, one
   **`ResolvedRecord`** per planned record, in plan order: its `planned`
   record, its `label`, the `id` it is written under or links to (`None`
   when not added or undecided), its `resolvedReferences` (every reference
   of the record as reviewed, once resolved) and what is `written` for it
   (records merging into one server record share its one write). Totals and the
-  write map over that list; nothing joins it by key. Its **`Label`**
+  write map over that list; nothing joins it by key. The same planned
+  record, label, id, resolved resource and write give the same
+  `ResolvedRecord`, the same object. Its **`Label`**
   (**`LabelSchema`**, whose literals are **`labels`**) is
   `PlannedRecord.Label` plus **`Unneeded`**: a placeholder that
   nothing written names, whose choice would otherwise have
@@ -673,7 +708,24 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
   merge is not made; it is `Unneeded` when its choice, made alone, would
   have written something, else labelled by its choice (a placeholder
   that merges into a server record and has nothing to add stays
-  `LinkToExisting`).
+  `LinkToExisting`). What a caller may rely on coming back as the same
+  object: a record's resource as reviewed whose places all land as they
+  did when that resource was last resolved is the same resolved resource
+  it was then; a record saved as new with the same resolved resource and
+  id, the same written resource; a server record with the same merges,
+  the same record as merged, and with the same links too, the same write;
+  and a record with the same planned record, label, id, resolved resource
+  and write, the same `ResolvedRecord`. So once one record's choice
+  changes, a record that neither names it nor shares a server record with
+  it is the same object it was, but for a placeholder it names, whose
+  label and write follow whether a written record still names it (one
+  saved as new whose namer is no longer added is `Unneeded`, a new
+  object). Only a resource's last resolution is kept: after a choice
+  changes and changes back, a record naming that record is a new object,
+  equal to the one before. `resolve-plan.resolved-again.test.ts` holds the
+  resolution after a generated reviewer's steps over a generated import to
+  the one a fresh instance of the module gives, every memo empty, and pins
+  those objects.
 - **`countTotals(resolution)`** (`count-totals.ts`) — the counts
   overall and per file set, grouping the resolved records by label; a
   record two sets bring counts in each set's line, once however many
@@ -992,10 +1044,11 @@ choices followed by a model that carries them over each read again as
 Depends on `importer-fundamentals` (the contract, `PickedFile`, a file set's
 decode and its placing), the three `*-importer-core` bindings (the importers the
 registry lists), `fhir-r4` (the `FhirResource` types, and from `fhir-r4/resources`
-`LogicalReference`, `ResourceReferences` and `literalReferenceOf`, which the
-import plan keys, walks and names records by), `fhir-r4-adoption`
-(`DetachedResource`, `LiteralReferenceMap` and `resolveReferences` for the
-import plan's `ReferenceTable`, and `randomResourceId` for Place's minted
+`LogicalReference`, `ResourceReferences`, `ResourceAttachments` and
+`literalReferenceOf`, which the import plan keys, walks and names records by), `fhir-r4-adoption`
+(`DetachedResource` and `LiteralReferenceMap` for the
+import plan's `ReferenceTable`, whose test oracle resolves by
+`resolveReferences`, and `randomResourceId` for Place's minted
 ids and `planImport`'s fresh ids),
 `kitchen-sink` (`onlyElement`, `groupInOrder`, `dedupeInOrderBy`, and its test helpers), and
 `effect`. The import plan reads `fhir-r4/clients` for its match and diff
