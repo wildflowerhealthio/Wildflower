@@ -31,11 +31,11 @@ import {
   ImportWrite,
   type PlanResolution,
   type PlanTotals,
+  possibleMergesOf,
+  type PossibleMerges,
   RecordChoice,
   type RecordKey,
   resolvePlan,
-  possibleMergesOf,
-  type PossibleMerges,
 } from '@wildflowerhealthio/importer-core'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { positionedTextExtractorPdfjs } from '@wildflowerhealthio/positioned-text-web'
