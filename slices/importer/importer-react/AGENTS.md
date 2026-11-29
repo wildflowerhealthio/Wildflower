@@ -35,7 +35,7 @@ walkthrough itself is the host's.
 It depends on `importer-core` (the importer registry, `readBatchCopies`,
 `rereadFormatCopies`, `planImport` and `matchAgainstServer`, and the import plan:
 `ImportPlan`, `resolvePlan`, `countTotals`, `PlanTotals`, `ImportWrite`,
-`IncomingRecord`, `RecordChoice`, `differencesInPlan`,
+`IncomingRecord`, `RecordChoice`, `possibleMergesOf`, `differencesInPlan`,
 `carryChoices`), `importer-fundamentals` (the `PickedFile` vocabulary and
 `FormatDecode`),
 each format's React package for its settings picker only
@@ -122,7 +122,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     where a reference lands, never which record it names), the plan's `resolution` with its
     `totals` (`countTotals`) and its `write` (`ImportWrite.of`), its
     `differences` (`plan-differences.ts`), and `readAt`, the instant the files were first read, at which a person's name
-    in use is judged. `reviewOf` builds one from a plan and is the one way a
+    in use is judged and the plan is resolved at (`resolvePlan(plan, readAt)`).
+    `reviewOf`, a plain function, builds one from a plan and is the one way a
     plan becomes a `Review`, so the hook owns the totals, the write and the
     differences, and the components only read them. The hook holds the format `settings`, from `defaultFormatSettings`, as the
     reviewer last set them. `read(picks)` runs
@@ -138,7 +139,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     for any existing record), nothing when the plan no longer holds a record
     under `key`; all three only while `Reviewing`, a read again
     in flight or not, and none advancing the ticket: each runs `reviewOf`
-    synchronously in the handler and commits the new review keeping the last
+    in the handler and commits the new review keeping the last
     `writeFailure`,
     since the reviewer reads it while fixing the plan and what it says stays
     true (a read again keeps it too); Import pressed again, or starting
@@ -175,23 +176,21 @@ The importer has no HTTP wire union to derive, so there is no separate
     `Reviewing` with `Unanswered`. A write
     that was sent invalidates the source-file list and the server records
     before the stale check, since it may have landed either way.
-  - `plan-differences.ts` — the `PlanDifferences` namespace: each record's
-    **candidates**, the existing records it could merge into, worked out
-    once per plan by `ofPlan` (since `differencesInPlan` reads the whole
-    plan on every call). A `Candidate` is the stored resource a choice
-    names (`existing`), how the plan knows of it (`knownBy`, an
-    `ExistingRecord.KnownBy`), and `inPlan`, `differencesInPlan`'s
-    `incoming`, `kept` and `differences`. The candidates of a record are its
-    existing records (`PlannedRecord.existingRecordsOf`): the search's
+  - `plan-differences.ts` — the `PlanDifferences` namespace: the page's
+    reading of each record's **candidates**, the existing records it could
+    merge into, which the review holds as `importer-core`'s
+    `PossibleMerges` (`possibleMergesOf`, worked out once per plan value in
+    one fold over the plan: every choice makes a new plan and works them
+    out again). A candidate is a `PossibleMerge`: the stored resource a
+    choice names (`existing`), how the plan knows of it (`knownBy`, an
+    `ExistingRecord.KnownBy`), and `inPlan`, its `DifferencesInPlan`
+    (`incoming`, `kept` and `differences`). The candidates of a record are
+    its existing records (`PlannedRecord.existingRecordsOf`): the search's
     matches, best grade first, then the record under its derived id, then
     the one the reviewer chose when it is none of those. Every record that
-    has an existing record is worked out, since a card's options and a row's
-    reason tag, fold and options all read them, once per plan value: every
-    choice makes a new plan and computes them again. Each candidate is a pass
-    over the whole plan (`differencesInPlan`), so a choice costs the records
-    with an existing record times their candidates times the plan, which on
-    a re-import, where every record has one, is quadratic in the plan's size;
-    making it cheaper is #1566.
+    has an existing record has them, since a card's options and a row's
+    reason tag, fold and options all read them. `candidatesOf` and
+    `candidateOf` find a record's.
     It also reads, off candidates, whether one differs on a field, the fields
     they differ on, the identity fields none differs on, the fields a choice
     takes into one, how much of its differences a merge takes
@@ -575,11 +574,13 @@ The importer has no HTTP wire union to derive, so there is no separate
   reading what is stored under the ids the import would write); do not add a
   write to the read path (e.g. an "auto-upload on pick") that would collapse
   the opt-in seam.
-- **`resolvePlan` is impure, so it runs in actions, never in render.** It
-  reads the clock and mints ids, so a render or a `setState` updater must not
-  call it: every action that produces a plan resolves it in its handler or
-  continuation and commits the plan and its resolution together, and the
-  write sends exactly the resolution committed.
+- **A plan is resolved in actions, never in render.** `resolvePlan` is a
+  plain function of the plan and the review's `readAt`, the plan holding
+  the fresh ids it writes records under, so the resolution on screen is the
+  one the write sends; every action that produces a plan resolves it in its
+  handler or continuation and commits the plan, its resolution and its
+  differences together, and the write sends exactly the resolution
+  committed.
 - **The write lands whole or not at all, and a failed write keeps the
   plan.** The plan is one `transaction` bundle, which the server lands every
   entry of or none (`fhir-r4-rust`'s `batch_bundle_at_base.rs` pins HFS doing

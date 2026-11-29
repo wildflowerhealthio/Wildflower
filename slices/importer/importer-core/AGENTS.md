@@ -436,22 +436,25 @@ planned with its `Suggestion`. Exports `Suggestion` and `suggestPlan`;
   it as new; look-alikes of a record another incoming record references
   pre-select the one look-alike, or leave several undecided; look-alikes of
   one nothing references save it as new.
-- **`suggestPlan(matchedRecords, recordReferences)`**
-  (`suggest-plan.ts`) suggests every record in merge order
-  (`IncomingRecord.inMergeOrder`: `mergeOrder`, then plan order) and returns the planned
-  records in plan order. It is a real fold, each suggestion reading the
-  merges suggested before it: `Arr.mapAccum` over a named step,
-  `suggestNext`, which adds each suggestion's merge with
-  `KeptRecords.withRecordChoice`, so a record merging into a server record
-  one ahead of it merges into is compared with it as merged so far: a gap
-  two records could fill is suggested to the decoded one, never to a
-  placeholder the write may drop.
+- **`suggestPlan(matchedRecords, recordReferences, freshIds)`**
+  (`suggest-plan.ts`) suggests every record in merge order and returns the
+  plan, its records in plan order beside the record references, the
+  comparable references it suggested them with
+  (`ComparableReferences.of`, worked out once here), the matched external
+  references and the `freshIds` it is handed (`ImportPlan.drawFreshIds`).
+  It is a step, `suggestNext`, over the plan's one fold in merge order
+  (`foldInMergeOrder`), each suggestion reading the merges suggested before
+  it, so a record merging into a server record one ahead of it merges into
+  is compared with it as merged so far: a gap two records could fill is
+  suggested to the decoded one, never to a placeholder the write may drop.
 
 ### `src/merging/` — how a record merges into a kept one
 
 Not a step: Suggest, Resolve and the page's differences use it. Exports
-`Difference`, `KeptRecord` and `KeptRecords`; `differencesOf` is a step of
-`suggestRecord` and `differencesInPlan`.
+`ComparableReferences`, `Difference`, `KeptRecord` and `KeptRecords`;
+`differencesOf` is a step of `suggestRecord` and of the plan's differences
+(`differencesFromKept`), and `foldInMergeOrder` of `suggestPlan`, the plan's
+differences and `carryChoices`.
 
 Merge vocabulary:
 
@@ -474,11 +477,13 @@ Merge vocabulary:
   It carries no value: callers read values from the two records by field
   name. `differencesOf` computes them.
 - **`KeptRecord`** (`kept-record.ts`) — one server record beside the merges into it, in the
-  order they are made, each a **`Merge`** `{ incoming, fieldsTaken,
-  isEdit }`. **`make(kept, merges)`**; **`withMerge`**. **`asMerged`** is
+  order they are made, each a **`Merge`** `{ mergedResource, fieldsTaken,
+  isEdit }`, the resource merged in (the incoming record as reviewed, or
+  that resource with its references resolved). **`make(kept, merges)`**;
+  **`withMerge`**. **`asMerged`** is
   the record once its merges are made: the last edit's fields, else its
   own, with each later merge's taken fields laid over them, later ones
-  winning, and its identifiers joined with every incoming record's, under
+  winning, and its identifiers joined with every merged resource's, under
   its own id; the kept record itself, the same object, when no merge is
   an edit, takes a field or adds an identifier.
   **`writtenOf(table, keptRecord)`** is what is written for
@@ -493,19 +498,16 @@ Merge vocabulary:
   Both read the private `mergedOf`, which gives the record as merged
   beside whether its merges change it, working out its identifiers once.
 - **`KeptRecords`** (`kept-records.ts`) — every server record the import's records merge
-  into, each a `KeptRecord`, by its literal reference. An
-  **`PlannedIncoming`** `{ planned, incoming }` is a planned record beside
-  the resource it brings into a merge; **`asReviewed(planned)`** brings
-  its reviewed resource. **`fromRecordChoices(plannedIncomings)`** builds
-  the collection whole: the records put in merge order
+  into, each a `KeptRecord`, in a `HashMap` by its stored literal. A
+  **`MergingRecord`** `{ planned, mergedResource }` is a planned record
+  beside the resource it merges in by its choice; **`asReviewed(planned)`**
+  merges its reviewed resource. **`fromRecordChoices(mergingRecords)`**
+  builds the collection whole: the records put in merge order
   (`IncomingRecord.inMergeOrder`), each effective choice that merges into
-  a server record kept, grouped by that record. It is the one place "the
-  records that merge into one kept record do so in merge order" is kept;
-  `resolvePlan` and `differencesInPlan` call it.
-  **`withRecordChoice(keptRecords, plannedIncoming)`**, from **`empty`**,
-  adds one record's merge after those already made, for `suggestPlan`
-  alone, which reads the kept records between one suggestion and the
-  next. **`asMergedIn(keptRecords, existing)`** reads one server record
+  a server record kept, grouped by that record; `resolvePlan` calls it.
+  **`withRecordChoice(keptRecords, mergingRecord)`**, from **`empty`**,
+  adds one record's merge after those already made, for `foldInMergeOrder`
+  alone. **`asMergedIn(keptRecords, existing)`** reads one server record
   as merged, itself when nothing merges into it.
   **`writesOf(table, keptRecords)`** is what is written for each kept
   record that is written (**`Writes`**), worked out once per kept record,
@@ -515,6 +517,14 @@ Merge vocabulary:
   reusing `earlierWrites` for every kept record `later` makes no merge
   into; `resolvePlan` calls it with its decoded records, then its
   placeholders.
+- **`foldInMergeOrder(values, recordOf, step)`** (`fold-in-merge-order.ts`)
+  — the one walk of a plan in merge order (`IncomingRecord.inMergeOrder`):
+  each record's `step` (a **`MergeStep`**) is handed the kept records as
+  the merges of the records ahead of it leave them, and gives its result
+  beside the `MergingRecord` whose merge the records after it see made
+  (`KeptRecords.withRecordChoice`); the results come back in plan order.
+  `suggestPlan`, the plan's differences (`possibleMergesOf`,
+  `differencesInPlan`) and `carryChoices` are steps over it.
 - **`differencesOf(incoming, kept, comparable)`**
   (`differences-of/`) — the gap rule over two plain resources,
   the incoming record's and the kept record as it stands; it knows
@@ -527,7 +537,8 @@ Merge vocabulary:
   `resourceType`, `id`, `meta`, `identifier` and `text` are never a
   difference: a narrative describes the resource it was written for, so a
   merge never takes one as a field. The identifiers a merge adds are
-  `IdentifierUnion.missingFrom`. Beside it,
+  `IdentifierUnion.missingFrom`. The same three arguments always give the
+  same list. Beside it,
   **`ComparableReferences`** (its **`Type`** the map from each literal
   naming a record of the import to the literal it compares by) makes
   references compare by what they name:
@@ -626,14 +637,15 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
   source URL. An external reference lands on the one
   server record found for it by identifier, read off the plan's matched
   external references (`MatchedExternalReference.serverCopiesOf`).
-- **`resolvePlan(plan, mintId?)`** (`resolve-plan.ts`) — the
-  plan resolved. It is an Effect only to read the clock, once, for a
-  stub's name; every step under it is a plain function, its parameters
+- **`resolvePlan(plan, now)`** (`resolve-plan.ts`) — the
+  plan resolved at `now`, the instant a stub's name is read at: a plain
+  function, so one plan at one instant always gives the same resolution,
+  every step under it a plain function too, its parameters
   running from what changes least to what changes most. In order: each
   record that is written or linked gets its id (a server record's for
-  merge into existing, the provisional id for save as new, minted,
-  `randomResourceId` outside tests, when a server record sits under the
-  provisional id); `landReferences` says where a reference to each lands;
+  merge into existing, the provisional id for save as new, or the fresh id
+  the plan holds for it, `ImportPlan.freshIdOf`, when a server record sits
+  under the provisional id); `landReferences` says where a reference to each lands;
   each record as reviewed (`PlannedRecord.reviewedResourceOf`), its edit
   or its resource, is resolved by that table (a
   `PlanResolution.LandedRecord`), the records split once into decoded
@@ -671,7 +683,8 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
 
 The plan the steps build and the reviewer changes, and the functions that
 run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
-`ImportPlan`, `differencesInPlan`, `DifferencesInPlan`, `carryChoices`,
+`ImportPlan`, `differencesInPlan`, `DifferencesInPlan`, `possibleMergesOf`,
+`PossibleMerge`, `PossibleMerges`, `carryChoices`,
 `CarriedChoices`, `planImport`, `importCopiesWithSuggestions`,
 `importWithSuggestions`, `SuggestedImport`, `SuggestedWrite`,
 `UndecidedRecord` and `UndecidedRecords`.
@@ -707,32 +720,46 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   record under its derived id when no candidate is it; then the existing
   record the reviewer's own choice (`chosen`) merges into when none of
   those is it, `ChosenByReviewer`.
-- **`ImportPlan`** (`import-plan.ts`) — **`Type`** `{ records, recordReferences, matchedExternalReferences }`,
-  the records in plan order beside the references between them (the
-  `RecordReferences` they were suggested with, which depend on the records
-  alone, so `landReferences` and the page read them off the plan) and each
-  external reference beside the server records found for its target, one
-  per `recordReferences`' external reference, as Match gave them. **`make`**,
-  **`get`**, **`choose(plan, keys, choice)`**, **`reset(plan, keys)`** and
-  **`setEdit`**, each making a planned record's own transition on the
-  records it names.
-- **`differencesInPlan(plan, planned, existing)`**
-  (`differences-in-plan.ts`) — for one planned record and one
-  existing record it could merge into (a candidate, which need not be its
-  current choice), the differences given the choices made so far: the
-  record as reviewed (`PlannedRecord.reviewedResourceOf`) against
-  `existing` as the records ahead of it in merge order
-  (`IncomingRecord.inMergeOrder`) leave it, each merging by its effective
-  choice with its reviewed resource (`KeptRecords.fromRecordChoices` of
-  them as reviewed);
-  the record itself and the records after it never contribute. References
-  compare through `ComparableReferences.of(plan.records)`, as `suggestPlan`
-  compares them. Pure; it returns
+- **`ImportPlan`** (`import-plan.ts`) — **`Type`** `{ records,
+  recordReferences, comparableReferences, matchedExternalReferences,
+  freshIds }`, the records in plan order beside the references between them
+  (the `RecordReferences` they were suggested with, which depend on the
+  records alone, so `landReferences` and the page read them off the plan),
+  how their references compare (the `ComparableReferences` they were
+  suggested with, which depend on what Match gave alone, so every
+  difference in the plan is measured by them), each external reference
+  beside the server records found for its target, one per
+  `recordReferences`' external reference, as Match gave them, and the
+  **fresh ids**: by its key, one id for each record a server record sits
+  under its derived provisional id, the id it is saved as new under.
+  **`make`** takes them labelled; **`drawFreshIds(matchedRecords, mintId)`**
+  draws the fresh ids once each, in plan order, and **`freshIdOf`** reads
+  one (a missing one is a defect). **`get`**, **`choose(plan, keys,
+  choice)`**, **`reset(plan, keys)`** and **`setEdit`** each make a planned
+  record's own transition on the records it names.
+- `differences-in-plan.ts` — what merging a record of a plan into an
+  existing record would change given the choices made so far: the record
+  as reviewed (`PlannedRecord.reviewedResourceOf`) against the existing
+  record as the records ahead of it in merge order leave it, each merging
+  by its effective choice with its reviewed resource; the record itself
+  and the records after it never contribute. References compare by the
+  plan's comparable references, as `suggestPlan` compares them. Each is a
   **`DifferencesInPlan`** `{ incoming, kept, differences }`, the two
   records as they are, so the page reads field values, and the identifiers
-  the merge would add (`IdentifierUnion.missingFrom`), from them. It
-  rebuilds the comparable references on each call, so a caller showing
-  many rows caches.
+  the merge would add (`IdentifierUnion.missingFrom`), from them.
+  **`possibleMergesOf(plan)`** works them out for every record that has an
+  existing record (`PlannedRecord.existingRecordsOf`), in one fold over the
+  plan (`foldInMergeOrder`): **`PossibleMerges`**, by record key, each a
+  **`PossibleMerge`** `{ existing, knownBy, inPlan }`, in the order of the
+  record's existing records; a record with none has no entry. The page
+  holds them. **`differencesInPlan(plan, planned, existing)`** is the
+  single-pair form on the same fold, for a server record that need not be
+  among the record's existing records (one the reviewer picked); it dies
+  for a record not in the plan. **`differencesFromKept`** is the step both,
+  and `carryChoices`, take. Their tests pin, as a property over reviewed
+  plans with edits, that `possibleMergesOf` gives every pair what
+  `differencesInPlan` gives it, and that after one record's choice a record
+  whose kept records it leaves as they were gets the same objects back.
 - **`carryChoices(previous, next)`** (`carry-choices.ts`) — the
   reviewer's choices on `previous` carried onto `next`, a plan of the same
   batch read again under other settings, as **`CarriedChoices`** `{ plan,
@@ -748,11 +775,12 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   candidates and the record under its derived id), else the reviewer's own,
   which stays a `ChosenByReviewer` existing record, and, of its fields
   taken, only those still differences from that server record in the
-  carried plan (`differencesInPlan`), so a field that no longer differs
+  carried plan (`differencesFromKept`), so a field that no longer differs
   never turns a link into an update. A record's differences depend on the
-  records ahead of it in merge order, so the choices carry in merge order
-  (`IncomingRecord.inMergeOrder`, a fold over a named step): each
-  record's differences are then those of the plan returned. A reviewer's
+  records ahead of it in merge order, so the choices carry in merge order,
+  a step, `carryNext`, over the plan's one fold (`foldInMergeOrder`): each
+  record's differences are then those of the plan returned, whose fresh
+  ids and comparable references are `next`'s. A reviewer's
   edit does not carry. Its tests pin, as properties, that a plan whose
   merges take only their differences carried onto itself is unchanged,
   that every carried merge takes only fields that differ, that only choices carry and gone records' choices are named in
@@ -760,12 +788,15 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   changed or unchanged when its suggestion and choice carry as they were;
   and, as examples, a key that changes, a merge rebound to the server
   record as read again, and a hand-picked server record kept.
-- `plan-import.ts` — **`planImport(copies, matcher)`** groups the
+- `plan-import.ts` — **`planImport(copies, matcher, mintId?)`** groups the
   copies into records and finds the references between them once
   (`groupPlacedResources`, by `RecordKey`: so two file sets bringing one
   record by its key identifier, or one `Binary` at one source URL, plan it
   once), matches them with `matcher`
-  (`matchAgainstServer` or `noServer`), and suggests the plan (`suggestPlan`).
+  (`matchAgainstServer` or `noServer`), and suggests the plan (`suggestPlan`)
+  with a fresh id drawn from `mintId` (`randomResourceId` outside tests)
+  for each record a server record sits under its derived id
+  (`ImportPlan.drawFreshIds`).
   The plan is of the records it was asked about: it runs the matcher
   through `thatThrowsIfAnswersDifferFromInput`, so a matcher that answers
   about other records is a defect. Its tests pin that a re-import is the same as existing: replaying what a
@@ -777,7 +808,8 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   **`importCopiesWithSuggestions(copies, matcher)`** imports copies
   already read: it plans them with `planImport`, matched by
   `matcher`, takes every suggestion, resolves the plan
-  (`resolvePlan`) and writes it (`ImportWrite.of`), giving a
+  (`resolvePlan`) at the clock's instant, read once, and writes it
+  (`ImportWrite.of`), giving a
   **`SuggestedWrite`**, the resolution and the transaction's resources in
   plan order. **`importWithSuggestions(registry, settings, picks,
   matcher)`** reads the batch first (`readBatchCopies`) and imports its
@@ -804,8 +836,9 @@ decode and its placing), the three `*-importer-core` bindings (the importers the
 registry lists), `fhir-r4` (the `FhirResource` types, and from `fhir-r4/resources`
 `LogicalReference`, `ResourceReferences` and `literalReferenceOf`, which the
 import plan keys, walks and names records by), `fhir-r4-adoption`
-(`DetachedResource`, and `LiteralReferenceMap`, `resolveReferences` and
-`randomResourceId` for the import plan's `ReferenceTable` and `resolvePlan`),
+(`DetachedResource`, `LiteralReferenceMap` and `resolveReferences` for the
+import plan's `ReferenceTable`, and `randomResourceId` for Place's minted
+ids and `planImport`'s fresh ids),
 `kitchen-sink` (`onlyElement`, `groupInOrder`, `dedupeInOrderBy`, and its test helpers), and
 `effect`. The import plan reads `fhir-r4/clients` for its match and diff
 vocabulary (`ResourceMatch`, `MatchGrade`, `MatchQuery`, `IdentifierUnion`,
