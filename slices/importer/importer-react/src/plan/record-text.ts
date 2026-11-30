@@ -10,7 +10,8 @@ import {
   type FhirResourceWithId,
   literalReferenceOf,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { FormatDecode, ImportedRecord } from '@wildflowerhealthio/importer-fundamentals'
+import { ImportedRecord } from '@wildflowerhealthio/importer-core'
+import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import { DateTime, Option, Record } from 'effect'
 
 import * as FieldValueText from './field-value-text.ts'

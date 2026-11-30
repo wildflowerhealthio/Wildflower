@@ -24,22 +24,20 @@ import {
   readBatchCopies,
   rereadFormatCopies,
   type StoredMatchFailure,
-} from '@wildflowerhealthio/importer-core'
-import {
   carryChoices,
   countTotals,
   differencesInPlan,
   ImportPlan,
   ImportWrite,
   locateReferences,
-  type PickedFile,
   type PlanResolution,
   type PlanTotals,
   RecordChoice,
   type RecordKey,
   type RecordReferences,
   resolvePlan,
-} from '@wildflowerhealthio/importer-fundamentals'
+} from '@wildflowerhealthio/importer-core'
+import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { positionedTextExtractorPdfjs } from '@wildflowerhealthio/positioned-text-web'
 import { Data, DateTime, Effect, Option } from 'effect'
 import { useCallback, useRef, useState } from 'react'
