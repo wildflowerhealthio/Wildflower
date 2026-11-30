@@ -69,7 +69,8 @@ an early step can build its values with a later folder's helper):
 - **No production file imports a test or a test helper.**
 
 `src/folder-order.test.ts` checks them: the order is written there once, as
-a list it also holds to name every folder of `src/`; every import is read
+a list it also holds to name every folder of `src/` and of
+`src/pipeline/`; every import is read
 as TypeScript reads it (`ts.preProcessFile`: static, type-only,
 side-effect and dynamic imports and re-exports, a specifier with no
 extension, the package's own name); and an import that breaks a rule
