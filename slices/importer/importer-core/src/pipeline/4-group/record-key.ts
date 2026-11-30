@@ -1,6 +1,7 @@
 /**
- * A record key: what the import plan addresses one record by, whichever file
- * brought it and however often.
+ * A record key: what makes two placed resources the same record, and so what
+ * the import plan addresses one record by, whichever file brought it and
+ * however often.
  *
  * @packageDocumentation
  */
@@ -9,17 +10,20 @@ import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { Data, Option } from 'effect'
 
 /**
+ * Placed resources with equal keys are one record; a record's choice, its
+ * final id and the references that name it are all looked up by its key.
+ *
  * The two kinds the source supplies, then the importer's own. A record with
  * a key identifier is keyed by identifier (`ByIdentifier`): its logical
- * reference key, its `identifier[0]` under its type, so one key covers every
- * file's copy of the record and survives a settings re-decode. One with no
- * key identifier that a source served at a URL is keyed by source URL
- * (`BySourceUrl`), so every file's copy of it is one record too. Any other
- * is keyed by an importer-assigned key (`ByImporterAssignedKey`), which the
- * importer gives this copy in this batch (the batch reader numbers the
- * picks, and the format's decoder names the record within its file), so it
- * is unique within the batch, means nothing outside it, and no other copy
- * shares it.
+ * reference key, its `identifier[0]` under its type, so one key covers the
+ * record in every file that brings it and survives a settings re-decode. One
+ * with no key identifier that a source served at a URL is keyed by source
+ * URL (`BySourceUrl`), so it is one record in every file too. Any other is
+ * keyed by an importer-assigned key (`ByImporterAssignedKey`), which the
+ * importer gives this placed resource in this batch (the batch reader
+ * numbers the picks, and the format's decoder names the record within its
+ * file), so it is unique within the batch, means nothing outside it, and no
+ * other placed resource shares it.
  *
  * @remarks
  * Structurally equal (`Data`), so it keys a `HashMap` or a `HashSet`. The
@@ -41,7 +45,7 @@ const fromLogicalReference = (logicalReference: LogicalReference.Type): Type =>
   ByIdentifier({ logicalReferenceKey: LogicalReference.key(logicalReference) })
 
 /**
- * The logical reference the record `resource` is a copy of is keyed by:
+ * The logical reference the record `resource` is of is keyed by:
  * its key identifier (`DetachedResource.keyIdentifierOf`) under its type;
  * `None` when it has no key identifier.
  */
@@ -53,7 +57,7 @@ const logicalReferenceIfKeyedByIdentifier = (
   )
 
 /**
- * The key of the record `resource` is a copy of: by identifier, the logical
+ * The key of the record `resource` is of: by identifier, the logical
  * reference it is keyed by ({@link logicalReferenceIfKeyedByIdentifier}),
  * else by source URL, else by `importerAssignedKey`.
  */
@@ -64,9 +68,9 @@ const make = ({
 }: {
   /** The detached resource a file brought. */
   readonly resource: DetachedResource.Type
-  /** The URL a source served that copy at (`FileSetRecord.Type`'s `sourceUrl`). */
+  /** The URL a source served it at (`FileSetRecord.Type`'s `sourceUrl`). */
   readonly sourceUrl: Option.Option<URL>
-  /** The key the importer assigned that copy, unique within the batch. */
+  /** The key the importer assigned it, unique within the batch. */
   readonly importerAssignedKey: string
 }): Type =>
   Option.match(logicalReferenceIfKeyedByIdentifier(resource), {

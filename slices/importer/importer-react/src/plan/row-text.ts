@@ -13,7 +13,6 @@ import {
   LogicalReference,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  PlacedResource,
   IncomingRecord,
   type PlanResolution,
   PlannedRecord,
@@ -95,7 +94,7 @@ const referencedRecordsOf = (
   now: DateTime.DateTime,
   resolution: PlanResolution.Type
 ): ReferencedRecords => {
-  const records = resolution.records.map((resolved) => ({
+  const records = resolution.map((resolved) => ({
     resolved,
     referenced: {
       key: resolved.planned.record.key,
@@ -113,8 +112,8 @@ const referencedRecordsOf = (
         )
       ),
       ...records.flatMap(({ resolved, referenced }) =>
-        resolved.planned.record.copies.map(
-          (copy) => [PlacedResource.provisionalLiteralOf(copy), referenced] as const
+        resolved.planned.record.provisionalLiterals.map(
+          (provisionalLiteral) => [provisionalLiteral, referenced] as const
         )
       ),
     ]),

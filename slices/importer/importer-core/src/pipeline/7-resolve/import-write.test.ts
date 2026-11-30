@@ -29,12 +29,10 @@ const resolutionOf = (
   records: readonly PlannedRecord.Type[],
   writes: readonly (FhirResourceWithId | null)[]
 ): PlanResolution.Type =>
-  PlanResolution.make(
-    records.map((planned, index) =>
-      PlanResolution.makeRecord(
-        { planned, id: Option.none(), resolved: IncomingRecord.resourceOf(planned.record) },
-        Option.fromNullable(writes[index])
-      )
+  records.map((planned, index) =>
+    PlanResolution.makeRecord(
+      { planned, id: Option.none(), resolved: IncomingRecord.resourceOf(planned.record) },
+      Option.fromNullable(writes[index])
     )
   )
 
@@ -90,6 +88,25 @@ describe('ImportWrite.of', () => {
 
     // Assert
     expect(summaryOf(write)).toEqual({ ready: ['Patient/p-1', 'MedicationRequest/rx-new'] })
+  })
+
+  it('should keep the first of two resources written under one literal reference, where its first record is', () => {
+    // Arrange
+    const { records } = samplePlan()
+    const tyraWithBirthDate = stored({
+      ...tyraWire('tyra', { gender: 'female', birthDate: '1990-01-03' }),
+      id: 'p-1',
+    })
+
+    // Act
+    const write = ImportWrite.of(
+      resolutionOf(records, [tyraWithGender, newPrescription, tyraWithBirthDate])
+    )
+
+    // Assert
+    expect(
+      ImportWrite.match(write, { Ready: ({ resources }) => resources, Blocked: () => [] })
+    ).toEqual([tyraWithGender, newPrescription])
   })
 
   it('should have nothing to import when no record has a write and none is undecided', () => {

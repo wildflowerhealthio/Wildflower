@@ -9,26 +9,39 @@ import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Equal, HashSet, type Option } from 'effect'
 
 import type * as RecordKey from '../4-group/record-key.ts'
+import type * as RecordReferences from '../4-group/record-references.ts'
 import type * as StoredMatch from '../5-match/stored-match.ts'
 import * as PlannedRecord from './planned-record.ts'
 import type * as RecordChoice from './record-choice.ts'
 
 /**
- * Every record of an import, in plan order, and what the store holds of the
- * import: of each record, and of each external reference's target
+ * Every record of an import, in plan order, the references between them
+ * (`groupPlacedResources`), and what the store holds of the import: of each
+ * record, and of each external reference's target
  * (`StoredMatch.ofReference`).
  *
  * @remarks
- * Plan order is the order the records' first copies came in.
+ * Plan order is the order the records' first copies came in. The record
+ * references depend on the records alone, never on a choice, so a plan
+ * holds the ones its records were suggested with.
  */
 interface Type {
   readonly records: readonly PlannedRecord.Type[]
+  readonly recordReferences: RecordReferences.Type
   readonly storedMatch: StoredMatch.Type
 }
 
-/** The plan of `records`, in plan order, beside the import's `storedMatch`. */
-const make = (records: readonly PlannedRecord.Type[], storedMatch: StoredMatch.Type): Type => ({
+/**
+ * The plan of `records`, in plan order, beside the references between them
+ * (`recordReferences`) and the import's `storedMatch`.
+ */
+const make = (
+  records: readonly PlannedRecord.Type[],
+  recordReferences: RecordReferences.Type,
+  storedMatch: StoredMatch.Type
+): Type => ({
   records,
+  recordReferences,
   storedMatch,
 })
 
