@@ -30,14 +30,11 @@ const fromFileSet = (format: string, fileSet: DecodedFileSet.Type): Type =>
     Arr.map(fileSet.pickedFiles, ({ pickedFile }) => pickedFile)
   )
 
-/**
- * Whether two origins are one file set: the same id over the format and every
- * picked file, in order (`FormatDecode.makeId`).
- */
-const equivalence: Equivalence.Equivalence<Type> = Equivalence.mapInput(
-  Equivalence.string,
-  ({ format, pickedFiles }: Type) => FormatDecode.makeId(format, pickedFiles)
-)
+/** The file set's id over its format and every picked file, in order (`FormatDecode.makeId`). */
+const idOf = ({ format, pickedFiles }: Type): string => FormatDecode.makeId(format, pickedFiles)
+
+/** Whether two origins are one file set: the same id ({@link idOf}). */
+const equivalence: Equivalence.Equivalence<Type> = Equivalence.mapInput(Equivalence.string, idOf)
 
 /**
  * What every importer-assigned key of the set starts with: its first picked file's
@@ -46,5 +43,5 @@ const equivalence: Equivalence.Equivalence<Type> = Equivalence.mapInput(
 const keyPrefixOf = ({ pickedFiles }: Type): string =>
   FormatDecode.keyPrefix(Arr.headNonEmpty(pickedFiles))
 
-export { equivalence, fromFileSet, fromPickedFiles, keyPrefixOf }
+export { equivalence, fromFileSet, fromPickedFiles, idOf, keyPrefixOf }
 export type { Type }

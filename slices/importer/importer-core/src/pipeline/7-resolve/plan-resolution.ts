@@ -49,9 +49,7 @@ interface ResolvedRecord {
 }
 
 /** Every record of a plan resolved, in plan order. */
-interface Type {
-  readonly records: readonly ResolvedRecord[]
-}
+type Type = readonly ResolvedRecord[]
 
 /**
  * A record of the plan once its references have landed: the record, the id
@@ -107,8 +105,5 @@ const makeUnneededRecord = ({ planned, id, resolved }: LandedRecord): ResolvedRe
   written: Option.none(),
 })
 
-/** The resolution of a plan's `records`, in plan order. */
-const make = (records: readonly ResolvedRecord[]): Type => ({ records })
-
-export { LabelSchema, labels, make, makeRecord, makeUnneededRecord }
+export { LabelSchema, labels, makeRecord, makeUnneededRecord }
 export type { Label, LandedRecord, ResolvedRecord, Type }

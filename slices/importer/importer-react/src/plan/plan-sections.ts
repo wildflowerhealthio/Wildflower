@@ -173,13 +173,11 @@ const suggestedDifferencesOf = (
   )
 
 /**
- * What the sections are read from: a review's files as read, its
- * resolution, differences and record references, and when it was read.
+ * What the sections are read from: a review's files as read, its plan
+ * (whose record references say who references each record), its
+ * resolution and differences, and when it was read.
  */
-type ReviewedPlan = Pick<
-  Review,
-  'batchCopies' | 'resolution' | 'differences' | 'recordReferences' | 'readAt'
->
+type ReviewedPlan = Pick<Review, 'batchCopies' | 'plan' | 'resolution' | 'differences' | 'readAt'>
 
 /**
  * `label` as a row's.
@@ -198,7 +196,7 @@ const rowLabelOf = (label: PlanResolution.Label): RowLabel => {
  */
 const rowsOf = (review: ReviewedPlan): readonly Row[] => {
   const referencedRecords = RowText.referencedRecordsOf(review.readAt, review.resolution)
-  return Arr.filterMap(review.resolution.records, (resolved) => {
+  return Arr.filterMap(review.resolution, (resolved) => {
     const { key } = resolved.planned.record
     return Option.map(
       ReasonTag.decidedReasonOf(resolved.planned.suggestion.reason),
@@ -209,7 +207,7 @@ const rowsOf = (review: ReviewedPlan): readonly Row[] => {
         suggestedDifferences: suggestedDifferencesOf(review.differences, resolved.planned),
         title: RowText.titleOf(referencedRecords, key),
         detail: RowText.detailOf(review.readAt, referencedRecords, resolved),
-        referrers: RecordReferences.referrersOf(review.recordReferences, key).length,
+        referrers: RecordReferences.referrersOf(review.plan.recordReferences, key).length,
         candidates: PlanDifferences.candidatesOf(review.differences, key).map((candidate) => ({
           candidate,
           title: RowText.existingRecordTitleOf(review.readAt, candidate.existing),
@@ -227,7 +225,7 @@ const idOfOrigin = ({ format, pickedFiles }: FileSetOrigin.Type): string =>
   FormatDecode.makeId(format, pickedFiles)
 
 /** The file set a row's record is listed under, by its id. */
-const fileSetIdOf = (row: Row): string => idOfOrigin(IncomingRecord.originOf(plannedOf(row).record))
+const fileSetIdOf = (row: Row): string => idOfOrigin(plannedOf(row).record.listedUnder)
 
 /** Whether `format` has settings a reviewer can change: a settings picker in the registry. */
 const hasSettings = (format: FormatKind): boolean =>
@@ -271,8 +269,8 @@ const fileSetsOfFormat = (
  * order, each format's sets in the order of their first picked files
  * ({@link fileSetsOfFormat}), so a section keeps its place when a format is
  * read again. A set's records are in groups by type in the order the types
- * first come; a record several file sets bring is listed under its record
- * copy's (`IncomingRecord.originOf`). A set has a section when it has a
+ * first come; a record several file sets bring is listed under one of them
+ * (`IncomingRecord.Type`'s `listedUnder`). A set has a section when it has a
  * record, when its decode noted something, or when its format has settings,
  * so its notes and its settings have a home.
  */

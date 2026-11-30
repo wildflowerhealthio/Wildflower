@@ -17,8 +17,8 @@ import {
   SOURCE,
   tyraWire,
 } from '../plan/import-plan.test-helpers.ts'
-import * as IncomingRecord from './incoming-record.ts'
-import { locateReferences } from './locate-references.ts'
+import { groupPlacedResources } from './group-placed-resources.ts'
+import type * as IncomingRecord from './incoming-record.ts'
 import type * as RecordKey from './record-key.ts'
 import * as RecordReferences from './record-references.ts'
 
@@ -60,27 +60,26 @@ const ehrTyra = tyraCarrying([{ system: SOURCE, value: 'tyra' }, hcn], 'tyra', '
 const referencesOf = (
   copies: readonly PlacedResource.Type[]
 ): { readonly referenced: readonly string[]; readonly external: number } => {
-  const records = IncomingRecord.fromCopies(copies)
-  const references = locateReferences(records)
+  const { records, recordReferences: references } = groupPlacedResources(copies)
   return {
     referenced: records
       .filter(({ key }) => RecordReferences.isReferenced(references, key))
-      .map(({ copies: [first] }) => first.importerAssignedKey),
+      .map(({ importerAssignedKeys: [first] }) => first),
     external: references.external.length,
   }
 }
 
-describe('locateReferences', () => {
+describe('groupPlacedResources, the references between records', () => {
   it('should find the records another record references and the references that name no record', () => {
     // Arrange
-    const records = IncomingRecord.fromCopies([prescription, drBrown])
+    const placedResources = [prescription, drBrown]
     const tyraReference = LogicalReference.make(
       'Patient',
       Option.getOrThrow(DetachedResource.keyIdentifierOf(detached(tyraWire('tyra'))))
     )
 
     // Act
-    const references = locateReferences(records)
+    const references = groupPlacedResources(placedResources).recordReferences
 
     // Assert
     expect({
@@ -107,7 +106,7 @@ describe('locateReferences', () => {
     )
 
     // Act
-    const references = locateReferences(IncomingRecord.fromCopies([byLicence, brownByLicence]))
+    const references = groupPlacedResources([byLicence, brownByLicence]).recordReferences
 
     // Assert
     expect([...HashMap.keys(references.referrers)]).toEqual([
@@ -202,7 +201,7 @@ describe('locateReferences', () => {
     )
 
     // Act
-    const references = locateReferences(IncomingRecord.fromCopies([tyra, twin]))
+    const references = groupPlacedResources([tyra, twin]).recordReferences
 
     // Assert
     expect(
@@ -233,7 +232,7 @@ describe('locateReferences', () => {
     )
 
     // Act
-    const references = locateReferences(IncomingRecord.fromCopies([selfNaming]))
+    const references = groupPlacedResources([selfNaming]).recordReferences
 
     // Assert
     expect({
@@ -261,7 +260,7 @@ const observationAbout = (
     fileName
   )
 
-describe('locateReferences, by outcome', () => {
+describe('groupPlacedResources, the references between records, by outcome', () => {
   it('should link a reference in the import, leave an ambiguous one alone, and ask about an external one', () => {
     // Arrange
     const pharmacyTyra = tyraCarrying(
@@ -278,7 +277,7 @@ describe('locateReferences, by outcome', () => {
     ]
 
     // Act
-    const references = locateReferences(IncomingRecord.fromCopies(copies))
+    const references = groupPlacedResources(copies).recordReferences
 
     // Assert
     expect({
@@ -288,7 +287,7 @@ describe('locateReferences, by outcome', () => {
   })
 })
 
-describe('locateReferences, its rules', () => {
+describe('groupPlacedResources, the references between records, its rules', () => {
   it('should list each external reference once, in record order of its first holder', () => {
     // Arrange
     const copies = [
@@ -298,7 +297,7 @@ describe('locateReferences, its rules', () => {
     ]
 
     // Act
-    const { external } = locateReferences(IncomingRecord.fromCopies(copies))
+    const { external } = groupPlacedResources(copies).recordReferences
 
     // Assert
     expect(external.map(({ identifier: [{ value }] }) => value)).toEqual(['b', 'a'])
@@ -336,7 +335,7 @@ describe('locateReferences, its rules', () => {
     ]
 
     // Act
-    const { external } = locateReferences(IncomingRecord.fromCopies(copies))
+    const { external } = groupPlacedResources(copies).recordReferences
 
     // Assert
     expect(external.map(({ identifier: [{ value, use }] }) => ({ value, use }))).toEqual([
@@ -360,19 +359,36 @@ const selfNamingTyra = copyOf(
   'tyra'
 )
 
-/** Each qualified identifier a copy of `record` carries, under its type, as a `LogicalReference.key`. */
-const carriedKeysOf = (record: IncomingRecord.Type): ReadonlySet<string> =>
+/** The resources of those of `placedResources` that are `record`: the ones under its key. */
+const resourcesOf = (
+  placedResources: readonly PlacedResource.Type[],
+  record: IncomingRecord.Type
+): readonly DetachedResource.Type[] =>
+  placedResources
+    .filter((placedResource) =>
+      Equal.equals(PlacedResource.recordKeyOf(placedResource), record.key)
+    )
+    .map(({ resource }) => resource)
+
+/** Each qualified identifier a placed resource of `record` carries, under its type, as a `LogicalReference.key`. */
+const carriedKeysOf = (
+  placedResources: readonly PlacedResource.Type[],
+  record: IncomingRecord.Type
+): ReadonlySet<string> =>
   new Set(
-    record.copies.flatMap(({ resource }) =>
+    resourcesOf(placedResources, record).flatMap((resource) =>
       MatchQuery.qualifiedIdentifiersOf(resource).map((identifier) =>
         LogicalReference.key(LogicalReference.make(resource.resourceType, identifier))
       )
     )
   )
 
-/** Each unlinked reference a copy of `record` holds, as a `LogicalReference.key`. */
-const heldKeysOf = (record: IncomingRecord.Type): readonly string[] =>
-  record.copies.flatMap(({ resource }) =>
+/** Each unlinked reference a placed resource of `record` holds, as a `LogicalReference.key`. */
+const heldKeysOf = (
+  placedResources: readonly PlacedResource.Type[],
+  record: IncomingRecord.Type
+): readonly string[] =>
+  resourcesOf(placedResources, record).flatMap((resource) =>
     Arr.filterMap(ResourceReferences.collect(resource), ({ reference }) =>
       Option.map(LogicalReference.tryFromReference(reference), LogicalReference.key)
     )
@@ -380,12 +396,16 @@ const heldKeysOf = (record: IncomingRecord.Type): readonly string[] =>
 
 /**
  * Whether `holder` holds an unlinked reference whose identifier, under its
- * type, a copy of `named` carries: what naming a record takes, read without
- * the naming rule.
+ * type, a placed resource of `named` carries: what naming a record takes,
+ * read without the naming rule.
  */
-const holdsReferenceTo = (holder: IncomingRecord.Type, named: IncomingRecord.Type): boolean => {
-  const carried = carriedKeysOf(named)
-  return heldKeysOf(holder).some((key) => carried.has(key))
+const holdsReferenceTo = (
+  placedResources: readonly PlacedResource.Type[],
+  holder: IncomingRecord.Type,
+  named: IncomingRecord.Type
+): boolean => {
+  const carried = carriedKeysOf(placedResources, named)
+  return heldKeysOf(placedResources, holder).some((key) => carried.has(key))
 }
 
 /**
@@ -394,17 +414,20 @@ const holdsReferenceTo = (holder: IncomingRecord.Type, named: IncomingRecord.Typ
  * naming rule decides between several carriers.
  */
 const holdsUnambiguousReferenceTo = (
+  placedResources: readonly PlacedResource.Type[],
   records: readonly IncomingRecord.Type[],
   holder: IncomingRecord.Type,
   named: IncomingRecord.Type
 ): boolean => {
-  const carried = carriedKeysOf(named)
+  const carried = carriedKeysOf(placedResources, named)
   const carriedByOthers = new Set(
     records
       .filter((record) => !Equal.equals(record.key, named.key))
-      .flatMap((record) => [...carriedKeysOf(record)])
+      .flatMap((record) => [...carriedKeysOf(placedResources, record)])
   )
-  return heldKeysOf(holder).some((key) => carried.has(key) && !carriedByOthers.has(key))
+  return heldKeysOf(placedResources, holder).some(
+    (key) => carried.has(key) && !carriedByOthers.has(key)
+  )
 }
 
 /** Copies an import may hold: Tyra naming herself, results, a prescription and the placeholder Dr. Brown it names. */
@@ -420,19 +443,19 @@ const REFERRING_COPIES: readonly PlacedResource.Type[] = [
   ehrTyra,
 ]
 
-describe('locateReferences, referrers', () => {
+describe('groupPlacedResources, the references between records, referrers', () => {
   it('should give each record’s referrers in plan order, each once, and never the record itself', () => {
     // Arrange
-    const records = IncomingRecord.fromCopies([
+    const placedResources = [
       observationAbout('a1c-2', { system: SOURCE, value: 'tyra' }, 'b.har'),
       selfNamingTyra,
       observationAbout('a1c-1', { system: SOURCE, value: 'tyra' }),
       prescription,
       observationAbout('a1c-1', { system: SOURCE, value: 'tyra' }, 'c.har'),
-    ])
+    ]
 
     // Act
-    const references = locateReferences(records)
+    const { records, recordReferences: references } = groupPlacedResources(placedResources)
 
     // Assert
     expect(records.map(({ key }) => RecordReferences.referrersOf(references, key))).toEqual([
@@ -443,18 +466,49 @@ describe('locateReferences, referrers', () => {
     ])
   })
 
+  it('should give a referrer once however many of its references, in however many copies, name the record', () => {
+    // Arrange — a1c-2 names Tyra as its subject and its performer, in two files
+    const tyraTwice = (fileName: string): PlacedResource.Type =>
+      copyOf(
+        detached({
+          resourceType: 'Observation',
+          identifier: [{ system: SOURCE, value: 'a1c-2' }],
+          status: 'final',
+          code: { text: 'A1c' },
+          subject: { type: 'Patient', identifier: { system: SOURCE, value: 'tyra' } },
+          performer: [{ type: 'Patient', identifier: { system: SOURCE, value: 'tyra' } }],
+        }),
+        'a1c-2',
+        fileName
+      )
+    const placedResources = [
+      tyraTwice('a.har'),
+      observationAbout('a1c-1', { system: SOURCE, value: 'tyra' }),
+      selfNamingTyra,
+      tyraTwice('b.har'),
+      observationAbout('a1c-1', { system: SOURCE, value: 'tyra' }, 'c.har'),
+    ]
+
+    // Act
+    const { records, recordReferences: references } = groupPlacedResources(placedResources)
+
+    // Assert
+    expect(records.map(({ key }) => RecordReferences.referrersOf(references, key))).toEqual([
+      [],
+      [],
+      [records[0]?.key, records[1]?.key],
+    ])
+  })
+
   it('should make every referrer another record holding a reference that names the record, and a record referenced exactly when it has one', () => {
     fc.assert(
       fc.property(fc.shuffledSubarray([...REFERRING_COPIES]), (copies) => {
-        // Arrange
-        const records = IncomingRecord.fromCopies(copies)
-        const planIndexOf = (key: RecordKey.Type): number =>
-          records.findIndex((record) => Equal.equals(record.key, key))
-
         // Act
-        const references = locateReferences(records)
+        const { records, recordReferences: references } = groupPlacedResources(copies)
 
         // Assert
+        const planIndexOf = (key: RecordKey.Type): number =>
+          records.findIndex((record) => Equal.equals(record.key, key))
         expect(
           records.map((record) => {
             const referrers = RecordReferences.referrersOf(references, record.key)
@@ -465,7 +519,7 @@ describe('locateReferences, referrers', () => {
               indices,
               holdingAReferenceToIt: Arr.filterMap(indices, (index) =>
                 Option.fromNullable(records[index])
-              ).filter((referrer) => holdsReferenceTo(referrer, record)).length,
+              ).filter((referrer) => holdsReferenceTo(copies, referrer, record)).length,
             }
           })
         ).toEqual(
@@ -487,11 +541,8 @@ describe('locateReferences, referrers', () => {
   it('should make every other record holding a reference that names the record unambiguously one of its referrers', () => {
     fc.assert(
       fc.property(fc.shuffledSubarray([...REFERRING_COPIES]), (copies) => {
-        // Arrange
-        const records = IncomingRecord.fromCopies(copies)
-
         // Act
-        const references = locateReferences(records)
+        const { records, recordReferences: references } = groupPlacedResources(copies)
 
         // Assert
         const missingReferrers = records.map((record) => {
@@ -500,7 +551,7 @@ describe('locateReferences, referrers', () => {
             .filter(
               (holder) =>
                 !Equal.equals(holder.key, record.key) &&
-                holdsUnambiguousReferenceTo(records, holder, record) &&
+                holdsUnambiguousReferenceTo(copies, records, holder, record) &&
                 !referrers.some((key) => Equal.equals(key, holder.key))
             )
             .map(({ key }) => key)

@@ -417,7 +417,7 @@ describe('resolvePlan, what each choice writes', () => {
 
     // Act
     const resolution = resolutionOf(plan)
-    const writes = resolution.records.flatMap(({ written }) => Option.toArray(written))
+    const writes = resolution.flatMap(({ written }) => Option.toArray(written))
 
     // Assert
     expect({

@@ -1,6 +1,7 @@
 import { Array as Arr, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import type * as PlacedResource from '../3-place/placed-resource.ts'
 import {
   copyOf,
   detached,
@@ -10,17 +11,19 @@ import {
   SOURCE,
   tyraWire,
 } from '../plan/import-plan.test-helpers.ts'
+import { groupPlacedResources } from './group-placed-resources.ts'
 import * as IncomingRecord from './incoming-record.ts'
 
 /**
- * Covers an incoming record: the records copies make in plan order, which
- * copy is the record, and the identifiers its resource carries.
+ * Covers an incoming record: the records placed resources make in plan
+ * order, which placed resource a record is taken from, and what it holds of
+ * them all.
  */
 
-/** The single record `copies` make. */
-const recordOf = (copies: Parameters<typeof IncomingRecord.fromCopies>[0]): IncomingRecord.Type => {
-  const [record] = IncomingRecord.fromCopies(copies)
-  if (record === undefined) throw new Error('The copies make no record')
+/** The single record `placedResources` make. */
+const recordOf = (placedResources: readonly PlacedResource.Type[]): IncomingRecord.Type => {
+  const [record] = groupPlacedResources(placedResources).records
+  if (record === undefined) throw new Error('The placed resources make no record')
   return record
 }
 
@@ -30,48 +33,99 @@ const tyraCopy = (fileName: string, fields: object, id: string): ReturnType<type
     provisionalId: { _tag: 'Derived', id },
   })
 
-describe('IncomingRecord.fromCopies', () => {
-  it('should give each record where its first copy is, its copies in plan order', () => {
+describe('groupPlacedResources, the records', () => {
+  it('should give each record where its first placed resource is, holding the key of each in plan order', () => {
     // Arrange
     const tyraA = tyraCopy('a.har', {}, 'p')
     const tyraB = tyraCopy('b.pdf', {}, 'p')
 
     // Act
-    const records = IncomingRecord.fromCopies([tyraA, prescription, tyraB, drBrown])
+    const records = groupPlacedResources([tyraA, prescription, tyraB, drBrown]).records
 
     // Assert
-    expect(
-      records.map(({ copies }) => copies.map(({ importerAssignedKey }) => importerAssignedKey))
-    ).toEqual([['a.har/tyra', 'b.pdf/tyra'], ['a.har/rx-1'], ['a.har/rx-1#placeholder']])
+    expect(records.map(({ importerAssignedKeys }) => importerAssignedKeys)).toEqual([
+      ['a.har/tyra', 'b.pdf/tyra'],
+      ['a.har/rx-1'],
+      ['a.har/rx-1#placeholder'],
+    ])
   })
 })
 
-describe('IncomingRecord.fromCopies by source URL', () => {
+describe('groupPlacedResources, what a record holds', () => {
+  it('should take the record from the last decoded placed resource, and hold every file set, literal and key of them all', () => {
+    // Arrange
+    const fromA = tyraCopy(
+      'a.har',
+      {
+        identifier: [
+          { system: SOURCE, value: 'tyra' },
+          { system: OTHER_SOURCE, value: 'tyra-at-other' },
+        ],
+      },
+      'p'
+    )
+    const fromB = { ...tyraCopy('b.pdf', {}, 'p-b'), title: 'Tyra from b.pdf' }
+    const placeholder = { ...tyraCopy('b.pdf', {}, 'p'), isPlaceholder: true }
+
+    // Act
+    const record = recordOf([fromA, fromB, placeholder])
+
+    // Assert
+    expect({
+      title: record.title,
+      provisionalId: record.provisionalId,
+      isPlaceholder: record.isPlaceholder,
+      listedUnder: record.listedUnder,
+      broughtBy: record.broughtBy,
+      provisionalLiterals: record.provisionalLiterals,
+      importerAssignedKeys: record.importerAssignedKeys,
+      resourceOfIsHeld: IncomingRecord.resourceOf(record) === record.resource,
+      identifiers:
+        record.resource.resourceType === 'Patient'
+          ? record.resource.identifier.map(({ value }) => value)
+          : [],
+    }).toEqual({
+      title: 'Tyra from b.pdf',
+      provisionalId: { _tag: 'Derived', id: 'p-b' },
+      isPlaceholder: false,
+      listedUnder: fromB.origin,
+      broughtBy: [fromA.origin, fromB.origin],
+      provisionalLiterals: ['Patient/p', 'Patient/p-b', 'Patient/p'],
+      importerAssignedKeys: ['a.har/tyra', 'b.pdf/tyra', 'b.pdf/tyra'],
+      resourceOfIsHeld: true,
+      identifiers: ['tyra', 'tyra-at-other'],
+    })
+  })
+})
+
+describe('groupPlacedResources by source URL', () => {
   /** The copy of a Binary of `contentType` the file `fileName` brings, served at one URL. */
   const binaryCopy = (fileName: string, contentType: string): ReturnType<typeof copyOf> =>
     copyOf(detached({ resourceType: 'Binary', contentType }), 'binary', fileName, {
       sourceUrl: Option.some(new URL('https://fhir.example/r4/Binary/report-1')),
     })
 
-  it('should make two file sets’ copies of one Binary one record with both copies, the last decoded copy the record', () => {
+  it('should make one Binary two file sets bring one record, taken from the last, named by both sets’ literals', () => {
     // Arrange
     const fromFirstCapture = binaryCopy('a.har', 'text/plain')
     const fromSecondCapture = binaryCopy('b.har', 'application/pdf')
 
     // Act
-    const records = IncomingRecord.fromCopies([fromFirstCapture, fromSecondCapture])
+    const records = groupPlacedResources([fromFirstCapture, fromSecondCapture]).records
 
     // Assert
     expect(
       records.map((record) => ({
-        copies: record.copies.map(({ importerAssignedKey }) => importerAssignedKey),
+        importerAssignedKeys: record.importerAssignedKeys,
+        provisionalLiterals: record.provisionalLiterals,
         resource: IncomingRecord.resourceOf(record),
         provisionalLiteral: IncomingRecord.provisionalLiteralOf(record),
         literalReferenceIfDerived: IncomingRecord.literalReferenceIfDerived(record),
       }))
     ).toEqual([
       {
-        copies: ['a.har/binary', 'b.har/binary'],
+        importerAssignedKeys: ['a.har/binary', 'b.har/binary'],
+        provisionalLiterals: ['Binary/minted/a.har/binary', 'Binary/minted/b.har/binary'],
         resource: fromSecondCapture.resource,
         provisionalLiteral: 'Binary/minted/b.har/binary',
         literalReferenceIfDerived: Option.none(),
@@ -81,7 +135,7 @@ describe('IncomingRecord.fromCopies by source URL', () => {
 })
 
 describe('IncomingRecord.mergeOrder', () => {
-  it('should put decoded records before placeholders, each in plan order, a record with a decoded copy counting as decoded', () => {
+  it('should put decoded records before placeholders, each in plan order, a record with a decoded placed resource counting as decoded', () => {
     // Arrange
     const tyraAs = (
       value: string,
@@ -89,20 +143,20 @@ describe('IncomingRecord.mergeOrder', () => {
       fileName = 'a.har'
     ): ReturnType<typeof copyOf> =>
       copyOf(detached(tyraWire(value)), value, fileName, { isPlaceholder })
-    const records = IncomingRecord.fromCopies([
+    const records = groupPlacedResources([
       tyraAs('placeholder-1', true),
       tyraAs('decoded-1', false),
       tyraAs('both', true),
       tyraAs('both', false, 'b.pdf'),
       tyraAs('placeholder-2', true),
       tyraAs('decoded-2', false),
-    ])
+    ]).records
 
     // Act
     const inMergeOrder = Arr.sort(records, IncomingRecord.mergeOrder)
 
     // Assert
-    expect(inMergeOrder.map(({ copies: [first] }) => first.importerAssignedKey)).toEqual([
+    expect(inMergeOrder.map(({ importerAssignedKeys: [first] }) => first)).toEqual([
       'a.har/decoded-1',
       'a.har/both',
       'a.har/decoded-2',
@@ -113,7 +167,7 @@ describe('IncomingRecord.mergeOrder', () => {
 })
 
 describe('IncomingRecord.resourceOf', () => {
-  it('should make the last decoded copy the record, a placeholder copy after it not counting', () => {
+  it('should be the resource of the last decoded placed resource, a placeholder after it not counting', () => {
     // Arrange
     const record = recordOf([
       tyraCopy('a.har', { gender: 'male' }, 'p'),
@@ -128,7 +182,7 @@ describe('IncomingRecord.resourceOf', () => {
     expect(resource.resourceType === 'Patient' ? resource.gender : null).toBe('female')
   })
 
-  it('should make the last copy the record when every copy is a placeholder', () => {
+  it('should be the last placed resource’s when every one is a placeholder', () => {
     // Arrange
     const record = recordOf([
       { ...tyraCopy('a.har', { gender: 'male' }, 'p'), isPlaceholder: true },
@@ -142,7 +196,7 @@ describe('IncomingRecord.resourceOf', () => {
     expect(resource.resourceType === 'Patient' ? resource.gender : null).toBe('female')
   })
 
-  it('should carry every qualified identifier of every decoded copy, the record copy’s first', () => {
+  it('should carry every qualified identifier of every decoded placed resource, those of the one that prevails first', () => {
     // Arrange
     const record = recordOf([
       tyraCopy(
@@ -182,7 +236,7 @@ describe('IncomingRecord.resourceOf', () => {
 })
 
 describe('IncomingRecord.provisionalLiteralOf and literalReferenceIfDerived', () => {
-  it('should name the record by its record copy’s provisional id, and give it as derived only when it is', () => {
+  it('should name the record by its provisional id, and give it as derived only when it is', () => {
     // Arrange
     const derived = recordOf([tyraCopy('a.har', {}, 'p-derived')])
     const minted = recordOf([
@@ -206,8 +260,8 @@ describe('IncomingRecord.provisionalLiteralOf and literalReferenceIfDerived', ()
   })
 })
 
-describe('IncomingRecord, what its record copy says of it', () => {
-  it('should read its provisional id, title, source URL and whether it is a placeholder off its record copy, and name it under any id', () => {
+describe('IncomingRecord, what the placed resource that prevails says of it', () => {
+  it('should read its provisional id, title, source URL and whether it is a placeholder off the placed resource it is taken from, and name it under any id', () => {
     // Arrange
     const sourceUrl = new URL('https://source.example/fhir/Patient/tyra')
     const placeholder = copyOf(detached(tyraWire('tyra')), 'rx-1#placeholder', 'a.har', {
@@ -243,8 +297,8 @@ describe('IncomingRecord, what its record copy says of it', () => {
   })
 })
 
-describe('IncomingRecord.originOf', () => {
-  it('should list a record under the file set of its last decoded copy, else of its last copy when every copy is a placeholder', () => {
+describe('IncomingRecord, the file set it is listed under', () => {
+  it('should list a record under the file set of the last decoded placed resource, else of the last when every one is a placeholder', () => {
     // Arrange
     const placeholderIn = (fileName: string): ReturnType<typeof copyOf> =>
       copyOf(detached(tyraWire('tyra')), 'rx-1#placeholder', fileName, { isPlaceholder: true })
@@ -253,10 +307,8 @@ describe('IncomingRecord.originOf', () => {
 
     // Act
     const origins = {
-      decoded: IncomingRecord.originOf(recordOf([fromA, fromB, placeholderIn('c.har')])),
-      placeholder: IncomingRecord.originOf(
-        recordOf([placeholderIn('c.har'), placeholderIn('d.har')])
-      ),
+      decoded: recordOf([fromA, fromB, placeholderIn('c.har')]).listedUnder,
+      placeholder: recordOf([placeholderIn('c.har'), placeholderIn('d.har')]).listedUnder,
     }
 
     // Assert
