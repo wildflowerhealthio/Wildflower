@@ -9,8 +9,8 @@ import { type LogicalReference, literalReferenceOf } from '@wildflowerhealthio/f
 import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, type DateTime, HashMap, Match, Option } from 'effect'
 
-import * as ImportedCopy from '../3-place/imported-copy.ts'
-import * as ImportedRecord from '../4-group/imported-record.ts'
+import * as PlacedResource from '../3-place/placed-resource.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import { locateReferences } from '../4-group/locate-references.ts'
 import type * as RecordKey from '../4-group/record-key.ts'
 import type * as RecordReferences from '../4-group/record-references.ts'
@@ -26,23 +26,23 @@ import * as ReferenceTable from './reference-table.ts'
  */
 const personNameOf = (
   now: DateTime.DateTime,
-  record: ImportedRecord.Type
+  record: IncomingRecord.Type
 ): Option.Option<string> => {
-  const resource = ImportedRecord.resourceOf(record)
+  const resource = IncomingRecord.resourceOf(record)
   return resource.resourceType === 'Patient' || resource.resourceType === 'Practitioner'
     ? Option.fromNullable(HumanName.displayName(resource.name, now))
     : Option.none()
 }
 
 /**
- * The record's title (`ImportedRecord.titleOf`) when it has no key
+ * The record's title (`IncomingRecord.titleOf`) when it has no key
  * identifier; `None` when it has one, since the title of a record keyed by
  * identifier is the literal it would be written under, and a record not
  * added is never written there.
  */
-const keylessTitleOf = (record: ImportedRecord.Type): Option.Option<string> =>
-  Option.liftPredicate(ImportedRecord.titleOf(record), () =>
-    Option.isNone(ImportedRecord.keyIdentifierOf(record))
+const keylessTitleOf = (record: IncomingRecord.Type): Option.Option<string> =>
+  Option.liftPredicate(IncomingRecord.titleOf(record), () =>
+    Option.isNone(IncomingRecord.keyIdentifierOf(record))
   )
 
 /**
@@ -54,7 +54,7 @@ const keylessTitleOf = (record: ImportedRecord.Type): Option.Option<string> =>
  */
 const stubDisplayOf = (
   now: DateTime.DateTime,
-  record: ImportedRecord.Type
+  record: IncomingRecord.Type
 ): Option.Option<string> => Option.orElse(personNameOf(now, record), () => keylessTitleOf(record))
 
 /**
@@ -74,8 +74,8 @@ const targetOf = (
         Match.tag('DontAdd', () =>
           Option.some(
             ReferenceTable.Stub({
-              resourceType: ImportedRecord.resourceTypeOf(planned.record),
-              keyIdentifier: ImportedRecord.keyIdentifierOf(planned.record),
+              resourceType: IncomingRecord.resourceTypeOf(planned.record),
+              keyIdentifier: IncomingRecord.keyIdentifierOf(planned.record),
               display: stubDisplayOf(now, planned.record),
             })
           )
@@ -83,7 +83,7 @@ const targetOf = (
         Match.orElse(() =>
           Option.map(HashMap.get(ids, planned.record.key), (id) =>
             ReferenceTable.Literal({
-              literalReference: ImportedRecord.literalReferenceUnder(planned.record, id),
+              literalReference: IncomingRecord.literalReferenceUnder(planned.record, id),
             })
           )
         )
@@ -92,7 +92,7 @@ const targetOf = (
 
 /** A record of the plan beside the target a reference to it lands on. */
 interface RecordTarget {
-  readonly record: ImportedRecord.Type
+  readonly record: IncomingRecord.Type
   readonly target: ReferenceTable.Target
 }
 
@@ -149,7 +149,7 @@ const externalTargetsOf = (
  * @remarks
  * Each record's target ({@link targetOf}) is where a reference names it by:
  * - a logical reference naming it, alone of the import's records;
- * - the literal the import stage wrote it under (its stage literal), as a
+ * - the literal Place wrote it under (its provisional literal), as a
  *   format's hooks and `meta.source` name it;
  * - the URL a source served it at, which an `Attachment.url` or a literal
  *   spells, for a record a source served (a `Binary`); a record not added
@@ -175,11 +175,14 @@ const landReferences = (
       ...namedTargetsOf(recordReferences, recordTargets),
       ...externalTargetsOf(recordReferences, plan.storedMatch),
     ],
-    stageLiterals: recordTargets.flatMap(({ record, target }) =>
-      record.copies.map((copy) => ({ stageLiteral: ImportedCopy.stageLiteralOf(copy), target }))
+    provisionalLiterals: recordTargets.flatMap(({ record, target }) =>
+      record.copies.map((copy) => ({
+        provisionalLiteral: PlacedResource.provisionalLiteralOf(copy),
+        target,
+      }))
     ),
     sourceUrls: Arr.filterMap(recordTargets, ({ record, target }) =>
-      Option.map(ImportedRecord.sourceUrlOf(record), (sourceUrl) => ({ sourceUrl, target }))
+      Option.map(IncomingRecord.sourceUrlOf(record), (sourceUrl) => ({ sourceUrl, target }))
     ),
   })
 }

@@ -14,7 +14,7 @@
   },
   "plan": [
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "0:rexall.har/source-file/rexall.har"
       ],
@@ -24,7 +24,7 @@
       "written": "DocumentReference/wf-6f43dede19e181c370562894bdb79370"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "0:rexall.har/har-entry-2:0",
         "1:rexall-later.har/har-entry-2:0"
@@ -35,7 +35,7 @@
       "written": "Patient/wf-1cff30d9a05e8302ed25a3a2f466ce63"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "0:rexall.har/har-entry-3:0",
         "1:rexall-later.har/har-entry-3:0"
@@ -46,7 +46,7 @@
       "written": "MedicationRequest/wf-522e02b6a9336219dd71d9d54c32d9e6"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "0:rexall.har/har-entry-3:1",
         "1:rexall-later.har/har-entry-3:1"
@@ -57,7 +57,7 @@
       "written": "MedicationRequest/wf-efcc018fbef8bb2c57a6dad7598132d7"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "0:rexall.har/har-entry-3:2",
         "1:rexall-later.har/har-entry-3:2"
@@ -68,7 +68,7 @@
       "written": "MedicationRequest/wf-ec1eb2f83df5ebca00522ea9a5cd2fd5"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "0:rexall.har/har-entry-3:3",
         "1:rexall-later.har/har-entry-3:3"
@@ -79,7 +79,7 @@
       "written": "MedicationDispense/wf-eaacc6398e039cd717b811357fc3742c"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "0:rexall.har/har-entry-3:4",
         "1:rexall-later.har/har-entry-3:4"
@@ -90,7 +90,7 @@
       "written": "MedicationDispense/wf-d7d96e9b5617945a72bdf5b6e894391d"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "0:rexall.har/har-entry-3:5",
         "1:rexall-later.har/har-entry-3:5"
@@ -101,10 +101,10 @@
       "written": "MedicationDispense/wf-42402150c21db460736ca3b9469713db"
     },
     {
-      "isImplied": true,
+      "isPlaceholder": true,
       "keys": [
-        "0:rexall.har/har-entry-3:0#implied:Practitioner|https://rexall-prd-tunnel.letsbewell.ca/enduser/health/v1/fhir/stu3/Practitioner|257ba733-6479-4c16-ac63-40dab75b75c5",
-        "1:rexall-later.har/har-entry-3:0#implied:Practitioner|https://rexall-prd-tunnel.letsbewell.ca/enduser/health/v1/fhir/stu3/Practitioner|257ba733-6479-4c16-ac63-40dab75b75c5"
+        "0:rexall.har/har-entry-3:0#placeholder:Practitioner|https://rexall-prd-tunnel.letsbewell.ca/enduser/health/v1/fhir/stu3/Practitioner|257ba733-6479-4c16-ac63-40dab75b75c5",
+        "1:rexall-later.har/har-entry-3:0#placeholder:Practitioner|https://rexall-prd-tunnel.letsbewell.ca/enduser/health/v1/fhir/stu3/Practitioner|257ba733-6479-4c16-ac63-40dab75b75c5"
       ],
       "label": "Create",
       "reason": "NoMatch",
@@ -112,7 +112,7 @@
       "written": "Practitioner/wf-bda3382b2ab055707707d45a06f3c42b"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "1:rexall-later.har/source-file/rexall-later.har"
       ],
@@ -122,7 +122,7 @@
       "written": "DocumentReference/wf-ddca32cb38435ccf51b3f9ffa194acbc"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "2:chrome-fhir-capture.har/source-file/chrome-fhir-capture.har"
       ],
@@ -132,7 +132,7 @@
       "written": "DocumentReference/wf-31d311a979ecdac25e81908e76f46aff"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "2:chrome-fhir-capture.har/har-entry-2:0"
       ],
@@ -142,7 +142,7 @@
       "written": "Patient/wf-62d4dc847caeb8995ccfe531f36957c4"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "2:chrome-fhir-capture.har/har-entry-3:0"
       ],
@@ -152,7 +152,7 @@
       "written": "Observation/wf-ccf721528bb5623513c769c66c5def32"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "2:chrome-fhir-capture.har/har-entry-3:1"
       ],
@@ -162,7 +162,7 @@
       "written": "Observation/wf-ccf71e528bb55d1c13c768c66c5ded7f"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "3:lifelabs-report.pdf/source-file/lifelabs-report.pdf"
       ],
@@ -172,7 +172,7 @@
       "written": "DocumentReference/wf-ec282d1c84b38036e5abf9eb3e58296b"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "3:lifelabs-report.pdf/Patient/3648223849"
       ],
@@ -182,7 +182,7 @@
       "written": "Patient/wf-e228b627f40a6955c6e07aa14f07612a"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "3:lifelabs-report.pdf/Observation/2026-PF2780400/Chemistry/Sodium/0"
       ],
@@ -192,7 +192,7 @@
       "written": "Observation/wf-55898962516ff63010257b19082a04f9"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "3:lifelabs-report.pdf/Observation/2026-PF2780400/Chemistry/Potassium/1"
       ],
@@ -202,7 +202,7 @@
       "written": "Observation/wf-ff37617ab308f3a4c8df60851d8112bb"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "3:lifelabs-report.pdf/DiagnosticReport/2026-PF2780400"
       ],
@@ -212,7 +212,7 @@
       "written": "DiagnosticReport/wf-489d0b0ef4d940bf67ed10a1ca5bc3ac"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "3:lifelabs-report.pdf/Observation/2026-NN6198463/Chemistry/ALT/0"
       ],
@@ -222,7 +222,7 @@
       "written": "Observation/wf-475d03604c043bab5175cc5795e53040"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "3:lifelabs-report.pdf/DiagnosticReport/2026-NN6198463"
       ],
@@ -232,9 +232,9 @@
       "written": "DiagnosticReport/wf-6e6d2d373433481f7c09b7c537483184"
     },
     {
-      "isImplied": true,
+      "isPlaceholder": true,
       "keys": [
-        "3:lifelabs-report.pdf/DiagnosticReport/2026-PF2780400#implied:Practitioner|https://wildflowerhealth.io/fhir/sid/lifelabs/practitioner-name|ROY DR. ANNE"
+        "3:lifelabs-report.pdf/DiagnosticReport/2026-PF2780400#placeholder:Practitioner|https://wildflowerhealth.io/fhir/sid/lifelabs/practitioner-name|ROY DR. ANNE"
       ],
       "label": "Create",
       "reason": "NoMatch",
@@ -242,9 +242,9 @@
       "written": "Practitioner/wf-80ba24ff7137298b01b47eb3d87d11ba"
     },
     {
-      "isImplied": true,
+      "isPlaceholder": true,
       "keys": [
-        "3:lifelabs-report.pdf/DiagnosticReport/2026-PF2780400#implied:Practitioner|https://wildflowerhealth.io/fhir/sid/lifelabs/practitioner-name|OSEI DR. KWAME"
+        "3:lifelabs-report.pdf/DiagnosticReport/2026-PF2780400#placeholder:Practitioner|https://wildflowerhealth.io/fhir/sid/lifelabs/practitioner-name|OSEI DR. KWAME"
       ],
       "label": "Create",
       "reason": "NoMatch",
@@ -252,7 +252,7 @@
       "written": "Practitioner/wf-73e25200c0e79e7282a9d7a406660c77"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "4:chest-x-ray.dcm/source-file/chest-x-ray.dcm"
       ],
@@ -262,7 +262,7 @@
       "written": "DocumentReference/wf-11213b67ef664dc2deed2557c3585185"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "4:chest-x-ray.dcm/patient"
       ],
@@ -272,7 +272,7 @@
       "written": "Patient/wf-1663f041018c0f6bb4bbdc67ce94f524"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "4:chest-x-ray.dcm/service-request"
       ],
@@ -282,7 +282,7 @@
       "written": "ServiceRequest/wf-b00c3a0ae723d30921e15d659e32746a"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "4:chest-x-ray.dcm/imaging-study"
       ],

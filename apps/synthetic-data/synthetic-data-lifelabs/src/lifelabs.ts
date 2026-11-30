@@ -79,9 +79,9 @@ const LATEST_REPORT_AFTER_MINUTES = 10 * 60
 
 /**
  * The key prefix {@link render} adopts the reports' records under: no PDF is
- * printed, so no picked file gives one, and nothing reads the review keys.
+ * printed, so no picked file gives one, and nothing reads the importer-assigned keys.
  */
-const REVIEW_KEY_PREFIX = 'unprinted-lifelabs-report/'
+const IMPORTER_ASSIGNED_KEY_PREFIX = 'unprinted-lifelabs-report/'
 
 /**
  * The province that issued every person's health card: the `HC #` a report
@@ -334,7 +334,7 @@ const render = (
       timeZone: laboratory.timeZone,
       healthCardProvince: HEALTH_CARD_PROVINCE,
     })
-    const adopted = yield* DecodedFileSet.adopt(decoded, REVIEW_KEY_PREFIX)
+    const adopted = yield* DecodedFileSet.adopt(decoded, IMPORTER_ASSIGNED_KEY_PREFIX)
     return SectionedList.rows(adopted.sectionedList)
       .map((row) => row.resource)
       .filter((resource) => resource.resourceType !== 'Patient')

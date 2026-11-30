@@ -1,6 +1,6 @@
 /**
  * A picked batch read into copies of records: each claimed format's decode
- * finished by the import stage for the import plan, with nothing planned.
+ * finished by Place for the import plan, with nothing planned.
  *
  * @packageDocumentation
  */
@@ -16,7 +16,7 @@ import {
 } from '../pipeline/1-batch/claim-picks.ts'
 import { decodeFormat } from '../pipeline/2-decode/decode-format.ts'
 import { fileCopiesOf, type FormatCopies } from '../pipeline/3-place/file-copies-of.ts'
-import type * as ImportedCopy from '../pipeline/3-place/imported-copy.ts'
+import type * as PlacedResource from '../pipeline/3-place/placed-resource.ts'
 import type { FormatKind, FormatSettings } from '../registry.ts'
 
 /** A picked batch read as copies: what each claimed format read, and the picks no format claimed. */
@@ -29,7 +29,7 @@ interface BatchCopies {
 
 /**
  * Read `picks` as copies of records: each format that claims a pick decodes
- * its picks under its settings, and the import stage finishes what it
+ * its picks under its settings, and Place finishes what it
  * decoded as copies (`fileCopiesOf`).
  *
  * @param registry - The registered formats' `detect`s and `decode`s
@@ -39,7 +39,7 @@ interface BatchCopies {
  *   requiring what the registry's decodes require
  *
  * @remarks
- * Formats decode concurrently. A file set the import stage cannot import is
+ * Formats decode concurrently. A file set Place cannot finish is
  * an unreadable row per picked file of its format (`fileCopiesOf`), and the
  * rest of the batch is read.
  */
@@ -79,7 +79,7 @@ const readBatchCopies = <R>(
  * Decoding is the cost (a PDF's text, a DICOM study's headers), so nothing
  * else is decoded. The format's entry holds the picked files it claimed
  * (`FormatCopies.files`), so the same picks are decoded, under the ids
- * `claimPicks` gave them, and each copy's review key and record key are
+ * `claimPicks` gave them, and each copy's importer-assigned key and record key are
  * built on them as before.
  */
 const rereadFormatCopies = <R>(
@@ -105,7 +105,7 @@ const rereadFormatCopies = <R>(
   )
 
 /** Every copy `batchCopies` holds, format by format in registry order: the import plan's order. */
-const copiesOf = (batchCopies: BatchCopies): readonly ImportedCopy.Type[] =>
+const copiesOf = (batchCopies: BatchCopies): readonly PlacedResource.Type[] =>
   batchCopies.formats.flatMap(({ copies }) => copies)
 
 export { copiesOf, readBatchCopies, rereadFormatCopies }

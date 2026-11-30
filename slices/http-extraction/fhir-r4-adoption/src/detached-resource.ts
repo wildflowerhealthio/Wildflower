@@ -1,6 +1,6 @@
 /**
  * A detached resource: a FHIR resource as it stands outside any server, which
- * is how every decoder hands a record to the import stage, and how a decoder
+ * is how every decoder hands a record to Place, and how a decoder
  * writes one.
  *
  * @packageDocumentation
@@ -46,8 +46,8 @@ type Detached<TResource extends FhirResource> = TResource extends unknown
  * decoded record by a logical reference (`type` and `identifier`, no
  * literal). A `Binary` has no identifier to be named by: a reference or an
  * `Attachment.url` to one a FHIR server served is the server's absolute URL
- * for it, and its decoder gives the Binary that URL as its source URL. The
- * import stage (`adopt`) gives it the id it is stored under.
+ * for it, and its decoder gives the Binary that URL as its source URL. Place
+ * (`adopt`) gives it the id it is stored under.
  */
 type Type = Detached<FhirResource>
 
@@ -184,7 +184,7 @@ const keyOf = (record: Type): Option.Option<Key> =>
   Option.map(keyIdentifierOf(record), ({ system, value }) => ({ system: system.href, value }))
 
 /**
- * The literal reference the import stage stores the record of `resourceType`
+ * The literal reference Place stores the record of `resourceType`
  * keyed by `key` under, `<Type>/<localResourceId(key.system, Type, key.value)>`,
  * derived from the key alone.
  */
@@ -296,7 +296,7 @@ const serverBinaryIdIn = (baseUrl: string, literal: string): Option.Option<strin
  *
  * @remarks
  * R4 gives `Binary` no `identifier` element, so nothing can name one by a key;
- * the import stage resolves this URL against the source URLs of its file
+ * Place resolves this URL against the source URLs of its file
  * set's records, and one naming a Binary the set does not hold points at the
  * server's record.
  */

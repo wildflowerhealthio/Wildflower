@@ -10,7 +10,7 @@ import {
   type FhirResourceWithId,
   literalReferenceOf,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { ImportedRecord } from '@wildflowerhealthio/importer-core'
+import { IncomingRecord } from '@wildflowerhealthio/importer-core'
 import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import { DateTime, Option, Record } from 'effect'
 
@@ -28,11 +28,11 @@ const personNameOf = (now: DateTime.DateTime, resource: FhirResource): Option.Op
 
 /**
  * `record`'s title in a sentence: the name a person goes by at `now`, else
- * the title the plan shows it under (`ImportedRecord.titleOf`).
+ * the title the plan shows it under (`IncomingRecord.titleOf`).
  */
-const titleOf = (now: DateTime.DateTime, record: ImportedRecord.Type): string =>
-  Option.getOrElse(personNameOf(now, ImportedRecord.resourceOf(record)), () =>
-    ImportedRecord.titleOf(record)
+const titleOf = (now: DateTime.DateTime, record: IncomingRecord.Type): string =>
+  Option.getOrElse(personNameOf(now, IncomingRecord.resourceOf(record)), () =>
+    IncomingRecord.titleOf(record)
   )
 
 /**
@@ -50,8 +50,8 @@ const updatedOnOf = (resource: FhirResource): Option.Option<string> =>
   )
 
 /** The title of the file set `record` is listed under: its picked files' names. */
-const fileTitleOf = (record: ImportedRecord.Type): string =>
-  FormatDecode.titleOf(ImportedRecord.originOf(record).pickedFiles)
+const fileTitleOf = (record: IncomingRecord.Type): string =>
+  FormatDecode.titleOf(IncomingRecord.originOf(record).pickedFiles)
 
 /**
  * The fields that say who a resource of each type is, in the order a reader

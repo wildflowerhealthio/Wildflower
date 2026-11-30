@@ -2,7 +2,7 @@ import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio
 import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import type * as ImportedCopy from '../3-place/imported-copy.ts'
+import type * as PlacedResource from '../3-place/placed-resource.ts'
 import * as Suggestion from '../6-suggest/suggestion.ts'
 import * as ReferenceTable from '../7-resolve/reference-table.ts'
 import {
@@ -24,17 +24,17 @@ import * as KeptRecords from './kept-records.ts'
 
 /** A record of `copy` alone, bringing its resource as reviewed, with `choice` suggested for it. */
 const incomingOf = (
-  copy: ImportedCopy.Type,
+  copy: PlacedResource.Type,
   choice: Option.Option<RecordChoice.Type>
-): KeptRecords.IncomingRecord =>
+): KeptRecords.PlannedIncoming =>
   KeptRecords.asReviewed(plannedOf([copy], Suggestion.make(choice, Suggestion.NoMatch())))
 
 /** A copy of Tyra keyed by `value`, stating `gender`. */
 const tyraStating = (
   value: string,
   gender: string,
-  overrides: Partial<ImportedCopy.Type> = {}
-): ImportedCopy.Type => copyOf(detached(tyraWire(value, { gender })), value, 'a.har', overrides)
+  overrides: Partial<PlacedResource.Type> = {}
+): PlacedResource.Type => copyOf(detached(tyraWire(value, { gender })), value, 'a.har', overrides)
 
 const takingGender = Option.some(
   RecordChoice.MergeIntoExistingRecord({
@@ -44,7 +44,11 @@ const takingGender = Option.some(
 )
 
 /** A reference table landing nothing, so no reference gains a link. */
-const NO_LINKS = ReferenceTable.make({ logicalReferences: [], stageLiterals: [], sourceUrls: [] })
+const NO_LINKS = ReferenceTable.make({
+  logicalReferences: [],
+  provisionalLiterals: [],
+  sourceUrls: [],
+})
 
 const genderOf = (resource: FhirResourceWithId): unknown =>
   resource.resourceType === 'Patient' ? resource.gender : null
@@ -52,7 +56,7 @@ const genderOf = (resource: FhirResourceWithId): unknown =>
 describe('KeptRecords.fromRecordChoices', () => {
   it('should make each choice that merges into a stored record a merge into it, in order, and none for any other choice', () => {
     // Arrange
-    const incomingRecords = [
+    const plannedIncomings = [
       incomingOf(tyraStating('tyra', 'male'), takingGender),
       incomingOf(tyraStating('x', 'other'), Option.some(RecordChoice.SaveAsNewRecord())),
       incomingOf(tyraStating('y', 'other'), Option.none()),
@@ -60,7 +64,7 @@ describe('KeptRecords.fromRecordChoices', () => {
     ]
 
     // Act
-    const keptRecords = KeptRecords.fromRecordChoices(incomingRecords)
+    const keptRecords = KeptRecords.fromRecordChoices(plannedIncomings)
 
     // Assert
     expect({
@@ -79,16 +83,16 @@ describe('KeptRecords.fromRecordChoices', () => {
     })
   })
 
-  it('should merge a decoded record before an implied one, whatever order they come in', () => {
+  it('should merge a decoded record before a placeholder, whatever order they come in', () => {
     // Arrange
-    const implied = incomingOf(
-      tyraStating('tyra-implied', 'male', { isImplied: true }),
+    const placeholder = incomingOf(
+      tyraStating('tyra-placeholder', 'male', { isPlaceholder: true }),
       takingGender
     )
     const decoded = incomingOf(tyraStating('tyra', 'female'), takingGender)
 
     // Act
-    const keptRecords = KeptRecords.fromRecordChoices([implied, decoded])
+    const keptRecords = KeptRecords.fromRecordChoices([placeholder, decoded])
 
     // Assert
     expect(genderOf(KeptRecords.asMergedIn(keptRecords, storedTyra))).toBe('male')

@@ -12,11 +12,11 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import * as PlanDifferences from './plan-differences.ts'
 import * as PlanSections from './plan-sections.ts'
-import { importedRecordOf, reviewedPlanOf, storedOf, tyraWire } from './plan.test-helpers.ts'
+import { incomingRecordOf, reviewedPlanOf, storedOf, tyraWire } from './plan.test-helpers.ts'
 import { rowOptionsOf, selectedValueOf } from './row-options.ts'
 
 /** Tyra as `a.har` brings her, giving her a gender and a phone number. */
-const tyra = importedRecordOf(
+const tyra = incomingRecordOf(
   tyraWire({ gender: 'female', telecom: [{ system: 'phone', value: '555-0199' }] }),
   'Patient/pat-7'
 )

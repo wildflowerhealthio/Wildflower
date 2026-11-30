@@ -15,10 +15,10 @@ import {
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Effect, Either, Layer, Option, Schema } from 'effect'
-import type * as ImportedCopy from '../3-place/imported-copy.ts'
+import type * as PlacedResource from '../3-place/placed-resource.ts'
 
 /**
- * Builders for the import plan's stage tests: the test format, its one
+ * Builders for the tests of building the import plan: the test format, its one
  * picked file, the records it decodes, copies of them, and an in-memory
  * FHIR server that answers `POST <Type>/_search` by `identifier` (every
  * stored resource of the type for a name-stage search) and a `POST /` batch
@@ -82,14 +82,14 @@ const derivedId = (resourceType: string, value: string): string =>
   localResourceId(SOURCE, resourceType, value)
 
 /** The copy of `resource` the test's one file brings under `localKey`. */
-const copyOf = (resource: DetachedResource.Type, localKey: string): ImportedCopy.Type => ({
+const copyOf = (resource: DetachedResource.Type, localKey: string): PlacedResource.Type => ({
   origin: { format: 'test', pickedFiles: [PICKED_FILE] },
-  reviewKey: `${PICKED_FILE.id}/${localKey}`,
+  importerAssignedKey: `${PICKED_FILE.id}/${localKey}`,
   title: localKey,
-  isImplied: false,
+  isPlaceholder: false,
   resource,
   sourceUrl: Option.none(),
-  stageId: Option.match(DetachedResource.keyIdentifierOf(resource), {
+  provisionalId: Option.match(DetachedResource.keyIdentifierOf(resource), {
     onNone: () => ({ _tag: 'Minted', id: `minted/${localKey}` }) as const,
     onSome: ({ value }) =>
       ({ _tag: 'Derived', id: derivedId(resource.resourceType, value) }) as const,

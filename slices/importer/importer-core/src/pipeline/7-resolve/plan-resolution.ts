@@ -17,8 +17,7 @@ import * as RecordChoice from '../plan/record-choice.ts'
 
 /**
  * How the plan counts a resolved record: its choice's label
- * (`PlannedRecord.Label`), or `Unneeded` for a record a reference only
- * implied whose choice would write something (save it as new, or add a
+ * (`PlannedRecord.Label`), or `Unneeded` for a placeholder whose choice would write something (save it as new, or add a
  * field, an edit, an identifier or a link to the stored record it merges
  * into) but
  * that nothing written names, so nothing is written for it.

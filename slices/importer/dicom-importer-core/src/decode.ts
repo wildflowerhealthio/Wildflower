@@ -279,8 +279,8 @@ const linkToPatientAndStudy = (
  * folds into one `unreadableFiles` row per picked file.
  *
  * The local keys are fixed — `patient`, `service-request`,
- * `imaging-study` — and are unique only *within* one study; the import
- * stage prefixes them by the set's first picked file.
+ * `imaging-study` — and are unique only *within* one study; Place prefixes them
+ * by the set's first picked file.
  */
 const decodeStudy = (
   pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>,

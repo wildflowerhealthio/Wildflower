@@ -35,7 +35,7 @@ walkthrough itself is the host's.
 It depends on `importer-core` (the importer registry, `readBatchCopies`,
 `rereadFormatCopies`, `planImport` and `findStoredMatch`, and the import plan:
 `ImportPlan`, `resolvePlan`, `countTotals`, `PlanTotals`, `ImportWrite`,
-`ImportedRecord`, `RecordChoice`, `locateReferences`, `differencesInPlan`,
+`IncomingRecord`, `RecordChoice`, `locateReferences`, `differencesInPlan`,
 `carryChoices`), `importer-fundamentals` (the `PickedFile` vocabulary and
 `FormatDecode`),
 each format's React package for its settings picker only
@@ -229,7 +229,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     several existing records carry the identifier of, else "N possible
     matches" and the identity fields no match differs on; the referrers),
     and one
-    react-tundraish `RadioCardGroup` named by the title: the imported
+    react-tundraish `RadioCardGroup` named by the title: the incoming
     record's dashed option (Save as a new record), one raised option per
     candidate (Use this existing record: its kicker's parts, each kept
     whole, its last-updated date and grade,
@@ -238,7 +238,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     fields any candidate differs on (never `name`, the option's title), its
     own value, "Not recorded" when it has none, an existing record's bold
     where the field is one of its differences, and as JSON where it would
-    read alike with the imported record's though it differs; the selected
+    read alike with the incoming record's though it differs; the selected
     option says what the choice does. Using an existing record takes the
     fields that fill a gap and none that overwrite one
     (`RecordChoice.mergeFillingGaps`). Its edge is the warning colour while
@@ -327,12 +327,12 @@ The importer has no HTTP wire union to derive, so there is no separate
     Patient, then Practitioner). The file sets are the batch's as read,
     format by format in registry order, each format's in the order of their
     first picked files among those it claimed (so a section keeps its place
-    when a format is read again): each set the import stage finished and,
+    when a format is read again): each set Place finished and,
     for a format with settings (`hasSettings`), each file it could not read
     as a set of its own, since a setting may be why and its settings are
     where that is put right. A set has a section when it has a row, notes or
     settings. A record several sets bring is under its record copy's
-    (`ImportedRecord.originOf`). A `Row` is the resolved record, its
+    (`IncomingRecord.originOf`). A `Row` is the resolved record, its
     label (`RowLabel`, never `Open`, since a record decided automatically
     always has a choice), its suggestion's reason narrowed to a
     `DecidedReason`, the differences of the merge its suggestion makes
@@ -387,7 +387,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     The picker puts focus back on the link when it closes; the link keeps
     its element when the row moves among the changed rows.
   - `existing-picker.tsx` — the **existing-record picker**: point an
-    imported Patient or Practitioner at an existing record the matcher did
+    incoming Patient or Practitioner at an existing record the matcher did
     not offer. It is for people only: a record of another type is someone's,
     and the picker cannot yet show whose (the record sheet, #1464). It is
     react-tundraish's `Dialog`, titled "Existing records", since there is no
@@ -433,7 +433,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     again that drops the record takes its picker away with its row or
     card. The lists it shows are worked out once per search and selection,
     not per keystroke. A third
-    group, "Other imported records", picking which would merge two imported
+    group, "Other imported records", picking which would merge two incoming
     records, is #1470 and not built.
   - `use-existing-record-search.ts` — `useExistingRecordSearch`, the
     picker's records: the search field's text, searched once typing pauses
@@ -486,7 +486,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     identifier in mono ("No identifier"), any other record's resolved
     references as `field: display` ("No references" for none), the display
     being the title of the record of the import a reference names by
-    literal (where it is written or linked, or a stage literal a reference
+    literal (where it is written or linked, or a provisional literal a reference
     to a record with no choice yet keeps) or by identifier, whatever its
     choice, with " (display only)" for a record not added or a reference
     that names nothing, else the reference's own display, else its literal.
@@ -553,18 +553,17 @@ The importer has no HTTP wire union to derive, so there is no separate
   The continuation cursor comes out of a bundle's `next` link through
   `fhir-r4/clients`' `nextPageToken` (see the trap); `keys.ts` holds the
   query-key roots.
-- **The source file is a record of the plan the import stage minted.**
+- **The source file is a record of the plan Place minted.**
   Every pick's source file `DocumentReference` is minted by `importer-core`'s
-  import stage, which `readBatchCopies` runs over every format's `decode`,
-  under that format's constants, and is its file set's first copy, keyed
-  `<pick id>/source-file/<fileName>`. The shell neither mints it nor keys it,
-  and dispatches on no format tag to get it: the plan suggests a choice for it
-  like any other record. Its id is deterministic in the file, so the
-  `meta.source` links survive a re-read, and a file re-picked off the server
-  mints the source file it came from, which the plan links to rather than
-  writes again. The source-file list query is invalidated after every write
-  that was sent (a fresh source file is a new `DocumentReference` the picker
-  should see next pick).
+  Place step, which `readBatchCopies` runs over every format's `decode`, under
+  that format's constants, and is its file set's first copy, keyed `<pick
+  id>/source-file/<fileName>`. The shell neither mints it nor keys it, and
+  dispatches on no format tag to get it: the plan suggests a choice for it like
+  any other record. Its id is deterministic in the file, so the `meta.source`
+  links survive a re-read, and a file re-picked off the server mints the source
+  file it came from, which the plan links to rather than writes again. The
+  source-file list query is invalidated after every write that was sent (a fresh
+  source file is a new `DocumentReference` the picker should see next pick).
 
 ## Traps
 
@@ -640,7 +639,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   the bytes verbatim.** `fetchSourceFile` decodes
   `PickedFile.FromDocumentReference` with the row's format's
   `sourceFileFormat` provided as the `PickedFile.Format` service, as
-  `importer-core`'s import stage (`fileCopiesOf`) provides it to build each
+  `importer-core`'s Place step (`fileCopiesOf`) provides it to build each
   pick's source file — so a
   resource that is not a source file of that format fails as a `ParseError`,
   never yields nonsense. It hands on the stored file's own name and bytes and
@@ -657,7 +656,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   editing — a preview is inspection, not another entry point to the
   review flow.
 - **A source file's id is derived from its bytes and name, so re-importing upserts.**
-  The import stage's mint derives the resource id with `localResourceId` over the file's SHA-256 and
+  Place's mint derives the resource id with `localResourceId` over the file's SHA-256 and
   name — deterministic, not a per-pick uuid — so its bundle entry is a PUT to a
   stable `DocumentReference/<id>` and re-importing the same file under the same
   name overwrites in place rather than piling up duplicates; a file re-picked
@@ -812,7 +811,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   with no existing record) and what is read off them (a field taken that
   no longer differs counting for nothing); `plan/plan-sections.test.ts`
   pins as properties over arbitrary plans (records two file sets bring,
-  implied copies, records not needed, identifier matches whose suggestion
+  placeholder copies, records not needed, identifier matches whose suggestion
   fills gaps) that every record that needs no decision is in exactly one
   group and none that needs one is, that the people's section holds
   exactly the Patients and Practitioners and each file set's section its
