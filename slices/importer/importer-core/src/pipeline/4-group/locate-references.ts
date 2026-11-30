@@ -108,8 +108,8 @@ const carriedBy = ({ record, placedResources }: GroupedRecord): readonly Carried
  * names none.
  *
  * @remarks
- * A record read from a file beats a placeholder: when any record carrying it
- * was read from a file, the placeholders are out
+ * A decoded record beats a placeholder: when any record carrying it is
+ * decoded, the placeholders are out
  * (`IncomingRecord.isPlaceholder`). Among those left, the record keyed by that
  * identifier wins; else the one left is named. Several left, none keyed by
  * that identifier, name none: a reference to it stays logical until two

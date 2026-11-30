@@ -52,7 +52,7 @@ describe('groupPlacedResources, the records', () => {
 })
 
 describe('groupPlacedResources, what a record holds', () => {
-  it('should take the record from the last placed resource read from a file, and hold every file set, literal and key of them all', () => {
+  it('should take the record from the last decoded placed resource, and hold every file set, literal and key of them all', () => {
     // Arrange
     const fromA = tyraCopy(
       'a.har',
@@ -135,7 +135,7 @@ describe('groupPlacedResources by source URL', () => {
 })
 
 describe('IncomingRecord.mergeOrder', () => {
-  it('should put records read from a file before placeholders, each in plan order, a record any file brought counting as read from a file', () => {
+  it('should put decoded records before placeholders, each in plan order, a record with a decoded placed resource counting as decoded', () => {
     // Arrange
     const tyraAs = (
       value: string,
@@ -167,7 +167,7 @@ describe('IncomingRecord.mergeOrder', () => {
 })
 
 describe('IncomingRecord.resourceOf', () => {
-  it('should be the resource of the last placed resource read from a file, a placeholder after it not counting', () => {
+  it('should be the resource of the last decoded placed resource, a placeholder after it not counting', () => {
     // Arrange
     const record = recordOf([
       tyraCopy('a.har', { gender: 'male' }, 'p'),
@@ -196,7 +196,7 @@ describe('IncomingRecord.resourceOf', () => {
     expect(resource.resourceType === 'Patient' ? resource.gender : null).toBe('female')
   })
 
-  it('should carry every qualified identifier of every placed resource read from a file, its representative’s first', () => {
+  it('should carry every qualified identifier of every decoded placed resource, those of the one that prevails first', () => {
     // Arrange
     const record = recordOf([
       tyraCopy(
@@ -260,7 +260,7 @@ describe('IncomingRecord.provisionalLiteralOf and literalReferenceIfDerived', ()
   })
 })
 
-describe('IncomingRecord, what its representative says of it', () => {
+describe('IncomingRecord, what the placed resource that prevails says of it', () => {
   it('should read its provisional id, title, source URL and whether it is a placeholder off the placed resource it is taken from, and name it under any id', () => {
     // Arrange
     const sourceUrl = new URL('https://source.example/fhir/Patient/tyra')
@@ -298,7 +298,7 @@ describe('IncomingRecord, what its representative says of it', () => {
 })
 
 describe('IncomingRecord, the file set it is listed under', () => {
-  it('should list a record under the file set of the last placed resource read from a file, else of the last when every one is a placeholder', () => {
+  it('should list a record under the file set of the last decoded placed resource, else of the last when every one is a placeholder', () => {
     // Arrange
     const placeholderIn = (fileName: string): ReturnType<typeof copyOf> =>
       copyOf(detached(tyraWire('tyra')), 'rx-1#placeholder', fileName, { isPlaceholder: true })

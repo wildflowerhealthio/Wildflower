@@ -267,19 +267,20 @@ and the references between them (`RecordReferences`). Exports `RecordKey`,
   Nothing after Group reads a placed resource of the record.
   **`fromPlacedResources(key, placedResources)`** settles a record from
   the placed resources that are it, and owns which one the record is taken
-  from, its representative: the last one read from a file in plan order,
-  else the last when every one is a placeholder. The representative gives
+  from, the one that prevails (`lastDecodedElseLast`): the last decoded
+  one in plan order (one a file brought), else the last when every one is
+  a placeholder. It gives
   `isPlaceholder`, `provisionalId`, `title`, `sourceUrl`, `listedUnder`
   (the `FileSetOrigin` the plan lists the record under) and `resource`,
-  which carries as well every qualified identifier of every placed
-  resource read from a file (`fhir-r4`'s `IdentifierUnion.union`). Three
+  which carries as well every qualified identifier of every decoded
+  placed resource (`fhir-r4`'s `IdentifierUnion.union`). Three
   fields hold what they all say: `broughtBy`, every file set that brought
   the record, each once (the per-set totals); `provisionalLiterals`,
   `<Type>/<id>` under each one's provisional id, how each file set's
   resources and a format's hooks name the record (a record keyed by its
   source URL has an id minted in each set); and `importerAssignedKeys`.
   **`mergeOrder`** (an `Order`) is the order the records merging into one
-  kept record merge in: records read from a file before placeholders,
+  kept record merge in: decoded records before placeholders,
   each group in plan order (a stable sort), since a placeholder is written
   only when something written names it and no other record's merge may
   wait on it. Plan order itself does not change.
@@ -311,8 +312,8 @@ and the references between them (`RecordReferences`). Exports `RecordKey`,
   the `RecordReferences` of an import, in one pass, from each record
   beside the placed resources that are it (`GroupedRecord`); only
   `groupPlacedResources` calls it. It decides once per
-  identifier which record carrying it the identifier names (a record
-  read from a file beats a placeholder; among those
+  identifier which record carrying it the identifier names (a decoded
+  record beats a placeholder; among those
   left, the record keyed by that identifier wins; else the only one left;
   else none), which gives `named`; groups the logical references the
   records hold so each distinct one appears once (its first-seen value,
