@@ -10,7 +10,7 @@ import { Array as Arr, Either, HashSet, Option, Order, Schema } from 'effect'
 import fc from 'fast-check'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
-import * as IncomingRecord from '../4-group/incoming-record.ts'
+import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
 import * as RecordKey from '../4-group/record-key.ts'
 import * as StoredMatch from '../5-match/stored-match.ts'
 import * as Suggestion from '../6-suggest/suggestion.ts'
@@ -158,7 +158,7 @@ const plannedOf = (
   copies: readonly PlacedResource.Type[],
   suggestion: Suggestion.Type
 ): PlannedRecord.Type => {
-  const [record] = IncomingRecord.fromCopies(copies)
+  const [record] = groupPlacedResources(copies).records
   if (record === undefined) throw new Error('A planned record needs a copy')
   return PlannedRecord.make({
     record,
@@ -169,44 +169,48 @@ const plannedOf = (
 
 /**
  * The sample import's plan as `suggestPlan` suggests it, built from entities
- * alone: Tyra merges into her stored record taking her gender, the
- * prescription is new, and Dr. Brown, referenced and matched by name, is in
- * Needs a decision with his one candidate.
+ * alone but for the references between its records (`groupPlacedResources`):
+ * Tyra merges into her stored record taking her gender, the prescription is
+ * new, and Dr. Brown, referenced and matched by name, is in Needs a decision
+ * with his one candidate.
  */
-const samplePlan = (): ImportPlan.Type =>
-  ImportPlan.make(
-    [
-      plannedOf(
-        [tyraA, tyraB],
-        Suggestion.make(
-          Option.some(
-            RecordChoice.MergeIntoExistingRecord({
-              existing: storedTyra,
-              fieldsTaken: HashSet.make('gender'),
-            })
-          ),
-          Suggestion.OneIdentifierMatch()
-        )
-      ),
-      plannedOf(
-        [prescription],
-        Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
-      ),
-      plannedOf(
-        [drBrown],
-        Suggestion.make(
-          Option.some(
-            RecordChoice.MergeIntoExistingRecord({
-              existing: storedBrown,
-              fieldsTaken: HashSet.empty(),
-            })
-          ),
-          Suggestion.NameMatchReferenced()
-        )
-      ),
-    ],
+const samplePlan = (): ImportPlan.Type => {
+  const records = [
+    plannedOf(
+      [tyraA, tyraB],
+      Suggestion.make(
+        Option.some(
+          RecordChoice.MergeIntoExistingRecord({
+            existing: storedTyra,
+            fieldsTaken: HashSet.make('gender'),
+          })
+        ),
+        Suggestion.OneIdentifierMatch()
+      )
+    ),
+    plannedOf(
+      [prescription],
+      Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
+    ),
+    plannedOf(
+      [drBrown],
+      Suggestion.make(
+        Option.some(
+          RecordChoice.MergeIntoExistingRecord({
+            existing: storedBrown,
+            fieldsTaken: HashSet.empty(),
+          })
+        ),
+        Suggestion.NameMatchReferenced()
+      )
+    ),
+  ]
+  return ImportPlan.make(
+    records,
+    groupPlacedResources(SAMPLE_COPIES).recordReferences,
     sampleMatch()
   )
+}
 
 /** Tyra as the store holds her under `id`, so several stored resources can match one incoming record. */
 const storedTyraUnder = (id: string): FhirResourceWithId => ({ ...storedTyra, id })

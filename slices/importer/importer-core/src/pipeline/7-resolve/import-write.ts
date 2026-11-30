@@ -4,7 +4,8 @@
  *
  * @packageDocumentation
  */
-import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
+import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
+import { dedupeInOrderBy } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Data, Option } from 'effect'
 
 import type * as RecordKey from '../4-group/record-key.ts'
@@ -25,22 +26,23 @@ const { Ready, Blocked, $match: match } = Data.taggedEnum<Type>()
 /**
  * The write of `resolution`: `Blocked` while any record has no choice, else
  * `Ready` with what is written for every record, each resource once by its
- * literal reference, where its first record is in plan order.
+ * literal reference (the first written under it), where its first record is
+ * in plan order.
  *
  * @remarks
  * Records that merge into one stored record share its one write, so it is written
  * once.
  */
 const of = (resolution: PlanResolution.Type): Type => {
-  const undecided = resolution.records
+  const undecided = resolution
     .filter(({ planned }) => Option.isNone(PlannedRecord.effectiveChoice(planned)))
     .map(({ planned }) => planned.record.key)
   return Arr.isNonEmptyReadonlyArray(undecided)
     ? Blocked({ undecided })
     : Ready({
-        resources: Arr.dedupeWith(
-          Arr.flatMap(resolution.records, ({ written }) => Option.toArray(written)),
-          sameStoredResource
+        resources: dedupeInOrderBy(
+          Arr.flatMap(resolution, ({ written }) => Option.toArray(written)),
+          literalReferenceOf
         ),
       })
 }

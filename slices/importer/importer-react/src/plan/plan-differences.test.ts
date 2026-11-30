@@ -1,8 +1,8 @@
+import type { ImportPlan } from '@wildflowerhealthio/importer-core'
 import {
   Difference,
   differencesInPlan,
   ExistingRecord,
-  ImportPlan,
   PlannedRecord,
   RecordChoice,
   StoredMatch,
@@ -15,6 +15,7 @@ import * as PlanDifferences from './plan-differences.ts'
 import {
   incomingRecordOf,
   needingDecision,
+  planOfRecords,
   probableMatch,
   storedOf,
   tyraWire,
@@ -44,7 +45,7 @@ const picked = storedOf({ ...tyraWire({ gender: 'female' }), id: 's-3' })
 
 /** A plan of `records`, nothing stored of any external reference. */
 const planOf = (...records: readonly PlannedRecord.Type[]): ImportPlan.Type =>
-  ImportPlan.make(records, StoredMatch.empty)
+  planOfRecords(records)
 
 describe('PlanDifferences.ofPlan', () => {
   it('compares a record that needs a decision with each record a search matched, then the one the reviewer chose', () => {

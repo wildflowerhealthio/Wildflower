@@ -15,7 +15,6 @@ import {
 import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, HashMap, Option, pipe, Record } from 'effect'
 
-import * as PlacedResource from '../../3-place/placed-resource.ts'
 import * as IncomingRecord from '../../4-group/incoming-record.ts'
 import * as StoredMatch from '../../5-match/stored-match.ts'
 
@@ -24,16 +23,15 @@ import * as StoredMatch from '../../5-match/stored-match.ts'
  * the record is compared by: its provisional literal (`IncomingRecord.provisionalLiteralOf`).
  *
  * @remarks
- * A record is named by the provisional literal of each of its copies
- * (`PlacedResource.provisionalLiteralOf`, how a format's hooks name it in that
- * copy's file set; a record keyed by its source URL has one per file set)
+ * A record is named by each of its provisional literals
+ * (`IncomingRecord.Type`'s `provisionalLiterals`, how a format's hooks name
+ * it in each file set that brought it; a record keyed by its source URL has
+ * one per file set)
  * and by the literal of each of its stored copies
  * (`StoredMatch.storedCopiesOf`). A literal several records claim names none
  * of them.
  */
-interface Type {
-  readonly recordLiterals: HashMap.HashMap<string, string>
-}
+type Type = HashMap.HashMap<string, string>
 
 /** The comparable references of `records`, each record's stored copies read off `storedMatch`. */
 const of = (records: readonly IncomingRecord.Type[], storedMatch: StoredMatch.Type): Type =>
@@ -41,7 +39,7 @@ const of = (records: readonly IncomingRecord.Type[], storedMatch: StoredMatch.Ty
     records.flatMap((record) => {
       const recordLiteral = IncomingRecord.provisionalLiteralOf(record)
       return [
-        ...record.copies.map(PlacedResource.provisionalLiteralOf),
+        ...record.provisionalLiterals,
         ...StoredMatch.storedCopiesOf(StoredMatch.ofRecord(storedMatch, record.key)).map(
           literalReferenceOf
         ),
@@ -55,8 +53,7 @@ const of = (records: readonly IncomingRecord.Type[], storedMatch: StoredMatch.Ty
         (recordLiteral) => [literal, recordLiteral] as const
       )
     ),
-    HashMap.fromIterable,
-    (recordLiterals) => ({ recordLiterals })
+    HashMap.fromIterable
   )
 
 /** Whether `heldReference` names its target by a type and a qualified identifier. */
@@ -75,7 +72,7 @@ const comparableTargetOf = (comparable: Type, heldReference: ReferenceType): Ref
     ? { ...heldReference, reference: null }
     : pipe(
         Option.fromNullable(heldReference.reference),
-        Option.flatMap((literal) => HashMap.get(comparable.recordLiterals, literal)),
+        Option.flatMap((literal) => HashMap.get(comparable, literal)),
         Option.match({
           onNone: () => heldReference,
           onSome: (recordLiteral) => ({ ...heldReference, reference: recordLiteral }),

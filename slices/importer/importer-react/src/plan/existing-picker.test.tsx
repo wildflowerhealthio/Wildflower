@@ -4,7 +4,6 @@ import { userEvent } from '@testing-library/user-event'
 import type { RunAuthed } from '@wildflowerhealthio/fhir-r4-react'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import {
-  ImportPlan,
   PlannedRecord,
   RecordChoice,
   StoredMatch,
@@ -26,7 +25,7 @@ import {
   SEARCHING_EXISTING_MESSAGE,
   USE_THIS_RECORD_LABEL,
 } from './plan-text.ts'
-import { incomingRecordOf, READ_AT, tyraWire } from './plan.test-helpers.ts'
+import { incomingRecordOf, planOfRecords, READ_AT, tyraWire } from './plan.test-helpers.ts'
 import type { ListPaging } from './use-existing-record-search.ts'
 
 vi.mock('@wildflowerhealthio/fhir-r4-react', async (importOriginal) => {
@@ -66,7 +65,7 @@ const renderPicker = (): { readonly onPick: ReturnType<typeof vi.fn> } => {
     <ExistingPicker
       paging={SHORT_PAGING}
       now={READ_AT}
-      plan={ImportPlan.make([planned], StoredMatch.empty)}
+      plan={planOfRecords([planned])}
       planned={planned}
       resourceType="Patient"
       onPick={onPick}

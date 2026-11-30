@@ -4,8 +4,7 @@ import { HashSet, Match, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
-import * as IncomingRecord from '../4-group/incoming-record.ts'
-import { locateReferences } from '../4-group/locate-references.ts'
+import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
 import * as StoredMatch from '../5-match/stored-match.ts'
 import {
   candidate,
@@ -42,8 +41,8 @@ const planOf = (
   copies: readonly PlacedResource.Type[],
   storedMatch: StoredMatch.Type
 ): ImportPlan.Type => {
-  const records = IncomingRecord.fromCopies(copies)
-  return suggestPlan(records, locateReferences(records), storedMatch)
+  const { records, recordReferences } = groupPlacedResources(copies)
+  return suggestPlan(records, recordReferences, storedMatch)
 }
 
 /** A plan's records by what a reviewer sees of their suggestion. */
@@ -61,7 +60,7 @@ describe('suggestPlan', () => {
 
     // Assert
     expect(
-      plan.records.map(({ record: { key, copies } }) => ({
+      plan.records.map(({ record: { key, importerAssignedKeys } }) => ({
         key: Match.value(key).pipe(
           Match.tagsExhaustive({
             ByIdentifier: () => 'by identifier',
@@ -69,7 +68,7 @@ describe('suggestPlan', () => {
             ByImporterAssignedKey: ({ importerAssignedKey }) => importerAssignedKey,
           })
         ),
-        copies: copies.map(({ importerAssignedKey }) => importerAssignedKey),
+        copies: importerAssignedKeys,
       }))
     ).toEqual([
       { key: 'by identifier', copies: ['a.har/tyra', 'b.pdf/tyra'] },
@@ -187,7 +186,7 @@ describe('suggestPlan', () => {
     // Assert
     expect(
       plan.records.map(({ record, suggestion }) => ({
-        importerAssignedKey: record.copies[0].importerAssignedKey,
+        importerAssignedKey: record.importerAssignedKeys[0],
         reason: suggestion.reason._tag,
         fieldsTaken: Option.map(suggestion.choice, (choice) =>
           RecordChoice.is('MergeIntoExistingRecord')(choice)

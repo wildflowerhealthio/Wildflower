@@ -1,6 +1,6 @@
 /**
- * An incoming record: one record of an import, under its key, beside every
- * copy of it the import's file sets brought.
+ * An incoming record: what an import says of one record, however many of its
+ * file sets brought it.
  *
  * @packageDocumentation
  */
@@ -8,49 +8,142 @@ import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { IdentifierUnion } from '@wildflowerhealthio/fhir-r4/clients'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import type { ResourceType } from '@wildflowerhealthio/fhir-r4/resources'
-import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
+import { dedupeInOrderBy } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Option, Order } from 'effect'
 
-import type * as FileSetOrigin from '../3-place/file-set-origin.ts'
+import * as FileSetOrigin from '../3-place/file-set-origin.ts'
 import * as PlacedResource from '../3-place/placed-resource.ts'
 import type * as RecordKey from './record-key.ts'
 
-/** One record's key beside every copy of it, in plan order. */
+/**
+ * One record of an import, as Group settles it from the placed resources
+ * that are that record ({@link fromPlacedResources}).
+ *
+ * @remarks
+ * What the record is comes from the one of them that prevails
+ * ({@link lastDecodedElseLast}): `resource` but for its identifiers,
+ * `isPlaceholder`, `provisionalId`, `title`, `sourceUrl` and `listedUnder`.
+ * The last three fields have one entry per placed resource, or per file set.
+ * Nothing after Group reads a placed resource of the record.
+ */
 interface Type {
+  /** What makes two placed resources this one record. */
   readonly key: RecordKey.Type
-  readonly copies: Arr.NonEmptyReadonlyArray<PlacedResource.Type>
+  /**
+   * What the import says of the record: the resource of the placed resource
+   * that prevails, carrying as well every qualified identifier another
+   * decoded one carries and it lacks, after its own.
+   */
+  readonly resource: DetachedResource.Type
+  /** Whether no file brought the record: every placed resource of it is a placeholder, built from a reference to it. */
+  readonly isPlaceholder: boolean
+  /** The id Place gave the record: that of the placed resource that prevails. */
+  readonly provisionalId: PlacedResource.ProvisionalId
+  /** The title the plan shows the record under. */
+  readonly title: string
+  /** The URL a source served the record at. */
+  readonly sourceUrl: Option.Option<URL>
+  /** The file set the plan lists the record under: that of the placed resource that prevails. */
+  readonly listedUnder: FileSetOrigin.Type
+  /** Every file set that brought the record, each once, in plan order. */
+  readonly broughtBy: readonly FileSetOrigin.Type[]
+  /**
+   * The literal reference each placed resource of the record has under its
+   * provisional id, `<Type>/<id>`, in plan order: how the other resources of
+   * that file set, a format's hooks and `meta.source` name the record.
+   */
+  readonly provisionalLiterals: Arr.NonEmptyReadonlyArray<string>
+  /** The key the importer assigned each placed resource of the record, in plan order. */
+  readonly importerAssignedKeys: Arr.NonEmptyReadonlyArray<string>
 }
 
 /**
- * The records `copies` are copies of, each where its first copy is, each
- * record's copies in the order of `copies`.
- */
-const fromCopies = (copies: readonly PlacedResource.Type[]): readonly Type[] =>
-  groupInOrder(copies, PlacedResource.recordKeyOf).map(({ key, items }): Type => ({
-    key,
-    copies: items,
-  }))
-
-/**
- * The copy that is the record: the last decoded copy in plan order, else,
- * when every copy is a placeholder, the last one.
+ * The placed resource that prevails among those that are one record: the
+ * last decoded one, in plan order, else, when every one is a placeholder,
+ * the last one. A decoded one is one a file brought (`isPlaceholder` false).
  *
  * @remarks
- * A decoded copy says more than a placeholder does. Among decoded copies
+ * A decoded resource says more than a placeholder does. Among decoded ones
  * the last wins, as a transaction bundle keeps the last entry under one id.
+ * Their content is never compared, and what the others say is dropped but
+ * for their identifiers ({@link withIdentifiersAdded}).
  */
-const recordCopyOf = ({ copies }: Type): PlacedResource.Type =>
+const lastDecodedElseLast = (
+  placedResources: Arr.NonEmptyReadonlyArray<PlacedResource.Type>
+): PlacedResource.Type =>
   Option.getOrElse(
-    Arr.findLast(copies, (copy) => !copy.isPlaceholder),
-    () => Arr.lastNonEmpty(copies)
+    Arr.findLast(placedResources, ({ isPlaceholder }) => !isPlaceholder),
+    () => Arr.lastNonEmpty(placedResources)
   )
 
-/** The id Place gave the record: its record copy's ({@link recordCopyOf}). */
-const provisionalIdOf = (record: Type): PlacedResource.ProvisionalId =>
-  recordCopyOf(record).provisionalId
+/**
+ * The resource `to` with identifiers added from the placed resources `from`:
+ * its own first, then each qualified identifier a decoded one of them
+ * carries and it lacks (`IdentifierUnion.union`); `to` itself for a type with
+ * no `identifier` element.
+ *
+ * @remarks
+ * Each file that brings a record may know it by other identifiers. Only one
+ * file's resource becomes the record ({@link lastDecodedElseLast}), so
+ * without this the identifiers only the other files know would be lost, and
+ * with them the references that name the record by one and the server
+ * search that finds it by one.
+ */
+const withIdentifiersAdded = ({
+  to,
+  from,
+}: {
+  /** The resource that gains the identifiers, keeping its own first. */
+  readonly to: DetachedResource.Type
+  /** The placed resources that are the same record; a placeholder among them gives none. */
+  readonly from: Arr.NonEmptyReadonlyArray<PlacedResource.Type>
+}): DetachedResource.Type =>
+  DetachedResource.hasIdentifier(to)
+    ? {
+        ...to,
+        identifier: IdentifierUnion.union(
+          to.identifier,
+          from.filter(({ isPlaceholder }) => !isPlaceholder).map(({ resource }) => resource)
+        ),
+      }
+    : to
 
-/** Whether every copy of the record is a placeholder: no file decoded it, a reference only named it. */
-const isPlaceholder = (record: Type): boolean => recordCopyOf(record).isPlaceholder
+/**
+ * The record under `key` that `placedResources` are, in plan order: what the
+ * one that prevails says of it ({@link lastDecodedElseLast}), with every
+ * identifier, file set, provisional literal and importer-assigned key of
+ * them all.
+ */
+const fromPlacedResources = (
+  key: RecordKey.Type,
+  placedResources: Arr.NonEmptyReadonlyArray<PlacedResource.Type>
+): Type => {
+  const prevailing = lastDecodedElseLast(placedResources)
+  return {
+    key,
+    resource: withIdentifiersAdded({ to: prevailing.resource, from: placedResources }),
+    isPlaceholder: prevailing.isPlaceholder,
+    provisionalId: prevailing.provisionalId,
+    title: prevailing.title,
+    sourceUrl: prevailing.sourceUrl,
+    listedUnder: prevailing.origin,
+    broughtBy: dedupeInOrderBy(
+      placedResources.map(({ origin }) => origin),
+      FileSetOrigin.idOf
+    ),
+    provisionalLiterals: Arr.map(placedResources, PlacedResource.provisionalLiteralOf),
+    importerAssignedKeys: Arr.map(
+      placedResources,
+      ({ importerAssignedKey }) => importerAssignedKey
+    ),
+  }
+}
+
+/** The id Place gave the record. */
+const provisionalIdOf = (record: Type): PlacedResource.ProvisionalId => record.provisionalId
+
+/** Whether no file brought the record: a reference only named it. */
+const isPlaceholder = (record: Type): boolean => record.isPlaceholder
 
 /**
  * The order records merge into one kept record in: decoded records
@@ -58,97 +151,75 @@ const isPlaceholder = (record: Type): boolean => recordCopyOf(record).isPlacehol
  * records in place (`Array.sort` is stable) leaves each group in plan order.
  *
  * @remarks
- * A decoded record says more than a placeholder does, as a decoded
- * copy does ({@link recordCopyOf}), and a placeholder is written only
- * when something written names it, so no merge a decoded record makes may
- * wait on one. Plan order itself does not change: only the order in which
- * the records merging into one kept record are merged.
+ * A decoded record says more than a placeholder does, and a placeholder is
+ * written only when something written names it, so no merge a decoded
+ * record makes may wait on one. Plan order itself does
+ * not change: only the order in which the records merging into one kept
+ * record are merged.
  */
 const mergeOrder: Order.Order<Type> = Order.mapInput(Order.boolean, isPlaceholder)
 
 /**
  * `values` in merge order ({@link mergeOrder}), each read as its record by
- * `recordOf`: decoded records first, placeholders after, each group in the
- * order `values` came in, which for values in plan order is plan order.
+ * `recordOf`: decoded records first, placeholders after, each group
+ * in the order `values` came in, which for values in plan order is plan order.
  */
 const inMergeOrder = <A>(values: readonly A[], recordOf: (value: A) => Type): readonly A[] =>
   Arr.sort(values, Order.mapInput(mergeOrder, recordOf))
 
-/** The title the plan shows the record under: its record copy's. */
-const titleOf = (record: Type): string => recordCopyOf(record).title
+/** The title the plan shows the record under. */
+const titleOf = (record: Type): string => record.title
 
-/** The URL a source served the record at: its record copy's (`PlacedResource.Type`'s `sourceUrl`). */
-const sourceUrlOf = (record: Type): Option.Option<URL> => recordCopyOf(record).sourceUrl
+/** The URL a source served the record at. */
+const sourceUrlOf = (record: Type): Option.Option<URL> => record.sourceUrl
 
-/** The file set the record is listed under: its record copy's origin. */
-const originOf = (record: Type): FileSetOrigin.Type => recordCopyOf(record).origin
-
-/** The record's resource type: its record copy's. */
-const resourceTypeOf = (record: Type): ResourceType.Type =>
-  recordCopyOf(record).resource.resourceType
+/** The record's resource type. */
+const resourceTypeOf = (record: Type): ResourceType.Type => record.resource.resourceType
 
 /** The literal reference to the record under `id`: `<Type>/<id>`. */
 const literalReferenceUnder = (record: Type, id: string): string =>
   `${resourceTypeOf(record)}/${id}`
 
 /**
- * The literal reference Place gives the record, `<Type>/<id>`
- * under its record copy's provisional id ({@link provisionalIdOf}): how a format's hooks
- * and `meta.source` name it.
+ * The literal reference Place gives the record, `<Type>/<id>` under its
+ * provisional id ({@link provisionalIdOf}).
  *
  * @remarks
- * The copies of a record keyed by its source URL each have the id minted in
- * their own file set; the record is under its record copy's.
+ * A record keyed by its source URL has an id minted in each file set that
+ * brought it (`provisionalLiterals` lists them all); the record is under
+ * the id of the placed resource that prevails.
  */
 const provisionalLiteralOf = (record: Type): string =>
-  PlacedResource.provisionalLiteralOf(recordCopyOf(record))
+  literalReferenceUnder(record, record.provisionalId.id)
 
 /**
  * The literal reference a stored copy of the record from an earlier import
- * sits under ({@link provisionalLiteralOf}), when its record copy's provisional id is
+ * sits under ({@link provisionalLiteralOf}), when its provisional id is
  * `Derived`.
  */
 const literalReferenceIfDerived = (record: Type): Option.Option<string> =>
-  Option.liftPredicate(provisionalLiteralOf(record), () =>
-    PlacedResource.hasDerivedProvisionalId(recordCopyOf(record))
-  )
+  Option.liftPredicate(provisionalLiteralOf(record), () => record.provisionalId._tag === 'Derived')
 
 /**
- * The record's key identifier: its record copy's
- * (`DetachedResource.keyIdentifierOf`); `None` when it has none.
+ * The record's key identifier (`DetachedResource.keyIdentifierOf`); `None`
+ * when it has none.
  */
 const keyIdentifierOf = (
   record: Type
 ): Option.Option<IdentifierAndReference.QualifiedIdentifierType> =>
-  DetachedResource.keyIdentifierOf(recordCopyOf(record).resource)
+  DetachedResource.keyIdentifierOf(record.resource)
 
-/**
- * The record's resource: its record copy's ({@link recordCopyOf}), carrying
- * as well every qualified identifier another decoded copy carries and it
- * lacks, after its own (`IdentifierUnion.union`).
- */
-const resourceOf = (record: Type): DetachedResource.Type => {
-  const { resource } = recordCopyOf(record)
-  return DetachedResource.hasIdentifier(resource)
-    ? {
-        ...resource,
-        identifier: IdentifierUnion.union(
-          resource.identifier,
-          record.copies.filter((copy) => !copy.isPlaceholder).map((copy) => copy.resource)
-        ),
-      }
-    : resource
-}
+/** What the import says of the record: `resource`. */
+const resourceOf = (record: Type): DetachedResource.Type => record.resource
 
 export {
-  fromCopies,
+  fromPlacedResources,
   inMergeOrder,
   isPlaceholder,
   literalReferenceIfDerived,
   literalReferenceUnder,
   keyIdentifierOf,
   mergeOrder,
-  originOf,
   resourceOf,
   resourceTypeOf,
   sourceUrlOf,

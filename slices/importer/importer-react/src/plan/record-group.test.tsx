@@ -1,7 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import {
-  ImportPlan,
   PlannedRecord,
   RecordChoice,
   type RecordKey,
@@ -14,7 +13,13 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { recordKeyText } from './decision-card-ids.ts'
 import * as PlanSections from './plan-sections.ts'
 import { DONT_ADD_ANY_LABEL, RESET_TO_SUGGESTED_LABEL, setEveryLabel } from './plan-text.ts'
-import { incomingRecordOf, READ_AT, reviewedPlanOf, storedOf } from './plan.test-helpers.ts'
+import {
+  incomingRecordOf,
+  planOfRecords,
+  READ_AT,
+  reviewedPlanOf,
+  storedOf,
+} from './plan.test-helpers.ts'
 import { RecordGroup } from './record-group.tsx'
 
 /** The wire of the `index`th Observation. */
@@ -59,10 +64,10 @@ afterEach(cleanup)
 describe('RecordGroup', () => {
   it('sets every record of the group from its menu, the rows not shown and those folded included', async () => {
     // Arrange — eight new Observations, six of them shown, and two the same as stored ones
-    const plan = ImportPlan.make(
-      [...Arr.makeBy(8, newObservation), ...Arr.makeBy(2, (index) => storedObservation(8 + index))],
-      StoredMatch.empty
-    )
+    const plan = planOfRecords([
+      ...Arr.makeBy(8, newObservation),
+      ...Arr.makeBy(2, (index) => storedObservation(8 + index)),
+    ])
     const group = Option.getOrThrow(
       Arr.head(PlanSections.sectionsOf(reviewedPlanOf(plan)).flatMap(({ groups }) => groups))
     )

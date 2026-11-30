@@ -15,9 +15,9 @@ import {
   type FormatKind,
   formatKinds,
   type PlacedResource,
-  IncomingRecord,
-  type ImportPlan,
-  locateReferences,
+  groupPlacedResources,
+  type IncomingRecord,
+  ImportPlan,
   PlannedRecord,
   type RecordChoice,
   resolvePlan,
@@ -29,6 +29,40 @@ import { Array as Arr, DateTime, Effect, Option, Schema } from 'effect'
 
 import * as PlanDifferences from './plan-differences.ts'
 import type * as PlanSections from './plan-sections.ts'
+
+/**
+ * The placed resources each record these builders made was made of, which a
+ * record does not hold.
+ *
+ * @remarks
+ * The one mutable value of the module, written only by
+ * {@link recordOfPlacedResources}.
+ */
+const placedResourcesByRecord = new WeakMap<IncomingRecord.Type, readonly PlacedResource.Type[]>()
+
+/** The one record `placedResources` make, remembered beside them for {@link placedResourcesOf}. */
+const recordOfPlacedResources = (
+  placedResources: readonly PlacedResource.Type[]
+): IncomingRecord.Type => {
+  const record = Option.getOrThrow(Arr.head(groupPlacedResources(placedResources).records))
+  placedResourcesByRecord.set(record, placedResources)
+  return record
+}
+
+/**
+ * The placed resources `records` were made of, record after record.
+ *
+ * @throws For a record {@link recordOfPlacedResources} did not make.
+ */
+const placedResourcesOf = (
+  records: readonly IncomingRecord.Type[]
+): readonly PlacedResource.Type[] =>
+  records.flatMap((record) =>
+    Option.getOrThrowWith(
+      Option.fromNullable(placedResourcesByRecord.get(record)),
+      () => new Error(`${record.title} was not made by recordOfPlacedResources`)
+    )
+  )
 
 /** The one record the file `fileName` brings, a copy of the resource of the wire `fields`, titled `title`. */
 const incomingRecordOf = (
@@ -52,7 +86,7 @@ const incomingRecordOf = (
     sourceUrl: Option.none(),
     provisionalId: { _tag: 'Minted', id: 'stage-id' },
   }
-  return Option.getOrThrow(Arr.head(IncomingRecord.fromCopies([copy])))
+  return recordOfPlacedResources([copy])
 }
 
 /** A stored resource of the wire `fields`, decoded. */
@@ -97,13 +131,28 @@ const formatKindOf = (format: string): FormatKind =>
   Option.getOrThrow(Arr.findFirst(formatKinds, (kind) => kind === format))
 
 /**
+ * The plan of `records`, in plan order, beside the references between them
+ * (`groupPlacedResources`, of the placed resources they were made of) and
+ * `storedMatch`, nothing stored by default.
+ */
+const planOfRecords = (
+  records: readonly PlannedRecord.Type[],
+  storedMatch: StoredMatch.Type = StoredMatch.empty
+): ImportPlan.Type =>
+  ImportPlan.make(
+    records,
+    groupPlacedResources(placedResourcesOf(records.map(({ record }) => record))).recordReferences,
+    storedMatch
+  )
+
+/**
  * The batch `plan`'s copies were read from: each format its copies' origins
  * name, in the order they first come, holding those copies, the files of
  * their sets, and nothing noted or unreadable.
  */
 const batchCopiesOf = (plan: ImportPlan.Type): BatchCopies => ({
   formats: groupInOrder(
-    plan.records.flatMap(({ record }) => record.copies),
+    placedResourcesOf(plan.records.map(({ record }) => record)),
     ({ origin }) => origin.format
   ).map(({ key, items }) => ({
     format: formatKindOf(key),
@@ -121,9 +170,9 @@ const batchCopiesOf = (plan: ImportPlan.Type): BatchCopies => ({
 /** `plan` resolved now and reviewed as the page hook reviews it, read at {@link READ_AT} from {@link batchCopiesOf}. */
 const reviewedPlanOf = (plan: ImportPlan.Type): PlanSections.ReviewedPlan => ({
   batchCopies: batchCopiesOf(plan),
+  plan,
   resolution: Effect.runSync(resolvePlan(plan)),
   differences: PlanDifferences.ofPlan(plan),
-  recordReferences: locateReferences(plan.records.map(({ record }) => record)),
   readAt: READ_AT,
 })
 
@@ -131,7 +180,9 @@ export {
   batchCopiesOf,
   incomingRecordOf,
   needingDecision,
+  planOfRecords,
   probableMatch,
+  recordOfPlacedResources,
   READ_AT,
   reviewedPlanOf,
   storedOf,

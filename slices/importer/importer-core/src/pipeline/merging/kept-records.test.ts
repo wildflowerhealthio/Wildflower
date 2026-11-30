@@ -125,3 +125,87 @@ describe('KeptRecords.withRecordChoice', () => {
     })
   })
 })
+
+describe('KeptRecords.writesWithMergesAfter', () => {
+  it('should write each kept record as with every merge made, the later ones after, reusing the earlier write of one the later make no merge into', () => {
+    // Arrange
+    const otherTyra = stored({ ...tyraWire('tyra'), id: 'p-2' })
+    const intoOtherTyra = Option.some(
+      RecordChoice.MergeIntoExistingRecord({
+        existing: otherTyra,
+        fieldsTaken: HashSet.make('gender'),
+      })
+    )
+    const earlierIncomings = [
+      incomingOf(tyraStating('tyra', 'male'), takingGender),
+      incomingOf(tyraStating('tyra-other', 'other'), intoOtherTyra),
+    ]
+    const laterIncomings = [
+      incomingOf(tyraStating('tyra-placeholder', 'female', { isPlaceholder: true }), takingGender),
+    ]
+    const earlier = KeptRecords.fromRecordChoices(earlierIncomings)
+    const earlierWrites = KeptRecords.writesOf(NO_LINKS, earlier)
+
+    // Act
+    const writes = KeptRecords.writesWithMergesAfter(
+      NO_LINKS,
+      earlier,
+      earlierWrites,
+      KeptRecords.fromRecordChoices(laterIncomings)
+    )
+
+    // Assert
+    expect({
+      writes,
+      reusesEarlierWrite: writes['Patient/p-2'] === earlierWrites['Patient/p-2'],
+      tyraGender: Option.map(KeptRecords.writeFor(writes, storedTyra), genderOf),
+    }).toEqual({
+      writes: KeptRecords.writesOf(
+        NO_LINKS,
+        KeptRecords.fromRecordChoices([...earlierIncomings, ...laterIncomings])
+      ),
+      reusesEarlierWrite: true,
+      tyraGender: Option.some('female'),
+    })
+  })
+})
+
+describe('KeptRecords.writesWithMergesAfter, a kept record only the later merge into', () => {
+  it('should write a kept record no earlier record merges into with the later merges alone', () => {
+    // Arrange
+    const earlierIncomings = [incomingOf(tyraStating('tyra', 'male'), takingGender)]
+    const thirdTyra = stored({ ...tyraWire('tyra'), id: 'p-3' })
+    const laterIncomings = [
+      incomingOf(
+        tyraStating('tyra-placeholder', 'female', { isPlaceholder: true }),
+        Option.some(
+          RecordChoice.MergeIntoExistingRecord({
+            existing: thirdTyra,
+            fieldsTaken: HashSet.make('gender'),
+          })
+        )
+      ),
+    ]
+    const earlier = KeptRecords.fromRecordChoices(earlierIncomings)
+
+    // Act
+    const writes = KeptRecords.writesWithMergesAfter(
+      NO_LINKS,
+      earlier,
+      KeptRecords.writesOf(NO_LINKS, earlier),
+      KeptRecords.fromRecordChoices(laterIncomings)
+    )
+
+    // Assert
+    expect({
+      writes,
+      thirdGender: Option.map(KeptRecords.writeFor(writes, thirdTyra), genderOf),
+    }).toEqual({
+      writes: KeptRecords.writesOf(
+        NO_LINKS,
+        KeptRecords.fromRecordChoices([...earlierIncomings, ...laterIncomings])
+      ),
+      thirdGender: Option.some('female'),
+    })
+  })
+})

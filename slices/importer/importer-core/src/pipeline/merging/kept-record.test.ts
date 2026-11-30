@@ -34,6 +34,24 @@ describe('KeptRecord.asMerged', () => {
     expect(asMerged).toBe(storedTyra)
   })
 
+  it('should be the kept record itself when no merge is an edit, takes a field or adds an identifier', () => {
+    // Arrange — two links, one from a copy saying more than the stored record does
+    const keptRecord = KeptRecord.make(storedTyra, [
+      { incoming: detached(tyraWire('tyra')), fieldsTaken: HashSet.empty(), isEdit: false },
+      {
+        incoming: detached(tyraWire('tyra', { gender: 'female' })),
+        fieldsTaken: HashSet.empty(),
+        isEdit: false,
+      },
+    ])
+
+    // Act
+    const asMerged = KeptRecord.asMerged(keptRecord)
+
+    // Assert
+    expect(asMerged).toBe(storedTyra)
+  })
+
   it('should lay each merge’s taken fields over the kept record, later ones winning, and join their identifiers', () => {
     // Arrange
     const first = detached(
