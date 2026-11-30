@@ -20,14 +20,18 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { defaultFormatSettings } from '../../registry.ts'
 import type { ReadRegistry } from '../1-batch/claim-picks.ts'
+import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
 import * as IncomingRecord from '../4-group/incoming-record.ts'
 import { type FindStoredMatch, findStoredMatch, noStore } from '../5-match/find-stored-match.ts'
 import * as StoredMatch from '../5-match/stored-match.ts'
 import * as ImportWrite from '../7-resolve/import-write.ts'
-import type * as PlanResolution from '../7-resolve/plan-resolution.ts'
 import { differencesInPlan } from './differences-in-plan.ts'
 import * as ImportPlan from './import-plan.ts'
-import { importWithSuggestions, UndecidedRecords } from './import-with-suggestions.ts'
+import {
+  importWithSuggestions,
+  type SuggestedImport,
+  UndecidedRecords,
+} from './import-with-suggestions.ts'
 import { runAgainst } from './plan-import.test-helpers.ts'
 import * as PlannedRecord from './planned-record.ts'
 import * as RecordChoice from './record-choice.ts'
@@ -161,18 +165,19 @@ const undecidedTitlesOf = <A, E>(exit: Exit.Exit<A, E>): unknown =>
   })
 
 /**
- * Each record of `resolution` as its reason, and its differences from the
+ * Each record of `imported`'s resolution as its reason, and its differences from the
  * existing record its effective choice merges it into (`differencesInPlan`);
  * `None` for a record that merges into none.
  *
  * @remarks
- * The plan is rebuilt from the resolved records and their stored matches,
- * which is all the comparison reads of what the store holds.
+ * The plan is rebuilt from the resolved records, their stored matches and
+ * the references between the copies read, which is all the comparison reads.
  */
-const reasonsAndDifferencesOf = (resolution: PlanResolution.Type): readonly unknown[] => {
-  const records = resolution.records.map(({ planned }) => planned)
+const reasonsAndDifferencesOf = ({ formats, resolution }: SuggestedImport): readonly unknown[] => {
+  const records = resolution.map(({ planned }) => planned)
   const plan = ImportPlan.make(
     records,
+    groupPlacedResources(formats.flatMap(({ copies }) => copies)).recordReferences,
     StoredMatch.make({
       records: records.map(({ record, storedMatch }) => ({ key: record.key, entry: storedMatch })),
       externalReferences: [],
@@ -199,7 +204,7 @@ describe('importWithSuggestions', () => {
 
     // Assert
     expect({
-      labels: imported.resolution.records.map(({ label }) => label),
+      labels: imported.resolution.map(({ label }) => label),
       written: imported.resources.map(({ resourceType }) => resourceType),
     }).toEqual({
       labels: ['Create', 'Create', 'Create'],
@@ -233,9 +238,7 @@ describe('importWithSuggestions', () => {
       unreadable: imported.formats.flatMap(({ unreadableFiles }) =>
         unreadableFiles.map(({ title }) => title)
       ),
-      keys: imported.resolution.records.flatMap(({ planned }) =>
-        planned.record.copies.map(({ importerAssignedKey }) => importerAssignedKey)
-      ),
+      keys: imported.resolution.flatMap(({ planned }) => planned.record.importerAssignedKeys),
     }).toEqual({
       unreadable: ['lost.har'],
       keys: ['0:a.har/source-file/a.har', '0:a.har/tyra', '0:a.har/result'],
@@ -277,11 +280,11 @@ describe('importWithSuggestions', () => {
     expect({
       nothingToImport: ImportWrite.isNothingToImport(ImportWrite.of(again.resolution)),
       written: again.resources.map(literalReferenceOf),
-      records: reasonsAndDifferencesOf(again.resolution),
+      records: reasonsAndDifferencesOf(again),
     }).toEqual({
       nothingToImport: true,
       written: [],
-      records: first.resolution.records.map(() => ({
+      records: first.resolution.map(() => ({
         reason: 'OneIdentifierMatch',
         differences: Option.some([]),
       })),

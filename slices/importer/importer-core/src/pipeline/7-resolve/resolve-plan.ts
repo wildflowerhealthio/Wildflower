@@ -85,17 +85,16 @@ const newRecordWriteOf = ({
   )
 
 /**
- * Every resource `records` write between them: each record saved as new
- * ({@link newRecordWriteOf}), and each stored record they merge into that is
- * written, once, with all their merges and its links landed by `table`
- * (`KeptRecords.writesOf`).
+ * Every resource `records` write between them, beside `keptWrites`, what is
+ * written for each stored record they merge into: each record saved as new
+ * ({@link newRecordWriteOf}), and each of `keptWrites`.
  */
-const writesOf = (
-  table: ReferenceTable.Type,
-  records: readonly PlanResolution.LandedRecord[]
+const resourcesWritten = (
+  records: readonly PlanResolution.LandedRecord[],
+  keptWrites: KeptRecords.Writes
 ): readonly FhirResourceWithId[] => [
   ...Arr.getSomes(records.map(newRecordWriteOf)),
-  ...Record.values(KeptRecords.writesOf(table, keptRecordsOf(records))),
+  ...Record.values(keptWrites),
 ]
 
 /** The literal references `resources` hold, at any depth. */
@@ -134,7 +133,9 @@ const leftOutRecordOf = (
   table: ReferenceTable.Type,
   record: PlanResolution.LandedRecord
 ): PlanResolution.ResolvedRecord =>
-  Arr.isNonEmptyReadonlyArray(writesOf(table, [record]))
+  Arr.isNonEmptyReadonlyArray(
+    resourcesWritten([record], KeptRecords.writesOf(table, keptRecordsOf([record])))
+  )
     ? PlanResolution.makeUnneededRecord(record)
     : PlanResolution.makeRecord(record, Option.none())
 
@@ -177,11 +178,16 @@ const writtenOf = (
  * 2. The plan's choices say where a reference to each record lands
  *    (`landReferences`).
  * 3. Each record as reviewed, its edit or its resource, has its references
- *    resolved by that table.
- * 4. A placeholder is left out unless a decoded
- *    record's write names it ({@link isLeftOut}).
- * 5. Each stored record the remaining records merge into is written once
- *    (`KeptRecords.writesOf`).
+ *    resolved by that table, and the records are split once into the
+ *    decoded records and the placeholders.
+ * 4. The decoded records' writes are worked out (each stored record they
+ *    merge into, `KeptRecords.writesOf`), and a placeholder is left out
+ *    unless one of those writes names it ({@link isLeftOut}).
+ * 5. Each stored record the remaining records merge into is written once:
+ *    as the decoded records' writes have it when no placeholder that is
+ *    not left out merges into it, else with those placeholders' merges
+ *    made after the decoded records' (`KeptRecords.writesWithMergesAfter`),
+ *    as merge order puts decoded records first.
  * 6. Each record is resolved, in plan order ({@link writtenOf},
  *    {@link leftOutRecordOf}).
  *
@@ -212,16 +218,26 @@ const resolvePlan = (
       id: HashMap.get(ids, planned.record.key),
       resolved: ReferenceTable.resolve(table, PlannedRecord.reviewedResourceOf(planned)),
     }))
-    const decoded = landed.filter(({ planned }) => !IncomingRecord.isPlaceholder(planned.record))
-    const namedByDecodedWrites = literalReferencesIn(writesOf(table, decoded))
-    const included = landed.filter((record) => !isLeftOut(namedByDecodedWrites, record))
-    const keptWrites = KeptRecords.writesOf(table, keptRecordsOf(included))
-    return PlanResolution.make(
-      landed.map((record) =>
-        isLeftOut(namedByDecodedWrites, record)
-          ? leftOutRecordOf(table, record)
-          : PlanResolution.makeRecord(record, writtenOf(keptWrites, record))
-      )
+    const [decoded, placeholders] = Arr.partition(landed, ({ planned }) =>
+      IncomingRecord.isPlaceholder(planned.record)
+    )
+    const decodedKept = keptRecordsOf(decoded)
+    const decodedKeptWrites = KeptRecords.writesOf(table, decodedKept)
+    const namedByDecodedWrites = literalReferencesIn(resourcesWritten(decoded, decodedKeptWrites))
+    const [includedPlaceholders, leftOut] = Arr.partition(placeholders, (placeholder) =>
+      isLeftOut(namedByDecodedWrites, placeholder)
+    )
+    const keptWrites = KeptRecords.writesWithMergesAfter(
+      table,
+      decodedKept,
+      decodedKeptWrites,
+      keptRecordsOf(includedPlaceholders)
+    )
+    const leftOutKeys = HashSet.fromIterable(leftOut.map(({ planned }) => planned.record.key))
+    return landed.map((record) =>
+      HashSet.has(leftOutKeys, record.planned.record.key)
+        ? leftOutRecordOf(table, record)
+        : PlanResolution.makeRecord(record, writtenOf(keptWrites, record))
     )
   })
 

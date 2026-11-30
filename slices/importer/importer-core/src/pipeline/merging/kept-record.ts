@@ -102,38 +102,86 @@ const decodeStored = Schema.decodeUnknownSync(StoredResourceSchema)
 const takenFieldsOf = ({ incoming, fieldsTaken }: Merge): Record.ReadonlyRecord<string, unknown> =>
   Record.filter(fieldsOf(incoming), (_, field) => HashSet.has(fieldsTaken, field))
 
-/** `fields` with the fields `merge` takes laid over them ({@link takenFieldsOf}). */
+/**
+ * `fields` with the fields `merge` takes laid over them
+ * ({@link takenFieldsOf}); `fields` itself, the same object, when it takes
+ * none.
+ */
 const withTakenFields = (
   fields: Record.ReadonlyRecord<string, unknown>,
   merge: Merge
-): Record.ReadonlyRecord<string, unknown> => ({ ...fields, ...takenFieldsOf(merge) })
+): Record.ReadonlyRecord<string, unknown> =>
+  HashSet.size(merge.fieldsTaken) === 0 ? fields : { ...fields, ...takenFieldsOf(merge) }
 
 /**
- * The kept record once its merges are made, under its own id: the last
- * edit's fields, else its own, with the taken fields of each merge after
- * that laid over them in order, later ones winning
- * ({@link withTakenFields}), and its identifiers joined with every qualified
- * identifier an incoming record carries that it lacks.
+ * Whether the kept record's merges change it: one is an edit, one takes a
+ * field, or `identifiers`, its identifiers once merged, hold one it lacks.
+ */
+const isChangedByMerges = (
+  keptRecord: Type,
+  identifiers: readonly IdentifierAndReference.IdentifierType[]
+): boolean =>
+  keptRecord.merges.some(({ isEdit, fieldsTaken }) => isEdit || HashSet.size(fieldsTaken) > 0) ||
+  identifiers.length > ownIdentifiersOf(keptRecord).length
+
+/**
+ * The kept record rebuilt with its merges made, under its own id, carrying
+ * `identifiers`: the last edit's fields, else its own, with the taken fields
+ * of each merge after that laid over them in order, later ones winning
+ * ({@link withTakenFields}).
  *
  * @throws When the result does not decode as a stored resource. It is built
  *   from decoded resources of one type, so that is a defect.
  */
-const asMerged = (keptRecord: Type): FhirResourceWithId => {
-  if (keptRecord.merges.length === 0) return keptRecord.kept
+const rebuiltWithMerges = (
+  keptRecord: Type,
+  identifiers: readonly IdentifierAndReference.IdentifierType[]
+): FhirResourceWithId => {
   const { base, fieldMerges } = baseOf(keptRecord)
   return decodeStored({
     ...Arr.reduce(fieldMerges, fieldsOf(base), withTakenFields),
     ...(DetachedResource.hasIdentifier(keptRecord.kept)
-      ? { identifier: identifiersOf(keptRecord).map((identifier) => encodeIdentifier(identifier)) }
+      ? { identifier: identifiers.map((identifier) => encodeIdentifier(identifier)) }
       : {}),
     id: keptRecord.kept.id,
   })
 }
 
-/** Whether a merge writes anything into the kept record: an edit, a taken field, or an identifier it lacks. */
-const mergesWriteSomething = (keptRecord: Type): boolean =>
-  keptRecord.merges.some(({ isEdit, fieldsTaken }) => isEdit || HashSet.size(fieldsTaken) > 0) ||
-  identifiersOf(keptRecord).length > ownIdentifiersOf(keptRecord).length
+/** A kept record once its merges are made, beside whether they change it. */
+interface Merged {
+  /** The kept record as merged; the kept record itself, the same object, when its merges do not change it. */
+  readonly resource: FhirResourceWithId
+  /** Whether a merge is an edit, takes a field, or brings an identifier the kept record lacks. */
+  readonly isChanged: boolean
+}
+
+/**
+ * The kept record once its merges are made, under its own id, and whether
+ * they change it: the last edit's fields, else its own, with the taken
+ * fields of each merge after that laid over them in order, later ones
+ * winning ({@link withTakenFields}), and its identifiers joined with every
+ * qualified identifier an incoming record carries that it lacks
+ * ({@link identifiersOf}).
+ *
+ * @remarks
+ * A kept record no merge changes is not rebuilt: its `resource` is the kept
+ * record itself. The identifiers once merged are worked out once, for both
+ * answers.
+ *
+ * @throws When the result does not decode as a stored resource. It is built
+ *   from decoded resources of one type, so that is a defect.
+ */
+const mergedOf = (keptRecord: Type): Merged => {
+  const identifiers = identifiersOf(keptRecord)
+  const isChanged = isChangedByMerges(keptRecord, identifiers)
+  return {
+    resource: isChanged ? rebuiltWithMerges(keptRecord, identifiers) : keptRecord.kept,
+    isChanged,
+  }
+}
+
+/** The kept record once its merges are made ({@link mergedOf}); the kept record itself when they do not change it. */
+const asMerged = (keptRecord: Type): FhirResourceWithId => mergedOf(keptRecord).resource
 
 /**
  * The link `heldReference` gains: the literal `table` lands it on, when it
@@ -172,9 +220,9 @@ const withLinksLanded = (
 
 /**
  * What is written for the kept record: the record as merged
- * ({@link asMerged}) with its links landed by `table`
- * ({@link withLinksLanded}); `None` when no merge writes anything into it
- * and no reference gains its link.
+ * ({@link mergedOf}) with its links landed by `table`
+ * ({@link withLinksLanded}); `None` when its merges do not change it and no
+ * reference gains its link.
  *
  * @remarks
  * Links are always added, as identifiers are: whatever fields its merges
@@ -185,9 +233,10 @@ const writtenOf = (
   table: ReferenceTable.Type,
   keptRecord: Type
 ): Option.Option<FhirResourceWithId> => {
-  const merged = asMerged(keptRecord)
-  const isWritten = mergesWriteSomething(keptRecord) || gainsLink(table, merged)
-  return isWritten ? Option.some(withLinksLanded(table, merged)) : Option.none()
+  const { resource, isChanged } = mergedOf(keptRecord)
+  return isChanged || gainsLink(table, resource)
+    ? Option.some(withLinksLanded(table, resource))
+    : Option.none()
 }
 
 export { asMerged, make, withMerge, writtenOf }

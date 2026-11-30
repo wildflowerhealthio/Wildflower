@@ -126,11 +126,52 @@ type Writes = Record.ReadonlyRecord<string, FhirResourceWithId>
 const writesOf = (table: ReferenceTable.Type, keptRecords: Type): Writes =>
   Record.filterMap(keptRecords, (keptRecord) => KeptRecord.writtenOf(table, keptRecord))
 
+/**
+ * What is written for each kept record once the merges of `later` are made
+ * after those of `earlier`: `earlierWrites`, what is written for
+ * `earlier` ({@link writesOf}), for each kept record `later` makes no merge
+ * into, and for each one it does, what is written for it with the merges of
+ * both, `earlier`'s first.
+ *
+ * @remarks
+ * For a caller that has worked out what `earlier` writes and needs what it
+ * writes with `later`'s merges made after, as resolving a plan does with its
+ * decoded records and then its placeholders. The write of a kept record
+ * `later` makes no merge into is `earlierWrites`' own, the same object.
+ */
+const writesWithMergesAfter = (
+  table: ReferenceTable.Type,
+  earlier: Type,
+  earlierWrites: Writes,
+  later: Type
+): Writes => {
+  const mergedIntoByLater = Record.map(later, (laterRecord, storedLiteral) =>
+    Option.match(Record.get(earlier, storedLiteral), {
+      onNone: () => laterRecord,
+      onSome: (earlierRecord) =>
+        KeptRecord.make(earlierRecord.kept, [...earlierRecord.merges, ...laterRecord.merges]),
+    })
+  )
+  return {
+    ...Record.filter(earlierWrites, (_, storedLiteral) => !Record.has(later, storedLiteral)),
+    ...writesOf(table, mergedIntoByLater),
+  }
+}
+
 /** What `writes` holds for `existing`; `None` when nothing is written for it. */
 const writeFor = (
   writes: Writes,
   existing: FhirResourceWithId
 ): Option.Option<FhirResourceWithId> => Record.get(writes, literalReferenceOf(existing))
 
-export { asMergedIn, asReviewed, empty, fromRecordChoices, withRecordChoice, writeFor, writesOf }
+export {
+  asMergedIn,
+  asReviewed,
+  empty,
+  fromRecordChoices,
+  withRecordChoice,
+  writeFor,
+  writesOf,
+  writesWithMergesAfter,
+}
 export type { PlannedIncoming, Type, Writes }
