@@ -93,7 +93,7 @@ vocabulary) stays FHIR-free and below it.
   reference the plan resolves gets the literal reference it gives, keeping
   `type` and `identifier`, and an `Attachment.url` the one
   `ReferencePlan.literalReferenceForSourceUrl` gives it; a logical reference
-  the plan does not resolve stays logical, for the importer's identity map,
+  the plan does not resolve stays logical, for the importer's import plan,
   and a literal one or an attachment URL keeps its spelling, the server's URL
   for its target. `resolveReferences(referencePlan, resource)` is that pass alone,
   a plain function of the plan it is given, the resource kept as it is
@@ -151,7 +151,7 @@ everything is read off the records.
 
 - [Source Identity Explanation](./docs/Source%20Identity%20Explanation.md) —
   why an imported resource is stored under a derived id, what detaching and
-  adopting do, and the identity map's model.
+  adopting do, and the import plan's model.
 - [slices/http-extraction/AGENTS.md](../AGENTS.md) — the slice this package
   belongs to.
 - [slices/fhir/AGENTS.md](../../fhir/AGENTS.md) — `fhir-r4/identity`, the id

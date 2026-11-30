@@ -5,7 +5,6 @@ import {
   type FileSetRecord,
   FormatDecode,
   type PickedFile,
-  Referent,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
@@ -190,7 +189,7 @@ describe('decodeLifeLabsPdfDocument', () => {
     )
   })
 
-  it('property: its referents are each Patient and each provider it names, each provider implied once', () => {
+  it('property: it holds each Patient and each provider it names, each provider implied once', () => {
     fc.assert(
       fc.property(reportsArbitrary, (reports) => {
         const document = layoutDocument(reports)
@@ -217,9 +216,6 @@ describe('decodeLifeLabsPdfDocument', () => {
 
         const decoded = Effect.runSync(decodeLifeLabsPdfDocument(document, SETTINGS))
         const adopted = adoptedOf(decoded)
-        const referents = Effect.runSync(
-          Referent.discover(SectionedList.rows(adopted.sectionedList))
-        )
 
         const practitioners = SectionedList.rows(adopted.sectionedList).flatMap(({ resource }) =>
           resource.resourceType === 'Practitioner' ? [resource] : []
@@ -238,12 +234,17 @@ describe('decodeLifeLabsPdfDocument', () => {
           }
         }
         expect(
-          referents
-            .map(
-              ({ logicalReference }) =>
-                `${logicalReference.resourceType}|${logicalReference.identifier[0].system.href}|${logicalReference.identifier[0].value}`
-            )
-            .toSorted()
+          [
+            ...new Set(
+              SectionedList.rows(adopted.sectionedList).flatMap(({ resource }) =>
+                resource.resourceType === 'Patient' || resource.resourceType === 'Practitioner'
+                  ? [
+                      `${resource.resourceType}|${resource.identifier[0]?.system?.href}|${resource.identifier[0]?.value}`,
+                    ]
+                  : []
+              )
+            ),
+          ].toSorted()
         ).toEqual(expected.toSorted())
       }),
       { numRuns: numRunsFor({ base: 30 }) }

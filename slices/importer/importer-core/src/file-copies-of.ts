@@ -59,15 +59,14 @@ interface FinishedFileSet {
 }
 
 /**
- * One file set's copies: its source files first, as the import stage leads
- * with them, then its records in section order, the records they imply
- * last.
+ * One file set's copies: its source files first, then its records in
+ * section order, the records they imply last.
  *
  * @remarks
- * The import stage's own steps, but for one: its source files are minted,
- * its records placed (`DecodedFileSet.placedRecordsOf`, each under the id
- * its plan decided) and both linked and stamped as `importDecoded` links and
- * stamps them (`linkAndStamp`), but no reference between the set's records is
+ * The import stage's own steps: its source files are minted
+ * (`mintSourceFiles`), its records placed (`DecodedFileSet.placedRecordsOf`,
+ * each under the id its plan decided) and both linked and stamped
+ * (`linkAndStamp`), but no reference between the set's records is
  * resolved. Where a reference lands is the reviewer's choice of the record
  * it names, so each copy names the set's other records as decoded.
  */
@@ -108,8 +107,8 @@ const fileSetCopiesOf = (
  * @param importer - The format's importer, whose source-file format and
  *   hooks the import stage runs
  * @param decoded - The format's decode, as its `decode` returned it
- * @returns The format's copies, never failing: as `importDecoded` does
- *   (`finishEachFileSet`), a set the import stage cannot finish (a source
+ * @returns The format's copies, never failing: through
+ *   `finishEachFileSet`, a set the import stage cannot finish (a source
  *   file that cannot be minted, an implied record its schema rejects, a
  *   record naming a file no picked file of the set identifies as) is an
  *   unreadable row per picked file of the set, after the rows the decode

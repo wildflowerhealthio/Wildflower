@@ -55,7 +55,7 @@ class SourceFileNotFound extends Data.TaggedError('SourceFileNotFound')<{
  * `R` is what `decode` requires of whoever runs it: `never` for a format that
  * reads its bytes itself, a platform service (LifeLabs' PDF extraction) for
  * one that cannot. The registry's union of them is what `importer-core`'s
- * `readBatch` requires, and the host provides it.
+ * `readBatchCopies` requires, and the host provides it.
  */
 interface Type<TSettings, TFormat extends string, R = never> {
   readonly format: TFormat

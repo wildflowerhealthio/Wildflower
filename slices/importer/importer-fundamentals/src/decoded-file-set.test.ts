@@ -135,14 +135,14 @@ describe('DecodedFileSet.adopt', () => {
 
   // As a FHIR server leaves a conditional reference that matches nothing in
   // the transaction: nothing is stored under the id its key would derive.
-  it('leaves a reference to a record the set does not hold logical, for the identity map', () => {
+  it('leaves a reference to a record the set does not hold logical', () => {
     const [observation] = adoptedIn([
       sectionOf('results', [observationOn({ reference: 'Patient/pat-9' })]),
     ])
     expect(subjectOf(observation)).toBeNull()
   })
 
-  it('leaves a logical reference by an identifier no record of the set is keyed by for the identity map', () => {
+  it('leaves a logical reference by an identifier no record of the set is keyed by', () => {
     const account = {
       type: 'Patient',
       identifier: { system: 'https://portal.example/fhir/identifier/customer-id', value: 'acct-1' },

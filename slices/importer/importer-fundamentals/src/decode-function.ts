@@ -7,9 +7,9 @@
  * {@link make} groups a format's picks into file sets, decodes each set, and
  * folds a set that fails into `unreadableFiles` rows. It returns each set's
  * decode apart, with its picked files and its records under their local keys,
- * because `importer-core`'s import stage (`importDecoded`) mints each set's
- * source files, builds its review keys and makes its records the device's
- * own.
+ * because `importer-core`'s import stage (`fileCopiesOf`) mints each set's
+ * source files, builds its review keys and places its records under the ids
+ * they are written under.
  *
  * What differs between formats is {@link Config.groupBy} — which files are
  * decoded together. Left out, every file is its own set; a format whose files

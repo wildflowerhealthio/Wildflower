@@ -6,7 +6,6 @@ import {
   DecodedFileSet,
   FormatDecode,
   PickedFile,
-  Referent,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
@@ -34,7 +33,7 @@ import {
   jsonBody,
   traceExchange,
 } from '@wildflowerhealthio/web-trace-core/test-helpers'
-import { Effect, Option, Schema } from 'effect'
+import { Array as Arr, Effect, Option, Schema } from 'effect'
 import * as fc from 'fast-check'
 import { describe, expect, it, test } from 'vite-plus/test'
 
@@ -528,8 +527,8 @@ describe('harImporter.decode over a Shoppers capture', () => {
 
 // ---------------------------------------------------------------------------
 // The source file the import stage mints for this format — the schema driven
-// under `harImporter`'s own format constants, which is what `importDecoded`
-// provides it under.
+// under `harImporter`'s own format constants, which is what the import stage
+// (`importer-core`'s `finishEachFileSet`) provides it under.
 // ---------------------------------------------------------------------------
 
 const mintSourceFile = (
@@ -612,14 +611,17 @@ const rexallExchanges = (
 const REXALL_PRACTITIONER_NAME_SYSTEM =
   'https://wildflowerhealth.io/fhir/sid/rexall-be-well/practitioner-name'
 
-/** The referents of `result`, as `[type, system, value]`. */
-const referentKeysOf = (result: AdoptedFileSet.Type): readonly (readonly string[])[] =>
-  Effect.runSync(Referent.discover(SectionedList.rows(result.sectionedList))).map(
-    ({ logicalReference }) => [
-      logicalReference.resourceType,
-      logicalReference.identifier[0].system.href,
-      logicalReference.identifier[0].value,
-    ]
+/** The Patients and Practitioners of `result`, once each, as `[type, system, value]` of their `identifier[0]`. */
+const personKeysOf = (result: AdoptedFileSet.Type): readonly (readonly string[])[] =>
+  Arr.dedupeWith(
+    SectionedList.rows(result.sectionedList).flatMap(({ resource }) => {
+      if (resource.resourceType !== 'Patient' && resource.resourceType !== 'Practitioner') return []
+      const [key] = resource.identifier
+      return key?.system == null || key.value == null
+        ? []
+        : [[resource.resourceType, key.system.href, key.value]]
+    }),
+    (left, right) => left.join('|') === right.join('|')
   )
 
 /** The `requester` of `result`'s MedicationRequest. */
@@ -631,14 +633,14 @@ const requesterIn = (result: AdoptedFileSet.Type): unknown => {
 }
 
 describe('harImporter.decode over a Rexall capture', () => {
-  it('should imply the prescriber carebook names by printed name, and name it and the Patient as its referents', async () => {
+  it('should imply the prescriber carebook names by printed name, beside the Patient', async () => {
     const result = await readOne({
       id: '0:rexall.har',
       fileName: 'rexall.har',
       bytes: harBytesOf(rexallExchanges()),
     })
 
-    expect(referentKeysOf(result)).toEqual([
+    expect(personKeysOf(result)).toEqual([
       ['Patient', REXALL_STU3_PATIENT_SYSTEM, REXALL_PROFILE_UID],
       ['Practitioner', REXALL_PRACTITIONER_NAME_SYSTEM, 'DR PATEL'],
     ])
@@ -673,7 +675,7 @@ describe('harImporter.decode over a Rexall capture naming a prescriber carebook 
       prescriber?.resourceType === 'Practitioner' ? prescriber.name.map(({ text }) => text) : []
     ).toEqual(['Dr. Jonathan Brown'])
     expect(requesterIn(result)).toMatchObject({ reference: `Practitioner/${prescriber?.id}` })
-    expect(referentKeysOf(result)).toEqual([
+    expect(personKeysOf(result)).toEqual([
       ['Patient', REXALL_STU3_PATIENT_SYSTEM, REXALL_PROFILE_UID],
       ['Practitioner', `${REXALL_STU3_BASE_URL}/Practitioner`, 'dr-1'],
     ])
@@ -687,7 +689,7 @@ describe('harImporter.decode over a Rexall capture naming a prescriber carebook 
     })
 
     expect(requesterIn(result)).toMatchObject({ reference: null, type: 'Practitioner' })
-    expect(referentKeysOf(result)).toEqual([
+    expect(personKeysOf(result)).toEqual([
       ['Patient', REXALL_STU3_PATIENT_SYSTEM, REXALL_PROFILE_UID],
     ])
   })

@@ -1,11 +1,11 @@
 # Source Identity Explanation
 
 Why an imported resource is not stored under the id its source gave it, what
-replaces that id, and how an import links the patients and providers its
-sources name to the ones already on the device. The derivation is `fhir-r4`'s
+replaces that id, and how an import decides which of the records already on
+the device each record its sources name is. The derivation is `fhir-r4`'s
 (`fhir-r4/identity`); detaching a decoded resource from its source and
 adopting it into the store under that derivation are this package's; the
-identity map is `importer-fundamentals`', stated here as a model.
+import plan is `importer-fundamentals`', stated here as a model.
 
 ## Why a source's id is not the store's id
 
@@ -224,13 +224,13 @@ stays on the request.
 
 ## Adopting a detached resource
 
-The import stage stores each detached record with `adopt`, which takes no
-base URL or system: everything it needs is on the records, the id each is
-stored under, and the file set's reference plan.
+A detached record is stored with `adopt`, which takes no base URL or system:
+everything it needs is on the records, the id each is stored under, and the
+reference plan in force.
 
-A file set is adopted as one: before adopting any of its records the import
-stage (`importer-fundamentals`' `DecodedFileSet.adopt`) plans each one where
-it is written: its **resource plan** (`importer-fundamentals`'
+A file set is placed as one: before any of its records is written the import
+stage (`importer-fundamentals`' `DecodedFileSet.placedRecordsOf`) plans each
+one where it is written: its **resource plan** (`importer-fundamentals`'
 `ResourcePlan`), kept beside its record.
 
 - **A keyed record** is `Derived`: stored under
@@ -243,13 +243,13 @@ it is written: its **resource plan** (`importer-fundamentals`'
 
 It then adds the records the set's references name and none of its records
 is, each planned from the reference that implies it ([Implied records](#implied-records), below).
-From those plans it builds the set's **reference plan** (`ReferencePlan`,
-here): for each logical reference (`fhir-r4`'s `LogicalReference`, a resource
+From those plans a set adopted on its own (`DecodedFileSet.adopt`) builds
+the set's **reference plan** (`ReferencePlan`, here): for each logical reference (`fhir-r4`'s `LogicalReference`, a resource
 type and one qualified identifier), the literal reference it resolves to,
 and for each source URL, the literal reference a literal reference or an
 `Attachment.url` spelling it resolves to. The reference plan is a plain data
-structure that holds what it is given; which identifiers go in is the import
-stage's choice, and it puts in every qualified identifier of each keyed
+structure that holds what it is given; which identifiers go in is the
+caller's choice, and `DecodedFileSet.adopt` puts in every qualified identifier of each keyed
 record, its key and every other, each resolving to the literal reference its
 record is written under, as a FHIR conditional reference matches a record by
 any of its identifiers. A keyless record's id is minted at import, so it puts
@@ -258,8 +258,11 @@ a source served at a URL (a FHIR server's `Binary`) gets a source URL entry
 instead, resolving to the literal reference it is written under. A keyed
 record is named by its identifiers alone.
 
-The import stage puts that reference plan in force (`ReferencePlan.InForce`)
-while it adopts the set. `adopt(record, id)` stores `record` under the id its
+`DecodedFileSet.adopt` puts that reference plan in force (`ReferencePlan.InForce`)
+while it adopts the set. The import plan builds its reference table through
+a reference plan too, over every record of the whole import
+(`importer-fundamentals`' `ReferenceTable`), and resolves each resource it
+writes by it. `adopt(record, id)` stores `record` under the id its
 resource plan gave it, and resolves each reference and attachment URL
 through the reference plan in force. A literal reference or an
 `Attachment.url` that spells a record's source URL (matched on the URL's
@@ -294,8 +297,9 @@ stays as it is. So a reference to a record the set neither holds nor
 implies — a FHIR `Observation`'s `Encounter/1`, a fill's
 `authorizingPrescription` by a prescription number the set lacks — stays
 logical, and so does one by an identifier two of its records share. They are
-left for the importer's identity map (below), and nothing is written that
-points at an id nothing is stored under. A logical reference to a
+left for the import plan (below), which lands a reference to a record of
+another file set, or of the store, where that record is written or linked,
+and nothing is written that points at an id nothing is stored under. A logical reference to a
 **keyless** record stays logical too, whichever of its identifiers it names
 it by. A reference to a `Binary` the source never served keeps the source's
 absolute URL for it: it points at the server's real record rather than at a
@@ -331,8 +335,8 @@ label or a lab report knows only by a printed name, or a Rexall prescriber
 carebook names as `Practitioner/<id>` and never serves. The reference says
 what the record is (its type), who it is (its identifier) and what it is
 called (its `display`), which for a person or a provider is a record. So
-before it builds the reference plan, the import stage implies that record
-(`DecodedFileSet.adopt`'s `impliedSectionOf`):
+before any reference is resolved, the import stage implies that record
+(`DecodedFileSet.placedRecordsOf`'s `impliedSectionOf`):
 
 - Every logical reference of the set (`ResourceReferences.collect`, then
   `LogicalReference.tryFromReference`: typed, by a qualified identifier and
@@ -353,14 +357,15 @@ before it builds the reference plan, the import stage implies that record
   prescription the set lacks stays logical.
 - The implied record's local key is
   `<referencing local key>#implied:<Type>|<system>|<value>`, a stable key and
-  nothing more. The implied records are reviewed in a section of their own,
+  nothing more. The implied records come in a section of their own,
   `Implied records`, after the set's decoded sections, and each row says
   it is implied by its `isImplied` (`ReviewRow`).
 
 It is keyed by the identifier of the reference that implies it, so its plan
 is `Derived` (`ResourcePlan.derived`) and every reference to it resolves to
-it as a literal, as if the source had sent it. The review shows it as a row
-of its own, and the identity map treats it as any decoded record.
+it as a literal, as if the source had sent it. The import plan holds it as a
+record of its own; a decoded copy of the same record, from any file of the
+batch, is the record over it (`ImportedRecord`).
 
 ### The reference walk
 
@@ -394,8 +399,8 @@ attachment fields it diffs around stay complete.
 the wire) and `meta.source`.
 
 `meta.source` is not a rewrite site because the importer's import stage
-(`importer-core`'s `importDecoded`) sets it to a reference to the source-file
-`DocumentReference` after adopting, whatever the source wrote there.
+(`importer-core`'s `linkAndStamp`) sets it to a reference to the source-file
+`DocumentReference` once a set is placed, whatever the source wrote there.
 
 ## Where a record becomes detached
 
@@ -419,8 +424,8 @@ or systems:
   synthesize their records detached, keyed by what the file prints and naming
   one another by logical reference.
 
-`importer-core`'s import stage then adopts every record of a file set
-(`DecodedFileSet.adopt`), knowing nothing of any source.
+`importer-core`'s import stage then places every record of a file set
+(`DecodedFileSet.placedRecordsOf`), knowing nothing of any source.
 
 ## web-trace mints its own ids, at its codec
 
@@ -460,60 +465,61 @@ one choke point each, so there is deliberately no "already detached?" or
 "already adopted?" guard: such a guard has to guess, and the type says it
 instead (`DetachedResource` has no id).
 
-## The identity map
+## The import plan
 
 A record's key is its source's identifier for it, so adoption cannot tell
 that two sources name one person. One human with a Shoppers account, a Rexall account
 and a LifeLabs report arrives as three Patients, each source's `subject`
 pointing at its own; a provider a lab report names and the same provider on a
-prescription are two. The importer's **identity map** links them, once per
-batch, before anything is reviewed or written. It lives in
+prescription are two. The importer's **import plan** decides, once per batch
+and before anything is written, which record each one is. It lives in
 `importer-fundamentals` (see its
-[AGENTS.md](../../../importer/importer-fundamentals/AGENTS.md)); this section is
-the model. A batch runs through three states, one adjective each: **decoded**
-(as the files arrived), **resolved** (every link followed, as it will be
-written) and **stored** (already on the device).
+[AGENTS.md](../../../importer/importer-fundamentals/AGENTS.md)) and is planned
+against the store by `importer-core`'s `planImport`; this section is the
+model.
 
-### Referents and mentions
+### Records and their copies
 
-A **mention** is each place a resource names something by a `Reference`, at
-its path: a `subject`, a `requester`, a `performer[0].actor`, a report's
-`resultsInterpreter`. An import discovers its **referents**: the things it
-refers to that may already exist on the device, one per **linkable logical
-reference**, FHIR's logical reference (`type` and `identifier`, no literal)
-narrowed to a `Patient` or `Practitioner` and an identifier with both a
-`system` and a `value`. Every referent is a record of the batch: the decode
-emitted the `Patient` or `Practitioner`, or the import stage implied it from
-a reference ([Implied records](#implied-records)). It is keyed by its
-`identifier[0]`, its key, and answers to every identifier it brings: its own,
-and the one its demographics derive (below). A keyless one names nothing the
-map can link, so it is written as it is.
+Every file set of a batch is read as **copies** of records: its source files,
+then its records, placed but with no reference between them resolved
+(`importer-core`'s `fileCopiesOf`). Each copy is keyed (`RecordKey`): by its
+key identifier, its `identifier[0]` under its type, so every file's copy of
+one record is one record of the plan; else, for a keyless record a source
+served at a URL, by that URL; else by a key the importer gives that copy
+alone. The copy that is the record is its last decoded copy, an implied one
+only when no file decoded it.
 
-Which type a mention names is the reference's own business. A logical
-reference states its `type`; an identifier-only reference that states none
-names nothing the map can tell apart from an account number, and a
-`display`-only mention names nobody the map can link. A source that knows a
-provider only by a printed name therefore writes
+How a source names a person or a provider is the reference's own business. A
+logical reference states its `type`; an identifier-only reference that states
+none names nothing the plan can tell apart from an account number, and a
+`display`-only reference names no record. A source that knows a provider
+only by a printed name therefore writes
 `Practitioner.tryReferenceFromName(<system>, <name>)`
 (`tryReferenceWireFromName` when it builds wire): `type` Practitioner,
 `Practitioner.nameIdentifier(<system>, <name>)` as the `identifier`, the name
 as `display`, and no reference at all for a blank name. The import stage
-implies the Practitioner it names. The Shoppers prescriber, the Rexall
-prescriber, LifeLabs' ordering and CC'd providers and the DICOM referring
-physician all do. DICOM builds the name from the parsed PN, given names first
-and then family, because the PN text prints the family name first and would
-not read as a prescription's "Jane Smith".
+implies the Practitioner it names ([Implied records](#implied-records)). The
+Shoppers prescriber, the Rexall prescriber, LifeLabs' ordering and CC'd
+providers and the DICOM referring physician all do. DICOM builds the name
+from the parsed PN, given names first and then family, because the PN text
+prints the family name first and would not read as a prescription's "Jane
+Smith".
 
-### Matching by name, and practitioner-name identifiers
+### Matching against the store
+
+The plan's records, and the references that name a record outside the
+import, are matched once against the store (`importer-core`'s
+`findStoredMatch`): one `fhir-r4/clients` `ResourceMatch` search over every
+record and every such reference, then one batch of reads for the stored
+record under each record's derived id. A stored record found by identifier,
+or stored under the id the record's key derives, is a **stored copy** of it.
 
 No identifier is minted from a person's name and birth date. A record with
 no identifier the store already holds is matched by name instead
-(`fhir-r4/clients`' `ResourceMatch`, FHIR `$match`'s grades): a stored
-Patient with the same birth date, family name and every given name is
-`probable`, one sharing less of the name `possible`; a stored Practitioner
-with the same family name and given names is `probable`. The review links a
-referent to the one `probable` record by default and leaves the rest to the
-reviewer.
+(`ResourceMatch`, FHIR `$match`'s grades): a stored Patient with the same
+birth date, family name and every given name is `probable`, one sharing less
+of the name `possible`; a stored Practitioner with the same family name and
+given names is `probable`. A `possible` match counts as none.
 
 A practitioner-name system is each source's own, persisted wire format like
 any key: `ShoppersIdentifierSystem.PractitionerName`,
@@ -521,69 +527,36 @@ any key: `ShoppersIdentifierSystem.PractitionerName`,
 (`https://wildflowerhealth.io/fhir/sid/rexall-be-well/practitioner-name`),
 `LifeLabsIdentifierSystem.PractitionerName` and
 `DICOM_PRACTITIONER_NAME_SYSTEM`. Its value is the printed name, trimmed,
-whitespace collapsed, case kept (`Practitioner.nameIdentifier`). The same name
-from two sources is two Practitioners until the reviewer links them.
+whitespace collapsed, case kept (`Practitioner.nameIdentifier`). The same
+name from two sources is two Practitioners, two records of the plan.
 
-### Link choices and link targets
+### Choices
 
-The reviewer makes one **link choice** per referent:
+Each record has one **choice**: **merge** it into an existing record,
+taking the fields the reviewer takes from the import; **save** it as a new
+record; or **don't add** it. A merge keeps the existing record's id, adds
+the imported record's identifiers to it and lands every reference to the
+imported record on it; a merge that takes no field links to the existing
+record. Each record's suggestion comes from what the store holds of it:
 
-- **Create** the resource: the referent's own record is written and becomes
-  the person or provider. The default when the match finds nothing to link.
-- **Update the stored resource**: the referent's own record is written over
-  the stored copy under its own literal reference, keeping every identifier
-  the copy assumed. What a re-import does.
-- **Link to a stored resource**: a resource of that type already on the
-  device.
+- several stored copies: it needs a decision, with nothing chosen;
+- one stored copy: merge into it, taking the fields that fill a gap;
+- no name match: save as new;
+- name matches, and another imported record references it: it needs a
+  decision, the one match chosen, nothing when there are several;
+- name matches, and nothing references it: save as new.
 
-Each referent's default comes from the batch's one match against the store
-(one identifier search per type, then a name match for a Patient or
-Practitioner nothing carried its identifiers): a candidate that is the
-stored copy of its own resource is an update, one `certain` or `probable`
-candidate is a link to it, and anything else (several, or only `possible`
-ones, or none) falls back to Create. The reviewer always sees every
-referent and can change it.
+Resolving the plan (`resolvePlan`) gives every record the id it is written
+under and lands every reference to it where its choice puts it: on the
+record written, on the existing record it merges into, or, for a record not
+added, a name-only stub. The plan is written as one transaction
+(`ImportWrite`), every record once.
 
-A choice resolves to a **link target**: a stored resource or the referent's
-own decoded resource. Every mention of the referent, literal or logical, is
-redirected to that target, keeping its `display` and `identifier`. A decoded
-Patient or Practitioner linked to a stored one is replaced by it under the
-same review key, so the review, the server diff and the confirm all see the
-resource that is written. The stored records the batch only links to are the
-batch's **linked records**, written beside the files, once however many files
-mention them.
-
-### Mention link choices
-
-A reviewer may also choose for one mention of one resource, over whatever its
-referent's choice says: link it to a stored resource, to a referent of the
-batch (so it follows that referent's later link), or don't link it, which
-leaves it unlinked: its literal dropped, its `identifier` and `display`
-kept. These are a mention's choices only, which the review's per-mention
-selects make. A mention link
-choice is held in the identity map beside the referent choices and resolved
-by the same plan, never written into the resource as an edit; it teaches
-nothing and writes nothing. A resource whose `subject` lands on no patient of
-the device, or whose mention is a logical reference the map left unlinked, is
-listed for the reviewer under **Needs a patient** or **Needs a provider**,
-and a resource with no patient is left out of the import until it is given
-one.
-
-### What a link target assumes
-
-A link target's resource **assumes** the identifiers of every referent linked
-to it, as one assumes an identity: they are appended to the stored or decoded
-resource, and nothing else about it changes. A stored resource's demographics
-win; a source's spelling of a name or birth date is not written over them.
-Because the stored resource now carries the source's identifier, the next
-import of the same source finds it by that identifier and defaults to
-updating or linking to it.
-
-The map applies to the batch being imported. Resources already on the device
-from earlier imports are not re-linked: the Patients earlier imports wrote stay
-separate records, and the resources filed on them keep pointing at them.
-Linking a referent to one of them adds identifiers to that record; it merges
-nothing into it.
+Resources already on the device from earlier imports are not re-linked: the
+Patients earlier imports wrote stay separate records, and the resources filed
+on them keep pointing at them. Merging a record into one of them adds
+identifiers to it, so the next import of the same source finds it by that
+identifier.
 
 ## References
 
@@ -595,4 +568,4 @@ nothing into it.
 - [web-trace-core AGENTS.md](../../../web-trace-core/AGENTS.md) — the codec that
   mints trace ids.
 - [importer-fundamentals AGENTS.md](../../../importer/importer-fundamentals/AGENTS.md)
-  — the identity map's phases and guardrails.
+  — the import plan's entities and operations.

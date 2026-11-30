@@ -18,7 +18,6 @@ import {
   type FileImporter,
   FormatDecode,
   type PickedFile,
-  Referent,
   type ReviewRow,
   type Section,
   SectionedList,
@@ -304,14 +303,12 @@ describe('decodeStudy', () => {
     expect(
       request?.resourceType === 'ServiceRequest' ? request.requester?.reference : request
     ).toBe(`Practitioner/${physician?.id}`)
-    const referents = Effect.runSync(
-      Referent.discover(SectionedList.rows(adoptedOf(result).sectionedList))
-    )
     expect(
-      referents.map(({ logicalReference }) => [
-        logicalReference.resourceType,
-        logicalReference.identifier[0].system.href,
-      ])
+      resources.flatMap((resource) =>
+        resource.resourceType === 'Patient' || resource.resourceType === 'Practitioner'
+          ? [[resource.resourceType, resource.identifier[0]?.system?.href]]
+          : []
+      )
     ).toEqual([
       ['Patient', DicomIdentifierSystem.PatientId],
       ['Practitioner', DICOM_PRACTITIONER_NAME_SYSTEM],
@@ -430,7 +427,7 @@ const decode = dicomImporter.decode
 
 const SETTINGS: DicomSettings = { timeZone: DateTime.zoneUnsafeMakeNamed('America/Toronto') }
 
-/** The picks with the ids `readBatch` stamps them with, in pick order. */
+/** The picks with the ids `claimPicks` stamps them with, in pick order. */
 const asBatch = (files: readonly PickedFile.NamedBytes[]): readonly PickedFile.Type[] =>
   files.map((file, index) => ({ ...file, id: `${index}:${file.fileName}` }))
 

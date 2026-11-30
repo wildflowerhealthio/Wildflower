@@ -39,8 +39,8 @@ interface BatchCopies {
  *
  * @remarks
  * Formats decode concurrently. A file set the import stage cannot import is
- * an unreadable row per picked file of its format, as `readBatch` reports
- * it, and the rest of the batch is read.
+ * an unreadable row per picked file of its format (`fileCopiesOf`), and the
+ * rest of the batch is read.
  */
 const readBatchCopies = <R>(
   registry: ReadRegistry<R>,

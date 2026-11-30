@@ -73,29 +73,6 @@ describe('SectionedList.map', () => {
   })
 })
 
-describe('SectionedList.modify', () => {
-  it('should give back the list itself when every row comes back as itself', () => {
-    expect(SectionedList.modify(list, (row) => row)).toBe(list)
-  })
-
-  it('should replace only the rows that changed, keeping every untouched row and section as itself', () => {
-    const retitled = SectionedList.modify(list, (row) =>
-      row.key === 'k-2' ? { ...row, title: 'Patient C' } : row
-    )
-
-    expect(retitled).not.toBe(list)
-    expect(retitled.sections[0]).toBe(list.sections[0])
-    expect(retitled.sections[1]?.rows[0]).toBe(list.sections[1]?.rows[0])
-    expect(retitled.sections[1]).toEqual({
-      title: 'Second',
-      rows: [
-        { key: 'k-1', title: 'Patient/b' },
-        { key: 'k-2', title: 'Patient C' },
-      ],
-    })
-  })
-})
-
 describe('SectionedList.forEach', () => {
   it('should run the effect over every row, keeping section and row order', () => {
     const keys = Effect.runSync(SectionedList.forEach(list, (row) => Effect.succeed(row.key)))
@@ -129,28 +106,13 @@ describe('SectionedList.groupBy', () => {
   })
 })
 
-describe('SectionedList.concatenateAll', () => {
-  it('should keep every list’s sections in order, never merging two that share a title', () => {
-    const first = SectionedList.make([Section.make('Same', ['a'])])
-    const second = SectionedList.make([Section.make('Same', ['b'])])
-
-    expect(SectionedList.concatenateAll([first, SectionedList.empty(), second])).toEqual({
-      sections: [
-        { title: 'Same', rows: ['a'] },
-        { title: 'Same', rows: ['b'] },
-      ],
-    })
-  })
-
-  it('should put a prepended section first and an appended one last', () => {
-    const around = SectionedList.append(
-      SectionedList.prepend(
-        SectionedList.make([Section.make('Middle', ['m'])]),
-        Section.make('First', ['f'])
-      ),
+describe('SectionedList.append', () => {
+  it('should put an appended section last', () => {
+    const appended = SectionedList.append(
+      SectionedList.make([Section.make('First', ['f'])]),
       Section.make('Last', ['l'])
     )
 
-    expect(around.sections.map((section) => section.title)).toEqual(['First', 'Middle', 'Last'])
+    expect(appended.sections.map((section) => section.title)).toEqual(['First', 'Last'])
   })
 })

@@ -1,12 +1,13 @@
 /**
- * An import run with no reviewer: a picked batch read into an import plan,
- * every suggestion taken, resolved and written as one transaction's
- * resources, which the caller persists.
+ * An import run with no reviewer: a picked batch, or copies already read,
+ * planned with every suggestion taken, resolved and written as one
+ * transaction's resources, which the caller persists.
  *
  * @packageDocumentation
  */
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
+  type ImportedCopy,
   ImportedRecord,
   ImportPlan,
   ImportWrite,
@@ -43,18 +44,24 @@ class UndecidedRecords extends Data.TaggedError('UndecidedRecords')<{
 }
 
 /**
- * A run's result: the batch as read (`readBatchCopies`), each claimed
- * format's `FormatCopies` (its format, copies, notes and unreadable files)
- * in registry order and the picks no format claimed, beside the plan
- * resolved and the resources of the one transaction that writes it.
- * `formats[].copies` are the copies the plan was built from, the same
- * resources the resolution's records hold.
+ * Copies imported with every suggestion taken: the plan resolved, and the
+ * resources of the one transaction that writes it.
  */
-interface SuggestedImport extends BatchCopies {
+interface SuggestedWrite {
   readonly resolution: PlanResolution.Type
   /** The transaction's resources, each once, in plan order (`ImportWrite.Ready`). */
   readonly resources: readonly FhirResourceWithId[]
 }
+
+/**
+ * A run's result: the batch as read (`readBatchCopies`), each claimed
+ * format's `FormatCopies` (its format, copies, notes and unreadable files)
+ * in registry order and the picks no format claimed, beside the plan
+ * resolved and the resources of the one transaction that writes it
+ * ({@link SuggestedWrite}). `formats[].copies` are the copies the plan was
+ * built from, the same resources the resolution's records hold.
+ */
+interface SuggestedImport extends BatchCopies, SuggestedWrite {}
 
 /** The records of `plan` under `keys`, each named by its key and its title. */
 const undecidedRecordsOf = (
@@ -69,10 +76,37 @@ const undecidedRecordsOf = (
   )
 
 /**
+ * Import copies already read with every suggestion taken: the copies are
+ * matched by `findMatch` and planned (`planImport`), resolved
+ * (`resolvePlan`) and written (`ImportWrite.of`).
+ *
+ * @param copies - Every copy of the import, in plan order (`copiesOf`, or
+ *   one format's `fileCopiesOf`)
+ * @param findMatch - `findStoredMatch` to match against the FHIR server, or
+ *   `noStore` for an import with no store, every record then saved as new
+ * @returns The resolution and the resources to write, which nothing here
+ *   sends; fails with {@link UndecidedRecords} naming every record a reviewer
+ *   has to decide, and with whatever `findMatch` fails with
+ */
+const importCopiesWithSuggestions = <E, R>(
+  copies: readonly ImportedCopy.Type[],
+  findMatch: FindStoredMatch<E, R>
+): Effect.Effect<SuggestedWrite, E | UndecidedRecords, R> =>
+  Effect.gen(function* () {
+    const plan = yield* planImport(copies, findMatch)
+    const resolution = yield* resolvePlan(plan)
+    const resources = yield* ImportWrite.match(ImportWrite.of(resolution), {
+      Ready: ({ resources: ready }) => Effect.succeed(ready),
+      Blocked: ({ undecided }) =>
+        Effect.fail(new UndecidedRecords({ records: undecidedRecordsOf(plan, undecided) })),
+    })
+    return { resolution, resources }
+  })
+
+/**
  * Read `picks` and import them with every suggestion taken: the batch is
- * read as copies of records (`readBatchCopies`), the copies are matched by
- * `findMatch` and planned (`planImport`), resolved (`resolvePlan`) and
- * written (`ImportWrite.of`).
+ * read as copies of records (`readBatchCopies`) and its copies imported
+ * ({@link importCopiesWithSuggestions}).
  *
  * @param registry - The registered formats
  * @param settings - Every format's settings
@@ -85,8 +119,8 @@ const undecidedRecordsOf = (
  *
  * @remarks
  * A file set the import stage cannot import is reported as an unreadable row
- * per picked file of its format, as `readBatch` reports it, and the rest of
- * the batch is imported.
+ * per picked file of its format, as `readBatchCopies` reports it, and the
+ * rest of the batch is imported.
  */
 const importWithSuggestions = <E, R, RMatch>(
   registry: ReadRegistry<R>,
@@ -96,15 +130,9 @@ const importWithSuggestions = <E, R, RMatch>(
 ): Effect.Effect<SuggestedImport, E | UndecidedRecords, R | RMatch> =>
   Effect.gen(function* () {
     const batchCopies = yield* readBatchCopies(registry, settings, picks)
-    const plan = yield* planImport(copiesOf(batchCopies), findMatch)
-    const resolution = yield* resolvePlan(plan)
-    const resources = yield* ImportWrite.match(ImportWrite.of(resolution), {
-      Ready: ({ resources: ready }) => Effect.succeed(ready),
-      Blocked: ({ undecided }) =>
-        Effect.fail(new UndecidedRecords({ records: undecidedRecordsOf(plan, undecided) })),
-    })
-    return { ...batchCopies, resolution, resources }
+    const suggestedWrite = yield* importCopiesWithSuggestions(copiesOf(batchCopies), findMatch)
+    return { ...batchCopies, ...suggestedWrite }
   })
 
-export { importWithSuggestions, UndecidedRecords }
-export type { SuggestedImport, UndecidedRecord }
+export { importCopiesWithSuggestions, importWithSuggestions, UndecidedRecords }
+export type { SuggestedImport, SuggestedWrite, UndecidedRecord }
