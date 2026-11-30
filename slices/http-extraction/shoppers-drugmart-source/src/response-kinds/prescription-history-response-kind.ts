@@ -173,7 +173,7 @@ const historyUrl = new RegExp(
  * names only the account, not the managed person the fill was for, and no
  * Patient stands for the account. The import stage files the fill on the
  * person its prescription is for when that `MedicationRequest` is in the
- * same import (`importer-fundamentals`' `DecodedFileSet.adopt`). A
+ * same file set (`importer-fundamentals`' `DecodedFileSet.placedRecordsOf`). A
  * prescription's latest fill also appears in the status feed under the same
  * `dispenseId`, which names the person; the source's `mergeResources`
  * combines the two copies wherever one extraction holds both

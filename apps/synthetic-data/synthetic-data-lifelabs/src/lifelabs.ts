@@ -35,7 +35,8 @@ import { type LabRequisition, Laboratory, PrintedRange } from './story/index.ts'
  * a value: the story, laboratory and requisition carry them.
  * {@link render} runs those reports through the importer's own synthesis
  * (`decodedReportsOf`, what its decode yields of their print) and adopts them
- * with `DecodedFileSet.adopt`, the adoption the import stage runs, then:
+ * with `DecodedFileSet.adopt` (each record under the id its key derives, its
+ * references to the set's other records resolved), then:
  *
  * - drops the `Patient` the report's patient block makes — the person already
  *   has one, from their pharmacy — and points every `Observation` and

@@ -22,11 +22,11 @@ The importer slice is layered as a resource-agnostic
 React), a pure **core** (`importer-core`: the registry and the batch machinery),
 and a **shell** (`importer-react`). A new format adds the binding and the two
 registry entries; it touches neither `importer-fundamentals` nor
-`http-extraction`. There is **no per-format review UI**: the shell renders every
-format's decoded sections through one generalized per-resource review (include
-checkboxes, inline JSON edit, diagnostic notes). A format's whole review surface
-is what its `decodeFileSet` returns — sections of records, each under a local
-key, plus a note per thing that did not become a resource.
+`http-extraction`. There is **no per-format review UI**: the shell shows every
+format's records on its one import plan page, one choice per record across
+files, with each file's notes. A format's whole review surface is what its
+`decodeFileSet` returns — sections of records, each under a local key, plus a
+note per thing that did not become a resource.
 
 | Piece           | Where                                          | Contract                                                      |
 | --------------- | ---------------------------------------------- | ------------------------------------------------------------- |
@@ -117,43 +117,41 @@ the shell runs across the picks the format claimed. That lifted decode:
   failing set;
 - returns each set apart, as your `decodeFileSet` returned it.
 
-`importer-core`'s import stage (`importDecoded`, which `readBatch` runs over
-every format's `decode`) then, per set:
+`importer-core`'s import stage (`fileCopiesOf`, which `readBatchCopies` runs
+over every format's `decode`) then, per set:
 
 - mints a source file for **every** picked file, its `masterIdentifier` what
   the picked file identified itself as (§1);
-- adopts the set's records (`DecodedFileSet.adopt(decoded, keyPrefix)`): each
-  row's review key is the set's first picked file's prefix
-  (`FormatDecode.keyPrefix`) before the record's local key, so two sets cannot
-  collide on a key (see the obligations below); a keyed record lands under the
-  `wf-` id its key derives, a keyless one under a random id, and each logical
-  reference to a record of the set is resolved to a literal one (a reference
-  to anything else stays logical, for the identity map), and each literal
-  reference or `Attachment.url` spelling a keyless record's source URL
-  (`FileSetRecord.sourceUrl`) to that record, so every record has its id
-  before the hooks below run;
-- lets the format link each source file to the set's adopted records
+- places the set's records (`DecodedFileSet.placedRecordsOf`): each record's
+  review key is the set's first picked file's prefix
+  (`FormatDecode.keyPrefix`) before its local key, so two sets cannot collide
+  on a key (see the obligations below); a keyed record is placed under the
+  `wf-` id its key derives and a keyless one under a random id, so every
+  record has its id before the hooks below run. No reference is resolved
+  here: the import plan lands every reference where the record it names is
+  written or linked;
+- lets the format link each source file to the set's placed records
   (`linkSourceFile`, §4) and each record to the source files it was read from
-  (`linkToSourceFiles`, §4), and prepends the source files as their own
-  **"Source file"** / **"Source files"** section;
+  (`linkToSourceFiles`, §4), and leads the set's copies with its source
+  files;
 - stamps every extracted resource's `meta.source` with the set's representative
   source file — the one with the lexicographically smallest id, which is a content
   hash, so the stamp is the same however the files were picked;
 - reports every picked file of a set as an `unreadableFiles` row when its
   source files cannot be built or `linkToSourceFiles` fails
-  (`FileImporter.SourceFileNotFound`), leaving the other sets reviewable.
+  (`FileImporter.SourceFileNotFound`), leaving the other sets in the plan.
 
-The decode and the import **never fail**, require **nothing but what your
-`decodeFileSet` requires**, and write nothing — so a preview can never reach the
-write client by construction, and one bad file in a batch of five leaves the
-other four reviewable. The whole opt-in seam rests on this.
+The decode and the import stage **never fail**, require **nothing but what your
+`decodeFileSet` requires**, and write nothing — so reading a batch can never
+reach the write client by construction, and one bad file in a batch of five
+leaves the other four in the plan. The whole opt-in seam rests on this.
 
 A format that needs a platform library to read its bytes keeps its binding
 pure by requiring that library as an Effect service rather than importing it.
 LifeLabs' `decodeFileSet` requires `positioned-text`'s
 `PositionedTextExtractor`, so its importer is a
 `FileImporter.Type<LifeLabsPdfSettings, 'lifelabs-pdf', PositionedTextExtractor>`.
-The requirement surfaces at `importer-core`'s `readBatch` as part of
+The requirement surfaces at `importer-core`'s `readBatchCopies` as part of
 `DecodeRequirements`, and `importer-react` provides the adapter's layer
 (`positioned-text-web`'s `positionedTextExtractorPdfjs`) where it runs the read.
 A new service of this kind is one more `Effect.provide` there. Tests provide a
@@ -173,27 +171,27 @@ each picked file identifying as nothing.
 
 Four obligations:
 
-- **Stable local keys.** A record's `localKey` becomes its review key at
-  adopt (`ReviewRow`'s `reviewKey`), so it must be unique within one decode of
-  a set (HAR uses `<response id>:<index>`). For a format with settings it must
-  also be stable across settings changes where the underlying resource is
-  unchanged (DICOM names it by the resource's role), because the reviewer's
-  per-resource exclusions and inline edits are keyed by it and must survive
-  a settings re-decode. Name records **within one set** and do not try to
+- **Stable local keys.** A record's `localKey` becomes its review key when
+  it is placed (`ReviewRow`'s `reviewKey`), so it must be unique within one
+  decode of a set (HAR uses `<response id>:<index>`). For a format with
+  settings it must also be stable across settings changes where the
+  underlying resource is unchanged (DICOM names it by the resource's role),
+  because a keyless record's choice is keyed by it and must survive a
+  settings re-decode. Name records **within one set** and do not try to
   make them unique across the format's other sets yourself — the import stage
   prefixes each set's local keys with its first picked file
-  (`FormatDecode.keyPrefix`, in `DecodedFileSet.adopt`), which is what makes a
+  (`FormatDecode.keyPrefix`), which is what makes a
   fixed local key like `patient` safe when the reviewer picked eight images
   at once.
-- **Sections are the display.** Pick a sectioning that means something to the
-  reviewer: HAR sections by URL, LifeLabs by report. A section's `title` is the
-  heading the shell renders.
+- **Sections are the order.** Pick a sectioning that means something: HAR
+  sections by URL, LifeLabs by report. A set's records come into the plan in
+  section order.
 - **Notes, not silence.** Anything the decode dropped (a response no kind
   matched, a body the archive never captured, a duplicate) becomes one note
   string, so the reviewer's opt-in stays informed.
-- **Every patient and provider names its identity.** The shell's identity map
-  links the people and providers a batch names to the device's; it can only
-  link what a resource identifies. A `subject`, `requester` or `performer`
+- **Every patient and provider names its identity.** The import plan
+  decides which of the device's records each person and provider a batch
+  names is; it can only match what a resource identifies. A `subject`, `requester` or `performer`
   carries a literal to a `Patient` or `Practitioner` the same decode emits, or
   is a logical reference: `type` stated, and an `identifier` with both
   `system` and `value`. A provider known only by a printed name is `fhir-r4`'s
@@ -202,17 +200,19 @@ Four obligations:
   system, the name identifier beside
   the `display`, as the Shoppers and Rexall prescribers, LifeLabs' providers
   and DICOM's referring physician are. The format emits no Practitioner for
-  such a name: `DecodedFileSet.adopt` implies one per name across the set,
-  named by the display. A `display`-only reference, or an identifier-only one
-  that states no type, names nobody the map can link. See the
-  [Source Identity Explanation](../../http-extraction/fhir-r4-adoption/docs/Source%20Identity%20Explanation.md#the-identity-map).
+  such a name: the import stage implies one per name across the set
+  (`DecodedFileSet.placedRecordsOf`), named by the display. A `display`-only
+  reference, or an identifier-only one that states no type, names no record.
+  See the
+  [Source Identity Explanation](../../http-extraction/fhir-r4-adoption/docs/Source%20Identity%20Explanation.md#the-import-plan).
 
 ## 2. The settings
 
 `TSettings` is the format's per-import knobs; `defaultSettings` seeds
 `importer-core`'s `FormatSettings` record. Settings are **pre-decode input**: the
-shell mounts the format's `SettingsPicker` above its sections in the preview, and
-a change re-runs `decode` on that format's files from their retained bytes.
+shell mounts the format's `SettingsPicker` in each of its files' Settings on
+the import plan page, and a change re-runs `decode` on that format's files
+from their retained bytes, carrying the reviewer's choices over.
 Anything the user should be able to change about _how_ a file decodes is a
 setting — the LifeLabs report time zone and health card province, and DICOM's
 equipment time zone, live here. A time-zone setting is an `effect`
@@ -221,7 +221,7 @@ resolves; its picker is `react-tundraish`'s
 `TimeZoneField`, which reports only a zone the runtime makes of the typed
 name, a short wait after the last keystroke, so a half-typed zone never re-runs
 `decode`. There is
-no post-decode review state besides the shell's per-resource selection.
+no post-decode review state besides the plan's one choice per record.
 
 A format with nothing to set (HAR) has `null` settings: its `TSettings` and
 `defaultSettings` are `null`, its `decodeFileSet` ignores the argument, it
@@ -233,10 +233,10 @@ it, so it is never re-decoded.
 There is no `persist` field. Every FHIR-targeting importer writes through the
 shell's one shared `persistTransactionBundle` (`fhir-r4/clients`), so a binding
 brings no write sink and names no write client — `FileImporter`'s `R` is only
-what its decode requires to read its bytes (§1). `importer-core`'s `planWrite` turns the batch's reviewed selections
-into a `WriteDecision` per reviewed resource, and the shell sends the
-`Included` ones, every format's and the batch's linked records, as one
-`POST /` transaction bundle. The confirm adds nothing to any resource: the
+what its decode requires to read its bytes (§1). The resolved import plan's
+write (`importer-fundamentals`' `ImportWrite`) holds every record of every
+format once, and the shell sends it as one `POST /` transaction bundle when
+the reviewer presses Import. The write adds nothing to any resource: the
 `meta.source` links are already there, set by the import stage.
 
 ## 4. The source file
@@ -271,8 +271,8 @@ Encoding a pick **mints**: the id is the bytes' SHA-256 and the file name
 through `fhir-r4/identity`'s `localResourceId`, namespaced by the coding system,
 so re-importing the same file under the same name upserts rather than piling up
 duplicates — and a file re-picked off the server mints exactly the source file it
-came from, which the server diff then reads as `unchanged` and the initial
-selection pre-excludes. The source file carries **no instant**: what it states is
+came from, which the import plan finds stored under its own id and suggests
+merging into, the same as existing. The source file carries **no instant**: what it states is
 what the file _is_, and when it reached the device is the server's own
 `meta.lastUpdated`. The encode ignores the value's own `id`, and reading an
 source file back yields the stored one, so decode-then-encode is the identity on it.
@@ -280,7 +280,8 @@ source file back yields the stored one, so decode-then-encode is the identity on
 State **`linkSourceFile`** on the importer when the format's source files should
 point at what was read out of them. The import stage calls it once for each
 picked file, with that file's source-file `DocumentReference` as built and
-the set's records, adopted (an `AdoptedFileSet`), and stores the
+the set's records, placed under the ids they are written under (an
+`AdoptedFileSet`), and stores the
 `DocumentReference` it returns. It reads the links off the records already produced rather than
 parsing the files a second time:
 
@@ -297,14 +298,15 @@ const linkToPatientAndStudy = (
 
 **Do not change the `id`.** It is a hash of the file's bytes and name, which is
 what makes importing the same file again update the one stored copy instead of
-adding a second; the review row and every record's `meta.source` use whatever
+adding a second; the plan and every record's `meta.source` use whatever
 id you return. The default is the source file as built — no `subject`, no `related` —
 which keeps an engineering artifact out of `Patient/$everything`; DICOM opts in
 because its header names the patient, and its `related` is what tells a reader
-of the server list which study a source file was read into. The source file is reviewed
-like any other resource. The reviewer can exclude its row, in which case it is
-simply not written — and the extracted resources keep their `meta.source`,
-because the import stamped them and nothing downstream rewrites them.
+of the server list which study a source file was read into. The source file
+is a record of the import plan like any other. The reviewer can choose not to
+add it, in which case it is simply not written — and the extracted resources
+keep their `meta.source`, because the import stamped them and nothing
+downstream rewrites them.
 
 State **`linkToSourceFiles`** on the importer when a record should name the
 file it was read from. The import stage calls it once for each record of a
@@ -464,9 +466,9 @@ Changes must include tests (see [AGENTS.md](../../../AGENTS.md) and the
   identical whatever order the files were picked in.
 - **Settings picker** (a format with settings) — a change reports the next
   settings value verbatim.
-- **Shell** — the end-to-end flow: zero writes to reach a review, the confirm
-  (the source file and the resources in one bundle, `meta.source` on every
-  write), and a partial result. The existing `importer-screen.test.tsx` is the
+- **Shell** — the end-to-end flow: zero writes to reach the import plan, the
+  Import (the source file and the resources in one bundle, `meta.source` on
+  every write), and a partial result. The existing `importer-screen.test.tsx` is the
   pattern.
 - **Import golden pin** — `synthetic-data-core-js`'s
   `src/import-golden/import-golden.test.ts` imports a fixed file of every source
@@ -494,9 +496,9 @@ is a no-op here.
 ## See also
 
 - [slices/importer AGENTS.md](../AGENTS.md) — package roles, guardrails, and the
-  pick-review-confirm pipeline.
+  pick-plan-import pipeline.
 - [importer-fundamentals AGENTS.md](../importer-fundamentals/AGENTS.md) — the
-  `FileImporter` contract, the source-file seam, and the `StagedImport` model.
+  `FileImporter` contract, the source-file seam, and the import plan.
 - [importer-core AGENTS.md](../../../slices/importer/importer-core/AGENTS.md) — the closed registry and
   the batch machinery the two registry edits feed.
 - [har-importer-core AGENTS.md](../har-importer-core/AGENTS.md) — the worked HAR

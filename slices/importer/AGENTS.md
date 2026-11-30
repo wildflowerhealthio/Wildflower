@@ -29,12 +29,13 @@ Part of the offline FHIR HAR importer epic (#489).
   format, planned together and imported as one write.
 - **File set**: the picks one format decodes together (`DecodedFileSet`): a
   single file for HAR and LifeLabs, a study's files for DICOM.
-- **Review group**: what the old, unmounted review shows of one format, every
-  file set of it adopted (`ReviewGroup`).
+- **Copy**: one record as one file set brought it (`ImportedCopy`); the
+  copies of one record, across every file of the batch, are one record of
+  the import plan.
 
 A batch holds picks; each format claims its picks (`claimPicks`) into file
-sets; each format's file sets become one review group, and the records the
-batch only links to are one more group, the linked records.
+sets; each file set is read as copies of records (`fileCopiesOf`), and the
+batch's copies are planned together as one import plan.
 
 ## Package roles
 
@@ -42,8 +43,8 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
 
 - **[`importer-fundamentals`](./importer-fundamentals/AGENTS.md)**
   (format-agnostic; resource-agnostic but for one FHIR import rule in
-  `DecodedFileSet.adopt`, where a `MedicationDispense` with no `subject`
-  takes its prescription's) — the `FileImporter` contract (an interface a binding
+  `DecodedFileSet.placedRecordsOf`, where a `MedicationDispense` with no
+  `subject` takes its prescription's) — the `FileImporter` contract (an interface a binding
   writes as a literal, with its `sourceFileFormat` coding constants and
   optional `linkSourceFile` and `linkToSourceFiles` hooks) and
   `DecodeFunction.make`, the one constructor of a format's `decode`: a binding
@@ -52,25 +53,19 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   `FormatDecode.Decoded` per format: each file set apart (`DecodedFileSet`:
   its picked files, its records in sections (`SectionedList`) under local keys
   unique within the set, and its notes), plus an `unreadableFiles` row per
-  picked file that rejected. `DecodedFileSet.adopt` is the import stage's
-  step that gives each record its id and its review row (`ReviewRow`), keyed
-  by the set's key prefix before its local key, so one set's keys cannot
-  collide with another's. Also the `PickedFile` vocabulary and the codec that stores a
-  pick as a source file and reads it back, the `FormatDetector` seam
-  the picker sniffs with, the pure per-resource `StagedImport` model, and the
-  **identity map**: the referents a batch names, the `LinkChoice` per referent
-  and the `MentionLinkChoiceSet` for single mentions, `StoredCandidates` (the
-  stored candidates of a batch's resources, from one match against the store,
-  which each referent's default reads through `ReferentMatch`), `StoredCopy`
-  (a resource's stored copy, which the server diff compares it with), the
-  **import plan** (`ImportPlan`: one choice per record across files, each
-  suggested from what the store holds of it, resolved by those choices into
-  a `PlanResolution` and written as one `ImportWrite`, and its `PlanTotals`;
-  entities and the operations over them, in two folders), and the
-  pure phases that
-  resolve a batch's decoded rows on those choices (`LinkPlan`,
-  `FileResolution`). There is no `persist` sink: the write is the shell's one
-  `persistTransactionBundle`.
+  picked file that rejected. `DecodedFileSet.placedRecordsOf` is the import
+  stage's step that gives each record its id and adds the records the set's
+  references imply; its review row (`ReviewRow`) is keyed by the set's key
+  prefix before its local key, so one set's keys cannot collide with
+  another's (`DecodedFileSet.adopt` also resolves a set's references within
+  it, for a set read on its own). Also the `PickedFile` vocabulary and the
+  codec that stores a pick as a source file and reads it back, the
+  `FormatDetector` seam the picker sniffs with, and the **import plan**
+  (`ImportPlan`: one choice per record across files, each suggested from
+  what the store holds of it, resolved by those choices into a
+  `PlanResolution` and written as one `ImportWrite`, and its `PlanTotals`;
+  entities and the operations over them, in two folders). There is no
+  `persist` sink: the write is the shell's one `persistTransactionBundle`.
 - **[`har-importer-core`](./har-importer-core/AGENTS.md)** (the HAR binding) —
   `harImporter` for format `'har'`: HAR decode through the
   FHIR response-kind pool into per-URL sections of detached records (with a
@@ -106,25 +101,13 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   `formatRegistry`, `defaultFormatSettings`, and `formatKinds` derived from the
   registry) and the batch machinery over it: `claimPicks` splits a batch's
   picks by the first claiming `detect`, `decodeFormat` runs one format's
-  `decode` under its own settings and imports it through `importDecoded` — the
-  import stage, the one place a detached record is adopted, which mints each
-  set's source files and stamps `meta.source` through the steps it shares
-  with `fileCopiesOf` — `readBatch` yields a `DecodedBatch` —
-  one `ReviewGroup` per claimed format, each holding the picks it was read
-  from, and the `UnrecognizedFile`s; a format took part exactly when it has a
-  group — `redecodeFormat` re-runs one format's picks, as its group holds
-  them, under new settings,
-  `discoverReferents` and `resolveMentions` lift the identity map over the
-  whole batch (one referent per identity across formats, one plan, a
-  `ResolvedBatch` whose groups are the resolved formats' and the batch's
-  linked records'), and
-  `planWrite` turns the batch's reviewed selections into a `WriteDecision` per
-  reviewed resource, the `Included` ones exactly the resources to write.
-  `fileCopiesOf` reads a format's decode as copies of records, placed,
-  linked and stamped by the import stage's own steps with no reference
-  between a set's records resolved, and `readBatchCopies` reads a picked
-  batch into each claimed format's copies with it, `rereadFormatCopies` one
-  format of it again under new settings; `findStoredMatch`
+  `decode` under its own settings and hands it to `fileCopiesOf`, which
+  reads it as copies of records through the import stage's steps (minting
+  each set's source files, placing its records, linking and stamping
+  `meta.source`) with no reference between a set's records resolved;
+  `readBatchCopies` reads a picked batch into each claimed format's copies
+  and the `UnrecognizedFile`s, `rereadFormatCopies` one format of it again
+  under new settings; `findStoredMatch`
   matches an import once against the store, `noStore` against none;
   `planImport` builds its `ImportPlan`; `importWithSuggestions` imports a
   picked batch with no reviewer, every suggestion taken, and gives back the
@@ -203,21 +186,8 @@ sits above `http-extraction` and below every binding.
   source's own name system for a provider known only by a printed name; with
   a `display`, the import stage implies the record such a reference names
   when the set holds none). See the
-  [Source Identity Explanation](../http-extraction/fhir-r4-adoption/docs/Source%20Identity%20Explanation.md#the-identity-map)
+  [Source Identity Explanation](../http-extraction/fhir-r4-adoption/docs/Source%20Identity%20Explanation.md#the-import-plan)
   for the model.
-- **The old review links identity in one stage.** **Not mounted, awaiting #1466.** The patients
-  and providers a batch names are linked to the device's by the identity
-  map, a function from the decoded batch and the reviewer's link choices to
-  a **resolved** batch: each referent's mentions are redirected to its link
-  target, a decoded Patient or Practitioner linked to a stored one is
-  replaced by it under the same review key, the stored or decoded resource
-  assumes the identifiers of the referents linked to it, and the stored
-  records the batch only links to are its linked records. The old review
-  runs it as a memo (`importer-core`'s `resolveMentions`) and hands the
-  resolved batch to its server diff, preview and confirm. Identity never
-  enters the `StagedImport` selection, which keeps its two axes, exclusions
-  and edits; a per-mention pick is a `MentionLinkChoiceSet` entry the plan
-  resolves, not an edit.
 - **The picker takes bytes, and identifies against every registered
   format.** A picked file is a name + raw bytes: HAR is UTF-8 JSON, a
   LifeLabs report is a PDF, a DICOM file is binary, and every downstream step
@@ -231,7 +201,7 @@ sits above `http-extraction` and below every binding.
   it claimed under that format's settings, and imports what it decoded: `importer-core`'s import stage mints
   each picked file's source file `DocumentReference` under the format's
   constants, lets the format link it to the records and the records to it,
-  makes it a record of its file set, and stamps every extracted resource's `meta.source` with it;
+  makes it a copy of its file set, and stamps every extracted resource's `meta.source` with it;
   nothing else mints or stamps anything. Which files decode _together_ is its own business too:
   HAR and LifeLabs decode a file at a time, DICOM a whole study — the shell
   hands every claimed file to one `decode` either way, and the server
@@ -273,8 +243,7 @@ sits above `http-extraction` and below every binding.
 - [Adding a File-Format Importer How-To](./docs/Adding%20a%20File-Format%20Importer%20How-To.md)
   — the checklist for a new format binding.
 - [importer-fundamentals AGENTS.md](./importer-fundamentals/AGENTS.md) — the
-  `FileImporter` contract, the source-file seam, the `StagedImport` model, and
-  the identity map.
+  `FileImporter` contract, the source-file seam, and the import plan.
 - [importer-core AGENTS.md](./importer-core/AGENTS.md) — the closed importer
   registry and the pure batch machinery the shell drives.
 - [har-importer-core AGENTS.md](./har-importer-core/AGENTS.md) — the HAR binding's

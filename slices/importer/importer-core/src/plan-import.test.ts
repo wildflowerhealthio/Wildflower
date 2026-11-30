@@ -18,7 +18,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { fileCopiesOf } from './file-copies-of.ts'
 import { findStoredMatch, noStore } from './find-stored-match.ts'
-import { importDecoded } from './import-decoded.ts'
+import { importCopiesWithSuggestions } from './import-with-suggestions.ts'
 import {
   decodedOf,
   derivedId,
@@ -33,7 +33,6 @@ import {
   tyraWire,
 } from './plan-import.test-helpers.ts'
 import { planImport } from './plan-import.ts'
-import * as ReviewGroup from './review-group.ts'
 
 /**
  * Covers building an import's plan: its copies grouped into records, matched
@@ -225,15 +224,16 @@ describe('planImport', () => {
     ])
   })
 
-  it('should find everything the current import stage wrote the same as existing on a re-import, references and all', async () => {
+  it('should find everything a first import wrote the same as existing on a re-import, references and all', async () => {
     // Arrange
     const decoded = decodedOf([
       ['tyra', detached(tyraWire)],
       ['rx-1', detached(prescriptionWire)],
     ])
-    const firstImport = await Effect.runPromise(importDecoded({ sourceFileFormat }, decoded))
-    const written = ReviewGroup.rows(firstImport).map(({ resource }) => resource)
     const { copies } = await Effect.runPromise(fileCopiesOf({ sourceFileFormat }, decoded))
+    const { resources: written } = await Effect.runPromise(
+      importCopiesWithSuggestions(copies, noStore)
+    )
 
     // Act
     const { result } = await runAgainst(planImport(copies, findStoredMatch), written)

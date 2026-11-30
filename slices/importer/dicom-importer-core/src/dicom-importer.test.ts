@@ -20,7 +20,8 @@ import {
 /**
  * The source file the import stage mints for a picked file of this format —
  * the schema driven under `dicomImporter`'s own format constants, which is
- * what `importDecoded` provides it under.
+ * what the import stage (`importer-core`'s `finishEachFileSet`) provides it
+ * under.
  */
 const mint = (bytes: Uint8Array, fileName = 'scan.dcm'): Promise<PickedFile.SourceFile> =>
   Effect.runPromise(

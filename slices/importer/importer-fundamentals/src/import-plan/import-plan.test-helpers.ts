@@ -1,11 +1,14 @@
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { MatchGrade, type ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
-import { FhirResourceSchema, type FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Either, HashSet, Option, Order } from 'effect'
+import {
+  FhirResourceSchema,
+  type FhirResourceWithId,
+  StoredResourceSchema,
+} from '@wildflowerhealthio/fhir-r4/resources'
+import { Array as Arr, Either, HashSet, Option, Order, Schema } from 'effect'
 import fc from 'fast-check'
 
 import type * as PickedFile from '../picked-file.ts'
-import { decoded } from '../stored-candidates.test-helpers.ts'
 import * as ImportPlan from './entities/import-plan.ts'
 import * as ImportedCopy from './entities/imported-copy.ts'
 import * as ImportedRecord from './entities/imported-record.ts'
@@ -31,7 +34,8 @@ const detached = (fields: object): DetachedResource.Type =>
   Either.getOrThrow(DetachedResource.decodeUnknownEither(FhirResourceSchema)(fields))
 
 /** A stored resource of the wire `fields`, decoded. */
-const stored = (fields: object): FhirResourceWithId => decoded(fields)
+const stored = (fields: object): FhirResourceWithId =>
+  Schema.decodeUnknownSync(StoredResourceSchema)(fields)
 
 /** A picked file of `fileName`, its id its name. */
 const pickedFile = (fileName: string): PickedFile.Type => ({
