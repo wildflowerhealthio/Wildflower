@@ -1,4 +1,4 @@
-import type { PlanTotals } from '@wildflowerhealthio/importer-fundamentals'
+import type { PlanTotals } from '@wildflowerhealthio/importer-core'
 import { Notice } from '@wildflowerhealthio/react-tundraish'
 import { type JSX, useId } from 'react'
 

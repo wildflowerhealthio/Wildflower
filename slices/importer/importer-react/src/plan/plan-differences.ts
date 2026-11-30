@@ -17,7 +17,7 @@ import {
   PlannedRecord,
   RecordChoice,
   type RecordKey,
-} from '@wildflowerhealthio/importer-fundamentals'
+} from '@wildflowerhealthio/importer-core'
 import { Array as Arr, HashMap, HashSet, Match, Option } from 'effect'
 
 /**

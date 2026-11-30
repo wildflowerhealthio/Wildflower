@@ -1,10 +1,11 @@
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import type { FormatKind, FormatSettings } from '@wildflowerhealthio/importer-core'
-import {
-  FormatDecode,
-  type RecordChoice,
-  type RecordKey,
-} from '@wildflowerhealthio/importer-fundamentals'
+import type {
+  FormatKind,
+  FormatSettings,
+  RecordChoice,
+  RecordKey,
+} from '@wildflowerhealthio/importer-core'
+import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import { Match } from 'effect'
 import { type JSX, useId, useMemo } from 'react'
 

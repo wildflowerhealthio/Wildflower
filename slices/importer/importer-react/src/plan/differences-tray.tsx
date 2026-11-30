@@ -2,7 +2,7 @@ import {
   type Difference,
   type DifferencesInPlan,
   RecordChoice,
-} from '@wildflowerhealthio/importer-fundamentals'
+} from '@wildflowerhealthio/importer-core'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { Checkbox } from '@wildflowerhealthio/react-tundraish'
 import { type DateTime, type HashSet, Match, Option } from 'effect'

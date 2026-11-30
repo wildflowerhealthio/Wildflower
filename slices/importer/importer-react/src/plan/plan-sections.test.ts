@@ -1,18 +1,18 @@
 import { FhirResourceSchema, type FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import { type FormatKind, formatKinds } from '@wildflowerhealthio/importer-core'
 import {
+  type FormatKind,
+  formatKinds,
   Difference,
   FileSetOrigin,
-  FormatDecode,
   type ImportedCopy,
   ImportedRecord,
   ImportPlan,
-  type PickedFile,
   PlannedRecord,
   RecordChoice,
   StoredMatch,
   Suggestion,
-} from '@wildflowerhealthio/importer-fundamentals'
+} from '@wildflowerhealthio/importer-core'
+import { FormatDecode, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, Option, ParseResult, Schema } from 'effect'
 import fc from 'fast-check'

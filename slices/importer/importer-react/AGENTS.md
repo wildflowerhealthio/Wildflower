@@ -14,8 +14,8 @@ runner out of router context:
 
 The read and the plan — splitting a batch by the format that claims each
 pick, running each format's `decode`, matching the records against the store,
-suggesting a choice per record and resolving the plan — are `importer-core`'s
-and `importer-fundamentals`', and pure but for the store's searches. This
+suggesting a choice per record and resolving the plan — are `importer-core`'s,
+and pure but for the store's searches. This
 package is the React state, the views, and the write around them.
 
 The anonymize surface is the anonymizer's shell
@@ -33,10 +33,11 @@ walkthrough itself is the host's.
 `importer-react` is an adapter and follows the rule in
 [slices/AGENTS.md](../../../slices/AGENTS.md): it depends on its sources, never the reverse.
 It depends on `importer-core` (the importer registry, `readBatchCopies`,
-`rereadFormatCopies`, `planImport` and `findStoredMatch`), `importer-fundamentals` (the
-`PickedFile` vocabulary, `FormatDecode`, and the import plan: `ImportPlan`,
-`resolvePlan`, `countTotals`, `PlanTotals`, `ImportWrite`, `ImportedRecord`,
-`RecordChoice`, `locateReferences`, `differencesInPlan`, `carryChoices`),
+`rereadFormatCopies`, `planImport` and `findStoredMatch`, and the import plan:
+`ImportPlan`, `resolvePlan`, `countTotals`, `PlanTotals`, `ImportWrite`,
+`ImportedRecord`, `RecordChoice`, `locateReferences`, `differencesInPlan`,
+`carryChoices`), `importer-fundamentals` (the `PickedFile` vocabulary and
+`FormatDecode`),
 each format's React package for its settings picker only
 (`lifelabs-pdf-importer-react`, `dicom-importer-react`; HAR has no settings and
 no React package), the settings types of `lifelabs-pdf-importer-core` and
@@ -850,9 +851,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   guardrails, and the per-URL pick-review-confirm pipeline this package's flow
   drives.
 - [importer-fundamentals AGENTS.md](../../../slices/importer/importer-fundamentals/AGENTS.md) — the
-  `FileImporter` contract and the import plan this shell drives.
+  `FileImporter` contract.
 - [importer-core AGENTS.md](../importer-core/AGENTS.md) — the importer
-  registry and the read and plan this shell drives.
+  registry, the read and the import plan this shell drives.
 - [har-importer-core AGENTS.md](../../../slices/importer/har-importer-core/AGENTS.md) — the HAR
   importer (`decode` plus the server-read seam) the core registry lists.
 - [slices AGENTS.md](../../../slices/AGENTS.md) — the slice layering rules this package

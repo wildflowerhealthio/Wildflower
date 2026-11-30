@@ -10,8 +10,10 @@ import {
   type FhirResourceWithId,
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { type BatchCopies, type FormatKind, formatKinds } from '@wildflowerhealthio/importer-core'
 import {
+  type BatchCopies,
+  type FormatKind,
+  formatKinds,
   type ImportedCopy,
   ImportedRecord,
   type ImportPlan,
@@ -21,7 +23,7 @@ import {
   resolvePlan,
   StoredMatch,
   Suggestion,
-} from '@wildflowerhealthio/importer-fundamentals'
+} from '@wildflowerhealthio/importer-core'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, DateTime, Effect, Option, Schema } from 'effect'
 

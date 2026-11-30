@@ -4,11 +4,7 @@
  *
  * @packageDocumentation
  */
-import {
-  type Difference,
-  type PlanResolution,
-  Suggestion,
-} from '@wildflowerhealthio/importer-fundamentals'
+import { type Difference, type PlanResolution, Suggestion } from '@wildflowerhealthio/importer-core'
 import { Match, Option } from 'effect'
 
 import {
