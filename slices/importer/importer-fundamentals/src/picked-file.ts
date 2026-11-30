@@ -7,7 +7,7 @@
  * @remarks
  * Bytes rather than text so the picker stays format-blind: a HAR decodes
  * UTF-8 JSON, a PDF decodes binary. The id is minted once, where the batch is
- * read (`importer-core`'s `readBatch`), so everything keyed by it survives a
+ * read (`importer-core`'s `claimPicks`), so everything keyed by it survives a
  * settings re-decode, which hands the same files back.
  *
  * The codec is written once here rather than per format, and the per-format
@@ -48,9 +48,9 @@ interface NamedBytes {
  * it.
  *
  * @remarks
- * The id is assigned in exactly one place — `importer-core`'s `readBatch`,
- * over the whole batch in pick order — so every review key, result id and
- * unreadable row derived from it is stable across a settings re-decode.
+ * The id is assigned in exactly one place — `importer-core`'s `claimPicks`,
+ * over the whole batch in pick order — so every review key and unreadable
+ * row derived from it is stable across a settings re-decode.
  */
 interface Type extends NamedBytes {
   /** Distinguishes this pick from every other in the batch it was read in. */
@@ -115,7 +115,7 @@ const IdSchema = Schema.NonEmptyString.pipe(Schema.pattern(/^[A-Za-z0-9\-.]{1,64
  */
 const ValueSchema = Schema.Struct({
   // A plain string, not {@link IdSchema}: a picked file's id is the batch slot
-  // `readBatch` stamped it with (`0:report.pdf`), which the mint ignores — only
+  // `claimPicks` stamped it with (`0:report.pdf`), which the mint ignores — only
   // an id *read back off a stored source file* is a FHIR resource id.
   id: Schema.NonEmptyString,
   fileName: Schema.NonEmptyString,
