@@ -26,7 +26,7 @@ import {
   SEARCHING_EXISTING_MESSAGE,
   USE_THIS_RECORD_LABEL,
 } from './plan-text.ts'
-import { importedRecordOf, READ_AT, tyraWire } from './plan.test-helpers.ts'
+import { incomingRecordOf, READ_AT, tyraWire } from './plan.test-helpers.ts'
 import type { ListPaging } from './use-existing-record-search.ts'
 
 vi.mock('@wildflowerhealthio/fhir-r4-react', async (importOriginal) => {
@@ -42,7 +42,7 @@ let queryClient: QueryClient
 
 /** Tyra Banks as `a.har` brings her, matched to nothing and suggested new. */
 const tyra = PlannedRecord.make({
-  record: importedRecordOf(tyraWire(), 'Tyra Banks'),
+  record: incomingRecordOf(tyraWire(), 'Tyra Banks'),
   storedMatch: StoredMatch.makeEntry([], Option.none()),
   suggestion: Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch()),
 })

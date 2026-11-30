@@ -10,8 +10,8 @@ import type * as PickedFile from './picked-file.ts'
 import * as Section from './section.ts'
 import * as SectionedList from './sectioned-list.ts'
 
-// A decode through `importer-core`'s import stage, source files and all, is
-// tested there (`import-decoded.test.ts`). What this file covers is what the
+// A decode through `importer-core`'s Place step, source files and all, is
+// tested there (`place-decoded.test.ts`). What this file covers is what the
 // constructor itself returns: the file sets, apart, and their records.
 
 const BASE_URL = 'https://source.example/fhir'

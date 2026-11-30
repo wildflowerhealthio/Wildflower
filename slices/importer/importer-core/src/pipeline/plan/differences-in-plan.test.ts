@@ -2,7 +2,7 @@ import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ImportedCopy from '../3-place/imported-copy.ts'
+import * as PlacedResource from '../3-place/placed-resource.ts'
 import { planOf } from '../7-resolve/resolve-plan.test-helpers.ts'
 import * as Difference from '../merging/difference.ts'
 import { differencesInPlan, type DifferencesInPlan } from './differences-in-plan.ts'
@@ -28,12 +28,12 @@ import * as RecordChoice from './record-choice.ts'
 /** The differences of `copy`'s record in `plan` from `existing`. */
 const differencesOfCopy = (
   plan: ImportPlan.Type,
-  copy: ImportedCopy.Type,
+  copy: PlacedResource.Type,
   existing: FhirResourceWithId
 ): DifferencesInPlan =>
   differencesInPlan(
     plan,
-    Option.getOrThrow(ImportPlan.get(plan, ImportedCopy.recordKeyOf(copy))),
+    Option.getOrThrow(ImportPlan.get(plan, PlacedResource.recordKeyOf(copy))),
     existing
   )
 
@@ -64,8 +64,8 @@ const twoRecordsIntoOne = (): ImportPlan.Type =>
   planOf(
     [first, second],
     matchOf([
-      [ImportedCopy.recordKeyOf(first), [candidate(sharedStored, 'certain', 'identifier')]],
-      [ImportedCopy.recordKeyOf(second), [candidate(sharedStored, 'certain', 'identifier')]],
+      [PlacedResource.recordKeyOf(first), [candidate(sharedStored, 'certain', 'identifier')]],
+      [PlacedResource.recordKeyOf(second), [candidate(sharedStored, 'certain', 'identifier')]],
     ])
   )
 
@@ -78,7 +78,9 @@ describe('differencesInPlan', () => {
     )
     const plan = planOf(
       [tyra],
-      matchOf([[ImportedCopy.recordKeyOf(tyra), [candidate(storedTyra, 'certain', 'identifier')]]])
+      matchOf([
+        [PlacedResource.recordKeyOf(tyra), [candidate(storedTyra, 'certain', 'identifier')]],
+      ])
     )
 
     // Act
@@ -119,7 +121,7 @@ describe('differencesInPlan', () => {
     const plan = twoRecordsIntoOne()
     const withFirstNotAdded = ImportPlan.choose(
       plan,
-      [ImportedCopy.recordKeyOf(first)],
+      [PlacedResource.recordKeyOf(first)],
       RecordChoice.DontAdd()
     )
 
@@ -143,10 +145,10 @@ describe('differencesInPlan', () => {
       planOf(
         [tyra],
         matchOf([
-          [ImportedCopy.recordKeyOf(tyra), [candidate(storedTyra, 'certain', 'identifier')]],
+          [PlacedResource.recordKeyOf(tyra), [candidate(storedTyra, 'certain', 'identifier')]],
         ])
       ),
-      ImportedCopy.recordKeyOf(tyra),
+      PlacedResource.recordKeyOf(tyra),
       Option.some(edit)
     )
 
@@ -164,7 +166,7 @@ describe('differencesInPlan', () => {
     // Arrange
     const plan = ImportPlan.choose(
       twoRecordsIntoOne(),
-      [ImportedCopy.recordKeyOf(second)],
+      [PlacedResource.recordKeyOf(second)],
       RecordChoice.MergeIntoExistingRecord({
         existing: sharedStored,
         fieldsTaken: HashSet.make('gender'),

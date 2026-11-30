@@ -171,7 +171,7 @@ const historyUrl = new RegExp(
  * **`MedicationDispense`** (no Patient, no MedicationRequest), linked to its
  * request via `authorizingPrescription`. It has no `subject`: the payload
  * names only the account, not the managed person the fill was for, and no
- * Patient stands for the account. The import stage files the fill on the
+ * Patient stands for the account. Place files the fill on the
  * person its prescription is for when that `MedicationRequest` is in the
  * same file set (`importer-fundamentals`' `DecodedFileSet.placedRecordsOf`). A
  * prescription's latest fill also appears in the status feed under the same
