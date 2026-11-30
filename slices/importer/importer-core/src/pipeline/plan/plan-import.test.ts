@@ -10,7 +10,7 @@ import { Array as Arr, Effect, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { fileCopiesOf } from '../3-place/file-copies-of.ts'
-import * as ImportedRecord from '../4-group/imported-record.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import { locateReferences } from '../4-group/locate-references.ts'
 import * as RecordReferences from '../4-group/record-references.ts'
 import { findStoredMatch, noStore } from '../5-match/find-stored-match.ts'
@@ -123,7 +123,7 @@ const HCN = { system: 'https://health-card.example/hcn', value: '3648223849' }
 /**
  * A decode of an EHR file holding Tyra, keyed in its source's system and
  * carrying her health card number, and a lab file holding only an
- * Observation naming her by that number, which implies a Patient keyed by
+ * Observation naming her by that number, which calls for a placeholder Patient keyed by
  * it.
  */
 const ehrAndLabFile = (): FormatDecode.Decoded<string> =>
@@ -188,7 +188,7 @@ describe('planImport', () => {
     expect(
       result.records.map(({ record }) => ({
         resourceType: record.copies[0].resource.resourceType,
-        copies: record.copies.map(({ reviewKey }) => reviewKey),
+        copies: record.copies.map(({ importerAssignedKey }) => importerAssignedKey),
       }))
     ).toEqual([
       { resourceType: 'DocumentReference', copies: ['1:first.test/source-file/first.test'] },
@@ -201,7 +201,7 @@ describe('planImport', () => {
     ])
   })
 
-  it('should reference the EHR file’s Patient carrying a health card number, not the Patient the lab file’s reference to it implied', async () => {
+  it('should reference the EHR file’s Patient carrying a health card number, not the placeholder Patient the lab file’s reference to it names', async () => {
     // Arrange
     const { copies } = await Effect.runPromise(fileCopiesOf({ sourceFileFormat }, ehrAndLabFile()))
 
@@ -215,12 +215,12 @@ describe('planImport', () => {
       records
         .filter(({ copies: [first] }) => first.resource.resourceType === 'Patient')
         .map((record) => ({
-          isImplied: ImportedRecord.isImplied(record),
+          isPlaceholder: IncomingRecord.isPlaceholder(record),
           isReferenced: RecordReferences.isReferenced(references, record.key),
         }))
     ).toEqual([
-      { isImplied: false, isReferenced: true },
-      { isImplied: true, isReferenced: false },
+      { isPlaceholder: false, isReferenced: true },
+      { isPlaceholder: true, isReferenced: false },
     ])
   })
 

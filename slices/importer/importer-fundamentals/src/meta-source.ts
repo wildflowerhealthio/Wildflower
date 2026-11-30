@@ -18,7 +18,7 @@ import type { Meta } from '@wildflowerhealthio/fhir-r4/data-types'
 import { Option, pipe } from 'effect'
 
 import type * as AdoptedFileSet from './adopted-file-set.ts'
-import type * as ReviewRow from './review-row.ts'
+import type * as FileSetRow from './file-set-row.ts'
 import * as SectionedList from './sectioned-list.ts'
 
 const REFERENCE_PREFIX = 'DocumentReference/'
@@ -55,7 +55,7 @@ const stamp = <TResource extends Sourceable>(
   },
 })
 
-const stampAdopted = <TRow extends ReviewRow.Type>(
+const stampAdopted = <TRow extends FileSetRow.Type>(
   adopted: AdoptedFileSet.Type<TRow>,
   source: Reference
 ): AdoptedFileSet.Type<TRow> => ({

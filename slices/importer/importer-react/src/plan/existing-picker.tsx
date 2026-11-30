@@ -335,7 +335,7 @@ const statusTextOf = (search: ExistingRecordSearch, listsNone: boolean): string 
   )
 
 /**
- * Pick an existing record for one imported record, in a `Dialog`: a search
+ * Pick an existing record for one incoming record, in a `Dialog`: a search
  * field, the records the plan already knows of for it under Similar records
  * (each search match with its grade), then the other stored records of its
  * type the search finds under Other existing records, one radio each, what

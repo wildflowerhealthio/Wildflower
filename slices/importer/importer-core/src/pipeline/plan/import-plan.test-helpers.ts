@@ -9,8 +9,8 @@ import { type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Either, HashSet, Option, Order, Schema } from 'effect'
 import fc from 'fast-check'
 
-import * as ImportedCopy from '../3-place/imported-copy.ts'
-import * as ImportedRecord from '../4-group/imported-record.ts'
+import * as PlacedResource from '../3-place/placed-resource.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import * as RecordKey from '../4-group/record-key.ts'
 import * as StoredMatch from '../5-match/stored-match.ts'
 import * as Suggestion from '../6-suggest/suggestion.ts'
@@ -44,20 +44,20 @@ const pickedFile = (fileName: string): PickedFile.Type => ({
   bytes: new Uint8Array(),
 })
 
-/** The copy of `resource` the file `fileName` brings under `reviewKey`. */
+/** The copy of `resource` the file `fileName` brings under `importerAssignedKey`. */
 const copyOf = (
   resource: DetachedResource.Type,
-  reviewKey: string,
+  importerAssignedKey: string,
   fileName = 'a.har',
-  overrides: Partial<ImportedCopy.Type> = {}
-): ImportedCopy.Type => ({
+  overrides: Partial<PlacedResource.Type> = {}
+): PlacedResource.Type => ({
   origin: { format: 'har', pickedFiles: [pickedFile(fileName)] },
-  reviewKey: `${fileName}/${reviewKey}`,
-  title: reviewKey,
-  isImplied: false,
+  importerAssignedKey: `${fileName}/${importerAssignedKey}`,
+  title: importerAssignedKey,
+  isPlaceholder: false,
   resource,
   sourceUrl: Option.none(),
-  stageId: { _tag: 'Minted', id: `minted/${fileName}/${reviewKey}` },
+  provisionalId: { _tag: 'Minted', id: `minted/${fileName}/${importerAssignedKey}` },
   ...overrides,
 })
 
@@ -131,34 +131,34 @@ const prescription = copyOf(
   'rx-1',
   'a.har'
 )
-/** The Dr. Brown the prescription implies. */
-const drBrown = copyOf(detached(drBrownWire), 'rx-1#implied', 'a.har', { isImplied: true })
+/** The placeholder Dr. Brown the prescription names. */
+const drBrown = copyOf(detached(drBrownWire), 'rx-1#placeholder', 'a.har', { isPlaceholder: true })
 
 /** Tyra as the store holds her. */
 const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
-/** A stored Dr. Brown, who matches the implied one by name. */
+/** A stored Dr. Brown, who matches the placeholder by name. */
 const storedBrown = stored({
   resourceType: 'Practitioner',
   id: 'pr-1',
   name: [{ family: 'Brown', given: ['Jonathan'] }],
 })
 
-/** The sample import's copies, in plan order: Tyra from two files, a prescription, and the Dr. Brown it implies. */
-const SAMPLE_COPIES: readonly ImportedCopy.Type[] = [tyraA, prescription, drBrown, tyraB]
+/** The sample import's copies, in plan order: Tyra from two files, a prescription, and the placeholder Dr. Brown it names. */
+const SAMPLE_COPIES: readonly PlacedResource.Type[] = [tyraA, prescription, drBrown, tyraB]
 
 /** What the store holds of the sample import: Tyra by identifier, Dr. Brown by name. */
 const sampleMatch = (): StoredMatch.Type =>
   matchOf([
-    [ImportedCopy.recordKeyOf(tyraA), [candidate(storedTyra, 'certain', 'identifier')]],
-    [ImportedCopy.recordKeyOf(drBrown), [candidate(storedBrown, 'probable', 'name')]],
+    [PlacedResource.recordKeyOf(tyraA), [candidate(storedTyra, 'certain', 'identifier')]],
+    [PlacedResource.recordKeyOf(drBrown), [candidate(storedBrown, 'probable', 'name')]],
   ])
 
 /** The planned record of `copies`, one record's copies, suggested `suggestion`. */
 const plannedOf = (
-  copies: readonly ImportedCopy.Type[],
+  copies: readonly PlacedResource.Type[],
   suggestion: Suggestion.Type
 ): PlannedRecord.Type => {
-  const [record] = ImportedRecord.fromCopies(copies)
+  const [record] = IncomingRecord.fromCopies(copies)
   if (record === undefined) throw new Error('A planned record needs a copy')
   return PlannedRecord.make({
     record,
@@ -208,7 +208,7 @@ const samplePlan = (): ImportPlan.Type =>
     sampleMatch()
   )
 
-/** Tyra as the store holds her under `id`, so several stored resources can match one imported record. */
+/** Tyra as the store holds her under `id`, so several stored resources can match one incoming record. */
 const storedTyraUnder = (id: string): FhirResourceWithId => ({ ...storedTyra, id })
 
 /** A candidate from a few stored Tyras, some under one id, found by either evidence at any grade a search gives. */

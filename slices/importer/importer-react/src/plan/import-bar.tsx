@@ -5,7 +5,7 @@ import { type JSX, useId } from 'react'
 
 import {
   type FormatKind,
-  ImportedRecord,
+  IncomingRecord,
   ImportPlan,
   ImportWrite,
   PlanTotals,
@@ -60,7 +60,7 @@ const undecidedLineOf = (
 ): Option.Option<string> =>
   Option.map(ImportPlan.get(plan, key), ({ record }) =>
     undecidedRecordLine({
-      resourceType: ImportedRecord.resourceTypeOf(record),
+      resourceType: IncomingRecord.resourceTypeOf(record),
       title: RecordText.titleOf(readAt, record),
       fileTitle: RecordText.fileTitleOf(record),
     })

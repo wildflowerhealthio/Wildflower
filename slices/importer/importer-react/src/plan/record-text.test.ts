@@ -1,14 +1,14 @@
 import { DateTime } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { importedRecordOf, storedOf, tyraWire } from './plan.test-helpers.ts'
+import { incomingRecordOf, storedOf, tyraWire } from './plan.test-helpers.ts'
 import * as RecordText from './record-text.ts'
 
 const NOW = DateTime.unsafeMake('2026-11-27T12:00:00Z')
 
 describe('RecordText.titleOf', () => {
   it('names a Patient by the name she goes by', () => {
-    const record = importedRecordOf(
+    const record = incomingRecordOf(
       { resourceType: 'Patient', name: [{ family: 'Banks', given: ['Tyra'] }] },
       'Patient/p-1'
     )
@@ -17,7 +17,7 @@ describe('RecordText.titleOf', () => {
   })
 
   it('names a Practitioner by the name they go by', () => {
-    const record = importedRecordOf(
+    const record = incomingRecordOf(
       { resourceType: 'Practitioner', name: [{ text: 'Dr. Jonathan Brown' }] },
       'Practitioner/pr-1'
     )
@@ -26,13 +26,13 @@ describe('RecordText.titleOf', () => {
   })
 
   it('names a person with no name by the title the plan shows', () => {
-    const record = importedRecordOf({ resourceType: 'Patient' }, 'Patient/p-1')
+    const record = incomingRecordOf({ resourceType: 'Patient' }, 'Patient/p-1')
 
     expect(RecordText.titleOf(NOW, record)).toBe('Patient/p-1')
   })
 
   it('names any other record by the title the plan shows', () => {
-    const record = importedRecordOf(
+    const record = incomingRecordOf(
       { resourceType: 'Observation', status: 'final', code: { text: 'Weight' } },
       'Weight · Observation'
     )
@@ -66,7 +66,7 @@ describe('RecordText.titleOfResource', () => {
 
 describe('RecordText.fileTitleOf', () => {
   it('is the name of the file the record came from', () => {
-    expect(RecordText.fileTitleOf(importedRecordOf(tyraWire(), 'Patient/p-1', 'b.har'))).toBe(
+    expect(RecordText.fileTitleOf(incomingRecordOf(tyraWire(), 'Patient/p-1', 'b.har'))).toBe(
       'b.har'
     )
   })

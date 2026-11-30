@@ -4,8 +4,8 @@ import { Array as Arr, HashSet, Option } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ImportedCopy from '../3-place/imported-copy.ts'
-import * as ImportedRecord from '../4-group/imported-record.ts'
+import * as PlacedResource from '../3-place/placed-resource.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import { planOf } from '../7-resolve/resolve-plan.test-helpers.ts'
 import { carryChoices } from './carry-choices.ts'
 import { differencesInPlan } from './differences-in-plan.ts'
@@ -56,14 +56,14 @@ const first = copyOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra', '
 const firstWithoutGender = copyOf(detached(tyraWire('tyra')), 'tyra', 'a.har')
 
 /**
- * Tyra a reference in `a.har` implies, keyed in the third source and stating
+ * the placeholder Tyra a reference in `a.har` names, keyed in the third source and stating
  * her gender as {@link first} does; first in plan order, last in merge order.
  */
-const impliedTyra = copyOf(
+const placeholderTyra = copyOf(
   detached(tyraWire('tyra-at-third', { gender: 'female' }, THIRD_SOURCE)),
-  'tyra#implied',
+  'tyra#placeholder',
   'a.har',
-  { isImplied: true }
+  { isPlaceholder: true }
 )
 
 /** Tyra from `b.pdf`, keyed in the other source and stating her gender as male. */
@@ -90,8 +90,8 @@ const stoppedPrescription = copyOf(
 )
 
 /** Each copy of the batch beside the copy a read under other settings may give for it instead. */
-const COPIES_AND_REREAD: readonly (readonly [ImportedCopy.Type, ImportedCopy.Type])[] = [
-  [impliedTyra, impliedTyra],
+const COPIES_AND_REREAD: readonly (readonly [PlacedResource.Type, PlacedResource.Type])[] = [
+  [placeholderTyra, placeholderTyra],
   [first, firstWithoutGender],
   [prescription, stoppedPrescription],
   [second, secondAsFemale],
@@ -100,15 +100,15 @@ const COPIES_AND_REREAD: readonly (readonly [ImportedCopy.Type, ImportedCopy.Typ
 
 /** What the store holds of the batch: each Tyra by identifier as the shared Tyra, Dr. Brown by name. */
 const MATCH = matchOf([
-  ...[impliedTyra, first, second].map(
+  ...[placeholderTyra, first, second].map(
     (copy) =>
-      [ImportedCopy.recordKeyOf(copy), [candidate(sharedTyra, 'certain', 'identifier')]] as const
+      [PlacedResource.recordKeyOf(copy), [candidate(sharedTyra, 'certain', 'identifier')]] as const
   ),
-  [ImportedCopy.recordKeyOf(drBrown), [candidate(storedBrown, 'probable', 'name')]],
+  [PlacedResource.recordKeyOf(drBrown), [candidate(storedBrown, 'probable', 'name')]],
 ])
 
 /** The plan of `copies` as `planImport` suggests it against {@link MATCH}. */
-const planOfCopies = (copies: readonly ImportedCopy.Type[]): ImportPlan.Type =>
+const planOfCopies = (copies: readonly PlacedResource.Type[]): ImportPlan.Type =>
   planOf(copies, MATCH)
 
 /** A choice as text a test can compare whole: its tag, a merge's existing record and its fields in order. */
@@ -117,16 +117,16 @@ const choiceText = (choice: RecordChoice.Type): string =>
     ? `Merge into ${choice.existing.id} taking [${[...choice.fieldsTaken].toSorted().join(', ')}]`
     : choice._tag
 
-/** Each record of `plan` by its first copy's review key beside the reviewer's choice as text, `null` for none. */
+/** Each record of `plan` by its first copy's importer-assigned key beside the reviewer's choice as text, `null` for none. */
 const reviewerChoicesOf = (plan: ImportPlan.Type): readonly (readonly [string, string | null])[] =>
   plan.records.map(({ record, chosen }) => [
-    Arr.headNonEmpty(record.copies).reviewKey,
+    Arr.headNonEmpty(record.copies).importerAssignedKey,
     Option.getOrNull(Option.map(chosen, choiceText)),
   ])
 
 /** The record of `copy` in `plan`. */
-const plannedOfCopy = (plan: ImportPlan.Type, copy: ImportedCopy.Type): PlannedRecord.Type =>
-  Option.getOrThrow(ImportPlan.get(plan, ImportedCopy.recordKeyOf(copy)))
+const plannedOfCopy = (plan: ImportPlan.Type, copy: PlacedResource.Type): PlannedRecord.Type =>
+  Option.getOrThrow(ImportPlan.get(plan, PlacedResource.recordKeyOf(copy)))
 
 /** The fields `planned`, a record of `plan`, differs from `existing` on there. */
 const differingFieldsOf = (
@@ -158,10 +158,10 @@ const anyChoiceArbitrary: fc.Arbitrary<RecordChoice.Type> = fc.oneof(
 )
 
 /** The copies of a batch read again: each copy left out, kept, or read as its other copy. */
-const rereadCopiesArbitrary: fc.Arbitrary<readonly ImportedCopy.Type[]> = fc
+const rereadCopiesArbitrary: fc.Arbitrary<readonly PlacedResource.Type[]> = fc
   .tuple(
     ...COPIES_AND_REREAD.map(([asRead, asReread]) =>
-      fc.constantFrom<readonly ImportedCopy.Type[]>([], [asRead], [asReread])
+      fc.constantFrom<readonly PlacedResource.Type[]>([], [asRead], [asReread])
     )
   )
   .map((copies) => copies.flat())
@@ -228,7 +228,7 @@ const consistentPlanArbitrary: fc.Arbitrary<ImportPlan.Type> = fc
   )
   .map((picks) => {
     const suggested = planOfCopies(COPIES_AND_REREAD.map(([asRead]) => asRead))
-    return ImportedRecord.inMergeOrder(suggested.records, ({ record }) => record).reduce(
+    return IncomingRecord.inMergeOrder(suggested.records, ({ record }) => record).reduce(
       (reviewed, planned, index) => {
         const { pick, existing } = picks[index] ?? { pick: 'None', existing: sharedTyra }
         return Option.match(choiceOfPick(reviewed, planned, existing, pick), {
@@ -251,10 +251,10 @@ describe('carryChoices', () => {
     const previous = ImportPlan.choose(
       ImportPlan.choose(
         planOfCopies([first, prescription]),
-        [ImportedCopy.recordKeyOf(prescription)],
+        [PlacedResource.recordKeyOf(prescription)],
         RecordChoice.DontAdd()
       ),
-      [ImportedCopy.recordKeyOf(first)],
+      [PlacedResource.recordKeyOf(first)],
       RecordChoice.MergeIntoExistingRecord({
         existing: sharedTyra,
         fieldsTaken: HashSet.make('gender'),
@@ -275,7 +275,7 @@ describe('carryChoices', () => {
     // Arrange
     const previous = ImportPlan.choose(
       planOfCopies([first]),
-      [ImportedCopy.recordKeyOf(first)],
+      [PlacedResource.recordKeyOf(first)],
       RecordChoice.MergeIntoExistingRecord({
         existing: sharedTyra,
         fieldsTaken: HashSet.make('gender'),
@@ -300,7 +300,7 @@ describe('carryChoices', () => {
     // Arrange
     const previous = ImportPlan.choose(
       planOfCopies([first, prescription]),
-      [ImportedCopy.recordKeyOf(prescription)],
+      [PlacedResource.recordKeyOf(prescription)],
       RecordChoice.DontAdd()
     )
 
@@ -313,7 +313,7 @@ describe('carryChoices', () => {
         ['a.har/tyra', null],
         ['b.pdf/tyra', null],
       ],
-      notCarried: [ImportedCopy.recordKeyOf(prescription)],
+      notCarried: [PlacedResource.recordKeyOf(prescription)],
     })
   })
 
@@ -326,7 +326,7 @@ describe('carryChoices', () => {
     )
     const previous = ImportPlan.choose(
       planOfCopies([first, prescription]),
-      [ImportedCopy.recordKeyOf(first), ImportedCopy.recordKeyOf(prescription)],
+      [PlacedResource.recordKeyOf(first), PlacedResource.recordKeyOf(prescription)],
       RecordChoice.DontAdd()
     )
 
@@ -342,7 +342,7 @@ describe('carryChoices', () => {
         ['a.har/tyra', null],
         ['a.har/rx-1', 'DontAdd'],
       ],
-      notCarried: [ImportedCopy.recordKeyOf(first)],
+      notCarried: [PlacedResource.recordKeyOf(first)],
     })
   })
 
@@ -351,7 +351,7 @@ describe('carryChoices', () => {
     const sharedTyraNow = stored({ ...sharedTyraWire, gender: 'female' })
     const previous = ImportPlan.choose(
       planOfCopies([first]),
-      [ImportedCopy.recordKeyOf(first)],
+      [PlacedResource.recordKeyOf(first)],
       RecordChoice.MergeIntoExistingRecord({
         existing: sharedTyra,
         fieldsTaken: HashSet.make('gender'),
@@ -360,7 +360,7 @@ describe('carryChoices', () => {
     const next = planOf(
       [first],
       matchOf([
-        [ImportedCopy.recordKeyOf(first), [candidate(sharedTyraNow, 'certain', 'identifier')]],
+        [PlacedResource.recordKeyOf(first), [candidate(sharedTyraNow, 'certain', 'identifier')]],
       ])
     )
 
@@ -382,7 +382,7 @@ describe('carryChoices', () => {
     const pickedByHand = stored({ ...tyraWire('tyra'), id: 'p-9' })
     const previous = ImportPlan.choose(
       planOfCopies([first]),
-      [ImportedCopy.recordKeyOf(first)],
+      [PlacedResource.recordKeyOf(first)],
       RecordChoice.MergeIntoExistingRecord({
         existing: pickedByHand,
         fieldsTaken: HashSet.make('gender'),
@@ -409,22 +409,22 @@ describe('carryChoices', () => {
   })
 
   it('should measure a merge after the choices ahead of it in merge order are carried', () => {
-    // Arrange — the implied Tyra, ahead of the first in plan order and after
+    // Arrange — the placeholder Tyra, ahead of the first in plan order and after
     // it in merge order, takes the gender the first, not added, leaves a gap
     // for; measured before the first's Don't add is carried, the first's
     // suggestion would have filled it with the same value
-    const copies = [impliedTyra, first]
+    const copies = [placeholderTyra, first]
     const previous = [
       [first, RecordChoice.DontAdd()] as const,
       [
-        impliedTyra,
+        placeholderTyra,
         RecordChoice.MergeIntoExistingRecord({
           existing: sharedTyra,
           fieldsTaken: HashSet.make('gender'),
         }),
       ] as const,
     ].reduce(
-      (plan, [copy, choice]) => ImportPlan.choose(plan, [ImportedCopy.recordKeyOf(copy)], choice),
+      (plan, [copy, choice]) => ImportPlan.choose(plan, [PlacedResource.recordKeyOf(copy)], choice),
       planOfCopies(copies)
     )
 
@@ -433,7 +433,7 @@ describe('carryChoices', () => {
 
     // Assert
     expect(reviewerChoicesOf(carried)).toEqual([
-      ['a.har/tyra#implied', 'Merge into p-1 taking [gender]'],
+      ['a.har/tyra#placeholder', 'Merge into p-1 taking [gender]'],
       ['a.har/tyra', 'DontAdd'],
     ])
   })

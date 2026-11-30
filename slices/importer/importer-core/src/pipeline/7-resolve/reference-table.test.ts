@@ -26,7 +26,7 @@ const tyraStub = (display: Option.Option<string>): ReferenceTable.Target =>
     display,
   })
 
-/** A source file naming Tyra by her stage literal, its attachment by the source's URL, read from `source`. */
+/** A source file naming Tyra by her provisional literal, its attachment by the source's URL, read from `source`. */
 const sourceFile = detached({
   resourceType: 'DocumentReference',
   status: 'current',
@@ -41,13 +41,13 @@ describe('ReferenceTable.resolve', () => {
     // Arrange
     const table = ReferenceTable.make({
       logicalReferences: [],
-      stageLiterals: [
+      provisionalLiterals: [
         {
-          stageLiteral: 'Patient/stage-tyra',
+          provisionalLiteral: 'Patient/stage-tyra',
           target: ReferenceTable.Literal({ literalReference: 'Patient/p-1' }),
         },
         {
-          stageLiteral: 'DocumentReference/stage-file',
+          provisionalLiteral: 'DocumentReference/stage-file',
           target: ReferenceTable.Literal({ literalReference: 'DocumentReference/f-1' }),
         },
       ],
@@ -70,7 +70,7 @@ describe('ReferenceTable.resolve', () => {
     })
   })
 
-  it('should make a stage literal a stub by the record’s type and key, by its type and display alone with no key identifier, and leave a source URL and meta.source with a stub target as they are', () => {
+  it('should make a provisional literal a stub by the record’s type and key, by its type and display alone with no key identifier, and leave a source URL and meta.source with a stub target as they are', () => {
     // Arrange
     const keylessStub = (resourceType: 'Binary' | 'DocumentReference'): ReferenceTable.Target =>
       ReferenceTable.Stub({
@@ -80,10 +80,13 @@ describe('ReferenceTable.resolve', () => {
       })
     const table = ReferenceTable.make({
       logicalReferences: [],
-      stageLiterals: [
-        { stageLiteral: 'Patient/stage-tyra', target: tyraStub(Option.some('Tyra Ashford')) },
-        { stageLiteral: 'Binary/stage-binary', target: keylessStub('Binary') },
-        { stageLiteral: 'DocumentReference/stage-file', target: keylessStub('DocumentReference') },
+      provisionalLiterals: [
+        { provisionalLiteral: 'Patient/stage-tyra', target: tyraStub(Option.some('Tyra Ashford')) },
+        { provisionalLiteral: 'Binary/stage-binary', target: keylessStub('Binary') },
+        {
+          provisionalLiteral: 'DocumentReference/stage-file',
+          target: keylessStub('DocumentReference'),
+        },
       ],
       sourceUrls: [{ sourceUrl: new URL(SOURCE_URL), target: keylessStub('Binary') }],
     })
@@ -114,7 +117,7 @@ describe('ReferenceTable.resolve', () => {
           target: tyraStub(Option.some('Tyra Ashford')),
         },
       ],
-      stageLiterals: [],
+      provisionalLiterals: [],
       sourceUrls: [],
     })
     const named = (display: string | null): DetachedResource.Type =>
@@ -136,12 +139,12 @@ describe('ReferenceTable.resolve', () => {
     expect(displays).toEqual([['Tyra Ashford'], ['T. Ashford']])
   })
 
-  it('should write no display on a stub that has none, by a logical reference or a stage literal', () => {
+  it('should write no display on a stub that has none, by a logical reference or a provisional literal', () => {
     // Arrange
     const noDisplay = tyraStub(Option.none())
     const table = ReferenceTable.make({
       logicalReferences: [{ logicalReference: tyraReference, target: noDisplay }],
-      stageLiterals: [{ stageLiteral: 'Patient/stage-tyra', target: noDisplay }],
+      provisionalLiterals: [{ provisionalLiteral: 'Patient/stage-tyra', target: noDisplay }],
       sourceUrls: [],
     })
     const naming = (subject: object): DetachedResource.Type =>

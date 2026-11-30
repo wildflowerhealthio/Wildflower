@@ -7,7 +7,7 @@ import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type * as FhirR4Smart from '@wildflowerhealthio/fhir-r4-react/smart'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
-import type { ImportedCopy } from '@wildflowerhealthio/importer-core'
+import type { PlacedResource } from '@wildflowerhealthio/importer-core'
 import {
   DecodedFileSet,
   DecodeFunction,
@@ -38,7 +38,7 @@ import { clearRecorded, routingServer } from './screen-server.test-helpers.ts'
  * reviewer's choice on it is not kept, and the page says so. No real format
  * a jsdom test can read does that, so the DICOM decode is replaced by one
  * that reads each file as one Patient keyed by the equipment time zone and
- * one Observation keyed by the file, through the real import stage, page
+ * one Observation keyed by the file, through the real Place, page
  * hook and settings picker.
  */
 
@@ -67,7 +67,7 @@ let currentRunAuthed: RunSmart
 let queryClient: QueryClient
 
 /** A resource of the wire `fields` as a decode yields it: detached, with no id. */
-const detached = (fields: object): ImportedCopy.Type['resource'] => ({
+const detached = (fields: object): PlacedResource.Type['resource'] => ({
   ...Schema.decodeUnknownSync(FhirResourceSchema)({ id: 'detached', ...fields }),
   id: null,
 })

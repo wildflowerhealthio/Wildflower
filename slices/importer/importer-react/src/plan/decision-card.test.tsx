@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { DecisionCard } from './decision-card.tsx'
 import * as PlanDifferences from './plan-differences.ts'
 import {
-  importedRecordOf,
+  incomingRecordOf,
   needingDecision,
   probableMatch,
   storedOf,
@@ -24,7 +24,7 @@ import {
 const NOW = DateTime.unsafeMake('2026-11-27T12:00:00Z')
 
 /** Tyra's Patient as `a.har` brings it, giving her a gender and a phone number. */
-const tyra = importedRecordOf(
+const tyra = incomingRecordOf(
   tyraWire({
     identifier: [{ system: 'https://a.example/Patient', value: 'pat-7' }],
     gender: 'female',
@@ -176,7 +176,7 @@ describe('DecisionCard', () => {
   })
 
   it('counts the existing records that carry its identifier, with no fields agreed on, for a record several carry the identifier of', () => {
-    // Arrange — two stored Tyras carrying the imported record's identifier, nothing referencing it
+    // Arrange — two stored Tyras carrying the incoming record's identifier, nothing referencing it
     const carrying = (id: string): ReturnType<typeof storedOf> =>
       storedOf({
         ...tyraWire({ identifier: [{ system: 'https://a.example/Patient', value: 'pat-7' }] }),

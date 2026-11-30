@@ -49,7 +49,7 @@ const hasValue = (value: unknown): boolean =>
  * the order `incoming`'s schema encodes its fields, filling a gap when
  * `kept` has no value for it and overwriting one otherwise.
  *
- * @param incoming - The imported record merged in
+ * @param incoming - The incoming record merged in
  * @param kept - The record it merges into, as it stands
  * @param comparable - How the references of both are compared
  *   (`ComparableReferences`): by what they name, not by their literal

@@ -50,8 +50,8 @@ const pageWithoutLabNoNote = (pageNumber: number): string =>
  * printed inverse instead of going through an extractor.
  * `decodeLifeLabsPdf` is `decodeLifeLabsPdfDocument ∘ PositionedTextExtractor`.
  * A `Patient` shared across reports appears in the section of the first
- * report naming it — the synthesis deduplicates by key; the import stage
- * implies each provider's Practitioner the same way.
+ * report naming it — the synthesis deduplicates by key; Place adds
+ * each provider's placeholder Practitioner the same way.
  */
 const decodeLifeLabsPdfDocument = (
   document: Document.Type,

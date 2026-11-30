@@ -194,9 +194,9 @@ const nameIdentifier = (
  * A reference that names its target by identifier alone must say what type
  * it names, or an importer reading it cannot tell a provider's name from a
  * patient's account number. With a `display` beside the identifier, the
- * import stage implies the Practitioner it names when no record of the
- * import holds one, named by the `display`; one name spelt two ways is one
- * key, so it shows as one name too.
+ * importer's Place step adds a placeholder for the Practitioner it names when
+ * no record of the import holds one, named by the `display`; one name spelt two
+ * ways is one key, so it shows as one name too.
  */
 const tryReferenceFromName = (
   system: string,

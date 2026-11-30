@@ -2,7 +2,7 @@ import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-
 import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ImportedRecord from '../../4-group/imported-record.ts'
+import * as IncomingRecord from '../../4-group/incoming-record.ts'
 import * as StoredMatch from '../../5-match/stored-match.ts'
 import {
   candidate,
@@ -249,13 +249,13 @@ describe('differencesOf', () => {
     })
   })
 
-  it('should find a literal reference to a record’s stage id the same as a stored literal to its stored copy', () => {
+  it('should find a literal reference to a record’s provisional id the same as a stored literal to its stored copy', () => {
     // Arrange
     const tyra = copyOf(detached(tyraWire('tyra')), 'tyra', 'a.har', {
-      stageId: { _tag: 'Derived', id: 'p-derived' },
+      provisionalId: { _tag: 'Derived', id: 'p-derived' },
     })
     const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
-    const records = ImportedRecord.fromCopies([tyra])
+    const records = IncomingRecord.fromCopies([tyra])
     const comparable = ComparableReferences.of(
       records,
       StoredMatch.make({
@@ -289,14 +289,14 @@ describe('differencesOf', () => {
     expect(summaryOf(differences)).toEqual({ gapFilling: [], overwriting: [] })
   })
 
-  it('should find a literal reference to any copy’s stage id of a record a source served at one URL the same as one to its record copy’s', () => {
+  it('should find a literal reference to any copy’s provisional id of a record a source served at one URL the same as one to its record copy’s', () => {
     // Arrange
     const binaryCopy = (fileName: string): ReturnType<typeof copyOf> =>
       copyOf(detached({ resourceType: 'Binary', contentType: 'text/plain' }), 'binary', fileName, {
         sourceUrl: Option.some(new URL('https://fhir.example/r4/Binary/report-1')),
       })
     const comparable = ComparableReferences.of(
-      ImportedRecord.fromCopies([binaryCopy('a.har'), binaryCopy('b.har')]),
+      IncomingRecord.fromCopies([binaryCopy('a.har'), binaryCopy('b.har')]),
       StoredMatch.empty
     )
     const observationWire = {

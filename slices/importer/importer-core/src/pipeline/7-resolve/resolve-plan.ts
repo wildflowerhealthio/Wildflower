@@ -1,7 +1,6 @@
 /**
  * Resolve a plan: which id each record of an import plan is written under,
- * what each choice writes, and when a record a reference only implied is
- * written.
+ * what each choice writes, and when a placeholder is written.
  *
  * @packageDocumentation
  */
@@ -19,7 +18,7 @@ import {
   Record,
 } from 'effect'
 
-import * as ImportedRecord from '../4-group/imported-record.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import type * as RecordKey from '../4-group/record-key.ts'
 import * as KeptRecords from '../merging/kept-records.ts'
 import type * as ImportPlan from '../plan/import-plan.ts'
@@ -30,13 +29,13 @@ import * as PlanResolution from './plan-resolution.ts'
 import * as ReferenceTable from './reference-table.ts'
 
 /**
- * The id `planned` is saved as new under: the id the import stage gave it,
+ * The id `planned` is saved as new under: the id Place gave it,
  * unless a stored record sits under that id, when one is minted.
  */
 const newRecordIdOf = (mintId: () => string, planned: PlannedRecord.Type): string =>
   Option.isSome(planned.storedMatch.storedUnderDerivedId)
     ? mintId()
-    : ImportedRecord.stageIdOf(planned.record).id
+    : IncomingRecord.provisionalIdOf(planned.record).id
 
 /**
  * The id each record of `plan` that is written or linked is written under or
@@ -110,8 +109,8 @@ const literalReferencesIn = (resources: readonly FhirResourceWithId[]): HashSet.
   )
 
 /**
- * Whether `record` is left out: a record a reference only implied
- * (`ImportedRecord.isImplied`), written or linked under an id, that no
+ * Whether `record` is left out: a placeholder
+ * (`IncomingRecord.isPlaceholder`), written or linked under an id, that no
  * decoded record's write names by literal reference among `named`. Nothing
  * is written for it and its merge is not made.
  */
@@ -119,10 +118,10 @@ const isLeftOut = (
   named: HashSet.HashSet<string>,
   { planned, id }: PlanResolution.LandedRecord
 ): boolean =>
-  ImportedRecord.isImplied(planned.record) &&
+  IncomingRecord.isPlaceholder(planned.record) &&
   Option.exists(
     id,
-    (written) => !HashSet.has(named, ImportedRecord.literalReferenceUnder(planned.record, written))
+    (written) => !HashSet.has(named, IncomingRecord.literalReferenceUnder(planned.record, written))
   )
 
 /**
@@ -167,7 +166,7 @@ const writtenOf = (
  *
  * @param plan - The plan, the reviewer's choices made
  * @param mintId - Mints the id of a record saved as new over a stored record
- *   under the id the import stage gave it; random outside tests
+ *   under the id Place gave it; random outside tests
  * @returns The resolution. It mints ids and reads the clock once (for the
  *   name a stub shows a person by, `landReferences`), so one resolution is
  *   the one a preview shows and the write writes.
@@ -179,7 +178,7 @@ const writtenOf = (
  *    (`landReferences`).
  * 3. Each record as reviewed, its edit or its resource, has its references
  *    resolved by that table.
- * 4. A record a reference only implied is left out unless a decoded
+ * 4. A placeholder is left out unless a decoded
  *    record's write names it ({@link isLeftOut}).
  * 5. Each stored record the remaining records merge into is written once
  *    (`KeptRecords.writesOf`).
@@ -190,7 +189,7 @@ const writtenOf = (
  * - save as new: the resolved resource under its id;
  * - merge into existing: the kept record with the taken fields of every
  *   record that merges into it laid over it in merge order (decoded records
- *   before implied ones, each in plan order), later winning, an edit
+ *   before placeholders, each in plan order), later winning, an edit
  *   replacing its content whole, every identifier they carry added, and each
  *   of its unlinked references linked where the table lands it on a literal;
  *   nothing when none of them takes a field, edits it or adds an identifier
@@ -213,7 +212,7 @@ const resolvePlan = (
       id: HashMap.get(ids, planned.record.key),
       resolved: ReferenceTable.resolve(table, PlannedRecord.reviewedResourceOf(planned)),
     }))
-    const decoded = landed.filter(({ planned }) => !ImportedRecord.isImplied(planned.record))
+    const decoded = landed.filter(({ planned }) => !IncomingRecord.isPlaceholder(planned.record))
     const namedByDecodedWrites = literalReferencesIn(writesOf(table, decoded))
     const included = landed.filter((record) => !isLeftOut(namedByDecodedWrites, record))
     const keptWrites = KeptRecords.writesOf(table, keptRecordsOf(included))

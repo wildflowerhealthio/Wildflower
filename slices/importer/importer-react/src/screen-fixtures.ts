@@ -185,8 +185,8 @@ const NAMED_NO_SUBJECT_HAR: string = recognizedHar(SERVER_A, TYRA_BANKS, {})
 
 /**
  * {@link NAMED_PATIENT_HAR} with Observations that carry no `id`, as a FHIR
- * server may send a searchset's entries: each detaches keyless, and the import
- * stage stores it under an id minted for it.
+ * server may send a searchset's entries: each detaches keyless, and Place
+ * stores it under an id minted for it.
  */
 const ID_LESS_OBSERVATIONS_HAR: string = recognizedHar(SERVER_A, TYRA_BANKS, {
   id: undefined,
@@ -201,8 +201,7 @@ interface StoredSourceFile {
 }
 
 /**
- * The source file a file of this format would be stored as, minted exactly as the
- * import stage mints it.
+ * The source file a file of this format would be stored as, minted exactly as Place mints it.
  *
  * @param format - The format's source file constants, from its registry entry
  * @param fileName - The stored file's name

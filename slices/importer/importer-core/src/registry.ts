@@ -121,9 +121,9 @@ const isFormatKind = (key: string): key is FormatKind => Object.hasOwn(formatReg
 const formatKinds: readonly FormatKind[] = Object.keys(formatRegistry).filter(isFormatKind)
 
 /**
- * Whether `resource` is `kind`'s own source file: the `DocumentReference` the
- * import stage minted for a picked file (`PickedFile.isSourceFile` under the
- * format's constants).
+ * Whether `resource` is `kind`'s own source file: the `DocumentReference` Place
+ * minted for a picked file (`PickedFile.isSourceFile` under the format's
+ * constants).
  */
 const isSourceFileOf = (kind: FormatKind, resource: FhirResourceWithId): boolean =>
   resource.resourceType === 'DocumentReference' &&

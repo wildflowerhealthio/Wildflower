@@ -8,74 +8,76 @@ import {
 import { Effect, Option } from 'effect'
 
 import * as DetachedResource from './detached-resource.ts'
-import * as ReferencePlan from './reference-plan.ts'
+import * as LiteralReferenceMap from './literal-reference-map.ts'
 
 /** A fresh random id for a keyless record: a v4 UUID, a legal FHIR id. */
 const randomResourceId = (): string => crypto.randomUUID()
 
 /**
  * `resource` with each `Attachment.url` that is the source URL of a record of
- * the set (`ReferencePlan.literalReferenceForSourceUrl`) pointed at the
+ * the set (`LiteralReferenceMap.literalReferenceForSourceUrl`) pointed at the
  * literal reference that record is stored under; every other URL as it is.
  */
 const adoptAttachmentUrls = <TResource extends FhirResource>(
   resource: TResource,
-  referencePlan: ReferencePlan.Type
+  literalReferenceMap: LiteralReferenceMap.Type
 ): TResource =>
   ResourceAttachments.mapUrls(resource, (url) =>
-    Option.getOrElse(ReferencePlan.literalReferenceForSourceUrl(referencePlan, url), () => url)
+    Option.getOrElse(
+      LiteralReferenceMap.literalReferenceForSourceUrl(literalReferenceMap, url),
+      () => url
+    )
   )
 
 /**
  * `resource` with each of its references and attachment URLs that
- * `referencePlan` resolves made literal, still detached.
+ * `literalReferenceMap` resolves made literal, still detached.
  *
  * @remarks
  * Every reference the resource carries, at any depth, is rewritten by the
- * plan's rewrite (`ReferencePlan.toRewrite`): a reference the plan resolves
- * gets the literal reference the plan gives it, `type` and `identifier`
+ * map's rewrite (`LiteralReferenceMap.toRewrite`): a reference the map resolves
+ * gets the literal reference the map gives it, `type` and `identifier`
  * kept. A logical one it does not resolve stays logical; a literal one keeps
  * its literal. Every `Attachment.url` resolves the same way
  * ({@link adoptAttachmentUrls}). Nothing else changes.
  */
 const resolveReferences = <TResource extends FhirResource>(
-  referencePlan: ReferencePlan.Type,
+  literalReferenceMap: LiteralReferenceMap.Type,
   resource: TResource
 ): TResource =>
   adoptAttachmentUrls(
-    ReferenceRewrite.apply(resource, ReferencePlan.toRewrite(referencePlan)),
-    referencePlan
+    ReferenceRewrite.apply(resource, LiteralReferenceMap.toRewrite(literalReferenceMap)),
+    literalReferenceMap
   )
 
 /**
  * Adopt a detached record into the store: give it the id it is stored under,
  * and resolve each of its references and attachment URLs the file set's
- * reference plan (`ReferencePlan.InForce`) resolves to a literal reference
+ * literal reference map (`LiteralReferenceMap.InForce`) resolves to a literal reference
  * ({@link resolveReferences}).
  *
  * @param record - The detached record
  * @param id - The id it is stored under
- * @returns Its stored form, requiring the reference plan in force
+ * @returns Its stored form, requiring the literal reference map in force
  *
  * @remarks
- * The id and the reference plan are decided before adoption, by the import
- * stage: the id a keyed record's key derives, so a re-import lands on the
- * same id, or a minted one for a keyless record. A logical reference the
- * plan does not resolve (a target the source never served, an account
- * number, a provider's printed name) stays logical, for the importer's
- * import plan to land. A literal one (a server's absolute URL for a `Binary` the
- * set does not hold) keeps its literal, which points at the server's
- * record. Nothing else changes: the record's identifiers, its key first, are
- * written as they are.
+ * The id and the literal reference map are decided before adoption, by Place: the id a
+ * keyed record's key derives, so a re-import lands on the same id, or a minted
+ * one for a keyless record. A logical reference the map does not resolve (a
+ * target the source never served, an account number, a provider's printed name)
+ * stays logical, for the importer's import plan to land. A literal one (a
+ * server's absolute URL for a `Binary` the set does not hold) keeps its
+ * literal, which points at the server's record. Nothing else changes: the
+ * record's identifiers, its key first, are written as they are.
  *
  * Takes no base URL: everything it needs is on the records.
  */
 const adopt = (
   record: DetachedResource.Type,
   id: string
-): Effect.Effect<FhirResourceWithId, never, ReferencePlan.InForce> =>
-  Effect.map(ReferencePlan.InForce, (referencePlan) => ({
-    ...resolveReferences(referencePlan, record),
+): Effect.Effect<FhirResourceWithId, never, LiteralReferenceMap.InForce> =>
+  Effect.map(LiteralReferenceMap.InForce, (literalReferenceMap) => ({
+    ...resolveReferences(literalReferenceMap, record),
     id,
   }))
 

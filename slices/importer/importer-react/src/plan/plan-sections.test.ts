@@ -4,8 +4,8 @@ import {
   formatKinds,
   Difference,
   FileSetOrigin,
-  type ImportedCopy,
-  ImportedRecord,
+  type PlacedResource,
+  IncomingRecord,
   ImportPlan,
   PlannedRecord,
   RecordChoice,
@@ -44,14 +44,14 @@ const wireOf = (resourceType: ResourceTypeOfRecord, title: string): object =>
 
 /**
  * What one arbitrary record is: its type, its file, another file that brings
- * a copy of it first, whether its last copy is implied, its suggestion's
+ * a copy of it first, whether its last copy is a placeholder, its suggestion's
  * reason, and the reviewer's choice.
  */
 interface RecordShape {
   readonly resourceType: ResourceTypeOfRecord
   readonly fileName: string
   readonly alsoIn: Option.Option<string>
-  readonly isImplied: boolean
+  readonly isPlaceholder: boolean
   readonly reason: Suggestion.Reason['_tag']
   /** Whether the import gives the record a field its existing record lacks. */
   readonly differs: boolean
@@ -64,7 +64,7 @@ const arbitraryShape: fc.Arbitrary<RecordShape> = fc.record({
   alsoIn: fc
     .option(fc.constantFrom('a.har', 'b.har', 'c.har'), { nil: undefined })
     .map(Option.fromNullable),
-  isImplied: fc.boolean(),
+  isPlaceholder: fc.boolean(),
   reason: fc.constantFrom(
     'SeveralIdentifierMatches',
     'OneIdentifierMatch',
@@ -77,36 +77,36 @@ const arbitraryShape: fc.Arbitrary<RecordShape> = fc.record({
 })
 
 /**
- * The record of the wire `fields` under the stage id `stageId`: a decoded
+ * The record of the wire `fields` under the provisional id `provisionalId`: a decoded
  * copy from `alsoIn` first, when given, then a copy from `fileName`,
- * implied when `isImplied`.
+ * a placeholder when `isPlaceholder`.
  */
 const recordOf = (
   fields: object,
-  stageId: string,
-  { fileName, alsoIn, isImplied }: Pick<RecordShape, 'fileName' | 'alsoIn' | 'isImplied'>
-): ImportedRecord.Type => {
-  const resource: ImportedCopy.Type['resource'] = {
-    ...Schema.decodeUnknownSync(FhirResourceSchema)({ id: stageId, ...fields }),
+  provisionalId: string,
+  { fileName, alsoIn, isPlaceholder }: Pick<RecordShape, 'fileName' | 'alsoIn' | 'isPlaceholder'>
+): IncomingRecord.Type => {
+  const resource: PlacedResource.Type['resource'] = {
+    ...Schema.decodeUnknownSync(FhirResourceSchema)({ id: provisionalId, ...fields }),
     id: null,
   }
-  const copyFrom = (file: string, isImpliedCopy: boolean): ImportedCopy.Type => ({
+  const copyFrom = (file: string, isPlaceholderCopy: boolean): PlacedResource.Type => ({
     origin: {
       format: 'har',
       pickedFiles: [{ id: `0:${file}`, fileName: file, bytes: new Uint8Array() }],
     },
-    reviewKey: stageId,
-    title: `${resource.resourceType}/${stageId}`,
-    isImplied: isImpliedCopy,
+    importerAssignedKey: provisionalId,
+    title: `${resource.resourceType}/${provisionalId}`,
+    isPlaceholder: isPlaceholderCopy,
     resource,
     sourceUrl: Option.none(),
-    stageId: { _tag: 'Minted', id: stageId },
+    provisionalId: { _tag: 'Minted', id: provisionalId },
   })
   return Option.getOrThrow(
     Arr.head(
-      ImportedRecord.fromCopies([
+      IncomingRecord.fromCopies([
         ...Option.toArray(Option.map(alsoIn, (file) => copyFrom(file, false))),
-        copyFrom(fileName, isImplied),
+        copyFrom(fileName, isPlaceholder),
       ])
     )
   )
@@ -232,7 +232,7 @@ describe('PlanSections.sectionsOf', () => {
             plan.records.some(
               (planned) =>
                 !PlannedRecord.needsDecision(planned) &&
-                ImportedRecord.resourceTypeOf(planned.record) === type
+                IncomingRecord.resourceTypeOf(planned.record) === type
             )
           )
         )
@@ -240,11 +240,11 @@ describe('PlanSections.sectionsOf', () => {
           if (section._tag !== 'FileSet') continue
           for (const row of section.groups.flatMap(PlanSections.rowsOfGroup)) {
             expect(['Patient', 'Practitioner']).not.toContain(
-              ImportedRecord.resourceTypeOf(row.resolved.planned.record)
+              IncomingRecord.resourceTypeOf(row.resolved.planned.record)
             )
             expect(
               FileSetOrigin.equivalence(
-                ImportedRecord.originOf(row.resolved.planned.record),
+                IncomingRecord.originOf(row.resolved.planned.record),
                 section.origin
               )
             ).toBe(true)
@@ -301,7 +301,7 @@ describe('PlanSections.sectionsOf', () => {
       resourceType: 'Observation',
       fileName: 'a.har',
       alsoIn: Option.none(),
-      isImplied: false,
+      isPlaceholder: false,
       reason,
       differs,
       chosen,
@@ -351,11 +351,11 @@ describe('PlanSections.sectionsOf, a file set’s notes and settings', () => {
     file: PickedFile.Type,
     reason: 'NameMatchReferenced' | 'NoMatch'
   ): PlannedRecord.Type => {
-    const copy: ImportedCopy.Type = {
+    const copy: PlacedResource.Type = {
       origin: FileSetOrigin.fromPickedFiles(format, [file]),
-      reviewKey: `${file.id}/observation`,
+      importerAssignedKey: `${file.id}/observation`,
       title: `Observation of ${file.fileName}`,
-      isImplied: false,
+      isPlaceholder: false,
       resource: {
         ...Schema.decodeUnknownSync(FhirResourceSchema)({
           ...wireOf('Observation', file.fileName),
@@ -364,10 +364,10 @@ describe('PlanSections.sectionsOf, a file set’s notes and settings', () => {
         id: null,
       },
       sourceUrl: Option.none(),
-      stageId: { _tag: 'Minted', id: `stage-${file.id}` },
+      provisionalId: { _tag: 'Minted', id: `stage-${file.id}` },
     }
     return PlannedRecord.make({
-      record: Option.getOrThrow(Arr.head(ImportedRecord.fromCopies([copy]))),
+      record: Option.getOrThrow(Arr.head(IncomingRecord.fromCopies([copy]))),
       storedMatch: StoredMatch.makeEntry([], Option.none()),
       suggestion:
         reason === 'NoMatch'
@@ -501,7 +501,7 @@ describe('PlanSections.listedPageOf', () => {
                   resourceType: 'Observation',
                   fileName: 'a.har',
                   alsoIn: Option.none(),
-                  isImplied: false,
+                  isPlaceholder: false,
                   reason: 'NoMatch',
                   differs: false,
                   chosen: 'None',

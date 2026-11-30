@@ -2,16 +2,16 @@ import {
   type AdoptedFileSet,
   type DecodedFileSet,
   type FileImporter,
+  type FileSetRow,
   FormatDecode,
   MetaSource,
   PickedFile,
-  type ReviewRow,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Effect, Function, Option, Order, type ParseResult, Schema } from 'effect'
 
 /**
- * The import stage's steps, which the import plan's copies (`fileCopiesOf`)
+ * The parts of Place that the import plan's copies (`fileCopiesOf`)
  * run over each file set of a format's decode: mint a source file for every
  * picked file, link and stamp `meta.source`, and read a set it cannot finish
  * as unreadable rows.
@@ -29,8 +29,8 @@ import { Array as Arr, Effect, Function, Option, Order, type ParseResult, Schema
  * @packageDocumentation
  */
 
-/** What the import stage reads off a format's importer: its source-file constants and hooks. */
-type ImportingFormat = Pick<
+/** What Place reads off a format's importer: its source-file constants and hooks. */
+type PlacingFormat = Pick<
   FileImporter.Type<unknown, string, unknown>,
   'sourceFileFormat' | 'linkSourceFile' | 'linkToSourceFiles'
 >
@@ -63,7 +63,7 @@ const mintSourceFiles = (
   )
 
 /** A set's source files, each linked to its records, beside its records, each linked to its source files and stamped. */
-interface LinkedFileSet<TRow extends ReviewRow.Type> {
+interface LinkedFileSet<TRow extends FileSetRow.Type> {
   readonly sourceFiles: Arr.NonEmptyReadonlyArray<FileImporter.PickedSourceFile>
   readonly records: AdoptedFileSet.Type<TRow>
 }
@@ -84,10 +84,10 @@ interface LinkedFileSet<TRow extends ReviewRow.Type> {
  * file id is lexicographically smallest. A source file's id is a content hash
  * of the file's bytes and name, so the smallest of them is a fact about the set
  * and not about the order it was picked in, which is what makes the same study,
- * picked any way round, import identical resources.
+ * picked any way round, come out as identical resources.
  */
-const linkAndStamp = <TRow extends ReviewRow.Type>(
-  importer: ImportingFormat,
+const linkAndStamp = <TRow extends FileSetRow.Type>(
+  importer: PlacingFormat,
   sourceFiles: Arr.NonEmptyReadonlyArray<FileImporter.PickedSourceFile>,
   records: AdoptedFileSet.Type<TRow>
 ): Effect.Effect<LinkedFileSet<TRow>, FileImporter.SourceFileNotFound> =>
@@ -115,7 +115,7 @@ const linkAndStamp = <TRow extends ReviewRow.Type>(
   })
 
 /**
- * The file sets of one format's decode the import stage finished, and a row
+ * The file sets of one format's decode Place finished, and a row
  * per picked file it could not read.
  */
 interface FinishedFileSets<TFinished> {
@@ -132,14 +132,14 @@ interface FinishedFileSets<TFinished> {
  * @param importer - The format's importer, whose `sourceFileFormat` is the
  *   `PickedFile.Format` provided to `finishFileSet`
  * @param decoded - The format's decode, as its `decode` returned it
- * @param finishFileSet - What the import stage makes of one set
+ * @param finishFileSet - What Place makes of one set
  * @returns The sets finished, never failing: a set `finishFileSet` fails on
  *   (a source file that cannot be built, a record naming a file none of its
  *   picked files identifies as) is an `unreadableFiles` row per picked file,
  *   after the rows the decode already reported, while the rest are finished
  */
 const finishEachFileSet = <TFormat extends string, TFinished>(
-  importer: ImportingFormat,
+  importer: PlacingFormat,
   decoded: FormatDecode.Decoded<TFormat>,
   finishFileSet: (
     fileSet: DecodedFileSet.Type
@@ -167,4 +167,4 @@ const finishEachFileSet = <TFormat extends string, TFinished>(
   )
 
 export { finishEachFileSet, linkAndStamp, mintSourceFiles }
-export type { ImportingFormat }
+export type { PlacingFormat }

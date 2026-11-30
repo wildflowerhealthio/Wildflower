@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import { ReferencePlan, resolveReferences } from '@wildflowerhealthio/fhir-r4-adoption'
+import { LiteralReferenceMap, resolveReferences } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { IdentifierAndReference, ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResource,
@@ -24,9 +24,9 @@ import { Array as Arr, Data, HashMap, Match, Option, pipe } from 'effect'
  *
  * @remarks
  * A stub names the record by `resourceType` and, when it has one, its
- * `keyIdentifier`, when a reference spelled it by its stage literal. A record
+ * `keyIdentifier`, when a reference spelled it by its provisional literal. A record
  * with no key identifier is named by its type and display alone: nothing is
- * written under its stage literal, so the literal is never kept.
+ * written under its provisional literal, so the literal is never kept.
  * A reference with no target in the table is left as it is.
  */
 type Target = Data.TaggedEnum<{
@@ -42,14 +42,14 @@ const { Literal, Stub } = Data.taggedEnum<Target>()
 
 /**
  * Each record's target by the spellings a reference names it by: a logical
- * reference (by `LogicalReference.key`), the literal the import stage wrote
- * it under, and, through `fhir-r4-adoption`'s reference plan, the literal
+ * reference (by `LogicalReference.key`), the literal Place wrote
+ * it under, and, through `fhir-r4-adoption`'s literal reference map, the literal
  * targets of logical references and of the URLs a source served records at.
  */
 interface Type {
   readonly byLogicalReference: HashMap.HashMap<LogicalReference.Key, Target>
-  readonly byStageLiteral: HashMap.HashMap<string, Target>
-  readonly referencePlan: ReferencePlan.Type
+  readonly byProvisionalLiteral: HashMap.HashMap<string, Target>
+  readonly literalReferenceMap: LiteralReferenceMap.Type
 }
 
 /** `target`'s literal reference; `None` for a stub. */
@@ -61,7 +61,7 @@ const displayIfStub = (target: Target): Option.Option<string> =>
   target._tag === 'Stub' ? target.display : Option.none()
 
 /**
- * The table of the targets of `logicalReferences`, of `stageLiterals` and of
+ * The table of the targets of `logicalReferences`, of `provisionalLiterals` and of
  * `sourceUrls`, each spelling beside the target a reference spelling it
  * lands on.
  *
@@ -71,14 +71,17 @@ const displayIfStub = (target: Target): Option.Option<string> =>
  */
 const make = ({
   logicalReferences,
-  stageLiterals,
+  provisionalLiterals,
   sourceUrls,
 }: {
   readonly logicalReferences: readonly {
     readonly logicalReference: LogicalReference.Type
     readonly target: Target
   }[]
-  readonly stageLiterals: readonly { readonly stageLiteral: string; readonly target: Target }[]
+  readonly provisionalLiterals: readonly {
+    readonly provisionalLiteral: string
+    readonly target: Target
+  }[]
   readonly sourceUrls: readonly { readonly sourceUrl: URL; readonly target: Target }[]
 }): Type => ({
   byLogicalReference: HashMap.fromIterable(
@@ -86,10 +89,12 @@ const make = ({
       ({ logicalReference, target }) => [LogicalReference.key(logicalReference), target] as const
     )
   ),
-  byStageLiteral: HashMap.fromIterable(
-    stageLiterals.map(({ stageLiteral, target }) => [stageLiteral, target] as const)
+  byProvisionalLiteral: HashMap.fromIterable(
+    provisionalLiterals.map(
+      ({ provisionalLiteral, target }) => [provisionalLiteral, target] as const
+    )
   ),
-  referencePlan: ReferencePlan.of(
+  literalReferenceMap: LiteralReferenceMap.of(
     Arr.filterMap(logicalReferences, ({ logicalReference, target }) =>
       Option.map(literalReferenceIfLiteral(target), (literalReference) => ({
         logicalReference,
@@ -106,12 +111,12 @@ const make = ({
 })
 
 /**
- * `heldReference`, which names a record by its stage literal, landed on
+ * `heldReference`, which names a record by its provisional literal, landed on
  * `target`: the target's literal, or a stub by the record's type, its key
  * identifier when it has one, and its display, the reference's own `type`,
  * `identifier` and `display` kept where it has them.
  */
-const stageLiteralLanded = (heldReference: ReferenceType, target: Target): ReferenceType =>
+const provisionalLiteralLanded = (heldReference: ReferenceType, target: Target): ReferenceType =>
   Match.value(target).pipe(
     Match.tagsExhaustive({
       Literal: ({ literalReference }) => ({ ...heldReference, reference: literalReference }),
@@ -125,18 +130,20 @@ const stageLiteralLanded = (heldReference: ReferenceType, target: Target): Refer
     })
   )
 
-/** `resource` with each reference by a record's stage literal landed ({@link stageLiteralLanded}). */
-const withStageLiteralsLanded = <TResource extends FhirResource>(
+/** `resource` with each reference by a record's provisional literal landed ({@link provisionalLiteralLanded}). */
+const withProvisionalLiteralsLanded = <TResource extends FhirResource>(
   table: Type,
   resource: TResource
 ): TResource =>
   ResourceReferences.mapReferences(resource, (heldReference) =>
     pipe(
       Option.fromNullable(heldReference.reference),
-      Option.flatMap((stageLiteral) => HashMap.get(table.byStageLiteral, stageLiteral)),
+      Option.flatMap((provisionalLiteral) =>
+        HashMap.get(table.byProvisionalLiteral, provisionalLiteral)
+      ),
       Option.match({
         onNone: () => heldReference,
-        onSome: (target) => stageLiteralLanded(heldReference, target),
+        onSome: (target) => provisionalLiteralLanded(heldReference, target),
       })
     )
   )
@@ -164,7 +171,7 @@ const withStubDisplays = <TResource extends FhirResource>(
   )
 
 /**
- * `resource` with its `meta.source`, the stage literal of the source file it
+ * `resource` with its `meta.source`, the provisional literal of the source file it
  * was read from (`MetaSource.sourceOf`), stamped where that source file lands
  * when it lands on a literal; otherwise as it is.
  */
@@ -174,7 +181,7 @@ const withSourceLanded = <TResource extends FhirResource>(
 ): TResource =>
   pipe(
     MetaSource.sourceOf(resource),
-    Option.flatMap((source) => HashMap.get(table.byStageLiteral, source)),
+    Option.flatMap((source) => HashMap.get(table.byProvisionalLiteral, source)),
     Option.flatMap(literalReferenceIfLiteral),
     Option.filter(MetaSource.isReference),
     Option.match({
@@ -186,16 +193,17 @@ const withSourceLanded = <TResource extends FhirResource>(
 /**
  * The literal reference `table` lands `logicalReference` on: `None` when it
  * lands on a stub or nowhere, or on several literals that disagree
- * (`ReferencePlan.literalReferenceFor`).
+ * (`LiteralReferenceMap.literalReferenceFor`).
  */
 const literalReferenceFor = (
   table: Type,
   logicalReference: LogicalReference.Type
-): Option.Option<string> => ReferencePlan.literalReferenceFor(table.referencePlan, logicalReference)
+): Option.Option<string> =>
+  LiteralReferenceMap.literalReferenceFor(table.literalReferenceMap, logicalReference)
 
 /**
  * `resource` with its references resolved by `table`: each by a record's
- * stage literal landed where the record's target says; each logical one to
+ * provisional literal landed where the record's target says; each logical one to
  * a stub given its display; each logical one with a literal target made
  * literal, and every `Attachment.url` or literal spelling a source URL with
  * a literal target pointed at it (`resolveReferences`, the pass a file set
@@ -206,8 +214,8 @@ const resolve = <TResource extends FhirResource>(table: Type, resource: TResourc
   withSourceLanded(
     table,
     resolveReferences(
-      table.referencePlan,
-      withStubDisplays(table, withStageLiteralsLanded(table, resource))
+      table.literalReferenceMap,
+      withStubDisplays(table, withProvisionalLiteralsLanded(table, resource))
     )
   )
 

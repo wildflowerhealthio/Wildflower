@@ -44,7 +44,7 @@ import { describe, expect, test } from 'vite-plus/test'
 
 import { adopt, adoptedReferenceOf, originalIdOf, resolveReferences } from './adopt-resource.ts'
 import * as DetachedResource from './detached-resource.ts'
-import * as ReferencePlan from './reference-plan.ts'
+import * as LiteralReferenceMap from './literal-reference-map.ts'
 
 /**
  * Covers detaching a single resource from its source (no id, keyed by its
@@ -82,8 +82,8 @@ const detachFhir = DetachedResource.fromServerRecord(BASE)
 const KEYLESS_ID = 'keyless-1'
 
 /**
- * An adoption over `fileSet`, as the import stage runs one over a file set with
- * its resource plans: a keyed record is stored under the id its key derives
+ * An adoption over `fileSet`, as Place runs one over a file set with
+ * its provisional ids: a keyed record is stored under the id its key derives
  * and a keyless one under {@link KEYLESS_ID}, and a logical reference
  * resolves when `fileSet` holds the record of its type keyed by its identifier.
  */
@@ -95,7 +95,7 @@ const adoptionOver = (
       onSome: ({ system, value }) => localResourceId(system, record.resourceType, value),
       onNone: () => KEYLESS_ID,
     })
-  const referencePlan = ReferencePlan.of(
+  const literalReferenceMap = LiteralReferenceMap.of(
     Arr.filterMap(fileSet, (record) =>
       Option.map(DetachedResource.keyIdentifierOf(record), (identifier) => ({
         logicalReference: LogicalReference.make(record.resourceType, identifier),
@@ -106,7 +106,9 @@ const adoptionOver = (
   )
   return (record) =>
     Effect.runSync(
-      adopt(record, idOf(record)).pipe(Effect.provideService(ReferencePlan.InForce, referencePlan))
+      adopt(record, idOf(record)).pipe(
+        Effect.provideService(LiteralReferenceMap.InForce, literalReferenceMap)
+      )
     )
 }
 
@@ -1205,7 +1207,7 @@ describe('adopt', () => {
     const adoptRecord = (record: DetachedResource.Type, id: string): FhirResourceWithId =>
       Effect.runSync(
         adopt(record, id).pipe(
-          Effect.provideService(ReferencePlan.InForce, ReferencePlan.of([], []))
+          Effect.provideService(LiteralReferenceMap.InForce, LiteralReferenceMap.of([], []))
         )
       )
     const keyed = detachFhir({ ...sample(Patient.Schema, 29), id: 'pat-7' })
@@ -1480,16 +1482,16 @@ const BINARY_URL = `${BASE}/Binary/bin-1`
 /** The literal reference the Binary at {@link BINARY_URL} is stored under in the file sets below. */
 const MINTED_BINARY = 'Binary/minted-1'
 
-/** The plan of a file set holding the Binary at {@link BINARY_URL}, named by it as its source URL. */
-const binaryFileSetPlan = ReferencePlan.of(
+/** The map of a file set holding the Binary at {@link BINARY_URL}, named by it as its source URL. */
+const binaryFileSetMap = LiteralReferenceMap.of(
   [],
   [{ sourceUrl: new URL(BINARY_URL), literalReference: MINTED_BINARY }]
 )
 
-/** Adopt `record` under `id` by {@link binaryFileSetPlan}. */
+/** Adopt `record` under `id` by {@link binaryFileSetMap}. */
 const adoptByBinaryPlan = (record: DetachedResource.Type, id: string): FhirResourceWithId =>
   Effect.runSync(
-    adopt(record, id).pipe(Effect.provideService(ReferencePlan.InForce, binaryFileSetPlan))
+    adopt(record, id).pipe(Effect.provideService(LiteralReferenceMap.InForce, binaryFileSetMap))
   )
 
 /** An `Attachment` with only `url` set. */
@@ -1803,7 +1805,7 @@ describe('writing a record detached', () => {
 
   // The parity a decoder that writes its records detached relies on: what it
   // writes is what `fromServerRecord` makes of the server-shaped record it stands for,
-  // so the records it hands the import stage are stored exactly as before.
+  // so the records it hands Place are stored exactly as before.
   // The wire is minimal on purpose: a sampled Observation carries literal
   // references of its own, which `fromServerRecord` rewrites and a direct write would
   // have to spell too.
@@ -1940,7 +1942,7 @@ describe('resolveReferences', () => {
       id: 'obs-1',
       subject: reference({ reference: 'Patient/pat-7' }),
     })
-    const referencePlan = ReferencePlan.of(
+    const literalReferenceMap = LiteralReferenceMap.of(
       [
         {
           logicalReference: LogicalReference.make(
@@ -1952,7 +1954,7 @@ describe('resolveReferences', () => {
       ],
       []
     )
-    const resolved = resolveReferences(referencePlan, observation)
+    const resolved = resolveReferences(literalReferenceMap, observation)
     expect({ id: resolved.id, subject: asObservation(resolved).subject?.reference }).toEqual({
       id: null,
       subject: 'Patient/p-1',

@@ -86,7 +86,7 @@ const identifyPick = (
  * **The one place a pick's id is minted.** It is the pick's position in the
  * whole batch and its file name, so two picks of the same name (two
  * `report.pdf`s out of two folders) stay distinct, and a settings re-decode —
- * which hands the same files back — yields the same ids, so every review key
+ * which hands the same files back — yields the same ids, so every importer-assigned key
  * and unreadable row derived from one survives.
  */
 const claimPicks = (

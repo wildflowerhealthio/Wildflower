@@ -34,8 +34,7 @@ const fhirPool = SourceDescriptor.poolOf(fhirSources)
  *
  * @remarks
  * A Binary has no identifier, so this URL is what names it: a reference or an
- * `Attachment.url` naming it is detached to the same URL, and the import
- * stage resolves one to the other.
+ * `Attachment.url` naming it is detached to the same URL, and Place resolves one to the other.
  */
 const sourceUrlOf = (responseUrl: string, resource: DetachedResource.Type): Option.Option<URL> =>
   resource.resourceType === 'Binary'

@@ -5,7 +5,7 @@ import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as ExistingRecordQuery from './existing-record-query.ts'
-import { importedRecordOf, tyraWire } from './plan.test-helpers.ts'
+import { incomingRecordOf, tyraWire } from './plan.test-helpers.ts'
 
 const birthdateOf = Schema.decodeSync(DateSearchParam.Schema)
 
@@ -101,12 +101,12 @@ describe('ExistingRecordQuery.holdsEveryWord', () => {
 describe('ExistingRecordQuery.personTypeOf', () => {
   it('gives a Patient’s or a Practitioner’s type, and none for any other', () => {
     expect([
-      ExistingRecordQuery.personTypeOf(importedRecordOf(tyraWire(), 'Tyra Banks')),
+      ExistingRecordQuery.personTypeOf(incomingRecordOf(tyraWire(), 'Tyra Banks')),
       ExistingRecordQuery.personTypeOf(
-        importedRecordOf({ resourceType: 'Practitioner', name: [{ family: 'Brown' }] }, 'Brown')
+        incomingRecordOf({ resourceType: 'Practitioner', name: [{ family: 'Brown' }] }, 'Brown')
       ),
       ExistingRecordQuery.personTypeOf(
-        importedRecordOf(
+        incomingRecordOf(
           { resourceType: 'Observation', status: 'final', code: { text: 'Weight' } },
           'Weight'
         )

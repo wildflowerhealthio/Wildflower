@@ -4,7 +4,7 @@ import {
   literalReferenceOf,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  ImportedRecord,
+  IncomingRecord,
   type ImportPlan,
   PlannedRecord,
   RecordChoice,
@@ -71,7 +71,7 @@ interface FieldRow {
 }
 
 /**
- * The imported record's row for each of `fields`: its value as text, or as
+ * The incoming record's row for each of `fields`: its value as text, or as
  * JSON where it reads alike with a candidate's value it differs from.
  */
 const importedRowsOf = (
@@ -95,7 +95,7 @@ const importedRowsOf = (
 /**
  * An existing record's row for each of `fields`: its value as kept, marked
  * when the field is one of its differences, then shown so it reads apart
- * from the imported record's (`FieldValueText.differenceTextsOf`).
+ * from the incoming record's (`FieldValueText.differenceTextsOf`).
  */
 const existingRowsOf = (
   now: DateTime.DateTime,
@@ -279,7 +279,7 @@ const matchesOf = (
  * @remarks
  * Each option shows the fields the options differ on, an existing record's
  * value bold where the field is one of its differences, and as JSON where
- * it would read alike with the imported record's though it differs; `name`
+ * it would read alike with the incoming record's though it differs; `name`
  * is the option's title and never a row. While the write is in flight every
  * control is disabled (one `<fieldset disabled>`). Using an existing record takes the fields that fill a gap
  * in it and none that overwrite one.
@@ -304,7 +304,7 @@ const DecisionCard = ({
   const incoming = PlannedRecord.reviewedResourceOf(planned)
   const title = RecordText.titleOf(now, record)
   const fileTitle = RecordText.fileTitleOf(record)
-  const resourceType = ImportedRecord.resourceTypeOf(record)
+  const resourceType = IncomingRecord.resourceTypeOf(record)
   const fields = PlanDifferences.differingFieldsOf(candidates).filter((field) => field !== 'name')
   const isSaveAsNew = Option.exists(choice, RecordChoice.is('SaveAsNewRecord'))
   const isDontAdd = Option.exists(choice, RecordChoice.is('DontAdd'))

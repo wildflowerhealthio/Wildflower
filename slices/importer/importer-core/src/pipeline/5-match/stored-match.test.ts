@@ -3,7 +3,7 @@ import { LogicalReference, literalReferenceOf } from '@wildflowerhealthio/fhir-r
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ImportedCopy from '../3-place/imported-copy.ts'
+import * as PlacedResource from '../3-place/placed-resource.ts'
 import {
   candidate,
   detached,
@@ -22,7 +22,7 @@ import * as StoredMatch from './stored-match.ts'
  * record and the name matches a suggestion counts.
  */
 
-const tyraKey = ImportedCopy.recordKeyOf(tyraA)
+const tyraKey = PlacedResource.recordKeyOf(tyraA)
 const TYRA_REFERENCE = LogicalReference.make(
   'Patient',
   Option.getOrThrow(DetachedResource.keyIdentifierOf(detached(tyraWire('tyra'))))

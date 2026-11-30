@@ -5,6 +5,6 @@
  * @packageDocumentation
  */
 export * as RecordKey from './record-key.ts'
-export * as ImportedRecord from './imported-record.ts'
+export * as IncomingRecord from './incoming-record.ts'
 export * as RecordReferences from './record-references.ts'
 export { locateReferences } from './locate-references.ts'

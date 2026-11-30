@@ -9,7 +9,7 @@ import { LogicalReference, ResourceReferences } from '@wildflowerhealthio/fhir-r
 import { groupInOrder, onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Data, Equal, HashMap, Option, pipe } from 'effect'
 
-import * as ImportedRecord from './imported-record.ts'
+import * as IncomingRecord from './incoming-record.ts'
 import * as RecordKey from './record-key.ts'
 import * as RecordReferences from './record-references.ts'
 
@@ -37,7 +37,7 @@ const { InImport, AmbiguousInImport, External, $is: isOutcome } = Data.taggedEnu
 /** One qualified identifier a record keyed by identifier carries, as the logical reference that names it. */
 interface Carried {
   readonly logicalReference: LogicalReference.Type
-  readonly record: ImportedRecord.Type
+  readonly record: IncomingRecord.Type
 }
 
 /** One unlinked reference a record holds, beside the key of the record holding it. */
@@ -78,7 +78,7 @@ interface Located {
  * identifiers of a record with no key identifier name it nowhere, whether it
  * is keyed by source URL or by an importer-assigned key.
  */
-const carriedBy = (record: ImportedRecord.Type): readonly Carried[] =>
+const carriedBy = (record: IncomingRecord.Type): readonly Carried[] =>
   RecordKey.isKeyedByIdentifier(record.key)
     ? record.copies.flatMap(({ resource }) =>
         MatchQuery.qualifiedIdentifiersOf(resource).map((identifier): Carried => ({
@@ -93,12 +93,12 @@ const carriedBy = (record: ImportedRecord.Type): readonly Carried[] =>
  * (`carrying`, one entry per copy's identifier); `None` when it names none.
  *
  * @remarks
- * A decoded record beats an implied one: when any record carrying it has a
- * decoded copy, the records whose every copy is implied are out
- * (`ImportedRecord.isImplied`). Among those left, the record keyed by that
+ * A decoded record beats a placeholder: when any record carrying it has a
+ * decoded copy, the records whose every copy is a placeholder are out
+ * (`IncomingRecord.isPlaceholder`). Among those left, the record keyed by that
  * identifier wins; else the one left is named. Several left, none keyed by
  * that identifier, name none: a reference to it stays logical until two
- * imported records can be merged (#1470).
+ * incoming records can be merged (#1470).
  */
 const namedRecordKeyOf = (
   carrying: Arr.NonEmptyReadonlyArray<Carried>
@@ -107,9 +107,9 @@ const namedRecordKeyOf = (
     carrying.map(({ record }) => record),
     (a, b) => Equal.equals(a.key, b.key)
   )
-  const decodedRecords = records.filter((record) => !ImportedRecord.isImplied(record))
-  const impliedRecords = records.filter(ImportedRecord.isImplied)
-  const contenders = decodedRecords.length > 0 ? decodedRecords : impliedRecords
+  const decodedRecords = records.filter((record) => !IncomingRecord.isPlaceholder(record))
+  const placeholders = records.filter(IncomingRecord.isPlaceholder)
+  const contenders = decodedRecords.length > 0 ? decodedRecords : placeholders
   const keyedByIdentifier = RecordKey.fromLogicalReference(
     Arr.headNonEmpty(carrying).logicalReference
   )
@@ -121,7 +121,7 @@ const namedRecordKeyOf = (
 }
 
 /** Every unlinked reference the copies of `record` hold, at any depth, beside the record's key. */
-const heldBy = (record: ImportedRecord.Type): readonly Held[] =>
+const heldBy = (record: IncomingRecord.Type): readonly Held[] =>
   record.copies.flatMap(({ resource }) =>
     Arr.filterMap(ResourceReferences.collect(resource), ({ reference: heldReference }) =>
       Option.map(LogicalReference.tryFromReference(heldReference), (unlinkedReference): Held => ({
@@ -136,7 +136,7 @@ const heldBy = (record: ImportedRecord.Type): readonly Held[] =>
  * records reference each record and which references are external, for the
  * server to be asked about.
  *
- * @param records - The import's records, in plan order (`ImportedRecord.fromCopies`)
+ * @param records - The import's records, in plan order (`IncomingRecord.fromCopies`)
  *
  * @remarks
  * One pass, in three steps, each grouping in the order its items first come
@@ -152,7 +152,7 @@ const heldBy = (record: ImportedRecord.Type): readonly Held[] =>
  * it other than itself, so a record that only names itself is not
  * referenced.
  */
-const locateReferences = (records: readonly ImportedRecord.Type[]): RecordReferences.Type => {
+const locateReferences = (records: readonly IncomingRecord.Type[]): RecordReferences.Type => {
   const identified = groupInOrder(records.flatMap(carriedBy), ({ logicalReference }) =>
     LogicalReference.key(logicalReference)
   ).map(
