@@ -1,0 +1,65 @@
+import { Effect, Equal } from 'effect'
+
+import * as ImportedCopy from '../3-place/imported-copy.ts'
+import * as ImportedRecord from '../4-group/imported-record.ts'
+import { locateReferences } from '../4-group/locate-references.ts'
+import * as StoredMatch from '../5-match/stored-match.ts'
+import { suggestPlan } from '../6-suggest/suggest-plan.ts'
+import * as ImportPlan from '../plan/import-plan.ts'
+import type * as RecordChoice from '../plan/record-choice.ts'
+import type * as PlanResolution from './plan-resolution.ts'
+import { resolvePlan } from './resolve-plan.ts'
+
+/**
+ * Builders for the tests of resolving a plan: a plan of copies as
+ * `planImport` suggests it, the reviewer's choices over it, a minter that
+ * counts, and the plan resolved with it.
+ */
+
+/** The plan of `copies`, grouped into records as `planImport` groups them, suggested from `storedMatch`. */
+const planOf = (
+  copies: readonly ImportedCopy.Type[],
+  storedMatch: StoredMatch.Type = StoredMatch.empty
+): ImportPlan.Type => {
+  const records = ImportedRecord.fromCopies(copies)
+  return suggestPlan(records, locateReferences(records), storedMatch)
+}
+
+/** `plan` with the record of `copy` given `choice`. */
+const withChoiceFor = (
+  plan: ImportPlan.Type,
+  [copy, choice]: readonly [ImportedCopy.Type, RecordChoice.Type]
+): ImportPlan.Type => ImportPlan.choose(plan, [ImportedCopy.recordKeyOf(copy)], choice)
+
+/** {@link planOf} `copies`, the record of each copy of `choices` given its choice ({@link withChoiceFor}). */
+const planWith = (
+  copies: readonly ImportedCopy.Type[],
+  choices: readonly (readonly [ImportedCopy.Type, RecordChoice.Type])[] = [],
+  storedMatch: StoredMatch.Type = StoredMatch.empty
+): ImportPlan.Type => choices.reduce(withChoiceFor, planOf(copies, storedMatch))
+
+/** A minter that counts: `minted-1`, `minted-2`, …. */
+const countingMinter = (): (() => string) => {
+  let minted = 0
+  return () => {
+    minted += 1
+    return `minted-${minted}`
+  }
+}
+
+/** `plan` resolved with a counting minter. */
+const resolutionOf = (plan: ImportPlan.Type): PlanResolution.Type =>
+  Effect.runSync(resolvePlan(plan, countingMinter()))
+
+/** The resolved record of `copy`'s record in `resolution`. */
+const resolvedOf = (
+  resolution: PlanResolution.Type,
+  copy: ImportedCopy.Type
+): PlanResolution.ResolvedRecord => {
+  const key = ImportedCopy.recordKeyOf(copy)
+  const resolved = resolution.records.find(({ planned }) => Equal.equals(planned.record.key, key))
+  if (resolved === undefined) throw new Error(`No record of ${copy.reviewKey} is resolved`)
+  return resolved
+}
+
+export { planOf, planWith, resolutionOf, resolvedOf }
