@@ -66,7 +66,7 @@ interface Type {
  * A decoded resource says more than a placeholder does. Among decoded ones
  * the last wins, as a transaction bundle keeps the last entry under one id.
  * Their content is never compared, and what the others say is dropped but
- * for their identifiers ({@link withEveryIdentifier}).
+ * for their identifiers ({@link withIdentifiersAdded}).
  */
 const lastDecodedElseLast = (
   placedResources: Arr.NonEmptyReadonlyArray<PlacedResource.Type>
@@ -77,30 +77,36 @@ const lastDecodedElseLast = (
   )
 
 /**
- * `resource` carrying as well every qualified identifier a decoded placed
- * resource among `carriedBy` carries and it lacks, after its own
- * (`IdentifierUnion.union`); itself for a type with no `identifier` element.
+ * The resource `to` with identifiers added from the placed resources `from`:
+ * its own first, then each qualified identifier a decoded one of them
+ * carries and it lacks (`IdentifierUnion.union`); `to` itself for a type with
+ * no `identifier` element.
+ *
+ * @remarks
+ * Each file that brings a record may know it by other identifiers. Only one
+ * file's resource becomes the record ({@link lastDecodedElseLast}), so
+ * without this the identifiers only the other files know would be lost, and
+ * with them the references that name the record by one and the server
+ * search that finds it by one.
  */
-const withEveryIdentifier = ({
-  resource,
-  carriedBy,
+const withIdentifiersAdded = ({
+  to,
+  from,
 }: {
-  /** The resource that gains the identifiers. */
-  readonly resource: DetachedResource.Type
-  /** The placed resources whose identifiers it gains; a placeholder among them gives none. */
-  readonly carriedBy: Arr.NonEmptyReadonlyArray<PlacedResource.Type>
+  /** The resource that gains the identifiers, keeping its own first. */
+  readonly to: DetachedResource.Type
+  /** The placed resources that are the same record; a placeholder among them gives none. */
+  readonly from: Arr.NonEmptyReadonlyArray<PlacedResource.Type>
 }): DetachedResource.Type =>
-  DetachedResource.hasIdentifier(resource)
+  DetachedResource.hasIdentifier(to)
     ? {
-        ...resource,
+        ...to,
         identifier: IdentifierUnion.union(
-          resource.identifier,
-          carriedBy
-            .filter(({ isPlaceholder }) => !isPlaceholder)
-            .map((placedResource) => placedResource.resource)
+          to.identifier,
+          from.filter(({ isPlaceholder }) => !isPlaceholder).map(({ resource }) => resource)
         ),
       }
-    : resource
+    : to
 
 /**
  * The record under `key` that `placedResources` are, in plan order: what the
@@ -115,7 +121,7 @@ const fromPlacedResources = (
   const prevailing = lastDecodedElseLast(placedResources)
   return {
     key,
-    resource: withEveryIdentifier({ resource: prevailing.resource, carriedBy: placedResources }),
+    resource: withIdentifiersAdded({ to: prevailing.resource, from: placedResources }),
     isPlaceholder: prevailing.isPlaceholder,
     provisionalId: prevailing.provisionalId,
     title: prevailing.title,
