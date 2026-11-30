@@ -6,12 +6,15 @@ import { describe, expect, it } from 'vite-plus/test'
 import * as PlacedResource from '../3-place/placed-resource.ts'
 import {
   afterSteps,
+  copyOf,
+  detached,
   drBrown,
   NAMES,
   prescription,
   reviewerStepArbitrary,
   samplePlan,
   stored,
+  tyraWire,
 } from '../plan/import-plan.test-helpers.ts'
 import * as ImportPlan from '../plan/import-plan.ts'
 import * as RecordChoice from '../plan/record-choice.ts'
@@ -62,6 +65,34 @@ describe('countTotals', () => {
         ],
       ],
     })
+  })
+
+  it('should count a record once in each file set that brings it, however many copies it brings, the sets in the order they first bring one', () => {
+    // Arrange — Tyra from b.pdf, then twice from a.har, a decoded copy and a placeholder
+    const tyraFrom = (fileName: string, isPlaceholder: boolean): PlacedResource.Type =>
+      copyOf(detached(tyraWire('tyra')), isPlaceholder ? 'rx-1#placeholder' : 'tyra', fileName, {
+        isPlaceholder,
+      })
+    const plan = planWith([
+      tyraFrom('b.pdf', false),
+      tyraFrom('a.har', true),
+      tyraFrom('a.har', false),
+      prescription,
+    ])
+
+    // Act
+    const totals = countTotals(resolutionOf(plan))
+
+    // Assert
+    expect(
+      totals.fileSets.map(({ origin, counts }) => [
+        origin.pickedFiles[0].fileName,
+        PlanTotals.recordsOf(counts),
+      ])
+    ).toEqual([
+      ['b.pdf', 1],
+      ['a.har', 2],
+    ])
   })
 
   it('should count a record its choice would link that nothing written names as unneeded, and a label no record has as zero', () => {
