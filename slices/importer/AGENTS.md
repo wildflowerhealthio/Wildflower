@@ -114,8 +114,10 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   choice per record across files, each suggested from what the store holds
   of it, resolved by those choices into a `PlanResolution` and written as one
   `ImportWrite`, and its `PlanTotals`), and lays its code out as the
-  pipeline, one folder per step (`batch`, `decode`, `place`, `read`, `group`,
-  `match`, `suggest`, `resolve`, `plan`, with `merging` beside them). There
+  pipeline: `src/pipeline/` holds one numbered folder per step (`1-batch`,
+  `2-decode`, `3-place`, `4-group`, `5-match`, `6-suggest`, `7-resolve`)
+  with `merging` and `plan` beside them, and `src/read/` composes the first
+  three. There
   is no `persist` sink: the write is the shell's one
   `persistTransactionBundle`.
 - **[`importer-react`](./importer-react/AGENTS.md)** (the shell) —

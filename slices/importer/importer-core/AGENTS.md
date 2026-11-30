@@ -23,8 +23,8 @@ and persists them itself.
 
 ## Shape
 
-The package reads as the import pipeline, one folder under `src/` per step,
-in the order below: **Batch** (`pipeline/1-batch/`), **Decode** (`pipeline/2-decode/`) and
+The package reads as the import pipeline: `src/pipeline/` holds one folder
+per step, numbered in pipeline order: **Batch** (`pipeline/1-batch/`), **Decode** (`pipeline/2-decode/`) and
 **Place** (`pipeline/3-place/`), which `read/` composes into the read of a batch; then
 **Group** (`pipeline/4-group/`), **Match** (`pipeline/5-match/`), **Suggest** (`pipeline/6-suggest/`) and
 **Resolve** (`pipeline/7-resolve/`). **Write** is the shell's one
