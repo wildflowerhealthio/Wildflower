@@ -155,9 +155,9 @@ describe('Placeholder.localKeyOf', () => {
       Placeholder.localKeyOf('rx:0', LogicalReference.make('Patient', SMITH)),
       Placeholder.localKeyOf('rx:1', LogicalReference.make('Practitioner', SMITH)),
     ]).toEqual([
-      `rx:0#implied:Practitioner|${SYSTEM}|Dr. A Smith`,
-      `rx:0#implied:Patient|${SYSTEM}|Dr. A Smith`,
-      `rx:1#implied:Practitioner|${SYSTEM}|Dr. A Smith`,
+      `rx:0#placeholder:Practitioner|${SYSTEM}|Dr. A Smith`,
+      `rx:0#placeholder:Patient|${SYSTEM}|Dr. A Smith`,
+      `rx:1#placeholder:Practitioner|${SYSTEM}|Dr. A Smith`,
     ])
   })
 })

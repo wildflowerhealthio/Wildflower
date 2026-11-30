@@ -8,7 +8,7 @@
   },
   "plan": [
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "0:chrome-fhir-capture.har/source-file/chrome-fhir-capture.har"
       ],
@@ -18,7 +18,7 @@
       "written": "DocumentReference/wf-31d311a979ecdac25e81908e76f46aff"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "0:chrome-fhir-capture.har/har-entry-2:0"
       ],
@@ -28,7 +28,7 @@
       "written": "Patient/wf-62d4dc847caeb8995ccfe531f36957c4"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "0:chrome-fhir-capture.har/har-entry-3:0"
       ],
@@ -38,7 +38,7 @@
       "written": "Observation/wf-ccf721528bb5623513c769c66c5def32"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "0:chrome-fhir-capture.har/har-entry-3:1"
       ],

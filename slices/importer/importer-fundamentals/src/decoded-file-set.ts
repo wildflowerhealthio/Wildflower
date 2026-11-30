@@ -162,7 +162,7 @@ const literalReferenceMapOf = (placedRecords: readonly PlacedRecord[]): LiteralR
   )
 
 /** The title of the section a set's placeholders are reviewed in, the last of its sections. */
-const PLACEHOLDER_SECTION_TITLE = 'Implied records'
+const PLACEHOLDER_SECTION_TITLE = 'Placeholders'
 
 /**
  * Provisional ids: each decoded record beside its provisional id (`ProvisionalId.make`), a keyed

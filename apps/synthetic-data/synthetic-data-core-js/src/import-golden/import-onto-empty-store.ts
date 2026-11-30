@@ -40,11 +40,8 @@ interface PlannedRow {
   readonly title: string
   readonly reason: Suggestion.Reason['_tag']
   readonly label: PlanResolution.Label
-  /**
-   * Whether the record is a placeholder (`IncomingRecord.isPlaceholder`),
-   * under the goldens' `isImplied` key.
-   */
-  readonly isImplied: boolean
+  /** Whether the record is a placeholder (`IncomingRecord.isPlaceholder`). */
+  readonly isPlaceholder: boolean
   readonly written: string | null
 }
 
@@ -118,7 +115,7 @@ const plannedRowsOf = (imported: SuggestedImport): readonly PlannedRow[] =>
     title: IncomingRecord.titleOf(planned.record),
     reason: planned.suggestion.reason._tag,
     label,
-    isImplied: IncomingRecord.isPlaceholder(planned.record),
+    isPlaceholder: IncomingRecord.isPlaceholder(planned.record),
     written: Option.getOrNull(Option.map(written, literalReferenceOf)),
   }))
 

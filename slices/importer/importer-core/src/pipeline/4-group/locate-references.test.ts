@@ -26,7 +26,7 @@ const prescription = copyOf(
   detached(prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' })),
   'rx-1'
 )
-const drBrown = copyOf(detached(drBrownWire), 'rx-1#implied', 'a.har', { isPlaceholder: true })
+const drBrown = copyOf(detached(drBrownWire), 'rx-1#placeholder', 'a.har', { isPlaceholder: true })
 
 const HCN = 'https://health-card.example/hcn'
 const hcn = { system: HCN, value: '3648223849' }
@@ -130,7 +130,7 @@ describe('locateReferences', () => {
     // Arrange
     const placeholderTyra = copyOf(
       detached({ resourceType: 'Patient', identifier: [hcn], name: [{ text: 'Tyra Ashford' }] }),
-      'a1c-1#implied',
+      'a1c-1#placeholder',
       'lab.pdf',
       { isPlaceholder: true }
     )

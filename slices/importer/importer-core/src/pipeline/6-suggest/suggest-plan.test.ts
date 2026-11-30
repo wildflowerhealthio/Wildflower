@@ -74,7 +74,7 @@ describe('suggestPlan', () => {
     ).toEqual([
       { key: 'by identifier', copies: ['a.har/tyra', 'b.pdf/tyra'] },
       { key: 'by identifier', copies: ['a.har/rx-1'] },
-      { key: 'by identifier', copies: ['a.har/rx-1#implied'] },
+      { key: 'by identifier', copies: ['a.har/rx-1#placeholder'] },
     ])
   })
 
@@ -161,7 +161,7 @@ describe('suggestPlan', () => {
       id: 'pr-1',
       identifier: [...drBrownWire.identifier, { system: OTHER_SOURCE, value: 'brown' }],
     })
-    const placeholder = copyOf(detached(drBrownWire), 'rx-1#implied', 'a.har', {
+    const placeholder = copyOf(detached(drBrownWire), 'rx-1#placeholder', 'a.har', {
       isPlaceholder: true,
     })
     const decoded = copyOf(
@@ -197,7 +197,7 @@ describe('suggestPlan', () => {
       }))
     ).toEqual([
       {
-        importerAssignedKey: 'a.har/rx-1#implied',
+        importerAssignedKey: 'a.har/rx-1#placeholder',
         reason: 'OneIdentifierMatch',
         fieldsTaken: Option.some([]),
       },

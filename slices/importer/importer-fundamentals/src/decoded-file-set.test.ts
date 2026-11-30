@@ -552,7 +552,7 @@ describe('DecodedFileSet.adopt, the placeholders its references call for', () =>
     })
     const placeholderRow = rows.find(({ resource }) => resource.resourceType === 'Practitioner')
     expect([placeholderRow?.importerAssignedKey, placeholderRow?.title]).toEqual([
-      `${KEY_PREFIX}prescriptions:1#implied:Practitioner|${NAME_SYSTEM}|Dr. A Smith`,
+      `${KEY_PREFIX}prescriptions:1#placeholder:Practitioner|${NAME_SYSTEM}|Dr. A Smith`,
       `Practitioner/${practitionerId}`,
     ])
     expect(
@@ -693,8 +693,8 @@ describe('DecodedFileSet.adopt, the placeholders its references call for', () =>
       ['first', 'MedicationRequest'],
       ['second', 'MedicationRequest'],
       ['second', 'MedicationRequest'],
-      ['Implied records', 'Practitioner'],
-      ['Implied records', 'Practitioner'],
+      ['Placeholders', 'Practitioner'],
+      ['Placeholders', 'Practitioner'],
     ])
     expect(practitionersIn(rows).map(({ name }) => name[0]?.text)).toEqual([
       'Dr. A Smith',
@@ -716,7 +716,7 @@ describe('DecodedFileSet.adopt, the placeholders its references call for', () =>
       placeholderRow?.importerAssignedKey,
       practitionersIn(rows).map(({ name }) => name[0]?.text),
     ]).toEqual([
-      `${KEY_PREFIX}prescriptions:1#implied:Practitioner|${NAME_SYSTEM}|Dr. A Smith`,
+      `${KEY_PREFIX}prescriptions:1#placeholder:Practitioner|${NAME_SYSTEM}|Dr. A Smith`,
       ['DR A SMITH'],
     ])
   })
@@ -735,7 +735,7 @@ describe('DecodedFileSet.adopt, the placeholders its references call for', () =>
     ).toEqual([
       ['prescriptions', false, 'Patient'],
       ['prescriptions', false, 'MedicationRequest'],
-      ['Implied records', true, 'Practitioner'],
+      ['Placeholders', true, 'Practitioner'],
     ])
   })
 
@@ -767,7 +767,7 @@ describe('DecodedFileSet.adopt, the placeholders its references call for', () =>
       )
     ).toEqual([
       ['prescriptions', false, null],
-      ['Implied records', true, null],
+      ['Placeholders', true, null],
     ])
   })
 

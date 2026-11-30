@@ -134,7 +134,7 @@ const tryFromLogicalReference = (
 /**
  * The local key of the placeholder `logicalReference` calls for, first named by the
  * record under `referencingLocalKey`:
- * `<referencingLocalKey>#implied:<Type>|<system>|<value>`.
+ * `<referencingLocalKey>#placeholder:<Type>|<system>|<value>`.
  *
  * @remarks
  * Only a key, stable and unique within the set, which the review tracks the
@@ -147,6 +147,6 @@ const tryFromLogicalReference = (
 const localKeyOf = (
   referencingLocalKey: string,
   { resourceType, identifier: [{ system, value }] }: LogicalReference.Type
-): string => `${referencingLocalKey}#implied:${resourceType}|${system.href}|${value}`
+): string => `${referencingLocalKey}#placeholder:${resourceType}|${system.href}|${value}`
 
 export { localKeyOf, tryFromLogicalReference }

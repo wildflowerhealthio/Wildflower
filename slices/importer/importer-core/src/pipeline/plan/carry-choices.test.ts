@@ -61,7 +61,7 @@ const firstWithoutGender = copyOf(detached(tyraWire('tyra')), 'tyra', 'a.har')
  */
 const placeholderTyra = copyOf(
   detached(tyraWire('tyra-at-third', { gender: 'female' }, THIRD_SOURCE)),
-  'tyra#implied',
+  'tyra#placeholder',
   'a.har',
   { isPlaceholder: true }
 )
@@ -433,7 +433,7 @@ describe('carryChoices', () => {
 
     // Assert
     expect(reviewerChoicesOf(carried)).toEqual([
-      ['a.har/tyra#implied', 'Merge into p-1 taking [gender]'],
+      ['a.har/tyra#placeholder', 'Merge into p-1 taking [gender]'],
       ['a.har/tyra', 'DontAdd'],
     ])
   })

@@ -358,9 +358,9 @@ placeholder
   for one). So a Shoppers history fill's `authorizingPrescription` by a
   prescription the set lacks stays logical.
 - The placeholder's local key is
-  `<referencing local key>#implied:<Type>|<system>|<value>`, a stable key and
+  `<referencing local key>#placeholder:<Type>|<system>|<value>`, a stable key and
   nothing more. The placeholders come in a section of their own,
-  `Implied records`, after the set's decoded sections, and each row says
+  `Placeholders`, after the set's decoded sections, and each row says
   it is a placeholder by its `isPlaceholder` (`FileSetRow`).
 
 It is keyed by the identifier of the reference that calls for it, so its provisional id

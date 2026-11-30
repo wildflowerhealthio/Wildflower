@@ -42,7 +42,7 @@ describe('IncomingRecord.fromCopies', () => {
     // Assert
     expect(
       records.map(({ copies }) => copies.map(({ importerAssignedKey }) => importerAssignedKey))
-    ).toEqual([['a.har/tyra', 'b.pdf/tyra'], ['a.har/rx-1'], ['a.har/rx-1#implied']])
+    ).toEqual([['a.har/tyra', 'b.pdf/tyra'], ['a.har/rx-1'], ['a.har/rx-1#placeholder']])
   })
 })
 
@@ -90,11 +90,11 @@ describe('IncomingRecord.mergeOrder', () => {
     ): ReturnType<typeof copyOf> =>
       copyOf(detached(tyraWire(value)), value, fileName, { isPlaceholder })
     const records = IncomingRecord.fromCopies([
-      tyraAs('implied-1', true),
+      tyraAs('placeholder-1', true),
       tyraAs('decoded-1', false),
       tyraAs('both', true),
       tyraAs('both', false, 'b.pdf'),
-      tyraAs('implied-2', true),
+      tyraAs('placeholder-2', true),
       tyraAs('decoded-2', false),
     ])
 
@@ -106,8 +106,8 @@ describe('IncomingRecord.mergeOrder', () => {
       'a.har/decoded-1',
       'a.har/both',
       'a.har/decoded-2',
-      'a.har/implied-1',
-      'a.har/implied-2',
+      'a.har/placeholder-1',
+      'a.har/placeholder-2',
     ])
   })
 })
@@ -162,7 +162,7 @@ describe('IncomingRecord.resourceOf', () => {
           {
             identifier: [
               { system: SOURCE, value: 'tyra' },
-              { system: 'https://implied.example/id', value: 'from-a-reference' },
+              { system: 'https://placeholder.example/id', value: 'from-a-reference' },
             ],
           },
           'p'
@@ -210,9 +210,9 @@ describe('IncomingRecord, what its record copy says of it', () => {
   it('should read its provisional id, title, source URL and whether it is a placeholder off its record copy, and name it under any id', () => {
     // Arrange
     const sourceUrl = new URL('https://source.example/fhir/Patient/tyra')
-    const placeholder = copyOf(detached(tyraWire('tyra')), 'rx-1#implied', 'a.har', {
+    const placeholder = copyOf(detached(tyraWire('tyra')), 'rx-1#placeholder', 'a.har', {
       isPlaceholder: true,
-      title: 'Tyra (implied)',
+      title: 'Tyra (placeholder)',
       provisionalId: { _tag: 'Derived', id: 'p' },
     })
     const decoded = copyOf(detached(tyraWire('tyra')), 'tyra', 'b.pdf', {
@@ -247,7 +247,7 @@ describe('IncomingRecord.originOf', () => {
   it('should list a record under the file set of its last decoded copy, else of its last copy when every copy is a placeholder', () => {
     // Arrange
     const placeholderIn = (fileName: string): ReturnType<typeof copyOf> =>
-      copyOf(detached(tyraWire('tyra')), 'rx-1#implied', fileName, { isPlaceholder: true })
+      copyOf(detached(tyraWire('tyra')), 'rx-1#placeholder', fileName, { isPlaceholder: true })
     const fromA = copyOf(detached(tyraWire('tyra')), 'tyra', 'a.har')
     const fromB = copyOf(detached(tyraWire('tyra')), 'tyra', 'b.pdf')
 

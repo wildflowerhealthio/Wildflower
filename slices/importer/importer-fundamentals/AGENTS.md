@@ -157,7 +157,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   `Placeholder.tryFromLogicalReference` from the first reference to name
   it, under the local key `Placeholder.localKeyOf` gives, its provisional id
   `ProvisionalId.derived` from the reference's own identifier, and marked a placeholder),
-  in a section of their own titled `Implied records`, the last of the set's
+  in a section of their own titled `Placeholders`, the last of the set's
   sections, added only when the set calls for a placeholder. It builds the set's
   `fhir-r4-adoption` `LiteralReferenceMap` from the `Derived` provisional ids
   (`literalReferenceMapOf`; one entry for each qualified identifier of a keyed
@@ -225,7 +225,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   history-only fill's `authorizingPrescription` stays logical). A type the
   table does not list (one `fhir-r4` does not model) calls for none too.
   **`localKeyOf(referencingLocalKey, logicalReference)`** is
-  `<referencingLocalKey>#implied:<Type>|<system>|<value>`, only a key: stable
+  `<referencingLocalKey>#placeholder:<Type>|<system>|<value>`, only a key: stable
   across a settings re-decode, and unique within the set since the
   referencing record's local key is. Nothing reads it back; a row says it is
   a placeholder by its `isPlaceholder`.

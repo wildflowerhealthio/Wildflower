@@ -132,7 +132,7 @@ const prescription = copyOf(
   'a.har'
 )
 /** The placeholder Dr. Brown the prescription names. */
-const drBrown = copyOf(detached(drBrownWire), 'rx-1#implied', 'a.har', { isPlaceholder: true })
+const drBrown = copyOf(detached(drBrownWire), 'rx-1#placeholder', 'a.har', { isPlaceholder: true })
 
 /** Tyra as the store holds her. */
 const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })

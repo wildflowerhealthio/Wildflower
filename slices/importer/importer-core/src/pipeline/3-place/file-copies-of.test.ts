@@ -87,7 +87,7 @@ describe('fileCopiesOf', () => {
         provisionalId: 'Derived',
       },
       {
-        importerAssignedKey: `0:a.test/rx-1#implied:Practitioner|${NAMES}|Dr. Brown`,
+        importerAssignedKey: `0:a.test/rx-1#placeholder:Practitioner|${NAMES}|Dr. Brown`,
         resourceType: 'Practitioner',
         id: null,
         isPlaceholder: true,

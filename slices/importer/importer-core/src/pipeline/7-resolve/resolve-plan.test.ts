@@ -644,7 +644,7 @@ describe('resolvePlan, a placeholder', () => {
         ],
         name: [{ text: 'Dr. Brown' }],
       }),
-      'rx-1#implied',
+      'rx-1#placeholder',
       'a.har',
       { isPlaceholder: true }
     )

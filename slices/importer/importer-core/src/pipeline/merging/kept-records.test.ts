@@ -86,7 +86,7 @@ describe('KeptRecords.fromRecordChoices', () => {
   it('should merge a decoded record before a placeholder, whatever order they come in', () => {
     // Arrange
     const placeholder = incomingOf(
-      tyraStating('tyra-implied', 'male', { isPlaceholder: true }),
+      tyraStating('tyra-placeholder', 'male', { isPlaceholder: true }),
       takingGender
     )
     const decoded = incomingOf(tyraStating('tyra', 'female'), takingGender)
