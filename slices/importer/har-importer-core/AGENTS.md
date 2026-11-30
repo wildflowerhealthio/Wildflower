@@ -33,12 +33,12 @@ shell's shared `persistTransactionBundle`.
 - **The source file is minted by the import stage.** `importer-core`'s import
   stage mints every pick's source file `DocumentReference` under this
   importer's `sourceFileFormat` — a deterministic id from the file's SHA-256 and name, no instant of any
-  kind, **no PUT** — prepends it as its own "Source file" section, and
+  kind, **no PUT** — leads the set's copies with it, and
   stamps every extracted resource's `meta.source` with
   `DocumentReference/<id>`. A file re-picked off the server mints exactly the
-  source file it came from, which the server diff then reads as `unchanged`. The
-  shell reviews the minted resource like any other and writes it in the same
-  `persistTransactionBundle` as the extracted resources; re-importing the same file
+  source file it came from, which the import plan finds stored under its own
+  id. The shell plans the minted resource like any other record and writes it
+  in the same `persistTransactionBundle` as the extracted resources; re-importing the same file
   upserts rather than duplicating.
 - `src/har-importer.ts` — **`harImporter`**, the one value the shell's
   registry lists — a `FileImporter.Type` literal whose `decode` is a
@@ -78,8 +78,7 @@ shell's shared `persistTransactionBundle`.
   (`Extraction.parseWith`). A previewed
   response keeps its response ref and the name of the kind it routed to. Every
   non-resource outcome is folded to data so one bad response cannot abort the
-  archive's decode. Consumed by the importer's `decodeFileSet`; the per-resource selection
-  (exclude/edit) lives in `importer-fundamentals`' `StagedImport`.
+  archive's decode. Consumed by the importer's `decodeFileSet`.
 - `src/merge-shared-resources.ts` — **`mergeSharedResources`**, where a
   source's `mergeResources` runs. Over the whole preview, for each source that
   gives one, the detached records sharing a key,
@@ -87,8 +86,8 @@ shell's shared `persistTransactionBundle`.
   merged record under the first copy's local key and in its place, the later
   copies dropped. A keyless record never merges. A response's pick is matched
   to its source by kind name. A source without a merge keeps every copy, and
-  the confirm writes the later one (`planWrite`'s last candidate under one
-  `Type/id`).
+  the import plan writes the later one (`ImportedRecord`'s last decoded copy
+  is the record).
 - `src/decode-har.ts` — **`decodeHar`** (the byte-level parse step) and
   `toInput`. `HttpArchive.LogFromHarJson` (`http-archive`) decodes the
   archive into an `HttpArchive.Log`; each `HttpArchive.Entry` is restated
