@@ -6,6 +6,7 @@ import {
   fileCopiesOf,
   importCopiesWithSuggestions,
   noStore,
+  type UndecidedRecords,
 } from '@wildflowerhealthio/importer-core'
 import type { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import * as Seeding from '@wildflowerhealthio/synthetic-data-fundamentals/seeding'
@@ -400,7 +401,9 @@ const reidentify = (
  *   accession number was written, the `ServiceRequest` — under the ids the
  *   identifiers its file carries derive, with no `Patient` and every `subject`
  *   replaced by `subject`; an {@link UnreadableReidentifiedFile} if the
- *   importer rejects it
+ *   importer rejects it, or `importer-core`'s `UndecidedRecords` if the plan
+ *   leaves a record for a reviewer to decide, which no record of an import
+ *   onto a store that holds nothing is expected to
  *
  * @remarks
  * The import reads `StudyDate`/`StudyTime` in {@link EQUIPMENT_TIME_ZONE}, not
@@ -410,7 +413,7 @@ const importWithSubject = (
   reidentifiedFile: Uint8Array,
   fileName: string,
   subject: ReferenceType
-): Effect.Effect<readonly FhirResource[], UnreadableReidentifiedFile> =>
+): Effect.Effect<readonly FhirResource[], UnreadableReidentifiedFile | UndecidedRecords> =>
   Effect.gen(function* () {
     const formatCopies = yield* dicomImporter
       .decode([{ id: `0:${fileName}`, fileName, bytes: reidentifiedFile }], {
@@ -421,10 +424,7 @@ const importWithSubject = (
     if (unreadable !== undefined) {
       return yield* new UnreadableReidentifiedFile({ error: unreadable.error })
     }
-    // With no store every record is saved as new, so none waits on a reviewer.
-    const { resources } = yield* Effect.orDie(
-      importCopiesWithSuggestions(formatCopies.copies, noStore)
-    )
+    const { resources } = yield* importCopiesWithSuggestions(formatCopies.copies, noStore)
     return resources
       .filter((resource) => resource.resourceType !== 'Patient')
       .map(withSubject(subject))

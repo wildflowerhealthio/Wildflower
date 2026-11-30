@@ -47,7 +47,8 @@ elements spliced in (`dicom/test-helpers`' `withElementsSpliced`).
 Depends on `synthetic-data-fundamentals` (`Person` and `StoryDay` from
 `/story`, `Seeding` from `/seeding`), `dicom` (`Part10`, `DataElement`),
 `dicom-importer-core` (`dicomImporter`), `importer-core` (`fileCopiesOf`,
-`importCopiesWithSuggestions`, `noStore`), `importer-fundamentals`
+`importCopiesWithSuggestions`, `noStore`, the `UndecidedRecords` type),
+`importer-fundamentals`
 (`FormatDecode`) and
 `fhir-r4` (`withSubject`, the
 resource and `Reference` types). The tests also use `dicom-parser` and
