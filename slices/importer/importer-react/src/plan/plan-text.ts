@@ -162,7 +162,7 @@ const NEEDS_A_DECISION_LINE =
  * Why a record needs a decision, as its card's meta line counts it: several
  * existing records carry its identifier (`IdentifierMatches`), or existing
  * records match it by name and other records reference it (`NameMatches`,
- * with the identity fields the imported record states that no match
+ * with the identity fields the incoming record states that no match
  * differs on).
  */
 type DecisionMatches = Data.TaggedEnum<{
@@ -211,7 +211,7 @@ const decisionMetaLine = ({
 const referredText = (referrers: number): string | null =>
   referrers === 0 ? null : `referenced by ${countOf(referrers, 'record')}`
 
-/** The kicker of the imported record's option, before its file's title. */
+/** The kicker of the incoming record's option, before its file's title. */
 const IMPORTED_KICKER = 'Imported'
 
 /** When an existing record was last updated: "updated 2026-06-02". */
@@ -243,7 +243,7 @@ const existingKicker = ({
 /** Between the parts of an option's kicker: no break before the dot, so it ends a line rather than starting one. */
 const KICKER_SEPARATOR = '\u00A0· '
 
-/** The radio label of the imported record's option. */
+/** The radio label of the incoming record's option. */
 const SAVE_AS_NEW_LABEL = 'Save as a new record'
 
 /** The radio label of an existing record's option. */
@@ -265,7 +265,7 @@ const DIFFERENCES_HEADING = 'Differences'
 const GAINS_WORD = 'gains'
 
 /**
- * Said under the imported record's option once it is selected: "22 records
+ * Said under the incoming record's option once it is selected: "22 records
  * will reference the new record."; `None` when no record references it.
  */
 const saveAsNewOutcome = (referrers: number): Option.Option<string> =>
@@ -434,7 +434,7 @@ const NO_MATCH_TAG = 'New · no match'
 const NOT_REFERENCED_TAG = 'New · not referenced'
 
 /**
- * Said of a record a reference only implied that nothing written references,
+ * Said of a placeholder that nothing written references,
  * so it is not written whatever its choice.
  */
 const UNNEEDED_LINE = 'Not written: no record written references it'

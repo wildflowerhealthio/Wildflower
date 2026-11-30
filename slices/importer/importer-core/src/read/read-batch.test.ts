@@ -16,7 +16,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { claimPicks, type ReadRegistry } from '../pipeline/1-batch/claim-picks.ts'
 import { type FormatCopies } from '../pipeline/3-place/file-copies-of.ts'
-import type * as ImportedCopy from '../pipeline/3-place/imported-copy.ts'
+import type * as PlacedResource from '../pipeline/3-place/placed-resource.ts'
 import { defaultFormatSettings, type FormatKind, formatKinds, formatRegistry } from '../registry.ts'
 import { type BatchCopies, readBatchCopies, rereadFormatCopies } from './read-batch-copies.ts'
 
@@ -65,12 +65,12 @@ const formatCopiesOf = (batch: BatchCopies, kind: FormatKind): FormatCopies<Form
   return formatCopies
 }
 
-/** Every review key a format's copies carry, in plan order. */
-const reviewKeys = (formatCopies: FormatCopies<FormatKind>): readonly string[] =>
-  formatCopies.copies.map(({ reviewKey }) => reviewKey)
+/** Every importer-assigned key a format's copies carry, in plan order. */
+const importerAssignedKeys = (formatCopies: FormatCopies<FormatKind>): readonly string[] =>
+  formatCopies.copies.map(({ importerAssignedKey }) => importerAssignedKey)
 
 /** The copies a format's decode read out of its files, its source files left out. */
-const recordCopiesOf = (formatCopies: FormatCopies<FormatKind>): readonly ImportedCopy.Type[] =>
+const recordCopiesOf = (formatCopies: FormatCopies<FormatKind>): readonly PlacedResource.Type[] =>
   formatCopies.copies.filter(({ resource }) => resource.resourceType !== 'DocumentReference')
 
 /** Every note a format's file sets left, set by set. */
@@ -250,7 +250,7 @@ describe('rereadFormatCopies', () => {
             expect(copiesAfter.unreadableFiles.map((file) => file.id)).toEqual(
               copiesBefore.unreadableFiles.map((file) => file.id)
             )
-            expect(reviewKeys(copiesAfter)).toEqual(reviewKeys(copiesBefore))
+            expect(importerAssignedKeys(copiesAfter)).toEqual(importerAssignedKeys(copiesBefore))
             for (const note of notesOf(copiesAfter)) {
               expect(note).toBe(`${changed}:${JSON.stringify(settings[changed])}`)
             }
@@ -333,7 +333,10 @@ describe('a DICOM study read over the real registry', () => {
       )
       const dicom = formatCopiesOf(batch, 'dicom')
       expect(dicom.unreadableFiles).toEqual([])
-      return recordCopiesOf(dicom).map(({ resource, stageId }) => ({ ...resource, id: stageId.id }))
+      return recordCopiesOf(dicom).map(({ resource, provisionalId }) => ({
+        ...resource,
+        id: provisionalId.id,
+      }))
     }
     expect(await recordsOf([studyFile(2), studyFile(1)])).toEqual(
       await recordsOf([studyFile(1), studyFile(2)])

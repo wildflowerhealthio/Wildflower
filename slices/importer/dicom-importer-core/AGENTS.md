@@ -66,8 +66,8 @@ carrying the one `ImagingStudy` its files make up.
   `Practitioner.tryReferenceWireFromName` in `DICOM_PRACTITIONER_NAME_SYSTEM`
   (`<DICOM_SYSTEM>/practitioner-name`) of the physician's given names, then
   family name (`Smith^Jane` is `Jane Smith`, as a prescription prints it;
-  middle name, prefix and suffix left out), so the import stage implies one
-  Practitioner per name, a record of the import plan matched by name against
+  middle name, prefix and suffix left out), so Place adds one
+  placeholder Practitioner per name, a record of the import plan matched by name against
   the device's providers, and no requester for a PN with neither; the Patient's `name` keeps the PN `text`,
   family first), and
   `ImagingStudy` (status available, identifier `urn:dicom:uid` /
@@ -127,23 +127,23 @@ carrying the one `ImagingStudy` its files make up.
   no parsed-value passthrough. It yields one `DecodedFileSet.Type`: one section
   of FHIR records, each written detached and keyed by the identifier its files
   carry (`fhir-r4-adoption`'s `DetachedResource`), each record's local key fixed by its
-  type (`patient`, `service-request`, `imaging-study`), for the import stage to adopt
+  type (`patient`, `service-request`, `imaging-study`), for Place to adopt
   before it runs
   `linkToPatientAndStudy` and `addGridfsFileIds`, and its `pickedFiles`, each picked file paired with its SOP Instance UID
   (**`sopInstanceIdentifier`**: `{ system: 'urn:ietf:rfc:3986', value:
-  'urn:oid:<SOPInstanceUID>' }`, FHIR's OID convention), which the import
-  stage writes as its source file's `masterIdentifier`. Titled
-  `<Modality> <StudyDescription> · <StudyDate>` off the study's representative
-  header, with stable local keys `patient`, `service-request`, `imaging-study`,
-  fixed _within one study_ and namespaced by the import stage outside it. Notes for missing patient
-  identity, an issuer sequence whose text cannot be decoded (read as absent), a
-  stated issuer of the Patient ID or the Accession Number that names no URI
-  (its number keyed under the fallback), an absent `AccessionNumber`, one the
-  files disagree on (number or issuer), and — for a
-  study of more than one file — what each file contributed.
-  Every `started` it emits is resolved against `settings.timeZone`, which
-  the settings type keeps to a zone the runtime resolves. A study that fails to decode becomes one
-  `unreadableFiles` row per file of it, leaving the other studies reviewable.
+  'urn:oid:<SOPInstanceUID>' }`, FHIR's OID convention), which Place writes as
+  its source file's `masterIdentifier`. Titled `<Modality> <StudyDescription> ·
+  <StudyDate>` off the study's representative header, with stable local keys
+  `patient`, `service-request`, `imaging-study`, fixed _within one study_ and
+  namespaced by Place outside it. Notes for missing patient identity, an issuer
+  sequence whose text cannot be decoded (read as absent), a stated issuer of the
+  Patient ID or the Accession Number that names no URI (its number keyed under
+  the fallback), an absent `AccessionNumber`, one the files disagree on (number
+  or issuer), and — for a study of more than one file — what each file
+  contributed. Every `started` it emits is resolved against `settings.timeZone`,
+  which the settings type keeps to a zone the runtime resolves. A study that
+  fails to decode becomes one `unreadableFiles` row per file of it, leaving the
+  other studies reviewable.
   **`linkToPatientAndStudy`**, the importer's `linkSourceFile`, links each
   source file to the study's own records:
   `subject` = the synthesized `Patient`, `context.related` = the study's
@@ -174,14 +174,14 @@ carrying the one `ImagingStudy` its files make up.
   UID, looked up in a map of the set's source files built once per study —
   replacing any `gridfsFileId` already there and keeping other extensions; an
   instance no source file matches fails with `FileImporter.SourceFileNotFound`,
-  which the import stage reports as the study's files being unreadable. It
+  which Place reports as the study's files being unreadable. It
   reads only FHIR, no header. Per instance, so a study spanning files keeps
   per-file provenance that one `meta.source` could not. The one format so far
   that states a `groupBy`: decoding a study's files independently would yield
   N one-instance `ImagingStudy`s sharing an id, each overwriting the last —
   D3's known limit, which this binding closes. `sourceFileFormat` is spelled
   once, so the constants a reader of the server list recognizes a source file
-  by are the ones the import stage mints its source files under.
+  by are the ones Place mints its source files under.
 - `src/index.ts` — public API barrel.
 
 ## Layering

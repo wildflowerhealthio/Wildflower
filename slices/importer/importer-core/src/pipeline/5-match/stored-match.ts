@@ -21,11 +21,11 @@ import type * as RecordKey from '../4-group/record-key.ts'
 
 /**
  * What the store holds of one record: its stored candidates and the stored
- * record under the id the import stage derived for it.
+ * record under the id Place derived for it.
  *
  * @remarks
- * `storedUnderDerivedId` is read for every record whose stage id is derived
- * (`ImportedCopy.StageId`), whatever was found for it by identifier; `None`
+ * `storedUnderDerivedId` is read for every record whose provisional id is derived
+ * (`PlacedResource.ProvisionalId`), whatever was found for it by identifier; `None`
  * when its id is minted or nothing is stored there.
  */
 interface Entry {

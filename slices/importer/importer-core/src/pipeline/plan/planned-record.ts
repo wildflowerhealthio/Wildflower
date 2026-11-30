@@ -7,7 +7,7 @@
 import { type FhirResource, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Match, Option, Schema } from 'effect'
 
-import * as ImportedRecord from '../4-group/imported-record.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import * as ExistingRecord from '../5-match/existing-record.ts'
 import type * as StoredMatch from '../5-match/stored-match.ts'
 import * as Suggestion from '../6-suggest/suggestion.ts'
@@ -17,13 +17,13 @@ import * as RecordChoice from './record-choice.ts'
  * One record of the plan.
  *
  * @remarks
- * `record` is the imported record whole, every copy of it, matched, suggested
- * and written by its resource (`ImportedRecord.resourceOf`). `chosen` is the
+ * `record` is the incoming record whole, every copy of it, matched, suggested
+ * and written by its resource (`IncomingRecord.resourceOf`). `chosen` is the
  * reviewer's choice, over the suggestion's. `edit` is the reviewer's edit of
  * the record, which replaces it as it stands.
  */
 interface Type {
-  readonly record: ImportedRecord.Type
+  readonly record: IncomingRecord.Type
   /** What the store holds of it. */
   readonly storedMatch: StoredMatch.Entry
   readonly suggestion: Suggestion.Type
@@ -65,9 +65,9 @@ const withChoiceCleared = (planned: Type): Type => ({ ...planned, chosen: Option
 /** `planned` edited to `edit`, or with its edit cleared by `None`. */
 const withEdit = (planned: Type, edit: Option.Option<FhirResource>): Type => ({ ...planned, edit })
 
-/** `planned` as reviewed: the reviewer's edit, else its resource (`ImportedRecord.resourceOf`). */
+/** `planned` as reviewed: the reviewer's edit, else its resource (`IncomingRecord.resourceOf`). */
 const reviewedResourceOf = (planned: Type): FhirResource =>
-  Option.getOrElse(planned.edit, () => ImportedRecord.resourceOf(planned.record))
+  Option.getOrElse(planned.edit, () => IncomingRecord.resourceOf(planned.record))
 
 /** The choice the import makes for `planned`: the reviewer's, else the suggestion's. */
 const effectiveChoice = (planned: Type): Option.Option<RecordChoice.Type> =>

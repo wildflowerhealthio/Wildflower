@@ -4,8 +4,9 @@ The **LifeLabs generator**: a `synthetic-data-fundamentals/story` `Story`'s lab
 draws as the reports a LifeLabs laboratory prints, and as the FHIR R4
 resources the LifeLabs PDF import makes of them, filed on the Patient the
 person's pharmacy import made. The reports are `lifelabs-pdf-importer-core`'s
-`Report` model and the resources its own synthesis makes, adopted as the
-import stage adopts them; nothing here restates either. No PDF is written. No DOM, no `fs`, no React.
+`Report` model and the resources its own synthesis makes, adopted as Place
+adopts them; nothing here restates either. No PDF is written. No DOM, no `fs`,
+no React.
 
 ## Shape
 
@@ -40,7 +41,7 @@ module as in `synthetic-data-fundamentals/story`:
   read in.
   `LifeLabs.render(…, pharmacyPatient)`: those reports through the importer's
   `decodedReportsOf`, adopted with `importer-fundamentals`'
-  `DecodedFileSet.adopt` (the adoption the import stage runs), without the
+  `DecodedFileSet.adopt` (the adoption Place runs), without the
   report's `Patient`, every `Observation` and `DiagnosticReport` filed on
   `pharmacyPatient` (`fhir-r4/resources`' `withSubject`).
 

@@ -3,10 +3,10 @@ import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ReferencePlan from './reference-plan.ts'
+import * as LiteralReferenceMap from './literal-reference-map.ts'
 
 /**
- * Covers the reference plan: the literal reference a logical reference
+ * Covers the literal reference map: the literal reference a logical reference
  * resolves to, matched on type, system and value alone, and
  * nothing for an identifier given two different literal references.
  */
@@ -26,9 +26,9 @@ const SYSTEM = 'https://portal.example/patient-id'
 
 const PATIENT_KEY = qualified({ system: SYSTEM, value: 'pat-7' })
 
-/** The plan with one entry: the Patient keyed by {@link PATIENT_KEY} resolves to `Patient/stored-7`. */
-const patientPlan = (): ReferencePlan.Type =>
-  ReferencePlan.of(
+/** The map with one entry: the Patient keyed by {@link PATIENT_KEY} resolves to `Patient/stored-7`. */
+const patientMap = (): LiteralReferenceMap.Type =>
+  LiteralReferenceMap.of(
     [
       {
         logicalReference: LogicalReference.make('Patient', PATIENT_KEY),
@@ -38,29 +38,32 @@ const patientPlan = (): ReferencePlan.Type =>
     []
   )
 
-describe('ReferencePlan.literalReferenceFor', () => {
-  it('resolves a type and identifier the plan holds to its literal reference', () => {
+describe('LiteralReferenceMap.literalReferenceFor', () => {
+  it('resolves a type and identifier the map holds to its literal reference', () => {
     expect(
-      ReferencePlan.literalReferenceFor(
-        patientPlan(),
+      LiteralReferenceMap.literalReferenceFor(
+        patientMap(),
         LogicalReference.make('Patient', PATIENT_KEY)
       )
     ).toEqual(Option.some('Patient/stored-7'))
   })
 
   it('resolves nothing for another type, system or value', () => {
-    const plan = patientPlan()
+    const literalReferenceMap = patientMap()
     expect([
-      ReferencePlan.literalReferenceFor(plan, LogicalReference.make('Practitioner', PATIENT_KEY)),
-      ReferencePlan.literalReferenceFor(
-        plan,
+      LiteralReferenceMap.literalReferenceFor(
+        literalReferenceMap,
+        LogicalReference.make('Practitioner', PATIENT_KEY)
+      ),
+      LiteralReferenceMap.literalReferenceFor(
+        literalReferenceMap,
         LogicalReference.make(
           'Patient',
           qualified({ system: 'https://other.example/patient-id', value: 'pat-7' })
         )
       ),
-      ReferencePlan.literalReferenceFor(
-        plan,
+      LiteralReferenceMap.literalReferenceFor(
+        literalReferenceMap,
         LogicalReference.make('Patient', qualified({ system: SYSTEM, value: 'pat-8' }))
       ),
     ]).toEqual([Option.none(), Option.none(), Option.none()])
@@ -69,7 +72,7 @@ describe('ReferencePlan.literalReferenceFor', () => {
   // As a FHIR conditional reference that matches several records: which one
   // is meant cannot be told, so the reference stays logical.
   it('resolves nothing for an identifier given two different literal references', () => {
-    const plan = ReferencePlan.of(
+    const literalReferenceMap = LiteralReferenceMap.of(
       [
         {
           logicalReference: LogicalReference.make('Patient', PATIENT_KEY),
@@ -83,12 +86,15 @@ describe('ReferencePlan.literalReferenceFor', () => {
       []
     )
     expect(
-      ReferencePlan.literalReferenceFor(plan, LogicalReference.make('Patient', PATIENT_KEY))
+      LiteralReferenceMap.literalReferenceFor(
+        literalReferenceMap,
+        LogicalReference.make('Patient', PATIENT_KEY)
+      )
     ).toEqual(Option.none())
   })
 
   it('resolves an identifier given the same literal reference twice', () => {
-    const plan = ReferencePlan.of(
+    const literalReferenceMap = LiteralReferenceMap.of(
       [
         {
           logicalReference: LogicalReference.make('Patient', PATIENT_KEY),
@@ -102,7 +108,10 @@ describe('ReferencePlan.literalReferenceFor', () => {
       []
     )
     expect(
-      ReferencePlan.literalReferenceFor(plan, LogicalReference.make('Patient', PATIENT_KEY))
+      LiteralReferenceMap.literalReferenceFor(
+        literalReferenceMap,
+        LogicalReference.make('Patient', PATIENT_KEY)
+      )
     ).toEqual(Option.some('Patient/stored-7'))
   })
 
@@ -111,7 +120,7 @@ describe('ReferencePlan.literalReferenceFor', () => {
   it('tells apart identifiers that only a separator inside a system or value would join', () => {
     const joinedAtSystem = qualified({ system: 'https://a.example/x|y', value: 'z' })
     const joinedAtValue = qualified({ system: 'https://a.example/x', value: 'y|z' })
-    const plan = ReferencePlan.of(
+    const literalReferenceMap = LiteralReferenceMap.of(
       [
         {
           logicalReference: LogicalReference.make('Patient', joinedAtSystem),
@@ -121,8 +130,14 @@ describe('ReferencePlan.literalReferenceFor', () => {
       []
     )
     expect([
-      ReferencePlan.literalReferenceFor(plan, LogicalReference.make('Patient', joinedAtSystem)),
-      ReferencePlan.literalReferenceFor(plan, LogicalReference.make('Patient', joinedAtValue)),
+      LiteralReferenceMap.literalReferenceFor(
+        literalReferenceMap,
+        LogicalReference.make('Patient', joinedAtSystem)
+      ),
+      LiteralReferenceMap.literalReferenceFor(
+        literalReferenceMap,
+        LogicalReference.make('Patient', joinedAtValue)
+      ),
     ]).toEqual([Option.some('Patient/stored-7'), Option.none()])
   })
 
@@ -137,12 +152,12 @@ describe('ReferencePlan.literalReferenceFor', () => {
       period: { start: '2020-01-01' },
     })
     expect([
-      ReferencePlan.literalReferenceFor(
-        patientPlan(),
+      LiteralReferenceMap.literalReferenceFor(
+        patientMap(),
         LogicalReference.make('Patient', describedKey)
       ),
-      ReferencePlan.literalReferenceFor(
-        ReferencePlan.of(
+      LiteralReferenceMap.literalReferenceFor(
+        LiteralReferenceMap.of(
           [
             {
               logicalReference: LogicalReference.make('Patient', describedKey),
@@ -157,15 +172,18 @@ describe('ReferencePlan.literalReferenceFor', () => {
   })
 })
 
-describe('ReferencePlan.literalReferenceIfResolved', () => {
+describe('LiteralReferenceMap.literalReferenceIfResolved', () => {
   const decodeReference = Schema.decodeUnknownSync(IdentifierAndReference.ReferenceSchema)
 
-  const resolved = (plan: ReferencePlan.Type, wire: unknown): Option.Option<string> =>
-    ReferencePlan.literalReferenceIfResolved(plan, decodeReference(wire))
+  const resolved = (
+    literalReferenceMap: LiteralReferenceMap.Type,
+    wire: unknown
+  ): Option.Option<string> =>
+    LiteralReferenceMap.literalReferenceIfResolved(literalReferenceMap, decodeReference(wire))
 
-  it('resolves a logical reference by an R4 type and an identifier the plan holds', () => {
+  it('resolves a logical reference by an R4 type and an identifier the map holds', () => {
     expect(
-      resolved(patientPlan(), { type: 'Patient', identifier: { system: SYSTEM, value: 'pat-7' } })
+      resolved(patientMap(), { type: 'Patient', identifier: { system: SYSTEM, value: 'pat-7' } })
     ).toEqual(Option.some('Patient/stored-7'))
   })
 
@@ -188,15 +206,15 @@ describe('ReferencePlan.literalReferenceIfResolved', () => {
       wire: { type: 'Patient', identifier: { value: 'pat-7' } },
     },
     {
-      name: 'an identifier the plan does not hold',
+      name: 'an identifier the map does not hold',
       wire: { type: 'Patient', identifier: { system: SYSTEM, value: 'pat-8' } },
     },
   ])('resolves nothing for $name', ({ wire }) => {
-    expect(resolved(patientPlan(), wire)).toEqual(Option.none())
+    expect(resolved(patientMap(), wire)).toEqual(Option.none())
   })
 
   it('resolves nothing for an identifier given two different literal references', () => {
-    const plan = ReferencePlan.of(
+    const literalReferenceMap = LiteralReferenceMap.of(
       [
         {
           logicalReference: LogicalReference.make('Patient', PATIENT_KEY),
@@ -210,14 +228,17 @@ describe('ReferencePlan.literalReferenceIfResolved', () => {
       []
     )
     expect(
-      resolved(plan, { type: 'Patient', identifier: { system: SYSTEM, value: 'pat-7' } })
+      resolved(literalReferenceMap, {
+        type: 'Patient',
+        identifier: { system: SYSTEM, value: 'pat-7' },
+      })
     ).toEqual(Option.none())
   })
 })
 
-describe('ReferencePlan.holds', () => {
+describe('LiteralReferenceMap.holds', () => {
   it('holds a type and identifier given once, or given two different literal references', () => {
-    const ambiguous = ReferencePlan.of(
+    const ambiguous = LiteralReferenceMap.of(
       [
         {
           logicalReference: LogicalReference.make('Patient', PATIENT_KEY),
@@ -232,35 +253,38 @@ describe('ReferencePlan.holds', () => {
     )
 
     expect([
-      ReferencePlan.holds(patientPlan(), LogicalReference.make('Patient', PATIENT_KEY)),
-      ReferencePlan.holds(ambiguous, LogicalReference.make('Patient', PATIENT_KEY)),
+      LiteralReferenceMap.holds(patientMap(), LogicalReference.make('Patient', PATIENT_KEY)),
+      LiteralReferenceMap.holds(ambiguous, LogicalReference.make('Patient', PATIENT_KEY)),
     ]).toEqual([true, true])
   })
 
   it('holds nothing for another type or value', () => {
     expect([
-      ReferencePlan.holds(patientPlan(), LogicalReference.make('Practitioner', PATIENT_KEY)),
-      ReferencePlan.holds(
-        patientPlan(),
+      LiteralReferenceMap.holds(patientMap(), LogicalReference.make('Practitioner', PATIENT_KEY)),
+      LiteralReferenceMap.holds(
+        patientMap(),
         LogicalReference.make('Patient', qualified({ system: SYSTEM, value: 'pat-8' }))
       ),
     ]).toEqual([false, false])
   })
 })
 
-describe('ReferencePlan.literalReferenceForSourceUrl', () => {
+describe('LiteralReferenceMap.literalReferenceForSourceUrl', () => {
   const BINARY_URL = 'https://fhir.example/R4/Binary/bin-1'
 
-  /** The plan with one source URL entry: {@link BINARY_URL} resolves to `Binary/stored-1`. */
-  const binaryPlan = (): ReferencePlan.Type =>
-    ReferencePlan.of([], [{ sourceUrl: new URL(BINARY_URL), literalReference: 'Binary/stored-1' }])
+  /** The map with one source URL entry: {@link BINARY_URL} resolves to `Binary/stored-1`. */
+  const binaryMap = (): LiteralReferenceMap.Type =>
+    LiteralReferenceMap.of(
+      [],
+      [{ sourceUrl: new URL(BINARY_URL), literalReference: 'Binary/stored-1' }]
+    )
 
   it.each([
     BINARY_URL,
     'https://FHIR.example/R4/Binary/bin-1',
     'https://fhir.example:443/R4/Binary/bin-1',
-  ])('resolves %s, a spelling of a source URL the plan holds', (url) => {
-    expect(ReferencePlan.literalReferenceForSourceUrl(binaryPlan(), url)).toEqual(
+  ])('resolves %s, a spelling of a source URL the map holds', (url) => {
+    expect(LiteralReferenceMap.literalReferenceForSourceUrl(binaryMap(), url)).toEqual(
       Option.some('Binary/stored-1')
     )
   })
@@ -268,30 +292,34 @@ describe('ReferencePlan.literalReferenceForSourceUrl', () => {
   it.each(['Binary/bin-1', 'https://fhir.example/R4/Binary/bin-2', 'not a url'])(
     'resolves nothing for %s',
     (url) => {
-      expect(ReferencePlan.literalReferenceForSourceUrl(binaryPlan(), url)).toEqual(Option.none())
+      expect(LiteralReferenceMap.literalReferenceForSourceUrl(binaryMap(), url)).toEqual(
+        Option.none()
+      )
     }
   )
 
   it('resolves nothing for a source URL given two different literal references', () => {
-    const plan = ReferencePlan.of(
+    const literalReferenceMap = LiteralReferenceMap.of(
       [],
       [
         { sourceUrl: new URL(BINARY_URL), literalReference: 'Binary/stored-1' },
         { sourceUrl: new URL(BINARY_URL), literalReference: 'Binary/stored-2' },
       ]
     )
-    expect(ReferencePlan.literalReferenceForSourceUrl(plan, BINARY_URL)).toEqual(Option.none())
+    expect(
+      LiteralReferenceMap.literalReferenceForSourceUrl(literalReferenceMap, BINARY_URL)
+    ).toEqual(Option.none())
   })
 
   it('resolves a literal reference spelling the source URL, and leaves a logical one to the identifiers', () => {
     const decodeReference = Schema.decodeUnknownSync(IdentifierAndReference.ReferenceSchema)
     expect([
-      ReferencePlan.literalReferenceIfResolved(
-        binaryPlan(),
+      LiteralReferenceMap.literalReferenceIfResolved(
+        binaryMap(),
         decodeReference({ reference: BINARY_URL })
       ),
-      ReferencePlan.literalReferenceIfResolved(
-        binaryPlan(),
+      LiteralReferenceMap.literalReferenceIfResolved(
+        binaryMap(),
         decodeReference({ type: 'Patient', identifier: { system: SYSTEM, value: 'pat-7' } })
       ),
     ]).toEqual([Option.some('Binary/stored-1'), Option.none()])

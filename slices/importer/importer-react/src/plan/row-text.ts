@@ -13,8 +13,8 @@ import {
   LogicalReference,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  ImportedCopy,
-  ImportedRecord,
+  PlacedResource,
+  IncomingRecord,
   type PlanResolution,
   PlannedRecord,
   type RecordKey,
@@ -52,11 +52,11 @@ const nameIfAny = (now: DateTime.DateTime, resource: FhirResource): Option.Optio
 /**
  * The name a row lists `planned` under, read off the record as reviewed
  * ({@link nameIfAny}), else the title the plan shows it under
- * (`ImportedRecord.titleOf`).
+ * (`IncomingRecord.titleOf`).
  */
 const rowTitleOf = (now: DateTime.DateTime, planned: PlannedRecord.Type): string =>
   nameIfAny(now, PlannedRecord.reviewedResourceOf(planned)).pipe(
-    Option.getOrElse(() => ImportedRecord.titleOf(planned.record))
+    Option.getOrElse(() => IncomingRecord.titleOf(planned.record))
   )
 
 /**
@@ -77,7 +77,7 @@ interface ReferencedRecord {
  * Every record of a resolved plan, titled once ({@link rowTitleOf}), by its
  * key and by each spelling a resolved reference can name it by: a literal
  * reference (`<Type>/<id>` where it is written or linked, then each copy's
- * stage literal, which a reference to a record with no choice yet keeps),
+ * provisional literal, which a reference to a record with no choice yet keeps),
  * and each logical reference by a qualified identifier it carries.
  */
 interface ReferencedRecords {
@@ -109,18 +109,18 @@ const referencedRecordsOf = (
       ...records.flatMap(({ resolved, referenced }) =>
         Option.toArray(resolved.id).map(
           (id) =>
-            [ImportedRecord.literalReferenceUnder(resolved.planned.record, id), referenced] as const
+            [IncomingRecord.literalReferenceUnder(resolved.planned.record, id), referenced] as const
         )
       ),
       ...records.flatMap(({ resolved, referenced }) =>
         resolved.planned.record.copies.map(
-          (copy) => [ImportedCopy.stageLiteralOf(copy), referenced] as const
+          (copy) => [PlacedResource.provisionalLiteralOf(copy), referenced] as const
         )
       ),
     ]),
     byLogicalReference: firstKept(
       records.flatMap(({ resolved, referenced }) => {
-        const resource = ImportedRecord.resourceOf(resolved.planned.record)
+        const resource = IncomingRecord.resourceOf(resolved.planned.record)
         return MatchQuery.qualifiedIdentifiersOf(resource).map(
           (identifier) =>
             [
@@ -200,7 +200,7 @@ const referenceDisplayOf = (
 /**
  * The detail under a row's title, read off its record as reviewed: a
  * Patient's birthDate and gender ("No birthDate" when it states none); a
- * Practitioner's key identifier (`ImportedRecord.keyIdentifierOf`), in mono
+ * Practitioner's key identifier (`IncomingRecord.keyIdentifierOf`), in mono
  * ("No identifier" when it has none); any other record's references,
  * resolved, each as `field: display` ({@link referenceDisplayOf}), "No
  * references" when none has anything to show.
@@ -220,7 +220,7 @@ const detailOf = (
       })
     ),
     Match.when('Practitioner', () =>
-      Option.match(ImportedRecord.keyIdentifierOf(resolved.planned.record), {
+      Option.match(IncomingRecord.keyIdentifierOf(resolved.planned.record), {
         onNone: () => RowDetail.Text({ text: NO_IDENTIFIER }),
         onSome: ({ value }) => RowDetail.Identifier({ value }),
       })

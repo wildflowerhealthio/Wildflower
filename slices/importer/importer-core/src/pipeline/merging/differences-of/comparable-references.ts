@@ -15,17 +15,17 @@ import {
 import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, HashMap, Option, pipe, Record } from 'effect'
 
-import * as ImportedCopy from '../../3-place/imported-copy.ts'
-import * as ImportedRecord from '../../4-group/imported-record.ts'
+import * as PlacedResource from '../../3-place/placed-resource.ts'
+import * as IncomingRecord from '../../4-group/incoming-record.ts'
 import * as StoredMatch from '../../5-match/stored-match.ts'
 
 /**
  * For each literal reference that names a record of the import, the literal
- * the record is compared by: its stage literal (`ImportedRecord.stageLiteralOf`).
+ * the record is compared by: its provisional literal (`IncomingRecord.provisionalLiteralOf`).
  *
  * @remarks
- * A record is named by the stage literal of each of its copies
- * (`ImportedCopy.stageLiteralOf`, how a format's hooks name it in that
+ * A record is named by the provisional literal of each of its copies
+ * (`PlacedResource.provisionalLiteralOf`, how a format's hooks name it in that
  * copy's file set; a record keyed by its source URL has one per file set)
  * and by the literal of each of its stored copies
  * (`StoredMatch.storedCopiesOf`). A literal several records claim names none
@@ -36,12 +36,12 @@ interface Type {
 }
 
 /** The comparable references of `records`, each record's stored copies read off `storedMatch`. */
-const of = (records: readonly ImportedRecord.Type[], storedMatch: StoredMatch.Type): Type =>
+const of = (records: readonly IncomingRecord.Type[], storedMatch: StoredMatch.Type): Type =>
   pipe(
     records.flatMap((record) => {
-      const recordLiteral = ImportedRecord.stageLiteralOf(record)
+      const recordLiteral = IncomingRecord.provisionalLiteralOf(record)
       return [
-        ...record.copies.map(ImportedCopy.stageLiteralOf),
+        ...record.copies.map(PlacedResource.provisionalLiteralOf),
         ...StoredMatch.storedCopiesOf(StoredMatch.ofRecord(storedMatch, record.key)).map(
           literalReferenceOf
         ),

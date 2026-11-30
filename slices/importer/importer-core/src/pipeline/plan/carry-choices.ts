@@ -7,7 +7,7 @@
 import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, HashMap, HashSet, Match, Option } from 'effect'
 
-import * as ImportedRecord from '../4-group/imported-record.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import type * as RecordKey from '../4-group/record-key.ts'
 import { differencesInPlan } from './differences-in-plan.ts'
 import * as ImportPlan from './import-plan.ts'
@@ -117,7 +117,7 @@ const notCarriedOf = (
  *
  * A record's differences depend on the records ahead of it in merge order
  * (`differencesInPlan`), so the choices carry in merge order
- * (`ImportedRecord.inMergeOrder`): when a record's choice is carried, every
+ * (`IncomingRecord.inMergeOrder`): when a record's choice is carried, every
  * record ahead of it already holds its final choice and the records after it
  * do not count. So every carried merge's fields are a subset of its
  * differences in the plan returned.
@@ -136,7 +136,7 @@ const carryChoices = (previous: ImportPlan.Type, next: ImportPlan.Type): Carried
     })
   return {
     plan: Arr.reduce(
-      ImportedRecord.inMergeOrder(next.records, ({ record }) => record),
+      IncomingRecord.inMergeOrder(next.records, ({ record }) => record),
       next,
       carryNext
     ),

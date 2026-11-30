@@ -222,8 +222,8 @@ const accessionIdentifierOf = (
 /**
  * The `requester` wire for the referring physician, whom a DICOM header names
  * only by `ReferringPhysicianName`: `fhir-r4`'s `Practitioner.tryReferenceWireFromName`
- * of the {@link naturalOrderName} in `DICOM_PRACTITIONER_NAME_SYSTEM`, so the
- * import stage implies one Practitioner for every study that names them.
+ * of the {@link naturalOrderName} in `DICOM_PRACTITIONER_NAME_SYSTEM`, so Place
+ * adds one placeholder Practitioner for every study that names them.
  * `None` when the PN has neither a given nor a family name.
  */
 const requesterWire = (

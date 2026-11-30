@@ -1,7 +1,7 @@
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ImportedRecord from '../4-group/imported-record.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import { samplePlan, stored, tyraWire } from '../plan/import-plan.test-helpers.ts'
 import type * as PlannedRecord from '../plan/planned-record.ts'
 import * as PlanResolution from './plan-resolution.ts'
@@ -22,7 +22,7 @@ describe('PlanResolution.makeRecord and makeUnneededRecord', () => {
       const facts = {
         planned,
         id: Option.some('x'),
-        resolved: ImportedRecord.resourceOf(planned.record),
+        resolved: IncomingRecord.resourceOf(planned.record),
       }
       return [
         PlanResolution.makeRecord(facts, Option.none()).label,
@@ -48,7 +48,7 @@ describe('PlanResolution.makeRecord and makeUnneededRecord', () => {
     const factsOf = (planned: PlannedRecord.Type): PlanResolution.LandedRecord => ({
       planned,
       id: Option.some('x'),
-      resolved: ImportedRecord.resourceOf(planned.record),
+      resolved: IncomingRecord.resourceOf(planned.record),
     })
     const written = Option.some(stored({ ...tyraWire('tyra'), id: 'p-1' }))
 

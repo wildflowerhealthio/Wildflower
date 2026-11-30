@@ -2,7 +2,7 @@ import { literalReferenceOf, type LogicalReference } from '@wildflowerhealthio/f
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ImportedRecord from '../4-group/imported-record.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import { locateReferences } from '../4-group/locate-references.ts'
 import {
   copyOf,
@@ -27,7 +27,7 @@ import * as StoredMatch from './stored-match.ts'
 
 /** A stored match's entries for `records` and `externalReferences`, in their order, as literal references, for a whole-value assertion. */
 const summaryOf = (
-  records: readonly ImportedRecord.Type[],
+  records: readonly IncomingRecord.Type[],
   externalReferences: readonly LogicalReference.Type[],
   storedMatch: StoredMatch.Type
 ): unknown => ({
@@ -52,7 +52,7 @@ const summaryOf = (
 describe('findStoredMatch', () => {
   it('should match every record and every external reference in one batch of searches, then read every derived id in one batch', async () => {
     // Arrange
-    const records = ImportedRecord.fromCopies([
+    const records = IncomingRecord.fromCopies([
       copyOf(detached(tyraWire), 'tyra'),
       copyOf(detached(observationWire), 'a1c-1'),
       copyOf(detached(prescriptionWire), 'rx-1'),
@@ -106,7 +106,7 @@ describe('findStoredMatch', () => {
 
   it('should read the derived id of a record found by identifier too', async () => {
     // Arrange
-    const records = ImportedRecord.fromCopies([copyOf(detached(tyraWire), 'tyra')])
+    const records = IncomingRecord.fromCopies([copyOf(detached(tyraWire), 'tyra')])
 
     // Act
     const { requests } = await runAgainst(findStoredMatch(records, []), [
@@ -120,9 +120,9 @@ describe('findStoredMatch', () => {
     ])
   })
 
-  it('should read no keyless record, whose stage id is minted', async () => {
+  it('should read no keyless record, whose provisional id is minted', async () => {
     // Arrange
-    const records = ImportedRecord.fromCopies([
+    const records = IncomingRecord.fromCopies([
       copyOf(detached({ resourceType: 'Binary', contentType: 'text/plain' }), 'binary'),
     ])
 

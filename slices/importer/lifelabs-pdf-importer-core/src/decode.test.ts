@@ -88,7 +88,7 @@ const PICKED_PDF: PickedFile.Type = {
   bytes: new Uint8Array(),
 }
 
-/** A document's decode adopted as the import stage adopts a picked PDF's. */
+/** A document's decode adopted as Place adopts a picked PDF's. */
 const adoptedOf = (decoded: DocumentDecode): AdoptedFileSet.Type =>
   Effect.runSync(DecodedFileSet.adopt(decoded, FormatDecode.keyPrefix(PICKED_PDF)))
 
@@ -135,10 +135,10 @@ describe('decodeLifeLabsPdfDocument', () => {
         )
         const written = SectionedList.rows(adoptedOf(decoded).sectionedList)
         expect(written.map(({ title }) => title)).toEqual(
-          written.map(({ reviewKey, resource }) =>
+          written.map(({ importerAssignedKey, resource }) =>
             Option.isSome(DetachedResource.keyOf({ ...resource, id: null }))
               ? `${resource.resourceType}/${resource.id}`
-              : `${resource.resourceType} (${reviewKey})`
+              : `${resource.resourceType} (${importerAssignedKey})`
           )
         )
       }),
@@ -189,7 +189,7 @@ describe('decodeLifeLabsPdfDocument', () => {
     )
   })
 
-  it('property: it holds each Patient and each provider it names, each provider implied once', () => {
+  it('property: it holds each Patient and each provider it names, each provider a placeholder once', () => {
     fc.assert(
       fc.property(reportsArbitrary, (reports) => {
         const document = layoutDocument(reports)

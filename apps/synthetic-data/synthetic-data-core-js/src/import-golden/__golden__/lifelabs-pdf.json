@@ -4,7 +4,7 @@
   },
   "plan": [
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "0:lifelabs-report.pdf/source-file/lifelabs-report.pdf"
       ],
@@ -14,7 +14,7 @@
       "written": "DocumentReference/wf-ec282d1c84b38036e5abf9eb3e58296b"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "0:lifelabs-report.pdf/Patient/3648223849"
       ],
@@ -24,7 +24,7 @@
       "written": "Patient/wf-e228b627f40a6955c6e07aa14f07612a"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "0:lifelabs-report.pdf/Observation/2026-PF2780400/Chemistry/Sodium/0"
       ],
@@ -34,7 +34,7 @@
       "written": "Observation/wf-55898962516ff63010257b19082a04f9"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "0:lifelabs-report.pdf/Observation/2026-PF2780400/Chemistry/Potassium/1"
       ],
@@ -44,7 +44,7 @@
       "written": "Observation/wf-ff37617ab308f3a4c8df60851d8112bb"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "0:lifelabs-report.pdf/DiagnosticReport/2026-PF2780400"
       ],
@@ -54,7 +54,7 @@
       "written": "DiagnosticReport/wf-489d0b0ef4d940bf67ed10a1ca5bc3ac"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "0:lifelabs-report.pdf/Observation/2026-NN6198463/Chemistry/ALT/0"
       ],
@@ -64,7 +64,7 @@
       "written": "Observation/wf-475d03604c043bab5175cc5795e53040"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "0:lifelabs-report.pdf/DiagnosticReport/2026-NN6198463"
       ],
@@ -74,9 +74,9 @@
       "written": "DiagnosticReport/wf-6e6d2d373433481f7c09b7c537483184"
     },
     {
-      "isImplied": true,
+      "isPlaceholder": true,
       "keys": [
-        "0:lifelabs-report.pdf/DiagnosticReport/2026-PF2780400#implied:Practitioner|https://wildflowerhealth.io/fhir/sid/lifelabs/practitioner-name|ROY DR. ANNE"
+        "0:lifelabs-report.pdf/DiagnosticReport/2026-PF2780400#placeholder:Practitioner|https://wildflowerhealth.io/fhir/sid/lifelabs/practitioner-name|ROY DR. ANNE"
       ],
       "label": "Create",
       "reason": "NoMatch",
@@ -84,9 +84,9 @@
       "written": "Practitioner/wf-80ba24ff7137298b01b47eb3d87d11ba"
     },
     {
-      "isImplied": true,
+      "isPlaceholder": true,
       "keys": [
-        "0:lifelabs-report.pdf/DiagnosticReport/2026-PF2780400#implied:Practitioner|https://wildflowerhealth.io/fhir/sid/lifelabs/practitioner-name|OSEI DR. KWAME"
+        "0:lifelabs-report.pdf/DiagnosticReport/2026-PF2780400#placeholder:Practitioner|https://wildflowerhealth.io/fhir/sid/lifelabs/practitioner-name|OSEI DR. KWAME"
       ],
       "label": "Create",
       "reason": "NoMatch",

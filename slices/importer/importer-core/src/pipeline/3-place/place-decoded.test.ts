@@ -23,12 +23,12 @@ import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { fileCopiesOf, type FormatCopies } from './file-copies-of.ts'
-import type { ImportingFormat } from './import-decoded.ts'
-import type * as ImportedCopy from './imported-copy.ts'
+import type { PlacingFormat } from './place-decoded.ts'
+import type * as PlacedResource from './placed-resource.ts'
 
 // The source file schema itself — the mint, the encode, the read-back — is
 // `importer-fundamentals`' `picked-file.ts`'s and is tested there. What this
-// file covers is the import stage's own steps, as `fileCopiesOf` runs them
+// file covers is Place's own steps, as `fileCopiesOf` runs them
 // over a decode: what each set contributes, the source files it mints, the
 // links and stamps, and what a rejecting set does to its neighbours.
 
@@ -43,7 +43,7 @@ const fakeResource = (id: string): DetachedResource.Type =>
     Schema.decodeUnknownSync(Patient.Schema)({ resourceType: 'Patient', id })
   )
 
-/** The id the import stores {@link fakeResource}`(id)` under. */
+/** The id Place stores {@link fakeResource}`(id)` under. */
 const fakeResourceId = (id: string): string =>
   localResourceId(`${FAKE_BASE_URL}/Patient`, 'Patient', id)
 
@@ -91,7 +91,7 @@ const sourceFileFormat: PickedFile.FormatValue = {
   descriptionPrefix: 'Example: ',
 }
 
-/** A format's decode, then the import stage over it, as `readBatchCopies` runs them. */
+/** A format's decode, then Place over it, as `readBatchCopies` runs them. */
 type DecodeAndImport = (
   files: readonly PickedFile.Type[],
   settings: null
@@ -99,7 +99,7 @@ type DecodeAndImport = (
 
 const decodeAndImport =
   (
-    importer: ImportingFormat,
+    importer: PlacingFormat,
     decode: DecodeFunction.Type<null, typeof testFormat>
   ): DecodeAndImport =>
   (files, settings) =>
@@ -131,19 +131,19 @@ const fileArbitrary: fc.Arbitrary<PickedFile.Type> = fc
 const asBatch = (files: readonly PickedFile.Type[]): readonly PickedFile.Type[] =>
   files.map((file, index) => pickedFile(index, file.fileName, file.bytes))
 
-/** A source file's copy as the source file it stores, under the id the stage minted it. */
-const sourceFileOf = ({ resource, stageId }: ImportedCopy.Type): PickedFile.SourceFile => {
+/** A source file's copy as the source file it stores, under the id Place minted it. */
+const sourceFileOf = ({ resource, provisionalId }: PlacedResource.Type): PickedFile.SourceFile => {
   if (resource.resourceType !== 'DocumentReference')
     throw expect.fail('Expected a source file DocumentReference')
-  return { ...resource, id: stageId.id }
+  return { ...resource, id: provisionalId.id }
 }
 
 /** The copies of `result` that are source files, in copy order. */
-const sourceFileCopiesOf = (result: FormatCopies<string>): readonly ImportedCopy.Type[] =>
+const sourceFileCopiesOf = (result: FormatCopies<string>): readonly PlacedResource.Type[] =>
   result.copies.filter(({ resource }) => resource.resourceType === 'DocumentReference')
 
 /** The copies of `result` read out of its files, the source files left out. */
-const recordCopiesOf = (result: FormatCopies<string>): readonly ImportedCopy.Type[] =>
+const recordCopiesOf = (result: FormatCopies<string>): readonly PlacedResource.Type[] =>
   result.copies.filter(({ resource }) => resource.resourceType !== 'DocumentReference')
 
 /** Every note of `result`, set by set. */
@@ -171,7 +171,7 @@ const readBack = (
     )
   )
 
-describe('the source files the import mints', () => {
+describe('the source files Place mints', () => {
   it('reads its own minted source file back, bytes and name recovered', async () => {
     const file = oneFile('scan.bin', new Uint8Array([1, 2]))
     const resource = await mintedSourceFile(decode, file)
@@ -203,7 +203,7 @@ describe('the source files the import mints', () => {
     const result = await Effect.runPromise(decode([file], null))
     const labeled = result.copies[0]
 
-    expect(labeled?.reviewKey).toBe(`${FormatDecode.keyPrefix(file)}source-file/scan.bin`)
+    expect(labeled?.importerAssignedKey).toBe(`${FormatDecode.keyPrefix(file)}source-file/scan.bin`)
     expect(labeled?.title).toBe('scan.bin')
   })
 
@@ -313,13 +313,15 @@ describe("decode and import (across a format's files)", () => {
         async (file) => {
           const result = await Effect.runPromise(decode([file], null))
           const [sourceFile, ...extracted] = result.copies
-          expect(sourceFile?.reviewKey).toBe(
+          expect(sourceFile?.importerAssignedKey).toBe(
             `${FormatDecode.keyPrefix(file)}source-file/${file.fileName}`
           )
           expect(sourceFile?.resource.resourceType).toBe('DocumentReference')
           expect(extracted.length).toBe(file.bytes.length)
           for (const entry of extracted) {
-            expect(entry.resource.meta?.source).toBe(`DocumentReference/${sourceFile?.stageId.id}`)
+            expect(entry.resource.meta?.source).toBe(
+              `DocumentReference/${sourceFile?.provisionalId.id}`
+            )
           }
         }
       ),
@@ -382,7 +384,7 @@ describe("decode and import (across a format's files)", () => {
     expect(unidentified.masterIdentifier).toBeNull()
   })
 
-  it("property: every review key across a format's files is distinct", async () => {
+  it("property: every importer-assigned key across a format's files is distinct", async () => {
     await fc.assert(
       fc.asyncProperty(
         fc.array(
@@ -391,7 +393,7 @@ describe("decode and import (across a format's files)", () => {
         ),
         async (picked) => {
           const result = await Effect.runPromise(decode(asBatch(picked), null))
-          const keys = result.copies.map(({ reviewKey }) => reviewKey)
+          const keys = result.copies.map(({ importerAssignedKey }) => importerAssignedKey)
           expect(new Set(keys).size).toBe(keys.length)
         }
       ),
@@ -411,7 +413,7 @@ describe("decode and import (across a format's files)", () => {
         null
       )
     )
-    const keys = result.copies.map(({ reviewKey }) => reviewKey)
+    const keys = result.copies.map(({ importerAssignedKey }) => importerAssignedKey)
     expect(keys.length).toBe(4)
     expect(new Set(keys).size).toBe(4)
   })
@@ -495,7 +497,11 @@ const stampsOf = (result: FormatCopies<string>): ReadonlySet<string> =>
 
 /** The key namespaces the *extracted* resources carry — one per set. */
 const keyNamespacesOf = (result: FormatCopies<string>): ReadonlySet<string> =>
-  new Set(recordCopiesOf(result).map(({ reviewKey }) => reviewKey.split('/')[0] ?? reviewKey))
+  new Set(
+    recordCopiesOf(result).map(
+      ({ importerAssignedKey }) => importerAssignedKey.split('/')[0] ?? importerAssignedKey
+    )
+  )
 
 describe('a grouped decode', () => {
   it('property: N sets yield N key namespaces and N stamps', async () => {
@@ -529,13 +535,15 @@ describe('a grouped decode', () => {
     if (first === undefined || second === undefined) throw expect.fail('two files expected')
     const result = await Effect.runPromise(groupedDecode(files, null))
     const prefix = FormatDecode.keyPrefix(first)
-    expect(recordCopiesOf(result).map(({ reviewKey }) => reviewKey)).toEqual([
+    expect(recordCopiesOf(result).map(({ importerAssignedKey }) => importerAssignedKey)).toEqual([
       `${prefix}file/${first.id}`,
       `${prefix}file/${second.id}`,
     ])
     expect(stampsOf(result).size).toBe(1)
     // Both source files are listed, each keyed by its own pick.
-    expect(sourceFileCopiesOf(result).map(({ reviewKey }) => reviewKey)).toEqual([
+    expect(
+      sourceFileCopiesOf(result).map(({ importerAssignedKey }) => importerAssignedKey)
+    ).toEqual([
       `${prefix}source-file/s-1.bin`,
       `${FormatDecode.keyPrefix(second)}source-file/s-2.bin`,
     ])
@@ -647,7 +655,7 @@ describe('a grouped decode', () => {
 })
 
 // ---------------------------------------------------------------------------
-// The ids the stage places records under
+// The ids Place places records under
 // ---------------------------------------------------------------------------
 
 const SOURCE_BASE_URL = 'https://example.test/fhir/source'
@@ -677,7 +685,7 @@ const decodedOf = (
   unreadableFiles: [],
 })
 
-describe('the ids the import places records under', () => {
+describe('the ids Place places records under', () => {
   // The source gave the Observation no id and no identifier, so nothing names
   // it: it is placed under an id of its own, a fresh one on every import.
   it('places a keyless record under a fresh random id', async () => {
@@ -699,10 +707,10 @@ describe('the ids the import places records under', () => {
       )
     )
     const [[first], [second]] = imported
-    expect(first?.stageId._tag).toBe('Minted')
-    expect(first?.stageId.id).toMatch(
+    expect(first?.provisionalId._tag).toBe('Minted')
+    expect(first?.provisionalId.id).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
     )
-    expect(second?.stageId.id).not.toBe(first?.stageId.id)
+    expect(second?.provisionalId.id).not.toBe(first?.provisionalId.id)
   })
 })

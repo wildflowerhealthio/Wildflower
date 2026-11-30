@@ -95,7 +95,7 @@ const sourceFileIdsByIdentity = (
  * Reads only FHIR: an instance's `uid` is its file's SOP Instance UID, which is
  * what that file's source file carries as its `masterIdentifier`. The decode
  * built every instance from one of these files, so an instance no source file
- * matches fails the study, which the import stage reports as unreadable. A
+ * matches fails the study, which Place reports as unreadable. A
  * `gridfsFileId` already on an instance is replaced; any other extension is
  * kept.
  */

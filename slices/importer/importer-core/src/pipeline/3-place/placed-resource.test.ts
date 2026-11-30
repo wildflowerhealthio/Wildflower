@@ -11,10 +11,10 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { detached, tyraWire } from '../plan/import-plan.test-helpers.ts'
 import * as FileSetOrigin from './file-set-origin.ts'
-import * as ImportedCopy from './imported-copy.ts'
+import * as PlacedResource from './placed-resource.ts'
 
 /**
- * Covers the two copy constructors: the review key, title, stage id and
+ * Covers the two copy constructors: the importer-assigned key, title, provisional id and
  * detached resource each gives a copy.
  */
 
@@ -52,52 +52,52 @@ const placedRowsOf = (
   return SectionedList.rows(DecodedFileSet.placedRowsOf(placed, FileSetOrigin.keyPrefixOf(ORIGIN)))
 }
 
-describe('ImportedCopy.fromPlacedRow', () => {
-  it('should give a keyed record its derived id, its review key, its literal as its title, and its resource detached', () => {
+describe('PlacedResource.fromPlacedRow', () => {
+  it('should give a keyed record its derived id, its importer-assigned key, its literal as its title, and its resource detached', () => {
     // Arrange
     const [row] = placedRowsOf([detached(tyraWire('tyra'))])
     if (row === undefined) throw new Error('One record places one row')
 
     // Act
-    const copy = ImportedCopy.fromPlacedRow(ORIGIN, row)
+    const copy = PlacedResource.fromPlacedRow(ORIGIN, row)
 
     // Assert
     expect({ ...copy, resource: copy.resource.id }).toEqual({
       origin: ORIGIN,
-      reviewKey: '0:a.har/record-0',
-      title: `Patient/${row.placed.plan.id}`,
-      isImplied: false,
+      importerAssignedKey: '0:a.har/record-0',
+      title: `Patient/${row.placed.provisionalId.id}`,
+      isPlaceholder: false,
       resource: null,
       sourceUrl: Option.none(),
-      stageId: { _tag: 'Derived', id: row.placed.plan.id },
+      provisionalId: { _tag: 'Derived', id: row.placed.provisionalId.id },
     })
-    expect(ImportedCopy.hasDerivedStageId(copy)).toBe(true)
+    expect(PlacedResource.hasDerivedProvisionalId(copy)).toBe(true)
   })
 
-  it('should give a record with no key identifier a minted id, titled by its type and review key', () => {
+  it('should give a record with no key identifier a minted id, titled by its type and importer-assigned key', () => {
     // Arrange
     const [row] = placedRowsOf([detached({ resourceType: 'Binary', contentType: 'text/plain' })])
     if (row === undefined) throw new Error('One record places one row')
 
     // Act
-    const copy = ImportedCopy.fromPlacedRow(ORIGIN, row)
+    const copy = PlacedResource.fromPlacedRow(ORIGIN, row)
 
     // Assert
     expect({
-      reviewKey: copy.reviewKey,
+      importerAssignedKey: copy.importerAssignedKey,
       title: copy.title,
-      stageId: copy.stageId,
-      hasDerivedStageId: ImportedCopy.hasDerivedStageId(copy),
+      provisionalId: copy.provisionalId,
+      hasDerivedProvisionalId: PlacedResource.hasDerivedProvisionalId(copy),
     }).toEqual({
-      reviewKey: '0:a.har/record-0',
+      importerAssignedKey: '0:a.har/record-0',
       title: 'Binary (0:a.har/record-0)',
-      stageId: { _tag: 'Minted', id: 'minted-1' },
-      hasDerivedStageId: false,
+      provisionalId: { _tag: 'Minted', id: 'minted-1' },
+      hasDerivedProvisionalId: false,
     })
   })
 })
 
-describe('ImportedCopy.fromSourceFile', () => {
+describe('PlacedResource.fromSourceFile', () => {
   it('should key the source file by its picked file, title it by the file name, and give it its content-derived id', () => {
     // Arrange
     const sourceFile = Schema.decodeUnknownSync(withMandatoryId(DocumentReference.Schema))({
@@ -108,18 +108,18 @@ describe('ImportedCopy.fromSourceFile', () => {
     })
 
     // Act
-    const copy = ImportedCopy.fromSourceFile(ORIGIN, { pickedFile: PICKED_FILE, sourceFile })
+    const copy = PlacedResource.fromSourceFile(ORIGIN, { pickedFile: PICKED_FILE, sourceFile })
 
     // Assert
     expect(copy).toEqual({
       origin: ORIGIN,
-      reviewKey: '0:a.har/source-file/a.har',
+      importerAssignedKey: '0:a.har/source-file/a.har',
       title: 'a.har',
-      isImplied: false,
+      isPlaceholder: false,
       resource: { ...sourceFile, id: null },
       sourceUrl: Option.none(),
-      stageId: { _tag: 'Derived', id: 'content-hash' },
+      provisionalId: { _tag: 'Derived', id: 'content-hash' },
     })
-    expect(ImportedCopy.hasDerivedStageId(copy)).toBe(true)
+    expect(PlacedResource.hasDerivedProvisionalId(copy)).toBe(true)
   })
 })

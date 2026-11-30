@@ -13,7 +13,7 @@
  * The codec is written once here rather than per format, and the per-format
  * constants reach it as a {@link Format} service: {@link FromDocumentReference}
  * carries that requirement in its `R`, and the two places that discharge it are
- * `importer-core`'s import stage (for every source file it mints) and the
+ * `importer-core`'s Place step (for every source file it mints) and the
  * shell's read of the server's source-file list.
  *
  * @packageDocumentation
@@ -49,7 +49,7 @@ interface NamedBytes {
  *
  * @remarks
  * The id is assigned in exactly one place — `importer-core`'s `claimPicks`,
- * over the whole batch in pick order — so every review key and unreadable
+ * over the whole batch in pick order — so every importer-assigned key and unreadable
  * row derived from it is stable across a settings re-decode.
  */
 interface Type extends NamedBytes {
@@ -80,7 +80,7 @@ interface FormatValue {
  * requires.
  *
  * @remarks
- * `importer-core`'s import stage provides it around every source file it mints
+ * `importer-core`'s Place step provides it around every source file it mints
  * for one format, and the shell provides it at its read of a stored source file. No other
  * production code does — which is what keeps the constants an importer lists
  * and the constants its source files are written under the same copy.

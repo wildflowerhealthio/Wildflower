@@ -1,5 +1,5 @@
 /**
- * An implied record: the record a reference names when no record of its file
+ * A placeholder: the record a reference names when no record of its file
  * set is that record, built from what the reference says of it, its type,
  * its identifier and its display.
  *
@@ -18,11 +18,11 @@ import { type Either, Option, type ParseResult, Record } from 'effect'
 import type * as FhirR4 from 'fhir/r4.d.ts'
 
 /**
- * Makes the record a reference to one type implies, from the identifier and
+ * Makes the placeholder a reference to one type calls for, from the identifier and
  * the display the reference gives: the record as its schema decodes it, or
  * the `ParseError` its schema rejects it with.
  */
-type ImpliedRecordMaker = (
+type PlaceholderMaker = (
   identifier: IdentifierAndReference.QualifiedIdentifierType,
   display: string
 ) => Either.Either<DetachedResource.Type, ParseResult.ParseError>
@@ -63,7 +63,7 @@ const decodePatient = DetachedResource.decodeUnknownEither(Patient.Schema)
 const decodePractitioner = DetachedResource.decodeUnknownEither(Practitioner.Schema)
 
 /**
- * The maker of the record a reference to each type `fhir-r4` models implies:
+ * The maker of the placeholder a reference to each type `fhir-r4` models calls for:
  * a Patient named by its display, a Practitioner named by its display and
  * the parts it reads as ({@link practitionerNameOf}), and none for a type
  * whose record needs more than a reference can say, each with the elements
@@ -71,10 +71,10 @@ const decodePractitioner = DetachedResource.decodeUnknownEither(Practitioner.Sch
  *
  * @remarks
  * Exhaustive over `FhirResource`, so a type added to it states here whether
- * a reference implies its record.
+ * a reference calls for its placeholder.
  */
-const IMPLIED_RECORD_MAKERS: {
-  readonly [TType in FhirResource['resourceType']]: Option.Option<ImpliedRecordMaker>
+const PLACEHOLDER_MAKERS: {
+  readonly [TType in FhirResource['resourceType']]: Option.Option<PlaceholderMaker>
 } = {
   Patient: Option.some((identifier, display) =>
     decodePatient(namedRecordWire('Patient', identifier, { text: display }))
@@ -108,14 +108,14 @@ const IMPLIED_RECORD_MAKERS: {
   Procedure: Option.none(),
 }
 
-/** {@link IMPLIED_RECORD_MAKERS} read by any R4 type, a type it does not list answering nothing. */
-const impliedRecordMakersByType: Record.ReadonlyRecord<
+/** {@link PLACEHOLDER_MAKERS} read by any R4 type, a type it does not list answering nothing. */
+const placeholderMakersByType: Record.ReadonlyRecord<
   string,
-  Option.Option<ImpliedRecordMaker>
-> = IMPLIED_RECORD_MAKERS
+  Option.Option<PlaceholderMaker>
+> = PLACEHOLDER_MAKERS
 
 /**
- * The record `logicalReference`, shown as `display`, implies: keyed by its
+ * The placeholder `logicalReference`, shown as `display`, calls for: keyed by its
  * identifier, with no `id`, as every decoded record is.
  *
  * @returns `None` for a type `fhir-r4` does not model (an `Organization`,
@@ -127,26 +127,26 @@ const tryFromLogicalReference = (
   display: string
 ): Option.Option<Either.Either<DetachedResource.Type, ParseResult.ParseError>> =>
   Option.map(
-    Option.flatten(Record.get(impliedRecordMakersByType, logicalReference.resourceType)),
-    (makeImpliedRecord) => makeImpliedRecord(logicalReference.identifier[0], display)
+    Option.flatten(Record.get(placeholderMakersByType, logicalReference.resourceType)),
+    (makePlaceholder) => makePlaceholder(logicalReference.identifier[0], display)
   )
 
 /**
- * The local key of the record `logicalReference` implies, first named by the
+ * The local key of the placeholder `logicalReference` calls for, first named by the
  * record under `referencingLocalKey`:
- * `<referencingLocalKey>#implied:<Type>|<system>|<value>`.
+ * `<referencingLocalKey>#placeholder:<Type>|<system>|<value>`.
  *
  * @remarks
  * Only a key, stable and unique within the set, which the review tracks the
- * row by once the import stage makes it a review key: stable across a
+ * row by once Place makes it an importer-assigned key: stable across a
  * settings re-decode, since it is read off the referencing record and the
  * reference, and unique within the set, since the referencing record's local
- * key is. Nothing reads it back: a row says it is implied by its
- * `isImplied` (`ReviewRow.Type`).
+ * key is. Nothing reads it back: a row says it is a placeholder by its
+ * `isPlaceholder` (`FileSetRow.Type`).
  */
 const localKeyOf = (
   referencingLocalKey: string,
   { resourceType, identifier: [{ system, value }] }: LogicalReference.Type
-): string => `${referencingLocalKey}#implied:${resourceType}|${system.href}|${value}`
+): string => `${referencingLocalKey}#placeholder:${resourceType}|${system.href}|${value}`
 
 export { localKeyOf, tryFromLogicalReference }

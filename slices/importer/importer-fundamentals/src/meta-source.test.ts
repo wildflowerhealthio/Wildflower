@@ -66,9 +66,9 @@ describe('MetaSource.stampAdopted', () => {
             title: fc.string(),
             rows: fc.array(
               fc.record({
-                reviewKey: fc.string(),
+                importerAssignedKey: fc.string(),
                 title: fc.string(),
-                isImplied: fc.constant(false),
+                isPlaceholder: fc.constant(false),
                 resource: fc.string().map(fakeResource),
               })
             ),
@@ -84,8 +84,8 @@ describe('MetaSource.stampAdopted', () => {
             sections.map((section) => section.title)
           )
           for (const [index, section] of stamped.sectionedList.sections.entries()) {
-            expect(section.rows.map((row) => row.reviewKey)).toEqual(
-              sections[index]?.rows.map((row) => row.reviewKey)
+            expect(section.rows.map((row) => row.importerAssignedKey)).toEqual(
+              sections[index]?.rows.map((row) => row.importerAssignedKey)
             )
             for (const row of section.rows) expect(row.resource.meta?.source).toBe(source)
           }

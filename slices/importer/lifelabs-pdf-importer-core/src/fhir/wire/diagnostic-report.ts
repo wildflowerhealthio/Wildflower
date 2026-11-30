@@ -34,8 +34,8 @@ const reportKeyOf = (report: Report.Type): DetachedResource.Key => ({
  * for its display.
  *
  * @remarks
- * The report never numbers a provider, so the name is the key. The import
- * stage implies one Practitioner per name across the whole document, named by
+ * The report never numbers a provider, so the name is the key. Place adds
+ * one placeholder Practitioner per name across the whole document, named by
  * this display.
  */
 const resultsInterpreterWire = (

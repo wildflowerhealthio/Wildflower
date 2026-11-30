@@ -1,6 +1,6 @@
 /**
  * One file set as its format decoded it: the picked files read together, and
- * the records read out of them, before the import stage makes them the
+ * the records read out of them, before Place makes them the
  * device's.
  *
  * @packageDocumentation
@@ -9,7 +9,7 @@ import {
   adopt as adoptRecord,
   DetachedResource,
   randomResourceId,
-  ReferencePlan,
+  LiteralReferenceMap,
 } from '@wildflowerhealthio/fhir-r4-adoption'
 import { IdentifierAndReference, type ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
@@ -21,27 +21,30 @@ import { Array as Arr, Effect, Either, Option, type ParseResult, pipe } from 'ef
 
 import type * as AdoptedFileSet from './adopted-file-set.ts'
 import type * as FileSetRecord from './file-set-record.ts'
-import * as ImpliedRecord from './implied-record.ts'
+import type * as FileSetRow from './file-set-row.ts'
 import type * as PickedFile from './picked-file.ts'
-import * as ResourcePlan from './resource-plan.ts'
-import type * as ReviewRow from './review-row.ts'
+import * as Placeholder from './placeholder.ts'
+import * as ProvisionalId from './provisional-id.ts'
 import * as Section from './section.ts'
 import * as SectionedList from './sectioned-list.ts'
 
 /**
  * A record's review title, the one title every record of a set is reviewed
- * under, read off its plan: for a keyed record, the literal reference the
- * import stage writes it under, `<Type>/<id>`, its derived id; for a keyless
- * record, whose minted id changes on every re-decode, its type and its review
- * key, `<Type> (<reviewKey>)`.
+ * under, read off its provisional id: for a keyed record, the literal reference Place
+ * writes it under, `<Type>/<id>`, its derived id; for a keyless record, whose
+ * minted id changes on every re-decode, its type and its importer-assigned key, `<Type>
+ * (<importerAssignedKey>)`.
  *
- * @param plan - The plan of the record
- * @param reviewKey - The record's review key
+ * @param provisionalId - The provisional id of the record
+ * @param importerAssignedKey - The record's importer-assigned key
  */
-const writtenReferenceTitle = (plan: ResourcePlan.Type, reviewKey: string): string =>
-  ResourcePlan.match(plan, {
-    Derived: ResourcePlan.literalReference,
-    Minted: ({ resourceType }) => `${resourceType} (${reviewKey})`,
+const writtenReferenceTitle = (
+  provisionalId: ProvisionalId.Type,
+  importerAssignedKey: string
+): string =>
+  ProvisionalId.match(provisionalId, {
+    Derived: ProvisionalId.literalReference,
+    Minted: ({ resourceType }) => `${resourceType} (${importerAssignedKey})`,
   })
 
 /**
@@ -50,7 +53,7 @@ const writtenReferenceTitle = (plan: ResourcePlan.Type, reviewKey: string): stri
  * @remarks
  * `identifiedAs` is a FHIR `Identifier` the decode read out of the file, for a
  * format whose files name themselves (a DICOM file's SOP Instance UID), and
- * `None` for one whose files do not. The import stage writes it onto the
+ * `None` for one whose files do not. Place writes it onto the
  * file's source file as `DocumentReference.masterIdentifier`, which is how a
  * record names the source file it was read from without the decode knowing
  * that source file (`FileImporter`'s `linkToSourceFiles`).
@@ -69,9 +72,8 @@ interface PickedFileIdentity {
  * A decoder builds one section per report, study or response URL: LifeLabs
  * one per report, DICOM one per study, the HAR importer one per response URL.
  * Each decoder writes or detaches its records itself, so a section carries no
- * source base URL or system: everything the import stage needs to place a
- * record is on the record. A set's source files are minted by the import
- * stage, never decoded.
+ * source base URL or system: everything Place needs to place a
+ * record is on the record. A set's source files are minted by Place, never decoded.
  */
 interface Type {
   readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFileIdentity>
@@ -86,7 +88,7 @@ const unidentified = (pickedFile: PickedFile.Type): PickedFileIdentity => ({
 })
 
 /**
- * The entries a placed record gives its set's reference plan: one for each
+ * The entries a placed record gives its set's literal reference map: one for each
  * qualified identifier of a keyed record, its key and every other, each
  * resolving to the literal reference the record is written under; none for a
  * keyless record, which no identifier names.
@@ -94,89 +96,91 @@ const unidentified = (pickedFile: PickedFile.Type): PickedFileIdentity => ({
  * @remarks
  * A FHIR conditional reference matches a record by any of its identifiers,
  * so a reference resolves whichever of them it names. The same identifier
- * listed twice gives the same entry twice, which `ReferencePlan.of` holds as
+ * listed twice gives the same entry twice, which `LiteralReferenceMap.of` holds as
  * one; an identifier two records share is the clash it holds as ambiguous.
  *
- * @param plan - The plan of `resource`
- * @param resource - The detached record `plan` was planned from
+ * @param provisionalId - The provisional id of `resource`
+ * @param resource - The detached record `provisionalId` was made from
  */
-const referencePlanEntriesOf = (
-  plan: ResourcePlan.Type,
+const literalReferenceEntriesOf = (
+  provisionalId: ProvisionalId.Type,
   resource: DetachedResource.Type
-): readonly ReferencePlan.Entry[] =>
-  ResourcePlan.match(plan, {
+): readonly LiteralReferenceMap.Entry[] =>
+  ProvisionalId.match(provisionalId, {
     Derived: (derived) =>
       DetachedResource.hasIdentifier(resource)
         ? resource.identifier
             .filter(IdentifierAndReference.isQualifiedIdentifier)
             .map((identifier) => ({
               logicalReference: LogicalReference.make(derived.resourceType, identifier),
-              literalReference: ResourcePlan.literalReference(derived),
+              literalReference: ProvisionalId.literalReference(derived),
             }))
         : [],
     Minted: () => [],
   })
 
 /**
- * One record of a set beside its plan, decided before any record of the set is
- * adopted, and whether the set's references imply it (no decoder read it).
+ * One record of a set beside its provisional id, decided before any record of the set is
+ * adopted, and whether it is a placeholder the set's references call for (no decoder read it).
  */
 interface PlacedRecord {
   readonly record: FileSetRecord.Type
-  readonly plan: ResourcePlan.Type
-  readonly isImplied: boolean
+  readonly provisionalId: ProvisionalId.Type
+  readonly isPlaceholder: boolean
 }
 
 /**
- * The source URL entry a placed record gives its set's reference plan: one
+ * The source URL entry a placed record gives its set's literal reference map: one
  * for a keyless record a source served at a URL (`FileSetRecord.sourceUrl`),
  * resolving to the literal reference it is written under; none for a keyed
  * record, which its identifiers name, or one with no source URL.
  */
 const sourceUrlEntryOf = ({
   record,
-  plan,
-}: PlacedRecord): Option.Option<ReferencePlan.SourceUrlEntry> =>
-  ResourcePlan.match(plan, {
+  provisionalId,
+}: PlacedRecord): Option.Option<LiteralReferenceMap.SourceUrlEntry> =>
+  ProvisionalId.match(provisionalId, {
     Derived: () => Option.none(),
     Minted: (minted) =>
       Option.map(record.sourceUrl, (sourceUrl) => ({
         sourceUrl,
-        literalReference: ResourcePlan.literalReference(minted),
+        literalReference: ProvisionalId.literalReference(minted),
       })),
   })
 
 /**
- * The reference plan of a set's placed records: each record's entries by
- * identifier ({@link referencePlanEntriesOf}) and by source URL
+ * The literal reference map of a set's placed records: each record's entries by
+ * identifier ({@link literalReferenceEntriesOf}) and by source URL
  * ({@link sourceUrlEntryOf}).
  */
-const referencePlanOf = (placedRecords: readonly PlacedRecord[]): ReferencePlan.Type =>
-  ReferencePlan.of(
-    placedRecords.flatMap(({ record, plan }) => referencePlanEntriesOf(plan, record.resource)),
+const literalReferenceMapOf = (placedRecords: readonly PlacedRecord[]): LiteralReferenceMap.Type =>
+  LiteralReferenceMap.of(
+    placedRecords.flatMap(({ record, provisionalId }) =>
+      literalReferenceEntriesOf(provisionalId, record.resource)
+    ),
     Arr.filterMap(placedRecords, sourceUrlEntryOf)
   )
 
-/** The title of the section a set's implied records are reviewed in, the last of its sections. */
-const IMPLIED_SECTION_TITLE = 'Implied records'
+/** The title of the section a set's placeholders are reviewed in, the last of its sections. */
+const PLACEHOLDER_SECTION_TITLE = 'Placeholders'
 
 /**
- * Plan ids: each decoded record beside its plan (`ResourcePlan.make`), a keyed
+ * Provisional ids: each decoded record beside its provisional id (`ProvisionalId.make`), a keyed
  * record's id derived from its key and a keyless one's minted, in record
- * order, none implied.
+ * order, none a placeholder.
  *
  * @remarks
  * As a FHIR server processing a transaction bundle first decides the id
  * every entry is stored under, before it rewrites any reference between them.
  */
-const planRecords = (
+const assignProvisionalIds = (
   sectionedList: SectionedList.Type<FileSetRecord.Type>,
   mintId: () => string
 ): SectionedList.Type<PlacedRecord> =>
   SectionedList.map(sectionedList, (record): PlacedRecord => ({
     record,
-    plan: ResourcePlan.make(record.resource, mintId),
-    isImplied: false,
+    provisionalId: ProvisionalId.make(record.resource, mintId),
+    isPlaceholder: false,
   }))
 
 /**
@@ -184,7 +188,7 @@ const planRecords = (
  * what the reference says of it, its `display`, and the local key of the
  * record holding it.
  */
-interface ImpliedTarget {
+interface PlaceholderTarget {
   readonly logicalReference: LogicalReference.Type
   readonly display: string
   readonly referencingLocalKey: string
@@ -194,12 +198,12 @@ interface ImpliedTarget {
  * Every reference of `placedRecords`, at any depth, in record order, that
  * names a record the set does not hold: a logical reference
  * (`LogicalReference.tryFromReference`) with a `display` that no record of the
- * set holds by any identifier (`ReferencePlan.holds` of `heldPlan`).
+ * set holds by any identifier (`LiteralReferenceMap.holds` of `heldLiteralReferenceMap`).
  */
-const impliedTargetsOf = (
+const placeholderTargetsOf = (
   placedRecords: readonly PlacedRecord[],
-  heldPlan: ReferencePlan.Type
-): readonly ImpliedTarget[] =>
+  heldLiteralReferenceMap: LiteralReferenceMap.Type
+): readonly PlaceholderTarget[] =>
   pipe(
     placedRecords,
     Arr.flatMap(({ record }) =>
@@ -211,18 +215,21 @@ const impliedTargetsOf = (
         })
       )
     ),
-    Arr.filter(({ logicalReference }) => !ReferencePlan.holds(heldPlan, logicalReference))
+    Arr.filter(
+      ({ logicalReference }) =>
+        !LiteralReferenceMap.holds(heldLiteralReferenceMap, logicalReference)
+    )
   )
 
 /**
- * Imply: the section of the records the references of `decodedPlaced`
- * imply, `None` when they imply none. Each record is one a logical reference
- * names and no record of the set holds ({@link impliedTargetsOf}), built for
- * its type by `ImpliedRecord.tryFromLogicalReference`, keyed by the
+ * Placeholders: the section of the placeholders the references of
+ * `decodedPlaced` call for, `None` when they call for none. Each record is one a logical reference
+ * names and no record of the set holds ({@link placeholderTargetsOf}), built for
+ * its type by `Placeholder.tryFromLogicalReference`, keyed by the
  * reference's identifier and named by its display, under a local key read off
- * the record holding it (`ImpliedRecord.localKeyOf`), and implied. Its plan is
- * the reference's own (`ResourcePlan.derived`): an implied record is keyed by
- * the identifier of the reference that implies it. One record covers every
+ * the record holding it (`Placeholder.localKeyOf`), and a placeholder. Its provisional id is
+ * the reference's own (`ProvisionalId.derived`): a placeholder is keyed by
+ * the identifier of the reference that calls for it. One record covers every
  * reference to one target: the first to name it, in record order, is the one
  * it is built from.
  *
@@ -234,55 +241,61 @@ const impliedTargetsOf = (
  * review shows it as a row of its own. A reference with no `display`, a
  * literal one, an untyped identifier, a type `fhir-r4` does not model, and a
  * type whose record needs more than a reference says
- * (`ImpliedRecord.tryFromLogicalReference`) imply nothing, so it is left as
+ * (`Placeholder.tryFromLogicalReference`) call for none, so it is left as
  * the source wrote it.
  *
- * @returns The section, or the `ParseError` an implied record's schema
+ * @returns The section, or the `ParseError` a placeholder's schema
  *   rejects it with
  */
-const impliedSectionOf = (
+const placeholderSectionOf = (
   decodedPlaced: readonly PlacedRecord[]
 ): Either.Either<Option.Option<Section.Type<PlacedRecord>>, ParseResult.ParseError> =>
   pipe(
-    impliedTargetsOf(decodedPlaced, referencePlanOf(decodedPlaced)),
+    placeholderTargetsOf(decodedPlaced, literalReferenceMapOf(decodedPlaced)),
     Arr.dedupeWith((left, right) =>
       LogicalReference.equivalence(left.logicalReference, right.logicalReference)
     ),
     Arr.filterMap(({ logicalReference, display, referencingLocalKey }) =>
       Option.map(
-        ImpliedRecord.tryFromLogicalReference(logicalReference, display),
+        Placeholder.tryFromLogicalReference(logicalReference, display),
         Either.map((resource): PlacedRecord => ({
           record: {
-            localKey: ImpliedRecord.localKeyOf(referencingLocalKey, logicalReference),
+            localKey: Placeholder.localKeyOf(referencingLocalKey, logicalReference),
             resource,
             sourceUrl: Option.none(),
           },
-          plan: ResourcePlan.derived(resource.resourceType, logicalReference.identifier[0]),
-          isImplied: true,
+          provisionalId: ProvisionalId.derived(
+            resource.resourceType,
+            logicalReference.identifier[0]
+          ),
+          isPlaceholder: true,
         }))
       )
     ),
     Either.all,
-    Either.map((implied) =>
-      Option.map(Option.liftPredicate(implied, Arr.isNonEmptyReadonlyArray), (nonEmptyImplied) =>
-        Section.make(IMPLIED_SECTION_TITLE, nonEmptyImplied)
+    Either.map((placeholder) =>
+      Option.map(
+        Option.liftPredicate(placeholder, Arr.isNonEmptyReadonlyArray),
+        (nonEmptyPlaceholders) => Section.make(PLACEHOLDER_SECTION_TITLE, nonEmptyPlaceholders)
       )
     )
   )
 
 /**
  * The literal reference of the Patient of the set `reference` names, by the
- * reference plan in force: `None` for no reference, one to another type, or
+ * literal reference map in force: `None` for no reference, one to another type, or
  * one that does not resolve in the set.
  */
 const patientReferenceIfInSet = (
   reference: ReferenceType | null
-): Effect.Effect<Option.Option<string>, never, ReferencePlan.InForce> =>
-  Effect.map(ReferencePlan.InForce, (referencePlan) =>
+): Effect.Effect<Option.Option<string>, never, LiteralReferenceMap.InForce> =>
+  Effect.map(LiteralReferenceMap.InForce, (literalReferenceMap) =>
     pipe(
       Option.fromNullable(reference),
       Option.filter(({ type }) => type === 'Patient'),
-      Option.flatMap((patient) => ReferencePlan.literalReferenceIfResolved(referencePlan, patient))
+      Option.flatMap((patient) =>
+        LiteralReferenceMap.literalReferenceIfResolved(literalReferenceMap, patient)
+      )
     )
   )
 
@@ -308,15 +321,15 @@ type PrescriptionSubjects = ReadonlyMap<string, readonly PrescriptionSubject[]>
 /** The {@link PrescriptionSubjects} of a set's placed records. */
 const prescriptionSubjectsOf = (
   placedRecords: readonly PlacedRecord[]
-): Effect.Effect<PrescriptionSubjects, never, ReferencePlan.InForce> =>
+): Effect.Effect<PrescriptionSubjects, never, LiteralReferenceMap.InForce> =>
   Effect.reduce(
     placedRecords,
     new Map<string, readonly PrescriptionSubject[]>(),
-    (prescriptionSubjects, { record: { resource }, plan }) => {
-      if (resource.resourceType !== 'MedicationRequest' || plan._tag !== 'Derived') {
+    (prescriptionSubjects, { record: { resource }, provisionalId }) => {
+      if (resource.resourceType !== 'MedicationRequest' || provisionalId._tag !== 'Derived') {
         return Effect.succeed(prescriptionSubjects)
       }
-      const literalReference = ResourcePlan.literalReference(plan)
+      const literalReference = ProvisionalId.literalReference(provisionalId)
       const { subject } = resource
       return Effect.map(patientReferenceIfInSet(subject), (patient) =>
         prescriptionSubjects.set(literalReference, [
@@ -338,13 +351,13 @@ const prescriptionSubjectsOf = (
 const prescriptionSubjectIfAgreed = (
   prescriptionSubjects: PrescriptionSubjects,
   authorizingPrescriptions: readonly ReferenceType[]
-): Effect.Effect<Option.Option<ReferenceType>, never, ReferencePlan.InForce> =>
-  Effect.map(ReferencePlan.InForce, (referencePlan) =>
+): Effect.Effect<Option.Option<ReferenceType>, never, LiteralReferenceMap.InForce> =>
+  Effect.map(LiteralReferenceMap.InForce, (literalReferenceMap) =>
     pipe(
       authorizingPrescriptions,
       Arr.filterMap((prescription) =>
         Option.flatMapNullable(
-          ReferencePlan.literalReferenceIfResolved(referencePlan, prescription),
+          LiteralReferenceMap.literalReferenceIfResolved(literalReferenceMap, prescription),
           (literalReference) => prescriptionSubjects.get(literalReference)
         )
       ),
@@ -377,7 +390,7 @@ const takeSubjectFromPrescription =
   (prescriptionSubjects: PrescriptionSubjects) =>
   (
     record: DetachedResource.Type
-  ): Effect.Effect<DetachedResource.Type, never, ReferencePlan.InForce> =>
+  ): Effect.Effect<DetachedResource.Type, never, LiteralReferenceMap.InForce> =>
     record.resourceType === 'MedicationDispense' && record.subject === null
       ? Effect.map(
           prescriptionSubjectIfAgreed(prescriptionSubjects, record.authorizingPrescription),
@@ -388,11 +401,11 @@ const takeSubjectFromPrescription =
 /**
  * File each `MedicationDispense` of `allPlaced` with no `subject` on the person
  * its prescriptions agree it is for ({@link takeSubjectFromPrescription}),
- * by the reference plan in force.
+ * by the literal reference map in force.
  */
 const fileDispenses = (
   allPlaced: SectionedList.Type<PlacedRecord>
-): Effect.Effect<SectionedList.Type<PlacedRecord>, never, ReferencePlan.InForce> =>
+): Effect.Effect<SectionedList.Type<PlacedRecord>, never, LiteralReferenceMap.InForce> =>
   Effect.flatMap(prescriptionSubjectsOf(SectionedList.rows(allPlaced)), (prescriptionSubjects) =>
     SectionedList.forEach(allPlaced, (placed) =>
       Effect.map(
@@ -403,21 +416,21 @@ const fileDispenses = (
   )
 
 /**
- * Every record of a set as the import holds it before anything is chosen for
- * it: each decoded record beside its plan, then the records the set's
- * references imply, with each `MedicationDispense` with no `subject` filed
+ * Every record of a set as Place holds it before anything is chosen for
+ * it: each decoded record beside its provisional id, then the records the set's
+ * references call for, with each `MedicationDispense` with no `subject` filed
  * on its prescriptions' Patient.
  *
  * @param sectionedList - The set's records, as its format decoded them
  * @param mintId - Mints the id of a keyless record; random outside tests
- * @returns The placed records, or the `ParseError` an implied record's
+ * @returns The placed records, or the `ParseError` a placeholder's
  *   schema rejects it with
  *
  * @remarks
- * Three steps: plan every record's id ({@link planRecords}); imply the
+ * Three steps: give every record its provisional id ({@link assignProvisionalIds}); add the
  * records the set's references name and no record of the set is, in a
- * section of their own, last ({@link impliedSectionOf}); and, with the
- * reference plan over every record in force ({@link referencePlanOf}), file
+ * section of their own, last ({@link placeholderSectionOf}); and, with the
+ * literal reference map over every record in force ({@link literalReferenceMapOf}), file
  * each dispense with no `subject` ({@link fileDispenses}). Both {@link adopt}
  * and the import plan's copies (`importer-core`'s `fileCopiesOf`) read a set's
  * records through it.
@@ -427,99 +440,107 @@ const placedRecordsOf = (
   mintId: () => string
 ): Effect.Effect<SectionedList.Type<PlacedRecord>, ParseResult.ParseError> =>
   Effect.gen(function* () {
-    const decodedPlaced = planRecords(sectionedList, mintId)
-    const impliedPlaced = yield* impliedSectionOf(SectionedList.rows(decodedPlaced))
-    const allPlaced = Option.match(impliedPlaced, {
+    const decodedPlaced = assignProvisionalIds(sectionedList, mintId)
+    const placeholdersPlaced = yield* placeholderSectionOf(SectionedList.rows(decodedPlaced))
+    const allPlaced = Option.match(placeholdersPlaced, {
       onNone: () => decodedPlaced,
       onSome: (section) => SectionedList.append(decodedPlaced, section),
     })
     return yield* fileDispenses(allPlaced).pipe(
-      Effect.provideService(ReferencePlan.InForce, referencePlanOf(SectionedList.rows(allPlaced)))
+      Effect.provideService(
+        LiteralReferenceMap.InForce,
+        literalReferenceMapOf(SectionedList.rows(allPlaced))
+      )
     )
   })
 
 /**
- * The review row of `placed` holding `resource`: keyed by its review key (the
+ * The row of `placed` holding `resource`: keyed by its importer-assigned key (the
  * set's `keyPrefix` and its local key), titled by {@link writtenReferenceTitle}
- * and saying whether it is implied.
+ * and saying whether it is a placeholder.
  */
 const rowOf = (
   keyPrefix: string,
-  { record, plan, isImplied }: PlacedRecord,
+  { record, provisionalId, isPlaceholder }: PlacedRecord,
   resource: FhirResourceWithId
-): ReviewRow.Type => {
-  const reviewKey = `${keyPrefix}${record.localKey}`
-  return { reviewKey, title: writtenReferenceTitle(plan, reviewKey), isImplied, resource }
+): FileSetRow.Type => {
+  const importerAssignedKey = `${keyPrefix}${record.localKey}`
+  return {
+    importerAssignedKey,
+    title: writtenReferenceTitle(provisionalId, importerAssignedKey),
+    isPlaceholder,
+    resource,
+  }
 }
 
 /**
- * Adopt: each placed record of `allPlaced` given its plan's id, its logical
- * references the reference plan in force resolves made literal, in its
- * review row ({@link rowOf}).
+ * Adopt: each placed record of `allPlaced` given its provisional id, its logical
+ * references the literal reference map in force resolves made literal, in its
+ * row ({@link rowOf}).
  */
 const adoptRecords = (
   allPlaced: SectionedList.Type<PlacedRecord>,
   keyPrefix: string
-): Effect.Effect<SectionedList.Type<ReviewRow.Type>, never, ReferencePlan.InForce> =>
+): Effect.Effect<SectionedList.Type<FileSetRow.Type>, never, LiteralReferenceMap.InForce> =>
   SectionedList.forEach(allPlaced, (placed) =>
-    Effect.map(adoptRecord(placed.record.resource, placed.plan.id), (resource) =>
+    Effect.map(adoptRecord(placed.record.resource, placed.provisionalId.id), (resource) =>
       rowOf(keyPrefix, placed, resource)
     )
   )
 
 /**
- * A placed record in its review row, under the id its plan decided and with
+ * A placed record in its row (a `FileSetRow`), under its provisional id and with
  * its references as decoded: what a format's hooks are given when the import
  * plan, not the set, decides where each reference lands.
  */
-interface PlacedRow extends ReviewRow.Type {
+interface PlacedRow extends FileSetRow.Type {
   readonly placed: PlacedRecord
 }
 
 /**
- * Each placed record of `allPlaced` in its review row ({@link rowOf}), its
- * record given its plan's id and nothing else: no reference is resolved.
+ * Each placed record of `allPlaced` in its row ({@link rowOf}), its
+ * record given its provisional id and nothing else: no reference is resolved.
  */
 const placedRowsOf = (
   allPlaced: SectionedList.Type<PlacedRecord>,
   keyPrefix: string
 ): SectionedList.Type<PlacedRow> =>
   SectionedList.map(allPlaced, (placed) => ({
-    ...rowOf(keyPrefix, placed, { ...placed.record.resource, id: placed.plan.id }),
+    ...rowOf(keyPrefix, placed, { ...placed.record.resource, id: placed.provisionalId.id }),
     placed,
   }))
 
 /**
  * A file set's records adopted beside its notes: the set read on its own, as
- * one transaction of it alone would write it, each record under the id its
- * plan decided and its references to records of the set resolved. The import
+ * one transaction of it alone would write it, each record under its
+ * provisional id and its references to records of the set resolved. The import
  * plan reads a set through {@link placedRecordsOf} instead and lands its
  * references across the whole batch; a set adopted here is one read outside
  * an import (the LifeLabs synthetic-data generator's reports).
  *
  * @param decoded - The set's records and notes, as its format decoded them
- * @param keyPrefix - What every review key of the set starts with
+ * @param keyPrefix - What every importer-assigned key of the set starts with
  * @param mintId - Mints the id of a keyless record; random outside tests
- * @returns The adopted file set, or the `ParseError` an implied record's schema
+ * @returns The adopted file set, or the `ParseError` a placeholder's schema
  *   rejects it with
  *
  * @remarks
  * As a FHIR server processes one transaction bundle: place every record
- * ({@link placedRecordsOf}: each record's id planned, the records the set's
- * references imply added, each `MedicationDispense` with no `subject` filed
+ * ({@link placedRecordsOf}: each record given its provisional id, the records the set's
+ * references call for added, each `MedicationDispense` with no `subject` filed
  * on the Patient of the prescriptions of the set it names); build the
- * reference plan over every record, the implied ones included
- * ({@link referencePlanOf}), and put it in force (`ReferencePlan.InForce`);
+ * literal reference map over every record, the placeholders included
+ * ({@link literalReferenceMapOf}), and put it in force (`LiteralReferenceMap.InForce`);
  * and adopt each record ({@link adoptRecords}). A logical reference resolves
  * when the set holds a keyed record it names by any of that record's
  * identifiers, whichever section holds it. One that names a record the set
- * does not hold and implies none, a keyless one, or an identifier two
+ * does not hold and calls for no placeholder, a keyless one, or an identifier two
  * records of the set share, stays logical. A literal
  * reference or an `Attachment.url` resolves when it spells the source URL of
  * a keyless record of the set ({@link sourceUrlEntryOf}): a `Binary` a
  * FHIR server served, by the server's URL for it.
  *
- * Each row's review key is `keyPrefix` before the record's local key; the
+ * Each row's importer-assigned key is `keyPrefix` before the record's local key; the
  * prefix of the set's first picked file (`FormatDecode.keyPrefix`) keeps one
  * set's keys from colliding with another's.
  */
@@ -531,7 +552,10 @@ const adopt = (
   Effect.gen(function* () {
     const allPlaced = yield* placedRecordsOf(decoded.sectionedList, mintId)
     const sectionedList = yield* adoptRecords(allPlaced, keyPrefix).pipe(
-      Effect.provideService(ReferencePlan.InForce, referencePlanOf(SectionedList.rows(allPlaced)))
+      Effect.provideService(
+        LiteralReferenceMap.InForce,
+        literalReferenceMapOf(SectionedList.rows(allPlaced))
+      )
     )
     return { sectionedList, notes: decoded.notes }
   })

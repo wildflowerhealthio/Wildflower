@@ -62,7 +62,7 @@ sets) beside the files they are named for.
   their union, and **`BoundFormat<K>`** is one format's importer with its own
   settings, tag and requirement. **`isSourceFileOf(kind, resource)`** says
   whether a resource is a format's own source file, the `DocumentReference`
-  the import stage minted for a picked file (`PickedFile.isSourceFile` under
+  Place minted for a picked file (`PickedFile.isSourceFile` under
   the format's constants).
   **`FormatSettings`** is the per-format settings record and the source of
   truth, `null` for a format with no settings (HAR) — **`FormatKind`** is its
@@ -86,7 +86,7 @@ picks each format claimed, each with its id. Exports `UnrecognizedFile`.
 - `claim-picks.ts` — the read half's claiming, as pure functions over a
   **`ReadRegistry<R>`** (`format`, `detect` and `decode` of each format's
   `FileImporter`, its decodes requiring `R`, and the `sourceFileFormat`,
-  `linkSourceFile` and `linkToSourceFiles` the import stage reads — deliberately not the whole
+  `linkSourceFile` and `linkToSourceFiles` Place reads — deliberately not the whole
   `BoundFormat`, so a test can stand up a fake registry with just those
   fields). A decode requires the `R` of the registry it is handed:
   `DecodeRequirements` for `formatRegistry`, `never` for a fake whose
@@ -122,12 +122,12 @@ the import step it is handed makes of that format's decode. Exports nothing.
 ### `src/place/` — Place
 
 Takes one format's decode; gives its copies of records, file set by file
-set (`FormatCopies`). Exports `FileSetOrigin`, `ImportedCopy`,
-`ImportingFormat`, `fileCopiesOf`, `FileSetNotes` and `FormatCopies`.
+set (`FormatCopies`). Exports `FileSetOrigin`, `PlacedResource`,
+`PlacingFormat`, `fileCopiesOf`, `FileSetNotes` and `FormatCopies`.
 
-- `import-decoded.ts` — **the import stage**'s steps, which the import
+- `place-decoded.ts` — **Place**'s steps, which the import
   plan's copies (`fileCopiesOf`) run over each file set of a format's
-  decode, reading the **`ImportingFormat`** off the format's importer
+  decode, reading the **`PlacingFormat`** off the format's importer
   (`sourceFileFormat`, `linkSourceFile`, `linkToSourceFiles`).
   **`mintSourceFiles`** mints a source file for **every** picked file
   (`Schema.encode(PickedFile.FromDocumentReference)`, its
@@ -149,18 +149,16 @@ set (`FormatCopies`). Exports `FileSetOrigin`, `ImportedCopy`,
   `PickedFile.Format` from the importer's `sourceFileFormat`, so what it
   returns requires nothing.
 - `file-copies-of.ts` — **`fileCopiesOf(importer, decoded)`** reads one
-  format's decode as `ImportedCopy`s, file set by file set, through the
-  import stage's steps: each set's source files minted
-  (`mintSourceFiles`), its records placed (`DecodedFileSet.placedRecordsOf`:
-  implied records added, dispenses filed) and put in their rows under the
-  ids placing decided with their references as decoded
-  (`DecodedFileSet.placedRowsOf`), then linked and stamped
-  (`linkAndStamp`), so a format's hooks see the ids
-  they read and `meta.source` is the set's representative. No reference
-  between a set's records is resolved: where it lands is the reviewer's
-  choice of the record it names. The copies are each set's source files
-  (`ImportedCopy.fromSourceFile`), then its records
-  (`ImportedCopy.fromPlacedRow`). It never fails: its result,
+  format's decode as `PlacedResource`s, file set by file set, through Place's
+  steps: each set's source files minted (`mintSourceFiles`), its records placed
+  (`DecodedFileSet.placedRecordsOf`: placeholders added, dispenses filed) and
+  put in their rows under the ids placing decided with their references as
+  decoded (`DecodedFileSet.placedRowsOf`), then linked and stamped
+  (`linkAndStamp`), so a format's hooks see the ids they read and `meta.source`
+  is the set's representative. No reference between a set's records is resolved:
+  where it lands is the reviewer's choice of the record it names. The copies are
+  each set's source files (`PlacedResource.fromSourceFile`), then its records
+  (`PlacedResource.fromPlacedRow`). It never fails: its result,
   **`FormatCopies<TFormat>`** `{ format, files, copies, notes,
   unreadableFiles }`, its decode's format beside what it read, holds the
   picked files the format claimed (`files`, as its decode's
@@ -168,9 +166,9 @@ set (`FormatCopies`). Exports `FileSetOrigin`, `ImportedCopy`,
   which reading the format again decodes, and its notes file set by file
   set (**`FileSetNotes`** `{ origin, notes }`, one per set whose decode
   noted something), so the page shows each set's notes in its own
-  section. It reports a set the stage cannot
+  section. It reports a set Place cannot
   finish (`finishEachFileSet`: a source file that
-  cannot be minted, an implied record its schema rejects,
+  cannot be minted, a placeholder its schema rejects,
   `FileImporter.SourceFileNotFound` from a hook) as an unreadable row per
   picked file of the set, after the decode's own, and keeps the other sets'
   copies and notes.
@@ -180,21 +178,25 @@ set (`FormatCopies`). Exports `FileSetOrigin`, `ImportedCopy`,
   those picked files, which the import plan page gives a file its format
   could not read); **`equivalence`**, two origins
   being one set when `FormatDecode.makeId` gives their format and picked
-  files one id; **`keyPrefixOf`**, the prefix every review key of the set
+  files one id; **`keyPrefixOf`**, the prefix every importer-assigned key of the set
   starts with (`FormatDecode.keyPrefix` of its first picked file).
-- **`ImportedCopy`** (`imported-copy.ts`) — one copy of a record from one file set, as the
-  import stage finished it: its `origin`, review key, title, `isImplied`,
-  the resource detached, `sourceUrl` and its **`StageId`**, the id the
-  stage gave it: **`Derived`**, the same on every import, from the key of
-  a record keyed by identifier or from a source file's content, or
-  **`Minted`** for a decoded record with no key identifier. Not
-  `ResourcePlan.Type`, because a source file's id has no key identifier yet
-  is as stable as the id of a record keyed by identifier.
+- **`PlacedResource`** (`placed-resource.ts`) — one copy of a record from one
+  file set, as Place finished it: its `origin`, importer-assigned key, title,
+  `isPlaceholder`, the resource detached, `sourceUrl` and its **`ProvisionalId`**, the
+  id Place gave it: **`Derived`**, the same on every import,
+  from the key of a record keyed by identifier or from a source file's content,
+  or **`Minted`** for a decoded record with no key identifier. Not
+  `importer-fundamentals`' `ProvisionalId.Type` (imported as
+  `DecodedRecordProvisionalId`), a decoded record's provisional id with its
+  key, because a source file's id has no key
+  identifier yet is as stable as the id of a record keyed by identifier; a
+  decoded record's `PlacedResource.ProvisionalId` is its fundamentals
+  `ProvisionalId` without the key.
   **`fromPlacedRow(origin, row)`** (a `DecodedFileSet.PlacedRow`, linked
   and stamped) and **`fromSourceFile(origin, pickedSourceFile)`** build
-  one, composing its review key, which is unique within the batch;
-  **`hasDerivedStageId`**; **`stageLiteralOf`**, `<Type>/<id>` under its
-  stage id; **`recordKeyOf`**, from its resource, `sourceUrl` and review
+  one, composing its importer-assigned key, which is unique within the batch;
+  **`hasDerivedProvisionalId`**; **`provisionalLiteralOf`**, `<Type>/<id>` under its
+  provisional id; **`recordKeyOf`**, from its resource, `sourceUrl` and importer-assigned
   key.
 
 ### `src/read/` — the read: Batch, Decode and Place
@@ -219,16 +221,16 @@ Takes the registry, every format's settings and a picked batch; gives a
   entry replaced in its place and every other format's passed back as it
   was, since decoding a PDF's text or a study's headers is the cost; the
   batch as it was for a format that claimed nothing. The picks keep the ids
-  `claimPicks` gave them, so every review key, and every record key built
+  `claimPicks` gave them, so every importer-assigned key, and every record key built
   on one, comes out as before. The files live on the entry because it is the one value that says what the format read:
   a caller re-claiming them from the original picks would hold the picks
   beside the batch and claim them a second time.
 
 ### `src/group/` — Group
 
-Takes the batch's copies; gives its records (`ImportedRecord`) and the
+Takes the batch's copies; gives its records (`IncomingRecord`) and the
 references between them (`RecordReferences`). Exports `RecordKey`,
-`ImportedRecord`, `RecordReferences` and `locateReferences`.
+`IncomingRecord`, `RecordReferences` and `locateReferences`.
 
 - **`RecordKey`** (`record-key.ts`) — what the plan addresses a record by, so one key covers
   every file's copy and survives a settings re-decode. Two kinds are
@@ -239,7 +241,7 @@ references between them (`RecordReferences`). Exports `RecordKey`,
   identifier that a source served at a URL, so each file set's copy of one
   `Binary` is one record. Any other record is keyed by an importer-assigned
   key, **`ByImporterAssignedKey`** `{ importerAssignedKey }`: its copy's
-  `reviewKey`, which the importer assigns to this copy in this batch (the
+  `importerAssignedKey`, which the importer assigns to this copy in this batch (the
   batch reader numbers the picks, the format's decoder names the record
   within its file), unique within the batch, meaningless outside it, and
   shared by no other copy. A `Data` tagged enum, so it keys a `HashMap`.
@@ -250,30 +252,30 @@ references between them (`RecordReferences`). Exports `RecordKey`,
   has a key identifier); **`logicalReferenceIfKeyedByIdentifier(resource)`**,
   the logical reference a record keyed by identifier is keyed by, `None`
   for one with no key identifier.
-- **`ImportedRecord`** (`imported-record.ts`) — `{ key, copies }`, one record beside every copy
+- **`IncomingRecord`** (`incoming-record.ts`) — `{ key, copies }`, one record beside every copy
   of it in plan order. **`fromCopies`** groups copies by record, the records in the order
   of their first copies (`kitchen-sink`'s `groupInOrder`, by `RecordKey`).
   It owns which copy is the record: the last decoded copy in plan order,
-  else the last copy when every copy is implied. **`isImplied`** is
-  whether every copy is implied. **`mergeOrder`** (an `Order`) is the
+  else the last copy when every copy is a placeholder. **`isPlaceholder`** is
+  whether every copy is a placeholder. **`mergeOrder`** (an `Order`) is the
   order the records merging into one kept record merge in: decoded
-  records before implied ones, each group in plan order (a stable sort),
-  since an implied record is written only when something written names it
+  records before placeholders, each group in plan order (a stable sort),
+  since a placeholder is written only when something written names it
   and no decoded record's merge may wait on it. Plan order itself does not
   change. **`inMergeOrder(values, recordOf)`** sorts values by it, each
   group keeping the order the values came in, so plan order within it; it
   is the one way `suggestPlan` and `differencesInPlan` walk a plan in merge
   order. **`resourceOf`** is that
   copy's resource carrying every qualified identifier of every decoded
-  copy (`fhir-r4`'s `IdentifierUnion.union`); **`stageLiteralOf`** is
-  `<Type>/<id>` under the record copy's stage id, how a format's hooks name
+  copy (`fhir-r4`'s `IdentifierUnion.union`); **`provisionalLiteralOf`** is
+  `<Type>/<id>` under the record copy's provisional id, how a format's hooks name
   it (a record keyed by its source URL has a copy under each file set's
   minted id, and is under its record copy's);
-  **`literalReferenceIfDerived`** is that literal when the stage id is
+  **`literalReferenceIfDerived`** is that literal when the provisional id is
   `Derived`, where a stored copy from an earlier import sits, so a record
   keyed by its source URL, its ids minted, has none. What the record copy
-  says of the record: **`stageIdOf`**, **`titleOf`**, **`sourceUrlOf`**,
-  **`isImplied`** (every copy implied), **`originOf`** (the
+  says of the record: **`provisionalIdOf`**, **`titleOf`**, **`sourceUrlOf`**,
+  **`isPlaceholder`** (every copy a placeholder), **`originOf`** (the
   `FileSetOrigin` the record is listed under), **`resourceTypeOf`** and
   **`keyIdentifierOf`** (`DetachedResource.keyIdentifierOf` of its
   resource); and **`literalReferenceUnder(record, id)`**, `<Type>/<id>`.
@@ -292,7 +294,7 @@ references between them (`RecordReferences`). Exports `RecordKey`,
 - **`locateReferences(records)`** (`locate-references.ts`) —
   the `RecordReferences` of an import, in one pass. It decides once per
   identifier which record carrying it the identifier names (a record
-  with a decoded copy beats one whose every copy is implied; among those
+  with a decoded copy beats one whose every copy is a placeholder; among those
   left, the record keyed by that identifier wins; else the only one left;
   else none), which gives `named`; groups the logical references the
   records hold so each distinct one appears once (its first-seen value,
@@ -314,11 +316,11 @@ what the store holds of them (`StoredMatch`). Exports `ExistingRecord`,
 
 - `find-stored-match.ts` — **`findStoredMatch(records, externalReferences)`** is
   a `StoredMatch`: one `ResourceMatch.findCandidates` over every record, by
-  its resource (`ImportedRecord.resourceOf`), and every external reference,
+  its resource (`IncomingRecord.resourceOf`), and every external reference,
   one that points outside the import (`RecordReferences.Type`'s
   `external`, each by `MatchQuery.fromLogicalReference`), every grade;
-  then one `readInBatch` of the derived stage id of every record that
-  has one (`ImportedRecord.literalReferenceIfDerived`), whatever was found
+  then one `readInBatch` of the derived provisional id of every record that
+  has one (`IncomingRecord.literalReferenceIfDerived`), whatever was found
   by identifier. It knows only the order it asked in and builds the match
   with `StoredMatch.make`. A failed search or read fails it
   (**`StoredMatchFailure`**). **`noStore`** is the match of an import with no
@@ -326,7 +328,7 @@ what the store holds of them (`StoredMatch`). Exports `ExistingRecord`,
   **`FindStoredMatch`**, how an import finds what the store holds.
 - **`StoredMatch`** (`stored-match.ts`) — what the store holds of an import. An **`Entry`** per
   record: its `candidates`, best grade first, and the stored record
-  `storedUnderDerivedId`, read for every record whose stage id is derived.
+  `storedUnderDerivedId`, read for every record whose provisional id is derived.
   **`make({ records, externalReferences })`** builds the match from
   labelled entries, `{ key, entry }` for each record (**`makeEntry`**) and
   `{ externalReference, candidates }` for each external reference;
@@ -339,11 +341,11 @@ what the store holds of them (`StoredMatch`). Exports `ExistingRecord`,
   identifier. **`nameMatchesOf(entry)`** is the name matches
   `suggestRecord` counts: the stored records found by name graded
   `MatchGrade.mayNotNeedAdditionalReview`; a `possible` match is not one.
-- **`ExistingRecord`** (`existing-record.ts`) — an existing record an imported record could merge
+- **`ExistingRecord`** (`existing-record.ts`) — an existing record an incoming record could merge
   into: **`Type`** `{ resource, knownBy }`, its stored resource and how the
   plan knows of it, a **`KnownBy`**: **`MatchedBySearch`**
   `{ grade, evidence }` (the matcher's grade and what it was found by),
-  **`StoredUnderDerivedId`** (stored under the id the import stage derived
+  **`StoredUnderDerivedId`** (stored under the id Place derived
   for the record; no search found it) or **`ChosenByReviewer`** (nothing
   the plan read from the store offered it).
 
@@ -358,7 +360,7 @@ record planned with its `Suggestion`. Exports `Suggestion` and `suggestPlan`;
   with one reason per rule of `suggestRecord`, in rule order
   (`SeveralIdentifierMatches`, `OneIdentifierMatch`, `NoMatch`,
   `NameMatchReferenced`, `NameMatchNotReferenced`), none with a payload,
-  with its constructors. A stored record under the id the import stage
+  with its constructors. A stored record under the id Place
   derived for the record counts for the identifier reasons too, until
   #1467. Whether fields differ is no part of a reason: it is read from
   `differencesOf`. **`make(choice, reason)`**; **`needsDecision(reason)`**
@@ -371,19 +373,19 @@ record planned with its `Suggestion`. Exports `Suggestion` and `suggestPlan`;
   (`OneIdentifierMatch`), taking the fields whose difference fills a gap
   (`RecordChoice.mergeFillingGaps`); no name match
   (`StoredMatch.nameMatchesOf`, so a `possible` match never counts) saves
-  it as new; name matches on a record another imported record references
+  it as new; name matches on a record another incoming record references
   pre-select the one match, or leave several undecided; name matches on
   one nothing references save it as new.
 - **`suggestPlan(records, recordReferences, storedMatch)`**
   (`suggest-plan.ts`) suggests every record in merge order
-  (`ImportedRecord.inMergeOrder`: `mergeOrder`, then plan order) and returns the planned
+  (`IncomingRecord.inMergeOrder`: `mergeOrder`, then plan order) and returns the planned
   records in plan order. It is a real fold, each suggestion reading the
   merges suggested before it: `Arr.mapAccum` over a named step,
   `suggestNext`, which adds each suggestion's merge with
   `KeptRecords.withRecordChoice`, so a record merging into a stored record
   one ahead of it merges into is compared with it as merged so far: a gap
-  two records could fill is suggested to the decoded one, never to an
-  implied one the write may drop.
+  two records could fill is suggested to the decoded one, never to a
+  placeholder the write may drop.
 
 ### `src/merging/` — how a record merges into a kept one
 
@@ -393,7 +395,7 @@ Not a step: Suggest, Resolve and the page's differences use it. Exports
 
 Merge vocabulary:
 
-- A **merge** is an imported record going into a record that is kept.
+- A **merge** is an incoming record going into a record that is kept.
   Identity always merges: the kept record keeps its id, the incoming
   record's identifiers are added to it, and references to the incoming
   record land on it. Content merges only when fields are taken
@@ -404,7 +406,7 @@ Merge vocabulary:
   a record on the server is a **stored** record, and the stored record a
   merge goes into is the kept one.
 - Copies of one record under one key are not a merge: which copy is the
-  record is `ImportedRecord`'s decision.
+  record is `IncomingRecord`'s decision.
 
 - **`Difference`** (`difference.ts`) — one top-level field where an incoming record says
   something other than the kept record: **`FillsGap`** `{ field }` (the
@@ -428,15 +430,15 @@ Merge vocabulary:
   its link; a display alone writes nothing.
 - **`KeptRecords`** (`kept-records.ts`) — every stored record the import's records merge
   into, each a `KeptRecord`, by its literal reference. An
-  **`IncomingRecord`** `{ planned, incoming }` is a planned record beside
+  **`PlannedIncoming`** `{ planned, incoming }` is a planned record beside
   the resource it brings into a merge; **`asReviewed(planned)`** brings
-  its reviewed resource. **`fromRecordChoices(incomingRecords)`** builds
+  its reviewed resource. **`fromRecordChoices(plannedIncomings)`** builds
   the collection whole: the records put in merge order
-  (`ImportedRecord.inMergeOrder`), each effective choice that merges into
+  (`IncomingRecord.inMergeOrder`), each effective choice that merges into
   a stored record kept, grouped by that record. It is the one place "the
   records that merge into one kept record do so in merge order" is kept;
   `resolvePlan` and `differencesInPlan` call it.
-  **`withRecordChoice(keptRecords, incomingRecord)`**, from **`empty`**,
+  **`withRecordChoice(keptRecords, plannedIncoming)`**, from **`empty`**,
   adds one record's merge after those already made, for `suggestPlan`
   alone, which reads the kept records between one suggestion and the
   next. **`asMergedIn(keptRecords, existing)`** reads one stored record
@@ -459,9 +461,9 @@ Merge vocabulary:
   `IdentifierUnion.missingFrom`. Beside it,
   **`ComparableReferences`** makes references compare by what they name:
   one with a type and a qualified identifier drops its literal, and a
-  literal naming a record of the import (any of its copies' stage literals,
+  literal naming a record of the import (any of its copies' provisional literals,
   or a stored copy's literal from `StoredMatch.storedCopiesOf`) becomes the
-  record's stage literal; a literal several records claim names none. A
+  record's provisional literal; a literal several records claim names none. A
   reference that names its target by a literal or by a type and a
   qualified identifier compares without its `display`, FHIR's text
   alternative, so a stub written with a display reads the same as the
@@ -481,15 +483,15 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
   `{ resourceType, keyIdentifier, display }` (its `type`, `identifier`
   and `display`, no literal; `keyIdentifier` is `None` for a record with
   no key identifier, and `display` is `None` when there is nothing to
-  show). **`make({ logicalReferences, stageLiterals,
+  show). **`make({ logicalReferences, provisionalLiterals,
   sourceUrls })`** builds the table from each spelling beside its target,
   as labelled entries (`{ logicalReference, target }`,
-  `{ stageLiteral, target }`, `{ sourceUrl, target }`), the literal ones
+  `{ provisionalLiteral, target }`, `{ sourceUrl, target }`), the literal ones
   of logical references and source URLs as a `fhir-r4-adoption`
-  `ReferencePlan`. **`literalReferenceFor(table, logicalReference)`** is
+  `LiteralReferenceMap`. **`literalReferenceFor(table, logicalReference)`** is
   the literal a logical reference lands on, `None` for a stub or no
   target. **`resolve(table, resource)`**, a plain function: a
-  reference by a record's stage literal lands on the target's literal, or
+  reference by a record's provisional literal lands on the target's literal, or
   becomes a stub by the record's type and key identifier (by its type
   and display alone when it has none, so no literal to a record not
   written survives); a logical reference to a stub gets the stub's display, when
@@ -506,8 +508,8 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
   (records merging into one stored record share its one write). Totals and the
   write map over that list; nothing joins it by key. Its **`Label`**
   (**`LabelSchema`**, whose literals are **`labels`**) is
-  `PlannedRecord.Label` plus **`Unneeded`**: a record a reference only
-  implied that nothing written names, whose choice would otherwise have
+  `PlannedRecord.Label` plus **`Unneeded`**: a placeholder that
+  nothing written names, whose choice would otherwise have
   written something (saved it as new, or added a field, an edit, an
   identifier or a link to the stored record it merges into), so nothing is
   written for it. **`makeRecord(landed, written)`** labels a
@@ -543,11 +545,11 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
   identifier, its title, else with no display (never the title of a
   record keyed by identifier, which is the literal it would be written
   under); one with no choice nowhere, so its references stay logical. A
-  stub names the record by `ImportedRecord.resourceTypeOf` and
-  `ImportedRecord.keyIdentifierOf`. Each record's
+  stub names the record by `IncomingRecord.resourceTypeOf` and
+  `IncomingRecord.keyIdentifierOf`. Each record's
   target is reached by a logical reference that names it
   (`RecordReferences`' `named`, from `locateReferences`; an ambiguous one
-  lands nowhere), by the stage literal of each of its copies, and by the
+  lands nowhere), by the provisional literal of each of its copies, and by the
   URL a source served it at, so a `Binary` not added goes back to its
   source URL. An external reference lands on the one
   stored record found for it by identifier
@@ -557,12 +559,12 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
   stub's name; every step under it is a plain function, its parameters
   running from what changes least to what changes most. In order: each
   record that is written or linked gets its id (a stored record's for
-  merge into existing, the stage's for save as new, minted,
+  merge into existing, the provisional id for save as new, minted,
   `randomResourceId` outside tests, when a stored record sits under the
-  stage's id); `landReferences` says where a reference to each lands;
+  provisional id); `landReferences` says where a reference to each lands;
   each record as reviewed (`PlannedRecord.reviewedResourceOf`), its edit
   or its resource, is resolved by that table (a
-  `PlanResolution.LandedRecord`); a record a reference only implied is
+  `PlanResolution.LandedRecord`); a placeholder is
   left out unless a decoded record's write names it by literal reference;
   each stored record the remaining records merge into is written once
   (`KeptRecords.writesOf` of `KeptRecords.fromRecordChoices`); and each
@@ -575,7 +577,7 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
   a literal, nothing when no merge writes anything; don't add, and no
   choice, nothing. A record that is left out has nothing written and its
   merge is not made; it is `Unneeded` when its choice, made alone, would
-  have written something, else labelled by its choice (an implied record
+  have written something, else labelled by its choice (a placeholder
   that merges into a stored record and has nothing to add stays
   `LinkToExisting`). "What do these records write" is one function,
   `writesOf(table, records)`, asked of the decoded records, of one record
@@ -611,7 +613,7 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   differences)`** (every differing field) and
   **`mergeTakingNoField(existing)`** (a link).
 - **`PlannedRecord`** (`planned-record.ts`) — **`Type`** `{ record, storedMatch, suggestion,
-  chosen, edit }`: the `ImportedRecord` whole and its `StoredMatch.Entry`.
+  chosen, edit }`: the `IncomingRecord` whole and its `StoredMatch.Entry`.
   **`make`** (nothing chosen or edited), **`effectiveChoice`** (the
   reviewer's, else the suggestion's), **`labelOf`** (a **`Label`**, the
   label the choice alone gives: `Create`, `Update` (a field taken or an
@@ -641,7 +643,7 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   current choice), the differences given the choices made so far: the
   record as reviewed (`PlannedRecord.reviewedResourceOf`) against
   `existing` as the records ahead of it in merge order
-  (`ImportedRecord.inMergeOrder`) leave it, each merging by its effective
+  (`IncomingRecord.inMergeOrder`) leave it, each merging by its effective
   choice with its reviewed resource (`KeptRecords.fromRecordChoices` of
   them as reviewed);
   the record itself and the records after it never contribute. References
@@ -670,7 +672,7 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   carried plan (`differencesInPlan`), so a field that no longer differs
   never turns a link into an update. A record's differences depend on the
   records ahead of it in merge order, so the choices carry in merge order
-  (`ImportedRecord.inMergeOrder`, a fold over a named step): each
+  (`IncomingRecord.inMergeOrder`, a fold over a named step): each
   record's differences are then those of the plan returned. A reviewer's
   edit does not carry. Its tests pin, as properties, that a plan whose
   merges take only their differences carried onto itself is unchanged,
@@ -680,7 +682,7 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   and, as examples, a key that changes, a merge rebound to the stored
   record as read again, and a hand-picked stored record kept.
 - `plan-import.ts` — **`planImport(copies, findMatch)`** groups the
-  copies into records once (`ImportedRecord.fromCopies`, by `RecordKey`: so
+  copies into records once (`IncomingRecord.fromCopies`, by `RecordKey`: so
   two file sets bringing one record by its key identifier, or one `Binary`
   at one source URL, plan it once), finds the references between them
   (`locateReferences`), finds their stored match with `findMatch`
@@ -721,7 +723,7 @@ decode and its placing), the three `*-importer-core` bindings (the importers the
 registry lists), `fhir-r4` (the `FhirResource` types, and from `fhir-r4/resources`
 `LogicalReference`, `ResourceReferences` and `literalReferenceOf`, which the
 import plan keys, walks and names records by), `fhir-r4-adoption`
-(`DetachedResource`, and `ReferencePlan`, `resolveReferences` and
+(`DetachedResource`, and `LiteralReferenceMap`, `resolveReferences` and
 `randomResourceId` for the import plan's `ReferenceTable` and `resolvePlan`),
 `kitchen-sink` (`onlyElement`, `groupInOrder`, and its test helpers), and
 `effect`. The import plan reads `fhir-r4/clients` for its match and diff
@@ -737,7 +739,7 @@ through `importWithSuggestions` (the import golden) and
 - **Source files are minted here, and decided by each format.** What a source
   file is, which resources point at it, and what happens to those links when
   the reviewer excludes it are each format's decisions, stated on its importer
-  (`sourceFileFormat`, `linkSourceFile`, `linkToSourceFiles`); the import stage only runs
+  (`sourceFileFormat`, `linkSourceFile`, `linkToSourceFiles`); Place only runs
   them. The import plan treats a source file as any other record. Do not
   reintroduce a shell-side mint, a side map of source files, or a "primary
   file".
@@ -745,7 +747,7 @@ through `importWithSuggestions` (the import golden) and
   the format tag and the picked files' own ids — which `claimPicks` mints
   from each file's position in the batch and its name, so two picks of the same
   name stay distinct — and a re-read reads the same picks back off the
-  format's entry (`files`), so the same ids come out and every review key,
+  format's entry (`files`), so the same ids come out and every importer-assigned key,
   and every record key built on one, comes out as before.
 - **`decode` never fails.** A malformed file is an `unreadableFiles` entry,
   folded by `DecodeFunction.make`; there is no `catchAll` in the read half, and a
@@ -763,11 +765,11 @@ through `importWithSuggestions` (the import golden) and
 
 ## Known gaps
 
-- **A logical reference several imported records match and none is named
+- **A logical reference several incoming records match and none is named
   by stays logical.** When the records left by `locateReferences`' rule are
   several decoded records carrying the identifier, none keyed by it, the
   reference names none of them, links to nothing and asks the store for
-  nothing, until two imported records can be merged (#1470).
+  nothing, until two incoming records can be merged (#1470).
 - **Stored-record matching across imports has three gaps.** A
   DICOM source file's `gridfsFileId` extension does not follow the source
   file to another id; a `Binary`, which has no key identifier, is minted new

@@ -6,7 +6,7 @@ import { Array as Arr, Equal, HashMap, Option, Order } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ImportedCopy from '../3-place/imported-copy.ts'
+import * as PlacedResource from '../3-place/placed-resource.ts'
 import {
   copyOf,
   detached,
@@ -17,7 +17,7 @@ import {
   SOURCE,
   tyraWire,
 } from '../plan/import-plan.test-helpers.ts'
-import * as ImportedRecord from './imported-record.ts'
+import * as IncomingRecord from './incoming-record.ts'
 import { locateReferences } from './locate-references.ts'
 import type * as RecordKey from './record-key.ts'
 import * as RecordReferences from './record-references.ts'
@@ -26,19 +26,19 @@ const prescription = copyOf(
   detached(prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' })),
   'rx-1'
 )
-const drBrown = copyOf(detached(drBrownWire), 'rx-1#implied', 'a.har', { isImplied: true })
+const drBrown = copyOf(detached(drBrownWire), 'rx-1#placeholder', 'a.har', { isPlaceholder: true })
 
 const HCN = 'https://health-card.example/hcn'
 const hcn = { system: HCN, value: '3648223849' }
 
-/** Tyra's Patient as `fileName` holds her under `reviewKey`, carrying `identifier`. */
+/** Tyra's Patient as `fileName` holds her under `importerAssignedKey`, carrying `identifier`. */
 const tyraCarrying = (
   identifier: readonly object[],
-  reviewKey: string,
+  importerAssignedKey: string,
   fileName: string,
   fields: object = {}
-): ImportedCopy.Type =>
-  copyOf(detached(tyraWire('tyra', { identifier, ...fields })), reviewKey, fileName)
+): PlacedResource.Type =>
+  copyOf(detached(tyraWire('tyra', { identifier, ...fields })), importerAssignedKey, fileName)
 
 /** The lab file's Observation, its `subject` Tyra by her health card number alone. */
 const labObservation = copyOf(
@@ -56,16 +56,16 @@ const labObservation = copyOf(
 /** The EHR file's Tyra: keyed in the source's system, carrying her health card number too. */
 const ehrTyra = tyraCarrying([{ system: SOURCE, value: 'tyra' }, hcn], 'tyra', 'ehr.har')
 
-/** What `copies` reference: the review keys of the referenced records' first copies, and how many references are external. */
+/** What `copies` reference: the importer-assigned keys of the referenced records' first copies, and how many references are external. */
 const referencesOf = (
-  copies: readonly ImportedCopy.Type[]
+  copies: readonly PlacedResource.Type[]
 ): { readonly referenced: readonly string[]; readonly external: number } => {
-  const records = ImportedRecord.fromCopies(copies)
+  const records = IncomingRecord.fromCopies(copies)
   const references = locateReferences(records)
   return {
     referenced: records
       .filter(({ key }) => RecordReferences.isReferenced(references, key))
-      .map(({ copies: [first] }) => first.reviewKey),
+      .map(({ copies: [first] }) => first.importerAssignedKey),
     external: references.external.length,
   }
 }
@@ -73,7 +73,7 @@ const referencesOf = (
 describe('locateReferences', () => {
   it('should find the records another record references and the references that name no record', () => {
     // Arrange
-    const records = ImportedRecord.fromCopies([prescription, drBrown])
+    const records = IncomingRecord.fromCopies([prescription, drBrown])
     const tyraReference = LogicalReference.make(
       'Patient',
       Option.getOrThrow(DetachedResource.keyIdentifierOf(detached(tyraWire('tyra'))))
@@ -87,7 +87,7 @@ describe('locateReferences', () => {
       referenced: [...HashMap.keys(references.referrers)],
       external: references.external.map(LogicalReference.key),
     }).toEqual({
-      referenced: [ImportedCopy.recordKeyOf(drBrown)],
+      referenced: [PlacedResource.recordKeyOf(drBrown)],
       external: [LogicalReference.key(tyraReference)],
     })
   })
@@ -107,11 +107,11 @@ describe('locateReferences', () => {
     )
 
     // Act
-    const references = locateReferences(ImportedRecord.fromCopies([byLicence, brownByLicence]))
+    const references = locateReferences(IncomingRecord.fromCopies([byLicence, brownByLicence]))
 
     // Assert
     expect([...HashMap.keys(references.referrers)]).toEqual([
-      ImportedCopy.recordKeyOf(brownByLicence),
+      PlacedResource.recordKeyOf(brownByLicence),
     ])
   })
 
@@ -126,17 +126,17 @@ describe('locateReferences', () => {
     expect(references).toEqual({ referenced: ['lab.pdf/patient'], external: 0 })
   })
 
-  it('should name the decoded record carrying a reference’s identifier over the record the reference implied', () => {
+  it('should name the decoded record carrying a reference’s identifier over the placeholder the reference names', () => {
     // Arrange
-    const impliedTyra = copyOf(
+    const placeholderTyra = copyOf(
       detached({ resourceType: 'Patient', identifier: [hcn], name: [{ text: 'Tyra Ashford' }] }),
-      'a1c-1#implied',
+      'a1c-1#placeholder',
       'lab.pdf',
-      { isImplied: true }
+      { isPlaceholder: true }
     )
 
     // Act
-    const references = referencesOf([ehrTyra, labObservation, impliedTyra])
+    const references = referencesOf([ehrTyra, labObservation, placeholderTyra])
 
     // Assert
     expect(references).toEqual({ referenced: ['ehr.har/tyra'], external: 0 })
@@ -202,7 +202,7 @@ describe('locateReferences', () => {
     )
 
     // Act
-    const references = locateReferences(ImportedRecord.fromCopies([tyra, twin]))
+    const references = locateReferences(IncomingRecord.fromCopies([tyra, twin]))
 
     // Assert
     expect(
@@ -211,8 +211,8 @@ describe('locateReferences', () => {
         key,
       }))
     ).toEqual([
-      { value: 'tyra', key: ImportedCopy.recordKeyOf(tyra) },
-      { value: 'twin', key: ImportedCopy.recordKeyOf(twin) },
+      { value: 'tyra', key: PlacedResource.recordKeyOf(tyra) },
+      { value: 'twin', key: PlacedResource.recordKeyOf(twin) },
     ])
   })
 
@@ -233,7 +233,7 @@ describe('locateReferences', () => {
     )
 
     // Act
-    const references = locateReferences(ImportedRecord.fromCopies([selfNaming]))
+    const references = locateReferences(IncomingRecord.fromCopies([selfNaming]))
 
     // Assert
     expect({
@@ -244,7 +244,11 @@ describe('locateReferences', () => {
 })
 
 /** An Observation keyed by `value`, its `subject` the Patient keyed by `subject` under the source's system. */
-const observationAbout = (value: string, subject: object, fileName = 'a.har'): ImportedCopy.Type =>
+const observationAbout = (
+  value: string,
+  subject: object,
+  fileName = 'a.har'
+): PlacedResource.Type =>
   copyOf(
     detached({
       resourceType: 'Observation',
@@ -274,13 +278,13 @@ describe('locateReferences, by outcome', () => {
     ]
 
     // Act
-    const references = locateReferences(ImportedRecord.fromCopies(copies))
+    const references = locateReferences(IncomingRecord.fromCopies(copies))
 
     // Assert
     expect({
       referenced: [...HashMap.keys(references.referrers)],
       external: references.external.map(({ identifier: [{ value }] }) => value),
-    }).toEqual({ referenced: [ImportedCopy.recordKeyOf(ehrTyra)], external: ['someone-else'] })
+    }).toEqual({ referenced: [PlacedResource.recordKeyOf(ehrTyra)], external: ['someone-else'] })
   })
 })
 
@@ -294,7 +298,7 @@ describe('locateReferences, its rules', () => {
     ]
 
     // Act
-    const { external } = locateReferences(ImportedRecord.fromCopies(copies))
+    const { external } = locateReferences(IncomingRecord.fromCopies(copies))
 
     // Assert
     expect(external.map(({ identifier: [{ value }] }) => value)).toEqual(['b', 'a'])
@@ -332,7 +336,7 @@ describe('locateReferences, its rules', () => {
     ]
 
     // Act
-    const { external } = locateReferences(ImportedRecord.fromCopies(copies))
+    const { external } = locateReferences(IncomingRecord.fromCopies(copies))
 
     // Assert
     expect(external.map(({ identifier: [{ value, use }] }) => ({ value, use }))).toEqual([
@@ -357,7 +361,7 @@ const selfNamingTyra = copyOf(
 )
 
 /** Each qualified identifier a copy of `record` carries, under its type, as a `LogicalReference.key`. */
-const carriedKeysOf = (record: ImportedRecord.Type): ReadonlySet<string> =>
+const carriedKeysOf = (record: IncomingRecord.Type): ReadonlySet<string> =>
   new Set(
     record.copies.flatMap(({ resource }) =>
       MatchQuery.qualifiedIdentifiersOf(resource).map((identifier) =>
@@ -367,7 +371,7 @@ const carriedKeysOf = (record: ImportedRecord.Type): ReadonlySet<string> =>
   )
 
 /** Each unlinked reference a copy of `record` holds, as a `LogicalReference.key`. */
-const heldKeysOf = (record: ImportedRecord.Type): readonly string[] =>
+const heldKeysOf = (record: IncomingRecord.Type): readonly string[] =>
   record.copies.flatMap(({ resource }) =>
     Arr.filterMap(ResourceReferences.collect(resource), ({ reference }) =>
       Option.map(LogicalReference.tryFromReference(reference), LogicalReference.key)
@@ -379,7 +383,7 @@ const heldKeysOf = (record: ImportedRecord.Type): readonly string[] =>
  * type, a copy of `named` carries: what naming a record takes, read without
  * the naming rule.
  */
-const holdsReferenceTo = (holder: ImportedRecord.Type, named: ImportedRecord.Type): boolean => {
+const holdsReferenceTo = (holder: IncomingRecord.Type, named: IncomingRecord.Type): boolean => {
   const carried = carriedKeysOf(named)
   return heldKeysOf(holder).some((key) => carried.has(key))
 }
@@ -390,9 +394,9 @@ const holdsReferenceTo = (holder: ImportedRecord.Type, named: ImportedRecord.Typ
  * naming rule decides between several carriers.
  */
 const holdsUnambiguousReferenceTo = (
-  records: readonly ImportedRecord.Type[],
-  holder: ImportedRecord.Type,
-  named: ImportedRecord.Type
+  records: readonly IncomingRecord.Type[],
+  holder: IncomingRecord.Type,
+  named: IncomingRecord.Type
 ): boolean => {
   const carried = carriedKeysOf(named)
   const carriedByOthers = new Set(
@@ -403,8 +407,8 @@ const holdsUnambiguousReferenceTo = (
   return heldKeysOf(holder).some((key) => carried.has(key) && !carriedByOthers.has(key))
 }
 
-/** Copies an import may hold: Tyra naming herself, results, a prescription and the Dr. Brown it implies. */
-const REFERRING_COPIES: readonly ImportedCopy.Type[] = [
+/** Copies an import may hold: Tyra naming herself, results, a prescription and the placeholder Dr. Brown it names. */
+const REFERRING_COPIES: readonly PlacedResource.Type[] = [
   selfNamingTyra,
   observationAbout('a1c-1', { system: SOURCE, value: 'tyra' }),
   observationAbout('a1c-1', { system: SOURCE, value: 'tyra' }, 'b.har'),
@@ -419,7 +423,7 @@ const REFERRING_COPIES: readonly ImportedCopy.Type[] = [
 describe('locateReferences, referrers', () => {
   it('should give each record’s referrers in plan order, each once, and never the record itself', () => {
     // Arrange
-    const records = ImportedRecord.fromCopies([
+    const records = IncomingRecord.fromCopies([
       observationAbout('a1c-2', { system: SOURCE, value: 'tyra' }, 'b.har'),
       selfNamingTyra,
       observationAbout('a1c-1', { system: SOURCE, value: 'tyra' }),
@@ -443,7 +447,7 @@ describe('locateReferences, referrers', () => {
     fc.assert(
       fc.property(fc.shuffledSubarray([...REFERRING_COPIES]), (copies) => {
         // Arrange
-        const records = ImportedRecord.fromCopies(copies)
+        const records = IncomingRecord.fromCopies(copies)
         const planIndexOf = (key: RecordKey.Type): number =>
           records.findIndex((record) => Equal.equals(record.key, key))
 
@@ -484,7 +488,7 @@ describe('locateReferences, referrers', () => {
     fc.assert(
       fc.property(fc.shuffledSubarray([...REFERRING_COPIES]), (copies) => {
         // Arrange
-        const records = ImportedRecord.fromCopies(copies)
+        const records = IncomingRecord.fromCopies(copies)
 
         // Act
         const references = locateReferences(records)

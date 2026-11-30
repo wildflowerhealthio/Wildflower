@@ -1,8 +1,13 @@
 /**
- * A resource plan: where one decoded record is written, decided before any
- * record of its set is adopted.
+ * A provisional id: where one decoded record is written, decided by Place
+ * before any record of its set is adopted.
  *
  * @remarks
+ * This is a decoded record's provisional id, made from its key
+ * identifier, which a `Derived` one carries. `importer-core`'s
+ * `PlacedResource.ProvisionalId` is the provisional id of any placed resource, a source
+ * file included: a decoded record's is this one without its key.
+ *
  * As a FHIR server processes a transaction bundle: it first decides the id
  * every entry is stored under, then rewrites each reference between entries
  * to the id its target got. A keyed record's id is the one its key derives,
@@ -17,12 +22,12 @@ import type { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { Data, Option } from 'effect'
 
 /**
- * A keyed record's plan: the id its key derives,
+ * A keyed record's provisional id: the id its key derives,
  * `localResourceId(key.system, Type, key.value)`, the same on every import.
  *
  * @remarks
  * Its `resourceType` and `identifier` are the logical reference to the
- * record by its key (`LogicalReference.Type`), so a `Derived` plan is one.
+ * record by its key (`LogicalReference.Type`), so a `Derived` provisional id is one.
  */
 interface Derived extends LogicalReference.Type<DetachedResource.Type['resourceType']> {
   readonly _tag: 'Derived'
@@ -31,7 +36,7 @@ interface Derived extends LogicalReference.Type<DetachedResource.Type['resourceT
   readonly identifier: readonly [IdentifierAndReference.QualifiedIdentifierType]
 }
 
-/** A keyless record's plan: an id minted for it, a new one on every import. */
+/** A keyless record's provisional id: an id minted for it, a new one on every import. */
 interface Minted {
   readonly _tag: 'Minted'
   readonly resourceType: DetachedResource.Type['resourceType']
@@ -44,7 +49,7 @@ type Type = Derived | Minted
 const { Derived, Minted, $match: match } = Data.taggedEnum<Type>()
 
 /**
- * The plan of a record of `resourceType` keyed by `identifier`: `Derived`, its
+ * The provisional id of a record of `resourceType` keyed by `identifier`: `Derived`, its
  * id `localResourceId(identifier.system, resourceType, identifier.value)`,
  * derived here, once.
  */
@@ -59,7 +64,7 @@ const derived = (
   })
 
 /**
- * The plan of `resource`: {@link derived} from its key when it is keyed;
+ * The provisional id of `resource`: {@link derived} from its key when it is keyed;
  * `Minted` by `mintId` when it is keyless.
  *
  * @param mintId - Mints the id of a keyless record; random outside tests
@@ -70,7 +75,7 @@ const make = (resource: DetachedResource.Type, mintId: () => string): Type =>
     onNone: () => Minted({ resourceType: resource.resourceType, id: mintId() }),
   })
 
-/** The literal reference the planned record is written under, `<Type>/<id>`. */
+/** The literal reference the record is written under, `<Type>/<id>`. */
 const literalReference = ({ resourceType, id }: Type): string => `${resourceType}/${id}`
 
 export { Derived, derived, literalReference, make, match, Minted }

@@ -4,7 +4,7 @@
   },
   "plan": [
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "0:chest-x-ray.dcm/source-file/chest-x-ray.dcm"
       ],
@@ -14,7 +14,7 @@
       "written": "DocumentReference/wf-11213b67ef664dc2deed2557c3585185"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "0:chest-x-ray.dcm/patient"
       ],
@@ -24,7 +24,7 @@
       "written": "Patient/wf-1663f041018c0f6bb4bbdc67ce94f524"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "0:chest-x-ray.dcm/service-request"
       ],
@@ -34,7 +34,7 @@
       "written": "ServiceRequest/wf-b00c3a0ae723d30921e15d659e32746a"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "0:chest-x-ray.dcm/imaging-study"
       ],

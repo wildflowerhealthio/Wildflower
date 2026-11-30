@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { PlanRecordRow } from './plan-record-row.tsx'
 import * as PlanSections from './plan-sections.ts'
 import {
-  importedRecordOf,
+  incomingRecordOf,
   READ_AT,
   reviewedPlanOf,
   storedOf,
@@ -22,7 +22,7 @@ import {
 } from './plan.test-helpers.ts'
 
 /** Tyra's Patient as `a.har` brings it, giving her a gender. */
-const tyra = importedRecordOf(tyraWire({ gender: 'female' }), 'Patient/pat-7')
+const tyra = incomingRecordOf(tyraWire({ gender: 'female' }), 'Patient/pat-7')
 
 /** A stored Tyra with no gender. */
 const stored = storedOf({ ...tyraWire(), id: 's-1' })

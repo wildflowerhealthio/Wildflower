@@ -88,7 +88,7 @@ loudly.
 
 ## Detached resources
 
-A decoder hands the import stage **detached resources**: FHIR resources as
+A decoder hands Place **detached resources**: FHIR resources as
 they stand outside any server (`DetachedResource` in this package).
 
 - **`id` is `null`.** FHIR's logical id only means something within the
@@ -226,62 +226,63 @@ stays on the request.
 
 A detached record is stored with `adopt`, which takes no base URL or system:
 everything it needs is on the records, the id each is stored under, and the
-reference plan in force.
+literal reference map in force.
 
-A file set is placed as one: before any of its records is written the import
-stage (`importer-fundamentals`' `DecodedFileSet.placedRecordsOf`) plans each
-one where it is written: its **resource plan** (`importer-fundamentals`'
-`ResourcePlan`), kept beside its record.
+A file set is placed as one: before any of its records is written Place
+(`importer-fundamentals`' `DecodedFileSet.placedRecordsOf`) decides where each
+one is written: its **provisional id** (`importer-fundamentals`' `ProvisionalId`),
+kept beside its record.
 
 - **A keyed record** is `Derived`: stored under
   `localResourceId(key.system, resourceType, key.value)`, the derivation
-  above, so a re-import of the same record lands on the same id. Its plan
-  derives it once, and carries the key as a qualified identifier.
+  above, so a re-import of the same record lands on the same id. Its provisional
+  id derives it once, and carries the key as a qualified identifier.
 - **A keyless record** is `Minted`: stored under an id minted for it, a random
   UUID (`randomResourceId`, injected so a test can count). A re-import of it
   is a second record.
 
 It then adds the records the set's references name and none of its records
-is, each planned from the reference that implies it ([Implied records](#implied-records), below).
-From those plans a set adopted on its own (`DecodedFileSet.adopt`) builds
-the set's **reference plan** (`ReferencePlan`, here): for each logical reference (`fhir-r4`'s `LogicalReference`, a resource
-type and one qualified identifier), the literal reference it resolves to,
-and for each source URL, the literal reference a literal reference or an
-`Attachment.url` spelling it resolves to. The reference plan is a plain data
-structure that holds what it is given; which identifiers go in is the
-caller's choice, and `DecodedFileSet.adopt` puts in every qualified identifier of each keyed
-record, its key and every other, each resolving to the literal reference its
-record is written under, as a FHIR conditional reference matches a record by
-any of its identifiers. A keyless record's id is minted at import, so it puts
-no identifier in for one, whatever identifiers it carries; a keyless record
-a source served at a URL (a FHIR server's `Binary`) gets a source URL entry
-instead, resolving to the literal reference it is written under. A keyed
-record is named by its identifiers alone.
+is, each given its provisional id from the reference that calls for it ([Placeholders](#placeholders), below).
+From those provisional ids a set adopted on its own (`DecodedFileSet.adopt`) builds
+the set's **literal reference map** (`LiteralReferenceMap`, here): for each
+logical reference (`fhir-r4`'s `LogicalReference`, a resource type and one
+qualified identifier), the literal reference it resolves to, and for each source
+URL, the literal reference a literal reference or an `Attachment.url` spelling
+it resolves to. The literal reference map is a plain data structure that holds
+what it is given; which identifiers go in is the caller's choice, and
+`DecodedFileSet.adopt` puts in every qualified identifier of each keyed record,
+its key and every other, each resolving to the literal reference its record is
+written under, as a FHIR conditional reference matches a record by any of its
+identifiers. A keyless record's id is minted at import, so it puts no identifier
+in for one, whatever identifiers it carries; a keyless record a source served at
+a URL (a FHIR server's `Binary`) gets a source URL entry instead, resolving to
+the literal reference it is written under. A keyed record is named by its
+identifiers alone.
 
-`DecodedFileSet.adopt` puts that reference plan in force (`ReferencePlan.InForce`)
+`DecodedFileSet.adopt` puts that literal reference map in force (`LiteralReferenceMap.InForce`)
 while it adopts the set. The import plan builds its reference table through
-a reference plan too, over every record of the whole import
+a literal reference map too, over every record of the whole import
 (`importer-core`'s `ReferenceTable`), and resolves each resource it
 writes by it. `adopt(record, id)` stores `record` under the id its
-resource plan gave it, and resolves each reference and attachment URL
-through the reference plan in force. A literal reference or an
+provisional id gave it, and resolves each reference and attachment URL
+through the literal reference map in force. A literal reference or an
 `Attachment.url` that spells a record's source URL (matched on the URL's
 `href`, so two spellings of one URL match) becomes the literal reference
 that record is written under; one that spells none keeps its literal, the
 server's URL for a record the set does not hold. A logical reference
 resolves by its type and its own qualified identifier:
 
-- **A logical reference the reference plan resolves** becomes the literal
-  reference the plan gives it, its `type` and `identifier` kept:
+- **A logical reference the literal reference map resolves** becomes the literal
+  reference the map gives it, its `type` and `identifier` kept:
 
 ```text
 reference.reference is null, type is an R4 resource type, identifier has a
-system and a value, and the reference plan names exactly one literal
+system and a value, and the literal reference map names exactly one literal
 reference for that type, system and value → reference := that literal reference
 otherwise                                 → unchanged
 ```
 
-The reference plan matches on the type and the identifier's `system` and
+The literal reference map matches on the type and the identifier's `system` and
 `value` alone; `use`, `type`, `period` and the rest do not name what an
 identifier identifies. It reads a literal reference it already holds, so a
 reference whose target is not in the set costs no hash. Two entries for one
@@ -294,7 +295,7 @@ not ambiguous.
 This is a FHIR server processing a transaction bundle: a conditional reference
 resolves against the bundle's own entries, and one that matches none of them
 stays as it is. So a reference to a record the set neither holds nor
-implies — a FHIR `Observation`'s `Encounter/1`, a fill's
+adds a placeholder for — a FHIR `Observation`'s `Encounter/1`, a fill's
 `authorizingPrescription` by a prescription number the set lacks — stays
 logical, and so does one by an identifier two of its records share. They are
 left for the import plan (below), which lands a reference to a record of
@@ -328,24 +329,25 @@ its import stores (a synthetic lab result filed on the Patient a
 pharmacy import made); `fhir-r4/resources`' `withSubject` files such a
 resource on it.
 
-### Implied records
+### Placeholders
 
 A reference can name a record its source never sends: a provider a pharmacy
 label or a lab report knows only by a printed name, or a Rexall prescriber
 carebook names as `Practitioner/<id>` and never serves. The reference says
 what the record is (its type), who it is (its identifier) and what it is
 called (its `display`), which for a person or a provider is a record. So
-before any reference is resolved, the import stage implies that record
-(`DecodedFileSet.placedRecordsOf`'s `impliedSectionOf`):
+before any reference is resolved, Place adds that record as a
+placeholder
+(`DecodedFileSet.placedRecordsOf`'s `placeholderSectionOf`):
 
 - Every logical reference of the set (`ResourceReferences.collect`, then
   `LogicalReference.tryFromReference`: typed, by a qualified identifier and
   with no literal) that carries a `display` and whose target no record of
-  the set holds by any of its identifiers (`ReferencePlan.holds`) implies
-  one record per distinct logical reference, built from the first reference
+  the set holds by any of its identifiers (`LiteralReferenceMap.holds`) calls for
+  one placeholder per distinct logical reference, built from the first reference
   to name it.
-- `importer-fundamentals`' `ImpliedRecord.tryFromLogicalReference` reads an
-  exhaustive per-type table of `ImpliedRecordMaker`s: a `Patient` or
+- `importer-fundamentals`' `Placeholder.tryFromLogicalReference` reads an
+  exhaustive per-type table of `PlaceholderMaker`s: a `Patient` or
   `Practitioner` is the reference's identifier and one `name` whose `text` is
   the display, a `Practitioner`'s name with the `family`, `given`, `prefix`
   and `suffix` the display reads as (`HumanName.partsOfText`; "OSEI DR.
@@ -355,30 +357,30 @@ before any reference is resolved, the import stage implies that record
   `MedicationRequest`'s `subject`, `status`, `intent` and `medication[x]`,
   for one). So a Shoppers history fill's `authorizingPrescription` by a
   prescription the set lacks stays logical.
-- The implied record's local key is
-  `<referencing local key>#implied:<Type>|<system>|<value>`, a stable key and
-  nothing more. The implied records come in a section of their own,
-  `Implied records`, after the set's decoded sections, and each row says
-  it is implied by its `isImplied` (`ReviewRow`).
+- The placeholder's local key is
+  `<referencing local key>#placeholder:<Type>|<system>|<value>`, a stable key and
+  nothing more. The placeholders come in a section of their own,
+  `Placeholders`, after the set's decoded sections, and each row says
+  it is a placeholder by its `isPlaceholder` (`FileSetRow`).
 
-It is keyed by the identifier of the reference that implies it, so its plan
-is `Derived` (`ResourcePlan.derived`) and every reference to it resolves to
+It is keyed by the identifier of the reference that calls for it, so its provisional id
+is `Derived` (`ProvisionalId.derived`) and every reference to it resolves to
 it as a literal, as if the source had sent it. The import plan holds it as a
 record of its own; a decoded copy of the same record, from any file of the
-batch, is the record over it (`ImportedRecord`).
+batch, is the record over it (`IncomingRecord`).
 
 ### The reference walk
 
 `fromServerRecord` rewrites a resource's references with `fhir-r4`'s
 `ResourceReferences.mapReferences`; `adopt` with a `ReferenceRewrite` (the
-reference plan's, `ReferencePlan.toRewrite`), which gives each reference only
-its new literal reference and walks with `mapReferences` too. The import
-stage reads them with `ResourceReferences.collect`. It is a structural walk: it finds
-every decoded `Reference` by `fhir-r4`'s own `Reference` schema, at any
-depth, so `note[].authorReference` (`Annotation.author[x]`, one level down
-inside an array), a nested `PlanDefinition.action[].subjectReference`, an
-`Identifier.assigner` and an extension's `valueReference` are all reached, and
-a `Reference` field added to a resource schema is walked with no edit here.
+literal reference map's, `LiteralReferenceMap.toRewrite`), which gives each reference only
+its new literal reference and walks with `mapReferences` too. Place reads them
+with `ResourceReferences.collect`. It is a structural walk: it finds every
+decoded `Reference` by `fhir-r4`'s own `Reference` schema, at any depth, so
+`note[].authorReference` (`Annotation.author[x]`, one level down inside an
+array), a nested `PlanDefinition.action[].subjectReference`, an
+`Identifier.assigner` and an extension's `valueReference` are all reached, and a
+`Reference` field added to a resource schema is walked with no edit here.
 `ResourceAttachments.mapUrls` walks every `Attachment` the same way, by
 `fhir-r4`'s `Attachment` schema, so `DocumentReference.content[].attachment`,
 `DiagnosticReport.presentedForm[]` and `Patient.photo[]` are all reached.
@@ -398,7 +400,7 @@ attachment fields it diffs around stay complete.
 `Reference`; a decoded `Identifier` injected there would write `null`s onto
 the wire) and `meta.source`.
 
-`meta.source` is not a rewrite site because the importer's import stage
+`meta.source` is not a rewrite site because the importer's Place step
 (`importer-core`'s `linkAndStamp`) sets it to a reference to the source-file
 `DocumentReference` once a set is placed, whatever the source wrote there.
 
@@ -424,7 +426,7 @@ or systems:
   synthesize their records detached, keyed by what the file prints and naming
   one another by logical reference.
 
-`importer-core`'s import stage then places every record of a file set
+`importer-core`'s Place step then places every record of a file set
 (`DecodedFileSet.placedRecordsOf`), knowing nothing of any source.
 
 ## web-trace mints its own ids, at its codec
@@ -486,7 +488,7 @@ then its records, placed but with no reference between them resolved
 key identifier, its `identifier[0]` under its type, so every file's copy of
 one record is one record of the plan; else, for a keyless record a source
 served at a URL, by that URL; else by a key the importer gives that copy
-alone. The copy that is the record is its last decoded copy, an implied one
+alone. The copy that is the record is its last decoded copy, a placeholder
 only when no file decoded it.
 
 How a source names a person or a provider is the reference's own business. A
@@ -497,8 +499,8 @@ only by a printed name therefore writes
 `Practitioner.tryReferenceFromName(<system>, <name>)`
 (`tryReferenceWireFromName` when it builds wire): `type` Practitioner,
 `Practitioner.nameIdentifier(<system>, <name>)` as the `identifier`, the name
-as `display`, and no reference at all for a blank name. The import stage
-implies the Practitioner it names ([Implied records](#implied-records)). The
+as `display`, and no reference at all for a blank name. Place
+adds a placeholder for the Practitioner it names ([Placeholders](#placeholders)). The
 Shoppers prescriber, the Rexall prescriber, LifeLabs' ordering and CC'd
 providers and the DICOM referring physician all do. DICOM builds the name
 from the parsed PN, given names first and then family, because the PN text
@@ -535,14 +537,14 @@ name from two sources is two Practitioners, two records of the plan.
 Each record has one **choice**: **merge** it into an existing record,
 taking the fields the reviewer takes from the import; **save** it as a new
 record; or **don't add** it. A merge keeps the existing record's id, adds
-the imported record's identifiers to it and lands every reference to the
-imported record on it; a merge that takes no field links to the existing
+the incoming record's identifiers to it and lands every reference to the
+incoming record on it; a merge that takes no field links to the existing
 record. Each record's suggestion comes from what the store holds of it:
 
 - several stored copies: it needs a decision, with nothing chosen;
 - one stored copy: merge into it, taking the fields that fill a gap;
 - no name match: save as new;
-- name matches, and another imported record references it: it needs a
+- name matches, and another incoming record references it: it needs a
   decision, the one match chosen, nothing when there are several;
 - name matches, and nothing references it: save as new.
 

@@ -44,7 +44,7 @@ import { harImporter } from './har-importer.ts'
  * responses into per-URL sections of labeled resources plus one diagnostic
  * note per response that yielded nothing, each response routed to its
  * top-ranked kind. The source file it is stored as is minted by
- * `importer-core`'s import stage, and tested there.
+ * `importer-core`'s Place step, and tested there.
  */
 
 /** A base64 SHA-256; the importer never reads it, so any valid digest serves. */
@@ -142,7 +142,7 @@ const decodeOne = async (file: PickedFile.Type): Promise<DecodedFileSet.Type> =>
 
 /**
  * Decode one pick into its one file set's sections and notes, every record
- * adopted as the import stage adopts it.
+ * adopted as Place adopts it.
  */
 const readOne = async (file: PickedFile.Type): Promise<AdoptedFileSet.Type> =>
   Effect.runSync(DecodedFileSet.adopt(await decodeOne(file), FormatDecode.keyPrefix(file)))
@@ -176,7 +176,7 @@ describe('harImporter.decode', () => {
     ])
   })
 
-  it('should title each record by the reference the import stage writes it under', async () => {
+  it('should title each record by the reference Place writes it under', async () => {
     const decoded = await readOne(pickedHar())
 
     for (const { title, resource } of decoded.sectionedList.sections.flatMap(
@@ -526,8 +526,8 @@ describe('harImporter.decode over a Shoppers capture', () => {
 })
 
 // ---------------------------------------------------------------------------
-// The source file the import stage mints for this format — the schema driven
-// under `harImporter`'s own format constants, which is what the import stage
+// The source file Place mints for this format — the schema driven
+// under `harImporter`'s own format constants, which is what Place
 // (`importer-core`'s `finishEachFileSet`) provides it under.
 // ---------------------------------------------------------------------------
 
@@ -633,7 +633,7 @@ const requesterIn = (result: AdoptedFileSet.Type): unknown => {
 }
 
 describe('harImporter.decode over a Rexall capture', () => {
-  it('should imply the prescriber carebook names by printed name, beside the Patient', async () => {
+  it('should add a placeholder for the prescriber carebook names by printed name, beside the Patient', async () => {
     const result = await readOne({
       id: '0:rexall.har',
       fileName: 'rexall.har',
@@ -655,9 +655,9 @@ describe('harImporter.decode over a Rexall capture', () => {
 })
 
 describe('harImporter.decode over a Rexall capture naming a prescriber carebook does not serve', () => {
-  // The import holds no Practitioner keyed by that id, so it implies one,
+  // The import holds no Practitioner keyed by that id, so it adds a placeholder for one,
   // keyed by the carebook id and named by the display.
-  it('should imply the prescriber, keyed by its carebook id, and point the request at it', async () => {
+  it('should add a placeholder prescriber, keyed by its carebook id, and point the request at it', async () => {
     const result = await readOne({
       id: '0:rexall.har',
       fileName: 'rexall.har',

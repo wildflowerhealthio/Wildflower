@@ -317,8 +317,8 @@ describe(
         // import merges the two copies of a latest fill into one.
         expect(imported.dispenses).toHaveLength(fillCount)
         expect(new Set(imported.dispenses.map((dispense) => dispense.id)).size).toBe(fillCount)
-        // The feeds name each prescriber by printed name alone, so the import
-        // implies one Practitioner per distinct name, whitespace collapsed.
+        // The feeds name each prescriber by printed name alone, so Place
+        // adds one placeholder Practitioner per distinct name, whitespace collapsed.
         const prescriberCount = new Set(
           prescriptions.map(({ prescriber }) => prescriber.trim().replaceAll(/\s+/g, ' '))
         ).size
@@ -404,7 +404,7 @@ describe(
       })
     })
 
-    // The history feed names only the account; the import stage files each
+    // The history feed names only the account; Place files each
     // of its fills on the person its prescription is for.
     test('property: every fill names the patient its prescription is for', async () => {
       await assertRoundTrip(({ asOf, shoppersCase }, imported) => {

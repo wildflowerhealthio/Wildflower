@@ -16,9 +16,9 @@ import {
   type AdoptedFileSet,
   DecodedFileSet,
   type FileImporter,
+  type FileSetRow,
   FormatDecode,
   type PickedFile,
-  type ReviewRow,
   type Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
@@ -52,7 +52,7 @@ const defaultDicomSettings: DicomSettings = {
 }
 
 /**
- * A stored source file with the given id — the shape the import stage hands
+ * A stored source file with the given id — the shape Place hands
  * `linkToPatientAndStudy`. Only its `id` matters here.
  */
 const sourceFileWithId = (id: string): PickedFile.SourceFile =>
@@ -95,7 +95,7 @@ const sample = (overrides: DicomTagMap = {}): Arr.NonEmptyReadonlyArray<PickedFi
   studyFile({ ...SAMPLE_TAGS, ...overrides }),
 ]
 
-/** A decode's records adopted as the import stage adopts them. */
+/** A decode's records adopted as Place adopts them. */
 const adoptedOf = (decoded: DecodedFileSet.Type): AdoptedFileSet.Type =>
   Effect.runSync(
     DecodedFileSet.adopt(decoded, FormatDecode.keyPrefix(decoded.pickedFiles[0].pickedFile))
@@ -105,15 +105,15 @@ const adoptedOf = (decoded: DecodedFileSet.Type): AdoptedFileSet.Type =>
 const localKeysOf = (decoded: DecodedFileSet.Type): readonly string[] =>
   SectionedList.rows(decoded.sectionedList).map(({ localKey }) => localKey)
 
-/** The review key the import stage gives the record of `decoded` under `localKey`. */
-const reviewKeyOf = (decoded: DecodedFileSet.Type, localKey: string): string =>
+/** The importer-assigned key Place gives the record of `decoded` under `localKey`. */
+const importerAssignedKeyOf = (decoded: DecodedFileSet.Type, localKey: string): string =>
   `${FormatDecode.keyPrefix(decoded.pickedFiles[0].pickedFile)}${localKey}`
 
 describe('decodeStudy', () => {
   it('resolves ImagingStudy.started against the settings time zone', async () => {
     const result = await Effect.runPromise(decodeStudy(sample(), defaultDicomSettings))
     const study = adoptedOf(result).sectionedList.sections[0].rows.find(
-      (r) => r.reviewKey === reviewKeyOf(result, 'imaging-study')
+      (r) => r.importerAssignedKey === importerAssignedKeyOf(result, 'imaging-study')
     )?.resource
     expect(study?.resourceType).toBe('ImagingStudy')
     if (study?.resourceType !== 'ImagingStudy') return
@@ -127,7 +127,7 @@ describe('decodeStudy', () => {
         decodeStudy(sample(), { timeZone: DateTime.zoneUnsafeMakeNamed(name) })
       )
       const study = adoptedOf(result).sectionedList.sections[0].rows.find(
-        (r) => r.reviewKey === reviewKeyOf(result, 'imaging-study')
+        (r) => r.importerAssignedKey === importerAssignedKeyOf(result, 'imaging-study')
       )?.resource
       return study?.resourceType === 'ImagingStudy' ? study.started : undefined
     }
@@ -154,7 +154,7 @@ describe('decodeStudy', () => {
   it('names no file on an ImagingStudy instance', async () => {
     const result = await Effect.runPromise(decodeStudy(sample(), defaultDicomSettings))
     const study = adoptedOf(result).sectionedList.sections[0].rows.find(
-      (r) => r.reviewKey === reviewKeyOf(result, 'imaging-study')
+      (r) => r.importerAssignedKey === importerAssignedKeyOf(result, 'imaging-study')
     )?.resource
     if (study?.resourceType !== 'ImagingStudy') throw new Error('expected ImagingStudy')
     expect(study.series[0].instance[0].extension).toEqual([])
@@ -270,12 +270,14 @@ describe('decodeStudy', () => {
   it('resource keys are stable across the empty settings', async () => {
     const keysOf = async (): Promise<readonly string[]> => {
       const result = await Effect.runPromise(decodeStudy(sample(), defaultDicomSettings))
-      return adoptedOf(result).sectionedList.sections.flatMap((s) => s.rows.map((r) => r.reviewKey))
+      return adoptedOf(result).sectionedList.sections.flatMap((s) =>
+        s.rows.map((r) => r.importerAssignedKey)
+      )
     }
     expect(await keysOf()).toEqual(await keysOf())
   })
 
-  it("implies the referring physician's Practitioner, named by the PN, and requests the study of it", async () => {
+  it('adds a placeholder Practitioner for the referring physician, named by the PN, and requests the study of it', async () => {
     const result = await Effect.runPromise(
       decodeStudy(
         sample({ ReferringPhysicianName: { family: 'Smith', given: 'Jane', text: 'Smith Jane' } }),
@@ -358,7 +360,7 @@ describe('decodeStudy', () => {
       const result = await Effect.runPromise(decodeStudy(conflicting, defaultDicomSettings))
       expect(result.notes[0]).toContain('disagree on AccessionNumber')
       const request = adoptedOf(result).sectionedList.sections[0].rows.find(
-        (r) => r.reviewKey === reviewKeyOf(result, 'service-request')
+        (r) => r.importerAssignedKey === importerAssignedKeyOf(result, 'service-request')
       )?.resource
       if (request?.resourceType !== 'ServiceRequest') throw new Error('expected a ServiceRequest')
       // One request, built from the first accession in *study* order — a.dcm
@@ -420,8 +422,8 @@ describe('sectionTitle', () => {
 })
 
 /**
- * The format's decode as the importer exposes it, its file sets apart. The
- * import stage over it, source files and all, is `importer-core`'s to test.
+ * The format's decode as the importer exposes it, its file sets apart. Place
+ * over it, source files and all, is `importer-core`'s to test.
  */
 const decode = dicomImporter.decode
 
@@ -434,7 +436,7 @@ const asBatch = (files: readonly PickedFile.NamedBytes[]): readonly PickedFile.T
 const run = (files: readonly PickedFile.NamedBytes[]): Promise<FormatDecode.Decoded<string>> =>
   Effect.runPromise(decode(asBatch(files), SETTINGS))
 
-const rowsOf = (result: FormatDecode.Decoded<string>): readonly ReviewRow.Type[] =>
+const rowsOf = (result: FormatDecode.Decoded<string>): readonly FileSetRow.Type[] =>
   result.fileSets.flatMap((fileSet) => SectionedList.rows(adoptedOf(fileSet).sectionedList))
 
 /** Every decoded resource of one type, across every section. */
@@ -455,10 +457,12 @@ const studiesOf = (result: FormatDecode.Decoded<string>): readonly ImagingStudy.
 /** The sections a study was decoded into. */
 const studySections = (
   result: FormatDecode.Decoded<string>
-): readonly Section.Type<ReviewRow.Type>[] =>
+): readonly Section.Type<FileSetRow.Type>[] =>
   result.fileSets
     .flatMap((fileSet) => adoptedOf(fileSet).sectionedList.sections)
-    .filter((section) => section.rows.some((row) => row.reviewKey.endsWith('imaging-study')))
+    .filter((section) =>
+      section.rows.some((row) => row.importerAssignedKey.endsWith('imaging-study'))
+    )
 
 /** Each file set's source file as `linkToPatientAndStudy` links it, minted under `doc`. */
 const linkedSourceFilesOf = (
