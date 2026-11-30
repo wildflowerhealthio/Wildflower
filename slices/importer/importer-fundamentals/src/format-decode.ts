@@ -4,7 +4,7 @@
  *
  * @remarks
  * All of them are built on a picked file's `id` — minted once, over the whole
- * batch in the order the files were picked, by `importer-core`'s `readBatch`.
+ * batch in the order the files were picked, by `importer-core`'s `claimPicks`.
  * Position takes part in it because picking two files that share a name is
  * ordinary (two `report.pdf`s out of two folders) and a name alone would
  * collide; and a settings re-decode hands the same files back, so everything
@@ -13,11 +13,11 @@
  * {@link keyPrefix} is the one that carries weight beyond uniqueness. A
  * `decodeFileSet` keys resources within *one* set — DICOM's fixed `patient`,
  * HAR's per-archive `har-entry-<index>` — because that is all it can see, while
- * a review group merges the sections of every file set its format read, and
- * the review's selection, server comparisons and write plan are each keyed by
- * review key within its review group. Prefixing by the set's first picked
- * file is what keeps the merged keys distinct, so unticking one file's row
- * cannot drop another's resource.
+ * the import plan reads the copies of every file set of the batch together,
+ * and a copy's review key is the importer-assigned key a keyless record's
+ * `RecordKey` and the reviewer's choices fall back to. Prefixing by the set's
+ * first picked file is what keeps those keys distinct across sets, so one
+ * file's keyless record is never taken for another's.
  *
  * @packageDocumentation
  */
@@ -47,8 +47,7 @@ const sourceFileKey = (file: PickedFile.Type): string =>
 
 /**
  * One format's decode, file set by file set, as its `decode` returns it:
- * `importer-core`'s import stage (`importDecoded`) makes it the format's
- * review group.
+ * `importer-core`'s `fileCopiesOf` reads it as the format's copies of records.
  */
 interface Decoded<TFormat extends string> {
   readonly format: TFormat

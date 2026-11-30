@@ -69,9 +69,9 @@ interface PickedFileIdentity {
  * A decoder builds one section per report, study or response URL: LifeLabs
  * one per report, DICOM one per study, the HAR importer one per response URL.
  * Each decoder writes or detaches its records itself, so a section carries no
- * source base URL or system: everything the import stage needs to adopt a
- * record is on the record. The section listing a set's source files is built
- * by the import stage, never decoded.
+ * source base URL or system: everything the import stage needs to place a
+ * record is on the record. A set's source files are minted by the import
+ * stage, never decoded.
  */
 interface Type {
   readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFileIdentity>
@@ -418,8 +418,9 @@ const fileDispenses = (
  * records the set's references name and no record of the set is, in a
  * section of their own, last ({@link impliedSectionOf}); and, with the
  * reference plan over every record in force ({@link referencePlanOf}), file
- * each dispense with no `subject` ({@link fileDispenses}). Both the import
- * stage's {@link adopt} and the import plan read a set's records through it.
+ * each dispense with no `subject` ({@link fileDispenses}). Both {@link adopt}
+ * and the import plan's copies (`importer-core`'s `fileCopiesOf`) read a set's
+ * records through it.
  */
 const placedRecordsOf = (
   sectionedList: SectionedList.Type<FileSetRecord.Type>,
@@ -489,9 +490,12 @@ const placedRowsOf = (
   }))
 
 /**
- * A file set's records adopted beside its notes: how the import stage makes a
- * file set's records the device's own, before it mints source files, links
- * and stamps.
+ * A file set's records adopted beside its notes: the set read on its own, as
+ * one transaction of it alone would write it, each record under the id its
+ * plan decided and its references to records of the set resolved. The import
+ * plan reads a set through {@link placedRecordsOf} instead and lands its
+ * references across the whole batch; a set adopted here is one read outside
+ * an import (the LifeLabs synthetic-data generator's reports).
  *
  * @param decoded - The set's records and notes, as its format decoded them
  * @param keyPrefix - What every review key of the set starts with
@@ -510,15 +514,14 @@ const placedRowsOf = (
  * when the set holds a keyed record it names by any of that record's
  * identifiers, whichever section holds it. One that names a record the set
  * does not hold and implies none, a keyless one, or an identifier two
- * records of the set share, stays logical, for the identity map. A literal
+ * records of the set share, stays logical. A literal
  * reference or an `Attachment.url` resolves when it spells the source URL of
  * a keyless record of the set ({@link sourceUrlEntryOf}): a `Binary` a
  * FHIR server served, by the server's URL for it.
  *
- * Each row's review key is `keyPrefix` before the record's local key. The
- * import stage passes the prefix of the set's first picked file
- * (`FormatDecode.keyPrefix`), so one set's keys cannot collide with
- * another's once their sections are merged.
+ * Each row's review key is `keyPrefix` before the record's local key; the
+ * prefix of the set's first picked file (`FormatDecode.keyPrefix`) keeps one
+ * set's keys from colliding with another's.
  */
 const adopt = (
   decoded: Pick<Type, 'sectionedList' | 'notes'>,
