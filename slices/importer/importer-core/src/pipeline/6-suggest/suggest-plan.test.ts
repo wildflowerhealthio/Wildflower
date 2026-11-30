@@ -3,8 +3,8 @@ import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { HashSet, Match, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ImportedCopy from '../3-place/imported-copy.ts'
-import * as ImportedRecord from '../4-group/imported-record.ts'
+import * as PlacedResource from '../3-place/placed-resource.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import { locateReferences } from '../4-group/locate-references.ts'
 import * as StoredMatch from '../5-match/stored-match.ts'
 import {
@@ -32,17 +32,17 @@ import { suggestPlan } from './suggest-plan.ts'
 
 /**
  * Covers suggesting a plan: every record suggested by its rule, decoded
- * records before implied ones and each in plan order, a stored record two
+ * records before placeholders and each in plan order, a stored record two
  * records merge into measured as the earlier one's merge leaves it, the plan's
  * records in plan order.
  */
 
 /** The plan of `copies`, grouped into records as `planImport` groups them, suggested from `storedMatch`. */
 const planOf = (
-  copies: readonly ImportedCopy.Type[],
+  copies: readonly PlacedResource.Type[],
   storedMatch: StoredMatch.Type
 ): ImportPlan.Type => {
-  const records = ImportedRecord.fromCopies(copies)
+  const records = IncomingRecord.fromCopies(copies)
   return suggestPlan(records, locateReferences(records), storedMatch)
 }
 
@@ -69,19 +69,19 @@ describe('suggestPlan', () => {
             ByImporterAssignedKey: ({ importerAssignedKey }) => importerAssignedKey,
           })
         ),
-        copies: copies.map(({ reviewKey }) => reviewKey),
+        copies: copies.map(({ importerAssignedKey }) => importerAssignedKey),
       }))
     ).toEqual([
       { key: 'by identifier', copies: ['a.har/tyra', 'b.pdf/tyra'] },
       { key: 'by identifier', copies: ['a.har/rx-1'] },
-      { key: 'by identifier', copies: ['a.har/rx-1#implied'] },
+      { key: 'by identifier', copies: ['a.har/rx-1#placeholder'] },
     ])
   })
 
   it('should key each record with no key identifier or source URL by an importer-assigned key', () => {
     // Arrange
-    const binary = (reviewKey: string): ImportedCopy.Type =>
-      copyOf(detached({ resourceType: 'Binary', contentType: 'text/plain' }), reviewKey)
+    const binary = (importerAssignedKey: string): PlacedResource.Type =>
+      copyOf(detached({ resourceType: 'Binary', contentType: 'text/plain' }), importerAssignedKey)
 
     // Act
     const plan = planOf([binary('first'), binary('second')], StoredMatch.empty)
@@ -131,8 +131,8 @@ describe('suggestPlan', () => {
       'b.pdf'
     )
     const match = matchOf([
-      [ImportedCopy.recordKeyOf(first), [candidate(sharedStored, 'certain', 'identifier')]],
-      [ImportedCopy.recordKeyOf(second), [candidate(sharedStored, 'certain', 'identifier')]],
+      [PlacedResource.recordKeyOf(first), [candidate(sharedStored, 'certain', 'identifier')]],
+      [PlacedResource.recordKeyOf(second), [candidate(sharedStored, 'certain', 'identifier')]],
     ])
 
     // Act
@@ -154,14 +154,16 @@ describe('suggestPlan', () => {
     ])
   })
 
-  it('should suggest a stored record’s gap to a decoded record before an implied one ahead of it in plan order, the records in plan order', () => {
+  it('should suggest a stored record’s gap to a decoded record before a placeholder ahead of it in plan order, the records in plan order', () => {
     // Arrange
     const namelessStored = stored({
       resourceType: 'Practitioner',
       id: 'pr-1',
       identifier: [...drBrownWire.identifier, { system: OTHER_SOURCE, value: 'brown' }],
     })
-    const implied = copyOf(detached(drBrownWire), 'rx-1#implied', 'a.har', { isImplied: true })
+    const placeholder = copyOf(detached(drBrownWire), 'rx-1#placeholder', 'a.har', {
+      isPlaceholder: true,
+    })
     const decoded = copyOf(
       detached({
         resourceType: 'Practitioner',
@@ -172,17 +174,20 @@ describe('suggestPlan', () => {
       'b.pdf'
     )
     const match = matchOf([
-      [ImportedCopy.recordKeyOf(implied), [candidate(namelessStored, 'certain', 'identifier')]],
-      [ImportedCopy.recordKeyOf(decoded), [candidate(namelessStored, 'certain', 'identifier')]],
+      [
+        PlacedResource.recordKeyOf(placeholder),
+        [candidate(namelessStored, 'certain', 'identifier')],
+      ],
+      [PlacedResource.recordKeyOf(decoded), [candidate(namelessStored, 'certain', 'identifier')]],
     ])
 
     // Act
-    const plan = planOf([implied, decoded], match)
+    const plan = planOf([placeholder, decoded], match)
 
     // Assert
     expect(
       plan.records.map(({ record, suggestion }) => ({
-        reviewKey: record.copies[0].reviewKey,
+        importerAssignedKey: record.copies[0].importerAssignedKey,
         reason: suggestion.reason._tag,
         fieldsTaken: Option.map(suggestion.choice, (choice) =>
           RecordChoice.is('MergeIntoExistingRecord')(choice)
@@ -192,12 +197,12 @@ describe('suggestPlan', () => {
       }))
     ).toEqual([
       {
-        reviewKey: 'a.har/rx-1#implied',
+        importerAssignedKey: 'a.har/rx-1#placeholder',
         reason: 'OneIdentifierMatch',
         fieldsTaken: Option.some([]),
       },
       {
-        reviewKey: 'b.pdf/brown',
+        importerAssignedKey: 'b.pdf/brown',
         reason: 'OneIdentifierMatch',
         fieldsTaken: Option.some(['name']),
       },

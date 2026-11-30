@@ -90,7 +90,7 @@ describe('FileSetOrigin.equivalence', () => {
 })
 
 describe('FileSetOrigin.keyPrefixOf', () => {
-  it('should prefix every review key of the set by its first picked file', () => {
+  it('should prefix every importer-assigned key of the set by its first picked file', () => {
     // Arrange / Act
     const prefix = FileSetOrigin.keyPrefixOf(
       FileSetOrigin.fromFileSet('dicom', fileSetOf([FIRST_STUDY_FILE, SECOND_STUDY_FILE]))

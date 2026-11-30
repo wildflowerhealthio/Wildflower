@@ -7,7 +7,7 @@
  */
 import type { SearchableResourceType } from '@wildflowerhealthio/fhir-r4/clients'
 import { DateSearchParam } from '@wildflowerhealthio/fhir-r4/resources'
-import { ImportedRecord } from '@wildflowerhealthio/importer-core'
+import { IncomingRecord } from '@wildflowerhealthio/importer-core'
 import { Array as Arr, Data, Option, Schema } from 'effect'
 
 /**
@@ -57,8 +57,8 @@ const isPersonResourceType = (resourceType: string): resourceType is PersonResou
  * The type of `record` when it is a person the existing-record picker
  * searches for: a Patient or a Practitioner; `None` for any other.
  */
-const personTypeOf = (record: ImportedRecord.Type): Option.Option<PersonResourceType> =>
-  Option.liftPredicate(ImportedRecord.resourceTypeOf(record), isPersonResourceType)
+const personTypeOf = (record: IncomingRecord.Type): Option.Option<PersonResourceType> =>
+  Option.liftPredicate(IncomingRecord.resourceTypeOf(record), isPersonResourceType)
 
 /** `text` as a date search value, when it is typed as a date and is one. */
 const birthdateIfDate = (text: string): Option.Option<DateSearchParam.Type> =>

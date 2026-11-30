@@ -14,19 +14,19 @@ import type * as RecordChoice from '../plan/record-choice.ts'
  * @remarks
  * - `SeveralIdentifierMatches`: several stored records are the record:
  *   several carry its identifiers, or one does and another sits under the id
- *   the import stage derived for it.
+ *   Place derived for it.
  * - `OneIdentifierMatch`: one stored record is the record, and the record
  *   merges into it.
  * - `NoMatch`: nothing stored is the record, or only `possible` matches by
  *   name are.
  * - `NameMatchReferenced`: stored records match it by name, and other
- *   imported records reference it.
+ *   incoming records reference it.
  * - `NameMatchNotReferenced`: stored records match it by name, and no other
- *   imported record references it.
+ *   incoming record references it.
  *
  * A stored record is the record when it is one of its stored copies
  * (`StoredMatch.storedCopiesOf`): found by identifier or, for both
- * identifier reasons, sitting under the id the import stage derived for the
+ * identifier reasons, sitting under the id Place derived for the
  * record, which counts as an identifier match as well until #1467. Whether
  * the import's fields differ from the stored record's is no part of the
  * reason: it is read from `differencesOf`.

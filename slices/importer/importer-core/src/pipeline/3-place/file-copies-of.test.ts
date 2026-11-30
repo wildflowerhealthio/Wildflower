@@ -22,11 +22,11 @@ import {
   tyraWire,
 } from '../plan/plan-import.test-helpers.ts'
 import { fileCopiesOf } from './file-copies-of.ts'
-import type * as ImportedCopy from './imported-copy.ts'
+import type * as PlacedResource from './placed-resource.ts'
 
 /**
  * Covers reading a format's decode as copies of records: each file set
- * placed, linked and stamped by the import stage's own steps, no reference
+ * placed, linked and stamped by Place's own steps, no reference
  * between its records resolved.
  */
 
@@ -45,7 +45,7 @@ describe('fileCopiesOf', () => {
     })
   })
 
-  it('should read a file set as its source file, then its records, then the records they imply, all detached', async () => {
+  it('should read a file set as its source file, then its records, then its placeholders, all detached', async () => {
     // Arrange
     const decoded = decodedOf([
       ['tyra', detached(tyraWire)],
@@ -57,41 +57,41 @@ describe('fileCopiesOf', () => {
 
     // Assert
     expect(
-      copies.map(({ reviewKey, resource, isImplied, stageId }) => ({
-        reviewKey,
+      copies.map(({ importerAssignedKey, resource, isPlaceholder, provisionalId }) => ({
+        importerAssignedKey,
         resourceType: resource.resourceType,
         id: resource.id,
-        isImplied,
-        stage: stageId._tag,
+        isPlaceholder,
+        provisionalId: provisionalId._tag,
       }))
     ).toEqual([
       {
-        reviewKey: '0:a.test/source-file/a.test',
+        importerAssignedKey: '0:a.test/source-file/a.test',
         resourceType: 'DocumentReference',
         id: null,
-        isImplied: false,
-        stage: 'Derived',
+        isPlaceholder: false,
+        provisionalId: 'Derived',
       },
       {
-        reviewKey: '0:a.test/tyra',
+        importerAssignedKey: '0:a.test/tyra',
         resourceType: 'Patient',
         id: null,
-        isImplied: false,
-        stage: 'Derived',
+        isPlaceholder: false,
+        provisionalId: 'Derived',
       },
       {
-        reviewKey: '0:a.test/rx-1',
+        importerAssignedKey: '0:a.test/rx-1',
         resourceType: 'MedicationRequest',
         id: null,
-        isImplied: false,
-        stage: 'Derived',
+        isPlaceholder: false,
+        provisionalId: 'Derived',
       },
       {
-        reviewKey: `0:a.test/rx-1#implied:Practitioner|${NAMES}|Dr. Brown`,
+        importerAssignedKey: `0:a.test/rx-1#placeholder:Practitioner|${NAMES}|Dr. Brown`,
         resourceType: 'Practitioner',
         id: null,
-        isImplied: true,
-        stage: 'Derived',
+        isPlaceholder: true,
+        provisionalId: 'Derived',
       },
     ])
   })
@@ -121,7 +121,7 @@ describe('fileCopiesOf', () => {
     })
   })
 
-  it('should report a set the stage cannot finish as unreadable rows, keeping the other sets’ copies and notes', async () => {
+  it('should report a set Place cannot finish as unreadable rows, keeping the other sets’ copies and notes', async () => {
     // Arrange
     const goodFile: PickedFile.Type = {
       id: '0:good.test',
@@ -173,7 +173,7 @@ describe('fileCopiesOf', () => {
 
     // Assert
     expect({
-      copies: result.copies.map(({ reviewKey }) => reviewKey),
+      copies: result.copies.map(({ importerAssignedKey }) => importerAssignedKey),
       files: result.files,
       notes: result.notes,
       unreadable: result.unreadableFiles.map(({ title, error }) => [title, error._tag]),
@@ -204,9 +204,9 @@ const studyFile = (instance: number): PickedFile.Type => ({
 
 /** The copy of `resourceType` among `copies`. */
 const copyOfType = (
-  copies: readonly ImportedCopy.Type[],
+  copies: readonly PlacedResource.Type[],
   resourceType: string
-): ImportedCopy.Type => {
+): PlacedResource.Type => {
   const found = copies.find(({ resource }) => resource.resourceType === resourceType)
   if (found === undefined) throw new Error(`No ${resourceType} copy`)
   return found
@@ -229,7 +229,7 @@ describe('fileCopiesOf over the DICOM importer', () => {
     )
     const patient = copyOfType(copies, 'Patient')
     const study = copyOfType(copies, 'ImagingStudy')
-    const sourceFileIds = sourceFiles.map(({ stageId }) => stageId.id)
+    const sourceFileIds = sourceFiles.map(({ provisionalId }) => provisionalId.id)
     expect({
       unreadableFiles,
       sourceFiles: sourceFiles.map(({ resource }) =>
@@ -254,8 +254,8 @@ describe('fileCopiesOf over the DICOM importer', () => {
     }).toEqual({
       unreadableFiles: [],
       sourceFiles: sourceFiles.map(() => [
-        `Patient/${patient.stageId.id}`,
-        [`ImagingStudy/${study.stageId.id}`],
+        `Patient/${patient.provisionalId.id}`,
+        [`ImagingStudy/${study.provisionalId.id}`],
       ]),
       gridfsFileIds: sourceFileIds,
       sources: [`DocumentReference/${sourceFileIds.toSorted()[0]}`],

@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import * as PlanDifferences from './plan-differences.ts'
 import {
-  importedRecordOf,
+  incomingRecordOf,
   needingDecision,
   probableMatch,
   storedOf,
@@ -21,7 +21,7 @@ import {
 } from './plan.test-helpers.ts'
 
 /** Tyra's Patient as `a.har` brings it, giving her a gender and a phone number. */
-const tyra = importedRecordOf(
+const tyra = incomingRecordOf(
   tyraWire({
     identifier: [{ system: 'https://a.example/Patient', value: 'pat-7' }],
     gender: 'female',
@@ -126,7 +126,7 @@ describe('PlanDifferences.ofPlan', () => {
 
 describe('PlanDifferences.ofPlan, two records into one existing record', () => {
   /** Tyra as `b.har` brings her off another server, giving her the same gender. */
-  const tyraFromB = importedRecordOf(
+  const tyraFromB = incomingRecordOf(
     tyraWire({
       identifier: [{ system: 'https://b.example/Patient', value: 'tb-42' }],
       gender: 'female',
@@ -274,7 +274,7 @@ describe('PlanDifferences.differsOn', () => {
 })
 
 describe('PlanDifferences.identifiersAddedBy', () => {
-  it('is each identifier the imported record carries that the kept record lacks', () => {
+  it('is each identifier the incoming record carries that the kept record lacks', () => {
     const carrying = storedOf({
       ...tyraWire({ identifier: [{ system: 'https://a.example/Patient', value: 'pat-7' }] }),
       id: 's-4',

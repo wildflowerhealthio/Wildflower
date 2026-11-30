@@ -7,7 +7,7 @@
 import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Equal } from 'effect'
 
-import * as ImportedRecord from '../4-group/imported-record.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import type * as Difference from '../merging/difference.ts'
 import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
 import { differencesOf } from '../merging/differences-of/differences-of.ts'
@@ -35,7 +35,7 @@ interface DifferencesInPlan {
 
 /**
  * The records of `plan` ahead of `planned` in merge order
- * (`ImportedRecord.inMergeOrder`): earlier in `ImportedRecord.mergeOrder`,
+ * (`IncomingRecord.inMergeOrder`): earlier in `IncomingRecord.mergeOrder`,
  * then in plan order.
  */
 const aheadOf = (
@@ -43,7 +43,7 @@ const aheadOf = (
   planned: PlannedRecord.Type
 ): readonly PlannedRecord.Type[] =>
   Arr.takeWhile(
-    ImportedRecord.inMergeOrder(plan.records, ({ record }) => record),
+    IncomingRecord.inMergeOrder(plan.records, ({ record }) => record),
     ({ record }) => !Equal.equals(record.key, planned.record.key)
   )
 
@@ -75,7 +75,7 @@ const keptAhead = (
  *   between them
  *
  * @remarks
- * Each record ahead of `planned` in merge order (`ImportedRecord.mergeOrder`,
+ * Each record ahead of `planned` in merge order (`IncomingRecord.mergeOrder`,
  * then plan order) merges into `existing` by its effective choice, the
  * reviewer's else the suggestion's, with its reviewed resource; `planned`
  * itself and the records after it never do. References compare by what they

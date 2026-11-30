@@ -3,7 +3,7 @@ import { HashSet } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ImportedCopy from '../3-place/imported-copy.ts'
+import * as PlacedResource from '../3-place/placed-resource.ts'
 import {
   afterSteps,
   drBrown,
@@ -68,7 +68,7 @@ describe('countTotals', () => {
     // Arrange
     const plan = ImportPlan.choose(
       samplePlan(),
-      [ImportedCopy.recordKeyOf(prescription)],
+      [PlacedResource.recordKeyOf(prescription)],
       RecordChoice.DontAdd()
     )
 
@@ -97,7 +97,7 @@ describe('countTotals', () => {
     expect(overall.byLabel).toMatchObject({ Create: 0, DontAdd: 1, Unneeded: 1 })
   })
 
-  it('should count an implied record that links to a stored record and adds nothing under LinkToExisting, though nothing written names it', () => {
+  it('should count a placeholder that links to a stored record and adds nothing under LinkToExisting, though nothing written names it', () => {
     // Arrange
     const storedBrownCarryingHisName = stored({
       resourceType: 'Practitioner',

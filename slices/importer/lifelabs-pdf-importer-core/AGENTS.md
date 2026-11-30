@@ -5,11 +5,11 @@ importer opens a picked LifeLabs "Reports" PDF's raw bytes end-to-end. Its
 decode asks `positioned-text`'s `PositionedTextExtractor` service for the
 PDF's text, runs the positioned-text dialect over the extracted
 `wildflower-positioned-text` document to typed `LifeLabsReport` records, and
-synthesizes Patient, DiagnosticReport, and Observation FHIR resources, the
-import stage implying a Practitioner for each provider a report names — the importer's opt-in write happens through the shell's shared
-`persistTransactionBundle` afterwards.
-The picker's user hands in the PDF itself, not the anonymizer's JSON output:
-this binding does its own extraction.
+synthesizes Patient, DiagnosticReport, and Observation FHIR resources, Place
+adding a placeholder Practitioner for each provider a report names — the
+importer's opt-in write happens through the shell's shared
+`persistTransactionBundle` afterwards. The picker's user hands in the PDF
+itself, not the anonymizer's JSON output: this binding does its own extraction.
 
 It holds no DOM code, no `fs`, no React and no extraction library. The
 extractor is a requirement of the decode's `Effect`, so it reaches the caller
@@ -68,8 +68,8 @@ that hands back a hand-written positioned-text document.
   ordering provider and each CC'd one, once per name, as `fhir-r4`'s
   `Practitioner.tryReferenceWireFromName` in
   `LifeLabsIdentifierSystem.PractitionerName` (the printed name, its
-  whitespace collapsed, also its `display`), and the import stage implies one
-  Practitioner per name across the document (`DecodedFileSet.adopt`). The
+  whitespace collapsed, also its `display`), and Place adds one
+  placeholder Practitioner per name across the document (`DecodedFileSet.adopt`). The
   keys: the Patient's printed `Patient ID`, else its `HC #` in the settings'
   province's health card system (decoded by `fhir-ca-infoway`'s
   `HealthCardIdentifier.FromPrinted`, spaces and hyphens stripped: an Ontario
@@ -100,8 +100,8 @@ that hands back a hand-written positioned-text document.
   identifier systems the synthesis keys its records and references in — the
   printed `Lab No` and `Patient ID`, and the Wildflower-minted
   name-and-birth-date, result and practitioner-name systems for what the
-  report prints no number for (the last keys the Practitioners the import
-  stage implies). The health card number is not among them: it is written in
+  report prints no number for (the last keys the placeholder Practitioners
+  Place adds). The health card number is not among them: it is written in
   its province's health card system, which `fhir-ca-infoway` declares. A leaf
   module so the
   importer and the FHIR synthesis import it without a cycle.
@@ -115,12 +115,12 @@ that hands back a hand-written positioned-text document.
   which runs the
   dialect, then `synthesis.ts`'s `decodedReportsOf`, and adds a note for each
   page skipped for printing no `Lab No`
-  (`Page 3 prints no Lab No, so it was skipped.`). The import stage
+  (`Page 3 prints no Lab No, so it was skipped.`). Place
   adopts the records.
   Both extraction failure (`UnreadablePdf`) and an unrecognized LifeLabs
   document surface as `ParseError` — the one error channel the format's decode folds into that file's
   `unreadableFiles` entry. It reads only the picked file's name and bytes: this
-  format derives no id from its source file, and the import stage does the
+  format derives no id from its source file, and Place does the
   `meta.source` stamping.
 - `src/synthesis.ts` — **the FHIR synthesis without the PDF decoder**,
   exported as the `/synthesis` subpath: the `Report` model's types and
@@ -136,7 +136,7 @@ that hands back a hand-written positioned-text document.
   `ReportResources` / `SynthesisOptions` types, none of which requires an
   extractor. For callers that build reports themselves
   (`synthetic-data-lifelabs`, which adopts `decodedReportsOf`'s decode with
-  `DecodedFileSet.adopt`, as the import stage does). The main entry re-exports only
+  `DecodedFileSet.adopt`, as Place does). The main entry re-exports only
   `reportSectionTitle`: it carries the importer's own surface (decode,
   detect, the importer, `Report`, the settings and the source-system
   constants).
@@ -153,7 +153,7 @@ that hands back a hand-written positioned-text document.
   here — `lifelabs-pdf-importer.ts` states those constants as its
   `sourceFileFormat` (PDF content type, LifeLabs coding under
   `LIFELABS_SYSTEM|lifelabs-pdf-source file`, no web-trace security label) and
-  gets the read-back, and the import stage's mint, derived from them. Nothing parses the PDF on
+  gets the read-back, and Place's mint, derived from them. Nothing parses the PDF on
   that path; the bytes are carried, hashed, and handed back exactly as they
   arrived. The mint derives a deterministic id from the file's SHA-256 and
   name, and encodes to a `DocumentReference` —
@@ -166,12 +166,12 @@ that hands back a hand-written positioned-text document.
   `DecodedFileSet.unidentified` — no
   `groupBy` (a report stands alone), and it states no `linkSourceFile`. Its
   `R` is `PositionedTextExtractor`. The decode it returns folds a file
-  whose bytes yield no report into that file's `unreadableFiles` entry; the
-  import stage mints every pick's source file `DocumentReference`, reviews it
-  as its own "Source file" section, and stamps every synthesized resource's
-  `meta.source` with it. What the import returns is what the user reviews —
-  this format has no routing decisions to interpose, and the write is the
-  shell's one `persistTransactionBundle`, not an importer field.
+  whose bytes yield no report into that file's `unreadableFiles` entry; Place
+  mints every pick's source file `DocumentReference`, reviews it as its own
+  "Source file" section, and stamps every synthesized resource's `meta.source`
+  with it. What the import returns is what the user reviews — this format has no
+  routing decisions to interpose, and the write is the shell's one
+  `persistTransactionBundle`, not an importer field.
 - `src/settings.ts` — **`LifeLabsPdfSettings`** `{ timeZone,
   healthCardProvince }`, the zone an `effect` `DateTime.TimeZone.Named`, so
   a settings value holds only a zone the runtime resolves; default
@@ -185,7 +185,7 @@ that hands back a hand-written positioned-text document.
   from anywhere else). Both are passed to
   `decode` as settings and to the synthesis as `SynthesisOptions`. Changing
   the province re-decodes, and a Patient keyed by its `HC #` changes key, so
-  its review row and any choice made on it reset.
+  its row on the import plan page and any choice made on it reset.
 - `src/test-helpers.ts` (`./test-helpers` subpath) — `layoutReport` /
   `layoutDocument`, the print's inverse: a `LifeLabsReport` laid out as
   positioned text at the real column x's, header labels and footer. The

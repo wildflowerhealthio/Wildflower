@@ -267,7 +267,7 @@ describe('ImporterScreen', () => {
 
   it('links a source file picked off the server to the stored one rather than writing it again', async () => {
     // Arrange — one source file already on the server, minted from the
-    // capture exactly as the import stage would mint it
+    // capture exactly as Place would mint it
     const stored = await storedSourceFile(
       formatRegistry.har.sourceFileFormat,
       'server-session.har',

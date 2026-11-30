@@ -2,7 +2,7 @@
  * The pure core of the importer slice: the closed format registry — every
  * registered {@link FileImporter}, typed per format — and the batch
  * machinery a shell drives: a batch's picks split by the format that claims
- * each and read into copies of records through the import stage
+ * each and read into copies of records through Place
  * ({@link readBatchCopies}), and one format of it read again under new
  * settings ({@link rereadFormatCopies}); the copies matched against the store
  * and planned ({@link planImport}); and, with no reviewer, the batch imported

@@ -7,7 +7,7 @@
   },
   "plan": [
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "0:fhir-document.har/source-file/fhir-document.har"
       ],
@@ -17,7 +17,7 @@
       "written": "DocumentReference/wf-9fe79100ae845ce5faba6e2f55420050"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "0:fhir-document.har/har-entry-0:0"
       ],
@@ -27,7 +27,7 @@
       "written": "Patient/wf-62d4dc847caeb8995ccfe531f36957c4"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "0:fhir-document.har/har-entry-1:0"
       ],
@@ -37,7 +37,7 @@
       "written": "DocumentReference/wf-98ea55ef151d5d918d63fb4e78c976ea"
     },
     {
-      "isImplied": false,
+      "isPlaceholder": false,
       "keys": [
         "0:fhir-document.har/har-entry-2:0"
       ],

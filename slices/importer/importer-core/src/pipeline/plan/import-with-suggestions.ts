@@ -12,8 +12,8 @@ import { Array as Arr, Data, Effect, Option } from 'effect'
 import { type BatchCopies, copiesOf, readBatchCopies } from '../../read/read-batch-copies.ts'
 import type { FormatSettings } from '../../registry.ts'
 import type { ReadRegistry } from '../1-batch/claim-picks.ts'
-import type * as ImportedCopy from '../3-place/imported-copy.ts'
-import * as ImportedRecord from '../4-group/imported-record.ts'
+import type * as PlacedResource from '../3-place/placed-resource.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import type * as RecordKey from '../4-group/record-key.ts'
 import type { FindStoredMatch } from '../5-match/find-stored-match.ts'
 import * as ImportWrite from '../7-resolve/import-write.ts'
@@ -69,7 +69,7 @@ const undecidedRecordsOf = (
   Arr.filterMap(keys, (key) =>
     Option.map(ImportPlan.get(plan, key), ({ record }) => ({
       key,
-      title: ImportedRecord.titleOf(record),
+      title: IncomingRecord.titleOf(record),
     }))
   )
 
@@ -87,7 +87,7 @@ const undecidedRecordsOf = (
  *   has to decide, and with whatever `findMatch` fails with
  */
 const importCopiesWithSuggestions = <E, R>(
-  copies: readonly ImportedCopy.Type[],
+  copies: readonly PlacedResource.Type[],
   findMatch: FindStoredMatch<E, R>
 ): Effect.Effect<SuggestedWrite, E | UndecidedRecords, R> =>
   Effect.gen(function* () {
@@ -116,7 +116,7 @@ const importCopiesWithSuggestions = <E, R>(
  *   has to decide, and with whatever `findMatch` fails with
  *
  * @remarks
- * A file set the import stage cannot import is reported as an unreadable row
+ * A file set Place cannot finish is reported as an unreadable row
  * per picked file of its format, as `readBatchCopies` reports it, and the
  * rest of the batch is imported.
  */
