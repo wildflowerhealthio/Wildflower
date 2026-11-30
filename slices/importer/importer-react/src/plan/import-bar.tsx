@@ -1,16 +1,16 @@
-import {
-  ImportedRecord,
-  ImportPlan,
-  ImportWrite,
-  PlanTotals,
-  type RecordKey,
-} from '@wildflowerhealthio/importer-fundamentals'
 import { prefersReducedMotion } from '@wildflowerhealthio/react-kitchen-sink'
 import { LinkButton, Notice } from '@wildflowerhealthio/react-tundraish'
 import { type DateTime, Match, Option } from 'effect'
 import { type JSX, useId } from 'react'
 
-import type { FormatKind } from '@wildflowerhealthio/importer-core'
+import {
+  type FormatKind,
+  ImportedRecord,
+  ImportPlan,
+  ImportWrite,
+  PlanTotals,
+  type RecordKey,
+} from '@wildflowerhealthio/importer-core'
 
 import { formatRegistry } from '../registry.ts'
 import { decisionCardDomIdOf } from './decision-card-ids.ts'

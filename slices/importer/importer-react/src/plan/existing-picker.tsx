@@ -10,7 +10,7 @@ import {
   type ExistingRecord,
   type ImportPlan,
   PlannedRecord,
-} from '@wildflowerhealthio/importer-fundamentals'
+} from '@wildflowerhealthio/importer-core'
 import {
   Dialog,
   Notice,
