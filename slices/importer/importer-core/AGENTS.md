@@ -449,6 +449,8 @@ Merge vocabulary:
   the kept record says is replaced. It is `None` when no merge takes a
   field, edits it or adds an identifier it lacks and no reference gains
   its link; a display alone writes nothing.
+  Both read the private `mergedOf`, which gives the record as merged
+  beside whether its merges change it, working out its identifiers once.
 - **`KeptRecords`** (`kept-records.ts`) — every stored record the import's records merge
   into, each a `KeptRecord`, by its literal reference. An
   **`PlannedIncoming`** `{ planned, incoming }` is a planned record beside
