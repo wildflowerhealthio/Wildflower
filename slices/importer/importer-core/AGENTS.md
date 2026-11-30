@@ -49,7 +49,7 @@ operations. Outside its own file nobody builds an entity with an object
 literal or re-derives a decision it owns, so every decision is written in one
 file. Tests sit beside the file whose behaviour they pin; the shared builders
 are in `pipeline/plan/import-plan.test-helpers.ts`, built from entities alone but
-for a plan's record references (`locateReferences`), with
+for a plan's record references (`groupPlacedResources`), with
 `pipeline/7-resolve/resolve-plan.test-helpers.ts` (a resolved plan) and
 `pipeline/plan/plan-import.test-helpers.ts` (an in-memory store and decoded file
 sets) beside the files they are named for.
@@ -229,9 +229,16 @@ Takes the registry, every format's settings and a picked batch; gives a
 
 ### `src/group/` — Group
 
-Takes the batch's copies; gives its records (`IncomingRecord`) and the
-references between them (`RecordReferences`). Exports `RecordKey`,
-`IncomingRecord`, `RecordReferences` and `locateReferences`.
+Takes the batch's placed resources; gives its records (`IncomingRecord`)
+and the references between them (`RecordReferences`). Exports `RecordKey`,
+`IncomingRecord`, `RecordReferences` and `groupPlacedResources`.
+
+- **`groupPlacedResources(placedResources)`** (`group-placed-resources.ts`)
+  — the step: `{ records, recordReferences }`. Placed resources under one
+  `RecordKey` are one record, the records in the order of their first
+  placed resources (`kitchen-sink`'s `groupInOrder`). It is the only place
+  a record is made, and the only one that sees which placed resources a
+  record was made of.
 
 - **`RecordKey`** (`record-key.ts`) — what the plan addresses a record by, so one key covers
   every file's copy and survives a settings re-decode. Two kinds are
@@ -253,36 +260,41 @@ references between them (`RecordReferences`). Exports `RecordKey`,
   has a key identifier); **`logicalReferenceIfKeyedByIdentifier(resource)`**,
   the logical reference a record keyed by identifier is keyed by, `None`
   for one with no key identifier.
-- **`IncomingRecord`** (`incoming-record.ts`) — `{ key, copies, recordCopy, resource }`, one
-  record beside every copy of it in plan order, the copy that is the record
-  and the record's resource. **`fromCopies`**, the one way a record is
-  built, groups copies by record, the records in the order of their first
-  copies (`kitchen-sink`'s `groupInOrder`, by `RecordKey`), and decides
-  each record's copy and resource once, which the record holds. It owns
-  which copy is the record: the last decoded copy in plan order,
-  else the last copy when every copy is a placeholder. **`isPlaceholder`** is
-  whether every copy is a placeholder. **`mergeOrder`** (an `Order`) is the
-  order the records merging into one kept record merge in: decoded
-  records before placeholders, each group in plan order (a stable sort),
-  since a placeholder is written only when something written names it
-  and no decoded record's merge may wait on it. Plan order itself does not
-  change. **`inMergeOrder(values, recordOf)`** sorts values by it, each
-  group keeping the order the values came in, so plan order within it; it
-  is the one way `suggestPlan` and `differencesInPlan` walk a plan in merge
-  order. **`resourceOf`** is that
-  copy's resource carrying every qualified identifier of every decoded
-  copy (`fhir-r4`'s `IdentifierUnion.union`); **`provisionalLiteralOf`** is
-  `<Type>/<id>` under the record copy's provisional id, how a format's hooks name
-  it (a record keyed by its source URL has a copy under each file set's
-  minted id, and is under its record copy's);
-  **`literalReferenceIfDerived`** is that literal when the provisional id is
-  `Derived`, where a stored copy from an earlier import sits, so a record
-  keyed by its source URL, its ids minted, has none. What the record copy
-  says of the record: **`provisionalIdOf`**, **`titleOf`**, **`sourceUrlOf`**,
-  **`isPlaceholder`** (every copy a placeholder), **`originOf`** (the
-  `FileSetOrigin` the record is listed under), **`resourceTypeOf`** and
-  **`keyIdentifierOf`** (`DetachedResource.keyIdentifierOf` of its
-  resource); and **`literalReferenceUnder(record, id)`**, `<Type>/<id>`.
+- **`IncomingRecord`** (`incoming-record.ts`) — what the import says of
+  one record, however many file sets brought it. It is flat:
+  `{ key, resource, isPlaceholder, provisionalId, title, sourceUrl,
+  listedUnder, broughtBy, provisionalLiterals, importerAssignedKeys }`.
+  Nothing after Group reads a placed resource of the record.
+  **`fromPlacedResources(key, placedResources)`** settles a record from
+  the placed resources that are it, and owns which one the record is taken
+  from, its representative: the last one read from a file in plan order,
+  else the last when every one is a placeholder. The representative gives
+  `isPlaceholder`, `provisionalId`, `title`, `sourceUrl`, `listedUnder`
+  (the `FileSetOrigin` the plan lists the record under) and `resource`,
+  which carries as well every qualified identifier of every placed
+  resource read from a file (`fhir-r4`'s `IdentifierUnion.union`). Three
+  fields hold what they all say: `broughtBy`, every file set that brought
+  the record, each once (the per-set totals); `provisionalLiterals`,
+  `<Type>/<id>` under each one's provisional id, how each file set's
+  resources and a format's hooks name the record (a record keyed by its
+  source URL has an id minted in each set); and `importerAssignedKeys`.
+  **`mergeOrder`** (an `Order`) is the order the records merging into one
+  kept record merge in: records read from a file before placeholders,
+  each group in plan order (a stable sort), since a placeholder is written
+  only when something written names it and no other record's merge may
+  wait on it. Plan order itself does not change.
+  **`inMergeOrder(values, recordOf)`** sorts values by it, each group
+  keeping the order the values came in, so plan order within it; it is the
+  one way `suggestPlan` and `differencesInPlan` walk a plan in merge
+  order. **`provisionalLiteralOf`** is `<Type>/<id>` under the record's
+  own provisional id; **`literalReferenceIfDerived`** is that literal when
+  the provisional id is `Derived`, where a stored copy from an earlier
+  import sits, so a record keyed by its source URL, its ids minted, has
+  none. Readers of single fields: **`resourceOf`**, **`provisionalIdOf`**,
+  **`titleOf`**, **`sourceUrlOf`**, **`isPlaceholder`**,
+  **`resourceTypeOf`** and **`keyIdentifierOf`**
+  (`DetachedResource.keyIdentifierOf` of its resource); and
+  **`literalReferenceUnder(record, id)`**, `<Type>/<id>`.
 - **`RecordReferences`** (`record-references.ts`) — **`Type`** `{ referrers, named, external }`:
   `referrers`, each record another record references by a logical
   reference beside the records holding one that names it, in plan order,
@@ -295,10 +307,12 @@ references between them (`RecordReferences`). Exports `RecordKey`,
   carries their identifier, which the store is asked about.
   **`make`**; **`isReferenced`** (it has a referrer) and **`referrersOf`**
   (none when nothing references it). `locateReferences` computes it.
-- **`locateReferences(records)`** (`locate-references.ts`) —
-  the `RecordReferences` of an import, in one pass. It decides once per
+- **`locateReferences(groupedRecords)`** (`locate-references.ts`) —
+  the `RecordReferences` of an import, in one pass, from each record
+  beside the placed resources that are it (`GroupedRecord`); only
+  `groupPlacedResources` calls it. It decides once per
   identifier which record carrying it the identifier names (a record
-  with a decoded copy beats one whose every copy is a placeholder; among those
+  read from a file beats a placeholder; among those
   left, the record keyed by that identifier wins; else the only one left;
   else none), which gives `named`; groups the logical references the
   records hold so each distinct one appears once (its first-seen value,
@@ -702,10 +716,10 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   and, as examples, a key that changes, a merge rebound to the stored
   record as read again, and a hand-picked stored record kept.
 - `plan-import.ts` — **`planImport(copies, findMatch)`** groups the
-  copies into records once (`IncomingRecord.fromCopies`, by `RecordKey`: so
-  two file sets bringing one record by its key identifier, or one `Binary`
-  at one source URL, plan it once), finds the references between them
-  (`locateReferences`), finds their stored match with `findMatch`
+  copies into records and finds the references between them once
+  (`groupPlacedResources`, by `RecordKey`: so two file sets bringing one
+  record by its key identifier, or one `Binary` at one source URL, plan it
+  once), finds their stored match with `findMatch`
   (`findStoredMatch` or `noStore`), and suggests the plan (`suggestPlan`).
   Its tests pin that a re-import is the same as existing: replaying what a
   first import through the plan wrote (`resolvePlan`, then

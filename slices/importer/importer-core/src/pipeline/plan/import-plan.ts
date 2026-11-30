@@ -16,7 +16,7 @@ import type * as RecordChoice from './record-choice.ts'
 
 /**
  * Every record of an import, in plan order, the references between them
- * (`locateReferences`), and what the store holds of the import: of each
+ * (`groupPlacedResources`), and what the store holds of the import: of each
  * record, and of each external reference's target
  * (`StoredMatch.ofReference`).
  *

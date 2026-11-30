@@ -11,7 +11,6 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { fileCopiesOf } from '../3-place/file-copies-of.ts'
 import * as IncomingRecord from '../4-group/incoming-record.ts'
-import { locateReferences } from '../4-group/locate-references.ts'
 import * as RecordReferences from '../4-group/record-references.ts'
 import { findStoredMatch, noStore } from '../5-match/find-stored-match.ts'
 import { differencesInPlan } from './differences-in-plan.ts'
@@ -187,8 +186,8 @@ describe('planImport', () => {
     // Assert
     expect(
       result.records.map(({ record }) => ({
-        resourceType: record.copies[0].resource.resourceType,
-        copies: record.copies.map(({ importerAssignedKey }) => importerAssignedKey),
+        resourceType: record.resource.resourceType,
+        copies: record.importerAssignedKeys,
       }))
     ).toEqual([
       { resourceType: 'DocumentReference', copies: ['1:first.test/source-file/first.test'] },
@@ -210,10 +209,10 @@ describe('planImport', () => {
 
     // Assert
     const records = result.records.map(({ record }) => record)
-    const references = locateReferences(records)
+    const references = result.recordReferences
     expect(
       records
-        .filter(({ copies: [first] }) => first.resource.resourceType === 'Patient')
+        .filter(({ resource }) => resource.resourceType === 'Patient')
         .map((record) => ({
           isPlaceholder: IncomingRecord.isPlaceholder(record),
           isReferenced: RecordReferences.isReferenced(references, record.key),

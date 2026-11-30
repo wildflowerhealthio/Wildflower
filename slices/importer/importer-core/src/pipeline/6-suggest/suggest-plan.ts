@@ -55,8 +55,8 @@ const byPosition = Order.mapInput(Order.number, ({ position }: PlacedInPlan<unkn
  * chosen and nothing edited, the records in plan order beside
  * `recordReferences`.
  *
- * @param records - The import's records, in plan order (`IncomingRecord.fromCopies`)
- * @param recordReferences - The references between them (`locateReferences`)
+ * @param records - The import's records, in plan order (`groupPlacedResources`)
+ * @param recordReferences - The references between them (`groupPlacedResources`)
  * @param storedMatch - What the store holds of the import's records and of
  *   its external references
  *

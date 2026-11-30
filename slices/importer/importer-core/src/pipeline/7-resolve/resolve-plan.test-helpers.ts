@@ -1,8 +1,7 @@
 import { Effect, Equal } from 'effect'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
-import * as IncomingRecord from '../4-group/incoming-record.ts'
-import { locateReferences } from '../4-group/locate-references.ts'
+import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
 import * as StoredMatch from '../5-match/stored-match.ts'
 import { suggestPlan } from '../6-suggest/suggest-plan.ts'
 import * as ImportPlan from '../plan/import-plan.ts'
@@ -21,8 +20,8 @@ const planOf = (
   copies: readonly PlacedResource.Type[],
   storedMatch: StoredMatch.Type = StoredMatch.empty
 ): ImportPlan.Type => {
-  const records = IncomingRecord.fromCopies(copies)
-  return suggestPlan(records, locateReferences(records), storedMatch)
+  const { records, recordReferences } = groupPlacedResources(copies)
+  return suggestPlan(records, recordReferences, storedMatch)
 }
 
 /** `plan` with the record of `copy` given `choice`. */

@@ -2,8 +2,8 @@ import { literalReferenceOf, type LogicalReference } from '@wildflowerhealthio/f
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as IncomingRecord from '../4-group/incoming-record.ts'
-import { locateReferences } from '../4-group/locate-references.ts'
+import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
+import type * as IncomingRecord from '../4-group/incoming-record.ts'
 import {
   copyOf,
   derivedId,
@@ -52,7 +52,10 @@ const summaryOf = (
 describe('findStoredMatch', () => {
   it('should match every record and every external reference in one batch of searches, then read every derived id in one batch', async () => {
     // Arrange
-    const records = IncomingRecord.fromCopies([
+    const {
+      records,
+      recordReferences: { external },
+    } = groupPlacedResources([
       copyOf(detached(tyraWire), 'tyra'),
       copyOf(detached(observationWire), 'a1c-1'),
       copyOf(detached(prescriptionWire), 'rx-1'),
@@ -66,8 +69,6 @@ describe('findStoredMatch', () => {
         identifier: [{ system: NAMES, value: 'Dr. Brown' }],
       }),
     ]
-
-    const { external } = locateReferences(records)
 
     // Act
     const { result, requests } = await runAgainst(
@@ -106,7 +107,7 @@ describe('findStoredMatch', () => {
 
   it('should read the derived id of a record found by identifier too', async () => {
     // Arrange
-    const records = IncomingRecord.fromCopies([copyOf(detached(tyraWire), 'tyra')])
+    const records = groupPlacedResources([copyOf(detached(tyraWire), 'tyra')]).records
 
     // Act
     const { requests } = await runAgainst(findStoredMatch(records, []), [
@@ -122,9 +123,9 @@ describe('findStoredMatch', () => {
 
   it('should read no keyless record, whose provisional id is minted', async () => {
     // Arrange
-    const records = IncomingRecord.fromCopies([
+    const records = groupPlacedResources([
       copyOf(detached({ resourceType: 'Binary', contentType: 'text/plain' }), 'binary'),
-    ])
+    ]).records
 
     // Act
     const { result, requests } = await runAgainst(findStoredMatch(records, []), [])

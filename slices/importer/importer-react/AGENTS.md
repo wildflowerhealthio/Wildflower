@@ -330,8 +330,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     for a format with settings (`hasSettings`), each file it could not read
     as a set of its own, since a setting may be why and its settings are
     where that is put right. A set has a section when it has a row, notes or
-    settings. A record several sets bring is under its record copy's
-    (`IncomingRecord.originOf`). A `Row` is the resolved record, its
+    settings. A record several sets bring is under the set it is listed
+    under (`IncomingRecord.Type`'s `listedUnder`). A `Row` is the resolved record, its
     label (`RowLabel`, never `Open`, since a record decided automatically
     always has a choice), its suggestion's reason narrowed to a
     `DecidedReason`, the differences of the merge its suggestion makes

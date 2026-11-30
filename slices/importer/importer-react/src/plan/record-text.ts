@@ -51,7 +51,7 @@ const updatedOnOf = (resource: FhirResource): Option.Option<string> =>
 
 /** The title of the file set `record` is listed under: its picked files' names. */
 const fileTitleOf = (record: IncomingRecord.Type): string =>
-  FormatDecode.titleOf(IncomingRecord.originOf(record).pickedFiles)
+  FormatDecode.titleOf(record.listedUnder.pickedFiles)
 
 /**
  * The fields that say who a resource of each type is, in the order a reader

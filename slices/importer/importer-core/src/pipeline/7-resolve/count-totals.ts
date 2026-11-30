@@ -4,7 +4,7 @@
  *
  * @packageDocumentation
  */
-import { dedupeInOrderBy, groupInOrder } from '@wildflowerhealthio/kitchen-sink'
+import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Option, Record } from 'effect'
 
 import * as FileSetOrigin from '../3-place/file-set-origin.ts'
@@ -27,21 +27,19 @@ const countsOf = (records: readonly PlanResolution.ResolvedRecord[]): PlanTotals
   )
 }
 
-/** A resolved record beside one file set that brought a copy of it. */
+/** A resolved record beside one file set that brought it. */
 interface BroughtRecord {
   readonly origin: FileSetOrigin.Type
   readonly resolved: PlanResolution.ResolvedRecord
 }
 
-/** `resolved` beside each file set its copies came from, each set once, in the order of its copies. */
+/** `resolved` beside each file set that brought its record (`IncomingRecord.Type`'s `broughtBy`). */
 const broughtBy = (resolved: PlanResolution.ResolvedRecord): readonly BroughtRecord[] =>
-  dedupeInOrderBy(resolved.planned.record.copies, ({ origin }) => FileSetOrigin.idOf(origin)).map(
-    ({ origin }) => ({ origin, resolved })
-  )
+  resolved.planned.record.broughtBy.map((origin) => ({ origin, resolved }))
 
 /**
  * `resolution`'s counts: overall, and for each file set the records it
- * brought a copy of, so a record two sets bring counts in each set's line,
+ * brought, so a record two sets bring counts in each set's line,
  * the sets in the order they first bring a record.
  */
 const countTotals = (resolution: PlanResolution.Type): PlanTotals.Type =>

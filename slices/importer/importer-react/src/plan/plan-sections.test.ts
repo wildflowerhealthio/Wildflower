@@ -20,7 +20,13 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { recordKeyText } from './decision-card-ids.ts'
 import * as PlanSections from './plan-sections.ts'
-import { batchCopiesOf, planOfRecords, reviewedPlanOf, storedOf } from './plan.test-helpers.ts'
+import {
+  batchCopiesOf,
+  planOfRecords,
+  recordOfPlacedResources,
+  reviewedPlanOf,
+  storedOf,
+} from './plan.test-helpers.ts'
 
 /** The types the arbitrary plans' records are of: the two people types and two others. */
 const RESOURCE_TYPES = ['Patient', 'Practitioner', 'Observation', 'MedicationRequest'] as const
@@ -102,14 +108,10 @@ const recordOf = (
     sourceUrl: Option.none(),
     provisionalId: { _tag: 'Minted', id: provisionalId },
   })
-  return Option.getOrThrow(
-    Arr.head(
-      IncomingRecord.fromCopies([
-        ...Option.toArray(Option.map(alsoIn, (file) => copyFrom(file, false))),
-        copyFrom(fileName, isPlaceholder),
-      ])
-    )
-  )
+  return recordOfPlacedResources([
+    ...Option.toArray(Option.map(alsoIn, (file) => copyFrom(file, false))),
+    copyFrom(fileName, isPlaceholder),
+  ])
 }
 
 /**
@@ -243,10 +245,7 @@ describe('PlanSections.sectionsOf', () => {
               IncomingRecord.resourceTypeOf(row.resolved.planned.record)
             )
             expect(
-              FileSetOrigin.equivalence(
-                IncomingRecord.originOf(row.resolved.planned.record),
-                section.origin
-              )
+              FileSetOrigin.equivalence(row.resolved.planned.record.listedUnder, section.origin)
             ).toBe(true)
           }
         }
@@ -367,7 +366,7 @@ describe('PlanSections.sectionsOf, a file set’s notes and settings', () => {
       provisionalId: { _tag: 'Minted', id: `stage-${file.id}` },
     }
     return PlannedRecord.make({
-      record: Option.getOrThrow(Arr.head(IncomingRecord.fromCopies([copy]))),
+      record: recordOfPlacedResources([copy]),
       storedMatch: StoredMatch.makeEntry([], Option.none()),
       suggestion:
         reason === 'NoMatch'

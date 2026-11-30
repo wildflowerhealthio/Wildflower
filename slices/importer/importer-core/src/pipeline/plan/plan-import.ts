@@ -7,14 +7,13 @@
 import { Effect } from 'effect'
 
 import type * as PlacedResource from '../3-place/placed-resource.ts'
-import * as IncomingRecord from '../4-group/incoming-record.ts'
-import { locateReferences } from '../4-group/locate-references.ts'
+import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
 import type { FindStoredMatch } from '../5-match/find-stored-match.ts'
 import { suggestPlan } from '../6-suggest/suggest-plan.ts'
 import type * as ImportPlan from './import-plan.ts'
 
 /**
- * The import plan of `copies`: their records (`IncomingRecord.fromCopies`)
+ * The import plan of `copies`: their records ({@link groupPlacedResources})
  * matched by `findMatch` and suggested from what it finds
  * ({@link suggestPlan}).
  *
@@ -27,8 +26,7 @@ const planImport = <E, R>(
   copies: readonly PlacedResource.Type[],
   findMatch: FindStoredMatch<E, R>
 ): Effect.Effect<ImportPlan.Type, E, R> => {
-  const records = IncomingRecord.fromCopies(copies)
-  const recordReferences = locateReferences(records)
+  const { records, recordReferences } = groupPlacedResources(copies)
   return Effect.map(findMatch(records, recordReferences.external), (storedMatch) =>
     suggestPlan(records, recordReferences, storedMatch)
   )

@@ -13,7 +13,6 @@ import {
   LogicalReference,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  PlacedResource,
   IncomingRecord,
   type PlanResolution,
   PlannedRecord,
@@ -113,8 +112,8 @@ const referencedRecordsOf = (
         )
       ),
       ...records.flatMap(({ resolved, referenced }) =>
-        resolved.planned.record.copies.map(
-          (copy) => [PlacedResource.provisionalLiteralOf(copy), referenced] as const
+        resolved.planned.record.provisionalLiterals.map(
+          (provisionalLiteral) => [provisionalLiteral, referenced] as const
         )
       ),
     ]),

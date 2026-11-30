@@ -9,6 +9,7 @@ import { LogicalReference, ResourceReferences } from '@wildflowerhealthio/fhir-r
 import { dedupeInOrderBy, groupInOrder, onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Data, Equal, HashMap, identity, Option, pipe } from 'effect'
 
+import type * as PlacedResource from '../3-place/placed-resource.ts'
 import * as IncomingRecord from './incoming-record.ts'
 import * as RecordKey from './record-key.ts'
 import * as RecordReferences from './record-references.ts'
@@ -33,6 +34,15 @@ type Outcome = Data.TaggedEnum<{
 }>
 
 const { InImport, AmbiguousInImport, External, $is: isOutcome } = Data.taggedEnum<Outcome>()
+
+/**
+ * One record beside the placed resources that are it, in plan order: what
+ * Group holds of a record while it finds the references between records.
+ */
+interface GroupedRecord {
+  readonly record: IncomingRecord.Type
+  readonly placedResources: Arr.NonEmptyReadonlyArray<PlacedResource.Type>
+}
 
 /** One qualified identifier a record keyed by identifier carries, as the logical reference that names it. */
 interface Carried {
@@ -73,8 +83,8 @@ interface Located {
 }
 
 /**
- * Every qualified identifier the copies of `record` carry, under its type,
- * when the record is keyed by identifier.
+ * Every qualified identifier the placed resources of `record` carry, under
+ * its type, when the record is keyed by identifier.
  *
  * @remarks
  * A logical reference names a record by any of its identifiers, as a FHIR
@@ -82,9 +92,9 @@ interface Located {
  * identifiers of a record with no key identifier name it nowhere, whether it
  * is keyed by source URL or by an importer-assigned key.
  */
-const carriedBy = (record: IncomingRecord.Type): readonly Carried[] =>
+const carriedBy = ({ record, placedResources }: GroupedRecord): readonly Carried[] =>
   RecordKey.isKeyedByIdentifier(record.key)
-    ? record.copies.flatMap(({ resource }) =>
+    ? placedResources.flatMap(({ resource }) =>
         MatchQuery.qualifiedIdentifiersOf(resource).map((identifier): Carried => ({
           logicalReference: LogicalReference.make(resource.resourceType, identifier),
           record,
@@ -94,11 +104,12 @@ const carriedBy = (record: IncomingRecord.Type): readonly Carried[] =>
 
 /**
  * The key of the record an identifier names, among the records carrying it
- * (`carrying`, one entry per copy's identifier); `None` when it names none.
+ * (`carrying`, one entry per placed resource's identifier); `None` when it
+ * names none.
  *
  * @remarks
- * A decoded record beats a placeholder: when any record carrying it has a
- * decoded copy, the records whose every copy is a placeholder are out
+ * A record read from a file beats a placeholder: when any record carrying it
+ * was read from a file, the placeholders are out
  * (`IncomingRecord.isPlaceholder`). Among those left, the record keyed by that
  * identifier wins; else the one left is named. Several left, none keyed by
  * that identifier, name none: a reference to it stays logical until two
@@ -124,9 +135,9 @@ const namedRecordKeyOf = (
   )
 }
 
-/** Every unlinked reference the copies of `record` hold, at any depth, beside the record's key. */
-const heldBy = (record: IncomingRecord.Type): readonly Held[] =>
-  record.copies.flatMap(({ resource }) =>
+/** Every unlinked reference the placed resources of `record` hold, at any depth, beside the record's key. */
+const heldBy = ({ record, placedResources }: GroupedRecord): readonly Held[] =>
+  placedResources.flatMap(({ resource }) =>
     Arr.filterMap(ResourceReferences.collect(resource), ({ reference: heldReference }) =>
       Option.map(LogicalReference.tryFromReference(heldReference), (unlinkedReference): Held => ({
         holder: record.key,
@@ -140,7 +151,8 @@ const heldBy = (record: IncomingRecord.Type): readonly Held[] =>
  * records reference each record and which references are external, for the
  * server to be asked about.
  *
- * @param records - The import's records, in plan order (`IncomingRecord.fromCopies`)
+ * @param records - The import's records, in plan order, each beside the
+ *   placed resources that are it ({@link GroupedRecord})
  *
  * @remarks
  * One pass, in three steps, each grouping in the order its items first come
@@ -157,7 +169,7 @@ const heldBy = (record: IncomingRecord.Type): readonly Held[] =>
  * pointing at it other than itself, so a record that only names itself is
  * not referenced.
  */
-const locateReferences = (records: readonly IncomingRecord.Type[]): RecordReferences.Type => {
+const locateReferences = (records: readonly GroupedRecord[]): RecordReferences.Type => {
   const identified = groupInOrder(records.flatMap(carriedBy), ({ logicalReference }) =>
     LogicalReference.key(logicalReference)
   ).map(
@@ -211,3 +223,4 @@ const locateReferences = (records: readonly IncomingRecord.Type[]): RecordRefere
 }
 
 export { locateReferences }
+export type { GroupedRecord }

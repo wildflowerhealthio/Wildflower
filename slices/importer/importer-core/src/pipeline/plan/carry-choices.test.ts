@@ -120,7 +120,7 @@ const choiceText = (choice: RecordChoice.Type): string =>
 /** Each record of `plan` by its first copy's importer-assigned key beside the reviewer's choice as text, `null` for none. */
 const reviewerChoicesOf = (plan: ImportPlan.Type): readonly (readonly [string, string | null])[] =>
   plan.records.map(({ record, chosen }) => [
-    Arr.headNonEmpty(record.copies).importerAssignedKey,
+    Arr.headNonEmpty(record.importerAssignedKeys),
     Option.getOrNull(Option.map(chosen, choiceText)),
   ])
 

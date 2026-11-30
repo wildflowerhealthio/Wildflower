@@ -15,7 +15,6 @@ import {
 import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, HashMap, Option, pipe, Record } from 'effect'
 
-import * as PlacedResource from '../../3-place/placed-resource.ts'
 import * as IncomingRecord from '../../4-group/incoming-record.ts'
 import * as StoredMatch from '../../5-match/stored-match.ts'
 
@@ -24,9 +23,10 @@ import * as StoredMatch from '../../5-match/stored-match.ts'
  * the record is compared by: its provisional literal (`IncomingRecord.provisionalLiteralOf`).
  *
  * @remarks
- * A record is named by the provisional literal of each of its copies
- * (`PlacedResource.provisionalLiteralOf`, how a format's hooks name it in that
- * copy's file set; a record keyed by its source URL has one per file set)
+ * A record is named by each of its provisional literals
+ * (`IncomingRecord.Type`'s `provisionalLiterals`, how a format's hooks name
+ * it in each file set that brought it; a record keyed by its source URL has
+ * one per file set)
  * and by the literal of each of its stored copies
  * (`StoredMatch.storedCopiesOf`). A literal several records claim names none
  * of them.
@@ -39,7 +39,7 @@ const of = (records: readonly IncomingRecord.Type[], storedMatch: StoredMatch.Ty
     records.flatMap((record) => {
       const recordLiteral = IncomingRecord.provisionalLiteralOf(record)
       return [
-        ...record.copies.map(PlacedResource.provisionalLiteralOf),
+        ...record.provisionalLiterals,
         ...StoredMatch.storedCopiesOf(StoredMatch.ofRecord(storedMatch, record.key)).map(
           literalReferenceOf
         ),

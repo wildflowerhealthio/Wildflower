@@ -5,7 +5,7 @@ import { Array as Arr, Match, Option } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as IncomingRecord from '../4-group/incoming-record.ts'
+import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
 import type * as ExistingRecord from '../5-match/existing-record.ts'
 import * as StoredMatch from '../5-match/stored-match.ts'
 import * as Suggestion from '../6-suggest/suggestion.ts'
@@ -29,7 +29,7 @@ const plannedTyra = (
   entry: StoredMatch.Entry,
   chosen: Option.Option<RecordChoice.Type> = Option.none()
 ): PlannedRecord.Type => {
-  const [record] = IncomingRecord.fromCopies([tyraA])
+  const [record] = groupPlacedResources([tyraA]).records
   if (record === undefined) throw new Error('Tyra makes a record')
   const planned = PlannedRecord.make({
     record,
