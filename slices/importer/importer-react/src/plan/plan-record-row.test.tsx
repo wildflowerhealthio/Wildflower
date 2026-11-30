@@ -7,7 +7,7 @@ import {
   RecordChoice,
   StoredMatch,
   Suggestion,
-} from '@wildflowerhealthio/importer-fundamentals'
+} from '@wildflowerhealthio/importer-core'
 import { Array as Arr, Option } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 

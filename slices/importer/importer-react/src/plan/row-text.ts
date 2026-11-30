@@ -18,7 +18,7 @@ import {
   type PlanResolution,
   PlannedRecord,
   type RecordKey,
-} from '@wildflowerhealthio/importer-fundamentals'
+} from '@wildflowerhealthio/importer-core'
 import { Array as Arr, Data, type DateTime, HashMap, Match, Option } from 'effect'
 
 import { summaryIfDescribed } from './describe-resource.ts'

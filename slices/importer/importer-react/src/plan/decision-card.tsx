@@ -9,7 +9,7 @@ import {
   PlannedRecord,
   RecordChoice,
   StoredMatch,
-} from '@wildflowerhealthio/importer-fundamentals'
+} from '@wildflowerhealthio/importer-core'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { LinkButton, RadioCard, RadioCardGroup } from '@wildflowerhealthio/react-tundraish'
 import { type DateTime, type HashSet, Match, Option } from 'effect'

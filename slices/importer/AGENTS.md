@@ -12,7 +12,8 @@ kinds claim each archived response and to extract with them.
 
 The slice is layered as a mostly resource-agnostic
 **fundamentals** package under a **format binding** (core + React), under a
-pure **core** (the registry and the batch machinery) and a **shell**. See the [Adding a File-Format Importer How-To](./docs/Adding%20a%20File-Format%20Importer%20How-To.md)
+pure **core** (the registry, the batch machinery and the import plan) and a
+**shell**. See the [Adding a File-Format Importer How-To](./docs/Adding%20a%20File-Format%20Importer%20How-To.md)
 before adding a format.
 
 The Importer web app that mounts the shell is
@@ -60,12 +61,7 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   another's (`DecodedFileSet.adopt` also resolves a set's references within
   it, for a set read on its own). Also the `PickedFile` vocabulary and the
   codec that stores a pick as a source file and reads it back, the
-  `FormatDetector` seam the picker sniffs with, and the **import plan**
-  (`ImportPlan`: one choice per record across files, each suggested from
-  what the store holds of it, resolved by those choices into a
-  `PlanResolution` and written as one `ImportWrite`, and its `PlanTotals`;
-  entities and the operations over them, in two folders). There is no
-  `persist` sink: the write is the shell's one `persistTransactionBundle`.
+  `FormatDetector` seam the picker sniffs with.
 - **[`har-importer-core`](./har-importer-core/AGENTS.md)** (the HAR binding) —
   `harImporter` for format `'har'`: HAR decode through the
   FHIR response-kind pool into per-URL sections of detached records (with a
@@ -114,7 +110,16 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   resources of one transaction for the caller to persist. No DOM and no React; the one
   client it asks is the store's (`FhirR4ResourcesHttpApiClient`), which
   `findStoredMatch` requires, and `planImport` and `importWithSuggestions`
-  when handed it.
+  when handed it. It also holds the **import plan** (`ImportPlan`: one
+  choice per record across files, each suggested from what the store holds
+  of it, resolved by those choices into a `PlanResolution` and written as one
+  `ImportWrite`, and its `PlanTotals`), and lays its code out as the
+  pipeline: `src/pipeline/` holds one numbered folder per step (`1-batch`,
+  `2-decode`, `3-place`, `4-group`, `5-match`, `6-suggest`, `7-resolve`)
+  with `merging` and `plan` beside them, and `src/read/` composes the first
+  three. There
+  is no `persist` sink: the write is the shell's one
+  `persistTransactionBundle`.
 - **[`importer-react`](./importer-react/AGENTS.md)** (the shell) —
   `ImporterScreen`, the whole flow a host app mounts: choose files, read them
   into an import plan against the existing records (`readBatchCopies`,
@@ -243,9 +248,9 @@ sits above `http-extraction` and below every binding.
 - [Adding a File-Format Importer How-To](./docs/Adding%20a%20File-Format%20Importer%20How-To.md)
   — the checklist for a new format binding.
 - [importer-fundamentals AGENTS.md](./importer-fundamentals/AGENTS.md) — the
-  `FileImporter` contract, the source-file seam, and the import plan.
+  `FileImporter` contract and the source-file seam.
 - [importer-core AGENTS.md](./importer-core/AGENTS.md) — the closed importer
-  registry and the pure batch machinery the shell drives.
+  registry, the pure batch machinery the shell drives, and the import plan.
 - [har-importer-core AGENTS.md](./har-importer-core/AGENTS.md) — the HAR binding's
   decode, pool, and source-file coding.
 - [dicom-importer-core AGENTS.md](./dicom-importer-core/AGENTS.md) — the DICOM

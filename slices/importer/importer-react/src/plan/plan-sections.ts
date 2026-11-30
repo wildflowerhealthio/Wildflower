@@ -6,11 +6,11 @@
  *
  * @packageDocumentation
  */
-import type { FormatCopies, FormatKind } from '@wildflowerhealthio/importer-core'
 import {
+  type FormatCopies,
+  type FormatKind,
   type Difference,
   FileSetOrigin,
-  FormatDecode,
   ImportedRecord,
   type PlanResolution,
   PlanTotals,
@@ -18,7 +18,8 @@ import {
   RecordChoice,
   type RecordKey,
   RecordReferences,
-} from '@wildflowerhealthio/importer-fundamentals'
+} from '@wildflowerhealthio/importer-core'
+import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Data, HashMap, Number as Num, Option, Order } from 'effect'
 

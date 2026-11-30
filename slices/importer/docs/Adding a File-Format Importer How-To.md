@@ -234,7 +234,7 @@ There is no `persist` field. Every FHIR-targeting importer writes through the
 shell's one shared `persistTransactionBundle` (`fhir-r4/clients`), so a binding
 brings no write sink and names no write client — `FileImporter`'s `R` is only
 what its decode requires to read its bytes (§1). The resolved import plan's
-write (`importer-fundamentals`' `ImportWrite`) holds every record of every
+write (`importer-core`'s `ImportWrite`) holds every record of every
 format once, and the shell sends it as one `POST /` transaction bundle when
 the reviewer presses Import. The write adds nothing to any resource: the
 `meta.source` links are already there, set by the import stage.
