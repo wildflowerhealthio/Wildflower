@@ -3,16 +3,18 @@ import { MatchGrade, type ResourceMatch } from '@wildflowerhealthio/fhir-r4/clie
 import {
   FhirResourceSchema,
   type FhirResourceWithId,
+  type LogicalReference,
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, Either, HashSet, Option, Order, Schema } from 'effect'
+import { Array as Arr, Either, Equal, HashSet, Option, Order, Schema } from 'effect'
 import fc from 'fast-check'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
 import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
+import type * as IncomingRecord from '../4-group/incoming-record.ts'
 import * as RecordKey from '../4-group/record-key.ts'
-import * as StoredMatch from '../5-match/stored-match.ts'
+import { MatchedExternalReference, MatchedRecord, MatchedRecords } from '../5-match/index.ts'
 import * as Suggestion from '../6-suggest/suggestion.ts'
 import * as ImportPlan from './import-plan.ts'
 import * as PlannedRecord from './planned-record.ts'
@@ -20,8 +22,8 @@ import * as RecordChoice from './record-choice.ts'
 
 /**
  * Builders for the import plan's tests, entities and operations alike:
- * detached and stored resources, the copies a file set brings, candidates,
- * stored matches, and the sample import with its plan as suggested, built
+ * detached and server resources, the copies a file set brings, candidates,
+ * a server's matches, and the sample import with its plan as suggested, built
  * from entities alone.
  */
 
@@ -109,20 +111,41 @@ const prescriptionWire = (
   requester: { type: 'Practitioner', identifier: requester, display: 'Dr. Brown' },
 })
 
-/** A stored match giving each key its candidates and nothing under its derived id, no external reference any. */
-const matchOf = (
-  entries: readonly (readonly [RecordKey.Type, readonly ResourceMatch.Candidate[]])[]
-): StoredMatch.Type =>
-  StoredMatch.make({
-    records: entries.map(([key, candidates]) => ({
-      key,
-      entry: StoredMatch.makeEntry(candidates, Option.none()),
-    })),
-    externalReferences: [],
-  })
+/** What Match gives for an import's records and external references, worked out without a server. */
+type MatchedBy = (
+  records: readonly IncomingRecord.Type[],
+  externalReferences: readonly LogicalReference.Type[]
+) => MatchedRecords.Type
+
+/**
+ * Match against a server holding `entries`: each record under one of their
+ * keys with its candidates and nothing under its derived id, every other
+ * record and every external reference nothing found.
+ */
+const serverHolding =
+  (
+    entries: readonly (readonly [RecordKey.Type, readonly ResourceMatch.Candidate[]])[]
+  ): MatchedBy =>
+  (records, externalReferences) =>
+    MatchedRecords.make({
+      records: records.map((record) =>
+        MatchedRecord.make({
+          record,
+          candidates: Arr.findFirst(entries, ([key]) => Equal.equals(key, record.key)).pipe(
+            Option.match({ onNone: () => [], onSome: ([, candidates]) => candidates })
+          ),
+          serverRecordUnderDerivedId: Option.none(),
+        })
+      ),
+      externalReferences: externalReferences.map(MatchedExternalReference.unmatched),
+    })
 
 /** Tyra's Patient from `a.har`, as the sample import's first file holds her. */
 const tyraA = copyOf(detached(tyraWire('tyra')), 'tyra', 'a.har')
+/** Tyra's record of `a.har` alone. */
+const tyraRecord: IncomingRecord.Type = Option.getOrThrow(
+  Arr.head(groupPlacedResources([tyraA]).records)
+)
 /** Tyra's Patient from `b.pdf`, which states her gender. */
 const tyraB = copyOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra', 'b.pdf')
 /** Tyra's prescription from `a.har`, its requester Dr. Brown by his printed name. */
@@ -134,7 +157,7 @@ const prescription = copyOf(
 /** The placeholder Dr. Brown the prescription names. */
 const drBrown = copyOf(detached(drBrownWire), 'rx-1#placeholder', 'a.har', { isPlaceholder: true })
 
-/** Tyra as the store holds her. */
+/** Tyra as the server holds her. */
 const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
 /** A stored Dr. Brown, who matches the placeholder by name. */
 const storedBrown = stored({
@@ -146,9 +169,9 @@ const storedBrown = stored({
 /** The sample import's copies, in plan order: Tyra from two files, a prescription, and the placeholder Dr. Brown it names. */
 const SAMPLE_COPIES: readonly PlacedResource.Type[] = [tyraA, prescription, drBrown, tyraB]
 
-/** What the store holds of the sample import: Tyra by identifier, Dr. Brown by name. */
-const sampleMatch = (): StoredMatch.Type =>
-  matchOf([
+/** Match against what the server holds of the sample import: Tyra by identifier, Dr. Brown by name. */
+const sampleServer = (): MatchedBy =>
+  serverHolding([
     [PlacedResource.recordKeyOf(tyraA), [candidate(storedTyra, 'certain', 'identifier')]],
     [PlacedResource.recordKeyOf(drBrown), [candidate(storedBrown, 'probable', 'name')]],
   ])
@@ -158,19 +181,15 @@ const plannedOf = (
   copies: readonly PlacedResource.Type[],
   suggestion: Suggestion.Type
 ): PlannedRecord.Type => {
-  const [record] = groupPlacedResources(copies).records
-  if (record === undefined) throw new Error('A planned record needs a copy')
-  return PlannedRecord.make({
-    record,
-    storedMatch: StoredMatch.ofRecord(sampleMatch(), record.key),
-    suggestion,
-  })
+  const [matchedRecord] = sampleServer()(groupPlacedResources(copies).records, []).records
+  if (matchedRecord === undefined) throw new Error('A planned record needs a copy')
+  return PlannedRecord.make(matchedRecord, suggestion)
 }
 
 /**
  * The sample import's plan as `suggestPlan` suggests it, built from entities
  * alone but for the references between its records (`groupPlacedResources`):
- * Tyra merges into her stored record taking her gender, the prescription is
+ * Tyra merges into her server record taking her gender, the prescription is
  * new, and Dr. Brown, referenced and matched by name, is in Needs a decision
  * with his one candidate.
  */
@@ -205,17 +224,18 @@ const samplePlan = (): ImportPlan.Type => {
       )
     ),
   ]
+  const { recordReferences } = groupPlacedResources(SAMPLE_COPIES)
   return ImportPlan.make(
     records,
-    groupPlacedResources(SAMPLE_COPIES).recordReferences,
-    sampleMatch()
+    recordReferences,
+    recordReferences.external.map(MatchedExternalReference.unmatched)
   )
 }
 
-/** Tyra as the store holds her under `id`, so several stored resources can match one incoming record. */
+/** Tyra as the server holds her under `id`, so several server resources can match one incoming record. */
 const storedTyraUnder = (id: string): FhirResourceWithId => ({ ...storedTyra, id })
 
-/** A candidate from a few stored Tyras, some under one id, found by either evidence at any grade a search gives. */
+/** A candidate from a few server Tyras, some under one id, found by either evidence at any grade a search gives. */
 const tyraCandidateArbitrary: fc.Arbitrary<ResourceMatch.Candidate> = fc
   .record({
     id: fc.constantFrom('p-1', 'p-2', 'p-3'),
@@ -225,27 +245,28 @@ const tyraCandidateArbitrary: fc.Arbitrary<ResourceMatch.Candidate> = fc
   .map(({ id, grade, by }) => candidate(storedTyraUnder(id), grade, by))
 
 /**
- * What the store holds of Tyra, any candidates of a few stored Tyras sorted
- * best grade first, and maybe a stored Tyra under her derived id, one of the
- * candidates' or another. It includes shapes no one search gives, such as
- * one stored resource found twice by different evidence or grade, so a
- * property holds over more than the matcher yields.
+ * Tyra's record from `a.har` matched: any candidates of a few server Tyras
+ * sorted best grade first, and maybe a server Tyra under her derived id, one
+ * of the candidates' or another. It includes shapes no one search gives,
+ * such as one server resource found twice by different evidence or grade,
+ * so a property holds over more than `findCandidates` yields.
  */
-const tyraEntryArbitrary: fc.Arbitrary<StoredMatch.Entry> = fc
+const tyraMatchedArbitrary: fc.Arbitrary<MatchedRecord.Type> = fc
   .record({
     candidates: fc.array(tyraCandidateArbitrary, { maxLength: 5 }),
-    storedUnderDerivedId: fc.option(fc.constantFrom('p-1', 'p-4').map(storedTyraUnder), {
+    serverRecordUnderDerivedId: fc.option(fc.constantFrom('p-1', 'p-4').map(storedTyraUnder), {
       nil: undefined,
     }),
   })
-  .map(({ candidates, storedUnderDerivedId }) =>
-    StoredMatch.makeEntry(
-      Arr.sort(
+  .map(({ candidates, serverRecordUnderDerivedId }) =>
+    MatchedRecord.make({
+      record: tyraRecord,
+      candidates: Arr.sort(
         candidates,
         Order.mapInput(MatchGrade.bestFirst, ({ grade }: ResourceMatch.Candidate) => grade)
       ),
-      Option.fromNullable(storedUnderDerivedId)
-    )
+      serverRecordUnderDerivedId: Option.fromNullable(serverRecordUnderDerivedId),
+    })
   )
 
 /** A reviewer's step: a choice for the record at `index`, or a reset of it by `null`. */
@@ -289,7 +310,6 @@ export {
   drBrown,
   drBrownWire,
   keyByImporterAssignedKey,
-  matchOf,
   plannedOf,
   NAMES,
   OTHER_SOURCE,
@@ -297,7 +317,8 @@ export {
   prescriptionWire,
   reviewerStepArbitrary,
   SAMPLE_COPIES,
-  sampleMatch,
+  sampleServer,
+  serverHolding,
   samplePlan,
   SOURCE,
   stored,
@@ -305,6 +326,8 @@ export {
   storedTyra,
   storedTyraUnder,
   tyraA,
-  tyraEntryArbitrary,
+  tyraMatchedArbitrary,
+  tyraRecord,
   tyraWire,
 }
+export type { MatchedBy }

@@ -299,7 +299,7 @@ adds a placeholder for — a FHIR `Observation`'s `Encounter/1`, a fill's
 `authorizingPrescription` by a prescription number the set lacks — stays
 logical, and so does one by an identifier two of its records share. They are
 left for the import plan (below), which lands a reference to a record of
-another file set, or of the store, where that record is written or linked,
+another file set, or of the server, where that record is written or linked,
 and nothing is written that points at an id nothing is stored under. A logical reference to a
 **keyless** record stays logical too, whichever of its identifiers it names
 it by. A reference to a `Binary` the source never served keeps the source's
@@ -477,7 +477,7 @@ prescription are two. The importer's **import plan** decides, once per batch
 and before anything is written, which record each one is. It lives in
 `importer-core` (see its
 [AGENTS.md](../../../importer/importer-core/AGENTS.md)) and is planned
-against the store by its `planImport`; this section is the
+against the server by its `planImport`; this section is the
 model.
 
 ### Records and their copies
@@ -507,21 +507,25 @@ from the parsed PN, given names first and then family, because the PN text
 prints the family name first and would not read as a prescription's "Jane
 Smith".
 
-### Matching against the store
+### Matching against the server
 
 The plan's records, and the references that name a record outside the
-import, are matched once against the store (`importer-core`'s
-`findStoredMatch`): one `fhir-r4/clients` `ResourceMatch` search over every
-record and every such reference, then one batch of reads for the stored
-record under each record's derived id. A stored record found by identifier,
-or stored under the id the record's key derives, is a **stored copy** of it.
+import, are matched once against the server (`importer-core`'s
+`matchAgainstServer`), in three parts: the queries are built, one search per
+record and per such reference and one read per record whose id is derived;
+the server is asked, one `fhir-r4/clients` `ResourceMatch` search over every
+query and one batch of reads under the derived ids, sent at once; and each
+answer is given to the record or reference that asked it, so every record
+comes out a **matched record**. A server record found by identifier, or
+sitting under the id the record's key derives, is a **server copy** of it.
 
 No identifier is minted from a person's name and birth date. A record with
-no identifier the store already holds is matched by name instead
-(`ResourceMatch`, FHIR `$match`'s grades): a stored Patient with the same
+no identifier the server already holds is matched by name instead
+(`ResourceMatch`, FHIR `$match`'s grades): a server Patient with the same
 birth date, family name and every given name is `probable`, one sharing less
-of the name `possible`; a stored Practitioner with the same family name and
-given names is `probable`. A `possible` match counts as none.
+of the name `possible`; a server Practitioner with the same family name and
+given names is `probable`. Such a server record is a **look-alike**: it only
+resembles the record. A `possible` look-alike counts as none.
 
 A practitioner-name system is each source's own, persisted wire format like
 any key: `ShoppersIdentifierSystem.PractitionerName`,
@@ -539,14 +543,14 @@ taking the fields the reviewer takes from the import; **save** it as a new
 record; or **don't add** it. A merge keeps the existing record's id, adds
 the incoming record's identifiers to it and lands every reference to the
 incoming record on it; a merge that takes no field links to the existing
-record. Each record's suggestion comes from what the store holds of it:
+record. Each record's suggestion comes from what the server holds of it:
 
-- several stored copies: it needs a decision, with nothing chosen;
-- one stored copy: merge into it, taking the fields that fill a gap;
-- no name match: save as new;
-- name matches, and another incoming record references it: it needs a
-  decision, the one match chosen, nothing when there are several;
-- name matches, and nothing references it: save as new.
+- several server copies: it needs a decision, with nothing chosen;
+- one server copy: merge into it, taking the fields that fill a gap;
+- no look-alike: save as new;
+- look-alikes, and another incoming record references it: it needs a
+  decision, the one look-alike chosen, nothing when there are several;
+- look-alikes, and nothing references it: save as new.
 
 Resolving the plan (`resolvePlan`) gives every record the id it is written
 under and lands every reference to it where its choice puts it: on the

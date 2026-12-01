@@ -111,8 +111,8 @@ through the real importers, and serves a snapshot's files from memory as a
 `src/import-golden/` is the **import golden pin**: fixed picks of every source
 kind (the committed HAR and Rexall fixtures, a FHIR server's document and its
 `Binary`, and one hand-written person run through each generator at a fixed
-as-of), imported headless onto an empty store (`import-onto-empty-store.ts`:
-`importer-core`'s `importWithSuggestions` with `noStore`, so every record is
+as-of), imported headless onto an empty server (`import-onto-empty-server.ts`:
+`importer-core`'s `importWithSuggestions` with `noServer`, so every record is
 saved as new), and compared byte for byte with the goldens in `__golden__/`
 (sorted keys, two-space indent, a trailing newline; `vp fmt` leaves them
 alone). A golden holds what the transaction writes (`written`), the plan it

@@ -297,7 +297,7 @@ const linkToPatientAndStudy = (
 ```
 
 **Do not change the `id`.** It is a hash of the file's bytes and name, which is
-what makes importing the same file again update the one stored copy instead of
+what makes importing the same file again update the one server copy instead of
 adding a second; the plan and every record's `meta.source` use whatever
 id you return. The default is the source file as built — no `subject`, no `related` —
 which keeps an engineering artifact out of `Patient/$everything`; DICOM opts in
@@ -473,7 +473,7 @@ Changes must include tests (see [AGENTS.md](../../../AGENTS.md) and the
 - **Import golden pin** — `synthetic-data-core-js`'s
   `src/import-golden/import-golden.test.ts` imports a fixed file of every source
   kind, and one batch of several, headless through `importer-core`'s
-  `importWithSuggestions` onto an empty store, every suggestion taken, and
+  `importWithSuggestions` onto an empty server, every suggestion taken, and
   compares the result byte for byte with its golden under
   `src/import-golden/__golden__/`: every resource the transaction writes, as
   JSON, the plan's records with their importer-assigned keys, suggestion reasons and

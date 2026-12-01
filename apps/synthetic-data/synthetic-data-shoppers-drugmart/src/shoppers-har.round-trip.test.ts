@@ -8,7 +8,7 @@ import {
   fileCopiesOf,
   importCopiesWithSuggestions,
   isSourceFileOf,
-  noStore,
+  noServer,
 } from '@wildflowerhealthio/importer-core'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
@@ -75,7 +75,7 @@ const isDispense = (
 
 /**
  * `har` through the HAR importer as one picked file, imported with every
- * suggestion taken onto a store that holds nothing: what the one transaction
+ * suggestion taken onto a server that holds nothing: what the one transaction
  * writes, source file excluded.
  */
 const importHar = async (har: string): Promise<Imported> => {
@@ -90,7 +90,7 @@ const importHar = async (har: string): Promise<Imported> => {
       .pipe(Effect.flatMap((decoded) => fileCopiesOf(harImporter, decoded)))
   )
   const { resources: written } = await Effect.runPromise(
-    importCopiesWithSuggestions(formatCopies.copies, noStore)
+    importCopiesWithSuggestions(formatCopies.copies, noServer)
   )
   const resources = written.filter((resource) => !isSourceFileOf('har', resource))
   return {

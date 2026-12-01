@@ -32,7 +32,7 @@ describe('RecordChoice.takesNoField', () => {
 })
 
 describe('RecordChoice.equivalence', () => {
-  it('should hold two merges into an existing record one when they name one stored record by literal reference and take the same fields', () => {
+  it('should hold two merges into an existing record one when they name one server record by literal reference and take the same fields', () => {
     // Arrange
     const tyraAsReadAgain = stored({ ...tyraWire('tyra', { gender: 'female' }), id: 'p-1' })
 
@@ -46,7 +46,7 @@ describe('RecordChoice.equivalence', () => {
     expect(equivalent).toBe(true)
   })
 
-  it('should hold two merges into an existing record apart when their stored records or their fields differ', () => {
+  it('should hold two merges into an existing record apart when their server records or their fields differ', () => {
     // Arrange
     const tyraTakingGender = mergeInto(storedTyra, 'gender')
 
@@ -81,7 +81,7 @@ const differenceArbitrary: fc.Arbitrary<Difference.Type> = fc
     fillsGap ? Difference.FillsGap({ field }) : Difference.Overwrites({ field })
   )
 
-/** A merge's stored record and the fields it takes, sorted, for a whole-value assertion. */
+/** A merge's server record and the fields it takes, sorted, for a whole-value assertion. */
 const mergeSummaryOf = (choice: RecordChoice.Type): unknown =>
   RecordChoice.is('MergeIntoExistingRecord')(choice)
     ? { existing: choice.existing, fieldsTaken: [...HashSet.values(choice.fieldsTaken)].toSorted() }

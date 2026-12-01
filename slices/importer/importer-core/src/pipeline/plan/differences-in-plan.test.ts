@@ -10,7 +10,7 @@ import {
   candidate,
   copyOf,
   detached,
-  matchOf,
+  serverHolding,
   OTHER_SOURCE,
   SOURCE,
   stored,
@@ -63,7 +63,7 @@ const second = copyOf(
 const twoRecordsIntoOne = (): ImportPlan.Type =>
   planOf(
     [first, second],
-    matchOf([
+    serverHolding([
       [PlacedResource.recordKeyOf(first), [candidate(sharedStored, 'certain', 'identifier')]],
       [PlacedResource.recordKeyOf(second), [candidate(sharedStored, 'certain', 'identifier')]],
     ])
@@ -78,7 +78,7 @@ describe('differencesInPlan', () => {
     )
     const plan = planOf(
       [tyra],
-      matchOf([
+      serverHolding([
         [PlacedResource.recordKeyOf(tyra), [candidate(storedTyra, 'certain', 'identifier')]],
       ])
     )
@@ -144,7 +144,7 @@ describe('differencesInPlan', () => {
     const plan = ImportPlan.setEdit(
       planOf(
         [tyra],
-        matchOf([
+        serverHolding([
           [PlacedResource.recordKeyOf(tyra), [candidate(storedTyra, 'certain', 'identifier')]],
         ])
       ),

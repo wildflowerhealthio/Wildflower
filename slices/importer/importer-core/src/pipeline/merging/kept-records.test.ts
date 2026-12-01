@@ -54,7 +54,7 @@ const genderOf = (resource: FhirResourceWithId): unknown =>
   resource.resourceType === 'Patient' ? resource.gender : null
 
 describe('KeptRecords.fromRecordChoices', () => {
-  it('should make each choice that merges into a stored record a merge into it, in order, and none for any other choice', () => {
+  it('should make each choice that merges into a server record a merge into it, in order, and none for any other choice', () => {
     // Arrange
     const plannedIncomings = [
       incomingOf(tyraStating('tyra', 'male'), takingGender),

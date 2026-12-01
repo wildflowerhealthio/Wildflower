@@ -4,7 +4,7 @@ import {
   Difference,
   PlannedRecord,
   RecordChoice,
-  StoredMatch,
+  MatchedRecord,
   Suggestion,
 } from '@wildflowerhealthio/importer-core'
 import { DateTime, Option } from 'effect'
@@ -182,18 +182,18 @@ describe('DecisionCard', () => {
         ...tyraWire({ identifier: [{ system: 'https://a.example/Patient', value: 'pat-7' }] }),
         id,
       })
-    const planned = PlannedRecord.make({
-      record: tyra,
-      storedMatch: StoredMatch.makeEntry(
-        [carrying('s-3'), carrying('s-4')].map((resource) => ({
+    const planned = PlannedRecord.make(
+      MatchedRecord.make({
+        record: tyra,
+        candidates: [carrying('s-3'), carrying('s-4')].map((resource) => ({
           resource,
           grade: 'certain' as const,
           by: 'identifier' as const,
         })),
-        Option.none()
-      ),
-      suggestion: Suggestion.make(Option.none(), Suggestion.SeveralIdentifierMatches()),
-    })
+        serverRecordUnderDerivedId: Option.none(),
+      }),
+      Suggestion.make(Option.none(), Suggestion.SeveralIdentifierMatches())
+    )
 
     // Act
     renderPlanned(planned, 0)

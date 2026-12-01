@@ -1,7 +1,7 @@
 # AGENTS.md — slices/importer
 
 The **importer**: the user-facing offering that turns a file the user picked
-into FHIR resources in the on-device store, planned record by record first and
+into FHIR resources on the server, planned record by record first and
 written only on an explicit Import. The slice is the app-facing flow plus per-file-format
 import pipelines — HAR, LifeLabs PDF, and DICOM today; a future CSV importer joins as
 a sibling pipeline wrapping a pure decode dialect, never touching
@@ -36,8 +36,8 @@ Part of the offline FHIR HAR importer epic (#489).
 - **Placed resource**: one copy as Place leaves it, its resource detached
   beside its file set, its importer-assigned key and its provisional id
   (`PlacedResource`).
-- **Incoming record**: one record of the import beside every copy of it,
-  grouped by its key (`IncomingRecord`).
+- **Incoming record**: what the import says of one record, settled by Group
+  from the placed resources under one key (`IncomingRecord`).
 - **Placeholder**: a record that only a reference names, which Place adds to
   the file set from what the reference says of it (`Placeholder`,
   `isPlaceholder`).
@@ -117,15 +117,16 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   `meta.source`) with no reference between a set's records resolved;
   `readBatchCopies` reads a picked batch into each claimed format's copies
   and the `UnrecognizedFile`s, `rereadFormatCopies` one format of it again
-  under new settings; `findStoredMatch`
-  matches an import once against the store, `noStore` against none;
+  under new settings; `matchAgainstServer`
+  matches an import once against the server (building its queries, asking
+  the server, attributing the answers), `noServer` against none;
   `planImport` builds its `ImportPlan`; `importWithSuggestions` imports a
   picked batch with no reviewer, every suggestion taken, and gives back the
   resources of one transaction for the caller to persist. No DOM and no React; the one
-  client it asks is the store's (`FhirR4ResourcesHttpApiClient`), which
-  `findStoredMatch` requires, and `planImport` and `importWithSuggestions`
+  client it asks is the server's (`FhirR4ResourcesHttpApiClient`), which
+  `matchAgainstServer` requires, and `planImport` and `importWithSuggestions`
   when handed it. It also holds the **import plan** (`ImportPlan`: one
-  choice per record across files, each suggested from what the store holds
+  choice per record across files, each suggested from what the server holds
   of it, resolved by those choices into a `PlanResolution` and written as one
   `ImportWrite`, and its `PlanTotals`), and lays its code out as the
   pipeline: `src/pipeline/` holds one numbered folder per step (`1-batch`,
@@ -137,7 +138,7 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
 - **[`importer-react`](./importer-react/AGENTS.md)** (the shell) —
   `ImporterScreen`, the whole flow a host app mounts: choose files, read them
   into an import plan against the existing records (`readBatchCopies`,
-  `planImport` with `findStoredMatch`, `resolvePlan`), review the plan on the
+  `planImport` with `matchAgainstServer`, `resolvePlan`), review the plan on the
   import plan page (its summary, its Needs a decision cards, its import
   bar, the records decided automatically and each file's notes and
   Settings, a settings change reading that format again), and write it as
@@ -184,7 +185,7 @@ sits above `http-extraction` and below every binding.
   particular not `FhirR4ResourcesHttpApiClient` — so what a file decodes to
   is a pure function of its bytes and its format's settings, and the write
   client is unreachable from it by construction. Planning the decoded records
-  only searches and reads the store (`findStoredMatch`). Writing is the
+  only searches and reads the server (`matchAgainstServer`). Writing is the
   shell's one `persistTransactionBundle` of the resolved plan's write
   (`ImportWrite.of`), sent only when the reviewer presses Import, with no
   re-parse. This split is the whole point; do not collapse it. A settings
@@ -195,7 +196,7 @@ sits above `http-extraction` and below every binding.
   half.
 - **Identity is decided by the import plan, never by a format.** The copies
   of one record that several files bring are one record of the plan, matched
-  once against the store (`findStoredMatch`), with one choice per record
+  once against the server (`matchAgainstServer`), with one choice per record
   (save as new, merge into an existing record, or don't add) that every
   reference to it lands on when the plan is resolved. No format links
   anything itself: a format's job is to make each resource name its

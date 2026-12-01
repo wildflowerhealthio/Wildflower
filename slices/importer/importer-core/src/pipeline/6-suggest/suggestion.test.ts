@@ -23,7 +23,7 @@ describe('Suggestion.make', () => {
 })
 
 describe('Suggestion.needsDecision', () => {
-  it('should list a record under Needs a decision when a name match is referenced or several stored records are it', () => {
+  it('should list a record under Needs a decision when a look-alike is referenced or several server records are it', () => {
     // Arrange
     const reasons: readonly Suggestion.Reason[] = [
       Suggestion.SeveralIdentifierMatches(),

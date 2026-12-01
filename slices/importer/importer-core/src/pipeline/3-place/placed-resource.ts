@@ -19,7 +19,7 @@ import type * as FileSetOrigin from './file-set-origin.ts'
 /**
  * A placed resource's provisional id, the id Place gave a copy: `Derived`,
  * the same on every import, from the key of a record keyed by identifier or
- * from a source file's content, so a stored copy of the record from an
+ * from a source file's content, so a server copy of the record from an
  * earlier import sits under it; or `Minted` for a decoded record with no key
  * identifier, new on every import.
  *
