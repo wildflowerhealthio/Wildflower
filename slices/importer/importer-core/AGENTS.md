@@ -604,9 +604,9 @@ Merge vocabulary:
 ### `src/resolve/` — Resolve
 
 Takes an `ImportPlan`; gives its `PlanResolution`, the `ImportWrite` the
-shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
-`PlanResolution`, `ImportWrite`, `resolvePlan` and `countTotals`.
-`ExistingWrites` is imported file to file inside the package.
+shell sends and the `PlanTotals`. Exports `PlanTotals`, `PlanResolution`,
+`ImportWrite`, `resolvePlan` and `countTotals`. `ReferenceTable` and
+`ExistingWrites` are imported file to file inside the package.
 `landReferences` is a step of `resolvePlan`.
 
 - **`ReferenceTable`** (`reference-table.ts`) — where a reference to each record lands, by every
