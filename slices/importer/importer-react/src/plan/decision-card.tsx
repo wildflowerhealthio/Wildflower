@@ -94,7 +94,8 @@ const importedRowsOf = (
   }))
 
 /**
- * An existing record's row for each of `fields`: its value as kept, marked
+ * An existing record's row for each of `fields`: its value with the
+ * contributions ahead of the incoming record applied, marked
  * when the field is one of its differences, then shown so it reads apart
  * from the incoming record's (`FieldValueText.differenceTextsOf`).
  */
@@ -109,7 +110,7 @@ const existingRowsOf = (
     return {
       field,
       text: differs
-        ? FieldValueText.differenceTextsOf(now, field, kept, incoming).kept
+        ? FieldValueText.differenceTextsOf(now, field, kept, incoming).existing
         : FieldValueText.textOf(now, kept, field),
       differs,
     }

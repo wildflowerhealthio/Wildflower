@@ -35,8 +35,8 @@ const labels: readonly Label[] = LabelSchema.literals
  * @remarks
  * `id` is the id it is written under or links to, `None` when it is not
  * added or has no choice. Records that merge into one server record share
- * one write, the kept record with every one of their merges, so each of them
- * has that write as its `written`.
+ * one write, the server record with every one of their contributions
+ * applied, so each of them has that write as its `written`.
  */
 interface ResolvedRecord {
   readonly planned: PlannedRecord.Type

@@ -1,14 +1,14 @@
 /**
  * A fold in merge order: the records of a plan taken in merge order, each
- * seeing the kept records as the records ahead of it leave them.
+ * handed the contributions ahead of it.
  *
  * @packageDocumentation
  */
 import { Array as Arr, Order } from 'effect'
 
 import * as IncomingRecord from '../4-group/incoming-record.ts'
-import type * as PlannedRecord from '../plan/planned-record.ts'
-import * as KeptRecords from './kept-records.ts'
+import * as PlannedRecord from '../plan/planned-record.ts'
+import * as Contributions from './contributions.ts'
 
 /** A value beside its position in plan order. */
 interface InPlanOrder<A> {
@@ -22,34 +22,39 @@ const byPosition = Order.mapInput(Order.number, ({ position }: InPlanOrder<unkno
 /**
  * `step` run over `values`, one per record of a plan in plan order, in merge
  * order (`IncomingRecord.inMergeOrder`: decoded records before placeholders,
- * each group in plan order), each handed the kept records as the merges of
- * the records ahead of it leave them; the results in plan order.
+ * each group in plan order), each handed the contributions ahead of it; the
+ * results in plan order.
  *
  * @param values - One value per record, each holding its `record`, in plan
  *   order
- * @param step - From the kept records so far and one value, that record's
- *   result beside the record as planned, whose merge by its effective
- *   choice, its resource as reviewed (`KeptRecords.asReviewed`), the
- *   records after it see made
+ * @param step - From the contributions ahead and one value, that record's
+ *   result beside the record as planned, whose contribution by its
+ *   effective choice, bringing its resource as reviewed
+ *   (`PlannedRecord.reviewedResourceOf`), the records after it are handed
  *
  * @remarks
  * The one walk of a plan in merge order: suggesting a plan, the differences
  * of its records, and carrying choices onto it are each a step over it. The
- * kept records grow by one merge per record (`KeptRecords.withRecordChoice`),
- * and a record's own merge is never among those it sees.
+ * contributions grow by one per record that merges
+ * (`Contributions.withContributionOf`), and a record's own contribution is
+ * never among those ahead of it.
  */
 const foldInMergeOrder = <A extends { readonly record: IncomingRecord.Type }, B>(
   values: readonly A[],
-  step: (keptSoFar: KeptRecords.Type, value: A) => readonly [B, PlannedRecord.Type]
+  step: (contributionsAhead: Contributions.Type, value: A) => readonly [B, PlannedRecord.Type]
 ): readonly B[] => {
-  /** The next record's result, and the kept records with its merge made. */
+  /** The next record's result, and the contributions with its contribution added. */
   const stepNext = (
-    keptRecords: KeptRecords.Type,
+    contributionsAhead: Contributions.Type,
     { position, value }: InPlanOrder<A>
-  ): [KeptRecords.Type, InPlanOrder<B>] => {
-    const [result, planned] = step(keptRecords, value)
+  ): [Contributions.Type, InPlanOrder<B>] => {
+    const [result, planned] = step(contributionsAhead, value)
     return [
-      KeptRecords.withRecordChoice(keptRecords, KeptRecords.asReviewed(planned)),
+      Contributions.withContributionOf(
+        contributionsAhead,
+        planned,
+        PlannedRecord.reviewedResourceOf(planned)
+      ),
       { position, value: result },
     ]
   }
@@ -57,7 +62,7 @@ const foldInMergeOrder = <A extends { readonly record: IncomingRecord.Type }, B>
     Arr.map(values, (value, position): InPlanOrder<A> => ({ position, value })),
     ({ value }) => value.record
   )
-  const [, results] = Arr.mapAccum(inMergeOrder, KeptRecords.empty, stepNext)
+  const [, results] = Arr.mapAccum(inMergeOrder, Contributions.empty, stepNext)
   return Arr.map(Arr.sort(results, byPosition), ({ value }) => value)
 }
 

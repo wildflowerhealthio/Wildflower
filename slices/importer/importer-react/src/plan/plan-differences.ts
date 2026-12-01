@@ -94,7 +94,7 @@ const fieldsTakenInto = (
 
 /**
  * The qualified identifiers merging into `candidate` adds to it: those the
- * incoming record carries that the kept record lacks
+ * incoming record carries that the existing record lacks
  * (`IdentifierUnion.missingFrom`).
  */
 const identifiersAddedBy = ({

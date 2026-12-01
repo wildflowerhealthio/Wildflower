@@ -8,9 +8,9 @@ import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio
 import { Array as Arr, HashMap, HashSet, Match, Option } from 'effect'
 
 import type * as RecordKey from '../4-group/record-key.ts'
+import type * as Contributions from '../merging/contributions.ts'
 import type * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
 import { foldInMergeOrder } from '../merging/fold-in-merge-order.ts'
-import type * as KeptRecords from '../merging/kept-records.ts'
 import { differencesFromKept } from './differences-in-plan.ts'
 import * as ImportPlan from './import-plan.ts'
 import * as PlannedRecord from './planned-record.ts'
@@ -56,15 +56,15 @@ const reboundExistingOf = (
 
 /**
  * `choice` as it carries onto `planned`, a record of the plan read again,
- * `keptRecords` the kept records as the records ahead of it leave them: a
- * merge merges into its server record as the plan read again found it
- * ({@link reboundExistingOf}) and, of its fields taken, keeps only those
- * that differ from it as those records leave it (`differencesFromKept`);
- * save as new and don't add as they are.
+ * handed the contributions ahead of it: a merge merges into its server
+ * record as the plan read again found it ({@link reboundExistingOf}) and,
+ * of its fields taken, keeps only those that differ from it with those
+ * contributions applied (`differencesFromKept`); save as new and don't add
+ * as they are.
  */
 const carriedChoiceOf = (
   comparableReferences: ComparableReferences.Type,
-  keptRecords: KeptRecords.Type,
+  contributionsAhead: Contributions.Type,
   planned: PlannedRecord.Type,
   choice: RecordChoice.Type
 ): RecordChoice.Type =>
@@ -78,7 +78,7 @@ const carriedChoiceOf = (
           HashSet.fromIterable(
             differencesFromKept(
               comparableReferences,
-              keptRecords,
+              contributionsAhead,
               planned,
               rebound
             ).differences.map(({ field }) => field)
@@ -136,9 +136,9 @@ const notCarriedOf = (
  */
 const carryChoices = (previous: ImportPlan.Type, next: ImportPlan.Type): CarriedChoices => {
   const reviewerChoices = reviewerChoicesOf(previous)
-  /** `planned` with the reviewer's choice of its record carried onto it, when they made one, beside it merging by its choice. */
+  /** `planned` with the reviewer's choice of its record carried onto it, when they made one, beside it contributing by its choice. */
   const carryNext = (
-    keptRecords: KeptRecords.Type,
+    contributionsAhead: Contributions.Type,
     planned: PlannedRecord.Type
   ): readonly [PlannedRecord.Type, PlannedRecord.Type] => {
     const carried = Option.match(HashMap.get(reviewerChoices, planned.record.key), {
@@ -146,7 +146,7 @@ const carryChoices = (previous: ImportPlan.Type, next: ImportPlan.Type): Carried
       onSome: (choice) =>
         PlannedRecord.withChoice(
           planned,
-          carriedChoiceOf(next.comparableReferences, keptRecords, planned, choice)
+          carriedChoiceOf(next.comparableReferences, contributionsAhead, planned, choice)
         ),
     })
     return [carried, carried]

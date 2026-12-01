@@ -132,7 +132,7 @@ describe('FieldValueText.textOf', () => {
 
 describe('FieldValueText.differenceTextsOf', () => {
   it('says each side as text when they read apart', () => {
-    const kept = storedOf({
+    const existing = storedOf({
       ...tyraWire({ telecom: [{ system: 'phone', value: '555-0100' }] }),
       id: 's-1',
     })
@@ -141,15 +141,15 @@ describe('FieldValueText.differenceTextsOf', () => {
       id: 's-2',
     })
 
-    expect(FieldValueText.differenceTextsOf(NOW, 'telecom', kept, incoming)).toEqual({
-      kept: Option.some({ text: 'phone 555-0100', whole: Option.none() }),
+    expect(FieldValueText.differenceTextsOf(NOW, 'telecom', existing, incoming)).toEqual({
+      existing: Option.some({ text: 'phone 555-0100', whole: Option.none() }),
       incoming: Option.some({ text: 'phone 555-0199', whole: Option.none() }),
     })
   })
 
   it('says each side as its JSON when two different values read alike', () => {
     // The same identifier value under two systems: shown by value alone, they read alike.
-    const kept = storedOf({
+    const existing = storedOf({
       ...tyraWire({ identifier: [{ system: 'https://a.example/Patient', value: 'pat-7' }] }),
       id: 's-1',
     })
@@ -158,13 +158,13 @@ describe('FieldValueText.differenceTextsOf', () => {
       id: 's-2',
     })
 
-    expect(FieldValueText.readAlike(NOW, 'identifier', kept, incoming)).toBe(true)
-    expect(FieldValueText.differenceTextsOf(NOW, 'identifier', kept, incoming)).toEqual({
-      kept: FieldValueText.jsonOf(kept, 'identifier'),
+    expect(FieldValueText.readAlike(NOW, 'identifier', existing, incoming)).toBe(true)
+    expect(FieldValueText.differenceTextsOf(NOW, 'identifier', existing, incoming)).toEqual({
+      existing: FieldValueText.jsonOf(existing, 'identifier'),
       incoming: FieldValueText.jsonOf(incoming, 'identifier'),
     })
     expect(
-      Option.map(FieldValueText.jsonOf(kept, 'identifier'), ({ text }) =>
+      Option.map(FieldValueText.jsonOf(existing, 'identifier'), ({ text }) =>
         text.includes('https://a.example/Patient')
       )
     ).toEqual(Option.some(true))

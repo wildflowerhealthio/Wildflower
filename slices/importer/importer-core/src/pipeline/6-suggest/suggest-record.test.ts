@@ -5,15 +5,14 @@ import {
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { HashMap, HashSet, Match, Option } from 'effect'
+import { Array as Arr, HashMap, HashSet, Match, Option } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
 import * as MatchedRecord from '../5-match/matched-record.ts'
+import * as Contributions from '../merging/contributions.ts'
 import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
-import * as KeptRecord from '../merging/kept-record.ts'
-import * as KeptRecords from '../merging/kept-records.ts'
 import {
   candidate,
   copyOf,
@@ -43,7 +42,7 @@ const factsFor = (
   return {
     matchedRecord: MatchedRecord.make({ record, candidates, serverRecordUnderDerivedId }),
     isReferenced: false,
-    mergedSoFar: KeptRecords.empty,
+    contributionsAhead: Contributions.empty,
     comparableReferences: ComparableReferences.of([]),
     ...overrides,
   }
@@ -280,16 +279,19 @@ describe('suggestRecord', () => {
   it('should leave the fields an earlier record takes out of the gaps it fills', () => {
     // Arrange
     const earlier = detached(tyraWire('tyra-copy', { gender: 'female' }))
-    const mergedSoFar: KeptRecords.Type = HashMap.make([
+    const contributionsAhead: Contributions.Type = HashMap.make([
       literalReferenceOf(storedTyra),
-      KeptRecord.make(storedTyra, [
-        { resourceMergedIn: earlier, fieldsTaken: HashSet.make('gender'), isEdit: false },
-      ]),
+      Arr.of({
+        existing: storedTyra,
+        incomingResource: earlier,
+        fieldsTaken: HashSet.make('gender'),
+        isEdit: false,
+      }),
     ])
 
     // Act
     const suggestion = suggestRecord(
-      factsFor(tyra, [candidate(storedTyra, 'certain', 'identifier')], { mergedSoFar })
+      factsFor(tyra, [candidate(storedTyra, 'certain', 'identifier')], { contributionsAhead })
     )
 
     // Assert

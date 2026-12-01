@@ -10,10 +10,10 @@ import { Option } from 'effect'
 
 import * as IncomingRecord from '../4-group/incoming-record.ts'
 import * as MatchedRecord from '../5-match/matched-record.ts'
+import * as Contributions from '../merging/contributions.ts'
 import type * as Difference from '../merging/difference.ts'
 import type * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
 import { differencesOf } from '../merging/differences-of/differences-of.ts'
-import * as KeptRecords from '../merging/kept-records.ts'
 import * as RecordChoice from '../plan/record-choice.ts'
 import * as Suggestion from './suggestion.ts'
 
@@ -23,19 +23,16 @@ interface SuggestionFacts {
   readonly matchedRecord: MatchedRecord.Type
   /** Whether another incoming record references it. */
   readonly isReferenced: boolean
-  /**
-   * Each kept record the records ahead of this one in merge order merge
-   * into, with their merges, by the kept record's literal reference.
-   */
-  readonly mergedSoFar: KeptRecords.Type
+  /** The contributions ahead of this record in merge order. */
+  readonly contributionsAhead: Contributions.Type
   /** How the import's and the server records' references are compared. */
   readonly comparableReferences: ComparableReferences.Type
 }
 
 /**
  * The differences of the record's resource (`IncomingRecord.resourceOf`)
- * from `existing` as merged once the records ahead of it merged into it
- * (`KeptRecords.asMergedIn`).
+ * from `existing` with the contributions ahead of it applied
+ * (`Contributions.withContributionsApplied`).
  */
 const differencesFor = (
   facts: SuggestionFacts,
@@ -43,7 +40,7 @@ const differencesFor = (
 ): readonly Difference.Type[] =>
   differencesOf(
     IncomingRecord.resourceOf(facts.matchedRecord.record),
-    KeptRecords.asMergedIn(facts.mergedSoFar, existing),
+    Contributions.withContributionsApplied(facts.contributionsAhead, existing),
     facts.comparableReferences
   )
 

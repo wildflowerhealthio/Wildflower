@@ -12,13 +12,13 @@ import {
 } from '../plan/import-plan.test-helpers.ts'
 import type * as PlannedRecord from '../plan/planned-record.ts'
 import * as RecordChoice from '../plan/record-choice.ts'
+import * as Contributions from './contributions.ts'
 import { foldInMergeOrder } from './fold-in-merge-order.ts'
-import * as KeptRecords from './kept-records.ts'
 
 /**
- * Covers the fold over a plan in merge order: each record's step sees the
- * merges of the records ahead of it in merge order, and the results come
- * back in plan order.
+ * Covers the fold over a plan in merge order: each record's step is handed
+ * the contributions ahead of it in merge order, and the results come back
+ * in plan order.
  */
 
 /** A record of Tyra keyed by `value`, stating `gender`, suggested to merge into her server record taking it. */
@@ -42,15 +42,15 @@ const tyraTakingGender = (
 
 /** The gender each record sees her server record at, beside it merging by its suggestion. */
 const genderSeen = (
-  keptRecords: KeptRecords.Type,
+  contributionsAhead: Contributions.Type,
   planned: PlannedRecord.Type
 ): readonly [unknown, PlannedRecord.Type] => {
-  const kept = KeptRecords.asMergedIn(keptRecords, storedTyra)
-  return [kept.resourceType === 'Patient' ? (kept.gender ?? null) : null, planned]
+  const applied = Contributions.withContributionsApplied(contributionsAhead, storedTyra)
+  return [applied.resourceType === 'Patient' ? (applied.gender ?? null) : null, planned]
 }
 
 describe('foldInMergeOrder', () => {
-  it('should hand each record the merges of the records ahead of it in merge order, the results in plan order', () => {
+  it('should hand each record the contributions ahead of it in merge order, the results in plan order', () => {
     // Arrange
     const records = [
       tyraTakingGender('tyra-placeholder', 'other', { isPlaceholder: true }),

@@ -148,7 +148,7 @@ describe('possibleMergesOf, two records into one existing record', () => {
     })
   }
 
-  it("compares the second record with the existing record as the first one's merge leaves it", () => {
+  it("compares the second record with the existing record with the first one's contribution applied", () => {
     expect([
       secondDifferencesAfter(RecordChoice.mergeTakingNoField(bare)),
       secondDifferencesAfter(
@@ -273,7 +273,7 @@ describe('PlanDifferences.differsOn', () => {
 })
 
 describe('PlanDifferences.identifiersAddedBy', () => {
-  it('is each identifier the incoming record carries that the kept record lacks', () => {
+  it('is each identifier the incoming record carries that the existing record lacks', () => {
     const carrying = storedOf({
       ...tyraWire({ identifier: [{ system: 'https://a.example/Patient', value: 'pat-7' }] }),
       id: 's-4',

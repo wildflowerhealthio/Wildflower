@@ -1,5 +1,6 @@
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import {
+  type FhirResource,
   type FhirResourceWithId,
   literalReferenceOf,
   LogicalReference,
@@ -16,43 +17,38 @@ import {
   stored,
   tyraWire,
 } from '../plan/import-plan.test-helpers.ts'
-import * as KeptRecord from './kept-record.ts'
+import * as Contribution from './contribution.ts'
 
 /**
- * Covers a kept record as merged once the import's records merge into it, in
- * order, an edit among them, and what is written for it.
+ * Covers an existing record with the contributions of the import's records
+ * applied, in order, an edit among them, and what is written for it.
  */
 
 const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
 
-describe('KeptRecord.asMerged', () => {
-  it('should be the kept record itself while nothing merges into it', () => {
-    // Arrange / Act
-    const asMerged = KeptRecord.asMerged(KeptRecord.make(storedTyra, []))
+/** What `incomingResource` contributes to `existing`, taking `fieldsTaken`, not an edit. */
+const contributionTo = (
+  existing: FhirResourceWithId,
+  incomingResource: FhirResource,
+  fieldsTaken: HashSet.HashSet<string>
+): Contribution.Type => ({ existing, incomingResource, fieldsTaken, isEdit: false })
 
-    // Assert
-    expect(asMerged).toBe(storedTyra)
-  })
-
-  it('should be the kept record itself when no merge is an edit, takes a field or adds an identifier', () => {
+describe('Contribution.existingWithContributionsApplied', () => {
+  it('should be the existing record itself when no contribution is an edit, takes a field or adds an identifier', () => {
     // Arrange — two links, one from a copy saying more than the server record does
-    const keptRecord = KeptRecord.make(storedTyra, [
-      { resourceMergedIn: detached(tyraWire('tyra')), fieldsTaken: HashSet.empty(), isEdit: false },
-      {
-        resourceMergedIn: detached(tyraWire('tyra', { gender: 'female' })),
-        fieldsTaken: HashSet.empty(),
-        isEdit: false,
-      },
-    ])
+    const contributionsToTyra = [
+      contributionTo(storedTyra, detached(tyraWire('tyra')), HashSet.empty()),
+      contributionTo(storedTyra, detached(tyraWire('tyra', { gender: 'female' })), HashSet.empty()),
+    ] as const
 
     // Act
-    const asMerged = KeptRecord.asMerged(keptRecord)
+    const applied = Contribution.existingWithContributionsApplied(contributionsToTyra)
 
     // Assert
-    expect(asMerged).toBe(storedTyra)
+    expect(applied).toBe(storedTyra)
   })
 
-  it('should lay each merge’s taken fields over the kept record, later ones winning, and join their identifiers', () => {
+  it('should lay each contribution’s taken fields over the existing record, later ones winning, and join their identifiers', () => {
     // Arrange
     const first = detached(
       tyraWire('tyra', {
@@ -65,22 +61,22 @@ describe('KeptRecord.asMerged', () => {
       })
     )
     const second = detached(tyraWire('tyra', { gender: 'female' }))
-    const keptRecord = KeptRecord.make(storedTyra, [
-      { resourceMergedIn: first, fieldsTaken: HashSet.make('gender'), isEdit: false },
-      { resourceMergedIn: second, fieldsTaken: HashSet.make('gender'), isEdit: false },
-    ])
+    const contributionsToTyra = [
+      contributionTo(storedTyra, first, HashSet.make('gender')),
+      contributionTo(storedTyra, second, HashSet.make('gender')),
+    ] as const
 
     // Act
-    const asMerged = KeptRecord.asMerged(keptRecord)
+    const applied = Contribution.existingWithContributionsApplied(contributionsToTyra)
 
     // Assert
     expect(
-      asMerged.resourceType === 'Patient'
+      applied.resourceType === 'Patient'
         ? {
-            id: asMerged.id,
-            gender: asMerged.gender,
-            birthDate: asMerged.birthDate,
-            identifiers: asMerged.identifier.map(({ value }) => value),
+            id: applied.id,
+            gender: applied.gender,
+            birthDate: applied.birthDate,
+            identifiers: applied.identifier.map(({ value }) => value),
           }
         : null
     ).toEqual({
@@ -103,33 +99,33 @@ const demographicsOf = (resource: FhirResourceWithId): unknown =>
       }
     : null
 
-describe('KeptRecord.asMerged, an edit among the merges', () => {
-  it('should replace the kept record’s content with the last edit, lay later taken fields over it, and keep every identifier', () => {
+describe('Contribution.existingWithContributionsApplied, an edit among the contributions', () => {
+  it('should replace the existing record’s content with the last edit, lay later taken fields over it, and keep every identifier', () => {
     // Arrange
     const storedWithOther = stored({
       ...tyraWire('tyra'),
       id: 'p-1',
       identifier: [
         { system: SOURCE, value: 'tyra' },
-        { system: OTHER_SOURCE, value: 'kept' },
+        { system: OTHER_SOURCE, value: 'existing-only' },
       ],
     })
     const edit = detached(tyraWire('tyra', { gender: 'other', birthDate: '1991-01-01' }))
     const later = detached(tyraWire('tyra', { gender: 'female' }))
-    const keptRecord = KeptRecord.make(storedWithOther, [
-      { resourceMergedIn: edit, fieldsTaken: HashSet.make('birthDate'), isEdit: true },
-      { resourceMergedIn: later, fieldsTaken: HashSet.make('gender'), isEdit: false },
-    ])
+    const contributionsToTyra = [
+      { ...contributionTo(storedWithOther, edit, HashSet.make('birthDate')), isEdit: true },
+      contributionTo(storedWithOther, later, HashSet.make('gender')),
+    ] as const
 
     // Act
-    const asMerged = KeptRecord.asMerged(keptRecord)
+    const applied = Contribution.existingWithContributionsApplied(contributionsToTyra)
 
     // Assert
-    expect(demographicsOf(asMerged)).toEqual({
+    expect(demographicsOf(applied)).toEqual({
       id: 'p-1',
       gender: 'female',
       birthDate: '1991-01-01',
-      identifiers: ['tyra', 'kept'],
+      identifiers: ['tyra', 'existing-only'],
     })
   })
 })
@@ -141,53 +137,44 @@ const NO_LINKS = ReferenceTable.make({
   sourceUrls: [],
 })
 
-describe('KeptRecord.writtenOf', () => {
+describe('Contribution.writtenOf', () => {
   it.each([
-    { name: 'nothing merges into it', merge: Option.none(), written: false },
     {
-      name: 'a merge takes nothing and adds no identifier',
-      merge: Option.some({
-        resourceMergedIn: detached(tyraWire('tyra')),
-        fieldsTaken: HashSet.empty(),
-        isEdit: false,
-      }),
+      name: 'a contribution takes nothing and adds no identifier',
+      contribution: contributionTo(storedTyra, detached(tyraWire('tyra')), HashSet.empty()),
       written: false,
     },
     {
-      name: 'a merge only adds an identifier',
-      merge: Option.some({
-        resourceMergedIn: detached(tyraWire('tyra-at-other', {}, OTHER_SOURCE)),
-        fieldsTaken: HashSet.empty(),
-        isEdit: false,
-      }),
+      name: 'a contribution only adds an identifier',
+      contribution: contributionTo(
+        storedTyra,
+        detached(tyraWire('tyra-at-other', {}, OTHER_SOURCE)),
+        HashSet.empty()
+      ),
       written: true,
     },
     {
-      name: 'a merge takes a field',
-      merge: Option.some({
-        resourceMergedIn: detached(tyraWire('tyra', { gender: 'female' })),
-        fieldsTaken: HashSet.make('gender'),
-        isEdit: false,
-      }),
+      name: 'a contribution takes a field',
+      contribution: contributionTo(
+        storedTyra,
+        detached(tyraWire('tyra', { gender: 'female' })),
+        HashSet.make('gender')
+      ),
       written: true,
     },
     {
       name: 'the reviewer edits it',
-      merge: Option.some({
-        resourceMergedIn: detached(tyraWire('tyra')),
-        fieldsTaken: HashSet.empty(),
+      contribution: {
+        ...contributionTo(storedTyra, detached(tyraWire('tyra')), HashSet.empty()),
         isEdit: true,
-      }),
+      },
       written: true,
     },
   ])(
-    'should write the kept record only when a merge writes something: $name',
-    ({ merge, written }) => {
-      // Arrange
-      const keptRecord = KeptRecord.make(storedTyra, Option.toArray(merge))
-
+    'should write the existing record only when a contribution writes something: $name',
+    ({ contribution, written }) => {
       // Act
-      const writtenForm = KeptRecord.writtenOf(NO_LINKS, keptRecord)
+      const writtenForm = Contribution.writtenOf(NO_LINKS, [contribution])
 
       // Assert
       expect(Option.map(writtenForm, literalReferenceOf)).toEqual(
@@ -197,7 +184,7 @@ describe('KeptRecord.writtenOf', () => {
   )
 })
 
-describe('KeptRecord.writtenOf, an unlinked reference of the kept record', () => {
+describe('Contribution.writtenOf, an unlinked reference of the existing record', () => {
   /** Tyra as the server holds her, her general practitioner named by identifier alone. */
   const storedWithUnlinked = stored({
     ...tyraWire('tyra'),
@@ -217,10 +204,10 @@ describe('KeptRecord.writtenOf, an unlinked reference of the kept record', () =>
       )
     )
   )
-  /** A merge that takes nothing and adds no identifier, so only a link can cause a write. */
-  const mergingNothing = KeptRecord.make(storedWithUnlinked, [
-    { resourceMergedIn: detached(tyraWire('tyra')), fieldsTaken: HashSet.empty(), isEdit: false },
-  ])
+  /** A contribution that takes nothing and adds no identifier, so only a link can cause a write. */
+  const takingNothing = [
+    contributionTo(storedWithUnlinked, detached(tyraWire('tyra')), HashSet.empty()),
+  ] as const
   const tableLanding = (target: ReferenceTable.Target): ReferenceTable.Type =>
     ReferenceTable.make({
       logicalReferences: [{ logicalReference: drBrownReference, target }],
@@ -228,12 +215,12 @@ describe('KeptRecord.writtenOf, an unlinked reference of the kept record', () =>
       sourceUrls: [],
     })
 
-  it('should write the kept record with the reference linked, its type, identifier and display kept, when the table lands it on a literal', () => {
+  it('should write the existing record with the reference linked, its type, identifier and display kept, when the table lands it on a literal', () => {
     // Arrange
     const table = tableLanding(ReferenceTable.Literal({ literalReference: 'Practitioner/pr-1' }))
 
     // Act
-    const written = KeptRecord.writtenOf(table, mergingNothing)
+    const written = Contribution.writtenOf(table, takingNothing)
 
     // Assert
     expect(
@@ -268,7 +255,7 @@ describe('KeptRecord.writtenOf, an unlinked reference of the kept record', () =>
     )
 
     // Act
-    const written = KeptRecord.writtenOf(table, mergingNothing)
+    const written = Contribution.writtenOf(table, takingNothing)
 
     // Assert
     expect(written).toEqual(Option.none())

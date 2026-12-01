@@ -9,7 +9,7 @@ import { Array as Arr, type DateTime, HashMap, HashSet, Match, Option, pipe } fr
 
 import * as IncomingRecord from '../4-group/incoming-record.ts'
 import type * as RecordKey from '../4-group/record-key.ts'
-import * as KeptRecords from '../merging/kept-records.ts'
+import * as Contributions from '../merging/contributions.ts'
 import * as ImportPlan from '../plan/import-plan.ts'
 import * as PlannedRecord from '../plan/planned-record.ts'
 import * as RecordChoice from '../plan/record-choice.ts'
@@ -49,14 +49,12 @@ const idsOf = (plan: ImportPlan.Type): HashMap.HashMap<RecordKey.Type, string> =
   )
 
 /**
- * Each server record `records` merge into, with every one of their merges
- * (`KeptRecords.fromRecordChoices`), each record bringing its resolved
+ * What `records` contribute to the server records they merge into
+ * (`Contributions.fromRecordChoices`), each record bringing its resolved
  * resource.
  */
-const keptRecordsOf = (records: readonly PlanResolution.LandedRecord[]): KeptRecords.Type =>
-  KeptRecords.fromRecordChoices(
-    records.map(({ planned, resolved }) => ({ planned, resourceMergedIn: resolved }))
-  )
+const contributionsOf = (records: readonly PlanResolution.LandedRecord[]): Contributions.Type =>
+  Contributions.fromRecordChoices(records, ({ resolved }) => resolved)
 
 /** What is written for `record` when it is saved as new: its resolved resource under its id. */
 const newRecordWriteOf = ({
@@ -72,16 +70,16 @@ const newRecordWriteOf = ({
   )
 
 /**
- * Every resource `records` write between them, beside `keptWrites`, what is
- * written for each server record they merge into: each record saved as new
- * ({@link newRecordWriteOf}), and each of `keptWrites`.
+ * Every resource `records` write between them, beside `existingWrites`,
+ * what is written for each server record they merge into: each record saved
+ * as new ({@link newRecordWriteOf}), and each of `existingWrites`.
  */
 const resourcesWritten = (
   records: readonly PlanResolution.LandedRecord[],
-  keptWrites: KeptRecords.Writes
+  existingWrites: Contributions.Writes
 ): readonly FhirResourceWithId[] => [
   ...Arr.getSomes(records.map(newRecordWriteOf)),
-  ...HashMap.values(keptWrites),
+  ...HashMap.values(existingWrites),
 ]
 
 /** The literal references `resources` hold, at any depth. */
@@ -121,7 +119,7 @@ const leftOutRecordOf = (
   record: PlanResolution.LandedRecord
 ): PlanResolution.ResolvedRecord =>
   Arr.isNonEmptyReadonlyArray(
-    resourcesWritten([record], KeptRecords.writesOf(table, keptRecordsOf([record])))
+    resourcesWritten([record], Contributions.writesOf(table, contributionsOf([record])))
   )
     ? PlanResolution.makeUnneededRecord(record)
     : PlanResolution.makeRecord(record, Option.none())
@@ -129,12 +127,12 @@ const leftOutRecordOf = (
 /**
  * What is written for `record`, by its effective choice: save as new writes
  * its resolved resource under its id ({@link newRecordWriteOf}); merge into
- * existing writes what `keptWrites` holds for the server record it merges
- * into, the one write every record merging into it shares; don't add, or no
+ * existing writes what `existingWrites` holds for the server record it
+ * merges into, the one write every record merging into it shares; don't add, or no
  * choice, writes nothing.
  */
 const writtenOf = (
-  keptWrites: KeptRecords.Writes,
+  existingWrites: Contributions.Writes,
   record: PlanResolution.LandedRecord
 ): Option.Option<FhirResourceWithId> =>
   Option.flatMap(
@@ -143,7 +141,8 @@ const writtenOf = (
       Match.value(choice).pipe(
         Match.tagsExhaustive({
           SaveAsNewRecord: () => newRecordWriteOf(record),
-          MergeIntoExistingRecord: ({ existing }) => KeptRecords.writeFor(keptWrites, existing),
+          MergeIntoExistingRecord: ({ existing }) =>
+            Contributions.writeFor(existingWrites, existing),
           DontAdd: () => Option.none(),
         })
       )
@@ -168,26 +167,27 @@ const writtenOf = (
  * 3. Each record as reviewed, its edit or its resource, has its references
  *    resolved by that table, and the records are split once into the
  *    decoded records and the placeholders.
- * 4. The decoded records' writes are worked out (each server record they
- *    merge into, `KeptRecords.writesOf`), and a placeholder is left out
- *    unless one of those writes names it ({@link isLeftOut}).
+ * 4. The decoded records' writes are made: what is written for each server
+ *    record they contribute to (`Contributions.writesOf`). A placeholder is
+ *    left out unless one of those writes names it ({@link isLeftOut}).
  * 5. Each server record the remaining records merge into is written once:
  *    as the decoded records' writes have it when no placeholder that is
- *    not left out merges into it, else with those placeholders' merges
- *    made after the decoded records' (`KeptRecords.writesWithMergesAfter`),
- *    as merge order puts decoded records first.
+ *    not left out merges into it, else with those placeholders'
+ *    contributions applied after the decoded records'
+ *    (`Contributions.writesWithContributionsAfter`), as merge order puts
+ *    decoded records first.
  * 6. Each record is resolved, in plan order ({@link writtenOf},
  *    {@link leftOutRecordOf}).
  *
  * What is written for a record:
  * - save as new: the resolved resource under its id;
- * - merge into existing: the kept record with the taken fields of every
+ * - merge into existing: the server record with the taken fields of every
  *   record that merges into it laid over it in merge order (decoded records
  *   before placeholders, each in plan order), later winning, an edit
  *   replacing its content whole, every identifier they carry added, and each
  *   of its unlinked references linked where the table lands it on a literal;
  *   nothing when none of them takes a field, edits it or adds an identifier
- *   and no reference gains its link (`KeptRecord`);
+ *   and no reference gains its link (`Contribution.writtenOf`);
  * - don't add, and no choice: nothing.
  *
  * A record that is left out has nothing written and its merge is not made.
@@ -205,23 +205,23 @@ const resolvePlan = (plan: ImportPlan.Type, now: DateTime.DateTime): PlanResolut
   const [decoded, placeholders] = Arr.partition(landed, ({ planned }) =>
     IncomingRecord.isPlaceholder(planned.record)
   )
-  const decodedKept = keptRecordsOf(decoded)
-  const decodedKeptWrites = KeptRecords.writesOf(table, decodedKept)
-  const namedByDecodedWrites = literalReferencesIn(resourcesWritten(decoded, decodedKeptWrites))
+  const decodedContributions = contributionsOf(decoded)
+  const decodedExistingWrites = Contributions.writesOf(table, decodedContributions)
+  const namedByDecodedWrites = literalReferencesIn(resourcesWritten(decoded, decodedExistingWrites))
   const [includedPlaceholders, leftOut] = Arr.partition(placeholders, (placeholder) =>
     isLeftOut(namedByDecodedWrites, placeholder)
   )
-  const keptWrites = KeptRecords.writesWithMergesAfter(
+  const existingWrites = Contributions.writesWithContributionsAfter(
     table,
-    decodedKept,
-    decodedKeptWrites,
-    keptRecordsOf(includedPlaceholders)
+    decodedContributions,
+    decodedExistingWrites,
+    contributionsOf(includedPlaceholders)
   )
   const leftOutKeys = HashSet.fromIterable(leftOut.map(({ planned }) => planned.record.key))
   return landed.map((record) =>
     HashSet.has(leftOutKeys, record.planned.record.key)
       ? leftOutRecordOf(table, record)
-      : PlanResolution.makeRecord(record, writtenOf(keptWrites, record))
+      : PlanResolution.makeRecord(record, writtenOf(existingWrites, record))
   )
 }
 

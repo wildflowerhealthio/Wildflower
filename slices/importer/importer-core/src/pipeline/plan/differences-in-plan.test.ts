@@ -9,7 +9,7 @@ import * as IncomingRecord from '../4-group/incoming-record.ts'
 import { planOf } from '../7-resolve/resolve-plan.test-helpers.ts'
 import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
 import { differencesOf } from '../merging/differences-of/differences-of.ts'
-import { Difference, KeptRecords } from '../merging/index.ts'
+import { Contributions, Difference } from '../merging/index.ts'
 import {
   candidate,
   copyOf,
@@ -282,8 +282,8 @@ const reviewedPlanArbitrary: fc.Arbitrary<ImportPlan.Type> = fc
 /**
  * The differences of `planned` from `existing` as worked out with no fold:
  * the records ahead of it in merge order taken from the plan sorted whole
- * (`IncomingRecord.inMergeOrder`, `Arr.takeWhile`), their kept records built
- * whole as reviewed (`KeptRecords.fromRecordChoices`), and the comparable
+ * (`IncomingRecord.inMergeOrder`, `Arr.takeWhile`), their contributions built
+ * whole as reviewed (`Contributions.fromRecordChoices`), and the comparable
  * references worked out of the records again.
  */
 const differencesAheadOf = (
@@ -296,8 +296,11 @@ const differencesAheadOf = (
     ({ record }) => !Equal.equals(record.key, planned.record.key)
   )
   const incoming = PlannedRecord.reviewedResourceOf(planned)
-  const kept = KeptRecords.asMergedIn(
-    KeptRecords.fromRecordChoices(ahead.map(KeptRecords.asReviewed)),
+  const kept = Contributions.withContributionsApplied(
+    Contributions.fromRecordChoices(
+      ahead.map((aheadPlanned) => ({ planned: aheadPlanned })),
+      ({ planned: aheadPlanned }) => PlannedRecord.reviewedResourceOf(aheadPlanned)
+    ),
     existing
   )
   return {
@@ -308,7 +311,7 @@ const differencesAheadOf = (
 }
 
 describe('possibleMergesOf', () => {
-  it('should give every record and existing record its differences from the existing record as the records ahead of it in merge order leave it, and no entry for a record with no existing record', () => {
+  it('should give every record and existing record its differences from the existing record with the contributions ahead of it in merge order applied, and no entry for a record with no existing record', () => {
     fc.assert(
       fc.property(reviewedPlanArbitrary, (plan) => {
         const possibleMerges = possibleMergesOf(plan)
@@ -333,7 +336,7 @@ describe('possibleMergesOf', () => {
     )
   })
 
-  it('should give a record whose kept records a choice leaves as they were the same differences, the same objects, after that choice', () => {
+  it('should give a record whose contributions ahead a choice leaves as they were the same differences, the same objects, after that choice', () => {
     // Arrange
     const plan = fourRecords()
     const firstKey = PlacedResource.recordKeyOf(first)

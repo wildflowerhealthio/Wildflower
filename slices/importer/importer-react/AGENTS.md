@@ -251,7 +251,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     existing records (`ExistingRecord.ChosenByReviewer`).
   - `differences-tray.tsx` — an existing record's differences, in its
     option's tray: "Differences" over one line per difference (`field gains
-    value` for a gap, green; `field kept → incoming` for an overwrite, each
+    value` for a gap, green; `field existing → incoming` for an overwrite, each
     side as JSON where the two would read alike) while
     the option is not selected; once it is, one "Update with import details
     · K of N" checkbox over the same list (the count only when more than one

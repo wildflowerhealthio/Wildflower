@@ -1,6 +1,6 @@
 /**
  * Differences of: the top-level fields where an incoming record says
- * something other than the record it merges into, the kept one.
+ * something other than the existing record it merges into.
  *
  * @packageDocumentation
  */
@@ -43,16 +43,16 @@ const fieldsOf = (resource: FhirResource): Record.ReadonlyRecord<string, unknown
 const hasValue = (value: unknown): boolean =>
   value !== undefined && value !== null && !(Array.isArray(value) && value.length === 0)
 
-/** The differences of `incoming` from `kept`, worked out ({@link differencesOf}). */
+/** The differences of `incoming` from `existing`, worked out ({@link differencesOf}). */
 const differencesWorkedOut = (
   incoming: FhirResource,
-  kept: FhirResource,
+  existing: FhirResource,
   comparable: ComparableReferences.Type
 ): readonly Difference.Type[] => {
   const incomingFields = fieldsOf(ComparableReferences.comparableResourceOf(comparable, incoming))
-  const keptFields = fieldsOf(ComparableReferences.comparableResourceOf(comparable, kept))
+  const existingFields = fieldsOf(ComparableReferences.comparableResourceOf(comparable, existing))
   const differing = HashSet.fromIterable(
-    diffJson(keptFields, incomingFields).flatMap(({ path: [field] }) =>
+    diffJson(existingFields, incomingFields).flatMap(({ path: [field] }) =>
       typeof field === 'string' ? [field] : []
     )
   )
@@ -64,7 +64,7 @@ const differencesWorkedOut = (
         hasValue(incomingFields[field])
     )
     .map((field) =>
-      hasValue(keptFields[field])
+      hasValue(existingFields[field])
         ? Difference.Overwrites({ field })
         : Difference.FillsGap({ field })
     )
@@ -72,7 +72,8 @@ const differencesWorkedOut = (
 
 /**
  * Each result of {@link differencesWorkedOut}, by the identity of its
- * incoming resource, then its kept resource, then its comparable references.
+ * incoming resource, then its existing resource, then its comparable
+ * references.
  *
  * @remarks
  * The one mutable value of the folder, private to this module and written
@@ -95,33 +96,35 @@ const getOrSet = <K extends object, V>(map: WeakMap<K, V>, key: K, make: () => V
 }
 
 /**
- * The differences of `incoming` from `kept`: each top-level field that
+ * The differences of `incoming` from `existing`: each top-level field that
  * differs between them (`diffJson`) and that `incoming` has a value for, in
  * the order `incoming`'s schema encodes its fields, filling a gap when
- * `kept` has no value for it and overwriting one otherwise.
+ * `existing` has no value for it and overwriting one otherwise.
  *
  * @param incoming - The incoming record merged in
- * @param kept - The record it merges into, as it stands
+ * @param existing - The existing record it merges into, as it stands
  * @param comparable - How the references of both are compared
  *   (`ComparableReferences`): by what they name, not by their literal
  *
  * @remarks
  * `resourceType`, `id`, `meta`, `identifier` and `text` are never a
- * difference. The identifiers a merge adds are those `kept` lacks
+ * difference. The identifiers a merge adds are those `existing` lacks
  * (`IdentifierUnion.missingFrom`), whatever the differences are. The same
  * three arguments always give the same list.
  */
 const differencesOf = (
   incoming: FhirResource,
-  kept: FhirResource,
+  existing: FhirResource,
   comparable: ComparableReferences.Type
 ): readonly Difference.Type[] => {
   const byComparable = getOrSet(
     getOrSet(workedOut, incoming, () => new WeakMap()),
-    kept,
+    existing,
     () => new WeakMap()
   )
-  return getOrSet(byComparable, comparable, () => differencesWorkedOut(incoming, kept, comparable))
+  return getOrSet(byComparable, comparable, () =>
+    differencesWorkedOut(incoming, existing, comparable)
+  )
 }
 
 export { differencesOf }
