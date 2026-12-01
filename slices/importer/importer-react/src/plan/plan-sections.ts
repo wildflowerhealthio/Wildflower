@@ -170,7 +170,7 @@ const suggestedDifferencesOf = (
     Option.flatMap(({ existing }) =>
       PlanDifferences.candidateOf(differences, planned.record.key, existing)
     ),
-    Option.map(({ inPlan }) => inPlan.differences),
+    Option.map(({ comparison }) => comparison.differences),
     Option.getOrElse((): readonly Difference.Type[] => [])
   )
 

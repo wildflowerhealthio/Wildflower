@@ -22,8 +22,8 @@ import {
   tyraWire,
 } from './import-plan.test-helpers.ts'
 import {
-  differencesInPlan,
-  type DifferencesInPlan,
+  comparisonIn,
+  type Comparison,
   ImportPlan,
   PlannedRecord,
   possibleMergesOf,
@@ -31,19 +31,18 @@ import {
 } from './index.ts'
 
 /**
- * Covers a planned record's differences from a record it could merge into,
- * after the merges of the records ahead of it in merge order, by their
- * effective choices: for one pair, and for every record's existing records
- * at once against the same differences worked out with no fold.
+ * Covers a planned record's comparison with a record it could merge into,
+ * with the contributions ahead of it in merge order, by their effective
+ * choices, applied: for one pair, and for every record's existing records
+ * at once against the same comparisons built with no walk in merge order.
  */
 
-/** The differences of `copy`'s record in `plan` from `existing`. */
-const differencesOfCopy = (
+/** The comparison of `copy`'s record in `plan` with `existing`. */
+const comparisonOfCopy = (
   plan: ImportPlan.Type,
   copy: PlacedResource.Type,
   existing: FhirResourceWithId
-): DifferencesInPlan =>
-  Option.getOrThrow(differencesInPlan(plan, PlacedResource.recordKeyOf(copy), existing))
+): Comparison => Option.getOrThrow(comparisonIn(plan, PlacedResource.recordKeyOf(copy), existing))
 
 const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
 
@@ -77,7 +76,7 @@ const twoRecordsIntoOne = (): ImportPlan.Type =>
     ])
   )
 
-describe('differencesInPlan', () => {
+describe('comparisonIn', () => {
   it('should give a field that fills a gap and one that overwrites for the record’s own suggested target, beside the two records compared', () => {
     // Arrange
     const tyra = copyOf(
@@ -92,12 +91,16 @@ describe('differencesInPlan', () => {
     )
 
     // Act
-    const { incoming, kept, differences } = differencesOfCopy(plan, tyra, storedTyra)
+    const { incoming, existingWithContributionsApplied, differences } = comparisonOfCopy(
+      plan,
+      tyra,
+      storedTyra
+    )
 
     // Assert
-    expect({ incoming, kept, differences }).toEqual({
+    expect({ incoming, existingWithContributionsApplied, differences }).toEqual({
       incoming: tyra.resource,
-      kept: storedTyra,
+      existingWithContributionsApplied: storedTyra,
       differences: [
         Difference.Overwrites({ field: 'birthDate' }),
         Difference.FillsGap({ field: 'gender' }),
@@ -112,7 +115,7 @@ describe('differencesInPlan', () => {
     const candidateTyra = stored({ ...tyraWire('other'), id: 'p-9' })
 
     // Act
-    const { differences } = differencesOfCopy(plan, tyra, candidateTyra)
+    const { differences } = comparisonOfCopy(plan, tyra, candidateTyra)
 
     // Assert
     expect({
@@ -135,7 +138,7 @@ describe('differencesInPlan', () => {
 
     // Act
     const [afterMerge, afterDontAdd] = [plan, withFirstNotAdded].map(
-      (reviewed) => differencesOfCopy(reviewed, second, sharedStored).differences
+      (reviewed) => comparisonOfCopy(reviewed, second, sharedStored).differences
     )
 
     // Assert
@@ -161,7 +164,7 @@ describe('differencesInPlan', () => {
     )
 
     // Act
-    const { incoming, differences } = differencesOfCopy(plan, tyra, storedTyra)
+    const { incoming, differences } = comparisonOfCopy(plan, tyra, storedTyra)
 
     // Assert
     expect({ incoming, differences }).toEqual({
@@ -175,10 +178,10 @@ describe('differencesInPlan', () => {
     const plan = planOf([first])
 
     // Act
-    const differences = differencesInPlan(plan, PlacedResource.recordKeyOf(second), storedTyra)
+    const comparison = comparisonIn(plan, PlacedResource.recordKeyOf(second), storedTyra)
 
     // Assert
-    expect(differences).toEqual(Option.none())
+    expect(comparison).toEqual(Option.none())
   })
 
   it('should never let a record see its own merge or a later record’s', () => {
@@ -193,11 +196,15 @@ describe('differencesInPlan', () => {
     )
 
     // Act
-    const { kept, differences } = differencesOfCopy(plan, first, sharedStored)
+    const { existingWithContributionsApplied, differences } = comparisonOfCopy(
+      plan,
+      first,
+      sharedStored
+    )
 
     // Assert
-    expect({ kept, differences }).toEqual({
-      kept: sharedStored,
+    expect({ existingWithContributionsApplied, differences }).toEqual({
+      existingWithContributionsApplied: sharedStored,
       differences: [Difference.FillsGap({ field: 'gender' })],
     })
   })
@@ -280,23 +287,23 @@ const reviewedPlanArbitrary: fc.Arbitrary<ImportPlan.Type> = fc
   })
 
 /**
- * The differences of `planned` from `existing` as worked out with no fold:
- * the records ahead of it in merge order taken from the plan sorted whole
- * (`IncomingRecord.inMergeOrder`, `Arr.takeWhile`), their contributions built
- * whole as reviewed (`Contributions.fromRecordChoices`), and the comparable
- * references worked out of the records again.
+ * The comparison of `planned` with `existing` built with no walk in merge
+ * order: the records ahead of it in merge order taken from the plan sorted
+ * whole (`IncomingRecord.inMergeOrder`, `Arr.takeWhile`), their
+ * contributions built whole as reviewed (`Contributions.fromRecordChoices`),
+ * and the comparable references made of the records again.
  */
-const differencesAheadOf = (
+const comparisonBuiltWhole = (
   plan: ImportPlan.Type,
   planned: PlannedRecord.Type,
   existing: FhirResourceWithId
-): DifferencesInPlan => {
+): Comparison => {
   const ahead = Arr.takeWhile(
     IncomingRecord.inMergeOrder(plan.records, ({ record }) => record),
     ({ record }) => !Equal.equals(record.key, planned.record.key)
   )
   const incoming = PlannedRecord.reviewedResourceOf(planned)
-  const kept = Contributions.withContributionsApplied(
+  const existingWithContributionsApplied = Contributions.withContributionsApplied(
     Contributions.fromRecordChoices(
       ahead.map((aheadPlanned) => ({ planned: aheadPlanned })),
       ({ planned: aheadPlanned }) => PlannedRecord.reviewedResourceOf(aheadPlanned)
@@ -305,13 +312,17 @@ const differencesAheadOf = (
   )
   return {
     incoming,
-    kept,
-    differences: differencesOf(incoming, kept, ComparableReferences.of(plan.records)),
+    existingWithContributionsApplied,
+    differences: differencesOf(
+      incoming,
+      existingWithContributionsApplied,
+      ComparableReferences.of(plan.records)
+    ),
   }
 }
 
 describe('possibleMergesOf', () => {
-  it('should give every record and existing record its differences from the existing record with the contributions ahead of it in merge order applied, and no entry for a record with no existing record', () => {
+  it('should give every record and existing record its comparison with the existing record with the contributions ahead of it in merge order applied, and no entry for a record with no existing record', () => {
     fc.assert(
       fc.property(reviewedPlanArbitrary, (plan) => {
         const possibleMerges = possibleMergesOf(plan)
@@ -326,7 +337,7 @@ describe('possibleMergesOf', () => {
                 existingRecords.map(({ resource, knownBy }) => ({
                   existing: resource,
                   knownBy,
-                  inPlan: differencesAheadOf(plan, planned, resource),
+                  comparison: comparisonBuiltWhole(plan, planned, resource),
                 }))
             )
           )
@@ -351,16 +362,24 @@ describe('possibleMergesOf', () => {
     const after = possibleMergesOf(chosen)
 
     // Assert
-    const inPlanOf = (possibleMerges: typeof before): readonly DifferencesInPlan[] =>
-      Option.getOrThrow(HashMap.get(possibleMerges, firstKey)).map(({ inPlan }) => inPlan)
+    const comparisonsOf = (possibleMerges: typeof before): readonly Comparison[] =>
+      Option.getOrThrow(HashMap.get(possibleMerges, firstKey)).map(({ comparison }) => comparison)
     expect(
-      Arr.zipWith(inPlanOf(before), inPlanOf(after), (earlier, later) => ({
+      Arr.zipWith(comparisonsOf(before), comparisonsOf(after), (earlier, later) => ({
         incoming: earlier.incoming === later.incoming,
-        kept: earlier.kept === later.kept,
+        existingWithContributionsApplied:
+          earlier.existingWithContributionsApplied === later.existingWithContributionsApplied,
         differences: earlier.differences === later.differences,
         differing: later.differences.length,
       }))
-    ).toEqual([{ incoming: true, kept: true, differences: true, differing: 1 }])
+    ).toEqual([
+      {
+        incoming: true,
+        existingWithContributionsApplied: true,
+        differences: true,
+        differing: 1,
+      },
+    ])
   })
 
   it('should measure the later of two records into one existing record after the earlier one’s merge', () => {
@@ -374,7 +393,7 @@ describe('possibleMergesOf', () => {
     expect(
       [first, second].map((copy) =>
         HashMap.get(possibleMerges, PlacedResource.recordKeyOf(copy)).pipe(
-          Option.map((merges) => merges.map(({ inPlan }) => inPlan.differences))
+          Option.map((merges) => merges.map(({ comparison }) => comparison.differences))
         )
       )
     ).toEqual([

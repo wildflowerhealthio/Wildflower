@@ -69,7 +69,7 @@ const selectedValueOf = (
 const updates = (choice: RecordChoice.Type, candidate: PossibleMerge): boolean =>
   Option.exists(
     PlanDifferences.fieldsTakenInto(Option.some(choice), candidate.existing),
-    (fieldsTaken) => PlanDifferences.takenAmong(candidate.inPlan.differences, fieldsTaken) > 0
+    (fieldsTaken) => PlanDifferences.takenAmong(candidate.comparison.differences, fieldsTaken) > 0
   )
 
 /**
@@ -88,7 +88,10 @@ const rowOptionsOf = (row: PlanSections.Row): readonly RowOption[] => {
   const ownMerge = effectiveMergeOf(row.resolved.planned)
   return [
     ...row.candidates.map(({ candidate, title }, index): RowOption => {
-      const choice = RecordChoice.mergeFillingGaps(candidate.existing, candidate.inPlan.differences)
+      const choice = RecordChoice.mergeFillingGaps(
+        candidate.existing,
+        candidate.comparison.differences
+      )
       const standsFor = Option.getOrElse(
         Option.filter(ownMerge, (own) => mergesInto(own, candidate)),
         (): RecordChoice.Type => choice

@@ -138,7 +138,7 @@ describe('suggestPlan', () => {
     )
     expect({
       existing: possibleMerge?.existing,
-      sameDifferences: possibleMerge?.inPlan.differences === measured,
+      sameDifferences: possibleMerge?.comparison.differences === measured,
       fieldsTaken: Option.map(
         Option.filter(tyra.suggestion.choice, RecordChoice.is('MergeIntoExistingRecord')),
         ({ fieldsTaken }) => [...fieldsTaken]

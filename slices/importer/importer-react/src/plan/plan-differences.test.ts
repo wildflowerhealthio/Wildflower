@@ -1,6 +1,6 @@
 import {
   Difference,
-  differencesInPlan,
+  comparisonIn,
   ExistingRecord,
   type ImportPlan,
   possibleMergesOf,
@@ -65,20 +65,20 @@ describe('possibleMergesOf', () => {
       {
         existing: withPhone,
         knownBy: ExistingRecord.MatchedBySearch({ grade: 'probable', evidence: 'name' }),
-        inPlan: Option.getOrThrow(differencesInPlan(plan, planned.record.key, withPhone)),
+        comparison: Option.getOrThrow(comparisonIn(plan, planned.record.key, withPhone)),
       },
       {
         existing: bare,
         knownBy: ExistingRecord.MatchedBySearch({ grade: 'probable', evidence: 'name' }),
-        inPlan: Option.getOrThrow(differencesInPlan(plan, planned.record.key, bare)),
+        comparison: Option.getOrThrow(comparisonIn(plan, planned.record.key, bare)),
       },
       {
         existing: picked,
         knownBy: ExistingRecord.ChosenByReviewer(),
-        inPlan: Option.getOrThrow(differencesInPlan(plan, planned.record.key, picked)),
+        comparison: Option.getOrThrow(comparisonIn(plan, planned.record.key, picked)),
       },
     ])
-    expect(candidates.map(({ inPlan }) => inPlan.differences)).toEqual([
+    expect(candidates.map(({ comparison }) => comparison.differences)).toEqual([
       [Difference.FillsGap({ field: 'gender' }), Difference.Overwrites({ field: 'telecom' })],
       [Difference.FillsGap({ field: 'gender' }), Difference.FillsGap({ field: 'telecom' })],
       [Difference.FillsGap({ field: 'telecom' })],
@@ -104,7 +104,9 @@ describe('possibleMergesOf', () => {
 
     // Assert
     expect(
-      PlanDifferences.candidatesOf(differences, tyra.key).map(({ inPlan }) => inPlan.differences)
+      PlanDifferences.candidatesOf(differences, tyra.key).map(
+        ({ comparison }) => comparison.differences
+      )
     ).toEqual([
       [Difference.FillsGap({ field: 'gender' }), Difference.Overwrites({ field: 'telecom' })],
     ])
@@ -144,7 +146,7 @@ describe('possibleMergesOf, two records into one existing record', () => {
     )
     return Option.match(PlanDifferences.candidateOf(possibleMergesOf(plan), tyraFromB.key, bare), {
       onNone: () => [],
-      onSome: ({ inPlan }) => inPlan.differences,
+      onSome: ({ comparison }) => comparison.differences,
     })
   }
 

@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import { fileCopiesOf } from '../3-place/file-copies-of.ts'
 import { IncomingRecord, RecordReferences } from '../4-group/index.ts'
 import { matchAgainstServer, MatchedRecords, type Matcher, noServer } from '../5-match/index.ts'
-import { differencesInPlan } from './differences-in-plan.ts'
+import { comparisonIn } from './comparisons.ts'
 import type * as ImportPlan from './import-plan.ts'
 import { importCopiesWithSuggestions } from './import-with-suggestions.ts'
 import {
@@ -39,7 +39,7 @@ import * as RecordChoice from './record-choice.ts'
 
 /**
  * Each record of `plan` as its reason, and its differences from the
- * existing record its effective choice merges it into (`differencesInPlan`);
+ * existing record its effective choice merges it into (`comparisonIn`);
  * `None` for a record that merges into none.
  */
 const reasonsAndDifferencesOf = (plan: ImportPlan.Type): readonly unknown[] =>
@@ -51,7 +51,7 @@ const reasonsAndDifferencesOf = (plan: ImportPlan.Type): readonly unknown[] =>
         RecordChoice.is('MergeIntoExistingRecord')
       ),
       ({ existing }) =>
-        Option.getOrThrow(differencesInPlan(plan, planned.record.key, existing)).differences
+        Option.getOrThrow(comparisonIn(plan, planned.record.key, existing)).differences
     ),
   }))
 

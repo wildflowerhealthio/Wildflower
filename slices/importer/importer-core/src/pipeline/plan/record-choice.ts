@@ -13,8 +13,8 @@ import * as Difference from '../merging/difference.ts'
  * import, save the record as a new one, or don't add it.
  *
  * @remarks
- * A merge is an incoming record going into a record that is kept: the kept
- * record keeps its id, the incoming record's identifiers are added to it,
+ * A merge is an incoming record going into an existing record: the
+ * existing record keeps its id, the incoming record's identifiers are added to it,
  * and references to the incoming record land on it. Identity always merges;
  * content merges only by the fields taken. `fieldsTaken` holds top-level
  * FHIR field names, so `identifier` is never one. A merge that takes no

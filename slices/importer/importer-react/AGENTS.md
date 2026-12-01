@@ -35,7 +35,7 @@ walkthrough itself is the host's.
 It depends on `importer-core` (the importer registry, `readBatchCopies`,
 `rereadFormatCopies`, `planImport` and `matchAgainstServer`, and the import plan:
 `ImportPlan`, `resolvePlan`, `countTotals`, `PlanTotals`, `ImportWrite`,
-`IncomingRecord`, `RecordChoice`, `possibleMergesOf`, `differencesInPlan`,
+`IncomingRecord`, `RecordChoice`, `possibleMergesOf`, `comparisonIn`,
 `carryChoices`), `importer-fundamentals` (the `PickedFile` vocabulary and
 `FormatDecode`),
 each format's React package for its settings picker only
@@ -135,7 +135,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     and `chooseExisting(key, existing)` merges the record under `key` into
     `existing`, an existing record the reviewer picked in the
     existing-record picker, taking the fields that fill a gap in it
-    (`RecordChoice.mergeFillingGaps` over `differencesInPlan`, which works
+    (`RecordChoice.mergeFillingGaps` over `comparisonIn`, which works
     for any existing record), nothing when the plan no longer holds a record
     under `key`; all three only while `Reviewing`, a read again
     in flight or not, and none advancing the ticket: each runs `reviewOf`
@@ -179,12 +179,13 @@ The importer has no HTTP wire union to derive, so there is no separate
   - `plan-differences.ts` — the `PlanDifferences` namespace: the page's
     reading of each record's **candidates**, the existing records it could
     merge into, which the review holds as `importer-core`'s
-    `PossibleMerges` (`possibleMergesOf`, worked out once per plan value in
-    one fold over the plan: every choice makes a new plan and works them
-    out again). A candidate is a `PossibleMerge`: the stored resource a
-    choice names (`existing`), how the plan knows of it (`knownBy`, an
-    `ExistingRecord.KnownBy`), and `inPlan`, its `DifferencesInPlan`
-    (`incoming`, `kept` and `differences`). The candidates of a record are
+    `PossibleMerges` (`possibleMergesOf`, read once per plan value, each
+    record beside the contributions ahead of it: every choice makes a new
+    plan and reads them again). A candidate is a `PossibleMerge`: the
+    stored resource a choice names (`existing`), how the plan knows of it
+    (`knownBy`, an `ExistingRecord.KnownBy`), and its `comparison`, a
+    `Comparison` (`incoming`, `existingWithContributionsApplied` and
+    `differences`). The candidates of a record are
     its existing records (`PlannedRecord.existingRecordsOf`): the search's
     matches, best grade first, then the record under its derived id, then
     the one the reviewer chose when it is none of those. Every record that
@@ -416,8 +417,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     an empty list); and, only once the list is read to its end, "No records
     match “q”." or, with no text, "There are no existing Patient records.".
     A selected record the search no longer lists once it lands is not
-    selected. Once one is, what merging into it would change, worked out
-    in the plan under review (`differencesInPlan`, once per selection): the
+    selected. Once one is, what merging into it would change in the plan
+    under review (`comparisonIn`, once per selection): the
     card tray's list of differences (`DifferenceList`), or "No fields
     differ", and each identifier the merge adds. Last, a footnote saying
     what a grade is read off, while a record listed has one, over Cancel

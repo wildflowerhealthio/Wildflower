@@ -9,7 +9,7 @@ import * as IncomingRecord from '../4-group/incoming-record.ts'
 import { MatchedRecord, MatchedRecords } from '../5-match/index.ts'
 import { planOf } from '../7-resolve/resolve-plan.test-helpers.ts'
 import { carryChoices } from './carry-choices.ts'
-import { differencesInPlan } from './differences-in-plan.ts'
+import { comparisonIn } from './comparisons.ts'
 import {
   candidate,
   copyOf,
@@ -136,7 +136,7 @@ const differingFieldsOf = (
   existing: FhirResourceWithId
 ): HashSet.HashSet<string> =>
   HashSet.fromIterable(
-    Option.getOrThrow(differencesInPlan(plan, planned.record.key, existing)).differences.map(
+    Option.getOrThrow(comparisonIn(plan, planned.record.key, existing)).differences.map(
       ({ field }) => field
     )
   )
@@ -197,7 +197,7 @@ const choiceOfPick = (
   existing: FhirResourceWithId,
   pick: ConsistentPick
 ): Option.Option<RecordChoice.Type> => {
-  const { differences } = Option.getOrThrow(differencesInPlan(plan, planned.record.key, existing))
+  const { differences } = Option.getOrThrow(comparisonIn(plan, planned.record.key, existing))
   const choices: Record<ConsistentPick, Option.Option<RecordChoice.Type>> = {
     None: Option.none(),
     SaveAsNew: Option.some(RecordChoice.SaveAsNewRecord()),

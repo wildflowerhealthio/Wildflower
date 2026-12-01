@@ -86,7 +86,12 @@ const importedRowsOf = (
     text: candidates.some(
       (candidate) =>
         PlanDifferences.differsOn(candidate, field) &&
-        FieldValueText.readAlike(now, field, candidate.inPlan.kept, incoming)
+        FieldValueText.readAlike(
+          now,
+          field,
+          candidate.comparison.existingWithContributionsApplied,
+          incoming
+        )
     )
       ? FieldValueText.jsonOf(incoming, field)
       : FieldValueText.textOf(now, incoming, field),
@@ -105,13 +110,14 @@ const existingRowsOf = (
   candidate: PossibleMerge
 ): readonly FieldRow[] =>
   fields.map((field) => {
-    const { kept, incoming } = candidate.inPlan
+    const { existingWithContributionsApplied, incoming } = candidate.comparison
     const differs = PlanDifferences.differsOn(candidate, field)
     return {
       field,
       text: differs
-        ? FieldValueText.differenceTextsOf(now, field, kept, incoming).existing
-        : FieldValueText.textOf(now, kept, field),
+        ? FieldValueText.differenceTextsOf(now, field, existingWithContributionsApplied, incoming)
+            .existing
+        : FieldValueText.textOf(now, existingWithContributionsApplied, field),
       differs,
     }
   })
@@ -197,12 +203,12 @@ const ExistingOption = ({
   readonly referrers: number
   readonly onChoose: (choice: RecordChoice.Type) => void
 }): JSX.Element => {
-  const { existing, knownBy, inPlan } = candidate
+  const { existing, knownBy, comparison } = candidate
   const taken = Option.map(fieldsTaken, (fieldsTakenNow) =>
-    PlanDifferences.takenAmong(inPlan.differences, fieldsTakenNow)
+    PlanDifferences.takenAmong(comparison.differences, fieldsTakenNow)
   )
   const handleSelect = (): void => {
-    onChoose(RecordChoice.mergeFillingGaps(existing, inPlan.differences))
+    onChoose(RecordChoice.mergeFillingGaps(existing, comparison.differences))
   }
   return (
     <RadioCard
@@ -217,7 +223,7 @@ const ExistingOption = ({
         )
       )}
       tray={
-        inPlan.differences.length === 0 ? undefined : (
+        comparison.differences.length === 0 ? undefined : (
           <DifferencesTray
             now={now}
             candidate={candidate}
@@ -230,7 +236,7 @@ const ExistingOption = ({
     >
       <OptionBody
         kicker={existingKicker({ updatedOn: RecordText.updatedOnOf(existing), knownBy })}
-        title={RecordText.titleOfResource(now, inPlan.kept)}
+        title={RecordText.titleOfResource(now, comparison.existingWithContributionsApplied)}
         rows={existingRowsOf(now, fields, candidate)}
         notes={PlanDifferences.identifiersAddedBy(candidate).map(({ system, value }) => (
           <p key={`${system}|${value}`} className={styles['decision-card__note']}>

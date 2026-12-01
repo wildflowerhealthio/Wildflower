@@ -10,8 +10,8 @@ import { Array as Arr, HashMap, HashSet, Match, Option } from 'effect'
 import type * as RecordKey from '../4-group/record-key.ts'
 import type * as Contributions from '../merging/contributions.ts'
 import type * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
-import { foldInMergeOrder } from '../merging/fold-in-merge-order.ts'
-import { differencesFromKept } from './differences-in-plan.ts'
+import { decideInMergeOrder } from '../merging/walk-in-merge-order.ts'
+import { comparisonOf } from './comparisons.ts'
 import * as ImportPlan from './import-plan.ts'
 import * as PlannedRecord from './planned-record.ts'
 import * as RecordChoice from './record-choice.ts'
@@ -59,8 +59,8 @@ const reboundExistingOf = (
  * handed the contributions ahead of it: a merge merges into its server
  * record as the plan read again found it ({@link reboundExistingOf}) and,
  * of its fields taken, keeps only those that differ from it with those
- * contributions applied (`differencesFromKept`); save as new and don't add
- * as they are.
+ * contributions applied (`comparisonOf`); save as new and don't add as
+ * they are.
  */
 const carriedChoiceOf = (
   comparableReferences: ComparableReferences.Type,
@@ -76,7 +76,7 @@ const carriedChoiceOf = (
         fieldsTaken: HashSet.intersection(
           fieldsTaken,
           HashSet.fromIterable(
-            differencesFromKept(
+            comparisonOf(
               comparableReferences,
               contributionsAhead,
               planned,
@@ -124,11 +124,11 @@ const notCarriedOf = (
  * differences from it in the carried plan, so a field that no longer
  * differs never turns a link into an update.
  *
- * A record's differences depend on the records ahead of it in merge order
- * (`differencesInPlan`), so the choices carry in merge order, a step over
- * the plan's one fold (`foldInMergeOrder`): when a record's choice is carried, every
- * record ahead of it already holds its final choice and the records after it
- * do not count. So every carried merge's fields are a subset of its
+ * A record's differences depend on the contributions ahead of it in merge
+ * order (`comparisonIn`), so the choices carry in merge order
+ * (`decideInMergeOrder`): when a record's choice is carried, every record
+ * ahead of it already holds its final choice and the records after it do
+ * not count. So every carried merge's fields are a subset of its
  * differences in the plan returned.
  *
  * A reviewer's edit (`PlannedRecord.edit`) does not carry: `next`'s records
@@ -136,12 +136,12 @@ const notCarriedOf = (
  */
 const carryChoices = (previous: ImportPlan.Type, next: ImportPlan.Type): CarriedChoices => {
   const reviewerChoices = reviewerChoicesOf(previous)
-  /** `planned` with the reviewer's choice of its record carried onto it, when they made one, beside it contributing by its choice. */
+  /** `planned` with the reviewer's choice of its record carried onto it, when they made one. */
   const carryNext = (
     contributionsAhead: Contributions.Type,
     planned: PlannedRecord.Type
-  ): readonly [PlannedRecord.Type, PlannedRecord.Type] => {
-    const carried = Option.match(HashMap.get(reviewerChoices, planned.record.key), {
+  ): PlannedRecord.Type =>
+    Option.match(HashMap.get(reviewerChoices, planned.record.key), {
       onNone: () => planned,
       onSome: (choice) =>
         PlannedRecord.withChoice(
@@ -149,10 +149,8 @@ const carryChoices = (previous: ImportPlan.Type, next: ImportPlan.Type): Carried
           carriedChoiceOf(next.comparableReferences, contributionsAhead, planned, choice)
         ),
     })
-    return [carried, carried]
-  }
   return {
-    plan: ImportPlan.withRecords(next, foldInMergeOrder(next.records, carryNext)),
+    plan: ImportPlan.withRecords(next, decideInMergeOrder(next.records, carryNext)),
     notCarried: notCarriedOf(previous, next),
   }
 }

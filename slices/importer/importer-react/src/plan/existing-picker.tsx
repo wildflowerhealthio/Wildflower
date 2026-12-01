@@ -5,8 +5,8 @@ import {
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  type DifferencesInPlan,
-  differencesInPlan,
+  type Comparison,
+  comparisonIn,
   type ExistingRecord,
   type ImportPlan,
   PlannedRecord,
@@ -292,10 +292,10 @@ const ListEndLine = ({
  */
 const SelectedDifferences = ({
   now,
-  inPlan,
+  comparison,
 }: {
   readonly now: DateTime.DateTime
-  readonly inPlan: DifferencesInPlan
+  readonly comparison: Comparison
 }): JSX.Element => {
   const headingDomId = useId()
   return (
@@ -303,12 +303,12 @@ const SelectedDifferences = ({
       <h3 id={headingDomId} className={styles['existing-picker__subheading']}>
         {DIFFERENCES_HEADING}
       </h3>
-      {inPlan.differences.length === 0 ? (
+      {comparison.differences.length === 0 ? (
         <p className={styles['existing-picker__line']}>{NO_FIELDS_DIFFER}</p>
       ) : (
-        <DifferenceList now={now} inPlan={inPlan} />
+        <DifferenceList now={now} comparison={comparison} />
       )}
-      {PlanDifferences.identifiersAddedBy({ inPlan }).map(({ system, value }) => (
+      {PlanDifferences.identifiersAddedBy({ comparison }).map(({ system, value }) => (
         <p key={`${system}|${value}`} className={styles['existing-picker__line']}>
           {ADDS_IDENTIFIER_LEAD}{' '}
           <span className={styles['existing-picker__identifier']}>{value}</span>
@@ -400,10 +400,10 @@ const ExistingPicker = ({
     [...similar, ...others].some((listed) => sameStoredResource(listed.resource, resource))
   )
   const selectedResource = Option.getOrNull(selectedListed)
-  const selectedInPlan = useMemo(
+  const selectedComparison = useMemo(
     () =>
       Option.flatMap(Option.fromNullable(selectedResource), (existing) =>
-        differencesInPlan(plan, planned.record.key, existing)
+        comparisonIn(plan, planned.record.key, existing)
       ),
     [plan, planned, selectedResource]
   )
@@ -481,9 +481,9 @@ const ExistingPicker = ({
         ) : null}
       </div>
       <div className={styles['existing-picker__footer']}>
-        {selectedInPlan.pipe(
-          Option.map((inPlan) => (
-            <SelectedDifferences key="differences" now={now} inPlan={inPlan} />
+        {selectedComparison.pipe(
+          Option.map((comparison) => (
+            <SelectedDifferences key="differences" now={now} comparison={comparison} />
           )),
           Option.getOrNull
         )}

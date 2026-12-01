@@ -26,7 +26,7 @@ import {
   rereadFormatCopies,
   carryChoices,
   countTotals,
-  differencesInPlan,
+  comparisonIn,
   ImportPlan,
   ImportWrite,
   type PlanResolution,
@@ -391,9 +391,9 @@ const useImportPlanPage = (): ImportPlanPage => {
       if (pageState._tag !== 'Reviewing') return
       // A record a read again left out of the plan has nothing to merge:
       // nothing changes, as for any action on a record no longer reviewed.
-      const inPlan = differencesInPlan(pageState.review.plan, key, existing)
-      if (Option.isNone(inPlan)) return
-      choose([key], RecordChoice.mergeFillingGaps(existing, inPlan.value.differences))
+      const comparison = comparisonIn(pageState.review.plan, key, existing)
+      if (Option.isNone(comparison)) return
+      choose([key], RecordChoice.mergeFillingGaps(existing, comparison.value.differences))
     },
     [choose]
   )

@@ -9,10 +9,10 @@
 export * as RecordChoice from './record-choice.ts'
 export * as PlannedRecord from './planned-record.ts'
 export * as ImportPlan from './import-plan.ts'
-export { differencesInPlan, possibleMergesOf } from './differences-in-plan.ts'
+export { comparisonIn, possibleMergesOf } from './comparisons.ts'
 export { carryChoices } from './carry-choices.ts'
 export type { CarriedChoices } from './carry-choices.ts'
-export type { DifferencesInPlan, PossibleMerge, PossibleMerges } from './differences-in-plan.ts'
+export type { Comparison, PossibleMerge, PossibleMerges } from './comparisons.ts'
 export { planImport } from './plan-import.ts'
 export {
   importCopiesWithSuggestions,

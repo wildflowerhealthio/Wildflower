@@ -36,11 +36,13 @@ const candidateOf = (
 
 /** Whether `field` is one of `candidate`'s differences. */
 const differsOn = (candidate: PossibleMerge, field: string): boolean =>
-  candidate.inPlan.differences.some((difference) => difference.field === field)
+  candidate.comparison.differences.some((difference) => difference.field === field)
 
 /** Every field any of `candidates` differs on, each once, in the order they first come. */
 const differingFieldsOf = (candidates: readonly PossibleMerge[]): readonly string[] =>
-  Arr.dedupe(candidates.flatMap(({ inPlan }) => inPlan.differences.map(({ field }) => field)))
+  Arr.dedupe(
+    candidates.flatMap(({ comparison }) => comparison.differences.map(({ field }) => field))
+  )
 
 /**
  * How many of `differences` a merge taking `fieldsTaken` takes. A field
@@ -98,9 +100,12 @@ const fieldsTakenInto = (
  * (`IdentifierUnion.missingFrom`).
  */
 const identifiersAddedBy = ({
-  inPlan,
-}: Pick<PossibleMerge, 'inPlan'>): readonly IdentifierAndReference.QualifiedIdentifierType[] =>
-  IdentifierUnion.missingFrom(MatchQuery.qualifiedIdentifiersOf(inPlan.kept), inPlan.incoming)
+  comparison,
+}: Pick<PossibleMerge, 'comparison'>): readonly IdentifierAndReference.QualifiedIdentifierType[] =>
+  IdentifierUnion.missingFrom(
+    MatchQuery.qualifiedIdentifiersOf(comparison.existingWithContributionsApplied),
+    comparison.incoming
+  )
 
 /**
  * Those of `statedIdentityFields`, the identity fields the incoming record

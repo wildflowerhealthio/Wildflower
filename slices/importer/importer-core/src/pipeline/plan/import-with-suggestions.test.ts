@@ -28,7 +28,7 @@ import * as MatchedRecords from '../5-match/matched-records.ts'
 import { matchAgainstServer, type Matcher, noServer } from '../5-match/matcher.ts'
 import * as ImportWrite from '../7-resolve/import-write.ts'
 import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
-import { differencesInPlan } from './differences-in-plan.ts'
+import { comparisonIn } from './comparisons.ts'
 import * as ImportPlan from './import-plan.ts'
 import {
   importWithSuggestions,
@@ -172,7 +172,7 @@ const undecidedTitlesOf = <A, E>(exit: Exit.Exit<A, E>): unknown =>
 
 /**
  * Each record of `imported`'s resolution as its reason, and its differences from the
- * existing record its effective choice merges it into (`differencesInPlan`);
+ * existing record its effective choice merges it into (`comparisonIn`);
  * `None` for a record that merges into none.
  *
  * @remarks
@@ -198,7 +198,7 @@ const reasonsAndDifferencesOf = ({ formats, resolution }: SuggestedImport): read
         RecordChoice.is('MergeIntoExistingRecord')
       ),
       ({ existing }) =>
-        Option.getOrThrow(differencesInPlan(plan, planned.record.key, existing)).differences
+        Option.getOrThrow(comparisonIn(plan, planned.record.key, existing)).differences
     ),
   }))
 }
