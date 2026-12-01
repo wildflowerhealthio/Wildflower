@@ -1,6 +1,6 @@
 /**
  * Land references: where a reference to each record of an import plan lands
- * for the record's choice, and what a stub to a record not added shows.
+ * for its entry's choice, and what a stub to a record not added shows.
  *
  * @packageDocumentation
  */
@@ -14,7 +14,7 @@ import type * as RecordKey from '../4-group/record-key.ts'
 import type * as RecordReferences from '../4-group/record-references.ts'
 import * as MatchedExternalReference from '../5-match/matched-external-reference.ts'
 import type * as ImportPlan from '../plan/import-plan.ts'
-import * as PlannedRecord from '../plan/planned-record.ts'
+import * as PlanEntry from '../plan/plan-entry.ts'
 import * as ReferenceTable from './reference-table.ts'
 
 /**
@@ -56,36 +56,35 @@ const stubDisplayOf = (
 ): Option.Option<string> => Option.orElse(personNameOf(now, record), () => keylessTitleOf(record))
 
 /**
- * Where a reference to `planned` lands, by its effective choice: a literal
- * to it under its id when it is written or linked (save as new, merge into
- * existing), a stub when it is not added, nothing when it has no choice.
+ * Where a reference to `entry`'s record lands, by the entry's effective
+ * choice: a literal to the record under its id when it is written or linked
+ * (save as new, merge into existing), a stub when it is not added, nothing
+ * when it has no choice.
  */
 const targetOf = (
   now: DateTime.DateTime,
   ids: HashMap.HashMap<RecordKey.Type, string>,
-  planned: PlannedRecord.Type
+  entry: PlanEntry.Type
 ): Option.Option<ReferenceTable.Target> =>
-  Option.flatMap(
-    PlannedRecord.effectiveChoice(planned),
-    (choice): Option.Option<ReferenceTable.Target> =>
-      Match.value(choice).pipe(
-        Match.tag('DontAdd', () =>
-          Option.some(
-            ReferenceTable.Stub({
-              resourceType: IncomingRecord.resourceTypeOf(planned.record),
-              keyIdentifier: IncomingRecord.keyIdentifierOf(planned.record),
-              display: stubDisplayOf(now, planned.record),
-            })
-          )
-        ),
-        Match.orElse(() =>
-          Option.map(HashMap.get(ids, planned.record.key), (id) =>
-            ReferenceTable.Literal({
-              literalReference: IncomingRecord.literalReferenceUnder(planned.record, id),
-            })
-          )
+  Option.flatMap(PlanEntry.effectiveChoice(entry), (choice): Option.Option<ReferenceTable.Target> =>
+    Match.value(choice).pipe(
+      Match.tag('DontAdd', () =>
+        Option.some(
+          ReferenceTable.Stub({
+            resourceType: IncomingRecord.resourceTypeOf(entry.record),
+            keyIdentifier: IncomingRecord.keyIdentifierOf(entry.record),
+            display: stubDisplayOf(now, entry.record),
+          })
+        )
+      ),
+      Match.orElse(() =>
+        Option.map(HashMap.get(ids, entry.record.key), (id) =>
+          ReferenceTable.Literal({
+            literalReference: IncomingRecord.literalReferenceUnder(entry.record, id),
+          })
         )
       )
+    )
   )
 
 /** A record of the plan beside the target a reference to it lands on. */
@@ -160,9 +159,9 @@ const landReferences = (
   plan: ImportPlan.Type,
   ids: HashMap.HashMap<RecordKey.Type, string>
 ): ReferenceTable.Type => {
-  const recordTargets = Arr.filterMap(plan.records, (planned) =>
-    Option.map(targetOf(now, ids, planned), (target): RecordTarget => ({
-      record: planned.record,
+  const recordTargets = Arr.filterMap(plan.entries, (entry) =>
+    Option.map(targetOf(now, ids, entry), (target): RecordTarget => ({
+      record: entry.record,
       target,
     }))
   )

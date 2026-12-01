@@ -4,7 +4,7 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
-import type * as RecordKey from '../4-group/record-key.ts'
+import type { RecordKey } from '../4-group/index.ts'
 import {
   afterSteps,
   drBrown,
@@ -15,7 +15,7 @@ import {
   tyraA,
 } from './import-plan.test-helpers.ts'
 import * as ImportPlan from './import-plan.ts'
-import * as PlannedRecord from './planned-record.ts'
+import * as PlanEntry from './plan-entry.ts'
 import * as RecordChoice from './record-choice.ts'
 
 /**
@@ -26,12 +26,12 @@ import * as RecordChoice from './record-choice.ts'
 const prescriptionKey = PlacedResource.recordKeyOf(prescription)
 const drBrownKey = PlacedResource.recordKeyOf(drBrown)
 
-/** The record under `key`, which the test's plan holds. */
-const recordOf = (plan: ImportPlan.Type, key: RecordKey.Type): PlannedRecord.Type =>
+/** The entry of the record under `key`, which the test's plan holds. */
+const entryUnder = (plan: ImportPlan.Type, key: RecordKey.Type): PlanEntry.Type =>
   Option.getOrThrow(ImportPlan.get(plan, key))
 
 describe('ImportPlan.get', () => {
-  it('should read a record by its key, and nothing for a key the plan does not hold', () => {
+  it('should read an entry by its record’s key, and nothing for a key the plan does not hold', () => {
     // Arrange
     const plan = samplePlan()
 
@@ -57,7 +57,7 @@ describe('ImportPlan.choose, reset and setEdit', () => {
 
     // Assert
     expect(
-      chosen.records.map(({ chosen: choice }) => Option.map(choice, ({ _tag }) => _tag))
+      chosen.entries.map(({ chosen: choice }) => Option.map(choice, ({ _tag }) => _tag))
     ).toEqual([Option.none(), Option.some('DontAdd'), Option.none()])
   })
 
@@ -69,10 +69,10 @@ describe('ImportPlan.choose, reset and setEdit', () => {
     const reset = ImportPlan.reset(chosen, [prescriptionKey])
 
     // Assert
-    expect(Option.isNone(recordOf(reset, prescriptionKey).chosen)).toBe(true)
+    expect(Option.isNone(entryUnder(reset, prescriptionKey).chosen)).toBe(true)
   })
 
-  it('should set and clear the edit of one record', () => {
+  it('should set and clear the edit of one entry', () => {
     // Arrange
     const plan = samplePlan()
 
@@ -82,14 +82,14 @@ describe('ImportPlan.choose, reset and setEdit', () => {
 
     // Assert
     expect({
-      edited: Option.isSome(recordOf(edited, drBrownKey).edit),
-      cleared: Option.isNone(recordOf(cleared, drBrownKey).edit),
+      edited: Option.isSome(entryUnder(edited, drBrownKey).edit),
+      cleared: Option.isNone(entryUnder(cleared, drBrownKey).edit),
     }).toEqual({ edited: true, cleared: true })
   })
 })
 
 describe('ImportPlan properties', () => {
-  it('should restore every suggestion when each record is reset after the reviewer’s choices', () => {
+  it('should restore every suggestion when each entry is reset after the reviewer’s choices', () => {
     fc.assert(
       fc.property(fc.array(reviewerStepArbitrary), (steps) => {
         // Arrange
@@ -99,22 +99,45 @@ describe('ImportPlan properties', () => {
         // Act
         const reset = ImportPlan.reset(
           reviewed,
-          reviewed.records.map(({ record }) => record.key)
+          reviewed.entries.map(({ record }) => record.key)
         )
 
         // Assert
         expect(
-          reset.records.every(
-            (planned, index) =>
-              Option.isNone(planned.chosen) &&
-              !PlannedRecord.isChanged(planned) &&
-              Equal.equals(planned.record.key, suggested.records[index]?.record.key) &&
-              PlannedRecord.labelOf(planned) ===
-                PlannedRecord.labelOf(suggested.records[index] ?? planned)
+          reset.entries.every(
+            (entry, index) =>
+              Option.isNone(entry.chosen) &&
+              !PlanEntry.isChanged(entry) &&
+              Equal.equals(entry.record.key, suggested.entries[index]?.record.key) &&
+              PlanEntry.labelOf(entry) === PlanEntry.labelOf(suggested.entries[index] ?? entry)
           )
         ).toBe(true)
       }),
       { numRuns: numRunsFor({ base: 50 }) }
     )
+  })
+})
+
+describe('ImportPlan, its differences memo', () => {
+  it('should share one differences memo between a plan and every copy its transitions make', () => {
+    // Arrange
+    const plan = samplePlan()
+    const tyraKey = PlacedResource.recordKeyOf(tyraA)
+
+    // Act
+    const copies = [
+      ImportPlan.choose(plan, [tyraKey], RecordChoice.DontAdd()),
+      ImportPlan.reset(plan, [tyraKey]),
+      ImportPlan.setEdit(plan, tyraKey, Option.none()),
+      ImportPlan.withEntries(plan, plan.entries),
+    ]
+
+    // Assert
+    expect(copies.map(({ differencesMemo }) => differencesMemo === plan.differencesMemo)).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ])
   })
 })

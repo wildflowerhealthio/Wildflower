@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
 import * as IncomingRecord from '../4-group/incoming-record.ts'
+import { countingMinter } from '../plan/import-plan.test-helpers.ts'
 import {
   ANSWERS_AT_ONCE,
   copyOf,
@@ -140,7 +141,7 @@ describe('attributeAnswers', () => {
     const storedBrown = stored({ resourceType: 'Practitioner', id: 'pr-1' })
 
     // Act
-    const matched = attributeAnswers(queries, {
+    const matched = attributeAnswers(countingMinter(), queries, {
       candidates: [
         [{ resource: storedTyra, grade: 'certain', by: 'identifier' }],
         [],
@@ -172,6 +173,34 @@ describe('attributeAnswers', () => {
         },
       ],
     })
+  })
+
+  it('should draw one id if saved as new, in plan order, for each record a server record sits under the provisional id of, and give every other record its provisional id', () => {
+    // Arrange
+    const records = groupPlacedResources([
+      copyOf(detached(tyraWire), 'tyra'),
+      KEYLESS_BINARY,
+      copyOf(detached(observationWire), 'a1c-1'),
+      copyOf(detached(prescriptionWire), 'rx-1'),
+    ]).records
+    const queries = buildMatchQueries(records, [])
+
+    // Act
+    const matched = attributeAnswers(countingMinter(), queries, {
+      candidates: records.map(() => []),
+      serverRecordsUnderDerivedIds: [
+        Option.some(stored({ ...tyraWire, id: 't-1' })),
+        Option.none(),
+        Option.some(stored({ ...prescriptionWire, id: 'rx-1' })),
+      ],
+    })
+
+    // Assert
+    expect(matched.records.map(({ idIfSavedAsNew }) => idIfSavedAsNew)).toEqual([
+      'minted-1',
+      ...records.slice(1, 3).map((record) => IncomingRecord.provisionalIdOf(record).id),
+      'minted-2',
+    ])
   })
 })
 

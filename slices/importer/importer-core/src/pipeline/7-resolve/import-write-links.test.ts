@@ -7,7 +7,7 @@ import {
   Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, Effect, Option } from 'effect'
+import { Array as Arr, DateTime, Effect, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { fileCopiesOf } from '../3-place/file-copies-of.ts'
@@ -81,7 +81,9 @@ const importOnto = async (
 }> => {
   const { copies } = await Effect.runPromise(fileCopiesOf({ sourceFileFormat }, decoded))
   const { result: resolution } = await runAgainst(
-    Effect.flatMap(planImport(copies, matchAgainstServer), (plan) => resolvePlan(choose(plan))),
+    Effect.flatMap(planImport(copies, matchAgainstServer), (plan) =>
+      Effect.map(DateTime.now, (now) => resolvePlan(now, choose(plan)))
+    ),
     stored
   )
   return {
@@ -119,7 +121,7 @@ const referenceAt = (resource: FhirResourceWithId, path: string): ReferenceType 
 
 /** The resolved label of the record of `resourceType` in `resolution`. */
 const labelOf = (resolution: PlanResolution.Type, resourceType: string): string | undefined =>
-  resolution.find(({ planned }) => planned.record.resource.resourceType === resourceType)?.label
+  resolution.find(({ entry }) => entry.record.resource.resourceType === resourceType)?.label
 
 const observation = {
   ...observationWire,
@@ -141,7 +143,7 @@ describe('a server record’s unlinked reference on a later import', () => {
     const first = await importOnto(decoded, [], (plan) =>
       ImportPlan.choose(
         plan,
-        plan.records
+        plan.entries
           .filter(({ record }) => record.resource.resourceType === 'Patient')
           .map(({ record }) => record.key),
         RecordChoice.DontAdd()

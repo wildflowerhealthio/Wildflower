@@ -4,8 +4,10 @@ import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import {
   candidate,
+  countingMinter,
   detached,
   storedBrown,
   storedTyra,
@@ -19,9 +21,22 @@ import * as MatchedRecords from './matched-records.ts'
 
 /**
  * Covers a matched record and a matched external reference: nothing found
- * for either, a record's server copies, the look-alikes a suggestion counts,
- * and an external reference's server copies.
+ * for either, a record's id if saved as new, a record's server copies, the
+ * look-alikes a suggestion counts, and an external reference's server
+ * copies.
  */
+
+/** A minter that draws `drawn-1`, `drawn-2`, … and counts its calls in `calls`. */
+const spyingMinter = (): { readonly mintId: () => string; readonly calls: () => number } => {
+  let calls = 0
+  return {
+    mintId: () => {
+      calls += 1
+      return `drawn-${calls}`
+    },
+    calls: () => calls,
+  }
+}
 
 const [tyraRecord] = groupPlacedResources([tyraA]).records
 if (tyraRecord === undefined) throw new Error('Tyra makes a record')
@@ -41,9 +56,62 @@ describe('MatchedRecords.unmatched', () => {
 
     // Assert
     expect(matched).toEqual({
-      records: [{ record: tyraRecord, candidates: [], serverRecordUnderDerivedId: Option.none() }],
+      records: [
+        {
+          record: tyraRecord,
+          candidates: [],
+          serverRecordUnderDerivedId: Option.none(),
+          idIfSavedAsNew: IncomingRecord.provisionalIdOf(tyraRecord).id,
+        },
+      ],
       externalReferences: [{ externalReference: TYRA_REFERENCE, candidates: [] }],
     })
+  })
+})
+
+describe('MatchedRecord.make, the id if saved as new', () => {
+  it('should give the provisional id, and draw no id, when nothing sits under the provisional id', () => {
+    // Arrange
+    const { mintId, calls } = spyingMinter()
+
+    // Act
+    const matched = MatchedRecord.make(mintId, {
+      record: tyraRecord,
+      candidates: [candidate(storedTyra, 'certain', 'identifier')],
+      serverRecordUnderDerivedId: Option.none(),
+    })
+
+    // Assert
+    expect({ idIfSavedAsNew: matched.idIfSavedAsNew, calls: calls() }).toEqual({
+      idIfSavedAsNew: IncomingRecord.provisionalIdOf(tyraRecord).id,
+      calls: 0,
+    })
+  })
+
+  it('should give one drawn id when a server record sits under the provisional id', () => {
+    // Arrange
+    const { mintId, calls } = spyingMinter()
+
+    // Act
+    const matched = MatchedRecord.make(mintId, {
+      record: tyraRecord,
+      candidates: [],
+      serverRecordUnderDerivedId: Option.some(storedTyra),
+    })
+
+    // Assert
+    expect({ idIfSavedAsNew: matched.idIfSavedAsNew, calls: calls() }).toEqual({
+      idIfSavedAsNew: 'drawn-1',
+      calls: 1,
+    })
+  })
+
+  it('should give a record with nothing found its provisional id', () => {
+    // Arrange / Act
+    const matched = MatchedRecord.unmatched(tyraRecord)
+
+    // Assert
+    expect(matched.idIfSavedAsNew).toBe(IncomingRecord.provisionalIdOf(tyraRecord).id)
   })
 })
 
@@ -51,7 +119,7 @@ describe('MatchedRecord.serverCopiesOf', () => {
   it('should give the server records found by identifier and the one under the derived id, each once, and no look-alike', () => {
     // Arrange
     const otherTyra = { ...storedTyra, id: 'p-2' }
-    const matched = MatchedRecord.make({
+    const matched = MatchedRecord.make(countingMinter(), {
       record: tyraRecord,
       candidates: [
         candidate(storedTyra, 'certain', 'identifier'),
@@ -59,7 +127,7 @@ describe('MatchedRecord.serverCopiesOf', () => {
       ],
       serverRecordUnderDerivedId: Option.some(storedTyra),
     })
-    const withAnother = MatchedRecord.make({
+    const withAnother = MatchedRecord.make(countingMinter(), {
       record: tyraRecord,
       candidates: [candidate(storedTyra, 'certain', 'identifier')],
       serverRecordUnderDerivedId: Option.some(otherTyra),
@@ -98,7 +166,7 @@ describe('MatchedExternalReference.serverCopiesOf', () => {
 describe('MatchedRecord.probableLookAlikesOf', () => {
   it('should give the server records found by name graded certain or probable, best first, and neither one found by identifier nor a possible one', () => {
     // Arrange
-    const matched = MatchedRecord.make({
+    const matched = MatchedRecord.make(countingMinter(), {
       record: tyraRecord,
       candidates: [
         candidate(storedTyra, 'certain', 'identifier'),

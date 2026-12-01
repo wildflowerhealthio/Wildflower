@@ -1,6 +1,6 @@
 /**
  * A difference: one top-level field where an incoming record says something
- * other than the record it merges into, the kept one.
+ * other than the existing record it merges into.
  *
  * @packageDocumentation
  */
@@ -8,8 +8,8 @@ import { Data } from 'effect'
 
 /**
  * One top-level field where the incoming record has a value that differs
- * from the kept record's: it fills a gap when the kept record has no value
- * for it, and overwrites one otherwise.
+ * from the existing record's: it fills a gap when the existing record has
+ * no value for it, and overwrites one otherwise.
  *
  * @remarks
  * A difference names its field and carries no value: callers read the

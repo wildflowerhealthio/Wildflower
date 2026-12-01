@@ -14,17 +14,20 @@ import {
   IncomingRecord,
   type PlanResolution,
   PlanTotals,
-  PlannedRecord,
+  PlanEntry,
   RecordChoice,
   type RecordKey,
   RecordReferences,
+  type PossibleMerge,
+  type PossibleMerges,
+  possibleMergeInto,
+  possibleMergesOfRecord,
 } from '@wildflowerhealthio/importer-core'
 import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Data, HashMap, Number as Num, Option, Order } from 'effect'
 
 import { formatRegistry } from '../registry.ts'
-import * as PlanDifferences from './plan-differences.ts'
 import { personReasonLine, recordReasonLine } from './plan-text.ts'
 import * as ReasonTag from './reason-tag.ts'
 import * as RecordText from './record-text.ts'
@@ -52,15 +55,15 @@ interface Row {
   /** How many records of the import reference it. */
   readonly referrers: number
   /** The existing records it could merge into, each with the title its option names it by. */
-  readonly candidates: readonly RowCandidate[]
+  readonly possibleMerges: readonly RowPossibleMerge[]
 }
 
 /** How the plan counts a record decided automatically: any label but `Open`. */
 type RowLabel = Exclude<PlanResolution.Label, 'Open'>
 
 /** An existing record a row's record could merge into, and its title (`RowText.existingRecordTitleOf`). */
-interface RowCandidate {
-  readonly candidate: PlanDifferences.Candidate
+interface RowPossibleMerge {
+  readonly possibleMerge: PossibleMerge
   readonly title: string
 }
 
@@ -108,11 +111,11 @@ const FIRST_PAGE_SIZE = 6
 /** How many more listed rows each "Show more" shows. */
 const PAGE_SIZE = 20
 
-/** The record a row shows, as planned. */
-const plannedOf = (row: Row): PlannedRecord.Type => row.resolved.planned
+/** The plan entry of the record a row shows. */
+const entryOf = (row: Row): PlanEntry.Type => row.resolved.entry
 
-/** Whether the reviewer chose something other than the row's suggestion (`PlannedRecord.isChanged`). */
-const isChanged = (row: Row): boolean => PlannedRecord.isChanged(plannedOf(row))
+/** Whether the reviewer chose something other than the row's suggestion (`PlanEntry.isChanged`). */
+const isChanged = (row: Row): boolean => PlanEntry.isChanged(entryOf(row))
 
 /**
  * Whether a row is the same as an existing record: suggested for one
@@ -156,28 +159,29 @@ const groupOf = (resourceType: string, rows: readonly Row[]): Group => {
 }
 
 /** The resource type of the record a row shows. */
-const resourceTypeOf = (row: Row): string => IncomingRecord.resourceTypeOf(plannedOf(row).record)
+const resourceTypeOf = (row: Row): string => IncomingRecord.resourceTypeOf(entryOf(row).record)
 
-/** The differences of the merge `planned`'s suggestion makes, given the plan's choices; none when it merges into none. */
+/** The differences of the merge `entry`'s suggestion makes, given the plan's choices; none when it merges into none. */
 const suggestedDifferencesOf = (
-  differences: PlanDifferences.Type,
-  planned: PlannedRecord.Type
+  possibleMerges: PossibleMerges,
+  entry: PlanEntry.Type
 ): readonly Difference.Type[] =>
-  planned.suggestion.choice.pipe(
+  entry.suggestion.choice.pipe(
     Option.filter(RecordChoice.is('MergeIntoExistingRecord')),
-    Option.flatMap(({ existing }) =>
-      PlanDifferences.candidateOf(differences, planned.record.key, existing)
-    ),
-    Option.map(({ inPlan }) => inPlan.differences),
+    Option.flatMap(({ existing }) => possibleMergeInto(possibleMerges, entry.record.key, existing)),
+    Option.map(({ differences }) => differences),
     Option.getOrElse((): readonly Difference.Type[] => [])
   )
 
 /**
  * What the sections are read from: a review's files as read, its plan
  * (whose record references say who references each record), its
- * resolution and differences, and when it was read.
+ * resolution and possible merges, and when it was read.
  */
-type ReviewedPlan = Pick<Review, 'batchCopies' | 'plan' | 'resolution' | 'differences' | 'readAt'>
+type ReviewedPlan = Pick<
+  Review,
+  'batchCopies' | 'plan' | 'resolution' | 'possibleMerges' | 'readAt'
+>
 
 /**
  * `label` as a row's.
@@ -197,20 +201,20 @@ const rowLabelOf = (label: PlanResolution.Label): RowLabel => {
 const rowsOf = (review: ReviewedPlan): readonly Row[] => {
   const referencedRecords = RowText.referencedRecordsOf(review.readAt, review.resolution)
   return Arr.filterMap(review.resolution, (resolved) => {
-    const { key } = resolved.planned.record
+    const { key } = resolved.entry.record
     return Option.map(
-      ReasonTag.decidedReasonOf(resolved.planned.suggestion.reason),
+      ReasonTag.decidedReasonOf(resolved.entry.suggestion.reason),
       (reason): Row => ({
         resolved,
         label: rowLabelOf(resolved.label),
         reason,
-        suggestedDifferences: suggestedDifferencesOf(review.differences, resolved.planned),
+        suggestedDifferences: suggestedDifferencesOf(review.possibleMerges, resolved.entry),
         title: RowText.titleOf(referencedRecords, key),
         detail: RowText.detailOf(review.readAt, referencedRecords, resolved),
         referrers: RecordReferences.referrersOf(review.plan.recordReferences, key).length,
-        candidates: PlanDifferences.candidatesOf(review.differences, key).map((candidate) => ({
-          candidate,
-          title: RowText.existingRecordTitleOf(review.readAt, candidate.existing),
+        possibleMerges: possibleMergesOfRecord(review.possibleMerges, key).map((possibleMerge) => ({
+          possibleMerge,
+          title: RowText.existingRecordTitleOf(review.readAt, possibleMerge.existing),
         })),
       })
     )
@@ -225,7 +229,7 @@ const idOfOrigin = ({ format, pickedFiles }: FileSetOrigin.Type): string =>
   FormatDecode.makeId(format, pickedFiles)
 
 /** The file set a row's record is listed under, by its id. */
-const fileSetIdOf = (row: Row): string => idOfOrigin(plannedOf(row).record.listedUnder)
+const fileSetIdOf = (row: Row): string => idOfOrigin(entryOf(row).record.listedUnder)
 
 /** Whether `format` has settings a reviewer can change: a settings picker in the registry. */
 const hasSettings = (format: FormatKind): boolean =>
@@ -259,7 +263,7 @@ const fileSetsOfFormat = (
 
 /**
  * The sections of Decided automatically, from `review`: every record that
- * needs no decision (`PlannedRecord.needsDecision` false), each in exactly
+ * needs no decision (`PlanEntry.needsDecision` false), each in exactly
  * one group.
  *
  * @remarks
@@ -330,7 +334,7 @@ const recordCountOf = (sections: readonly Section[]): number =>
 
 /** The key of every record of `group`, folded ones included: what its menu acts on. */
 const keysOf = (group: Group): readonly RecordKey.Type[] =>
-  rowsOfGroup(group).map((row) => plannedOf(row).record.key)
+  rowsOfGroup(group).map((row) => entryOf(row).record.key)
 
 /**
  * A row's last line in a section `sectionTag` names: its reason tag
@@ -342,7 +346,7 @@ const reasonLineOf = (sectionTag: Section['_tag'], row: Row): string => {
   const isUnneeded = row.label === 'Unneeded'
   return sectionTag === 'People'
     ? personReasonLine({
-        fileTitle: RecordText.fileTitleOf(plannedOf(row).record),
+        fileTitle: RecordText.fileTitleOf(entryOf(row).record),
         tag,
         referrers: row.referrers,
         isUnneeded,
@@ -377,4 +381,4 @@ export {
   Section,
   sectionsOf,
 }
-export type { Group, ListedPage, ReviewedPlan, Row, RowCandidate, RowLabel }
+export type { Group, ListedPage, ReviewedPlan, Row, RowPossibleMerge, RowLabel }

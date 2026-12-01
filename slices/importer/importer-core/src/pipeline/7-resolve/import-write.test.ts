@@ -7,14 +7,14 @@ import * as IncomingRecord from '../4-group/incoming-record.ts'
 import * as Suggestion from '../6-suggest/suggestion.ts'
 import {
   drBrown,
-  plannedOf,
+  entryOf,
   samplePlan,
   stored,
   storedTyra,
   tyraA,
   tyraWire,
 } from '../plan/import-plan.test-helpers.ts'
-import type * as PlannedRecord from '../plan/planned-record.ts'
+import type * as PlanEntry from '../plan/plan-entry.ts'
 import * as ImportWrite from './import-write.ts'
 import * as PlanResolution from './plan-resolution.ts'
 
@@ -24,14 +24,14 @@ import * as PlanResolution from './plan-resolution.ts'
  * to import.
  */
 
-/** The sample plan's records resolved, each written as `writes` gives it by index. */
+/** `entries` resolved, each written as `writes` gives it by index. */
 const resolutionOf = (
-  records: readonly PlannedRecord.Type[],
+  entries: readonly PlanEntry.Type[],
   writes: readonly (FhirResourceWithId | null)[]
 ): PlanResolution.Type =>
-  records.map((planned, index) =>
+  entries.map((entry, index) =>
     PlanResolution.makeRecord(
-      { planned, id: Option.none(), resolved: IncomingRecord.resourceOf(planned.record) },
+      { entry, id: Option.none(), resolved: IncomingRecord.resourceOf(entry.record) },
       Option.fromNullable(writes[index])
     )
   )
@@ -56,17 +56,17 @@ const tyraWithGender = stored({ ...tyraWire('tyra', { gender: 'female' }), id: '
 describe('ImportWrite.of', () => {
   it('should block the write on every record with no choice, in plan order', () => {
     // Arrange
-    const undecided = (copies: readonly PlacedResource.Type[]): PlannedRecord.Type =>
-      plannedOf(copies, { choice: Option.none(), reason: Suggestion.SeveralIdentifierMatches() })
-    const [, prescriptionRecord] = samplePlan().records
-    const records = [
+    const undecided = (copies: readonly PlacedResource.Type[]): PlanEntry.Type =>
+      entryOf(copies, { choice: Option.none(), reason: Suggestion.SeveralIdentifierMatches() })
+    const [, prescriptionEntry] = samplePlan().entries
+    const entries = [
       undecided([tyraA]),
-      ...(prescriptionRecord === undefined ? [] : [prescriptionRecord]),
+      ...(prescriptionEntry === undefined ? [] : [prescriptionEntry]),
       undecided([drBrown]),
     ]
 
     // Act
-    const write = ImportWrite.of(resolutionOf(records, [null, newPrescription]))
+    const write = ImportWrite.of(resolutionOf(entries, [null, newPrescription]))
 
     // Assert
     expect(
@@ -79,11 +79,11 @@ describe('ImportWrite.of', () => {
 
   it('should write each resource once, in plan order, a server record two records share once', () => {
     // Arrange
-    const { records } = samplePlan()
+    const { entries } = samplePlan()
 
     // Act
     const write = ImportWrite.of(
-      resolutionOf(records, [tyraWithGender, newPrescription, tyraWithGender])
+      resolutionOf(entries, [tyraWithGender, newPrescription, tyraWithGender])
     )
 
     // Assert
@@ -92,7 +92,7 @@ describe('ImportWrite.of', () => {
 
   it('should keep the first of two resources written under one literal reference, where its first record is', () => {
     // Arrange
-    const { records } = samplePlan()
+    const { entries } = samplePlan()
     const tyraWithBirthDate = stored({
       ...tyraWire('tyra', { gender: 'female', birthDate: '1990-01-03' }),
       id: 'p-1',
@@ -100,7 +100,7 @@ describe('ImportWrite.of', () => {
 
     // Act
     const write = ImportWrite.of(
-      resolutionOf(records, [tyraWithGender, newPrescription, tyraWithBirthDate])
+      resolutionOf(entries, [tyraWithGender, newPrescription, tyraWithBirthDate])
     )
 
     // Assert
@@ -111,10 +111,10 @@ describe('ImportWrite.of', () => {
 
   it('should have nothing to import when no record has a write and none is undecided', () => {
     // Arrange
-    const { records } = samplePlan()
+    const { entries } = samplePlan()
 
     // Act
-    const write = ImportWrite.of(resolutionOf(records, []))
+    const write = ImportWrite.of(resolutionOf(entries, []))
 
     // Assert
     expect({ write: summaryOf(write), nothing: ImportWrite.isNothingToImport(write) }).toEqual({
@@ -125,10 +125,10 @@ describe('ImportWrite.of', () => {
 
   it('should have something to import while any record is written', () => {
     // Arrange
-    const { records } = samplePlan()
+    const { entries } = samplePlan()
 
     // Act
-    const write = ImportWrite.of(resolutionOf(records, [storedTyra]))
+    const write = ImportWrite.of(resolutionOf(entries, [storedTyra]))
 
     // Assert
     expect(ImportWrite.isNothingToImport(write)).toBe(false)

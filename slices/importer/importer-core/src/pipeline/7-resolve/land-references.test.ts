@@ -308,7 +308,7 @@ describe('landReferences, a record’s provisional literal, source URL and meta.
     content: [{ attachment: { contentType: 'text/plain' } }],
   })
 
-  it('should land a reference by a record’s provisional literal where the record’s choice puts it', () => {
+  it('should land a reference by a record’s provisional literal where its entry’s choice puts it', () => {
     // Arrange
     const plan = planWith([sourceFile, tyra], [[tyra, useStoredTyra]])
 

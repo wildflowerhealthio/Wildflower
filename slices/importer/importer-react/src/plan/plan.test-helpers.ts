@@ -1,6 +1,6 @@
 /**
  * Builders for the import plan page's tests: incoming records, stored
- * resources and planned records, built from the model's own entities.
+ * resources and plan entries, built from the model's own entities.
  *
  * @packageDocumentation
  */
@@ -19,16 +19,18 @@ import {
   type IncomingRecord,
   ImportPlan,
   MatchedExternalReference,
-  PlannedRecord,
+  PlanEntry,
   type RecordChoice,
   resolvePlan,
   MatchedRecord,
+  MatchedRecords,
   Suggestion,
+  possibleMergesOf,
+  suggestPlan,
 } from '@wildflowerhealthio/importer-core'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, DateTime, Effect, Option, Schema } from 'effect'
+import { Array as Arr, DateTime, Option, Schema } from 'effect'
 
-import * as PlanDifferences from './plan-differences.ts'
 import type * as PlanSections from './plan-sections.ts'
 
 /**
@@ -109,9 +111,9 @@ const needingDecision = (
   record: IncomingRecord.Type,
   candidates: readonly ResourceMatch.Candidate[],
   suggested: Option.Option<RecordChoice.Type> = Option.none()
-): PlannedRecord.Type =>
-  PlannedRecord.make(
-    MatchedRecord.make({
+): PlanEntry.Type =>
+  PlanEntry.make(
+    MatchedRecord.make(countingMinter(), {
       record: record,
       candidates: candidates,
       serverRecordUnderDerivedId: Option.none(),
@@ -134,20 +136,36 @@ const READ_AT = DateTime.unsafeMake('2026-11-27T12:00:00Z')
 const formatKindOf = (format: string): FormatKind =>
   Option.getOrThrow(Arr.findFirst(formatKinds, (kind) => kind === format))
 
+/** A minter that counts: `minted-1`, `minted-2`, …. */
+const countingMinter = (): (() => string) => {
+  let minted = 0
+  return () => {
+    minted += 1
+    return `minted-${minted}`
+  }
+}
+
 /**
- * The plan of `records`, in plan order, beside the references between them
- * (`groupPlacedResources`, of the placed resources they were made of), nothing
- * found for any external reference.
+ * The plan of `entries`, in plan order, beside the references between their
+ * records (`groupPlacedResources`), nothing found for any external reference.
+ *
+ * @remarks
+ * Built as `planImport` builds a plan (`suggestPlan` over the records as
+ * matched), then holding `entries` themselves, each with the suggestion and
+ * the id if saved as new a test gave it.
  */
-const planOfRecords = (records: readonly PlannedRecord.Type[]): ImportPlan.Type => {
-  const { recordReferences } = groupPlacedResources(
-    placedResourcesOf(records.map(({ record }) => record))
+const planOfEntries = (entries: readonly PlanEntry.Type[]): ImportPlan.Type => {
+  const recordReferences = groupPlacedResources(
+    placedResourcesOf(entries.map(({ record }) => record))
+  ).recordReferences
+  const suggested = suggestPlan(
+    MatchedRecords.make({
+      records: entries,
+      externalReferences: recordReferences.external.map(MatchedExternalReference.unmatched),
+    }),
+    recordReferences
   )
-  return ImportPlan.make(
-    records,
-    recordReferences,
-    recordReferences.external.map(MatchedExternalReference.unmatched)
-  )
+  return ImportPlan.withEntries(suggested, entries)
 }
 
 /**
@@ -157,7 +175,7 @@ const planOfRecords = (records: readonly PlannedRecord.Type[]): ImportPlan.Type 
  */
 const batchCopiesOf = (plan: ImportPlan.Type): BatchCopies => ({
   formats: groupInOrder(
-    placedResourcesOf(plan.records.map(({ record }) => record)),
+    placedResourcesOf(plan.entries.map(({ record }) => record)),
     ({ origin }) => origin.format
   ).map(({ key, items }) => ({
     format: formatKindOf(key),
@@ -172,20 +190,21 @@ const batchCopiesOf = (plan: ImportPlan.Type): BatchCopies => ({
   unrecognizedFiles: [],
 })
 
-/** `plan` resolved now and reviewed as the page hook reviews it, read at {@link READ_AT} from {@link batchCopiesOf}. */
+/** `plan` reviewed as the page hook reviews it, read and resolved at {@link READ_AT} from {@link batchCopiesOf}. */
 const reviewedPlanOf = (plan: ImportPlan.Type): PlanSections.ReviewedPlan => ({
   batchCopies: batchCopiesOf(plan),
   plan,
-  resolution: Effect.runSync(resolvePlan(plan)),
-  differences: PlanDifferences.ofPlan(plan),
+  resolution: resolvePlan(READ_AT, plan),
+  possibleMerges: possibleMergesOf(plan),
   readAt: READ_AT,
 })
 
 export {
   batchCopiesOf,
+  countingMinter,
   incomingRecordOf,
   needingDecision,
-  planOfRecords,
+  planOfEntries,
   probableMatch,
   recordOfPlacedResources,
   READ_AT,

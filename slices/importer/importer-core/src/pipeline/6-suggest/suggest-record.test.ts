@@ -5,18 +5,18 @@ import {
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { HashSet, Match, Option } from 'effect'
+import { Array as Arr, HashMap, HashSet, Match, Option } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
 import * as MatchedRecord from '../5-match/matched-record.ts'
-import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
-import * as KeptRecord from '../merging/kept-record.ts'
-import * as KeptRecords from '../merging/kept-records.ts'
+import * as Contributions from '../merging/contributions.ts'
+import * as DifferencesMemo from '../merging/differences-of/differences-memo.ts'
 import {
   candidate,
   copyOf,
+  countingMinter,
   detached,
   drBrownWire,
   stored,
@@ -41,10 +41,14 @@ const factsFor = (
   const [record] = groupPlacedResources([copyOf(resource, 'record')]).records
   if (record === undefined) throw new Error('A resource makes a record')
   return {
-    matchedRecord: MatchedRecord.make({ record, candidates, serverRecordUnderDerivedId }),
+    matchedRecord: MatchedRecord.make(countingMinter(), {
+      record,
+      candidates,
+      serverRecordUnderDerivedId,
+    }),
     isReferenced: false,
-    mergedSoFar: KeptRecords.empty,
-    comparableReferences: ComparableReferences.of([]),
+    contributionsAhead: Contributions.empty,
+    differencesMemo: DifferencesMemo.of([]),
     ...overrides,
   }
 }
@@ -280,15 +284,19 @@ describe('suggestRecord', () => {
   it('should leave the fields an earlier record takes out of the gaps it fills', () => {
     // Arrange
     const earlier = detached(tyraWire('tyra-copy', { gender: 'female' }))
-    const mergedSoFar: KeptRecords.Type = {
-      [literalReferenceOf(storedTyra)]: KeptRecord.make(storedTyra, [
-        { incoming: earlier, fieldsTaken: HashSet.make('gender'), isEdit: false },
-      ]),
-    }
+    const contributionsAhead: Contributions.Type = HashMap.make([
+      literalReferenceOf(storedTyra),
+      Arr.of({
+        existing: storedTyra,
+        incomingResource: earlier,
+        fieldsTaken: HashSet.make('gender'),
+        isEdit: false,
+      }),
+    ])
 
     // Act
     const suggestion = suggestRecord(
-      factsFor(tyra, [candidate(storedTyra, 'certain', 'identifier')], { mergedSoFar })
+      factsFor(tyra, [candidate(storedTyra, 'certain', 'identifier')], { contributionsAhead })
     )
 
     // Assert

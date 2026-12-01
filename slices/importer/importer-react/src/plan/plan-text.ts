@@ -583,7 +583,7 @@ const existingRecordsCutOffLine = (listed: number): string =>
 /** Said in the picker when merging into the record selected would change no field. */
 const NO_FIELDS_DIFFER = 'No fields differ'
 
-/** The picker's button that leaves the record's choice as it was. */
+/** The picker's button that leaves the entry's choice as it was. */
 const CANCEL_LABEL = 'Cancel'
 
 /** The picker's button that merges the record into the existing record selected. */

@@ -10,7 +10,7 @@ import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { Data, Option } from 'effect'
 
 /**
- * Placed resources with equal keys are one record; a record's choice, its
+ * Placed resources with equal keys are one record; its plan entry, its
  * final id and the references that name it are all looked up by its key.
  *
  * The two kinds the source supplies, then the importer's own. A record with

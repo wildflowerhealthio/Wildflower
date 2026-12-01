@@ -1,8 +1,8 @@
 # AGENTS.md — slices/importer
 
 The **importer**: the user-facing offering that turns a file the user picked
-into FHIR resources on the server, planned record by record first and
-written only on an explicit Import. The slice is the app-facing flow plus per-file-format
+into FHIR resources on the server, planned first, one entry per record,
+and written only on an explicit Import. The slice is the app-facing flow plus per-file-format
 import pipelines — HAR, LifeLabs PDF, and DICOM today; a future CSV importer joins as
 a sibling pipeline wrapping a pure decode dialect, never touching
 `slices/http-extraction`.
@@ -31,7 +31,7 @@ Part of the offline FHIR HAR importer epic (#489).
 - **File set**: the picks one format decodes together (`DecodedFileSet`): a
   single file for HAR and LifeLabs, a study's files for DICOM.
 - **Copy**: one record as one file set brought it; the copies of one record,
-  across every file of the batch, are one record of the import plan. "Copy"
+  across every file of the batch, have one entry in the import plan. "Copy"
   is the role word: the value is a placed resource.
 - **Placed resource**: one copy as Place leaves it, its resource detached
   beside its file set, its importer-assigned key and its provisional id
@@ -47,6 +47,25 @@ Part of the offline FHIR HAR importer epic (#489).
 - **Importer-assigned key**: the key the importer gives each copy in a batch,
   its file set's prefix before the decoder's local key
   (`importerAssignedKey`, `RecordKey.ByImporterAssignedKey`).
+- **Plan entry**: the import plan's entry for one incoming record
+  (`PlanEntry`). It holds the record as Match found it, the suggested
+  choice, and the reviewer's choice and edit.
+- **Incoming / existing**: the two sides of a merge, always this pair. The
+  incoming record is the one merged in; the existing record is the server
+  record it goes into.
+- **Contribution**: what one incoming record brings to the existing record
+  it merges into (`Contribution`). A merge that takes no field still
+  contributes the record's identifiers.
+- **Ahead**: the contributions ahead of a record are those of the records
+  before it in merge order (decoded records before placeholders, each in
+  plan order).
+- **Possible merge**: an existing record an entry's record could merge into,
+  how the plan knows of it, the existing record with the contributions
+  ahead applied, and the differences of the entry's resource from it
+  (`PossibleMerge`).
+  A search's candidates are something else: the server records Match found.
+- **Keeping choices**: the reviewer's choices on a plan kept on the plan of
+  the same batch read again under other settings (`keepChoices`).
 
 A batch holds picks; each format claims its picks (`claimPicks`) into file
 sets; each file set is read as copies of records (`fileCopiesOf`), and the
@@ -126,8 +145,8 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   client it asks is the server's (`FhirR4ResourcesHttpApiClient`), which
   `matchAgainstServer` requires, and `planImport` and `importWithSuggestions`
   when handed it. It also holds the **import plan** (`ImportPlan`: one
-  choice per record across files, each suggested from what the server holds
-  of it, resolved by those choices into a `PlanResolution` and written as one
+  entry per record across files, each holding a choice suggested from what
+  the server holds of the record, resolved by those choices into a `PlanResolution` and written as one
   `ImportWrite`, and its `PlanTotals`), and lays its code out as the
   pipeline: `src/pipeline/` holds one numbered folder per step (`1-batch`,
   `2-decode`, `3-place`, `4-group`, `5-match`, `6-suggest`, `7-resolve`)
@@ -192,13 +211,14 @@ sits above `http-extraction` and below every binding.
   change on the import plan page (the LifeLabs or DICOM time zone, the
   LifeLabs health card province) reads that format again from the picked
   files its read kept (`rereadFormatCopies`), plans the batch again and
-  carries the reviewer's choices over (`carryChoices`) — still the read
-  half.
+  keeps the reviewer's choices on the new plan (`keepChoices`) — still the
+  read half.
 - **Identity is decided by the import plan, never by a format.** The copies
-  of one record that several files bring are one record of the plan, matched
-  once against the server (`matchAgainstServer`), with one choice per record
-  (save as new, merge into an existing record, or don't add) that every
-  reference to it lands on when the plan is resolved. No format links
+  of one record that several files bring are one record, with one entry in
+  the plan. It is matched once against the server (`matchAgainstServer`),
+  and its entry holds one choice (save as new, merge into an existing
+  record, or don't add) that every reference to it lands on when the plan
+  is resolved. No format links
   anything itself: a format's job is to make each resource name its
   identity, by a literal to a resource the same decode emits or by a logical
   reference that states its `type` and carries an `identifier` with a

@@ -9,7 +9,7 @@ import { dedupeInOrderBy } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Data, Option } from 'effect'
 
 import type * as RecordKey from '../4-group/record-key.ts'
-import * as PlannedRecord from '../plan/planned-record.ts'
+import * as PlanEntry from '../plan/plan-entry.ts'
 import type * as PlanResolution from './plan-resolution.ts'
 
 /**
@@ -35,8 +35,8 @@ const { Ready, Blocked, $match: match } = Data.taggedEnum<Type>()
  */
 const of = (resolution: PlanResolution.Type): Type => {
   const undecided = resolution
-    .filter(({ planned }) => Option.isNone(PlannedRecord.effectiveChoice(planned)))
-    .map(({ planned }) => planned.record.key)
+    .filter(({ entry }) => Option.isNone(PlanEntry.effectiveChoice(entry)))
+    .map(({ entry }) => entry.record.key)
   return Arr.isNonEmptyReadonlyArray(undecided)
     ? Blocked({ undecided })
     : Ready({

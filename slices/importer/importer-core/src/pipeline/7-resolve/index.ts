@@ -5,7 +5,6 @@
  * @packageDocumentation
  */
 export * as PlanTotals from './plan-totals.ts'
-export * as ReferenceTable from './reference-table.ts'
 export * as PlanResolution from './plan-resolution.ts'
 export * as ImportWrite from './import-write.ts'
 export { resolvePlan } from './resolve-plan.ts'

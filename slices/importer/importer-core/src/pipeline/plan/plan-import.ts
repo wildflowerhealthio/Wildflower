@@ -14,9 +14,9 @@ import { suggestPlan } from '../6-suggest/suggest-plan.ts'
 import type * as ImportPlan from './import-plan.ts'
 
 /**
- * The import plan of `copies`: their records (`groupPlacedResources`)
- * matched by `matcher` and suggested from what it finds
- * ({@link suggestPlan}).
+ * The import plan of `copies`. Their records (`groupPlacedResources`) are
+ * matched by `matcher`, which gives each its id if saved as new. The
+ * records are then suggested from what `matcher` found ({@link suggestPlan}).
  *
  * @param copies - Every copy of every record of the import, in plan order
  * @param matcher - `matchAgainstServer` to match against the FHIR

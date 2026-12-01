@@ -15,7 +15,7 @@ import {
 import {
   IncomingRecord,
   type PlanResolution,
-  PlannedRecord,
+  PlanEntry,
   type RecordKey,
 } from '@wildflowerhealthio/importer-core'
 import { Array as Arr, Data, type DateTime, HashMap, Match, Option } from 'effect'
@@ -49,13 +49,13 @@ const nameIfAny = (now: DateTime.DateTime, resource: FhirResource): Option.Optio
 }
 
 /**
- * The name a row lists `planned` under, read off the record as reviewed
+ * The name a row lists `entry`'s record under, read off its resource as reviewed
  * ({@link nameIfAny}), else the title the plan shows it under
  * (`IncomingRecord.titleOf`).
  */
-const rowTitleOf = (now: DateTime.DateTime, planned: PlannedRecord.Type): string =>
-  nameIfAny(now, PlannedRecord.reviewedResourceOf(planned)).pipe(
-    Option.getOrElse(() => IncomingRecord.titleOf(planned.record))
+const rowTitleOf = (now: DateTime.DateTime, entry: PlanEntry.Type): string =>
+  nameIfAny(now, PlanEntry.reviewedResourceOf(entry)).pipe(
+    Option.getOrElse(() => IncomingRecord.titleOf(entry.record))
   )
 
 /**
@@ -97,8 +97,8 @@ const referencedRecordsOf = (
   const records = resolution.map((resolved) => ({
     resolved,
     referenced: {
-      key: resolved.planned.record.key,
-      title: rowTitleOf(now, resolved.planned),
+      key: resolved.entry.record.key,
+      title: rowTitleOf(now, resolved.entry),
       isNotAdded: resolved.label === 'DontAdd',
     } satisfies ReferencedRecord,
   }))
@@ -108,18 +108,18 @@ const referencedRecordsOf = (
       ...records.flatMap(({ resolved, referenced }) =>
         Option.toArray(resolved.id).map(
           (id) =>
-            [IncomingRecord.literalReferenceUnder(resolved.planned.record, id), referenced] as const
+            [IncomingRecord.literalReferenceUnder(resolved.entry.record, id), referenced] as const
         )
       ),
       ...records.flatMap(({ resolved, referenced }) =>
-        resolved.planned.record.provisionalLiterals.map(
+        resolved.entry.record.provisionalLiterals.map(
           (provisionalLiteral) => [provisionalLiteral, referenced] as const
         )
       ),
     ]),
     byLogicalReference: firstKept(
       records.flatMap(({ resolved, referenced }) => {
-        const resource = IncomingRecord.resourceOf(resolved.planned.record)
+        const resource = IncomingRecord.resourceOf(resolved.entry.record)
         return MatchQuery.qualifiedIdentifiersOf(resource).map(
           (identifier) =>
             [
@@ -209,7 +209,7 @@ const detailOf = (
   referencedRecords: ReferencedRecords,
   resolved: PlanResolution.ResolvedRecord
 ): RowDetail => {
-  const resource = PlannedRecord.reviewedResourceOf(resolved.planned)
+  const resource = PlanEntry.reviewedResourceOf(resolved.entry)
   const textOf = (field: string): Option.Option<string> =>
     Option.map(FieldValueText.textOf(now, resource, field), ({ text }) => text)
   return Match.value(resource.resourceType).pipe(
@@ -219,7 +219,7 @@ const detailOf = (
       })
     ),
     Match.when('Practitioner', () =>
-      Option.match(IncomingRecord.keyIdentifierOf(resolved.planned.record), {
+      Option.match(IncomingRecord.keyIdentifierOf(resolved.entry.record), {
         onNone: () => RowDetail.Text({ text: NO_IDENTIFIER }),
         onSome: ({ value }) => RowDetail.Identifier({ value }),
       })

@@ -28,9 +28,12 @@ const takeUnderDerivedId = (
 
 /**
  * The matched records of `queries` from the server's `answers`: each record
- * beside its search's candidates and what the read of its derived id found,
- * each external reference beside its search's candidates.
+ * beside its search's candidates, what the read of its derived id found and
+ * its id if saved as new (`MatchedRecord.make`), each external reference
+ * beside its search's candidates.
  *
+ * @param mintId - Draws the id of each record a server record sits under
+ *   the provisional id of, in plan order; `randomResourceId` outside tests
  * @param queries - What was asked (`buildMatchQueries`)
  * @param answers - The server's answers, one per search
  *   (`MatchQueries.searchesOf`) and one per read
@@ -43,6 +46,7 @@ const takeUnderDerivedId = (
  * derived id, in record order, so each such record takes the next.
  */
 const attributeAnswers = (
+  mintId: () => string,
   queries: MatchQueries.Type,
   answers: ServerAnswers
 ): MatchedRecords.Type => {
@@ -60,7 +64,7 @@ const attributeAnswers = (
       queries.records,
       Arr.zip(candidatesOfRecords, serverRecordsUnderDerivedIds),
       ({ record }, [candidates, serverRecordUnderDerivedId]) =>
-        MatchedRecord.make({ record, candidates, serverRecordUnderDerivedId })
+        MatchedRecord.make(mintId, { record, candidates, serverRecordUnderDerivedId })
     ),
     externalReferences: Arr.zipWith(
       queries.externalReferences,

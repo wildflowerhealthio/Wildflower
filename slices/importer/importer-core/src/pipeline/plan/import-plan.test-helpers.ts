@@ -11,13 +11,12 @@ import { Array as Arr, Either, Equal, HashSet, Option, Order, Schema } from 'eff
 import fc from 'fast-check'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
-import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
-import type * as IncomingRecord from '../4-group/incoming-record.ts'
-import * as RecordKey from '../4-group/record-key.ts'
+import { type IncomingRecord, RecordKey, groupPlacedResources } from '../4-group/index.ts'
 import { MatchedExternalReference, MatchedRecord, MatchedRecords } from '../5-match/index.ts'
 import * as Suggestion from '../6-suggest/suggestion.ts'
+import * as DifferencesMemo from '../merging/differences-of/differences-memo.ts'
 import * as ImportPlan from './import-plan.ts'
-import * as PlannedRecord from './planned-record.ts'
+import * as PlanEntry from './plan-entry.ts'
 import * as RecordChoice from './record-choice.ts'
 
 /**
@@ -111,27 +110,37 @@ const prescriptionWire = (
   requester: { type: 'Practitioner', identifier: requester, display: 'Dr. Brown' },
 })
 
-/** What Match gives for an import's records and external references, worked out without a server. */
+/** A minter that counts: `minted-1`, `minted-2`, …. */
+const countingMinter = (): (() => string) => {
+  let minted = 0
+  return () => {
+    minted += 1
+    return `minted-${minted}`
+  }
+}
+
+/** What Match gives for an import's records and external references, read without a server. */
 type MatchedBy = (
   records: readonly IncomingRecord.Type[],
   externalReferences: readonly LogicalReference.Type[]
 ) => MatchedRecords.Type
 
 /**
- * Match against a server holding `entries`: each record under one of their
- * keys with its candidates and nothing under its derived id, every other
+ * Match against a server holding `candidatesByKey`: each record under one of
+ * their keys with its candidates and nothing under its derived id, every other
  * record and every external reference nothing found.
  */
 const serverHolding =
   (
-    entries: readonly (readonly [RecordKey.Type, readonly ResourceMatch.Candidate[]])[]
+    candidatesByKey: readonly (readonly [RecordKey.Type, readonly ResourceMatch.Candidate[]])[]
   ): MatchedBy =>
-  (records, externalReferences) =>
-    MatchedRecords.make({
+  (records, externalReferences) => {
+    const mintId = countingMinter()
+    return MatchedRecords.make({
       records: records.map((record) =>
-        MatchedRecord.make({
+        MatchedRecord.make(mintId, {
           record,
-          candidates: Arr.findFirst(entries, ([key]) => Equal.equals(key, record.key)).pipe(
+          candidates: Arr.findFirst(candidatesByKey, ([key]) => Equal.equals(key, record.key)).pipe(
             Option.match({ onNone: () => [], onSome: ([, candidates]) => candidates })
           ),
           serverRecordUnderDerivedId: Option.none(),
@@ -139,6 +148,7 @@ const serverHolding =
       ),
       externalReferences: externalReferences.map(MatchedExternalReference.unmatched),
     })
+  }
 
 /** Tyra's Patient from `a.har`, as the sample import's first file holds her. */
 const tyraA = copyOf(detached(tyraWire('tyra')), 'tyra', 'a.har')
@@ -176,14 +186,14 @@ const sampleServer = (): MatchedBy =>
     [PlacedResource.recordKeyOf(drBrown), [candidate(storedBrown, 'probable', 'name')]],
   ])
 
-/** The planned record of `copies`, one record's copies, suggested `suggestion`. */
-const plannedOf = (
+/** The entry of `copies`, one record's copies, suggested `suggestion`. */
+const entryOf = (
   copies: readonly PlacedResource.Type[],
   suggestion: Suggestion.Type
-): PlannedRecord.Type => {
+): PlanEntry.Type => {
   const [matchedRecord] = sampleServer()(groupPlacedResources(copies).records, []).records
-  if (matchedRecord === undefined) throw new Error('A planned record needs a copy')
-  return PlannedRecord.make(matchedRecord, suggestion)
+  if (matchedRecord === undefined) throw new Error('An entry needs a copy')
+  return PlanEntry.make(matchedRecord, suggestion)
 }
 
 /**
@@ -194,8 +204,8 @@ const plannedOf = (
  * with his one candidate.
  */
 const samplePlan = (): ImportPlan.Type => {
-  const records = [
-    plannedOf(
+  const entries = [
+    entryOf(
       [tyraA, tyraB],
       Suggestion.make(
         Option.some(
@@ -207,11 +217,11 @@ const samplePlan = (): ImportPlan.Type => {
         Suggestion.OneIdentifierMatch()
       )
     ),
-    plannedOf(
+    entryOf(
       [prescription],
       Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
     ),
-    plannedOf(
+    entryOf(
       [drBrown],
       Suggestion.make(
         Option.some(
@@ -224,12 +234,13 @@ const samplePlan = (): ImportPlan.Type => {
       )
     ),
   ]
-  const { recordReferences } = groupPlacedResources(SAMPLE_COPIES)
-  return ImportPlan.make(
-    records,
+  const recordReferences = groupPlacedResources(SAMPLE_COPIES).recordReferences
+  return ImportPlan.make({
+    entries,
+    differencesMemo: DifferencesMemo.of(entries),
     recordReferences,
-    recordReferences.external.map(MatchedExternalReference.unmatched)
-  )
+    matchedExternalReferences: recordReferences.external.map(MatchedExternalReference.unmatched),
+  })
 }
 
 /** Tyra as the server holds her under `id`, so several server resources can match one incoming record. */
@@ -259,7 +270,7 @@ const tyraMatchedArbitrary: fc.Arbitrary<MatchedRecord.Type> = fc
     }),
   })
   .map(({ candidates, serverRecordUnderDerivedId }) =>
-    MatchedRecord.make({
+    MatchedRecord.make(countingMinter(), {
       record: tyraRecord,
       candidates: Arr.sort(
         candidates,
@@ -269,13 +280,13 @@ const tyraMatchedArbitrary: fc.Arbitrary<MatchedRecord.Type> = fc
     })
   )
 
-/** A reviewer's step: a choice for the record at `index`, or a reset of it by `null`. */
+/** A reviewer's step: a choice for the entry at `index`, or a reset of it by `null`. */
 interface ReviewerStep {
   readonly index: number
   readonly choice: RecordChoice.Type | null
 }
 
-/** A reviewer's step over the sample plan's three records. */
+/** A reviewer's step over the sample plan's three entries. */
 const reviewerStepArbitrary: fc.Arbitrary<ReviewerStep> = fc.record({
   index: fc.nat({ max: 2 }),
   choice: fc.option(
@@ -292,13 +303,13 @@ const reviewerStepArbitrary: fc.Arbitrary<ReviewerStep> = fc.record({
   ),
 })
 
-/** `plan` after one reviewer's step: a choice for the record at its index, or a reset of it. */
+/** `plan` after one reviewer's step: a choice for the entry at its index, or a reset of it. */
 const afterStep = (plan: ImportPlan.Type, { index, choice }: ReviewerStep): ImportPlan.Type => {
-  const keys = plan.records.slice(index, index + 1).map(({ record }) => record.key)
+  const keys = plan.entries.slice(index, index + 1).map(({ record }) => record.key)
   return choice === null ? ImportPlan.reset(plan, keys) : ImportPlan.choose(plan, keys, choice)
 }
 
-/** `plan` after the reviewer's `steps`, each choosing for or resetting one record ({@link afterStep}). */
+/** `plan` after the reviewer's `steps`, each choosing for or resetting one entry ({@link afterStep}). */
 const afterSteps = (plan: ImportPlan.Type, steps: readonly ReviewerStep[]): ImportPlan.Type =>
   steps.reduce(afterStep, plan)
 
@@ -306,20 +317,21 @@ export {
   afterSteps,
   candidate,
   copyOf,
+  countingMinter,
   detached,
   drBrown,
   drBrownWire,
+  entryOf,
   keyByImporterAssignedKey,
-  plannedOf,
   NAMES,
   OTHER_SOURCE,
   prescription,
   prescriptionWire,
   reviewerStepArbitrary,
   SAMPLE_COPIES,
+  samplePlan,
   sampleServer,
   serverHolding,
-  samplePlan,
   SOURCE,
   stored,
   storedBrown,

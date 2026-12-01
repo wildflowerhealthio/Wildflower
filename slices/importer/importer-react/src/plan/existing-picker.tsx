@@ -1,15 +1,16 @@
 import { type MatchGrade, MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
 import {
+  type FhirResource,
   type FhirResourceWithId,
   literalReferenceOf,
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  type DifferencesInPlan,
-  differencesInPlan,
   type ExistingRecord,
   type ImportPlan,
-  PlannedRecord,
+  PlanEntry,
+  type PossibleMerge,
+  possibleMergeIntoPicked,
 } from '@wildflowerhealthio/importer-core'
 import {
   Dialog,
@@ -23,7 +24,7 @@ import { type JSX, useEffect, useId, useLayoutEffect, useMemo, useRef, useState 
 
 import { DifferenceList } from './differences-tray.tsx'
 import * as ExistingRecordQuery from './existing-record-query.ts'
-import * as PlanDifferences from './plan-differences.ts'
+import * as MergeDifferences from './merge-differences.ts'
 import {
   ADDS_IDENTIFIER_LEAD,
   CANCEL_LABEL,
@@ -68,10 +69,10 @@ interface ExistingPickerProps {
   readonly paging?: ListPaging
   /** The instant a person's name in use is judged at. */
   readonly now: DateTime.DateTime
-  /** The plan under review, which a merge's differences are worked out in. */
+  /** The plan under review, in which a merge's differences are measured. */
   readonly plan: ImportPlan.Type
-  /** The record an existing record is picked for, one of `plan`'s. */
-  readonly planned: PlannedRecord.Type
+  /** The entry an existing record is picked for, one of `plan`'s. */
+  readonly entry: PlanEntry.Type
   /** Its type: the picker searches people only. */
   readonly resourceType: ExistingRecordQuery.PersonResourceType
   /** Merge the record into `existing`, the record picked. */
@@ -286,16 +287,20 @@ const ListEndLine = ({
   })
 
 /**
- * What merging into the existing record selected would change, worked out
- * in the plan as a card's tray shows it: each field the import differs on,
- * "No fields differ" when none does, then each identifier the merge adds.
+ * What merging into the existing record selected would change, measured in
+ * the plan, as a card's tray shows it. It lists each field the import
+ * differs on, or "No fields differ" when none does. Then it lists each
+ * identifier the merge adds.
  */
 const SelectedDifferences = ({
   now,
-  inPlan,
+  incoming,
+  possibleMerge,
 }: {
   readonly now: DateTime.DateTime
-  readonly inPlan: DifferencesInPlan
+  /** The incoming record's resource as reviewed (`PlanEntry.reviewedResourceOf`). */
+  readonly incoming: FhirResource
+  readonly possibleMerge: PossibleMerge
 }): JSX.Element => {
   const headingDomId = useId()
   return (
@@ -303,12 +308,12 @@ const SelectedDifferences = ({
       <h3 id={headingDomId} className={styles['existing-picker__subheading']}>
         {DIFFERENCES_HEADING}
       </h3>
-      {inPlan.differences.length === 0 ? (
+      {possibleMerge.differences.length === 0 ? (
         <p className={styles['existing-picker__line']}>{NO_FIELDS_DIFFER}</p>
       ) : (
-        <DifferenceList now={now} inPlan={inPlan} />
+        <DifferenceList now={now} incoming={incoming} possibleMerge={possibleMerge} />
       )}
-      {PlanDifferences.identifiersAddedBy({ inPlan }).map(({ system, value }) => (
+      {MergeDifferences.identifiersAddedBy(incoming, possibleMerge).map(({ system, value }) => (
         <p key={`${system}|${value}`} className={styles['existing-picker__line']}>
           {ADDS_IDENTIFIER_LEAD}{' '}
           <span className={styles['existing-picker__identifier']}>{value}</span>
@@ -346,7 +351,7 @@ const statusTextOf = (search: ExistingRecordSearch, listsNone: boolean): string 
  * The search field has focus once the dialog opens; the `Dialog` puts focus
  * back on what opened it once it closes. Picking a record calls `onPick`,
  * then closes the dialog; Cancel, Escape and the × close it with the
- * record's choice as it was. While a search is read the last one's records
+ * entry's choice as it was. While a search is read the last one's records
  * stay listed, the selection with them; a record the search no longer lists
  * once it lands is not selected. "No records match" is said only once the
  * list is read to its end. One status line, always there, says while the
@@ -356,7 +361,7 @@ const ExistingPicker = ({
   paging = LIST_PAGING,
   now,
   plan,
-  planned,
+  entry,
   resourceType,
   onPick,
   onClosed,
@@ -377,7 +382,7 @@ const ExistingPicker = ({
     document.getElementById(searchDomId)?.focus()
   }, [searchDomId])
 
-  const known = useMemo(() => PlannedRecord.existingRecordsOf(planned), [planned])
+  const known = useMemo(() => PlanEntry.existingRecordsOf(entry), [entry])
   const similar = useMemo((): readonly ListedRecord[] => {
     const words = ExistingRecordQuery.wordsOf(query)
     return known
@@ -400,12 +405,12 @@ const ExistingPicker = ({
     [...similar, ...others].some((listed) => sameStoredResource(listed.resource, resource))
   )
   const selectedResource = Option.getOrNull(selectedListed)
-  const selectedInPlan = useMemo(
+  const selectedPossibleMerge = useMemo(
     () =>
-      Option.map(Option.fromNullable(selectedResource), (existing) =>
-        differencesInPlan(plan, planned, existing)
+      Option.flatMap(Option.fromNullable(selectedResource), (picked) =>
+        possibleMergeIntoPicked(plan, entry.record.key, picked)
       ),
-    [plan, planned, selectedResource]
+    [plan, entry, selectedResource]
   )
   const listsNone = similar.length === 0 && others.length === 0
   const isReadToEnd =
@@ -433,8 +438,8 @@ const ExistingPicker = ({
         <p className={styles['existing-picker__title']}>{chooseExistingHeading(resourceType)}</p>
         <p className={styles['existing-picker__for']}>
           {chooseExistingForLine({
-            title: rowTitleOf(now, planned),
-            fileTitle: RecordText.fileTitleOf(planned.record),
+            title: rowTitleOf(now, entry),
+            fileTitle: RecordText.fileTitleOf(entry.record),
           })}
         </p>
       </div>
@@ -481,9 +486,14 @@ const ExistingPicker = ({
         ) : null}
       </div>
       <div className={styles['existing-picker__footer']}>
-        {selectedInPlan.pipe(
-          Option.map((inPlan) => (
-            <SelectedDifferences key="differences" now={now} inPlan={inPlan} />
+        {selectedPossibleMerge.pipe(
+          Option.map((possibleMerge) => (
+            <SelectedDifferences
+              key="differences"
+              now={now}
+              incoming={PlanEntry.reviewedResourceOf(entry)}
+              possibleMerge={possibleMerge}
+            />
           )),
           Option.getOrNull
         )}
