@@ -77,7 +77,7 @@ const walkInMergeOrder = <A extends { readonly record: IncomingRecord.Type }>(
  *   planned
  *
  * @remarks
- * For choices decided during the walk (`suggestPlan`, `carryChoices`): what
+ * For choices decided during the walk (`suggestPlan`, `keepChoices`): what
  * a record contributes by the choice `decide` gives it is ahead of every
  * record after it in merge order.
  */

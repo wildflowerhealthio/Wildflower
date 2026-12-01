@@ -8,7 +8,6 @@ import * as PlacedResource from '../3-place/placed-resource.ts'
 import * as IncomingRecord from '../4-group/incoming-record.ts'
 import { MatchedRecord, MatchedRecords } from '../5-match/index.ts'
 import { planOf } from '../7-resolve/resolve-plan.test-helpers.ts'
-import { carryChoices } from './carry-choices.ts'
 import { comparisonIn } from './comparisons.ts'
 import {
   candidate,
@@ -26,12 +25,13 @@ import {
   tyraWire,
 } from './import-plan.test-helpers.ts'
 import * as ImportPlan from './import-plan.ts'
+import { keepChoices } from './keep-choices.ts'
 import * as PlannedRecord from './planned-record.ts'
 import * as RecordChoice from './record-choice.ts'
 
 /**
- * Covers the reviewer's choices carried from one plan of a batch onto a plan
- * of the same batch read again: only choices carry, by record key, a merge
+ * Covers the reviewer's choices on one plan of a batch kept on a plan of the
+ * same batch read again: only choices are kept, by record key, a merge
  * keeping only the fields that still differ, in merge order.
  */
 
@@ -248,10 +248,10 @@ const sameSuggestion = (left: PlannedRecord.Type, right: PlannedRecord.Type): bo
   left.suggestion.reason._tag === right.suggestion.reason._tag &&
   Option.getEquivalence(RecordChoice.equivalence)(left.suggestion.choice, right.suggestion.choice)
 
-describe('carryChoices', () => {
-  it('should carry a record’s Don’t add and a merge’s fields that still differ', () => {
+describe('keepChoices', () => {
+  it('should keep a record’s Don’t add and a merge’s fields that still differ', () => {
     // Arrange
-    const previous = ImportPlan.choose(
+    const from = ImportPlan.choose(
       ImportPlan.choose(
         planOfCopies([first, prescription]),
         [PlacedResource.recordKeyOf(prescription)],
@@ -265,10 +265,13 @@ describe('carryChoices', () => {
     )
 
     // Act
-    const { plan: carried } = carryChoices(previous, planOfCopies([first, stoppedPrescription]))
+    const { plan: withChoicesKept } = keepChoices({
+      from,
+      onto: planOfCopies([first, stoppedPrescription]),
+    })
 
     // Assert
-    expect(reviewerChoicesOf(carried)).toEqual([
+    expect(reviewerChoicesOf(withChoicesKept)).toEqual([
       ['a.har/tyra', 'Merge into p-1 taking [gender]'],
       ['a.har/rx-1', 'DontAdd'],
     ])
@@ -276,7 +279,7 @@ describe('carryChoices', () => {
 
   it('should drop a merge’s field that no longer differs, so the update becomes a link', () => {
     // Arrange
-    const previous = ImportPlan.choose(
+    const from = ImportPlan.choose(
       planOfCopies([first]),
       [PlacedResource.recordKeyOf(first)],
       RecordChoice.MergeIntoExistingRecord({
@@ -286,12 +289,15 @@ describe('carryChoices', () => {
     )
 
     // Act
-    const { plan: carried } = carryChoices(previous, planOfCopies([firstWithoutGender]))
+    const { plan: withChoicesKept } = keepChoices({
+      from,
+      onto: planOfCopies([firstWithoutGender]),
+    })
 
     // Assert
-    const planned = plannedOfCopy(carried, firstWithoutGender)
+    const planned = plannedOfCopy(withChoicesKept, firstWithoutGender)
     expect({
-      choices: reviewerChoicesOf(carried),
+      choices: reviewerChoicesOf(withChoicesKept),
       label: PlannedRecord.labelOf(planned),
     }).toEqual({
       choices: [['a.har/tyra', 'Merge into p-1 taking []']],
@@ -299,24 +305,27 @@ describe('carryChoices', () => {
     })
   })
 
-  it('should not carry a choice whose record the plan read again no longer has, name its key, and keep a new record’s suggestion', () => {
+  it('should name the key of a choice whose record is no longer in the plan read again, and keep a new record’s suggestion', () => {
     // Arrange
-    const previous = ImportPlan.choose(
+    const from = ImportPlan.choose(
       planOfCopies([first, prescription]),
       [PlacedResource.recordKeyOf(prescription)],
       RecordChoice.DontAdd()
     )
 
     // Act
-    const { plan: carried, notCarried } = carryChoices(previous, planOfCopies([first, second]))
+    const { plan: withChoicesKept, keysNoLongerInPlan } = keepChoices({
+      from,
+      onto: planOfCopies([first, second]),
+    })
 
     // Assert
-    expect({ choices: reviewerChoicesOf(carried), notCarried }).toEqual({
+    expect({ choices: reviewerChoicesOf(withChoicesKept), keysNoLongerInPlan }).toEqual({
       choices: [
         ['a.har/tyra', null],
         ['b.pdf/tyra', null],
       ],
-      notCarried: [PlacedResource.recordKeyOf(prescription)],
+      keysNoLongerInPlan: [PlacedResource.recordKeyOf(prescription)],
     })
   })
 
@@ -327,52 +336,54 @@ describe('carryChoices', () => {
       'tyra',
       'a.har'
     )
-    const previous = ImportPlan.choose(
+    const from = ImportPlan.choose(
       planOfCopies([first, prescription]),
       [PlacedResource.recordKeyOf(first), PlacedResource.recordKeyOf(prescription)],
       RecordChoice.DontAdd()
     )
 
     // Act
-    const { plan: carried, notCarried } = carryChoices(
-      previous,
-      planOfCopies([tyraUnderOtherKey, prescription])
-    )
+    const { plan: withChoicesKept, keysNoLongerInPlan } = keepChoices({
+      from,
+      onto: planOfCopies([tyraUnderOtherKey, prescription]),
+    })
 
     // Assert
-    expect({ choices: reviewerChoicesOf(carried), notCarried }).toEqual({
+    expect({ choices: reviewerChoicesOf(withChoicesKept), keysNoLongerInPlan }).toEqual({
       choices: [
         ['a.har/tyra', null],
         ['a.har/rx-1', 'DontAdd'],
       ],
-      notCarried: [PlacedResource.recordKeyOf(first)],
+      keysNoLongerInPlan: [PlacedResource.recordKeyOf(first)],
     })
   })
 
   it('should keep the references between the records of the plan read again, not those of the plan the choices came from', () => {
     // Arrange — read again, Tyra carries another identifier, so the prescription's reference to her points outside the import
     const tyraUnderOtherKey = copyOf(detached(tyraWire('tyra-under-another-card')), 'tyra', 'a.har')
-    const previous = ImportPlan.choose(
+    const from = ImportPlan.choose(
       planOfCopies([first, prescription]),
       [PlacedResource.recordKeyOf(prescription)],
       RecordChoice.DontAdd()
     )
-    const next = planOfCopies([tyraUnderOtherKey, prescription])
+    const onto = planOfCopies([tyraUnderOtherKey, prescription])
 
     // Act
-    const { plan: carried } = carryChoices(previous, next)
+    const { plan: withChoicesKept } = keepChoices({ from, onto })
 
     // Assert
     expect({
-      keepsNext: carried.recordReferences === next.recordReferences,
-      external: carried.recordReferences.external.map(({ identifier: [{ value }] }) => value),
-    }).toEqual({ keepsNext: true, external: ['tyra', 'Dr. Brown'] })
+      holdsOntosReferences: withChoicesKept.recordReferences === onto.recordReferences,
+      external: withChoicesKept.recordReferences.external.map(
+        ({ identifier: [{ value }] }) => value
+      ),
+    }).toEqual({ holdsOntosReferences: true, external: ['tyra', 'Dr. Brown'] })
   })
 
   it('should merge into the server record as the plan read again found it, measuring its differences against it', () => {
     // Arrange — the shared Tyra stored again with the gender the import gives
     const sharedTyraNow = stored({ ...sharedTyraWire, gender: 'female' })
-    const previous = ImportPlan.choose(
+    const from = ImportPlan.choose(
       planOfCopies([first]),
       [PlacedResource.recordKeyOf(first)],
       RecordChoice.MergeIntoExistingRecord({
@@ -380,7 +391,7 @@ describe('carryChoices', () => {
         fieldsTaken: HashSet.make('gender'),
       })
     )
-    const next = planOf(
+    const onto = planOf(
       [first],
       serverHolding([
         [PlacedResource.recordKeyOf(first), [candidate(sharedTyraNow, 'certain', 'identifier')]],
@@ -388,10 +399,10 @@ describe('carryChoices', () => {
     )
 
     // Act
-    const { plan: carried } = carryChoices(previous, next)
+    const { plan: withChoicesKept } = keepChoices({ from, onto })
 
-    // Assert — the fresh stored resource, its gender no longer a difference
-    const chosen = plannedOfCopy(carried, first).chosen.pipe(
+    // Assert — the stored resource as read again, its gender no longer a difference
+    const chosen = plannedOfCopy(withChoicesKept, first).chosen.pipe(
       Option.filter(RecordChoice.is('MergeIntoExistingRecord'))
     )
     expect({
@@ -403,7 +414,7 @@ describe('carryChoices', () => {
   it('should keep the reviewer’s own server record when the plan read again does not list it', () => {
     // Arrange — a stored Tyra the reviewer picked by hand, no search lists
     const pickedByHand = stored({ ...tyraWire('tyra'), id: 'p-9' })
-    const previous = ImportPlan.choose(
+    const from = ImportPlan.choose(
       planOfCopies([first]),
       [PlacedResource.recordKeyOf(first)],
       RecordChoice.MergeIntoExistingRecord({
@@ -413,10 +424,10 @@ describe('carryChoices', () => {
     )
 
     // Act
-    const { plan: carried } = carryChoices(previous, planOfCopies([first]))
+    const { plan: withChoicesKept } = keepChoices({ from, onto: planOfCopies([first]) })
 
     // Assert — still hers, a ChosenByReviewer existing record, the gender still a gap it fills
-    const planned = plannedOfCopy(carried, first)
+    const planned = plannedOfCopy(withChoicesKept, first)
     expect({
       choice: Option.map(planned.chosen, choiceText),
       knownBy: PlannedRecord.existingRecordsOf(planned).map(
@@ -431,13 +442,13 @@ describe('carryChoices', () => {
     })
   })
 
-  it('should measure a merge after the choices ahead of it in merge order are carried', () => {
+  it('should measure a merge after the choices ahead of it in merge order are kept', () => {
     // Arrange — the placeholder Tyra, ahead of the first in plan order and after
     // it in merge order, takes the gender the first, not added, leaves a gap
-    // for; measured before the first's Don't add is carried, the first's
+    // for; measured before the first's Don't add is kept, the first's
     // suggestion would have filled it with the same value
     const copies = [placeholderTyra, first]
-    const previous = [
+    const from = [
       [first, RecordChoice.DontAdd()] as const,
       [
         placeholderTyra,
@@ -452,26 +463,26 @@ describe('carryChoices', () => {
     )
 
     // Act
-    const { plan: carried } = carryChoices(previous, planOfCopies(copies))
+    const { plan: withChoicesKept } = keepChoices({ from, onto: planOfCopies(copies) })
 
     // Assert
-    expect(reviewerChoicesOf(carried)).toEqual([
+    expect(reviewerChoicesOf(withChoicesKept)).toEqual([
       ['a.har/tyra#placeholder', 'Merge into p-1 taking [gender]'],
       ['a.har/tyra', 'DontAdd'],
     ])
   })
 })
 
-describe('carryChoices, the plan read again', () => {
+describe('keepChoices, the plan read again', () => {
   it('should keep the ids if saved as new and the differences memo of the plan read again', () => {
     // Arrange
     const firstKey = PlacedResource.recordKeyOf(first)
-    const previous = ImportPlan.choose(
+    const from = ImportPlan.choose(
       planOfCopies([first]),
       [firstKey],
       RecordChoice.SaveAsNewRecord()
     )
-    const next = planOf([first], (records, externalReferences) => {
+    const onto = planOf([first], (records, externalReferences) => {
       const matched = MATCH(records, externalReferences)
       return MatchedRecords.make({
         ...matched,
@@ -485,42 +496,45 @@ describe('carryChoices, the plan read again', () => {
     })
 
     // Act
-    const { plan: carried } = carryChoices(previous, next)
+    const { plan: withChoicesKept } = keepChoices({ from, onto })
 
     // Assert
     expect({
-      idsIfSavedAsNew: carried.records.map(({ idIfSavedAsNew }) => idIfSavedAsNew),
-      differencesMemo: carried.differencesMemo === next.differencesMemo,
+      idsIfSavedAsNew: withChoicesKept.records.map(({ idIfSavedAsNew }) => idIfSavedAsNew),
+      differencesMemo: withChoicesKept.differencesMemo === onto.differencesMemo,
     }).toEqual({ idsIfSavedAsNew: ['minted-1'], differencesMemo: true })
   })
 })
 
-describe('carryChoices properties', () => {
-  it('should change nothing when a plan whose merges take only their differences is carried onto itself', () => {
+describe('keepChoices properties', () => {
+  it('should change nothing when a plan whose merges take only their differences is kept on itself', () => {
     fc.assert(
       fc.property(consistentPlanArbitrary, (plan) => {
         // Act
-        const { plan: carried } = carryChoices(plan, plan)
+        const { plan: withChoicesKept } = keepChoices({ from: plan, onto: plan })
 
         // Assert
-        expect(reviewerChoicesOf(carried)).toEqual(reviewerChoicesOf(plan))
+        expect(reviewerChoicesOf(withChoicesKept)).toEqual(reviewerChoicesOf(plan))
       }),
       { numRuns: numRunsFor({ base: 60 }) }
     )
   })
 
-  it('should leave every carried merge taking only fields that differ in the carried plan', () => {
+  it('should leave every kept merge taking only fields that differ in the plan returned', () => {
     fc.assert(
-      fc.property(reviewedPlanArbitrary, rereadCopiesArbitrary, (previous, copies) => {
+      fc.property(reviewedPlanArbitrary, rereadCopiesArbitrary, (from, copies) => {
         // Act
-        const { plan: carried } = carryChoices(previous, planOfCopies(copies))
+        const { plan: withChoicesKept } = keepChoices({ from, onto: planOfCopies(copies) })
 
         // Assert
-        const fieldsNotDiffering = Arr.filterMap(carried.records, (planned) =>
+        const fieldsNotDiffering = Arr.filterMap(withChoicesKept.records, (planned) =>
           planned.chosen.pipe(
             Option.filter(RecordChoice.is('MergeIntoExistingRecord')),
             Option.map(({ existing, fieldsTaken }) => [
-              ...HashSet.difference(fieldsTaken, differingFieldsOf(carried, planned, existing)),
+              ...HashSet.difference(
+                fieldsTaken,
+                differingFieldsOf(withChoicesKept, planned, existing)
+              ),
             ])
           )
         ).flat()
@@ -530,54 +544,54 @@ describe('carryChoices properties', () => {
     )
   })
 
-  it('should keep the next plan’s records and suggestions, carry a choice only where the previous plan has one, and drop the rest', () => {
+  it('should keep the records and suggestions of the plan read again, keep a choice only where the plan the choices were made on has one, and name the keys no longer in the plan', () => {
     fc.assert(
-      fc.property(reviewedPlanArbitrary, rereadCopiesArbitrary, (previous, copies) => {
+      fc.property(reviewedPlanArbitrary, rereadCopiesArbitrary, (from, copies) => {
         // Arrange
-        const next = planOfCopies(copies)
+        const onto = planOfCopies(copies)
 
         // Act
-        const { plan: carried, notCarried } = carryChoices(previous, next)
+        const { plan: withChoicesKept, keysNoLongerInPlan } = keepChoices({ from, onto })
 
         // Assert
-        expect(notCarried).toEqual(
-          previous.records
+        expect(keysNoLongerInPlan).toEqual(
+          from.records
             .filter(
               ({ record, chosen }) =>
-                Option.isSome(chosen) && Option.isNone(ImportPlan.get(next, record.key))
+                Option.isSome(chosen) && Option.isNone(ImportPlan.get(onto, record.key))
             )
             .map(({ record }) => record.key)
         )
-        const chosenInPrevious = (planned: PlannedRecord.Type): boolean =>
-          Option.exists(ImportPlan.get(previous, planned.record.key), ({ chosen }) =>
+        const chosenInFrom = (planned: PlannedRecord.Type): boolean =>
+          Option.exists(ImportPlan.get(from, planned.record.key), ({ chosen }) =>
             Option.isSome(chosen)
           )
         expect({
-          records: carried.records.map(({ record, suggestion }) => ({
+          records: withChoicesKept.records.map(({ record, suggestion }) => ({
             key: record.key,
             suggestion,
           })),
-          chosen: carried.records.map((planned) => Option.isSome(planned.chosen)),
+          chosen: withChoicesKept.records.map((planned) => Option.isSome(planned.chosen)),
         }).toEqual({
-          records: next.records.map(({ record, suggestion }) => ({ key: record.key, suggestion })),
-          chosen: next.records.map(chosenInPrevious),
+          records: onto.records.map(({ record, suggestion }) => ({ key: record.key, suggestion })),
+          chosen: onto.records.map(chosenInFrom),
         })
       }),
       { numRuns: numRunsFor({ base: 60 }) }
     )
   })
 
-  it('should keep whether each record is changed when the plan is carried onto the batch read again under the same settings', () => {
+  it('should keep whether each record is changed when the choices are kept on the batch read again under the same settings', () => {
     fc.assert(
       fc.property(consistentPlanArbitrary, (plan) => {
         // Act
-        const { plan: carried } = carryChoices(
-          plan,
-          planOfCopies(COPIES_AND_REREAD.map(([asRead]) => asRead))
-        )
+        const { plan: withChoicesKept } = keepChoices({
+          from: plan,
+          onto: planOfCopies(COPIES_AND_REREAD.map(([asRead]) => asRead)),
+        })
 
         // Assert
-        expect(carried.records.map(PlannedRecord.isChanged)).toEqual(
+        expect(withChoicesKept.records.map(PlannedRecord.isChanged)).toEqual(
           plan.records.map(PlannedRecord.isChanged)
         )
       }),
@@ -587,13 +601,13 @@ describe('carryChoices properties', () => {
 
   it('should keep whether a record is changed when its suggestion did not change and its choice is not a merge', () => {
     fc.assert(
-      fc.property(reviewedPlanArbitrary, rereadCopiesArbitrary, (previous, copies) => {
+      fc.property(reviewedPlanArbitrary, rereadCopiesArbitrary, (from, copies) => {
         // Act
-        const { plan: carried } = carryChoices(previous, planOfCopies(copies))
+        const { plan: withChoicesKept } = keepChoices({ from, onto: planOfCopies(copies) })
 
         // Assert
-        const changedBeforeAndAfter = Arr.filterMap(carried.records, (planned) =>
-          ImportPlan.get(previous, planned.record.key).pipe(
+        const changedBeforeAndAfter = Arr.filterMap(withChoicesKept.records, (planned) =>
+          ImportPlan.get(from, planned.record.key).pipe(
             Option.filter(
               (before) =>
                 sameSuggestion(before, planned) &&

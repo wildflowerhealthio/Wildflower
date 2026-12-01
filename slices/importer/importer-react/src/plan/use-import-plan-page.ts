@@ -24,7 +24,7 @@ import {
   planImport,
   readBatchCopies,
   rereadFormatCopies,
-  carryChoices,
+  keepChoices,
   countTotals,
   comparisonIn,
   ImportPlan,
@@ -107,7 +107,7 @@ const SettingsStatus = Data.taggedEnum<SettingsStatus>()
  * settings: why the last write did not end in an import, when one was sent;
  * whether the files are being read again under changed settings; and the
  * keys of the records whose reviewer's choice the last read again could not
- * keep (`CarriedChoices.notCarried`), said until the reviewer's next
+ * keep (`KeptChoices.keysNoLongerInPlan`), said until the reviewer's next
  * choice, reset, read again or import. Whether the settings shown were
  * applied is derived ({@link settingsStatusOf}).
  */
@@ -165,7 +165,7 @@ interface ImportPlanPage {
   /**
    * Make `formatSettings` the settings of `format`, and, while reviewing,
    * read that format's files again under them, plan the batch again and
-   * carry the reviewer's choices over.
+   * keep the reviewer's choices.
    */
   readonly applySettings: <K extends FormatKind>(
     format: K,
@@ -311,9 +311,9 @@ const logFailure = (action: string, failure: unknown): void => {
  * A settings change while reviewing reads again every format whose settings
  * differ from those the review was read under, so a change made while
  * another read is in flight is not lost, plans the whole batch again, and
- * carries the reviewer's choices over from the plan under review when the
- * read lands (`carryChoices`), so a choice made meanwhile is kept, and
- * keeps the keys of the choices it could not carry until the reviewer's next
+ * keeps the reviewer's choices on the plan under review when the read
+ * lands (`keepChoices`), so a choice made meanwhile is kept, and
+ * keeps the keys of the choices it could not keep until the reviewer's next
  * choice, reset, read again or import. The plan under review stays on
  * screen while it runs, and cannot be imported: the page is never unmounted
  * under the settings field being typed in. A read that fails keeps the plan
@@ -416,12 +416,17 @@ const useImportPlanPage = (): ImportPlanPage => {
       ({ batchCopies, plan }) => {
         const landedOn = current.current.page
         if (latest.current !== ticket || landedOn._tag !== 'Reviewing') return
-        const { plan: carried, notCarried } = carryChoices(landedOn.review.plan, plan)
+        const { plan: withChoicesKept, keysNoLongerInPlan } = keepChoices({
+          from: landedOn.review.plan,
+          onto: plan,
+        })
         const review = reviewOf(
           { batchCopies, settings: settingsNow, readAt: landedOn.review.readAt },
-          carried
+          withChoicesKept
         )
-        commit(reviewing({ ...landedOn, review, isRereading: false, choicesNotKept: notCarried }))
+        commit(
+          reviewing({ ...landedOn, review, isRereading: false, choicesNotKept: keysNoLongerInPlan })
+        )
       },
       (failure: unknown) => {
         logFailure('The files could not be read again under the new settings', failure)
