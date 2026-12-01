@@ -25,12 +25,15 @@ import type * as RecordChoice from './record-choice.ts'
  * @remarks
  * Plan order is the order the records' first copies came in. The record
  * references depend on the records alone. The differences memo depends on
- * what Match gave. Neither depends on a choice. So a plan holds the memo its
- * entries were suggested with, and every difference in it is measured by
- * that memo.
- * Every copy of a plan (`choose`, `reset`, `setEdit`, `withEntries`) shares
- * it, and a read again makes a new one. It is the one mutable value a plan
- * holds (`DifferencesMemo.Type`).
+ * what Match gave. Neither depends on a choice.
+ *
+ * The one rule a caller of {@link make} keeps: `differencesMemo` is the memo
+ * made from the matched records its entries were suggested from
+ * (`DifferencesMemo.of`). Every difference in the plan is measured by it.
+ * Outside tests, `suggestPlan` is where a plan is made, and it keeps that
+ * rule. Every copy of a plan (`choose`, `reset`, `setEdit`, `withEntries`)
+ * shares the memo, and a read again makes a new one. It is the one mutable
+ * value a plan holds (`DifferencesMemo.Type`).
  */
 interface Type {
   readonly entries: readonly PlanEntry.Type[]
@@ -41,13 +44,16 @@ interface Type {
 
 /**
  * The plan of `entries`, in plan order, beside the references between their
- * records (`recordReferences`), the differences memo those references are
- * compared by (`differencesMemo`) and the import's
- * `matchedExternalReferences`, one per `recordReferences`' external reference.
+ * records (`recordReferences`), the differences memo their differences are
+ * measured by (`differencesMemo`) and the import's
+ * `matchedExternalReferences`, one per `recordReferences`' external
+ * reference.
  *
- * @param differencesMemo - The differences memo of the entries' records
- *   (`DifferencesMemo.of` them): the one their suggestions were measured
- *   with
+ * @remarks
+ * The caller keeps one rule: `differencesMemo` is the memo made from the
+ * matched records these entries were suggested from (`DifferencesMemo.of`).
+ * A memo made from other records gives wrong differences. Outside tests,
+ * `suggestPlan` is where a plan is made.
  */
 const make = ({
   entries,

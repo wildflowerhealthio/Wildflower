@@ -87,15 +87,10 @@ const probableLookAlikesOf = (matchedRecord: Type): readonly FhirResourceWithId[
  * @param mintId - Draws one id each time it is called; `randomResourceId`
  *   outside tests
  */
-const withIdIfSavedAsNew = (
-  mintId: () => string,
-  { record, candidates, serverRecordUnderDerivedId }: Type
-): WithIdIfSavedAsNew => ({
-  record,
-  candidates,
-  serverRecordUnderDerivedId,
-  idIfSavedAsNew: Option.match(serverRecordUnderDerivedId, {
-    onNone: () => IncomingRecord.provisionalIdOf(record).id,
+const withIdIfSavedAsNew = (mintId: () => string, matchedRecord: Type): WithIdIfSavedAsNew => ({
+  ...matchedRecord,
+  idIfSavedAsNew: Option.match(matchedRecord.serverRecordUnderDerivedId, {
+    onNone: () => IncomingRecord.provisionalIdOf(matchedRecord.record).id,
     onSome: () => mintId(),
   }),
 })

@@ -12,11 +12,11 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, HashMap, Option, pipe } from 'effect'
 
-import * as IncomingRecord from '../4-group/incoming-record.ts'
 import type * as ReferenceTable from '../7-resolve/reference-table.ts'
 import * as PlanEntry from '../plan/plan-entry.ts'
 import * as RecordChoice from '../plan/record-choice.ts'
-import * as Contribution from './contribution.ts'
+import { appliedToOneExisting, writtenForOneExisting } from './apply-to-one-existing.ts'
+import type * as Contribution from './contribution.ts'
 
 /**
  * The contributions to each existing record, by its stored literal (the
@@ -85,34 +85,8 @@ const withContributionOf = (
   })
 
 /**
- * What `values` contribute, each holding an entry of a plan
- * ({@link withContributionOf}). Each brings the resource
- * `incomingResourceOf` reads off it. Their contributions are added in merge
- * order.
- *
- * @remarks
- * This function puts the values in merge order
- * (`IncomingRecord.inMergeOrder`): decoded records before placeholders, each
- * group in the order given. The order they come in does not matter.
- */
-const fromRecordChoices = <A extends { readonly entry: PlanEntry.Type }>(
-  values: readonly A[],
-  incomingResourceOf: (value: A) => FhirResource
-): Type => {
-  /** `contributions` with what the record of `value.entry` contributes added. */
-  const withContributionOfValue = (contributions: Type, value: A): Type =>
-    withContributionOf(contributions, value.entry, incomingResourceOf(value))
-  return Arr.reduce(
-    IncomingRecord.inMergeOrder(values, ({ entry }) => entry.record),
-    empty,
-    withContributionOfValue
-  )
-}
-
-/**
- * `existing` with the contributions to it applied
- * (`Contribution.existingWithContributionsApplied`); `existing` itself when
- * there are none.
+ * `existing` with the contributions to it applied (`appliedToOneExisting`);
+ * `existing` itself when there are none.
  *
  * @remarks
  * The contributions are found by `existing`'s stored literal. When they
@@ -125,7 +99,7 @@ const withContributionsApplied = (
 ): FhirResourceWithId =>
   Option.match(HashMap.get(contributions, literalReferenceOf(existing)), {
     onNone: () => existing,
-    onSome: Contribution.existingWithContributionsApplied,
+    onSome: appliedToOneExisting,
   })
 
 /** What is written for each existing record that is written, by its stored literal. */
@@ -133,12 +107,12 @@ type Writes = HashMap.HashMap<string, FhirResourceWithId>
 
 /**
  * What is written for each existing record `contributions` go to, its
- * links landed by `table` (`Contribution.writtenOf`). An existing record
+ * links landed by `table` (`writtenForOneExisting`). An existing record
  * nothing is written for has no entry.
  */
 const writesOf = (table: ReferenceTable.Type, contributions: Type): Writes =>
   HashMap.filterMap(contributions, (contributionsToOne) =>
-    Contribution.writtenOf(table, contributionsToOne)
+    writtenForOneExisting(table, contributionsToOne)
   )
 
 /**
@@ -181,7 +155,6 @@ const writeFor = (
 
 export {
   empty,
-  fromRecordChoices,
   withContributionOf,
   withContributionsApplied,
   writeFor,

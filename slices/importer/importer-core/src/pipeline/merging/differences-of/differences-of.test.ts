@@ -16,7 +16,7 @@ import {
   stored,
   tyraWire,
 } from '../../plan/import-plan.test-helpers.ts'
-import * as Contribution from '../contribution.ts'
+import { appliedToOneExisting } from '../apply-to-one-existing.ts'
 import * as Difference from '../difference.ts'
 import * as ComparableReferences from './comparable-references.ts'
 import { differencesOf } from './differences-of.ts'
@@ -33,9 +33,7 @@ const appliedAfter = (
   earlier: FhirResource,
   fieldsTaken: HashSet.HashSet<string>
 ): FhirResourceWithId =>
-  Contribution.existingWithContributionsApplied([
-    { existing, incomingResource: earlier, fieldsTaken, isEdit: false },
-  ])
+  appliedToOneExisting([{ existing, incomingResource: earlier, fieldsTaken, isEdit: false }])
 
 /** No record of an import to compare references by: each compared as it is, or by its identifier. */
 const NO_RECORDS = ComparableReferences.of([])

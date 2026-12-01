@@ -18,9 +18,9 @@ import * as RecordChoice from '../plan/record-choice.ts'
 import * as Contributions from './contributions.ts'
 
 /**
- * Covers the contributions of an import: built whole from the entries'
- * choices, in merge order whatever order the entries come in, and one
- * entry's choice at a time.
+ * Covers the contributions of an import: one entry's choice at a time, the
+ * existing record with them applied, and what is written for each existing
+ * record.
  */
 
 /** The entry of `copy`'s record, `copy` alone, with `choice` suggested for it. */
@@ -29,19 +29,19 @@ const entrySuggesting = (
   choice: Option.Option<RecordChoice.Type>
 ): PlanEntry.Type => entryOf([copy], Suggestion.make(choice, Suggestion.NoMatch()))
 
-/** What the records of `entries` contribute, each bringing its entry's resource as reviewed. */
-const contributionsOf = (entries: readonly PlanEntry.Type[]): Contributions.Type =>
-  Contributions.fromRecordChoices(
-    entries.map((entry) => ({ entry })),
-    ({ entry }) => PlanEntry.reviewedResourceOf(entry)
-  )
-
 /** `contributions` with what `entry`'s record contributes, bringing the entry's resource as reviewed. */
 const withContributionOfReviewed = (
   contributions: Contributions.Type,
   entry: PlanEntry.Type
 ): Contributions.Type =>
   Contributions.withContributionOf(contributions, entry, PlanEntry.reviewedResourceOf(entry))
+
+/**
+ * What the records of `entries` contribute, added in the order given, each
+ * bringing its entry's resource as reviewed.
+ */
+const contributionsOf = (entries: readonly PlanEntry.Type[]): Contributions.Type =>
+  Arr.reduce(entries, Contributions.empty, withContributionOfReviewed)
 
 /** A copy of Tyra keyed by `value`, stating `gender`. */
 const tyraStating = (
@@ -71,7 +71,7 @@ const byStoredLiteral = <V>(map: HashMap.HashMap<string, V>): Record.ReadonlyRec
 const genderOf = (resource: FhirResourceWithId): unknown =>
   resource.resourceType === 'Patient' ? resource.gender : null
 
-describe('Contributions.fromRecordChoices', () => {
+describe('Contributions.withContributionOf, a plan’s entries one after another', () => {
   it('should make each choice that merges into a server record a contribution to it, in order, and none for any other choice', () => {
     // Arrange
     const entries = [
@@ -102,21 +102,6 @@ describe('Contributions.fromRecordChoices', () => {
       written: Option.some('Patient/p-1'),
       untouched: 'p-2',
     })
-  })
-
-  it('should add a decoded record’s contribution before a placeholder’s, whatever order they come in', () => {
-    // Arrange
-    const placeholder = entrySuggesting(
-      tyraStating('tyra-placeholder', 'male', { isPlaceholder: true }),
-      takingGender
-    )
-    const decoded = entrySuggesting(tyraStating('tyra', 'female'), takingGender)
-
-    // Act
-    const contributions = contributionsOf([placeholder, decoded])
-
-    // Assert
-    expect(genderOf(Contributions.withContributionsApplied(contributions, storedTyra))).toBe('male')
   })
 })
 

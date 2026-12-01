@@ -35,11 +35,11 @@ const byPosition = Order.mapInput(Order.number, ({ position }: InPlanOrder<unkno
  * contributions ahead of each value. The result is in plan order.
  *
  * @remarks
- * The one place merge order is walked. After each entry is decided, its
- * record's contribution is added to the contributions ahead of the next
+ * The order is `IncomingRecord.inMergeOrder`'s. After each entry is decided,
+ * its record's contribution is added to the contributions ahead of the next
  * (`Contributions.withContributionOf`). It contributes by the entry's
- * effective choice and brings the entry's resource as reviewed. So a record's own
- * contribution is never among those ahead of it.
+ * effective choice and brings the entry's resource as reviewed. So a
+ * record's own contribution is never among those ahead of it.
  */
 const walkInMergeOrder = <A extends { readonly record: IncomingRecord.Type }>(
   values: readonly A[],

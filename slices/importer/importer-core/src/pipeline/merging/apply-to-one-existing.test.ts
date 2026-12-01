@@ -17,7 +17,8 @@ import {
   stored,
   tyraWire,
 } from '../plan/import-plan.test-helpers.ts'
-import * as Contribution from './contribution.ts'
+import { appliedToOneExisting, writtenForOneExisting } from './apply-to-one-existing.ts'
+import type * as Contribution from './contribution.ts'
 
 /**
  * Covers an existing record with the contributions of the import's records
@@ -33,7 +34,7 @@ const contributionTo = (
   fieldsTaken: HashSet.HashSet<string>
 ): Contribution.Type => ({ existing, incomingResource, fieldsTaken, isEdit: false })
 
-describe('Contribution.existingWithContributionsApplied', () => {
+describe('appliedToOneExisting', () => {
   it('should be the existing record itself when no contribution is an edit, takes a field or adds an identifier', () => {
     // Arrange — two links, one from a copy saying more than the server record does
     const contributionsToTyra = [
@@ -42,7 +43,7 @@ describe('Contribution.existingWithContributionsApplied', () => {
     ] as const
 
     // Act
-    const applied = Contribution.existingWithContributionsApplied(contributionsToTyra)
+    const applied = appliedToOneExisting(contributionsToTyra)
 
     // Assert
     expect(applied).toBe(storedTyra)
@@ -67,7 +68,7 @@ describe('Contribution.existingWithContributionsApplied', () => {
     ] as const
 
     // Act
-    const applied = Contribution.existingWithContributionsApplied(contributionsToTyra)
+    const applied = appliedToOneExisting(contributionsToTyra)
 
     // Assert
     expect(
@@ -99,7 +100,7 @@ const demographicsOf = (resource: FhirResourceWithId): unknown =>
       }
     : null
 
-describe('Contribution.existingWithContributionsApplied, an edit among the contributions', () => {
+describe('appliedToOneExisting, an edit among the contributions', () => {
   it('should replace the existing record’s content with the last edit, lay later taken fields over it, and keep every identifier', () => {
     // Arrange
     const storedWithOther = stored({
@@ -118,7 +119,7 @@ describe('Contribution.existingWithContributionsApplied, an edit among the contr
     ] as const
 
     // Act
-    const applied = Contribution.existingWithContributionsApplied(contributionsToTyra)
+    const applied = appliedToOneExisting(contributionsToTyra)
 
     // Assert
     expect(demographicsOf(applied)).toEqual({
@@ -137,7 +138,7 @@ const NO_LINKS = ReferenceTable.make({
   sourceUrls: [],
 })
 
-describe('Contribution.writtenOf', () => {
+describe('writtenForOneExisting', () => {
   it.each([
     {
       name: 'a contribution takes nothing and adds no identifier',
@@ -174,7 +175,7 @@ describe('Contribution.writtenOf', () => {
     'should write the existing record only when a contribution writes something: $name',
     ({ contribution, written }) => {
       // Act
-      const writtenForm = Contribution.writtenOf(NO_LINKS, [contribution])
+      const writtenForm = writtenForOneExisting(NO_LINKS, [contribution])
 
       // Assert
       expect(Option.map(writtenForm, literalReferenceOf)).toEqual(
@@ -184,7 +185,7 @@ describe('Contribution.writtenOf', () => {
   )
 })
 
-describe('Contribution.writtenOf, an unlinked reference of the existing record', () => {
+describe('writtenForOneExisting, an unlinked reference of the existing record', () => {
   /** Tyra as the server holds her, her general practitioner named by identifier alone. */
   const storedWithUnlinked = stored({
     ...tyraWire('tyra'),
@@ -220,7 +221,7 @@ describe('Contribution.writtenOf, an unlinked reference of the existing record',
     const table = tableLanding(ReferenceTable.Literal({ literalReference: 'Practitioner/pr-1' }))
 
     // Act
-    const written = Contribution.writtenOf(table, takingNothing)
+    const written = writtenForOneExisting(table, takingNothing)
 
     // Assert
     expect(
@@ -255,7 +256,7 @@ describe('Contribution.writtenOf, an unlinked reference of the existing record',
     )
 
     // Act
-    const written = Contribution.writtenOf(table, takingNothing)
+    const written = writtenForOneExisting(table, takingNothing)
 
     // Assert
     expect(written).toEqual(Option.none())

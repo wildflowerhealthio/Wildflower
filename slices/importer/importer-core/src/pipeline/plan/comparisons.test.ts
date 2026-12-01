@@ -286,12 +286,20 @@ const reviewedPlanArbitrary: fc.Arbitrary<ImportPlan.Type> = fc
     }, suggested)
   })
 
+/** `contributions` with what `entry`'s record contributes, bringing the entry's resource as reviewed. */
+const withContributionOfReviewed = (
+  contributions: Contributions.Type,
+  entry: PlanEntry.Type
+): Contributions.Type =>
+  Contributions.withContributionOf(contributions, entry, PlanEntry.reviewedResourceOf(entry))
+
 /**
  * The comparison of `entry` with `existing` built with no walk in merge
  * order: the entries ahead of it in merge order taken from the plan sorted
  * whole (`IncomingRecord.inMergeOrder`, `Arr.takeWhile`), their
- * contributions built whole as reviewed (`Contributions.fromRecordChoices`),
- * and the comparable references made of the entries again.
+ * contributions added one after another as reviewed
+ * (`Contributions.withContributionOf`), and the comparable references made of
+ * the entries again.
  */
 const comparisonBuiltWhole = (
   plan: ImportPlan.Type,
@@ -304,10 +312,7 @@ const comparisonBuiltWhole = (
   )
   const incoming = PlanEntry.reviewedResourceOf(entry)
   const existingWithContributionsApplied = Contributions.withContributionsApplied(
-    Contributions.fromRecordChoices(
-      ahead.map((aheadEntry) => ({ entry: aheadEntry })),
-      ({ entry: aheadEntry }) => PlanEntry.reviewedResourceOf(aheadEntry)
-    ),
+    Arr.reduce(ahead, Contributions.empty, withContributionOfReviewed),
     existing
   )
   return {

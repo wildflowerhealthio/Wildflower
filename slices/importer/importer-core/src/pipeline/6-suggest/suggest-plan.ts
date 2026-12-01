@@ -20,7 +20,7 @@ import { suggestRecord } from './suggest-record.ts'
  * suggestion, with nothing chosen and nothing edited. Its differences are
  * measured with `contributionsAhead`, the contributions ahead of it, applied.
  */
-const planRecord = (
+const suggestedEntryOf = (
   recordReferences: RecordReferences.Type,
   differencesMemo: DifferencesMemo.Type,
   contributionsAhead: Contributions.Type,
@@ -70,12 +70,12 @@ const suggestPlan = (
   recordReferences: RecordReferences.Type
 ): ImportPlan.Type => {
   const differencesMemo = DifferencesMemo.of(matchedRecords)
-  /** One record suggested against the contributions ahead of it. */
+  /** The entry made for the next record in merge order, suggested with the contributions ahead of it. */
   const suggestNext = (
     contributionsAhead: Contributions.Type,
     matchedRecord: MatchedRecord.WithIdIfSavedAsNew
   ): PlanEntry.Type =>
-    planRecord(recordReferences, differencesMemo, contributionsAhead, matchedRecord)
+    suggestedEntryOf(recordReferences, differencesMemo, contributionsAhead, matchedRecord)
   return ImportPlan.make({
     entries: decideInMergeOrder(matchedRecords, suggestNext),
     recordReferences,

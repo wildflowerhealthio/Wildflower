@@ -38,13 +38,24 @@ const idsOf = (plan: ImportPlan.Type): HashMap.HashMap<RecordKey.Type, string> =
     )
   )
 
+/** `contributions` with what a landed record contributes, bringing its resolved resource. */
+const withContributionOfLanded = (
+  contributions: Contributions.Type,
+  { entry, resolved }: PlanResolution.LandedRecord
+): Contributions.Type => Contributions.withContributionOf(contributions, entry, resolved)
+
 /**
- * What `records` contribute to the server records they merge into
- * (`Contributions.fromRecordChoices`), each record bringing its resolved
- * resource.
+ * What `records` contribute to the server records they merge into, each
+ * bringing its resolved resource. The records are put in merge order
+ * (`IncomingRecord.inMergeOrder`), and their contributions are added one
+ * after another ({@link withContributionOfLanded}).
  */
 const contributionsOf = (records: readonly PlanResolution.LandedRecord[]): Contributions.Type =>
-  Contributions.fromRecordChoices(records, ({ resolved }) => resolved)
+  Arr.reduce(
+    IncomingRecord.inMergeOrder(records, ({ entry }) => entry.record),
+    Contributions.empty,
+    withContributionOfLanded
+  )
 
 /** What is written for `record` when it is saved as new: its resolved resource under its id. */
 const newRecordWriteOf = ({
@@ -177,7 +188,7 @@ const writtenOf = (
  *   replacing its content whole, every identifier they carry added, and each
  *   of its unlinked references linked where the table lands it on a literal;
  *   nothing when none of them takes a field, edits it or adds an identifier
- *   and no reference gains its link (`Contribution.writtenOf`);
+ *   and no reference gains its link (`Contributions.writesOf`);
  * - don't add, and no choice: nothing.
  *
  * A record that is left out has nothing written and its merge is not made.
