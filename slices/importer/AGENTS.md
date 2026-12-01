@@ -149,15 +149,18 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   the server holds of the record, resolved by those choices into a `PlanResolution` and written as one
   `ImportWrite`, and its `PlanTotals`), and lays its code out as the
   pipeline: `src/pipeline/` holds one numbered folder per step (`1-batch`,
-  `2-decode`, `3-place`, `4-group`, `5-match`, `6-suggest`, `7-resolve`)
-  with `merging` and `plan` beside them, and `src/read/` composes the first
-  three. There
-  is no `persist` sink: the write is the shell's one
+  `2-decode`, `3-place`, `4-group`, `5-match`, `6-suggest`, `7-resolve`,
+  `8-write`) with `merging` and `plan` beside them, and `src/read/` composes
+  the first three. It holds the **state of an import** (`ImportState`): a
+  plain value the page's events change through one pure reducer. The state
+  holds the plan under review and its read, not the review: `reviewOf`
+  builds the review from them. The state asks for its asynchronous work,
+  and `runWork` runs it: reading, matching, and sending the write as one
   `persistTransactionBundle`.
 - **[`importer-react`](./importer-react/AGENTS.md)** (the shell) —
   `ImporterScreen`, the whole flow a host app mounts: choose files, read them
-  into an import plan against the existing records (`readBatchCopies`,
-  `planImport` with `matchAgainstServer`, `resolvePlan`), review the plan on the
+  into an import plan against the existing records (an `ImportState` in a
+  reducer, its work run by `runWork` with `matchAgainstServer`), review the plan on the
   import plan page (its summary, its Needs a decision cards, its import
   bar, the records decided automatically and each file's notes and
   Settings, a settings change reading that format again), and write it as
@@ -204,10 +207,10 @@ sits above `http-extraction` and below every binding.
   particular not `FhirR4ResourcesHttpApiClient` — so what a file decodes to
   is a pure function of its bytes and its format's settings, and the write
   client is unreachable from it by construction. Planning the decoded records
-  only searches and reads the server (`matchAgainstServer`). Writing is the
-  shell's one `persistTransactionBundle` of the resolved plan's write
-  (`ImportWrite.of`), sent only when the reviewer presses Import, with no
-  re-parse. This split is the whole point; do not collapse it. A settings
+  only searches and reads the server (`matchAgainstServer`). Writing is
+  `importer-core`'s `runWork`, one `persistTransactionBundle` of the
+  resolved plan's write (`ImportWrite.of`), sent only when the reviewer
+  presses Import, with no re-parse. This split is the whole point; do not collapse it. A settings
   change on the import plan page (the LifeLabs or DICOM time zone, the
   LifeLabs health card province) reads that format again from the picked
   files its read kept (`rereadFormatCopies`), plans the batch again and
@@ -247,9 +250,8 @@ sits above `http-extraction` and below every binding.
   LifeLabs decode a file at a time, DICOM a whole study — the shell hands every
   claimed file to one `decode` either way, and the server source-file list hands
   on every row the reviewer selected without deciding what they make up. The
-  write itself is format-blind — one shared `persistTransactionBundle` at the
-  shell, of the resolved plan's write across every format, landing whole or not
-  at all.
+  write itself is format-blind — one shared `persistTransactionBundle`, of the resolved
+  plan's write across every format, landing whole or not at all.
 - **The registry is closed and compile-time.** The importer registry is
   `importer-core`'s literal `{ har, 'lifelabs-pdf', dicom }`, and
   `importer-react`'s registry spreads each entry with that format's
