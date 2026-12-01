@@ -8,16 +8,16 @@ import type { ImportPlan, RecordKey } from '@wildflowerhealthio/importer-core'
 import { Array as Arr, Equal, Match, Option } from 'effect'
 
 /**
- * The DOM id of the card of the record at `index` in its plan's records.
- * The index is the record's for as long as the plan is up: a choice makes a
- * new plan of the same records in the same order.
+ * The DOM id of the card of the entry at `index` in its plan's entries.
+ * The index is the entry's for as long as the plan is up: a choice makes a
+ * new plan of the same entries in the same order.
  */
 const decisionCardDomId = (index: number): string => `import-plan-record-${index}`
 
-/** The DOM id of the card of the record of `plan` under `key`; `None` when no record is under it. */
+/** The DOM id of the card of the record of `plan` under `key`; `None` when the plan holds no entry for it. */
 const decisionCardDomIdOf = (plan: ImportPlan.Type, key: RecordKey.Type): Option.Option<string> =>
   Option.map(
-    Arr.findFirstIndex(plan.records, (planned) => Equal.equals(planned.record.key, key)),
+    Arr.findFirstIndex(plan.entries, (entry) => Equal.equals(entry.record.key, key)),
     decisionCardDomId
   )
 

@@ -16,6 +16,7 @@ import * as MatchedRecords from '../5-match/matched-records.ts'
 import {
   candidate,
   copyOf,
+  countingMinter,
   detached,
   drBrown,
   type MatchedBy,
@@ -50,11 +51,12 @@ const serverUnder =
   ): MatchedBy =>
   (records, externalReferences) => {
     const unmatched = MatchedRecords.unmatched(records, externalReferences)
+    const mintId = countingMinter()
     return MatchedRecords.make({
       ...unmatched,
       records: unmatched.records.map((matchedRecord) =>
         Equal.equals(matchedRecord.record.key, PlacedResource.recordKeyOf(copy))
-          ? MatchedRecord.make({
+          ? MatchedRecord.make(mintId, {
               record: matchedRecord.record,
               candidates,
               serverRecordUnderDerivedId: Option.some(underDerivedId),
@@ -122,6 +124,29 @@ describe('resolvePlan, the id each record is written under', () => {
       id: resolved.id,
       written: Option.map(resolved.written, literalReferenceOf),
     }).toEqual({ id: Option.some('minted-1'), written: Option.some('Patient/minted-1') })
+  })
+
+  it('should give the same resolution, ids included, each time one plan is resolved', () => {
+    // Arrange
+    const underDerivedId = stored({
+      ...tyraWire('tyra'),
+      identifier: [],
+      id: tyra.provisionalId.id,
+    })
+    const plan = planWith(
+      [tyra, prescription],
+      [[tyra, RecordChoice.SaveAsNewRecord()]],
+      serverUnder(tyra, underDerivedId)
+    )
+
+    // Act
+    const [first, second] = [resolutionOf(plan), resolutionOf(plan)]
+
+    // Assert
+    expect({ ids: first.map(({ id }) => id), same: second }).toEqual({
+      ids: [Option.some('minted-1'), Option.some(prescription.provisionalId.id)],
+      same: first,
+    })
   })
 
   it.each([
@@ -734,7 +759,7 @@ describe('resolvePlan properties', () => {
             [prescription, drBrown, tyra, result],
             serverUnder(tyra, serverRecordUnderTyrasDerivedId)
           )
-          const plan = suggested.records.reduce(
+          const plan = suggested.entries.reduce(
             (chosen, { record }, index) =>
               ImportPlan.choose(chosen, [record.key], choices[index] ?? RecordChoice.DontAdd()),
             suggested

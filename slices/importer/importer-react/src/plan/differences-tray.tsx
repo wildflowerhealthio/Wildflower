@@ -1,7 +1,8 @@
+import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   type Difference,
-  type DifferencesInPlan,
   RecordChoice,
+  type PossibleMerge,
 } from '@wildflowerhealthio/importer-core'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { Checkbox } from '@wildflowerhealthio/react-tundraish'
@@ -10,7 +11,7 @@ import type { JSX } from 'react'
 
 import * as FieldValueText from './field-value-text.ts'
 import { FieldValue } from './field-value.tsx'
-import * as PlanDifferences from './plan-differences.ts'
+import * as MergeDifferences from './merge-differences.ts'
 import { DIFFERENCES_HEADING, GAINS_WORD, updateWithImportLabel } from './plan-text.ts'
 import styles from './differences-tray.module.css'
 
@@ -18,30 +19,38 @@ import styles from './differences-tray.module.css'
 interface DifferencesTrayProps {
   /** The instant a person's name in use is judged at. */
   readonly now: DateTime.DateTime
+  /** The incoming record's resource as reviewed (`PlanEntry.reviewedResourceOf`). */
+  readonly incoming: FhirResource
   /** The existing record, with what merging into it would change: at least one difference. */
-  readonly candidate: PlanDifferences.Candidate
+  readonly possibleMerge: PossibleMerge
   /** The fields the chosen merge into it takes, while its option is selected; `None` while it is not. */
   readonly fieldsTaken: Option.Option<HashSet.HashSet<string>>
   readonly onChoose: (choice: RecordChoice.Type) => void
 }
 
 /**
- * One difference: `field gains value` for a gap it fills, `field kept →
- * incoming` for a value it overwrites, each value as JSON where the two
- * would read alike (`FieldValueText.differenceTextsOf`).
+ * One difference: `field gains value` for a gap it fills, and
+ * `field existing → incoming` for a value it overwrites. Each value is shown
+ * as JSON where the two would read alike (`FieldValueText.differenceTextsOf`).
  */
 const DifferenceLine = ({
   now,
-  inPlan,
+  incoming,
+  possibleMerge,
   difference,
 }: {
   readonly now: DateTime.DateTime
-  readonly inPlan: DifferencesInPlan
+  readonly incoming: FhirResource
+  readonly possibleMerge: PossibleMerge
   readonly difference: Difference.Type
 }): JSX.Element => {
-  const { incoming, kept } = inPlan
   const { field } = difference
-  const texts = FieldValueText.differenceTextsOf(now, field, kept, incoming)
+  const texts = FieldValueText.differenceTextsOf(
+    now,
+    field,
+    possibleMerge.existingWithContributionsApplied,
+    incoming
+  )
   const valueClassName = FieldValueText.isMonospaced(field)
     ? styles['differences-tray__value--mono']
     : null
@@ -60,7 +69,7 @@ const DifferenceLine = ({
         Match.tag('Overwrites', () => (
           <>
             <span className={cn(valueClassName)}>
-              <FieldValue text={texts.kept} />
+              <FieldValue text={texts.existing} />
             </span>{' '}
             →{' '}
             <span className={cn(styles['differences-tray__overwrite'], valueClassName)}>
@@ -84,21 +93,21 @@ const DifferenceLine = ({
  * It is the parent of a per-field list to come (#1469), so it reads as one.
  */
 const UpdateWithImportCheckbox = ({
-  candidate,
+  possibleMerge,
   fieldsTaken,
   onChoose,
 }: {
-  readonly candidate: PlanDifferences.Candidate
+  readonly possibleMerge: PossibleMerge
   readonly fieldsTaken: HashSet.HashSet<string>
   readonly onChoose: (choice: RecordChoice.Type) => void
 }): JSX.Element => {
-  const { existing, inPlan } = candidate
-  const takenShare = PlanDifferences.takenShareOf(inPlan.differences, fieldsTaken)
+  const { existing, differences } = possibleMerge
+  const takenShare = MergeDifferences.takenShareOf(differences, fieldsTaken)
   const handleChange = (): void => {
     onChoose(
       takenShare.share === 'Every'
         ? RecordChoice.mergeTakingNoField(existing)
-        : RecordChoice.mergeTakingEveryField(existing, inPlan.differences)
+        : RecordChoice.mergeTakingEveryField(existing, differences)
     )
   }
   return (
@@ -114,22 +123,31 @@ const UpdateWithImportCheckbox = ({
 
 /**
  * What the import would change in an existing record, one line per
- * difference of a merge into it (`inPlan`, `differencesInPlan`'s): in a
- * card's tray, and in the existing-record picker for the record selected.
+ * difference of `possibleMerge`: in a card's tray, and in the
+ * existing-record picker for the record selected.
  */
 const DifferenceList = ({
   now,
-  inPlan,
+  incoming,
+  possibleMerge,
   className,
 }: {
   readonly now: DateTime.DateTime
-  readonly inPlan: DifferencesInPlan
+  /** The incoming record's resource as reviewed (`PlanEntry.reviewedResourceOf`). */
+  readonly incoming: FhirResource
+  readonly possibleMerge: PossibleMerge
   /** Joins the list's own class: the tray's indent under its checkbox. */
   readonly className?: string
 }): JSX.Element => (
   <ul className={cn(styles['differences-tray__list'], className)}>
-    {inPlan.differences.map((difference) => (
-      <DifferenceLine key={difference.field} now={now} inPlan={inPlan} difference={difference} />
+    {possibleMerge.differences.map((difference) => (
+      <DifferenceLine
+        key={difference.field}
+        now={now}
+        incoming={incoming}
+        possibleMerge={possibleMerge}
+        difference={difference}
+      />
     ))}
   </ul>
 )
@@ -142,17 +160,23 @@ const DifferenceList = ({
  */
 const DifferencesTray = ({
   now,
-  candidate,
+  incoming,
+  possibleMerge,
   fieldsTaken,
   onChoose,
 }: DifferencesTrayProps): JSX.Element =>
   fieldsTaken.pipe(
     Option.map((fields) => (
       <>
-        <UpdateWithImportCheckbox candidate={candidate} fieldsTaken={fields} onChoose={onChoose} />
+        <UpdateWithImportCheckbox
+          possibleMerge={possibleMerge}
+          fieldsTaken={fields}
+          onChoose={onChoose}
+        />
         <DifferenceList
           now={now}
-          inPlan={candidate.inPlan}
+          incoming={incoming}
+          possibleMerge={possibleMerge}
           className={styles['differences-tray__list--under-update']}
         />
       </>
@@ -160,7 +184,7 @@ const DifferencesTray = ({
     Option.getOrElse(() => (
       <>
         <p className={styles['differences-tray__heading']}>{DIFFERENCES_HEADING}</p>
-        <DifferenceList now={now} inPlan={candidate.inPlan} />
+        <DifferenceList now={now} incoming={incoming} possibleMerge={possibleMerge} />
       </>
     ))
   )

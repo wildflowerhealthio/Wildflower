@@ -7,7 +7,7 @@ import {
   FileSetOrigin,
   type PlacedResource,
   IncomingRecord,
-  PlannedRecord,
+  PlanEntry,
   RecordChoice,
   MatchedRecord,
   Suggestion,
@@ -22,7 +22,8 @@ import { recordKeyText } from './decision-card-ids.ts'
 import * as PlanSections from './plan-sections.ts'
 import {
   batchCopiesOf,
-  planOfRecords,
+  countingMinter,
+  planOfEntries,
   recordOfPlacedResources,
   reviewedPlanOf,
   storedOf,
@@ -119,7 +120,7 @@ const recordOf = (
  * its type it could merge into (two for several identifier matches), the
  * suggestion its reason makes, and the reviewer's choice.
  */
-const plannedOf = (shape: RecordShape, index: number): PlannedRecord.Type => {
+const entryOf = (shape: RecordShape, index: number): PlanEntry.Type => {
   const title = `record-${index}`
   const existing: FhirResourceWithId = storedOf({
     ...wireOf(shape.resourceType, title),
@@ -173,8 +174,8 @@ const plannedOf = (shape: RecordShape, index: number): PlannedRecord.Type => {
       ),
     },
   }[shape.reason]
-  const planned = PlannedRecord.make(
-    MatchedRecord.make({
+  const entry = PlanEntry.make(
+    MatchedRecord.make(countingMinter(), {
       record: record,
       candidates: candidates,
       serverRecordUnderDerivedId: Option.none(),
@@ -188,21 +189,21 @@ const plannedOf = (shape: RecordShape, index: number): PlannedRecord.Type => {
     MergeIntoExisting: Option.some(linkExisting),
   }[shape.chosen]
   return Option.match(chosen, {
-    onNone: () => planned,
-    onSome: (choice) => PlannedRecord.withChoice(planned, choice),
+    onNone: () => entry,
+    onSome: (choice) => PlanEntry.withChoice(entry, choice),
   })
 }
 
 /** The plan of `shapes`, in order. */
 const planOf = (shapes: readonly RecordShape[]): ImportPlan.Type =>
-  planOfRecords(shapes.map(plannedOf))
+  planOfEntries(shapes.map(entryOf))
 
 /** Every group of `sections`. */
 const groupsIn = (sections: readonly PlanSections.Section[]): readonly PlanSections.Group[] =>
   sections.flatMap(({ groups }) => groups)
 
 /** The key of a row's record as text. */
-const keyTextOf = (row: PlanSections.Row): string => recordKeyText(row.resolved.planned.record.key)
+const keyTextOf = (row: PlanSections.Row): string => recordKeyText(row.resolved.entry.record.key)
 
 const arbitraryPlan = fc.array(arbitraryShape, { maxLength: 24 }).map(planOf)
 
@@ -214,8 +215,8 @@ describe('PlanSections.sectionsOf', () => {
           PlanSections.rowsOfGroup
         )
         expect(rows.map(keyTextOf).toSorted()).toEqual(
-          plan.records
-            .filter((planned) => !PlannedRecord.needsDecision(planned))
+          plan.entries
+            .filter((entry) => !PlanEntry.needsDecision(entry))
             .map(({ record }) => recordKeyText(record.key))
             .toSorted()
         )
@@ -234,10 +235,10 @@ describe('PlanSections.sectionsOf', () => {
           people.flatMap(({ groups }) => groups.map(({ resourceType }) => resourceType))
         ).toEqual(
           ['Patient', 'Practitioner'].filter((type) =>
-            plan.records.some(
-              (planned) =>
-                !PlannedRecord.needsDecision(planned) &&
-                IncomingRecord.resourceTypeOf(planned.record) === type
+            plan.entries.some(
+              (entry) =>
+                !PlanEntry.needsDecision(entry) &&
+                IncomingRecord.resourceTypeOf(entry.record) === type
             )
           )
         )
@@ -245,10 +246,10 @@ describe('PlanSections.sectionsOf', () => {
           if (section._tag !== 'FileSet') continue
           for (const row of section.groups.flatMap(PlanSections.rowsOfGroup)) {
             expect(['Patient', 'Practitioner']).not.toContain(
-              IncomingRecord.resourceTypeOf(row.resolved.planned.record)
+              IncomingRecord.resourceTypeOf(row.resolved.entry.record)
             )
             expect(
-              FileSetOrigin.equivalence(row.resolved.planned.record.listedUnder, section.origin)
+              FileSetOrigin.equivalence(row.resolved.entry.record.listedUnder, section.origin)
             ).toBe(true)
           }
         }
@@ -352,7 +353,7 @@ describe('PlanSections.sectionsOf, a file set’s notes and settings', () => {
     format: FormatKind,
     file: PickedFile.Type,
     reason: 'NameMatchReferenced' | 'NoMatch'
-  ): PlannedRecord.Type => {
+  ): PlanEntry.Type => {
     const copy: PlacedResource.Type = {
       origin: FileSetOrigin.fromPickedFiles(format, [file]),
       importerAssignedKey: `${file.id}/observation`,
@@ -368,7 +369,7 @@ describe('PlanSections.sectionsOf, a file set’s notes and settings', () => {
       sourceUrl: Option.none(),
       provisionalId: { _tag: 'Minted', id: `stage-${file.id}` },
     }
-    return PlannedRecord.make(
+    return PlanEntry.make(
       MatchedRecord.unmatched(recordOfPlacedResources([copy])),
       reason === 'NoMatch'
         ? Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
@@ -390,7 +391,7 @@ describe('PlanSections.sectionsOf, a file set’s notes and settings', () => {
    * one unreadable.
    */
   const review = (): PlanSections.ReviewedPlan => {
-    const plan = planOfRecords([
+    const plan = planOfEntries([
       observationOf('har', withRow, 'NoMatch'),
       observationOf('har', withNotes, 'NameMatchReferenced'),
       observationOf('har', withNothing, 'NameMatchReferenced'),

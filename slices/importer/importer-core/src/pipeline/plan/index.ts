@@ -1,18 +1,23 @@
 /**
- * The import plan: one choice per record of an import, over every file that
- * brought it, suggested from what the server holds and changed by the
- * reviewer; the copies planned, and, with no reviewer, imported through the
- * plan with every suggestion taken.
+ * The import plan: one entry per record of an import, over every file that
+ * brought it, each holding a choice suggested from what the server holds and
+ * changed by the reviewer; the copies planned, and, with no reviewer,
+ * imported through the plan with every suggestion taken.
  *
  * @packageDocumentation
  */
 export * as RecordChoice from './record-choice.ts'
-export * as PlannedRecord from './planned-record.ts'
+export * as PlanEntry from './plan-entry.ts'
 export * as ImportPlan from './import-plan.ts'
-export { differencesInPlan } from './differences-in-plan.ts'
-export { carryChoices } from './carry-choices.ts'
-export type { CarriedChoices } from './carry-choices.ts'
-export type { DifferencesInPlan } from './differences-in-plan.ts'
+export {
+  possibleMergeInto,
+  possibleMergeIntoPicked,
+  possibleMergesOf,
+  possibleMergesOfRecord,
+} from './possible-merges.ts'
+export { keepChoices } from './keep-choices.ts'
+export type { KeptChoices } from './keep-choices.ts'
+export type { PossibleMerge, PossibleMerges } from './possible-merges.ts'
 export { planImport } from './plan-import.ts'
 export {
   importCopiesWithSuggestions,

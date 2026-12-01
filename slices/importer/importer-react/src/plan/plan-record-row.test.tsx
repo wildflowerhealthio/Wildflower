@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import {
   Difference,
-  PlannedRecord,
+  PlanEntry,
   RecordChoice,
   MatchedRecord,
   Suggestion,
@@ -13,12 +13,13 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { PlanRecordRow } from './plan-record-row.tsx'
 import * as PlanSections from './plan-sections.ts'
 import {
+  countingMinter,
   incomingRecordOf,
-  planOfRecords,
+  planOfEntries,
+  tyraWire,
   READ_AT,
   reviewedPlanOf,
   storedOf,
-  tyraWire,
 } from './plan.test-helpers.ts'
 
 /** Tyra's Patient as `a.har` brings it, giving her a gender. */
@@ -28,9 +29,9 @@ const tyra = incomingRecordOf(tyraWire({ gender: 'female' }), 'Patient/pat-7')
 const stored = storedOf({ ...tyraWire(), id: 's-1' })
 
 /** Tyra suggested `suggestion`, found by identifier as `stored` when `isFound`. */
-const plannedOf = (suggestion: Suggestion.Type, isFound: boolean): PlannedRecord.Type =>
-  PlannedRecord.make(
-    MatchedRecord.make({
+const entryOf = (suggestion: Suggestion.Type, isFound: boolean): PlanEntry.Type =>
+  PlanEntry.make(
+    MatchedRecord.make(countingMinter(), {
       record: tyra,
       candidates: isFound ? [{ resource: stored, grade: 'certain', by: 'identifier' }] : [],
       serverRecordUnderDerivedId: Option.none(),
@@ -38,11 +39,11 @@ const plannedOf = (suggestion: Suggestion.Type, isFound: boolean): PlannedRecord
     suggestion
   )
 
-/** The row of `planned`, alone in its plan, rendered. */
+/** The row of `entry`, alone in its plan, rendered. */
 const renderRow = (
-  planned: PlannedRecord.Type
+  entry: PlanEntry.Type
 ): { readonly onChoose: ReturnType<typeof vi.fn>; readonly onReset: ReturnType<typeof vi.fn> } => {
-  const plan = planOfRecords([planned])
+  const plan = planOfEntries([entry])
   const reviewed = reviewedPlanOf(plan)
   const row = Option.getOrThrow(
     Arr.head(
@@ -80,7 +81,7 @@ afterEach(cleanup)
 describe('PlanRecordRow', () => {
   it('offers a new record its two choices and a link to use an existing record, selects its suggestion, and has no chip or Reset', () => {
     renderRow(
-      plannedOf(
+      entryOf(
         Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch()),
         false
       )
@@ -96,7 +97,7 @@ describe('PlanRecordRow', () => {
 
   it('selects an identifier match’s update, and chooses another option', async () => {
     const { onChoose } = renderRow(
-      plannedOf(
+      entryOf(
         Suggestion.make(
           Option.some(
             RecordChoice.mergeFillingGaps(stored, [Difference.FillsGap({ field: 'gender' })])
@@ -119,8 +120,8 @@ describe('PlanRecordRow', () => {
 
   it('marks a changed row and resets it', async () => {
     const { onReset } = renderRow(
-      PlannedRecord.withChoice(
-        plannedOf(
+      PlanEntry.withChoice(
+        entryOf(
           Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch()),
           false
         ),

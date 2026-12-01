@@ -1,6 +1,6 @@
 import { FhirResourceSchema, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  PlannedRecord,
+  PlanEntry,
   type PlanResolution,
   RecordChoice,
   MatchedRecord,
@@ -9,24 +9,24 @@ import {
 import { Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { incomingRecordOf, READ_AT, storedOf, tyraWire } from './plan.test-helpers.ts'
+import { incomingRecordOf, tyraWire, READ_AT, storedOf } from './plan.test-helpers.ts'
 import * as RowText from './row-text.ts'
 
 /** `fields` as a record `a.har` brings, suggested to be saved as new. */
-const plannedOf = (fields: object, title: string): PlannedRecord.Type =>
-  PlannedRecord.make(
+const entryOf = (fields: object, title: string): PlanEntry.Type =>
+  PlanEntry.make(
     MatchedRecord.unmatched(incomingRecordOf(fields, title)),
     Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
   )
 
-/** `planned` resolved as `label` under `id`, holding the references of the wire `resolvedFields`. */
+/** The record of `entry` resolved as `label` under `id`, holding the references of the wire `resolvedFields`. */
 const resolvedOf = (
-  planned: PlannedRecord.Type,
+  entry: PlanEntry.Type,
   label: PlanResolution.Label,
   id: Option.Option<string>,
   resolvedFields: object = {}
 ): PlanResolution.ResolvedRecord => ({
-  planned,
+  entry,
   label,
   id,
   resolvedReferences: ResourceReferences.collect(
@@ -44,12 +44,12 @@ const resolvedOf = (
 const CPSO = { system: 'https://cpso.example/licence', value: '0083412' }
 
 const tyra = resolvedOf(
-  plannedOf(tyraWire({ gender: 'female' }), 'Patient/p-1'),
+  entryOf(tyraWire({ gender: 'female' }), 'Patient/p-1'),
   'Create',
   Option.some('p-1')
 )
 const brown = resolvedOf(
-  plannedOf(
+  entryOf(
     {
       resourceType: 'Practitioner',
       name: [{ family: 'Brown', prefix: ['Dr.'] }],
@@ -62,7 +62,7 @@ const brown = resolvedOf(
 )
 /** An order no choice is made for yet, so a reference to it is not landed. */
 const order = resolvedOf(
-  plannedOf(
+  entryOf(
     {
       resourceType: 'ServiceRequest',
       status: 'active',
@@ -80,17 +80,17 @@ const referencedRecords = RowText.referencedRecordsOf(READ_AT, resolution)
 describe('RowText.rowTitleOf', () => {
   it('names a person by name, any other record by its summary, else by its title in the plan', () => {
     expect([
-      RowText.rowTitleOf(READ_AT, tyra.planned),
+      RowText.rowTitleOf(READ_AT, tyra.entry),
       RowText.rowTitleOf(
         READ_AT,
-        plannedOf(
+        entryOf(
           { resourceType: 'Observation', status: 'final', code: { text: 'Weight' } },
           'Observation/o-1'
         )
       ),
       RowText.rowTitleOf(
         READ_AT,
-        plannedOf(
+        entryOf(
           { resourceType: 'DocumentReference', status: 'current', content: [{ attachment: {} }] },
           'portal-session.har'
         )
@@ -128,7 +128,7 @@ describe('RowText.existingRecordTitleOf', () => {
 describe('RowText.detailOf', () => {
   it('says a Patient’s birthDate and gender, and that one states no birthDate', () => {
     const undated = resolvedOf(
-      plannedOf({ resourceType: 'Patient', name: [{ family: 'Banks' }] }, 'Patient/p-2'),
+      entryOf({ resourceType: 'Patient', name: [{ family: 'Banks' }] }, 'Patient/p-2'),
       'Create',
       Option.some('p-2')
     )
@@ -143,7 +143,7 @@ describe('RowText.detailOf', () => {
 
   it('gives a Practitioner’s first identifier, and says one carries none', () => {
     const unidentified = resolvedOf(
-      plannedOf({ resourceType: 'Practitioner', name: [{ family: 'Grey' }] }, 'Practitioner/pr-2'),
+      entryOf({ resourceType: 'Practitioner', name: [{ family: 'Grey' }] }, 'Practitioner/pr-2'),
       'Create',
       Option.some('pr-2')
     )
@@ -159,7 +159,7 @@ describe('RowText.detailOf', () => {
   it('names each reference, in the resource’s field order, by the record it names whatever its choice, display only where nothing is named', () => {
     // Arrange — a request for Tyra, by Dr. Brown, who is not added, seen by a nurse named only
     const request = resolvedOf(
-      plannedOf(
+      entryOf(
         { resourceType: 'Observation', status: 'final', code: { text: 'Weight' } },
         'Observation/o-1'
       ),
@@ -176,7 +176,7 @@ describe('RowText.detailOf', () => {
       }
     )
     const unreferenced = resolvedOf(
-      plannedOf(
+      entryOf(
         { resourceType: 'Observation', status: 'final', code: { text: 'Height' } },
         'Observation/o-2'
       ),

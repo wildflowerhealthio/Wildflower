@@ -1,5 +1,5 @@
 // oxlint-disable import/max-dependencies -- runs a batch end to end, so it names an entity from most step folders
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import { DetachedResource, randomResourceId } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
@@ -27,15 +27,16 @@ import * as MatchedRecord from '../5-match/matched-record.ts'
 import * as MatchedRecords from '../5-match/matched-records.ts'
 import { matchAgainstServer, type Matcher, noServer } from '../5-match/matcher.ts'
 import * as ImportWrite from '../7-resolve/import-write.ts'
-import { differencesInPlan } from './differences-in-plan.ts'
+import * as DifferencesMemo from '../merging/differences-of/differences-memo.ts'
 import * as ImportPlan from './import-plan.ts'
 import {
   importWithSuggestions,
   type SuggestedImport,
   UndecidedRecords,
 } from './import-with-suggestions.ts'
+import * as PlanEntry from './plan-entry.ts'
 import { runAgainst } from './plan-import.test-helpers.ts'
-import * as PlannedRecord from './planned-record.ts'
+import { possibleMergeIntoPicked } from './possible-merges.ts'
 import * as RecordChoice from './record-choice.ts'
 
 /**
@@ -145,7 +146,7 @@ const twoNamesakes: Matcher<never, never> = (records, externalReferences) =>
       externalReferences: externalReferences.map(MatchedExternalReference.unmatched),
       records: records.map((record) =>
         IncomingRecord.resourceOf(record).resourceType === 'Patient'
-          ? MatchedRecord.make({
+          ? MatchedRecord.make(randomResourceId, {
               record,
               candidates: [namesake('p-1'), namesake('p-2')],
               serverRecordUnderDerivedId: Option.none(),
@@ -171,29 +172,30 @@ const undecidedTitlesOf = <A, E>(exit: Exit.Exit<A, E>): unknown =>
 
 /**
  * Each record of `imported`'s resolution as its reason, and its differences from the
- * existing record its effective choice merges it into (`differencesInPlan`);
+ * existing record its effective choice merges it into (`possibleMergeIntoPicked`);
  * `None` for a record that merges into none.
  *
  * @remarks
- * The plan is rebuilt from the resolved records and their stored matches,
- * which is all the comparison reads of what the server holds.
+ * The plan is rebuilt from the resolved records' entries and their stored matches,
+ * which is all a possible merge reads of what the server holds.
  */
 const reasonsAndDifferencesOf = ({ formats, resolution }: SuggestedImport): readonly unknown[] => {
-  const records = resolution.map(({ planned }) => planned)
-  const { recordReferences } = groupPlacedResources(formats.flatMap(({ copies }) => copies))
-  const plan = ImportPlan.make(
-    records,
+  const entries = resolution.map(({ entry }) => entry)
+  const recordReferences = groupPlacedResources(
+    formats.flatMap(({ copies }) => copies)
+  ).recordReferences
+  const plan = ImportPlan.make({
+    entries,
+    differencesMemo: DifferencesMemo.of(entries),
     recordReferences,
-    recordReferences.external.map(MatchedExternalReference.unmatched)
-  )
-  return records.map((planned) => ({
-    reason: planned.suggestion.reason._tag,
+    matchedExternalReferences: recordReferences.external.map(MatchedExternalReference.unmatched),
+  })
+  return entries.map((entry) => ({
+    reason: entry.suggestion.reason._tag,
     differences: Option.map(
-      Option.filter(
-        PlannedRecord.effectiveChoice(planned),
-        RecordChoice.is('MergeIntoExistingRecord')
-      ),
-      ({ existing }) => differencesInPlan(plan, planned, existing).differences
+      Option.filter(PlanEntry.effectiveChoice(entry), RecordChoice.is('MergeIntoExistingRecord')),
+      ({ existing }) =>
+        Option.getOrThrow(possibleMergeIntoPicked(plan, entry.record.key, existing)).differences
     ),
   }))
 }
@@ -241,7 +243,7 @@ describe('importWithSuggestions', () => {
       unreadable: imported.formats.flatMap(({ unreadableFiles }) =>
         unreadableFiles.map(({ title }) => title)
       ),
-      keys: imported.resolution.flatMap(({ planned }) => planned.record.importerAssignedKeys),
+      keys: imported.resolution.flatMap(({ entry }) => entry.record.importerAssignedKeys),
     }).toEqual({
       unreadable: ['lost.har'],
       keys: ['0:a.har/source-file/a.har', '0:a.har/tyra', '0:a.har/result'],

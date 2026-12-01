@@ -9,31 +9,31 @@ import {
   detached,
   drBrown,
   drBrownWire,
-  plannedOf,
+  entryOf,
   prescription,
   samplePlan,
   storedBrown,
 } from './import-plan.test-helpers.ts'
 import * as ImportPlan from './import-plan.ts'
-import * as PlannedRecord from './planned-record.ts'
+import * as PlanEntry from './plan-entry.ts'
 import * as RecordChoice from './record-choice.ts'
 
 /**
- * Covers what a planned record says of itself: its effective choice, its
+ * Covers what a plan entry says of itself: its effective choice, its
  * label, whether it needs a decision, and whether the reviewer changed it.
  */
 
 const prescriptionKey = PlacedResource.recordKeyOf(prescription)
 const drBrownKey = PlacedResource.recordKeyOf(drBrown)
 
-/** The record under `key` in `plan`. */
-const recordOf = (plan: ImportPlan.Type, key: RecordKey.Type): PlannedRecord.Type =>
+/** The entry of the record under `key` in `plan`. */
+const entryUnder = (plan: ImportPlan.Type, key: RecordKey.Type): PlanEntry.Type =>
   Option.getOrThrow(ImportPlan.get(plan, key))
 
-describe('PlannedRecord.labelOf', () => {
-  it('should label each suggested record by its effective choice', () => {
+describe('PlanEntry.labelOf', () => {
+  it('should label each suggested entry by its effective choice', () => {
     // Arrange / Act
-    const labels = samplePlan().records.map(PlannedRecord.labelOf)
+    const labels = samplePlan().entries.map(PlanEntry.labelOf)
 
     // Assert
     expect(labels).toEqual(['Update', 'Create', 'LinkToExisting'])
@@ -44,52 +44,52 @@ describe('PlannedRecord.labelOf', () => {
     const chosen = ImportPlan.choose(samplePlan(), [prescriptionKey], RecordChoice.DontAdd())
 
     // Assert
-    expect(PlannedRecord.labelOf(recordOf(chosen, prescriptionKey))).toBe('DontAdd')
+    expect(PlanEntry.labelOf(entryUnder(chosen, prescriptionKey))).toBe('DontAdd')
   })
 
-  it('should label a linked record Update once it is edited', () => {
+  it('should label a linking entry Update once it is edited', () => {
     // Arrange / Act
     const edited = ImportPlan.setEdit(samplePlan(), drBrownKey, Option.some(drBrown.resource))
 
     // Assert
-    expect(PlannedRecord.labelOf(recordOf(edited, drBrownKey))).toBe('Update')
+    expect(PlanEntry.labelOf(entryUnder(edited, drBrownKey))).toBe('Update')
   })
 
-  it('should label a record whose choice is undecided Open', () => {
+  it('should label an entry whose choice is undecided Open', () => {
     // Arrange
-    const undecided = plannedOf(
+    const undecided = entryOf(
       [drBrown],
       Suggestion.make(Option.none(), Suggestion.NameMatchReferenced())
     )
 
     // Act
-    const label = PlannedRecord.labelOf(undecided)
+    const label = PlanEntry.labelOf(undecided)
 
     // Assert
     expect(label).toBe('Open')
   })
 })
 
-describe('PlannedRecord.needsDecision', () => {
-  it('should list a record under Needs a decision by its suggestion’s reason alone', () => {
+describe('PlanEntry.needsDecision', () => {
+  it('should list an entry under Needs a decision by its suggestion’s reason alone', () => {
     // Arrange / Act
-    const needsDecision = samplePlan().records.map(PlannedRecord.needsDecision)
+    const needsDecision = samplePlan().entries.map(PlanEntry.needsDecision)
 
     // Assert
     expect(needsDecision).toEqual([false, false, true])
   })
 })
 
-describe('PlannedRecord.isChanged', () => {
-  it('should mark a record changed when the reviewer chooses other than the suggestion', () => {
+describe('PlanEntry.isChanged', () => {
+  it('should mark an entry changed when the reviewer chooses other than the suggestion', () => {
     // Arrange / Act
     const chosen = ImportPlan.choose(samplePlan(), [prescriptionKey], RecordChoice.DontAdd())
 
     // Assert
-    expect(PlannedRecord.isChanged(recordOf(chosen, prescriptionKey))).toBe(true)
+    expect(PlanEntry.isChanged(entryUnder(chosen, prescriptionKey))).toBe(true)
   })
 
-  it('should not mark a record changed when the reviewer chooses what was suggested', () => {
+  it('should not mark an entry changed when the reviewer chooses what was suggested', () => {
     // Arrange / Act
     const chosen = ImportPlan.choose(
       samplePlan(),
@@ -98,36 +98,37 @@ describe('PlannedRecord.isChanged', () => {
     )
 
     // Assert
-    expect(PlannedRecord.isChanged(recordOf(chosen, drBrownKey))).toBe(false)
+    expect(PlanEntry.isChanged(entryUnder(chosen, drBrownKey))).toBe(false)
   })
 })
 
-describe('PlannedRecord.withChoice, withChoiceCleared and withEdit', () => {
+describe('PlanEntry.withChoice, withChoiceCleared and withEdit', () => {
   it('should set the reviewer’s choice over the suggestion, and clear it back to the suggestion', () => {
     // Arrange
-    const suggested = recordOf(samplePlan(), prescriptionKey)
+    const suggested = entryUnder(samplePlan(), prescriptionKey)
 
     // Act
-    const chosen = PlannedRecord.withChoice(suggested, RecordChoice.DontAdd())
-    const cleared = PlannedRecord.withChoiceCleared(chosen)
+    const chosen = PlanEntry.withChoice(suggested, RecordChoice.DontAdd())
+    const cleared = PlanEntry.withChoiceCleared(chosen)
 
     // Assert
-    expect([PlannedRecord.effectiveChoice(chosen), PlannedRecord.effectiveChoice(cleared)]).toEqual(
-      [Option.some(RecordChoice.DontAdd()), suggested.suggestion.choice]
-    )
+    expect([PlanEntry.effectiveChoice(chosen), PlanEntry.effectiveChoice(cleared)]).toEqual([
+      Option.some(RecordChoice.DontAdd()),
+      suggested.suggestion.choice,
+    ])
     expect(cleared).toEqual(suggested)
   })
 
   it('should set the reviewer’s edit, and clear it by none, leaving the choice alone', () => {
     // Arrange
-    const chosen = PlannedRecord.withChoice(
-      recordOf(samplePlan(), drBrownKey),
+    const chosen = PlanEntry.withChoice(
+      entryUnder(samplePlan(), drBrownKey),
       RecordChoice.SaveAsNewRecord()
     )
 
     // Act
-    const edited = PlannedRecord.withEdit(chosen, Option.some(drBrown.resource))
-    const unedited = PlannedRecord.withEdit(edited, Option.none())
+    const edited = PlanEntry.withEdit(chosen, Option.some(drBrown.resource))
+    const unedited = PlanEntry.withEdit(edited, Option.none())
 
     // Assert
     expect([edited.edit, edited.chosen]).toEqual([Option.some(drBrown.resource), chosen.chosen])
@@ -135,15 +136,15 @@ describe('PlannedRecord.withChoice, withChoiceCleared and withEdit', () => {
   })
 })
 
-describe('PlannedRecord.reviewedResourceOf', () => {
+describe('PlanEntry.reviewedResourceOf', () => {
   it('should be the reviewer’s edit when there is one, else the record’s resource', () => {
     // Arrange
-    const suggested = recordOf(samplePlan(), drBrownKey)
+    const suggested = entryUnder(samplePlan(), drBrownKey)
     const edit = detached({ ...drBrownWire, name: [{ text: 'Dr. J. Brown' }] })
 
     // Act
-    const reviewed = [suggested, PlannedRecord.withEdit(suggested, Option.some(edit))].map(
-      PlannedRecord.reviewedResourceOf
+    const reviewed = [suggested, PlanEntry.withEdit(suggested, Option.some(edit))].map(
+      PlanEntry.reviewedResourceOf
     )
 
     // Assert

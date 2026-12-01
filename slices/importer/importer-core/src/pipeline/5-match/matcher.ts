@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+import { randomResourceId } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { FhirR4ResourcesHttpApiClient } from '@wildflowerhealthio/fhir-r4/clients'
 import type { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { Effect } from 'effect'
@@ -33,7 +34,9 @@ const noServer: Matcher<never, never> = (records, externalReferences) =>
  * three parts: the queries built (`buildMatchQueries`), the server asked
  * (`askServer`: the searches and the reads of derived ids at once, graded by
  * `fhir-r4`'s `ResourceMatch.findCandidates`), and each answer given to the
- * record or reference that asked it (`attributeAnswers`).
+ * record or reference that asked it (`attributeAnswers`). A record a server
+ * record sits under the provisional id of is given a random id if saved as
+ * new (`randomResourceId`).
  *
  * @param records - The import's records, in plan order
  * @param externalReferences - The references that point outside the import
@@ -47,7 +50,9 @@ const matchAgainstServer: Matcher<MatchFailure, FhirR4ResourcesHttpApiClient> = 
   externalReferences
 ) => {
   const queries = buildMatchQueries(records, externalReferences)
-  return Effect.map(askServer(queries), (answers) => attributeAnswers(queries, answers))
+  return Effect.map(askServer(queries), (answers) =>
+    attributeAnswers(randomResourceId, queries, answers)
+  )
 }
 
 export { matchAgainstServer, noServer }

@@ -12,9 +12,9 @@ import { describe, expect, it } from 'vite-plus/test'
 import { fileCopiesOf } from '../3-place/file-copies-of.ts'
 import { IncomingRecord, RecordReferences } from '../4-group/index.ts'
 import { matchAgainstServer, MatchedRecords, type Matcher, noServer } from '../5-match/index.ts'
-import { differencesInPlan } from './differences-in-plan.ts'
 import type * as ImportPlan from './import-plan.ts'
 import { importCopiesWithSuggestions } from './import-with-suggestions.ts'
+import * as PlanEntry from './plan-entry.ts'
 import {
   decodedOf,
   derivedId,
@@ -29,7 +29,7 @@ import {
   tyraWire,
 } from './plan-import.test-helpers.ts'
 import { planImport } from './plan-import.ts'
-import * as PlannedRecord from './planned-record.ts'
+import { possibleMergeIntoPicked } from './possible-merges.ts'
 import * as RecordChoice from './record-choice.ts'
 
 /**
@@ -39,18 +39,16 @@ import * as RecordChoice from './record-choice.ts'
 
 /**
  * Each record of `plan` as its reason, and its differences from the
- * existing record its effective choice merges it into (`differencesInPlan`);
+ * existing record its effective choice merges it into (`possibleMergeIntoPicked`);
  * `None` for a record that merges into none.
  */
 const reasonsAndDifferencesOf = (plan: ImportPlan.Type): readonly unknown[] =>
-  plan.records.map((planned) => ({
-    reason: planned.suggestion.reason._tag,
+  plan.entries.map((entry) => ({
+    reason: entry.suggestion.reason._tag,
     differences: Option.map(
-      Option.filter(
-        PlannedRecord.effectiveChoice(planned),
-        RecordChoice.is('MergeIntoExistingRecord')
-      ),
-      ({ existing }) => differencesInPlan(plan, planned, existing).differences
+      Option.filter(PlanEntry.effectiveChoice(entry), RecordChoice.is('MergeIntoExistingRecord')),
+      ({ existing }) =>
+        Option.getOrThrow(possibleMergeIntoPicked(plan, entry.record.key, existing)).differences
     ),
   }))
 
@@ -162,7 +160,7 @@ describe('planImport', () => {
 
     // Assert
     expect({
-      labels: result.records.map(PlannedRecord.labelOf),
+      labels: result.entries.map(PlanEntry.labelOf),
       records: reasonsAndDifferencesOf(result),
     }).toEqual({
       labels: ['LinkToExisting', 'LinkToExisting'],
@@ -171,6 +169,33 @@ describe('planImport', () => {
         differences: Option.some([]),
       })),
     })
+  })
+
+  it('should give an entry a server record sits under the provisional id of another id if saved as new, and every other entry its provisional id', async () => {
+    // Arrange
+    const { copies } = await Effect.runPromise(
+      fileCopiesOf(
+        { sourceFileFormat },
+        decodedOf([
+          ['tyra', detached(tyraWire)],
+          ['rx-1', detached(prescriptionWire)],
+        ])
+      )
+    )
+    const storedTyra = stored({ ...tyraWire, identifier: [], id: derivedId('Patient', 'tyra') })
+
+    // Act
+    const { result } = await runAgainst(planImport(copies, matchAgainstServer), [storedTyra])
+
+    // Assert
+    expect(
+      result.entries
+        .filter(
+          ({ record, idIfSavedAsNew }) =>
+            idIfSavedAsNew !== IncomingRecord.provisionalIdOf(record).id
+        )
+        .map(({ record }) => IncomingRecord.provisionalIdOf(record).id)
+    ).toEqual([storedTyra.id])
   })
 
   it('should plan one Binary record, not two, when two file sets bring the same DocumentReference and the same Binary at one URL', async () => {
@@ -184,7 +209,7 @@ describe('planImport', () => {
 
     // Assert
     expect(
-      result.records.map(({ record }) => ({
+      result.entries.map(({ record }) => ({
         resourceType: record.resource.resourceType,
         copies: record.importerAssignedKeys,
       }))
@@ -207,7 +232,7 @@ describe('planImport', () => {
     const { result } = await runAgainst(planImport(copies, matchAgainstServer), [])
 
     // Assert
-    const records = result.records.map(({ record }) => record)
+    const records = result.entries.map(({ record }) => record)
     const references = result.recordReferences
     expect(
       records
@@ -267,7 +292,7 @@ describe('planImport', () => {
     // Assert
     expect({
       requests,
-      reasons: result.records.map((planned) => planned.suggestion.reason._tag),
+      reasons: result.entries.map((entry) => entry.suggestion.reason._tag),
     }).toEqual({ requests: [], reasons: Array.from({ length: 4 }, () => 'NoMatch') })
   })
 

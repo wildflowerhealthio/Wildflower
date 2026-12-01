@@ -8,6 +8,7 @@ import * as MatchedRecords from '../../5-match/matched-records.ts'
 import {
   candidate,
   copyOf,
+  countingMinter,
   detached,
   NAMES,
   OTHER_SOURCE,
@@ -16,8 +17,8 @@ import {
   stored,
   tyraWire,
 } from '../../plan/import-plan.test-helpers.ts'
+import { appliedToOneExisting } from '../apply-to-one-existing.ts'
 import * as Difference from '../difference.ts'
-import * as KeptRecord from '../kept-record.ts'
 import * as ComparableReferences from './comparable-references.ts'
 import { differencesOf } from './differences-of.ts'
 
@@ -27,15 +28,13 @@ interface DifferencesSummary {
   readonly overwriting: readonly string[]
 }
 
-/** `existing` as merged once an earlier incoming record, `earlier`, merges `fieldsTaken` into it. */
-const asMergedAfter = (
+/** `existing` with the contribution of an earlier incoming record, `earlier`, taking `fieldsTaken`, applied. */
+const appliedAfter = (
   existing: FhirResourceWithId,
   earlier: FhirResource,
   fieldsTaken: HashSet.HashSet<string>
 ): FhirResourceWithId =>
-  KeptRecord.asMerged(
-    KeptRecord.make(existing, [{ incoming: earlier, fieldsTaken, isEdit: false }])
-  )
+  appliedToOneExisting([{ existing, incomingResource: earlier, fieldsTaken, isEdit: false }])
 
 /** No record of an import to compare references by: each compared as it is, or by its identifier. */
 const NO_RECORDS = ComparableReferences.of([])
@@ -46,13 +45,28 @@ const summaryOf = (differences: readonly Difference.Type[]): DifferencesSummary 
 })
 
 describe('differencesOf', () => {
-  it('should count a field the kept record has no value for as a difference that fills a gap', () => {
+  it('should give an equal list for equal arguments', () => {
     // Arrange
     const incoming = detached(tyraWire('tyra', { gender: 'female' }))
-    const kept = stored({ ...tyraWire('tyra'), id: 'p-1' })
+    const existing = stored({ ...tyraWire('tyra'), id: 'p-1' })
+    const existingAgain = stored({ ...tyraWire('tyra'), id: 'p-1' })
 
     // Act
-    const differences = differencesOf(incoming, kept, NO_RECORDS)
+    const [first, ofEqual] = [existing, existingAgain].map((existingResource) =>
+      differencesOf(incoming, existingResource, NO_RECORDS)
+    )
+
+    // Assert
+    expect(ofEqual).toEqual(first)
+  })
+
+  it('should count a field the existing record has no value for as a difference that fills a gap', () => {
+    // Arrange
+    const incoming = detached(tyraWire('tyra', { gender: 'female' }))
+    const existing = stored({ ...tyraWire('tyra'), id: 'p-1' })
+
+    // Act
+    const differences = differencesOf(incoming, existing, NO_RECORDS)
 
     // Assert
     expect(summaryOf(differences)).toEqual({
@@ -61,13 +75,13 @@ describe('differencesOf', () => {
     })
   })
 
-  it('should count a field the kept record has another value for as a difference that overwrites it', () => {
+  it('should count a field the existing record has another value for as a difference that overwrites it', () => {
     // Arrange
     const incoming = detached(tyraWire('tyra', { birthDate: '1990-01-03' }))
-    const kept = stored({ ...tyraWire('tyra'), id: 'p-1' })
+    const existing = stored({ ...tyraWire('tyra'), id: 'p-1' })
 
     // Act
-    const differences = differencesOf(incoming, kept, NO_RECORDS)
+    const differences = differencesOf(incoming, existing, NO_RECORDS)
 
     // Assert
     expect(summaryOf(differences)).toEqual({
@@ -79,10 +93,10 @@ describe('differencesOf', () => {
   it('should find no difference in a field the incoming record has no value for', () => {
     // Arrange
     const incoming = detached(tyraWire('tyra'))
-    const kept = stored({ ...tyraWire('tyra', { gender: 'female' }), id: 'p-1' })
+    const existing = stored({ ...tyraWire('tyra', { gender: 'female' }), id: 'p-1' })
 
     // Act
-    const differences = differencesOf(incoming, kept, NO_RECORDS)
+    const differences = differencesOf(incoming, existing, NO_RECORDS)
 
     // Assert
     expect(summaryOf(differences)).toEqual({
@@ -101,10 +115,10 @@ describe('differencesOf', () => {
         ],
       })
     )
-    const kept = stored({ ...tyraWire('tyra'), id: 'p-1' })
+    const existing = stored({ ...tyraWire('tyra'), id: 'p-1' })
 
     // Act
-    const differences = differencesOf(incoming, kept, NO_RECORDS)
+    const differences = differencesOf(incoming, existing, NO_RECORDS)
 
     // Assert
     expect(summaryOf(differences)).toEqual({
@@ -120,15 +134,15 @@ describe('differencesOf', () => {
       div: `<div xmlns="http://www.w3.org/1999/xhtml">${said}</div>`,
     })
     const incoming = detached(tyraWire('tyra', { text: narrative('Tyra, as one server tells it') }))
-    const keptWithNarrative = stored({
+    const existingWithNarrative = stored({
       ...tyraWire('tyra', { text: narrative('Tyra, as another server tells it') }),
       id: 'p-1',
     })
-    const keptWithout = stored({ ...tyraWire('tyra'), id: 'p-2' })
+    const existingWithout = stored({ ...tyraWire('tyra'), id: 'p-2' })
 
     // Act
-    const differences = [keptWithNarrative, keptWithout].map((kept) =>
-      summaryOf(differencesOf(incoming, kept, NO_RECORDS))
+    const differences = [existingWithNarrative, existingWithout].map((existing) =>
+      summaryOf(differencesOf(incoming, existing, NO_RECORDS))
     )
 
     // Assert
@@ -138,16 +152,16 @@ describe('differencesOf', () => {
     ])
   })
 
-  it('should measure a gap against the kept record as an earlier merge’s taken fields leave it', () => {
+  it('should measure a gap against the existing record with an earlier contribution’s taken fields applied', () => {
     // Arrange
     const earlier = detached(tyraWire('tyra', { gender: 'male' }))
     const incoming = detached(tyraWire('tyra', { gender: 'female' }))
-    const kept = stored({ ...tyraWire('tyra'), id: 'p-1' })
+    const existing = stored({ ...tyraWire('tyra'), id: 'p-1' })
 
     // Act
     const differences = differencesOf(
       incoming,
-      asMergedAfter(kept, earlier, HashSet.make('gender')),
+      appliedAfter(existing, earlier, HashSet.make('gender')),
       NO_RECORDS
     )
 
@@ -158,7 +172,7 @@ describe('differencesOf', () => {
     })
   })
 
-  it('should find no difference in what an earlier merge already gives the kept record', () => {
+  it('should find no difference in what an earlier contribution already gives the existing record', () => {
     // Arrange
     const earlier = detached(
       tyraWire('tyra', {
@@ -172,12 +186,12 @@ describe('differencesOf', () => {
         identifier: [{ system: OTHER_SOURCE, value: 'tyra-at-other' }],
       })
     )
-    const kept = stored({ ...tyraWire('tyra'), id: 'p-1' })
+    const existing = stored({ ...tyraWire('tyra'), id: 'p-1' })
 
     // Act
     const differences = differencesOf(
       incoming,
-      asMergedAfter(kept, earlier, HashSet.make('gender')),
+      appliedAfter(existing, earlier, HashSet.make('gender')),
       NO_RECORDS
     )
 
@@ -188,7 +202,7 @@ describe('differencesOf', () => {
   it('should find a stored reference, literal beside type and identifier, the same as the import’s logical reference to that record', () => {
     // Arrange
     const incoming = detached(prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' }))
-    const kept = stored({
+    const existing = stored({
       ...prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' }),
       id: 'rx-stored',
       subject: {
@@ -205,7 +219,7 @@ describe('differencesOf', () => {
     })
 
     // Act
-    const differences = differencesOf(incoming, kept, NO_RECORDS)
+    const differences = differencesOf(incoming, existing, NO_RECORDS)
 
     // Assert
     expect(summaryOf(differences)).toEqual({ gapFilling: [], overwriting: [] })
@@ -214,7 +228,7 @@ describe('differencesOf', () => {
   it('should find a stored stub, its display added, the same as the import’s logical reference without one', () => {
     // Arrange
     const incoming = detached(prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' }))
-    const kept = stored({
+    const existing = stored({
       ...prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' }),
       id: 'rx-stored',
       subject: {
@@ -225,7 +239,7 @@ describe('differencesOf', () => {
     })
 
     // Act
-    const differences = differencesOf(incoming, kept, NO_RECORDS)
+    const differences = differencesOf(incoming, existing, NO_RECORDS)
 
     // Assert
     expect(summaryOf(differences)).toEqual({ gapFilling: [], overwriting: [] })
@@ -238,10 +252,10 @@ describe('differencesOf', () => {
       requester: { display },
     })
     const incoming = detached(withRequester('Dr. Brown'))
-    const kept = stored({ ...withRequester('Dr. B. Brown'), id: 'rx-stored' })
+    const existing = stored({ ...withRequester('Dr. B. Brown'), id: 'rx-stored' })
 
     // Act
-    const differences = differencesOf(incoming, kept, NO_RECORDS)
+    const differences = differencesOf(incoming, existing, NO_RECORDS)
 
     // Assert
     expect(summaryOf(differences)).toEqual({
@@ -258,7 +272,7 @@ describe('differencesOf', () => {
     const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
     const comparable = ComparableReferences.of(
       groupPlacedResources([tyra]).records.map((record) =>
-        MatchedRecord.make({
+        MatchedRecord.make(countingMinter(), {
           record,
           candidates: [candidate(storedTyra, 'certain', 'identifier')],
           serverRecordUnderDerivedId: Option.none(),
@@ -272,17 +286,57 @@ describe('differencesOf', () => {
       code: { text: 'A1c' },
     }
     const incoming = detached({ ...observationWire, subject: { reference: 'Patient/p-derived' } })
-    const kept = stored({
+    const existing = stored({
       ...observationWire,
       id: 'o-1',
       subject: { reference: 'Patient/p-1' },
     })
 
     // Act
-    const differences = differencesOf(incoming, kept, comparable)
+    const differences = differencesOf(incoming, existing, comparable)
 
     // Assert
     expect(summaryOf(differences)).toEqual({ gapFilling: [], overwriting: [] })
+  })
+
+  it('should give the same two resources other differences under other comparable references', () => {
+    // Arrange — an Observation naming Tyra by her provisional literal, and its server copy by her server literal
+    const tyra = copyOf(detached(tyraWire('tyra')), 'tyra', 'a.har', {
+      provisionalId: { _tag: 'Derived', id: 'p-derived' },
+    })
+    const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
+    const namingTyraAsHerServerCopy = ComparableReferences.of(
+      groupPlacedResources([tyra]).records.map((record) =>
+        MatchedRecord.make(countingMinter(), {
+          record,
+          candidates: [candidate(storedTyra, 'certain', 'identifier')],
+          serverRecordUnderDerivedId: Option.none(),
+        })
+      )
+    )
+    const observationWire = {
+      resourceType: 'Observation',
+      identifier: [{ system: SOURCE, value: 'a1c-1' }],
+      status: 'final',
+      code: { text: 'A1c' },
+    }
+    const incoming = detached({ ...observationWire, subject: { reference: 'Patient/p-derived' } })
+    const existing = stored({
+      ...observationWire,
+      id: 'o-1',
+      subject: { reference: 'Patient/p-1' },
+    })
+
+    // Act
+    const differences = [namingTyraAsHerServerCopy, NO_RECORDS].map((comparable) =>
+      summaryOf(differencesOf(incoming, existing, comparable))
+    )
+
+    // Assert
+    expect(differences).toEqual([
+      { gapFilling: [], overwriting: [] },
+      { gapFilling: [], overwriting: ['subject'] },
+    ])
   })
 
   it('should find a literal reference to any copy’s provisional id of a record a source served at one URL the same as one to its record copy’s', () => {
@@ -307,14 +361,14 @@ describe('differencesOf', () => {
       ...observationWire,
       focus: [{ reference: 'Binary/minted/a.har/binary' }],
     })
-    const kept = stored({
+    const existing = stored({
       ...observationWire,
       id: 'o-1',
       focus: [{ reference: 'Binary/minted/b.har/binary' }],
     })
 
     // Act
-    const differences = differencesOf(incoming, kept, comparable)
+    const differences = differencesOf(incoming, existing, comparable)
 
     // Assert
     expect(summaryOf(differences)).toEqual({ gapFilling: [], overwriting: [] })
@@ -325,7 +379,7 @@ describe('differencesOf', () => {
     const incoming = detached(
       tyraWire('tyra', { name: [{ given: ['Tyra'], family: 'Ashford' }], gender: 'female' })
     )
-    const kept = stored({
+    const existing = stored({
       id: 'p-1',
       gender: 'female',
       name: [{ family: 'Ashford', given: ['Tyra'] }],
@@ -333,7 +387,7 @@ describe('differencesOf', () => {
     })
 
     // Act
-    const differences = differencesOf(incoming, kept, NO_RECORDS)
+    const differences = differencesOf(incoming, existing, NO_RECORDS)
 
     // Assert
     expect(summaryOf(differences)).toEqual({ gapFilling: [], overwriting: [] })
@@ -350,10 +404,10 @@ describe('differencesOf, as one list', () => {
         birthDate: '1990-01-03',
       })
     )
-    const kept = stored({ ...tyraWire('tyra'), id: 'p-1' })
+    const existing = stored({ ...tyraWire('tyra'), id: 'p-1' })
 
     // Act
-    const differences = differencesOf(incoming, kept, NO_RECORDS)
+    const differences = differencesOf(incoming, existing, NO_RECORDS)
 
     // Assert
     expect(differences).toEqual([
@@ -363,13 +417,13 @@ describe('differencesOf, as one list', () => {
     ])
   })
 
-  it('should list nothing for an incoming record that says nothing the kept record does not', () => {
+  it('should list nothing for an incoming record that says nothing the existing record does not', () => {
     // Arrange
     const incoming = detached(tyraWire('tyra'))
-    const kept = stored({ ...tyraWire('tyra', { gender: 'female' }), id: 'p-1' })
+    const existing = stored({ ...tyraWire('tyra', { gender: 'female' }), id: 'p-1' })
 
     // Act
-    const differences = differencesOf(incoming, kept, NO_RECORDS)
+    const differences = differencesOf(incoming, existing, NO_RECORDS)
 
     // Assert
     expect(differences).toEqual([])

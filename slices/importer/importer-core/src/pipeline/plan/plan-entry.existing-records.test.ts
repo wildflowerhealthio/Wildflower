@@ -12,14 +12,15 @@ import * as Suggestion from '../6-suggest/suggestion.ts'
 import {
   candidate,
   storedTyraUnder,
+  countingMinter,
   tyraMatchedArbitrary,
   tyraRecord,
 } from './import-plan.test-helpers.ts'
-import * as PlannedRecord from './planned-record.ts'
+import * as PlanEntry from './plan-entry.ts'
 import * as RecordChoice from './record-choice.ts'
 
 /**
- * Covers the existing records a planned record could merge into: the
+ * Covers the existing records an entry's record could merge into: the
  * search's candidates, the record under its derived id and the reviewer's
  * choice, each stored resource once.
  */
@@ -29,20 +30,24 @@ const matchedTyra = (
   candidates: readonly ResourceMatch.Candidate[],
   serverRecordUnderDerivedId: Option.Option<FhirResourceWithId>
 ): MatchedRecord.Type =>
-  MatchedRecord.make({ record: tyraRecord, candidates, serverRecordUnderDerivedId })
+  MatchedRecord.make(countingMinter(), {
+    record: tyraRecord,
+    candidates,
+    serverRecordUnderDerivedId,
+  })
 
-/** `matched` planned, saved as new by its suggestion, and the reviewer's `chosen` choice if any. */
-const plannedTyra = (
+/** The entry of `matched`, saved as new by its suggestion, and the reviewer's `chosen` choice if any. */
+const tyraEntry = (
   matched: MatchedRecord.Type,
   chosen: Option.Option<RecordChoice.Type> = Option.none()
-): PlannedRecord.Type => {
-  const planned = PlannedRecord.make(
+): PlanEntry.Type => {
+  const entry = PlanEntry.make(
     matched,
     Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
   )
   return Option.match(chosen, {
-    onNone: () => planned,
-    onSome: (choice) => PlannedRecord.withChoice(planned, choice),
+    onNone: () => entry,
+    onSome: (choice) => PlanEntry.withChoice(entry, choice),
   })
 }
 
@@ -62,7 +67,7 @@ const summaryOf = ({ resource, knownBy }: ExistingRecord.Type): unknown => ({
 const mergeInto = (existing: FhirResourceWithId): Option.Option<RecordChoice.Type> =>
   Option.some(RecordChoice.mergeTakingNoField(existing))
 
-describe('PlannedRecord.existingRecordsOf', () => {
+describe('PlanEntry.existingRecordsOf', () => {
   it('should list the search’s candidates, then the record under the derived id, then the reviewer’s choice nothing else lists', () => {
     // Arrange
     const matched = matchedTyra(
@@ -74,8 +79,8 @@ describe('PlannedRecord.existingRecordsOf', () => {
     )
 
     // Act
-    const existingRecords = PlannedRecord.existingRecordsOf(
-      plannedTyra(matched, mergeInto(storedTyraUnder('p-4')))
+    const existingRecords = PlanEntry.existingRecordsOf(
+      tyraEntry(matched, mergeInto(storedTyraUnder('p-4')))
     )
 
     // Assert
@@ -98,8 +103,8 @@ describe('PlannedRecord.existingRecordsOf', () => {
     )
 
     // Act
-    const existingRecords = PlannedRecord.existingRecordsOf(
-      plannedTyra(matched, mergeInto(storedTyraUnder('p-2')))
+    const existingRecords = PlanEntry.existingRecordsOf(
+      tyraEntry(matched, mergeInto(storedTyraUnder('p-2')))
     )
 
     // Assert
@@ -150,8 +155,8 @@ describe('PlannedRecord.existingRecordsOf', () => {
             )
 
           // Act
-          const existingRecords = PlannedRecord.existingRecordsOf(
-            plannedTyra(matched, Option.flatMap(Option.fromNullable(chosenExisting), mergeInto))
+          const existingRecords = PlanEntry.existingRecordsOf(
+            tyraEntry(matched, Option.flatMap(Option.fromNullable(chosenExisting), mergeInto))
           )
 
           // Assert

@@ -96,7 +96,7 @@ const RecordGroup = ({
     setUnfolded((previous) => !previous)
   }
   const rowItem = (row: PlanSections.Row): JSX.Element => {
-    const { key } = row.resolved.planned.record
+    const { key } = row.resolved.entry.record
     return (
       <li key={recordKeyText(key)} className={styles['record-group__item']}>
         <PlanRecordRow

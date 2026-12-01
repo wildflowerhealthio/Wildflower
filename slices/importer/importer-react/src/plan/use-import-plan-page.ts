@@ -24,13 +24,15 @@ import {
   planImport,
   readBatchCopies,
   rereadFormatCopies,
-  carryChoices,
+  keepChoices,
   countTotals,
-  differencesInPlan,
   ImportPlan,
   ImportWrite,
   type PlanResolution,
   type PlanTotals,
+  possibleMergeIntoPicked,
+  possibleMergesOf,
+  type PossibleMerges,
   RecordChoice,
   type RecordKey,
   resolvePlan,
@@ -42,18 +44,17 @@ import { useCallback, useRef, useState } from 'react'
 
 import { SOURCE_FILES_QUERY_KEY, SERVER_RESOURCES_QUERY_KEY } from '../queries/keys.ts'
 import { formatRegistry } from '../registry.ts'
-import * as PlanDifferences from './plan-differences.ts'
 import * as WriteFailure from './write-failure.ts'
 
 /**
  * A plan under review: the picked files as read and the settings they were
  * read under, the plan of their records (who references each record among
  * them), its resolution with the resolution's totals and write, the
- * differences the cards and rows show, and the instant the files were read
- * at.
+ * possible merges the cards and rows show, and the instant the files were
+ * read at.
  *
  * @remarks
- * `resolution`, `totals`, `write` and `differences` are always those of
+ * `resolution`, `totals`, `write` and `possibleMerges` are always those of
  * `plan`: every action that changes the plan goes through {@link reviewOf},
  * which resolves it and derives the rest, and commits them together.
  */
@@ -65,8 +66,8 @@ interface Review {
   readonly resolution: PlanResolution.Type
   readonly totals: PlanTotals.Type
   readonly write: ImportWrite.Type
-  /** What merging each record that has an existing record into each of its candidates would change. */
-  readonly differences: PlanDifferences.Type
+  /** The possible merges of each record that has an existing record (`possibleMergesOf`). */
+  readonly possibleMerges: PossibleMerges
   /**
    * When the files were first read: the instant a person's name in use is
    * judged at, so the page names a person the same way however often the
@@ -106,7 +107,7 @@ const SettingsStatus = Data.taggedEnum<SettingsStatus>()
  * settings: why the last write did not end in an import, when one was sent;
  * whether the files are being read again under changed settings; and the
  * keys of the records whose reviewer's choice the last read again could not
- * keep (`CarriedChoices.notCarried`), said until the reviewer's next
+ * keep (`KeptChoices.keysNoLongerInPlan`), said until the reviewer's next
  * choice, reset, read again or import. Whether the settings shown were
  * applied is derived ({@link settingsStatusOf}).
  */
@@ -164,7 +165,7 @@ interface ImportPlanPage {
   /**
    * Make `formatSettings` the settings of `format`, and, while reviewing,
    * read that format's files again under them, plan the batch again and
-   * carry the reviewer's choices over.
+   * keep the reviewer's choices.
    */
   readonly applySettings: <K extends FormatKind>(
     format: K,
@@ -181,16 +182,21 @@ interface ImportPlanPage {
   readonly startOver: () => void
 }
 
-/** `plan` resolved, with its totals, its write and its differences, beside what it was `read` from. */
-const reviewOf = (read: ReviewedRead, plan: ImportPlan.Type): Effect.Effect<Review> =>
-  Effect.map(resolvePlan(plan), (resolution): Review => ({
+/**
+ * `plan` resolved at the instant its files were read (`readAt`), with its
+ * totals, its write and its possible merges, beside what it was `read` from.
+ */
+const reviewOf = (read: ReviewedRead, plan: ImportPlan.Type): Review => {
+  const resolution = resolvePlan(read.readAt, plan)
+  return {
     ...read,
     plan,
     resolution,
     totals: countTotals(resolution),
     write: ImportWrite.of(resolution),
-    differences: PlanDifferences.ofPlan(plan),
-  }))
+    possibleMerges: possibleMergesOf(plan),
+  }
+}
 
 /** A batch as read under `settings` and its plan as suggested against the server. */
 interface PlannedBatch {
@@ -225,7 +231,7 @@ const readReview = (
       Effect.flatMap(planBatch)
     ),
   }).pipe(
-    Effect.flatMap(({ readAt, planned: { batchCopies, plan } }) =>
+    Effect.map(({ readAt, planned: { batchCopies, plan } }) =>
       reviewOf({ batchCopies, settings, readAt }, plan)
     )
   )
@@ -303,12 +309,12 @@ const logFailure = (action: string, failure: unknown): void => {
  * Import again or starting over clears it.
  *
  * A settings change while reviewing reads again every format whose settings
- * differ from those the review was read under, so a change made while
- * another read is in flight is not lost, plans the whole batch again, and
- * carries the reviewer's choices over from the plan under review when the
- * read lands (`carryChoices`), so a choice made meanwhile is kept, and
- * keeps the keys of the choices it could not carry until the reviewer's next
- * choice, reset, read again or import. The plan under review stays on
+ * differ from those the review was read under. So a change made while
+ * another read is in flight is not lost. It plans the whole batch again.
+ * When the read lands, it keeps the reviewer's choices from the plan under
+ * review on the new plan (`keepChoices`), so a choice made meanwhile is
+ * kept. It holds the keys of the choices it could not keep until the
+ * reviewer's next choice, reset, read again or import. The plan under review stays on
  * screen while it runs, and cannot be imported: the page is never unmounted
  * under the settings field being typed in. A read that fails keeps the plan
  * under review and the settings as set, so the review is not of them
@@ -366,7 +372,7 @@ const useImportPlanPage = (): ImportPlanPage => {
     (revisePlan: (plan: ImportPlan.Type) => ImportPlan.Type): void => {
       const pageState = current.current.page
       if (pageState._tag !== 'Reviewing') return
-      const review = Effect.runSync(reviewOf(pageState.review, revisePlan(pageState.review.plan)))
+      const review = reviewOf(pageState.review, revisePlan(pageState.review.plan))
       commit(reviewing({ ...pageState, review, choicesNotKept: [] }))
     },
     [commit]
@@ -385,15 +391,9 @@ const useImportPlanPage = (): ImportPlanPage => {
       if (pageState._tag !== 'Reviewing') return
       // A record a read again left out of the plan has nothing to merge:
       // nothing changes, as for any action on a record no longer reviewed.
-      const planned = ImportPlan.get(pageState.review.plan, key)
-      if (Option.isNone(planned)) return
-      choose(
-        [key],
-        RecordChoice.mergeFillingGaps(
-          existing,
-          differencesInPlan(pageState.review.plan, planned.value, existing).differences
-        )
-      )
+      const possibleMerge = possibleMergeIntoPicked(pageState.review.plan, key, existing)
+      if (Option.isNone(possibleMerge)) return
+      choose([key], RecordChoice.mergeFillingGaps(existing, possibleMerge.value.differences))
     },
     [choose]
   )
@@ -416,18 +416,17 @@ const useImportPlanPage = (): ImportPlanPage => {
       ({ batchCopies, plan }) => {
         const landedOn = current.current.page
         if (latest.current !== ticket || landedOn._tag !== 'Reviewing') return
-        const { plan: carried, notCarried } = carryChoices(landedOn.review.plan, plan)
-        const review = Effect.runSync(
-          reviewOf(
-            {
-              batchCopies,
-              settings: settingsNow,
-              readAt: landedOn.review.readAt,
-            },
-            carried
-          )
+        const { plan: withChoicesKept, keysNoLongerInPlan } = keepChoices({
+          from: landedOn.review.plan,
+          onto: plan,
+        })
+        const review = reviewOf(
+          { batchCopies, settings: settingsNow, readAt: landedOn.review.readAt },
+          withChoicesKept
         )
-        commit(reviewing({ ...landedOn, review, isRereading: false, choicesNotKept: notCarried }))
+        commit(
+          reviewing({ ...landedOn, review, isRereading: false, choicesNotKept: keysNoLongerInPlan })
+        )
       },
       (failure: unknown) => {
         logFailure('The files could not be read again under the new settings', failure)

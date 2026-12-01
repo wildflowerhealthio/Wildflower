@@ -2,23 +2,25 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import {
   Difference,
-  PlannedRecord,
+  PlanEntry,
   RecordChoice,
   MatchedRecord,
   Suggestion,
+  possibleMergesOf,
+  possibleMergesOfRecord,
 } from '@wildflowerhealthio/importer-core'
 import { DateTime, Option } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { DecisionCard } from './decision-card.tsx'
-import * as PlanDifferences from './plan-differences.ts'
 import {
+  countingMinter,
   incomingRecordOf,
+  planOfEntries,
   needingDecision,
-  planOfRecords,
+  tyraWire,
   probableMatch,
   storedOf,
-  tyraWire,
 } from './plan.test-helpers.ts'
 
 const NOW = DateTime.unsafeMake('2026-11-27T12:00:00Z')
@@ -48,29 +50,29 @@ const renderCard = (
   choice: Option.Option<RecordChoice.Type>
 ): { readonly onChoose: ReturnType<typeof vi.fn> } => {
   const suggested = needingDecision(tyra, [probableMatch(withPhone), probableMatch(bare)])
-  const planned = Option.match(choice, {
+  const entry = Option.match(choice, {
     onNone: () => suggested,
-    onSome: (chosen) => PlannedRecord.withChoice(suggested, chosen),
+    onSome: (chosen) => PlanEntry.withChoice(suggested, chosen),
   })
-  return renderPlanned(planned, 2)
+  return renderEntry(entry, 2)
 }
 
-/** The card of `planned`, referenced by `referrers` records, alone in its plan. */
-const renderPlanned = (
-  planned: PlannedRecord.Type,
+/** The card of `entry`, referenced by `referrers` records, alone in its plan. */
+const renderEntry = (
+  entry: PlanEntry.Type,
   referrers: number
 ): { readonly onChoose: ReturnType<typeof vi.fn> } => {
-  const differences = PlanDifferences.ofPlan(planOfRecords([planned]))
+  const possibleMerges = possibleMergesOf(planOfEntries([entry]))
   const onChoose = vi.fn()
   render(
     <DecisionCard
-      planned={planned}
+      entry={entry}
       now={NOW}
       referrers={referrers}
-      candidates={PlanDifferences.candidatesOf(differences, planned.record.key)}
+      possibleMerges={possibleMergesOfRecord(possibleMerges, entry.record.key)}
       domId="import-plan-record-0"
       importing={false}
-      plan={planOfRecords([planned])}
+      plan={planOfEntries([entry])}
       onChoose={onChoose}
       onChooseExisting={vi.fn()}
     />
@@ -182,8 +184,8 @@ describe('DecisionCard', () => {
         ...tyraWire({ identifier: [{ system: 'https://a.example/Patient', value: 'pat-7' }] }),
         id,
       })
-    const planned = PlannedRecord.make(
-      MatchedRecord.make({
+    const entry = PlanEntry.make(
+      MatchedRecord.make(countingMinter(), {
         record: tyra,
         candidates: [carrying('s-3'), carrying('s-4')].map((resource) => ({
           resource,
@@ -196,7 +198,7 @@ describe('DecisionCard', () => {
     )
 
     // Act
-    renderPlanned(planned, 0)
+    renderEntry(entry, 0)
 
     // Assert
     const card = screen.getByRole('region', {

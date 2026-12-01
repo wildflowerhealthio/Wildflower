@@ -1,22 +1,25 @@
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   Difference,
-  PlannedRecord,
+  PlanEntry,
   RecordChoice,
   MatchedRecord,
   Suggestion,
+  possibleMergesOf,
+  type PossibleMerge,
+  possibleMergesOfRecord,
 } from '@wildflowerhealthio/importer-core'
 import { Array as Arr, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as PlanDifferences from './plan-differences.ts'
 import * as PlanSections from './plan-sections.ts'
 import {
+  countingMinter,
   incomingRecordOf,
-  planOfRecords,
+  planOfEntries,
+  tyraWire,
   reviewedPlanOf,
   storedOf,
-  tyraWire,
 } from './plan.test-helpers.ts'
 import { rowOptionsOf, selectedValueOf } from './row-options.ts'
 
@@ -41,10 +44,10 @@ const same = storedOf({
 /** A stored Tyra no search found. */
 const elsewhere = storedOf({ ...tyraWire(), id: 's-3' })
 
-/** Tyra matched by identifier to `withPhone` and `same`, suggested to link to `same`, with `chosen` made. */
-const plannedWith = (chosen: Option.Option<RecordChoice.Type>): PlannedRecord.Type => {
-  const suggested = PlannedRecord.make(
-    MatchedRecord.make({
+/** Tyra's entry, matched by identifier to `withPhone` and `same`, suggested to link to `same`, with `chosen` made. */
+const tyraEntryWithChosen = (chosen: Option.Option<RecordChoice.Type>): PlanEntry.Type => {
+  const suggested = PlanEntry.make(
+    MatchedRecord.make(countingMinter(), {
       record: tyra,
       candidates: [withPhone, same].map(
         (resource) => ({ resource, grade: 'certain', by: 'identifier' }) as const
@@ -58,26 +61,26 @@ const plannedWith = (chosen: Option.Option<RecordChoice.Type>): PlannedRecord.Ty
   )
   return Option.match(chosen, {
     onNone: () => suggested,
-    onSome: (choice) => PlannedRecord.withChoice(suggested, choice),
+    onSome: (choice) => PlanEntry.withChoice(suggested, choice),
   })
 }
 
-/** The row of `planned`, alone in its plan. */
-const rowOf = (planned: PlannedRecord.Type): PlanSections.Row =>
+/** The row of `entry`, alone in its plan. */
+const rowOf = (entry: PlanEntry.Type): PlanSections.Row =>
   Option.getOrThrow(
     Arr.head(
-      PlanSections.sectionsOf(reviewedPlanOf(planOfRecords([planned]))).flatMap(({ groups }) =>
+      PlanSections.sectionsOf(reviewedPlanOf(planOfEntries([entry]))).flatMap(({ groups }) =>
         groups.flatMap(PlanSections.rowsOfGroup)
       )
     )
   )
 
-/** The candidates worked out for `planned`, alone in its plan. */
-const candidatesOf = (planned: PlannedRecord.Type): readonly PlanDifferences.Candidate[] =>
-  PlanDifferences.candidatesOf(PlanDifferences.ofPlan(planOfRecords([planned])), tyra.key)
+/** The possible merges of `entry`, alone in its plan. */
+const possibleMergesAloneInPlan = (entry: PlanEntry.Type): readonly PossibleMerge[] =>
+  possibleMergesOfRecord(possibleMergesOf(planOfEntries([entry])), tyra.key)
 
 describe('selectedValueOf', () => {
-  it('selects the option of every effective choice, and none for a merge into no candidate', () => {
+  it('selects the option of every effective choice, and none for a merge into no possible merge', () => {
     const choices: readonly Option.Option<RecordChoice.Type>[] = [
       Option.none(),
       Option.some(RecordChoice.mergeTakingEveryField(withPhone, [])),
@@ -86,8 +89,8 @@ describe('selectedValueOf', () => {
     ]
     expect(
       choices.map((chosen) => {
-        const planned = plannedWith(chosen)
-        return selectedValueOf(planned, candidatesOf(planned))
+        const entry = tyraEntryWithChosen(chosen)
+        return selectedValueOf(entry, possibleMergesAloneInPlan(entry))
       })
     ).toEqual([
       Option.some('existing-1'),
@@ -95,17 +98,17 @@ describe('selectedValueOf', () => {
       Option.some('save-as-new'),
       Option.some('dont-add'),
     ])
-    const toElsewhere = plannedWith(Option.some(RecordChoice.mergeTakingNoField(elsewhere)))
-    expect(selectedValueOf(toElsewhere, candidatesOf(toElsewhere).slice(0, 2))).toEqual(
-      Option.none()
-    )
+    const toElsewhere = tyraEntryWithChosen(Option.some(RecordChoice.mergeTakingNoField(elsewhere)))
+    expect(
+      selectedValueOf(toElsewhere, possibleMergesAloneInPlan(toElsewhere).slice(0, 2))
+    ).toEqual(Option.none())
   })
 })
 
 describe('rowOptionsOf', () => {
   /** Each option's value, label, tone, and whether picking it makes `choice`. */
   const optionsOf = (
-    planned: PlannedRecord.Type,
+    entry: PlanEntry.Type,
     existing: FhirResourceWithId
   ): readonly {
     readonly value: string
@@ -113,8 +116,8 @@ describe('rowOptionsOf', () => {
     readonly tone: string
     readonly fillsGaps: boolean
   }[] => {
-    const differences = candidatesOf(planned)[0]?.inPlan.differences ?? []
-    return rowOptionsOf(rowOf(planned)).map(({ value, label, tone, choice }) => ({
+    const differences = possibleMergesAloneInPlan(entry)[0]?.differences ?? []
+    return rowOptionsOf(rowOf(entry)).map(({ value, label, tone, choice }) => ({
       value,
       label,
       tone,
@@ -127,20 +130,23 @@ describe('rowOptionsOf', () => {
 
   it('says updated of an option exactly when the merge it stands for takes a current difference', () => {
     // The suggestion links to `same`; picking `withPhone` would fill its gender gap
-    expect(optionsOf(plannedWith(Option.none()), withPhone).slice(0, 2)).toEqual([
+    expect(optionsOf(tyraEntryWithChosen(Option.none()), withPhone).slice(0, 2)).toEqual([
       { value: 'existing-0', label: 'Use Tyra Banks, updated', tone: 'success', fillsGaps: true },
       { value: 'existing-1', label: 'Use Tyra Banks', tone: 'neutral', fillsGaps: false },
     ])
     // Merged into `withPhone` taking no field: its option says so though a field would fill a gap
     expect(
-      optionsOf(plannedWith(Option.some(RecordChoice.mergeTakingNoField(withPhone))), withPhone)
+      optionsOf(
+        tyraEntryWithChosen(Option.some(RecordChoice.mergeTakingNoField(withPhone))),
+        withPhone
+      )
         .slice(0, 1)
         .map(({ label, tone }) => [label, tone])
     ).toEqual([['Use Tyra Banks', 'neutral']])
     // Merged into `withPhone` taking only the overwrite: still a current difference taken
     expect(
       optionsOf(
-        plannedWith(
+        tyraEntryWithChosen(
           Option.some(
             RecordChoice.mergeTakingEveryField(withPhone, [
               Difference.Overwrites({ field: 'telecom' }),
@@ -156,7 +162,7 @@ describe('rowOptionsOf', () => {
 
   it('offers save as new, then don’t add, after the existing records', () => {
     expect(
-      rowOptionsOf(rowOf(plannedWith(Option.none())))
+      rowOptionsOf(rowOf(tyraEntryWithChosen(Option.none())))
         .slice(2)
         .map(({ value, label, tone, choice }) => [value, label, tone, choice._tag])
     ).toEqual([
