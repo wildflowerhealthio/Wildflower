@@ -39,7 +39,7 @@
     "test": "vp test"
   },
   "devDependencies": {
-    "@apidevtools/json-schema-ref-parser": "^16.0.8",
+    "@apidevtools/json-schema-ref-parser": "^16.1.1",
     "@effect/platform": "catalog:",
     "@types/node": "catalog:",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
