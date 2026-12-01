@@ -192,8 +192,8 @@ sits above `http-extraction` and below every binding.
   change on the import plan page (the LifeLabs or DICOM time zone, the
   LifeLabs health card province) reads that format again from the picked
   files its read kept (`rereadFormatCopies`), plans the batch again and
-  carries the reviewer's choices over (`carryChoices`) — still the read
-  half.
+  keeps the reviewer's choices on the new plan (`keepChoices`) — still the
+  read half.
 - **Identity is decided by the import plan, never by a format.** The copies
   of one record that several files bring are one record of the plan, matched
   once against the server (`matchAgainstServer`), with one choice per record

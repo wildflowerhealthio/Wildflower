@@ -44,10 +44,11 @@ const hasValue = (value: unknown): boolean =>
   value !== undefined && value !== null && !(Array.isArray(value) && value.length === 0)
 
 /**
- * The differences of `incoming` from `existing`: each top-level field that
- * differs between them (`diffJson`) and that `incoming` has a value for, in
- * the order `incoming`'s schema encodes its fields, filling a gap when
- * `existing` has no value for it and overwriting one otherwise.
+ * The differences of `incoming` from `existing`. There is one for each
+ * top-level field that differs between them (`diffJson`) and that
+ * `incoming` has a value for. They are in the order `incoming`'s schema
+ * encodes its fields. A difference fills a gap when `existing` has no value
+ * for its field, and overwrites one otherwise.
  *
  * @param incoming - The incoming record merged in
  * @param existing - The existing record it merges into, as it stands

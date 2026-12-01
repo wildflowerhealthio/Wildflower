@@ -1,7 +1,7 @@
 /**
  * A differences memo: the comparable references of an import's records,
- * beside the differences found under them, so the same two resources give
- * back the same differences without comparing them again.
+ * beside the differences found under them. The same two resources give back
+ * the same differences without being compared again.
  *
  * @packageDocumentation
  */
@@ -15,17 +15,17 @@ import * as DifferencesOf from './differences-of.ts'
 
 /**
  * The comparable references of an import's records, and the differences
- * found under them by the incoming resource and the existing resource
- * compared, each by identity.
+ * found under them. `differencesFound` holds them by the incoming resource
+ * and the existing resource compared, each by identity.
  *
  * @remarks
  * The one mutable value a plan holds: {@link differencesOf} fills
- * `differencesFound` as it reads it. That is sound because a key's
- * resources are never changed once made, and the same two resources under
- * the same comparable references always give the same differences, so a
+ * `differencesFound` as it reads it. That is sound for two reasons. A key's
+ * resources are never changed once made. And the same two resources under
+ * the same comparable references always give the same differences. So a
  * value found once stays right. The two parts are made together
- * ({@link of}): differences found under other comparable references would
- * be wrong answers.
+ * ({@link of}), since differences found under other comparable references
+ * would be wrong answers.
  */
 interface Type {
   readonly comparableReferences: ComparableReferences.Type
@@ -43,8 +43,9 @@ const of = (matchedRecords: readonly MatchedRecord.Type[]): Type => ({
 
 /**
  * The differences of `incoming` from `existing`, their references compared
- * by `memo`'s comparable references (`differencesOf`): the ones `memo`
- * holds for the two, else found and held there.
+ * by `memo`'s comparable references (`differencesOf`). They are the ones
+ * `memo` holds for the two. When it holds none, they are found and held
+ * there.
  */
 const differencesOf = (
   memo: Type,

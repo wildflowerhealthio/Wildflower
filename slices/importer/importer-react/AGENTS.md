@@ -35,8 +35,9 @@ walkthrough itself is the host's.
 It depends on `importer-core` (the importer registry, `readBatchCopies`,
 `rereadFormatCopies`, `planImport` and `matchAgainstServer`, and the import plan:
 `ImportPlan`, `resolvePlan`, `countTotals`, `PlanTotals`, `ImportWrite`,
-`IncomingRecord`, `RecordChoice`, `possibleMergesOf`, `comparisonIn`,
-`carryChoices`), `importer-fundamentals` (the `PickedFile` vocabulary and
+`IncomingRecord`, `RecordChoice`, `possibleMergesOf`,
+`possibleMergesOfRecord`, `possibleMergeInto`, `comparisonIn`,
+`keepChoices`), `importer-fundamentals` (the `PickedFile` vocabulary and
 `FormatDecode`),
 each format's React package for its settings picker only
 (`lifelabs-pdf-importer-react`, `dicom-importer-react`; HAR has no settings and
@@ -110,7 +111,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     `Reviewing` keeps only what cannot be read off the review and the
     settings: why the last write did not end in an import, whether the files
     are being read again, and the keys of the choices the last read again
-    could not keep (`CarriedChoices.notCarried`). Whether the plan shown was
+    could not keep (`KeptChoices.keysNoLongerInPlan`). Whether the plan shown was
     read under the reviewer's settings is derived, never kept:
     `settingsStatusOf(review, isRereading, settings)` is a `SettingsStatus`,
     `Rereading`, `Applied`, or `NotApplied { formats }` for the formats
@@ -157,10 +158,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     layer as `read` has it, plans the whole batch again (`planImport` with
     `matchAgainstServer`, since a setting can change a record's identifier,
     the LifeLabs health card province, and so its matches), locates the
-    references again, carries the reviewer's choices over from the plan under
-    review when the read lands (`carryChoices`, so a choice made meanwhile
-    is kept) and commits it through `reviewOf`, keeping the last
-    `writeFailure`, with the keys of the choices it could not carry;
+    references again. When the read lands, it keeps the reviewer's choices
+    from the plan under review on the new plan (`keepChoices({ from, onto })`,
+    so a choice made meanwhile is kept). It commits that plan through
+    `reviewOf`, keeping the last `writeFailure`, with the keys of the choices
+    it could not keep (`keysNoLongerInPlan`);
     `applySettingsAgain()` (the not-applied notice's Try again) reads again
     under the settings as they are. While it runs the review is
     `isRereading`, the plan shown stays and Import is disabled, and the page is never unmounted, so the

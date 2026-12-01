@@ -141,13 +141,13 @@ const writtenOf = (
 /**
  * `plan` resolved at `now`.
  *
- * @param plan - The plan, the reviewer's choices made
  * @param now - The instant the name a stub shows a person by is the one they
  *   go by at (`landReferences`)
- * @returns The resolution, a plain function of `plan` and `now`: a record
- *   saved as new over a server record under the id Place gave it is written
- *   under the fresh id the plan holds for it, so resolving one plan at one
- *   instant always gives the same resolution.
+ * @param plan - The plan, the reviewer's choices made
+ * @returns The resolution, a pure function of `now` and `plan`. A record
+ *   saved as new is written under the id the plan holds for it
+ *   (`PlannedRecord.idIfSavedAsNew`). So resolving one plan at one instant
+ *   always gives the same resolution.
  *
  * @remarks
  * In order:

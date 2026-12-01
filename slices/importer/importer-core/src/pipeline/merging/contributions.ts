@@ -1,7 +1,7 @@
 /**
  * Contributions: what the incoming records of an import bring to the
- * existing records they merge into, by existing record, each list in merge
- * order (`IncomingRecord.mergeOrder`).
+ * existing records they merge into. They are held by existing record, and
+ * each list is in merge order (`IncomingRecord.mergeOrder`).
  *
  * @packageDocumentation
  */
@@ -29,11 +29,11 @@ type Type = HashMap.HashMap<string, Arr.NonEmptyReadonlyArray<Contribution.Type>
 const empty: Type = HashMap.empty()
 
 /**
- * What `planned` contributes, bringing `incomingResource`: by its effective
- * choice (`PlannedRecord.effectiveChoice`), when that merges it into an
- * existing record, `incomingResource` with the fields the choice takes,
- * replacing the existing record's content whole when `planned` is edited.
- * `None` for any other choice, or none.
+ * What `planned` contributes, bringing `incomingResource`. It contributes
+ * only when its effective choice (`PlannedRecord.effectiveChoice`) merges it
+ * into an existing record. The contribution takes the fields the choice
+ * takes. When `planned` is edited, it replaces the existing record's
+ * content whole. `None` for any other choice, or none.
  */
 const contributionOf = (
   planned: PlannedRecord.Type,
@@ -52,8 +52,8 @@ const contributionOf = (
 
 /**
  * `contributions` with what `planned` contributes, bringing
- * `incomingResource` ({@link contributionOf}), added after the
- * contributions already in them; `contributions` itself when it contributes
+ * `incomingResource` ({@link contributionOf}). It is added after the
+ * contributions already there. `contributions` itself when it contributes
  * nothing.
  *
  * @param contributions - The contributions of the records ahead of
@@ -85,14 +85,15 @@ const withContributionOf = (
   })
 
 /**
- * What `values`, each holding a record of a plan, contribute
- * ({@link withContributionOf}), each bringing the resource
- * `incomingResourceOf` reads off it, added in merge order.
+ * What `values` contribute, each holding a record of a plan
+ * ({@link withContributionOf}). Each brings the resource
+ * `incomingResourceOf` reads off it. Their contributions are added in merge
+ * order.
  *
  * @remarks
- * The values are put in merge order here (`IncomingRecord.inMergeOrder`:
- * decoded records before placeholders, each group in the order given),
- * whatever order they come in.
+ * This function puts the values in merge order
+ * (`IncomingRecord.inMergeOrder`): decoded records before placeholders, each
+ * group in the order given. The order they come in does not matter.
  */
 const fromRecordChoices = <A extends { readonly planned: PlannedRecord.Type }>(
   values: readonly A[],
@@ -132,7 +133,7 @@ type Writes = HashMap.HashMap<string, FhirResourceWithId>
 
 /**
  * What is written for each existing record `contributions` go to, its
- * links landed by `table` (`Contribution.writtenOf`); an existing record
+ * links landed by `table` (`Contribution.writtenOf`). An existing record
  * nothing is written for has no entry.
  */
 const writesOf = (table: ReferenceTable.Type, contributions: Type): Writes =>
@@ -142,17 +143,17 @@ const writesOf = (table: ReferenceTable.Type, contributions: Type): Writes =>
 
 /**
  * What is written for each existing record once the contributions of
- * `later` are applied after those of `earlier`: `earlierWrites`, what is
- * written for `earlier` ({@link writesOf}), for each existing record `later`
- * contributes nothing to, and for each one it does, what is written for it
- * with the contributions of both, `earlier`'s first.
+ * `later` are applied after those of `earlier`. `earlierWrites` is what is
+ * written for `earlier` ({@link writesOf}). An existing record `later`
+ * contributes nothing to keeps its write from `earlierWrites`. Every other
+ * one is written with the contributions of both, `earlier`'s first.
  *
  * @remarks
  * For a caller that has read what `earlier` writes and needs what it writes
- * with `later`'s contributions after, as resolving a plan does with its
+ * with `later`'s contributions after. Resolving a plan does this with its
  * decoded records and then its placeholders. The write of an existing
- * record `later` contributes nothing to is `earlierWrites`' own, the same
- * object.
+ * record `later` contributes nothing to is the same object as in
+ * `earlierWrites`.
  */
 const writesWithContributionsAfter = (
   table: ReferenceTable.Type,

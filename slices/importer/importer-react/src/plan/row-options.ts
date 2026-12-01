@@ -40,9 +40,10 @@ const effectiveMergeOf = (planned: PlannedRecord.Type): Option.Option<Merge> =>
   Option.filter(PlannedRecord.effectiveChoice(planned), RecordChoice.is('MergeIntoExistingRecord'))
 
 /**
- * The value of the option `planned`'s choice is: the possible merge a merge
- * merges into, else save as new or don't add; `None` when it has no choice,
- * or merges into none of `possibleMerges`.
+ * The value of the option `planned`'s choice selects. A merge selects the
+ * option of the possible merge it merges into. Save as new and don't add
+ * select their own options. `None` when it has no choice, or merges into none of
+ * `possibleMerges`.
  */
 const selectedValueOf = (
   planned: PlannedRecord.Type,
@@ -63,8 +64,8 @@ const selectedValueOf = (
   )
 
 /**
- * Whether `choice` updates `possibleMerge`: it merges into it and takes at least
- * one of the possible merge's current differences (`MergeDifferences.takenAmong`).
+ * Whether `choice` updates `possibleMerge`: it merges into it and takes at
+ * least one of its current differences (`MergeDifferences.takenAmong`).
  */
 const updates = (choice: RecordChoice.Type, possibleMerge: PossibleMerge): boolean =>
   Option.exists(
@@ -74,14 +75,15 @@ const updates = (choice: RecordChoice.Type, possibleMerge: PossibleMerge): boole
   )
 
 /**
- * The options of `row`, in order: one per possible merge, "Use Tyra Banks", with
- * ", updated" when the merge it stands for {@link updates} the existing
- * record; then save as new; then don't add.
+ * The options of `row`, in order. First comes one per possible merge, "Use
+ * Tyra Banks", with ", updated" when the merge it stands for
+ * {@link updates} the existing record. Then save as new, then don't add.
  *
  * @remarks
- * A possible merge's option stands for the record's own merge when that merges
- * into it, else for the merge picking it makes: taking the fields that fill
- * a gap among its current differences (`RecordChoice.mergeFillingGaps`).
+ * A possible merge's option stands for the record's own merge when that
+ * merges into it. Otherwise it stands for the merge picking it makes, which
+ * takes the fields that fill a gap among its current differences
+ * (`RecordChoice.mergeFillingGaps`).
  * The tones are the choice's: save as new is `accent`, a merge that updates
  * `success`, a merge that only links `neutral`, don't add `muted`.
  */

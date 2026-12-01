@@ -100,8 +100,8 @@ const importedRowsOf = (
 
 /**
  * An existing record's row for each of `fields`: its value with the
- * contributions ahead of the incoming record applied, marked
- * when the field is one of its differences, then shown so it reads apart
+ * contributions ahead of the incoming record applied. A field that is one
+ * of its differences is marked, and its value is shown so it reads apart
  * from the incoming record's (`FieldValueText.differenceTextsOf`).
  */
 const existingRowsOf = (

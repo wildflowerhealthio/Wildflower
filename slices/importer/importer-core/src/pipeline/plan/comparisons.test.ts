@@ -108,14 +108,14 @@ describe('comparisonIn', () => {
     })
   })
 
-  it('should compare against a candidate that is not the record’s current choice', () => {
+  it('should compare against an existing record that is not the record’s current choice', () => {
     // Arrange
     const tyra = copyOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra')
     const plan = planOf([tyra])
-    const candidateTyra = stored({ ...tyraWire('other'), id: 'p-9' })
+    const otherTyra = stored({ ...tyraWire('other'), id: 'p-9' })
 
     // Act
-    const { differences } = comparisonOfCopy(plan, tyra, candidateTyra)
+    const { differences } = comparisonOfCopy(plan, tyra, otherTyra)
 
     // Assert
     expect({

@@ -68,7 +68,7 @@ interface ExistingPickerProps {
   readonly paging?: ListPaging
   /** The instant a person's name in use is judged at. */
   readonly now: DateTime.DateTime
-  /** The plan under review, which a merge's differences are worked out in. */
+  /** The plan under review, in which a merge's differences are measured. */
   readonly plan: ImportPlan.Type
   /** The record an existing record is picked for, one of `plan`'s. */
   readonly planned: PlannedRecord.Type
@@ -286,9 +286,10 @@ const ListEndLine = ({
   })
 
 /**
- * What merging into the existing record selected would change, worked out
- * in the plan as a card's tray shows it: each field the import differs on,
- * "No fields differ" when none does, then each identifier the merge adds.
+ * What merging into the existing record selected would change, measured in
+ * the plan, as a card's tray shows it. It lists each field the import
+ * differs on, or "No fields differ" when none does. Then it lists each
+ * identifier the merge adds.
  */
 const SelectedDifferences = ({
   now,

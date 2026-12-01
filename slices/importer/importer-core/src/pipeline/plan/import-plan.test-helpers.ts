@@ -116,7 +116,7 @@ const prescriptionWire = (
   requester: { type: 'Practitioner', identifier: requester, display: 'Dr. Brown' },
 })
 
-/** What Match gives for an import's records and external references, worked out without a server. */
+/** What Match gives for an import's records and external references, read without a server. */
 type MatchedBy = (
   records: readonly IncomingRecord.Type[],
   externalReferences: readonly LogicalReference.Type[]

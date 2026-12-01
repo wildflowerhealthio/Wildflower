@@ -15,8 +15,8 @@ import { Array as Arr } from 'effect'
 /** A key: one object or more, each compared by identity. */
 type Key = readonly [object, ...object[]]
 
-/** A value kept, boxed so that a kept `undefined` is told apart from none. */
-interface Kept<Value> {
+/** A value held, boxed so that a held `undefined` is told apart from none. */
+interface Held<Value> {
   readonly value: Value
 }
 
@@ -26,7 +26,7 @@ interface Kept<Value> {
  * that go on longer.
  */
 interface Branch<Value> {
-  readonly keptByLastPart: WeakMap<object, Kept<Value>>
+  readonly heldByLastPart: WeakMap<object, Held<Value>>
   readonly branchesByNextPart: WeakMap<object, Branch<Value>>
 }
 
@@ -43,7 +43,7 @@ interface Type<TKey extends Key, Value> {
 }
 
 const emptyBranch = <Value>(): Branch<Value> => ({
-  keptByLastPart: new WeakMap(),
+  heldByLastPart: new WeakMap(),
   branchesByNextPart: new WeakMap(),
 })
 
@@ -76,10 +76,10 @@ const getOrInsertComputed = <TKey extends Key, Value>(
 ): Value => {
   const branch = Arr.reduce(Arr.initNonEmpty(key), map.root, branchUnder)
   const lastPart = Arr.lastNonEmpty(key)
-  const held = branch.keptByLastPart.get(lastPart)
+  const held = branch.heldByLastPart.get(lastPart)
   if (held !== undefined) return held.value
   const computed = compute(key)
-  branch.keptByLastPart.set(lastPart, { value: computed })
+  branch.heldByLastPart.set(lastPart, { value: computed })
   return computed
 }
 

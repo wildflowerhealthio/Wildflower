@@ -16,9 +16,9 @@ import * as PlannedRecord from '../plan/planned-record.ts'
 import { suggestRecord } from './suggest-record.ts'
 
 /**
- * One record of the plan: the matched record and its suggestion, its
- * differences measured with the contributions ahead of it applied
- * (`contributionsAhead`), nothing chosen and nothing edited.
+ * One record of the plan: the matched record and its suggestion, with
+ * nothing chosen and nothing edited. Its differences are measured with
+ * `contributionsAhead`, the contributions ahead of it, applied.
  */
 const planRecord = (
   recordReferences: RecordReferences.Type,

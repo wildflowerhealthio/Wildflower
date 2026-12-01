@@ -309,12 +309,12 @@ const logFailure = (action: string, failure: unknown): void => {
  * Import again or starting over clears it.
  *
  * A settings change while reviewing reads again every format whose settings
- * differ from those the review was read under, so a change made while
- * another read is in flight is not lost, plans the whole batch again, and
- * keeps the reviewer's choices on the plan under review when the read
- * lands (`keepChoices`), so a choice made meanwhile is kept, and
- * keeps the keys of the choices it could not keep until the reviewer's next
- * choice, reset, read again or import. The plan under review stays on
+ * differ from those the review was read under. So a change made while
+ * another read is in flight is not lost. It plans the whole batch again.
+ * When the read lands, it keeps the reviewer's choices from the plan under
+ * review on the new plan (`keepChoices`), so a choice made meanwhile is
+ * kept. It holds the keys of the choices it could not keep until the
+ * reviewer's next choice, reset, read again or import. The plan under review stays on
  * screen while it runs, and cannot be imported: the page is never unmounted
  * under the settings field being typed in. A read that fails keeps the plan
  * under review and the settings as set, so the review is not of them

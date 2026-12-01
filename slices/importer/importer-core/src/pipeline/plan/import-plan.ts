@@ -24,9 +24,10 @@ import type * as RecordChoice from './record-choice.ts'
  *
  * @remarks
  * Plan order is the order the records' first copies came in. The record
- * references depend on the records alone and the differences memo on what
- * Match gave, never on a choice. So a plan holds the memo its records were
- * suggested with, and every difference in it is measured by that memo.
+ * references depend on the records alone. The differences memo depends on
+ * what Match gave. Neither depends on a choice. So a plan holds the memo its
+ * records were suggested with, and every difference in it is measured by
+ * that memo.
  * Every copy of a plan (`choose`, `reset`, `setEdit`, `withRecords`) shares
  * it, and a read again makes a new one. It is the one mutable value a plan
  * holds (`DifferencesMemo.Type`).

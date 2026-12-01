@@ -407,8 +407,8 @@ describe('keepChoices', () => {
     )
     expect({
       choice: Option.map(chosen, choiceText),
-      isTheFreshResource: Option.exists(chosen, ({ existing }) => existing === sharedTyraNow),
-    }).toEqual({ choice: Option.some('Merge into p-1 taking []'), isTheFreshResource: true })
+      isTheResourceReadAgain: Option.exists(chosen, ({ existing }) => existing === sharedTyraNow),
+    }).toEqual({ choice: Option.some('Merge into p-1 taking []'), isTheResourceReadAgain: true })
   })
 
   it('should keep the reviewer’s own server record when the plan read again does not list it', () => {

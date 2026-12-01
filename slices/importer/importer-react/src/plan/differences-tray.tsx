@@ -27,9 +27,9 @@ interface DifferencesTrayProps {
 }
 
 /**
- * One difference: `field gains value` for a gap it fills, `field existing →
- * incoming` for a value it overwrites, each value as JSON where the two
- * would read alike (`FieldValueText.differenceTextsOf`).
+ * One difference: `field gains value` for a gap it fills, and
+ * `field existing → incoming` for a value it overwrites. Each value is shown
+ * as JSON where the two would read alike (`FieldValueText.differenceTextsOf`).
  */
 const DifferenceLine = ({
   now,

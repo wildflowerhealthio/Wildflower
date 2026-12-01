@@ -1,7 +1,7 @@
 /**
  * A contribution: what one incoming record brings to the existing record it
- * merges into, and that existing record with every contribution to it
- * applied.
+ * merges into. Also the existing record with every contribution to it
+ * applied, and what is written for it.
  *
  * @packageDocumentation
  */
@@ -21,8 +21,9 @@ import * as ReferenceTable from '../7-resolve/reference-table.ts'
 
 /**
  * What one incoming record brings to `existing`, the existing record it
- * merges into: `incomingResource`, the top-level fields taken from it, and
- * whether that resource is the reviewer's edit, which replaces the existing
+ * merges into. `incomingResource` is the resource it brings, and
+ * `fieldsTaken` the top-level fields taken from it. `isEdit` says whether
+ * that resource is the reviewer's edit. An edit replaces the existing
  * record's content whole.
  *
  * @remarks
@@ -50,18 +51,18 @@ const fieldsOf = (resource: FhirResource): Record.ReadonlyRecord<string, unknown
   )
 
 /**
- * The existing record the contributions to one existing record go to: the
- * first one's `existing`, which the others name too, maybe through another
- * copy of its resource.
+ * The existing record `contributionsToOne` go to: the first one's
+ * `existing`. The others name the same record, maybe through another copy
+ * of its resource.
  */
 const existingOf = (contributionsToOne: Arr.NonEmptyReadonlyArray<Type>): FhirResourceWithId =>
   Arr.headNonEmpty(contributionsToOne).existing
 
 /**
  * The resource the existing record's fields start from, and the
- * contributions that take fields over it: the last edit and the
- * contributions after it, else the existing record itself and every
- * contribution.
+ * contributions that take fields over it. When one of them is an edit, that
+ * is the last edit and the contributions after it. Otherwise it is the
+ * existing record itself and every contribution.
  */
 const baseOf = (
   contributionsToOne: Arr.NonEmptyReadonlyArray<Type>
@@ -89,9 +90,9 @@ const ownIdentifiersOf = (
 }
 
 /**
- * The existing record's identifiers once its contributions are applied: its
- * own, then each qualified identifier an incoming resource carries that they
- * lack (`IdentifierUnion.union`).
+ * The existing record's identifiers once its contributions are applied. They
+ * are its own, then each qualified identifier an incoming resource carries
+ * that they lack (`IdentifierUnion.union`).
  */
 const identifiersOf = (
   contributionsToOne: Arr.NonEmptyReadonlyArray<Type>
@@ -138,9 +139,9 @@ const isChangedBy = (
 
 /**
  * The existing record rebuilt with its contributions applied, under its own
- * id, carrying `identifiers`: the last edit's fields, else its own, with the
- * taken fields of each contribution after that laid over them in order,
- * later ones winning ({@link withTakenFields}).
+ * id and carrying `identifiers`. Its fields start from the last edit's, else
+ * its own ({@link baseOf}). The taken fields of each contribution after that
+ * are laid over them in order, and later ones win ({@link withTakenFields}).
  *
  * @throws When the result does not decode as a stored resource. It is built
  *   from decoded resources of one type, so that is a defect.
@@ -169,17 +170,15 @@ interface Applied {
 }
 
 /**
- * The existing record with its contributions applied, under its own id, and
- * whether they change it: the last edit's fields, else its own, with the
- * taken fields of each contribution after that laid over them in order,
- * later ones winning ({@link withTakenFields}), and its identifiers joined
- * with every qualified identifier an incoming resource carries that it lacks
- * ({@link identifiersOf}).
+ * The existing record with its contributions applied, and whether they
+ * change it. Its fields are rebuilt from its contributions
+ * ({@link rebuiltWith}). Its identifiers gain every qualified identifier an
+ * incoming resource carries that it lacks ({@link identifiersOf}).
  *
  * @remarks
  * An existing record no contribution changes is not rebuilt: its `resource`
- * is the existing record itself. The identifiers once applied are read once,
- * for both answers.
+ * is the existing record itself. The identifiers with the contributions
+ * applied are read once, for both answers.
  *
  * @throws When the result does not decode as a stored resource. It is built
  *   from decoded resources of one type, so that is a defect.
@@ -208,11 +207,11 @@ const existingWithContributionsApplied = (
 ): FhirResourceWithId => appliedOf(contributionsToOne).resource
 
 /**
- * The link `heldReference` gains: the literal `table` lands it on, when it
- * is unlinked, naming its target by a type and a qualified identifier alone
- * with no literal (`LogicalReference.tryFromReference`). `None` for any
- * other reference, and for an unlinked one the table lands on a stub or
- * nowhere.
+ * The link `heldReference` gains: the literal `table` lands it on. Only an
+ * unlinked reference gains one. It names its target by a type and a
+ * qualified identifier alone, with no literal
+ * (`LogicalReference.tryFromReference`). `None` for any other reference,
+ * and for an unlinked one the table lands on a stub or nowhere.
  */
 const linkFor = (table: ReferenceTable.Type, heldReference: ReferenceType): Option.Option<string> =>
   Option.flatMap(LogicalReference.tryFromReference(heldReference), (unlinkedReference) =>
@@ -227,8 +226,8 @@ const gainsLink = (table: ReferenceTable.Type, resource: FhirResourceWithId): bo
 
 /**
  * `resource` with each of its unlinked references given its link
- * ({@link linkFor}), keeping its `type`, `identifier` and `display`; every
- * other reference as it is. So the links are completed and
+ * ({@link linkFor}). Each keeps its `type`, `identifier` and `display`, and
+ * every other reference stays as it is. So the links are completed, and
  * nothing the server record says is replaced.
  */
 const withLinksLanded = (
@@ -243,13 +242,13 @@ const withLinksLanded = (
   )
 
 /**
- * What is written for the existing record `contributionsToOne` go to: the
- * existing record with them applied ({@link appliedOf}) and its links landed
- * by `table` ({@link withLinksLanded}); `None` when they do not change it
- * and no reference gains its link.
+ * What is written for the existing record `contributionsToOne` go to. That
+ * is the existing record with them applied ({@link appliedOf}), its links
+ * landed by `table` ({@link withLinksLanded}). `None` when they do not
+ * change it and no reference gains its link.
  *
  * @remarks
- * Links are always added, as identifiers are: whatever fields its
+ * Links are always added, as identifiers are. Whatever fields its
  * contributions take, an existing record is linked to the records and
  * server records its unlinked references land on. A display alone writes
  * nothing.
