@@ -146,7 +146,7 @@ const provisionalIdOf = (record: Type): PlacedResource.ProvisionalId => record.p
 const isPlaceholder = (record: Type): boolean => record.isPlaceholder
 
 /**
- * The order records merge into one kept record in: decoded records
+ * The order records merge into one existing record in: decoded records
  * ({@link isPlaceholder} false) before placeholders, so a sort keeping equal
  * records in place (`Array.sort` is stable) leaves each group in plan order.
  *
@@ -154,8 +154,8 @@ const isPlaceholder = (record: Type): boolean => record.isPlaceholder
  * A decoded record says more than a placeholder does, and a placeholder is
  * written only when something written names it, so no merge a decoded
  * record makes may wait on one. Plan order itself does
- * not change: only the order in which the records merging into one kept
- * record are merged.
+ * not change: only the order in which the records merging into one
+ * existing record are merged.
  */
 const mergeOrder: Order.Order<Type> = Order.mapInput(Order.boolean, isPlaceholder)
 
