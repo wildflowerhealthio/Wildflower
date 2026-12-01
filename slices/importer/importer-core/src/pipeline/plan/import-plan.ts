@@ -1,6 +1,6 @@
 /**
  * An import plan: one choice per record of an import, over every file that
- * brought it, suggested from what the store holds and changed by the
+ * brought it, suggested from what the server holds and changed by the
  * reviewer.
  *
  * @packageDocumentation
@@ -10,15 +10,14 @@ import { Array as Arr, Equal, HashSet, type Option } from 'effect'
 
 import type * as RecordKey from '../4-group/record-key.ts'
 import type * as RecordReferences from '../4-group/record-references.ts'
-import type * as StoredMatch from '../5-match/stored-match.ts'
+import type * as MatchedExternalReference from '../5-match/matched-external-reference.ts'
 import * as PlannedRecord from './planned-record.ts'
 import type * as RecordChoice from './record-choice.ts'
 
 /**
- * Every record of an import, in plan order, the references between them
- * (`groupPlacedResources`), and what the store holds of the import: of each
- * record, and of each external reference's target
- * (`StoredMatch.ofReference`).
+ * Every record of an import, in plan order, each beside what the server
+ * holds of it, the references between them (`groupPlacedResources`), and each
+ * external reference beside the server records found for its target.
  *
  * @remarks
  * Plan order is the order the records' first copies came in. The record
@@ -28,21 +27,22 @@ import type * as RecordChoice from './record-choice.ts'
 interface Type {
   readonly records: readonly PlannedRecord.Type[]
   readonly recordReferences: RecordReferences.Type
-  readonly storedMatch: StoredMatch.Type
+  readonly matchedExternalReferences: readonly MatchedExternalReference.Type[]
 }
 
 /**
  * The plan of `records`, in plan order, beside the references between them
- * (`recordReferences`) and the import's `storedMatch`.
+ * (`recordReferences`) and the import's `matchedExternalReferences`, one per
+ * `recordReferences`' external reference.
  */
 const make = (
   records: readonly PlannedRecord.Type[],
   recordReferences: RecordReferences.Type,
-  storedMatch: StoredMatch.Type
+  matchedExternalReferences: readonly MatchedExternalReference.Type[]
 ): Type => ({
   records,
   recordReferences,
-  storedMatch,
+  matchedExternalReferences,
 })
 
 /** The record of `plan` under `key`. */

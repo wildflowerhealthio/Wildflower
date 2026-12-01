@@ -2,8 +2,9 @@ import { Effect, Equal } from 'effect'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
 import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
-import * as StoredMatch from '../5-match/stored-match.ts'
+import * as MatchedRecords from '../5-match/matched-records.ts'
 import { suggestPlan } from '../6-suggest/suggest-plan.ts'
+import type { MatchedBy } from '../plan/import-plan.test-helpers.ts'
 import * as ImportPlan from '../plan/import-plan.ts'
 import type * as RecordChoice from '../plan/record-choice.ts'
 import type * as PlanResolution from './plan-resolution.ts'
@@ -15,13 +16,13 @@ import { resolvePlan } from './resolve-plan.ts'
  * counts, and the plan resolved with it.
  */
 
-/** The plan of `copies`, grouped into records as `planImport` groups them, suggested from `storedMatch`. */
+/** The plan of `copies`, grouped into records as `planImport` groups them, matched by `matchedBy` (nothing found by default) and suggested. */
 const planOf = (
   copies: readonly PlacedResource.Type[],
-  storedMatch: StoredMatch.Type = StoredMatch.empty
+  matchedBy: MatchedBy = MatchedRecords.unmatched
 ): ImportPlan.Type => {
   const { records, recordReferences } = groupPlacedResources(copies)
-  return suggestPlan(records, recordReferences, storedMatch)
+  return suggestPlan(matchedBy(records, recordReferences.external), recordReferences)
 }
 
 /** `plan` with the record of `copy` given `choice`. */
@@ -34,8 +35,8 @@ const withChoiceFor = (
 const planWith = (
   copies: readonly PlacedResource.Type[],
   choices: readonly (readonly [PlacedResource.Type, RecordChoice.Type])[] = [],
-  storedMatch: StoredMatch.Type = StoredMatch.empty
-): ImportPlan.Type => choices.reduce(withChoiceFor, planOf(copies, storedMatch))
+  matchedBy: MatchedBy = MatchedRecords.unmatched
+): ImportPlan.Type => choices.reduce(withChoiceFor, planOf(copies, matchedBy))
 
 /** A minter that counts: `minted-1`, `minted-2`, …. */
 const countingMinter = (): (() => string) => {

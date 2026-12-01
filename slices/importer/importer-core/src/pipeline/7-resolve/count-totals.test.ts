@@ -128,7 +128,7 @@ describe('countTotals', () => {
     expect(overall.byLabel).toMatchObject({ Create: 0, DontAdd: 1, Unneeded: 1 })
   })
 
-  it('should count a placeholder that links to a stored record and adds nothing under LinkToExisting, though nothing written names it', () => {
+  it('should count a placeholder that links to a server record and adds nothing under LinkToExisting, though nothing written names it', () => {
     // Arrange
     const storedBrownCarryingHisName = stored({
       resourceType: 'Practitioner',

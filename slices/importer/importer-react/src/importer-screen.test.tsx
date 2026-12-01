@@ -300,7 +300,7 @@ describe('ImporterScreen', () => {
     ])
   })
 
-  it('leaves a Patient two stored records carry the identifier of open, and blocks the import on it', async () => {
+  it('leaves a Patient two server records carry the identifier of open, and blocks the import on it', async () => {
     // Arrange — two stored Patients carrying the identifier the capture's Patient has
     currentRunAuthed = routingServer({
       stored: ['s-1', 's-2'].map((id) => ({
@@ -1262,7 +1262,7 @@ describe('ImporterScreen', () => {
       ).toEqual(['/Patient/s-ashford'])
     })
 
-    it('adds a stored record picked for a card as one of its options, selected', async () => {
+    it('adds a server record picked for a card as one of its options, selected', async () => {
       // Arrange — two stored namesakes, and Tyra Ashford
       currentRunAuthed = routingServer({
         stored: [

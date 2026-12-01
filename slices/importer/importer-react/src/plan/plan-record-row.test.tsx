@@ -4,7 +4,7 @@ import {
   Difference,
   PlannedRecord,
   RecordChoice,
-  StoredMatch,
+  MatchedRecord,
   Suggestion,
 } from '@wildflowerhealthio/importer-core'
 import { Array as Arr, Option } from 'effect'
@@ -29,14 +29,14 @@ const stored = storedOf({ ...tyraWire(), id: 's-1' })
 
 /** Tyra suggested `suggestion`, found by identifier as `stored` when `isFound`. */
 const plannedOf = (suggestion: Suggestion.Type, isFound: boolean): PlannedRecord.Type =>
-  PlannedRecord.make({
-    record: tyra,
-    storedMatch: StoredMatch.makeEntry(
-      isFound ? [{ resource: stored, grade: 'certain', by: 'identifier' }] : [],
-      Option.none()
-    ),
-    suggestion,
-  })
+  PlannedRecord.make(
+    MatchedRecord.make({
+      record: tyra,
+      candidates: isFound ? [{ resource: stored, grade: 'certain', by: 'identifier' }] : [],
+      serverRecordUnderDerivedId: Option.none(),
+    }),
+    suggestion
+  )
 
 /** The row of `planned`, alone in its plan, rendered. */
 const renderRow = (

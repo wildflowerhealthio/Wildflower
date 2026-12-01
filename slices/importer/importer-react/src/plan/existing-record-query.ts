@@ -1,6 +1,6 @@
 /**
  * Existing record query: what the text typed into the existing-record
- * picker's search field asks the store for, by the type of the people
+ * picker's search field asks the server for, by the type of the people
  * searched.
  *
  * @packageDocumentation
@@ -18,7 +18,7 @@ import { Array as Arr, Data, Option, Schema } from 'effect'
 type PersonResourceType = Extract<SearchableResourceType, 'Patient' | 'Practitioner'>
 
 /**
- * What one search field's text asks for: every stored record of the type
+ * What one search field's text asks for: every server record of the type
  * (`Everything`, for no text); the Patients born on a date, and, for a
  * bare year, those carrying it as an identifier too (`BornOn`); the
  * people whose name holds every word, and those carrying the text as an
@@ -65,7 +65,7 @@ const birthdateIfDate = (text: string): Option.Option<DateSearchParam.Type> =>
   DATE_TEXT.test(text) ? Schema.decodeOption(DateSearchParam.Schema)(text) : Option.none()
 
 /**
- * What `text`, typed to find a stored record of `resourceType`, asks for.
+ * What `text`, typed to find a server record of `resourceType`, asks for.
  *
  * @remarks
  * Blank text asks for every record. For a Patient, text typed as a date
