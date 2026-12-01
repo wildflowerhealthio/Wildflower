@@ -15,8 +15,6 @@ export {
   possibleMergesOf,
   possibleMergesOfRecord,
 } from './possible-merges.ts'
-export { keepChoices } from './keep-choices.ts'
-export type { KeptChoices } from './keep-choices.ts'
 export type { PossibleMerge, PossibleMerges } from './possible-merges.ts'
 export { planImport } from './plan-import.ts'
 export {

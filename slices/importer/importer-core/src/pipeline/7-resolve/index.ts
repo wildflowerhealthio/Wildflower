@@ -7,5 +7,3 @@
 export * as PlanTotals from './plan-totals.ts'
 export * as PlanResolution from './plan-resolution.ts'
 export * as ImportWrite from './import-write.ts'
-export { resolvePlan } from './resolve-plan.ts'
-export { countTotals } from './count-totals.ts'
