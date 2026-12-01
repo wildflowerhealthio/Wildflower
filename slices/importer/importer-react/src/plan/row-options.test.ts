@@ -44,8 +44,8 @@ const same = storedOf({
 /** A stored Tyra no search found. */
 const elsewhere = storedOf({ ...tyraWire(), id: 's-3' })
 
-/** Tyra matched by identifier to `withPhone` and `same`, suggested to link to `same`, with `chosen` made. */
-const entryWith = (chosen: Option.Option<RecordChoice.Type>): PlanEntry.Type => {
+/** Tyra's entry, matched by identifier to `withPhone` and `same`, suggested to link to `same`, with `chosen` made. */
+const tyraEntryWithChosen = (chosen: Option.Option<RecordChoice.Type>): PlanEntry.Type => {
   const suggested = PlanEntry.make(
     MatchedRecord.withIdIfSavedAsNew(
       countingMinter(),
@@ -92,7 +92,7 @@ describe('selectedValueOf', () => {
     ]
     expect(
       choices.map((chosen) => {
-        const entry = entryWith(chosen)
+        const entry = tyraEntryWithChosen(chosen)
         return selectedValueOf(entry, possibleMergesAloneInPlan(entry))
       })
     ).toEqual([
@@ -101,7 +101,7 @@ describe('selectedValueOf', () => {
       Option.some('save-as-new'),
       Option.some('dont-add'),
     ])
-    const toElsewhere = entryWith(Option.some(RecordChoice.mergeTakingNoField(elsewhere)))
+    const toElsewhere = tyraEntryWithChosen(Option.some(RecordChoice.mergeTakingNoField(elsewhere)))
     expect(
       selectedValueOf(toElsewhere, possibleMergesAloneInPlan(toElsewhere).slice(0, 2))
     ).toEqual(Option.none())
@@ -133,20 +133,23 @@ describe('rowOptionsOf', () => {
 
   it('says updated of an option exactly when the merge it stands for takes a current difference', () => {
     // The suggestion links to `same`; picking `withPhone` would fill its gender gap
-    expect(optionsOf(entryWith(Option.none()), withPhone).slice(0, 2)).toEqual([
+    expect(optionsOf(tyraEntryWithChosen(Option.none()), withPhone).slice(0, 2)).toEqual([
       { value: 'existing-0', label: 'Use Tyra Banks, updated', tone: 'success', fillsGaps: true },
       { value: 'existing-1', label: 'Use Tyra Banks', tone: 'neutral', fillsGaps: false },
     ])
     // Merged into `withPhone` taking no field: its option says so though a field would fill a gap
     expect(
-      optionsOf(entryWith(Option.some(RecordChoice.mergeTakingNoField(withPhone))), withPhone)
+      optionsOf(
+        tyraEntryWithChosen(Option.some(RecordChoice.mergeTakingNoField(withPhone))),
+        withPhone
+      )
         .slice(0, 1)
         .map(({ label, tone }) => [label, tone])
     ).toEqual([['Use Tyra Banks', 'neutral']])
     // Merged into `withPhone` taking only the overwrite: still a current difference taken
     expect(
       optionsOf(
-        entryWith(
+        tyraEntryWithChosen(
           Option.some(
             RecordChoice.mergeTakingEveryField(withPhone, [
               Difference.Overwrites({ field: 'telecom' }),
@@ -162,7 +165,7 @@ describe('rowOptionsOf', () => {
 
   it('offers save as new, then don’t add, after the existing records', () => {
     expect(
-      rowOptionsOf(rowOf(entryWith(Option.none())))
+      rowOptionsOf(rowOf(tyraEntryWithChosen(Option.none())))
         .slice(2)
         .map(({ value, label, tone, choice }) => [value, label, tone, choice._tag])
     ).toEqual([

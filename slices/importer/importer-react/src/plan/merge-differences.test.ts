@@ -2,19 +2,15 @@ import {
   Difference,
   type ImportPlan,
   possibleMergesOf,
-  PlanEntry,
+  type PlanEntry,
   RecordChoice,
-  MatchedRecord,
-  Suggestion,
-  possibleMergeInto,
   possibleMergesOfRecord,
 } from '@wildflowerhealthio/importer-core'
-import { HashMap, HashSet, Option } from 'effect'
+import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as MergeDifferences from './merge-differences.ts'
 import {
-  countingMinter,
   incomingRecordOf,
   planOfEntries,
   needingDecision,
@@ -42,106 +38,11 @@ const withPhone = storedOf({
 /** A stored Tyra with nothing but her name and birth date. */
 const bare = storedOf({ ...tyraWire(), id: 's-2' })
 
-/** A stored Tyra no search found, chosen for her anyway. */
+/** A stored Tyra stating her gender as `tyra` does. */
 const picked = storedOf({ ...tyraWire({ gender: 'female' }), id: 's-3' })
 
 /** A plan of `entries`, nothing stored of any external reference. */
 const planOf = (...entries: readonly PlanEntry.Type[]): ImportPlan.Type => planOfEntries(entries)
-
-describe('possibleMergesOf', () => {
-  it('compares a record that does not need a decision with its existing records too', () => {
-    // Arrange
-    const entry = PlanEntry.make(
-      MatchedRecord.withIdIfSavedAsNew(
-        countingMinter(),
-        MatchedRecord.make({
-          record: tyra,
-          candidates: [probableMatch(withPhone)],
-          serverRecordUnderDerivedId: Option.none(),
-        })
-      ),
-      Suggestion.make(
-        Option.some(RecordChoice.SaveAsNewRecord()),
-        Suggestion.NameMatchNotReferenced()
-      )
-    )
-
-    // Act
-    const possibleMerges = possibleMergesOf(planOf(entry))
-
-    // Assert
-    expect(
-      possibleMergesOfRecord(possibleMerges, tyra.key).map(
-        ({ comparison }) => comparison.differences
-      )
-    ).toEqual([
-      [Difference.FillsGap({ field: 'gender' }), Difference.Overwrites({ field: 'telecom' })],
-    ])
-  })
-
-  it('gives no possible merge for a record with no existing record', () => {
-    // Arrange
-    const entry = PlanEntry.make(
-      MatchedRecord.withIdIfSavedAsNew(countingMinter(), MatchedRecord.unmatched(tyra)),
-      Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
-    )
-
-    // Act
-    const possibleMerges = possibleMergesOf(planOf(entry))
-
-    // Assert
-    expect(HashMap.has(possibleMerges, tyra.key)).toBe(false)
-  })
-})
-
-describe('possibleMergesOf, two records into one existing record', () => {
-  /** Tyra as `b.har` brings her off another server, giving her the same gender. */
-  const tyraFromB = incomingRecordOf(
-    tyraWire({
-      identifier: [{ system: 'https://b.example/Patient', value: 'tb-42' }],
-      gender: 'female',
-    }),
-    'Patient/tb-42',
-    'b.har'
-  )
-
-  /** The second record's differences from `bare`, once the first merges into it by `firstChoice`. */
-  const secondDifferencesAfter = (firstChoice: RecordChoice.Type): readonly Difference.Type[] => {
-    const plan = planOf(
-      PlanEntry.withChoice(needingDecision(tyra, [probableMatch(bare)]), firstChoice),
-      needingDecision(tyraFromB, [probableMatch(bare)])
-    )
-    return Option.match(possibleMergeInto(possibleMergesOf(plan), tyraFromB.key, bare), {
-      onNone: () => [],
-      onSome: ({ comparison }) => comparison.differences,
-    })
-  }
-
-  it("compares the second record with the existing record with the first one's contribution applied", () => {
-    expect([
-      secondDifferencesAfter(RecordChoice.mergeTakingNoField(bare)),
-      secondDifferencesAfter(
-        RecordChoice.mergeTakingEveryField(bare, [Difference.FillsGap({ field: 'gender' })])
-      ),
-    ]).toEqual([[Difference.FillsGap({ field: 'gender' })], []])
-  })
-})
-
-describe('possibleMergeInto', () => {
-  it('finds the possible merge into a server record, and none for a record that is not one', () => {
-    const possibleMerges = possibleMergesOf(
-      planOf(needingDecision(tyra, [probableMatch(withPhone)]))
-    )
-
-    expect([
-      Option.map(
-        possibleMergeInto(possibleMerges, tyra.key, withPhone),
-        ({ existing }) => existing
-      ),
-      possibleMergeInto(possibleMerges, tyra.key, bare),
-    ]).toEqual([Option.some(withPhone), Option.none()])
-  })
-})
 
 describe('MergeDifferences.differingFieldsOf', () => {
   it('is every field a possible merge differs on, once, in the order they first come', () => {

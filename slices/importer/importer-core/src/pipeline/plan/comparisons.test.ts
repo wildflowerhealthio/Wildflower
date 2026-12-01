@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
 import * as IncomingRecord from '../4-group/incoming-record.ts'
+import { ExistingRecord } from '../5-match/index.ts'
 import { planOf } from '../7-resolve/resolve-plan.test-helpers.ts'
 import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
 import { differencesOf } from '../merging/differences-of/differences-of.ts'
@@ -26,7 +27,9 @@ import {
   type Comparison,
   ImportPlan,
   PlanEntry,
+  possibleMergeInto,
   possibleMergesOf,
+  possibleMergesOfRecord,
   RecordChoice,
 } from './index.ts'
 
@@ -34,7 +37,8 @@ import {
  * Covers an entry's comparison with a record it could merge into, with the
  * contributions ahead of it in merge order, by their effective choices,
  * applied: for one pair, and for every entry's existing records at once
- * against the same comparisons built with no walk in merge order.
+ * against the same comparisons built with no walk in merge order. Also the
+ * lookups over the possible merges.
  */
 
 /** The comparison of `copy`'s record in `plan` with `existing`. */
@@ -422,5 +426,172 @@ describe('possibleMergesOf', () => {
       Option.some([[Difference.FillsGap({ field: 'gender' })]]),
       Option.some([[Difference.Overwrites({ field: 'gender' })]]),
     ])
+  })
+})
+
+/** Tyra from `a.har`, stating her gender and a phone number. */
+const tyraWithPhone = copyOf(
+  detached(
+    tyraWire('tyra', { gender: 'female', telecom: [{ system: 'phone', value: '555-0199' }] })
+  ),
+  'tyra'
+)
+
+/** A stored Tyra with another phone number and no gender. */
+const storedWithPhone = stored({
+  ...tyraWire('tyra', { telecom: [{ system: 'phone', value: '555-0100' }] }),
+  id: 's-1',
+})
+
+/** A stored Tyra with nothing but her name and birth date. */
+const storedBare = stored({ ...tyraWire('tyra'), id: 's-2' })
+
+/** A stored Tyra stating her gender as {@link tyraWithPhone} does, which no search finds. */
+const storedPicked = stored({ ...tyraWire('tyra', { gender: 'female' }), id: 's-3' })
+
+/** The plan of `tyraWithPhone` alone, matched by name, as probable, to each of `lookAlikes`. */
+const planOfTyraMatchedByName = (...lookAlikes: readonly FhirResourceWithId[]): ImportPlan.Type =>
+  planOf(
+    [tyraWithPhone],
+    serverHolding([
+      [
+        PlacedResource.recordKeyOf(tyraWithPhone),
+        lookAlikes.map((lookAlike) => candidate(lookAlike, 'probable', 'name')),
+      ],
+    ])
+  )
+
+describe('possibleMergesOfRecord', () => {
+  it('should give a record that does not need a decision its possible merges too', () => {
+    // Arrange
+    const plan = planOfTyraMatchedByName(storedWithPhone)
+    const key = PlacedResource.recordKeyOf(tyraWithPhone)
+
+    // Act
+    const possibleMerges = possibleMergesOfRecord(possibleMergesOf(plan), key)
+
+    // Assert
+    expect({
+      needsDecision: plan.entries.map(PlanEntry.needsDecision),
+      differences: possibleMerges.map(({ comparison }) => comparison.differences),
+    }).toEqual({
+      needsDecision: [false],
+      differences: [
+        [Difference.FillsGap({ field: 'gender' }), Difference.Overwrites({ field: 'telecom' })],
+      ],
+    })
+  })
+
+  it('should give no possible merge for a record with no existing record', () => {
+    // Arrange
+    const plan = planOf([tyraWithPhone])
+    const key = PlacedResource.recordKeyOf(tyraWithPhone)
+
+    // Act
+    const possibleMerges = possibleMergesOf(plan)
+
+    // Assert
+    expect({
+      isAbsent: !HashMap.has(possibleMerges, key),
+      ofRecord: possibleMergesOfRecord(possibleMerges, key),
+    }).toEqual({ isAbsent: true, ofRecord: [] })
+  })
+})
+
+describe('possibleMergeInto', () => {
+  it('should find the possible merge into a server record, and none for a server record that is not one', () => {
+    // Arrange
+    const possibleMerges = possibleMergesOf(planOfTyraMatchedByName(storedWithPhone))
+    const key = PlacedResource.recordKeyOf(tyraWithPhone)
+
+    // Act
+    const intoWithPhone = possibleMergeInto(possibleMerges, key, storedWithPhone)
+    const intoBare = possibleMergeInto(possibleMerges, key, storedBare)
+
+    // Assert
+    expect({
+      intoWithPhone: Option.map(intoWithPhone, ({ existing }) => existing),
+      intoBare,
+    }).toEqual({ intoWithPhone: Option.some(storedWithPhone), intoBare: Option.none() })
+  })
+
+  it('should compare the second of two records into one existing record with the first one’s contribution applied', () => {
+    // Arrange
+    const tyraFromB = copyOf(
+      detached(tyraWire('tb-42', { gender: 'female' }, OTHER_SOURCE)),
+      'tyra',
+      'b.har'
+    )
+    const plan = planOf(
+      [tyraWithPhone, tyraFromB],
+      serverHolding(
+        [tyraWithPhone, tyraFromB].map((copy) => [
+          PlacedResource.recordKeyOf(copy),
+          [candidate(storedBare, 'probable', 'name')],
+        ])
+      )
+    )
+    /** The second record's differences from `storedBare`, once the first merges into it by `firstChoice`. */
+    const secondDifferencesAfter = (firstChoice: RecordChoice.Type): unknown =>
+      Option.map(
+        possibleMergeInto(
+          possibleMergesOf(
+            ImportPlan.choose(plan, [PlacedResource.recordKeyOf(tyraWithPhone)], firstChoice)
+          ),
+          PlacedResource.recordKeyOf(tyraFromB),
+          storedBare
+        ),
+        ({ comparison }) => comparison.differences
+      )
+
+    // Act
+    const [afterLink, afterTakingGender] = [
+      RecordChoice.mergeTakingNoField(storedBare),
+      RecordChoice.mergeTakingEveryField(storedBare, [Difference.FillsGap({ field: 'gender' })]),
+    ].map(secondDifferencesAfter)
+
+    // Assert
+    expect({ afterLink, afterTakingGender }).toEqual({
+      afterLink: Option.some([Difference.FillsGap({ field: 'gender' })]),
+      afterTakingGender: Option.some([]),
+    })
+  })
+})
+
+describe('comparisonIn, a server record the reviewer chose', () => {
+  it('should give the differences from a server record no search found that the reviewer chose', () => {
+    // Arrange — two server Tyras found by identifier leave her undecided; the reviewer picks a third
+    const key = PlacedResource.recordKeyOf(tyraWithPhone)
+    const plan = ImportPlan.choose(
+      planOf(
+        [tyraWithPhone],
+        serverHolding([
+          [
+            key,
+            [
+              candidate(storedWithPhone, 'certain', 'identifier'),
+              candidate(storedBare, 'certain', 'identifier'),
+            ],
+          ],
+        ])
+      ),
+      [key],
+      RecordChoice.mergeTakingNoField(storedPicked)
+    )
+
+    // Act
+    const comparison = comparisonIn(plan, key, storedPicked)
+
+    // Assert
+    expect({
+      knownBy: Option.map(
+        possibleMergeInto(possibleMergesOf(plan), key, storedPicked),
+        ({ knownBy }) => knownBy
+      ),
+      differences: Option.map(comparison, ({ differences }) => differences),
+    }).toEqual({
+      knownBy: Option.some(ExistingRecord.ChosenByReviewer()),
+      differences: Option.some([Difference.FillsGap({ field: 'telecom' })]),
+    })
   })
 })

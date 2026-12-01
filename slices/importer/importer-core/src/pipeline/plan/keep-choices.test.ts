@@ -57,8 +57,9 @@ const first = copyOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra', '
 const firstWithoutGender = copyOf(detached(tyraWire('tyra')), 'tyra', 'a.har')
 
 /**
- * the placeholder Tyra a reference in `a.har` names, keyed in the third source and stating
- * her gender as {@link first} does; first in plan order, last in merge order.
+ * The placeholder Tyra a reference in `a.har` names, keyed in the third
+ * source and stating her gender as {@link first} does; first in plan
+ * order, last in merge order.
  */
 const placeholderTyra = copyOf(
   detached(tyraWire('tyra-at-third', { gender: 'female' }, THIRD_SOURCE)),

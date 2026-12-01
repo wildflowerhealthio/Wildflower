@@ -8,7 +8,7 @@ import * as PlacedResource from '../3-place/placed-resource.ts'
 import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
 import * as IncomingRecord from '../4-group/incoming-record.ts'
 import { MatchedExternalReference, MatchedRecord, MatchedRecords } from '../5-match/index.ts'
-import type * as Difference from '../merging/difference.ts'
+import * as Difference from '../merging/difference.ts'
 import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
 import { differencesOf } from '../merging/differences-of/differences-of.ts'
 import {
@@ -31,7 +31,13 @@ import {
   tyraA,
   tyraWire,
 } from '../plan/import-plan.test-helpers.ts'
-import { ImportPlan, PlanEntry, possibleMergesOf, RecordChoice } from '../plan/index.ts'
+import {
+  comparisonIn,
+  ImportPlan,
+  PlanEntry,
+  possibleMergesOf,
+  RecordChoice,
+} from '../plan/index.ts'
 
 /**
  * Covers suggesting a plan: every record suggested by its rule, decoded
@@ -153,6 +159,44 @@ describe('suggestPlan', () => {
         ComparableReferences.of(matched.records)
       ),
       readByComparison: true,
+    })
+  })
+
+  it('should suggest a merge that takes exactly the fields whose difference fills a gap in its comparison', () => {
+    // Arrange — Tyra states a gender her server record lacks and another birth date
+    const tyra = copyOf(
+      detached(tyraWire('tyra', { gender: 'female', birthDate: '1990-01-03' })),
+      'tyra'
+    )
+    const key = PlacedResource.recordKeyOf(tyra)
+
+    // Act
+    const plan = planOf(
+      [tyra],
+      serverHolding([[key, [candidate(storedTyra, 'certain', 'identifier')]]])
+    )
+
+    // Assert
+    const differences = Option.match(comparisonIn(plan, key, storedTyra), {
+      onNone: (): readonly Difference.Type[] => [],
+      onSome: (comparison) => comparison.differences,
+    })
+    expect({
+      fieldsTaken: Option.flatMap(ImportPlan.get(plan, key), ({ suggestion }) =>
+        Option.map(
+          Option.filter(suggestion.choice, RecordChoice.is('MergeIntoExistingRecord')),
+          ({ fieldsTaken }) => [...HashSet.values(fieldsTaken)]
+        )
+      ),
+      differences,
+    }).toEqual({
+      fieldsTaken: Option.some(
+        differences.filter(Difference.is('FillsGap')).map(({ field }) => field)
+      ),
+      differences: [
+        Difference.Overwrites({ field: 'birthDate' }),
+        Difference.FillsGap({ field: 'gender' }),
+      ],
     })
   })
 
