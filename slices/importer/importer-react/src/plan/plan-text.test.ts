@@ -239,7 +239,7 @@ describe('existingKicker', () => {
       }),
       existingKicker({
         updatedOn: Option.some('2025-02-11'),
-        knownBy: ExistingRecord.StoredUnderDerivedId(),
+        knownBy: ExistingRecord.FoundUnderDerivedId(),
       }),
       existingKicker({ updatedOn: Option.none(), knownBy: ExistingRecord.ChosenByReviewer() }),
     ]).toEqual([

@@ -4,7 +4,7 @@ import {
   PlannedRecord,
   RecordChoice,
   type RecordKey,
-  StoredMatch,
+  MatchedRecord,
   Suggestion,
 } from '@wildflowerhealthio/importer-core'
 import { Array as Arr, Option } from 'effect'
@@ -31,26 +31,25 @@ const observationWire = (index: number): object => ({
 
 /** A new Observation, suggested to be saved as new. */
 const newObservation = (index: number): PlannedRecord.Type =>
-  PlannedRecord.make({
-    record: incomingRecordOf(observationWire(index), `Observation/new-${index}`),
-    storedMatch: StoredMatch.makeEntry([], Option.none()),
-    suggestion: Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch()),
-  })
+  PlannedRecord.make(
+    MatchedRecord.unmatched(incomingRecordOf(observationWire(index), `Observation/new-${index}`)),
+    Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
+  )
 
 /** An Observation the same as the stored one carrying its identifier, suggested to link to it. */
 const storedObservation = (index: number): PlannedRecord.Type => {
   const stored = storedOf({ ...observationWire(index), id: `s-${index}` })
-  return PlannedRecord.make({
-    record: incomingRecordOf(observationWire(index), `Observation/same-${index}`),
-    storedMatch: StoredMatch.makeEntry(
-      [{ resource: stored, grade: 'certain', by: 'identifier' }],
-      Option.none()
-    ),
-    suggestion: Suggestion.make(
+  return PlannedRecord.make(
+    MatchedRecord.make({
+      record: incomingRecordOf(observationWire(index), `Observation/same-${index}`),
+      candidates: [{ resource: stored, grade: 'certain', by: 'identifier' }],
+      serverRecordUnderDerivedId: Option.none(),
+    }),
+    Suggestion.make(
       Option.some(RecordChoice.mergeTakingNoField(stored)),
       Suggestion.OneIdentifierMatch()
-    ),
-  })
+    )
+  )
 }
 
 /** Pick `item` off the Observation group's menu. */

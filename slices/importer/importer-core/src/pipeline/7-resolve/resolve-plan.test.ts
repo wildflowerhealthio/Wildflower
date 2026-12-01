@@ -1,3 +1,4 @@
+import type { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   FhirResourceSchema,
   type FhirResourceWithId,
@@ -5,17 +6,19 @@ import {
   ResourceReferences,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { HashSet, Option, Schema } from 'effect'
+import { Equal, HashSet, Option, Schema } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
-import * as StoredMatch from '../5-match/stored-match.ts'
+import * as MatchedRecord from '../5-match/matched-record.ts'
+import * as MatchedRecords from '../5-match/matched-records.ts'
 import {
   candidate,
   copyOf,
   detached,
   drBrown,
+  type MatchedBy,
   OTHER_SOURCE,
   prescription,
   prescriptionWire,
@@ -34,25 +37,32 @@ import { planOf, planWith, resolutionOf, resolvedOf } from './resolve-plan.test-
 
 /**
  * Covers resolving a plan: the id each record is written under, what each
- * choice writes, records that use one stored record writing it once, and
+ * choice writes, records that use one server record writing it once, and
  * when a placeholder is written.
  */
 
-/** A stored match holding `underDerivedId` under `copy`'s derived id, and `candidates` for it. */
-const storedUnder = (
-  copy: PlacedResource.Type,
-  underDerivedId: FhirResourceWithId,
-  candidates: Parameters<typeof StoredMatch.makeEntry>[0] = []
-): StoredMatch.Type =>
-  StoredMatch.make({
-    records: [
-      {
-        key: PlacedResource.recordKeyOf(copy),
-        entry: StoredMatch.makeEntry(candidates, Option.some(underDerivedId)),
-      },
-    ],
-    externalReferences: [],
-  })
+/** Match against a server holding `underDerivedId` under `copy`'s derived id and finding `candidates` for it, nothing for any other record. */
+const serverUnder =
+  (
+    copy: PlacedResource.Type,
+    underDerivedId: FhirResourceWithId,
+    candidates: readonly ResourceMatch.Candidate[] = []
+  ): MatchedBy =>
+  (records, externalReferences) => {
+    const unmatched = MatchedRecords.unmatched(records, externalReferences)
+    return MatchedRecords.make({
+      ...unmatched,
+      records: unmatched.records.map((matchedRecord) =>
+        Equal.equals(matchedRecord.record.key, PlacedResource.recordKeyOf(copy))
+          ? MatchedRecord.make({
+              record: matchedRecord.record,
+              candidates,
+              serverRecordUnderDerivedId: Option.some(underDerivedId),
+            })
+          : matchedRecord
+      ),
+    })
+  }
 
 /** The written form of `copy`'s record in `plan` as wire JSON, or `None`. */
 const writtenWireOf = (plan: ImportPlan.Type, copy: PlacedResource.Type): Option.Option<unknown> =>
@@ -91,7 +101,7 @@ describe('resolvePlan, the id each record is written under', () => {
     })
   })
 
-  it('should mint an id for a record saved as new over the stored record under its derived id, and leave that record unwritten', () => {
+  it('should mint an id for a record saved as new over the server record under its derived id, and leave that record unwritten', () => {
     // Arrange
     const underDerivedId = stored({
       ...tyraWire('tyra'),
@@ -101,7 +111,7 @@ describe('resolvePlan, the id each record is written under', () => {
     const plan = planWith(
       [tyra],
       [[tyra, RecordChoice.SaveAsNewRecord()]],
-      storedUnder(tyra, underDerivedId)
+      serverUnder(tyra, underDerivedId)
     )
 
     // Act
@@ -129,14 +139,14 @@ describe('resolvePlan, the id each record is written under', () => {
       ],
     },
   ])(
-    'should mint an id for a record saved as new over a stored record $name, and write nothing under the stored id',
+    'should mint an id for a record saved as new over a server record $name, and write nothing under the server record’s id',
     ({ candidates }) => {
       // Arrange
       const underDerivedId = stored({ ...tyraWire('tyra'), id: tyra.provisionalId.id })
       const plan = planWith(
         [tyra],
         [[tyra, RecordChoice.SaveAsNewRecord()]],
-        storedUnder(tyra, underDerivedId, candidates(underDerivedId))
+        serverUnder(tyra, underDerivedId, candidates(underDerivedId))
       )
 
       // Act
@@ -147,7 +157,7 @@ describe('resolvePlan, the id each record is written under', () => {
     }
   )
 
-  it('should write a record saved as new under a minted id and another that merges into the stored record under its id, never two under one', () => {
+  it('should write a record saved as new under a minted id and another that merges into the server record under its id, never two under one', () => {
     // Arrange
     const other = copyOf(detached(tyraWire('tyra-b', { gender: 'female' }, OTHER_SOURCE)), 'tyra-b')
     const underDerivedId = stored({ ...tyraWire('tyra'), id: tyra.provisionalId.id })
@@ -163,7 +173,7 @@ describe('resolvePlan, the id each record is written under', () => {
           }),
         ],
       ],
-      storedUnder(tyra, underDerivedId)
+      serverUnder(tyra, underDerivedId)
     )
 
     // Act
@@ -227,7 +237,7 @@ describe('resolvePlan, what each choice writes', () => {
     const plan = planWith(
       [sourceFile, stamped],
       [[sourceFile, RecordChoice.SaveAsNewRecord()]],
-      storedUnder(
+      serverUnder(
         sourceFile,
         stored({
           resourceType: 'DocumentReference',
@@ -245,7 +255,7 @@ describe('resolvePlan, what each choice writes', () => {
     expect(written).toMatchObject(Option.some({ meta: { source: 'DocumentReference/minted-1' } }))
   })
 
-  it('should write the stored record with the taken fields and the import’s new identifiers', () => {
+  it('should write the server record with the taken fields and the import’s new identifiers', () => {
     // Arrange
     const imported = copyOf(
       detached(
@@ -279,7 +289,7 @@ describe('resolvePlan, what each choice writes', () => {
     )
   })
 
-  it('should write the stored record with only an added identifier when nothing is taken', () => {
+  it('should write the server record with only an added identifier when nothing is taken', () => {
     // Arrange
     const imported = copyOf(detached(tyraWire('tyra-at-other', {}, OTHER_SOURCE)), 'tyra')
     const plan = planWith([imported], [[imported, useStoredTyra()]])
@@ -296,7 +306,7 @@ describe('resolvePlan, what each choice writes', () => {
     )
   })
 
-  it('should write nothing for a record that links to a stored record and adds nothing', () => {
+  it('should write nothing for a record that links to a server record and adds nothing', () => {
     // Arrange
     const plan = planWith([tyra], [[tyra, useStoredTyra()]])
 
@@ -311,7 +321,7 @@ describe('resolvePlan, what each choice writes', () => {
     })
   })
 
-  it('should write an edited record that merges into a stored record whole under its id, the stored identifiers kept', () => {
+  it('should write an edited record that merges into a server record whole under its id, the server record’s identifiers kept', () => {
     // Arrange
     const storedWithOther = stored({
       ...tyraWire('tyra'),
@@ -399,7 +409,7 @@ describe('resolvePlan, what each choice writes', () => {
     )
   })
 
-  it('should write two records that use one stored record as one write, later fields winning, every identifier added', () => {
+  it('should write two records that use one server record as one write, later fields winning, every identifier added', () => {
     // Arrange
     const first = copyOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra')
     const second = copyOf(
@@ -432,7 +442,7 @@ describe('resolvePlan, what each choice writes', () => {
     })
   })
 
-  it('should make a decoded record’s merge into a stored record before a placeholder’s, whatever their plan order, as the suggestions did', () => {
+  it('should make a decoded record’s merge into a server record before a placeholder’s, whatever their plan order, as the suggestions did', () => {
     // Arrange
     const decodedBrown = copyOf(
       detached({
@@ -514,7 +524,7 @@ describe('resolvePlan, what each choice writes', () => {
   })
 })
 
-describe('resolvePlan, a stored record’s unlinked references', () => {
+describe('resolvePlan, a server record’s unlinked references', () => {
   /** A stored prescription naming Tyra by a name-only stub, as "don't add" left it. */
   const storedWithStub = stored({
     ...prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' }),
@@ -530,7 +540,7 @@ describe('resolvePlan, a stored record’s unlinked references', () => {
     fieldsTaken: HashSet.empty(),
   })
 
-  it('should link a stored record’s reference to the target the import saves as new, and write it though nothing is taken', () => {
+  it('should link a server record’s reference to the target the import saves as new, and write it though nothing is taken', () => {
     // Arrange
     const plan = planWith(
       [prescription, tyra],
@@ -560,7 +570,7 @@ describe('resolvePlan, a stored record’s unlinked references', () => {
     })
   })
 
-  it('should not write a stored record for a reference whose target is not added', () => {
+  it('should not write a server record for a reference whose target is not added', () => {
     // Arrange
     const plan = planWith(
       [prescription, tyra],
@@ -601,7 +611,7 @@ describe('resolvePlan, a placeholder', () => {
     ])
   })
 
-  it('should label it by its choice, not unneeded, when it merges into a stored record it has nothing to add to and nothing written names it', () => {
+  it('should label it by its choice, not unneeded, when it merges into a server record it has nothing to add to and nothing written names it', () => {
     // Arrange
     const storedBrownCarryingHisName = stored({
       resourceType: 'Practitioner',
@@ -633,7 +643,7 @@ describe('resolvePlan, a placeholder', () => {
     })
   })
 
-  it('should leave a stored record it merges into unchanged when nothing written names it', () => {
+  it('should leave a server record it merges into unchanged when nothing written names it', () => {
     // Arrange
     const brownWithLicence = copyOf(
       detached({
@@ -703,7 +713,7 @@ const storedResult = stored({
   status: 'final',
   code: { text: 'A1c' },
 })
-const storedUnderTyrasDerivedId = stored({ ...tyraWire('tyra'), id: tyra.provisionalId.id })
+const serverRecordUnderTyrasDerivedId = stored({ ...tyraWire('tyra'), id: tyra.provisionalId.id })
 
 /** Whether `literal` is a relative `Type/id` reference: a stored or written resource, not a URL. */
 const isRelative = (literal: string): boolean => !literal.includes('://')
@@ -722,7 +732,7 @@ describe('resolvePlan properties', () => {
           // Arrange
           const suggested = planOf(
             [prescription, drBrown, tyra, result],
-            storedUnder(tyra, storedUnderTyrasDerivedId)
+            serverUnder(tyra, serverRecordUnderTyrasDerivedId)
           )
           const plan = suggested.records.reduce(
             (chosen, { record }, index) =>
@@ -747,7 +757,7 @@ describe('resolvePlan properties', () => {
             storedBrown,
             storedTyra,
             storedResult,
-            storedUnderTyrasDerivedId,
+            serverRecordUnderTyrasDerivedId,
           ].map(literalReferenceOf)
           const named = new Set([...written, ...used])
           const literals = resources.flatMap((resource) =>

@@ -3,7 +3,7 @@ import {
   Difference,
   PlannedRecord,
   RecordChoice,
-  StoredMatch,
+  MatchedRecord,
   Suggestion,
 } from '@wildflowerhealthio/importer-core'
 import { Array as Arr, Option } from 'effect'
@@ -43,19 +43,19 @@ const elsewhere = storedOf({ ...tyraWire(), id: 's-3' })
 
 /** Tyra matched by identifier to `withPhone` and `same`, suggested to link to `same`, with `chosen` made. */
 const plannedWith = (chosen: Option.Option<RecordChoice.Type>): PlannedRecord.Type => {
-  const suggested = PlannedRecord.make({
-    record: tyra,
-    storedMatch: StoredMatch.makeEntry(
-      [withPhone, same].map(
+  const suggested = PlannedRecord.make(
+    MatchedRecord.make({
+      record: tyra,
+      candidates: [withPhone, same].map(
         (resource) => ({ resource, grade: 'certain', by: 'identifier' }) as const
       ),
-      Option.none()
-    ),
-    suggestion: Suggestion.make(
+      serverRecordUnderDerivedId: Option.none(),
+    }),
+    Suggestion.make(
       Option.some(RecordChoice.mergeTakingNoField(same)),
       Suggestion.OneIdentifierMatch()
-    ),
-  })
+    )
+  )
   return Option.match(chosen, {
     onNone: () => suggested,
     onSome: (choice) => PlannedRecord.withChoice(suggested, choice),

@@ -62,7 +62,7 @@ import styles from './existing-picker.module.css'
 /** What {@link ExistingPicker} picks for and does. */
 interface ExistingPickerProps {
   /**
-   * How the stored records are read, so many to a page, so many pages at
+   * How the server records are read, so many to a page, so many pages at
    * most: the picker's own (`LIST_PAGING`) unless a test reads fewer.
    */
   readonly paging?: ListPaging
@@ -337,7 +337,7 @@ const statusTextOf = (search: ExistingRecordSearch, listsNone: boolean): string 
 /**
  * Pick an existing record for one incoming record, in a `Dialog`: a search
  * field, the records the plan already knows of for it under Similar records
- * (each search match with its grade), then the other stored records of its
+ * (each search match with its grade), then the other server records of its
  * type the search finds under Other existing records, one radio each, what
  * merging into the record selected would change, and Use this record,
  * disabled while none is selected.

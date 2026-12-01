@@ -3,7 +3,7 @@ import {
   PlannedRecord,
   type PlanResolution,
   RecordChoice,
-  StoredMatch,
+  MatchedRecord,
   Suggestion,
 } from '@wildflowerhealthio/importer-core'
 import { Option, Schema } from 'effect'
@@ -14,11 +14,10 @@ import * as RowText from './row-text.ts'
 
 /** `fields` as a record `a.har` brings, suggested to be saved as new. */
 const plannedOf = (fields: object, title: string): PlannedRecord.Type =>
-  PlannedRecord.make({
-    record: incomingRecordOf(fields, title),
-    storedMatch: StoredMatch.makeEntry([], Option.none()),
-    suggestion: Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch()),
-  })
+  PlannedRecord.make(
+    MatchedRecord.unmatched(incomingRecordOf(fields, title)),
+    Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
+  )
 
 /** `planned` resolved as `label` under `id`, holding the references of the wire `resolvedFields`. */
 const resolvedOf = (
@@ -101,7 +100,7 @@ describe('RowText.rowTitleOf', () => {
 })
 
 describe('RowText.existingRecordTitleOf', () => {
-  it('names a stored person by name, any other stored record by its summary, else by its literal reference', () => {
+  it('names a person the server holds by name, any other server record by its summary, else by its literal reference', () => {
     expect([
       RowText.existingRecordTitleOf(READ_AT, storedOf({ ...tyraWire(), id: 's-1' })),
       RowText.existingRecordTitleOf(

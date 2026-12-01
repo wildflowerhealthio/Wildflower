@@ -94,14 +94,7 @@ const differencesInPlan = (
   return {
     incoming,
     kept,
-    differences: differencesOf(
-      incoming,
-      kept,
-      ComparableReferences.of(
-        plan.records.map(({ record }) => record),
-        plan.storedMatch
-      )
-    ),
+    differences: differencesOf(incoming, kept, ComparableReferences.of(plan.records)),
   }
 }
 

@@ -11,7 +11,7 @@ import {
   type FormatSettings,
   importWithSuggestions,
   isSourceFileOf,
-  noStore,
+  noServer,
   type SuggestedImport,
   IncomingRecord,
   type PlanResolution,
@@ -23,7 +23,7 @@ import { DateTime, Effect, Option, Order, Schema } from 'effect'
 /**
  * A picked batch imported headless through `importer-core` with every
  * suggestion taken, onto a device that holds nothing
- * (`importWithSuggestions` with `noStore`), so every record is saved as new.
+ * (`importWithSuggestions` with `noServer`), so every record is saved as new.
  * What comes back is what the transaction writes and the plan it is written
  * from, as the golden JSON the import golden pin compares.
  *
@@ -51,8 +51,8 @@ interface SourceFileRePick {
   readonly rePicked: readonly string[]
 }
 
-/** What an import with every suggestion taken writes onto an empty store, and the plan it writes it from. */
-interface EmptyStoreImport {
+/** What an import with every suggestion taken writes onto an empty server, and the plan it writes it from. */
+interface EmptyServerImport {
   /** Every resource the transaction writes, as JSON, in `Type/id` order. */
   readonly written: readonly unknown[]
   /** Every record of the plan, in plan order. */
@@ -74,11 +74,11 @@ const SETTINGS: FormatSettings = {
 
 const encodeResource = Schema.encodeSync(FhirResourceSchema)
 
-/** `picks` imported with every suggestion taken, with no store (`importWithSuggestions`). */
+/** `picks` imported with every suggestion taken, with no server (`importWithSuggestions`). */
 const suggestedImportOf = (
   picks: readonly PickedFile.NamedBytes[]
 ): Effect.Effect<SuggestedImport, unknown, DecodeRequirements> =>
-  importWithSuggestions(formatRegistry, SETTINGS, picks, noStore)
+  importWithSuggestions(formatRegistry, SETTINGS, picks, noServer)
 
 /** Every source file among `imported`'s resources, beside the claimed format it is a source file of. */
 const sourceFilesOf = (
@@ -129,9 +129,9 @@ const plannedRowsOf = (imported: SuggestedImport): readonly PlannedRow[] =>
  *   when a file is unreadable or unrecognized, so a golden never pins a
  *   broken input
  */
-const importOntoEmptyStore = (
+const importOntoEmptyServer = (
   picks: readonly PickedFile.NamedBytes[]
-): Effect.Effect<EmptyStoreImport, unknown, DecodeRequirements> =>
+): Effect.Effect<EmptyServerImport, unknown, DecodeRequirements> =>
   Effect.gen(function* () {
     const imported = yield* suggestedImportOf(picks)
     const unread = [
@@ -172,8 +172,8 @@ const withSortedKeys = (_key: string, value: unknown): unknown =>
     : value
 
 /** `imported` as its golden file's text: sorted keys, two-space indent, a trailing newline. */
-const goldenTextOf = (imported: EmptyStoreImport): string =>
+const goldenTextOf = (imported: EmptyServerImport): string =>
   `${JSON.stringify(imported, withSortedKeys, 2)}\n`
 
-export { goldenTextOf, importOntoEmptyStore }
-export type { EmptyStoreImport }
+export { goldenTextOf, importOntoEmptyServer }
+export type { EmptyServerImport }

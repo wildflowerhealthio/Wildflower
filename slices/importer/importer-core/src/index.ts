@@ -4,13 +4,13 @@
  * machinery a shell drives: a batch's picks split by the format that claims
  * each and read into copies of records through Place
  * ({@link readBatchCopies}), and one format of it read again under new
- * settings ({@link rereadFormatCopies}); the copies matched against the store
+ * settings ({@link rereadFormatCopies}); the copies matched against the server
  * and planned ({@link planImport}); and, with no reviewer, the batch imported
- * through its plan, every suggestion taken, against the store the caller
+ * through its plan, every suggestion taken, against the server the caller
  * names ({@link importWithSuggestions}), or copies already read imported the
  * same way ({@link importCopiesWithSuggestions}). Beside them, the import
  * plan those steps build: one choice per record of an import, over every file
- * that brought it, suggested from what the store holds, changed by the
+ * that brought it, suggested from what the server holds, changed by the
  * reviewer, and resolved into the resources of one transaction. Each step is
  * one folder (`batch`, `decode`, `place`, `read`, `group`, `match`,
  * `suggest`, `resolve`, `plan`, with `merging` beside them); entities export
@@ -24,10 +24,10 @@
  * hooks. No DOM, no `fs`, no React. Every export is a value or an Effect whose only
  * requirement is what a registered format's decode needs to read its bytes
  * ({@link DecodeRequirements}), which the host provides, but for
- * `findStoredMatch`, which asks the store and so also requires the FHIR
+ * `matchAgainstServer`, which asks the server and so also requires the FHIR
  * client (`FhirR4ResourcesHttpApiClient`), and for `planImport`,
  * {@link importWithSuggestions} and {@link importCopiesWithSuggestions}, which also require what the
- * `FindStoredMatch` they are handed requires (nothing for `noStore`).
+ * `Matcher` they are handed requires (nothing for `noServer`).
  *
  * @packageDocumentation
  */

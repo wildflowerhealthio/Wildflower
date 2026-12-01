@@ -22,10 +22,10 @@ const IMPORTER_QUERY_KEY = ['importer'] as const
 const SOURCE_FILES_QUERY_KEY = [...IMPORTER_QUERY_KEY, 'source-files'] as const
 
 /**
- * Key root for the stored records the importer lists: the existing-record
+ * Key root for the server records the importer lists: the existing-record
  * picker's lists and searches. Invalidated by a write, the one thing that
  * changes them.
  */
-const STORED_RESOURCES_QUERY_KEY = [...IMPORTER_QUERY_KEY, 'stored'] as const
+const SERVER_RESOURCES_QUERY_KEY = [...IMPORTER_QUERY_KEY, 'stored'] as const
 
-export { SOURCE_FILES_QUERY_KEY, STORED_RESOURCES_QUERY_KEY }
+export { SOURCE_FILES_QUERY_KEY, SERVER_RESOURCES_QUERY_KEY }

@@ -1,5 +1,5 @@
 /**
- * A kept record: a stored record an import merges its records into, with
+ * A kept record: a server record an import merges its records into, with
  * those merges in the order they are made.
  *
  * @packageDocumentation
@@ -205,7 +205,7 @@ const gainsLink = (table: ReferenceTable.Type, resource: FhirResourceWithId): bo
  * `resource` with each of its unlinked references given its link
  * ({@link linkFor}), keeping its `type`, `identifier` and `display`; every
  * other reference as it is. So the links are completed and
- * nothing the stored record says is replaced.
+ * nothing the server record says is replaced.
  */
 const withLinksLanded = (
   table: ReferenceTable.Type,
@@ -226,7 +226,7 @@ const withLinksLanded = (
  *
  * @remarks
  * Links are always added, as identifiers are: whatever fields its merges
- * take, a kept record is linked to the records and stored records its
+ * take, a kept record is linked to the records and server records its
  * unlinked references land on. A display alone writes nothing.
  */
 const writtenOf = (

@@ -6,13 +6,12 @@ import {
   Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, Effect, Option, Schema } from 'effect'
+import { Array as Arr, Cause, Effect, Exit, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { fileCopiesOf } from '../3-place/file-copies-of.ts'
-import * as IncomingRecord from '../4-group/incoming-record.ts'
-import * as RecordReferences from '../4-group/record-references.ts'
-import { findStoredMatch, noStore } from '../5-match/find-stored-match.ts'
+import { IncomingRecord, RecordReferences } from '../4-group/index.ts'
+import { matchAgainstServer, MatchedRecords, type Matcher, noServer } from '../5-match/index.ts'
 import { differencesInPlan } from './differences-in-plan.ts'
 import type * as ImportPlan from './import-plan.ts'
 import { importCopiesWithSuggestions } from './import-with-suggestions.ts'
@@ -35,7 +34,7 @@ import * as RecordChoice from './record-choice.ts'
 
 /**
  * Covers building an import's plan: its copies grouped into records, matched
- * once against the store the caller names, and suggested.
+ * once against the server the caller names, and suggested.
  */
 
 /**
@@ -156,7 +155,7 @@ describe('planImport', () => {
     const storedTyra = stored({ ...tyraWire, identifier: [], id: derivedId('Patient', 'tyra') })
 
     // Act
-    const { result } = await runAgainst(planImport(copies, findStoredMatch), [
+    const { result } = await runAgainst(planImport(copies, matchAgainstServer), [
       storedSourceFile,
       storedTyra,
     ])
@@ -181,7 +180,7 @@ describe('planImport', () => {
     )
 
     // Act
-    const { result } = await runAgainst(planImport(copies, findStoredMatch), [])
+    const { result } = await runAgainst(planImport(copies, matchAgainstServer), [])
 
     // Assert
     expect(
@@ -205,7 +204,7 @@ describe('planImport', () => {
     const { copies } = await Effect.runPromise(fileCopiesOf({ sourceFileFormat }, ehrAndLabFile()))
 
     // Act
-    const { result } = await runAgainst(planImport(copies, findStoredMatch), [])
+    const { result } = await runAgainst(planImport(copies, matchAgainstServer), [])
 
     // Assert
     const records = result.records.map(({ record }) => record)
@@ -231,11 +230,11 @@ describe('planImport', () => {
     ])
     const { copies } = await Effect.runPromise(fileCopiesOf({ sourceFileFormat }, decoded))
     const { resources: written } = await Effect.runPromise(
-      importCopiesWithSuggestions(copies, noStore)
+      importCopiesWithSuggestions(copies, noServer)
     )
 
     // Act
-    const { result } = await runAgainst(planImport(copies, findStoredMatch), written)
+    const { result } = await runAgainst(planImport(copies, matchAgainstServer), written)
 
     // Assert
     expect({
@@ -250,7 +249,7 @@ describe('planImport', () => {
     })
   })
 
-  it('should suggest saving every record as new with no store, sending nothing', async () => {
+  it('should suggest saving every record as new with no server, sending nothing', async () => {
     // Arrange
     const { copies } = await Effect.runPromise(
       fileCopiesOf(
@@ -263,12 +262,44 @@ describe('planImport', () => {
     )
 
     // Act
-    const { result, requests } = await runAgainst(planImport(copies, noStore), [])
+    const { result, requests } = await runAgainst(planImport(copies, noServer), [])
 
     // Assert
     expect({
       requests,
       reasons: result.records.map((planned) => planned.suggestion.reason._tag),
     }).toEqual({ requests: [], reasons: Array.from({ length: 4 }, () => 'NoMatch') })
+  })
+
+  it('should die when its matcher answers about other records than the ones asked', async () => {
+    // Arrange
+    const { copies } = await Effect.runPromise(
+      fileCopiesOf(
+        { sourceFileFormat },
+        decodedOf([
+          ['tyra', detached(tyraWire)],
+          ['rx-1', detached(prescriptionWire)],
+        ])
+      )
+    )
+    const withoutLastRecord: Matcher<never, never> = (records, externalReferences) =>
+      Effect.map(noServer(records, externalReferences), (matched) =>
+        MatchedRecords.make({ ...matched, records: matched.records.slice(0, -1) })
+      )
+
+    // Act
+    const exit = await Effect.runPromiseExit(planImport(copies, withoutLastRecord))
+
+    // Assert
+    expect(
+      Exit.match(exit, {
+        onSuccess: () => 'planned',
+        onFailure: (cause) =>
+          Option.match(Cause.dieOption(cause), {
+            onNone: () => 'another ending',
+            onSome: (defect) => (defect instanceof Error ? defect.message : 'not an Error'),
+          }),
+      })
+    ).toMatch(/^The matcher's records are not the ones asked: /u)
   })
 })

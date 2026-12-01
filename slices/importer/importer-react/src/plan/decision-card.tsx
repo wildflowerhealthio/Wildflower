@@ -8,7 +8,7 @@ import {
   type ImportPlan,
   PlannedRecord,
   RecordChoice,
-  StoredMatch,
+  MatchedRecord,
 } from '@wildflowerhealthio/importer-core'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { LinkButton, RadioCard, RadioCardGroup } from '@wildflowerhealthio/react-tundraish'
@@ -242,7 +242,7 @@ const ExistingOption = ({
 
 /**
  * Why `planned` needs a decision, counted for its meta line: the existing
- * records that carry its identifier (`StoredMatch.storedCopiesOf`) when
+ * records that carry its identifier (`MatchedRecord.serverCopiesOf`) when
  * several do, else the search's candidates and the identity fields none of
  * them differs on.
  */
@@ -253,12 +253,12 @@ const matchesOf = (
   Match.value(planned.suggestion.reason).pipe(
     Match.tag('SeveralIdentifierMatches', () =>
       DecisionMatches.IdentifierMatches({
-        count: StoredMatch.storedCopiesOf(planned.storedMatch).length,
+        count: MatchedRecord.serverCopiesOf(planned).length,
       })
     ),
     Match.orElse(() =>
       DecisionMatches.NameMatches({
-        count: planned.storedMatch.candidates.length,
+        count: planned.candidates.length,
         sameFields: PlanDifferences.sameIdentityFieldsOf(
           RecordText.statedIdentityFieldsOf(PlannedRecord.reviewedResourceOf(planned)),
           candidates

@@ -77,7 +77,7 @@ describe('ImportWrite.of', () => {
     ).toEqual([PlacedResource.recordKeyOf(tyraA), PlacedResource.recordKeyOf(drBrown)])
   })
 
-  it('should write each resource once, in plan order, a stored record two records share once', () => {
+  it('should write each resource once, in plan order, a server record two records share once', () => {
     // Arrange
     const { records } = samplePlan()
 
