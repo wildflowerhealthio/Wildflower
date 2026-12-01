@@ -9,9 +9,10 @@
  * through its plan, every suggestion taken, against the server the caller
  * names ({@link importWithSuggestions}), or copies already read imported the
  * same way ({@link importCopiesWithSuggestions}). Beside them, the import
- * plan those steps build: one choice per record of an import, over every file
- * that brought it, suggested from what the server holds, changed by the
- * reviewer, and resolved into the resources of one transaction. Each step is
+ * plan those steps build: one entry per record of an import, over every file
+ * that brought it, each holding a choice suggested from what the server
+ * holds and changed by the reviewer, the whole resolved into the resources
+ * of one transaction. Each step is
  * one folder (`batch`, `decode`, `place`, `read`, `group`, `match`,
  * `suggest`, `resolve`, `plan`, with `merging` beside them); entities export
  * as namespaces, operations as one flat verb each.

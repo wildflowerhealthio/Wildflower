@@ -1,6 +1,6 @@
 /**
  * Differences of: the top-level fields where an incoming record says
- * something other than the record it merges into, the kept one.
+ * something other than the existing record it merges into.
  *
  * @packageDocumentation
  */
@@ -44,30 +44,32 @@ const hasValue = (value: unknown): boolean =>
   value !== undefined && value !== null && !(Array.isArray(value) && value.length === 0)
 
 /**
- * The differences of `incoming` from `kept`: each top-level field that
- * differs between them (`diffJson`) and that `incoming` has a value for, in
- * the order `incoming`'s schema encodes its fields, filling a gap when
- * `kept` has no value for it and overwriting one otherwise.
+ * The differences of `incoming` from `existing`. There is one for each
+ * top-level field that differs between them (`diffJson`) and that
+ * `incoming` has a value for. They are in the order `incoming`'s schema
+ * encodes its fields. A difference fills a gap when `existing` has no value
+ * for its field, and overwrites one otherwise.
  *
  * @param incoming - The incoming record merged in
- * @param kept - The record it merges into, as it stands
+ * @param existing - The existing record it merges into, as it stands
  * @param comparable - How the references of both are compared
  *   (`ComparableReferences`): by what they name, not by their literal
  *
  * @remarks
  * `resourceType`, `id`, `meta`, `identifier` and `text` are never a
- * difference. The identifiers a merge adds are those `kept` lacks
- * (`IdentifierUnion.missingFrom`), whatever the differences are.
+ * difference. The identifiers a merge adds are those `existing` lacks
+ * (`IdentifierUnion.missingFrom`), whatever the differences are. A pure
+ * function: equal arguments always give an equal list.
  */
 const differencesOf = (
   incoming: FhirResource,
-  kept: FhirResource,
+  existing: FhirResource,
   comparable: ComparableReferences.Type
 ): readonly Difference.Type[] => {
   const incomingFields = fieldsOf(ComparableReferences.comparableResourceOf(comparable, incoming))
-  const keptFields = fieldsOf(ComparableReferences.comparableResourceOf(comparable, kept))
+  const existingFields = fieldsOf(ComparableReferences.comparableResourceOf(comparable, existing))
   const differing = HashSet.fromIterable(
-    diffJson(keptFields, incomingFields).flatMap(({ path: [field] }) =>
+    diffJson(existingFields, incomingFields).flatMap(({ path: [field] }) =>
       typeof field === 'string' ? [field] : []
     )
   )
@@ -79,7 +81,7 @@ const differencesOf = (
         hasValue(incomingFields[field])
     )
     .map((field) =>
-      hasValue(keptFields[field])
+      hasValue(existingFields[field])
         ? Difference.Overwrites({ field })
         : Difference.FillsGap({ field })
     )

@@ -167,7 +167,7 @@ describe('countTotals', () => {
         const { overall } = countTotals(resolutionOf(plan))
 
         // Assert
-        expect(PlanTotals.recordsOf(overall)).toBe(plan.records.length)
+        expect(PlanTotals.recordsOf(overall)).toBe(plan.entries.length)
       }),
       { numRuns: numRunsFor({ base: 50 }) }
     )

@@ -244,22 +244,22 @@ const readAlike = (
   )
 
 /**
- * The texts of a field `kept` and `incoming` differ on: each as
+ * The texts of a field `existing` and `incoming` differ on: each as
  * {@link textOf}, unless they read alike, when each is its JSON, so a
  * reader sees what differs.
  */
 const differenceTextsOf = (
   now: DateTime.DateTime,
   field: string,
-  kept: FhirResource,
+  existing: FhirResource,
   incoming: FhirResource
 ): {
-  readonly kept: Option.Option<FieldText>
+  readonly existing: Option.Option<FieldText>
   readonly incoming: Option.Option<FieldText>
 } =>
-  readAlike(now, field, kept, incoming)
-    ? { kept: jsonOf(kept, field), incoming: jsonOf(incoming, field) }
-    : { kept: textOf(now, kept, field), incoming: textOf(now, incoming, field) }
+  readAlike(now, field, existing, incoming)
+    ? { existing: jsonOf(existing, field), incoming: jsonOf(incoming, field) }
+    : { existing: textOf(now, existing, field), incoming: textOf(now, incoming, field) }
 
 export { differenceTextsOf, isMonospaced, jsonOf, readAlike, textOf, textOfValue, valueOf }
 export type { FieldText }
