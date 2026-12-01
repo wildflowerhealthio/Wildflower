@@ -8,44 +8,40 @@ import * as ReferenceTable from '../7-resolve/reference-table.ts'
 import {
   copyOf,
   detached,
-  plannedOf,
+  entryOf,
   stored,
   storedTyra,
   tyraWire,
 } from '../plan/import-plan.test-helpers.ts'
-import * as PlannedRecord from '../plan/planned-record.ts'
+import * as PlanEntry from '../plan/plan-entry.ts'
 import * as RecordChoice from '../plan/record-choice.ts'
 import * as Contributions from './contributions.ts'
 
 /**
- * Covers the contributions of an import: built whole from the records'
- * choices, in merge order whatever order the records come in, and one
- * record's choice at a time.
+ * Covers the contributions of an import: built whole from the entries'
+ * choices, in merge order whatever order the entries come in, and one
+ * entry's choice at a time.
  */
 
-/** A record of `copy` alone, with `choice` suggested for it. */
-const plannedRecordOf = (
+/** The entry of `copy`'s record, `copy` alone, with `choice` suggested for it. */
+const entrySuggesting = (
   copy: PlacedResource.Type,
   choice: Option.Option<RecordChoice.Type>
-): PlannedRecord.Type => plannedOf([copy], Suggestion.make(choice, Suggestion.NoMatch()))
+): PlanEntry.Type => entryOf([copy], Suggestion.make(choice, Suggestion.NoMatch()))
 
-/** What `records` contribute, each bringing its resource as reviewed. */
-const contributionsOf = (records: readonly PlannedRecord.Type[]): Contributions.Type =>
+/** What the records of `entries` contribute, each bringing its entry's resource as reviewed. */
+const contributionsOf = (entries: readonly PlanEntry.Type[]): Contributions.Type =>
   Contributions.fromRecordChoices(
-    records.map((planned) => ({ planned })),
-    ({ planned }) => PlannedRecord.reviewedResourceOf(planned)
+    entries.map((entry) => ({ entry })),
+    ({ entry }) => PlanEntry.reviewedResourceOf(entry)
   )
 
-/** `contributions` with what `planned` contributes, bringing its resource as reviewed. */
+/** `contributions` with what `entry`'s record contributes, bringing the entry's resource as reviewed. */
 const withContributionOfReviewed = (
   contributions: Contributions.Type,
-  planned: PlannedRecord.Type
+  entry: PlanEntry.Type
 ): Contributions.Type =>
-  Contributions.withContributionOf(
-    contributions,
-    planned,
-    PlannedRecord.reviewedResourceOf(planned)
-  )
+  Contributions.withContributionOf(contributions, entry, PlanEntry.reviewedResourceOf(entry))
 
 /** A copy of Tyra keyed by `value`, stating `gender`. */
 const tyraStating = (
@@ -78,15 +74,15 @@ const genderOf = (resource: FhirResourceWithId): unknown =>
 describe('Contributions.fromRecordChoices', () => {
   it('should make each choice that merges into a server record a contribution to it, in order, and none for any other choice', () => {
     // Arrange
-    const records = [
-      plannedRecordOf(tyraStating('tyra', 'male'), takingGender),
-      plannedRecordOf(tyraStating('x', 'other'), Option.some(RecordChoice.SaveAsNewRecord())),
-      plannedRecordOf(tyraStating('y', 'other'), Option.none()),
-      plannedRecordOf(tyraStating('tyra-again', 'female'), takingGender),
+    const entries = [
+      entrySuggesting(tyraStating('tyra', 'male'), takingGender),
+      entrySuggesting(tyraStating('x', 'other'), Option.some(RecordChoice.SaveAsNewRecord())),
+      entrySuggesting(tyraStating('y', 'other'), Option.none()),
+      entrySuggesting(tyraStating('tyra-again', 'female'), takingGender),
     ]
 
     // Act
-    const contributions = contributionsOf(records)
+    const contributions = contributionsOf(entries)
 
     // Assert
     expect({
@@ -110,11 +106,11 @@ describe('Contributions.fromRecordChoices', () => {
 
   it('should add a decoded record’s contribution before a placeholder’s, whatever order they come in', () => {
     // Arrange
-    const placeholder = plannedRecordOf(
+    const placeholder = entrySuggesting(
       tyraStating('tyra-placeholder', 'male', { isPlaceholder: true }),
       takingGender
     )
-    const decoded = plannedRecordOf(tyraStating('tyra', 'female'), takingGender)
+    const decoded = entrySuggesting(tyraStating('tyra', 'female'), takingGender)
 
     // Act
     const contributions = contributionsOf([placeholder, decoded])
@@ -138,7 +134,7 @@ describe('Contributions.withContributionsApplied', () => {
     const linking = Option.some(
       RecordChoice.MergeIntoExistingRecord({ existing: storedTyra, fieldsTaken: HashSet.empty() })
     )
-    const contributions = contributionsOf([plannedRecordOf(tyraStating('tyra', 'female'), linking)])
+    const contributions = contributionsOf([entrySuggesting(tyraStating('tyra', 'female'), linking)])
     const otherCopy = stored({ ...tyraWire('tyra'), id: 'p-1' })
 
     // Act
@@ -155,12 +151,12 @@ describe('Contributions.withContributionsApplied', () => {
 describe('Contributions.withContributionOf', () => {
   it('should add a record’s contribution after those already in them, and leave the contributions as they are for a record that contributes nothing', () => {
     // Arrange
-    const first = plannedRecordOf(tyraStating('tyra', 'male'), takingGender)
-    const notMerging = plannedRecordOf(
+    const first = entrySuggesting(tyraStating('tyra', 'male'), takingGender)
+    const notMerging = entrySuggesting(
       tyraStating('x', 'other'),
       Option.some(RecordChoice.DontAdd())
     )
-    const second = plannedRecordOf(tyraStating('tyra-again', 'female'), takingGender)
+    const second = entrySuggesting(tyraStating('tyra-again', 'female'), takingGender)
 
     // Act
     const afterFirst = withContributionOfReviewed(Contributions.empty, first)
@@ -192,17 +188,17 @@ describe('Contributions.writesWithContributionsAfter', () => {
         fieldsTaken: HashSet.make('gender'),
       })
     )
-    const earlierRecords = [
-      plannedRecordOf(tyraStating('tyra', 'male'), takingGender),
-      plannedRecordOf(tyraStating('tyra-other', 'other'), intoOtherTyra),
+    const earlierEntries = [
+      entrySuggesting(tyraStating('tyra', 'male'), takingGender),
+      entrySuggesting(tyraStating('tyra-other', 'other'), intoOtherTyra),
     ]
-    const laterRecords = [
-      plannedRecordOf(
+    const laterEntries = [
+      entrySuggesting(
         tyraStating('tyra-placeholder', 'female', { isPlaceholder: true }),
         takingGender
       ),
     ]
-    const earlier = contributionsOf(earlierRecords)
+    const earlier = contributionsOf(earlierEntries)
     const earlierWrites = Contributions.writesOf(NO_LINKS, earlier)
 
     // Act
@@ -210,7 +206,7 @@ describe('Contributions.writesWithContributionsAfter', () => {
       NO_LINKS,
       earlier,
       earlierWrites,
-      contributionsOf(laterRecords)
+      contributionsOf(laterEntries)
     )
 
     // Assert
@@ -222,7 +218,7 @@ describe('Contributions.writesWithContributionsAfter', () => {
       tyraGender: Option.map(Contributions.writeFor(writes, storedTyra), genderOf),
     }).toEqual({
       writes: byStoredLiteral(
-        Contributions.writesOf(NO_LINKS, contributionsOf([...earlierRecords, ...laterRecords]))
+        Contributions.writesOf(NO_LINKS, contributionsOf([...earlierEntries, ...laterEntries]))
       ),
       reusesEarlierWrite: true,
       tyraGender: Option.some('female'),
@@ -233,10 +229,10 @@ describe('Contributions.writesWithContributionsAfter', () => {
 describe('Contributions.writesWithContributionsAfter, an existing record only the later contribute to', () => {
   it('should write an existing record no earlier record contributes to with the later contributions alone', () => {
     // Arrange
-    const earlierRecords = [plannedRecordOf(tyraStating('tyra', 'male'), takingGender)]
+    const earlierEntries = [entrySuggesting(tyraStating('tyra', 'male'), takingGender)]
     const thirdTyra = stored({ ...tyraWire('tyra'), id: 'p-3' })
-    const laterRecords = [
-      plannedRecordOf(
+    const laterEntries = [
+      entrySuggesting(
         tyraStating('tyra-placeholder', 'female', { isPlaceholder: true }),
         Option.some(
           RecordChoice.MergeIntoExistingRecord({
@@ -246,14 +242,14 @@ describe('Contributions.writesWithContributionsAfter, an existing record only th
         )
       ),
     ]
-    const earlier = contributionsOf(earlierRecords)
+    const earlier = contributionsOf(earlierEntries)
 
     // Act
     const writes = Contributions.writesWithContributionsAfter(
       NO_LINKS,
       earlier,
       Contributions.writesOf(NO_LINKS, earlier),
-      contributionsOf(laterRecords)
+      contributionsOf(laterEntries)
     )
 
     // Assert
@@ -262,7 +258,7 @@ describe('Contributions.writesWithContributionsAfter, an existing record only th
       thirdGender: Option.map(Contributions.writeFor(writes, thirdTyra), genderOf),
     }).toEqual({
       writes: byStoredLiteral(
-        Contributions.writesOf(NO_LINKS, contributionsOf([...earlierRecords, ...laterRecords]))
+        Contributions.writesOf(NO_LINKS, contributionsOf([...earlierEntries, ...laterEntries]))
       ),
       thirdGender: Option.some('female'),
     })

@@ -6,29 +6,30 @@ import * as Suggestion from '../6-suggest/suggestion.ts'
 import {
   copyOf,
   detached,
-  plannedOf,
+  entryOf,
   storedTyra,
   tyraWire,
 } from '../plan/import-plan.test-helpers.ts'
-import * as PlannedRecord from '../plan/planned-record.ts'
+import * as PlanEntry from '../plan/plan-entry.ts'
 import * as RecordChoice from '../plan/record-choice.ts'
 import * as Contributions from './contributions.ts'
 import { contributionsAheadOfEach, decideInMergeOrder } from './walk-in-merge-order.ts'
 
 /**
- * Covers the walk of a plan in merge order: each record is handed the
- * contributions ahead of it in merge order, whether its choice is decided
- * during the walk or already, and the records come back in plan order.
+ * Covers the walk of a plan in merge order: each entry is handed the
+ * contributions ahead of its record in merge order, whether its choice is
+ * decided during the walk or already, and the entries come back in plan
+ * order.
  */
 
-/** A record of Tyra keyed by `value`, stating `gender`, with `choice` suggested for it. */
+/** The entry of a Tyra keyed by `value`, stating `gender`, with `choice` suggested for it. */
 const tyraWith = (
   value: string,
   gender: string,
   choice: Option.Option<RecordChoice.Type>,
   overrides: Partial<PlacedResource.Type> = {}
-): PlannedRecord.Type =>
-  plannedOf(
+): PlanEntry.Type =>
+  entryOf(
     [copyOf(detached(tyraWire(value, { gender })), value, 'a.har', overrides)],
     Suggestion.make(choice, Suggestion.OneIdentifierMatch())
   )
@@ -46,28 +47,28 @@ const genderWith = (contributionsAhead: Contributions.Type): unknown => {
   return applied.resourceType === 'Patient' ? (applied.gender ?? null) : null
 }
 
-/** The gender `planned`'s resource states, `null` when none. */
-const statedGenderOf = (planned: PlannedRecord.Type): unknown => {
-  const resource = PlannedRecord.reviewedResourceOf(planned)
+/** The gender `entry`'s resource states, `null` when none. */
+const statedGenderOf = (entry: PlanEntry.Type): unknown => {
+  const resource = PlanEntry.reviewedResourceOf(entry)
   return resource.resourceType === 'Patient' ? (resource.gender ?? null) : null
 }
 
 /** A placeholder Tyra ahead of two decoded Tyras in plan order, each stating another gender. */
-const threeTyras = (choice: Option.Option<RecordChoice.Type>): readonly PlannedRecord.Type[] => [
+const threeTyras = (choice: Option.Option<RecordChoice.Type>): readonly PlanEntry.Type[] => [
   tyraWith('tyra-placeholder', 'other', choice, { isPlaceholder: true }),
   tyraWith('tyra', 'male', choice),
   tyraWith('tyra-again', 'female', choice),
 ]
 
 describe('decideInMergeOrder', () => {
-  it('should hand each decision the contributions the decisions ahead of it in merge order make, the records in plan order', () => {
-    // Arrange — each record takes Tyra's gender only while no record ahead has given her one
+  it('should hand each decision the contributions the decisions ahead of it in merge order make, the entries in plan order', () => {
+    // Arrange — each entry takes Tyra's gender only while no record ahead has given her one
     const takingGenderWhileUnset = (
       contributionsAhead: Contributions.Type,
-      planned: PlannedRecord.Type
-    ): PlannedRecord.Type =>
-      PlannedRecord.withChoice(
-        planned,
+      entry: PlanEntry.Type
+    ): PlanEntry.Type =>
+      PlanEntry.withChoice(
+        entry,
         genderWith(contributionsAhead) === null ? intoTyraTaking('gender') : intoTyraTaking()
       )
 
@@ -76,9 +77,9 @@ describe('decideInMergeOrder', () => {
 
     // Assert — the decoded Tyra first in merge order takes it, the placeholder last
     expect(
-      decided.map((planned) => ({
-        states: statedGenderOf(planned),
-        fieldsTaken: Option.map(PlannedRecord.effectiveChoice(planned), (choice) =>
+      decided.map((entry) => ({
+        states: statedGenderOf(entry),
+        fieldsTaken: Option.map(PlanEntry.effectiveChoice(entry), (choice) =>
           choice._tag === 'MergeIntoExistingRecord' ? [...HashSet.values(choice.fieldsTaken)] : []
         ),
       }))
@@ -91,23 +92,23 @@ describe('decideInMergeOrder', () => {
 })
 
 describe('contributionsAheadOfEach', () => {
-  it('should give each record the contributions ahead of it in merge order, the records in plan order', () => {
+  it('should give each entry the contributions ahead of its record in merge order, the entries in plan order', () => {
     // Arrange
-    const records = threeTyras(Option.some(intoTyraTaking('gender')))
+    const entries = threeTyras(Option.some(intoTyraTaking('gender')))
 
     // Act
-    const ahead = contributionsAheadOfEach(records)
+    const ahead = contributionsAheadOfEach(entries)
 
     // Assert
     expect(
-      ahead.map(({ planned, contributionsAhead }) => ({
-        isSameRecord: records.includes(planned),
+      ahead.map(({ entry, contributionsAhead }) => ({
+        isSameEntry: entries.includes(entry),
         gender: genderWith(contributionsAhead),
       }))
     ).toEqual([
-      { isSameRecord: true, gender: 'female' },
-      { isSameRecord: true, gender: null },
-      { isSameRecord: true, gender: 'male' },
+      { isSameEntry: true, gender: 'female' },
+      { isSameEntry: true, gender: null },
+      { isSameEntry: true, gender: 'male' },
     ])
   })
 })

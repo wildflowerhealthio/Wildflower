@@ -13,13 +13,13 @@ import type * as DifferencesMemo from '../merging/differences-of/differences-mem
 import { decideInMergeOrder } from '../merging/walk-in-merge-order.ts'
 import { comparisonOf } from './comparisons.ts'
 import * as ImportPlan from './import-plan.ts'
-import * as PlannedRecord from './planned-record.ts'
+import * as PlanEntry from './plan-entry.ts'
 import * as RecordChoice from './record-choice.ts'
 
 /**
  * The reviewer's choices kept on a plan read again. `plan` is that plan
  * with the choices kept. `keysNoLongerInPlan` are the keys of the records
- * the reviewer chose for that the plan read again holds no record under, in
+ * the reviewer chose for that the plan read again holds no entry for, in
  * the order of the plan the choices were made on.
  */
 interface KeptChoices {
@@ -27,28 +27,28 @@ interface KeptChoices {
   readonly keysNoLongerInPlan: readonly RecordKey.Type[]
 }
 
-/** The reviewer's choice of each record of `plan` they chose for, by its key. */
+/** The reviewer's choice in each entry of `plan` that holds one, by its record's key. */
 const reviewerChoicesOf = (
   plan: ImportPlan.Type
 ): HashMap.HashMap<RecordKey.Type, RecordChoice.Type> =>
   HashMap.fromIterable(
-    Arr.filterMap(plan.records, ({ record, chosen }) =>
+    Arr.filterMap(plan.entries, ({ record, chosen }) =>
       Option.map(chosen, (choice) => [record.key, choice] as const)
     )
   )
 
 /**
  * `existing`, the server record a reviewer's merge names, as the plan read
- * again knows it. That is the resource `planned` lists for the same server
- * record (`PlannedRecord.existingRecordsOf`: its candidates and the record
- * under its derived id). When `planned` lists none, it is `existing` itself,
+ * again knows it. That is the resource `entry` lists for the same server
+ * record (`PlanEntry.existingRecordsOf`: its candidates and the record
+ * under its derived id). When `entry` lists none, it is `existing` itself,
  * the reviewer's own (`ChosenByReviewer`).
  */
 const reboundExistingOf = (
-  planned: PlannedRecord.Type,
+  entry: PlanEntry.Type,
   existing: FhirResourceWithId
 ): FhirResourceWithId =>
-  Arr.findFirst(PlannedRecord.existingRecordsOf(planned), ({ resource }) =>
+  Arr.findFirst(PlanEntry.existingRecordsOf(entry), ({ resource }) =>
     sameStoredResource(resource, existing)
   ).pipe(
     Option.map(({ resource }) => resource),
@@ -56,8 +56,8 @@ const reboundExistingOf = (
   )
 
 /**
- * `choice` as it is kept on `planned`, a record of the plan read again,
- * handed the contributions ahead of it. A merge goes into its server record
+ * `choice` as it is kept on `entry`, an entry of the plan read again,
+ * handed the contributions ahead of its record. A merge goes into its server record
  * as the plan read again found it ({@link reboundExistingOf}). Of its fields
  * taken, it keeps only those that differ from that record with the
  * contributions ahead applied (`comparisonOf`). Save as new and don't add
@@ -66,18 +66,18 @@ const reboundExistingOf = (
 const keptChoiceOf = (
   differencesMemo: DifferencesMemo.Type,
   contributionsAhead: Contributions.Type,
-  planned: PlannedRecord.Type,
+  entry: PlanEntry.Type,
   choice: RecordChoice.Type
 ): RecordChoice.Type =>
   Match.value(choice).pipe(
     Match.tag('MergeIntoExistingRecord', ({ existing, fieldsTaken }) => {
-      const rebound = reboundExistingOf(planned, existing)
+      const rebound = reboundExistingOf(entry, existing)
       return RecordChoice.MergeIntoExistingRecord({
         existing: rebound,
         fieldsTaken: HashSet.intersection(
           fieldsTaken,
           HashSet.fromIterable(
-            comparisonOf(differencesMemo, contributionsAhead, planned, rebound).differences.map(
+            comparisonOf(differencesMemo, contributionsAhead, entry, rebound).differences.map(
               ({ field }) => field
             )
           )
@@ -88,12 +88,12 @@ const keptChoiceOf = (
     Match.exhaustive
   )
 
-/** The key of each record of `from` the reviewer chose for that `onto` holds no record under, in `from`'s order. */
+/** The key of each record of `from` the reviewer chose for that `onto` holds no entry for, in `from`'s order. */
 const keysNoLongerInPlanOf = (
   from: ImportPlan.Type,
   onto: ImportPlan.Type
 ): readonly RecordKey.Type[] =>
-  Arr.filterMap(from.records, ({ record, chosen }) =>
+  Arr.filterMap(from.entries, ({ record, chosen }) =>
     Option.isSome(chosen) && Option.isNone(ImportPlan.get(onto, record.key))
       ? Option.some(record.key)
       : Option.none()
@@ -106,14 +106,14 @@ const keysNoLongerInPlanOf = (
  * @param from - The plan the reviewer made choices on
  * @param onto - The plan of the batch as read again, as suggested
  * @returns `onto` with the reviewer's choice for each record `from` holds
- *   under the same key, beside the keys of the records the reviewer chose
- *   for that `onto` holds no record under
+ *   an entry for under the same key, beside the keys of the records the
+ *   reviewer chose for that `onto` holds no entry for
  *
  * @remarks
- * Only a reviewer's choice is kept (`PlannedRecord.chosen`), never a
- * suggestion. A record `from` holds no choice for has `onto`'s suggestion,
- * and so does a record only `onto` holds. A choice for a record only `from`
- * holds has nowhere to go, and its key is in `keysNoLongerInPlan`. A setting
+ * Only a reviewer's choice is kept (`PlanEntry.chosen`), never a
+ * suggestion. A record the reviewer made no choice for in `from` has
+ * `onto`'s suggestion, and so does a record only `onto` holds. A choice for a record
+ * only `from` holds has nowhere to go, and its key is in `keysNoLongerInPlan`. A setting
  * that changes a record's key makes it another record: a health card
  * province changing a Patient's identifier, for example.
  *
@@ -126,12 +126,12 @@ const keysNoLongerInPlanOf = (
  *
  * A record's differences depend on the contributions ahead of it in merge
  * order (`comparisonIn`). So the choices are kept in merge order
- * (`decideInMergeOrder`). When a record's choice is kept, every record ahead
- * of it holds its final choice, and the records after it do not count. Every
+ * (`decideInMergeOrder`). When an entry's choice is kept, every entry ahead
+ * of it holds its final choice, and the entries after it do not count. Every
  * kept merge's fields taken are a subset of its differences in the plan
  * returned.
  *
- * A reviewer's edit (`PlannedRecord.edit`) is not kept: `onto`'s records
+ * A reviewer's edit (`PlanEntry.edit`) is not kept: `onto`'s entries
  * have their own.
  */
 const keepChoices = ({
@@ -142,21 +142,21 @@ const keepChoices = ({
   readonly onto: ImportPlan.Type
 }): KeptChoices => {
   const reviewerChoices = reviewerChoicesOf(from)
-  /** `planned` with the reviewer's choice of its record kept, when they made one. */
+  /** `entry` with the reviewer's choice for its record kept, when they made one. */
   const keepNext = (
     contributionsAhead: Contributions.Type,
-    planned: PlannedRecord.Type
-  ): PlannedRecord.Type =>
-    Option.match(HashMap.get(reviewerChoices, planned.record.key), {
-      onNone: () => planned,
+    entry: PlanEntry.Type
+  ): PlanEntry.Type =>
+    Option.match(HashMap.get(reviewerChoices, entry.record.key), {
+      onNone: () => entry,
       onSome: (choice) =>
-        PlannedRecord.withChoice(
-          planned,
-          keptChoiceOf(onto.differencesMemo, contributionsAhead, planned, choice)
+        PlanEntry.withChoice(
+          entry,
+          keptChoiceOf(onto.differencesMemo, contributionsAhead, entry, choice)
         ),
     })
   return {
-    plan: ImportPlan.withRecords(onto, decideInMergeOrder(onto.records, keepNext)),
+    plan: ImportPlan.withEntries(onto, decideInMergeOrder(onto.entries, keepNext)),
     keysNoLongerInPlan: keysNoLongerInPlanOf(from, onto),
   }
 }

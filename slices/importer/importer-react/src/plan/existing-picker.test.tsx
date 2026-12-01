@@ -4,7 +4,7 @@ import { userEvent } from '@testing-library/user-event'
 import type { RunAuthed } from '@wildflowerhealthio/fhir-r4-react'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import {
-  PlannedRecord,
+  PlanEntry,
   RecordChoice,
   MatchedRecord,
   Suggestion,
@@ -28,7 +28,7 @@ import {
 import {
   countingMinter,
   incomingRecordOf,
-  planOfRecords,
+  planOfEntries,
   tyraWire,
   READ_AT,
 } from './plan.test-helpers.ts'
@@ -46,7 +46,7 @@ const SHORT_PAGING: ListPaging = { pageSize: 2, pageLimit: 3 }
 let queryClient: QueryClient
 
 /** Tyra Banks as `a.har` brings her, matched to nothing and suggested new. */
-const tyra = PlannedRecord.make(
+const tyra = PlanEntry.make(
   MatchedRecord.withIdIfSavedAsNew(
     countingMinter(),
     MatchedRecord.unmatched(incomingRecordOf(tyraWire(), 'Tyra Banks'))
@@ -67,14 +67,14 @@ const withQueryClient = ({ children }: { readonly children: ReactNode }): JSX.El
 
 /** The picker for Tyra, alone in her plan, reading {@link SHORT_PAGING}; what it picks. */
 const renderPicker = (): { readonly onPick: ReturnType<typeof vi.fn> } => {
-  const planned = tyra
+  const entry = tyra
   const onPick = vi.fn()
   render(
     <ExistingPicker
       paging={SHORT_PAGING}
       now={READ_AT}
-      plan={planOfRecords([planned])}
-      planned={planned}
+      plan={planOfEntries([entry])}
+      entry={entry}
       resourceType="Patient"
       onPick={onPick}
       onClosed={vi.fn()}

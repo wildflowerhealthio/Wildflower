@@ -9,7 +9,7 @@ import {
   comparisonIn,
   type ExistingRecord,
   type ImportPlan,
-  PlannedRecord,
+  PlanEntry,
 } from '@wildflowerhealthio/importer-core'
 import {
   Dialog,
@@ -70,8 +70,8 @@ interface ExistingPickerProps {
   readonly now: DateTime.DateTime
   /** The plan under review, in which a merge's differences are measured. */
   readonly plan: ImportPlan.Type
-  /** The record an existing record is picked for, one of `plan`'s. */
-  readonly planned: PlannedRecord.Type
+  /** The entry an existing record is picked for, one of `plan`'s. */
+  readonly entry: PlanEntry.Type
   /** Its type: the picker searches people only. */
   readonly resourceType: ExistingRecordQuery.PersonResourceType
   /** Merge the record into `existing`, the record picked. */
@@ -347,7 +347,7 @@ const statusTextOf = (search: ExistingRecordSearch, listsNone: boolean): string 
  * The search field has focus once the dialog opens; the `Dialog` puts focus
  * back on what opened it once it closes. Picking a record calls `onPick`,
  * then closes the dialog; Cancel, Escape and the × close it with the
- * record's choice as it was. While a search is read the last one's records
+ * entry's choice as it was. While a search is read the last one's records
  * stay listed, the selection with them; a record the search no longer lists
  * once it lands is not selected. "No records match" is said only once the
  * list is read to its end. One status line, always there, says while the
@@ -357,7 +357,7 @@ const ExistingPicker = ({
   paging = LIST_PAGING,
   now,
   plan,
-  planned,
+  entry,
   resourceType,
   onPick,
   onClosed,
@@ -378,7 +378,7 @@ const ExistingPicker = ({
     document.getElementById(searchDomId)?.focus()
   }, [searchDomId])
 
-  const known = useMemo(() => PlannedRecord.existingRecordsOf(planned), [planned])
+  const known = useMemo(() => PlanEntry.existingRecordsOf(entry), [entry])
   const similar = useMemo((): readonly ListedRecord[] => {
     const words = ExistingRecordQuery.wordsOf(query)
     return known
@@ -404,9 +404,9 @@ const ExistingPicker = ({
   const selectedComparison = useMemo(
     () =>
       Option.flatMap(Option.fromNullable(selectedResource), (existing) =>
-        comparisonIn(plan, planned.record.key, existing)
+        comparisonIn(plan, entry.record.key, existing)
       ),
-    [plan, planned, selectedResource]
+    [plan, entry, selectedResource]
   )
   const listsNone = similar.length === 0 && others.length === 0
   const isReadToEnd =
@@ -434,8 +434,8 @@ const ExistingPicker = ({
         <p className={styles['existing-picker__title']}>{chooseExistingHeading(resourceType)}</p>
         <p className={styles['existing-picker__for']}>
           {chooseExistingForLine({
-            title: rowTitleOf(now, planned),
-            fileTitle: RecordText.fileTitleOf(planned.record),
+            title: rowTitleOf(now, entry),
+            fileTitle: RecordText.fileTitleOf(entry.record),
           })}
         </p>
       </div>

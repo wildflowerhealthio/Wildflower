@@ -2,7 +2,7 @@ import {
   Difference,
   type ImportPlan,
   possibleMergesOf,
-  PlannedRecord,
+  PlanEntry,
   RecordChoice,
   MatchedRecord,
   Suggestion,
@@ -16,7 +16,7 @@ import * as MergeDifferences from './merge-differences.ts'
 import {
   countingMinter,
   incomingRecordOf,
-  planOfRecords,
+  planOfEntries,
   needingDecision,
   tyraWire,
   probableMatch,
@@ -45,14 +45,13 @@ const bare = storedOf({ ...tyraWire(), id: 's-2' })
 /** A stored Tyra no search found, chosen for her anyway. */
 const picked = storedOf({ ...tyraWire({ gender: 'female' }), id: 's-3' })
 
-/** A plan of `records`, nothing stored of any external reference. */
-const planOf = (...records: readonly PlannedRecord.Type[]): ImportPlan.Type =>
-  planOfRecords(records)
+/** A plan of `entries`, nothing stored of any external reference. */
+const planOf = (...entries: readonly PlanEntry.Type[]): ImportPlan.Type => planOfEntries(entries)
 
 describe('possibleMergesOf', () => {
   it('compares a record that does not need a decision with its existing records too', () => {
     // Arrange
-    const planned = PlannedRecord.make(
+    const entry = PlanEntry.make(
       MatchedRecord.withIdIfSavedAsNew(
         countingMinter(),
         MatchedRecord.make({
@@ -68,7 +67,7 @@ describe('possibleMergesOf', () => {
     )
 
     // Act
-    const possibleMerges = possibleMergesOf(planOf(planned))
+    const possibleMerges = possibleMergesOf(planOf(entry))
 
     // Assert
     expect(
@@ -82,13 +81,13 @@ describe('possibleMergesOf', () => {
 
   it('gives no possible merge for a record with no existing record', () => {
     // Arrange
-    const planned = PlannedRecord.make(
+    const entry = PlanEntry.make(
       MatchedRecord.withIdIfSavedAsNew(countingMinter(), MatchedRecord.unmatched(tyra)),
       Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
     )
 
     // Act
-    const possibleMerges = possibleMergesOf(planOf(planned))
+    const possibleMerges = possibleMergesOf(planOf(entry))
 
     // Assert
     expect(HashMap.has(possibleMerges, tyra.key)).toBe(false)
@@ -109,7 +108,7 @@ describe('possibleMergesOf, two records into one existing record', () => {
   /** The second record's differences from `bare`, once the first merges into it by `firstChoice`. */
   const secondDifferencesAfter = (firstChoice: RecordChoice.Type): readonly Difference.Type[] => {
     const plan = planOf(
-      PlannedRecord.withChoice(needingDecision(tyra, [probableMatch(bare)]), firstChoice),
+      PlanEntry.withChoice(needingDecision(tyra, [probableMatch(bare)]), firstChoice),
       needingDecision(tyraFromB, [probableMatch(bare)])
     )
     return Option.match(possibleMergeInto(possibleMergesOf(plan), tyraFromB.key, bare), {

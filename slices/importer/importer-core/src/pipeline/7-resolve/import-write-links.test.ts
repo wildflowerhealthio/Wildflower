@@ -121,7 +121,7 @@ const referenceAt = (resource: FhirResourceWithId, path: string): ReferenceType 
 
 /** The resolved label of the record of `resourceType` in `resolution`. */
 const labelOf = (resolution: PlanResolution.Type, resourceType: string): string | undefined =>
-  resolution.find(({ planned }) => planned.record.resource.resourceType === resourceType)?.label
+  resolution.find(({ entry }) => entry.record.resource.resourceType === resourceType)?.label
 
 const observation = {
   ...observationWire,
@@ -143,7 +143,7 @@ describe('a server record’s unlinked reference on a later import', () => {
     const first = await importOnto(decoded, [], (plan) =>
       ImportPlan.choose(
         plan,
-        plan.records
+        plan.entries
           .filter(({ record }) => record.resource.resourceType === 'Patient')
           .map(({ record }) => record.key),
         RecordChoice.DontAdd()

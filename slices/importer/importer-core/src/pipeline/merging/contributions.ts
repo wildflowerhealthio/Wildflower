@@ -14,7 +14,7 @@ import { Array as Arr, HashMap, Option, pipe } from 'effect'
 
 import * as IncomingRecord from '../4-group/incoming-record.ts'
 import type * as ReferenceTable from '../7-resolve/reference-table.ts'
-import * as PlannedRecord from '../plan/planned-record.ts'
+import * as PlanEntry from '../plan/plan-entry.ts'
 import * as RecordChoice from '../plan/record-choice.ts'
 import * as Contribution from './contribution.ts'
 
@@ -29,46 +29,46 @@ type Type = HashMap.HashMap<string, Arr.NonEmptyReadonlyArray<Contribution.Type>
 const empty: Type = HashMap.empty()
 
 /**
- * What `planned` contributes, bringing `incomingResource`. It contributes
- * only when its effective choice (`PlannedRecord.effectiveChoice`) merges it
- * into an existing record. The contribution takes the fields the choice
- * takes. When `planned` is edited, it replaces the existing record's
- * content whole. `None` for any other choice, or none.
+ * What `entry`'s record contributes, bringing `incomingResource`. It
+ * contributes only when the entry's effective choice
+ * (`PlanEntry.effectiveChoice`) merges it into an existing record. The
+ * contribution takes the fields the choice takes. When `entry` is edited,
+ * the edit replaces the existing record's content whole. `None` for any other choice, or none.
  */
 const contributionOf = (
-  planned: PlannedRecord.Type,
+  entry: PlanEntry.Type,
   incomingResource: FhirResource
 ): Option.Option<Contribution.Type> =>
   pipe(
-    PlannedRecord.effectiveChoice(planned),
+    PlanEntry.effectiveChoice(entry),
     Option.filter(RecordChoice.is('MergeIntoExistingRecord')),
     Option.map(({ existing, fieldsTaken }) => ({
       existing,
       incomingResource,
       fieldsTaken,
-      isEdit: Option.isSome(planned.edit),
+      isEdit: Option.isSome(entry.edit),
     }))
   )
 
 /**
- * `contributions` with what `planned` contributes, bringing
+ * `contributions` with what `entry`'s record contributes, bringing
  * `incomingResource` ({@link contributionOf}). It is added after the
  * contributions already there. `contributions` itself when it contributes
  * nothing.
  *
  * @param contributions - The contributions of the records ahead of
- *   `planned` in merge order
- * @param planned - The record of the plan
- * @param incomingResource - The resource it brings: its resource as
- *   reviewed (`PlannedRecord.reviewedResourceOf`), or that resource with its
+ *   `entry`'s record in merge order
+ * @param entry - The plan's entry for the record
+ * @param incomingResource - The resource the record brings: the entry's
+ *   resource as reviewed (`PlanEntry.reviewedResourceOf`), or that resource with its
  *   references resolved
  */
 const withContributionOf = (
   contributions: Type,
-  planned: PlannedRecord.Type,
+  entry: PlanEntry.Type,
   incomingResource: FhirResource
 ): Type =>
-  Option.match(contributionOf(planned, incomingResource), {
+  Option.match(contributionOf(entry, incomingResource), {
     onNone: () => contributions,
     onSome: (contribution) =>
       HashMap.modifyAt(
@@ -85,7 +85,7 @@ const withContributionOf = (
   })
 
 /**
- * What `values` contribute, each holding a record of a plan
+ * What `values` contribute, each holding an entry of a plan
  * ({@link withContributionOf}). Each brings the resource
  * `incomingResourceOf` reads off it. Their contributions are added in merge
  * order.
@@ -95,15 +95,15 @@ const withContributionOf = (
  * (`IncomingRecord.inMergeOrder`): decoded records before placeholders, each
  * group in the order given. The order they come in does not matter.
  */
-const fromRecordChoices = <A extends { readonly planned: PlannedRecord.Type }>(
+const fromRecordChoices = <A extends { readonly entry: PlanEntry.Type }>(
   values: readonly A[],
   incomingResourceOf: (value: A) => FhirResource
 ): Type => {
-  /** `contributions` with what `value`'s record contributes added. */
+  /** `contributions` with what the record of `value.entry` contributes added. */
   const withContributionOfValue = (contributions: Type, value: A): Type =>
-    withContributionOf(contributions, value.planned, incomingResourceOf(value))
+    withContributionOf(contributions, value.entry, incomingResourceOf(value))
   return Arr.reduce(
-    IncomingRecord.inMergeOrder(values, ({ planned }) => planned.record),
+    IncomingRecord.inMergeOrder(values, ({ entry }) => entry.record),
     empty,
     withContributionOfValue
   )

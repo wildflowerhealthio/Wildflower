@@ -57,8 +57,8 @@ const PlanRecordRow = ({
   const isChanged = PlanSections.isChanged(row)
   const rowRef = useRef<HTMLDivElement>(null)
   const [isPicking, setIsPicking] = useState(false)
-  const { planned } = row.resolved
-  const personType = ExistingRecordQuery.personTypeOf(planned.record)
+  const { entry } = row.resolved
+  const personType = ExistingRecordQuery.personTypeOf(entry.record)
   const handleReset = (): void => {
     // The Reset link takes itself away: commit the reset now, then focus the
     // row's choice, so focus is not left on nothing.
@@ -83,7 +83,7 @@ const PlanRecordRow = ({
         choices={options}
         choice={Option.getOrNull(
           selectedValueOf(
-            planned,
+            entry,
             row.possibleMerges.map(({ possibleMerge }) => possibleMerge)
           )
         )}
@@ -108,7 +108,7 @@ const PlanRecordRow = ({
             key="existing-picker"
             now={now}
             plan={plan}
-            planned={planned}
+            entry={entry}
             resourceType={resourceType}
             onPick={onChooseExisting}
             onClosed={() => {

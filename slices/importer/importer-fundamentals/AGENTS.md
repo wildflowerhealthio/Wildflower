@@ -343,7 +343,7 @@ but `fhir-r4-adoption`.
 
 - **Decode-at-preview, write-what-you-reviewed.** `decode` yields the actual
   resources the reviewer sees; the import writes the plan's resolution
-  (`importer-core`'s `resolvePlan`, `ImportWrite`) — the same objects, each record's choice
+  (`importer-core`'s `resolvePlan`, `ImportWrite`) — the same objects, each entry's choice
   applied and the edits substituted — with no re-parse. This split is the whole point; do
   not collapse it.
 - **Sections and notes are the whole review surface.** A format's per-import

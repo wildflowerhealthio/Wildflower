@@ -1,13 +1,13 @@
 /**
- * The import plan: one choice per record of an import, over every file that
- * brought it, suggested from what the server holds and changed by the
- * reviewer; the copies planned, and, with no reviewer, imported through the
- * plan with every suggestion taken.
+ * The import plan: one entry per record of an import, over every file that
+ * brought it, each holding a choice suggested from what the server holds and
+ * changed by the reviewer; the copies planned, and, with no reviewer,
+ * imported through the plan with every suggestion taken.
  *
  * @packageDocumentation
  */
 export * as RecordChoice from './record-choice.ts'
-export * as PlannedRecord from './planned-record.ts'
+export * as PlanEntry from './plan-entry.ts'
 export * as ImportPlan from './import-plan.ts'
 export {
   comparisonIn,

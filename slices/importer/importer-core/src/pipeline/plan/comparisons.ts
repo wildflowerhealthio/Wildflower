@@ -1,9 +1,9 @@
 /**
- * Comparisons: what merging a record of an import plan into an existing
- * record would change, with the contributions ahead of it applied. The plan's
- * possible merges hold one for every record and each existing record it
- * could merge into. {@link comparisonIn} gives one for one record and any
- * existing record.
+ * Comparisons: what merging an incoming record into an existing record
+ * would change, with the contributions ahead of it applied. The record's
+ * resource is its entry's in an import plan, as reviewed. The plan's possible merges hold one for every entry and
+ * each existing record its record could merge into. {@link comparisonIn}
+ * gives one for one entry and any existing record.
  *
  * @packageDocumentation
  */
@@ -21,7 +21,7 @@ import type * as Difference from '../merging/difference.ts'
 import * as DifferencesMemo from '../merging/differences-of/differences-memo.ts'
 import { contributionsAheadOfEach } from '../merging/walk-in-merge-order.ts'
 import type * as ImportPlan from './import-plan.ts'
-import * as PlannedRecord from './planned-record.ts'
+import * as PlanEntry from './plan-entry.ts'
 
 /**
  * One incoming resource against one existing record with the contributions
@@ -35,7 +35,7 @@ import * as PlannedRecord from './planned-record.ts'
  * existing record's identifiers and `incoming`.
  */
 interface Comparison {
-  /** The incoming record's resource as reviewed (`PlannedRecord.reviewedResourceOf`). */
+  /** The incoming record's resource as reviewed (`PlanEntry.reviewedResourceOf`). */
   readonly incoming: FhirResource
   /** The existing record with the contributions ahead of the incoming record in merge order applied. */
   readonly existingWithContributionsApplied: FhirResourceWithId
@@ -43,19 +43,19 @@ interface Comparison {
 }
 
 /**
- * `planned`'s resource as reviewed, compared with `existing`.
- * `contributionsAhead` are the contributions ahead of `planned` in merge
- * order, and they are applied to `existing` first
+ * `entry`'s resource as reviewed, compared with `existing`.
+ * `contributionsAhead` are the contributions ahead of `entry`'s record in
+ * merge order, and they are applied to `existing` first
  * (`Contributions.withContributionsApplied`). The differences are read from
  * `differencesMemo` (`DifferencesMemo.differencesOf`).
  */
 const comparisonOf = (
   differencesMemo: DifferencesMemo.Type,
   contributionsAhead: Contributions.Type,
-  planned: PlannedRecord.Type,
+  entry: PlanEntry.Type,
   existing: FhirResourceWithId
 ): Comparison => {
-  const incoming = PlannedRecord.reviewedResourceOf(planned)
+  const incoming = PlanEntry.reviewedResourceOf(entry)
   const existingWithContributionsApplied = Contributions.withContributionsApplied(
     contributionsAhead,
     existing
@@ -72,9 +72,9 @@ const comparisonOf = (
 }
 
 /**
- * An existing record a record of the plan could merge into
- * (`PlannedRecord.existingRecordsOf`). It holds the server resource, how the
- * plan knows of it, and the comparison of the record with it.
+ * An existing record an entry of the plan could merge into
+ * (`PlanEntry.existingRecordsOf`). It holds the server resource, how the
+ * plan knows of it, and the comparison of the entry with it.
  */
 interface PossibleMerge {
   readonly existing: FhirResourceWithId
@@ -82,29 +82,29 @@ interface PossibleMerge {
   readonly comparison: Comparison
 }
 
-/** The possible merges of each record of a plan that has an existing record, by its key. */
+/** The possible merges of each entry of a plan that has an existing record, by its record's key. */
 type PossibleMerges = HashMap.HashMap<RecordKey.Type, readonly PossibleMerge[]>
 
 /**
- * The possible merges of every record of `plan` that has an existing record
- * it could merge into (`PlannedRecord.existingRecordsOf`). There is one for
+ * The possible merges of every entry of `plan` that has an existing record
+ * it could merge into (`PlanEntry.existingRecordsOf`). There is one for
  * each such existing record, in that order. Each comparison has the
- * contributions ahead of the record applied (`contributionsAheadOfEach`), as
- * {@link comparisonIn} gives it. A record with no existing record has no
- * entry.
+ * contributions ahead of the entry's record applied
+ * (`contributionsAheadOfEach`), as {@link comparisonIn} gives it. An entry
+ * with no existing record is absent.
  */
 const possibleMergesOf = (plan: ImportPlan.Type): PossibleMerges =>
   HashMap.fromIterable(
-    Arr.filterMap(contributionsAheadOfEach(plan.records), ({ planned, contributionsAhead }) => {
-      const possibleMerges = PlannedRecord.existingRecordsOf(planned).map(
+    Arr.filterMap(contributionsAheadOfEach(plan.entries), ({ entry, contributionsAhead }) => {
+      const possibleMerges = PlanEntry.existingRecordsOf(entry).map(
         ({ resource, knownBy }): PossibleMerge => ({
           existing: resource,
           knownBy,
-          comparison: comparisonOf(plan.differencesMemo, contributionsAhead, planned, resource),
+          comparison: comparisonOf(plan.differencesMemo, contributionsAhead, entry, resource),
         })
       )
       return Arr.isNonEmptyReadonlyArray(possibleMerges)
-        ? Option.some([planned.record.key, possibleMerges] as const)
+        ? Option.some([entry.record.key, possibleMerges] as const)
         : Option.none()
     })
   )
@@ -127,20 +127,22 @@ const possibleMergeInto = (
   )
 
 /**
- * The comparison of the record of `plan` under `key` with `existing`, a
- * record it could merge into, with the contributions ahead of it applied.
+ * The comparison of the entry of `plan` for the record under `key` with
+ * `existing`, a record it could merge into, with the contributions ahead of
+ * it applied.
  *
  * @param plan - The plan, the reviewer's choices made
  * @param key - The key of the incoming record
  * @param existing - The record it would merge into: any server record,
  *   such as one the reviewer picked that is not among its existing records
  *   ({@link possibleMergesOf} gives those)
- * @returns The comparison; `None` when `plan` holds no record under `key`
+ * @returns The comparison; `None` when `plan` holds no entry for a record
+ *   under `key`
  *
  * @remarks
  * Each record ahead of it in merge order (`IncomingRecord.mergeOrder`, then
- * plan order) contributes to `existing` by its effective choice: the
- * reviewer's, else the suggestion's. It brings its reviewed resource
+ * plan order) contributes to `existing` by its entry's effective choice: the
+ * reviewer's, else the suggestion's. It brings its entry's reviewed resource
  * (`contributionsAheadOfEach`). The record itself and the records after it
  * never contribute. References compare by what they name, by the
  * differences memo the plan holds, as `suggestPlan` compares them.
@@ -151,11 +153,11 @@ const comparisonIn = (
   existing: FhirResourceWithId
 ): Option.Option<Comparison> =>
   Option.map(
-    Arr.findFirst(contributionsAheadOfEach(plan.records), ({ planned }) =>
-      Equal.equals(planned.record.key, key)
+    Arr.findFirst(contributionsAheadOfEach(plan.entries), ({ entry }) =>
+      Equal.equals(entry.record.key, key)
     ),
-    ({ planned, contributionsAhead }) =>
-      comparisonOf(plan.differencesMemo, contributionsAhead, planned, existing)
+    ({ entry, contributionsAhead }) =>
+      comparisonOf(plan.differencesMemo, contributionsAhead, entry, existing)
   )
 
 export { comparisonIn, comparisonOf, possibleMergeInto, possibleMergesOf, possibleMergesOfRecord }

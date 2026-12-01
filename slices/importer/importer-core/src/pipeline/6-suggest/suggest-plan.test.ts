@@ -31,13 +31,13 @@ import {
   tyraA,
   tyraWire,
 } from '../plan/import-plan.test-helpers.ts'
-import { ImportPlan, PlannedRecord, possibleMergesOf, RecordChoice } from '../plan/index.ts'
+import { ImportPlan, PlanEntry, possibleMergesOf, RecordChoice } from '../plan/index.ts'
 
 /**
  * Covers suggesting a plan: every record suggested by its rule, decoded
  * records before placeholders and each in plan order, a server record two
  * records merge into measured as the earlier one's merge leaves it, the plan's
- * records in plan order.
+ * entries in plan order.
  */
 
 /** The plan of `copies`, grouped into records as `planImport` groups them, matched by `matchedBy` and suggested. */
@@ -47,12 +47,12 @@ const planOf = (copies: readonly PlacedResource.Type[], matchedBy: MatchedBy): I
   return suggestedPlanOf(matchedRecords, recordReferences)
 }
 
-/** A plan's records by what a reviewer sees of their suggestion. */
+/** A plan's entries by what a reviewer sees of their suggestion. */
 const suggestionsOf = (plan: ImportPlan.Type): unknown =>
-  plan.records.map((planned) => ({
-    reason: planned.suggestion.reason._tag,
-    needsDecision: PlannedRecord.needsDecision(planned),
-    label: PlannedRecord.labelOf(planned),
+  plan.entries.map((entry) => ({
+    reason: entry.suggestion.reason._tag,
+    needsDecision: PlanEntry.needsDecision(entry),
+    label: PlanEntry.labelOf(entry),
   }))
 
 describe('suggestPlan', () => {
@@ -62,7 +62,7 @@ describe('suggestPlan', () => {
 
     // Assert
     expect(
-      plan.records.map(({ record: { key, importerAssignedKeys } }) => ({
+      plan.entries.map(({ record: { key, importerAssignedKeys } }) => ({
         key: Match.value(key).pipe(
           Match.tagsExhaustive({
             ByIdentifier: () => 'by identifier',
@@ -88,7 +88,7 @@ describe('suggestPlan', () => {
     const plan = planOf([binary('first'), binary('second')], MatchedRecords.unmatched)
 
     // Assert
-    expect(plan.records.map(({ record }) => record.key)).toEqual([
+    expect(plan.entries.map(({ record }) => record.key)).toEqual([
       keyByImporterAssignedKey('a.har/first'),
       keyByImporterAssignedKey('a.har/second'),
     ])
@@ -112,7 +112,7 @@ describe('suggestPlan', () => {
 
     // Assert
     expect({
-      records: plan.records.map(({ record, candidates, serverRecordUnderDerivedId }) => ({
+      records: plan.entries.map(({ record, candidates, serverRecordUnderDerivedId }) => ({
         record,
         candidates,
         serverRecordUnderDerivedId,
@@ -182,7 +182,7 @@ describe('suggestPlan', () => {
 
     // Assert
     expect(
-      plan.records.map(({ suggestion }) => ({
+      plan.entries.map(({ suggestion }) => ({
         reason: suggestion.reason._tag,
         fieldsTaken: Option.map(suggestion.choice, (choice) =>
           RecordChoice.is('MergeIntoExistingRecord')(choice)
@@ -196,7 +196,7 @@ describe('suggestPlan', () => {
     ])
   })
 
-  it('should suggest a server record’s gap to a decoded record before a placeholder ahead of it in plan order, the records in plan order', () => {
+  it('should suggest a server record’s gap to a decoded record before a placeholder ahead of it in plan order, the entries in plan order', () => {
     // Arrange
     const namelessStored = stored({
       resourceType: 'Practitioner',
@@ -228,7 +228,7 @@ describe('suggestPlan', () => {
 
     // Assert
     expect(
-      plan.records.map(({ record, suggestion }) => ({
+      plan.entries.map(({ record, suggestion }) => ({
         importerAssignedKey: record.importerAssignedKeys[0],
         reason: suggestion.reason._tag,
         fieldsTaken: Option.map(suggestion.choice, (choice) =>

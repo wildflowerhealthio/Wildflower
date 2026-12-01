@@ -25,16 +25,16 @@ import {
   comparisonIn,
   type Comparison,
   ImportPlan,
-  PlannedRecord,
+  PlanEntry,
   possibleMergesOf,
   RecordChoice,
 } from './index.ts'
 
 /**
- * Covers a planned record's comparison with a record it could merge into,
- * with the contributions ahead of it in merge order, by their effective
- * choices, applied: for one pair, and for every record's existing records
- * at once against the same comparisons built with no walk in merge order.
+ * Covers an entry's comparison with a record it could merge into, with the
+ * contributions ahead of it in merge order, by their effective choices,
+ * applied: for one pair, and for every entry's existing records at once
+ * against the same comparisons built with no walk in merge order.
  */
 
 /** The comparison of `copy`'s record in `plan` with `existing`. */
@@ -77,7 +77,7 @@ const twoRecordsIntoOne = (): ImportPlan.Type =>
   )
 
 describe('comparisonIn', () => {
-  it('should give a field that fills a gap and one that overwrites for the record’s own suggested target, beside the two records compared', () => {
+  it('should give a field that fills a gap and one that overwrites for the entry’s own suggested target, beside the two records compared', () => {
     // Arrange
     const tyra = copyOf(
       detached(tyraWire('tyra', { gender: 'female', birthDate: '1990-01-03' })),
@@ -108,7 +108,7 @@ describe('comparisonIn', () => {
     })
   })
 
-  it('should compare against an existing record that is not the record’s current choice', () => {
+  it('should compare against an existing record that is not the entry’s current choice', () => {
     // Arrange
     const tyra = copyOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra')
     const plan = planOf([tyra])
@@ -119,7 +119,7 @@ describe('comparisonIn', () => {
 
     // Assert
     expect({
-      choice: plan.records[0]?.suggestion.choice,
+      choice: plan.entries[0]?.suggestion.choice,
       differences,
     }).toEqual({
       choice: Option.some(RecordChoice.SaveAsNewRecord()),
@@ -148,7 +148,7 @@ describe('comparisonIn', () => {
     })
   })
 
-  it('should compare an edited record by its edit', () => {
+  it('should compare an edited entry by its edit', () => {
     // Arrange
     const tyra = copyOf(detached(tyraWire('tyra')), 'tyra')
     const edit = detached(tyraWire('tyra', { birthDate: '1990-01-03' }))
@@ -173,7 +173,7 @@ describe('comparisonIn', () => {
     })
   })
 
-  it('should give nothing for a record the plan does not hold', () => {
+  it('should give nothing for a record the plan holds no entry for', () => {
     // Arrange
     const plan = planOf([first])
 
@@ -258,28 +258,28 @@ const anyChoiceArbitrary: fc.Arbitrary<RecordChoice.Type> = fc.oneof(
     )
 )
 
-/** One record's review: a choice or none, and an edit stating another gender or none. */
+/** One entry's review: a choice or none, and an edit stating another gender or none. */
 const reviewArbitrary = fc.record({
   choice: fc.option(anyChoiceArbitrary, { nil: null }),
   isEdited: fc.boolean(),
 })
 
-/** {@link fourRecords} with each record reviewed: its choice made and, when edited, its gender edited. */
+/** {@link fourRecords} with each entry reviewed: its choice made and, when edited, its gender edited. */
 const reviewedPlanArbitrary: fc.Arbitrary<ImportPlan.Type> = fc
   .array(reviewArbitrary, { minLength: 4, maxLength: 4 })
   .map((reviews) => {
     const suggested = fourRecords()
-    return suggested.records.reduce((reviewed, planned, index) => {
+    return suggested.entries.reduce((reviewed, entry, index) => {
       const review = reviews[index]
       if (review === undefined) return reviewed
       const chosen =
         review.choice === null
           ? reviewed
-          : ImportPlan.choose(reviewed, [planned.record.key], review.choice)
+          : ImportPlan.choose(reviewed, [entry.record.key], review.choice)
       return review.isEdited
         ? ImportPlan.setEdit(
             chosen,
-            planned.record.key,
+            entry.record.key,
             Option.some(detached({ ...tyraWire('edited'), gender: 'other' }))
           )
         : chosen
@@ -287,26 +287,26 @@ const reviewedPlanArbitrary: fc.Arbitrary<ImportPlan.Type> = fc
   })
 
 /**
- * The comparison of `planned` with `existing` built with no walk in merge
- * order: the records ahead of it in merge order taken from the plan sorted
+ * The comparison of `entry` with `existing` built with no walk in merge
+ * order: the entries ahead of it in merge order taken from the plan sorted
  * whole (`IncomingRecord.inMergeOrder`, `Arr.takeWhile`), their
  * contributions built whole as reviewed (`Contributions.fromRecordChoices`),
- * and the comparable references made of the records again.
+ * and the comparable references made of the entries again.
  */
 const comparisonBuiltWhole = (
   plan: ImportPlan.Type,
-  planned: PlannedRecord.Type,
+  entry: PlanEntry.Type,
   existing: FhirResourceWithId
 ): Comparison => {
   const ahead = Arr.takeWhile(
-    IncomingRecord.inMergeOrder(plan.records, ({ record }) => record),
-    ({ record }) => !Equal.equals(record.key, planned.record.key)
+    IncomingRecord.inMergeOrder(plan.entries, ({ record }) => record),
+    ({ record }) => !Equal.equals(record.key, entry.record.key)
   )
-  const incoming = PlannedRecord.reviewedResourceOf(planned)
+  const incoming = PlanEntry.reviewedResourceOf(entry)
   const existingWithContributionsApplied = Contributions.withContributionsApplied(
     Contributions.fromRecordChoices(
-      ahead.map((aheadPlanned) => ({ planned: aheadPlanned })),
-      ({ planned: aheadPlanned }) => PlannedRecord.reviewedResourceOf(aheadPlanned)
+      ahead.map((aheadEntry) => ({ entry: aheadEntry })),
+      ({ entry: aheadEntry }) => PlanEntry.reviewedResourceOf(aheadEntry)
     ),
     existing
   )
@@ -316,28 +316,25 @@ const comparisonBuiltWhole = (
     differences: differencesOf(
       incoming,
       existingWithContributionsApplied,
-      ComparableReferences.of(plan.records)
+      ComparableReferences.of(plan.entries)
     ),
   }
 }
 
 describe('possibleMergesOf', () => {
-  it('should give every record and existing record its comparison with the existing record with the contributions ahead of it in merge order applied, and no entry for a record with no existing record', () => {
+  it('should give every entry and existing record its comparison with the existing record with the contributions ahead of it in merge order applied, and nothing for an entry with no existing record', () => {
     fc.assert(
       fc.property(reviewedPlanArbitrary, (plan) => {
         const possibleMerges = possibleMergesOf(plan)
-        expect(plan.records.map(({ record }) => HashMap.get(possibleMerges, record.key))).toEqual(
-          plan.records.map((planned) =>
+        expect(plan.entries.map(({ record }) => HashMap.get(possibleMerges, record.key))).toEqual(
+          plan.entries.map((entry) =>
             Option.map(
-              Option.liftPredicate(
-                PlannedRecord.existingRecordsOf(planned),
-                Arr.isNonEmptyReadonlyArray
-              ),
+              Option.liftPredicate(PlanEntry.existingRecordsOf(entry), Arr.isNonEmptyReadonlyArray),
               (existingRecords) =>
                 existingRecords.map(({ resource, knownBy }) => ({
                   existing: resource,
                   knownBy,
-                  comparison: comparisonBuiltWhole(plan, planned, resource),
+                  comparison: comparisonBuiltWhole(plan, entry, resource),
                 }))
             )
           )
@@ -347,7 +344,7 @@ describe('possibleMergesOf', () => {
     )
   })
 
-  it('should give a record whose contributions ahead a choice leaves as they were the same comparison, the same objects, after that choice', () => {
+  it('should give an entry whose contributions ahead a choice leaves as they were the same comparison, the same objects, after that choice', () => {
     // Arrange — `first` merges into another stored Tyra, so `second` has a contribution ahead going elsewhere
     const otherStored = stored({ ...tyraWire('other'), id: 'p-9' })
     const firstKey = PlacedResource.recordKeyOf(first)
@@ -371,7 +368,7 @@ describe('possibleMergesOf', () => {
     const after = possibleMergesOf(chosen)
 
     // Assert
-    /** The comparisons of the records of `first` and `second` with shared Tyra. */
+    /** The comparisons of the entries of `first` and `second` with shared Tyra. */
     const comparisonsOf = (possibleMerges: typeof before): readonly Comparison[] =>
       [firstKey, secondKey].flatMap((key) =>
         Option.getOrThrow(HashMap.get(possibleMerges, key))

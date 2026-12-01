@@ -179,17 +179,17 @@ The importer has no HTTP wire union to derive, so there is no separate
     that was sent invalidates the source-file list and the server records
     before the stale check, since it may have landed either way.
   - `merge-differences.ts` — the `MergeDifferences` namespace: the page's
-    reading of each record's **possible merges**. The review holds them as
+    reading of each entry's **possible merges**. The review holds them as
     `importer-core`'s `PossibleMerges` (`possibleMergesOf`), read once per
     plan value: every choice makes a new plan and reads them again. A
     possible merge is a `PossibleMerge`: the stored resource a choice names
     (`existing`), how the plan knows of it (`knownBy`, an
     `ExistingRecord.KnownBy`), and its `comparison`, a `Comparison`
     (`incoming`, `existingWithContributionsApplied` and `differences`). A
-    record's possible merges are its existing records
-    (`PlannedRecord.existingRecordsOf`): the search's matches, best grade
+    entry's possible merges are its existing records
+    (`PlanEntry.existingRecordsOf`): the search's matches, best grade
     first, then the record under its derived id, then the one the reviewer
-    chose when it is none of those. Every record that has an existing record
+    chose when it is none of those. Every entry that has an existing record
     has them, since a card's options and a row's reason tag, fold and
     options all read them. `importer-core`'s `possibleMergesOfRecord` and
     `possibleMergeInto` find a record's. This namespace reads off possible
@@ -214,12 +214,12 @@ The importer has no HTTP wire union to derive, so there is no separate
     columns below 768px, four from it), one line per file set, and one red
     line per unreadable or unrecognised file.
   - `needs-a-decision.tsx` — the **Needs a decision** section, only when a
-    record needs one (`PlannedRecord.needsDecision`, read off its
+    record needs one (`PlanEntry.needsDecision`, read off its
     suggestion, so a decided record stays listed): the heading, why these
     records are asked about, and one `DecisionCard` per record in plan
     order, each given how many records reference it
     (`RecordReferences.referrersOf`), its possible merges, its DOM id (its index
-    in the plan's records, which a choice never changes;
+    in the plan's entries, which a choice never changes;
     `decision-card-ids.ts`, which also gives its React key, its record key
     as text) and whether the write is in flight.
   - `decision-card.tsx` — one record that needs a decision: "Select a
@@ -363,7 +363,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     section.
   - `plan-record-row.tsx` — one row: react-tundraish's `RecordRow` with the
     row's title, a Changed `Chip` and Reset (the hook's `reset`) only when
-    the reviewer changed its choice (`PlannedRecord.isChanged`; Reset takes
+    the reviewer changed its choice (`PlanEntry.isChanged`; Reset takes
     itself away, so it commits the reset and moves focus to the row's
     select), its detail
     and its last line, and a select named "On import: {title}" of
@@ -375,7 +375,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     makes, takes at least one of that possible merge's current differences, the
     neutral tone otherwise), then Save
     as a new record (accent) and Don't add (muted). The selected option is
-    the record's choice: a merge selects its existing record's option
+    the entry's choice: a merge selects its existing record's option
     whatever fields it takes. The select holds choices only. A Patient's or
     a Practitioner's row also carries a link into the existing-record
     picker, `RecordRow`'s `action` under its select: "Use existing…" while the
@@ -395,7 +395,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     Banks from a.har", then a search field ("Search", its placeholder what
     a search of the type looks at), then the records as radio rows in two
     groups: **Similar records**, the record's existing records
-    (`PlannedRecord.existingRecordsOf`: the search's matches, each with its
+    (`PlanEntry.existingRecordsOf`: the search's matches, each with its
     grade as a badge in a tone no screen reader announces as a success or a
     warning, Certain and Probable info, Possible neutral, then
     the record under its derived id and the one the reviewer chose, with no

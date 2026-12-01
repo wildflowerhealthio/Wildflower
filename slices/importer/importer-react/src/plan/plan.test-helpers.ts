@@ -1,6 +1,6 @@
 /**
  * Builders for the import plan page's tests: incoming records, stored
- * resources and planned records, built from the model's own entities.
+ * resources and plan entries, built from the model's own entities.
  *
  * @packageDocumentation
  */
@@ -19,7 +19,7 @@ import {
   type IncomingRecord,
   ImportPlan,
   MatchedExternalReference,
-  PlannedRecord,
+  PlanEntry,
   type RecordChoice,
   resolvePlan,
   MatchedRecord,
@@ -110,8 +110,8 @@ const needingDecision = (
   record: IncomingRecord.Type,
   candidates: readonly ResourceMatch.Candidate[],
   suggested: Option.Option<RecordChoice.Type> = Option.none()
-): PlannedRecord.Type =>
-  PlannedRecord.make(
+): PlanEntry.Type =>
+  PlanEntry.make(
     MatchedRecord.withIdIfSavedAsNew(
       countingMinter(),
       MatchedRecord.make({
@@ -148,24 +148,24 @@ const countingMinter = (): (() => string) => {
 }
 
 /**
- * The plan of `records`, in plan order, beside the references between them
- * (`groupPlacedResources`), nothing found for any external reference.
+ * The plan of `entries`, in plan order, beside the references between their
+ * records (`groupPlacedResources`), nothing found for any external reference.
  *
  * @remarks
  * Built as `planImport` builds a plan (`suggestPlan` over the records as
- * matched), then holding `records` themselves, each with the suggestion and
+ * matched), then holding `entries` themselves, each with the suggestion and
  * the id if saved as new a test gave it.
  */
-const planOfRecords = (records: readonly PlannedRecord.Type[]): ImportPlan.Type => {
+const planOfEntries = (entries: readonly PlanEntry.Type[]): ImportPlan.Type => {
   const recordReferences = groupPlacedResources(
-    placedResourcesOf(records.map(({ record }) => record))
+    placedResourcesOf(entries.map(({ record }) => record))
   ).recordReferences
   const suggested = suggestPlan(
-    records,
+    entries,
     recordReferences.external.map(MatchedExternalReference.unmatched),
     recordReferences
   )
-  return ImportPlan.withRecords(suggested, records)
+  return ImportPlan.withEntries(suggested, entries)
 }
 
 /**
@@ -175,7 +175,7 @@ const planOfRecords = (records: readonly PlannedRecord.Type[]): ImportPlan.Type 
  */
 const batchCopiesOf = (plan: ImportPlan.Type): BatchCopies => ({
   formats: groupInOrder(
-    placedResourcesOf(plan.records.map(({ record }) => record)),
+    placedResourcesOf(plan.entries.map(({ record }) => record)),
     ({ origin }) => origin.format
   ).map(({ key, items }) => ({
     format: formatKindOf(key),
@@ -204,7 +204,7 @@ export {
   countingMinter,
   incomingRecordOf,
   needingDecision,
-  planOfRecords,
+  planOfEntries,
   probableMatch,
   recordOfPlacedResources,
   READ_AT,

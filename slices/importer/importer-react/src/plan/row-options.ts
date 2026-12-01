@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 import { sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
-import { PlannedRecord, RecordChoice, type PossibleMerge } from '@wildflowerhealthio/importer-core'
+import { PlanEntry, RecordChoice, type PossibleMerge } from '@wildflowerhealthio/importer-core'
 import type { RecordRowTone } from '@wildflowerhealthio/react-tundraish'
 import { Array as Arr, Match, Option } from 'effect'
 
@@ -35,21 +35,21 @@ type Merge = Extract<RecordChoice.Type, { readonly _tag: 'MergeIntoExistingRecor
 const mergesInto = (merge: Merge, possibleMerge: PossibleMerge): boolean =>
   sameStoredResource(possibleMerge.existing, merge.existing)
 
-/** The merge `planned`'s choice is, when it merges into an existing record. */
-const effectiveMergeOf = (planned: PlannedRecord.Type): Option.Option<Merge> =>
-  Option.filter(PlannedRecord.effectiveChoice(planned), RecordChoice.is('MergeIntoExistingRecord'))
+/** The merge `entry`'s choice is, when it merges into an existing record. */
+const effectiveMergeOf = (entry: PlanEntry.Type): Option.Option<Merge> =>
+  Option.filter(PlanEntry.effectiveChoice(entry), RecordChoice.is('MergeIntoExistingRecord'))
 
 /**
- * The value of the option `planned`'s choice selects. A merge selects the
+ * The value of the option `entry`'s choice selects. A merge selects the
  * option of the possible merge it merges into. Save as new and don't add
  * select their own options. `None` when it has no choice, or merges into none of
  * `possibleMerges`.
  */
 const selectedValueOf = (
-  planned: PlannedRecord.Type,
+  entry: PlanEntry.Type,
   possibleMerges: readonly PossibleMerge[]
 ): Option.Option<RowOptionValue> =>
-  Option.flatMap(PlannedRecord.effectiveChoice(planned), (choice) =>
+  Option.flatMap(PlanEntry.effectiveChoice(entry), (choice) =>
     Match.value(choice).pipe(
       Match.tagsExhaustive({
         MergeIntoExistingRecord: (merge) =>
@@ -88,7 +88,7 @@ const updates = (choice: RecordChoice.Type, possibleMerge: PossibleMerge): boole
  * `success`, a merge that only links `neutral`, don't add `muted`.
  */
 const rowOptionsOf = (row: PlanSections.Row): readonly RowOption[] => {
-  const ownMerge = effectiveMergeOf(row.resolved.planned)
+  const ownMerge = effectiveMergeOf(row.resolved.entry)
   return [
     ...row.possibleMerges.map(({ possibleMerge, title }, index): RowOption => {
       const choice = RecordChoice.mergeFillingGaps(

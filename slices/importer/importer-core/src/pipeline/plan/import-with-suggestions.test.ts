@@ -35,8 +35,8 @@ import {
   type SuggestedImport,
   UndecidedRecords,
 } from './import-with-suggestions.ts'
+import * as PlanEntry from './plan-entry.ts'
 import { runAgainst } from './plan-import.test-helpers.ts'
-import * as PlannedRecord from './planned-record.ts'
 import * as RecordChoice from './record-choice.ts'
 
 /**
@@ -176,29 +176,26 @@ const undecidedTitlesOf = <A, E>(exit: Exit.Exit<A, E>): unknown =>
  * `None` for a record that merges into none.
  *
  * @remarks
- * The plan is rebuilt from the resolved records and their stored matches,
+ * The plan is rebuilt from the resolved records' entries and their stored matches,
  * which is all the comparison reads of what the server holds.
  */
 const reasonsAndDifferencesOf = ({ formats, resolution }: SuggestedImport): readonly unknown[] => {
-  const records = resolution.map(({ planned }) => planned)
+  const entries = resolution.map(({ entry }) => entry)
   const recordReferences = groupPlacedResources(
     formats.flatMap(({ copies }) => copies)
   ).recordReferences
   const plan = ImportPlan.make({
-    records,
-    differencesMemo: DifferencesMemo.of(records),
+    entries,
+    differencesMemo: DifferencesMemo.of(entries),
     recordReferences,
     matchedExternalReferences: recordReferences.external.map(MatchedExternalReference.unmatched),
   })
-  return records.map((planned) => ({
-    reason: planned.suggestion.reason._tag,
+  return entries.map((entry) => ({
+    reason: entry.suggestion.reason._tag,
     differences: Option.map(
-      Option.filter(
-        PlannedRecord.effectiveChoice(planned),
-        RecordChoice.is('MergeIntoExistingRecord')
-      ),
+      Option.filter(PlanEntry.effectiveChoice(entry), RecordChoice.is('MergeIntoExistingRecord')),
       ({ existing }) =>
-        Option.getOrThrow(comparisonIn(plan, planned.record.key, existing)).differences
+        Option.getOrThrow(comparisonIn(plan, entry.record.key, existing)).differences
     ),
   }))
 }
@@ -246,7 +243,7 @@ describe('importWithSuggestions', () => {
       unreadable: imported.formats.flatMap(({ unreadableFiles }) =>
         unreadableFiles.map(({ title }) => title)
       ),
-      keys: imported.resolution.flatMap(({ planned }) => planned.record.importerAssignedKeys),
+      keys: imported.resolution.flatMap(({ entry }) => entry.record.importerAssignedKeys),
     }).toEqual({
       unreadable: ['lost.har'],
       keys: ['0:a.har/source-file/a.har', '0:a.har/tyra', '0:a.har/result'],

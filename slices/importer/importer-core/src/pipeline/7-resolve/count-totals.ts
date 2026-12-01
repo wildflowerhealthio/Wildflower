@@ -8,7 +8,7 @@ import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Option, Record } from 'effect'
 
 import * as FileSetOrigin from '../3-place/file-set-origin.ts'
-import * as PlannedRecord from '../plan/planned-record.ts'
+import * as PlanEntry from '../plan/plan-entry.ts'
 import type * as PlanResolution from './plan-resolution.ts'
 import * as PlanTotals from './plan-totals.ts'
 
@@ -23,7 +23,7 @@ const countsOf = (records: readonly PlanResolution.ResolvedRecord[]): PlanTotals
       Record.get(byLabel, label).pipe(
         Option.match({ onNone: () => 0, onSome: (labelled) => labelled.length })
       ),
-    Arr.filter(records, ({ planned }) => PlannedRecord.needsDecision(planned)).length
+    Arr.filter(records, ({ entry }) => PlanEntry.needsDecision(entry)).length
   )
 }
 
@@ -35,7 +35,7 @@ interface BroughtRecord {
 
 /** `resolved` beside each file set that brought its record (`IncomingRecord.Type`'s `broughtBy`). */
 const broughtBy = (resolved: PlanResolution.ResolvedRecord): readonly BroughtRecord[] =>
-  resolved.planned.record.broughtBy.map((origin) => ({ origin, resolved }))
+  resolved.entry.record.broughtBy.map((origin) => ({ origin, resolved }))
 
 /**
  * `resolution`'s counts: overall, and for each file set the records it

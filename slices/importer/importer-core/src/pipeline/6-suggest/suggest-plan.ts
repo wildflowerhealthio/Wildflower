@@ -12,21 +12,21 @@ import type * as Contributions from '../merging/contributions.ts'
 import * as DifferencesMemo from '../merging/differences-of/differences-memo.ts'
 import { decideInMergeOrder } from '../merging/walk-in-merge-order.ts'
 import * as ImportPlan from '../plan/import-plan.ts'
-import * as PlannedRecord from '../plan/planned-record.ts'
+import * as PlanEntry from '../plan/plan-entry.ts'
 import { suggestRecord } from './suggest-record.ts'
 
 /**
- * One record of the plan: the matched record and its suggestion, with
- * nothing chosen and nothing edited. Its differences are measured with
- * `contributionsAhead`, the contributions ahead of it, applied.
+ * The plan's entry for `matchedRecord`: the matched record and its
+ * suggestion, with nothing chosen and nothing edited. Its differences are
+ * measured with `contributionsAhead`, the contributions ahead of it, applied.
  */
 const planRecord = (
   recordReferences: RecordReferences.Type,
   differencesMemo: DifferencesMemo.Type,
   contributionsAhead: Contributions.Type,
   matchedRecord: MatchedRecord.WithIdIfSavedAsNew
-): PlannedRecord.Type =>
-  PlannedRecord.make(
+): PlanEntry.Type =>
+  PlanEntry.make(
     matchedRecord,
     suggestRecord({
       matchedRecord,
@@ -38,7 +38,7 @@ const planRecord = (
 
 /**
  * The plan of `matchedRecords`. Every record is suggested from what the
- * server holds of it, with nothing chosen and nothing edited. The records
+ * server holds of it, with nothing chosen and nothing edited. The entries
  * are in plan order, beside the matched external references and
  * `recordReferences`. The plan holds the differences memo of the matched
  * records (`DifferencesMemo.of`), the one every suggestion was measured
@@ -74,10 +74,10 @@ const suggestPlan = (
   const suggestNext = (
     contributionsAhead: Contributions.Type,
     matchedRecord: MatchedRecord.WithIdIfSavedAsNew
-  ): PlannedRecord.Type =>
+  ): PlanEntry.Type =>
     planRecord(recordReferences, differencesMemo, contributionsAhead, matchedRecord)
   return ImportPlan.make({
-    records: decideInMergeOrder(matchedRecords, suggestNext),
+    entries: decideInMergeOrder(matchedRecords, suggestNext),
     recordReferences,
     differencesMemo,
     matchedExternalReferences,

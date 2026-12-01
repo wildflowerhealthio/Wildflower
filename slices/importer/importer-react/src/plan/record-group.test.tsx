@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import {
-  PlannedRecord,
+  PlanEntry,
   RecordChoice,
   type RecordKey,
   MatchedRecord,
@@ -16,7 +16,7 @@ import { DONT_ADD_ANY_LABEL, RESET_TO_SUGGESTED_LABEL, setEveryLabel } from './p
 import {
   countingMinter,
   incomingRecordOf,
-  planOfRecords,
+  planOfEntries,
   READ_AT,
   reviewedPlanOf,
   storedOf,
@@ -31,8 +31,8 @@ const observationWire = (index: number): object => ({
 })
 
 /** A new Observation, suggested to be saved as new. */
-const newObservation = (index: number): PlannedRecord.Type =>
-  PlannedRecord.make(
+const newObservation = (index: number): PlanEntry.Type =>
+  PlanEntry.make(
     MatchedRecord.withIdIfSavedAsNew(
       countingMinter(),
       MatchedRecord.unmatched(incomingRecordOf(observationWire(index), `Observation/new-${index}`))
@@ -41,9 +41,9 @@ const newObservation = (index: number): PlannedRecord.Type =>
   )
 
 /** An Observation the same as the stored one carrying its identifier, suggested to link to it. */
-const storedObservation = (index: number): PlannedRecord.Type => {
+const storedObservation = (index: number): PlanEntry.Type => {
   const stored = storedOf({ ...observationWire(index), id: `s-${index}` })
-  return PlannedRecord.make(
+  return PlanEntry.make(
     MatchedRecord.withIdIfSavedAsNew(
       countingMinter(),
       MatchedRecord.make({
@@ -70,7 +70,7 @@ afterEach(cleanup)
 describe('RecordGroup', () => {
   it('sets every record of the group from its menu, the rows not shown and those folded included', async () => {
     // Arrange — eight new Observations, six of them shown, and two the same as stored ones
-    const plan = planOfRecords([
+    const plan = planOfEntries([
       ...Arr.makeBy(8, newObservation),
       ...Arr.makeBy(2, (index) => storedObservation(8 + index)),
     ])
@@ -97,7 +97,7 @@ describe('RecordGroup', () => {
     await chooseFromMenu(RESET_TO_SUGGESTED_LABEL)
 
     // Assert
-    const everyKey = plan.records.map(({ record }) => recordKeyText(record.key))
+    const everyKey = plan.entries.map(({ record }) => recordKeyText(record.key))
     expect(
       onChoose.mock.calls.map(([keys, choice]) => [[...keys].map(recordKeyText).toSorted(), choice])
     ).toEqual([[everyKey.toSorted(), RecordChoice.DontAdd()]])

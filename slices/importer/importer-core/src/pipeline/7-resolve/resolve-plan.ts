@@ -11,7 +11,7 @@ import * as IncomingRecord from '../4-group/incoming-record.ts'
 import type * as RecordKey from '../4-group/record-key.ts'
 import * as Contributions from '../merging/contributions.ts'
 import type * as ImportPlan from '../plan/import-plan.ts'
-import * as PlannedRecord from '../plan/planned-record.ts'
+import * as PlanEntry from '../plan/plan-entry.ts'
 import * as RecordChoice from '../plan/record-choice.ts'
 import { landReferences } from './land-references.ts'
 import * as PlanResolution from './plan-resolution.ts'
@@ -20,19 +20,19 @@ import * as ReferenceTable from './reference-table.ts'
 /**
  * The id each record of `plan` that is written or linked is written under or
  * links to: the server record's for merge into existing, its id if saved as
- * new for save as new (`PlannedRecord.idIfSavedAsNew`).
+ * new for save as new (`PlanEntry.idIfSavedAsNew`).
  */
 const idsOf = (plan: ImportPlan.Type): HashMap.HashMap<RecordKey.Type, string> =>
   HashMap.fromIterable(
-    Arr.filterMap(plan.records, (planned) =>
-      Option.flatMap(PlannedRecord.effectiveChoice(planned), (choice) =>
+    Arr.filterMap(plan.entries, (entry) =>
+      Option.flatMap(PlanEntry.effectiveChoice(entry), (choice) =>
         Match.value(choice).pipe(
           Match.tagsExhaustive({
             MergeIntoExistingRecord: ({ existing }) => Option.some(existing.id),
-            SaveAsNewRecord: () => Option.some(planned.idIfSavedAsNew),
+            SaveAsNewRecord: () => Option.some(entry.idIfSavedAsNew),
             DontAdd: () => Option.none(),
           }),
-          Option.map((id) => [planned.record.key, id] as const)
+          Option.map((id) => [entry.record.key, id] as const)
         )
       )
     )
@@ -48,12 +48,12 @@ const contributionsOf = (records: readonly PlanResolution.LandedRecord[]): Contr
 
 /** What is written for `record` when it is saved as new: its resolved resource under its id. */
 const newRecordWriteOf = ({
-  planned,
+  entry,
   id,
   resolved,
 }: PlanResolution.LandedRecord): Option.Option<FhirResourceWithId> =>
   pipe(
-    PlannedRecord.effectiveChoice(planned),
+    PlanEntry.effectiveChoice(entry),
     Option.filter(RecordChoice.is('SaveAsNewRecord')),
     Option.flatMap(() => id),
     Option.map((writtenId) => ({ ...resolved, id: writtenId }))
@@ -90,12 +90,12 @@ const literalReferencesIn = (resources: readonly FhirResourceWithId[]): HashSet.
  */
 const isLeftOut = (
   named: HashSet.HashSet<string>,
-  { planned, id }: PlanResolution.LandedRecord
+  { entry, id }: PlanResolution.LandedRecord
 ): boolean =>
-  IncomingRecord.isPlaceholder(planned.record) &&
+  IncomingRecord.isPlaceholder(entry.record) &&
   Option.exists(
     id,
-    (written) => !HashSet.has(named, IncomingRecord.literalReferenceUnder(planned.record, written))
+    (written) => !HashSet.has(named, IncomingRecord.literalReferenceUnder(entry.record, written))
   )
 
 /**
@@ -126,7 +126,7 @@ const writtenOf = (
   record: PlanResolution.LandedRecord
 ): Option.Option<FhirResourceWithId> =>
   Option.flatMap(
-    PlannedRecord.effectiveChoice(record.planned),
+    PlanEntry.effectiveChoice(record.entry),
     (choice): Option.Option<FhirResourceWithId> =>
       Match.value(choice).pipe(
         Match.tagsExhaustive({
@@ -146,7 +146,7 @@ const writtenOf = (
  * @param plan - The plan, the reviewer's choices made
  * @returns The resolution, a pure function of `now` and `plan`. A record
  *   saved as new is written under the id the plan holds for it
- *   (`PlannedRecord.idIfSavedAsNew`). So resolving one plan at one instant
+ *   (`PlanEntry.idIfSavedAsNew`). So resolving one plan at one instant
  *   always gives the same resolution.
  *
  * @remarks
@@ -187,13 +187,13 @@ const writtenOf = (
 const resolvePlan = (now: DateTime.DateTime, plan: ImportPlan.Type): PlanResolution.Type => {
   const ids = idsOf(plan)
   const table = landReferences(now, plan, ids)
-  const landed = plan.records.map((planned): PlanResolution.LandedRecord => ({
-    planned,
-    id: HashMap.get(ids, planned.record.key),
-    resolved: ReferenceTable.resolve(table, PlannedRecord.reviewedResourceOf(planned)),
+  const landed = plan.entries.map((entry): PlanResolution.LandedRecord => ({
+    entry,
+    id: HashMap.get(ids, entry.record.key),
+    resolved: ReferenceTable.resolve(table, PlanEntry.reviewedResourceOf(entry)),
   }))
-  const [decoded, placeholders] = Arr.partition(landed, ({ planned }) =>
-    IncomingRecord.isPlaceholder(planned.record)
+  const [decoded, placeholders] = Arr.partition(landed, ({ entry }) =>
+    IncomingRecord.isPlaceholder(entry.record)
   )
   const decodedContributions = contributionsOf(decoded)
   const decodedExistingWrites = Contributions.writesOf(table, decodedContributions)
@@ -207,9 +207,9 @@ const resolvePlan = (now: DateTime.DateTime, plan: ImportPlan.Type): PlanResolut
     decodedExistingWrites,
     contributionsOf(includedPlaceholders)
   )
-  const leftOutKeys = HashSet.fromIterable(leftOut.map(({ planned }) => planned.record.key))
+  const leftOutKeys = HashSet.fromIterable(leftOut.map(({ entry }) => entry.record.key))
   return landed.map((record) =>
-    HashSet.has(leftOutKeys, record.planned.record.key)
+    HashSet.has(leftOutKeys, record.entry.record.key)
       ? leftOutRecordOf(table, record)
       : PlanResolution.makeRecord(record, writtenOf(existingWrites, record))
   )

@@ -126,8 +126,8 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   client it asks is the server's (`FhirR4ResourcesHttpApiClient`), which
   `matchAgainstServer` requires, and `planImport` and `importWithSuggestions`
   when handed it. It also holds the **import plan** (`ImportPlan`: one
-  choice per record across files, each suggested from what the server holds
-  of it, resolved by those choices into a `PlanResolution` and written as one
+  entry per record across files, each holding a choice suggested from what
+  the server holds of the record, resolved by those choices into a `PlanResolution` and written as one
   `ImportWrite`, and its `PlanTotals`), and lays its code out as the
   pipeline: `src/pipeline/` holds one numbered folder per step (`1-batch`,
   `2-decode`, `3-place`, `4-group`, `5-match`, `6-suggest`, `7-resolve`)
@@ -195,10 +195,11 @@ sits above `http-extraction` and below every binding.
   keeps the reviewer's choices on the new plan (`keepChoices`) — still the
   read half.
 - **Identity is decided by the import plan, never by a format.** The copies
-  of one record that several files bring are one record of the plan, matched
-  once against the server (`matchAgainstServer`), with one choice per record
-  (save as new, merge into an existing record, or don't add) that every
-  reference to it lands on when the plan is resolved. No format links
+  of one record that several files bring are one record, with one entry in
+  the plan. It is matched once against the server (`matchAgainstServer`),
+  and its entry holds one choice (save as new, merge into an existing
+  record, or don't add) that every reference to it lands on when the plan
+  is resolved. No format links
   anything itself: a format's job is to make each resource name its
   identity, by a literal to a resource the same decode emits or by a logical
   reference that states its `type` and carries an `identifier` with a

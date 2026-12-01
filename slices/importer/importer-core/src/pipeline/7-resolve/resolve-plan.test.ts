@@ -757,7 +757,7 @@ describe('resolvePlan properties', () => {
             [prescription, drBrown, tyra, result],
             serverUnder(tyra, serverRecordUnderTyrasDerivedId)
           )
-          const plan = suggested.records.reduce(
+          const plan = suggested.entries.reduce(
             (chosen, { record }, index) =>
               ImportPlan.choose(chosen, [record.key], choices[index] ?? RecordChoice.DontAdd()),
             suggested

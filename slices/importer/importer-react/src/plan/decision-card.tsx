@@ -6,7 +6,7 @@ import {
 import {
   IncomingRecord,
   type ImportPlan,
-  PlannedRecord,
+  PlanEntry,
   RecordChoice,
   MatchedRecord,
   type PossibleMerge,
@@ -44,8 +44,8 @@ import styles from './decision-card.module.css'
 
 /** What {@link DecisionCard} shows and does. */
 interface DecisionCardProps {
-  /** The record that needs a decision. */
-  readonly planned: PlannedRecord.Type
+  /** The entry of the record that needs a decision. */
+  readonly entry: PlanEntry.Type
   /** The instant a person's name in use is judged at. */
   readonly now: DateTime.DateTime
   /** How many records of the import reference it. */
@@ -249,26 +249,26 @@ const ExistingOption = ({
 }
 
 /**
- * Why `planned` needs a decision, counted for its meta line: the existing
+ * Why `entry` needs a decision, counted for its meta line: the existing
  * records that carry its identifier (`MatchedRecord.serverCopiesOf`) when
  * several do, else the search's candidates and the identity fields none of
  * them differs on.
  */
 const matchesOf = (
-  planned: PlannedRecord.Type,
+  entry: PlanEntry.Type,
   possibleMerges: readonly PossibleMerge[]
 ): DecisionMatches =>
-  Match.value(planned.suggestion.reason).pipe(
+  Match.value(entry.suggestion.reason).pipe(
     Match.tag('SeveralIdentifierMatches', () =>
       DecisionMatches.IdentifierMatches({
-        count: MatchedRecord.serverCopiesOf(planned).length,
+        count: MatchedRecord.serverCopiesOf(entry).length,
       })
     ),
     Match.orElse(() =>
       DecisionMatches.NameMatches({
-        count: planned.candidates.length,
+        count: entry.candidates.length,
         sameFields: MergeDifferences.sameIdentityFieldsOf(
-          RecordText.statedIdentityFieldsOf(PlannedRecord.reviewedResourceOf(planned)),
+          RecordText.statedIdentityFieldsOf(PlanEntry.reviewedResourceOf(entry)),
           possibleMerges
         ),
       })
@@ -293,7 +293,7 @@ const matchesOf = (
  * in it and none that overwrite one.
  */
 const DecisionCard = ({
-  planned,
+  entry,
   now,
   referrers,
   possibleMerges,
@@ -306,10 +306,10 @@ const DecisionCard = ({
   const [isPicking, setIsPicking] = useState(false)
   const radioName = useId()
   const titleDomId = useId()
-  const { record } = planned
-  const choice = PlannedRecord.effectiveChoice(planned)
+  const { record } = entry
+  const choice = PlanEntry.effectiveChoice(entry)
   const isOpen = Option.isNone(choice)
-  const incoming = PlannedRecord.reviewedResourceOf(planned)
+  const incoming = PlanEntry.reviewedResourceOf(entry)
   const title = RecordText.titleOf(now, record)
   const fileTitle = RecordText.fileTitleOf(record)
   const resourceType = IncomingRecord.resourceTypeOf(record)
@@ -346,7 +346,7 @@ const DecisionCard = ({
         >
           {decisionMetaLine({
             isOpen,
-            matches: matchesOf(planned, possibleMerges),
+            matches: matchesOf(entry, possibleMerges),
             referrers,
           })}
         </p>
@@ -424,7 +424,7 @@ const DecisionCard = ({
             key="existing-picker"
             now={now}
             plan={plan}
-            planned={planned}
+            entry={entry}
             resourceType={searchedType}
             onPick={onChooseExisting}
             onClosed={() => {

@@ -26,7 +26,7 @@ import {
 } from './import-plan.test-helpers.ts'
 import * as ImportPlan from './import-plan.ts'
 import { keepChoices } from './keep-choices.ts'
-import * as PlannedRecord from './planned-record.ts'
+import * as PlanEntry from './plan-entry.ts'
 import * as RecordChoice from './record-choice.ts'
 
 /**
@@ -120,23 +120,23 @@ const choiceText = (choice: RecordChoice.Type): string =>
 
 /** Each record of `plan` by its first copy's importer-assigned key beside the reviewer's choice as text, `null` for none. */
 const reviewerChoicesOf = (plan: ImportPlan.Type): readonly (readonly [string, string | null])[] =>
-  plan.records.map(({ record, chosen }) => [
+  plan.entries.map(({ record, chosen }) => [
     Arr.headNonEmpty(record.importerAssignedKeys),
     Option.getOrNull(Option.map(chosen, choiceText)),
   ])
 
-/** The record of `copy` in `plan`. */
-const plannedOfCopy = (plan: ImportPlan.Type, copy: PlacedResource.Type): PlannedRecord.Type =>
+/** The entry of `copy`'s record in `plan`. */
+const entryOfCopy = (plan: ImportPlan.Type, copy: PlacedResource.Type): PlanEntry.Type =>
   Option.getOrThrow(ImportPlan.get(plan, PlacedResource.recordKeyOf(copy)))
 
-/** The fields `planned`, a record of `plan`, differs from `existing` on there. */
+/** The fields `entry`, an entry of `plan`, differs from `existing` on there. */
 const differingFieldsOf = (
   plan: ImportPlan.Type,
-  planned: PlannedRecord.Type,
+  entry: PlanEntry.Type,
   existing: FhirResourceWithId
 ): HashSet.HashSet<string> =>
   HashSet.fromIterable(
-    Option.getOrThrow(comparisonIn(plan, planned.record.key, existing)).differences.map(
+    Option.getOrThrow(comparisonIn(plan, entry.record.key, existing)).differences.map(
       ({ field }) => field
     )
   )
@@ -169,7 +169,7 @@ const rereadCopiesArbitrary: fc.Arbitrary<readonly PlacedResource.Type[]> = fc
   )
   .map((copies) => copies.flat())
 
-/** The batch's plan with the reviewer's choices, `null` for none, laid on its records in plan order. */
+/** The batch's plan with the reviewer's choices, `null` for none, laid on its entries in plan order. */
 const reviewedPlanArbitrary: fc.Arbitrary<ImportPlan.Type> = fc
   .array(fc.option(anyChoiceArbitrary, { nil: null }), {
     minLength: COPIES_AND_REREAD.length,
@@ -177,7 +177,7 @@ const reviewedPlanArbitrary: fc.Arbitrary<ImportPlan.Type> = fc
   })
   .map((choices) => {
     const suggested = planOfCopies(COPIES_AND_REREAD.map(([asRead]) => asRead))
-    return suggested.records.reduce(
+    return suggested.entries.reduce(
       (reviewed, { record }, index) =>
         Option.match(Option.fromNullable(choices[index]), {
           onNone: () => reviewed,
@@ -187,17 +187,17 @@ const reviewedPlanArbitrary: fc.Arbitrary<ImportPlan.Type> = fc
     )
   })
 
-/** How a reviewer picks a record's choice from its differences: one of the choices a row or a card offers. */
+/** How a reviewer picks an entry's choice from its differences: one of the choices a row or a card offers. */
 type ConsistentPick = 'None' | 'SaveAsNew' | 'DontAdd' | 'FillGaps' | 'TakeEvery' | 'TakeNone'
 
-/** `pick` made of `planned`, a record of `plan`, merging into `existing` by its differences there. */
+/** `pick` made of `entry`, an entry of `plan`, merging into `existing` by its differences there. */
 const choiceOfPick = (
   plan: ImportPlan.Type,
-  planned: PlannedRecord.Type,
+  entry: PlanEntry.Type,
   existing: FhirResourceWithId,
   pick: ConsistentPick
 ): Option.Option<RecordChoice.Type> => {
-  const { differences } = Option.getOrThrow(comparisonIn(plan, planned.record.key, existing))
+  const { differences } = Option.getOrThrow(comparisonIn(plan, entry.record.key, existing))
   const choices: Record<ConsistentPick, Option.Option<RecordChoice.Type>> = {
     None: Option.none(),
     SaveAsNew: Option.some(RecordChoice.SaveAsNewRecord()),
@@ -231,25 +231,25 @@ const consistentPlanArbitrary: fc.Arbitrary<ImportPlan.Type> = fc
   )
   .map((picks) => {
     const suggested = planOfCopies(COPIES_AND_REREAD.map(([asRead]) => asRead))
-    return IncomingRecord.inMergeOrder(suggested.records, ({ record }) => record).reduce(
-      (reviewed, planned, index) => {
+    return IncomingRecord.inMergeOrder(suggested.entries, ({ record }) => record).reduce(
+      (reviewed, entry, index) => {
         const { pick, existing } = picks[index] ?? { pick: 'None', existing: sharedTyra }
-        return Option.match(choiceOfPick(reviewed, planned, existing, pick), {
+        return Option.match(choiceOfPick(reviewed, entry, existing, pick), {
           onNone: () => reviewed,
-          onSome: (choice) => ImportPlan.choose(reviewed, [planned.record.key], choice),
+          onSome: (choice) => ImportPlan.choose(reviewed, [entry.record.key], choice),
         })
       },
       suggested
     )
   })
 
-/** Whether two records' suggestions are one: the same reason and an equivalent choice, or none. */
-const sameSuggestion = (left: PlannedRecord.Type, right: PlannedRecord.Type): boolean =>
+/** Whether two entries' suggestions are one: the same reason and an equivalent choice, or none. */
+const sameSuggestion = (left: PlanEntry.Type, right: PlanEntry.Type): boolean =>
   left.suggestion.reason._tag === right.suggestion.reason._tag &&
   Option.getEquivalence(RecordChoice.equivalence)(left.suggestion.choice, right.suggestion.choice)
 
 describe('keepChoices', () => {
-  it('should keep a record’s Don’t add and a merge’s fields that still differ', () => {
+  it('should keep an entry’s Don’t add and a merge’s fields that still differ', () => {
     // Arrange
     const from = ImportPlan.choose(
       ImportPlan.choose(
@@ -295,17 +295,17 @@ describe('keepChoices', () => {
     })
 
     // Assert
-    const planned = plannedOfCopy(withChoicesKept, firstWithoutGender)
+    const entry = entryOfCopy(withChoicesKept, firstWithoutGender)
     expect({
       choices: reviewerChoicesOf(withChoicesKept),
-      label: PlannedRecord.labelOf(planned),
+      label: PlanEntry.labelOf(entry),
     }).toEqual({
       choices: [['a.har/tyra', 'Merge into p-1 taking []']],
       label: 'LinkToExisting',
     })
   })
 
-  it('should name the key of a choice whose record is no longer in the plan read again, and keep a new record’s suggestion', () => {
+  it('should name the key of a choice whose record is no longer in the plan read again, and keep a new entry’s suggestion', () => {
     // Arrange
     const from = ImportPlan.choose(
       planOfCopies([first, prescription]),
@@ -402,7 +402,7 @@ describe('keepChoices', () => {
     const { plan: withChoicesKept } = keepChoices({ from, onto })
 
     // Assert — the stored resource as read again, its gender no longer a difference
-    const chosen = plannedOfCopy(withChoicesKept, first).chosen.pipe(
+    const chosen = entryOfCopy(withChoicesKept, first).chosen.pipe(
       Option.filter(RecordChoice.is('MergeIntoExistingRecord'))
     )
     expect({
@@ -427,10 +427,10 @@ describe('keepChoices', () => {
     const { plan: withChoicesKept } = keepChoices({ from, onto: planOfCopies([first]) })
 
     // Assert — still hers, a ChosenByReviewer existing record, the gender still a gap it fills
-    const planned = plannedOfCopy(withChoicesKept, first)
+    const entry = entryOfCopy(withChoicesKept, first)
     expect({
-      choice: Option.map(planned.chosen, choiceText),
-      knownBy: PlannedRecord.existingRecordsOf(planned).map(
+      choice: Option.map(entry.chosen, choiceText),
+      knownBy: PlanEntry.existingRecordsOf(entry).map(
         ({ resource, knownBy }) => [resource.id, knownBy._tag] as const
       ),
     }).toEqual({
@@ -500,7 +500,7 @@ describe('keepChoices, the plan read again', () => {
 
     // Assert
     expect({
-      idsIfSavedAsNew: withChoicesKept.records.map(({ idIfSavedAsNew }) => idIfSavedAsNew),
+      idsIfSavedAsNew: withChoicesKept.entries.map(({ idIfSavedAsNew }) => idIfSavedAsNew),
       differencesMemo: withChoicesKept.differencesMemo === onto.differencesMemo,
     }).toEqual({ idsIfSavedAsNew: ['minted-1'], differencesMemo: true })
   })
@@ -527,13 +527,13 @@ describe('keepChoices properties', () => {
         const { plan: withChoicesKept } = keepChoices({ from, onto: planOfCopies(copies) })
 
         // Assert
-        const fieldsNotDiffering = Arr.filterMap(withChoicesKept.records, (planned) =>
-          planned.chosen.pipe(
+        const fieldsNotDiffering = Arr.filterMap(withChoicesKept.entries, (entry) =>
+          entry.chosen.pipe(
             Option.filter(RecordChoice.is('MergeIntoExistingRecord')),
             Option.map(({ existing, fieldsTaken }) => [
               ...HashSet.difference(
                 fieldsTaken,
-                differingFieldsOf(withChoicesKept, planned, existing)
+                differingFieldsOf(withChoicesKept, entry, existing)
               ),
             ])
           )
@@ -544,7 +544,7 @@ describe('keepChoices properties', () => {
     )
   })
 
-  it('should keep the records and suggestions of the plan read again, keep a choice only where the plan the choices were made on has one, and name the keys no longer in the plan', () => {
+  it('should keep the entries of the plan read again and their suggestions, keep a choice only where the plan the choices were made on has one, and name the keys no longer in the plan', () => {
     fc.assert(
       fc.property(reviewedPlanArbitrary, rereadCopiesArbitrary, (from, copies) => {
         // Arrange
@@ -555,33 +555,33 @@ describe('keepChoices properties', () => {
 
         // Assert
         expect(keysNoLongerInPlan).toEqual(
-          from.records
+          from.entries
             .filter(
               ({ record, chosen }) =>
                 Option.isSome(chosen) && Option.isNone(ImportPlan.get(onto, record.key))
             )
             .map(({ record }) => record.key)
         )
-        const chosenInFrom = (planned: PlannedRecord.Type): boolean =>
-          Option.exists(ImportPlan.get(from, planned.record.key), ({ chosen }) =>
+        const chosenInFrom = (entry: PlanEntry.Type): boolean =>
+          Option.exists(ImportPlan.get(from, entry.record.key), ({ chosen }) =>
             Option.isSome(chosen)
           )
         expect({
-          records: withChoicesKept.records.map(({ record, suggestion }) => ({
+          entries: withChoicesKept.entries.map(({ record, suggestion }) => ({
             key: record.key,
             suggestion,
           })),
-          chosen: withChoicesKept.records.map((planned) => Option.isSome(planned.chosen)),
+          chosen: withChoicesKept.entries.map((entry) => Option.isSome(entry.chosen)),
         }).toEqual({
-          records: onto.records.map(({ record, suggestion }) => ({ key: record.key, suggestion })),
-          chosen: onto.records.map(chosenInFrom),
+          entries: onto.entries.map(({ record, suggestion }) => ({ key: record.key, suggestion })),
+          chosen: onto.entries.map(chosenInFrom),
         })
       }),
       { numRuns: numRunsFor({ base: 60 }) }
     )
   })
 
-  it('should keep whether each record is changed when the choices are kept on the batch read again under the same settings', () => {
+  it('should keep whether each entry is changed when the choices are kept on the batch read again under the same settings', () => {
     fc.assert(
       fc.property(consistentPlanArbitrary, (plan) => {
         // Act
@@ -591,32 +591,29 @@ describe('keepChoices properties', () => {
         })
 
         // Assert
-        expect(withChoicesKept.records.map(PlannedRecord.isChanged)).toEqual(
-          plan.records.map(PlannedRecord.isChanged)
+        expect(withChoicesKept.entries.map(PlanEntry.isChanged)).toEqual(
+          plan.entries.map(PlanEntry.isChanged)
         )
       }),
       { numRuns: numRunsFor({ base: 60 }) }
     )
   })
 
-  it('should keep whether a record is changed when its suggestion did not change and its choice is not a merge', () => {
+  it('should keep whether an entry is changed when its suggestion did not change and its choice is not a merge', () => {
     fc.assert(
       fc.property(reviewedPlanArbitrary, rereadCopiesArbitrary, (from, copies) => {
         // Act
         const { plan: withChoicesKept } = keepChoices({ from, onto: planOfCopies(copies) })
 
         // Assert
-        const changedBeforeAndAfter = Arr.filterMap(withChoicesKept.records, (planned) =>
-          ImportPlan.get(from, planned.record.key).pipe(
+        const changedBeforeAndAfter = Arr.filterMap(withChoicesKept.entries, (entry) =>
+          ImportPlan.get(from, entry.record.key).pipe(
             Option.filter(
               (before) =>
-                sameSuggestion(before, planned) &&
+                sameSuggestion(before, entry) &&
                 !Option.exists(before.chosen, RecordChoice.is('MergeIntoExistingRecord'))
             ),
-            Option.map((before) => [
-              PlannedRecord.isChanged(before),
-              PlannedRecord.isChanged(planned),
-            ])
+            Option.map((before) => [PlanEntry.isChanged(before), PlanEntry.isChanged(entry)])
           )
         )
         expect(changedBeforeAndAfter.filter(([before, after]) => before !== after)).toEqual([])

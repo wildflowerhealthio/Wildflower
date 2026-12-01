@@ -1,6 +1,6 @@
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  PlannedRecord,
+  PlanEntry,
   type RecordChoice,
   type RecordKey,
   RecordReferences,
@@ -28,7 +28,7 @@ interface NeedsADecisionProps {
  * The records that need a decision, one card each in plan order, under the
  * heading and why they are asked about; nothing when no record needs one.
  * A record stays listed once it is decided. Each card's DOM id is the
- * record's index in the plan, which the import bar finds it by.
+ * index of the record's entry in the plan, which the import bar finds it by.
  */
 const NeedsADecision = ({
   review,
@@ -36,18 +36,18 @@ const NeedsADecision = ({
   onChoose,
   onChooseExisting,
 }: NeedsADecisionProps): JSX.Element | null => {
-  const records = review.plan.records.flatMap((planned, index) =>
-    PlannedRecord.needsDecision(planned) ? [{ planned, index }] : []
+  const entries = review.plan.entries.flatMap((entry, index) =>
+    PlanEntry.needsDecision(entry) ? [{ entry, index }] : []
   )
-  if (records.length === 0) return null
+  if (entries.length === 0) return null
   return (
     <section aria-label={CountLabel.NeedsDecision} className={styles['needs-a-decision']}>
       <div className={styles['needs-a-decision__heading']}>
         <h2 className={styles['needs-a-decision__title']}>{CountLabel.NeedsDecision}</h2>
         <p className={styles['needs-a-decision__line']}>{NEEDS_A_DECISION_LINE}</p>
       </div>
-      {records.map(({ planned, index }) => {
-        const { key } = planned.record
+      {entries.map(({ entry, index }) => {
+        const { key } = entry.record
         const handleChoose = (choice: RecordChoice.Type): void => {
           onChoose([key], choice)
         }
@@ -57,7 +57,7 @@ const NeedsADecision = ({
         return (
           <DecisionCard
             key={recordKeyText(key)}
-            planned={planned}
+            entry={entry}
             now={review.readAt}
             referrers={RecordReferences.referrersOf(review.plan.recordReferences, key).length}
             possibleMerges={possibleMergesOfRecord(review.possibleMerges, key)}

@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import {
   Difference,
-  PlannedRecord,
+  PlanEntry,
   RecordChoice,
   MatchedRecord,
   Suggestion,
@@ -16,7 +16,7 @@ import { DecisionCard } from './decision-card.tsx'
 import {
   countingMinter,
   incomingRecordOf,
-  planOfRecords,
+  planOfEntries,
   needingDecision,
   tyraWire,
   probableMatch,
@@ -50,29 +50,29 @@ const renderCard = (
   choice: Option.Option<RecordChoice.Type>
 ): { readonly onChoose: ReturnType<typeof vi.fn> } => {
   const suggested = needingDecision(tyra, [probableMatch(withPhone), probableMatch(bare)])
-  const planned = Option.match(choice, {
+  const entry = Option.match(choice, {
     onNone: () => suggested,
-    onSome: (chosen) => PlannedRecord.withChoice(suggested, chosen),
+    onSome: (chosen) => PlanEntry.withChoice(suggested, chosen),
   })
-  return renderPlanned(planned, 2)
+  return renderEntry(entry, 2)
 }
 
-/** The card of `planned`, referenced by `referrers` records, alone in its plan. */
-const renderPlanned = (
-  planned: PlannedRecord.Type,
+/** The card of `entry`, referenced by `referrers` records, alone in its plan. */
+const renderEntry = (
+  entry: PlanEntry.Type,
   referrers: number
 ): { readonly onChoose: ReturnType<typeof vi.fn> } => {
-  const possibleMerges = possibleMergesOf(planOfRecords([planned]))
+  const possibleMerges = possibleMergesOf(planOfEntries([entry]))
   const onChoose = vi.fn()
   render(
     <DecisionCard
-      planned={planned}
+      entry={entry}
       now={NOW}
       referrers={referrers}
-      possibleMerges={possibleMergesOfRecord(possibleMerges, planned.record.key)}
+      possibleMerges={possibleMergesOfRecord(possibleMerges, entry.record.key)}
       domId="import-plan-record-0"
       importing={false}
-      plan={planOfRecords([planned])}
+      plan={planOfEntries([entry])}
       onChoose={onChoose}
       onChooseExisting={vi.fn()}
     />
@@ -184,7 +184,7 @@ describe('DecisionCard', () => {
         ...tyraWire({ identifier: [{ system: 'https://a.example/Patient', value: 'pat-7' }] }),
         id,
       })
-    const planned = PlannedRecord.make(
+    const entry = PlanEntry.make(
       MatchedRecord.withIdIfSavedAsNew(
         countingMinter(),
         MatchedRecord.make({
@@ -201,7 +201,7 @@ describe('DecisionCard', () => {
     )
 
     // Act
-    renderPlanned(planned, 0)
+    renderEntry(entry, 0)
 
     // Assert
     const card = screen.getByRole('region', {
