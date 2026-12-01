@@ -36,7 +36,7 @@ It depends on `importer-core` (the importer registry, `readBatchCopies`,
 `rereadFormatCopies`, `planImport` and `matchAgainstServer`, and the import plan:
 `ImportPlan`, `resolvePlan`, `countTotals`, `PlanTotals`, `ImportWrite`,
 `IncomingRecord`, `RecordChoice`, `possibleMergesOf`,
-`possibleMergesOfRecord`, `possibleMergeInto`, `comparisonIn`,
+`possibleMergesOfRecord`, `possibleMergeInto`, `possibleMergeIntoPicked`,
 `keepChoices`), `importer-fundamentals` (the `PickedFile` vocabulary and
 `FormatDecode`),
 each format's React package for its settings picker only
@@ -136,8 +136,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     and `chooseExisting(key, existing)` merges the record under `key` into
     `existing`, an existing record the reviewer picked in the
     existing-record picker, taking the fields that fill a gap in it
-    (`RecordChoice.mergeFillingGaps` over `comparisonIn`, which works
-    for any existing record), nothing when the plan no longer holds a record
+    (`RecordChoice.mergeFillingGaps` over `possibleMergeIntoPicked`, which
+    works for any existing record), nothing when the plan no longer holds a record
     under `key`; all three only while `Reviewing`, a read again
     in flight or not, and none advancing the ticket: each runs `reviewOf`
     in the handler and commits the new review keeping the last
@@ -184,9 +184,12 @@ The importer has no HTTP wire union to derive, so there is no separate
     plan value: every choice makes a new plan and reads them again. A
     possible merge is a `PossibleMerge`: the stored resource a choice names
     (`existing`), how the plan knows of it (`knownBy`, an
-    `ExistingRecord.KnownBy`), and its `comparison`, a `Comparison`
-    (`incoming`, `existingWithContributionsApplied` and `differences`). A
-    entry's possible merges are its existing records
+    `ExistingRecord.KnownBy`), that record with the contributions ahead
+    applied (`existingWithContributionsApplied`), and the `differences` of
+    the entry's resource as reviewed from it. The page holds the entry, so
+    whatever reads a possible merge's values is also handed that resource
+    (`PlanEntry.reviewedResourceOf`) by the component that holds the entry.
+    An entry's possible merges are its existing records
     (`PlanEntry.existingRecordsOf`): the search's matches, best grade
     first, then the record under its derived id, then the one the reviewer
     chose when it is none of those. Every entry that has an existing record
@@ -251,7 +254,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     the reviewer's choice merges into that nothing else lists is one of its
     existing records (`ExistingRecord.ChosenByReviewer`).
   - `differences-tray.tsx` — an existing record's differences, in its
-    option's tray: "Differences" over one line per difference (`field gains
+    option's tray, given the incoming resource and the possible merge: "Differences" over one line per difference (`field gains
     value` for a gap, green; `field existing → incoming` for an overwrite, each
     side as JSON where the two would read alike) while
     the option is not selected; once it is, one "Update with import details
@@ -418,7 +421,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     match “q”." or, with no text, "There are no existing Patient records.".
     A selected record the search no longer lists once it lands is not
     selected. Once one is, what merging into it would change in the plan
-    under review (`comparisonIn`, once per selection): the
+    under review (`possibleMergeIntoPicked`, once per selection): the
     card tray's list of differences (`DifferenceList`), or "No fields
     differ", and each identifier the merge adds. Last, a footnote saying
     what a grade is read off, while a record listed has one, over Cancel

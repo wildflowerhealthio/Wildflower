@@ -458,7 +458,7 @@ its plan entry, holding its `Suggestion`. Exports `Suggestion` and `suggestPlan`
   (`DifferencesMemo.of`) and suggests every record in merge order with it.
   It returns the plan (`ImportPlan.make`): its entries in plan order, the
   record references, that same memo, and the matched external references.
-  So the plan's first comparisons read the differences Suggest found. Its
+  So the plan's first possible merges read the differences Suggest found. Its
   `suggestNext` decides each entry in merge order (`decideInMergeOrder`).
   Each suggestion reads the contributions ahead of it. Say a record merges
   into a server record that a record ahead of it merges into. Then it is
@@ -469,10 +469,11 @@ its plan entry, holding its `Suggestion`. Exports `Suggestion` and `suggestPlan`
 ### `src/merging/` — what a record contributes to an existing one
 
 Not a step: Suggest, Resolve and the page's possible merges use it.
-Exports `Contribution`, `Contributions` and `Difference`. `differencesOf`
-is a step of `suggestRecord` and of the plan's comparisons
-(`comparisonOf`). `decideInMergeOrder` walks the plan for `suggestPlan` and
-`keepChoices`, and `contributionsAheadOfEach` for the plan's comparisons.
+The package exports `Difference`. `Contribution` and `Contributions` are
+imported file to file inside the package. `differencesOf` is a step of
+`suggestRecord` and of the plan's possible merges (`possibleMergeOf`).
+`decideInMergeOrder` walks the plan for `suggestPlan` and `keepChoices`,
+and `contributionsAheadOfEach` for the plan's possible merges.
 
 Merge vocabulary:
 
@@ -490,11 +491,11 @@ Merge vocabulary:
   record. A merge that takes no field still contributes its identifiers.
   The contributions **ahead** of a record are those of the records before
   it in merge order.
-- A **comparison** is one incoming resource against one existing record
-  with the contributions ahead applied, and their differences. A
-  **possible merge** is an existing record a record could merge into, how
-  the plan knows of it, and the comparison. A search's **candidates** are
-  something else: the server records Match found.
+- A **possible merge** is an existing record a record could merge into,
+  how the plan knows of it, the existing record with the contributions
+  ahead applied, and the differences of the record's resource from it. A
+  search's **candidates** are something else: the server records Match
+  found.
 - Copies of one record under one key are not a merge: which copy is the
   record is `IncomingRecord`'s decision.
 
@@ -570,7 +571,7 @@ Merge vocabulary:
   `keepChoices` plan entries. **`contributionsAheadOfEach(entries)`** is
   for a plan already decided. It gives each entry beside the contributions
   ahead of its record, an **`EntryWithContributionsAhead`** `{ entry,
-  contributionsAhead }`, in plan order. The plan's comparisons read it.
+  contributionsAhead }`, in plan order. The plan's possible merges read it.
 - **`differencesOf(incoming, existing, comparable)`** (`differences-of/`) —
   the gap rule over two plain resources: the incoming record's, and the
   existing record as it stands. It knows nothing of plan order. A
@@ -748,9 +749,9 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
 
 The plan the steps build and the reviewer changes, and the functions that
 run the steps over a batch. Exports `RecordChoice`, `PlanEntry`,
-`ImportPlan`, `comparisonIn`, `Comparison`, `possibleMergesOf`,
-`PossibleMerge`, `PossibleMerges`, `possibleMergesOfRecord`,
-`possibleMergeInto`, `keepChoices`, `KeptChoices`, `planImport`, `importCopiesWithSuggestions`,
+`ImportPlan`, `possibleMergesOf`, `PossibleMerge`, `PossibleMerges`,
+`possibleMergesOfRecord`, `possibleMergeInto`, `possibleMergeIntoPicked`,
+`keepChoices`, `KeptChoices`, `planImport`, `importCopiesWithSuggestions`,
 `importWithSuggestions`, `SuggestedImport`, `SuggestedWrite`,
 `UndecidedRecord` and `UndecidedRecords`.
 
@@ -809,35 +810,38 @@ run the steps over a batch. Exports `RecordChoice`, `PlanEntry`,
   the entry for one record key. **`choose(plan, keys, choice)`**,
   **`reset(plan, keys)`** and **`setEdit`** each make an entry's own
   transition on the entries of the records they name.
-- `comparisons.ts` — what merging an incoming record into an existing
-  record would change, with the contributions ahead of it applied. A
-  **`Comparison`** `{ incoming, existingWithContributionsApplied,
-  differences }` holds the entry's resource as reviewed
-  (`PlanEntry.reviewedResourceOf`), and the existing record with the
-  contributions ahead of it in merge order applied. Each record ahead
-  contributes by its entry's effective choice and brings that entry's
-  reviewed resource.
-  The record itself and the records after it never contribute. Its
-  differences are read from the plan's differences memo, as `suggestPlan`
-  reads them. The two resources are as they are, so the page reads field
-  values off them. It also reads off them the identifiers the merge would
-  add (`IdentifierUnion.missingFrom`). **`comparisonOf`** makes one from
-  the differences memo, the contributions ahead, a plan entry and an
-  existing resource; `keepChoices` calls it too.
+- `possible-merges.ts` — the existing records each entry could merge
+  into, and what merging into each would change. A **`PossibleMerge`**
+  `{ existing, knownBy, existingWithContributionsApplied, differences }`
+  holds the server record as the server holds it, which is what a choice
+  names, and how the plan knows of it. It holds that record with the
+  contributions ahead of the entry's record in merge order applied. Each
+  record ahead contributes by its entry's effective choice and brings that
+  entry's reviewed resource. The record itself and the records after it
+  never contribute. Its differences are those of the entry's resource as
+  reviewed (`PlanEntry.reviewedResourceOf`) from that record. They are read
+  from the plan's differences memo, as `suggestPlan` reads them. The page
+  holds the entry, so it reads field values off its resource and
+  `existingWithContributionsApplied`. It also reads off them the
+  identifiers the merge would add (`IdentifierUnion.missingFrom`).
+  **`possibleMergeOf`** makes one from the differences memo, the
+  contributions ahead, a plan entry and an `ExistingRecord`. The package
+  does not export it; `keepChoices` calls it too.
   **`possibleMergesOf(plan)`** pairs each entry with the contributions
-  ahead of its record (`contributionsAheadOfEach`). It gives every entry
-  that has an existing record (`PlanEntry.existingRecordsOf`) its possible
-  merges. They are **`PossibleMerges`**, by record key, each a
-  **`PossibleMerge`** `{ existing, knownBy, comparison }`, in the order of
-  the entry's existing records. An entry with none is absent. The page
-  holds them. **`possibleMergesOfRecord(possibleMerges, key)`** reads a
-  record's, none when it is absent. **`possibleMergeInto(possibleMerges,
-  key, existing)`** reads the one into a given server record.
-  **`comparisonIn(plan, key, existing)`** is the single-pair form. It is
-  for a server record that need not be among the entry's existing records,
-  such as one the reviewer picked. It reads the one record's contributions
-  ahead. It is `None` when the plan holds no entry for a record under `key`; the page's
-  `chooseExisting` then changes nothing and the picker previews nothing.
+  ahead of its record (`contributionsAheadOfEach`). It maps each entry's
+  existing records (`PlanEntry.existingRecordsOf`) through
+  `possibleMergeOf`. They are **`PossibleMerges`**, by record key, in the
+  order of the entry's existing records. An entry with none is absent. The
+  page holds them. **`possibleMergesOfRecord(possibleMerges, key)`** reads
+  a record's, none when it is absent. **`possibleMergeInto(possibleMerges,
+  key, existing)`** finds the one into a server record the plan lists for
+  the record. **`possibleMergeIntoPicked(plan, key, picked)`** makes the
+  one into a server record the reviewer picks, which need not be one the
+  plan lists. It is known by `ChosenByReviewer`, which is what the record
+  becomes once picked. It reads the one record's contributions ahead. It
+  is `None` when the plan holds no entry for a record under `key`; the
+  page's `chooseExisting` then changes nothing and the picker previews
+  nothing.
   Their tests pin, as a property over reviewed plans with edits, that
   `possibleMergesOf` gives every pair what building it with no walk in
   merge order gives. That oracle takes the entries ahead from the plan
@@ -868,7 +872,7 @@ run the steps over a batch. Exports `RecordChoice`, `PlanEntry`,
   `PlanEntry.existingRecordsOf`). Otherwise it goes into the reviewer's
   own, which stays a `ChosenByReviewer` existing record. Of its fields
   taken, it keeps only those that still differ from that server record in
-  the plan returned (`comparisonOf`). So a field that is the same in both
+  the plan returned (`possibleMergeOf`). So a field that is the same in both
   never turns a link into an update. A record's differences depend on the
   contributions ahead of it in merge order, so the choices are kept in
   merge order: `keepNext` decides each entry (`decideInMergeOrder`). Each
@@ -895,7 +899,7 @@ run the steps over a batch. Exports `RecordChoice`, `PlanEntry`,
   a re-import is the same as existing.
   Replaying what a first import through the plan wrote (`resolvePlan`,
   then `ImportWrite.of`), every entry's reason is `OneIdentifierMatch`,
-  and `comparisonIn` finds no difference from the server record it merges
+  and `possibleMergeIntoPicked` finds no difference from the server record it merges
   into.
 - `import-with-suggestions.ts` — an import with no reviewer.
   **`importCopiesWithSuggestions(copies, matcher)`** imports copies
@@ -915,7 +919,7 @@ run the steps over a batch. Exports `RecordChoice`, `PlanEntry`,
   **`UndecidedRecord`** by its key and title. A second run against a server holding the first run's writes
   has nothing to import, but for a `Binary`, which has no key identifier
   and is new on every import; its tests pin that the second run's every
-  record is `OneIdentifierMatch` with no difference (`comparisonIn`)
+  record is `OneIdentifierMatch` with no difference (`possibleMergeIntoPicked`)
   from the server record it merges into. The import golden pin in
   `synthetic-data-core-js` runs `importWithSuggestions` with `noServer`; the
   synthetic-data generators and their round-trip tests read one format's

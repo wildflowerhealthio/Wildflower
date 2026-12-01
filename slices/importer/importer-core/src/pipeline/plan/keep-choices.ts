@@ -8,12 +8,13 @@ import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio
 import { Array as Arr, HashMap, HashSet, Match, Option } from 'effect'
 
 import type * as RecordKey from '../4-group/record-key.ts'
+import * as ExistingRecord from '../5-match/existing-record.ts'
 import type * as Contributions from '../merging/contributions.ts'
 import type * as DifferencesMemo from '../merging/differences-of/differences-memo.ts'
 import { decideInMergeOrder } from '../merging/walk-in-merge-order.ts'
-import { comparisonOf } from './comparisons.ts'
 import * as ImportPlan from './import-plan.ts'
 import * as PlanEntry from './plan-entry.ts'
+import { possibleMergeOf } from './possible-merges.ts'
 import * as RecordChoice from './record-choice.ts'
 
 /**
@@ -39,20 +40,22 @@ const reviewerChoicesOf = (
 
 /**
  * `existing`, the server record a reviewer's merge names, as the plan read
- * again knows it. That is the resource `entry` lists for the same server
- * record (`PlanEntry.existingRecordsOf`: its candidates and the record
- * under its derived id). When `entry` lists none, it is `existing` itself,
- * the reviewer's own (`ChosenByReviewer`).
+ * again knows it. That is the existing record `entry` lists for the same
+ * server record (`PlanEntry.existingRecordsOf`: its candidates and the
+ * record under its derived id). When `entry` lists none, it is `existing`
+ * itself, the reviewer's own (`ChosenByReviewer`).
  */
 const reboundExistingOf = (
   entry: PlanEntry.Type,
   existing: FhirResourceWithId
-): FhirResourceWithId =>
+): ExistingRecord.Type =>
   Arr.findFirst(PlanEntry.existingRecordsOf(entry), ({ resource }) =>
     sameStoredResource(resource, existing)
   ).pipe(
-    Option.map(({ resource }) => resource),
-    Option.getOrElse(() => existing)
+    Option.getOrElse((): ExistingRecord.Type => ({
+      resource: existing,
+      knownBy: ExistingRecord.ChosenByReviewer(),
+    }))
   )
 
 /**
@@ -60,7 +63,7 @@ const reboundExistingOf = (
  * handed the contributions ahead of its record. A merge goes into its
  * server record as the plan read again found it ({@link reboundExistingOf}).
  * Of its fields taken, it keeps only those that differ from that record
- * with the contributions ahead applied (`comparisonOf`). Save as new and
+ * with the contributions ahead applied (`possibleMergeOf`). Save as new and
  * don't add are kept as they are.
  */
 const keptChoiceOf = (
@@ -72,15 +75,12 @@ const keptChoiceOf = (
   Match.value(choice).pipe(
     Match.tag('MergeIntoExistingRecord', ({ existing, fieldsTaken }) => {
       const rebound = reboundExistingOf(entry, existing)
+      const { differences } = possibleMergeOf(differencesMemo, contributionsAhead, entry, rebound)
       return RecordChoice.MergeIntoExistingRecord({
-        existing: rebound,
+        existing: rebound.resource,
         fieldsTaken: HashSet.intersection(
           fieldsTaken,
-          HashSet.fromIterable(
-            comparisonOf(differencesMemo, contributionsAhead, entry, rebound).differences.map(
-              ({ field }) => field
-            )
-          )
+          HashSet.fromIterable(differences.map(({ field }) => field))
         ),
       })
     }),
@@ -129,7 +129,7 @@ const keysNoLongerInPlanOf = (
  * never turns a link into an update.
  *
  * A record's differences depend on the contributions ahead of it in merge
- * order (`comparisonOf`). So the choices are kept in merge order
+ * order (`possibleMergeOf`). So the choices are kept in merge order
  * (`decideInMergeOrder`). When an entry's choice is kept, every entry ahead
  * of it holds its final choice, and the entries after it do not count. Every
  * kept merge's fields taken are a subset of its differences in the plan

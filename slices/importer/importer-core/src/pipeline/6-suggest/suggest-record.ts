@@ -24,7 +24,7 @@ interface SuggestionFacts {
   readonly isReferenced: boolean
   /** The contributions ahead of this record in merge order. */
   readonly contributionsAhead: Contributions.Type
-  /** How the references of the import and the server records compare, and the differences found under that comparison. */
+  /** How the references of the import and the server records compare, and the differences found with references compared that way. */
   readonly differencesMemo: DifferencesMemo.Type
 }
 

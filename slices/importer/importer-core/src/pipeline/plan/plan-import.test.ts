@@ -12,7 +12,6 @@ import { describe, expect, it } from 'vite-plus/test'
 import { fileCopiesOf } from '../3-place/file-copies-of.ts'
 import { IncomingRecord, RecordReferences } from '../4-group/index.ts'
 import { matchAgainstServer, MatchedRecords, type Matcher, noServer } from '../5-match/index.ts'
-import { comparisonIn } from './comparisons.ts'
 import type * as ImportPlan from './import-plan.ts'
 import { importCopiesWithSuggestions } from './import-with-suggestions.ts'
 import * as PlanEntry from './plan-entry.ts'
@@ -30,6 +29,7 @@ import {
   tyraWire,
 } from './plan-import.test-helpers.ts'
 import { planImport } from './plan-import.ts'
+import { possibleMergeIntoPicked } from './possible-merges.ts'
 import * as RecordChoice from './record-choice.ts'
 
 /**
@@ -39,7 +39,7 @@ import * as RecordChoice from './record-choice.ts'
 
 /**
  * Each record of `plan` as its reason, and its differences from the
- * existing record its effective choice merges it into (`comparisonIn`);
+ * existing record its effective choice merges it into (`possibleMergeIntoPicked`);
  * `None` for a record that merges into none.
  */
 const reasonsAndDifferencesOf = (plan: ImportPlan.Type): readonly unknown[] =>
@@ -48,7 +48,7 @@ const reasonsAndDifferencesOf = (plan: ImportPlan.Type): readonly unknown[] =>
     differences: Option.map(
       Option.filter(PlanEntry.effectiveChoice(entry), RecordChoice.is('MergeIntoExistingRecord')),
       ({ existing }) =>
-        Option.getOrThrow(comparisonIn(plan, entry.record.key, existing)).differences
+        Option.getOrThrow(possibleMergeIntoPicked(plan, entry.record.key, existing)).differences
     ),
   }))
 

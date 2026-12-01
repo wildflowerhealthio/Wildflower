@@ -116,7 +116,7 @@ describe('rowOptionsOf', () => {
     readonly tone: string
     readonly fillsGaps: boolean
   }[] => {
-    const differences = possibleMergesAloneInPlan(entry)[0]?.comparison.differences ?? []
+    const differences = possibleMergesAloneInPlan(entry)[0]?.differences ?? []
     return rowOptionsOf(rowOf(entry)).map(({ value, label, tone, choice }) => ({
       value,
       label,

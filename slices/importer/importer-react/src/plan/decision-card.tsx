@@ -89,7 +89,7 @@ const importedRowsOf = (
         FieldValueText.readAlike(
           now,
           field,
-          possibleMerge.comparison.existingWithContributionsApplied,
+          possibleMerge.existingWithContributionsApplied,
           incoming
         )
     )
@@ -102,15 +102,16 @@ const importedRowsOf = (
  * An existing record's row for each of `fields`: its value with the
  * contributions ahead of the incoming record applied. A field that is one
  * of its differences is marked, and its value is shown so it reads apart
- * from the incoming record's (`FieldValueText.differenceTextsOf`).
+ * from `incoming`'s (`FieldValueText.differenceTextsOf`).
  */
 const existingRowsOf = (
   now: DateTime.DateTime,
   fields: readonly string[],
+  incoming: FhirResource,
   possibleMerge: PossibleMerge
 ): readonly FieldRow[] =>
   fields.map((field) => {
-    const { existingWithContributionsApplied, incoming } = possibleMerge.comparison
+    const { existingWithContributionsApplied } = possibleMerge
     const differs = MergeDifferences.differsOn(possibleMerge, field)
     return {
       field,
@@ -188,6 +189,7 @@ const OptionBody = ({
 const ExistingOption = ({
   name,
   now,
+  incoming,
   possibleMerge,
   fields,
   fieldsTaken,
@@ -196,6 +198,8 @@ const ExistingOption = ({
 }: {
   readonly name: string
   readonly now: DateTime.DateTime
+  /** The incoming record's resource as reviewed (`PlanEntry.reviewedResourceOf`). */
+  readonly incoming: FhirResource
   readonly possibleMerge: PossibleMerge
   readonly fields: readonly string[]
   /** The fields the chosen merge into it takes, while it is selected; `None` while it is not. */
@@ -203,12 +207,12 @@ const ExistingOption = ({
   readonly referrers: number
   readonly onChoose: (choice: RecordChoice.Type) => void
 }): JSX.Element => {
-  const { existing, knownBy, comparison } = possibleMerge
+  const { existing, knownBy, existingWithContributionsApplied, differences } = possibleMerge
   const taken = Option.map(fieldsTaken, (fieldsTakenNow) =>
-    MergeDifferences.takenAmong(comparison.differences, fieldsTakenNow)
+    MergeDifferences.takenAmong(differences, fieldsTakenNow)
   )
   const handleSelect = (): void => {
-    onChoose(RecordChoice.mergeFillingGaps(existing, comparison.differences))
+    onChoose(RecordChoice.mergeFillingGaps(existing, differences))
   }
   return (
     <RadioCard
@@ -223,9 +227,10 @@ const ExistingOption = ({
         )
       )}
       tray={
-        comparison.differences.length === 0 ? undefined : (
+        differences.length === 0 ? undefined : (
           <DifferencesTray
             now={now}
+            incoming={incoming}
             possibleMerge={possibleMerge}
             fieldsTaken={fieldsTaken}
             onChoose={onChoose}
@@ -236,13 +241,15 @@ const ExistingOption = ({
     >
       <OptionBody
         kicker={existingKicker({ updatedOn: RecordText.updatedOnOf(existing), knownBy })}
-        title={RecordText.titleOfResource(now, comparison.existingWithContributionsApplied)}
-        rows={existingRowsOf(now, fields, possibleMerge)}
-        notes={MergeDifferences.identifiersAddedBy(possibleMerge).map(({ system, value }) => (
-          <p key={`${system}|${value}`} className={styles['decision-card__note']}>
-            {ADDS_IDENTIFIER_LEAD} <Code>{value}</Code>
-          </p>
-        ))}
+        title={RecordText.titleOfResource(now, existingWithContributionsApplied)}
+        rows={existingRowsOf(now, fields, incoming, possibleMerge)}
+        notes={MergeDifferences.identifiersAddedBy(incoming, possibleMerge).map(
+          ({ system, value }) => (
+            <p key={`${system}|${value}`} className={styles['decision-card__note']}>
+              {ADDS_IDENTIFIER_LEAD} <Code>{value}</Code>
+            </p>
+          )
+        )}
       />
     </RadioCard>
   )
@@ -376,6 +383,7 @@ const DecisionCard = ({
               key={literalReferenceOf(possibleMerge.existing)}
               name={radioName}
               now={now}
+              incoming={incoming}
               possibleMerge={possibleMerge}
               fields={fields}
               fieldsTaken={MergeDifferences.fieldsTakenInto(choice, possibleMerge.existing)}

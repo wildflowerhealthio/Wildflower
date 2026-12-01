@@ -61,7 +61,7 @@ const suggestedEntryOf = (
  * one field twice, and a decoded record never leaves a field to a
  * placeholder the write may drop. References compare by what they name
  * (`ComparableReferences`), not by their literal. The plan holds the memo
- * its suggestions filled, so its first comparisons read the differences
+ * its suggestions filled, so its first possible merges read the differences
  * Suggest found.
  */
 const suggestPlan = (

@@ -1,15 +1,16 @@
 import { type MatchGrade, MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
 import {
+  type FhirResource,
   type FhirResourceWithId,
   literalReferenceOf,
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  type Comparison,
-  comparisonIn,
   type ExistingRecord,
   type ImportPlan,
   PlanEntry,
+  type PossibleMerge,
+  possibleMergeIntoPicked,
 } from '@wildflowerhealthio/importer-core'
 import {
   Dialog,
@@ -293,10 +294,13 @@ const ListEndLine = ({
  */
 const SelectedDifferences = ({
   now,
-  comparison,
+  incoming,
+  possibleMerge,
 }: {
   readonly now: DateTime.DateTime
-  readonly comparison: Comparison
+  /** The incoming record's resource as reviewed (`PlanEntry.reviewedResourceOf`). */
+  readonly incoming: FhirResource
+  readonly possibleMerge: PossibleMerge
 }): JSX.Element => {
   const headingDomId = useId()
   return (
@@ -304,12 +308,12 @@ const SelectedDifferences = ({
       <h3 id={headingDomId} className={styles['existing-picker__subheading']}>
         {DIFFERENCES_HEADING}
       </h3>
-      {comparison.differences.length === 0 ? (
+      {possibleMerge.differences.length === 0 ? (
         <p className={styles['existing-picker__line']}>{NO_FIELDS_DIFFER}</p>
       ) : (
-        <DifferenceList now={now} comparison={comparison} />
+        <DifferenceList now={now} incoming={incoming} possibleMerge={possibleMerge} />
       )}
-      {MergeDifferences.identifiersAddedBy({ comparison }).map(({ system, value }) => (
+      {MergeDifferences.identifiersAddedBy(incoming, possibleMerge).map(({ system, value }) => (
         <p key={`${system}|${value}`} className={styles['existing-picker__line']}>
           {ADDS_IDENTIFIER_LEAD}{' '}
           <span className={styles['existing-picker__identifier']}>{value}</span>
@@ -401,10 +405,10 @@ const ExistingPicker = ({
     [...similar, ...others].some((listed) => sameStoredResource(listed.resource, resource))
   )
   const selectedResource = Option.getOrNull(selectedListed)
-  const selectedComparison = useMemo(
+  const selectedPossibleMerge = useMemo(
     () =>
-      Option.flatMap(Option.fromNullable(selectedResource), (existing) =>
-        comparisonIn(plan, entry.record.key, existing)
+      Option.flatMap(Option.fromNullable(selectedResource), (picked) =>
+        possibleMergeIntoPicked(plan, entry.record.key, picked)
       ),
     [plan, entry, selectedResource]
   )
@@ -482,9 +486,14 @@ const ExistingPicker = ({
         ) : null}
       </div>
       <div className={styles['existing-picker__footer']}>
-        {selectedComparison.pipe(
-          Option.map((comparison) => (
-            <SelectedDifferences key="differences" now={now} comparison={comparison} />
+        {selectedPossibleMerge.pipe(
+          Option.map((possibleMerge) => (
+            <SelectedDifferences
+              key="differences"
+              now={now}
+              incoming={PlanEntry.reviewedResourceOf(entry)}
+              possibleMerge={possibleMerge}
+            />
           )),
           Option.getOrNull
         )}

@@ -59,10 +59,10 @@ Part of the offline FHIR HAR importer epic (#489).
 - **Ahead**: the contributions ahead of a record are those of the records
   before it in merge order (decoded records before placeholders, each in
   plan order).
-- **Comparison**: one incoming resource against one existing record with the
-  contributions ahead applied, and their differences (`Comparison`).
 - **Possible merge**: an existing record an entry's record could merge into,
-  how the plan knows of it, and the comparison with it (`PossibleMerge`).
+  how the plan knows of it, the existing record with the contributions
+  ahead applied, and the differences of the entry's resource from it
+  (`PossibleMerge`).
   A search's candidates are something else: the server records Match found.
 - **Keeping choices**: the reviewer's choices on a plan kept on the plan of
   the same batch read again under other settings (`keepChoices`).

@@ -97,7 +97,7 @@ const decideInMergeOrder = <A extends { readonly record: IncomingRecord.Type }>(
  *
  * @remarks
  * For a plan whose choices are decided (`possibleMergesOf`,
- * `comparisonIn`).
+ * `possibleMergeIntoPicked`).
  */
 const contributionsAheadOfEach = (
   entries: readonly PlanEntry.Type[]

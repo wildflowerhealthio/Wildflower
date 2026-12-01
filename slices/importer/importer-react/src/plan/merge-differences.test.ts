@@ -2,7 +2,7 @@ import {
   Difference,
   type ImportPlan,
   possibleMergesOf,
-  type PlanEntry,
+  PlanEntry,
   RecordChoice,
   possibleMergesOfRecord,
 } from '@wildflowerhealthio/importer-core'
@@ -150,12 +150,13 @@ describe('MergeDifferences.identifiersAddedBy', () => {
       ...tyraWire({ identifier: [{ system: 'https://a.example/Patient', value: 'pat-7' }] }),
       id: 's-4',
     })
-    const plan = planOf(needingDecision(tyra, [probableMatch(bare), probableMatch(carrying)]))
-    const possibleMerges = possibleMergesOfRecord(possibleMergesOf(plan), tyra.key)
+    const entry = needingDecision(tyra, [probableMatch(bare), probableMatch(carrying)])
+    const possibleMerges = possibleMergesOfRecord(possibleMergesOf(planOf(entry)), tyra.key)
+    const incoming = PlanEntry.reviewedResourceOf(entry)
 
     expect(
       possibleMerges.map((possibleMerge) =>
-        MergeDifferences.identifiersAddedBy(possibleMerge).map(({ system, value }) => ({
+        MergeDifferences.identifiersAddedBy(incoming, possibleMerge).map(({ system, value }) => ({
           system: String(system),
           value,
         }))

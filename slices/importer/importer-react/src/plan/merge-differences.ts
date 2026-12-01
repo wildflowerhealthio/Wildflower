@@ -7,7 +7,11 @@
  */
 import { IdentifierUnion, MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  type FhirResource,
+  type FhirResourceWithId,
+  sameStoredResource,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import {
   type Difference,
   type PossibleMerge,
@@ -17,13 +21,11 @@ import { Array as Arr, HashSet, Match, Option } from 'effect'
 
 /** Whether `field` is one of `possibleMerge`'s differences. */
 const differsOn = (possibleMerge: PossibleMerge, field: string): boolean =>
-  possibleMerge.comparison.differences.some((difference) => difference.field === field)
+  possibleMerge.differences.some((difference) => difference.field === field)
 
 /** Every field any of `possibleMerges` differs on, each once, in the order they first come. */
 const differingFieldsOf = (possibleMerges: readonly PossibleMerge[]): readonly string[] =>
-  Arr.dedupe(
-    possibleMerges.flatMap(({ comparison }) => comparison.differences.map(({ field }) => field))
-  )
+  Arr.dedupe(possibleMerges.flatMap(({ differences }) => differences.map(({ field }) => field)))
 
 /**
  * How many of `differences` a merge taking `fieldsTaken` takes. A field
@@ -76,16 +78,17 @@ const fieldsTakenInto = (
   )
 
 /**
- * The qualified identifiers merging into `possibleMerge` adds to it: those the
- * incoming record carries that the existing record lacks
- * (`IdentifierUnion.missingFrom`).
+ * The qualified identifiers merging `incoming`, the incoming record's
+ * resource as reviewed, into `possibleMerge` adds to it: those `incoming`
+ * carries that the existing record lacks (`IdentifierUnion.missingFrom`).
  */
-const identifiersAddedBy = ({
-  comparison,
-}: Pick<PossibleMerge, 'comparison'>): readonly IdentifierAndReference.QualifiedIdentifierType[] =>
+const identifiersAddedBy = (
+  incoming: FhirResource,
+  possibleMerge: PossibleMerge
+): readonly IdentifierAndReference.QualifiedIdentifierType[] =>
   IdentifierUnion.missingFrom(
-    MatchQuery.qualifiedIdentifiersOf(comparison.existingWithContributionsApplied),
-    comparison.incoming
+    MatchQuery.qualifiedIdentifiersOf(possibleMerge.existingWithContributionsApplied),
+    incoming
   )
 
 /**

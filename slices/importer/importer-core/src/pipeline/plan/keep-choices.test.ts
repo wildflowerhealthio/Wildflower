@@ -8,7 +8,6 @@ import * as PlacedResource from '../3-place/placed-resource.ts'
 import * as IncomingRecord from '../4-group/incoming-record.ts'
 import { MatchedRecord, MatchedRecords } from '../5-match/index.ts'
 import { planOf } from '../7-resolve/resolve-plan.test-helpers.ts'
-import { comparisonIn } from './comparisons.ts'
 import {
   candidate,
   copyOf,
@@ -28,6 +27,7 @@ import {
 import * as ImportPlan from './import-plan.ts'
 import { keepChoices } from './keep-choices.ts'
 import * as PlanEntry from './plan-entry.ts'
+import { possibleMergeIntoPicked } from './possible-merges.ts'
 import * as RecordChoice from './record-choice.ts'
 
 /**
@@ -138,7 +138,7 @@ const differingFieldsOf = (
   existing: FhirResourceWithId
 ): HashSet.HashSet<string> =>
   HashSet.fromIterable(
-    Option.getOrThrow(comparisonIn(plan, entry.record.key, existing)).differences.map(
+    Option.getOrThrow(possibleMergeIntoPicked(plan, entry.record.key, existing)).differences.map(
       ({ field }) => field
     )
   )
@@ -199,7 +199,9 @@ const choiceOfPick = (
   existing: FhirResourceWithId,
   pick: ConsistentPick
 ): Option.Option<RecordChoice.Type> => {
-  const { differences } = Option.getOrThrow(comparisonIn(plan, entry.record.key, existing))
+  const { differences } = Option.getOrThrow(
+    possibleMergeIntoPicked(plan, entry.record.key, existing)
+  )
   const choices: Record<ConsistentPick, Option.Option<RecordChoice.Type>> = {
     None: Option.none(),
     SaveAsNew: Option.some(RecordChoice.SaveAsNewRecord()),

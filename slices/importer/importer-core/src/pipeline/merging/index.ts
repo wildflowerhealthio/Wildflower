@@ -5,6 +5,4 @@
  *
  * @packageDocumentation
  */
-export * as Contribution from './contribution.ts'
-export * as Contributions from './contributions.ts'
 export * as Difference from './difference.ts'

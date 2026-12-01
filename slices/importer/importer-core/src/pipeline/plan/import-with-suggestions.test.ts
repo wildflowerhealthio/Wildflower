@@ -28,7 +28,6 @@ import * as MatchedRecords from '../5-match/matched-records.ts'
 import { matchAgainstServer, type Matcher, noServer } from '../5-match/matcher.ts'
 import * as ImportWrite from '../7-resolve/import-write.ts'
 import * as DifferencesMemo from '../merging/differences-of/differences-memo.ts'
-import { comparisonIn } from './comparisons.ts'
 import * as ImportPlan from './import-plan.ts'
 import {
   importWithSuggestions,
@@ -37,6 +36,7 @@ import {
 } from './import-with-suggestions.ts'
 import * as PlanEntry from './plan-entry.ts'
 import { runAgainst } from './plan-import.test-helpers.ts'
+import { possibleMergeIntoPicked } from './possible-merges.ts'
 import * as RecordChoice from './record-choice.ts'
 
 /**
@@ -172,12 +172,12 @@ const undecidedTitlesOf = <A, E>(exit: Exit.Exit<A, E>): unknown =>
 
 /**
  * Each record of `imported`'s resolution as its reason, and its differences from the
- * existing record its effective choice merges it into (`comparisonIn`);
+ * existing record its effective choice merges it into (`possibleMergeIntoPicked`);
  * `None` for a record that merges into none.
  *
  * @remarks
  * The plan is rebuilt from the resolved records' entries and their stored matches,
- * which is all the comparison reads of what the server holds.
+ * which is all a possible merge reads of what the server holds.
  */
 const reasonsAndDifferencesOf = ({ formats, resolution }: SuggestedImport): readonly unknown[] => {
   const entries = resolution.map(({ entry }) => entry)
@@ -195,7 +195,7 @@ const reasonsAndDifferencesOf = ({ formats, resolution }: SuggestedImport): read
     differences: Option.map(
       Option.filter(PlanEntry.effectiveChoice(entry), RecordChoice.is('MergeIntoExistingRecord')),
       ({ existing }) =>
-        Option.getOrThrow(comparisonIn(plan, entry.record.key, existing)).differences
+        Option.getOrThrow(possibleMergeIntoPicked(plan, entry.record.key, existing)).differences
     ),
   }))
 }

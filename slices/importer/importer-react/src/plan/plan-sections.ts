@@ -169,7 +169,7 @@ const suggestedDifferencesOf = (
   entry.suggestion.choice.pipe(
     Option.filter(RecordChoice.is('MergeIntoExistingRecord')),
     Option.flatMap(({ existing }) => possibleMergeInto(possibleMerges, entry.record.key, existing)),
-    Option.map(({ comparison }) => comparison.differences),
+    Option.map(({ differences }) => differences),
     Option.getOrElse((): readonly Difference.Type[] => [])
   )
 

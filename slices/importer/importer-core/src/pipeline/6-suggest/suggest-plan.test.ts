@@ -31,7 +31,7 @@ import {
   tyraWire,
 } from '../plan/import-plan.test-helpers.ts'
 import {
-  comparisonIn,
+  possibleMergeIntoPicked,
   ImportPlan,
   PlanEntry,
   possibleMergesOf,
@@ -133,7 +133,7 @@ describe('suggestPlan', () => {
     })
   })
 
-  it('should hold the differences memo it suggested with, so the first comparisons of the plan read the differences Suggest found', () => {
+  it('should hold the differences memo it suggested with, so the first possible merges of the plan read the differences Suggest found', () => {
     // Arrange
     const { records, recordReferences } = groupPlacedResources(SAMPLE_COPIES)
     const matched = sampleServer()(records, recordReferences.external)
@@ -153,7 +153,7 @@ describe('suggestPlan', () => {
     expect({
       foundBySuggest: heldAfterSuggest !== notFoundBySuggest,
       held: heldAfterSuggest,
-      readByComparison: possibleMerge?.comparison.differences === heldAfterSuggest,
+      readByPossibleMerge: possibleMerge?.differences === heldAfterSuggest,
     }).toEqual({
       foundBySuggest: true,
       held: differencesOf(
@@ -161,11 +161,11 @@ describe('suggestPlan', () => {
         storedTyra,
         ComparableReferences.of(matched.records)
       ),
-      readByComparison: true,
+      readByPossibleMerge: true,
     })
   })
 
-  it('should suggest a merge that takes exactly the fields whose difference fills a gap in its comparison', () => {
+  it('should suggest a merge that takes exactly the fields whose difference fills a gap in the existing record', () => {
     // Arrange — Tyra states a gender her server record lacks and another birth date
     const tyra = copyOf(
       detached(tyraWire('tyra', { gender: 'female', birthDate: '1990-01-03' })),
@@ -180,9 +180,9 @@ describe('suggestPlan', () => {
     )
 
     // Assert
-    const differences = Option.match(comparisonIn(plan, key, storedTyra), {
+    const differences = Option.match(possibleMergeIntoPicked(plan, key, storedTyra), {
       onNone: (): readonly Difference.Type[] => [],
-      onSome: (comparison) => comparison.differences,
+      onSome: (possibleMerge) => possibleMerge.differences,
     })
     expect({
       fieldsTaken: Option.flatMap(ImportPlan.get(plan, key), ({ suggestion }) =>
