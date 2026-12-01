@@ -46,7 +46,7 @@ const planWith = (
 ): ImportPlan.Type => choices.reduce(withChoiceFor, planOf(copies, matchedBy))
 
 /** `plan` resolved at {@link NOW}. */
-const resolutionOf = (plan: ImportPlan.Type): PlanResolution.Type => resolvePlan(plan, NOW)
+const resolutionOf = (plan: ImportPlan.Type): PlanResolution.Type => resolvePlan(NOW, plan)
 
 /** The resolved record of `copy`'s record in `resolution`. */
 const resolvedOf = (

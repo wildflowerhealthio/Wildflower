@@ -95,7 +95,7 @@ const importCopiesWithSuggestions = <E, R>(
   Effect.gen(function* () {
     const plan = yield* planImport(copies, matcher)
     const now = yield* DateTime.now
-    const resolution = resolvePlan(plan, now)
+    const resolution = resolvePlan(now, plan)
     const resources = yield* ImportWrite.match(ImportWrite.of(resolution), {
       Ready: ({ resources: ready }) => Effect.succeed(ready),
       Blocked: ({ undecided }) =>

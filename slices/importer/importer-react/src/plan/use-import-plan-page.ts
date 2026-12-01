@@ -187,7 +187,7 @@ interface ImportPlanPage {
  * totals, its write and its differences, beside what it was `read` from.
  */
 const reviewOf = (read: ReviewedRead, plan: ImportPlan.Type): Review => {
-  const resolution = resolvePlan(plan, read.readAt)
+  const resolution = resolvePlan(read.readAt, plan)
   return {
     ...read,
     plan,

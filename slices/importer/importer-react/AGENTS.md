@@ -122,7 +122,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     where a reference lands, never which record it names), the plan's `resolution` with its
     `totals` (`countTotals`) and its `write` (`ImportWrite.of`), its
     `differences` (`plan-differences.ts`), and `readAt`, the instant the files were first read, at which a person's name
-    in use is judged and the plan is resolved at (`resolvePlan(plan, readAt)`).
+    in use is judged and the plan is resolved at (`resolvePlan(readAt, plan)`).
     `reviewOf`, a plain function, builds one from a plan and is the one way a
     plan becomes a `Review`, so the hook owns the totals, the write and the
     differences, and the components only read them. The hook holds the format `settings`, from `defaultFormatSettings`, as the

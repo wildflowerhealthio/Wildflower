@@ -670,7 +670,7 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
   source URL. An external reference lands on the one
   server record found for it by identifier, read off the plan's matched
   external references (`MatchedExternalReference.serverCopiesOf`).
-- **`resolvePlan(plan, now)`** (`resolve-plan.ts`) — the
+- **`resolvePlan(now, plan)`** (`resolve-plan.ts`) — the
   plan resolved at `now`, the instant a stub's name is read at: a plain
   function, so one plan at one instant always gives the same resolution,
   every step under it a plain function too, its parameters

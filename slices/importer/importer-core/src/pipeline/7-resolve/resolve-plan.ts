@@ -184,7 +184,7 @@ const writtenOf = (
  * It is unneeded (`PlanResolution.makeUnneededRecord`) when its choice
  * would have written something, else labelled by its choice.
  */
-const resolvePlan = (plan: ImportPlan.Type, now: DateTime.DateTime): PlanResolution.Type => {
+const resolvePlan = (now: DateTime.DateTime, plan: ImportPlan.Type): PlanResolution.Type => {
   const ids = idsOf(plan)
   const table = landReferences(now, plan, ids)
   const landed = plan.records.map((planned): PlanResolution.LandedRecord => ({
