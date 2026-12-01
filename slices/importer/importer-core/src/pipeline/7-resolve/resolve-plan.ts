@@ -13,6 +13,7 @@ import * as Contributions from '../merging/contributions.ts'
 import type * as ImportPlan from '../plan/import-plan.ts'
 import * as PlanEntry from '../plan/plan-entry.ts'
 import * as RecordChoice from '../plan/record-choice.ts'
+import * as ExistingWrites from './existing-writes.ts'
 import { landReferences } from './land-references.ts'
 import * as PlanResolution from './plan-resolution.ts'
 import * as ReferenceTable from './reference-table.ts'
@@ -77,7 +78,7 @@ const newRecordWriteOf = ({
  */
 const resourcesWritten = (
   records: readonly PlanResolution.LandedRecord[],
-  existingWrites: Contributions.Writes
+  existingWrites: ExistingWrites.Type
 ): readonly FhirResourceWithId[] => [
   ...Arr.getSomes(records.map(newRecordWriteOf)),
   ...HashMap.values(existingWrites),
@@ -120,7 +121,7 @@ const leftOutRecordOf = (
   record: PlanResolution.LandedRecord
 ): PlanResolution.ResolvedRecord =>
   Arr.isNonEmptyReadonlyArray(
-    resourcesWritten([record], Contributions.writesOf(table, contributionsOf([record])))
+    resourcesWritten([record], ExistingWrites.writesOf(table, contributionsOf([record])))
   )
     ? PlanResolution.makeUnneededRecord(record)
     : PlanResolution.makeRecord(record, Option.none())
@@ -133,7 +134,7 @@ const leftOutRecordOf = (
  * add, or no choice, writes nothing.
  */
 const writtenOf = (
-  existingWrites: Contributions.Writes,
+  existingWrites: ExistingWrites.Type,
   record: PlanResolution.LandedRecord
 ): Option.Option<FhirResourceWithId> =>
   Option.flatMap(
@@ -143,7 +144,7 @@ const writtenOf = (
         Match.tagsExhaustive({
           SaveAsNewRecord: () => newRecordWriteOf(record),
           MergeIntoExistingRecord: ({ existing }) =>
-            Contributions.writeFor(existingWrites, existing),
+            ExistingWrites.writeFor(existingWrites, existing),
           DontAdd: () => Option.none(),
         })
       )
@@ -169,13 +170,13 @@ const writtenOf = (
  *    resolved by that table, and the records are split once into the
  *    decoded records and the placeholders.
  * 4. The decoded records' writes are made: what is written for each server
- *    record they contribute to (`Contributions.writesOf`). A placeholder is
+ *    record they contribute to (`ExistingWrites.writesOf`). A placeholder is
  *    left out unless one of those writes names it ({@link isLeftOut}).
  * 5. Each server record the remaining records merge into is written once:
  *    as the decoded records' writes have it when no placeholder that is
  *    not left out merges into it, else with those placeholders'
  *    contributions applied after the decoded records'
- *    (`Contributions.writesWithContributionsAfter`), as merge order puts
+ *    (`ExistingWrites.writesWithContributionsAfter`), as merge order puts
  *    decoded records first.
  * 6. Each record is resolved, in plan order ({@link writtenOf},
  *    {@link leftOutRecordOf}).
@@ -188,7 +189,7 @@ const writtenOf = (
  *   replacing its content whole, every identifier they carry added, and each
  *   of its unlinked references linked where the table lands it on a literal;
  *   nothing when none of them takes a field, edits it or adds an identifier
- *   and no reference gains its link (`Contributions.writesOf`);
+ *   and no reference gains its link (`ExistingWrites.writesOf`);
  * - don't add, and no choice: nothing.
  *
  * A record that is left out has nothing written and its merge is not made.
@@ -207,12 +208,12 @@ const resolvePlan = (now: DateTime.DateTime, plan: ImportPlan.Type): PlanResolut
     IncomingRecord.isPlaceholder(entry.record)
   )
   const decodedContributions = contributionsOf(decoded)
-  const decodedExistingWrites = Contributions.writesOf(table, decodedContributions)
+  const decodedExistingWrites = ExistingWrites.writesOf(table, decodedContributions)
   const namedByDecodedWrites = literalReferencesIn(resourcesWritten(decoded, decodedExistingWrites))
   const [includedPlaceholders, leftOut] = Arr.partition(placeholders, (placeholder) =>
     isLeftOut(namedByDecodedWrites, placeholder)
   )
-  const existingWrites = Contributions.writesWithContributionsAfter(
+  const existingWrites = ExistingWrites.writesWithContributionsAfter(
     table,
     decodedContributions,
     decodedExistingWrites,

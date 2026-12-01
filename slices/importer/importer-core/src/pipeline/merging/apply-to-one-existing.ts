@@ -1,25 +1,23 @@
 /**
  * Applying contributions to one existing record: the record with them
- * applied ({@link appliedToOneExisting}), and what is written for it
- * ({@link writtenForOneExisting}). Both take the contributions to one
- * existing record. That is a non-empty list in merge order. Its first
- * contribution's `existing` is the record they are applied to.
+ * applied ({@link appliedToOneExisting}), or rebuilt with them applied when
+ * they change it ({@link rebuiltIfChanged}). Each function takes the
+ * contributions to one existing record. That is a non-empty list in merge
+ * order. Its first contribution's `existing` is the record they are applied
+ * to ({@link existingOf}).
  *
  * @packageDocumentation
  */
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { encodedFieldsOf, IdentifierUnion } from '@wildflowerhealthio/fhir-r4/clients'
-import { IdentifierAndReference, type ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
+import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResource,
   type FhirResourceWithId,
-  LogicalReference,
-  ResourceReferences,
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, HashSet, Option, pipe, Record, Schema } from 'effect'
+import { Array as Arr, HashSet, Option, Record, Schema } from 'effect'
 
-import * as ReferenceTable from '../7-resolve/reference-table.ts'
 import type * as Contribution from './contribution.ts'
 
 /**
@@ -182,69 +180,4 @@ const appliedToOneExisting = (
 ): FhirResourceWithId =>
   Option.getOrElse(rebuiltIfChanged(contributionsToOne), () => existingOf(contributionsToOne))
 
-/**
- * The link `heldReference` gains: the literal `table` lands it on. Only an
- * unlinked reference gains one. It names its target by a type and a
- * qualified identifier alone, with no literal
- * (`LogicalReference.tryFromReference`). `None` for any other reference,
- * and for an unlinked one the table lands on a stub or nowhere.
- */
-const linkFor = (table: ReferenceTable.Type, heldReference: ReferenceType): Option.Option<string> =>
-  Option.flatMap(LogicalReference.tryFromReference(heldReference), (unlinkedReference) =>
-    ReferenceTable.literalReferenceFor(table, unlinkedReference)
-  )
-
-/** Whether `table` links a reference of `resource`: one of its unlinked references gains a link ({@link linkFor}). */
-const gainsLink = (table: ReferenceTable.Type, resource: FhirResourceWithId): boolean =>
-  ResourceReferences.collect(resource).some(({ reference: heldReference }) =>
-    Option.isSome(linkFor(table, heldReference))
-  )
-
-/**
- * `resource` with each of its unlinked references given its link
- * ({@link linkFor}). Each keeps its `type`, `identifier` and `display`, and
- * every other reference stays as it is. So the links are completed, and
- * nothing the server record says is replaced.
- */
-const withLinksLanded = (
-  table: ReferenceTable.Type,
-  resource: FhirResourceWithId
-): FhirResourceWithId =>
-  ResourceReferences.mapReferences(resource, (heldReference) =>
-    Option.match(linkFor(table, heldReference), {
-      onNone: () => heldReference,
-      onSome: (link) => ({ ...heldReference, reference: link }),
-    })
-  )
-
-/**
- * What is written for the existing record `contributionsToOne` go to. When
- * they change it, that is the record rebuilt with them applied
- * ({@link rebuiltIfChanged}). Otherwise it is the existing record itself,
- * when one of its references gains its link ({@link gainsLink}). Either way
- * its links are landed by `table` ({@link withLinksLanded}). `None` when
- * they do not change it and no reference gains its link.
- *
- * @param table - Where each reference lands
- * @param contributionsToOne - The contributions to one existing record, in
- *   merge order
- *
- * @remarks
- * Links are always added, as identifiers are. Whatever fields its
- * contributions take, an existing record is linked to the records and
- * server records its unlinked references land on. A display alone writes
- * nothing.
- */
-const writtenForOneExisting = (
-  table: ReferenceTable.Type,
-  contributionsToOne: Arr.NonEmptyReadonlyArray<Contribution.Type>
-): Option.Option<FhirResourceWithId> =>
-  pipe(
-    rebuiltIfChanged(contributionsToOne),
-    Option.orElse(() =>
-      Option.liftPredicate(existingOf(contributionsToOne), (existing) => gainsLink(table, existing))
-    ),
-    Option.map((written) => withLinksLanded(table, written))
-  )
-
-export { appliedToOneExisting, writtenForOneExisting }
+export { appliedToOneExisting, existingOf, rebuiltIfChanged }

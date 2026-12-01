@@ -12,10 +12,9 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, HashMap, Option, pipe } from 'effect'
 
-import type * as ReferenceTable from '../7-resolve/reference-table.ts'
 import * as PlanEntry from '../plan/plan-entry.ts'
 import * as RecordChoice from '../plan/record-choice.ts'
-import { appliedToOneExisting, writtenForOneExisting } from './apply-to-one-existing.ts'
+import { appliedToOneExisting } from './apply-to-one-existing.ts'
 import type * as Contribution from './contribution.ts'
 
 /**
@@ -103,63 +102,37 @@ const withContributionsApplied = (
     onSome: appliedToOneExisting,
   })
 
-/** What is written for each existing record that is written, by its stored literal. */
-type Writes = HashMap.HashMap<string, FhirResourceWithId>
-
 /**
- * What is written for each existing record `contributions` go to, its
- * links landed by `table` (`writtenForOneExisting`). An existing record
- * nothing is written for is absent.
+ * The contributions to each existing record `contributions` go to, one
+ * non-empty list per existing record, each in merge order.
  */
-const writesOf = (table: ReferenceTable.Type, contributions: Type): Writes =>
-  HashMap.filterMap(contributions, (contributionsToOne) =>
-    writtenForOneExisting(table, contributionsToOne)
-  )
+const toEachExisting = (
+  contributions: Type
+): readonly Arr.NonEmptyReadonlyArray<Contribution.Type>[] =>
+  Arr.fromIterable(HashMap.values(contributions))
 
 /**
- * What is written for each existing record once the contributions of
- * `later` are applied after those of `earlier`. `earlierWrites` is what is
- * written for `earlier` ({@link writesOf}). An existing record `later`
- * contributes nothing to keeps its write from `earlierWrites`. Every other
- * one is written with the contributions of both, `earlier`'s first.
+ * `contributions`, each list put after the contributions `ahead` to the
+ * same existing record. An existing record only `ahead` contributes to is
+ * absent.
  *
- * @remarks
- * For a caller that has read what `earlier` writes and needs what it writes
- * with `later`'s contributions after. Resolving a plan does this with its
- * decoded records and then its placeholders. The write of an existing
- * record `later` contributes nothing to is the same object as in
- * `earlierWrites`.
+ * @param ahead - Contributions of records before those of `contributions`
+ *   in merge order
+ * @param contributions - The contributions to put after them
  */
-const writesWithContributionsAfter = (
-  table: ReferenceTable.Type,
-  earlier: Type,
-  earlierWrites: Writes,
-  later: Type
-): Writes => {
-  const contributedToByLater = HashMap.map(later, (laterToOne, storedLiteral) =>
-    Option.match(HashMap.get(earlier, storedLiteral), {
-      onNone: () => laterToOne,
-      onSome: (earlierToOne) => Arr.appendAll(earlierToOne, laterToOne),
+const afterContributionsAhead = (ahead: Type, contributions: Type): Type =>
+  HashMap.map(contributions, (contributionsToOne, storedLiteral) =>
+    Option.match(HashMap.get(ahead, storedLiteral), {
+      onNone: () => contributionsToOne,
+      onSome: (aheadToOne) => Arr.appendAll(aheadToOne, contributionsToOne),
     })
   )
-  return HashMap.union(
-    HashMap.filter(earlierWrites, (_, storedLiteral) => !HashMap.has(later, storedLiteral)),
-    writesOf(table, contributedToByLater)
-  )
-}
-
-/** What `writes` holds for `existing`; `None` when nothing is written for it. */
-const writeFor = (
-  writes: Writes,
-  existing: FhirResourceWithId
-): Option.Option<FhirResourceWithId> => HashMap.get(writes, literalReferenceOf(existing))
 
 export {
+  afterContributionsAhead,
   empty,
+  toEachExisting,
   withContributionOf,
   withContributionsApplied,
-  writeFor,
-  writesOf,
-  writesWithContributionsAfter,
 }
-export type { Type, Writes }
+export type { Type }

@@ -469,6 +469,7 @@ its plan entry, holding its `Suggestion`. Exports `Suggestion` and `suggestPlan`
 ### `src/merging/` — what a record contributes to an existing one
 
 Not a step: Suggest, Resolve and the page's possible merges use it.
+Nothing in it imports from Resolve.
 The package exports `Difference`. `Contribution` and `Contributions` are
 imported file to file inside the package. `differencesOf` is a step of
 `suggestRecord` and of the plan's possible merges (`possibleMergeOf`).
@@ -511,27 +512,19 @@ Merge vocabulary:
   are the fields taken from it, and `isEdit` says whether it is the
   reviewer's edit.
 - `apply-to-one-existing.ts` — applying the contributions to one existing
-  record. Not exported from the package; `contributions.ts` uses it. Both
-  functions take the contributions to one existing record: a non-empty
-  list in merge order, built on the first one's `existing`.
-  **`appliedToOneExisting(contributionsToOne)`** is that existing record
-  with them applied, under its own id. Its fields are the last edit's,
-  else its own. Each later contribution's taken fields are laid over them,
-  and later ones win. Its identifiers gain every incoming resource's. When
-  no contribution is an edit, takes a field or adds an identifier, it is
-  the existing record itself, the same object.
-  **`writtenForOneExisting(table, contributionsToOne)`** is what is written
-  for it: the existing record with them applied, its unlinked references
-  given their links. An unlinked reference names its target by a type and a
-  qualified identifier, with no literal. Its link is the literal the plan's
-  `ReferenceTable` lands it on (`ReferenceTable.literalReferenceFor`). The
-  reference keeps its `type`, `identifier` and `display`. Links are always
-  added, as identifiers are, whatever fields are taken. Nothing the existing
-  record says is replaced. It is `None` when no contribution takes a field,
-  edits it or adds an identifier it lacks, and no reference gains its link.
-  A display alone writes nothing. Both read the private `rebuiltIfChanged`:
-  the existing record rebuilt with them applied, `None` when they do not
-  change it. It reads the identifiers with them applied once.
+  record. Not exported from the package; `contributions.ts` and Resolve's
+  `existing-writes.ts` use it. Each function takes the contributions to one
+  existing record: a non-empty list in merge order, built on the first
+  one's `existing` (**`existingOf`**).
+  **`rebuiltIfChanged(contributionsToOne)`** is the existing record rebuilt
+  with them applied, under its own id, or `None` when they do not change
+  it. Its fields are the last edit's, else its own. Each later
+  contribution's taken fields are laid over them, and later ones win. Its
+  identifiers gain every incoming resource's. They change it when one is an
+  edit, takes a field or adds an identifier. It reads the identifiers with
+  them applied once.
+  **`appliedToOneExisting(contributionsToOne)`** is that rebuilt record, or
+  the existing record itself, the same object, when they do not change it.
 - **`Contributions`** (`contributions.ts`) — **`Type`**: the contributions
   by the existing record they go to, keyed by its stored literal
   (`Type/id`). It is a `HashMap` of `NonEmptyReadonlyArray<Contribution.Type>`,
@@ -549,15 +542,12 @@ Merge vocabulary:
   when there are none. The contributions may name it through another copy
   of its resource. Then the result is built on the first contribution's
   `existing`.
-  **`writesOf(table, contributions)`** is what is written for each existing
-  record that is written (**`Writes`**), one write per existing record
-  (`writtenForOneExisting`).
-  **`writeFor(writes, existing)`** reads one.
-  **`writesWithContributionsAfter(table, earlier, earlierWrites, later)`**
-  is what is written once `later`'s contributions are applied after
-  `earlier`'s. It reuses `earlierWrites` for every existing record `later`
-  contributes nothing to. `resolvePlan` calls it with its decoded records,
-  then its placeholders.
+  Resolve reads contributions through two operations, never through the
+  `HashMap`. **`toEachExisting(contributions)`** is the contributions to
+  each existing record, one list per record.
+  **`afterContributionsAhead(ahead, contributions)`** puts each list of
+  `contributions` after the contributions `ahead` to the same existing
+  record. An existing record only `ahead` contributes to is absent.
 - `walk-in-merge-order.ts` — the walk of a plan's entries in merge order
   (`IncomingRecord.inMergeOrder`), each entry beside the contributions
   ahead of its record. After each entry, its record's contribution is added
@@ -615,7 +605,8 @@ Merge vocabulary:
 
 Takes an `ImportPlan`; gives its `PlanResolution`, the `ImportWrite` the
 shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
-`PlanResolution`, `ImportWrite`, `resolvePlan` and `countTotals`;
+`PlanResolution`, `ImportWrite`, `resolvePlan` and `countTotals`.
+`ExistingWrites` is imported file to file inside the package.
 `landReferences` is a step of `resolvePlan`.
 
 - **`ReferenceTable`** (`reference-table.ts`) — where a reference to each record lands, by every
@@ -641,6 +632,29 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
   is made literal (`resolveReferences`); `meta.source`, read and stamped
   through `MetaSource` (`sourceOf`, `stamp`), follows its source file to a
   literal; every other reference stays.
+- **`ExistingWrites`** (`existing-writes.ts`) — what is written for the
+  existing records an import contributes to. **`Type`** is the write of
+  each existing record that is written, by its stored literal. An existing
+  record nothing is written for is absent.
+  **`writtenForOneExisting(table, contributionsToOne)`** is what is written
+  for one existing record: the record rebuilt with its contributions
+  applied (`rebuiltIfChanged`), its unlinked references given their links.
+  An unlinked reference names its target by a type and a qualified
+  identifier, with no literal. Its link is the literal the table lands it
+  on (`ReferenceTable.literalReferenceFor`). The reference keeps its
+  `type`, `identifier` and `display`. Links are always added, as
+  identifiers are, whatever fields are taken. Nothing the existing record
+  says is replaced. It is `None` when no contribution takes a field, edits
+  it or adds an identifier it lacks, and no reference gains its link. A
+  display alone writes nothing.
+  **`writesOf(table, contributions)`** is the write of each existing record
+  the contributions go to (`writtenForOneExisting`).
+  **`writeFor(writes, existing)`** reads one.
+  **`writesWithContributionsAfter(table, earlier, earlierWrites, later)`**
+  is what is written once `later`'s contributions are applied after
+  `earlier`'s. It reuses `earlierWrites`, the same objects, for every
+  existing record `later` contributes nothing to. `resolvePlan` calls it
+  with its decoded records, then its placeholders.
 - **`PlanResolution`** (`plan-resolution.ts`) — **`Type`**, the resolved records, one
   **`ResolvedRecord`** per plan entry, in plan order: its `entry`, its
   `label`, the `id` its record is written under or links to (`None` when
@@ -714,7 +728,7 @@ shell sends and the `PlanTotals`. Exports `PlanTotals`, `ReferenceTable`,
   5. Each server record the remaining records merge into is written once.
      The decoded records' write is reused, unless a placeholder not left
      out merges into it. Then its contributions are applied after theirs
-     (`Contributions.writesWithContributionsAfter`).
+     (`ExistingWrites.writesWithContributionsAfter`).
   6. Each record is resolved, in plan order.
 
   What each choice writes:
