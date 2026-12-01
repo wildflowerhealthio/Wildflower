@@ -23,7 +23,7 @@ import { type JSX, useEffect, useId, useLayoutEffect, useMemo, useRef, useState 
 
 import { DifferenceList } from './differences-tray.tsx'
 import * as ExistingRecordQuery from './existing-record-query.ts'
-import * as PlanDifferences from './plan-differences.ts'
+import * as MergeDifferences from './merge-differences.ts'
 import {
   ADDS_IDENTIFIER_LEAD,
   CANCEL_LABEL,
@@ -308,7 +308,7 @@ const SelectedDifferences = ({
       ) : (
         <DifferenceList now={now} comparison={comparison} />
       )}
-      {PlanDifferences.identifiersAddedBy({ comparison }).map(({ system, value }) => (
+      {MergeDifferences.identifiersAddedBy({ comparison }).map(({ system, value }) => (
         <p key={`${system}|${value}`} className={styles['existing-picker__line']}>
           {ADDS_IDENTIFIER_LEAD}{' '}
           <span className={styles['existing-picker__identifier']}>{value}</span>

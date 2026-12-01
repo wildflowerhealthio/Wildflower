@@ -7,12 +7,12 @@ import {
   MatchedRecord,
   Suggestion,
   possibleMergesOf,
+  possibleMergesOfRecord,
 } from '@wildflowerhealthio/importer-core'
 import { DateTime, Option } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { DecisionCard } from './decision-card.tsx'
-import * as PlanDifferences from './plan-differences.ts'
 import {
   countingMinter,
   incomingRecordOf,
@@ -62,14 +62,14 @@ const renderPlanned = (
   planned: PlannedRecord.Type,
   referrers: number
 ): { readonly onChoose: ReturnType<typeof vi.fn> } => {
-  const differences = possibleMergesOf(planOfRecords([planned]))
+  const possibleMerges = possibleMergesOf(planOfRecords([planned]))
   const onChoose = vi.fn()
   render(
     <DecisionCard
       planned={planned}
       now={NOW}
       referrers={referrers}
-      candidates={PlanDifferences.candidatesOf(differences, planned.record.key)}
+      possibleMerges={possibleMergesOfRecord(possibleMerges, planned.record.key)}
       domId="import-plan-record-0"
       importing={false}
       plan={planOfRecords([planned])}

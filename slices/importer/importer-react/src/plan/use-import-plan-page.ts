@@ -50,11 +50,11 @@ import * as WriteFailure from './write-failure.ts'
  * A plan under review: the picked files as read and the settings they were
  * read under, the plan of their records (who references each record among
  * them), its resolution with the resolution's totals and write, the
- * differences the cards and rows show, and the instant the files were read
- * at.
+ * possible merges the cards and rows show, and the instant the files were
+ * read at.
  *
  * @remarks
- * `resolution`, `totals`, `write` and `differences` are always those of
+ * `resolution`, `totals`, `write` and `possibleMerges` are always those of
  * `plan`: every action that changes the plan goes through {@link reviewOf},
  * which resolves it and derives the rest, and commits them together.
  */
@@ -66,8 +66,8 @@ interface Review {
   readonly resolution: PlanResolution.Type
   readonly totals: PlanTotals.Type
   readonly write: ImportWrite.Type
-  /** What merging each record that has an existing record into each of its candidates would change. */
-  readonly differences: PossibleMerges
+  /** The possible merges of each record that has an existing record (`possibleMergesOf`). */
+  readonly possibleMerges: PossibleMerges
   /**
    * When the files were first read: the instant a person's name in use is
    * judged at, so the page names a person the same way however often the
@@ -184,7 +184,7 @@ interface ImportPlanPage {
 
 /**
  * `plan` resolved at the instant its files were read (`readAt`), with its
- * totals, its write and its differences, beside what it was `read` from.
+ * totals, its write and its possible merges, beside what it was `read` from.
  */
 const reviewOf = (read: ReviewedRead, plan: ImportPlan.Type): Review => {
   const resolution = resolvePlan(read.readAt, plan)
@@ -194,7 +194,7 @@ const reviewOf = (read: ReviewedRead, plan: ImportPlan.Type): Review => {
     resolution,
     totals: countTotals(resolution),
     write: ImportWrite.of(resolution),
-    differences: possibleMergesOf(plan),
+    possibleMerges: possibleMergesOf(plan),
   }
 }
 

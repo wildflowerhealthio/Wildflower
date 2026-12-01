@@ -121,11 +121,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     `recordReferences` say who references each record, since a choice changes
     where a reference lands, never which record it names), the plan's `resolution` with its
     `totals` (`countTotals`) and its `write` (`ImportWrite.of`), its
-    `differences` (`plan-differences.ts`), and `readAt`, the instant the files were first read, at which a person's name
+    `possibleMerges` (`possibleMergesOf`), and `readAt`, the instant the files were first read, at which a person's name
     in use is judged and the plan is resolved at (`resolvePlan(readAt, plan)`).
     `reviewOf`, a plain function, builds one from a plan and is the one way a
     plan becomes a `Review`, so the hook owns the totals, the write and the
-    differences, and the components only read them. The hook holds the format `settings`, from `defaultFormatSettings`, as the
+    possible merges, and the components only read them. The hook holds the format `settings`, from `defaultFormatSettings`, as the
     reviewer last set them. `read(picks)` runs
     `readBatchCopies` under them, `planImport` with
     `matchAgainstServer`, and `reviewOf`, through `useRunAuthed`.
@@ -176,28 +176,26 @@ The importer has no HTTP wire union to derive, so there is no separate
     `Reviewing` with `Unanswered`. A write
     that was sent invalidates the source-file list and the server records
     before the stale check, since it may have landed either way.
-  - `plan-differences.ts` — the `PlanDifferences` namespace: the page's
-    reading of each record's **candidates**, the existing records it could
-    merge into, which the review holds as `importer-core`'s
-    `PossibleMerges` (`possibleMergesOf`, read once per plan value, each
-    record beside the contributions ahead of it: every choice makes a new
-    plan and reads them again). A candidate is a `PossibleMerge`: the
-    stored resource a choice names (`existing`), how the plan knows of it
-    (`knownBy`, an `ExistingRecord.KnownBy`), and its `comparison`, a
-    `Comparison` (`incoming`, `existingWithContributionsApplied` and
-    `differences`). The candidates of a record are
-    its existing records (`PlannedRecord.existingRecordsOf`): the search's
-    matches, best grade first, then the record under its derived id, then
-    the one the reviewer chose when it is none of those. Every record that
-    has an existing record has them, since a card's options and a row's
-    reason tag, fold and options all read them. `candidatesOf` and
-    `candidateOf` find a record's.
-    It also reads, off candidates, whether one differs on a field, the fields
-    they differ on, the identity fields none differs on, the fields a choice
-    takes into one, how much of its differences a merge takes
-    (`takenShareOf`: `Every`, `Some` or `None`, over its current differences
-    only), and the identifiers a merge into one adds
-    (`IdentifierUnion.missingFrom`).
+  - `merge-differences.ts` — the `MergeDifferences` namespace: the page's
+    reading of each record's **possible merges**. The review holds them as
+    `importer-core`'s `PossibleMerges` (`possibleMergesOf`), read once per
+    plan value: every choice makes a new plan and reads them again. A
+    possible merge is a `PossibleMerge`: the stored resource a choice names
+    (`existing`), how the plan knows of it (`knownBy`, an
+    `ExistingRecord.KnownBy`), and its `comparison`, a `Comparison`
+    (`incoming`, `existingWithContributionsApplied` and `differences`). A
+    record's possible merges are its existing records
+    (`PlannedRecord.existingRecordsOf`): the search's matches, best grade
+    first, then the record under its derived id, then the one the reviewer
+    chose when it is none of those. Every record that has an existing record
+    has them, since a card's options and a row's reason tag, fold and
+    options all read them. `importer-core`'s `possibleMergesOfRecord` and
+    `possibleMergeInto` find a record's. This namespace reads off possible
+    merges whether one differs on a field, the fields they differ on, the
+    identity fields none differs on, the fields a choice takes into one, how
+    much of its differences a merge takes (`takenShareOf`: `Every`, `Some`
+    or `None`, over its current differences only), and the identifiers a
+    merge into one adds (`IdentifierUnion.missingFrom`).
   - `write-failure.ts` — the `WriteFailure` namespace: why a write did not
     end in an import, read off its outcomes (`fromOutcomes`).
   - `import-plan-page.tsx` — the `Reviewing` / `Importing` view: one column
@@ -218,7 +216,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     suggestion, so a decided record stays listed): the heading, why these
     records are asked about, and one `DecisionCard` per record in plan
     order, each given how many records reference it
-    (`RecordReferences.referrersOf`), its candidates, its DOM id (its index
+    (`RecordReferences.referrersOf`), its possible merges, its DOM id (its index
     in the plan's records, which a choice never changes;
     `decision-card-ids.ts`, which also gives its React key, its record key
     as text) and whether the write is in flight.
@@ -230,11 +228,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     and one
     react-tundraish `RadioCardGroup` named by the title: the incoming
     record's dashed option (Save as a new record), one raised option per
-    candidate (Use this existing record: its kicker's parts, each kept
+    possible merge (Use this existing record: its kicker's parts, each kept
     whole, its last-updated date and grade,
     each identifier the merge adds, and a `DifferencesTray` when it has
     differences), then a full-width Don't add line. Each option shows the
-    fields any candidate differs on (never `name`, the option's title), its
+    fields any possible merge differs on (never `name`, the option's title), its
     own value, "Not recorded" when it has none, an existing record's bold
     where the field is one of its differences, and as JSON where it would
     read alike with the incoming record's though it differs; the selected
@@ -335,9 +333,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     label (`RowLabel`, never `Open`, since a record decided automatically
     always has a choice), its suggestion's reason narrowed to a
     `DecidedReason`, the differences of the merge its suggestion makes
-    (`suggestedDifferences`, from the review's differences), its title and
+    (`suggestedDifferences`, from the review's possible merges), its title and
     detail (`row-text.ts`, every record of the plan titled once per review),
-    how many records reference it, and its candidates, each with the title
+    how many records reference it, and its possible merges, each with the title
     its option names it by. A group's `listed` rows run changed first, then by
     label (Update, Create, Don't add and not needed, Link to existing), plan
     order among equals (`rowOrder`); its `folded` rows are those the same as
@@ -372,7 +370,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     `RecordChoice.mergeFillingGaps` over its current differences; ", updated"
     and the success tone exactly when the merge the option stands for, the
     record's own when it merges into that record, else the one picking it
-    makes, takes at least one of that candidate's current differences, the
+    makes, takes at least one of that possible merge's current differences, the
     neutral tone otherwise), then Save
     as a new record (accent) and Don't add (muted). The selected option is
     the record's choice: a merge selects its existing record's option
@@ -576,12 +574,12 @@ The importer has no HTTP wire union to derive, so there is no separate
   write to the read path (e.g. an "auto-upload on pick") that would collapse
   the opt-in seam.
 - **A plan is resolved in actions, never in render.** `resolvePlan` is a
-  plain function of the plan and the review's `readAt`, the plan holding
-  the fresh ids it writes records under, so the resolution on screen is the
-  one the write sends; every action that produces a plan resolves it in its
-  handler or continuation and commits the plan, its resolution and its
-  differences together, and the write sends exactly the resolution
-  committed.
+  pure function of the review's `readAt` and the plan, but it takes time in
+  proportion to the plan. So every action that produces a plan resolves it
+  once, in its handler or continuation, and never on a render. The action
+  commits the plan, its resolution and its possible merges together. The
+  write sends exactly the resolution committed, so it writes what is on
+  screen.
 - **The write lands whole or not at all, and a failed write keeps the
   plan.** The plan is one `transaction` bundle, which the server lands every
   entry of or none (`fhir-r4-rust`'s `batch_bundle_at_base.rs` pins HFS doing
@@ -806,10 +804,11 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   properties that a scalar reads as itself and a value of no common shape as
   compact JSON cut short at 80 characters, and the two sides of a difference
   that would read alike shown as JSON;
-  `plan/plan-differences.test.ts` pins a record's candidates (a second
-  record into one existing record compared with it as the first's merge
-  leaves it, a record that needs no decision compared too, none for one
-  with no existing record) and what is read off them (a field taken that
+  `plan/merge-differences.test.ts` pins a record's possible merges (a second
+  record into one existing record compared with it with the first's
+  contribution applied, a record that needs no decision compared too, none
+  for one with no existing record, the one into a given server record) and
+  what is read off them (a field taken that
   no longer differs counting for nothing); `plan/plan-sections.test.ts`
   pins as properties over arbitrary plans (records two file sets bring,
   placeholder copies, records not needed, identifier matches whose suggestion
@@ -824,7 +823,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   reference to a record with no choice yet titled by that record);
   `plan/row-options.test.ts` pins the option each choice selects, ", updated"
   exactly when the merge an option stands for takes a current difference,
-  and an option's merge filling that candidate's gaps;
+  and an option's merge filling that possible merge's gaps;
   `plan/existing-record-query.test.ts` pins what text asks for by type
   (and, as a property, exactly the words typed whatever the spacing), the
   words a text holds and the person types; `plan/existing-picker.test.tsx`

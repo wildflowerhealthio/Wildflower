@@ -1,7 +1,7 @@
 /**
- * Plan differences: the page's reading of what merging each record of an
- * import plan into each existing record it could merge into would change
- * (importer-core's `possibleMergesOf`).
+ * Merge differences: the page's reading of what merging each record of an
+ * import plan into each existing record it could merge into would change,
+ * off the plan's possible merges (importer-core's `possibleMergesOf`).
  *
  * @packageDocumentation
  */
@@ -11,37 +11,18 @@ import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio
 import {
   type Difference,
   type PossibleMerge,
-  type PossibleMerges,
   RecordChoice,
-  type RecordKey,
 } from '@wildflowerhealthio/importer-core'
-import { Array as Arr, HashMap, HashSet, Match, Option } from 'effect'
+import { Array as Arr, HashSet, Match, Option } from 'effect'
 
-/** The possible merges of the record under `key`; none when it has no existing record. */
-const candidatesOf = (
-  planDifferences: PossibleMerges,
-  key: RecordKey.Type
-): readonly PossibleMerge[] =>
-  HashMap.get(planDifferences, key).pipe(Option.getOrElse((): readonly PossibleMerge[] => []))
+/** Whether `field` is one of `possibleMerge`'s differences. */
+const differsOn = (possibleMerge: PossibleMerge, field: string): boolean =>
+  possibleMerge.comparison.differences.some((difference) => difference.field === field)
 
-/** The candidate of the record under `key` that is `existing`; `None` when none is. */
-const candidateOf = (
-  planDifferences: PossibleMerges,
-  key: RecordKey.Type,
-  existing: FhirResourceWithId
-): Option.Option<PossibleMerge> =>
-  Arr.findFirst(candidatesOf(planDifferences, key), (candidate) =>
-    sameStoredResource(candidate.existing, existing)
-  )
-
-/** Whether `field` is one of `candidate`'s differences. */
-const differsOn = (candidate: PossibleMerge, field: string): boolean =>
-  candidate.comparison.differences.some((difference) => difference.field === field)
-
-/** Every field any of `candidates` differs on, each once, in the order they first come. */
-const differingFieldsOf = (candidates: readonly PossibleMerge[]): readonly string[] =>
+/** Every field any of `possibleMerges` differs on, each once, in the order they first come. */
+const differingFieldsOf = (possibleMerges: readonly PossibleMerge[]): readonly string[] =>
   Arr.dedupe(
-    candidates.flatMap(({ comparison }) => comparison.differences.map(({ field }) => field))
+    possibleMerges.flatMap(({ comparison }) => comparison.differences.map(({ field }) => field))
   )
 
 /**
@@ -54,7 +35,7 @@ const takenAmong = (
   fieldsTaken: HashSet.HashSet<string>
 ): number => Arr.filter(differences, ({ field }) => HashSet.has(fieldsTaken, field)).length
 
-/** How much of a candidate's differences a merge into it takes ({@link takenShareOf}). */
+/** How much of a possible merge's differences a merge into it takes ({@link takenShareOf}). */
 interface TakenShare {
   readonly share: 'Every' | 'Some' | 'None'
   readonly taken: number
@@ -95,7 +76,7 @@ const fieldsTakenInto = (
   )
 
 /**
- * The qualified identifiers merging into `candidate` adds to it: those the
+ * The qualified identifiers merging into `possibleMerge` adds to it: those the
  * incoming record carries that the existing record lacks
  * (`IdentifierUnion.missingFrom`).
  */
@@ -109,21 +90,19 @@ const identifiersAddedBy = ({
 
 /**
  * Those of `statedIdentityFields`, the identity fields the incoming record
- * states, that none of `candidates` differs on; none when there are no
- * candidates to agree with.
+ * states, that none of `possibleMerges` differs on; none when there are no
+ * possible merges to agree with.
  */
 const sameIdentityFieldsOf = (
   statedIdentityFields: readonly string[],
-  candidates: readonly PossibleMerge[]
+  possibleMerges: readonly PossibleMerge[]
 ): readonly string[] => {
-  if (candidates.length === 0) return []
-  const differing = differingFieldsOf(candidates)
+  if (possibleMerges.length === 0) return []
+  const differing = differingFieldsOf(possibleMerges)
   return statedIdentityFields.filter((field) => !differing.includes(field))
 }
 
 export {
-  candidateOf,
-  candidatesOf,
   differingFieldsOf,
   differsOn,
   fieldsTakenInto,

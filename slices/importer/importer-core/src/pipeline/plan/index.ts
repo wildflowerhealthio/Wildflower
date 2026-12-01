@@ -9,7 +9,12 @@
 export * as RecordChoice from './record-choice.ts'
 export * as PlannedRecord from './planned-record.ts'
 export * as ImportPlan from './import-plan.ts'
-export { comparisonIn, possibleMergesOf } from './comparisons.ts'
+export {
+  comparisonIn,
+  possibleMergeInto,
+  possibleMergesOf,
+  possibleMergesOfRecord,
+} from './comparisons.ts'
 export { keepChoices } from './keep-choices.ts'
 export type { KeptChoices } from './keep-choices.ts'
 export type { Comparison, PossibleMerge, PossibleMerges } from './comparisons.ts'

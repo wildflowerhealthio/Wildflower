@@ -11,7 +11,7 @@ import type { JSX } from 'react'
 
 import * as FieldValueText from './field-value-text.ts'
 import { FieldValue } from './field-value.tsx'
-import * as PlanDifferences from './plan-differences.ts'
+import * as MergeDifferences from './merge-differences.ts'
 import { DIFFERENCES_HEADING, GAINS_WORD, updateWithImportLabel } from './plan-text.ts'
 import styles from './differences-tray.module.css'
 
@@ -20,7 +20,7 @@ interface DifferencesTrayProps {
   /** The instant a person's name in use is judged at. */
   readonly now: DateTime.DateTime
   /** The existing record, with what merging into it would change: at least one difference. */
-  readonly candidate: PossibleMerge
+  readonly possibleMerge: PossibleMerge
   /** The fields the chosen merge into it takes, while its option is selected; `None` while it is not. */
   readonly fieldsTaken: Option.Option<HashSet.HashSet<string>>
   readonly onChoose: (choice: RecordChoice.Type) => void
@@ -90,16 +90,16 @@ const DifferenceLine = ({
  * It is the parent of a per-field list to come (#1469), so it reads as one.
  */
 const UpdateWithImportCheckbox = ({
-  candidate,
+  possibleMerge,
   fieldsTaken,
   onChoose,
 }: {
-  readonly candidate: PossibleMerge
+  readonly possibleMerge: PossibleMerge
   readonly fieldsTaken: HashSet.HashSet<string>
   readonly onChoose: (choice: RecordChoice.Type) => void
 }): JSX.Element => {
-  const { existing, comparison } = candidate
-  const takenShare = PlanDifferences.takenShareOf(comparison.differences, fieldsTaken)
+  const { existing, comparison } = possibleMerge
+  const takenShare = MergeDifferences.takenShareOf(comparison.differences, fieldsTaken)
   const handleChange = (): void => {
     onChoose(
       takenShare.share === 'Every'
@@ -153,17 +153,21 @@ const DifferenceList = ({
  */
 const DifferencesTray = ({
   now,
-  candidate,
+  possibleMerge,
   fieldsTaken,
   onChoose,
 }: DifferencesTrayProps): JSX.Element =>
   fieldsTaken.pipe(
     Option.map((fields) => (
       <>
-        <UpdateWithImportCheckbox candidate={candidate} fieldsTaken={fields} onChoose={onChoose} />
+        <UpdateWithImportCheckbox
+          possibleMerge={possibleMerge}
+          fieldsTaken={fields}
+          onChoose={onChoose}
+        />
         <DifferenceList
           now={now}
-          comparison={candidate.comparison}
+          comparison={possibleMerge.comparison}
           className={styles['differences-tray__list--under-update']}
         />
       </>
@@ -171,7 +175,7 @@ const DifferencesTray = ({
     Option.getOrElse(() => (
       <>
         <p className={styles['differences-tray__heading']}>{DIFFERENCES_HEADING}</p>
-        <DifferenceList now={now} comparison={candidate.comparison} />
+        <DifferenceList now={now} comparison={possibleMerge.comparison} />
       </>
     ))
   )

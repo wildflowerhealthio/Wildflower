@@ -7,11 +7,11 @@ import {
   Suggestion,
   possibleMergesOf,
   type PossibleMerge,
+  possibleMergesOfRecord,
 } from '@wildflowerhealthio/importer-core'
 import { Array as Arr, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as PlanDifferences from './plan-differences.ts'
 import * as PlanSections from './plan-sections.ts'
 import {
   countingMinter,
@@ -78,12 +78,12 @@ const rowOf = (planned: PlannedRecord.Type): PlanSections.Row =>
     )
   )
 
-/** The candidates worked out for `planned`, alone in its plan. */
-const candidatesOf = (planned: PlannedRecord.Type): readonly PossibleMerge[] =>
-  PlanDifferences.candidatesOf(possibleMergesOf(planOfRecords([planned])), tyra.key)
+/** The possible merges of `planned`, alone in its plan. */
+const possibleMergesAloneInPlan = (planned: PlannedRecord.Type): readonly PossibleMerge[] =>
+  possibleMergesOfRecord(possibleMergesOf(planOfRecords([planned])), tyra.key)
 
 describe('selectedValueOf', () => {
-  it('selects the option of every effective choice, and none for a merge into no candidate', () => {
+  it('selects the option of every effective choice, and none for a merge into no possible merge', () => {
     const choices: readonly Option.Option<RecordChoice.Type>[] = [
       Option.none(),
       Option.some(RecordChoice.mergeTakingEveryField(withPhone, [])),
@@ -93,7 +93,7 @@ describe('selectedValueOf', () => {
     expect(
       choices.map((chosen) => {
         const planned = plannedWith(chosen)
-        return selectedValueOf(planned, candidatesOf(planned))
+        return selectedValueOf(planned, possibleMergesAloneInPlan(planned))
       })
     ).toEqual([
       Option.some('existing-1'),
@@ -102,9 +102,9 @@ describe('selectedValueOf', () => {
       Option.some('dont-add'),
     ])
     const toElsewhere = plannedWith(Option.some(RecordChoice.mergeTakingNoField(elsewhere)))
-    expect(selectedValueOf(toElsewhere, candidatesOf(toElsewhere).slice(0, 2))).toEqual(
-      Option.none()
-    )
+    expect(
+      selectedValueOf(toElsewhere, possibleMergesAloneInPlan(toElsewhere).slice(0, 2))
+    ).toEqual(Option.none())
   })
 })
 
@@ -119,7 +119,7 @@ describe('rowOptionsOf', () => {
     readonly tone: string
     readonly fillsGaps: boolean
   }[] => {
-    const differences = candidatesOf(planned)[0]?.comparison.differences ?? []
+    const differences = possibleMergesAloneInPlan(planned)[0]?.comparison.differences ?? []
     return rowOptionsOf(rowOf(planned)).map(({ value, label, tone, choice }) => ({
       value,
       label,

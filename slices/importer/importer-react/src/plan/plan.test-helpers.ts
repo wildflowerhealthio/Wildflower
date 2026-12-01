@@ -195,7 +195,7 @@ const reviewedPlanOf = (plan: ImportPlan.Type): PlanSections.ReviewedPlan => ({
   batchCopies: batchCopiesOf(plan),
   plan,
   resolution: resolvePlan(READ_AT, plan),
-  differences: possibleMergesOf(plan),
+  possibleMerges: possibleMergesOf(plan),
   readAt: READ_AT,
 })
 

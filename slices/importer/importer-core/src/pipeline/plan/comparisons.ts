@@ -6,7 +6,11 @@
  *
  * @packageDocumentation
  */
-import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  type FhirResource,
+  type FhirResourceWithId,
+  sameStoredResource,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Equal, HashMap, Option } from 'effect'
 
 import type * as RecordKey from '../4-group/record-key.ts'
@@ -104,6 +108,23 @@ const possibleMergesOf = (plan: ImportPlan.Type): PossibleMerges =>
     })
   )
 
+/** The possible merges of the record under `key`; none when it has no existing record. */
+const possibleMergesOfRecord = (
+  possibleMerges: PossibleMerges,
+  key: RecordKey.Type
+): readonly PossibleMerge[] =>
+  HashMap.get(possibleMerges, key).pipe(Option.getOrElse((): readonly PossibleMerge[] => []))
+
+/** The possible merge of the record under `key` into `existing`; `None` when it has none. */
+const possibleMergeInto = (
+  possibleMerges: PossibleMerges,
+  key: RecordKey.Type,
+  existing: FhirResourceWithId
+): Option.Option<PossibleMerge> =>
+  Arr.findFirst(possibleMergesOfRecord(possibleMerges, key), (possibleMerge) =>
+    sameStoredResource(possibleMerge.existing, existing)
+  )
+
 /**
  * The comparison of the record of `plan` under `key` with `existing`, a
  * record it could merge into, given the contributions ahead of it.
@@ -136,5 +157,5 @@ const comparisonIn = (
       comparisonOf(plan.differencesMemo, contributionsAhead, planned, existing)
   )
 
-export { comparisonIn, comparisonOf, possibleMergesOf }
+export { comparisonIn, comparisonOf, possibleMergeInto, possibleMergesOf, possibleMergesOfRecord }
 export type { Comparison, PossibleMerge, PossibleMerges }

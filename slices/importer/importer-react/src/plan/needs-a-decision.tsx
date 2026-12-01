@@ -4,12 +4,12 @@ import {
   type RecordChoice,
   type RecordKey,
   RecordReferences,
+  possibleMergesOfRecord,
 } from '@wildflowerhealthio/importer-core'
 import type { JSX } from 'react'
 
 import { decisionCardDomId, recordKeyText } from './decision-card-ids.ts'
 import { DecisionCard } from './decision-card.tsx'
-import * as PlanDifferences from './plan-differences.ts'
 import { CountLabel, NEEDS_A_DECISION_LINE } from './plan-text.ts'
 import type { Review } from './use-import-plan-page.ts'
 import styles from './needs-a-decision.module.css'
@@ -60,7 +60,7 @@ const NeedsADecision = ({
             planned={planned}
             now={review.readAt}
             referrers={RecordReferences.referrersOf(review.plan.recordReferences, key).length}
-            candidates={PlanDifferences.candidatesOf(review.differences, key)}
+            possibleMerges={possibleMergesOfRecord(review.possibleMerges, key)}
             domId={decisionCardDomId(index)}
             importing={importing}
             plan={review.plan}

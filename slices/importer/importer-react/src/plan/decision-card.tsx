@@ -21,7 +21,7 @@ import { ExistingPicker } from './existing-picker.tsx'
 import * as ExistingRecordQuery from './existing-record-query.ts'
 import * as FieldValueText from './field-value-text.ts'
 import { FieldValue } from './field-value.tsx'
-import * as PlanDifferences from './plan-differences.ts'
+import * as MergeDifferences from './merge-differences.ts'
 import {
   ADDS_IDENTIFIER_LEAD,
   CHOOSE_ANOTHER_EXISTING_LABEL,
@@ -51,7 +51,7 @@ interface DecisionCardProps {
   /** How many records of the import reference it. */
   readonly referrers: number
   /** The existing records it could merge into, with what merging into each would change. */
-  readonly candidates: readonly PossibleMerge[]
+  readonly possibleMerges: readonly PossibleMerge[]
   /** The card's DOM id, which the import bar scrolls to. */
   readonly domId: string
   /** Whether the write is in flight: every control is disabled until it settles. */
@@ -73,23 +73,23 @@ interface FieldRow {
 
 /**
  * The incoming record's row for each of `fields`: its value as text, or as
- * JSON where it reads alike with a candidate's value it differs from.
+ * JSON where it reads alike with a possible merge's value it differs from.
  */
 const importedRowsOf = (
   now: DateTime.DateTime,
   fields: readonly string[],
   incoming: FhirResource,
-  candidates: readonly PossibleMerge[]
+  possibleMerges: readonly PossibleMerge[]
 ): readonly FieldRow[] =>
   fields.map((field) => ({
     field,
-    text: candidates.some(
-      (candidate) =>
-        PlanDifferences.differsOn(candidate, field) &&
+    text: possibleMerges.some(
+      (possibleMerge) =>
+        MergeDifferences.differsOn(possibleMerge, field) &&
         FieldValueText.readAlike(
           now,
           field,
-          candidate.comparison.existingWithContributionsApplied,
+          possibleMerge.comparison.existingWithContributionsApplied,
           incoming
         )
     )
@@ -107,11 +107,11 @@ const importedRowsOf = (
 const existingRowsOf = (
   now: DateTime.DateTime,
   fields: readonly string[],
-  candidate: PossibleMerge
+  possibleMerge: PossibleMerge
 ): readonly FieldRow[] =>
   fields.map((field) => {
-    const { existingWithContributionsApplied, incoming } = candidate.comparison
-    const differs = PlanDifferences.differsOn(candidate, field)
+    const { existingWithContributionsApplied, incoming } = possibleMerge.comparison
+    const differs = MergeDifferences.differsOn(possibleMerge, field)
     return {
       field,
       text: differs
@@ -188,7 +188,7 @@ const OptionBody = ({
 const ExistingOption = ({
   name,
   now,
-  candidate,
+  possibleMerge,
   fields,
   fieldsTaken,
   referrers,
@@ -196,16 +196,16 @@ const ExistingOption = ({
 }: {
   readonly name: string
   readonly now: DateTime.DateTime
-  readonly candidate: PossibleMerge
+  readonly possibleMerge: PossibleMerge
   readonly fields: readonly string[]
   /** The fields the chosen merge into it takes, while it is selected; `None` while it is not. */
   readonly fieldsTaken: Option.Option<HashSet.HashSet<string>>
   readonly referrers: number
   readonly onChoose: (choice: RecordChoice.Type) => void
 }): JSX.Element => {
-  const { existing, knownBy, comparison } = candidate
+  const { existing, knownBy, comparison } = possibleMerge
   const taken = Option.map(fieldsTaken, (fieldsTakenNow) =>
-    PlanDifferences.takenAmong(comparison.differences, fieldsTakenNow)
+    MergeDifferences.takenAmong(comparison.differences, fieldsTakenNow)
   )
   const handleSelect = (): void => {
     onChoose(RecordChoice.mergeFillingGaps(existing, comparison.differences))
@@ -226,7 +226,7 @@ const ExistingOption = ({
         comparison.differences.length === 0 ? undefined : (
           <DifferencesTray
             now={now}
-            candidate={candidate}
+            possibleMerge={possibleMerge}
             fieldsTaken={fieldsTaken}
             onChoose={onChoose}
           />
@@ -237,8 +237,8 @@ const ExistingOption = ({
       <OptionBody
         kicker={existingKicker({ updatedOn: RecordText.updatedOnOf(existing), knownBy })}
         title={RecordText.titleOfResource(now, comparison.existingWithContributionsApplied)}
-        rows={existingRowsOf(now, fields, candidate)}
-        notes={PlanDifferences.identifiersAddedBy(candidate).map(({ system, value }) => (
+        rows={existingRowsOf(now, fields, possibleMerge)}
+        notes={MergeDifferences.identifiersAddedBy(possibleMerge).map(({ system, value }) => (
           <p key={`${system}|${value}`} className={styles['decision-card__note']}>
             {ADDS_IDENTIFIER_LEAD} <Code>{value}</Code>
           </p>
@@ -256,7 +256,7 @@ const ExistingOption = ({
  */
 const matchesOf = (
   planned: PlannedRecord.Type,
-  candidates: readonly PossibleMerge[]
+  possibleMerges: readonly PossibleMerge[]
 ): DecisionMatches =>
   Match.value(planned.suggestion.reason).pipe(
     Match.tag('SeveralIdentifierMatches', () =>
@@ -267,9 +267,9 @@ const matchesOf = (
     Match.orElse(() =>
       DecisionMatches.NameMatches({
         count: planned.candidates.length,
-        sameFields: PlanDifferences.sameIdentityFieldsOf(
+        sameFields: MergeDifferences.sameIdentityFieldsOf(
           RecordText.statedIdentityFieldsOf(PlannedRecord.reviewedResourceOf(planned)),
-          candidates
+          possibleMerges
         ),
       })
     )
@@ -296,7 +296,7 @@ const DecisionCard = ({
   planned,
   now,
   referrers,
-  candidates,
+  possibleMerges,
   domId,
   importing,
   plan,
@@ -313,7 +313,9 @@ const DecisionCard = ({
   const title = RecordText.titleOf(now, record)
   const fileTitle = RecordText.fileTitleOf(record)
   const resourceType = IncomingRecord.resourceTypeOf(record)
-  const fields = PlanDifferences.differingFieldsOf(candidates).filter((field) => field !== 'name')
+  const fields = MergeDifferences.differingFieldsOf(possibleMerges).filter(
+    (field) => field !== 'name'
+  )
   const isSaveAsNew = Option.exists(choice, RecordChoice.is('SaveAsNewRecord'))
   const isDontAdd = Option.exists(choice, RecordChoice.is('DontAdd'))
   const handleSaveAsNew = (): void => {
@@ -344,7 +346,7 @@ const DecisionCard = ({
         >
           {decisionMetaLine({
             isOpen,
-            matches: matchesOf(planned, candidates),
+            matches: matchesOf(planned, possibleMerges),
             referrers,
           })}
         </p>
@@ -365,18 +367,18 @@ const DecisionCard = ({
             <OptionBody
               kicker={[IMPORTED_KICKER, <Code key="file">{fileTitle}</Code>]}
               title={title}
-              rows={importedRowsOf(now, fields, incoming, candidates)}
+              rows={importedRowsOf(now, fields, incoming, possibleMerges)}
               notes={null}
             />
           </RadioCard>
-          {candidates.map((candidate) => (
+          {possibleMerges.map((possibleMerge) => (
             <ExistingOption
-              key={literalReferenceOf(candidate.existing)}
+              key={literalReferenceOf(possibleMerge.existing)}
               name={radioName}
               now={now}
-              candidate={candidate}
+              possibleMerge={possibleMerge}
               fields={fields}
-              fieldsTaken={PlanDifferences.fieldsTakenInto(choice, candidate.existing)}
+              fieldsTaken={MergeDifferences.fieldsTakenInto(choice, possibleMerge.existing)}
               referrers={referrers}
               onChoose={onChoose}
             />
