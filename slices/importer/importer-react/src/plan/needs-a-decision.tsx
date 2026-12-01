@@ -1,17 +1,17 @@
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   PlanEntry,
+  possibleMergesOfRecord,
   type RecordChoice,
   type RecordKey,
   RecordReferences,
-  possibleMergesOfRecord,
+  type Review,
 } from '@wildflowerhealthio/importer-core'
 import type { JSX } from 'react'
 
 import { decisionCardDomId, recordKeyText } from './decision-card-ids.ts'
 import { DecisionCard } from './decision-card.tsx'
 import { CountLabel, NEEDS_A_DECISION_LINE } from './plan-text.ts'
-import type { Review } from './use-import-plan-page.ts'
 import styles from './needs-a-decision.module.css'
 
 /** What {@link NeedsADecision} shows and does. */

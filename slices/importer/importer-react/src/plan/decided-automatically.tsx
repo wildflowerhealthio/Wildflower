@@ -4,6 +4,7 @@ import type {
   FormatSettings,
   RecordChoice,
   RecordKey,
+  Review,
 } from '@wildflowerhealthio/importer-core'
 import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import { Match } from 'effect'
@@ -17,7 +18,6 @@ import {
   DECIDED_AUTOMATICALLY_KICKER,
   decidedAutomaticallyLine,
 } from './plan-text.ts'
-import type { Review } from './use-import-plan-page.ts'
 import styles from './decided-automatically.module.css'
 
 /** What {@link DecidedAutomatically} shows and does. */

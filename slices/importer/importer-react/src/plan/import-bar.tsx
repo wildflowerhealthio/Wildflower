@@ -5,11 +5,14 @@ import { type JSX, useId } from 'react'
 
 import {
   type FormatKind,
-  IncomingRecord,
   ImportPlan,
   ImportWrite,
+  IncomingRecord,
   PlanTotals,
   type RecordKey,
+  type Review,
+  type SettingsStatus,
+  type WriteFailure,
 } from '@wildflowerhealthio/importer-core'
 
 import { formatRegistry } from '../registry.ts'
@@ -29,8 +32,6 @@ import {
   writeFailureMessage,
 } from './plan-text.ts'
 import * as RecordText from './record-text.ts'
-import type { Review, SettingsStatus } from './use-import-plan-page.ts'
-import type * as WriteFailure from './write-failure.ts'
 import styles from './import-bar.module.css'
 
 /** What {@link ImportBar} shows and does. */
