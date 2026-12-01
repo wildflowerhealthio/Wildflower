@@ -8,11 +8,9 @@
 import type { DicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import { HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
 import type { BatchEntryOutcome, MatchGrade } from '@wildflowerhealthio/fhir-r4/clients'
-import { type ExistingRecord, PlanTotals } from '@wildflowerhealthio/importer-core'
+import { type ExistingRecord, PlanTotals, WriteFailure } from '@wildflowerhealthio/importer-core'
 import type { LifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
 import { Array as Arr, Data, Match, Option } from 'effect'
-
-import * as WriteFailure from './write-failure.ts'
 
 /** The kicker over the summary card's title: the plan is not written yet. */
 const IMPORT_PLAN_KICKER = 'Import plan · not imported yet'
