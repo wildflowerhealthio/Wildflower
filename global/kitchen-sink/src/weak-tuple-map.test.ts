@@ -20,10 +20,7 @@ const countedCompute = (): {
 describe('WeakTupleMap.getOrInsertComputed', () => {
   it('should give back the same value, computed once, for the same objects', () => {
     // Arrange
-    const map = WeakTupleMap.make<
-      readonly [object, object],
-      { readonly words: readonly string[] }
-    >()
+    const map = WeakTupleMap.make<{ readonly words: readonly string[] }>()
     const { compute, computed } = countedCompute()
     const first = {}
     const second = {}
@@ -44,10 +41,7 @@ describe('WeakTupleMap.getOrInsertComputed', () => {
 
   it('should compare each part by identity, not by its contents', () => {
     // Arrange
-    const map = WeakTupleMap.make<
-      readonly [object, object],
-      { readonly words: readonly string[] }
-    >()
+    const map = WeakTupleMap.make<{ readonly words: readonly string[] }>()
     const { compute } = countedCompute()
     const first = { name: 'x' }
     const lookalike = { name: 'x' }
@@ -67,10 +61,7 @@ describe('WeakTupleMap.getOrInsertComputed', () => {
 
   it('should keep a key apart from a longer key it starts', () => {
     // Arrange
-    const map = WeakTupleMap.make<
-      readonly [object, ...object[]],
-      { readonly words: readonly string[] }
-    >()
+    const map = WeakTupleMap.make<{ readonly words: readonly string[] }>()
     const { compute } = countedCompute()
     const first = {}
     const second = {}
@@ -88,7 +79,7 @@ describe('WeakTupleMap.getOrInsertComputed', () => {
 
   it('should hold a computed undefined, computing it once', () => {
     // Arrange
-    const map = WeakTupleMap.make<readonly [object], undefined>()
+    const map = WeakTupleMap.make<undefined>()
     const key = {}
     let computed = 0
     const compute = (): undefined => {
@@ -106,7 +97,7 @@ describe('WeakTupleMap.getOrInsertComputed', () => {
 
   it('should hand compute the key it is called with', () => {
     // Arrange
-    const map = WeakTupleMap.make<readonly [object, object], readonly object[]>()
+    const map = WeakTupleMap.make<readonly object[]>()
     const first = {}
     const second = {}
 

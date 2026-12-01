@@ -1,5 +1,5 @@
 /**
- * A weak tuple map: values kept under a tuple of objects, each part compared
+ * A weak tuple map: values held under a tuple of objects, each part compared
  * by identity and held weakly, so a value lives as long as every object of
  * its key does.
  *
@@ -21,9 +21,9 @@ interface Held<Value> {
 }
 
 /**
- * Every key that starts with the same parts: by its last part, the value of
- * each key that ends one part further on, and by its next part, the keys
- * that go on longer.
+ * The keys that share a start. `heldByLastPart` holds the value of each key
+ * that ends one part later. `branchesByNextPart` holds the branch for keys
+ * that go on.
  */
 interface Branch<Value> {
   readonly heldByLastPart: WeakMap<object, Held<Value>>
@@ -31,15 +31,12 @@ interface Branch<Value> {
 }
 
 /**
- * A map from tuples of objects shaped `TKey` to values of `Value`.
+ * A map from tuples of objects to values of `Value`.
  *
- * @typeParam TKey - The tuple of objects a value is kept under
- * @typeParam Value - The values kept
+ * @typeParam Value - The values held
  */
-interface Type<TKey extends Key, Value> {
+interface Type<Value> {
   readonly root: Branch<Value>
-  /** Never set: ties the map to the keys it takes. */
-  readonly keyShape?: (key: TKey) => void
 }
 
 const emptyBranch = <Value>(): Branch<Value> => ({
@@ -48,7 +45,7 @@ const emptyBranch = <Value>(): Branch<Value> => ({
 })
 
 /** A map holding nothing. */
-const make = <TKey extends Key, Value>(): Type<TKey, Value> => ({ root: emptyBranch() })
+const make = <Value>(): Type<Value> => ({ root: emptyBranch() })
 
 /** The branch under `part` from `branch`, made empty there when there is none. */
 const branchUnder = <Value>(branch: Branch<Value>, part: object): Branch<Value> => {
@@ -64,13 +61,13 @@ const branchUnder = <Value>(branch: Branch<Value>, part: object): Branch<Value> 
  * inserted there when it holds none.
  *
  * @param map - The map
- * @param key - The objects the value is kept under, each compared by
+ * @param key - The objects the value is held under, each compared by
  *   identity
  * @param compute - Computes the value from `key`; called only when `map`
  *   holds none under it
  */
 const getOrInsertComputed = <TKey extends Key, Value>(
-  map: Type<TKey, Value>,
+  map: Type<Value>,
   key: TKey,
   compute: (key: TKey) => Value
 ): Value => {

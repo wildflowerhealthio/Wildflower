@@ -13,6 +13,9 @@ import type * as Difference from '../difference.ts'
 import * as ComparableReferences from './comparable-references.ts'
 import * as DifferencesOf from './differences-of.ts'
 
+/** The key the differences of two resources are held under: the incoming resource, then the existing one. */
+type ComparedResources = readonly [incoming: FhirResource, existing: FhirResource]
+
 /**
  * The comparable references of an import's records, and the differences
  * found under them. `differencesFound` holds them by the incoming resource
@@ -29,10 +32,7 @@ import * as DifferencesOf from './differences-of.ts'
  */
 interface Type {
   readonly comparableReferences: ComparableReferences.Type
-  readonly differencesFound: WeakTupleMap.Type<
-    readonly [incoming: FhirResource, existing: FhirResource],
-    readonly Difference.Type[]
-  >
+  readonly differencesFound: WeakTupleMap.Type<readonly Difference.Type[]>
 }
 
 /** The memo of `matchedRecords`: their comparable references (`ComparableReferences.of`), no differences found yet. */
@@ -52,8 +52,10 @@ const differencesOf = (
   incoming: FhirResource,
   existing: FhirResource
 ): readonly Difference.Type[] =>
-  WeakTupleMap.getOrInsertComputed(memo.differencesFound, [incoming, existing], () =>
-    DifferencesOf.differencesOf(incoming, existing, memo.comparableReferences)
+  WeakTupleMap.getOrInsertComputed<ComparedResources, readonly Difference.Type[]>(
+    memo.differencesFound,
+    [incoming, existing],
+    () => DifferencesOf.differencesOf(incoming, existing, memo.comparableReferences)
   )
 
 export { differencesOf, of }
