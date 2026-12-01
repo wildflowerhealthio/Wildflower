@@ -22,8 +22,10 @@ import { defaultFormatSettings } from '../../registry.ts'
 import type { ReadRegistry } from '../1-batch/claim-picks.ts'
 import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
 import * as IncomingRecord from '../4-group/incoming-record.ts'
-import { type FindStoredMatch, findStoredMatch, noStore } from '../5-match/find-stored-match.ts'
-import * as StoredMatch from '../5-match/stored-match.ts'
+import * as MatchedExternalReference from '../5-match/matched-external-reference.ts'
+import * as MatchedRecord from '../5-match/matched-record.ts'
+import * as MatchedRecords from '../5-match/matched-records.ts'
+import { matchAgainstServer, type Matcher, noServer } from '../5-match/matcher.ts'
 import * as ImportWrite from '../7-resolve/import-write.ts'
 import { differencesInPlan } from './differences-in-plan.ts'
 import * as ImportPlan from './import-plan.ts'
@@ -39,7 +41,7 @@ import * as RecordChoice from './record-choice.ts'
 /**
  * Covers the import with every suggestion taken over a fake registry: each
  * pick a HAR of one person and one result, read as copies, planned against a
- * store the test names, resolved and written.
+ * server the test names, resolved and written.
  */
 
 const SOURCE = 'https://source.example/id'
@@ -136,17 +138,20 @@ const namesake = (id: string): ResourceMatch.Candidate => ({
   by: 'name',
 })
 
-/** A store in which two Patients match every Patient of the import by name, and nothing else matches. */
-const twoNamesakes: FindStoredMatch<never, never> = (records) =>
+/** A server in which two Patients match every Patient of the import by name, and nothing else matches. */
+const twoNamesakes: Matcher<never, never> = (records, externalReferences) =>
   Effect.succeed(
-    StoredMatch.make({
-      records: records
-        .filter((record) => IncomingRecord.resourceOf(record).resourceType === 'Patient')
-        .map(({ key }) => ({
-          key,
-          entry: StoredMatch.makeEntry([namesake('p-1'), namesake('p-2')], Option.none()),
-        })),
-      externalReferences: [],
+    MatchedRecords.make({
+      externalReferences: externalReferences.map(MatchedExternalReference.unmatched),
+      records: records.map((record) =>
+        IncomingRecord.resourceOf(record).resourceType === 'Patient'
+          ? MatchedRecord.make({
+              record,
+              candidates: [namesake('p-1'), namesake('p-2')],
+              serverRecordUnderDerivedId: Option.none(),
+            })
+          : MatchedRecord.unmatched(record)
+      ),
     })
   )
 
@@ -170,18 +175,16 @@ const undecidedTitlesOf = <A, E>(exit: Exit.Exit<A, E>): unknown =>
  * `None` for a record that merges into none.
  *
  * @remarks
- * The plan is rebuilt from the resolved records, their stored matches and
- * the references between the copies read, which is all the comparison reads.
+ * The plan is rebuilt from the resolved records and their stored matches,
+ * which is all the comparison reads of what the server holds.
  */
 const reasonsAndDifferencesOf = ({ formats, resolution }: SuggestedImport): readonly unknown[] => {
   const records = resolution.map(({ planned }) => planned)
+  const { recordReferences } = groupPlacedResources(formats.flatMap(({ copies }) => copies))
   const plan = ImportPlan.make(
     records,
-    groupPlacedResources(formats.flatMap(({ copies }) => copies)).recordReferences,
-    StoredMatch.make({
-      records: records.map(({ record, storedMatch }) => ({ key: record.key, entry: storedMatch })),
-      externalReferences: [],
-    })
+    recordReferences,
+    recordReferences.external.map(MatchedExternalReference.unmatched)
   )
   return records.map((planned) => ({
     reason: planned.suggestion.reason._tag,
@@ -196,10 +199,10 @@ const reasonsAndDifferencesOf = ({ formats, resolution }: SuggestedImport): read
 }
 
 describe('importWithSuggestions', () => {
-  it('should save every record as new with no store, writing each', async () => {
+  it('should save every record as new with no server, writing each', async () => {
     // Arrange / Act
     const imported = await Effect.runPromise(
-      importWithSuggestions(registry, defaultFormatSettings, [pick('a.har')], noStore)
+      importWithSuggestions(registry, defaultFormatSettings, [pick('a.har')], noServer)
     )
 
     // Assert
@@ -229,7 +232,7 @@ describe('importWithSuggestions', () => {
         registry,
         defaultFormatSettings,
         [pick('a.har'), pick('lost.har')],
-        noStore
+        noServer
       )
     )
 
@@ -252,7 +255,7 @@ describe('importWithSuggestions', () => {
         registry,
         defaultFormatSettings,
         [pick('a.har'), pick('notes.txt')],
-        noStore
+        noServer
       )
     )
 
@@ -263,16 +266,16 @@ describe('importWithSuggestions', () => {
     }).toEqual({ formats: ['har'], unrecognized: ['notes.txt'] })
   })
 
-  it('should find every record the same as existing, results naming their Patient, when run again against a store holding the first run’s writes', async () => {
+  it('should find every record the same as existing, results naming their Patient, when run again against a server holding the first run’s writes', async () => {
     // Arrange
     const picks = [pick('a.har'), pick('b.har')]
     const first = await Effect.runPromise(
-      importWithSuggestions(registry, defaultFormatSettings, picks, noStore)
+      importWithSuggestions(registry, defaultFormatSettings, picks, noServer)
     )
 
     // Act
     const { result: again } = await runAgainst(
-      importWithSuggestions(registry, defaultFormatSettings, picks, findStoredMatch),
+      importWithSuggestions(registry, defaultFormatSettings, picks, matchAgainstServer),
       first.resources
     )
 

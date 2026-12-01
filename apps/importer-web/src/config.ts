@@ -12,7 +12,7 @@ import type { SmartAppTelemetry } from '@wildflowerhealthio/smart-app-react'
  * `Observation` resources the registered `fhir-r4` source replays out of a
  * capture; the remaining types (`Practitioner`, `DiagnosticReport`,
  * `Medication`, `MedicationRequest`, `MedicationDispense`, `ServiceRequest`,
- * `ImagingStudy`) reach the store only through a resource the reviewer
+ * `ImagingStudy`) reach the server only through a resource the reviewer
  * hand-authors or edits into one of those types in the preview's inline JSON
  * editor — the grant runs slightly ahead of the extractors so the review can
  * write any handled type without a scope change.
@@ -33,7 +33,7 @@ import type { SmartAppTelemetry } from '@wildflowerhealthio/smart-app-react'
  *   picks a server-held archive, and searches and lists the server's
  *   `Patient`s and `Practitioner`s (`SearchByGet`, by `identifier`, by name and
  *   paged) for the import plan: its match of the incoming records against the
- *   store (`importer-core`'s `findStoredMatch`) and the existing-record
+ *   server (`importer-core`'s `matchAgainstServer`) and the existing-record
  *   picker's lists and searches.
  * - Every write is a `PUT /{type}/{client-minted-uuid}` (the `.Update` endpoint /
  *   `fhir-r4`'s `upsertResource`), i.e. update-as-create. The full `.cruds`

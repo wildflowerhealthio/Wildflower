@@ -35,7 +35,7 @@ describe('KeptRecord.asMerged', () => {
   })
 
   it('should be the kept record itself when no merge is an edit, takes a field or adds an identifier', () => {
-    // Arrange — two links, one from a copy saying more than the stored record does
+    // Arrange — two links, one from a copy saying more than the server record does
     const keptRecord = KeptRecord.make(storedTyra, [
       { incoming: detached(tyraWire('tyra')), fieldsTaken: HashSet.empty(), isEdit: false },
       {
@@ -198,7 +198,7 @@ describe('KeptRecord.writtenOf', () => {
 })
 
 describe('KeptRecord.writtenOf, an unlinked reference of the kept record', () => {
-  /** Tyra as the store holds her, her general practitioner named by identifier alone. */
+  /** Tyra as the server holds her, her general practitioner named by identifier alone. */
   const storedWithUnlinked = stored({
     ...tyraWire('tyra'),
     id: 'p-1',

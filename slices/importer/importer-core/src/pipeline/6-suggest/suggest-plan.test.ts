@@ -5,19 +5,20 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
 import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
-import * as StoredMatch from '../5-match/stored-match.ts'
+import { MatchedExternalReference, MatchedRecord, MatchedRecords } from '../5-match/index.ts'
 import {
   candidate,
   copyOf,
   detached,
   drBrownWire,
   keyByImporterAssignedKey,
-  matchOf,
+  type MatchedBy,
   OTHER_SOURCE,
   prescription,
   SAMPLE_COPIES,
-  sampleMatch,
+  sampleServer,
   samplePlan,
+  serverHolding,
   SOURCE,
   stored,
   storedTyra,
@@ -31,18 +32,15 @@ import { suggestPlan } from './suggest-plan.ts'
 
 /**
  * Covers suggesting a plan: every record suggested by its rule, decoded
- * records before placeholders and each in plan order, a stored record two
+ * records before placeholders and each in plan order, a server record two
  * records merge into measured as the earlier one's merge leaves it, the plan's
  * records in plan order.
  */
 
-/** The plan of `copies`, grouped into records as `planImport` groups them, suggested from `storedMatch`. */
-const planOf = (
-  copies: readonly PlacedResource.Type[],
-  storedMatch: StoredMatch.Type
-): ImportPlan.Type => {
+/** The plan of `copies`, grouped into records as `planImport` groups them, matched by `matchedBy` and suggested. */
+const planOf = (copies: readonly PlacedResource.Type[], matchedBy: MatchedBy): ImportPlan.Type => {
   const { records, recordReferences } = groupPlacedResources(copies)
-  return suggestPlan(records, recordReferences, storedMatch)
+  return suggestPlan(matchedBy(records, recordReferences.external), recordReferences)
 }
 
 /** A plan's records by what a reviewer sees of their suggestion. */
@@ -56,7 +54,7 @@ const suggestionsOf = (plan: ImportPlan.Type): unknown =>
 describe('suggestPlan', () => {
   it('should keep each record’s copies, in plan order, the record where its first copy is', () => {
     // Arrange / Act
-    const plan = planOf(SAMPLE_COPIES, sampleMatch())
+    const plan = planOf(SAMPLE_COPIES, sampleServer())
 
     // Assert
     expect(
@@ -83,7 +81,7 @@ describe('suggestPlan', () => {
       copyOf(detached({ resourceType: 'Binary', contentType: 'text/plain' }), importerAssignedKey)
 
     // Act
-    const plan = planOf([binary('first'), binary('second')], StoredMatch.empty)
+    const plan = planOf([binary('first'), binary('second')], MatchedRecords.unmatched)
 
     // Assert
     expect(plan.records.map(({ record }) => record.key)).toEqual([
@@ -94,26 +92,31 @@ describe('suggestPlan', () => {
 
   it('should suggest each record by its rule, Dr. Brown in Needs a decision with his one candidate', () => {
     // Arrange / Act
-    const plan = planOf(SAMPLE_COPIES, sampleMatch())
+    const plan = planOf(SAMPLE_COPIES, sampleServer())
 
     // Assert
     expect(suggestionsOf(plan)).toEqual(suggestionsOf(samplePlan()))
   })
 
-  it('should hold each record’s entry of the stored match', () => {
+  it('should hold each record as matched', () => {
     // Arrange
-    const match = sampleMatch()
+    const { records, recordReferences } = groupPlacedResources(SAMPLE_COPIES)
+    const matched = sampleServer()(records, recordReferences.external)
 
     // Act
-    const plan = planOf(SAMPLE_COPIES, match)
+    const plan = suggestPlan(matched, recordReferences)
 
     // Assert
-    expect(plan.records.map(({ storedMatch }) => storedMatch)).toEqual(
-      plan.records.map(({ record }) => StoredMatch.ofRecord(match, record.key))
-    )
+    expect(
+      plan.records.map(({ record, candidates, serverRecordUnderDerivedId }) => ({
+        record,
+        candidates,
+        serverRecordUnderDerivedId,
+      }))
+    ).toEqual(matched.records)
   })
 
-  it('should measure a second record merging into one stored record after the first takes its fields', () => {
+  it('should measure a second record merging into one server record after the first takes its fields', () => {
     // Arrange
     const sharedStored = stored({
       ...tyraWire('tyra'),
@@ -129,7 +132,7 @@ describe('suggestPlan', () => {
       'tyra',
       'b.pdf'
     )
-    const match = matchOf([
+    const match = serverHolding([
       [PlacedResource.recordKeyOf(first), [candidate(sharedStored, 'certain', 'identifier')]],
       [PlacedResource.recordKeyOf(second), [candidate(sharedStored, 'certain', 'identifier')]],
     ])
@@ -153,7 +156,7 @@ describe('suggestPlan', () => {
     ])
   })
 
-  it('should suggest a stored record’s gap to a decoded record before a placeholder ahead of it in plan order, the records in plan order', () => {
+  it('should suggest a server record’s gap to a decoded record before a placeholder ahead of it in plan order, the records in plan order', () => {
     // Arrange
     const namelessStored = stored({
       resourceType: 'Practitioner',
@@ -172,7 +175,7 @@ describe('suggestPlan', () => {
       'brown',
       'b.pdf'
     )
-    const match = matchOf([
+    const match = serverHolding([
       [
         PlacedResource.recordKeyOf(placeholder),
         [candidate(namelessStored, 'certain', 'identifier')],
@@ -217,15 +220,18 @@ describe('suggestPlan', () => {
     const candidates = [candidate(storedTyra, 'certain', 'identifier')]
 
     // Act
-    const plan = planOf(
-      [prescription],
-      StoredMatch.make({
-        records: [],
-        externalReferences: [{ externalReference: tyraReference, candidates }],
+    const plan = planOf([prescription], (records) =>
+      MatchedRecords.make({
+        records: records.map(MatchedRecord.unmatched),
+        externalReferences: [
+          MatchedExternalReference.make({ externalReference: tyraReference, candidates }),
+        ],
       })
     )
 
     // Assert
-    expect(StoredMatch.ofReference(plan.storedMatch, tyraReference)).toEqual(candidates)
+    expect(plan.matchedExternalReferences).toEqual([
+      { externalReference: tyraReference, candidates },
+    ])
   })
 })

@@ -26,11 +26,11 @@ import { useDebouncedCallback } from '@wildflowerhealthio/react-kitchen-sink'
 import { Data, type DateTime, Effect, Option } from 'effect'
 import { useCallback, useMemo, useState } from 'react'
 
-import { STORED_RESOURCES_QUERY_KEY } from '../queries/keys.ts'
+import { SERVER_RESOURCES_QUERY_KEY } from '../queries/keys.ts'
 import * as ExistingRecordQuery from './existing-record-query.ts'
 import { existingRecordTitleOf } from './row-text.ts'
 
-/** How a list of stored records is read: so many to a page, so many pages at most before it is said to be cut off. */
+/** How a list of server records is read: so many to a page, so many pages at most before it is said to be cut off. */
 interface ListPaging {
   readonly pageSize: number
   readonly pageLimit: number
@@ -79,7 +79,7 @@ const ExistingRecordSearch = Data.taggedEnum<ExistingRecordSearch>()
 
 /**
  * One page as the picker reads it: its records, the token of the page after
- * it, and whether the page limit left pages unread. A search in the store is
+ * it, and whether the page limit left pages unread. A search on the server is
  * read whole, as one page with no token after it.
  */
 interface ReadPage {
@@ -91,7 +91,7 @@ interface ReadPage {
 /** A search's failures: the typed client's and its pager's. */
 type ReadFailure = SearchFailure | MatchWithoutResource | PageTokenRepeated
 
-/** A store search read whole, as the one page of its list. */
+/** A server search read whole, as the one page of its list. */
 const wholeSearch = ({ matches, truncated }: SearchPages<FhirResourceWithId>): ReadPage => ({
   matches,
   nextPageToken: Option.none(),
@@ -129,7 +129,7 @@ const searchByIdentifierValue = (
 
 /**
  * What `query` reads: with no text, its page `pageToken` of every stored
- * record of the type (`searchPageOfType`), else the store's search read
+ * record of the type (`searchPageOfType`), else the server's search read
  * whole: the Patients born on a date, and for a bare year those carrying it
  * as an identifier; the people whose name holds every word (a `name` search
  * for any of the words, each found kept only when its title holds them all),
@@ -212,14 +212,14 @@ interface ExistingRecordSearchField {
  * `paging`'s page size to a page.
  *
  * @remarks
- * Blank text lists every stored record of the type a page at a time, the
+ * Blank text lists every server record of the type a page at a time, the
  * next page read as the list's end scrolls into view, up to the page limit,
- * then said to be cut off. Any other text is searched in the store
+ * then said to be cut off. Any other text is searched on the server
  * (`ExistingRecordQuery`: born on a date, by name, by identifier), each
  * search up to the page limit. While a search is
  * read, the last one's records stay listed. Every read is keyed under
- * `STORED_RESOURCES_QUERY_KEY`, so a write that lands invalidates it, and is
- * never stale on its own: nothing else changes the store under a review.
+ * `SERVER_RESOURCES_QUERY_KEY`, so a write that lands invalidates it, and is
+ * never stale on its own: nothing else changes the server under a review.
  */
 const useExistingRecordSearch = (
   paging: ListPaging,
@@ -237,7 +237,7 @@ const useExistingRecordSearch = (
 
   const pages = useInfiniteQuery({
     queryKey: [
-      ...STORED_RESOURCES_QUERY_KEY,
+      ...SERVER_RESOURCES_QUERY_KEY,
       'existing',
       resourceType,
       paging.pageSize,

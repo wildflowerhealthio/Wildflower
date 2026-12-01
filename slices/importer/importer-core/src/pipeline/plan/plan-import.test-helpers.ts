@@ -14,7 +14,7 @@ import {
   Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
-import { Effect, Either, Layer, Option, Schema } from 'effect'
+import { Effect, Either, type Exit, Layer, Option, Schema } from 'effect'
 import type * as PlacedResource from '../3-place/placed-resource.ts'
 
 /**
@@ -151,13 +151,49 @@ const batchAnswer = (storedWires: readonly Wire[], urls: readonly string[]): obj
   }),
 })
 
+/** The two kinds of request Match sends: a search, or a batch of reads. */
+type RequestKind = 'search' | 'read'
+
+/** How the in-memory server treats a request before it answers. */
+interface ServerBehaviour {
+  /** The kind of request the server refuses with a `500`; `None` for a server that answers every request. */
+  readonly refuses: Option.Option<RequestKind>
+  /** What the server waits for before it answers a request of `kind`. */
+  readonly beforeAnswering: (kind: RequestKind) => Effect.Effect<void>
+}
+
+/** A server that answers every request at once. */
+const ANSWERS_AT_ONCE: ServerBehaviour = {
+  refuses: Option.none(),
+  beforeAnswering: () => Effect.void,
+}
+
+/** The server's answer to one request: `answer` as a FHIR JSON body, or a `500` for a kind it refuses. */
+const responseOf = (
+  request: HttpClientRequest.HttpClientRequest,
+  behaviour: ServerBehaviour,
+  kind: RequestKind,
+  answer: object
+): HttpClientResponse.HttpClientResponse =>
+  HttpClientResponse.fromWeb(
+    request,
+    Option.contains(behaviour.refuses, kind)
+      ? new Response('{}', { status: 500, headers: { 'content-type': 'application/fhir+json' } })
+      : new Response(JSON.stringify(answer), {
+          status: 200,
+          headers: { 'content-type': 'application/fhir+json' },
+        })
+  )
+
 /**
  * A server holding `storedResources`, its client layer, and the requests it
  * was sent: `<Type> <identifier tokens>` per search, `<Type> by name` per
- * name-stage search, and `read <urls>` per batch of reads.
+ * name-stage search, and `read <urls>` per batch of reads. It treats each
+ * request as `behaviour` says.
  */
 const inMemoryServer = (
-  storedResources: readonly FhirResourceWithId[]
+  storedResources: readonly FhirResourceWithId[],
+  behaviour: ServerBehaviour
 ): { readonly layer: Layer.Layer<FhirR4ResourcesHttpApiClient>; readonly requests: string[] } => {
   const requests: string[] = []
   const storedWires = storedResources.map(wireOf)
@@ -168,26 +204,21 @@ const inMemoryServer = (
         const raw =
           request.body._tag === 'Uint8Array' ? new TextDecoder().decode(request.body.body) : ''
         const [, resourceType] = /\/(\w+)\/_search$/u.exec(request.url) ?? []
-        const answer =
+        const [kind, answer] =
           resourceType === undefined
             ? (() => {
                 const urls = batchUrlsOf(raw)
                 requests.push(`read ${urls.join(', ')}`)
-                return batchAnswer(storedWires, urls)
+                return ['read', batchAnswer(storedWires, urls)] as const
               })()
             : (() => {
                 const form = new URLSearchParams(raw)
                 requests.push(`${resourceType} ${form.get('identifier') ?? 'by name'}`)
-                return searchAnswer(storedWires, resourceType, form)
+                return ['search', searchAnswer(storedWires, resourceType, form)] as const
               })()
-        return Effect.succeed(
-          HttpClientResponse.fromWeb(
-            request,
-            new Response(JSON.stringify(answer), {
-              status: 200,
-              headers: { 'content-type': 'application/fhir+json' },
-            })
-          )
+        return Effect.as(
+          behaviour.beforeAnswering(kind),
+          responseOf(request, behaviour, kind, answer)
         )
       }),
       HttpClientRequest.prependUrl(TEST_ORIGIN)
@@ -196,12 +227,27 @@ const inMemoryServer = (
   return { layer: FhirR4ResourcesHttpApiClient.layer.pipe(Layer.provide(httpClient)), requests }
 }
 
-/** `effect` run against a server holding `storedResources`, and the requests it sent. */
+/**
+ * `effect` run against a server holding `storedResources`, treating each
+ * request as `behaviour` says, and the requests it sent: its exit, so a
+ * test can see a failure.
+ */
+const exitAgainst = async <A, E>(
+  effect: Effect.Effect<A, E, FhirR4ResourcesHttpApiClient>,
+  storedResources: readonly FhirResourceWithId[],
+  behaviour: ServerBehaviour
+): Promise<{ readonly exit: Exit.Exit<A, E>; readonly requests: readonly string[] }> => {
+  const server = inMemoryServer(storedResources, behaviour)
+  const exit = await Effect.runPromiseExit(effect.pipe(Effect.provide(server.layer)))
+  return { exit, requests: server.requests }
+}
+
+/** `effect` run against a server holding `storedResources` that answers every request at once, and the requests it sent. */
 const runAgainst = async <A, E>(
   effect: Effect.Effect<A, E, FhirR4ResourcesHttpApiClient>,
   storedResources: readonly FhirResourceWithId[]
 ): Promise<{ readonly result: A; readonly requests: readonly string[] }> => {
-  const server = inMemoryServer(storedResources)
+  const server = inMemoryServer(storedResources, ANSWERS_AT_ONCE)
   const result = await Effect.runPromise(effect.pipe(Effect.provide(server.layer)))
   return { result, requests: server.requests }
 }
@@ -228,10 +274,12 @@ const decodedOf = (
 })
 
 export {
+  ANSWERS_AT_ONCE,
   copyOf,
   decodedOf,
   derivedId,
   detached,
+  exitAgainst,
   NAMES,
   observationWire,
   PICKED_FILE,
@@ -242,3 +290,4 @@ export {
   stored,
   tyraWire,
 }
+export type { RequestKind }

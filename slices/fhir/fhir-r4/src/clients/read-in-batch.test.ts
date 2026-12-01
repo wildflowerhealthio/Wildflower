@@ -3,7 +3,12 @@ import { Effect, Exit, Layer, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { literalReferenceOf } from '../resources/index.ts'
-import { BatchReadRejected, FhirR4ResourcesHttpApiClient, readInBatch } from './index.ts'
+import {
+  BatchReadRejected,
+  FhirR4ResourcesHttpApiClient,
+  NO_RESPONSE_STATUS,
+  readInBatch,
+} from './index.ts'
 
 describe('readInBatch', () => {
   it('should send one POST / batch Bundle with a GET entry per literal reference', async () => {
@@ -71,6 +76,21 @@ describe('readInBatch', () => {
           literalReference: 'Patient/p-2',
           status: '500 Internal Server Error',
         })
+      )
+    )
+  })
+
+  it('should fail with the first read a batch-response holds no entry for, rather than find nothing', async () => {
+    // Arrange
+    const references = ['Patient/p-1', 'Patient/p-2', 'Patient/p-3']
+
+    // Act
+    const { exit } = await runWith(references, () => batchResponse([found('Patient', 'p-1')]))
+
+    // Assert
+    expect(exit).toEqual(
+      Exit.fail(
+        new BatchReadRejected({ literalReference: 'Patient/p-2', status: NO_RESPONSE_STATUS })
       )
     )
   })
