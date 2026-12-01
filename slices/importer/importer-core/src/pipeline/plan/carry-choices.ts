@@ -35,9 +35,9 @@ const reviewerChoicesOf = (
   )
 
 /**
- * `existing`, the stored record a reviewer's merge names, as the plan read
- * again knows it: the resource `planned`'s entry lists for the same stored
- * record (its candidates and the record under its derived id,
+ * `existing`, the server record a reviewer's merge names, as the plan read
+ * again knows it: the resource `planned` lists for the same server record
+ * (its candidates and the record under its derived id,
  * `PlannedRecord.existingRecordsOf`), else `existing` itself, which stays
  * the reviewer's own (`ChosenByReviewer`).
  */
@@ -54,7 +54,7 @@ const reboundExistingOf = (
 
 /**
  * `choice` as it carries onto `planned`, a record of `carried`: a merge
- * merges into its stored record as the plan read again found it
+ * merges into its server record as the plan read again found it
  * ({@link reboundExistingOf}) and, of its fields taken, keeps only those
  * that differ from it in `carried` (`differencesInPlan`); save as new and
  * don't add as they are.
@@ -109,8 +109,8 @@ const notCarriedOf = (
  * only `previous` holds is not carried and its key is in `notCarried`: a
  * setting that changes a record's key (a health card province changing a
  * Patient's identifier) makes it another record. Save as new and don't add
- * carry as they are. A merge carries its stored record, as `next` found it
- * when `next` lists that stored record for the record, else as the
+ * carry as they are. A merge carries its server record, as `next` found it
+ * when `next` lists that server record for the record, else as the
  * reviewer chose it, and, of its fields taken, only those that are still
  * differences from it in the carried plan, so a field that no longer
  * differs never turns a link into an update.

@@ -8,7 +8,7 @@ import * as PlanResolution from './plan-resolution.ts'
 
 /**
  * Covers a resolved record's label: its choice's, a record that merges into a
- * stored record's by whether anything is written for it, or `Unneeded`,
+ * server record's by whether anything is written for it, or `Unneeded`,
  * which writes nothing.
  */
 
@@ -40,7 +40,7 @@ describe('PlanResolution.makeRecord and makeUnneededRecord', () => {
     ])
   })
 
-  it('should label a record that merges into a stored record Update when something is written for it, whatever its choice takes, and LinkToExisting when nothing is', () => {
+  it('should label a record that merges into a server record Update when something is written for it, whatever its choice takes, and LinkToExisting when nothing is', () => {
     // Arrange
     const [tyra, , drBrown] = samplePlan().records
     if (tyra === undefined || drBrown === undefined)

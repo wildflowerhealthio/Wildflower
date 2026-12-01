@@ -18,7 +18,7 @@ import * as RecordChoice from '../plan/record-choice.ts'
 /**
  * How the plan counts a resolved record: its choice's label
  * (`PlannedRecord.Label`), or `Unneeded` for a placeholder whose choice would write something (save it as new, or add a
- * field, an edit, an identifier or a link to the stored record it merges
+ * field, an edit, an identifier or a link to the server record it merges
  * into) but
  * that nothing written names, so nothing is written for it.
  */
@@ -34,7 +34,7 @@ const labels: readonly Label[] = LabelSchema.literals
  *
  * @remarks
  * `id` is the id it is written under or links to, `None` when it is not
- * added or has no choice. Records that merge into one stored record share
+ * added or has no choice. Records that merge into one server record share
  * one write, the kept record with every one of their merges, so each of them
  * has that write as its `written`.
  */
@@ -64,8 +64,8 @@ interface LandedRecord {
 
 /**
  * How a record whose choice writes or links it is counted, `written` written
- * for it: a record that merges into a stored record is `Update` when something is
- * written for that stored record (a taken field, an edit, an identifier or a
+ * for it: a record that merges into a server record is `Update` when something is
+ * written for that server record (a taken field, an edit, an identifier or a
  * link it gains) and `LinkToExisting` when nothing is; any other by its
  * choice (`PlannedRecord.labelOf`).
  */

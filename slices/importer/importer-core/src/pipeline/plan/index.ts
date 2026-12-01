@@ -1,6 +1,6 @@
 /**
  * The import plan: one choice per record of an import, over every file that
- * brought it, suggested from what the store holds and changed by the
+ * brought it, suggested from what the server holds and changed by the
  * reviewer; the copies planned, and, with no reviewer, imported through the
  * plan with every suggestion taken.
  *

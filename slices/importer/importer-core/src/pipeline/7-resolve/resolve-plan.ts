@@ -30,16 +30,16 @@ import * as ReferenceTable from './reference-table.ts'
 
 /**
  * The id `planned` is saved as new under: the id Place gave it,
- * unless a stored record sits under that id, when one is minted.
+ * unless a server record sits under that id, when one is minted.
  */
 const newRecordIdOf = (mintId: () => string, planned: PlannedRecord.Type): string =>
-  Option.isSome(planned.storedMatch.storedUnderDerivedId)
+  Option.isSome(planned.serverRecordUnderDerivedId)
     ? mintId()
     : IncomingRecord.provisionalIdOf(planned.record).id
 
 /**
  * The id each record of `plan` that is written or linked is written under or
- * links to: the stored record's for merge into existing, the new record's for save
+ * links to: the server record's for merge into existing, the new record's for save
  * as new ({@link newRecordIdOf}), each minted id minted once, in plan order.
  */
 const idsOf = (
@@ -62,7 +62,7 @@ const idsOf = (
   )
 
 /**
- * Each stored record `records` merge into, with every one of their merges
+ * Each server record `records` merge into, with every one of their merges
  * (`KeptRecords.fromRecordChoices`), each record bringing its resolved
  * resource.
  */
@@ -86,7 +86,7 @@ const newRecordWriteOf = ({
 
 /**
  * Every resource `records` write between them, beside `keptWrites`, what is
- * written for each stored record they merge into: each record saved as new
+ * written for each server record they merge into: each record saved as new
  * ({@link newRecordWriteOf}), and each of `keptWrites`.
  */
 const resourcesWritten = (
@@ -126,7 +126,7 @@ const isLeftOut = (
 /**
  * `record` resolved when it is left out ({@link isLeftOut}), nothing written
  * for it: `Unneeded` when its choice, made alone, writes something (it is
- * saved as new, or it merges into a stored record and has a field, an edit,
+ * saved as new, or it merges into a server record and has a field, an edit,
  * an identifier or a link to add to it), else labelled by its choice.
  */
 const leftOutRecordOf = (
@@ -142,7 +142,7 @@ const leftOutRecordOf = (
 /**
  * What is written for `record`, by its effective choice: save as new writes
  * its resolved resource under its id ({@link newRecordWriteOf}); merge into
- * existing writes what `keptWrites` holds for the stored record it merges
+ * existing writes what `keptWrites` holds for the server record it merges
  * into, the one write every record merging into it shares; don't add, or no
  * choice, writes nothing.
  */
@@ -166,7 +166,7 @@ const writtenOf = (
  * `plan` resolved.
  *
  * @param plan - The plan, the reviewer's choices made
- * @param mintId - Mints the id of a record saved as new over a stored record
+ * @param mintId - Mints the id of a record saved as new over a server record
  *   under the id Place gave it; random outside tests
  * @returns The resolution. It mints ids and reads the clock once (for the
  *   name a stub shows a person by, `landReferences`), so one resolution is
@@ -180,10 +180,10 @@ const writtenOf = (
  * 3. Each record as reviewed, its edit or its resource, has its references
  *    resolved by that table, and the records are split once into the
  *    decoded records and the placeholders.
- * 4. The decoded records' writes are worked out (each stored record they
+ * 4. The decoded records' writes are worked out (each server record they
  *    merge into, `KeptRecords.writesOf`), and a placeholder is left out
  *    unless one of those writes names it ({@link isLeftOut}).
- * 5. Each stored record the remaining records merge into is written once:
+ * 5. Each server record the remaining records merge into is written once:
  *    as the decoded records' writes have it when no placeholder that is
  *    not left out merges into it, else with those placeholders' merges
  *    made after the decoded records' (`KeptRecords.writesWithMergesAfter`),

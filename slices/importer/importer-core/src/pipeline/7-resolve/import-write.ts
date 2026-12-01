@@ -30,7 +30,7 @@ const { Ready, Blocked, $match: match } = Data.taggedEnum<Type>()
  * in plan order.
  *
  * @remarks
- * Records that merge into one stored record share its one write, so it is written
+ * Records that merge into one server record share its one write, so it is written
  * once.
  */
 const of = (resolution: PlanResolution.Type): Type => {
