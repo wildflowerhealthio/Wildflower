@@ -14,7 +14,7 @@ import * as PlacedResource from '../3-place/placed-resource.ts'
 import { type IncomingRecord, RecordKey, groupPlacedResources } from '../4-group/index.ts'
 import { MatchedExternalReference, MatchedRecord, MatchedRecords } from '../5-match/index.ts'
 import * as Suggestion from '../6-suggest/suggestion.ts'
-import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
+import * as DifferencesMemo from '../merging/differences-of/differences-memo.ts'
 import * as ImportPlan from './import-plan.ts'
 import * as PlannedRecord from './planned-record.ts'
 import * as RecordChoice from './record-choice.ts'
@@ -227,7 +227,7 @@ const samplePlan = (): ImportPlan.Type => {
   return ImportPlan.drawFreshIds(
     ImportPlan.make({
       records,
-      comparableReferences: ComparableReferences.of(records),
+      differencesMemo: DifferencesMemo.of(records),
       recordReferences,
       matchedExternalReferences: recordReferences.external.map(MatchedExternalReference.unmatched),
     }),

@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
 import * as MatchedRecord from '../5-match/matched-record.ts'
 import * as Contributions from '../merging/contributions.ts'
-import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
+import * as DifferencesMemo from '../merging/differences-of/differences-memo.ts'
 import {
   candidate,
   copyOf,
@@ -43,7 +43,7 @@ const factsFor = (
     matchedRecord: MatchedRecord.make({ record, candidates, serverRecordUnderDerivedId }),
     isReferenced: false,
     contributionsAhead: Contributions.empty,
-    comparableReferences: ComparableReferences.of([]),
+    differencesMemo: DifferencesMemo.of([]),
     ...overrides,
   }
 }

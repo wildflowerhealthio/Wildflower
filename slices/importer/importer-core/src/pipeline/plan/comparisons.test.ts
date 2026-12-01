@@ -347,10 +347,19 @@ describe('possibleMergesOf', () => {
     )
   })
 
-  it('should give a record whose contributions ahead a choice leaves as they were the same differences, the same objects, after that choice', () => {
-    // Arrange
-    const plan = fourRecords()
+  it('should give a record whose contributions ahead a choice leaves as they were the same comparison, the same objects, after that choice', () => {
+    // Arrange — `first` merges into another stored Tyra, so `second` has a contribution ahead going elsewhere
+    const otherStored = stored({ ...tyraWire('other'), id: 'p-9' })
     const firstKey = PlacedResource.recordKeyOf(first)
+    const secondKey = PlacedResource.recordKeyOf(second)
+    const plan = ImportPlan.choose(
+      fourRecords(),
+      [firstKey],
+      RecordChoice.MergeIntoExistingRecord({
+        existing: otherStored,
+        fieldsTaken: HashSet.make('gender'),
+      })
+    )
     const before = possibleMergesOf(plan)
     const chosen = ImportPlan.choose(
       plan,
@@ -362,8 +371,13 @@ describe('possibleMergesOf', () => {
     const after = possibleMergesOf(chosen)
 
     // Assert
+    /** The comparisons of the records of `first` and `second` with shared Tyra. */
     const comparisonsOf = (possibleMerges: typeof before): readonly Comparison[] =>
-      Option.getOrThrow(HashMap.get(possibleMerges, firstKey)).map(({ comparison }) => comparison)
+      [firstKey, secondKey].flatMap((key) =>
+        Option.getOrThrow(HashMap.get(possibleMerges, key))
+          .filter(({ existing }) => existing === sharedStored)
+          .map(({ comparison }) => comparison)
+      )
     expect(
       Arr.zipWith(comparisonsOf(before), comparisonsOf(after), (earlier, later) => ({
         incoming: earlier.incoming === later.incoming,
@@ -373,6 +387,12 @@ describe('possibleMergesOf', () => {
         differing: later.differences.length,
       }))
     ).toEqual([
+      {
+        incoming: true,
+        existingWithContributionsApplied: true,
+        differences: true,
+        differing: 1,
+      },
       {
         incoming: true,
         existingWithContributionsApplied: true,

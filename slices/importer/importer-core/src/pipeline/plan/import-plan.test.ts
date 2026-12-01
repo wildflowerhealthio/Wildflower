@@ -7,7 +7,7 @@ import * as PlacedResource from '../3-place/placed-resource.ts'
 import { groupPlacedResources, type RecordKey } from '../4-group/index.ts'
 import { MatchedRecord } from '../5-match/index.ts'
 import * as Suggestion from '../6-suggest/suggestion.ts'
-import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
+import * as DifferencesMemo from '../merging/differences-of/differences-memo.ts'
 import {
   afterSteps,
   drBrown,
@@ -124,6 +124,30 @@ describe('ImportPlan properties', () => {
   })
 })
 
+describe('ImportPlan, its differences memo', () => {
+  it('should share one differences memo between a plan and every copy its transitions make', () => {
+    // Arrange
+    const plan = samplePlan()
+    const tyraKey = PlacedResource.recordKeyOf(tyraA)
+
+    // Act
+    const copies = [
+      ImportPlan.choose(plan, [tyraKey], RecordChoice.DontAdd()),
+      ImportPlan.reset(plan, [tyraKey]),
+      ImportPlan.setEdit(plan, tyraKey, Option.none()),
+      ImportPlan.withRecords(plan, plan.records),
+    ]
+
+    // Assert
+    expect(copies.map(({ differencesMemo }) => differencesMemo === plan.differencesMemo)).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ])
+  })
+})
+
 describe('ImportPlan.freshIdOf', () => {
   /** Tyra's record with a server record under her derived id, suggested new, in a plan of her alone. */
   const planOfTyraOverServerRecord = (): ImportPlan.Type => {
@@ -137,7 +161,7 @@ describe('ImportPlan.freshIdOf', () => {
     )
     return ImportPlan.make({
       records: [tyra],
-      comparableReferences: ComparableReferences.of([tyra]),
+      differencesMemo: DifferencesMemo.of([tyra]),
       recordReferences: groupPlacedResources([tyraA]).recordReferences,
       matchedExternalReferences: [],
     })

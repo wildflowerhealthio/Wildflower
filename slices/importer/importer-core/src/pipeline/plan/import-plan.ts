@@ -12,22 +12,25 @@ import * as IncomingRecord from '../4-group/incoming-record.ts'
 import type * as RecordKey from '../4-group/record-key.ts'
 import type * as RecordReferences from '../4-group/record-references.ts'
 import type * as MatchedExternalReference from '../5-match/matched-external-reference.ts'
-import type * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
+import type * as DifferencesMemo from '../merging/differences-of/differences-memo.ts'
 import * as PlannedRecord from './planned-record.ts'
 import type * as RecordChoice from './record-choice.ts'
 
 /**
  * Every record of an import, in plan order, each beside what the server
- * holds of it, the references between them (`groupPlacedResources`) and how
- * their references compare (`ComparableReferences`), each external
- * reference beside the server records found for its target, and the fresh
- * ids drawn for the plan.
+ * holds of it, the references between them (`groupPlacedResources`), how
+ * their references compare and the differences found so
+ * (`DifferencesMemo`), each external reference beside the server records
+ * found for its target, and the fresh ids drawn for the plan.
  *
  * @remarks
  * Plan order is the order the records' first copies came in. The record
- * references depend on the records alone and the comparable references on
- * what Match gave, never on a choice, so a plan holds the ones its records
- * were suggested with, which every difference in it is measured by.
+ * references depend on the records alone and the differences memo on what
+ * Match gave, never on a choice, so a plan holds the memo its records were
+ * suggested with, which every difference in it is measured by. Every copy
+ * of a plan (`choose`, `reset`, `setEdit`, `withRecords`) shares it, and a
+ * read again makes a new one. It is the one mutable value a plan holds
+ * (`DifferencesMemo.Type`).
  * `freshIds` holds, by its key, one id for each record a server record sits
  * under the id Place derived for it ({@link drawFreshIds}): the id it is
  * saved as new under, so resolving one plan always writes it under the same
@@ -36,31 +39,31 @@ import type * as RecordChoice from './record-choice.ts'
 interface Type {
   readonly records: readonly PlannedRecord.Type[]
   readonly recordReferences: RecordReferences.Type
-  readonly comparableReferences: ComparableReferences.Type
+  readonly differencesMemo: DifferencesMemo.Type
   readonly matchedExternalReferences: readonly MatchedExternalReference.Type[]
   readonly freshIds: HashMap.HashMap<RecordKey.Type, string>
 }
 
 /**
  * The plan of `records`, in plan order, beside the references between them
- * (`recordReferences`), how their references compare
- * (`comparableReferences`) and the import's `matchedExternalReferences`,
+ * (`recordReferences`), how their references compare and the differences
+ * found so (`differencesMemo`) and the import's `matchedExternalReferences`,
  * one per `recordReferences`' external reference; no fresh id drawn yet
  * ({@link drawFreshIds}).
  *
- * @param comparableReferences - The comparable references of `records`
- *   (`ComparableReferences.of` them): the ones their suggestions were
- *   measured with
+ * @param differencesMemo - The differences memo of `records`
+ *   (`DifferencesMemo.of` them): the one their suggestions were measured
+ *   with
  */
 const make = ({
   records,
   recordReferences,
-  comparableReferences,
+  differencesMemo,
   matchedExternalReferences,
 }: Omit<Type, 'freshIds'>): Type => ({
   records,
   recordReferences,
-  comparableReferences,
+  differencesMemo,
   matchedExternalReferences,
   freshIds: HashMap.empty(),
 })
@@ -99,7 +102,7 @@ const freshIdOf = (plan: Type, planned: PlannedRecord.Type): string =>
 /**
  * `plan` with `records` in place of its own, each the record of `plan` under
  * its key, in plan order, maybe with another choice: its references,
- * matched external references and fresh ids kept.
+ * differences memo, matched external references and fresh ids kept.
  */
 const withRecords = (plan: Type, records: readonly PlannedRecord.Type[]): Type => ({
   ...plan,

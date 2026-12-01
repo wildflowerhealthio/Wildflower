@@ -12,8 +12,7 @@ import * as IncomingRecord from '../4-group/incoming-record.ts'
 import * as MatchedRecord from '../5-match/matched-record.ts'
 import * as Contributions from '../merging/contributions.ts'
 import type * as Difference from '../merging/difference.ts'
-import type * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
-import { differencesOf } from '../merging/differences-of/differences-of.ts'
+import * as DifferencesMemo from '../merging/differences-of/differences-memo.ts'
 import * as RecordChoice from '../plan/record-choice.ts'
 import * as Suggestion from './suggestion.ts'
 
@@ -25,8 +24,8 @@ interface SuggestionFacts {
   readonly isReferenced: boolean
   /** The contributions ahead of this record in merge order. */
   readonly contributionsAhead: Contributions.Type
-  /** How the import's and the server records' references are compared. */
-  readonly comparableReferences: ComparableReferences.Type
+  /** How the import's and the server records' references are compared, and the differences found so. */
+  readonly differencesMemo: DifferencesMemo.Type
 }
 
 /**
@@ -38,10 +37,10 @@ const differencesFor = (
   facts: SuggestionFacts,
   existing: FhirResourceWithId
 ): readonly Difference.Type[] =>
-  differencesOf(
+  DifferencesMemo.differencesOf(
+    facts.differencesMemo,
     IncomingRecord.resourceOf(facts.matchedRecord.record),
-    Contributions.withContributionsApplied(facts.contributionsAhead, existing),
-    facts.comparableReferences
+    Contributions.withContributionsApplied(facts.contributionsAhead, existing)
   )
 
 /** Merge into `existing`, the server record that is the record, taking only the fields that fill a gap. */

@@ -46,19 +46,19 @@ const summaryOf = (differences: readonly Difference.Type[]): DifferencesSummary 
 })
 
 describe('differencesOf', () => {
-  it('should give the same list for the same three arguments, and an equal one for equal arguments', () => {
+  it('should give an equal list for equal arguments', () => {
     // Arrange
     const incoming = detached(tyraWire('tyra', { gender: 'female' }))
     const existing = stored({ ...tyraWire('tyra'), id: 'p-1' })
     const existingAgain = stored({ ...tyraWire('tyra'), id: 'p-1' })
 
     // Act
-    const [first, again, ofEqual] = [existing, existing, existingAgain].map((existingResource) =>
+    const [first, ofEqual] = [existing, existingAgain].map((existingResource) =>
       differencesOf(incoming, existingResource, NO_RECORDS)
     )
 
     // Assert
-    expect({ same: first === again, equal: ofEqual }).toEqual({ same: true, equal: first })
+    expect(ofEqual).toEqual(first)
   })
 
   it('should count a field the existing record has no value for as a difference that fills a gap', () => {
@@ -298,6 +298,46 @@ describe('differencesOf', () => {
 
     // Assert
     expect(summaryOf(differences)).toEqual({ gapFilling: [], overwriting: [] })
+  })
+
+  it('should give the same two resources other differences under other comparable references', () => {
+    // Arrange — an Observation naming Tyra by her provisional literal, and its server copy by her server literal
+    const tyra = copyOf(detached(tyraWire('tyra')), 'tyra', 'a.har', {
+      provisionalId: { _tag: 'Derived', id: 'p-derived' },
+    })
+    const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
+    const namingTyraAsHerServerCopy = ComparableReferences.of(
+      groupPlacedResources([tyra]).records.map((record) =>
+        MatchedRecord.make({
+          record,
+          candidates: [candidate(storedTyra, 'certain', 'identifier')],
+          serverRecordUnderDerivedId: Option.none(),
+        })
+      )
+    )
+    const observationWire = {
+      resourceType: 'Observation',
+      identifier: [{ system: SOURCE, value: 'a1c-1' }],
+      status: 'final',
+      code: { text: 'A1c' },
+    }
+    const incoming = detached({ ...observationWire, subject: { reference: 'Patient/p-derived' } })
+    const existing = stored({
+      ...observationWire,
+      id: 'o-1',
+      subject: { reference: 'Patient/p-1' },
+    })
+
+    // Act
+    const differences = [namingTyraAsHerServerCopy, NO_RECORDS].map((comparable) =>
+      summaryOf(differencesOf(incoming, existing, comparable))
+    )
+
+    // Assert
+    expect(differences).toEqual([
+      { gapFilling: [], overwriting: [] },
+      { gapFilling: [], overwriting: ['subject'] },
+    ])
   })
 
   it('should find a literal reference to any copy’s provisional id of a record a source served at one URL the same as one to its record copy’s', () => {

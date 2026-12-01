@@ -463,7 +463,7 @@ describe('carryChoices', () => {
 })
 
 describe('carryChoices, the plan read again', () => {
-  it('should keep the fresh ids and the comparable references of the plan read again', () => {
+  it('should keep the fresh ids and the differences memo of the plan read again', () => {
     // Arrange
     const firstKey = PlacedResource.recordKeyOf(first)
     const previous = ImportPlan.choose(
@@ -490,8 +490,8 @@ describe('carryChoices, the plan read again', () => {
     // Assert
     expect({
       freshId: HashMap.get(carried.freshIds, firstKey),
-      comparableReferences: carried.comparableReferences === next.comparableReferences,
-    }).toEqual({ freshId: Option.some('minted-1'), comparableReferences: true })
+      differencesMemo: carried.differencesMemo === next.differencesMemo,
+    }).toEqual({ freshId: Option.some('minted-1'), differencesMemo: true })
   })
 })
 

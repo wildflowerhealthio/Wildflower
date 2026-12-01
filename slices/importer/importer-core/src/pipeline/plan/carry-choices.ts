@@ -9,7 +9,7 @@ import { Array as Arr, HashMap, HashSet, Match, Option } from 'effect'
 
 import type * as RecordKey from '../4-group/record-key.ts'
 import type * as Contributions from '../merging/contributions.ts'
-import type * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
+import type * as DifferencesMemo from '../merging/differences-of/differences-memo.ts'
 import { decideInMergeOrder } from '../merging/walk-in-merge-order.ts'
 import { comparisonOf } from './comparisons.ts'
 import * as ImportPlan from './import-plan.ts'
@@ -63,7 +63,7 @@ const reboundExistingOf = (
  * they are.
  */
 const carriedChoiceOf = (
-  comparableReferences: ComparableReferences.Type,
+  differencesMemo: DifferencesMemo.Type,
   contributionsAhead: Contributions.Type,
   planned: PlannedRecord.Type,
   choice: RecordChoice.Type
@@ -76,12 +76,9 @@ const carriedChoiceOf = (
         fieldsTaken: HashSet.intersection(
           fieldsTaken,
           HashSet.fromIterable(
-            comparisonOf(
-              comparableReferences,
-              contributionsAhead,
-              planned,
-              rebound
-            ).differences.map(({ field }) => field)
+            comparisonOf(differencesMemo, contributionsAhead, planned, rebound).differences.map(
+              ({ field }) => field
+            )
           )
         ),
       })
@@ -146,7 +143,7 @@ const carryChoices = (previous: ImportPlan.Type, next: ImportPlan.Type): Carried
       onSome: (choice) =>
         PlannedRecord.withChoice(
           planned,
-          carriedChoiceOf(next.comparableReferences, contributionsAhead, planned, choice)
+          carriedChoiceOf(next.differencesMemo, contributionsAhead, planned, choice)
         ),
     })
   return {

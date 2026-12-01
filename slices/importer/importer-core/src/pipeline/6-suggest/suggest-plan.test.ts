@@ -1,11 +1,14 @@
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
+import { WeakTupleMap } from '@wildflowerhealthio/kitchen-sink'
 import { HashMap, HashSet, Match, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
 import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import { MatchedExternalReference, MatchedRecord, MatchedRecords } from '../5-match/index.ts'
+import type * as Difference from '../merging/difference.ts'
 import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
 import { differencesOf } from '../merging/differences-of/differences-of.ts'
 import {
@@ -100,7 +103,7 @@ describe('suggestPlan', () => {
     expect(suggestionsOf(plan)).toEqual(suggestionsOf(samplePlan()))
   })
 
-  it('should hold each record as matched, and the comparable references of the records as matched', () => {
+  it('should hold each record as matched, and a differences memo of the comparable references of the records as matched', () => {
     // Arrange
     const { records, recordReferences } = groupPlacedResources(SAMPLE_COPIES)
     const matched = sampleServer()(records, recordReferences.external)
@@ -115,40 +118,42 @@ describe('suggestPlan', () => {
         candidates,
         serverRecordUnderDerivedId,
       })),
-      comparableReferences: plan.comparableReferences,
+      comparableReferences: plan.differencesMemo.comparableReferences,
     }).toEqual({
       records: matched.records,
       comparableReferences: ComparableReferences.of(matched.records),
     })
   })
 
-  it('should hold the comparable references its suggestions were measured with, so the plan’s differences of a suggested merge are the ones the suggestion took its fields from', () => {
+  it('should hold the differences memo it suggested with, so the first comparisons of the plan read the differences Suggest found', () => {
     // Arrange
-    const plan = planOf(SAMPLE_COPIES, sampleServer())
+    const { records, recordReferences } = groupPlacedResources(SAMPLE_COPIES)
+    const matched = sampleServer()(records, recordReferences.external)
+    const plan = suggestPlan(matched, recordReferences)
     const tyra = Option.getOrThrow(ImportPlan.get(plan, PlacedResource.recordKeyOf(tyraA)))
+    const notFoundBySuggest: readonly Difference.Type[] = []
 
-    // Act
+    // Act — what the plan's memo holds for Tyra against her server record, before anything reads the plan
+    const heldAfterSuggest = WeakTupleMap.getOrInsertComputed(
+      plan.differencesMemo.differencesFound,
+      [IncomingRecord.resourceOf(tyra.record), storedTyra],
+      () => notFoundBySuggest
+    )
     const [possibleMerge] = Option.getOrThrow(HashMap.get(possibleMergesOf(plan), tyra.record.key))
 
     // Assert
-    const measured = differencesOf(
-      PlannedRecord.reviewedResourceOf(tyra),
-      storedTyra,
-      plan.comparableReferences
-    )
     expect({
-      existing: possibleMerge?.existing,
-      sameDifferences: possibleMerge?.comparison.differences === measured,
-      fieldsTaken: Option.map(
-        Option.filter(tyra.suggestion.choice, RecordChoice.is('MergeIntoExistingRecord')),
-        ({ fieldsTaken }) => [...fieldsTaken]
-      ),
+      foundBySuggest: heldAfterSuggest !== notFoundBySuggest,
+      held: heldAfterSuggest,
+      readByComparison: possibleMerge?.comparison.differences === heldAfterSuggest,
     }).toEqual({
-      existing: storedTyra,
-      sameDifferences: true,
-      fieldsTaken: Option.some(
-        measured.filter(({ _tag }) => _tag === 'FillsGap').map(({ field }) => field)
+      foundBySuggest: true,
+      held: differencesOf(
+        IncomingRecord.resourceOf(tyra.record),
+        storedTyra,
+        ComparableReferences.of(matched.records)
       ),
+      readByComparison: true,
     })
   })
 

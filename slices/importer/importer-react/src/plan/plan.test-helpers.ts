@@ -11,7 +11,6 @@ import {
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  ComparableReferences,
   type BatchCopies,
   type FormatKind,
   formatKinds,
@@ -20,12 +19,14 @@ import {
   type IncomingRecord,
   ImportPlan,
   MatchedExternalReference,
+  MatchedRecords,
   PlannedRecord,
   type RecordChoice,
   resolvePlan,
   MatchedRecord,
   Suggestion,
   possibleMergesOf,
+  suggestPlan,
 } from '@wildflowerhealthio/importer-core'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, DateTime, Option, Schema } from 'effect'
@@ -139,24 +140,28 @@ const formatKindOf = (format: string): FormatKind =>
  * The plan of `records`, in plan order, beside the references between them
  * (`groupPlacedResources`), nothing found for any external reference, its fresh
  * ids drawn `minted-1`, `minted-2`, … as `planImport` draws them.
+ *
+ * @remarks
+ * Built as `planImport` builds a plan (`suggestPlan` over the records as
+ * matched), then holding `records` themselves, each with the suggestion a
+ * test gave it.
  */
 const planOfRecords = (records: readonly PlannedRecord.Type[]): ImportPlan.Type => {
   const recordReferences = groupPlacedResources(
     placedResourcesOf(records.map(({ record }) => record))
   ).recordReferences
   let drawn = 0
-  return ImportPlan.drawFreshIds(
-    ImportPlan.make({
+  const suggested = suggestPlan(
+    MatchedRecords.make({
       records,
-      comparableReferences: ComparableReferences.of(records),
-      recordReferences,
-      matchedExternalReferences: recordReferences.external.map(MatchedExternalReference.unmatched),
+      externalReferences: recordReferences.external.map(MatchedExternalReference.unmatched),
     }),
-    () => {
-      drawn += 1
-      return `minted-${drawn}`
-    }
+    recordReferences
   )
+  return ImportPlan.drawFreshIds(ImportPlan.withRecords(suggested, records), () => {
+    drawn += 1
+    return `minted-${drawn}`
+  })
 }
 
 /**

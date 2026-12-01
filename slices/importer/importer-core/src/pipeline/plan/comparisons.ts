@@ -13,8 +13,7 @@ import type * as RecordKey from '../4-group/record-key.ts'
 import type * as ExistingRecord from '../5-match/existing-record.ts'
 import * as Contributions from '../merging/contributions.ts'
 import type * as Difference from '../merging/difference.ts'
-import type * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
-import { differencesOf } from '../merging/differences-of/differences-of.ts'
+import * as DifferencesMemo from '../merging/differences-of/differences-memo.ts'
 import { contributionsAheadOfEach } from '../merging/walk-in-merge-order.ts'
 import type * as ImportPlan from './import-plan.ts'
 import * as PlannedRecord from './planned-record.ts'
@@ -41,11 +40,11 @@ interface Comparison {
 /**
  * `planned`'s resource as reviewed compared with `existing` with
  * `contributionsAhead`, the contributions ahead of it in merge order,
- * applied (`Contributions.withContributionsApplied`), their references
- * compared by `comparableReferences`.
+ * applied (`Contributions.withContributionsApplied`), their differences read
+ * from `differencesMemo` (`DifferencesMemo.differencesOf`).
  */
 const comparisonOf = (
-  comparableReferences: ComparableReferences.Type,
+  differencesMemo: DifferencesMemo.Type,
   contributionsAhead: Contributions.Type,
   planned: PlannedRecord.Type,
   existing: FhirResourceWithId
@@ -58,7 +57,11 @@ const comparisonOf = (
   return {
     incoming,
     existingWithContributionsApplied,
-    differences: differencesOf(incoming, existingWithContributionsApplied, comparableReferences),
+    differences: DifferencesMemo.differencesOf(
+      differencesMemo,
+      incoming,
+      existingWithContributionsApplied
+    ),
   }
 }
 
@@ -92,12 +95,7 @@ const possibleMergesOf = (plan: ImportPlan.Type): PossibleMerges =>
         ({ resource, knownBy }): PossibleMerge => ({
           existing: resource,
           knownBy,
-          comparison: comparisonOf(
-            plan.comparableReferences,
-            contributionsAhead,
-            planned,
-            resource
-          ),
+          comparison: comparisonOf(plan.differencesMemo, contributionsAhead, planned, resource),
         })
       )
       return Arr.isNonEmptyReadonlyArray(possibleMerges)
@@ -122,8 +120,8 @@ const possibleMergesOf = (plan: ImportPlan.Type): PossibleMerges =>
  * plan order) contributes to `existing` by its effective choice, the
  * reviewer's else the suggestion's, bringing its reviewed resource
  * (`contributionsAheadOfEach`); the record itself and the records after it
- * never do. References compare by what they name, by the comparable
- * references the plan holds, as `suggestPlan` compares them.
+ * never do. References compare by what they name, by the differences memo
+ * the plan holds, as `suggestPlan` compares them.
  */
 const comparisonIn = (
   plan: ImportPlan.Type,
@@ -135,7 +133,7 @@ const comparisonIn = (
       Equal.equals(planned.record.key, key)
     ),
     ({ planned, contributionsAhead }) =>
-      comparisonOf(plan.comparableReferences, contributionsAhead, planned, existing)
+      comparisonOf(plan.differencesMemo, contributionsAhead, planned, existing)
   )
 
 export { comparisonIn, comparisonOf, possibleMergesOf }
