@@ -14,12 +14,12 @@ import {
 import type * as MatchedRecord from './matched-record.ts'
 import * as MatchedRecords from './matched-records.ts'
 import { type Matcher, noServer } from './matcher.ts'
-import { withAnswersVerified } from './with-answers-verified.ts'
+import { thatThrowsIfAnswersDifferFromInput } from './that-throws-if-answers-differ-from-input.ts'
 
 /**
- * Covers a matcher with its answers verified: an answer for what was asked
- * passes through, and an answer about other records or external references
- * is a defect naming the first that differs.
+ * Covers a matcher that throws if its answers differ from its input: an
+ * answer for what was asked passes through, and an answer about other
+ * records or external references is a defect naming the first that differs.
  */
 
 /**
@@ -55,16 +55,18 @@ const defectMessageOf = <A, E>(exit: Exit.Exit<A, E>): string =>
       }),
   })
 
-describe('withAnswersVerified', () => {
+describe('thatThrowsIfAnswersDifferFromInput', () => {
   it('should give what its matcher gives when it answers for what was asked, in order', async () => {
     // Arrange
     const { records, external } = sampleImport()
 
     // Act
-    const verified = await Effect.runPromise(withAnswersVerified(noServer)(records, external))
+    const given = await Effect.runPromise(
+      thatThrowsIfAnswersDifferFromInput(noServer)(records, external)
+    )
 
     // Assert
-    expect(verified).toEqual(await Effect.runPromise(noServer(records, external)))
+    expect(given).toEqual(await Effect.runPromise(noServer(records, external)))
   })
 
   it.each<{
@@ -98,7 +100,9 @@ describe('withAnswersVerified', () => {
       )
 
       // Act
-      const exit = await Effect.runPromiseExit(withAnswersVerified(outOfStep)(records, external))
+      const exit = await Effect.runPromiseExit(
+        thatThrowsIfAnswersDifferFromInput(outOfStep)(records, external)
+      )
 
       // Assert
       expect(defectMessageOf(exit)).toEqual(
@@ -116,7 +120,7 @@ describe('withAnswersVerified', () => {
 
     // Act
     const exit = await Effect.runPromiseExit(
-      withAnswersVerified(withoutReferences)(records, external)
+      thatThrowsIfAnswersDifferFromInput(withoutReferences)(records, external)
     )
 
     // Assert

@@ -1,6 +1,7 @@
 /**
- * A matcher's answers verified: any matcher wrapped so that an answer about
- * other records or external references than the ones asked is a defect.
+ * A matcher that throws if its answers differ from its input: any matcher
+ * wrapped so that an answer about other records or external references
+ * than the ones asked is a defect.
  *
  * @packageDocumentation
  */
@@ -75,10 +76,10 @@ const mismatchOf = (
   )
 
 /**
- * `matcher` with each of its answers verified: a matcher that gives what
- * `matcher` gives, and dies, naming the first that differs, when the
- * matched records or matched external references are not the ones it was
- * asked about, in order.
+ * A matcher that gives what `matcher` gives, and throws (dies, as an
+ * Effect), naming the first that differs, when the matched records or
+ * matched external references are not the ones it was asked about, in
+ * order.
  *
  * @remarks
  * A matcher is a function anyone can write, and it hands the records back
@@ -86,7 +87,7 @@ const mismatchOf = (
  * other records, so the mistake is a defect, not a failure a caller
  * handles. `matchAgainstServer` and `noServer` always answer as asked.
  */
-const withAnswersVerified =
+const thatThrowsIfAnswersDifferFromInput =
   <E, R>(matcher: Matcher<E, R>): Matcher<E, R> =>
   (records, externalReferences) =>
     matcher(records, externalReferences).pipe(
@@ -98,4 +99,4 @@ const withAnswersVerified =
       )
     )
 
-export { withAnswersVerified }
+export { thatThrowsIfAnswersDifferFromInput }
