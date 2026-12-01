@@ -374,6 +374,13 @@ is three parts, and only the second sends anything:
   **`Matcher`**, how an import finds what the server holds of its records;
   `planImport` and the
   imports with no reviewer take one.
+- **`withAnswersVerified(matcher)`** (`with-answers-verified.ts`) — takes
+  any `Matcher`; gives a `Matcher` that answers as it does, and dies
+  (`Effect.dieMessage`), naming the first that differs, when its matched
+  records or matched external references are not the ones asked, in
+  order, by key. Verifying an answer is this function's alone: only a
+  matcher with a mistake in it answers about other records, so it is a
+  defect, not a `MatchFailure`.
 - **`MatchedRecord`** (`matched-record.ts`) — **`Type`** `{ record,
   candidates, serverRecordUnderDerivedId }`: the incoming record, the
   server records `findCandidates` found for it in its order, best grade first,
@@ -758,9 +765,9 @@ run the steps over a batch. Exports `RecordChoice`, `PlannedRecord`,
   record by its key identifier, or one `Binary` at one source URL, plan it
   once), matches them with `matcher`
   (`matchAgainstServer` or `noServer`), and suggests the plan (`suggestPlan`).
-  The plan is of the records it was asked about: when the matcher's records
-  or external references are not the ones asked, in order, by key, it dies
-  (`Effect.dieMessage`) naming the first that differs. Its tests pin that a re-import is the same as existing: replaying what a
+  The plan is of the records it was asked about: it runs the matcher
+  through `withAnswersVerified`, so a matcher that answers about other
+  records is a defect. Its tests pin that a re-import is the same as existing: replaying what a
   first import through the plan wrote (`resolvePlan`, then
   `ImportWrite.of`), every record's reason is `OneIdentifierMatch` and
   `differencesInPlan` finds no difference from the server record it merges
