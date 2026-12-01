@@ -359,12 +359,13 @@ is three parts, and only the second sends anything:
   read fails it (**`MatchFailure`**): a failed search is not "no match".
   The only Effect of the step.
 - **`attributeAnswers(queries, answers)`** (`attribute-answers.ts`) — takes
-  the queries and the answers; gives the `MatchedRecords`, and throws, a
-  defect, when the answers are not exactly one per search and one per
-  read, so a short list never reads as nothing found: the searches'
+  the queries and the answers; gives the `MatchedRecords`: the searches'
   answers split at the number of records, each record beside its
   candidates and, when it has a derived id, the next read's answer, each
-  external reference beside its candidates. Pure.
+  external reference beside its candidates. The answers are one per search
+  and one per read by `fhir-r4`'s contract: `findCandidates` answers every
+  query, and `readInBatch` every read, failing with `BatchReadRejected`
+  for a read the batch-response holds no entry for. Pure.
 
 - **`matchAgainstServer(records, externalReferences)`** (`matcher.ts`)
   composes the three. **`noServer`** is Match with no server: every record
