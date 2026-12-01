@@ -6,8 +6,8 @@
  * @packageDocumentation
  */
 import * as RecordReferences from '../4-group/record-references.ts'
-import type * as MatchedExternalReference from '../5-match/matched-external-reference.ts'
 import type * as MatchedRecord from '../5-match/matched-record.ts'
+import type * as MatchedRecords from '../5-match/matched-records.ts'
 import type * as Contributions from '../merging/contributions.ts'
 import * as DifferencesMemo from '../merging/differences-of/differences-memo.ts'
 import { decideInMergeOrder } from '../merging/walk-in-merge-order.ts'
@@ -24,7 +24,7 @@ const suggestedEntryOf = (
   recordReferences: RecordReferences.Type,
   differencesMemo: DifferencesMemo.Type,
   contributionsAhead: Contributions.Type,
-  matchedRecord: MatchedRecord.WithIdIfSavedAsNew
+  matchedRecord: MatchedRecord.Type
 ): PlanEntry.Type =>
   PlanEntry.make(
     matchedRecord,
@@ -44,11 +44,10 @@ const suggestedEntryOf = (
  * records (`DifferencesMemo.of`), the one every suggestion was measured
  * with.
  *
- * @param matchedRecords - The import's records, in plan order, each beside
- *   what the server holds of it (Match) and the id it is written under if it
- *   is saved as new (`MatchedRecord.withIdIfSavedAsNew`)
- * @param matchedExternalReferences - The import's external references, each
- *   beside the server records found for its target (Match)
+ * @param matchedRecords - What Match gives: the import's records, in plan
+ *   order, each beside what the server holds of it and the id it is written
+ *   under if it is saved as new; and the import's external references, each
+ *   beside the server records found for its target
  * @param recordReferences - The references between the records
  *   (`groupPlacedResources`)
  *
@@ -66,22 +65,21 @@ const suggestedEntryOf = (
  * Suggest found.
  */
 const suggestPlan = (
-  matchedRecords: readonly MatchedRecord.WithIdIfSavedAsNew[],
-  matchedExternalReferences: readonly MatchedExternalReference.Type[],
+  matchedRecords: MatchedRecords.Type,
   recordReferences: RecordReferences.Type
 ): ImportPlan.Type => {
-  const differencesMemo = DifferencesMemo.of(matchedRecords)
+  const differencesMemo = DifferencesMemo.of(matchedRecords.records)
   /** The entry made for the next record in merge order, suggested with the contributions ahead of it. */
   const suggestNext = (
     contributionsAhead: Contributions.Type,
-    matchedRecord: MatchedRecord.WithIdIfSavedAsNew
+    matchedRecord: MatchedRecord.Type
   ): PlanEntry.Type =>
     suggestedEntryOf(recordReferences, differencesMemo, contributionsAhead, matchedRecord)
   return ImportPlan.make({
-    entries: decideInMergeOrder(matchedRecords, suggestNext),
+    entries: decideInMergeOrder(matchedRecords.records, suggestNext),
     recordReferences,
     differencesMemo,
-    matchedExternalReferences,
+    matchedExternalReferences: matchedRecords.externalReferences,
   })
 }
 

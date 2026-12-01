@@ -31,14 +31,11 @@ const stored = storedOf({ ...tyraWire(), id: 's-1' })
 /** Tyra suggested `suggestion`, found by identifier as `stored` when `isFound`. */
 const entryOf = (suggestion: Suggestion.Type, isFound: boolean): PlanEntry.Type =>
   PlanEntry.make(
-    MatchedRecord.withIdIfSavedAsNew(
-      countingMinter(),
-      MatchedRecord.make({
-        record: tyra,
-        candidates: isFound ? [{ resource: stored, grade: 'certain', by: 'identifier' }] : [],
-        serverRecordUnderDerivedId: Option.none(),
-      })
-    ),
+    MatchedRecord.make(countingMinter(), {
+      record: tyra,
+      candidates: isFound ? [{ resource: stored, grade: 'certain', by: 'identifier' }] : [],
+      serverRecordUnderDerivedId: Option.none(),
+    }),
     suggestion
   )
 

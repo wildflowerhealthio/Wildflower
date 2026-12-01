@@ -33,10 +33,7 @@ const observationWire = (index: number): object => ({
 /** A new Observation, suggested to be saved as new. */
 const newObservation = (index: number): PlanEntry.Type =>
   PlanEntry.make(
-    MatchedRecord.withIdIfSavedAsNew(
-      countingMinter(),
-      MatchedRecord.unmatched(incomingRecordOf(observationWire(index), `Observation/new-${index}`))
-    ),
+    MatchedRecord.unmatched(incomingRecordOf(observationWire(index), `Observation/new-${index}`)),
     Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
   )
 
@@ -44,14 +41,11 @@ const newObservation = (index: number): PlanEntry.Type =>
 const storedObservation = (index: number): PlanEntry.Type => {
   const stored = storedOf({ ...observationWire(index), id: `s-${index}` })
   return PlanEntry.make(
-    MatchedRecord.withIdIfSavedAsNew(
-      countingMinter(),
-      MatchedRecord.make({
-        record: incomingRecordOf(observationWire(index), `Observation/same-${index}`),
-        candidates: [{ resource: stored, grade: 'certain', by: 'identifier' }],
-        serverRecordUnderDerivedId: Option.none(),
-      })
-    ),
+    MatchedRecord.make(countingMinter(), {
+      record: incomingRecordOf(observationWire(index), `Observation/same-${index}`),
+      candidates: [{ resource: stored, grade: 'certain', by: 'identifier' }],
+      serverRecordUnderDerivedId: Option.none(),
+    }),
     Suggestion.make(
       Option.some(RecordChoice.mergeTakingNoField(stored)),
       Suggestion.OneIdentifierMatch()

@@ -16,6 +16,7 @@ import * as MatchedRecords from '../5-match/matched-records.ts'
 import {
   candidate,
   copyOf,
+  countingMinter,
   detached,
   drBrown,
   type MatchedBy,
@@ -50,11 +51,12 @@ const serverUnder =
   ): MatchedBy =>
   (records, externalReferences) => {
     const unmatched = MatchedRecords.unmatched(records, externalReferences)
+    const mintId = countingMinter()
     return MatchedRecords.make({
       ...unmatched,
       records: unmatched.records.map((matchedRecord) =>
         Equal.equals(matchedRecord.record.key, PlacedResource.recordKeyOf(copy))
-          ? MatchedRecord.make({
+          ? MatchedRecord.make(mintId, {
               record: matchedRecord.record,
               candidates,
               serverRecordUnderDerivedId: Option.some(underDerivedId),

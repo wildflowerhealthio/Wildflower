@@ -3,7 +3,8 @@ import { DateTime, Equal } from 'effect'
 import * as PlacedResource from '../3-place/placed-resource.ts'
 import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
 import * as MatchedRecords from '../5-match/matched-records.ts'
-import { type MatchedBy, suggestedPlanOf } from '../plan/import-plan.test-helpers.ts'
+import { suggestPlan } from '../6-suggest/suggest-plan.ts'
+import type { MatchedBy } from '../plan/import-plan.test-helpers.ts'
 import * as ImportPlan from '../plan/import-plan.ts'
 import type * as RecordChoice from '../plan/record-choice.ts'
 import type * as PlanResolution from './plan-resolution.ts'
@@ -21,7 +22,7 @@ const NOW = DateTime.unsafeMake('2026-11-28T12:00:00Z')
 /**
  * The plan of `copies`, grouped into records as `planImport` groups them,
  * matched by `matchedBy` (nothing found by default) and suggested
- * (`suggestedPlanOf`).
+ * (`suggestPlan`).
  */
 const planOf = (
   copies: readonly PlacedResource.Type[],
@@ -29,7 +30,7 @@ const planOf = (
 ): ImportPlan.Type => {
   const { records, recordReferences } = groupPlacedResources(copies)
   const matchedRecords = matchedBy(records, recordReferences.external)
-  return suggestedPlanOf(matchedRecords, recordReferences)
+  return suggestPlan(matchedRecords, recordReferences)
 }
 
 /** `plan` with the record of `copy` given `choice`. */

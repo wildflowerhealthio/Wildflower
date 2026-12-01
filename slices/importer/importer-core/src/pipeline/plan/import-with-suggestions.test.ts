@@ -1,5 +1,5 @@
 // oxlint-disable import/max-dependencies -- runs a batch end to end, so it names an entity from most step folders
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import { DetachedResource, randomResourceId } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
@@ -146,7 +146,7 @@ const twoNamesakes: Matcher<never, never> = (records, externalReferences) =>
       externalReferences: externalReferences.map(MatchedExternalReference.unmatched),
       records: records.map((record) =>
         IncomingRecord.resourceOf(record).resourceType === 'Patient'
-          ? MatchedRecord.make({
+          ? MatchedRecord.make(randomResourceId, {
               record,
               candidates: [namesake('p-1'), namesake('p-2')],
               serverRecordUnderDerivedId: Option.none(),

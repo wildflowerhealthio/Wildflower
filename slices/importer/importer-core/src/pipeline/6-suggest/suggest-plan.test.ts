@@ -27,7 +27,6 @@ import {
   SOURCE,
   stored,
   storedTyra,
-  suggestedPlanOf,
   tyraA,
   tyraWire,
 } from '../plan/import-plan.test-helpers.ts'
@@ -38,6 +37,7 @@ import {
   possibleMergesOf,
   RecordChoice,
 } from '../plan/index.ts'
+import { suggestPlan } from './suggest-plan.ts'
 
 /**
  * Covers suggesting a plan: every record suggested by its rule, decoded
@@ -50,7 +50,7 @@ import {
 const planOf = (copies: readonly PlacedResource.Type[], matchedBy: MatchedBy): ImportPlan.Type => {
   const { records, recordReferences } = groupPlacedResources(copies)
   const matchedRecords = matchedBy(records, recordReferences.external)
-  return suggestedPlanOf(matchedRecords, recordReferences)
+  return suggestPlan(matchedRecords, recordReferences)
 }
 
 /** A plan's entries by what a reviewer sees of their suggestion. */
@@ -114,15 +114,18 @@ describe('suggestPlan', () => {
     const matched = sampleServer()(records, recordReferences.external)
 
     // Act
-    const plan = suggestedPlanOf(matched, recordReferences)
+    const plan = suggestPlan(matched, recordReferences)
 
     // Assert
     expect({
-      records: plan.entries.map(({ record, candidates, serverRecordUnderDerivedId }) => ({
-        record,
-        candidates,
-        serverRecordUnderDerivedId,
-      })),
+      records: plan.entries.map(
+        ({ record, candidates, serverRecordUnderDerivedId, idIfSavedAsNew }) => ({
+          record,
+          candidates,
+          serverRecordUnderDerivedId,
+          idIfSavedAsNew,
+        })
+      ),
       comparableReferences: plan.differencesMemo.comparableReferences,
     }).toEqual({
       records: matched.records,
@@ -134,7 +137,7 @@ describe('suggestPlan', () => {
     // Arrange
     const { records, recordReferences } = groupPlacedResources(SAMPLE_COPIES)
     const matched = sampleServer()(records, recordReferences.external)
-    const plan = suggestedPlanOf(matched, recordReferences)
+    const plan = suggestPlan(matched, recordReferences)
     const tyra = Option.getOrThrow(ImportPlan.get(plan, PlacedResource.recordKeyOf(tyraA)))
     const notFoundBySuggest: readonly Difference.Type[] = []
 

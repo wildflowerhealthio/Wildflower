@@ -185,18 +185,15 @@ describe('DecisionCard', () => {
         id,
       })
     const entry = PlanEntry.make(
-      MatchedRecord.withIdIfSavedAsNew(
-        countingMinter(),
-        MatchedRecord.make({
-          record: tyra,
-          candidates: [carrying('s-3'), carrying('s-4')].map((resource) => ({
-            resource,
-            grade: 'certain' as const,
-            by: 'identifier' as const,
-          })),
-          serverRecordUnderDerivedId: Option.none(),
-        })
-      ),
+      MatchedRecord.make(countingMinter(), {
+        record: tyra,
+        candidates: [carrying('s-3'), carrying('s-4')].map((resource) => ({
+          resource,
+          grade: 'certain' as const,
+          by: 'identifier' as const,
+        })),
+        serverRecordUnderDerivedId: Option.none(),
+      }),
       Suggestion.make(Option.none(), Suggestion.SeveralIdentifierMatches())
     )
 

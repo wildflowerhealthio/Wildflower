@@ -8,6 +8,7 @@ import * as MatchedRecords from '../../5-match/matched-records.ts'
 import {
   candidate,
   copyOf,
+  countingMinter,
   detached,
   NAMES,
   OTHER_SOURCE,
@@ -271,7 +272,7 @@ describe('differencesOf', () => {
     const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
     const comparable = ComparableReferences.of(
       groupPlacedResources([tyra]).records.map((record) =>
-        MatchedRecord.make({
+        MatchedRecord.make(countingMinter(), {
           record,
           candidates: [candidate(storedTyra, 'certain', 'identifier')],
           serverRecordUnderDerivedId: Option.none(),
@@ -306,7 +307,7 @@ describe('differencesOf', () => {
     const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
     const namingTyraAsHerServerCopy = ComparableReferences.of(
       groupPlacedResources([tyra]).records.map((record) =>
-        MatchedRecord.make({
+        MatchedRecord.make(countingMinter(), {
           record,
           candidates: [candidate(storedTyra, 'certain', 'identifier')],
           serverRecordUnderDerivedId: Option.none(),

@@ -16,6 +16,7 @@ import * as DifferencesMemo from '../merging/differences-of/differences-memo.ts'
 import {
   candidate,
   copyOf,
+  countingMinter,
   detached,
   drBrownWire,
   stored,
@@ -40,7 +41,11 @@ const factsFor = (
   const [record] = groupPlacedResources([copyOf(resource, 'record')]).records
   if (record === undefined) throw new Error('A resource makes a record')
   return {
-    matchedRecord: MatchedRecord.make({ record, candidates, serverRecordUnderDerivedId }),
+    matchedRecord: MatchedRecord.make(countingMinter(), {
+      record,
+      candidates,
+      serverRecordUnderDerivedId,
+    }),
     isReferenced: false,
     contributionsAhead: Contributions.empty,
     differencesMemo: DifferencesMemo.of([]),

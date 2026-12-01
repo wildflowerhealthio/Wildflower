@@ -47,16 +47,13 @@ const elsewhere = storedOf({ ...tyraWire(), id: 's-3' })
 /** Tyra's entry, matched by identifier to `withPhone` and `same`, suggested to link to `same`, with `chosen` made. */
 const tyraEntryWithChosen = (chosen: Option.Option<RecordChoice.Type>): PlanEntry.Type => {
   const suggested = PlanEntry.make(
-    MatchedRecord.withIdIfSavedAsNew(
-      countingMinter(),
-      MatchedRecord.make({
-        record: tyra,
-        candidates: [withPhone, same].map(
-          (resource) => ({ resource, grade: 'certain', by: 'identifier' }) as const
-        ),
-        serverRecordUnderDerivedId: Option.none(),
-      })
-    ),
+    MatchedRecord.make(countingMinter(), {
+      record: tyra,
+      candidates: [withPhone, same].map(
+        (resource) => ({ resource, grade: 'certain', by: 'identifier' }) as const
+      ),
+      serverRecordUnderDerivedId: Option.none(),
+    }),
     Suggestion.make(
       Option.some(RecordChoice.mergeTakingNoField(same)),
       Suggestion.OneIdentifierMatch()

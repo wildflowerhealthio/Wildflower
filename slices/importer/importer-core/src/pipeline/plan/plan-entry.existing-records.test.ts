@@ -30,7 +30,11 @@ const matchedTyra = (
   candidates: readonly ResourceMatch.Candidate[],
   serverRecordUnderDerivedId: Option.Option<FhirResourceWithId>
 ): MatchedRecord.Type =>
-  MatchedRecord.make({ record: tyraRecord, candidates, serverRecordUnderDerivedId })
+  MatchedRecord.make(countingMinter(), {
+    record: tyraRecord,
+    candidates,
+    serverRecordUnderDerivedId,
+  })
 
 /** The entry of `matched`, saved as new by its suggestion, and the reviewer's `chosen` choice if any. */
 const tyraEntry = (
@@ -38,7 +42,7 @@ const tyraEntry = (
   chosen: Option.Option<RecordChoice.Type> = Option.none()
 ): PlanEntry.Type => {
   const entry = PlanEntry.make(
-    MatchedRecord.withIdIfSavedAsNew(countingMinter(), matched),
+    matched,
     Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
   )
   return Option.match(chosen, {

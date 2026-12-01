@@ -23,6 +23,7 @@ import {
   type RecordChoice,
   resolvePlan,
   MatchedRecord,
+  MatchedRecords,
   Suggestion,
   possibleMergesOf,
   suggestPlan,
@@ -112,14 +113,11 @@ const needingDecision = (
   suggested: Option.Option<RecordChoice.Type> = Option.none()
 ): PlanEntry.Type =>
   PlanEntry.make(
-    MatchedRecord.withIdIfSavedAsNew(
-      countingMinter(),
-      MatchedRecord.make({
-        record: record,
-        candidates: candidates,
-        serverRecordUnderDerivedId: Option.none(),
-      })
-    ),
+    MatchedRecord.make(countingMinter(), {
+      record: record,
+      candidates: candidates,
+      serverRecordUnderDerivedId: Option.none(),
+    }),
     Suggestion.make(suggested, Suggestion.NameMatchReferenced())
   )
 
@@ -161,8 +159,10 @@ const planOfEntries = (entries: readonly PlanEntry.Type[]): ImportPlan.Type => {
     placedResourcesOf(entries.map(({ record }) => record))
   ).recordReferences
   const suggested = suggestPlan(
-    entries,
-    recordReferences.external.map(MatchedExternalReference.unmatched),
+    MatchedRecords.make({
+      records: entries,
+      externalReferences: recordReferences.external.map(MatchedExternalReference.unmatched),
+    }),
     recordReferences
   )
   return ImportPlan.withEntries(suggested, entries)

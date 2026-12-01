@@ -171,7 +171,7 @@ describe('planImport', () => {
     })
   })
 
-  it('should draw an id if saved as new, in plan order, for each record a server record sits under the provisional id of, and give every other record its provisional id', async () => {
+  it('should give an entry a server record sits under the provisional id of another id if saved as new, and every other entry its provisional id', async () => {
     // Arrange
     const { copies } = await Effect.runPromise(
       fileCopiesOf(
@@ -182,30 +182,20 @@ describe('planImport', () => {
         ])
       )
     )
-    const storedSourceFile = await Effect.runPromise(
-      Schema.encode(PickedFile.FromDocumentReference)(PICKED_FILE).pipe(
-        Effect.provideService(PickedFile.Format, sourceFileFormat)
-      )
-    )
     const storedTyra = stored({ ...tyraWire, identifier: [], id: derivedId('Patient', 'tyra') })
-    let drawn = 0
-    const mintId = (): string => {
-      drawn += 1
-      return `minted-${drawn}`
-    }
 
     // Act
-    const { result } = await runAgainst(planImport(copies, matchAgainstServer, mintId), [
-      storedSourceFile,
-      storedTyra,
-    ])
+    const { result } = await runAgainst(planImport(copies, matchAgainstServer), [storedTyra])
 
     // Assert
-    expect(result.entries.map(({ idIfSavedAsNew }) => idIfSavedAsNew)).toEqual([
-      'minted-1',
-      'minted-2',
-      ...result.entries.slice(2).map(({ record }) => IncomingRecord.provisionalIdOf(record).id),
-    ])
+    expect(
+      result.entries
+        .filter(
+          ({ record, idIfSavedAsNew }) =>
+            idIfSavedAsNew !== IncomingRecord.provisionalIdOf(record).id
+        )
+        .map(({ record }) => IncomingRecord.provisionalIdOf(record).id)
+    ).toEqual([storedTyra.id])
   })
 
   it('should plan one Binary record, not two, when two file sets bring the same DocumentReference and the same Binary at one URL', async () => {

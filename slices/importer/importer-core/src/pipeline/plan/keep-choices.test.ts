@@ -12,6 +12,7 @@ import { comparisonIn } from './comparisons.ts'
 import {
   candidate,
   copyOf,
+  countingMinter,
   detached,
   drBrown,
   serverHolding,
@@ -485,10 +486,11 @@ describe('keepChoices, the plan read again', () => {
     )
     const onto = planOf([first], (records, externalReferences) => {
       const matched = MATCH(records, externalReferences)
+      const mintId = countingMinter()
       return MatchedRecords.make({
         ...matched,
         records: matched.records.map((matchedRecord) =>
-          MatchedRecord.make({
+          MatchedRecord.make(mintId, {
             ...matchedRecord,
             serverRecordUnderDerivedId: Option.some(sharedTyra),
           })

@@ -331,7 +331,8 @@ and the references between them (`RecordReferences`). Exports `RecordKey`,
 
 Takes the records and the references that point outside the import; gives
 the matched records (`MatchedRecords`): each record and each external
-reference beside what the server holds of it. Exports `ExistingRecord`,
+reference beside what the server holds of it. Each record also holds the
+id it is written under if it is saved as new. Exports `ExistingRecord`,
 `MatchedRecord`, `MatchedExternalReference`, `MatchedRecords`,
 `matchAgainstServer`, `noServer`, `Matcher` and `MatchFailure`. Match
 is three parts, and only the second sends anything:
@@ -359,17 +360,21 @@ is three parts, and only the second sends anything:
   Practitioner nothing was found for by identifier. Any failed search or
   read fails it (**`MatchFailure`**): a failed search is not "no match".
   The only Effect of the step.
-- **`attributeAnswers(queries, answers)`** (`attribute-answers.ts`) — takes
-  the queries and the answers; gives the `MatchedRecords`: the searches'
-  answers split at the number of records, each record beside its
-  candidates and, when it has a derived id, the next read's answer, each
-  external reference beside its candidates. The answers are one per search
+- **`attributeAnswers(mintId, queries, answers)`** (`attribute-answers.ts`)
+  — takes a minter, the queries and the answers; gives the
+  `MatchedRecords`: the searches' answers split at the number of records,
+  each record beside its candidates and, when it has a derived id, the
+  next read's answer, each external reference beside its candidates. Each
+  record gets its id if saved as new (`MatchedRecord.make`). One id is
+  drawn from `mintId` for each record a server record sits under the
+  provisional id of, in plan order. The answers are one per search
   and one per read by `fhir-r4`'s contract: `findCandidates` answers every
   query, and `readInBatch` every read, failing with `BatchReadRejected`
   for a read the batch-response holds no entry for. Pure.
 
 - **`matchAgainstServer(records, externalReferences)`** (`matcher.ts`)
-  composes the three. **`noServer`** is Match with no server: every record
+  composes the three. It attributes the answers with `randomResourceId` as
+  the minter. **`noServer`** is Match with no server: every record
   `MatchedRecord.unmatched` and every external reference
   `MatchedExternalReference.unmatched`, and nothing is sent. Both are a
   **`Matcher`**, how an import finds what the server holds of its records;
@@ -384,21 +389,23 @@ is three parts, and only the second sends anything:
   matcher with a mistake in it answers about other records, so it is a
   defect, not a `MatchFailure`.
 - **`MatchedRecord`** (`matched-record.ts`) — **`Type`** `{ record,
-  candidates, serverRecordUnderDerivedId }`: the incoming record, the
-  server records `findCandidates` found for it in its order, best grade first,
-  and the server record under its derived id, read for every record whose
-  provisional id is derived. **`make`**; **`unmatched(record)`**, nothing
-  found. **`serverCopiesOf`** is the one answer to which server records
+  candidates, serverRecordUnderDerivedId, idIfSavedAsNew }`: the incoming
+  record, the server records `findCandidates` found for it in its order,
+  best grade first, the server record under its derived id, read for every
+  record whose provisional id is derived, and the id its record is written
+  under if it is saved as new. Match decides that id, because only Match
+  knows whether a server record sits under the provisional id.
+  **`make(mintId, { record, candidates, serverRecordUnderDerivedId })`**
+  holds the one rule for it. It is the record's provisional id. When a
+  server record sits under that id (`serverRecordUnderDerivedId`), it is an
+  id drawn from `mintId` instead, called once. **`unmatched(record)`** is
+  the nothing-found case: no candidate, nothing under the provisional id,
+  so the provisional id and no id drawn. **`serverCopiesOf`** is the one answer to which server records
   are the record: those found by identifier and the one under its derived
   id, each once by literal reference. **`probableLookAlikesOf`** is the
   look-alikes `suggestRecord` counts: the server records found by name
   graded `MatchGrade.mayNotNeedAdditionalReview`; a `possible` match is not
-  one. **`WithIdIfSavedAsNew`** is a matched record beside its
-  `idIfSavedAsNew`, the id its record is written under if it is saved as
-  new. **`withIdIfSavedAsNew(mintId, matchedRecord)`** holds the one rule
-  for that id. It is the record's provisional id. When a server record sits
-  under that id (`serverRecordUnderDerivedId`), it is an id drawn from
-  `mintId` instead. `planImport` calls it between Match and Suggest.
+  one.
 - **`MatchedExternalReference`** (`matched-external-reference.ts`) —
   **`Type`** `{ externalReference, candidates }`; **`make`**,
   **`unmatched`**; **`serverCopiesOf`**, its candidates found by
@@ -444,10 +451,10 @@ its plan entry, holding its `Suggestion`. Exports `Suggestion` and `suggestPlan`
   references pre-selects its one look-alike, or is left undecided with
   several. A record nothing references is saved as new whatever its
   look-alikes.
-- **`suggestPlan(matchedRecords, matchedExternalReferences,
-  recordReferences)`** (`suggest-plan.ts`) is a function of data alone.
-  `matchedRecords` are `MatchedRecord.WithIdIfSavedAsNew` values, in plan
-  order. It makes the differences memo of the matched records
+- **`suggestPlan(matchedRecords, recordReferences)`** (`suggest-plan.ts`)
+  is a function of data alone. `matchedRecords` is what Match gives
+  (`MatchedRecords.Type`): the matched records, in plan order, and the
+  matched external references. It makes the differences memo of the matched records
   (`DifferencesMemo.of`) and suggests every record in merge order with it.
   It returns the plan (`ImportPlan.make`): its entries in plan order, the
   record references, that same memo, and the matched external references.
@@ -759,13 +766,12 @@ run the steps over a batch. Exports `RecordChoice`, `PlanEntry`,
   differences)`** (every differing field) and
   **`mergeTakingNoField(existing)`** (a link).
 - **`PlanEntry`** (`plan-entry.ts`) — the plan's entry for one incoming
-  record. **`Type`** extends `MatchedRecord.WithIdIfSavedAsNew` with
+  record. **`Type`** extends `MatchedRecord.Type` with
   `{ suggestion, chosen, edit }`. It holds the `IncomingRecord` whole, its
-  candidates and the server record under its derived id, as Match gave
-  them. It holds its `idIfSavedAsNew`, the id the record is written under
-  if it is saved as new. **`make(matchedRecord,
-  suggestion)`** takes a `MatchedRecord.WithIdIfSavedAsNew`, with nothing
-  chosen or edited. **`effectiveChoice`** is the reviewer's choice, else
+  candidates, the server record under its derived id and its
+  `idIfSavedAsNew`, as Match gave them. **`make(matchedRecord,
+  suggestion)`** takes a `MatchedRecord.Type`, with nothing chosen or
+  edited. **`effectiveChoice`** is the reviewer's choice, else
   the suggestion's. **`labelOf`** gives a **`Label`**, the label the choice
   alone gives: `Create`, `Update` (a field taken or an edit),
   `LinkToExisting`, `DontAdd` or `Open`. It is defined once as
@@ -875,20 +881,18 @@ run the steps over a batch. Exports `RecordChoice`, `PlanEntry`,
   and choice are kept as they were. As examples, they pin a key that
   changes, a merge rebound to the server record as read again, and a
   hand-picked server record that the merge still goes into.
-- `plan-import.ts` — **`planImport(copies, matcher, mintId?)`** groups the
+- `plan-import.ts` — **`planImport(copies, matcher)`** groups the
   copies into records and finds the references between them once
   (`groupPlacedResources`, by `RecordKey`). So two file sets bringing one
   record by its key identifier, or one `Binary` at one source URL, plan it
   once. It matches them with `matcher` (`matchAgainstServer` or
-  `noServer`). It gives each matched record its id if saved as new
-  (`MatchedRecord.withIdIfSavedAsNew`), in plan order. That draws an id
-  from `mintId` (`randomResourceId` outside tests) once for each record a
-  server record sits under the provisional id of. Then it suggests the
-  plan (`suggestPlan`). The plan is of the records it was asked about: it
+  `noServer`), which gives each record its id if saved as new. Then it
+  suggests the plan from what the matcher gives (`suggestPlan`). The plan is of the records it was asked about: it
   runs the matcher through `thatThrowsIfAnswersDifferFromInput`, so a
   matcher that answers about other records is a defect. Its tests pin that
-  the ids are drawn in plan order and every other record keeps its
-  provisional id. They pin that a re-import is the same as existing.
+  an entry a server record sits under the provisional id of has another id
+  if saved as new, and every other entry its provisional id. They pin that
+  a re-import is the same as existing.
   Replaying what a first import through the plan wrote (`resolvePlan`,
   then `ImportWrite.of`), every entry's reason is `OneIdentifierMatch`,
   and `comparisonIn` finds no difference from the server record it merges
@@ -927,7 +931,7 @@ registry lists), `fhir-r4` (the `FhirResource` types, and from `fhir-r4/resource
 import plan keys, walks and names records by), `fhir-r4-adoption`
 (`DetachedResource`, `LiteralReferenceMap` and `resolveReferences` for the
 import plan's `ReferenceTable`, and `randomResourceId` for Place's minted
-ids and the ids `planImport` draws for records saved as new),
+ids and the ids `matchAgainstServer` draws for records saved as new),
 `kitchen-sink` (`onlyElement`, `groupInOrder`, `dedupeInOrderBy`, `WeakTupleMap`, and its test helpers), and
 `effect`. The import plan reads `fhir-r4/clients` for its match and diff
 vocabulary (`ResourceMatch`, `MatchGrade`, `MatchQuery`, `IdentifierUnion`,

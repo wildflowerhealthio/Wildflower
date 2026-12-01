@@ -175,14 +175,11 @@ const entryOf = (shape: RecordShape, index: number): PlanEntry.Type => {
     },
   }[shape.reason]
   const entry = PlanEntry.make(
-    MatchedRecord.withIdIfSavedAsNew(
-      countingMinter(),
-      MatchedRecord.make({
-        record: record,
-        candidates: candidates,
-        serverRecordUnderDerivedId: Option.none(),
-      })
-    ),
+    MatchedRecord.make(countingMinter(), {
+      record: record,
+      candidates: candidates,
+      serverRecordUnderDerivedId: Option.none(),
+    }),
     suggestion
   )
   const chosen = {
@@ -373,10 +370,7 @@ describe('PlanSections.sectionsOf, a file set’s notes and settings', () => {
       provisionalId: { _tag: 'Minted', id: `stage-${file.id}` },
     }
     return PlanEntry.make(
-      MatchedRecord.withIdIfSavedAsNew(
-        countingMinter(),
-        MatchedRecord.unmatched(recordOfPlacedResources([copy]))
-      ),
+      MatchedRecord.unmatched(recordOfPlacedResources([copy])),
       reason === 'NoMatch'
         ? Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
         : Suggestion.make(Option.none(), Suggestion.NameMatchReferenced())
