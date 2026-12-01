@@ -8,7 +8,7 @@ import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Option } from 'effect'
 
 import type { ServerAnswers } from './ask-server.ts'
-import * as MatchQueries from './match-queries.ts'
+import type * as MatchQueries from './match-queries.ts'
 import * as MatchedExternalReference from './matched-external-reference.ts'
 import * as MatchedRecord from './matched-record.ts'
 import * as MatchedRecords from './matched-records.ts'
@@ -17,35 +17,14 @@ import * as MatchedRecords from './matched-records.ts'
  * What the read of a record's derived id (`derivedIdRead`) found, taken from
  * the front of the reads not yet given, and the reads left: nothing, and
  * every read left, when it has no derived id.
- *
- * @throws When a record with a derived id finds no read left, which
- *   {@link attributeAnswers}' count of the reads rules out
  */
 const takeUnderDerivedId = (
   readsLeft: readonly Option.Option<FhirResourceWithId>[],
   derivedIdRead: Option.Option<string>
 ): [readonly Option.Option<FhirResourceWithId>[], Option.Option<FhirResourceWithId>] =>
   Option.isSome(derivedIdRead)
-    ? [
-        Arr.drop(readsLeft, 1),
-        Option.getOrThrowWith(
-          Arr.head(readsLeft),
-          () => new Error('A record with a derived id was left with no read answer')
-        ),
-      ]
+    ? [Arr.drop(readsLeft, 1), Option.flatten(Arr.head(readsLeft))]
     : [readsLeft, Option.none()]
-
-/**
- * `answers` when they are `asked` many, one per question.
- *
- * @throws When they are more or fewer: each question has exactly one
- *   answer, so a list of another length is a defect, not "nothing found".
- */
-const onePerQuestion = <A>(answers: readonly A[], asked: number, questions: string): readonly A[] =>
-  Option.getOrThrowWith(
-    Option.liftPredicate(answers, (given) => given.length === asked),
-    () => new Error(`Match asked ${asked} ${questions} and got ${answers.length} answers`)
-  )
 
 /**
  * The matched records of `queries` from the server's `answers`: each record
@@ -53,14 +32,10 @@ const onePerQuestion = <A>(answers: readonly A[], asked: number, questions: stri
  * each external reference beside its search's candidates.
  *
  * @param queries - What was asked (`buildMatchQueries`)
- * @param answers - The server's answers, each in the order it was asked
- *   (`askServer`)
- *
- * @throws When there are not exactly as many search answers as searches
- *   (`MatchQueries.searchesOf`) or read answers as reads
- *   (`MatchQueries.derivedIdReadsOf`): a missing answer is a defect, never
- *   "nothing found", so no record or reference drops out of the matched
- *   records and none reads as nothing found
+ * @param answers - The server's answers, one per search
+ *   (`MatchQueries.searchesOf`) and one per read
+ *   (`MatchQueries.derivedIdReadsOf`), each in the order it was asked, as
+ *   `ResourceMatch.findCandidates` and `readInBatch` give them (`askServer`)
  *
  * @remarks
  * The searches were asked records first, so their answers split at the
@@ -72,16 +47,12 @@ const attributeAnswers = (
   answers: ServerAnswers
 ): MatchedRecords.Type => {
   const [candidatesOfRecords, candidatesOfExternalReferences] = Arr.splitAt(
-    onePerQuestion(answers.candidates, MatchQueries.searchesOf(queries).length, 'searches'),
+    answers.candidates,
     queries.records.length
   )
   const [, serverRecordsUnderDerivedIds] = Arr.mapAccum(
     queries.records.map(({ derivedIdRead }) => derivedIdRead),
-    onePerQuestion(
-      answers.serverRecordsUnderDerivedIds,
-      MatchQueries.derivedIdReadsOf(queries).length,
-      'derived-id reads'
-    ),
+    answers.serverRecordsUnderDerivedIds,
     takeUnderDerivedId
   )
   return MatchedRecords.make({

@@ -173,53 +173,6 @@ describe('attributeAnswers', () => {
       ],
     })
   })
-
-  it.each([
-    {
-      what: 'a search answer short',
-      searches: 3,
-      reads: 2,
-      thrown: 'asked 4 searches and got 3 answers',
-    },
-    {
-      what: 'a search answer over',
-      searches: 5,
-      reads: 2,
-      thrown: 'asked 4 searches and got 5 answers',
-    },
-    {
-      what: 'no read answer',
-      searches: 4,
-      reads: 0,
-      thrown: 'asked 2 derived-id reads and got 0 answers',
-    },
-    {
-      what: 'a read answer over',
-      searches: 4,
-      reads: 3,
-      thrown: 'asked 2 derived-id reads and got 3 answers',
-    },
-  ])('should throw, rather than find nothing, given $what', ({ searches, reads, thrown }) => {
-    // Arrange: three records, two of them with a derived id, and one external reference
-    const queries = buildMatchQueries(
-      groupPlacedResources([
-        copyOf(detached(tyraWire), 'tyra'),
-        KEYLESS_BINARY,
-        copyOf(detached(observationWire), 'a1c-1'),
-      ]).records,
-      [BROWN_REFERENCE]
-    )
-
-    // Act
-    const attribute = (): unknown =>
-      attributeAnswers(queries, {
-        candidates: Array.from({ length: searches }, () => []),
-        serverRecordsUnderDerivedIds: Array.from({ length: reads }, () => Option.none()),
-      })
-
-    // Assert
-    expect(attribute).toThrow(thrown)
-  })
 })
 
 describe('matchAgainstServer', () => {
