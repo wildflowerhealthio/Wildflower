@@ -591,9 +591,9 @@ Merge vocabulary:
 - **`DifferencesMemo`** (`differences-of/differences-memo.ts`) —
   **`Type`** `{ comparableReferences, differencesFound }`: the comparable
   references of an import's records, beside the differences found under
-  them. `differencesFound` is a kitchen-sink `WeakTupleMap` of differences,
-  keyed by `[incoming, existing]`, each resource by identity. The memo fixes
-  that key's shape (`ComparedResources`). **`of(matchedRecords)`**
+  them. `differencesFound` is a kitchen-sink `WeakTupleMap` from
+  `ComparedResources`, `[incoming, existing]`, to differences, each
+  resource by identity. **`of(matchedRecords)`**
   is the one place a memo is made. It makes both parts together, since
   differences found under other comparable references would be wrong.
   **`differencesOf(memo, incoming, existing)`** reads the differences the

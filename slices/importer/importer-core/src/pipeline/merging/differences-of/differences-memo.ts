@@ -32,7 +32,7 @@ type ComparedResources = readonly [incoming: FhirResource, existing: FhirResourc
  */
 interface Type {
   readonly comparableReferences: ComparableReferences.Type
-  readonly differencesFound: WeakTupleMap.Type<readonly Difference.Type[]>
+  readonly differencesFound: WeakTupleMap.Type<ComparedResources, readonly Difference.Type[]>
 }
 
 /** The memo of `matchedRecords`: their comparable references (`ComparableReferences.of`), no differences found yet. */
@@ -52,10 +52,8 @@ const differencesOf = (
   incoming: FhirResource,
   existing: FhirResource
 ): readonly Difference.Type[] =>
-  WeakTupleMap.getOrInsertComputed<ComparedResources, readonly Difference.Type[]>(
-    memo.differencesFound,
-    [incoming, existing],
-    () => DifferencesOf.differencesOf(incoming, existing, memo.comparableReferences)
+  WeakTupleMap.getOrInsertComputed(memo.differencesFound, [incoming, existing], () =>
+    DifferencesOf.differencesOf(incoming, existing, memo.comparableReferences)
   )
 
 export { differencesOf, of }

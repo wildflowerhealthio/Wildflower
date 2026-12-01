@@ -21,38 +21,45 @@ interface Held<Value> {
 }
 
 /**
- * The keys that share a start. `heldByLastPart` holds the value of each key
- * that ends one part later. `branchesByNextPart` holds the branch for keys
- * that go on.
+ * The weak maps a key of shape `TKey` walks. There is one level per part of
+ * the key. Each level but the last holds the next level under a part. The
+ * last level holds the values.
  */
-interface Branch<Value> {
-  readonly heldByLastPart: WeakMap<object, Held<Value>>
-  readonly branchesByNextPart: WeakMap<object, Branch<Value>>
-}
+type Levels<TKey extends Key, Value> = TKey extends readonly [
+  infer First extends object,
+  ...infer Rest,
+]
+  ? Rest extends Key
+    ? WeakMap<First, Levels<Rest, Value>>
+    : WeakMap<First, Held<Value>>
+  : never
 
 /**
- * A map from tuples of objects to values of `Value`.
+ * A map from keys of shape `TKey` to values of `Value`.
  *
+ * @typeParam TKey - The tuple of objects a value is held under. Every key
+ *   of one map has this shape.
  * @typeParam Value - The values held
  */
-interface Type<Value> {
-  readonly root: Branch<Value>
+interface Type<TKey extends Key, Value> {
+  readonly levels: Levels<TKey, Value>
 }
 
-const emptyBranch = <Value>(): Branch<Value> => ({
-  heldByLastPart: new WeakMap(),
-  branchesByNextPart: new WeakMap(),
-})
+/** A level as the walk down a key reads it, whichever part of the key it is for. */
+type AnyLevel = WeakMap<object, unknown>
 
 /** A map holding nothing. */
-const make = <Value>(): Type<Value> => ({ root: emptyBranch() })
+const make = <TKey extends Key, Value>(): Type<TKey, Value> => ({
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an empty weak map is a first level for a key of any shape
+  levels: new WeakMap() as Levels<TKey, Value>,
+})
 
-/** The branch under `part` from `branch`, made empty there when there is none. */
-const branchUnder = <Value>(branch: Branch<Value>, part: object): Branch<Value> => {
-  const held = branch.branchesByNextPart.get(part)
-  if (held !== undefined) return held
-  const made = emptyBranch<Value>()
-  branch.branchesByNextPart.set(part, made)
+/** The level under `part` in `level`, made empty there when there is none. */
+const levelUnder = (level: AnyLevel, part: object): AnyLevel => {
+  const held = level.get(part)
+  if (held instanceof WeakMap) return held
+  const made: AnyLevel = new WeakMap()
+  level.set(part, made)
   return made
 }
 
@@ -67,16 +74,17 @@ const branchUnder = <Value>(branch: Branch<Value>, part: object): Branch<Value> 
  *   holds none under it
  */
 const getOrInsertComputed = <TKey extends Key, Value>(
-  map: Type<Value>,
+  map: Type<TKey, Value>,
   key: TKey,
   compute: (key: TKey) => Value
 ): Value => {
-  const branch = Arr.reduce(Arr.initNonEmpty(key), map.root, branchUnder)
+  const lastLevel = Arr.reduce(Arr.initNonEmpty(key), map.levels, levelUnder)
   const lastPart = Arr.lastNonEmpty(key)
-  const held = branch.heldByLastPart.get(lastPart)
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the key's shape puts the held values under its last part
+  const held = lastLevel.get(lastPart) as Held<Value> | undefined
   if (held !== undefined) return held.value
   const computed = compute(key)
-  branch.heldByLastPart.set(lastPart, { value: computed })
+  lastLevel.set(lastPart, { value: computed } satisfies Held<Value>)
   return computed
 }
 
