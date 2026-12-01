@@ -54,10 +54,13 @@ const make = <TKey extends Key, Value>(): Type<TKey, Value> => ({
   levels: new WeakMap() as Levels<TKey, Value>,
 })
 
+/** Whether `value` is a level: a weak map. */
+const isLevel = (value: unknown): value is AnyLevel => value instanceof WeakMap
+
 /** The level under `part` in `level`, made empty there when there is none. */
 const levelUnder = (level: AnyLevel, part: object): AnyLevel => {
   const held = level.get(part)
-  if (held instanceof WeakMap) return held
+  if (isLevel(held)) return held
   const made: AnyLevel = new WeakMap()
   level.set(part, made)
   return made
