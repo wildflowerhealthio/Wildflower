@@ -176,10 +176,10 @@ Four obligations:
   decode of a set (HAR uses `<response id>:<index>`). For a format with
   settings it must also be stable across settings changes where the
   underlying resource is unchanged (DICOM names it by the resource's role),
-  because a keyless record's choice is keyed by it and must survive a
-  settings re-decode. Name records **within one set** and do not try to
-  make them unique across the format's other sets yourself — Place
-  prefixes each set's local keys with its first picked file
+  because the reviewer's choice in a keyless record's entry is kept under
+  it and must survive a settings re-decode. Name records **within one
+  set** and do not try to make them unique across the format's other sets
+  yourself — Place prefixes each set's local keys with its first picked file
   (`FormatDecode.keyPrefix`), which is what makes a
   fixed local key like `patient` safe when the reviewer picked eight images
   at once.
@@ -212,7 +212,7 @@ Four obligations:
 `importer-core`'s `FormatSettings` record. Settings are **pre-decode input**: the
 shell mounts the format's `SettingsPicker` in each of its files' Settings on
 the import plan page, and a change re-runs `decode` on that format's files
-from their retained bytes, carrying the reviewer's choices over.
+from their retained bytes, keeping the reviewer's choices (`keepChoices`).
 Anything the user should be able to change about _how_ a file decodes is a
 setting — the LifeLabs report time zone and health card province, and DICOM's
 equipment time zone, live here. A time-zone setting is an `effect`
@@ -476,9 +476,9 @@ Changes must include tests (see [AGENTS.md](../../../AGENTS.md) and the
   `importWithSuggestions` onto an empty server, every suggestion taken, and
   compares the result byte for byte with its golden under
   `src/import-golden/__golden__/`: every resource the transaction writes, as
-  JSON, the plan's records with their importer-assigned keys, suggestion reasons and
-  labels, the decode notes, and the id each written source file mints when it
-  is picked again. Add a case
+  JSON, the plan's resolved records, one per entry, with their
+  importer-assigned keys, suggestion reasons and labels, the decode notes,
+  and the id each written source file mints when it is picked again. Add a case
   for a new format. A golden that changes is a change to what an import
   writes, so a refactor's diff carries none; when a change is meant to alter
   the output, regenerate with `vp test -u` in that package and review the

@@ -286,9 +286,9 @@ and the references between them (`RecordReferences`). Exports `RecordKey`,
   only when something written names it and no other record's merge may
   wait on it. Plan order itself does not change.
   **`inMergeOrder(values, recordOf)`** sorts values by it, each group
-  keeping the order the values came in, so plan order within it; it is the
-  one way the walk in merge order (`walk-in-merge-order.ts`) puts a plan
-  in merge order. **`provisionalLiteralOf`** is `<Type>/<id>` under the record's
+  keeping the order the values came in, so plan order within it. It is how
+  the walk in merge order (`walk-in-merge-order.ts`) and `resolvePlan` put
+  records in merge order. **`provisionalLiteralOf`** is `<Type>/<id>` under the record's
   own provisional id; **`literalReferenceIfDerived`** is that literal when
   the provisional id is `Derived`, where a server copy from an earlier
   import sits, so a record keyed by its source URL, its ids minted, has
@@ -496,31 +496,34 @@ Merge vocabulary:
   existing record has no value) or **`Overwrites`** `{ field }`, with **`is`**.
   It carries no value: callers read values from the two records by field
   name. `differencesOf` computes them.
-- **`Contribution`** (`contribution.ts`) — **`Type`** `{ existing,
-  incomingResource, fieldsTaken, isEdit }`: what one incoming record brings
-  to `existing`. `incomingResource` is its resource as reviewed, or that
-  resource with its references resolved. `fieldsTaken` are the fields taken
-  from it, and `isEdit` says whether it is the reviewer's edit. Its
-  functions take the contributions to one existing record: a non-empty list
-  in merge order, built on the first one's `existing`.
-  **`existingWithContributionsApplied(contributionsToOne)`** is the existing
-  record with them applied, under its own id. Its fields are the last
-  edit's, else its own. Each later contribution's taken fields are laid
-  over them, and later ones win. Its identifiers gain every incoming
-  resource's. When no contribution is an edit, takes a field or adds an
-  identifier, it is the existing record itself, the same object.
-  **`writtenOf(table, contributionsToOne)`** is what is written for it: the
-  existing record with them applied, its unlinked references given their
-  links. An unlinked reference names its target by a type and a qualified
-  identifier, with no literal. Its link is the literal the plan's
+- **`Contribution`** (`contribution.ts`) — the type alone: **`Type`**
+  `{ existing, incomingResource, fieldsTaken, isEdit }`, what one incoming
+  record brings to `existing`. `incomingResource` is its resource as
+  reviewed, or that resource with its references resolved. `fieldsTaken`
+  are the fields taken from it, and `isEdit` says whether it is the
+  reviewer's edit.
+- `apply-to-one-existing.ts` — applying the contributions to one existing
+  record. Not exported from the package; `contributions.ts` uses it. Both
+  functions take the contributions to one existing record: a non-empty
+  list in merge order, built on the first one's `existing`.
+  **`appliedToOneExisting(contributionsToOne)`** is that existing record
+  with them applied, under its own id. Its fields are the last edit's,
+  else its own. Each later contribution's taken fields are laid over them,
+  and later ones win. Its identifiers gain every incoming resource's. When
+  no contribution is an edit, takes a field or adds an identifier, it is
+  the existing record itself, the same object.
+  **`writtenForOneExisting(table, contributionsToOne)`** is what is written
+  for it: the existing record with them applied, its unlinked references
+  given their links. An unlinked reference names its target by a type and a
+  qualified identifier, with no literal. Its link is the literal the plan's
   `ReferenceTable` lands it on (`ReferenceTable.literalReferenceFor`). The
   reference keeps its `type`, `identifier` and `display`. Links are always
   added, as identifiers are, whatever fields are taken. Nothing the existing
   record says is replaced. It is `None` when no contribution takes a field,
   edits it or adds an identifier it lacks, and no reference gains its link.
-  A display alone writes nothing. Both read the private `appliedOf`. It
-  gives the existing record with them applied, beside whether they change
-  it, and reads its identifiers once.
+  A display alone writes nothing. Both read the private `rebuiltIfChanged`:
+  the existing record rebuilt with them applied, `None` when they do not
+  change it. It reads the identifiers with them applied once.
 - **`Contributions`** (`contributions.ts`) — **`Type`**: the contributions
   by the existing record they go to, keyed by its stored literal
   (`Type/id`). It is a `HashMap` of `NonEmptyReadonlyArray<Contribution.Type>`,
@@ -530,24 +533,24 @@ Merge vocabulary:
   contributes only when the entry's effective choice is a merge:
   `incomingResource` with the fields taken. The walk in merge order passes
   `PlanEntry.reviewedResourceOf(entry)`. `resolvePlan` passes the
-  resource with its references resolved. It is the one place contributions
-  are added in merge order. **`fromRecordChoices(values,
-  incomingResourceOf)`** puts values that each hold their plan `entry`
-  in merge order (`IncomingRecord.inMergeOrder`). It then reduces them over
-  `withContributionOf`, from **`empty`**. `resolvePlan` calls it.
+  resource with its references resolved. Contributions grow only this way,
+  from **`empty`**: the walk adds them as it goes, and `resolvePlan` reduces
+  its records, put in merge order (`IncomingRecord.inMergeOrder`), over it.
   **`withContributionsApplied(contributions, existing)`** is `existing`
-  with the contributions to it applied, itself when there are none. The
-  contributions may name it through another copy of its resource. Then the
-  result is built on the first contribution's `existing`.
+  with the contributions to it applied (`appliedToOneExisting`), itself
+  when there are none. The contributions may name it through another copy
+  of its resource. Then the result is built on the first contribution's
+  `existing`.
   **`writesOf(table, contributions)`** is what is written for each existing
-  record that is written (**`Writes`**), one write per existing record.
+  record that is written (**`Writes`**), one write per existing record
+  (`writtenForOneExisting`).
   **`writeFor(writes, existing)`** reads one.
   **`writesWithContributionsAfter(table, earlier, earlierWrites, later)`**
   is what is written once `later`'s contributions are applied after
   `earlier`'s. It reuses `earlierWrites` for every existing record `later`
   contributes nothing to. `resolvePlan` calls it with its decoded records,
   then its placeholders.
-- `walk-in-merge-order.ts` — the one walk of a plan in merge order
+- `walk-in-merge-order.ts` — the walk of a plan's entries in merge order
   (`IncomingRecord.inMergeOrder`), each entry beside the contributions
   ahead of its record. After each entry, its record's contribution is added
   for the records after it (`Contributions.withContributionOf`). It
@@ -588,8 +591,9 @@ Merge vocabulary:
 - **`DifferencesMemo`** (`differences-of/differences-memo.ts`) —
   **`Type`** `{ comparableReferences, differencesFound }`: the comparable
   references of an import's records, beside the differences found under
-  them. `differencesFound` is a kitchen-sink `WeakTupleMap` keyed by
-  `[incoming, existing]`, each resource by identity. **`of(matchedRecords)`**
+  them. `differencesFound` is a kitchen-sink `WeakTupleMap` of differences,
+  keyed by `[incoming, existing]`, each resource by identity. The memo fixes
+  that key's shape (`ComparedResources`). **`of(matchedRecords)`**
   is the one place a memo is made. It makes both parts together, since
   differences found under other comparable references would be wrong.
   **`differencesOf(memo, incoming, existing)`** reads the differences the
@@ -791,7 +795,10 @@ run the steps over a batch. Exports `RecordChoice`, `PlanEntry`,
   `matchedExternalReferences` hold each external reference beside the
   server records found for its target, one per `recordReferences`'
   external reference, as Match gave them. **`make(plan)`** takes the whole
-  `Type`. **`withEntries(plan, entries)`** puts its entries in place, maybe
+  `Type`. Its caller keeps one rule: `differencesMemo` is the memo made from
+  the matched records the entries were suggested from (`DifferencesMemo.of`).
+  Outside tests, `suggestPlan` is where a plan is made.
+  **`withEntries(plan, entries)`** puts its entries in place, maybe
   with other choices, and keeps the rest (`keepChoices`). **`get`** reads
   the entry for one record key. **`choose(plan, keys, choice)`**,
   **`reset(plan, keys)`** and **`setEdit`** each make an entry's own
@@ -828,12 +835,18 @@ run the steps over a batch. Exports `RecordChoice`, `PlanEntry`,
   Their tests pin, as a property over reviewed plans with edits, that
   `possibleMergesOf` gives every pair what building it with no walk in
   merge order gives. That oracle takes the entries ahead from the plan
-  sorted whole and builds their contributions whole. They pin that the
-  single-pair form gives `None` for a record not in the plan. And they pin
-  that after one entry's choice, an entry whose contributions ahead it
-  leaves as they were gets the same objects back through the plan's
-  differences memo. That holds for a record with none ahead, and for one
-  with a contribution ahead going to another existing record.
+  sorted whole and adds their contributions one after another. They pin
+  that the single-pair form gives `None` for a record not in the plan, and
+  the differences from a server record the reviewer chose that no search
+  found, which is `ChosenByReviewer`. They pin that after one entry's
+  choice, an entry whose contributions ahead it leaves as they were gets
+  the same objects back through the plan's differences memo. That holds
+  for a record with none ahead, and for one with a contribution ahead
+  going to another existing record. They pin the two lookups. A record
+  that needs no decision has its possible merges too, and a record with no
+  existing record has none. The possible merge into a given server record
+  is found, and for the second of two records into one it is compared with
+  the first one's contribution applied.
 - **`keepChoices({ from, onto })`** (`keep-choices.ts`) — the reviewer's
   choices on `from` kept on `onto`, a plan of the same batch read again
   under other settings. It gives **`KeptChoices`** `{ plan,
@@ -915,7 +928,7 @@ import plan keys, walks and names records by), `fhir-r4-adoption`
 (`DetachedResource`, `LiteralReferenceMap` and `resolveReferences` for the
 import plan's `ReferenceTable`, and `randomResourceId` for Place's minted
 ids and the ids `planImport` draws for records saved as new),
-`kitchen-sink` (`onlyElement`, `groupInOrder`, `dedupeInOrderBy`, and its test helpers), and
+`kitchen-sink` (`onlyElement`, `groupInOrder`, `dedupeInOrderBy`, `WeakTupleMap`, and its test helpers), and
 `effect`. The import plan reads `fhir-r4/clients` for its match and diff
 vocabulary (`ResourceMatch`, `MatchGrade`, `MatchQuery`, `IdentifierUnion`,
 `diffJson`) and `fhir-r4/data-types`' `HumanName` for the name its stubs show

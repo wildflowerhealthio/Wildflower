@@ -1,8 +1,8 @@
 # AGENTS.md — slices/importer
 
 The **importer**: the user-facing offering that turns a file the user picked
-into FHIR resources on the server, planned record by record first and
-written only on an explicit Import. The slice is the app-facing flow plus per-file-format
+into FHIR resources on the server, planned first, one entry per record,
+and written only on an explicit Import. The slice is the app-facing flow plus per-file-format
 import pipelines — HAR, LifeLabs PDF, and DICOM today; a future CSV importer joins as
 a sibling pipeline wrapping a pure decode dialect, never touching
 `slices/http-extraction`.
@@ -31,7 +31,7 @@ Part of the offline FHIR HAR importer epic (#489).
 - **File set**: the picks one format decodes together (`DecodedFileSet`): a
   single file for HAR and LifeLabs, a study's files for DICOM.
 - **Copy**: one record as one file set brought it; the copies of one record,
-  across every file of the batch, are one record of the import plan. "Copy"
+  across every file of the batch, have one entry in the import plan. "Copy"
   is the role word: the value is a placed resource.
 - **Placed resource**: one copy as Place leaves it, its resource detached
   beside its file set, its importer-assigned key and its provisional id
@@ -47,6 +47,25 @@ Part of the offline FHIR HAR importer epic (#489).
 - **Importer-assigned key**: the key the importer gives each copy in a batch,
   its file set's prefix before the decoder's local key
   (`importerAssignedKey`, `RecordKey.ByImporterAssignedKey`).
+- **Plan entry**: the import plan's entry for one incoming record
+  (`PlanEntry`). It holds the record as Match found it, the suggested
+  choice, and the reviewer's choice and edit.
+- **Incoming / existing**: the two sides of a merge, always this pair. The
+  incoming record is the one merged in; the existing record is the server
+  record it goes into.
+- **Contribution**: what one incoming record brings to the existing record
+  it merges into (`Contribution`). A merge that takes no field still
+  contributes the record's identifiers.
+- **Ahead**: the contributions ahead of a record are those of the records
+  before it in merge order (decoded records before placeholders, each in
+  plan order).
+- **Comparison**: one incoming resource against one existing record with the
+  contributions ahead applied, and their differences (`Comparison`).
+- **Possible merge**: an existing record an entry's record could merge into,
+  how the plan knows of it, and the comparison with it (`PossibleMerge`).
+  A search's candidates are something else: the server records Match found.
+- **Keeping choices**: the reviewer's choices on a plan kept on the plan of
+  the same batch read again under other settings (`keepChoices`).
 
 A batch holds picks; each format claims its picks (`claimPicks`) into file
 sets; each file set is read as copies of records (`fileCopiesOf`), and the

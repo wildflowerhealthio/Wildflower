@@ -1,9 +1,10 @@
 /**
  * Comparisons: what merging an incoming record into an existing record
- * would change, with the contributions ahead of it applied. The record's
- * resource is its entry's in an import plan, as reviewed. The plan's possible merges hold one for every entry and
- * each existing record its record could merge into. {@link comparisonIn}
- * gives one for one entry and any existing record.
+ * would change, with the contributions ahead of it applied. The incoming
+ * side is the resource of the record's entry as reviewed: the reviewer's
+ * edit, else the record's resource. The plan's possible merges hold one for
+ * every entry and each existing record its record could merge into.
+ * {@link comparisonIn} gives one for one entry and any existing record.
  *
  * @packageDocumentation
  */

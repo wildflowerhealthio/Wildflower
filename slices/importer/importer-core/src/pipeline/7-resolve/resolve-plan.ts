@@ -129,8 +129,8 @@ const leftOutRecordOf = (
  * What is written for `record`, by its effective choice: save as new writes
  * its resolved resource under its id ({@link newRecordWriteOf}); merge into
  * existing writes what `existingWrites` holds for the server record it
- * merges into, the one write every record merging into it shares; don't add, or no
- * choice, writes nothing.
+ * merges into, the one write every record merging into it shares; don't
+ * add, or no choice, writes nothing.
  */
 const writtenOf = (
   existingWrites: Contributions.Writes,

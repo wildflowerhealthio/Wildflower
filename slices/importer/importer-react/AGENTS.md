@@ -285,7 +285,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     the heading, "N records. Matched by identifier, or with no similar
     existing record. Change any; changes are listed first." when it lists a
     record, then its
-    sections (`plan-sections.ts`, worked out once per review), all in one
+    sections (`plan-sections.ts`, computed once per review), all in one
     `<fieldset disabled>`, named by the heading, while the write is in
     flight, so every select, menu, Reset, Show more, fold line and settings
     field is disabled. Each section is a region named by its visible heading
@@ -430,7 +430,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     row's link, the card's link) when it closes. The opener mounts the
     picker while it is open and unmounts it once it has closed, so a read
     again that drops the record takes its picker away with its row or
-    card. The lists it shows are worked out once per search and selection,
+    card. The lists it shows are computed once per search and selection,
     not per keystroke. A third
     group, "Other imported records", picking which would merge two incoming
     records, is #1470 and not built.
@@ -806,12 +806,12 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   properties that a scalar reads as itself and a value of no common shape as
   compact JSON cut short at 80 characters, and the two sides of a difference
   that would read alike shown as JSON;
-  `plan/merge-differences.test.ts` pins a record's possible merges (a second
-  record into one existing record compared with it with the first's
-  contribution applied, a record that needs no decision compared too, none
-  for one with no existing record, the one into a given server record) and
-  what is read off them (a field taken that
-  no longer differs counting for nothing); `plan/plan-sections.test.ts`
+  `plan/merge-differences.test.ts` pins what the page reads off a record's
+  possible merges (the fields they differ on, whether one differs on a
+  field, the identity fields none differs on, the fields taken and their
+  share, a field taken that no longer differs counting for nothing, the
+  identifiers a merge adds); the lookups that find them are importer-core's
+  and tested there; `plan/plan-sections.test.ts`
   pins as properties over arbitrary plans (records two file sets bring,
   placeholder copies, records not needed, identifier matches whose suggestion
   fills gaps) that every record that needs no decision is in exactly one

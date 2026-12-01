@@ -31,11 +31,12 @@ import { DateTime, Effect, Option, Order, Schema } from 'effect'
  */
 
 /**
- * One record of the plan as resolved: the importer-assigned keys of its copies, its
- * title, why it is suggested what it is, its label, whether it is a placeholder,
- * and the resource written for it (`null` when nothing is).
+ * One resolved record of the plan as a row of the golden: the
+ * importer-assigned keys of its copies, its title, why it is suggested what
+ * it is, its label, whether it is a placeholder, and the resource written
+ * for it (`null` when nothing is).
  */
-interface PlannedRow {
+interface ResolvedRecordRow {
   readonly keys: readonly string[]
   readonly title: string
   readonly reason: Suggestion.Reason['_tag']
@@ -55,8 +56,8 @@ interface SourceFileRePick {
 interface EmptyServerImport {
   /** Every resource the transaction writes, as JSON, in `Type/id` order. */
   readonly written: readonly unknown[]
-  /** Every record of the plan, in plan order. */
-  readonly plan: readonly PlannedRow[]
+  /** Every resolved record of the plan as a row, in plan order. */
+  readonly plan: readonly ResolvedRecordRow[]
   /** Every claimed format's decode notes, by format. */
   readonly notes: Readonly<Record<string, readonly string[]>>
   /** Every written source file, picked again as the server's source-file list picks it. */
@@ -108,8 +109,8 @@ const rePickedIdsOf = (
     )
   )
 
-/** Every record of `imported`'s resolution as a {@link PlannedRow}, in plan order. */
-const plannedRowsOf = (imported: SuggestedImport): readonly PlannedRow[] =>
+/** Every resolved record of `imported`'s resolution as a {@link ResolvedRecordRow}, in plan order. */
+const resolvedRecordRowsOf = (imported: SuggestedImport): readonly ResolvedRecordRow[] =>
   imported.resolution.map(({ entry, label, written }) => ({
     keys: entry.record.importerAssignedKeys,
     title: IncomingRecord.titleOf(entry.record),
@@ -152,7 +153,7 @@ const importOntoEmptyServer = (
       written: imported.resources
         .toSorted(Order.mapInput(Order.string, literalReferenceOf))
         .map((resource) => encodeResource(resource)),
-      plan: plannedRowsOf(imported),
+      plan: resolvedRecordRowsOf(imported),
       notes: Object.fromEntries(
         imported.formats.map(({ format, notes }) => [
           format,

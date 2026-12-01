@@ -1,8 +1,9 @@
 /**
  * The walk in merge order: the entries of a plan taken in merge order of
  * their records (`IncomingRecord.inMergeOrder`), each beside the
- * contributions ahead of it. Several incoming records can merge into one existing record. So what
- * merging one would change depends on the contributions ahead of it.
+ * contributions ahead of it. Several incoming records can merge into one
+ * existing record. So what merging one would change depends on the
+ * contributions ahead of it.
  *
  * @packageDocumentation
  */
@@ -28,7 +29,7 @@ interface InPlanOrder<A> {
 const byPosition = Order.mapInput(Order.number, ({ position }: InPlanOrder<unknown>) => position)
 
 /**
- * Each of `values` made a plan entry by `decide`, beside the
+ * The plan entry `decide` makes of each of `values`, beside the
  * contributions ahead of it. `values` hold one value per record of a plan,
  * in plan order. They are decided in merge order: decoded records before
  * placeholders, each group in plan order. `decide` is handed the
@@ -69,8 +70,9 @@ const walkInMergeOrder = <A extends { readonly record: IncomingRecord.Type }>(
 }
 
 /**
- * Each of `values` made a plan entry by `decide`, in merge order, and
- * handed the contributions ahead of it. The entries are in plan order.
+ * The plan entry `decide` makes of each of `values`. The values are decided
+ * in merge order. `decide` is handed the contributions ahead of each one.
+ * The entries come back in plan order.
  *
  * @param values - One value per record, each holding its `record`, in plan
  *   order
@@ -78,9 +80,9 @@ const walkInMergeOrder = <A extends { readonly record: IncomingRecord.Type }>(
  *   and its value
  *
  * @remarks
- * For choices decided during the walk (`suggestPlan`, `keepChoices`). What
- * a record contributes by the choice `decide` gives its entry is ahead of
- * every record after it in merge order.
+ * For choices decided during the walk (`suggestPlan`, `keepChoices`). A
+ * record's contribution, by the choice `decide` gives its entry, is among
+ * the contributions ahead of every record after it.
  */
 const decideInMergeOrder = <A extends { readonly record: IncomingRecord.Type }>(
   values: readonly A[],

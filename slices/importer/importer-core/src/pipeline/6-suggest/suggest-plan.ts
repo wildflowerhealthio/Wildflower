@@ -49,7 +49,8 @@ const suggestedEntryOf = (
  *   is saved as new (`MatchedRecord.withIdIfSavedAsNew`)
  * @param matchedExternalReferences - The import's external references, each
  *   beside the server records found for its target (Match)
- * @param recordReferences - The references between the records (`groupPlacedResources`)
+ * @param recordReferences - The references between the records
+ *   (`groupPlacedResources`)
  *
  * @remarks
  * Records are suggested in merge order (`decideInMergeOrder`:

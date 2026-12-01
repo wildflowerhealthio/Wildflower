@@ -57,11 +57,11 @@ const reboundExistingOf = (
 
 /**
  * `choice` as it is kept on `entry`, an entry of the plan read again,
- * handed the contributions ahead of its record. A merge goes into its server record
- * as the plan read again found it ({@link reboundExistingOf}). Of its fields
- * taken, it keeps only those that differ from that record with the
- * contributions ahead applied (`comparisonOf`). Save as new and don't add
- * are kept as they are.
+ * handed the contributions ahead of its record. A merge goes into its
+ * server record as the plan read again found it ({@link reboundExistingOf}).
+ * Of its fields taken, it keeps only those that differ from that record
+ * with the contributions ahead applied (`comparisonOf`). Save as new and
+ * don't add are kept as they are.
  */
 const keptChoiceOf = (
   differencesMemo: DifferencesMemo.Type,
@@ -88,7 +88,10 @@ const keptChoiceOf = (
     Match.exhaustive
   )
 
-/** The key of each record of `from` the reviewer chose for that `onto` holds no entry for, in `from`'s order. */
+/**
+ * The key of each record of `from` the reviewer chose for that `onto` holds
+ * no entry for, in `from`'s order.
+ */
 const keysNoLongerInPlanOf = (
   from: ImportPlan.Type,
   onto: ImportPlan.Type
@@ -112,10 +115,11 @@ const keysNoLongerInPlanOf = (
  * @remarks
  * Only a reviewer's choice is kept (`PlanEntry.chosen`), never a
  * suggestion. A record the reviewer made no choice for in `from` has
- * `onto`'s suggestion, and so does a record only `onto` holds. A choice for a record
- * only `from` holds has nowhere to go, and its key is in `keysNoLongerInPlan`. A setting
- * that changes a record's key makes it another record: a health card
- * province changing a Patient's identifier, for example.
+ * `onto`'s suggestion, and so does a record only `onto` holds. A choice for
+ * a record only `from` holds has nowhere to go, and its key is in
+ * `keysNoLongerInPlan`. A setting that changes a record's key makes it
+ * another record: a health card province changing a Patient's identifier,
+ * for example.
  *
  * Save as new and don't add are kept as they are. A kept merge can be
  * adjusted. It goes into the server record as `onto` found it, when `onto`
@@ -125,7 +129,7 @@ const keysNoLongerInPlanOf = (
  * never turns a link into an update.
  *
  * A record's differences depend on the contributions ahead of it in merge
- * order (`comparisonIn`). So the choices are kept in merge order
+ * order (`comparisonOf`). So the choices are kept in merge order
  * (`decideInMergeOrder`). When an entry's choice is kept, every entry ahead
  * of it holds its final choice, and the entries after it do not count. Every
  * kept merge's fields taken are a subset of its differences in the plan

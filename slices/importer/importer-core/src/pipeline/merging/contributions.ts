@@ -33,7 +33,8 @@ const empty: Type = HashMap.empty()
  * contributes only when the entry's effective choice
  * (`PlanEntry.effectiveChoice`) merges it into an existing record. The
  * contribution takes the fields the choice takes. When `entry` is edited,
- * the edit replaces the existing record's content whole. `None` for any other choice, or none.
+ * the edit replaces the existing record's content whole. `None` when the
+ * choice is not a merge, or there is no choice.
  */
 const contributionOf = (
   entry: PlanEntry.Type,
@@ -60,8 +61,8 @@ const contributionOf = (
  *   `entry`'s record in merge order
  * @param entry - The plan's entry for the record
  * @param incomingResource - The resource the record brings: the entry's
- *   resource as reviewed (`PlanEntry.reviewedResourceOf`), or that resource with its
- *   references resolved
+ *   resource as reviewed (`PlanEntry.reviewedResourceOf`), or that resource
+ *   with its references resolved
  */
 const withContributionOf = (
   contributions: Type,
@@ -108,7 +109,7 @@ type Writes = HashMap.HashMap<string, FhirResourceWithId>
 /**
  * What is written for each existing record `contributions` go to, its
  * links landed by `table` (`writtenForOneExisting`). An existing record
- * nothing is written for has no entry.
+ * nothing is written for is absent.
  */
 const writesOf = (table: ReferenceTable.Type, contributions: Type): Writes =>
   HashMap.filterMap(contributions, (contributionsToOne) =>

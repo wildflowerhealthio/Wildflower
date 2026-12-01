@@ -17,10 +17,10 @@ import * as RecordChoice from '../plan/record-choice.ts'
 
 /**
  * How the plan counts a resolved record: its choice's label
- * (`PlanEntry.Label`), or `Unneeded` for a placeholder whose choice would write something (save it as new, or add a
+ * (`PlanEntry.Label`), or `Unneeded` for a placeholder that nothing written
+ * names, whose choice would write something (save it as new, or add a
  * field, an edit, an identifier or a link to the server record it merges
- * into) but
- * that nothing written names, so nothing is written for it.
+ * into), so nothing is written for it.
  */
 const LabelSchema = Schema.Literal(...PlanEntry.LabelSchema.literals, 'Unneeded')
 
@@ -63,11 +63,11 @@ interface LandedRecord {
 }
 
 /**
- * How an entry whose choice writes or links its record is counted, `written` written
- * for it: a record that merges into a server record is `Update` when something is
- * written for that server record (a taken field, an edit, an identifier or a
- * link it gains) and `LinkToExisting` when nothing is; any other by its
- * choice (`PlanEntry.labelOf`).
+ * How an entry whose choice writes or links its record is counted, `written`
+ * written for it: a record that merges into a server record is `Update` when
+ * something is written for that server record (a taken field, an edit, an
+ * identifier or a link it gains) and `LinkToExisting` when nothing is; any
+ * other by its choice (`PlanEntry.labelOf`).
  */
 const labelOf = (entry: PlanEntry.Type, written: Option.Option<FhirResourceWithId>): Label => {
   if (
