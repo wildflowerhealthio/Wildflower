@@ -22,6 +22,7 @@ import { recordKeyText } from './decision-card-ids.ts'
 import * as PlanSections from './plan-sections.ts'
 import {
   batchCopiesOf,
+  countingMinter,
   planOfRecords,
   recordOfPlacedResources,
   reviewedPlanOf,
@@ -174,11 +175,14 @@ const plannedOf = (shape: RecordShape, index: number): PlannedRecord.Type => {
     },
   }[shape.reason]
   const planned = PlannedRecord.make(
-    MatchedRecord.make({
-      record: record,
-      candidates: candidates,
-      serverRecordUnderDerivedId: Option.none(),
-    }),
+    MatchedRecord.withIdIfSavedAsNew(
+      countingMinter(),
+      MatchedRecord.make({
+        record: record,
+        candidates: candidates,
+        serverRecordUnderDerivedId: Option.none(),
+      })
+    ),
     suggestion
   )
   const chosen = {
@@ -369,7 +373,10 @@ describe('PlanSections.sectionsOf, a file set’s notes and settings', () => {
       provisionalId: { _tag: 'Minted', id: `stage-${file.id}` },
     }
     return PlannedRecord.make(
-      MatchedRecord.unmatched(recordOfPlacedResources([copy])),
+      MatchedRecord.withIdIfSavedAsNew(
+        countingMinter(),
+        MatchedRecord.unmatched(recordOfPlacedResources([copy]))
+      ),
       reason === 'NoMatch'
         ? Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
         : Suggestion.make(Option.none(), Suggestion.NameMatchReferenced())

@@ -14,12 +14,13 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import * as PlanDifferences from './plan-differences.ts'
 import {
+  countingMinter,
   incomingRecordOf,
-  needingDecision,
   planOfRecords,
+  needingDecision,
+  tyraWire,
   probableMatch,
   storedOf,
-  tyraWire,
 } from './plan.test-helpers.ts'
 
 /** Tyra's Patient as `a.har` brings it, giving her a gender and a phone number. */
@@ -88,11 +89,14 @@ describe('possibleMergesOf', () => {
   it('compares a record that does not need a decision with its existing records too', () => {
     // Arrange
     const planned = PlannedRecord.make(
-      MatchedRecord.make({
-        record: tyra,
-        candidates: [probableMatch(withPhone)],
-        serverRecordUnderDerivedId: Option.none(),
-      }),
+      MatchedRecord.withIdIfSavedAsNew(
+        countingMinter(),
+        MatchedRecord.make({
+          record: tyra,
+          candidates: [probableMatch(withPhone)],
+          serverRecordUnderDerivedId: Option.none(),
+        })
+      ),
       Suggestion.make(
         Option.some(RecordChoice.SaveAsNewRecord()),
         Suggestion.NameMatchNotReferenced()
@@ -115,7 +119,7 @@ describe('possibleMergesOf', () => {
   it('works out nothing for a record with no existing record', () => {
     // Arrange
     const planned = PlannedRecord.make(
-      MatchedRecord.unmatched(tyra),
+      MatchedRecord.withIdIfSavedAsNew(countingMinter(), MatchedRecord.unmatched(tyra)),
       Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
     )
 

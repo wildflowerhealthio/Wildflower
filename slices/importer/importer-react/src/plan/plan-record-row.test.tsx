@@ -13,12 +13,13 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { PlanRecordRow } from './plan-record-row.tsx'
 import * as PlanSections from './plan-sections.ts'
 import {
+  countingMinter,
   incomingRecordOf,
   planOfRecords,
+  tyraWire,
   READ_AT,
   reviewedPlanOf,
   storedOf,
-  tyraWire,
 } from './plan.test-helpers.ts'
 
 /** Tyra's Patient as `a.har` brings it, giving her a gender. */
@@ -30,11 +31,14 @@ const stored = storedOf({ ...tyraWire(), id: 's-1' })
 /** Tyra suggested `suggestion`, found by identifier as `stored` when `isFound`. */
 const plannedOf = (suggestion: Suggestion.Type, isFound: boolean): PlannedRecord.Type =>
   PlannedRecord.make(
-    MatchedRecord.make({
-      record: tyra,
-      candidates: isFound ? [{ resource: stored, grade: 'certain', by: 'identifier' }] : [],
-      serverRecordUnderDerivedId: Option.none(),
-    }),
+    MatchedRecord.withIdIfSavedAsNew(
+      countingMinter(),
+      MatchedRecord.make({
+        record: tyra,
+        candidates: isFound ? [{ resource: stored, grade: 'certain', by: 'identifier' }] : [],
+        serverRecordUnderDerivedId: Option.none(),
+      })
+    ),
     suggestion
   )
 

@@ -9,13 +9,22 @@ import {
 import { Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { incomingRecordOf, READ_AT, storedOf, tyraWire } from './plan.test-helpers.ts'
+import {
+  countingMinter,
+  incomingRecordOf,
+  tyraWire,
+  READ_AT,
+  storedOf,
+} from './plan.test-helpers.ts'
 import * as RowText from './row-text.ts'
 
 /** `fields` as a record `a.har` brings, suggested to be saved as new. */
 const plannedOf = (fields: object, title: string): PlannedRecord.Type =>
   PlannedRecord.make(
-    MatchedRecord.unmatched(incomingRecordOf(fields, title)),
+    MatchedRecord.withIdIfSavedAsNew(
+      countingMinter(),
+      MatchedRecord.unmatched(incomingRecordOf(fields, title))
+    ),
     Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
   )
 

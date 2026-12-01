@@ -14,11 +14,12 @@ import { describe, expect, it } from 'vite-plus/test'
 import * as PlanDifferences from './plan-differences.ts'
 import * as PlanSections from './plan-sections.ts'
 import {
+  countingMinter,
   incomingRecordOf,
   planOfRecords,
+  tyraWire,
   reviewedPlanOf,
   storedOf,
-  tyraWire,
 } from './plan.test-helpers.ts'
 import { rowOptionsOf, selectedValueOf } from './row-options.ts'
 
@@ -46,13 +47,16 @@ const elsewhere = storedOf({ ...tyraWire(), id: 's-3' })
 /** Tyra matched by identifier to `withPhone` and `same`, suggested to link to `same`, with `chosen` made. */
 const plannedWith = (chosen: Option.Option<RecordChoice.Type>): PlannedRecord.Type => {
   const suggested = PlannedRecord.make(
-    MatchedRecord.make({
-      record: tyra,
-      candidates: [withPhone, same].map(
-        (resource) => ({ resource, grade: 'certain', by: 'identifier' }) as const
-      ),
-      serverRecordUnderDerivedId: Option.none(),
-    }),
+    MatchedRecord.withIdIfSavedAsNew(
+      countingMinter(),
+      MatchedRecord.make({
+        record: tyra,
+        candidates: [withPhone, same].map(
+          (resource) => ({ resource, grade: 'certain', by: 'identifier' }) as const
+        ),
+        serverRecordUnderDerivedId: Option.none(),
+      })
+    ),
     Suggestion.make(
       Option.some(RecordChoice.mergeTakingNoField(same)),
       Suggestion.OneIdentifierMatch()

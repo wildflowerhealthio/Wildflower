@@ -1,6 +1,6 @@
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, HashMap, HashSet, Option } from 'effect'
+import { Array as Arr, HashSet, Option } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -463,7 +463,7 @@ describe('carryChoices', () => {
 })
 
 describe('carryChoices, the plan read again', () => {
-  it('should keep the fresh ids and the differences memo of the plan read again', () => {
+  it('should keep the ids if saved as new and the differences memo of the plan read again', () => {
     // Arrange
     const firstKey = PlacedResource.recordKeyOf(first)
     const previous = ImportPlan.choose(
@@ -489,9 +489,9 @@ describe('carryChoices, the plan read again', () => {
 
     // Assert
     expect({
-      freshId: HashMap.get(carried.freshIds, firstKey),
+      idsIfSavedAsNew: carried.records.map(({ idIfSavedAsNew }) => idIfSavedAsNew),
       differencesMemo: carried.differencesMemo === next.differencesMemo,
-    }).toEqual({ freshId: Option.some('minted-1'), differencesMemo: true })
+    }).toEqual({ idsIfSavedAsNew: ['minted-1'], differencesMemo: true })
   })
 })
 

@@ -11,8 +11,14 @@ import { Array as Arr, Either, Equal, HashSet, Option, Order, Schema } from 'eff
 import fc from 'fast-check'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
-import { type IncomingRecord, RecordKey, groupPlacedResources } from '../4-group/index.ts'
+import {
+  type IncomingRecord,
+  RecordKey,
+  type RecordReferences,
+  groupPlacedResources,
+} from '../4-group/index.ts'
 import { MatchedExternalReference, MatchedRecord, MatchedRecords } from '../5-match/index.ts'
+import { suggestPlan } from '../6-suggest/suggest-plan.ts'
 import * as Suggestion from '../6-suggest/suggestion.ts'
 import * as DifferencesMemo from '../merging/differences-of/differences-memo.ts'
 import * as ImportPlan from './import-plan.ts'
@@ -182,7 +188,10 @@ const plannedOf = (
 ): PlannedRecord.Type => {
   const [matchedRecord] = sampleServer()(groupPlacedResources(copies).records, []).records
   if (matchedRecord === undefined) throw new Error('A planned record needs a copy')
-  return PlannedRecord.make(matchedRecord, suggestion)
+  return PlannedRecord.make(
+    MatchedRecord.withIdIfSavedAsNew(countingMinter(), matchedRecord),
+    suggestion
+  )
 }
 
 /**
@@ -224,15 +233,12 @@ const samplePlan = (): ImportPlan.Type => {
     ),
   ]
   const recordReferences = groupPlacedResources(SAMPLE_COPIES).recordReferences
-  return ImportPlan.drawFreshIds(
-    ImportPlan.make({
-      records,
-      differencesMemo: DifferencesMemo.of(records),
-      recordReferences,
-      matchedExternalReferences: recordReferences.external.map(MatchedExternalReference.unmatched),
-    }),
-    countingMinter()
-  )
+  return ImportPlan.make({
+    records,
+    differencesMemo: DifferencesMemo.of(records),
+    recordReferences,
+    matchedExternalReferences: recordReferences.external.map(MatchedExternalReference.unmatched),
+  })
 }
 
 /** A minter that counts: `minted-1`, `minted-2`, …. */
@@ -242,6 +248,26 @@ const countingMinter = (): (() => string) => {
     minted += 1
     return `minted-${minted}`
   }
+}
+
+/**
+ * The plan `suggestPlan` suggests of `matchedRecords`, beside
+ * `recordReferences`. Each matched record is given its id if saved as new as
+ * `planImport` gives it (`MatchedRecord.withIdIfSavedAsNew`). The ids are
+ * drawn by a counting minter, `minted-1`, `minted-2`, … in plan order.
+ */
+const suggestedPlanOf = (
+  matchedRecords: MatchedRecords.Type,
+  recordReferences: RecordReferences.Type
+): ImportPlan.Type => {
+  const mintId = countingMinter()
+  return suggestPlan(
+    matchedRecords.records.map((matchedRecord) =>
+      MatchedRecord.withIdIfSavedAsNew(mintId, matchedRecord)
+    ),
+    matchedRecords.externalReferences,
+    recordReferences
+  )
 }
 
 /** Tyra as the server holds her under `id`, so several server resources can match one incoming record. */
@@ -338,6 +364,7 @@ export {
   storedBrown,
   storedTyra,
   storedTyraUnder,
+  suggestedPlanOf,
   tyraA,
   tyraMatchedArbitrary,
   tyraRecord,

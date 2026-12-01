@@ -14,12 +14,13 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { DecisionCard } from './decision-card.tsx'
 import * as PlanDifferences from './plan-differences.ts'
 import {
+  countingMinter,
   incomingRecordOf,
-  needingDecision,
   planOfRecords,
+  needingDecision,
+  tyraWire,
   probableMatch,
   storedOf,
-  tyraWire,
 } from './plan.test-helpers.ts'
 
 const NOW = DateTime.unsafeMake('2026-11-27T12:00:00Z')
@@ -184,15 +185,18 @@ describe('DecisionCard', () => {
         id,
       })
     const planned = PlannedRecord.make(
-      MatchedRecord.make({
-        record: tyra,
-        candidates: [carrying('s-3'), carrying('s-4')].map((resource) => ({
-          resource,
-          grade: 'certain' as const,
-          by: 'identifier' as const,
-        })),
-        serverRecordUnderDerivedId: Option.none(),
-      }),
+      MatchedRecord.withIdIfSavedAsNew(
+        countingMinter(),
+        MatchedRecord.make({
+          record: tyra,
+          candidates: [carrying('s-3'), carrying('s-4')].map((resource) => ({
+            resource,
+            grade: 'certain' as const,
+            by: 'identifier' as const,
+          })),
+          serverRecordUnderDerivedId: Option.none(),
+        })
+      ),
       Suggestion.make(Option.none(), Suggestion.SeveralIdentifierMatches())
     )
 

@@ -19,7 +19,6 @@ import {
   type IncomingRecord,
   ImportPlan,
   MatchedExternalReference,
-  MatchedRecords,
   PlannedRecord,
   type RecordChoice,
   resolvePlan,
@@ -113,11 +112,14 @@ const needingDecision = (
   suggested: Option.Option<RecordChoice.Type> = Option.none()
 ): PlannedRecord.Type =>
   PlannedRecord.make(
-    MatchedRecord.make({
-      record: record,
-      candidates: candidates,
-      serverRecordUnderDerivedId: Option.none(),
-    }),
+    MatchedRecord.withIdIfSavedAsNew(
+      countingMinter(),
+      MatchedRecord.make({
+        record: record,
+        candidates: candidates,
+        serverRecordUnderDerivedId: Option.none(),
+      })
+    ),
     Suggestion.make(suggested, Suggestion.NameMatchReferenced())
   )
 
@@ -136,32 +138,34 @@ const READ_AT = DateTime.unsafeMake('2026-11-27T12:00:00Z')
 const formatKindOf = (format: string): FormatKind =>
   Option.getOrThrow(Arr.findFirst(formatKinds, (kind) => kind === format))
 
+/** A minter that counts: `minted-1`, `minted-2`, …. */
+const countingMinter = (): (() => string) => {
+  let minted = 0
+  return () => {
+    minted += 1
+    return `minted-${minted}`
+  }
+}
+
 /**
  * The plan of `records`, in plan order, beside the references between them
- * (`groupPlacedResources`), nothing found for any external reference, its fresh
- * ids drawn `minted-1`, `minted-2`, … as `planImport` draws them.
+ * (`groupPlacedResources`), nothing found for any external reference.
  *
  * @remarks
  * Built as `planImport` builds a plan (`suggestPlan` over the records as
- * matched), then holding `records` themselves, each with the suggestion a
- * test gave it.
+ * matched), then holding `records` themselves, each with the suggestion and
+ * the id if saved as new a test gave it.
  */
 const planOfRecords = (records: readonly PlannedRecord.Type[]): ImportPlan.Type => {
   const recordReferences = groupPlacedResources(
     placedResourcesOf(records.map(({ record }) => record))
   ).recordReferences
-  let drawn = 0
   const suggested = suggestPlan(
-    MatchedRecords.make({
-      records,
-      externalReferences: recordReferences.external.map(MatchedExternalReference.unmatched),
-    }),
+    records,
+    recordReferences.external.map(MatchedExternalReference.unmatched),
     recordReferences
   )
-  return ImportPlan.drawFreshIds(ImportPlan.withRecords(suggested, records), () => {
-    drawn += 1
-    return `minted-${drawn}`
-  })
+  return ImportPlan.withRecords(suggested, records)
 }
 
 /**
@@ -197,6 +201,7 @@ const reviewedPlanOf = (plan: ImportPlan.Type): PlanSections.ReviewedPlan => ({
 
 export {
   batchCopiesOf,
+  countingMinter,
   incomingRecordOf,
   needingDecision,
   planOfRecords,

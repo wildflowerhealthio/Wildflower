@@ -19,11 +19,13 @@ import * as RecordChoice from './record-choice.ts'
  *
  * @remarks
  * `record` is the incoming record whole, every copy of it, matched, suggested
- * and written by its resource (`IncomingRecord.resourceOf`). `chosen` is the
- * reviewer's choice, over the suggestion's. `edit` is the reviewer's edit of
- * the record, which replaces it as it stands.
+ * and written by its resource (`IncomingRecord.resourceOf`).
+ * `idIfSavedAsNew` is the id it is written under if it is saved as new
+ * (`MatchedRecord.withIdIfSavedAsNew`). `chosen` is the reviewer's choice,
+ * over the suggestion's. `edit` is the reviewer's edit of the record, which
+ * replaces it as it stands.
  */
-interface Type extends MatchedRecord.Type {
+interface Type extends MatchedRecord.WithIdIfSavedAsNew {
   readonly suggestion: Suggestion.Type
   readonly chosen: Option.Option<RecordChoice.Type>
   readonly edit: Option.Option<FhirResource>
@@ -40,12 +42,18 @@ type Label = typeof LabelSchema.Type
 
 /** `matchedRecord` in the plan as suggested `suggestion`: nothing chosen and nothing edited. */
 const make = (
-  { record, candidates, serverRecordUnderDerivedId }: MatchedRecord.Type,
+  {
+    record,
+    candidates,
+    serverRecordUnderDerivedId,
+    idIfSavedAsNew,
+  }: MatchedRecord.WithIdIfSavedAsNew,
   suggestion: Suggestion.Type
 ): Type => ({
   record,
   candidates,
   serverRecordUnderDerivedId,
+  idIfSavedAsNew,
   suggestion,
   chosen: Option.none(),
   edit: Option.none(),

@@ -6,7 +6,7 @@ import {
   Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, Cause, Effect, Exit, HashMap, Option, Schema } from 'effect'
+import { Array as Arr, Cause, Effect, Exit, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { fileCopiesOf } from '../3-place/file-copies-of.ts'
@@ -174,7 +174,7 @@ describe('planImport', () => {
     })
   })
 
-  it('should draw one fresh id, in plan order, for each record a server record sits under its derived id, and none for the others', async () => {
+  it('should draw an id if saved as new, in plan order, for each record a server record sits under the provisional id of, and give every other record its provisional id', async () => {
     // Arrange
     const { copies } = await Effect.runPromise(
       fileCopiesOf(
@@ -204,11 +204,10 @@ describe('planImport', () => {
     ])
 
     // Assert
-    expect(result.records.map(({ record }) => HashMap.get(result.freshIds, record.key))).toEqual([
-      Option.some('minted-1'),
-      Option.some('minted-2'),
-      Option.none(),
-      Option.none(),
+    expect(result.records.map(({ idIfSavedAsNew }) => idIfSavedAsNew)).toEqual([
+      'minted-1',
+      'minted-2',
+      ...result.records.slice(2).map(({ record }) => IncomingRecord.provisionalIdOf(record).id),
     ])
   })
 

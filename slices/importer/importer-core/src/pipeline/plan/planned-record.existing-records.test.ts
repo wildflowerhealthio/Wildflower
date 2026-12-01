@@ -12,6 +12,7 @@ import * as Suggestion from '../6-suggest/suggestion.ts'
 import {
   candidate,
   storedTyraUnder,
+  countingMinter,
   tyraMatchedArbitrary,
   tyraRecord,
 } from './import-plan.test-helpers.ts'
@@ -37,7 +38,7 @@ const plannedTyra = (
   chosen: Option.Option<RecordChoice.Type> = Option.none()
 ): PlannedRecord.Type => {
   const planned = PlannedRecord.make(
-    matched,
+    MatchedRecord.withIdIfSavedAsNew(countingMinter(), matched),
     Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
   )
   return Option.match(chosen, {

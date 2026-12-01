@@ -14,7 +14,6 @@ import { differencesOf } from '../merging/differences-of/differences-of.ts'
 import {
   candidate,
   copyOf,
-  countingMinter,
   detached,
   drBrownWire,
   keyByImporterAssignedKey,
@@ -28,11 +27,11 @@ import {
   SOURCE,
   stored,
   storedTyra,
+  suggestedPlanOf,
   tyraA,
   tyraWire,
 } from '../plan/import-plan.test-helpers.ts'
 import { ImportPlan, PlannedRecord, possibleMergesOf, RecordChoice } from '../plan/index.ts'
-import { suggestPlan } from './suggest-plan.ts'
 
 /**
  * Covers suggesting a plan: every record suggested by its rule, decoded
@@ -45,7 +44,7 @@ import { suggestPlan } from './suggest-plan.ts'
 const planOf = (copies: readonly PlacedResource.Type[], matchedBy: MatchedBy): ImportPlan.Type => {
   const { records, recordReferences } = groupPlacedResources(copies)
   const matchedRecords = matchedBy(records, recordReferences.external)
-  return ImportPlan.drawFreshIds(suggestPlan(matchedRecords, recordReferences), countingMinter())
+  return suggestedPlanOf(matchedRecords, recordReferences)
 }
 
 /** A plan's records by what a reviewer sees of their suggestion. */
@@ -109,7 +108,7 @@ describe('suggestPlan', () => {
     const matched = sampleServer()(records, recordReferences.external)
 
     // Act
-    const plan = suggestPlan(matched, recordReferences)
+    const plan = suggestedPlanOf(matched, recordReferences)
 
     // Assert
     expect({
@@ -129,7 +128,7 @@ describe('suggestPlan', () => {
     // Arrange
     const { records, recordReferences } = groupPlacedResources(SAMPLE_COPIES)
     const matched = sampleServer()(records, recordReferences.external)
-    const plan = suggestPlan(matched, recordReferences)
+    const plan = suggestedPlanOf(matched, recordReferences)
     const tyra = Option.getOrThrow(ImportPlan.get(plan, PlacedResource.recordKeyOf(tyraA)))
     const notFoundBySuggest: readonly Difference.Type[] = []
 

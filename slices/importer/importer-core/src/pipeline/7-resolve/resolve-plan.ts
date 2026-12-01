@@ -10,7 +10,7 @@ import { Array as Arr, type DateTime, HashMap, HashSet, Match, Option, pipe } fr
 import * as IncomingRecord from '../4-group/incoming-record.ts'
 import type * as RecordKey from '../4-group/record-key.ts'
 import * as Contributions from '../merging/contributions.ts'
-import * as ImportPlan from '../plan/import-plan.ts'
+import type * as ImportPlan from '../plan/import-plan.ts'
 import * as PlannedRecord from '../plan/planned-record.ts'
 import * as RecordChoice from '../plan/record-choice.ts'
 import { landReferences } from './land-references.ts'
@@ -18,19 +18,9 @@ import * as PlanResolution from './plan-resolution.ts'
 import * as ReferenceTable from './reference-table.ts'
 
 /**
- * The id `planned`, a record of `plan`, is saved as new under: the id Place
- * gave it, unless a server record sits under that id, when it is the fresh
- * id the plan holds for it (`ImportPlan.freshIdOf`).
- */
-const newRecordIdOf = (plan: ImportPlan.Type, planned: PlannedRecord.Type): string =>
-  Option.isSome(planned.serverRecordUnderDerivedId)
-    ? ImportPlan.freshIdOf(plan, planned)
-    : IncomingRecord.provisionalIdOf(planned.record).id
-
-/**
  * The id each record of `plan` that is written or linked is written under or
- * links to: the server record's for merge into existing, the new record's for save
- * as new ({@link newRecordIdOf}).
+ * links to: the server record's for merge into existing, its id if saved as
+ * new for save as new (`PlannedRecord.idIfSavedAsNew`).
  */
 const idsOf = (plan: ImportPlan.Type): HashMap.HashMap<RecordKey.Type, string> =>
   HashMap.fromIterable(
@@ -39,7 +29,7 @@ const idsOf = (plan: ImportPlan.Type): HashMap.HashMap<RecordKey.Type, string> =
         Match.value(choice).pipe(
           Match.tagsExhaustive({
             MergeIntoExistingRecord: ({ existing }) => Option.some(existing.id),
-            SaveAsNewRecord: () => Option.some(newRecordIdOf(plan, planned)),
+            SaveAsNewRecord: () => Option.some(planned.idIfSavedAsNew),
             DontAdd: () => Option.none(),
           }),
           Option.map((id) => [planned.record.key, id] as const)

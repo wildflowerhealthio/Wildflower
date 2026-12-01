@@ -1,6 +1,7 @@
 /**
  * A matched record: an incoming record beside what the server holds of it,
- * as Match leaves it for Suggest.
+ * as Match leaves it. Before Suggest, each is given the id its record is
+ * written under if it is saved as new.
  *
  * @packageDocumentation
  */
@@ -9,7 +10,7 @@ import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio
 import { dedupeInOrderBy } from '@wildflowerhealthio/kitchen-sink'
 import { Option } from 'effect'
 
-import type * as IncomingRecord from '../4-group/incoming-record.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 
 /**
  * One incoming record and what the server holds of it.
@@ -25,6 +26,14 @@ interface Type {
   readonly record: IncomingRecord.Type
   readonly candidates: readonly ResourceMatch.Candidate[]
   readonly serverRecordUnderDerivedId: Option.Option<FhirResourceWithId>
+}
+
+/**
+ * A matched record and the id its record is written under if it is saved as
+ * new ({@link withIdIfSavedAsNew}).
+ */
+interface WithIdIfSavedAsNew extends Type {
+  readonly idIfSavedAsNew: string
 }
 
 /** `record` matched: its `candidates` and the server record under its derived id. */
@@ -69,5 +78,34 @@ const probableLookAlikesOf = (matchedRecord: Type): readonly FhirResourceWithId[
     .filter(({ by, grade }) => by === 'name' && MatchGrade.mayNotNeedAdditionalReview(grade))
     .map(({ resource }) => resource)
 
-export { foundByIdentifier, make, probableLookAlikesOf, serverCopiesOf, unmatched }
-export type { Type }
+/**
+ * `matchedRecord` with the id its record is written under if it is saved as
+ * new. That is its provisional id (`IncomingRecord.provisionalIdOf`). When a
+ * server record sits under the provisional id (`serverRecordUnderDerivedId`),
+ * it is an id drawn from `mintId` instead.
+ *
+ * @param mintId - Draws one id each time it is called; `randomResourceId`
+ *   outside tests
+ */
+const withIdIfSavedAsNew = (
+  mintId: () => string,
+  { record, candidates, serverRecordUnderDerivedId }: Type
+): WithIdIfSavedAsNew => ({
+  record,
+  candidates,
+  serverRecordUnderDerivedId,
+  idIfSavedAsNew: Option.match(serverRecordUnderDerivedId, {
+    onNone: () => IncomingRecord.provisionalIdOf(record).id,
+    onSome: () => mintId(),
+  }),
+})
+
+export {
+  foundByIdentifier,
+  make,
+  probableLookAlikesOf,
+  serverCopiesOf,
+  unmatched,
+  withIdIfSavedAsNew,
+}
+export type { Type, WithIdIfSavedAsNew }

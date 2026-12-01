@@ -14,6 +14,7 @@ import { recordKeyText } from './decision-card-ids.ts'
 import * as PlanSections from './plan-sections.ts'
 import { DONT_ADD_ANY_LABEL, RESET_TO_SUGGESTED_LABEL, setEveryLabel } from './plan-text.ts'
 import {
+  countingMinter,
   incomingRecordOf,
   planOfRecords,
   READ_AT,
@@ -32,7 +33,10 @@ const observationWire = (index: number): object => ({
 /** A new Observation, suggested to be saved as new. */
 const newObservation = (index: number): PlannedRecord.Type =>
   PlannedRecord.make(
-    MatchedRecord.unmatched(incomingRecordOf(observationWire(index), `Observation/new-${index}`)),
+    MatchedRecord.withIdIfSavedAsNew(
+      countingMinter(),
+      MatchedRecord.unmatched(incomingRecordOf(observationWire(index), `Observation/new-${index}`))
+    ),
     Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
   )
 
@@ -40,11 +44,14 @@ const newObservation = (index: number): PlannedRecord.Type =>
 const storedObservation = (index: number): PlannedRecord.Type => {
   const stored = storedOf({ ...observationWire(index), id: `s-${index}` })
   return PlannedRecord.make(
-    MatchedRecord.make({
-      record: incomingRecordOf(observationWire(index), `Observation/same-${index}`),
-      candidates: [{ resource: stored, grade: 'certain', by: 'identifier' }],
-      serverRecordUnderDerivedId: Option.none(),
-    }),
+    MatchedRecord.withIdIfSavedAsNew(
+      countingMinter(),
+      MatchedRecord.make({
+        record: incomingRecordOf(observationWire(index), `Observation/same-${index}`),
+        candidates: [{ resource: stored, grade: 'certain', by: 'identifier' }],
+        serverRecordUnderDerivedId: Option.none(),
+      })
+    ),
     Suggestion.make(
       Option.some(RecordChoice.mergeTakingNoField(stored)),
       Suggestion.OneIdentifierMatch()
