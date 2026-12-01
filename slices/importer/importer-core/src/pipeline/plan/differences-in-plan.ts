@@ -7,17 +7,15 @@
  * @packageDocumentation
  */
 import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import { Memo } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Equal, HashMap, Option } from 'effect'
 
-import * as Memo from '../../memo.ts'
-import type * as RecordKey from '../4-group/record-key.ts'
-import type * as ExistingRecord from '../5-match/existing-record.ts'
-import type * as Difference from '../merging/difference.ts'
-import type * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
-import { differencesOf } from '../merging/differences-of/differences-of.ts'
-import { foldInMergeOrder } from '../merging/fold-in-merge-order.ts'
-import * as KeptRecords from '../merging/kept-records.ts'
+import type { RecordKey } from '../4-group/index.ts'
+import type { ExistingRecord } from '../5-match/index.ts'
+import { type ComparableReferences, type Difference, differencesOf } from '../merging/index.ts'
+import { foldInMergeOrder } from './fold-in-merge-order.ts'
 import type * as ImportPlan from './import-plan.ts'
+import * as KeptRecords from './kept-records.ts'
 import * as PlannedRecord from './planned-record.ts'
 
 /**

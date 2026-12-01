@@ -6,7 +6,7 @@
  */
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 
-import * as PlacedResource from '../3-place/placed-resource.ts'
+import type { PlacedResource } from '../3-place/index.ts'
 import * as IncomingRecord from './incoming-record.ts'
 import { type GroupedRecord, locateReferences } from './locate-references.ts'
 import type * as RecordReferences from './record-references.ts'
@@ -26,11 +26,11 @@ interface Grouped {
  *
  * @remarks
  * Placed resources under one record key are one record
- * (`PlacedResource.recordKeyOf`). This is the only place a record is made,
+ * (`IncomingRecord.recordKeyOf`). This is the only place a record is made,
  * and the only one that sees which placed resources a record was made of.
  */
 const groupPlacedResources = (placedResources: readonly PlacedResource.Type[]): Grouped => {
-  const groupedRecords = groupInOrder(placedResources, PlacedResource.recordKeyOf).map(
+  const groupedRecords = groupInOrder(placedResources, IncomingRecord.recordKeyOf).map(
     ({ key, items }): GroupedRecord => ({
       record: IncomingRecord.fromPlacedResources(key, items),
       placedResources: items,

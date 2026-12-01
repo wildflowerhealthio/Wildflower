@@ -9,12 +9,9 @@ import { type LogicalReference, literalReferenceOf } from '@wildflowerhealthio/f
 import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, type DateTime, HashMap, Match, Option } from 'effect'
 
-import * as IncomingRecord from '../4-group/incoming-record.ts'
-import type * as RecordKey from '../4-group/record-key.ts'
-import type * as RecordReferences from '../4-group/record-references.ts'
-import * as MatchedExternalReference from '../5-match/matched-external-reference.ts'
-import type * as ImportPlan from '../plan/import-plan.ts'
-import * as PlannedRecord from '../plan/planned-record.ts'
+import { IncomingRecord, type RecordKey, type RecordReferences } from '../4-group/index.ts'
+import { MatchedExternalReference } from '../5-match/index.ts'
+import { type ImportPlan, PlannedRecord } from '../plan/index.ts'
 import * as ReferenceTable from './reference-table.ts'
 
 /**

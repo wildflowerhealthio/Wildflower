@@ -3,10 +3,9 @@ import { Array as Arr, Equal, Option } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as PlacedResource from '../3-place/placed-resource.ts'
-import { groupPlacedResources, type RecordKey } from '../4-group/index.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
+import { type RecordKey, groupPlacedResources } from '../4-group/index.ts'
 import { MatchedRecord } from '../5-match/index.ts'
-import * as Suggestion from '../6-suggest/suggestion.ts'
 import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
 import {
   afterSteps,
@@ -22,14 +21,15 @@ import {
 import * as ImportPlan from './import-plan.ts'
 import * as PlannedRecord from './planned-record.ts'
 import * as RecordChoice from './record-choice.ts'
+import * as Suggestion from './suggestion.ts'
 
 /**
  * Covers the plan's own transitions: reading a record by its key, the
  * reviewer's choice, a reset back to the suggestion, and an edit.
  */
 
-const prescriptionKey = PlacedResource.recordKeyOf(prescription)
-const drBrownKey = PlacedResource.recordKeyOf(drBrown)
+const prescriptionKey = IncomingRecord.recordKeyOf(prescription)
+const drBrownKey = IncomingRecord.recordKeyOf(drBrown)
 
 /** The record under `key`, which the test's plan holds. */
 const recordOf = (plan: ImportPlan.Type, key: RecordKey.Type): PlannedRecord.Type =>
@@ -41,7 +41,7 @@ describe('ImportPlan.get', () => {
     const plan = samplePlan()
 
     // Act
-    const found = ImportPlan.get(plan, PlacedResource.recordKeyOf(tyraA))
+    const found = ImportPlan.get(plan, IncomingRecord.recordKeyOf(tyraA))
     const missing = ImportPlan.get(plan, keyByImporterAssignedKey('nowhere'))
 
     // Assert

@@ -12,11 +12,10 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, HashMap, Option, pipe, Record } from 'effect'
 
-import * as IncomingRecord from '../4-group/incoming-record.ts'
-import type * as ReferenceTable from '../7-resolve/reference-table.ts'
-import * as PlannedRecord from '../plan/planned-record.ts'
-import * as RecordChoice from '../plan/record-choice.ts'
-import * as KeptRecord from './kept-record.ts'
+import { IncomingRecord } from '../4-group/index.ts'
+import { KeptRecord } from '../merging/index.ts'
+import * as PlannedRecord from './planned-record.ts'
+import * as RecordChoice from './record-choice.ts'
 
 /** Each kept record, by its stored literal: the `Type/id` it is stored under. */
 type Type = HashMap.HashMap<string, KeptRecord.Type>
@@ -119,63 +118,5 @@ const asMergedIn = (keptRecords: Type, existing: FhirResourceWithId): FhirResour
     onSome: KeptRecord.asMerged,
   })
 
-/** What is written for each kept record that is written, by its stored literal. */
-type Writes = HashMap.HashMap<string, FhirResourceWithId>
-
-/**
- * What is written for each of `keptRecords`, its links landed by `table`
- * (`KeptRecord.writtenOf`); a kept record nothing is written for has no
- * entry.
- */
-const writesOf = (table: ReferenceTable.Type, keptRecords: Type): Writes =>
-  HashMap.filterMap(keptRecords, (keptRecord) => KeptRecord.writtenOf(table, keptRecord))
-
-/**
- * What is written for each kept record once the merges of `later` are made
- * after those of `earlier`: `earlierWrites`, what is written for
- * `earlier` ({@link writesOf}), for each kept record `later` makes no merge
- * into, and for each one it does, what is written for it with the merges of
- * both, `earlier`'s first.
- *
- * @remarks
- * For a caller that has worked out what `earlier` writes and needs what it
- * writes with `later`'s merges made after, as resolving a plan does with its
- * decoded records and then its placeholders. The write of a kept record
- * `later` makes no merge into is `earlierWrites`' own, the same object.
- */
-const writesWithMergesAfter = (
-  table: ReferenceTable.Type,
-  earlier: Type,
-  earlierWrites: Writes,
-  later: Type
-): Writes => {
-  const mergedIntoByLater = HashMap.map(later, (laterRecord, storedLiteral) =>
-    Option.match(HashMap.get(earlier, storedLiteral), {
-      onNone: () => laterRecord,
-      onSome: (earlierRecord) =>
-        KeptRecord.make(earlierRecord.kept, [...earlierRecord.merges, ...laterRecord.merges]),
-    })
-  )
-  return HashMap.union(
-    HashMap.filter(earlierWrites, (_, storedLiteral) => !HashMap.has(later, storedLiteral)),
-    writesOf(table, mergedIntoByLater)
-  )
-}
-
-/** What `writes` holds for `existing`; `None` when nothing is written for it. */
-const writeFor = (
-  writes: Writes,
-  existing: FhirResourceWithId
-): Option.Option<FhirResourceWithId> => HashMap.get(writes, literalReferenceOf(existing))
-
-export {
-  asMergedIn,
-  asReviewed,
-  empty,
-  fromRecordChoices,
-  withRecordChoice,
-  writeFor,
-  writesOf,
-  writesWithMergesAfter,
-}
-export type { MergingRecord, Type, Writes }
+export { asMergedIn, asReviewed, empty, fromRecordChoices, withRecordChoice }
+export type { MergingRecord, Type }

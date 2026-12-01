@@ -5,6 +5,7 @@ import { DateTime, HashMap, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import type * as RecordKey from '../4-group/record-key.ts'
 import { MatchedExternalReference, MatchedRecord, MatchedRecords } from '../5-match/index.ts'
 import {
@@ -39,7 +40,7 @@ type Ids = readonly (readonly [PlacedResource.Type, string])[]
 
 /** The ids `ids` gives each copy's record, by key. */
 const idsOf = (ids: Ids): HashMap.HashMap<RecordKey.Type, string> =>
-  HashMap.fromIterable(ids.map(([copy, id]) => [PlacedResource.recordKeyOf(copy), id] as const))
+  HashMap.fromIterable(ids.map(([copy, id]) => [IncomingRecord.recordKeyOf(copy), id] as const))
 
 /** `resource` resolved by the reference table `plan` lands, its records under `ids`. */
 const resolvedBy = <TResource extends DetachedResource.Type>(
@@ -180,7 +181,7 @@ describe('landReferences, a logical reference to a record of the import', () => 
       [],
       serverHolding([
         [
-          PlacedResource.recordKeyOf(drBrown),
+          IncomingRecord.recordKeyOf(drBrown),
           [
             candidate(storedBrown, 'probable', 'name'),
             candidate({ ...storedBrown, id: 'pr-2' }, 'probable', 'name'),

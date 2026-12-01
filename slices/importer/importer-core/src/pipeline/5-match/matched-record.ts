@@ -9,7 +9,7 @@ import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio
 import { dedupeInOrderBy } from '@wildflowerhealthio/kitchen-sink'
 import { Option } from 'effect'
 
-import type * as IncomingRecord from '../4-group/incoming-record.ts'
+import type { IncomingRecord } from '../4-group/index.ts'
 
 /**
  * One incoming record and what the server holds of it.

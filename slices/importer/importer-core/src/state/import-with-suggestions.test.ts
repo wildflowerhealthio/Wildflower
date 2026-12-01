@@ -18,26 +18,26 @@ import {
 import { Cause, Effect, Either, Exit, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { defaultFormatSettings } from '../../registry.ts'
-import type { ReadRegistry } from '../1-batch/claim-picks.ts'
-import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
-import * as IncomingRecord from '../4-group/incoming-record.ts'
-import * as MatchedExternalReference from '../5-match/matched-external-reference.ts'
-import * as MatchedRecord from '../5-match/matched-record.ts'
-import * as MatchedRecords from '../5-match/matched-records.ts'
-import { matchAgainstServer, type Matcher, noServer } from '../5-match/matcher.ts'
-import * as ImportWrite from '../7-resolve/import-write.ts'
-import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
-import { differencesInPlan } from './differences-in-plan.ts'
-import * as ImportPlan from './import-plan.ts'
+import type { ReadRegistry } from '../pipeline/1-batch/claim-picks.ts'
+import { groupPlacedResources } from '../pipeline/4-group/group-placed-resources.ts'
+import * as IncomingRecord from '../pipeline/4-group/incoming-record.ts'
+import { runAgainst } from '../pipeline/5-match/in-memory-server.test-helpers.ts'
+import * as MatchedExternalReference from '../pipeline/5-match/matched-external-reference.ts'
+import * as MatchedRecord from '../pipeline/5-match/matched-record.ts'
+import * as MatchedRecords from '../pipeline/5-match/matched-records.ts'
+import { matchAgainstServer, type Matcher, noServer } from '../pipeline/5-match/matcher.ts'
+import * as ImportWrite from '../pipeline/7-resolve/import-write.ts'
+import * as ComparableReferences from '../pipeline/merging/differences-of/comparable-references.ts'
+import { differencesInPlan } from '../pipeline/plan/differences-in-plan.ts'
+import * as ImportPlan from '../pipeline/plan/import-plan.ts'
+import * as PlannedRecord from '../pipeline/plan/planned-record.ts'
+import * as RecordChoice from '../pipeline/plan/record-choice.ts'
+import { defaultFormatSettings } from '../registry.ts'
 import {
   importWithSuggestions,
   type SuggestedImport,
   UndecidedRecords,
 } from './import-with-suggestions.ts'
-import { runAgainst } from './plan-import.test-helpers.ts'
-import * as PlannedRecord from './planned-record.ts'
-import * as RecordChoice from './record-choice.ts'
 
 /**
  * Covers the import with every suggestion taken over a fake registry: each

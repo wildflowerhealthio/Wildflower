@@ -10,11 +10,10 @@ import type {
   FhirResourceWithId,
   ResourceReferences,
 } from '@wildflowerhealthio/fhir-r4/resources'
+import { Memo } from '@wildflowerhealthio/kitchen-sink'
 import { Option, Schema } from 'effect'
 
-import * as Memo from '../../memo.ts'
-import * as PlannedRecord from '../plan/planned-record.ts'
-import * as RecordChoice from '../plan/record-choice.ts'
+import { PlannedRecord, RecordChoice } from '../plan/index.ts'
 import { collectedReferencesOf } from './collected-references.ts'
 
 /**

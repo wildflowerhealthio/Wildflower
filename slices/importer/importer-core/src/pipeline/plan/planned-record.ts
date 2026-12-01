@@ -7,11 +7,10 @@
 import { type FhirResource, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Match, Option, Schema } from 'effect'
 
-import * as IncomingRecord from '../4-group/incoming-record.ts'
-import * as ExistingRecord from '../5-match/existing-record.ts'
-import type * as MatchedRecord from '../5-match/matched-record.ts'
-import * as Suggestion from '../6-suggest/suggestion.ts'
+import { IncomingRecord } from '../4-group/index.ts'
+import { ExistingRecord, type MatchedRecord } from '../5-match/index.ts'
 import * as RecordChoice from './record-choice.ts'
+import * as Suggestion from './suggestion.ts'
 
 /**
  * One record of the plan: a matched record, its suggestion, and what the

@@ -2,7 +2,7 @@ import type { BatchEntryOutcome } from '@wildflowerhealthio/fhir-r4/clients'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { DateTime, Option } from 'effect'
 
-import * as PlacedResource from '../pipeline/3-place/placed-resource.ts'
+import * as IncomingRecord from '../pipeline/4-group/incoming-record.ts'
 import { samplePlan } from '../pipeline/plan/import-plan.test-helpers.ts'
 import type * as ImportPlan from '../pipeline/plan/import-plan.ts'
 import type { BatchCopies } from '../read/read-batch-copies.ts'
@@ -78,7 +78,7 @@ const reviewing = (plan: ImportPlan.Type = samplePlan()): ImportState.Type =>
   reported(foldOf([ImportEvent.FilesPicked({ picks: PICKS })]), readLandedAs(plan))
 
 /** The key of `copy`'s record. */
-const keyOf = PlacedResource.recordKeyOf
+const keyOf = IncomingRecord.recordKeyOf
 
 /** The outcome of an entry the server answered with `status`. */
 const outcomeOf = (status: string, ok: boolean): BatchEntryOutcome => ({

@@ -3,7 +3,8 @@ import { HashSet } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as PlacedResource from '../3-place/placed-resource.ts'
+import type * as PlacedResource from '../3-place/placed-resource.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import {
   afterSteps,
   copyOf,
@@ -99,7 +100,7 @@ describe('countTotals', () => {
     // Arrange
     const plan = ImportPlan.choose(
       samplePlan(),
-      [PlacedResource.recordKeyOf(prescription)],
+      [IncomingRecord.recordKeyOf(prescription)],
       RecordChoice.DontAdd()
     )
 

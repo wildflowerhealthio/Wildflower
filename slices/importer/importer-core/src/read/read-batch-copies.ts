@@ -13,10 +13,9 @@ import {
   type ReadRegistry,
   type UnrecognizedFile,
   unrecognizedFileOf,
-} from '../pipeline/1-batch/claim-picks.ts'
-import { decodeFormat } from '../pipeline/2-decode/decode-format.ts'
-import { fileCopiesOf, type FormatCopies } from '../pipeline/3-place/file-copies-of.ts'
-import type * as PlacedResource from '../pipeline/3-place/placed-resource.ts'
+} from '../pipeline/1-batch/index.ts'
+import { decodeFormat } from '../pipeline/2-decode/index.ts'
+import { fileCopiesOf, type FormatCopies, type PlacedResource } from '../pipeline/3-place/index.ts'
 import type { FormatKind, FormatSettings } from '../registry.ts'
 
 /** A picked batch read as copies: what each claimed format read, and the picks no format claimed. */

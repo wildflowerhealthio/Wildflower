@@ -8,7 +8,7 @@ import {
 import { Array as Arr, DateTime, Equal, HashSet, Option, type Record } from 'effect'
 import fc from 'fast-check'
 
-import * as PlacedResource from '../3-place/placed-resource.ts'
+import type * as PlacedResource from '../3-place/placed-resource.ts'
 import * as IncomingRecord from '../4-group/incoming-record.ts'
 import * as MatchedExternalReference from '../5-match/matched-external-reference.ts'
 import * as MatchedRecord from '../5-match/matched-record.ts'
@@ -225,7 +225,7 @@ interface GeneratedImport {
 
 /** Whether `record` is the record `copy` brings. */
 const isRecordOf = (record: IncomingRecord.Type, copy: PlacedResource.Type): boolean =>
-  Equal.equals(record.key, PlacedResource.recordKeyOf(copy))
+  Equal.equals(record.key, IncomingRecord.recordKeyOf(copy))
 
 /** The candidates `server` finds for `record`. */
 const candidatesFor = (

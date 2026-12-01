@@ -10,7 +10,7 @@ import {
   observationWire,
   prescriptionWire,
   tyraWire,
-} from '../plan/plan-import.test-helpers.ts'
+} from './in-memory-server.test-helpers.ts'
 import type * as MatchedRecord from './matched-record.ts'
 import * as MatchedRecords from './matched-records.ts'
 import { type Matcher, noServer } from './matcher.ts'

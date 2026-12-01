@@ -3,8 +3,9 @@ import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { HashMap, HashSet, Match, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as PlacedResource from '../3-place/placed-resource.ts'
+import type * as PlacedResource from '../3-place/placed-resource.ts'
 import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import { MatchedExternalReference, MatchedRecord, MatchedRecords } from '../5-match/index.ts'
 import * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
 import { differencesOf } from '../merging/differences-of/differences-of.ts'
@@ -125,7 +126,7 @@ describe('suggestPlan', () => {
   it('should hold the comparable references its suggestions were measured with, so the plan’s differences of a suggested merge are the ones the suggestion took its fields from', () => {
     // Arrange
     const plan = planOf(SAMPLE_COPIES, sampleServer())
-    const tyra = Option.getOrThrow(ImportPlan.get(plan, PlacedResource.recordKeyOf(tyraA)))
+    const tyra = Option.getOrThrow(ImportPlan.get(plan, IncomingRecord.recordKeyOf(tyraA)))
 
     // Act
     const [possibleMerge] = Option.getOrThrow(HashMap.get(possibleMergesOf(plan), tyra.record.key))
@@ -169,8 +170,8 @@ describe('suggestPlan', () => {
       'b.pdf'
     )
     const match = serverHolding([
-      [PlacedResource.recordKeyOf(first), [candidate(sharedStored, 'certain', 'identifier')]],
-      [PlacedResource.recordKeyOf(second), [candidate(sharedStored, 'certain', 'identifier')]],
+      [IncomingRecord.recordKeyOf(first), [candidate(sharedStored, 'certain', 'identifier')]],
+      [IncomingRecord.recordKeyOf(second), [candidate(sharedStored, 'certain', 'identifier')]],
     ])
 
     // Act
@@ -213,10 +214,10 @@ describe('suggestPlan', () => {
     )
     const match = serverHolding([
       [
-        PlacedResource.recordKeyOf(placeholder),
+        IncomingRecord.recordKeyOf(placeholder),
         [candidate(namelessStored, 'certain', 'identifier')],
       ],
-      [PlacedResource.recordKeyOf(decoded), [candidate(namelessStored, 'certain', 'identifier')]],
+      [IncomingRecord.recordKeyOf(decoded), [candidate(namelessStored, 'certain', 'identifier')]],
     ])
 
     // Act

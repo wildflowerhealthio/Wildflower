@@ -11,6 +11,7 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as PlacedResource from '../3-place/placed-resource.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import * as MatchedRecord from '../5-match/matched-record.ts'
 import * as MatchedRecords from '../5-match/matched-records.ts'
 import {
@@ -53,7 +54,7 @@ const serverUnder =
     return MatchedRecords.make({
       ...unmatched,
       records: unmatched.records.map((matchedRecord) =>
-        Equal.equals(matchedRecord.record.key, PlacedResource.recordKeyOf(copy))
+        Equal.equals(matchedRecord.record.key, IncomingRecord.recordKeyOf(copy))
           ? MatchedRecord.make({
               record: matchedRecord.record,
               candidates,
@@ -368,7 +369,7 @@ describe('resolvePlan, what each choice writes', () => {
           ],
         ]
       ),
-      PlacedResource.recordKeyOf(tyra),
+      IncomingRecord.recordKeyOf(tyra),
       Option.some(edit)
     )
 
@@ -394,7 +395,7 @@ describe('resolvePlan, what each choice writes', () => {
     const edit = detached(tyraWire('tyra', { gender: 'other', birthDate: '1991-01-01' }))
     const plan = ImportPlan.setEdit(
       planWith([tyra], [[tyra, RecordChoice.SaveAsNewRecord()]]),
-      PlacedResource.recordKeyOf(tyra),
+      IncomingRecord.recordKeyOf(tyra),
       Option.some(edit)
     )
 
@@ -415,7 +416,7 @@ describe('resolvePlan, what each choice writes', () => {
     })
     const plan = ImportPlan.setEdit(
       planWith([prescription, tyra]),
-      PlacedResource.recordKeyOf(prescription),
+      IncomingRecord.recordKeyOf(prescription),
       Option.some(edit)
     )
 

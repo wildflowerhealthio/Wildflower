@@ -2,9 +2,8 @@ import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as PlacedResource from '../3-place/placed-resource.ts'
+import type * as PlacedResource from '../3-place/placed-resource.ts'
 import * as IncomingRecord from '../4-group/incoming-record.ts'
-import * as Suggestion from '../6-suggest/suggestion.ts'
 import {
   drBrown,
   plannedOf,
@@ -15,6 +14,7 @@ import {
   tyraWire,
 } from '../plan/import-plan.test-helpers.ts'
 import type * as PlannedRecord from '../plan/planned-record.ts'
+import * as Suggestion from '../plan/suggestion.ts'
 import * as ImportWrite from './import-write.ts'
 import * as PlanResolution from './plan-resolution.ts'
 
@@ -74,7 +74,7 @@ describe('ImportWrite.of', () => {
         Ready: () => [],
         Blocked: ({ undecided: keys }) => keys,
       })
-    ).toEqual([PlacedResource.recordKeyOf(tyraA), PlacedResource.recordKeyOf(drBrown)])
+    ).toEqual([IncomingRecord.recordKeyOf(tyraA), IncomingRecord.recordKeyOf(drBrown)])
   })
 
   it('should write each resource once, in plan order, a server record two records share once', () => {

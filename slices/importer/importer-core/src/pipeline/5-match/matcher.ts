@@ -8,7 +8,7 @@ import type { FhirR4ResourcesHttpApiClient } from '@wildflowerhealthio/fhir-r4/c
 import type { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { Effect } from 'effect'
 
-import type * as IncomingRecord from '../4-group/incoming-record.ts'
+import type { IncomingRecord } from '../4-group/index.ts'
 import { askServer, type MatchFailure } from './ask-server.ts'
 import { attributeAnswers } from './attribute-answers.ts'
 import { buildMatchQueries } from './build-match-queries.ts'

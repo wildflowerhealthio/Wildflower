@@ -4,4 +4,10 @@
  *
  * @packageDocumentation
  */
-export type { UnrecognizedFile } from './claim-picks.ts'
+export {
+  claimedEntries,
+  claimPicks,
+  type ReadRegistry,
+  type UnrecognizedFile,
+  unrecognizedFileOf,
+} from './claim-picks.ts'

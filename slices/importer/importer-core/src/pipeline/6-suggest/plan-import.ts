@@ -7,12 +7,11 @@
 import { randomResourceId } from '@wildflowerhealthio/fhir-r4-adoption'
 import { Effect } from 'effect'
 
-import type * as PlacedResource from '../3-place/placed-resource.ts'
-import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
-import type { Matcher } from '../5-match/matcher.ts'
-import { thatThrowsIfAnswersDifferFromInput } from '../5-match/that-throws-if-answers-differ-from-input.ts'
-import { suggestPlan } from '../6-suggest/suggest-plan.ts'
-import * as ImportPlan from './import-plan.ts'
+import type { PlacedResource } from '../3-place/index.ts'
+import { groupPlacedResources } from '../4-group/index.ts'
+import { type Matcher, thatThrowsIfAnswersDifferFromInput } from '../5-match/index.ts'
+import { ImportPlan } from '../plan/index.ts'
+import { suggestPlan } from './suggest-plan.ts'
 
 /**
  * The import plan of `copies`: their records (`groupPlacedResources`)

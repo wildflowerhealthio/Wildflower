@@ -5,16 +5,13 @@
  * @packageDocumentation
  */
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import { Memo } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, type DateTime, HashMap, HashSet, Match, Option, pipe } from 'effect'
 
-import * as Memo from '../../memo.ts'
-import * as IncomingRecord from '../4-group/incoming-record.ts'
-import type * as RecordKey from '../4-group/record-key.ts'
-import * as KeptRecords from '../merging/kept-records.ts'
-import * as ImportPlan from '../plan/import-plan.ts'
-import * as PlannedRecord from '../plan/planned-record.ts'
-import * as RecordChoice from '../plan/record-choice.ts'
+import { IncomingRecord, type RecordKey } from '../4-group/index.ts'
+import { ImportPlan, KeptRecords, PlannedRecord, RecordChoice } from '../plan/index.ts'
 import { collectedReferencesOf } from './collected-references.ts'
+import * as KeptRecordWrites from './kept-record-writes.ts'
 import { landReferences } from './land-references.ts'
 import * as PlanResolution from './plan-resolution.ts'
 import * as ReferenceTable from './reference-table.ts'
@@ -99,7 +96,7 @@ const newRecordWriteOf = ({
  */
 const resourcesWritten = (
   records: readonly PlanResolution.LandedRecord[],
-  keptWrites: KeptRecords.Writes
+  keptWrites: KeptRecordWrites.Writes
 ): readonly FhirResourceWithId[] => [
   ...Arr.getSomes(records.map(newRecordWriteOf)),
   ...HashMap.values(keptWrites),
@@ -142,7 +139,7 @@ const leftOutRecordOf = (
   record: PlanResolution.LandedRecord
 ): PlanResolution.ResolvedRecord =>
   Arr.isNonEmptyReadonlyArray(
-    resourcesWritten([record], KeptRecords.writesOf(table, keptRecordsOf([record])))
+    resourcesWritten([record], KeptRecordWrites.writesOf(table, keptRecordsOf([record])))
   )
     ? PlanResolution.makeUnneededRecord(record)
     : PlanResolution.makeRecord(record, Option.none())
@@ -155,7 +152,7 @@ const leftOutRecordOf = (
  * choice, writes nothing.
  */
 const writtenOf = (
-  keptWrites: KeptRecords.Writes,
+  keptWrites: KeptRecordWrites.Writes,
   record: PlanResolution.LandedRecord
 ): Option.Option<FhirResourceWithId> =>
   Option.flatMap(
@@ -164,7 +161,8 @@ const writtenOf = (
       Match.value(choice).pipe(
         Match.tagsExhaustive({
           SaveAsNewRecord: () => newRecordWriteOf(record),
-          MergeIntoExistingRecord: ({ existing }) => KeptRecords.writeFor(keptWrites, existing),
+          MergeIntoExistingRecord: ({ existing }) =>
+            KeptRecordWrites.writeFor(keptWrites, existing),
           DontAdd: () => Option.none(),
         })
       )
@@ -190,12 +188,12 @@ const writtenOf = (
  *    resolved by that table, and the records are split once into the
  *    decoded records and the placeholders.
  * 4. The decoded records' writes are worked out (each server record they
- *    merge into, `KeptRecords.writesOf`), and a placeholder is left out
+ *    merge into, `KeptRecordWrites.writesOf`), and a placeholder is left out
  *    unless one of those writes names it ({@link isLeftOut}).
  * 5. Each server record the remaining records merge into is written once:
  *    as the decoded records' writes have it when no placeholder that is
  *    not left out merges into it, else with those placeholders' merges
- *    made after the decoded records' (`KeptRecords.writesWithMergesAfter`),
+ *    made after the decoded records' (`KeptRecordWrites.writesWithMergesAfter`),
  *    as merge order puts decoded records first.
  * 6. Each record is resolved, in plan order ({@link writtenOf},
  *    {@link leftOutRecordOf}).
@@ -208,7 +206,7 @@ const writtenOf = (
  *   replacing its content whole, every identifier they carry added, and each
  *   of its unlinked references linked where the table lands it on a literal;
  *   nothing when none of them takes a field, edits it or adds an identifier
- *   and no reference gains its link (`KeptRecord`);
+ *   and no reference gains its link (`KeptRecordWrites.writtenOf`);
  * - don't add, and no choice: nothing.
  *
  * A record that is left out has nothing written and its merge is not made.
@@ -238,12 +236,12 @@ const resolvePlan = (plan: ImportPlan.Type, now: DateTime.DateTime): PlanResolut
     IncomingRecord.isPlaceholder(planned.record)
   )
   const decodedKept = keptRecordsOf(decoded)
-  const decodedKeptWrites = KeptRecords.writesOf(table, decodedKept)
+  const decodedKeptWrites = KeptRecordWrites.writesOf(table, decodedKept)
   const namedByDecodedWrites = literalReferencesIn(resourcesWritten(decoded, decodedKeptWrites))
   const [includedPlaceholders, leftOut] = Arr.partition(placeholders, (placeholder) =>
     isLeftOut(namedByDecodedWrites, placeholder)
   )
-  const keptWrites = KeptRecords.writesWithMergesAfter(
+  const keptWrites = KeptRecordWrites.writesWithMergesAfter(
     table,
     decodedKept,
     decodedKeptWrites,

@@ -8,11 +8,9 @@
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Equal, HashMap, HashSet, Option } from 'effect'
 
-import * as IncomingRecord from '../4-group/incoming-record.ts'
-import type * as RecordKey from '../4-group/record-key.ts'
-import type * as RecordReferences from '../4-group/record-references.ts'
-import type * as MatchedExternalReference from '../5-match/matched-external-reference.ts'
-import type * as ComparableReferences from '../merging/differences-of/comparable-references.ts'
+import { IncomingRecord, type RecordKey, type RecordReferences } from '../4-group/index.ts'
+import type { MatchedExternalReference } from '../5-match/index.ts'
+import type { ComparableReferences } from '../merging/index.ts'
 import * as PlannedRecord from './planned-record.ts'
 import type * as RecordChoice from './record-choice.ts'
 

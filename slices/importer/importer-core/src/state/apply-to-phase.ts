@@ -1,10 +1,12 @@
 import { type Data, Option } from 'effect'
 
-import * as WriteFailure from '../pipeline/8-write/write-failure.ts'
-import { carryChoices } from '../pipeline/plan/carry-choices.ts'
-import { differencesInPlan } from '../pipeline/plan/differences-in-plan.ts'
-import * as ImportPlan from '../pipeline/plan/import-plan.ts'
-import * as RecordChoice from '../pipeline/plan/record-choice.ts'
+import { WriteFailure } from '../pipeline/8-write/index.ts'
+import {
+  carryChoices,
+  differencesInPlan,
+  ImportPlan,
+  RecordChoice,
+} from '../pipeline/plan/index.ts'
 import type { FormatSettings } from '../registry.ts'
 import * as ImportEvent from './import-event.ts'
 import { HeldPhase, NO_CHOICES_NOT_KEPT, type ReadAgain } from './inside.ts'

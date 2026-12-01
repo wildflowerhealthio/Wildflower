@@ -1,7 +1,8 @@
 import { DateTime, Equal } from 'effect'
 
-import * as PlacedResource from '../3-place/placed-resource.ts'
+import type * as PlacedResource from '../3-place/placed-resource.ts'
 import { groupPlacedResources } from '../4-group/group-placed-resources.ts'
+import * as IncomingRecord from '../4-group/incoming-record.ts'
 import * as MatchedRecords from '../5-match/matched-records.ts'
 import { suggestPlan } from '../6-suggest/suggest-plan.ts'
 import { countingMinter, type MatchedBy } from '../plan/import-plan.test-helpers.ts'
@@ -37,7 +38,7 @@ const planOf = (
 const withChoiceFor = (
   plan: ImportPlan.Type,
   [copy, choice]: readonly [PlacedResource.Type, RecordChoice.Type]
-): ImportPlan.Type => ImportPlan.choose(plan, [PlacedResource.recordKeyOf(copy)], choice)
+): ImportPlan.Type => ImportPlan.choose(plan, [IncomingRecord.recordKeyOf(copy)], choice)
 
 /** {@link planOf} `copies`, the record of each copy of `choices` given its choice ({@link withChoiceFor}). */
 const planWith = (
@@ -54,7 +55,7 @@ const resolvedOf = (
   resolution: PlanResolution.Type,
   copy: PlacedResource.Type
 ): PlanResolution.ResolvedRecord => {
-  const key = PlacedResource.recordKeyOf(copy)
+  const key = IncomingRecord.recordKeyOf(copy)
   const resolved = resolution.find(({ planned }) => Equal.equals(planned.record.key, key))
   if (resolved === undefined)
     throw new Error(`No record of ${copy.importerAssignedKey} is resolved`)

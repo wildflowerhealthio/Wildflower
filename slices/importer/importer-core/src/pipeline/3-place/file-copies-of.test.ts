@@ -20,7 +20,7 @@ import {
   prescriptionWire,
   sourceFileFormat,
   tyraWire,
-} from '../plan/plan-import.test-helpers.ts'
+} from '../5-match/in-memory-server.test-helpers.ts'
 import { fileCopiesOf } from './file-copies-of.ts'
 import type * as PlacedResource from './placed-resource.ts'
 

@@ -9,7 +9,7 @@ import { LogicalReference, ResourceReferences } from '@wildflowerhealthio/fhir-r
 import { dedupeInOrderBy, groupInOrder, onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Data, Equal, HashMap, identity, Option, pipe } from 'effect'
 
-import type * as PlacedResource from '../3-place/placed-resource.ts'
+import type { PlacedResource } from '../3-place/index.ts'
 import * as IncomingRecord from './incoming-record.ts'
 import * as RecordKey from './record-key.ts'
 import * as RecordReferences from './record-references.ts'

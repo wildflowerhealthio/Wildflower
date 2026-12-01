@@ -6,9 +6,9 @@
  */
 import { diffJson, normalizedFieldsOf } from '@wildflowerhealthio/fhir-r4/clients'
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
+import { Memo } from '@wildflowerhealthio/kitchen-sink'
 import { HashSet, Option, type Record } from 'effect'
 
-import * as Memo from '../../../memo.ts'
 import * as Difference from '../difference.ts'
 import * as ComparableReferences from './comparable-references.ts'
 

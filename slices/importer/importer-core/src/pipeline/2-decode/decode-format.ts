@@ -2,13 +2,13 @@ import type { FormatDecode, PickedFile } from '@wildflowerhealthio/importer-fund
 import { Effect } from 'effect'
 
 import type { FormatKind, FormatSettings } from '../../registry.ts'
-import type { ReadRegistry } from '../1-batch/claim-picks.ts'
-import type { PlacingFormat } from '../3-place/place-decoded.ts'
+import type { ReadRegistry } from '../1-batch/index.ts'
 
 /**
  * The step of the read half of an import that runs one format's `decode`
- * under its current settings and hands what it decoded to Place,
- * as a pure function over the registry. `readBatchCopies` and
+ * under its current settings and hands what it decoded, beside the
+ * format's registry entry, to the step it is given, as a pure function
+ * over the registry. `readBatchCopies` and
  * `rereadFormatCopies` are built from it, after `claimPicks`. No writes, and
  * no services but what the registry's decodes require — `DecodeRequirements`
  * for the real registry — which the shell provides when it runs the read and
@@ -32,7 +32,7 @@ import type { PlacingFormat } from '../3-place/place-decoded.ts'
 /**
  * Run one format's `decode` on its files under the format's current
  * settings, and place what it decoded with `placeStep`, which is handed
- * the format's importer beside the decode.
+ * the format's registry entry beside the decode.
  *
  * @typeParam K - The one format being decoded; generic so `registry[kind]`
  *   and `settings[kind]` stay correlated (see the module remarks)
@@ -40,8 +40,9 @@ import type { PlacingFormat } from '../3-place/place-decoded.ts'
  * @param settings - Every format's current settings
  * @param kind - The format to decode with
  * @param files - The files that format claimed
- * @param placeStep - What Place makes of the decode: its copies
- *   of records (`fileCopiesOf`)
+ * @param placeStep - What is made of the decode, from the format's entry in
+ *   `registry` and what it decoded: Place's copies of records
+ *   (`fileCopiesOf`), which reads of the entry what it requires
  * @returns What `placeStep` made, requiring what the registry's decodes
  *   require
  */
@@ -50,7 +51,10 @@ const decodeFormat = <K extends FormatKind, R, TPlaced>(
   settings: FormatSettings,
   kind: K,
   files: readonly PickedFile.Type[],
-  placeStep: (importer: PlacingFormat, decoded: FormatDecode.Decoded<K>) => Effect.Effect<TPlaced>
+  placeStep: (
+    importer: ReadRegistry<R>[K],
+    decoded: FormatDecode.Decoded<K>
+  ) => Effect.Effect<TPlaced>
 ): Effect.Effect<TPlaced, never, R> =>
   Effect.flatMap(registry[kind].decode(files, settings[kind]), (decoded) =>
     placeStep(registry[kind], decoded)

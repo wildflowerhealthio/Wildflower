@@ -8,7 +8,7 @@ import type { MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
 import type { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, type Option } from 'effect'
 
-import type * as IncomingRecord from '../4-group/incoming-record.ts'
+import type { IncomingRecord } from '../4-group/index.ts'
 
 /** What Match asks the server about one incoming record. */
 interface RecordQuery {

@@ -6,9 +6,8 @@
  */
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
+import { Memo } from '@wildflowerhealthio/kitchen-sink'
 import type { Option } from 'effect'
-
-import * as Memo from '../../memo.ts'
 
 /**
  * Each reference's logical reference, by the reference.

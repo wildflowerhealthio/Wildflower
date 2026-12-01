@@ -6,7 +6,7 @@ import { Array as Arr, Equal, HashMap, Option, Order } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as PlacedResource from '../3-place/placed-resource.ts'
+import type * as PlacedResource from '../3-place/placed-resource.ts'
 import {
   copyOf,
   detached,
@@ -18,7 +18,7 @@ import {
   tyraWire,
 } from '../plan/import-plan.test-helpers.ts'
 import { groupPlacedResources } from './group-placed-resources.ts'
-import type * as IncomingRecord from './incoming-record.ts'
+import * as IncomingRecord from './incoming-record.ts'
 import type * as RecordKey from './record-key.ts'
 import * as RecordReferences from './record-references.ts'
 
@@ -86,7 +86,7 @@ describe('groupPlacedResources, the references between records', () => {
       referenced: [...HashMap.keys(references.referrers)],
       external: references.external.map(LogicalReference.key),
     }).toEqual({
-      referenced: [PlacedResource.recordKeyOf(drBrown)],
+      referenced: [IncomingRecord.recordKeyOf(drBrown)],
       external: [LogicalReference.key(tyraReference)],
     })
   })
@@ -110,7 +110,7 @@ describe('groupPlacedResources, the references between records', () => {
 
     // Assert
     expect([...HashMap.keys(references.referrers)]).toEqual([
-      PlacedResource.recordKeyOf(brownByLicence),
+      IncomingRecord.recordKeyOf(brownByLicence),
     ])
   })
 
@@ -210,8 +210,8 @@ describe('groupPlacedResources, the references between records', () => {
         key,
       }))
     ).toEqual([
-      { value: 'tyra', key: PlacedResource.recordKeyOf(tyra) },
-      { value: 'twin', key: PlacedResource.recordKeyOf(twin) },
+      { value: 'tyra', key: IncomingRecord.recordKeyOf(tyra) },
+      { value: 'twin', key: IncomingRecord.recordKeyOf(twin) },
     ])
   })
 
@@ -283,7 +283,7 @@ describe('groupPlacedResources, the references between records, by outcome', () 
     expect({
       referenced: [...HashMap.keys(references.referrers)],
       external: references.external.map(({ identifier: [{ value }] }) => value),
-    }).toEqual({ referenced: [PlacedResource.recordKeyOf(ehrTyra)], external: ['someone-else'] })
+    }).toEqual({ referenced: [IncomingRecord.recordKeyOf(ehrTyra)], external: ['someone-else'] })
   })
 })
 
@@ -366,7 +366,7 @@ const resourcesOf = (
 ): readonly DetachedResource.Type[] =>
   placedResources
     .filter((placedResource) =>
-      Equal.equals(PlacedResource.recordKeyOf(placedResource), record.key)
+      Equal.equals(IncomingRecord.recordKeyOf(placedResource), record.key)
     )
     .map(({ resource }) => resource)
 

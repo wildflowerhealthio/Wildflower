@@ -1,10 +1,8 @@
 import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as PlacedResource from '../3-place/placed-resource.ts'
 import * as IncomingRecord from '../4-group/incoming-record.ts'
 import type * as RecordKey from '../4-group/record-key.ts'
-import * as Suggestion from '../6-suggest/suggestion.ts'
 import {
   detached,
   drBrown,
@@ -17,14 +15,15 @@ import {
 import * as ImportPlan from './import-plan.ts'
 import * as PlannedRecord from './planned-record.ts'
 import * as RecordChoice from './record-choice.ts'
+import * as Suggestion from './suggestion.ts'
 
 /**
  * Covers what a planned record says of itself: its effective choice, its
  * label, whether it needs a decision, and whether the reviewer changed it.
  */
 
-const prescriptionKey = PlacedResource.recordKeyOf(prescription)
-const drBrownKey = PlacedResource.recordKeyOf(drBrown)
+const prescriptionKey = IncomingRecord.recordKeyOf(prescription)
+const drBrownKey = IncomingRecord.recordKeyOf(drBrown)
 
 /** The record under `key` in `plan`. */
 const recordOf = (plan: ImportPlan.Type, key: RecordKey.Type): PlannedRecord.Type =>

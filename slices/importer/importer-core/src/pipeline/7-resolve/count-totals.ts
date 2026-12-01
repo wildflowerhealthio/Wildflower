@@ -7,8 +7,8 @@
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Option, Record } from 'effect'
 
-import * as FileSetOrigin from '../3-place/file-set-origin.ts'
-import * as PlannedRecord from '../plan/planned-record.ts'
+import { FileSetOrigin } from '../3-place/index.ts'
+import { PlannedRecord } from '../plan/index.ts'
 import type * as PlanResolution from './plan-resolution.ts'
 import * as PlanTotals from './plan-totals.ts'
 
