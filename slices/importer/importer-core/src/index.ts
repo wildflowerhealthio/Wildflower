@@ -15,14 +15,19 @@
  * - With no reviewer, a batch imported through its plan, every suggestion
  *   taken ({@link importWithSuggestions}), or copies already read imported
  *   the same way ({@link importCopiesWithSuggestions}).
- * - The state of an import as a page holds it ({@link ImportState}): a
- *   plain value holding the plan under review, changed by events through
- *   one pure reducer. {@link runWork} runs the work it asks for.
- *   {@link reviewOf} builds the review of the plan under review.
+ * - The state of an import as a page holds it ({@link ImportState}):
+ *   every format's settings beside the phase it is at, changed by events
+ *   through one pure function, which gives side effects.
+ *   {@link handleSideEffect} runs each with its phase's handler. The page
+ *   runs the two together in a kitchen-sink `Machine`. {@link reviewOf}
+ *   builds the review of the planned batch under review.
  *
- * Each step is one folder under `pipeline/` (`1-batch`, `2-decode`,
- * `3-place`, `4-group`, `5-match`, `6-suggest`, `7-resolve`, `8-write`),
- * with `merging` and `plan` beside them, and `read` and `state` above them.
+ * Each pipeline step is one folder under `pipeline/` (`1-batch`,
+ * `2-decode`, `3-place`, `4-group`, `5-match`, `6-suggest`, `7-resolve`,
+ * `8-write`), with `merging` and `plan` beside them, and `read` above them.
+ * Each phase of an import is one file under `phases/`: Planning, Review
+ * and Writing. `state` holds the import, the one place that knows more
+ * than one phase.
  * Entities export as namespaces, operations as one flat verb each.
  *
  * @remarks
@@ -35,7 +40,7 @@
  * ({@link DecodeRequirements}), which the host provides, but for
  * `matchAgainstServer`, which asks the server and so also requires the FHIR
  * client (`FhirR4ResourcesHttpApiClient`), and for
- * `planImport`, {@link runWork},
+ * `planImport`, {@link handleSideEffect},
  * {@link importWithSuggestions} and {@link importCopiesWithSuggestions}, which also require what the
  * `Matcher` they are handed requires (nothing for `noServer`).
  *
@@ -56,4 +61,5 @@ export * from './pipeline/merging/index.ts'
 export * from './pipeline/7-resolve/index.ts'
 export * from './pipeline/8-write/index.ts'
 export * from './pipeline/plan/index.ts'
+export * from './phases/index.ts'
 export * from './state/index.ts'

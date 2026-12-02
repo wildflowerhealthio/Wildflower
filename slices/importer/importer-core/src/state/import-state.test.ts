@@ -1,12 +1,16 @@
-// oxlint-disable import/max-dependencies -- folds every kind of event over plans built from the step folders' helpers
+// oxlint-disable import/max-dependencies -- folds every kind of event over plans built from the pipeline folders' helpers
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import { chooseExisting } from '../phases/choose-existing.ts'
+import * as PlanningPhase from '../phases/planning-phase.ts'
+import * as ReviewPhase from '../phases/review-phase.ts'
+import { reviewOf } from '../phases/review.ts'
+import * as WritingPhase from '../phases/writing-phase.ts'
 import type * as PlacedResource from '../pipeline/3-place/placed-resource.ts'
 import type * as RecordKey from '../pipeline/4-group/record-key.ts'
 import { planOf } from '../pipeline/7-resolve/resolve-plan.test-helpers.ts'
 import * as WriteFailure from '../pipeline/8-write/write-failure.ts'
-import { chooseExisting } from '../pipeline/plan/choose-existing.ts'
 import {
   candidate,
   copyOf,
@@ -20,55 +24,102 @@ import {
   tyraWire,
 } from '../pipeline/plan/import-plan.test-helpers.ts'
 import * as ImportPlan from '../pipeline/plan/import-plan.ts'
+import {
+  BATCH,
+  BATCH_READ_AGAIN,
+  outcomeOf,
+  READ_AT,
+  SETTINGS_WITH_VANCOUVER,
+} from '../pipeline/plan/planned-batch.test-helpers.ts'
+import type { PlannedBatch } from '../pipeline/plan/planned-batch.ts'
 import * as RecordChoice from '../pipeline/plan/record-choice.ts'
 import { defaultFormatSettings } from '../registry.ts'
 import * as ImportEvent from './import-event.ts'
+import * as ImportSideEffect from './import-side-effect.ts'
 import {
   afterEvents,
+  folded,
   foldOf,
   keyOf,
   lifeLabsZoneChanged,
-  outcomeOf,
-  pendingGenerationOf,
+  matchFinished,
   PICKS,
-  planUnderReviewOf,
-  readAgainLandedAs,
-  readLandedAs,
-  reported,
+  plannedBatchIn,
+  planningWaitingOn,
+  readAgainFinished,
+  readAgainPlannedAs,
+  readAndPlannedAs,
+  readFinished,
   reviewing,
-  SETTINGS_WITH_VANCOUVER,
+  settingsStatusIn,
+  waitingOnTagOf,
+  writingWaitingOn,
 } from './import-state.test-helpers.ts'
 import * as ImportState from './import-state.ts'
-import { type PlanUnderReview, reviewOf } from './review.ts'
-import { SettingsStatus, settingsStatusOf } from './settings-status.ts'
-import * as Work from './work.ts'
+import { SettingsStatus } from './settings-status.ts'
 
 /**
- * Covers an import's state as folds of events. It pins what each of the
- * person's events changes in each phase, and how the reports of the work
- * the state asks for land. A report a later event overtook changes
- * nothing. The plan under review is the same object until the plan or its
- * read changes.
+ * Covers an import's state as folds of events, with no server. It pins
+ * every movement between phases and the side effects each gives, what each
+ * of the person's events changes at each phase, and how the answers to the
+ * side effects are taken. An answer to a side effect no longer waited on, or an
+ * event for a phase the import is not at, changes nothing. The planned
+ * batch is the same object until the plan or its read changes.
  */
 
 /** Tyra's Patient from `b.pdf`, which states her gender, as the sample plan's second copy of her. */
 const tyraB = copyOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra', 'b.pdf')
 
-/** The plan under review `state` holds; a test that asks for one with none is wrong. */
-const planUnderReviewIn = (state: ImportState.Type): PlanUnderReview =>
-  Option.getOrThrowWith(planUnderReviewOf(state), () => new Error('No plan under review'))
+/** The side effect of `tag` Planning waits on in `state`; a test that asks for another is wrong. */
+const waitingOn = <Tag extends PlanningPhase.SideEffect['_tag']>(
+  state: ImportState.Type,
+  tag: Tag
+): Extract<PlanningPhase.SideEffect, { readonly _tag: Tag }> => {
+  const sideEffect = Option.getOrThrowWith(
+    planningWaitingOn(state),
+    () => new Error('Planning waits on nothing')
+  )
+  if (sideEffect._tag !== tag) throw new Error(`Waits on ${sideEffect._tag}, not ${tag}`)
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- its tag is `tag`
+  return sideEffect as Extract<PlanningPhase.SideEffect, { readonly _tag: Tag }>
+}
 
-/** What a state says of where it is, apart from the plan under review. */
+/** The write `state` waits on; a test that asks for one with none is wrong. */
+const writeOf = (state: ImportState.Type): WritingPhase.Write =>
+  Option.getOrThrowWith(writingWaitingOn(state), () => new Error('Waits on no write'))
+
+/** Planning's `event`, as the import's. */
+const planning = (event: PlanningPhase.Event): ImportEvent.Type => ImportEvent.Planning({ event })
+
+/** The reviewer's `event`, as the import's. */
+const review = (event: ReviewPhase.Event): ImportEvent.Type => ImportEvent.Review({ event })
+
+/** Writing's `event`, as the import's. */
+const writingEvent = (event: WritingPhase.Event): ImportEvent.Type => ImportEvent.Writing({ event })
+
+/** A choice not to add the prescription. */
+const DONT_ADD_PRESCRIPTION = review(
+  ReviewPhase.Event.ChoiceMade({ keys: [keyOf(prescription)], choice: RecordChoice.DontAdd() })
+)
+
+/** Import asked. */
+const IMPORT_ASKED = review(ReviewPhase.Event.ImportAsked())
+
+/** The planned batch `state` holds; a test that asks for one with none is wrong. */
+const plannedBatchOf = (state: ImportState.Type): PlannedBatch =>
+  Option.getOrThrowWith(plannedBatchIn(state), () => new Error('No planned batch'))
+
+/** What a state says of where it is, apart from the planned batch. */
 interface Summary {
   readonly phase: ImportState.Phase['_tag']
   readonly settingsStatus: Option.Option<SettingsStatus>
-  readonly writeFailure: Option.Option<WriteFailure.Type>
+  readonly lastWriteFailure: Option.Option<WriteFailure.Type>
   readonly choicesNotKept: readonly RecordKey.Type[]
-  readonly pendingWork: Option.Option<Work.Type['_tag']>
+  readonly waitingOn: Option.Option<string>
 }
 
 /**
- * What `state` says of where it is, apart from the plan under review, which
+ * What `state` says of where it is, apart from the planned batch, which
  * tests compare on their own. A field a phase does not hold is `None` or
  * empty.
  */
@@ -76,22 +127,28 @@ const summaryOf = (state: ImportState.Type): Summary => {
   const { phase } = state
   return {
     phase: phase._tag,
-    settingsStatus:
-      phase._tag === 'Reviewing' || phase._tag === 'Importing'
-        ? Option.some(settingsStatusOf(state.settings, phase))
-        : Option.none(),
-    writeFailure: phase._tag === 'Reviewing' ? phase.writeFailure : Option.none(),
-    choicesNotKept: phase._tag === 'Reviewing' ? phase.choicesNotKept : [],
-    pendingWork: Option.map(ImportState.pendingWorkOf(state), ({ _tag }) => _tag),
+    settingsStatus: settingsStatusIn(state),
+    lastWriteFailure: phase._tag === 'Reviewing' ? phase.lastWriteFailure : Option.none(),
+    choicesNotKept: phase._tag === 'Reviewing' ? phase.review.choicesNotKept : [],
+    waitingOn: waitingOnTagOf(state),
   }
 }
 
-/** The reviewer's choice for `copy`'s record in `state`'s plan under review. */
+/** A summary of a state reviewing, with nothing else to say. */
+const SETTLED: Summary = {
+  phase: 'Reviewing',
+  settingsStatus: Option.some(SettingsStatus.Applied()),
+  lastWriteFailure: Option.none(),
+  choicesNotKept: [],
+  waitingOn: Option.none(),
+}
+
+/** The reviewer's choice for `copy`'s record in `state`'s planned batch. */
 const chosenFor = (
   state: ImportState.Type,
   copy: PlacedResource.Type
 ): Option.Option<RecordChoice.Type> =>
-  Option.flatMap(ImportPlan.get(planUnderReviewIn(state).plan, keyOf(copy)), ({ chosen }) => chosen)
+  Option.flatMap(ImportPlan.get(plannedBatchOf(state).plan, keyOf(copy)), ({ chosen }) => chosen)
 
 /** A plan in which two server Tyras are hers by identifier: her record is left for a reviewer. */
 const undecidedTyraPlan = (): ImportPlan.Type =>
@@ -108,8 +165,32 @@ const undecidedTyraPlan = (): ImportPlan.Type =>
     ])
   )
 
-describe('ImportState: reading files', () => {
-  it('should change nothing when no files are picked', () => {
+/** The write failure the server's refusal `outcomes` say. */
+const refusal = (...outcomes: Parameters<typeof WriteFailure.fromOutcomes>[0]): WriteFailure.Type =>
+  Option.getOrThrow(WriteFailure.fromOutcomes(outcomes))
+
+/** `state` writing, after Import was asked of it. */
+const writing = (state: ImportState.Type): ImportState.Type =>
+  ImportState.apply(state, IMPORT_ASKED).state
+
+/** `state` after the write it waits on failed with `failure`. */
+const writeFailed = (state: ImportState.Type, failure: WriteFailure.Type): ImportState.Type =>
+  ImportState.apply(
+    state,
+    writingEvent(WritingPhase.Event.NotWritten({ answers: writeOf(state), failure }))
+  ).state
+
+/** An import whose planning failed. */
+const failed = (): ImportState.Type => {
+  const picked = foldOf([ImportEvent.FilesPicked({ picks: PICKS })])
+  return ImportState.apply(
+    picked,
+    planning(PlanningPhase.Event.ReadFailed({ answers: waitingOn(picked, 'Read') }))
+  ).state
+}
+
+describe('ImportState: planning', () => {
+  it('should change nothing and give no side effect when no files are picked', () => {
     // Arrange
     const choosing = ImportState.initial(defaultFormatSettings)
 
@@ -117,171 +198,406 @@ describe('ImportState: reading files', () => {
     const picked = ImportState.apply(choosing, ImportEvent.FilesPicked({ picks: [] }))
 
     // Assert
-    expect(picked).toBe(choosing)
-  })
-
-  it('should read the picks under the settings as set, and review the plan once the read lands', () => {
-    // Arrange
-    const picked = foldOf([lifeLabsZoneChanged(), ImportEvent.FilesPicked({ picks: PICKS })])
-    const plan = planOf([tyraA, tyraB], sampleServer())
-
-    // Act
-    const landed = reported(picked, readLandedAs(plan))
-
-    // Assert
-    expect({
-      reading: ImportState.pendingWorkOf(picked),
-      landed: summaryOf(landed),
-      plan: planUnderReviewIn(landed).plan,
-      readUnder: planUnderReviewIn(landed).settings,
-    }).toEqual({
-      reading: Option.some(
-        Work.ReadPicks({ generation: 2, picks: PICKS, settings: SETTINGS_WITH_VANCOUVER })
-      ),
-      landed: {
-        phase: 'Reviewing',
-        settingsStatus: Option.some(SettingsStatus.Applied()),
-        writeFailure: Option.none(),
-        choicesNotKept: [],
-        pendingWork: Option.none(),
-      },
-      plan,
-      readUnder: SETTINGS_WITH_VANCOUVER,
+    expect({ same: picked.state === choosing, sideEffects: picked.sideEffects }).toEqual({
+      same: true,
+      sideEffects: [],
     })
   })
 
-  it('should say the read failed when it fails', () => {
+  it('should read the picks under the settings as set, match the batch read, and review the batch once it is planned', () => {
+    // Arrange
+    const plan = planOf([tyraA, tyraB], sampleServer())
+    const changed = foldOf([lifeLabsZoneChanged()])
+
+    // Act
+    const picked = ImportState.apply(changed, ImportEvent.FilesPicked({ picks: PICKS }))
+    const read = ImportState.apply(
+      picked.state,
+      planning(
+        PlanningPhase.Event.ReadFinished({
+          answers: waitingOn(picked.state, 'Read'),
+          batchCopies: BATCH,
+          readAt: READ_AT,
+        })
+      )
+    )
+    const planned = ImportState.apply(
+      read.state,
+      planning(PlanningPhase.Event.MatchFinished({ answers: waitingOn(read.state, 'Match'), plan }))
+    )
+
+    // Assert
+    expect({
+      readGiven: picked.sideEffects,
+      readPhase: picked.state.phase._tag,
+      matchGiven: read.sideEffects,
+      matchPhase: read.state.phase._tag,
+      planned: summaryOf(planned.state),
+      plannedGives: planned.sideEffects,
+      plannedBatch: plannedBatchOf(planned.state),
+    }).toEqual({
+      readGiven: [
+        ImportSideEffect.Planning({
+          sideEffect: PlanningPhase.SideEffect.Read({
+            picks: PICKS,
+            settings: SETTINGS_WITH_VANCOUVER,
+          }),
+        }),
+      ],
+      readPhase: 'Planning',
+      matchGiven: [
+        ImportSideEffect.Planning({
+          sideEffect: PlanningPhase.SideEffect.Match({
+            batchCopies: BATCH,
+            settings: SETTINGS_WITH_VANCOUVER,
+            readAt: READ_AT,
+          }),
+        }),
+      ],
+      matchPhase: 'Planning',
+      planned: SETTLED,
+      plannedGives: [],
+      plannedBatch: {
+        batchCopies: BATCH,
+        settings: SETTINGS_WITH_VANCOUVER,
+        readAt: READ_AT,
+        plan,
+      },
+    })
+  })
+
+  it('should be at Failed when the read fails, and when the match fails', () => {
     // Arrange
     const picked = foldOf([ImportEvent.FilesPicked({ picks: PICKS })])
+    const matching = readFinished(picked)
 
     // Act
-    const failed = reported(picked, (generation) => ImportEvent.ReadFailed({ generation }))
+    const readFailed = ImportState.apply(
+      picked,
+      planning(PlanningPhase.Event.ReadFailed({ answers: waitingOn(picked, 'Read') }))
+    )
+    const matchFailed = ImportState.apply(
+      matching,
+      planning(PlanningPhase.Event.MatchFailed({ answers: waitingOn(matching, 'Match') }))
+    )
 
     // Assert
-    expect(summaryOf(failed)).toEqual({
-      phase: 'ReadFailed',
-      settingsStatus: Option.none(),
-      writeFailure: Option.none(),
-      choicesNotKept: [],
-      pendingWork: Option.none(),
-    })
+    expect(
+      [readFailed, matchFailed].map(({ state, sideEffects }) => ({
+        phase: state.phase,
+        sideEffects,
+      }))
+    ).toEqual([
+      { phase: ImportState.Phase.Failed(), sideEffects: [] },
+      { phase: ImportState.Phase.Failed(), sideEffects: [] },
+    ])
   })
 
-  it('should review the plan as read under the settings the read started with, when the settings change while the picks are read', () => {
+  it('should review the batch as read under the settings of its read, when the settings change while it is read or matched', () => {
     // Arrange
-    const changedWhileReading = foldOf([
-      ImportEvent.FilesPicked({ picks: PICKS }),
+    const changedWhileReading = afterEvents(foldOf([ImportEvent.FilesPicked({ picks: PICKS })]), [
       lifeLabsZoneChanged(),
     ])
+    const changedWhileMatching = afterEvents(
+      readFinished(foldOf([ImportEvent.FilesPicked({ picks: PICKS })])),
+      [lifeLabsZoneChanged()]
+    )
 
     // Act
-    const landed = reported(changedWhileReading, readLandedAs(planOf([tyraA, tyraB])))
+    const landed = [changedWhileReading, changedWhileMatching].map((state) =>
+      readAndPlannedAs(state, planOf([tyraA, tyraB]))
+    )
 
     // Assert
-    expect({
-      settingsStatus: summaryOf(landed).settingsStatus,
-      readUnder: planUnderReviewIn(landed).settings,
-    }).toEqual({
-      settingsStatus: Option.some(SettingsStatus.NotApplied({ formats: ['lifelabs-pdf'] })),
-      readUnder: defaultFormatSettings,
-    })
+    expect(
+      landed.map((state) => ({
+        settingsStatus: summaryOf(state).settingsStatus,
+        readUnder: plannedBatchOf(state).settings,
+      }))
+    ).toEqual(
+      Array.from({ length: 2 }, () => ({
+        settingsStatus: Option.some(SettingsStatus.NotApplied({ formats: ['lifelabs-pdf'] })),
+        readUnder: defaultFormatSettings,
+      }))
+    )
   })
+})
 
-  it('should drop the reports of a read that starting over overtook', () => {
-    // Arrange
+describe('ImportState: an answer to a side effect no longer waited on', () => {
+  it('should change nothing at Planning: a read that starting over and picking the same files again overtook', () => {
+    // Arrange — the second read is equal to the first, but not the same object
     const first = foldOf([ImportEvent.FilesPicked({ picks: PICKS })])
-    const overtaken = pendingGenerationOf(first)
+    const overtaken = waitingOn(first, 'Read')
     const second = afterEvents(first, [
       ImportEvent.StartedOver(),
       ImportEvent.FilesPicked({ picks: PICKS }),
     ])
 
     // Act
-    const afterStaleReports = afterEvents(second, [
-      readLandedAs(planOf([tyraA]))(overtaken),
-      ImportEvent.ReadFailed({ generation: overtaken }),
+    const answered = folded(second, [
+      planning(
+        PlanningPhase.Event.ReadFinished({
+          answers: overtaken,
+          batchCopies: BATCH,
+          readAt: READ_AT,
+        })
+      ),
+      planning(PlanningPhase.Event.ReadFailed({ answers: overtaken })),
     ])
 
     // Assert
     expect({
-      unchanged: afterStaleReports === second,
-      generation: pendingGenerationOf(second) > overtaken,
-    }).toEqual({ unchanged: true, generation: true })
+      equalSideEffects: waitingOn(second, 'Read'),
+      unchanged: answered.state === second,
+      sideEffects: answered.sideEffects,
+    }).toEqual({ equalSideEffects: overtaken, unchanged: true, sideEffects: [] })
+  })
+
+  it('should change nothing at Planning: a match that starting over overtook', () => {
+    // Arrange
+    const first = readFinished(foldOf([ImportEvent.FilesPicked({ picks: PICKS })]))
+    const overtaken = waitingOn(first, 'Match')
+    const second = readFinished(
+      afterEvents(first, [ImportEvent.StartedOver(), ImportEvent.FilesPicked({ picks: PICKS })])
+    )
+
+    // Act
+    const answered = folded(second, [
+      planning(PlanningPhase.Event.MatchFinished({ answers: overtaken, plan: planOf([tyraA]) })),
+      planning(PlanningPhase.Event.MatchFailed({ answers: overtaken })),
+    ])
+
+    // Assert
+    expect({
+      equalSideEffects: waitingOn(second, 'Match'),
+      unchanged: answered.state === second,
+      sideEffects: answered.sideEffects,
+    }).toEqual({ equalSideEffects: overtaken, unchanged: true, sideEffects: [] })
+  })
+
+  it('should change nothing at Reviewing: an answer to a read and a match that have finished', () => {
+    // Arrange
+    const picked = foldOf([ImportEvent.FilesPicked({ picks: PICKS })])
+    const read = waitingOn(picked, 'Read')
+    const matching = readFinished(picked)
+    const matched = waitingOn(matching, 'Match')
+    const reviewed = matchFinished(matching, planOf([tyraA, tyraB]))
+
+    // Act
+    const answered = folded(reviewed, [
+      planning(
+        PlanningPhase.Event.ReadFinished({ answers: read, batchCopies: BATCH, readAt: READ_AT })
+      ),
+      planning(PlanningPhase.Event.MatchFinished({ answers: matched, plan: planOf([tyraA]) })),
+      planning(PlanningPhase.Event.MatchFailed({ answers: matched })),
+    ])
+
+    // Assert
+    expect({ unchanged: answered.state === reviewed, sideEffects: answered.sideEffects }).toEqual({
+      unchanged: true,
+      sideEffects: [],
+    })
+  })
+
+  it('should change nothing at Picking: a write’s answer once the import has started over', () => {
+    // Arrange
+    const importing = writing(reviewing())
+    const write = writeOf(importing)
+    const startedOver = ImportState.apply(importing, ImportEvent.StartedOver()).state
+
+    // Act
+    const answered = folded(startedOver, [
+      writingEvent(WritingPhase.Event.Written({ answers: write })),
+      writingEvent(
+        WritingPhase.Event.NotWritten({ answers: write, failure: WriteFailure.Unanswered() })
+      ),
+    ])
+
+    // Assert
+    expect({
+      phase: startedOver.phase._tag,
+      unchanged: answered.state === startedOver,
+      sideEffects: answered.sideEffects,
+    }).toEqual({ phase: 'Picking', unchanged: true, sideEffects: [] })
+  })
+
+  it('should change nothing at Writing: the answer to an earlier write, equal to the one it waits on', () => {
+    // Arrange
+    const firstWrite = writing(reviewing())
+    const overtaken = writeOf(firstWrite)
+    const secondWrite = writing(writeFailed(firstWrite, WriteFailure.Unanswered()))
+
+    // Act
+    const answered = folded(secondWrite, [
+      writingEvent(WritingPhase.Event.Written({ answers: overtaken })),
+      writingEvent(
+        WritingPhase.Event.NotWritten({ answers: overtaken, failure: WriteFailure.Unanswered() })
+      ),
+    ])
+
+    // Assert
+    expect({
+      equalSideEffects: writeOf(secondWrite),
+      unchanged: answered.state === secondWrite,
+      sideEffects: answered.sideEffects,
+    }).toEqual({ equalSideEffects: overtaken, unchanged: true, sideEffects: [] })
+  })
+})
+
+describe('ImportState: an event for a phase the import is not at', () => {
+  it('should give back the same state for the reviewer’s and the write’s events while planning, failed or done', () => {
+    // Arrange
+    const write = WritingPhase.start([storedTyra]).state.waitingOn
+    const events = [
+      DONT_ADD_PRESCRIPTION,
+      IMPORT_ASKED,
+      writingEvent(WritingPhase.Event.Written({ answers: write })),
+    ]
+    const importing = writing(reviewing())
+    const finished = ImportState.apply(
+      importing,
+      writingEvent(WritingPhase.Event.Written({ answers: writeOf(importing) }))
+    ).state
+    const states = [foldOf([ImportEvent.FilesPicked({ picks: PICKS })]), failed(), finished]
+
+    // Act
+    const answered = states.map((state) => ({ state, after: folded(state, events) }))
+
+    // Assert
+    expect({
+      phases: states.map(({ phase }) => phase._tag),
+      unchanged: answered.map(
+        ({ state, after }) => after.state === state && after.sideEffects.length === 0
+      ),
+    }).toEqual({
+      phases: ['Planning', 'Failed', 'Done'],
+      unchanged: [true, true, true],
+    })
+  })
+
+  it('should give back the same state for a write’s answer while reviewing, and for a settings change or a read again asked while writing', () => {
+    // Arrange
+    const reviewed = reviewing()
+    const importing = writing(reviewing())
+    const write = writeOf(importing)
+
+    // Act
+    const atReview = folded(reviewed, [
+      writingEvent(WritingPhase.Event.Written({ answers: write })),
+    ])
+    const atWrite = folded(importing, [ImportEvent.ReadAgainAsked()])
+    const changedAtWrite = ImportState.apply(importing, lifeLabsZoneChanged())
+
+    // Assert
+    expect({
+      atReview: atReview.state === reviewed && atReview.sideEffects.length === 0,
+      atWrite: atWrite.state === importing && atWrite.sideEffects.length === 0,
+      changedAtWrite: {
+        phase: changedAtWrite.state.phase === importing.phase,
+        settings: changedAtWrite.state.settings,
+        sideEffects: changedAtWrite.sideEffects,
+      },
+    }).toEqual({
+      atReview: true,
+      atWrite: true,
+      changedAtWrite: { phase: true, settings: SETTINGS_WITH_VANCOUVER, sideEffects: [] },
+    })
   })
 })
 
 describe('ImportState: the reviewer’s choices', () => {
-  it('should take a choice and a reset while reviewing', () => {
+  it('should take a choice and a reset while reviewing, with no side effect', () => {
     // Arrange
     const before = reviewing()
 
     // Act
-    const chosen = ImportState.apply(
-      before,
-      ImportEvent.ChoiceMade({ keys: [keyOf(prescription)], choice: RecordChoice.DontAdd() })
-    )
+    const chosen = ImportState.apply(before, DONT_ADD_PRESCRIPTION)
     const reset = ImportState.apply(
-      chosen,
-      ImportEvent.ChoicesReset({ keys: [keyOf(prescription)] })
+      chosen.state,
+      review(ReviewPhase.Event.ChoicesReset({ keys: [keyOf(prescription)] }))
     )
 
     // Assert
-    expect([chosenFor(chosen, prescription), chosenFor(reset, prescription)]).toEqual([
-      Option.some(RecordChoice.DontAdd()),
-      Option.none(),
-    ])
+    expect({
+      chosen: [chosenFor(chosen.state, prescription), chosenFor(reset.state, prescription)],
+      sideEffects: [...chosen.sideEffects, ...reset.sideEffects],
+    }).toEqual({ chosen: [Option.some(RecordChoice.DontAdd()), Option.none()], sideEffects: [] })
   })
 
-  it('should take no choice, reset or existing record picked while importing', () => {
+  it('should take no choice, reset or existing record picked while writing', () => {
     // Arrange
-    const importing = ImportState.apply(reviewing(), ImportEvent.ImportAsked())
+    const importing = writing(reviewing())
 
     // Act
-    const after = afterEvents(importing, [
-      ImportEvent.ChoiceMade({ keys: [keyOf(prescription)], choice: RecordChoice.DontAdd() }),
-      ImportEvent.ChoicesReset({ keys: [keyOf(tyraA)] }),
-      ImportEvent.ExistingRecordPicked({ key: keyOf(tyraA), existing: storedTyra }),
+    const after = folded(importing, [
+      DONT_ADD_PRESCRIPTION,
+      review(ReviewPhase.Event.ChoicesReset({ keys: [keyOf(tyraA)] })),
+      review(ReviewPhase.Event.ExistingRecordPicked({ key: keyOf(tyraA), existing: storedTyra })),
     ])
 
     // Assert
-    expect({ phase: importing.phase._tag, unchanged: after === importing }).toEqual({
-      phase: 'Importing',
+    expect({ phase: importing.phase._tag, unchanged: after.state === importing }).toEqual({
+      phase: 'Writing',
       unchanged: true,
     })
   })
 
-  it('should merge a record into the existing record picked for it by the plan’s rule for a picked record', () => {
+  it('should merge a record into the existing record picked for it by the rule for a picked record', () => {
     // Arrange
     const before = reviewing()
-    const { plan } = planUnderReviewIn(before)
+    const { plan } = plannedBatchOf(before)
     const picked = storedTyraUnder('p-9')
 
     // Act
     const merged = ImportState.apply(
       before,
-      ImportEvent.ExistingRecordPicked({ key: keyOf(tyraA), existing: picked })
+      review(ReviewPhase.Event.ExistingRecordPicked({ key: keyOf(tyraA), existing: picked }))
+    ).state
+
+    // Assert
+    expect(plannedBatchOf(merged).plan).toEqual(
+      Option.getOrThrow(chooseExisting(plan, keyOf(tyraA), picked))
+    )
+  })
+
+  it('should give back the same state for an existing record picked for a record the plan holds no entry for', () => {
+    // Arrange
+    const before = reviewing(planOf([tyraA]))
+
+    // Act
+    const picked = ImportState.apply(
+      before,
+      review(
+        ReviewPhase.Event.ExistingRecordPicked({ key: keyOf(prescription), existing: storedTyra })
+      )
     )
 
     // Assert
-    expect(planUnderReviewIn(merged).plan).toEqual(
-      Option.getOrThrow(chooseExisting(plan, keyOf(tyraA), picked))
-    )
+    expect(picked.state).toBe(before)
   })
 })
 
 describe('ImportState: settings', () => {
   it('should keep a settings change while choosing files, reading nothing again', () => {
     // Arrange / Act
-    const changed = foldOf([lifeLabsZoneChanged()])
+    const changed = ImportState.apply(
+      ImportState.initial(defaultFormatSettings),
+      lifeLabsZoneChanged()
+    )
 
     // Assert
     expect({
-      settings: changed.settings,
-      pendingWork: ImportState.pendingWorkOf(changed),
-    }).toEqual({ settings: SETTINGS_WITH_VANCOUVER, pendingWork: Option.none() })
+      settings: changed.state.settings,
+      phase: changed.state.phase,
+      sideEffects: changed.sideEffects,
+    }).toEqual({
+      settings: SETTINGS_WITH_VANCOUVER,
+      phase: ImportState.Phase.Picking(),
+      sideEffects: [],
+    })
   })
 
-  it('should read the changed format again while reviewing, the plan under review staying', () => {
+  it('should read the changed format again while reviewing, the planned batch staying', () => {
     // Arrange
     const before = reviewing()
 
@@ -290,65 +606,170 @@ describe('ImportState: settings', () => {
 
     // Assert
     expect({
-      summary: summaryOf(changed),
-      work: Option.map(ImportState.pendingWorkOf(changed), (work) =>
-        Work.match(work, {
-          ReadPicks: () => 'ReadPicks',
-          ReadFormatsAgain: ({ formats, settings }) => ({ formats, settings }),
-          SendWrite: () => 'SendWrite',
-        })
-      ),
-      samePlanUnderReview: planUnderReviewIn(changed) === planUnderReviewIn(before),
+      summary: summaryOf(changed.state),
+      sideEffects: changed.sideEffects,
+      samePlannedBatch: plannedBatchOf(changed.state) === plannedBatchOf(before),
     }).toEqual({
       summary: {
-        phase: 'Reviewing',
-        settingsStatus: Option.some(SettingsStatus.Rereading()),
-        writeFailure: Option.none(),
-        choicesNotKept: [],
-        pendingWork: Option.some('ReadFormatsAgain'),
+        ...SETTLED,
+        settingsStatus: Option.some(SettingsStatus.ReadingAgain()),
+        waitingOn: Option.some('ReadAgain'),
       },
-      work: Option.some({ formats: ['lifelabs-pdf'], settings: SETTINGS_WITH_VANCOUVER }),
-      samePlanUnderReview: true,
+      sideEffects: [
+        ImportSideEffect.Planning({
+          sideEffect: PlanningPhase.SideEffect.ReadAgain({
+            batchCopies: BATCH,
+            formats: ['lifelabs-pdf'],
+            settings: SETTINGS_WITH_VANCOUVER,
+            readAt: READ_AT,
+          }),
+        }),
+      ],
+      samePlannedBatch: true,
     })
   })
 
-  it('should keep a choice made while the files are read again on the plan read again', () => {
+  it('should read every format again when a read again is asked, under the settings as set', () => {
     // Arrange
-    const rereading = afterEvents(reviewing(), [
+    const before = reviewing()
+
+    // Act
+    const asked = ImportState.apply(before, ImportEvent.ReadAgainAsked())
+
+    // Assert
+    expect({ summary: summaryOf(asked.state), sideEffects: asked.sideEffects }).toEqual({
+      summary: {
+        ...SETTLED,
+        settingsStatus: Option.some(SettingsStatus.ReadingAgain()),
+        waitingOn: Option.some('ReadAgain'),
+      },
+      sideEffects: [
+        ImportSideEffect.Planning({
+          sideEffect: PlanningPhase.SideEffect.ReadAgain({
+            batchCopies: BATCH,
+            formats: [],
+            settings: defaultFormatSettings,
+            readAt: READ_AT,
+          }),
+        }),
+      ],
+    })
+  })
+
+  it('should match the batch read again under its settings at the instant the files were first read', () => {
+    // Arrange
+    const readingAgain = ImportState.apply(reviewing(), lifeLabsZoneChanged()).state
+
+    // Act
+    const read = ImportState.apply(
+      readingAgain,
+      planning(
+        PlanningPhase.Event.ReadAgainFinished({
+          answers: waitingOn(readingAgain, 'ReadAgain'),
+          batchCopies: BATCH_READ_AGAIN,
+        })
+      )
+    )
+
+    // Assert
+    const match = PlanningPhase.SideEffect.Match({
+      batchCopies: BATCH_READ_AGAIN,
+      settings: SETTINGS_WITH_VANCOUVER,
+      readAt: READ_AT,
+    })
+    expect({
+      sideEffects: read.sideEffects,
+      settingsStatus: summaryOf(read.state).settingsStatus,
+      waitsOnWhatItGave:
+        Option.getOrNull(planningWaitingOn(read.state)) ===
+        read.sideEffects.map(({ sideEffect }) => sideEffect)[0],
+    }).toEqual({
+      sideEffects: [ImportSideEffect.Planning({ sideEffect: match })],
+      settingsStatus: Option.some(SettingsStatus.ReadingAgain()),
+      waitsOnWhatItGave: true,
+    })
+  })
+
+  it('should overtake a read again with the settings changed back to those the batch was read under, reading no format again and matching under them', () => {
+    // Arrange — the settings change back to the default while the read again runs
+    const readingAgain = afterEvents(reviewing(), [
       lifeLabsZoneChanged(),
-      ImportEvent.ChoiceMade({ keys: [keyOf(prescription)], choice: RecordChoice.DontAdd() }),
+      ImportEvent.SettingsChanged({
+        format: 'lifelabs-pdf',
+        settings: defaultFormatSettings['lifelabs-pdf'],
+      }),
     ])
 
     // Act
-    const landed = reported(rereading, readAgainLandedAs(planOf([tyraA, prescription, tyraB])))
+    const read = ImportState.apply(
+      readingAgain,
+      planning(
+        PlanningPhase.Event.ReadAgainFinished({
+          answers: waitingOn(readingAgain, 'ReadAgain'),
+          batchCopies: BATCH_READ_AGAIN,
+        })
+      )
+    )
+
+    // Assert
+    expect({
+      readAgain: waitingOn(readingAgain, 'ReadAgain'),
+      match: read.sideEffects.map(({ sideEffect }) => sideEffect),
+    }).toEqual({
+      readAgain: PlanningPhase.SideEffect.ReadAgain({
+        batchCopies: BATCH,
+        formats: [],
+        settings: defaultFormatSettings,
+        readAt: READ_AT,
+      }),
+      match: [
+        PlanningPhase.SideEffect.Match({
+          batchCopies: BATCH_READ_AGAIN,
+          settings: defaultFormatSettings,
+          readAt: READ_AT,
+        }),
+      ],
+    })
+  })
+
+  it('should keep a choice made while the files are read again on the batch read again', () => {
+    // Arrange
+    const readingAgain = afterEvents(reviewing(), [lifeLabsZoneChanged(), DONT_ADD_PRESCRIPTION])
+
+    // Act
+    const landed = readAgainPlannedAs(readingAgain, planOf([tyraA, prescription, tyraB]))
 
     // Assert
     expect({
       chosen: chosenFor(landed, prescription),
-      settingsStatus: summaryOf(landed).settingsStatus,
-      readUnder: planUnderReviewIn(landed).settings,
-      readAt: planUnderReviewIn(landed).readAt,
+      summary: summaryOf(landed),
+      batchCopies: plannedBatchOf(landed).batchCopies,
+      readUnder: plannedBatchOf(landed).settings,
+      readAt: plannedBatchOf(landed).readAt,
     }).toEqual({
       chosen: Option.some(RecordChoice.DontAdd()),
-      settingsStatus: Option.some(SettingsStatus.Applied()),
+      summary: SETTLED,
+      batchCopies: BATCH_READ_AGAIN,
       readUnder: SETTINGS_WITH_VANCOUVER,
-      readAt: planUnderReviewIn(rereading).readAt,
+      readAt: READ_AT,
     })
   })
 
   it('should keep the keys of the choices a read again could not keep until the next choice', () => {
     // Arrange
-    const rereading = afterEvents(reviewing(), [
-      ImportEvent.ChoiceMade({ keys: [keyOf(prescription)], choice: RecordChoice.DontAdd() }),
-      lifeLabsZoneChanged(),
-    ])
-    const landed = reported(rereading, readAgainLandedAs(planOf([tyraA, tyraB], sampleServer())))
+    const readingAgain = afterEvents(reviewing(), [DONT_ADD_PRESCRIPTION, lifeLabsZoneChanged()])
+    const landed = readAgainPlannedAs(readingAgain, planOf([tyraA, tyraB], sampleServer()))
 
     // Act
     const chosenAfter = ImportState.apply(
       landed,
-      ImportEvent.ChoiceMade({ keys: [keyOf(tyraA)], choice: RecordChoice.SaveAsNewRecord() })
-    )
+      review(
+        ReviewPhase.Event.ChoiceMade({
+          keys: [keyOf(tyraA)],
+          choice: RecordChoice.SaveAsNewRecord(),
+        })
+      )
+    ).state
 
     // Assert
     expect([summaryOf(landed).choicesNotKept, summaryOf(chosenAfter).choicesNotKept]).toEqual([
@@ -357,16 +778,13 @@ describe('ImportState: settings', () => {
     ])
   })
 
-  it('should clear the choices not kept as soon as a read again is asked, before it lands', () => {
+  it('should clear the choices not kept as soon as a read again is asked, before it finishes', () => {
     // Arrange
-    const rereading = afterEvents(reviewing(), [
-      ImportEvent.ChoiceMade({ keys: [keyOf(prescription)], choice: RecordChoice.DontAdd() }),
-      lifeLabsZoneChanged(),
-    ])
-    const landed = reported(rereading, readAgainLandedAs(planOf([tyraA, tyraB], sampleServer())))
+    const readingAgain = afterEvents(reviewing(), [DONT_ADD_PRESCRIPTION, lifeLabsZoneChanged()])
+    const landed = readAgainPlannedAs(readingAgain, planOf([tyraA, tyraB], sampleServer()))
 
     // Act
-    const askedAgain = ImportState.apply(landed, ImportEvent.ReadAgainAsked())
+    const askedAgain = ImportState.apply(landed, ImportEvent.ReadAgainAsked()).state
 
     // Assert
     expect({
@@ -375,247 +793,323 @@ describe('ImportState: settings', () => {
     }).toEqual({
       before: [keyOf(prescription)],
       after: {
-        phase: 'Reviewing',
-        settingsStatus: Option.some(SettingsStatus.Rereading()),
-        writeFailure: Option.none(),
-        choicesNotKept: [],
-        pendingWork: Option.some('ReadFormatsAgain'),
+        ...SETTLED,
+        settingsStatus: Option.some(SettingsStatus.ReadingAgain()),
+        waitingOn: Option.some('ReadAgain'),
       },
     })
   })
 
-  it('should read again under the second of two overlapping changes, dropping the first read again', () => {
+  it('should read again under the second of two overlapping changes, the first’s answer changing nothing', () => {
     // Arrange
-    const firstChange = ImportState.apply(reviewing(), lifeLabsZoneChanged())
-    const overtaken = pendingGenerationOf(firstChange)
+    const firstChange = ImportState.apply(reviewing(), lifeLabsZoneChanged()).state
+    const overtaken = waitingOn(firstChange, 'ReadAgain')
     const secondChange = ImportState.apply(firstChange, ImportEvent.ReadAgainAsked())
 
     // Act
-    const afterStale = ImportState.apply(
-      secondChange,
-      readAgainLandedAs(planOf([tyraA]))(overtaken)
-    )
-    const landed = reported(afterStale, readAgainLandedAs(planOf([tyraA, tyraB])))
+    const afterOvertaken = folded(secondChange.state, [
+      planning(PlanningPhase.Event.ReadAgainFinished({ answers: overtaken, batchCopies: BATCH })),
+      planning(PlanningPhase.Event.ReadFailed({ answers: overtaken })),
+    ])
+    const landed = readAgainPlannedAs(afterOvertaken.state, planOf([tyraA, tyraB]))
 
     // Assert
     expect({
-      staleDropped: afterStale === secondChange,
+      secondGave: secondChange.sideEffects,
+      equalSideEffects: waitingOn(secondChange.state, 'ReadAgain'),
+      overtakenDropped:
+        afterOvertaken.state === secondChange.state && afterOvertaken.sideEffects.length === 0,
       settingsStatus: summaryOf(landed).settingsStatus,
-      readUnder: planUnderReviewIn(landed).settings,
+      readUnder: plannedBatchOf(landed).settings,
     }).toEqual({
-      staleDropped: true,
+      secondGave: [ImportSideEffect.Planning({ sideEffect: overtaken })],
+      equalSideEffects: overtaken,
+      overtakenDropped: true,
       settingsStatus: Option.some(SettingsStatus.Applied()),
       readUnder: SETTINGS_WITH_VANCOUVER,
     })
   })
 
-  it('should leave the settings not applied and the plan as it was when a read again fails', () => {
+  it('should drop a read again’s match that a later change overtook', () => {
     // Arrange
-    const before = reviewing()
-    const changed = ImportState.apply(before, lifeLabsZoneChanged())
+    const matchingAgain = readAgainFinished(
+      ImportState.apply(reviewing(), lifeLabsZoneChanged()).state
+    )
+    const overtaken = waitingOn(matchingAgain, 'Match')
+    const askedAgain = ImportState.apply(matchingAgain, ImportEvent.ReadAgainAsked()).state
 
     // Act
-    const failed = reported(changed, (generation) => ImportEvent.ReadAgainFailed({ generation }))
+    const answered = folded(askedAgain, [
+      planning(PlanningPhase.Event.MatchFinished({ answers: overtaken, plan: planOf([tyraA]) })),
+      planning(PlanningPhase.Event.MatchFailed({ answers: overtaken })),
+    ])
 
     // Assert
-    expect({
-      summary: summaryOf(failed),
-      samePlanUnderReview: planUnderReviewIn(failed) === planUnderReviewIn(before),
-      settings: failed.settings,
-    }).toEqual({
-      summary: {
-        phase: 'Reviewing',
-        settingsStatus: Option.some(SettingsStatus.NotApplied({ formats: ['lifelabs-pdf'] })),
-        writeFailure: Option.none(),
-        choicesNotKept: [],
-        pendingWork: Option.none(),
-      },
-      samePlanUnderReview: true,
-      settings: SETTINGS_WITH_VANCOUVER,
-    })
+    expect({ unchanged: answered.state === askedAgain, sideEffects: answered.sideEffects }).toEqual(
+      { unchanged: true, sideEffects: [] }
+    )
+  })
+
+  it('should keep the plan, the settings and the last write’s failure when a read again fails, in its read or its match', () => {
+    // Arrange
+    const unanswered = writeFailed(writing(reviewing()), WriteFailure.Unanswered())
+    const before = afterEvents(unanswered, [DONT_ADD_PRESCRIPTION])
+    const changed = ImportState.apply(before, lifeLabsZoneChanged()).state
+    const matchingAgain = readAgainFinished(changed)
+
+    // Act
+    const failedAgain = [
+      ImportState.apply(
+        changed,
+        planning(PlanningPhase.Event.ReadFailed({ answers: waitingOn(changed, 'ReadAgain') }))
+      ).state,
+      ImportState.apply(
+        matchingAgain,
+        planning(PlanningPhase.Event.MatchFailed({ answers: waitingOn(matchingAgain, 'Match') }))
+      ).state,
+    ]
+
+    // Assert
+    expect(
+      failedAgain.map((state) => ({
+        summary: summaryOf(state),
+        samePlannedBatch: plannedBatchOf(state) === plannedBatchOf(before),
+        settings: state.settings,
+      }))
+    ).toEqual(
+      Array.from({ length: 2 }, () => ({
+        summary: {
+          ...SETTLED,
+          settingsStatus: Option.some(SettingsStatus.NotApplied({ formats: ['lifelabs-pdf'] })),
+          lastWriteFailure: Option.some(WriteFailure.Unanswered()),
+        },
+        samePlannedBatch: true,
+        settings: SETTINGS_WITH_VANCOUVER,
+      }))
+    )
   })
 })
 
 describe('ImportState: importing', () => {
-  it('should not import while the files are read again, nor a write that is blocked or writes nothing', () => {
+  it('should not write while the files are read again, nor a write that is blocked or writes nothing', () => {
     // Arrange
-    const rereading = ImportState.apply(reviewing(), lifeLabsZoneChanged())
+    const readingAgain = ImportState.apply(reviewing(), lifeLabsZoneChanged()).state
     const blocked = reviewing(undecidedTyraPlan())
     const nothingToWrite = ImportState.apply(
       reviewing(planOf([tyraA, tyraB])),
-      ImportEvent.ChoiceMade({ keys: [keyOf(tyraA)], choice: RecordChoice.DontAdd() })
-    )
+      review(ReviewPhase.Event.ChoiceMade({ keys: [keyOf(tyraA)], choice: RecordChoice.DontAdd() }))
+    ).state
+    const before = [readingAgain, blocked, nothingToWrite]
 
     // Act
-    const asked = [rereading, blocked, nothingToWrite].map((state) =>
-      ImportState.apply(state, ImportEvent.ImportAsked())
-    )
+    const asked = before.map((state) => ImportState.apply(state, IMPORT_ASKED))
 
     // Assert
-    expect(asked).toEqual([rereading, blocked, nothingToWrite])
     expect(
-      asked.map((state, index) => state === [rereading, blocked, nothingToWrite][index])
-    ).toEqual([true, true, true])
+      asked.map(({ state, sideEffects }, index) => ({
+        same: state === before[index],
+        sideEffects,
+      }))
+    ).toEqual(Array.from({ length: 3 }, () => ({ same: true, sideEffects: [] })))
   })
 
-  it('should send the write under review and end imported when every entry is accepted', () => {
+  it('should give a Write with the ready write’s resources when Import is asked, and be done once every entry is accepted', () => {
     // Arrange
     const before = reviewing()
-    const importing = ImportState.apply(before, ImportEvent.ImportAsked())
+    const plannedBatch = plannedBatchOf(before)
+    const { write } = reviewOf(plannedBatch)
 
     // Act
-    const answered = reported(importing, (generation) =>
-      ImportEvent.WriteAnswered({ generation, outcomes: [outcomeOf('200 OK', true)] })
+    const asked = ImportState.apply(before, IMPORT_ASKED)
+    const finished = ImportState.apply(
+      asked.state,
+      writingEvent(WritingPhase.Event.Written({ answers: writeOf(asked.state) }))
     )
 
     // Assert
-    const { write } = reviewOf(planUnderReviewIn(before))
     expect({
-      work: Option.map(ImportState.pendingWorkOf(importing), (work) =>
-        Work.is('SendWrite')(work) ? work.resources : work._tag
-      ),
-      phase: answered.phase,
+      sideEffects: asked.sideEffects,
+      phase: asked.state.phase._tag,
+      samePlannedBatch: plannedBatchOf(asked.state) === plannedBatch,
+      done: finished.state.phase,
+      doneGives: finished.sideEffects,
     }).toEqual({
-      work: Option.some(write._tag === 'Ready' ? write.resources : []),
-      phase: ImportState.Phase.Imported({ planUnderReview: planUnderReviewIn(before) }),
+      sideEffects: [
+        ImportSideEffect.Writing({
+          sideEffect: WritingPhase.SideEffect.Write({
+            resources: write._tag === 'Ready' ? write.resources : [],
+          }),
+        }),
+      ],
+      phase: 'Writing',
+      samePlannedBatch: true,
+      done: ImportState.Phase.Done({ plannedBatch }),
+      doneGives: [],
     })
   })
 
   it('should go back to reviewing with the write’s failure, kept through a later choice and a read again', () => {
     // Arrange
-    const importing = ImportState.apply(reviewing(), ImportEvent.ImportAsked())
-    const refusedOutcome = outcomeOf('400 Bad Request', false)
+    const importing = writing(reviewing())
+    const refused = refusal(outcomeOf('400 Bad Request', false))
 
     // Act
-    const refused = reported(importing, (generation) =>
-      ImportEvent.WriteAnswered({ generation, outcomes: [refusedOutcome] })
-    )
-    const unanswered = reported(importing, (generation) =>
-      ImportEvent.WriteUnanswered({ generation })
-    )
-    const afterChoiceAndReadAgain = afterEvents(refused, [
-      ImportEvent.ChoiceMade({ keys: [keyOf(prescription)], choice: RecordChoice.DontAdd() }),
+    const afterRefusal = writeFailed(importing, refused)
+    const afterUnanswered = writeFailed(importing, WriteFailure.Unanswered())
+    const afterChoiceAndReadAgain = afterEvents(afterRefusal, [
+      DONT_ADD_PRESCRIPTION,
       lifeLabsZoneChanged(),
     ])
+    const afterReadAgainLanded = readAgainPlannedAs(afterChoiceAndReadAgain, planOf([tyraA]))
 
     // Assert
     expect(
-      [refused, unanswered, afterChoiceAndReadAgain].map((state) => summaryOf(state).writeFailure)
+      [afterRefusal, afterUnanswered, afterChoiceAndReadAgain, afterReadAgainLanded].map(
+        (state) => summaryOf(state).lastWriteFailure
+      )
     ).toEqual([
-      Option.some({ _tag: 'Refused', outcomes: [refusedOutcome] }),
+      Option.some(refused),
       Option.some(WriteFailure.Unanswered()),
-      Option.some({ _tag: 'Refused', outcomes: [refusedOutcome] }),
+      Option.some(refused),
+      Option.some(refused),
     ])
-  })
-
-  it('should keep the last write’s failure when a read again after it fails', () => {
-    // Arrange
-    const importing = ImportState.apply(reviewing(), ImportEvent.ImportAsked())
-    const unanswered = reported(importing, (generation) =>
-      ImportEvent.WriteUnanswered({ generation })
-    )
-    const rereading = ImportState.apply(unanswered, lifeLabsZoneChanged())
-
-    // Act
-    const failed = reported(rereading, (generation) => ImportEvent.ReadAgainFailed({ generation }))
-
-    // Assert
-    expect(summaryOf(failed)).toEqual({
-      phase: 'Reviewing',
-      settingsStatus: Option.some(SettingsStatus.NotApplied({ formats: ['lifelabs-pdf'] })),
-      writeFailure: Option.some(WriteFailure.Unanswered()),
-      choicesNotKept: [],
-      pendingWork: Option.none(),
-    })
-  })
-
-  it('should drop a write’s answer once the import has started over', () => {
-    // Arrange
-    const importing = ImportState.apply(reviewing(), ImportEvent.ImportAsked())
-    const sent = pendingGenerationOf(importing)
-    const startedOver = ImportState.apply(importing, ImportEvent.StartedOver())
-
-    // Act
-    const afterAnswer = ImportState.apply(
-      startedOver,
-      ImportEvent.WriteAnswered({ generation: sent, outcomes: [outcomeOf('200 OK', true)] })
-    )
-
-    // Assert
-    expect(afterAnswer).toBe(startedOver)
   })
 })
 
-describe('ImportState: starting over', () => {
+describe('ImportState: starting over and picking again', () => {
   it('should drop everything but the settings, which the next read runs under', () => {
     // Arrange
     const reviewed = afterEvents(reviewing(), [lifeLabsZoneChanged()])
 
     // Act
     const startedOver = ImportState.apply(reviewed, ImportEvent.StartedOver())
-    const pickedAgain = ImportState.apply(startedOver, ImportEvent.FilesPicked({ picks: PICKS }))
+    const pickedAgain = ImportState.apply(
+      startedOver.state,
+      ImportEvent.FilesPicked({ picks: PICKS })
+    )
 
     // Assert
     expect({
-      summary: summaryOf(startedOver),
-      settings: startedOver.settings,
-      readUnder: Option.map(ImportState.pendingWorkOf(pickedAgain), (work) =>
-        Work.is('ReadPicks')(work) ? work.settings : work._tag
-      ),
+      startedOver: startedOver.state,
+      sideEffects: startedOver.sideEffects,
+      pickedAgain: pickedAgain.sideEffects,
     }).toEqual({
-      summary: {
-        phase: 'ChoosingFiles',
-        settingsStatus: Option.none(),
-        writeFailure: Option.none(),
-        choicesNotKept: [],
-        pendingWork: Option.none(),
-      },
-      settings: SETTINGS_WITH_VANCOUVER,
-      readUnder: Option.some(SETTINGS_WITH_VANCOUVER),
+      startedOver: { settings: SETTINGS_WITH_VANCOUVER, phase: ImportState.Phase.Picking() },
+      sideEffects: [],
+      pickedAgain: [
+        ImportSideEffect.Planning({
+          sideEffect: PlanningPhase.SideEffect.Read({
+            picks: PICKS,
+            settings: SETTINGS_WITH_VANCOUVER,
+          }),
+        }),
+      ],
     })
+  })
+
+  it('should go back to Picking from every phase but Picking, which it leaves as it is', () => {
+    // Arrange
+    const choosing = ImportState.initial(defaultFormatSettings)
+    const importing = writing(reviewing())
+    const states = [
+      foldOf([ImportEvent.FilesPicked({ picks: PICKS })]),
+      failed(),
+      reviewing(),
+      importing,
+      ImportState.apply(
+        importing,
+        writingEvent(WritingPhase.Event.Written({ answers: writeOf(importing) }))
+      ).state,
+    ]
+
+    // Act
+    const startedOver = states.map((state) => ImportState.apply(state, ImportEvent.StartedOver()))
+    const atPicking = ImportState.apply(choosing, ImportEvent.StartedOver())
+
+    // Assert
+    expect({
+      from: states.map(({ phase }) => phase._tag),
+      to: startedOver.map(({ state, sideEffects }) => ({ phase: state.phase, sideEffects })),
+      atPickingUnchanged: atPicking.state === choosing,
+    }).toEqual({
+      from: ['Planning', 'Failed', 'Reviewing', 'Writing', 'Done'],
+      to: Array.from({ length: 5 }, () => ({
+        phase: ImportState.Phase.Picking(),
+        sideEffects: [],
+      })),
+      atPickingUnchanged: true,
+    })
+  })
+
+  it('should plan the files picked from every phase, overtaking whatever was under way', () => {
+    // Arrange
+    const importing = writing(reviewing())
+    const states = [
+      foldOf([ImportEvent.FilesPicked({ picks: PICKS })]),
+      failed(),
+      ImportState.apply(reviewing(), lifeLabsZoneChanged()).state,
+      importing,
+      ImportState.apply(
+        importing,
+        writingEvent(WritingPhase.Event.Written({ answers: writeOf(importing) }))
+      ).state,
+    ]
+
+    // Act
+    const picked = states.map((state) =>
+      ImportState.apply(state, ImportEvent.FilesPicked({ picks: PICKS }))
+    )
+
+    // Assert
+    expect(
+      picked.map(({ state, sideEffects }) => ({
+        phase: state.phase._tag,
+        sideEffects: sideEffects.map(({ sideEffect }) => sideEffect),
+      }))
+    ).toEqual(
+      states.map(({ settings }) => ({
+        phase: 'Planning',
+        sideEffects: [PlanningPhase.SideEffect.Read({ picks: PICKS, settings })],
+      }))
+    )
   })
 })
 
-describe('ImportState: the plan under review', () => {
-  it('should hold the plan a choice makes in a new plan under review, read as before', () => {
+describe('ImportState: the planned batch', () => {
+  it('should hold the plan a choice makes in a new planned batch, read as before', () => {
     // Arrange
     const before = reviewing()
-    const choice = ImportEvent.ChoiceMade({
-      keys: [keyOf(prescription)],
-      choice: RecordChoice.DontAdd(),
-    })
 
     // Act
-    const chosen = ImportState.apply(before, choice)
+    const chosen = ImportState.apply(before, DONT_ADD_PRESCRIPTION).state
 
     // Assert
-    const { plan, ...read } = planUnderReviewIn(before)
-    expect(planUnderReviewIn(chosen)).toEqual({
+    const { plan, ...read } = plannedBatchOf(before)
+    expect(plannedBatchOf(chosen)).toEqual({
       ...read,
       plan: ImportPlan.choose(plan, [keyOf(prescription)], RecordChoice.DontAdd()),
     })
-    expect(planUnderReviewIn(chosen)).not.toBe(planUnderReviewIn(before))
+    expect(plannedBatchOf(chosen)).not.toBe(plannedBatchOf(before))
   })
 
-  it('should give the same plan under review across events that change neither the plan nor its read', () => {
+  it('should give the same planned batch across events that change neither the plan nor its read', () => {
     // Arrange
     const before = reviewing()
-    const importing = ImportState.apply(before, ImportEvent.ImportAsked())
+    const importing = writing(before)
 
     // Act
-    const unanswered = reported(importing, (generation) =>
-      ImportEvent.WriteUnanswered({ generation })
-    )
-    const askedAgain = ImportState.apply(unanswered, ImportEvent.ReadAgainAsked())
-    const failedAgain = reported(askedAgain, (generation) =>
-      ImportEvent.ReadAgainFailed({ generation })
-    )
-    const changed = ImportState.apply(failedAgain, lifeLabsZoneChanged())
+    const unanswered = writeFailed(importing, WriteFailure.Unanswered())
+    const askedAgain = ImportState.apply(unanswered, ImportEvent.ReadAgainAsked()).state
+    const failedAgain = ImportState.apply(
+      askedAgain,
+      planning(PlanningPhase.Event.ReadFailed({ answers: waitingOn(askedAgain, 'ReadAgain') }))
+    ).state
+    const changed = ImportState.apply(failedAgain, lifeLabsZoneChanged()).state
 
     // Assert
     expect(
       [importing, unanswered, askedAgain, failedAgain, changed].map(
-        (state) => planUnderReviewIn(state) === planUnderReviewIn(before)
+        (state) => plannedBatchOf(state) === plannedBatchOf(before)
       )
     ).toEqual([true, true, true, true, true])
   })

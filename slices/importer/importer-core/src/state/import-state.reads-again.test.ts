@@ -4,6 +4,10 @@ import { Array as Arr, DateTime, Option } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
+import { keepChoices } from '../phases/keep-choices.ts'
+import type * as PlanningPhase from '../phases/planning-phase.ts'
+import * as ReviewPhase from '../phases/review-phase.ts'
+import { type Review, reviewOf } from '../phases/review.ts'
 import type * as PlacedResource from '../pipeline/3-place/placed-resource.ts'
 import type * as RecordKey from '../pipeline/4-group/record-key.ts'
 import { planOf } from '../pipeline/7-resolve/resolve-plan.test-helpers.ts'
@@ -19,7 +23,6 @@ import {
   tyraWire,
 } from '../pipeline/plan/import-plan.test-helpers.ts'
 import * as ImportPlan from '../pipeline/plan/import-plan.ts'
-import { keepChoices } from '../pipeline/plan/keep-choices.ts'
 import { possibleMergeIntoPicked } from '../pipeline/plan/possible-merges.ts'
 import * as RecordChoice from '../pipeline/plan/record-choice.ts'
 import type { FormatSettings } from '../registry.ts'
@@ -27,19 +30,18 @@ import * as ImportEvent from './import-event.ts'
 import {
   afterEvents,
   lifeLabsZoneChanged,
-  planUnderReviewOf,
-  readAgainLandedAs,
-  reported,
+  plannedBatchIn,
+  planningWaitingOn,
+  readAgainPlannedAs,
   reviewing,
+  settingsStatusIn,
 } from './import-state.test-helpers.ts'
 import * as ImportState from './import-state.ts'
-import { type Review, reviewOf } from './review.ts'
-import { type SettingsStatus, settingsStatusOf } from './settings-status.ts'
-import type * as Work from './work.ts'
+import type { SettingsStatus } from './settings-status.ts'
 
 /**
- * Covers the reducer's reads again against a model of the plan under
- * review. Choices, resets, existing records picked and reads again landed
+ * Covers the import's reads again against a model of the planned batch
+ * under review. Choices, resets, existing records picked and reads again finished
  * come in any order. The state they leave must answer every query as a
  * state rebuilt from the last plan read alone does, under the same
  * settings, with the model's choices in force made on it.
@@ -62,8 +64,8 @@ type ReviewerEvent = (keyAt: (index: number) => RecordKey.Type) => {
   readonly modelPlan: (plan: ImportPlan.Type) => Option.Option<ImportPlan.Type>
 }
 
-/** A step of the import: one of the reviewer's events, or a LifeLabs time zone set to `zone` and the batch read again as `copies`. */
-type Step =
+/** A move of the import: one of the reviewer's events, or a LifeLabs time zone set to `zone` and the batch read again as `copies`. */
+type Move =
   | { readonly kind: 'reviewer'; readonly event: ReviewerEvent }
   | {
       readonly kind: 'readAgain'
@@ -91,14 +93,14 @@ const reviewerEventArbitrary: fc.Arbitrary<ReviewerEvent> = fc.oneof(
     .map(({ indexes, choice }): ReviewerEvent => (keyAt) => {
       const keys = indexes.map(keyAt)
       return {
-        event: ImportEvent.ChoiceMade({ keys, choice }),
+        event: ImportEvent.Review({ event: ReviewPhase.Event.ChoiceMade({ keys, choice }) }),
         modelPlan: (plan) => Option.some(ImportPlan.choose(plan, keys, choice)),
       }
     }),
   indexesArbitrary.map((indexes): ReviewerEvent => (keyAt) => {
     const keys = indexes.map(keyAt)
     return {
-      event: ImportEvent.ChoicesReset({ keys }),
+      event: ImportEvent.Review({ event: ReviewPhase.Event.ChoicesReset({ keys }) }),
       modelPlan: (plan) => Option.some(ImportPlan.reset(plan, keys)),
     }
   }),
@@ -107,7 +109,9 @@ const reviewerEventArbitrary: fc.Arbitrary<ReviewerEvent> = fc.oneof(
     .map(({ index, existing }): ReviewerEvent => (keyAt) => {
       const key = keyAt(index)
       return {
-        event: ImportEvent.ExistingRecordPicked({ key, existing }),
+        event: ImportEvent.Review({
+          event: ReviewPhase.Event.ExistingRecordPicked({ key, existing }),
+        }),
         modelPlan: (plan) =>
           Option.map(possibleMergeIntoPicked(plan, key, existing), ({ differences }) =>
             ImportPlan.choose(plan, [key], RecordChoice.mergeFillingGaps(existing, differences))
@@ -117,7 +121,7 @@ const reviewerEventArbitrary: fc.Arbitrary<ReviewerEvent> = fc.oneof(
 )
 
 /** `event` on `plan`: its import event, and what the model does with it. */
-const reviewerStepOf = (plan: ImportPlan.Type, event: ReviewerEvent): ReturnType<ReviewerEvent> =>
+const reviewerEventOn = (plan: ImportPlan.Type, event: ReviewerEvent): ReturnType<ReviewerEvent> =>
   event((index) => Option.getOrThrow(Arr.get(plan.entries, index % plan.entries.length)).record.key)
 
 /** Tyra's Patient from `b.pdf`, which states her gender. */
@@ -132,11 +136,11 @@ const tyraBRekeyed = copyOf(
 /** Some of the sample import's copies, a Tyra keyed in another source among them: one read of a small batch. */
 const copiesArbitrary = fc.subarray([...SAMPLE_COPIES, tyraB, tyraBRekeyed], { minLength: 1 })
 
-/** A step: a reviewer's event, or a read again under a time zone, landing as some copies. */
-const stepArbitrary: fc.Arbitrary<Step> = fc.oneof(
+/** A move: a reviewer's event, or a read again under a time zone, landing as some copies. */
+const moveArbitrary: fc.Arbitrary<Move> = fc.oneof(
   {
     weight: 3,
-    arbitrary: reviewerEventArbitrary.map((event): Step => ({ kind: 'reviewer', event })),
+    arbitrary: reviewerEventArbitrary.map((event): Move => ({ kind: 'reviewer', event })),
   },
   {
     weight: 1,
@@ -145,7 +149,7 @@ const stepArbitrary: fc.Arbitrary<Step> = fc.oneof(
         zone: fc.constantFrom('America/Vancouver', 'America/Halifax', 'Asia/Tokyo'),
         copies: copiesArbitrary,
       })
-      .map(({ zone, copies }): Step => ({ kind: 'readAgain', zone, copies })),
+      .map(({ zone, copies }): Move => ({ kind: 'readAgain', zone, copies })),
   }
 )
 
@@ -154,7 +158,7 @@ const planOfCopies = (copies: readonly PlacedResource.Type[]): ImportPlan.Type =
   planOf(copies, sampleServer())
 
 /**
- * The import as the test follows it: the state the reducer leaves, and the
+ * The import as the test follows it: the state its apply leaves, and the
  * model beside it: the plan the choices make, the choices the last read
  * again could not keep, and the last read again's zone and plan.
  */
@@ -165,51 +169,54 @@ interface Followed {
   readonly lastRead: Option.Option<{ readonly zone: string; readonly plan: ImportPlan.Type }>
 }
 
-/** `followed` after `step`, the reducer and the model each moved on by it. */
-const followStep = (followed: Followed, step: Step): Followed => {
-  if (step.kind === 'reviewer') {
-    const { event, modelPlan } = reviewerStepOf(followed.plan, step.event)
-    const state = ImportState.apply(followed.state, event)
+/** `followed` after `move`, the import and the model each moved on by it. */
+const followMove = (followed: Followed, move: Move): Followed => {
+  if (move.kind === 'reviewer') {
+    const { event, modelPlan } = reviewerEventOn(followed.plan, move.event)
+    const { state } = ImportState.apply(followed.state, event)
     return Option.match(modelPlan(followed.plan), {
       onNone: () => ({ ...followed, state }),
       onSome: (plan) => ({ ...followed, state, plan, notKept: [] }),
     })
   }
-  const landedPlan = planOfCopies(step.copies)
-  const state = reported(
-    ImportState.apply(followed.state, lifeLabsZoneChanged(DateTime.zoneUnsafeMakeNamed(step.zone))),
-    readAgainLandedAs(landedPlan)
+  const landedPlan = planOfCopies(move.copies)
+  const state = readAgainPlannedAs(
+    afterEvents(followed.state, [lifeLabsZoneChanged(DateTime.zoneUnsafeMakeNamed(move.zone))]),
+    landedPlan
   )
   const kept = keepChoices({ from: followed.plan, onto: landedPlan })
   return {
     state,
     plan: kept.plan,
     notKept: kept.keysNoLongerInPlan,
-    lastRead: Option.some({ zone: step.zone, plan: landedPlan }),
+    lastRead: Option.some({ zone: move.zone, plan: landedPlan }),
   }
 }
 
 /**
  * The state rebuilt from scratch for `followed`: `firstPlan` read, the last
- * read again landed alone, under its zone, and every choice the model has in
+ * read again finished alone, under its zone, and every choice the model has in
  * force made.
  */
 const rebuiltOf = (firstPlan: ImportPlan.Type, followed: Followed): ImportState.Type => {
   const read = Option.match(followed.lastRead, {
     onNone: () => reviewing(firstPlan),
     onSome: ({ zone, plan }) =>
-      reported(
-        ImportState.apply(
-          reviewing(firstPlan),
-          lifeLabsZoneChanged(DateTime.zoneUnsafeMakeNamed(zone))
-        ),
-        readAgainLandedAs(plan)
+      readAgainPlannedAs(
+        afterEvents(reviewing(firstPlan), [
+          lifeLabsZoneChanged(DateTime.zoneUnsafeMakeNamed(zone)),
+        ]),
+        plan
       ),
   })
   return afterEvents(
     read,
     Arr.filterMap(followed.plan.entries, ({ record, chosen }) =>
-      Option.map(chosen, (choice) => ImportEvent.ChoiceMade({ keys: [record.key], choice }))
+      Option.map(chosen, (choice) =>
+        ImportEvent.Review({
+          event: ReviewPhase.Event.ChoiceMade({ keys: [record.key], choice }),
+        })
+      )
     )
   )
 }
@@ -218,34 +225,38 @@ const rebuiltOf = (firstPlan: ImportPlan.Type, followed: Followed): ImportState.
 interface Answers {
   readonly phase: unknown
   readonly settings: FormatSettings
-  readonly pendingWork: Option.Option<Work.Type>
+  readonly waitingOn: Option.Option<PlanningPhase.SideEffect>
   readonly settingsStatus: Option.Option<SettingsStatus>
   readonly review: Option.Option<Review>
 }
 
-/** Every query's answer on `state`, and the review of its plan under review, the choices not kept left out of its phase. */
+/** Every query's answer on `state`, and the review of its planned batch, the choices not kept left out of its phase. */
 const answersOf = (state: ImportState.Type): Answers => ({
-  phase: state.phase._tag === 'Reviewing' ? { ...state.phase, choicesNotKept: [] } : state.phase,
+  phase:
+    state.phase._tag === 'Reviewing'
+      ? ImportState.Phase.Reviewing({
+          review: { ...state.phase.review, choicesNotKept: [] },
+          readingAgain: state.phase.readingAgain,
+          lastWriteFailure: state.phase.lastWriteFailure,
+        })
+      : state.phase,
   settings: state.settings,
-  pendingWork: ImportState.pendingWorkOf(state),
-  settingsStatus:
-    state.phase._tag === 'Reviewing' || state.phase._tag === 'Importing'
-      ? Option.some(settingsStatusOf(state.settings, state.phase))
-      : Option.none(),
-  review: Option.map(planUnderReviewOf(state), reviewOf),
+  waitingOn: planningWaitingOn(state),
+  settingsStatus: settingsStatusIn(state),
+  review: Option.map(plannedBatchIn(state), reviewOf),
 })
 
 /** The keys of the choices the last read again could not keep, while reviewing; else none. */
 const choicesNotKeptOf = ({ phase }: ImportState.Type): readonly RecordKey.Type[] =>
-  phase._tag === 'Reviewing' ? phase.choicesNotKept : []
+  phase._tag === 'Reviewing' ? phase.review.choicesNotKept : []
 
 describe('ImportState reads again', () => {
   it('should answer every query after choices and reads again as on the last plan read with the choices in force kept, and not keep the choices keeping drops', () => {
     fc.assert(
       fc.property(
         copiesArbitrary,
-        fc.array(stepArbitrary, { maxLength: 8 }),
-        (firstCopies, steps) => {
+        fc.array(moveArbitrary, { maxLength: 8 }),
+        (firstCopies, moves) => {
           // Arrange
           const firstPlan = planOfCopies(firstCopies)
           const start: Followed = {
@@ -256,7 +267,7 @@ describe('ImportState reads again', () => {
           }
 
           // Act
-          const followed = steps.reduce(followStep, start)
+          const followed = moves.reduce(followMove, start)
           const rebuilt = rebuiltOf(firstPlan, followed)
 
           // Assert

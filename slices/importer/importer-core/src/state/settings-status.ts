@@ -1,20 +1,19 @@
 /**
- * Whether the plan under review was read under the settings the reviewer
- * last set.
+ * Whether the planned batch under review was read under the settings the
+ * reviewer last set.
  *
  * @packageDocumentation
  */
-import { Data, Option } from 'effect'
+import { Data } from 'effect'
 
-import { type FormatKind, formatKinds, type FormatSettings } from '../registry.ts'
-import type { Phase } from './phase.ts'
+import { type FormatKind, formatsChangedBetween, type FormatSettings } from '../registry.ts'
 
 /**
  * Whether the plan shown was read under the reviewer's settings.
  *
  * - `Applied`: it was read under every format's settings as set.
- * - `Rereading`: the files are read again under them. The plan shown
- *   stays, and Import waits until the read lands.
+ * - `ReadingAgain`: the files are read again under them. The plan shown
+ *   stays, and Import waits until the read again finishes.
  * - `NotApplied`: `formats` have settings that differ from those the plan
  *   was read under. The plan shown, and what Import writes, is the one
  *   read before.
@@ -25,35 +24,33 @@ type SettingsStatus = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   Applied: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  Rereading: Record<never, never>
+  ReadingAgain: Record<never, never>
   NotApplied: { readonly formats: readonly FormatKind[] }
 }>
 
 const SettingsStatus = Data.taggedEnum<SettingsStatus>()
 
-/** The formats whose settings differ between `readUnder`, as a batch was read, and `settings`, in registry order. */
-const formatsChangedBetween = (
-  readUnder: FormatSettings,
-  settings: FormatSettings
-): readonly FormatKind[] => formatKinds.filter((format) => readUnder[format] !== settings[format])
-
-/** A phase that shows a plan under review with its settings status: reviewing or importing. */
-type ShowingSettings =
-  | Data.TaggedEnum.Value<Phase, 'Reviewing'>
-  | Data.TaggedEnum.Value<Phase, 'Importing'>
-
 /**
- * Whether `phase`'s plan under review was read under `settings`, every
- * format's settings as set. `Rereading` while a reviewing phase reads the
- * files again. Else `Applied`, or `NotApplied` for the formats whose
- * settings differ from those the plan was read under.
+ * Whether a plan read under `readUnder` was read under `asSet`, every
+ * format's settings as set. `ReadingAgain` while the files are read again.
+ * Else `Applied`, or `NotApplied` for the formats whose settings differ.
+ *
+ * @param of.asSet - Every format's settings, as set
+ * @param of.readUnder - Every format's settings, as the plan was read under them
+ * @param of.isReadingAgain - Whether the files are read again
  */
-const settingsStatusOf = (settings: FormatSettings, phase: ShowingSettings): SettingsStatus => {
-  if (phase._tag === 'Reviewing' && Option.isSome(phase.readAgain)) {
-    return SettingsStatus.Rereading()
-  }
-  const formats = formatsChangedBetween(phase.planUnderReview.settings, settings)
+const settingsStatusOf = ({
+  asSet,
+  readUnder,
+  isReadingAgain,
+}: {
+  readonly asSet: FormatSettings
+  readonly readUnder: FormatSettings
+  readonly isReadingAgain: boolean
+}): SettingsStatus => {
+  if (isReadingAgain) return SettingsStatus.ReadingAgain()
+  const formats = formatsChangedBetween(readUnder, asSet)
   return formats.length === 0 ? SettingsStatus.Applied() : SettingsStatus.NotApplied({ formats })
 }
 
-export { formatsChangedBetween, SettingsStatus, settingsStatusOf }
+export { SettingsStatus, settingsStatusOf }

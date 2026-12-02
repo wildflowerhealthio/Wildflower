@@ -16,6 +16,7 @@ export {
   possibleMergesOfRecord,
 } from './possible-merges.ts'
 export type { PossibleMerge, PossibleMerges } from './possible-merges.ts'
+export type { PlannedBatch } from './planned-batch.ts'
 export { planImport } from './plan-import.ts'
 export {
   importCopiesWithSuggestions,
