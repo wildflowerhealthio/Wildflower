@@ -238,6 +238,32 @@ describe('PlanningPhase.apply', () => {
   })
 })
 
+describe('PlanningPhase.failedAnswerTo', () => {
+  it('should answer a read and a read again as ReadFailed and a match as MatchFailed, each answering that very side effect', () => {
+    // Arrange
+    const read = readOf()
+    const sideEffects = [read, READ_AGAIN, MATCH]
+
+    // Act
+    const answers = sideEffects.map(PlanningPhase.failedAnswerTo)
+
+    // Assert
+    expect({
+      answers,
+      answersThatVerySideEffect: answers.map(
+        (answer, index) => answer.answers === sideEffects[index]
+      ),
+    }).toEqual({
+      answers: [
+        Event.ReadFailed({ answers: read }),
+        Event.ReadFailed({ answers: READ_AGAIN }),
+        Event.MatchFailed({ answers: MATCH }),
+      ],
+      answersThatVerySideEffect: [true, true, true],
+    })
+  })
+})
+
 describe('PlanningPhase.handleReadSideEffect and handleReadAgainSideEffect', () => {
   it('should read the picks under the side effect’s settings, at the clock’s instant, answering that very side effect', async () => {
     // Arrange

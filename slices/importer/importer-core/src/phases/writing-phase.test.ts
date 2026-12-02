@@ -84,6 +84,19 @@ describe('WritingPhase.apply', () => {
   })
 })
 
+describe('WritingPhase.failedAnswerTo', () => {
+  it('should answer the write NotWritten as Unanswered, answering that very write', () => {
+    // Act
+    const answer = WritingPhase.failedAnswerTo(WRITE)
+
+    // Assert
+    expect({ answer, answersThatVeryWrite: answer.answers === WRITE }).toEqual({
+      answer: Event.NotWritten({ answers: WRITE, failure: WriteFailure.Unanswered() }),
+      answersThatVeryWrite: true,
+    })
+  })
+})
+
 describe('WritingPhase.handleWriteSideEffect', () => {
   it('should send the write as one transaction and answer Written when every entry is accepted', async () => {
     // Arrange / Act

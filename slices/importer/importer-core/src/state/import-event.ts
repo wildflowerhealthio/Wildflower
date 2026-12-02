@@ -43,15 +43,7 @@ type Type = Data.TaggedEnum<{
 
 const taggedEnum = Data.taggedEnum<Type>()
 
-const {
-  FilesPicked,
-  ReadAgainAsked,
-  StartedOver,
-  Planning,
-  Review,
-  Writing,
-  $match: match,
-} = taggedEnum
+const { FilesPicked, ReadAgainAsked, StartedOver, Planning, Review, Writing } = taggedEnum
 
 /**
  * `format`'s settings set to `settings`: the one constructor of a
@@ -62,14 +54,5 @@ const SettingsChanged = <K extends FormatKind>(change: {
   readonly settings: FormatSettings[K]
 }): Type => taggedEnum.SettingsChanged(change)
 
-export {
-  FilesPicked,
-  match,
-  Planning,
-  ReadAgainAsked,
-  Review,
-  SettingsChanged,
-  StartedOver,
-  Writing,
-}
+export { FilesPicked, Planning, ReadAgainAsked, Review, SettingsChanged, StartedOver, Writing }
 export type { Type }

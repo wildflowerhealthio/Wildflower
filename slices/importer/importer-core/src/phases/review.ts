@@ -20,7 +20,8 @@ import { type PossibleMerges, possibleMergesOf } from '../pipeline/plan/possible
  * rows show.
  *
  * @remarks
- * Only {@link reviewOf} builds one, so these are always those of `plan`.
+ * {@link reviewOf} builds one from a planned batch, and its resolution,
+ * totals, write and possible merges are those of that batch's plan.
  */
 interface Review extends PlannedBatch {
   readonly resolution: PlanResolution.Type

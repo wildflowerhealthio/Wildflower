@@ -176,6 +176,18 @@ const apply = (state: State, event: Event): Outcome =>
       })
 
 /**
+ * The answer to `sideEffect` when it failed or never ran: `ReadFailed` for
+ * a read or a read again, `MatchFailed` for a match. Each handler answers
+ * its own failure with it.
+ */
+const failedAnswerTo = (sideEffect: SideEffect): Event =>
+  SideEffect.$match(sideEffect, {
+    Read: (read) => Event.ReadFailed({ answers: read }),
+    ReadAgain: (readAgain) => Event.ReadFailed({ answers: readAgain }),
+    Match: (match) => Event.MatchFailed({ answers: match }),
+  })
+
+/**
  * `answer` as it is, or `failed` when it fails, dies or is interrupted.
  * The failure is logged with `Effect.logError` as `message`.
  */
@@ -207,10 +219,7 @@ const handleReadSideEffect = <R>(
     Effect.map(({ readAt, batchCopies }) =>
       Event.ReadFinished({ answers: sideEffect, batchCopies, readAt })
     ),
-    answeredOrLoggedAs(
-      'The picked files could not be read',
-      Event.ReadFailed({ answers: sideEffect })
-    )
+    answeredOrLoggedAs('The picked files could not be read', failedAnswerTo(sideEffect))
   )
 
 /**
@@ -234,7 +243,7 @@ const handleReadAgainSideEffect = <R>(
     Effect.map((batchCopies) => Event.ReadAgainFinished({ answers: sideEffect, batchCopies })),
     answeredOrLoggedAs(
       'The files could not be read again under the new settings',
-      Event.ReadFailed({ answers: sideEffect })
+      failedAnswerTo(sideEffect)
     )
   )
 
@@ -257,7 +266,7 @@ const handleMatchSideEffect = <E, R>(
     Effect.map((plan) => Event.MatchFinished({ answers: sideEffect, plan })),
     answeredOrLoggedAs(
       "The files' records could not be matched against the server",
-      Event.MatchFailed({ answers: sideEffect })
+      failedAnswerTo(sideEffect)
     )
   )
 
@@ -293,6 +302,7 @@ export {
   again,
   apply,
   Event,
+  failedAnswerTo,
   fromPicks,
   handleMatchSideEffect,
   handleReadAgainSideEffect,

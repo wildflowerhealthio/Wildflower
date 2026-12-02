@@ -31,7 +31,7 @@ import * as ImportSideEffect from './import-side-effect.ts'
  * - `Failed`: the planning failed. It waits for Start over.
  * - `Reviewing`: the planned batch is reviewed. Beside the review: a read
  *   again under way, and why the last write did not end in an import.
- * - `Writing`: the planned batch's write is sent.
+ * - `Writing`: the planned batch's write is sent, and its answer awaited.
  * - `Done`: the planned batch is written.
  */
 type Phase = Data.TaggedEnum<{

@@ -1,6 +1,7 @@
 /**
  * The handler of an import's side effects: each run by its phase's
- * handler, its answer an `ImportEvent`.
+ * handler, its answer an `ImportEvent`. Beside it, the answer to a side
+ * effect that failed or never ran.
  *
  * @packageDocumentation
  */
@@ -17,7 +18,7 @@ import * as ImportSideEffect from './import-side-effect.ts'
  *
  * @remarks
  * It never fails. Each handler logs a failure and answers with the side
- * effect's failed event.
+ * effect's failed answer ({@link failedAnswerTo}).
  *
  * @param environment - The formats to read with and the matcher to match with
  * @param sideEffect - The side effect to run
@@ -37,4 +38,21 @@ const handleSideEffect = <E, R>(
       ),
   })
 
-export { handleSideEffect }
+/**
+ * The event that answers `sideEffect` when it failed or never ran, as its
+ * phase says: a read, a read again or a match failed, or the write not
+ * written as `Unanswered`.
+ *
+ * @remarks
+ * A page that runs a side effect through a runner of its own answers with
+ * this when the runner did not run it.
+ */
+const failedAnswerTo = (sideEffect: ImportSideEffect.Type): ImportEvent.Type =>
+  ImportSideEffect.match(sideEffect, {
+    Planning: ({ sideEffect: planning }) =>
+      ImportEvent.Planning({ event: PlanningPhase.failedAnswerTo(planning) }),
+    Writing: ({ sideEffect: writing }) =>
+      ImportEvent.Writing({ event: WritingPhase.failedAnswerTo(writing) }),
+  })
+
+export { failedAnswerTo, handleSideEffect }

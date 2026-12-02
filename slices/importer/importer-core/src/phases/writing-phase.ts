@@ -72,6 +72,14 @@ const apply = (state: State, event: Event): Outcome =>
       })
 
 /**
+ * The answer to `sideEffect` when it failed or never ran: `NotWritten` as
+ * `Unanswered`, since the write may have landed. The handler answers its
+ * own failure with it.
+ */
+const failedAnswerTo = (sideEffect: Write): Event =>
+  Event.NotWritten({ answers: sideEffect, failure: WriteFailure.Unanswered() })
+
+/**
  * The answer to `sideEffect`: its resources sent as one transaction
  * (`persistTransactionBundle`). `Written` when the server accepted every
  * entry. Else `NotWritten`, with why (`WriteFailure.fromOutcomes`).
@@ -94,10 +102,10 @@ const handleWriteSideEffect = (
     Effect.catchAllCause((cause) =>
       Effect.as(
         Effect.logError('The import plan could not be written', cause),
-        Event.NotWritten({ answers: sideEffect, failure: WriteFailure.Unanswered() })
+        failedAnswerTo(sideEffect)
       )
     )
   )
 
-export { apply, Event, handleWriteSideEffect, SideEffect, start }
+export { apply, Event, failedAnswerTo, handleWriteSideEffect, SideEffect, start }
 export type { State, Write }
