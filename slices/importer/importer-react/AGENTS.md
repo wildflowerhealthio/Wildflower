@@ -33,8 +33,11 @@ walkthrough itself is the host's.
 `importer-react` is an adapter and follows the rule in
 [slices/AGENTS.md](../../../slices/AGENTS.md): it depends on its sources, never the reverse.
 It depends on `importer-core` (the importer registry, `matchAgainstServer`,
-the import's state, `ImportState`, `ImportEvent`, `Work`, `runWork`,
-`reviewOf`, `Review`, `SettingsStatus` and `settingsStatusOf`, the write's
+the import and its phases, `ImportState`, `ImportEvent`,
+`ImportSideEffect`, `ReviewPhase`, `handleSideEffect`, `failedAnswerTo`,
+`PlanningEnvironment`, `PlannedBatch`, `reviewOf`, `Review`,
+`SettingsStatus` and `settingsStatusOf`, the match's `MatchFailure`, the
+write's
 `WriteFailure`, and the import
 plan the components read: `ImportPlan`, `PlanTotals`, `ImportWrite`,
 `IncomingRecord`, `RecordChoice`, `possibleMergesOfRecord`,
@@ -47,16 +50,19 @@ no React package), the settings types of `lifelabs-pdf-importer-core` and
 beside a file's Settings words, `fhir-r4` (the typed client and
 `HumanName`), `fhir-r4-react` (the authed runner and the slice runtime layer),
 `positioned-text-web` (the pdfjs `PositionedTextExtractor` layer the read runs
-under), `react-kitchen-sink` (`cn`, `prefersReducedMotion`) and
+under), `react-kitchen-sink` (`cn`, `prefersReducedMotion`, and
+`useSubscribable`, which reads the machine's state), `kitchen-sink`
+(`Machine`, which runs the import's state) and
 `react-tundraish`. It names no format's core package and no
 `web-trace-core` at runtime — HAR fixtures in `screen-fixtures.ts` are the
 only place `http-archive` and `web-trace-core` appear at all.
 
 The seam between this package and a format is its **`FileImporter`** (reached
-through `importer-core`'s registry) and the import's state: `runWork` reads
-the picks (no writes) into each claimed format's copies of records, matches
-them against the server and plans them, and sends the review's
-`ImportWrite.Ready` resources as one `persistTransactionBundle`. If a
+through `importer-core`'s registry) and the import's phases: their side
+effects, run by `handleSideEffect`, read the picks (no writes) into each
+claimed format's copies of records, match them against the server and plan
+them, and send the review's `ImportWrite.Ready` resources as one
+`persistTransactionBundle`. If a
 component needs more than those expose, widen them rather than reaching around
 them.
 
@@ -95,64 +101,86 @@ The importer has no HTTP wire union to derive, so there is no separate
 ## Module layout
 
 - **`src/importer-screen.tsx`** — the flow, top to bottom: one exhaustive
-  `Match` over the page hook's state (`useImportPlanPage`), one component per
-  case. Choosing files is the `SourcePicker`; reading is react-tundraish's
-  `GateCard`, the loader card; a failed read is a danger `Notice` with
-  **Choose other files** as its action. Reviewing, importing and imported
-  are one `ReviewedPlan`, at the same place for all three. Every message
+  `Match` over the phase of the page hook's state (`useImportPlanPage`).
+  Picking is the `SourcePicker`. Planning is react-tundraish's
+  `GateCard`, the loader card, with one reading message. Failed is a
+  danger `Notice` with **Choose other files** as its action. Reviewing,
+  Writing and Done are one `ReviewedPlan`, at the same place for all
+  three. Every message
   of the flow that is a notice is react-tundraish's `Notice`, so it looks
   and announces as an `ErrorBanner` does.
   It reads everything from router context (no props).
 - **`src/plan/`** — the import plan page.
-  - `use-import-plan-page.ts` — `useImportPlanPage`, the page's logic,
-    over `importer-core`'s import state (`ImportState`, `ImportEvent`,
-    `runWork`; the behaviour of every action in every phase is the
-    reducer's, described in importer-core's AGENTS.md). It holds an
-    `ImportState.Type` in `useReducer(ImportState.apply, …)`, started from
-    `defaultFormatSettings`, and each action dispatches one event:
-    `read(picks)` `FilesPicked`, `choose(keys, choice)`
-    `ChoiceMade`, `reset(keys)` `ChoicesReset`, `chooseExisting(key,
-    existing)` `ExistingRecordPicked`, `applySettings(format,
-    formatSettings)` `SettingsChanged`, `applySettingsAgain()` (the
-    not-applied notice's Try again) `ReadAgainAsked`, `importPlan()`
-    `ImportAsked` and `startOver()` `StartedOver`. Two actions in one tick
-    compose, each seeing what the one before left.
-    One effect runs the work the state asks for (`ImportState.pendingWorkOf`)
-    through `useRunAuthed` with `runWork` over this package's
-    `formatRegistry` and `matchAgainstServer`, under the pdfjs layer, and
-    dispatches the event it reports. It starts each piece once, by
-    generation (`lastStartedGeneration`, a ref of the last generation
-    started). The effect depends on the pending work, which is the same
-    object while the state awaits the same work; the ref keeps a write from
-    being sent twice whatever re-runs the effect. The reducer drops a report a later action overtook. A write that
-    was sent invalidates the source-file list and the server records
-    whatever its report, since it may have landed either way. `runWork`
-    logs a failure, a failed search or a defect; a rejection of the runner
-    itself is logged here (`Effect.logError` under the work's
-    `Work.failureMessageOf`) and dispatched as the work's failure
-    (`Work.failureReportOf`).
+  - `use-import-plan-page.ts` — `useImportPlanPage`, the page's logic.
+    It runs `importer-core`'s `ImportState` in a kitchen-sink `Machine`.
+    What every event does at every phase is `ImportState.apply`'s,
+    described in importer-core's AGENTS.md. The page makes one machine
+    when it mounts, from `defaultFormatSettings`, in a lazy `useState`.
+    Beside it, it makes an Effect `Ref` that holds what the page runs side
+    effects with: the latest `runAuthed` and query client. The hook sets
+    the `Ref` from an effect after each render that changes them, so a new
+    runner does not make a new machine. It reads the state with
+    `useSubscribable(machine.state)`.
+    Each action delivers one event with `Effect.runFork`. The reviewer's
+    are Review's events, wrapped in `ImportEvent.Review`: `choose(keys,
+    choice)` `ChoiceMade`, `reset(keys)` `ChoicesReset`,
+    `chooseExisting(key, existing)` `ExistingRecordPicked` and
+    `importPlan()` `ImportAsked`. The rest are the import's own:
+    `read(picks)` `FilesPicked`, `applySettings(format, formatSettings)`
+    `SettingsChanged`, `applySettingsAgain()` (the not-applied notice's
+    Try again) `ReadAgainAsked` and `startOver()` `StartedOver`. An action
+    returns before its event is applied: the event is applied one
+    microtask later. The machine applies its events one at a time, so two
+    actions in one tick compose, each seeing what the one before left. A
+    delivery that fails, such as an apply that throws, is logged with
+    `Effect.logError`.
+    The machine's handler runs each side effect with `handleSideEffect`
+    over this package's `formatRegistry` and `matchAgainstServer`
+    (`PAGE_ENVIRONMENT`), under the pdfjs layer, through the latest
+    authed runner. The machine gives each side effect once, so each is run
+    once. When the runner's promise rejects, the rejection is logged
+    (`Effect.logError`) and the side effect is answered with
+    `failedAnswerTo`: a read ends at Failed, a write goes back to
+    Reviewing as `Unanswered`. After a write, answered or not, the handler
+    invalidates the source-file list and the server records, since it may
+    have landed either way. Making the machine runs nothing, so
+    StrictMode's second call of the initialiser handles no side effect. A
+    side effect in flight when the page unmounts runs to its end, and its
+    answer goes to a machine nothing reads.
     The hook returns the state itself, `state` (`ImportState.Type`: its
     `phase` and `settings`, every format's as last set), and the actions.
-    It builds no review.
-  - `reviewed-plan.tsx` — `ReviewedPlan`, the plan under review on screen.
-    The screen renders it for a `Reviewing`, `Importing` or `Imported`
-    phase, at the same place, so it stays mounted from reviewing to
-    importing to imported. It takes that phase, the settings as set and the
-    actions. It builds the `Review` from the phase's plan under review with
-    importer-core's `reviewOf`, under `useMemo` keyed on the plan under
-    review. The state holds the same plan under review until the plan or
-    its read changes. So the page resolves the plan once per plan under
-    review: a settings change, a write failure or the move to importing
-    keeps the same review. The `Review` holds the batch as read, the
-    settings it was read under, `readAt`, the `plan`, its `resolution`,
-    `totals` and `write`, and its `possibleMerges`. The components read
-    these off it and derive none of them. It renders the `ImportPlanPage`
-    while reviewing or importing, and the `ImportCompleteNotice` once
-    imported. `settingsStatusOf(settings, phase)` gives the page's
-    `SettingsStatus`: `Rereading`, `Applied` or `NotApplied { formats }`.
-    It is derived, never held. Its tests render it under the page hook and
-    pin that a settings change and the moves to importing and imported
-    resolve nothing again, and that a choice resolves the new plan.
+    It builds no review. Its tests, under StrictMode, pin one transaction
+    for one Import asked (a settings change or a new runner while the
+    write is held), one read for one pick, a rejected read ending at
+    Failed, a rejected write back at Reviewing as `Unanswered`, the queries
+    invalidated after a write either way, and a delivery whose apply
+    throws logged.
+  - `reviewed-plan.tsx` — `ReviewedPlan`, the planned batch on screen.
+    The screen renders it for the `Reviewing`, `Writing` and `Done`
+    phases, at the same place, so it stays mounted from Reviewing to
+    Writing to Done. It takes that phase, the settings as set and the
+    actions. It reads the phase's planned batch with one total function
+    (`plannedBatchOf`): Reviewing's `review.plannedBatch`, and Writing's
+    and Done's `plannedBatch`. It builds the `Review` from it with
+    importer-core's `reviewOf`, under `useMemo` keyed on the planned
+    batch. The state holds the same planned batch until a choice or a read
+    again gives a new one. So the page resolves a plan once per planned
+    batch: a settings change, a write failure or the move to Writing keeps
+    the same review. The `Review` holds the batch as read, the settings it
+    was read under, `readAt`, the `plan`, its `resolution`, `totals` and
+    `write`, and its `possibleMerges`. The components read these off it
+    and derive none of them. It renders the `ImportPlanPage` at Reviewing
+    and Writing, and the `ImportCompleteNotice` at Done. At Reviewing the
+    page's `writeFailure` is the phase's `lastWriteFailure` and its
+    `choicesNotKept` the count of its review's `choicesNotKept`.
+    `settingsStatusOf({ asSet, readUnder, isReadingAgain })` gives the
+    page's `SettingsStatus`: `ReadingAgain`, `Applied` or
+    `NotApplied { formats }`. It is `ReadingAgain` at Reviewing while a
+    read again is under way, and never at Writing. It is derived, never
+    held. Its tests render it under the page hook. They pin that a
+    settings change at Reviewing and the moves to Writing and Done resolve
+    nothing again, that a choice resolves the new plan, and that the
+    settings are never shown as read again at Writing.
     While a read again runs the plan shown stays and Import is disabled,
     and the page is never unmounted, so the settings field being typed in
     keeps its element and focus. A read that failed holds nothing, since
@@ -180,7 +208,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     much of its differences a merge takes (`takenShareOf`: `Every`, `Some`
     or `None`, over its current differences only), and the identifiers a
     merge into one adds (`IdentifierUnion.missingFrom`).
-  - `import-plan-page.tsx` — the `Reviewing` / `Importing` view: one column
+  - `import-plan-page.tsx` — the Reviewing / Writing view: one column
     at most 720px wide holding the summary, the records that need a
     decision, the import bar, the records decided automatically with each
     file's notes and Settings, and a centred **Cancel import**, which is
@@ -555,20 +583,20 @@ The importer has no HTTP wire union to derive, so there is no separate
   reading what is stored under the ids the import would write); do not add a
   write to the read path (e.g. an "auto-upload on pick") that would collapse
   the opt-in seam.
-- **A plan is resolved by importer-core's `reviewOf`, never in a
-  component's render body.** `reviewOf` is a pure function of the plan
-  under review, but resolving takes time in proportion to the plan.
-  `ReviewedPlan` calls it under `useMemo`, keyed on the plan under review,
-  so the page resolves once per plan under review. The reducer resolves once
-  more, at Import, to see whether the write is ready. Both resolve the same
-  plan at the same `readAt`, so the write sends exactly the resolution on
-  screen.
+- **The page resolves a plan only through importer-core's `reviewOf`,
+  under a memo keyed on the planned batch.** `reviewOf` is a pure function
+  of the planned batch, but resolving takes time in proportion to the
+  plan. `ReviewedPlan` calls it under `useMemo`, keyed on the planned
+  batch, so the page resolves once per planned batch. Review resolves once
+  more, at Import, to see whether the write is ready. Both resolve the
+  same plan at the same `readAt`, so the write sends exactly the
+  resolution on screen.
 - **The write lands whole or not at all, and a failed write keeps the
   plan.** The plan is one `transaction` bundle, which the server lands every
   entry of or none (`fhir-r4-rust`'s `batch_bundle_at_base.rs` pins HFS doing
   so). `persistTransactionBundle`'s error channel is `never`, so a refusal is
   every entry's outcome failing under the one cause, not a raised error: the
-  page goes back to `Reviewing` with `WriteFailure.Refused`, and the plan and
+  page goes back to Reviewing with `WriteFailure.Refused`, and the plan and
   its resolution as they were, so Import can be pressed again. An outcome of
   `NO_RESPONSE_STATUS` means no readable answer came back, so the
   transaction may have landed: that, and a run that failed outright, is

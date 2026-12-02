@@ -148,19 +148,26 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   entry per record across files, each holding a choice suggested from what
   the server holds of the record, resolved by those choices into a `PlanResolution` and written as one
   `ImportWrite`, and its `PlanTotals`), and lays its code out as the
-  pipeline: `src/pipeline/` holds one numbered folder per step (`1-batch`,
+  pipeline: `src/pipeline/` holds one numbered folder per pipeline step (`1-batch`,
   `2-decode`, `3-place`, `4-group`, `5-match`, `6-suggest`, `7-resolve`,
   `8-write`) with `merging` and `plan` beside them, and `src/read/` composes
-  the first three. It holds the **state of an import** (`ImportState`): a
-  plain value the page's events change through one pure reducer. The state
-  holds the plan under review and its read, not the review: `reviewOf`
-  builds the review from them. The state asks for its asynchronous work,
-  and `runWork` runs it: reading, matching, and sending the write as one
-  `persistTransactionBundle`.
+  the first three. An import moves through **phases**, each a state
+  machine under `src/phases/` that waits on something outside the import:
+  Planning on the files and the server's searches, Review on a person,
+  Writing on the server's write. It holds the **state of an import**
+  (`ImportState`): every format's settings beside the phase the import is
+  at (Picking, Planning, Failed, Reviewing, Writing, Done), changed by
+  events through one pure function. That function gives side effects
+  (`ImportSideEffect`), and `handleSideEffect` runs each with its phase's
+  handler: reading, matching, and sending the write as one
+  `persistTransactionBundle`. A kitchen-sink `Machine` runs the two
+  together. The state holds the planned batch (`PlannedBatch`), not the
+  review: `reviewOf` builds the review from it.
 - **[`importer-react`](./importer-react/AGENTS.md)** (the shell) —
   `ImporterScreen`, the whole flow a host app mounts: choose files, read them
-  into an import plan against the existing records (an `ImportState` in a
-  reducer, its work run by `runWork` with `matchAgainstServer`), review the plan on the
+  into an import plan against the existing records (a `Machine` over
+  `ImportState` held by the page, its side effects handled with
+  `matchAgainstServer`), review the plan on the
   import plan page (its summary, its Needs a decision cards, its import
   bar, the records decided automatically and each file's notes and
   Settings, a settings change reading that format again), and write it as
@@ -208,7 +215,7 @@ sits above `http-extraction` and below every binding.
   is a pure function of its bytes and its format's settings, and the write
   client is unreachable from it by construction. Planning the decoded records
   only searches and reads the server (`matchAgainstServer`). Writing is
-  `importer-core`'s `runWork`, one `persistTransactionBundle` of the
+  `importer-core`'s Write step, one `persistTransactionBundle` of the
   resolved plan's write (`ImportWrite.of`), sent only when the reviewer
   presses Import, with no re-parse. This split is the whole point; do not collapse it. A settings
   change on the import plan page (the LifeLabs or DICOM time zone, the

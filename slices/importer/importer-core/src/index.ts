@@ -18,8 +18,10 @@
  * - The state of an import as a page holds it ({@link ImportState}):
  *   every format's settings beside the phase it is at, changed by events
  *   through one pure function, which gives side effects.
- *   {@link handleSideEffect} runs each with its phase's handler. The page
- *   runs the two together in a kitchen-sink `Machine`. {@link reviewOf}
+ *   {@link handleSideEffect} runs each with its phase's handler, and
+ *   {@link failedAnswerTo} answers one that failed or never ran. The page
+ *   runs the state and the handler together in a kitchen-sink `Machine`.
+ *   {@link reviewOf}
  *   builds the review of the planned batch under review.
  *
  * Each pipeline step is one folder under `pipeline/` (`1-batch`,
