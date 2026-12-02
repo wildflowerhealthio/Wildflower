@@ -1,0 +1,30 @@
+/**
+ * A planned batch: the batch as read, and its plan.
+ *
+ * @packageDocumentation
+ */
+import type { DateTime } from 'effect'
+
+import type { BatchCopies } from '../../read/read-batch-copies.ts'
+import type { FormatSettings } from '../../registry.ts'
+import type * as ImportPlan from './import-plan.ts'
+
+/**
+ * A batch and its plan: the batch as read, the settings it was read
+ * under, when it was first read, and its plan. It is the same value while
+ * the plan is reviewed, written and done.
+ */
+interface PlannedBatch {
+  readonly batchCopies: BatchCopies
+  /** Every format's settings, as its files were read under them. */
+  readonly settings: FormatSettings
+  /**
+   * When the files were first read. A person's name in use is judged at
+   * this instant, so the page names a person the same way after a read
+   * again.
+   */
+  readonly readAt: DateTime.Utc
+  readonly plan: ImportPlan.Type
+}
+
+export type { PlannedBatch }
