@@ -1,11 +1,12 @@
 /**
- * The plan under review on screen: reviewing it, writing it, or written.
+ * The planned batch on screen: under review, its write sent, or written.
  *
  * @packageDocumentation
  */
 import {
   type FormatSettings,
   type ImportState,
+  type PlannedBatch,
   reviewOf,
   settingsStatusOf,
 } from '@wildflowerhealthio/importer-core'
@@ -16,34 +17,47 @@ import { ImportCompleteNotice } from './import-complete-notice.tsx'
 import { ImportPlanPage } from './import-plan-page.tsx'
 import type { ImportPlanActions } from './use-import-plan-page.ts'
 
-/** A phase that holds a plan under review. */
-type ShowingPlan = Data.TaggedEnum.Value<ImportState.Phase, 'Reviewing' | 'Importing' | 'Imported'>
+/** A phase that holds a planned batch: Reviewing, Writing or Done. */
+type HoldingPlannedBatch = Data.TaggedEnum.Value<
+  ImportState.Phase,
+  'Reviewing' | 'Writing' | 'Done'
+>
+
+/** The planned batch `phase` holds. */
+const plannedBatchOf = (phase: HoldingPlannedBatch): PlannedBatch =>
+  Match.value(phase).pipe(
+    Match.tagsExhaustive({
+      Reviewing: ({ review }) => review.plannedBatch,
+      Writing: ({ plannedBatch }) => plannedBatch,
+      Done: ({ plannedBatch }) => plannedBatch,
+    })
+  )
 
 interface ReviewedPlanProps {
   /** Every format's settings as the reviewer last set them. */
   readonly settings: FormatSettings
-  /** Where the import is: reviewing, importing or imported. */
-  readonly phase: ShowingPlan
+  /** The phase the import is at: Reviewing, Writing or Done. */
+  readonly phase: HoldingPlannedBatch
   /** The page's actions. */
   readonly actions: ImportPlanActions
 }
 
 /**
- * The review of `phase`'s plan under review, shown as the phase shows it:
- * the import plan page while reviewing or importing, the complete notice
- * once imported.
+ * The review of `phase`'s planned batch, shown as the phase shows it: the
+ * import plan page at Reviewing and Writing, the complete notice at Done.
  *
  * @remarks
- * It exists only while the state holds a plan under review, so it always
- * has one to review. It builds the review with `reviewOf` under `useMemo`,
- * keyed on the plan under review. The state holds the same plan under
- * review until the plan or its read changes. The screen renders this one
- * component for all three phases, so the memo stays from reviewing to
- * importing to imported. So the page resolves the plan once per plan under
- * review, however often it renders.
+ * It exists only while the phase holds a planned batch, so it always has
+ * one to review. It builds the review with `reviewOf` under `useMemo`,
+ * keyed on the planned batch. The state holds the same planned batch until
+ * a choice or a read again gives a new one. The screen renders this one
+ * component for all three phases, so the memo stays from Reviewing to
+ * Writing to Done. So the page resolves a plan once per planned batch,
+ * however often it renders.
  */
 const ReviewedPlan = ({ settings, phase, actions }: ReviewedPlanProps): JSX.Element => {
-  const review = useMemo(() => reviewOf(phase.planUnderReview), [phase.planUnderReview])
+  const plannedBatch = plannedBatchOf(phase)
+  const review = useMemo(() => reviewOf(plannedBatch), [plannedBatch])
   const pageActions = {
     onChoose: actions.choose,
     onChooseExisting: actions.chooseExisting,
@@ -54,32 +68,39 @@ const ReviewedPlan = ({ settings, phase, actions }: ReviewedPlanProps): JSX.Elem
     onCancel: actions.startOver,
   }
   return Match.value(phase).pipe(
-    Match.tag('Reviewing', (reviewing) => (
-      <ImportPlanPage
-        review={review}
-        writeFailure={reviewing.writeFailure}
-        importing={false}
-        settings={settings}
-        settingsStatus={settingsStatusOf(settings, reviewing)}
-        choicesNotKept={reviewing.choicesNotKept.length}
-        {...pageActions}
-      />
-    )),
-    Match.tag('Importing', (importing) => (
-      <ImportPlanPage
-        review={review}
-        writeFailure={Option.none()}
-        importing
-        settings={settings}
-        settingsStatus={settingsStatusOf(settings, importing)}
-        choicesNotKept={0}
-        {...pageActions}
-      />
-    )),
-    Match.tag('Imported', () => (
-      <ImportCompleteNotice totals={review.totals} onImportMore={actions.startOver} />
-    )),
-    Match.exhaustive
+    Match.tagsExhaustive({
+      Reviewing: ({ review: { choicesNotKept }, readingAgain, lastWriteFailure }) => (
+        <ImportPlanPage
+          review={review}
+          writeFailure={lastWriteFailure}
+          importing={false}
+          settings={settings}
+          settingsStatus={settingsStatusOf({
+            asSet: settings,
+            readUnder: plannedBatch.settings,
+            isReadingAgain: Option.isSome(readingAgain),
+          })}
+          choicesNotKept={choicesNotKept.length}
+          {...pageActions}
+        />
+      ),
+      Writing: () => (
+        <ImportPlanPage
+          review={review}
+          writeFailure={Option.none()}
+          importing
+          settings={settings}
+          settingsStatus={settingsStatusOf({
+            asSet: settings,
+            readUnder: plannedBatch.settings,
+            isReadingAgain: false,
+          })}
+          choicesNotKept={0}
+          {...pageActions}
+        />
+      ),
+      Done: () => <ImportCompleteNotice totals={review.totals} onImportMore={actions.startOver} />,
+    })
   )
 }
 

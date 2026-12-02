@@ -28,20 +28,25 @@ import styles from './importer-screen.module.css'
 /** The registered formats' detectors, in registry (priority) order. */
 const registeredDetectors = Object.values(formatRegistry)
 
-/** The importer flow. Takes no props — it reads everything from router context. */
+/**
+ * The importer flow. Takes no props — it reads everything from router context.
+ *
+ * @remarks
+ * It shows the import's phase: the picker at Picking; the reading gate at
+ * Planning; the read-failed notice at Failed; the planned batch at
+ * Reviewing, Writing and Done.
+ */
 const ImporterScreen = (): JSX.Element => {
   const page = useImportPlanPage()
   const body = Match.value(page.state.phase).pipe(
-    Match.tag('ChoosingFiles', () => (
-      <SourcePicker detectors={registeredDetectors} onPick={page.read} />
-    )),
-    Match.tag('Reading', () => <GateCard title={READING_MESSAGE} />),
-    Match.tag('ReadFailed', () => (
+    Match.tag('Picking', () => <SourcePicker detectors={registeredDetectors} onPick={page.read} />),
+    Match.tag('Planning', () => <GateCard title={READING_MESSAGE} />),
+    Match.tag('Failed', () => (
       <Notice tone="danger" action={{ label: CHOOSE_OTHER_FILES_LABEL, onClick: page.startOver }}>
         {READ_FAILED_MESSAGE}
       </Notice>
     )),
-    Match.tag('Reviewing', 'Importing', 'Imported', (phase) => (
+    Match.tag('Reviewing', 'Writing', 'Done', (phase) => (
       <ReviewedPlan settings={page.state.settings} phase={phase} actions={page} />
     )),
     Match.exhaustive

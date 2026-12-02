@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
 import type * as ImporterCore from '@wildflowerhealthio/importer-core'
@@ -10,14 +10,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { RECOGNIZED_HAR } from '../screen-fixtures.ts'
 import { clearRecorded, routingServer } from '../screen-server.test-helpers.ts'
+import { REREADING_MESSAGE } from './plan-text.ts'
 import { ReviewedPlan } from './reviewed-plan.tsx'
 import { type ImportPlanPage, useImportPlanPage } from './use-import-plan-page.ts'
 
 /**
- * Covers where the page resolves the plan: `ReviewedPlan`, under the page
- * hook, as the screen renders it. A settings change while reviewing, and
- * the moves from reviewing to importing to imported, resolve nothing
- * again. A choice, which makes a new plan, resolves it.
+ * Covers `ReviewedPlan`, under the page hook, as the screen renders it.
+ * It is where the page resolves a plan. A settings change at Reviewing,
+ * and the moves from Reviewing to Writing to Done, resolve nothing again.
+ * A choice, which gives a new planned batch, resolves it. At Writing, the
+ * settings are never shown as read again.
  */
 
 /** How many times the page has called `reviewOf`. */
@@ -27,9 +29,9 @@ vi.mock('@wildflowerhealthio/importer-core', async (importOriginal) => {
   const actual = await importOriginal<typeof ImporterCore>()
   return {
     ...actual,
-    reviewOf: (planUnderReview: ImporterCore.PlanUnderReview): ImporterCore.Review => {
+    reviewOf: (plannedBatch: ImporterCore.PlannedBatch): ImporterCore.Review => {
       resolves.count += 1
-      return actual.reviewOf(planUnderReview)
+      return actual.reviewOf(plannedBatch)
     },
   }
 })
@@ -76,7 +78,7 @@ const renderPage = (pages: ImportPlanPage[]): void => {
     const { phase, settings } = page.state
     return (
       <div>
-        {phase._tag === 'Reviewing' || phase._tag === 'Importing' || phase._tag === 'Imported' ? (
+        {phase._tag === 'Reviewing' || phase._tag === 'Writing' || phase._tag === 'Done' ? (
           <ReviewedPlan settings={settings} phase={phase} actions={page} />
         ) : null}
       </div>
@@ -109,7 +111,7 @@ const reviewingPage = async (pages: ImportPlanPage[]): Promise<void> => {
 }
 
 describe('ReviewedPlan', () => {
-  it('should not resolve the plan again for a settings change while reviewing', async () => {
+  it('should not resolve the plan again for a settings change at Reviewing', async () => {
     // Arrange
     const pages: ImportPlanPage[] = []
     await reviewingPage(pages)
@@ -125,14 +127,14 @@ describe('ReviewedPlan', () => {
     })
 
     // Assert
-    const { phase } = lastOf(pages).state
-    expect({
-      rereading: phase._tag === 'Reviewing' && Option.isSome(phase.readAgain),
-      resolvedAgain: resolves.count - before,
-    }).toEqual({ rereading: true, resolvedAgain: 0 })
+    await waitFor(() => {
+      const { phase } = lastOf(pages).state
+      expect(phase._tag === 'Reviewing' && Option.isSome(phase.readingAgain)).toBe(true)
+    })
+    expect(resolves.count - before).toBe(0)
   })
 
-  it('should not resolve the plan again from reviewing to importing to imported', async () => {
+  it('should not resolve the plan again from Reviewing to Writing to Done', async () => {
     // Arrange — the server holds the transaction until released
     let release = (): void => {}
     const held = new Promise<void>((resolve) => {
@@ -147,17 +149,16 @@ describe('ReviewedPlan', () => {
     act(() => {
       lastOf(pages).importPlan()
     })
-    const importing = lastOf(pages).state.phase._tag
+    await waitFor(() => {
+      expect(lastOf(pages).state.phase._tag).toBe('Writing')
+    })
     release()
     await waitFor(() => {
-      expect(lastOf(pages).state.phase._tag).toBe('Imported')
+      expect(lastOf(pages).state.phase._tag).toBe('Done')
     })
 
     // Assert
-    expect({ importing, resolvedAgain: resolves.count - before }).toEqual({
-      importing: 'Importing',
-      resolvedAgain: 0,
-    })
+    expect(resolves.count - before).toBe(0)
   })
 
   it('should resolve the plan a choice makes', async () => {
@@ -166,8 +167,8 @@ describe('ReviewedPlan', () => {
     await reviewingPage(pages)
     const before = resolves.count
     const { phase } = lastOf(pages).state
-    if (phase._tag !== 'Reviewing') throw new Error('The page reviews a plan')
-    const keys = phase.planUnderReview.plan.entries.map(({ record }) => record.key)
+    if (phase._tag !== 'Reviewing') throw new Error('The page reviews a planned batch')
+    const keys = phase.review.plannedBatch.plan.entries.map(({ record }) => record.key)
 
     // Act
     act(() => {
@@ -175,6 +176,49 @@ describe('ReviewedPlan', () => {
     })
 
     // Assert
-    expect(resolves.count).toBeGreaterThan(before)
+    await waitFor(() => {
+      expect(resolves.count).toBeGreaterThan(before)
+    })
+  })
+  it('should never show the settings as read again at Writing, the settings changed while writing included', async () => {
+    // Arrange — the server holds the transaction until released
+    let release = (): void => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    currentRunAuthed = routingServer({ transactionsHeldUntil: held })
+    const pages: ImportPlanPage[] = []
+    await reviewingPage(pages)
+
+    // Act
+    act(() => {
+      lastOf(pages).importPlan()
+    })
+    await waitFor(() => {
+      expect(lastOf(pages).state.phase._tag).toBe('Writing')
+    })
+    act(() => {
+      lastOf(pages).applySettings('lifelabs-pdf', {
+        ...lastOf(pages).state.settings['lifelabs-pdf'],
+        timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver'),
+      })
+    })
+    await waitFor(() => {
+      expect(DateTime.zoneToString(lastOf(pages).state.settings['lifelabs-pdf'].timeZone)).toBe(
+        'America/Vancouver'
+      )
+    })
+
+    // Assert
+    expect({
+      phase: lastOf(pages).state.phase._tag,
+      readAgainShown: screen
+        .getAllByRole('status')
+        .some(({ textContent }) => textContent === REREADING_MESSAGE),
+    }).toEqual({ phase: 'Writing', readAgainShown: false })
+    release()
+    await waitFor(() => {
+      expect(lastOf(pages).state.phase._tag).toBe('Done')
+    })
   })
 })

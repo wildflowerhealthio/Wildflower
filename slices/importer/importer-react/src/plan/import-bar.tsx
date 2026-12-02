@@ -175,7 +175,7 @@ const ImportBar = ({
   onApplySettingsAgain,
   onImport,
 }: ImportBarProps): JSX.Element => {
-  const rereading = settingsStatus._tag === 'Rereading'
+  const isReadingAgain = settingsStatus._tag === 'ReadingAgain'
   const sentenceId = useId()
   const { overall } = review.totals
   const label = importButtonLabel(overall)
@@ -209,12 +209,12 @@ const ImportBar = ({
       ) : (
         <>
           <p id={sentenceId} role="status" className={styles['import-bar__sentence']}>
-            {rereading ? REREADING_MESSAGE : readySentence(overall)}
+            {isReadingAgain ? REREADING_MESSAGE : readySentence(overall)}
           </p>
           <div className={styles['import-bar__action']}>
             <ImportButton
               label={label}
-              disabled={importing || rereading}
+              disabled={importing || isReadingAgain}
               sentenceId={sentenceId}
               onImport={onImport}
             />
