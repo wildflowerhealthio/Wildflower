@@ -27,7 +27,7 @@ import { type FormatKind, formatKinds, type FormatSettings } from '../../registr
  *   registry's is `DecodeRequirements`, a fake's that reads its bytes itself
  *   `never`. Left out, any registry fits, for the steps that only `detect`.
  */
-type ReadRegistry<R = unknown> = {
+type ReadRegistry<out R = unknown> = {
   readonly [K in FormatKind]: Pick<
     FileImporter.Type<FormatSettings[K], K, R>,
     'format' | 'detect' | 'decode' | 'sourceFileFormat' | 'linkSourceFile' | 'linkToSourceFiles'

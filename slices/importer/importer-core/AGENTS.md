@@ -976,10 +976,10 @@ not exported from the package: the state imports them file to file.
 
 The state of an import as the page holds it. The person's events and the
 reports of its work change it, through one pure reducer. Exports
-`ImportState`, `ImportEvent`, `Work`, `runWork`, `reviewOf`, `Review`,
-`PlanUnderReview`, `SettingsStatus` and `settingsStatusOf`. The phase's
-reducer (`apply-to-phase.ts`), `writeToSendOf` and `WorkEnvironment` are
-not exported from the package.
+`ImportState`, `ImportEvent`, `Work`, `runWork`, `WorkEnvironment`,
+`reviewOf`, `Review`, `PlanUnderReview`, `SettingsStatus` and
+`settingsStatusOf`. The phase's reducer (`apply-to-phase.ts`) and
+`writeToSendOf` are not exported from the package.
 
 The state holds the inputs of a review, and no review. A **plan under
 review** is the batch as read, the settings it was read under, when it was
@@ -1065,8 +1065,9 @@ ready.
   the event that reports it.
 - **`runWork(environment, work)`** (`run-work.ts`) — runs one piece of
   work and gives the event that reports it, under the work's generation.
-  The **`WorkEnvironment`** `{ registry, matcher }` is the formats it reads
-  with and how it finds what the server holds. A read
+  The **`WorkEnvironment<E, R>`** `{ registry, matcher }` is the formats it
+  reads with and how it finds what the server holds. `R` is what the
+  registry's decodes and the matcher require between them. A read
   (`readBatchCopies`, timed at the clock's instant when it starts) or a
   read again (`rereadFormatCopies` of each format asked) is planned with
   `planImport`. A write is sent with `persistTransactionBundle`. `runWork`

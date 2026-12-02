@@ -7,18 +7,22 @@
  */
 import { useQueryClient } from '@tanstack/react-query'
 import { useRunAuthed } from '@wildflowerhealthio/fhir-r4-react'
+import type { FhirR4ResourcesHttpApiClient } from '@wildflowerhealthio/fhir-r4/clients'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
+  type DecodeRequirements,
   defaultFormatSettings,
   type FormatKind,
   type FormatSettings,
   ImportEvent,
   ImportState,
   matchAgainstServer,
+  type MatchFailure,
   type RecordChoice,
   type RecordKey,
   runWork,
   Work,
+  type WorkEnvironment,
 } from '@wildflowerhealthio/importer-core'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { positionedTextExtractorPdfjs } from '@wildflowerhealthio/positioned-text-web'
@@ -80,7 +84,10 @@ interface ImportPlanPage extends ImportPlanActions {
 }
 
 /** What the page's work runs with: the registered formats, matched against the server. */
-const PAGE_ENVIRONMENT = { registry: formatRegistry, matcher: matchAgainstServer }
+const PAGE_ENVIRONMENT: WorkEnvironment<
+  MatchFailure,
+  DecodeRequirements | FhirR4ResourcesHttpApiClient
+> = { registry: formatRegistry, matcher: matchAgainstServer }
 
 /** The page's actions: each dispatches the event it names. */
 const actionsOf = (dispatch: (event: ImportEvent.Type) => void): ImportPlanActions => ({

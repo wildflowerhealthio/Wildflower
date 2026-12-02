@@ -20,7 +20,7 @@ import * as MatchedRecords from './matched-records.ts'
  * external references (`RecordReferences.Type`'s `external`):
  * {@link matchAgainstServer}, or {@link noServer}.
  */
-type Matcher<E, R> = (
+type Matcher<out E, out R> = (
   records: readonly IncomingRecord.Type[],
   externalReferences: readonly LogicalReference.Type[]
 ) => Effect.Effect<MatchedRecords.Type, E, R>

@@ -28,24 +28,19 @@ import * as Work from './work.ts'
  * how it finds what the server holds (`matchAgainstServer` on the page).
  *
  * @typeParam E - What `matcher` fails with
- * @typeParam R - What `registry`'s decodes require
- * @typeParam RMatch - What `matcher` requires
+ * @typeParam R - What `registry`'s decodes and `matcher` require between them
  */
-interface WorkEnvironment<E, R, RMatch> {
+interface WorkEnvironment<E, R> {
   readonly registry: ReadRegistry<R>
-  readonly matcher: Matcher<E, RMatch>
+  readonly matcher: Matcher<E, R>
 }
 
 /** `batchCopies` planned by `matcher`: the batch as read beside its plan. */
 const planBatch =
-  <E, RMatch>(matcher: Matcher<E, RMatch>) =>
+  <E, R>(matcher: Matcher<E, R>) =>
   (
     batchCopies: BatchCopies
-  ): Effect.Effect<
-    { readonly batchCopies: BatchCopies; readonly plan: ImportPlan.Type },
-    E,
-    RMatch
-  > =>
+  ): Effect.Effect<{ readonly batchCopies: BatchCopies; readonly plan: ImportPlan.Type }, E, R> =>
     Effect.map(planImport(copiesOf(batchCopies), matcher), (plan) => ({ batchCopies, plan }))
 
 /**
@@ -53,10 +48,10 @@ const planBatch =
  * clock's instant when it starts. The review judges names at that instant,
  * after every read again too.
  */
-const readPicks = <E, R, RMatch>(
-  { registry, matcher }: WorkEnvironment<E, R, RMatch>,
+const readPicks = <E, R>(
+  { registry, matcher }: WorkEnvironment<E, R>,
   { generation, picks, settings }: Work.ReadPicks
-): Effect.Effect<ImportEvent.Type, E, R | RMatch> =>
+): Effect.Effect<ImportEvent.Type, E, R> =>
   Effect.all({
     readAt: DateTime.now,
     planned: Effect.flatMap(readBatchCopies(registry, settings, picks), planBatch(matcher)),
@@ -70,10 +65,10 @@ const readPicks = <E, R, RMatch>(
  * formats stay as read. The whole batch is planned again because a setting
  * can change a record's identifier, and so what the server holds of it.
  */
-const readFormatsAgain = <E, R, RMatch>(
-  { registry, matcher }: WorkEnvironment<E, R, RMatch>,
+const readFormatsAgain = <E, R>(
+  { registry, matcher }: WorkEnvironment<E, R>,
   { generation, batchCopies, formats, settings }: Work.ReadFormatsAgain
-): Effect.Effect<ImportEvent.Type, E, R | RMatch> =>
+): Effect.Effect<ImportEvent.Type, E, R> =>
   Effect.reduce(formats, batchCopies, (rereading, format) =>
     rereadFormatCopies(registry, settings, format, rereading)
   ).pipe(
@@ -96,19 +91,21 @@ const readFormatsAgain = <E, R, RMatch>(
  *   with
  * @param work - The work the state asks for
  */
-const runWork = <E, R, RMatch>(
-  environment: WorkEnvironment<E, R, RMatch>,
+const runWork = <E, R>(
+  environment: WorkEnvironment<E, R>,
   work: Work.Type
-): Effect.Effect<ImportEvent.Type, never, R | RMatch | FhirR4ResourcesHttpApiClient> => {
-  const done: Effect.Effect<ImportEvent.Type, E, R | RMatch | FhirR4ResourcesHttpApiClient> =
-    Work.match(work, {
+): Effect.Effect<ImportEvent.Type, never, R | FhirR4ResourcesHttpApiClient> => {
+  const done: Effect.Effect<ImportEvent.Type, E, R | FhirR4ResourcesHttpApiClient> = Work.match(
+    work,
+    {
       ReadPicks: (readPicksWork) => readPicks(environment, readPicksWork),
       ReadFormatsAgain: (readAgainWork) => readFormatsAgain(environment, readAgainWork),
       SendWrite: ({ generation, resources }) =>
         Effect.map(persistTransactionBundle(resources), (outcomes) =>
           ImportEvent.WriteAnswered({ generation, outcomes })
         ),
-    })
+    }
+  )
   return Effect.catchAllCause(done, (cause) =>
     Effect.as(Effect.logError(Work.failureMessageOf(work), cause), Work.failureReportOf(work))
   )
