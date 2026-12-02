@@ -6,8 +6,14 @@
  * The import is the one place that knows more than one phase. It holds
  * what is between and beyond them: the picks, the settings, starting
  * over, the read again beside a review, and the last write's failure. A
- * phase's own events go to its own apply. What a phase hands on, or why it
- * failed, decides the phase that follows.
+ * phase machine's own events go to its own apply. What it hands on, or why
+ * it failed, decides the phase that follows.
+ *
+ * Read top to bottom. First, what a phase machine gives becomes the
+ * import's (`wrap…`). Next, each phase machine's event is applied where
+ * the import is (`apply…EventAt…`). Last, `applyEventAtPhase` takes any
+ * event. It applies the import's own events itself, and sends a phase
+ * machine's event to the apply for where the import is.
  *
  * @packageDocumentation
  */
@@ -69,28 +75,16 @@ interface Type {
 type Applied = Machine.Applied<Type, ImportSideEffect.Type>
 
 /** What an event does at a phase: the next phase, and the side effects to run. */
-type Moved = Machine.Applied<Phase, ImportSideEffect.Type>
+type PhaseApplied = Machine.Applied<Phase, ImportSideEffect.Type>
 
 /** A new import, choosing files, with every format's settings `settings`. */
 const initial = (settings: FormatSettings): Type => ({ settings, phase: Phase.Picking() })
 
-/** `phase`, with no side effect. */
-const at = (phase: Phase): Moved => ({ state: phase, sideEffects: [] })
-
-/** Planning's side effects, as the import's. */
-const planningSideEffects = (
-  sideEffects: readonly PlanningPhase.SideEffect[]
-): readonly ImportSideEffect.Type[] =>
-  sideEffects.map((sideEffect) => ImportSideEffect.Planning({ sideEffect }))
-
-/** Writing's side effects, as the import's. */
-const writingSideEffects = (
-  sideEffects: readonly WritingPhase.SideEffect[]
-): readonly ImportSideEffect.Type[] =>
-  sideEffects.map((sideEffect) => ImportSideEffect.Writing({ sideEffect }))
+/** `phase`, with no side effect to run. */
+const withNoSideEffects = (phase: Phase): PhaseApplied => ({ state: phase, sideEffects: [] })
 
 /** `plannedBatch` under review, with nothing read again, and the last write's failure `lastWriteFailure`. */
-const reviewingFrom = (
+const startReviewing = (
   plannedBatch: PlannedBatch,
   lastWriteFailure: Option.Option<WriteFailure.Type>
 ): Phase =>
@@ -100,160 +94,160 @@ const reviewingFrom = (
     lastWriteFailure,
   })
 
-/** `phase` with `review` and `readingAgain` in place of its own. It keeps the last write's failure. */
-const reviewingWith = (
+// What a phase machine gives becomes the import's. Each wrap is used when
+// the machine starts and when it continues.
+
+/** What Planning gave, as the import's at Planning: its state as the phase, its side effects as the import's. */
+const wrapPlanningAppliedAtPlanning = ({
+  state,
+  sideEffects,
+}: Machine.Applied<PlanningPhase.State, PlanningPhase.SideEffect>): PhaseApplied => ({
+  state: Phase.Planning({ planning: state }),
+  sideEffects: sideEffects.map((sideEffect) => ImportSideEffect.Planning({ sideEffect })),
+})
+
+/** What Planning gave, as the import's at Reviewing: its state as the read again beside `phase`'s review, its side effects as the import's. */
+const wrapPlanningAppliedAtReviewing = (
   phase: Reviewing,
-  review: ReviewPhase.State,
-  readingAgain: Option.Option<PlanningPhase.State>
-): Phase => Phase.Reviewing({ review, readingAgain, lastWriteFailure: phase.lastWriteFailure })
+  { state, sideEffects }: Machine.Applied<PlanningPhase.State, PlanningPhase.SideEffect>
+): PhaseApplied => ({
+  state: Phase.Reviewing({ ...phase, readingAgain: Option.some(state) }),
+  sideEffects: sideEffects.map((sideEffect) => ImportSideEffect.Planning({ sideEffect })),
+})
+
+/** What Writing gave, as the import's at Writing `plannedBatch`: its state beside the batch, its side effects as the import's. */
+const wrapWritingAppliedAtWriting = (
+  plannedBatch: PlannedBatch,
+  { state, sideEffects }: Machine.Applied<WritingPhase.State, WritingPhase.SideEffect>
+): PhaseApplied => ({
+  state: Phase.Writing({ plannedBatch, writing: state }),
+  sideEffects: sideEffects.map((sideEffect) => ImportSideEffect.Writing({ sideEffect })),
+})
+
+// A phase machine's event is applied where the import is. Each apply says
+// what follows when the machine finishes or fails.
+
+/** Planning's `event`, the import being at Planning. Finished, its planned batch is under review. Failed, the import is at Failed. */
+const applyPlanningEventAtPlanning = (phase: Planning, event: PlanningPhase.Event): PhaseApplied =>
+  Machine.Outcome.$match(PlanningPhase.apply(phase.planning, event), {
+    Unchanged: () => withNoSideEffects(phase),
+    Continues: wrapPlanningAppliedAtPlanning,
+    Finished: ({ handedOn }) => withNoSideEffects(startReviewing(handedOn, Option.none())),
+    Failed: () => withNoSideEffects(Phase.Failed()),
+  })
 
 /**
- * A read again started at `phase` under `settings`
- * (`PlanningPhase.again`). It overtakes a read again under way, and clears
- * the choices not kept.
+ * Planning's `event`, the import being at Reviewing: it goes to the read
+ * again under way, if any. Finished, its planned batch is under review,
+ * with the reviewer's choices kept. Failed, the review stays as it was.
  */
-const readAgainStarted = (settings: FormatSettings, phase: Reviewing): Moved => {
-  const started = PlanningPhase.again(settings, phase.review.plannedBatch)
-  return {
-    state: reviewingWith(
-      phase,
-      ReviewPhase.readAgainStarted(phase.review),
-      Option.some(started.state)
-    ),
-    sideEffects: planningSideEffects(started.sideEffects),
-  }
-}
-
-/**
- * `event` applied to the read again `readingAgain` under way at `phase`.
- * When it finishes, its planned batch is under review, with the reviewer's
- * choices kept. When it fails, the review stays as it was.
- */
-const readAgainMoved = (
+const applyPlanningEventAtReviewing = (
   phase: Reviewing,
-  readingAgain: PlanningPhase.State,
   event: PlanningPhase.Event
-): Moved =>
-  Machine.Outcome.$match(PlanningPhase.apply(readingAgain, event), {
-    Continues: ({ state, sideEffects }) => ({
-      state:
-        state === readingAgain ? phase : reviewingWith(phase, phase.review, Option.some(state)),
-      sideEffects: planningSideEffects(sideEffects),
-    }),
-    Finished: ({ handedOn }) =>
-      at(
-        reviewingWith(phase, ReviewPhase.readAgainFinished(phase.review, handedOn), Option.none())
-      ),
-    Failed: () => at(reviewingWith(phase, phase.review, Option.none())),
+): PhaseApplied =>
+  Option.match(phase.readingAgain, {
+    onNone: () => withNoSideEffects(phase),
+    onSome: (readingAgain) =>
+      Machine.Outcome.$match(PlanningPhase.apply(readingAgain, event), {
+        Unchanged: () => withNoSideEffects(phase),
+        Continues: (applied) => wrapPlanningAppliedAtReviewing(phase, applied),
+        Finished: ({ handedOn }) =>
+          withNoSideEffects(
+            Phase.Reviewing({
+              ...phase,
+              review: ReviewPhase.readAgainFinished(phase.review, handedOn),
+              readingAgain: Option.none(),
+            })
+          ),
+        Failed: () => withNoSideEffects(Phase.Reviewing({ ...phase, readingAgain: Option.none() })),
+      }),
   })
 
 /**
- * The reviewer's `event` at `phase`. Import asked while a read again is
- * under way changes nothing. When Review hands on the batch ready to
- * write, Writing starts on its resources.
+ * Review's `event`, the import being at Reviewing. Import asked while a
+ * read again is under way changes nothing. Finished, Writing starts on the
+ * resources of the batch ready to write.
  */
-const reviewed = (phase: Reviewing, event: ReviewPhase.Event): Moved => {
-  if (event._tag === 'ImportAsked' && Option.isSome(phase.readingAgain)) return at(phase)
-  return Machine.Outcome.$match(ReviewPhase.apply(phase.review, event), {
-    Continues: ({ state }) =>
-      at(state === phase.review ? phase : reviewingWith(phase, state, phase.readingAgain)),
-    Finished: ({ handedOn: { plannedBatch, resources } }) => {
-      const started = WritingPhase.start(resources)
-      return {
-        state: Phase.Writing({ plannedBatch, writing: started.state }),
-        sideEffects: writingSideEffects(started.sideEffects),
-      }
-    },
-    Failed: ({ failure }) => Function.absurd(failure),
+const applyReviewEventAtReviewing = (phase: Reviewing, event: ReviewPhase.Event): PhaseApplied =>
+  event._tag === 'ImportAsked' && Option.isSome(phase.readingAgain)
+    ? withNoSideEffects(phase)
+    : Machine.Outcome.$match(ReviewPhase.apply(phase.review, event), {
+        Unchanged: () => withNoSideEffects(phase),
+        Continues: ({ state }) => withNoSideEffects(Phase.Reviewing({ ...phase, review: state })),
+        Finished: ({ handedOn: { plannedBatch, resources } }) =>
+          wrapWritingAppliedAtWriting(plannedBatch, WritingPhase.start(resources)),
+        Failed: ({ failure }) => Function.absurd(failure),
+      })
+
+/** Writing's `event`, the import being at Writing. Finished, the import is done. Failed, the planned batch is under review again, with why. */
+const applyWritingEventAtWriting = (phase: Writing, event: WritingPhase.Event): PhaseApplied =>
+  Machine.Outcome.$match(WritingPhase.apply(phase.writing, event), {
+    Unchanged: () => withNoSideEffects(phase),
+    Continues: (applied) => wrapWritingAppliedAtWriting(phase.plannedBatch, applied),
+    Finished: () => withNoSideEffects(Phase.Done({ plannedBatch: phase.plannedBatch })),
+    Failed: ({ failure }) =>
+      withNoSideEffects(startReviewing(phase.plannedBatch, Option.some(failure))),
   })
-}
 
 /**
- * `event` at Planning. When Planning finishes, its planned batch is under
- * review. When it fails, the import is at Failed.
+ * A read again started at `phase` under `settings` (`PlanningPhase.again`).
+ * It overtakes a read again under way, and clears the choices not kept.
  */
-const atPlanning = (phase: Planning, event: ImportEvent.Type): Moved =>
-  event._tag !== 'Planning'
-    ? at(phase)
-    : Machine.Outcome.$match(PlanningPhase.apply(phase.planning, event.event), {
-        Continues: ({ state, sideEffects }) => ({
-          state: state === phase.planning ? phase : Phase.Planning({ planning: state }),
-          sideEffects: planningSideEffects(sideEffects),
-        }),
-        Finished: ({ handedOn }) => at(reviewingFrom(handedOn, Option.none())),
-        Failed: () => at(Phase.Failed()),
-      })
-
-/**
- * `event` at Reviewing, every format's settings being `settings`.
- *
- * - A settings change or a read again asked: a read again starts.
- * - Planning's event: to the read again under way, if any.
- * - The reviewer's event: to Review.
- */
-const atReviewing = (settings: FormatSettings, phase: Reviewing, event: ImportEvent.Type): Moved =>
-  Match.value(event).pipe(
-    Match.tag('SettingsChanged', 'ReadAgainAsked', () => readAgainStarted(settings, phase)),
-    Match.tag('Planning', ({ event: planningEvent }) =>
-      Option.match(phase.readingAgain, {
-        onNone: () => at(phase),
-        onSome: (readingAgain) => readAgainMoved(phase, readingAgain, planningEvent),
-      })
-    ),
-    Match.tag('Review', ({ event: reviewEvent }) => reviewed(phase, reviewEvent)),
-    Match.orElse(() => at(phase))
+const startReadAgain = (settings: FormatSettings, phase: Reviewing): PhaseApplied =>
+  wrapPlanningAppliedAtReviewing(
+    Phase.Reviewing({ ...phase, review: ReviewPhase.readAgainStarted(phase.review) }),
+    PlanningPhase.again(settings, phase.review.plannedBatch)
   )
 
 /**
- * `event` at Writing. When Writing finishes, the import is done. When it
- * fails, the planned batch is under review again, with why.
- */
-const atWriting = (phase: Writing, event: ImportEvent.Type): Moved =>
-  event._tag !== 'Writing'
-    ? at(phase)
-    : Machine.Outcome.$match(WritingPhase.apply(phase.writing, event.event), {
-        Continues: ({ state, sideEffects }) => ({
-          state:
-            state === phase.writing
-              ? phase
-              : Phase.Writing({ plannedBatch: phase.plannedBatch, writing: state }),
-          sideEffects: writingSideEffects(sideEffects),
-        }),
-        Finished: () => at(Phase.Done({ plannedBatch: phase.plannedBatch })),
-        Failed: ({ failure }) => at(reviewingFrom(phase.plannedBatch, Option.some(failure))),
-      })
-
-/** `event` at the phase `phase`, every format's settings being `settings`. */
-const atPhase = (settings: FormatSettings, phase: Phase, event: ImportEvent.Type): Moved =>
-  Phase.$match(phase, {
-    Picking: () => at(phase),
-    Planning: (planning) => atPlanning(planning, event),
-    Failed: () => at(phase),
-    Reviewing: (reviewing) => atReviewing(settings, reviewing, event),
-    Writing: (writing) => atWriting(writing, event),
-    Done: () => at(phase),
-  })
-
-/**
- * `event` at `phase`, every format's settings being `settings`.
+ * `event` applied at `phase`, every format's settings being `settings`.
  *
- * - `StartedOver`: from any phase but Picking, Picking.
- * - `FilesPicked` with picks, from any phase: Planning, with its read to
- *   run. With no picks, nothing.
- * - Any other event: to the phase the import is at.
+ * - `FilesPicked` with picks, at any phase: Planning starts. With no picks, nothing.
+ * - `StartedOver`: at any phase but Picking, Picking.
+ * - `SettingsChanged` or `ReadAgainAsked` at Reviewing: a read again starts.
+ * - Planning's event: at Planning, to Planning. At Reviewing, to the read again.
+ * - Review's event: at Reviewing, to Review.
+ * - Writing's event: at Writing, to Writing.
+ *
+ * Any other event changes nothing.
  */
-const moved = (settings: FormatSettings, phase: Phase, event: ImportEvent.Type): Moved =>
+const applyEventAtPhase = (
+  settings: FormatSettings,
+  phase: Phase,
+  event: ImportEvent.Type
+): PhaseApplied =>
   Match.value(event).pipe(
-    Match.tag('StartedOver', () => at(phase._tag === 'Picking' ? phase : Phase.Picking())),
-    Match.tag('FilesPicked', ({ picks }) => {
-      if (!Arr.isNonEmptyReadonlyArray(picks)) return at(phase)
-      const started = PlanningPhase.fromPicks(settings, picks)
-      return {
-        state: Phase.Planning({ planning: started.state }),
-        sideEffects: planningSideEffects(started.sideEffects),
-      }
-    }),
-    Match.orElse(() => atPhase(settings, phase, event))
+    Match.tag('FilesPicked', ({ picks }) =>
+      Arr.isNonEmptyReadonlyArray(picks)
+        ? wrapPlanningAppliedAtPlanning(PlanningPhase.fromPicks(settings, picks))
+        : withNoSideEffects(phase)
+    ),
+    Match.tag('StartedOver', () =>
+      withNoSideEffects(phase._tag === 'Picking' ? phase : Phase.Picking())
+    ),
+    Match.tag('SettingsChanged', 'ReadAgainAsked', () =>
+      phase._tag === 'Reviewing' ? startReadAgain(settings, phase) : withNoSideEffects(phase)
+    ),
+    Match.tag('Planning', ({ event: planningEvent }) =>
+      Match.value(phase).pipe(
+        Match.tag('Planning', (planning) => applyPlanningEventAtPlanning(planning, planningEvent)),
+        Match.tag('Reviewing', (reviewing) =>
+          applyPlanningEventAtReviewing(reviewing, planningEvent)
+        ),
+        Match.orElse(() => withNoSideEffects(phase))
+      )
+    ),
+    Match.tag('Review', ({ event: reviewEvent }) =>
+      phase._tag === 'Reviewing'
+        ? applyReviewEventAtReviewing(phase, reviewEvent)
+        : withNoSideEffects(phase)
+    ),
+    Match.tag('Writing', ({ event: writingEvent }) =>
+      phase._tag === 'Writing'
+        ? applyWritingEventAtWriting(phase, writingEvent)
+        : withNoSideEffects(phase)
+    ),
+    Match.exhaustive
   )
 
 /**
@@ -270,7 +264,7 @@ const apply = (state: Type, event: ImportEvent.Type): Applied => {
     event._tag === 'SettingsChanged'
       ? { ...state.settings, [event.format]: event.settings }
       : state.settings
-  const next = moved(settings, state.phase, event)
+  const next = applyEventAtPhase(settings, state.phase, event)
   const stateUnchanged = settings === state.settings && next.state === state.phase
   return {
     state: stateUnchanged ? state : { settings, phase: next.state },

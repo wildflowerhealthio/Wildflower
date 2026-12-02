@@ -219,7 +219,7 @@ describe('PlanningPhase.apply', () => {
 
     // Act
     const outcomes = states.flatMap((state) =>
-      events.map((event) => ({ state, outcome: PlanningPhase.apply(state, event) }))
+      events.map((event) => PlanningPhase.apply(state, event))
     )
 
     // Assert
@@ -227,13 +227,11 @@ describe('PlanningPhase.apply', () => {
       equal: [readAgain, match].map(
         (sideEffect, index) => sideEffect === [READ_AGAIN, MATCH][index]
       ),
-      unchanged: outcomes.every(({ state, outcome }) =>
-        Option.exists(
-          continuing(outcome),
-          (applied) => applied.state === state && applied.sideEffects.length === 0
-        )
-      ),
-    }).toEqual({ equal: [false, false], unchanged: true })
+      outcomes,
+    }).toEqual({
+      equal: [false, false],
+      outcomes: states.flatMap(() => events.map(() => Machine.Outcome.Unchanged())),
+    })
     expect(readAgain).toEqual(READ_AGAIN)
   })
 })

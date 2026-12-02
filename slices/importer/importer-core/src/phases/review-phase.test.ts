@@ -161,7 +161,7 @@ describe('ReviewPhase.apply: the reviewer’s choices', () => {
     )
   })
 
-  it('should give back the same state for an existing record picked for a record the plan holds no entry for', () => {
+  it('should be unchanged by an existing record picked for a record the plan holds no entry for', () => {
     // Arrange
     const before = ReviewPhase.start(plannedBatchOf(planOf([tyraA])))
 
@@ -172,7 +172,7 @@ describe('ReviewPhase.apply: the reviewer’s choices', () => {
     )
 
     // Assert
-    expect(applied._tag === 'Continues' && applied.state === before).toBe(true)
+    expect(applied).toEqual(Machine.Outcome.Unchanged())
   })
 })
 
@@ -201,7 +201,7 @@ describe('ReviewPhase.apply: Import asked', () => {
     })
   })
 
-  it('should give back the same state for a write that is blocked, and for one that writes nothing', () => {
+  it('should be unchanged by Import asked for a write that is blocked, and for one that writes nothing', () => {
     // Arrange
     const blocked = ReviewPhase.start(plannedBatchOf(undecidedTyraPlan()))
     const nothingToWrite = ReviewPhase.start(
@@ -211,14 +211,11 @@ describe('ReviewPhase.apply: Import asked', () => {
     )
 
     // Act
-    const asked = [blocked, nothingToWrite].map((state) => ({
-      state,
-      outcome: ReviewPhase.apply(state, Event.ImportAsked()),
-    }))
+    const asked = [blocked, nothingToWrite].map((state) =>
+      ReviewPhase.apply(state, Event.ImportAsked())
+    )
 
     // Assert
-    expect(
-      asked.map(({ state, outcome }) => outcome._tag === 'Continues' && outcome.state === state)
-    ).toEqual([true, true])
+    expect(asked).toEqual([Machine.Outcome.Unchanged(), Machine.Outcome.Unchanged()])
   })
 })

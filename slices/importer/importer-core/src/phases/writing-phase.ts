@@ -47,7 +47,7 @@ interface State {
   readonly waitingOn: Write
 }
 
-/** What Writing's apply gives the import: it continues, finishes, or fails with why. */
+/** What Writing's apply gives the import: it is unchanged, finishes, or fails with why. */
 type Outcome = Machine.Outcome<State, SideEffect, void, WriteFailure.Type>
 
 /** Writing started on `resources`, and the write to run. */
@@ -65,7 +65,7 @@ const start = (resources: readonly FhirResourceWithId[]): Machine.Applied<State,
  */
 const apply = (state: State, event: Event): Outcome =>
   event.answers !== state.waitingOn
-    ? Machine.Outcome.Continues({ state, sideEffects: [] })
+    ? Machine.Outcome.Unchanged()
     : Event.$match(event, {
         Written: () => Machine.Outcome.Finished({ handedOn: undefined }),
         NotWritten: ({ failure }) => Machine.Outcome.Failed({ failure }),

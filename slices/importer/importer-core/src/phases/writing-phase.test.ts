@@ -72,15 +72,10 @@ describe('WritingPhase.apply', () => {
     ]
 
     // Assert
-    expect({
-      equal: other,
-      unchanged: outcomes.map(
-        (outcome) =>
-          outcome._tag === 'Continues' &&
-          outcome.state === STARTED.state &&
-          outcome.sideEffects.length === 0
-      ),
-    }).toEqual({ equal: WRITE, unchanged: [true, true] })
+    expect({ equal: other, outcomes }).toEqual({
+      equal: WRITE,
+      outcomes: [Machine.Outcome.Unchanged(), Machine.Outcome.Unchanged()],
+    })
   })
 })
 

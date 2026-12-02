@@ -101,7 +101,7 @@ type State = Data.TaggedEnum<{
 
 const State = Data.taggedEnum<State>()
 
-/** What Planning's apply gives the import: it continues, hands on the planned batch, or fails with the side effect that failed. */
+/** What Planning's apply gives the import: it is unchanged, continues, hands on the planned batch, or fails with the side effect that failed. */
 type Outcome = Machine.Outcome<State, SideEffect, PlannedBatch, SideEffect>
 
 /** Planning reading `read`, and the read to run. */
@@ -138,9 +138,6 @@ const again = (
 const matching = (match: Match): Outcome =>
   Machine.Outcome.Continues({ state: State.Matching({ waitingOn: match }), sideEffects: [match] })
 
-/** `state` itself, with no side effect. */
-const unchanged = (state: State): Outcome => Machine.Outcome.Continues({ state, sideEffects: [] })
-
 /**
  * `state` after `event`.
  *
@@ -154,7 +151,7 @@ const unchanged = (state: State): Outcome => Machine.Outcome.Continues({ state, 
  */
 const apply = (state: State, event: Event): Outcome =>
   event.answers !== state.waitingOn
-    ? unchanged(state)
+    ? Machine.Outcome.Unchanged()
     : Event.$match(event, {
         ReadFinished: ({ answers, batchCopies, readAt }) =>
           matching(SideEffect.Match({ batchCopies, settings: answers.settings, readAt })),

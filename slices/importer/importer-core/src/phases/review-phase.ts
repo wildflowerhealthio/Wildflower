@@ -60,7 +60,7 @@ interface ReadyToWrite {
   readonly resources: readonly FhirResourceWithId[]
 }
 
-/** What Review's apply gives the import: it continues, or hands on the batch ready to write. */
+/** What Review's apply gives the import: it is unchanged, continues, or hands on the batch ready to write. */
 type Outcome = Machine.Outcome<State, never, ReadyToWrite, never>
 
 /** `plannedBatch` under review, with no choices not kept. */
@@ -87,9 +87,6 @@ const readAgainFinished = (state: State, plannedBatch: PlannedBatch): State => {
   }
 }
 
-/** `state` itself. */
-const unchanged = (state: State): Outcome => Machine.Outcome.Continues({ state, sideEffects: [] })
-
 /** `state` with `plan` in place of its plan: a choice of the reviewer. It clears the choices not kept. */
 const chosen = (state: State, plan: ImportPlan.Type): Outcome =>
   Machine.Outcome.Continues({
@@ -99,12 +96,12 @@ const chosen = (state: State, plan: ImportPlan.Type): Outcome =>
 
 /**
  * `state` after Import was asked. It hands on the batch and its write's
- * resources when the write is ready and writes something. Else `state`
- * itself. This is the one place the import resolves a plan (`reviewOf`).
+ * resources when the write is ready and writes something. Else it is
+ * unchanged. This is the one place the import resolves a plan (`reviewOf`).
  */
 const importAsked = (state: State): Outcome =>
   Option.match(writeToSendOf(reviewOf(state.plannedBatch)), {
-    onNone: () => unchanged(state),
+    onNone: () => Machine.Outcome.Unchanged(),
     onSome: ({ resources }) =>
       Machine.Outcome.Finished({ handedOn: { plannedBatch: state.plannedBatch, resources } }),
   })
@@ -127,7 +124,7 @@ const apply = (state: State, event: Event): Outcome =>
     ),
     Match.tag('ExistingRecordPicked', ({ key, existing }) =>
       Option.match(chooseExisting(state.plannedBatch.plan, key, existing), {
-        onNone: () => unchanged(state),
+        onNone: () => Machine.Outcome.Unchanged(),
         onSome: (plan) => chosen(state, plan),
       })
     ),
