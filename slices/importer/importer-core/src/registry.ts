@@ -120,6 +120,12 @@ const isFormatKind = (key: string): key is FormatKind => Object.hasOwn(formatReg
  */
 const formatKinds: readonly FormatKind[] = Object.keys(formatRegistry).filter(isFormatKind)
 
+/** The formats whose settings differ between `readUnder`, as a batch was read, and `settings`, in registry order. */
+const formatsChangedBetween = (
+  readUnder: FormatSettings,
+  settings: FormatSettings
+): readonly FormatKind[] => formatKinds.filter((format) => readUnder[format] !== settings[format])
+
 /**
  * Whether `resource` is `kind`'s own source file: the `DocumentReference` Place
  * minted for a picked file (`PickedFile.isSourceFile` under the format's
@@ -129,5 +135,5 @@ const isSourceFileOf = (kind: FormatKind, resource: FhirResourceWithId): boolean
   resource.resourceType === 'DocumentReference' &&
   PickedFile.isSourceFile(formatRegistry[kind].sourceFileFormat)(resource)
 
-export { defaultFormatSettings, formatKinds, formatRegistry, isSourceFileOf }
+export { defaultFormatSettings, formatKinds, formatRegistry, formatsChangedBetween, isSourceFileOf }
 export type { BoundFormat, DecodeRequirements, FormatKind, FormatSettings }
