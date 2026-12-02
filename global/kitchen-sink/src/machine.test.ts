@@ -224,6 +224,7 @@ describe('Machine.Outcome', () => {
   it('should build each outcome of a child machine and match on it', () => {
     // Arrange
     const outcomes: readonly Machine.Outcome<Tally, Fetch, number, string>[] = [
+      Machine.Outcome.Unchanged(),
       Machine.Outcome.Continues({ state: initial, sideEffects: [{ key: 1 }] }),
       Machine.Outcome.Finished({ handedOn: 7 }),
       Machine.Outcome.Failed({ failure: 'unreachable' }),
@@ -232,6 +233,7 @@ describe('Machine.Outcome', () => {
     // Act
     const read = outcomes.map((outcome) =>
       Machine.Outcome.$match(outcome, {
+        Unchanged: () => 'unchanged',
         Continues: ({ sideEffects }) => `continues with ${sideEffects.length} side effect`,
         Finished: ({ handedOn }) => `finished with ${handedOn}`,
         Failed: ({ failure }) => `failed: ${failure}`,
@@ -239,6 +241,11 @@ describe('Machine.Outcome', () => {
     )
 
     // Assert
-    expect(read).toEqual(['continues with 1 side effect', 'finished with 7', 'failed: unreachable'])
+    expect(read).toEqual([
+      'unchanged',
+      'continues with 1 side effect',
+      'finished with 7',
+      'failed: unreachable',
+    ])
   })
 })

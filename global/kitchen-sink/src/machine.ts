@@ -22,6 +22,8 @@ interface Applied<State, SideEffect> {
 /**
  * What a child machine's apply gives its parent.
  *
+ * - `Unchanged`: the child does not take the event. Its state stays as it
+ *   is, with no side effect to run.
  * - `Continues`: the child still runs. It holds the child's next state and
  *   the side effects to run.
  * - `Finished`: the child is done and hands `handedOn` to its parent. The
@@ -35,6 +37,8 @@ interface Applied<State, SideEffect> {
  * @typeParam Failure - Why the child could not do its job
  */
 type Outcome<State, SideEffect, HandedOn, Failure> = Data.TaggedEnum<{
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  Unchanged: Record<never, never>
   Continues: Applied<State, SideEffect>
   Finished: { readonly handedOn: HandedOn }
   Failed: { readonly failure: Failure }
