@@ -973,16 +973,18 @@ Messages go in. Side effects come out. Applying a message gives a
 handler runs a side effect and answers with a message, which goes in like
 any other. **`Machine.make({ initial, apply, handle })`** makes one. A
 phase is a child machine: its apply gives its parent a
-**`Machine.Outcome`**. `Continues` holds its next state and side effects.
-`Finished` holds what it hands on. `Failed` holds why it could not do its
-job. The parent decides what follows.
+**`Machine.Outcome`**. `Unchanged` says it does not take the event.
+`Continues` holds its next state and side effects. `Finished` holds what
+it hands on. `Failed` holds why it could not do its job. The parent
+decides what follows.
 
 Every phase module exports:
 
 - its **`State`**, its **`Event`** and, when it has any, its
   **`SideEffect`**;
 - its starts, each a `Machine.Applied` or a `State`;
-- **`apply(state, event)`**, which gives a `Machine.Outcome`;
+- **`apply(state, event)`**, which gives a `Machine.Outcome`, and
+  `Unchanged` for an event it does not take;
 - for each side effect, **`handle<Name>SideEffect`**, which runs it and
   answers with an event. It never fails. It logs a failure, a defect or an
   interruption with `Effect.logError` and answers with
@@ -1126,7 +1128,12 @@ read again beside a review, and the last write's failure. Exports
   `Writing { plannedBatch, writing }` or `Done { plannedBatch }`.
   **`initial(settings)`** is a new import at Picking.
   **`apply(state, event)`** gives the next state and the side effects to
-  run, and `state` itself when nothing changes.
+  run, and `state` itself when nothing changes. A phase machine's event is
+  applied where the import is: `applyPlanningEventAtPlanning`,
+  `applyPlanningEventAtReviewing` (to the read again under way),
+  `applyReviewEventAtReviewing` and `applyWritingEventAtWriting`.
+  `applyEventAtPhase` applies the import's own events, and sends each
+  phase machine's event to one of these.
 - **`ImportEvent`** (`import-event.ts`) — the import's own events,
   `FilesPicked { picks }`, `SettingsChanged { format, settings }` (built
   by its generic constructor alone, so a format's settings have its own
