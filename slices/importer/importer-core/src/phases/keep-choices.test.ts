@@ -4,10 +4,10 @@ import { Array as Arr, HashSet, Option } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as PlacedResource from '../3-place/placed-resource.ts'
-import * as IncomingRecord from '../4-group/incoming-record.ts'
-import { MatchedRecord, MatchedRecords } from '../5-match/index.ts'
-import { planOf } from '../7-resolve/resolve-plan.test-helpers.ts'
+import * as PlacedResource from '../pipeline/3-place/placed-resource.ts'
+import * as IncomingRecord from '../pipeline/4-group/incoming-record.ts'
+import { MatchedRecord, MatchedRecords } from '../pipeline/5-match/index.ts'
+import { planOf } from '../pipeline/7-resolve/resolve-plan.test-helpers.ts'
 import {
   candidate,
   copyOf,
@@ -23,12 +23,12 @@ import {
   stored,
   storedBrown,
   tyraWire,
-} from './import-plan.test-helpers.ts'
-import * as ImportPlan from './import-plan.ts'
+} from '../pipeline/plan/import-plan.test-helpers.ts'
+import * as ImportPlan from '../pipeline/plan/import-plan.ts'
+import * as PlanEntry from '../pipeline/plan/plan-entry.ts'
+import { possibleMergeIntoPicked } from '../pipeline/plan/possible-merges.ts'
+import * as RecordChoice from '../pipeline/plan/record-choice.ts'
 import { keepChoices } from './keep-choices.ts'
-import * as PlanEntry from './plan-entry.ts'
-import { possibleMergeIntoPicked } from './possible-merges.ts'
-import * as RecordChoice from './record-choice.ts'
 
 /**
  * Covers the reviewer's choices on one plan of a batch kept on a plan of the

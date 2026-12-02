@@ -1,8 +1,7 @@
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as PlacedResource from '../3-place/placed-resource.ts'
-import { chooseExisting } from './choose-existing.ts'
+import * as PlacedResource from '../pipeline/3-place/placed-resource.ts'
 import {
   copyOf,
   detached,
@@ -12,9 +11,10 @@ import {
   storedTyraUnder,
   tyraA,
   tyraWire,
-} from './import-plan.test-helpers.ts'
-import * as ImportPlan from './import-plan.ts'
-import * as RecordChoice from './record-choice.ts'
+} from '../pipeline/plan/import-plan.test-helpers.ts'
+import * as ImportPlan from '../pipeline/plan/import-plan.ts'
+import * as RecordChoice from '../pipeline/plan/record-choice.ts'
+import { chooseExisting } from './choose-existing.ts'
 
 /**
  * Covers an existing record the reviewer picks: the record merged into it,

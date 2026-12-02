@@ -1,46 +1,28 @@
 /**
- * A plan under review, and the review the page reads off it.
+ * The review of a planned batch: what the page reads off it in the Review
+ * phase, and what Import writes. Building one runs Resolve.
  *
  * @packageDocumentation
  */
-import { type Data, type DateTime, Option } from 'effect'
+import { type Data, Option } from 'effect'
 
 import { countTotals } from '../pipeline/7-resolve/count-totals.ts'
 import * as ImportWrite from '../pipeline/7-resolve/import-write.ts'
 import type * as PlanResolution from '../pipeline/7-resolve/plan-resolution.ts'
 import type * as PlanTotals from '../pipeline/7-resolve/plan-totals.ts'
 import { resolvePlan } from '../pipeline/7-resolve/resolve-plan.ts'
-import type * as ImportPlan from '../pipeline/plan/import-plan.ts'
+import type { PlannedBatch } from '../pipeline/plan/planned-batch.ts'
 import { type PossibleMerges, possibleMergesOf } from '../pipeline/plan/possible-merges.ts'
-import type { BatchCopies } from '../read/read-batch-copies.ts'
-import type { FormatSettings } from '../registry.ts'
 
 /**
- * What a review is read from: the batch as read, the settings it was read
- * under, when it was read, and the plan.
- */
-interface PlanUnderReview {
-  readonly batchCopies: BatchCopies
-  /** Every format's settings, as its files were read under them. */
-  readonly settings: FormatSettings
-  /**
-   * When the files were first read. A person's name in use is judged at
-   * this instant, so the page names a person the same way after a read
-   * again.
-   */
-  readonly readAt: DateTime.Utc
-  readonly plan: ImportPlan.Type
-}
-
-/**
- * A plan under review with what the page reads off it: the plan's
- * resolution, the resolution's totals and write, and the possible merges
- * the cards and rows show.
+ * A planned batch with what the page reads off it: the plan's resolution,
+ * the resolution's totals and write, and the possible merges the cards and
+ * rows show.
  *
  * @remarks
  * Only {@link reviewOf} builds one, so these are always those of `plan`.
  */
-interface Review extends PlanUnderReview {
+interface Review extends PlannedBatch {
   readonly resolution: PlanResolution.Type
   readonly totals: PlanTotals.Type
   readonly write: ImportWrite.Type
@@ -49,15 +31,15 @@ interface Review extends PlanUnderReview {
 }
 
 /**
- * The review of `planUnderReview`. It resolves the plan at `readAt`
+ * The review of `plannedBatch`. It resolves the plan at `readAt`
  * (`resolvePlan`), counts the totals, builds the write (`ImportWrite.of`)
  * and finds the possible merges (`possibleMergesOf`).
  *
  * @remarks
  * A pure function with no cache: each call resolves the plan again. The
- * page memoises it on the plan under review.
+ * page memoises it on the planned batch.
  */
-const reviewOf = ({ batchCopies, settings, readAt, plan }: PlanUnderReview): Review => {
+const reviewOf = ({ batchCopies, settings, readAt, plan }: PlannedBatch): Review => {
   const resolution = resolvePlan(readAt, plan)
   return {
     batchCopies,
@@ -84,4 +66,4 @@ const writeToSendOf = ({ write }: Review): Option.Option<ReadyWrite> =>
     : Option.none()
 
 export { reviewOf, writeToSendOf }
-export type { PlanUnderReview, Review }
+export type { Review }

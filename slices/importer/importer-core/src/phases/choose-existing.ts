@@ -6,10 +6,10 @@
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Option } from 'effect'
 
-import type * as RecordKey from '../4-group/record-key.ts'
-import * as ImportPlan from './import-plan.ts'
-import { possibleMergeIntoPicked } from './possible-merges.ts'
-import * as RecordChoice from './record-choice.ts'
+import type * as RecordKey from '../pipeline/4-group/record-key.ts'
+import * as ImportPlan from '../pipeline/plan/import-plan.ts'
+import { possibleMergeIntoPicked } from '../pipeline/plan/possible-merges.ts'
+import * as RecordChoice from '../pipeline/plan/record-choice.ts'
 
 /**
  * `plan` with the record under `key` merged into `existing`, a server

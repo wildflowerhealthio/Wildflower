@@ -7,15 +7,15 @@
 import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, HashMap, HashSet, Match, Option } from 'effect'
 
-import type * as RecordKey from '../4-group/record-key.ts'
-import * as ExistingRecord from '../5-match/existing-record.ts'
-import type * as Contributions from '../merging/contributions.ts'
-import type * as DifferencesMemo from '../merging/differences-of/differences-memo.ts'
-import { decideInMergeOrder } from '../merging/walk-in-merge-order.ts'
-import * as ImportPlan from './import-plan.ts'
-import * as PlanEntry from './plan-entry.ts'
-import { possibleMergeOf } from './possible-merges.ts'
-import * as RecordChoice from './record-choice.ts'
+import type * as RecordKey from '../pipeline/4-group/record-key.ts'
+import * as ExistingRecord from '../pipeline/5-match/existing-record.ts'
+import type * as Contributions from '../pipeline/merging/contributions.ts'
+import type * as DifferencesMemo from '../pipeline/merging/differences-of/differences-memo.ts'
+import { decideInMergeOrder } from '../pipeline/merging/walk-in-merge-order.ts'
+import * as ImportPlan from '../pipeline/plan/import-plan.ts'
+import * as PlanEntry from '../pipeline/plan/plan-entry.ts'
+import { possibleMergeOf } from '../pipeline/plan/possible-merges.ts'
+import * as RecordChoice from '../pipeline/plan/record-choice.ts'
 
 /**
  * The reviewer's choices kept on a plan read again. `plan` is that plan
