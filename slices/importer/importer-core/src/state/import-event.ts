@@ -52,7 +52,7 @@ const SettingsChanged = <K extends FormatKind>(change: {
   readonly settings: FormatSettings[K]
 }): Event => taggedEnum.SettingsChanged(change)
 
-/** Every event's constructor. */
+/** Every event's constructor, and the matcher over them. */
 const Event = {
   FilesPicked: taggedEnum.FilesPicked,
   SettingsChanged,
@@ -61,6 +61,7 @@ const Event = {
   PlanningMachine: taggedEnum.PlanningMachine,
   ReviewMachine: taggedEnum.ReviewMachine,
   WritingMachine: taggedEnum.WritingMachine,
+  $match: taggedEnum.$match,
 }
 
 export { Event }

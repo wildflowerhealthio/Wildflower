@@ -53,10 +53,24 @@ interface State {
 type Outcome = Machine.Outcome<State, SideEffect, void, WriteFailure.Type>
 
 /** The Writing machine started on `resources`, and the write to run. */
-const start = (resources: readonly FhirResourceWithId[]): Machine.Applied<State, SideEffect> => {
+const start = (resources: readonly FhirResourceWithId[]): Machine.Transition<State, SideEffect> => {
   const write = SideEffect.WriteResources({ resources })
-  return { state: { waitingOn: write }, sideEffects: [write] }
+  return { destination: { waitingOn: write }, sideEffects: [write] }
 }
+
+/** The resources were written: finish. */
+const applyResourcesWereWritten = (_applying: {
+  readonly state: State
+  readonly event: Data.TaggedEnum.Value<Event, 'ResourcesWereWritten'>
+}): Outcome => Machine.Outcome.Finished({ handedOn: undefined })
+
+/** The resources were not written: fail with why. */
+const applyWritingResourcesFailed = ({
+  event,
+}: {
+  readonly state: State
+  readonly event: Data.TaggedEnum.Value<Event, 'WritingResourcesFailed'>
+}): Outcome => Machine.Outcome.Failed({ failure: event.failure })
 
 /**
  * `state` after `event`: finished when the resources were written, failed
@@ -65,13 +79,15 @@ const start = (resources: readonly FhirResourceWithId[]): Machine.Applied<State,
  * An event is taken only when it answers the very write `state` waits on,
  * compared by reference. Any other event changes nothing.
  */
-const apply = (state: State, event: Event): Outcome =>
+// oxlint-disable no-shadow -- each match case's `event` is the outer one, narrowed
+const apply = ({ state, event }: { readonly state: State; readonly event: Event }): Outcome =>
   event.answers !== state.waitingOn
     ? Machine.Outcome.Unchanged()
     : Event.$match(event, {
-        ResourcesWereWritten: () => Machine.Outcome.Finished({ handedOn: undefined }),
-        WritingResourcesFailed: ({ failure }) => Machine.Outcome.Failed({ failure }),
+        ResourcesWereWritten: (event) => applyResourcesWereWritten({ state, event }),
+        WritingResourcesFailed: (event) => applyWritingResourcesFailed({ state, event }),
       })
+// oxlint-enable no-shadow
 
 /**
  * The answer to `sideEffect` when it failed or never ran:

@@ -1,0 +1,86 @@
+/**
+ * The import's own events, each applied at a phase that takes it: files
+ * picked, a format's settings changed, a read again asked, and starting
+ * over. The import's apply (`apply.ts`) decides which phases take each.
+ *
+ * @packageDocumentation
+ */
+import { Array as Arr, type Data, Option } from 'effect'
+
+import * as PlanningMachine from '../phases/planning-machine.ts'
+import * as ReviewMachine from '../phases/review-machine.ts'
+import type { Event } from './import-event.ts'
+import { SideEffect } from './import-side-effect.ts'
+import { Phase, type State, type StateAt, type Transition } from './import-state.ts'
+
+/** Files were picked: the import is at Planning, the Planning machine started on the picks. With no picks, nothing changes. */
+const applyFilesPicked = ({
+  state,
+  event,
+}: {
+  readonly state: State
+  readonly event: Data.TaggedEnum.Value<Event, 'FilesPicked'>
+}): Transition => {
+  if (!Arr.isNonEmptyReadonlyArray(event.picks)) return { destination: state, sideEffects: [] }
+  const started = PlanningMachine.fromPicks(state.settings, event.picks)
+  return {
+    destination: { ...state, phase: Phase.Planning({ planning: started.destination }) },
+    sideEffects: started.sideEffects.map((sideEffect) =>
+      SideEffect.PlanningMachine({ sideEffect })
+    ),
+  }
+}
+
+/** A format's settings changed: they are set. Nothing is read again. */
+const applySettingsChanged = ({
+  state,
+  event,
+}: {
+  readonly state: State
+  readonly event: Data.TaggedEnum.Value<Event, 'SettingsChanged'>
+}): Transition => ({
+  destination: { ...state, settings: { ...state.settings, [event.format]: event.settings } },
+  sideEffects: [],
+})
+
+/**
+ * A read again was asked, or a format's settings changed and are set, at
+ * Reviewing: a read again starts under the settings (`PlanningMachine.again`).
+ * It overtakes a read again under way, and clears the choices not kept.
+ */
+const applyReadAgainAsked = ({
+  state,
+  event,
+}: {
+  readonly state: StateAt<'Reviewing'>
+  readonly event: Data.TaggedEnum.Value<Event, 'SettingsChanged' | 'ReadAgainAsked'>
+}): Transition => {
+  const settings =
+    event._tag === 'SettingsChanged'
+      ? { ...state.settings, [event.format]: event.settings }
+      : state.settings
+  const started = PlanningMachine.again(settings, state.phase.review.plannedBatch)
+  return {
+    destination: {
+      settings,
+      phase: Phase.Reviewing({
+        ...state.phase,
+        review: ReviewMachine.readAgainStarted(state.phase.review),
+        readAgain: Option.some(started.destination),
+      }),
+    },
+    sideEffects: started.sideEffects.map((sideEffect) =>
+      SideEffect.PlanningMachine({ sideEffect })
+    ),
+  }
+}
+
+/** The import started over: it is at Picking. Only the settings stay. */
+const applyStartedOver = ({
+  state,
+}: {
+  readonly state: State
+  readonly event: Data.TaggedEnum.Value<Event, 'StartedOver'>
+}): Transition => ({ destination: { ...state, phase: Phase.Picking() }, sideEffects: [] })
+
+export { applyFilesPicked, applyReadAgainAsked, applySettingsChanged, applyStartedOver }

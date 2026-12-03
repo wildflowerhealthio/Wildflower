@@ -26,6 +26,7 @@ import * as ImportPlan from '../pipeline/plan/import-plan.ts'
 import { possibleMergeIntoPicked } from '../pipeline/plan/possible-merges.ts'
 import * as RecordChoice from '../pipeline/plan/record-choice.ts'
 import type { FormatSettings } from '../registry.ts'
+import { apply } from './apply.ts'
 import { Event } from './import-event.ts'
 import {
   afterEvents,
@@ -36,7 +37,7 @@ import {
   reviewing,
   settingsStatusIn,
 } from './import-state.test-helpers.ts'
-import { apply, Phase, type State } from './import-state.ts'
+import { Phase, type State } from './import-state.ts'
 import type { SettingsStatus } from './settings-status.ts'
 
 /**
@@ -173,10 +174,10 @@ interface Followed {
 const followMove = (followed: Followed, move: Move): Followed => {
   if (move.kind === 'reviewer') {
     const { event, modelPlan } = reviewerEventOn(followed.plan, move.event)
-    const { state } = apply(followed.state, event)
+    const { destination } = apply({ state: followed.state, event })
     return Option.match(modelPlan(followed.plan), {
-      onNone: () => ({ ...followed, state }),
-      onSome: (plan) => ({ ...followed, state, plan, notKept: [] }),
+      onNone: () => ({ ...followed, state: destination }),
+      onSome: (plan) => ({ ...followed, state: destination, plan, notKept: [] }),
     })
   }
   const landedPlan = planOfCopies(move.copies)

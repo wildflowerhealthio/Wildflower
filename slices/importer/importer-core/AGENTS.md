@@ -977,24 +977,28 @@ names what the Planning machine's handlers run with as
 them file to file.
 
 **`Machine`** (kitchen-sink's `machine.ts`) runs a state machine.
-Messages go in. Side effects come out. Applying a message gives a
-**`Machine.Applied`**: the next state and the side effects to run. A
-handler runs a side effect and answers with a message, which goes in like
-any other. **`Machine.make({ initial, apply, handle })`** makes one.
-Each machine here is a child machine: its apply gives its parent, the
-import, a
-**`Machine.Outcome`**. `Unchanged` says it does not take the event.
-`Continues` holds its next state and side effects. `Finished` holds what
-it hands on. `Failed` holds why it could not do its job. The parent
-decides what follows.
+Events go in. Side effects come out. Applying an event gives a
+**`Machine.Transition`** `{ destination, sideEffects }`: the state it
+leads to and the side effects to run. A handler runs a side effect and
+answers with an event, which goes in like any other.
+**`Machine.make({ initial, apply, handle })`** makes one; its `apply`
+takes `{ state, event }`. Each machine here is a child machine: its apply
+gives its parent, the import, a **`Machine.Outcome`**. `Unchanged` says
+it does not take the event. `Continues` holds its transition. `Finished`
+holds what it hands on. `Failed` holds why it could not do its job. The
+parent decides what follows.
 
 Every machine's module exports:
 
 - its **`State`**, its **`Event`** and, when it has any, its
   **`SideEffect`**;
-- its starts, each a `Machine.Applied` or a `State`;
-- **`apply(state, event)`**, which gives a `Machine.Outcome`, and
-  `Unchanged` for an event it does not take;
+- its starts, each a `Machine.Transition` or a `State`;
+- **`apply({ state, event })`**, which gives a `Machine.Outcome`, and
+  `Unchanged` for an event it does not take. It only routes: a `$match`
+  on the state (when it has more than one), then on the event, hands
+  each pair it takes to an `apply<Event>({ state, event })` with both
+  narrowed. Every pair is listed, so a new event or state does not
+  compile until each pair is decided;
 - for each side effect, **`handle<Name>SideEffect`**, which runs it and
   answers with an event. It never fails. It logs a failure, a defect or an
   interruption with `Effect.logError` and answers with
@@ -1146,20 +1150,36 @@ its parts as every machine names its own. `index.ts` gathers them from
 the files below. Beside it the package exports `SettingsStatus` and
 `settingsStatusOf`.
 
-- `import-state.ts` — **`State`** is `{ settings, phase }`: every
-  format's settings beside one phase.
-  `settings` is every format's settings as last set: what the next read
-  runs under. **`Phase`** is `Picking`, `Planning { planning }`, `Failed`,
+- `import-state.ts` — what the import holds. **`State`** is
+  `{ settings, phase }`: every format's settings beside one phase. It is
+  a union with one member per phase (**`StateAt<K>`** is one), so
+  matching on `phase._tag` narrows the whole state. `settings` is every
+  format's settings as last set: what the next read runs under.
+  **`Phase`** is `Picking`, `Planning { planning }`, `Failed`,
   `Reviewing { review, readAgain, lastWriteFailure }`,
   `Writing { plannedBatch, writing }` or `Done { plannedBatch }`.
-  **`initial(settings)`** is a new import at Picking.
-  **`apply(state, event)`** gives an **`Applied`**: the next state and the
-  side effects to run, and `state` itself when nothing changes. A
-  machine's event is applied where the import is: `applyPlanningEventAtPlanning`,
-  `applyPlanningEventAtReviewing` (to the read again under way),
-  `applyReviewEventAtReviewing` and `applyWritingEventAtWriting`.
-  `applyEventAtPhase` applies the import's own events, and sends each
-  machine's event to one of these.
+  **`initial(settings)`** is a new import at Picking. A
+  **`Transition`** is what an event does to it: the state it leads to
+  and the side effects to run.
+- `apply.ts` — **`apply({ state, event })`**, the one function an event
+  changes an import through. Its transition's destination is `state`
+  itself when nothing changes. It routes by event first, exhaustively,
+  then by the phases that event acts at (`whenPhaseTagIs`), every other
+  phase changing nothing (`Match.orElse`): an event acts the same at most
+  phases, so a new event must be decided but a new phase need not be.
+- `apply-import-event.ts` — the import's own events, at a phase that
+  takes them: `applyFilesPicked`, `applySettingsChanged`,
+  `applyReadAgainAsked` (at Reviewing, for a `SettingsChanged` too) and
+  `applyStartedOver`.
+- `apply-machine-event.ts` — a machine's event, where the import runs
+  that machine: `applyPlanningEventAtPlanning`,
+  `applyPlanningEventAtReviewing` (to the read again under way, if any),
+  `applyReviewEventAtReviewing` and `applyWritingEventAtWriting`. Each
+  takes the import's state, its phase narrowed, and the event, and hands
+  the machine's outcome to `applyMachineOutcome`. Unchanged and
+  continuing are its own: it puts a continuing machine's state back with
+  the apply's `continued`, which builds the phase through its
+  constructor. Finishing and failing are the apply's.
 - `import-event.ts` — **`Event`**: the import's own events,
   `FilesPicked { picks }`, `SettingsChanged { format, settings }` (built
   by its generic constructor alone, so a format's settings have its own
@@ -1171,8 +1191,8 @@ the files below. Beside it the package exports `SettingsStatus` and
   machine: `PlanningMachine { sideEffect }` and
   `WritingMachine { sideEffect }`.
 
-A `SettingsChanged` sets its format's settings at any phase, then goes to
-the phase like any event. The movement between phases:
+A `SettingsChanged` sets its format's settings at any phase. The movement
+between phases:
 
 - `StartedOver`: Picking, from any phase. Only the settings stay.
 - `FilesPicked`: Planning, from any phase, the Planning machine giving
@@ -1241,12 +1261,17 @@ starts, its apply event by event, and its handlers over a fake registry
 `writing-machine.test.ts` runs the Writing machine's handler against an in-memory
 server. Each pins a failure, a defect or an interruption logged and
 answered as failed, and `failedAnswerTo`. `review-machine.test.ts` pins
-the Review machine's starts and apply event by event. `import-state.test.ts` folds
-events over the sample plan, each answer built by hand for the side
-effect the state waits on (`import-state.test-helpers.ts`). It pins the
-movement between phases, the side effects each event gives, an answer
-taken only for the side effect waited on, and an event for a phase the
-import is not at changing nothing. `import-state.reads-again.test.ts`
+the Review machine's starts and apply event by event.
+
+The import's tests fold events through `apply` over the sample plan,
+each answer built by hand for the side effect the state waits on
+(`import-state.test-helpers.ts`), and sit beside the file whose
+behaviour they pin. `apply-import-event.test.ts` pins the import's own
+events at each phase that takes them. `apply-machine-event.test.ts` pins
+each machine's event where the import runs it: the movement between
+phases, the side effects each gives, the read again, and an answer taken
+only for the side effect waited on. `apply.test.ts` pins an event for a
+phase the import is not at changing nothing. `apply.reads-again.test.ts`
 pins a property over choices, resets, existing records picked and reads
 again finished, in any order. Every query on the state they leave, and
 the review of its planned batch, answers what it answers on a state
@@ -1254,9 +1279,9 @@ rebuilt from the last plan read with the choices in force made. A model
 follows the choices and keeps them across each read again as
 `keepChoices` does. The choices not kept are the model's.
 `handle-side-effect.test.ts` pins `ImportMachine.failedAnswerTo` as the
-import takes it. `import-state.end-to-end.test.ts` runs the import in a `Machine` end
-to end with the real handlers over a fake registry and an in-memory
-server.
+import takes it. `apply.end-to-end.test.ts` runs the import in a
+`Machine` end to end with the real handlers over a fake registry and an
+in-memory server.
 
 ## Layering
 

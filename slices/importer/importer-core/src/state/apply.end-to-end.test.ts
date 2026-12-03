@@ -17,11 +17,12 @@ import {
   REPORT_PICKS,
 } from '../read/read-picked-files.test-helpers.ts'
 import { defaultFormatSettings } from '../registry.ts'
+import { apply } from './apply.ts'
 import { handleSideEffect } from './handle-side-effect.ts'
 import { Event } from './import-event.ts'
 import type { SideEffect } from './import-side-effect.ts'
 import { lifeLabsZoneChanged } from './import-state.test-helpers.ts'
-import { apply, initial, type State } from './import-state.ts'
+import { initial, type State } from './import-state.ts'
 
 /**
  * Covers an import end to end, its state in a `Machine` with the real

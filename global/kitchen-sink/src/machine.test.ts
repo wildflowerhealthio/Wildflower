@@ -4,13 +4,13 @@ import { describe, expect, it } from 'vite-plus/test'
 import { Machine } from './index.ts'
 
 /**
- * Covers the machine over a small tally: messages that add to it, and a
+ * Covers the machine over a small tally: events that add to it, and a
  * side effect that fetches a number, whose answer adds that number. Every
  * wait is on a `Deferred`, never on time.
  */
 
-/** A message to the tally. */
-type Message = Data.TaggedEnum<{
+/** An event of the tally. */
+type Event = Data.TaggedEnum<{
   /** The person's: add `amount`. */
   Added: { readonly amount: number }
   /** The person's: ask for the number under `key`. */
@@ -21,14 +21,14 @@ type Message = Data.TaggedEnum<{
   Fetched: { readonly key: number; readonly amount: number }
 }>
 
-const { Added, Asked, AskedBoth, Fetched, $match: match } = Data.taggedEnum<Message>()
+const { Added, Asked, AskedBoth, Fetched, $match: match } = Data.taggedEnum<Event>()
 
 /** The tally's side effect: fetch the number under `key`. */
 interface Fetch {
   readonly key: number
 }
 
-/** The tally, and the tags of the messages it took, in order. */
+/** The tally, and the tags of the events it took, in order. */
 interface Tally {
   readonly total: number
   readonly took: readonly string[]
@@ -37,34 +37,43 @@ interface Tally {
 const initial: Tally = { total: 0, took: [] }
 
 /**
- * The tally after `message`. Asking gives a fetch; asking for both gives
+ * The tally after `event`. Asking gives a fetch; asking for both gives
  * two. An answer adds its number and, under `chainTo`, gives the fetch of
  * the next key.
  */
 const applyUpTo =
   (chainTo: number) =>
-  (state: Tally, message: Message): Machine.Applied<Tally, Fetch> => {
-    const took = [...state.took, message._tag]
-    return match(message, {
-      Added: ({ amount }) => ({ state: { total: state.total + amount, took }, sideEffects: [] }),
-      Asked: ({ key }) => ({ state: { ...state, took }, sideEffects: [{ key }] }),
+  ({
+    state,
+    event,
+  }: {
+    readonly state: Tally
+    readonly event: Event
+  }): Machine.Transition<Tally, Fetch> => {
+    const took = [...state.took, event._tag]
+    return match(event, {
+      Added: ({ amount }) => ({
+        destination: { total: state.total + amount, took },
+        sideEffects: [],
+      }),
+      Asked: ({ key }) => ({ destination: { ...state, took }, sideEffects: [{ key }] }),
       AskedBoth: ({ first, second }) => ({
-        state: { ...state, took },
+        destination: { ...state, took },
         sideEffects: [{ key: first }, { key: second }],
       }),
       Fetched: ({ key, amount }) => ({
-        state: { total: state.total + amount, took },
+        destination: { total: state.total + amount, took },
         sideEffects: key < chainTo ? [{ key: key + 1 }] : [],
       }),
     })
   }
 
 /** Answers a fetch with ten times its key. */
-const tenTimes = ({ key }: Fetch): Effect.Effect<Message> =>
+const tenTimes = ({ key }: Fetch): Effect.Effect<Event> =>
   Effect.succeed(Fetched({ key, amount: key * 10 }))
 
 describe('Machine', () => {
-  it('should apply a message and publish the state it leaves', async () => {
+  it('should apply an event and publish the state it leaves', async () => {
     // Arrange / Act
     const state = await Effect.runPromise(
       Effect.gen(function* () {
@@ -78,7 +87,7 @@ describe('Machine', () => {
     expect(state).toEqual({ total: 2, took: ['Added'] })
   })
 
-  it('should run a side effect a message gives and deliver its answer, before the delivery ends', async () => {
+  it('should run a side effect an event gives and deliver its answer, before the delivery ends', async () => {
     // Arrange / Act
     const state = await Effect.runPromise(
       Effect.gen(function* () {
@@ -92,7 +101,7 @@ describe('Machine', () => {
     expect(state).toEqual({ total: 30, took: ['Asked', 'Fetched'] })
   })
 
-  it('should run both side effects one message gives and deliver both answers, before the delivery ends', async () => {
+  it('should run both side effects one event gives and deliver both answers, before the delivery ends', async () => {
     // Arrange / Act
     const state = await Effect.runPromise(
       Effect.gen(function* () {
@@ -106,9 +115,9 @@ describe('Machine', () => {
     expect(state).toEqual({ total: 30, took: ['AskedBoth', 'Fetched', 'Fetched'] })
   })
 
-  it('should fail the delivery with the defect of a handler that dies, the message applied and no answer delivered', async () => {
+  it('should fail the delivery with the defect of a handler that dies, the event applied and no answer delivered', async () => {
     // Arrange
-    const dies = (): Effect.Effect<Message> => Effect.die('the line dropped')
+    const dies = (): Effect.Effect<Event> => Effect.die('the line dropped')
 
     // Act
     const { exit, state } = await Effect.runPromise(
@@ -149,7 +158,7 @@ describe('Machine', () => {
       Effect.gen(function* () {
         const handling = yield* Deferred.make<void>()
         const release = yield* Deferred.make<void>()
-        const slow = (fetch: Fetch): Effect.Effect<Message> =>
+        const slow = (fetch: Fetch): Effect.Effect<Event> =>
           Deferred.succeed(handling, undefined).pipe(
             Effect.zipRight(Deferred.await(release)),
             Effect.zipRight(tenTimes(fetch))
@@ -175,7 +184,7 @@ describe('Machine', () => {
   it('should give a handler the services the caller of deliver provides', async () => {
     // Arrange
     class Multiplier extends Context.Tag('Multiplier')<Multiplier, number>() {}
-    const multiplied = ({ key }: Fetch): Effect.Effect<Message, never, Multiplier> =>
+    const multiplied = ({ key }: Fetch): Effect.Effect<Event, never, Multiplier> =>
       Effect.map(Multiplier, (by) => Fetched({ key, amount: key * by }))
 
     // Act
@@ -225,7 +234,7 @@ describe('Machine.Outcome', () => {
     // Arrange
     const outcomes: readonly Machine.Outcome<Tally, Fetch, number, string>[] = [
       Machine.Outcome.Unchanged(),
-      Machine.Outcome.Continues({ state: initial, sideEffects: [{ key: 1 }] }),
+      Machine.Outcome.Continues({ destination: initial, sideEffects: [{ key: 1 }] }),
       Machine.Outcome.Finished({ handedOn: 7 }),
       Machine.Outcome.Failed({ failure: 'unreachable' }),
     ]

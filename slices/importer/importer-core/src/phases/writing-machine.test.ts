@@ -22,7 +22,7 @@ const { Event, SideEffect } = WritingMachine
 const STARTED = WritingMachine.start([storedTyra])
 
 /** The write of Tyra. */
-const WRITE = STARTED.state.waitingOn
+const WRITE = STARTED.destination.waitingOn
 
 /** A refusal of the write. */
 const REFUSED = Option.getOrThrow(WriteFailure.fromOutcomes([outcomeOf('400 Bad Request', false)]))
@@ -30,11 +30,15 @@ const REFUSED = Option.getOrThrow(WriteFailure.fromOutcomes([outcomeOf('400 Bad 
 describe('WritingMachine.start', () => {
   it('should wait on the write of the resources, giving that write', () => {
     // Arrange / Act
-    const { state, sideEffects } = WritingMachine.start([storedTyra])
+    const { destination, sideEffects } = WritingMachine.start([storedTyra])
 
     // Assert
-    expect({ state, sideEffects, waitsOnWhatItGave: state.waitingOn === sideEffects[0] }).toEqual({
-      state: { waitingOn: SideEffect.WriteResources({ resources: [storedTyra] }) },
+    expect({
+      destination,
+      sideEffects,
+      waitsOnWhatItGave: destination.waitingOn === sideEffects[0],
+    }).toEqual({
+      destination: { waitingOn: SideEffect.WriteResources({ resources: [storedTyra] }) },
       sideEffects: [SideEffect.WriteResources({ resources: [storedTyra] })],
       waitsOnWhatItGave: true,
     })
@@ -45,15 +49,18 @@ describe('WritingMachine.apply', () => {
   it('should finish when its resources were written, and fail with why when they were not', () => {
     // Act
     const outcomes = [
-      WritingMachine.apply(STARTED.state, Event.ResourcesWereWritten({ answers: WRITE })),
-      WritingMachine.apply(
-        STARTED.state,
-        Event.WritingResourcesFailed({ answers: WRITE, failure: REFUSED })
-      ),
-      WritingMachine.apply(
-        STARTED.state,
-        Event.WritingResourcesFailed({ answers: WRITE, failure: WriteFailure.Unanswered() })
-      ),
+      WritingMachine.apply({
+        state: STARTED.destination,
+        event: Event.ResourcesWereWritten({ answers: WRITE }),
+      }),
+      WritingMachine.apply({
+        state: STARTED.destination,
+        event: Event.WritingResourcesFailed({ answers: WRITE, failure: REFUSED }),
+      }),
+      WritingMachine.apply({
+        state: STARTED.destination,
+        event: Event.WritingResourcesFailed({ answers: WRITE, failure: WriteFailure.Unanswered() }),
+      }),
     ]
 
     // Assert
@@ -70,11 +77,14 @@ describe('WritingMachine.apply', () => {
 
     // Act
     const outcomes = [
-      WritingMachine.apply(STARTED.state, Event.ResourcesWereWritten({ answers: other })),
-      WritingMachine.apply(
-        STARTED.state,
-        Event.WritingResourcesFailed({ answers: other, failure: REFUSED })
-      ),
+      WritingMachine.apply({
+        state: STARTED.destination,
+        event: Event.ResourcesWereWritten({ answers: other }),
+      }),
+      WritingMachine.apply({
+        state: STARTED.destination,
+        event: Event.WritingResourcesFailed({ answers: other, failure: REFUSED }),
+      }),
     ]
 
     // Assert

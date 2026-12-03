@@ -3,10 +3,11 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import * as ReviewMachine from '../phases/review-machine.ts'
 import * as WriteFailure from '../pipeline/8-write/write-failure.ts'
+import { apply } from './apply.ts'
 import { failedAnswerTo } from './handle-side-effect.ts'
 import { Event } from './import-event.ts'
 import { foldOf, PICKS, reviewing } from './import-state.test-helpers.ts'
-import { apply, Phase } from './import-state.ts'
+import { Phase } from './import-state.ts'
 
 /**
  * Covers the answer to a side effect that failed or never ran, as the
@@ -17,12 +18,12 @@ import { apply, Phase } from './import-state.ts'
 describe('failedAnswerTo', () => {
   it('should end the import at Failed for the read it gave', () => {
     // Arrange
-    const started = apply(foldOf([]), Event.FilesPicked({ picks: PICKS }))
+    const started = apply({ state: foldOf([]), event: Event.FilesPicked({ picks: PICKS }) })
 
     // Act
     const answered = started.sideEffects.reduce(
-      (state, sideEffect) => apply(state, failedAnswerTo(sideEffect)).state,
-      started.state
+      (state, sideEffect) => apply({ state, event: failedAnswerTo(sideEffect) }).destination,
+      started.destination
     )
 
     // Assert
@@ -34,15 +35,15 @@ describe('failedAnswerTo', () => {
 
   it('should take the planned batch back under review, the write unanswered, for the write it gave', () => {
     // Arrange
-    const asked = apply(
-      reviewing(),
-      Event.ReviewMachine({ event: ReviewMachine.Event.ImportAsked() })
-    )
+    const asked = apply({
+      state: reviewing(),
+      event: Event.ReviewMachine({ event: ReviewMachine.Event.ImportAsked() }),
+    })
 
     // Act
     const answered = asked.sideEffects.reduce(
-      (state, sideEffect) => apply(state, failedAnswerTo(sideEffect)).state,
-      asked.state
+      (state, sideEffect) => apply({ state, event: failedAnswerTo(sideEffect) }).destination,
+      asked.destination
     )
 
     // Assert

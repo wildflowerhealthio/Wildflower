@@ -77,20 +77,27 @@ const READ_AGAIN = SideEffect.ReadFilesAgain({
 /** The side effects an outcome gives, and the state it continues at; `None` for an outcome that does not continue. */
 const continuing = (
   outcome: Machine.Outcome<PlanningMachine.State, PlanningMachine.SideEffect, PlannedBatch, unknown>
-): Option.Option<Machine.Applied<PlanningMachine.State, PlanningMachine.SideEffect>> =>
+): Option.Option<Machine.Transition<PlanningMachine.State, PlanningMachine.SideEffect>> =>
   outcome._tag === 'Continues'
-    ? Option.some({ state: outcome.state, sideEffects: outcome.sideEffects })
+    ? Option.some({ destination: outcome.destination, sideEffects: outcome.sideEffects })
     : Option.none()
 
 describe('PlanningMachine.fromPicks and again', () => {
   it('should start reading the picks under the settings it starts with, giving that read', () => {
     // Arrange / Act
-    const { state, sideEffects } = PlanningMachine.fromPicks(SETTINGS_WITH_VANCOUVER, REPORT_PICKS)
+    const { destination, sideEffects } = PlanningMachine.fromPicks(
+      SETTINGS_WITH_VANCOUVER,
+      REPORT_PICKS
+    )
 
     // Assert
     const read = SideEffect.ReadFiles({ picks: REPORT_PICKS, settings: SETTINGS_WITH_VANCOUVER })
-    expect({ state, sideEffects, waitsOnWhatItGave: state.waitingOn === sideEffects[0] }).toEqual({
-      state: State.ReadingFiles({ waitingOn: read }),
+    expect({
+      destination,
+      sideEffects,
+      waitsOnWhatItGave: destination.waitingOn === sideEffects[0],
+    }).toEqual({
+      destination: State.ReadingFiles({ waitingOn: read }),
       sideEffects: [read],
       waitsOnWhatItGave: true,
     })
@@ -111,10 +118,10 @@ describe('PlanningMachine.fromPicks and again', () => {
       settings: defaultFormatSettings,
     })
     expect([changed, unchanged]).toEqual([
-      { state: readingFilesOn(READ_AGAIN), sideEffects: [READ_AGAIN] },
-      { state: readingFilesOn(unchangedRead), sideEffects: [unchangedRead] },
+      { destination: readingFilesOn(READ_AGAIN), sideEffects: [READ_AGAIN] },
+      { destination: readingFilesOn(unchangedRead), sideEffects: [unchangedRead] },
     ])
-    expect(changed.state.waitingOn).toBe(changed.sideEffects[0])
+    expect(changed.destination.waitingOn).toBe(changed.sideEffects[0])
   })
 })
 
@@ -125,20 +132,23 @@ describe('PlanningMachine.apply', () => {
     const batch = { batchCopies: BATCH, settings: SETTINGS_WITH_VANCOUVER, readAt: READ_AT }
 
     // Act
-    const outcome = PlanningMachine.apply(
-      readingFilesOn(read),
-      Event.FilesWereRead({ answers: read, batch })
-    )
+    const outcome = PlanningMachine.apply({
+      state: readingFilesOn(read),
+      event: Event.FilesWereRead({ answers: read, batch }),
+    })
 
     // Assert
     const planBatch = SideEffect.PlanBatch({ batch })
     expect(outcome).toEqual(
-      Machine.Outcome.Continues({ state: planningBatchOn(planBatch), sideEffects: [planBatch] })
+      Machine.Outcome.Continues({
+        destination: planningBatchOn(planBatch),
+        sideEffects: [planBatch],
+      })
     )
     expect(
       Option.map(
         continuing(outcome),
-        ({ state, sideEffects }) => state.waitingOn === sideEffects[0]
+        ({ destination, sideEffects }) => destination.waitingOn === sideEffects[0]
       )
     ).toEqual(Option.some(true))
   })
@@ -152,15 +162,18 @@ describe('PlanningMachine.apply', () => {
     }
 
     // Act
-    const outcome = PlanningMachine.apply(
-      readingFilesOn(READ_AGAIN),
-      Event.FilesWereReadAgain({ answers: READ_AGAIN, batch })
-    )
+    const outcome = PlanningMachine.apply({
+      state: readingFilesOn(READ_AGAIN),
+      event: Event.FilesWereReadAgain({ answers: READ_AGAIN, batch }),
+    })
 
     // Assert
     const planBatch = SideEffect.PlanBatch({ batch })
     expect(outcome).toEqual(
-      Machine.Outcome.Continues({ state: planningBatchOn(planBatch), sideEffects: [planBatch] })
+      Machine.Outcome.Continues({
+        destination: planningBatchOn(planBatch),
+        sideEffects: [planBatch],
+      })
     )
   })
 
@@ -169,10 +182,10 @@ describe('PlanningMachine.apply', () => {
     const plan = planOf([tyraA])
 
     // Act
-    const outcome = PlanningMachine.apply(
-      planningBatchOn(PLAN_BATCH),
-      Event.BatchWasPlanned({ answers: PLAN_BATCH, plan })
-    )
+    const outcome = PlanningMachine.apply({
+      state: planningBatchOn(PLAN_BATCH),
+      event: Event.BatchWasPlanned({ answers: PLAN_BATCH, plan }),
+    })
 
     // Assert
     expect(outcome).toEqual(
@@ -193,15 +206,18 @@ describe('PlanningMachine.apply', () => {
 
     // Act
     const outcomes = [
-      PlanningMachine.apply(readingFilesOn(read), Event.ReadingFilesFailed({ answers: read })),
-      PlanningMachine.apply(
-        readingFilesOn(READ_AGAIN),
-        Event.ReadingFilesFailed({ answers: READ_AGAIN })
-      ),
-      PlanningMachine.apply(
-        planningBatchOn(PLAN_BATCH),
-        Event.PlanningBatchFailed({ answers: PLAN_BATCH })
-      ),
+      PlanningMachine.apply({
+        state: readingFilesOn(read),
+        event: Event.ReadingFilesFailed({ answers: read }),
+      }),
+      PlanningMachine.apply({
+        state: readingFilesOn(READ_AGAIN),
+        event: Event.ReadingFilesFailed({ answers: READ_AGAIN }),
+      }),
+      PlanningMachine.apply({
+        state: planningBatchOn(PLAN_BATCH),
+        event: Event.PlanningBatchFailed({ answers: PLAN_BATCH }),
+      }),
     ]
 
     // Assert
@@ -232,7 +248,7 @@ describe('PlanningMachine.apply', () => {
 
     // Act
     const outcomes = states.flatMap((state) =>
-      events.map((event) => PlanningMachine.apply(state, event))
+      events.map((event) => PlanningMachine.apply({ state, event }))
     )
 
     // Assert
@@ -476,18 +492,18 @@ describe('PlanningMachine.handleSideEffect', () => {
       Effect.gen(function* () {
         const [readAgain] = started.sideEffects
         if (readAgain === undefined) return Option.none()
-        const readAgainAnswered = PlanningMachine.apply(
-          started.state,
-          yield* PlanningMachine.handleSideEffect(environment, readAgain)
-        )
+        const readAgainAnswered = PlanningMachine.apply({
+          state: started.destination,
+          event: yield* PlanningMachine.handleSideEffect(environment, readAgain),
+        })
         if (readAgainAnswered._tag !== 'Continues') return Option.none()
         const [planBatch] = readAgainAnswered.sideEffects
         if (planBatch === undefined) return Option.none()
         return Option.some(
-          PlanningMachine.apply(
-            readAgainAnswered.state,
-            yield* PlanningMachine.handleSideEffect(environment, planBatch)
-          )
+          PlanningMachine.apply({
+            state: readAgainAnswered.destination,
+            event: yield* PlanningMachine.handleSideEffect(environment, planBatch),
+          })
         )
       })
     )

@@ -1,11 +1,21 @@
+// oxlint-disable import/max-dependencies -- builds states from the pipeline folders' helpers and every machine's events
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { type DateTime, Option } from 'effect'
 
 import * as PlanningMachine from '../phases/planning-machine.ts'
-import type * as WritingMachine from '../phases/writing-machine.ts'
+import * as ReviewMachine from '../phases/review-machine.ts'
+import * as WritingMachine from '../phases/writing-machine.ts'
 import * as PlacedResource from '../pipeline/3-place/placed-resource.ts'
-import { samplePlan } from '../pipeline/plan/import-plan.test-helpers.ts'
-import type * as ImportPlan from '../pipeline/plan/import-plan.ts'
+import type * as RecordKey from '../pipeline/4-group/record-key.ts'
+import type * as WriteFailure from '../pipeline/8-write/write-failure.ts'
+import {
+  copyOf,
+  detached,
+  prescription,
+  samplePlan,
+  tyraWire,
+} from '../pipeline/plan/import-plan.test-helpers.ts'
+import * as ImportPlan from '../pipeline/plan/import-plan.ts'
 import {
   BATCH,
   BATCH_READ_AGAIN,
@@ -13,23 +23,38 @@ import {
   VANCOUVER,
 } from '../pipeline/plan/planned-batch.test-helpers.ts'
 import type { PlannedBatch } from '../pipeline/plan/planned-batch.ts'
+import * as RecordChoice from '../pipeline/plan/record-choice.ts'
 import { defaultFormatSettings } from '../registry.ts'
+import { apply } from './apply.ts'
 import { Event } from './import-event.ts'
-import { type Applied, apply, initial, Phase, type State } from './import-state.ts'
-import { type SettingsStatus, settingsStatusOf } from './settings-status.ts'
+import { initial, Phase, type State, type Transition } from './import-state.ts'
+import { SettingsStatus, settingsStatusOf } from './settings-status.ts'
 
 /**
  * Builders for the tests of an import's state: the events that plan a
- * batch, the answers to the side effects the state waits on, and the state
- * after a fold of events. Each answer is built by hand, for the very side
- * effect the state waits on. An answer to a side effect the state does not
- * wait on leaves the state as it is.
+ * batch, the answers to the side effects the state waits on, the state
+ * after a fold of events, and what a state says of where it is. Each
+ * answer is built by hand, for the very side effect the state waits on.
+ * An answer to a side effect the state does not wait on leaves the state
+ * as it is.
  */
 
 /** The tests' one pick. */
 const PICKS: readonly PickedFile.NamedBytes[] = [
   { fileName: 'a.har', bytes: new TextEncoder().encode('a.har') },
 ]
+
+/** Tyra's Patient from `b.pdf`, which states her gender, as the sample plan's second copy of her. */
+const tyraB = copyOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra', 'b.pdf')
+
+/** The Planning machine's `event`, as the import's. */
+const planningEvent = (event: PlanningMachine.Event): Event => Event.PlanningMachine({ event })
+
+/** The reviewer's `event`, as the import's. */
+const reviewEvent = (event: ReviewMachine.Event): Event => Event.ReviewMachine({ event })
+
+/** The Writing machine's `event`, as the import's. */
+const writingEvent = (event: WritingMachine.Event): Event => Event.WritingMachine({ event })
 
 /** A change to the LifeLabs settings: its time zone set to `timeZone`. */
 const lifeLabsZoneChanged = (timeZone: DateTime.TimeZone.Named = VANCOUVER): Event =>
@@ -39,17 +64,21 @@ const lifeLabsZoneChanged = (timeZone: DateTime.TimeZone.Named = VANCOUVER): Eve
   })
 
 /** `state` after each of `events`, in order, and every side effect they gave. */
-const folded = (state: State, events: readonly Event[]): Applied =>
-  events.reduce<Applied>(
-    (applied, event) => {
-      const next = apply(applied.state, event)
-      return { state: next.state, sideEffects: [...applied.sideEffects, ...next.sideEffects] }
+const folded = (state: State, events: readonly Event[]): Transition =>
+  events.reduce<Transition>(
+    (transition, event) => {
+      const next = apply({ state: transition.destination, event })
+      return {
+        destination: next.destination,
+        sideEffects: [...transition.sideEffects, ...next.sideEffects],
+      }
     },
-    { state, sideEffects: [] }
+    { destination: state, sideEffects: [] }
   )
 
 /** `state` after each of `events`, in order. */
-const afterEvents = (state: State, events: readonly Event[]): State => folded(state, events).state
+const afterEvents = (state: State, events: readonly Event[]): State =>
+  folded(state, events).destination
 
 /** A new import under the default settings, after `events`. */
 const foldOf = (events: readonly Event[]): State =>
@@ -84,7 +113,7 @@ const answeredBy = (
 ): State =>
   Option.match(Option.flatMap(planningWaitingOn(state), answer), {
     onNone: () => state,
-    onSome: (event) => apply(state, Event.PlanningMachine({ event })).state,
+    onSome: (event) => apply({ state, event: Event.PlanningMachine({ event }) }).destination,
   })
 
 /** `state` once the files it waits on are read as {@link BATCH}, under the read's settings, at {@link READ_AT}. */
@@ -164,22 +193,128 @@ const settingsStatusIn = (state: State): Option.Option<SettingsStatus> => {
 /** The key of `copy`'s record. */
 const keyOf = PlacedResource.recordKeyOf
 
+/** A choice not to add the prescription. */
+const DONT_ADD_PRESCRIPTION = reviewEvent(
+  ReviewMachine.Event.ChoiceMade({ keys: [keyOf(prescription)], choice: RecordChoice.DontAdd() })
+)
+
+/** Import asked. */
+const IMPORT_ASKED = reviewEvent(ReviewMachine.Event.ImportAsked())
+
+/** The side effect of `tag` the Planning machine waits on in `state`; a test that asks for another is wrong. */
+const waitingOn = <Tag extends PlanningMachine.SideEffect['_tag']>(
+  state: State,
+  tag: Tag
+): Extract<PlanningMachine.SideEffect, { readonly _tag: Tag }> => {
+  const sideEffect = Option.getOrThrowWith(
+    planningWaitingOn(state),
+    () => new Error('The Planning machine waits on nothing')
+  )
+  if (sideEffect._tag !== tag) throw new Error(`Waits on ${sideEffect._tag}, not ${tag}`)
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- its tag is `tag`
+  return sideEffect as Extract<PlanningMachine.SideEffect, { readonly _tag: Tag }>
+}
+
+/** The write `state` waits on; a test that asks for one with none is wrong. */
+const writeOf = (state: State): WritingMachine.WriteResources =>
+  Option.getOrThrowWith(writingWaitingOn(state), () => new Error('Waits on no write'))
+
+/** `state` writing, after Import was asked of it. */
+const writing = (state: State): State => apply({ state, event: IMPORT_ASKED }).destination
+
+/** `state` after the write it waits on failed with `failure`. */
+const writeFailed = (state: State, failure: WriteFailure.Type): State =>
+  apply({
+    state,
+    event: writingEvent(
+      WritingMachine.Event.WritingResourcesFailed({ answers: writeOf(state), failure })
+    ),
+  }).destination
+
+/** An import whose planning failed. */
+const failed = (): State => {
+  const picked = foldOf([Event.FilesPicked({ picks: PICKS })])
+  return apply({
+    state: picked,
+    event: planningEvent(
+      PlanningMachine.Event.ReadingFilesFailed({ answers: waitingOn(picked, 'ReadFiles') })
+    ),
+  }).destination
+}
+
+/** The planned batch `state` holds; a test that asks for one with none is wrong. */
+const plannedBatchOf = (state: State): PlannedBatch =>
+  Option.getOrThrowWith(plannedBatchIn(state), () => new Error('No planned batch'))
+
+/** The reviewer's choice for `copy`'s record in `state`'s planned batch. */
+const chosenFor = (state: State, copy: PlacedResource.Type): Option.Option<RecordChoice.Type> =>
+  Option.flatMap(ImportPlan.get(plannedBatchOf(state).plan, keyOf(copy)), ({ chosen }) => chosen)
+
+/** What a state says of where it is, apart from the planned batch. */
+interface Summary {
+  readonly phase: Phase['_tag']
+  readonly settingsStatus: Option.Option<SettingsStatus>
+  readonly lastWriteFailure: Option.Option<WriteFailure.Type>
+  readonly choicesNotKept: readonly RecordKey.Type[]
+  readonly waitingOn: Option.Option<string>
+}
+
+/**
+ * What `state` says of where it is, apart from the planned batch, which
+ * tests compare on their own. A field a phase does not hold is `None` or
+ * empty.
+ */
+const summaryOf = (state: State): Summary => {
+  const { phase } = state
+  return {
+    phase: phase._tag,
+    settingsStatus: settingsStatusIn(state),
+    lastWriteFailure: phase._tag === 'Reviewing' ? phase.lastWriteFailure : Option.none(),
+    choicesNotKept: phase._tag === 'Reviewing' ? phase.review.choicesNotKept : [],
+    waitingOn: waitingOnTagOf(state),
+  }
+}
+
+/** A summary of a state reviewing, with nothing else to say. */
+const SETTLED: Summary = {
+  phase: 'Reviewing',
+  settingsStatus: Option.some(SettingsStatus.Applied()),
+  lastWriteFailure: Option.none(),
+  choicesNotKept: [],
+  waitingOn: Option.none(),
+}
+
 export {
   afterEvents,
+  batchWasPlanned,
+  chosenFor,
+  DONT_ADD_PRESCRIPTION,
+  failed,
+  filesWereRead,
+  filesWereReadAgain,
   folded,
   foldOf,
+  IMPORT_ASKED,
   keyOf,
   lifeLabsZoneChanged,
-  batchWasPlanned,
   PICKS,
   plannedBatchIn,
+  plannedBatchOf,
+  planningEvent,
   planningWaitingOn,
-  filesWereReadAgain,
   readAgainPlannedAs,
   readAndPlannedAs,
-  filesWereRead,
+  reviewEvent,
   reviewing,
   settingsStatusIn,
+  SETTLED,
+  summaryOf,
+  tyraB,
+  waitingOn,
   waitingOnTagOf,
+  writeFailed,
+  writeOf,
+  writing,
+  writingEvent,
   writingWaitingOn,
 }

@@ -92,17 +92,14 @@ const State = Data.taggedEnum<State>()
 /** What the Planning machine's apply gives the import: it is unchanged, continues, hands on the planned batch, or fails with the side effect that failed. */
 type Outcome = Machine.Outcome<State, SideEffect, PlannedBatch, SideEffect>
 
-/** The Planning machine waiting on `read`, and the read to run. */
-const readingFiles = (read: ReadFiles | ReadFilesAgain): Machine.Applied<State, SideEffect> => ({
-  state: State.ReadingFiles({ waitingOn: read }),
-  sideEffects: [read],
-})
-
 /** The Planning machine started on `picks`, read under `settings`. */
 const fromPicks = (
   settings: FormatSettings,
   picks: readonly PickedFile.NamedBytes[]
-): Machine.Applied<State, SideEffect> => readingFiles(SideEffect.ReadFiles({ picks, settings }))
+): Machine.Transition<State, SideEffect> => {
+  const read = SideEffect.ReadFiles({ picks, settings })
+  return { destination: State.ReadingFiles({ waitingOn: read }), sideEffects: [read] }
+}
 
 /**
  * The Planning machine started again on `plannedBatch`'s batch, under
@@ -112,29 +109,48 @@ const fromPicks = (
 const again = (
   settings: FormatSettings,
   plannedBatch: PlannedBatch
-): Machine.Applied<State, SideEffect> =>
-  readingFiles(
-    SideEffect.ReadFilesAgain({
-      batch: {
-        batchCopies: plannedBatch.batchCopies,
-        settings: plannedBatch.settings,
-        readAt: plannedBatch.readAt,
-      },
-      formats: formatsChangedBetween(plannedBatch.settings, settings),
-      settings,
-    })
-  )
+): Machine.Transition<State, SideEffect> => {
+  const readAgain = SideEffect.ReadFilesAgain({
+    batch: {
+      batchCopies: plannedBatch.batchCopies,
+      settings: plannedBatch.settings,
+      readAt: plannedBatch.readAt,
+    },
+    formats: formatsChangedBetween(plannedBatch.settings, settings),
+    settings,
+  })
+  return { destination: State.ReadingFiles({ waitingOn: readAgain }), sideEffects: [readAgain] }
+}
 
-/** The Planning machine waiting on `planBatch`, and `planBatch` to run. */
-const planningBatch = (planBatch: PlanBatch): Outcome =>
-  Machine.Outcome.Continues({
-    state: State.PlanningBatch({ waitingOn: planBatch }),
+/** The files were read, or read again, while the machine read them: plan the batch as read. */
+const applyFilesWereRead = ({
+  event,
+}: {
+  readonly state: Data.TaggedEnum.Value<State, 'ReadingFiles'>
+  readonly event: Data.TaggedEnum.Value<Event, 'FilesWereRead' | 'FilesWereReadAgain'>
+}): Outcome => {
+  const planBatch = SideEffect.PlanBatch({ batch: event.batch })
+  return Machine.Outcome.Continues({
+    destination: State.PlanningBatch({ waitingOn: planBatch }),
     sideEffects: [planBatch],
   })
+}
 
-/** The Planning machine planning `batch`, the files read or read again. */
-const planningBatchAsRead = ({ batch }: { readonly batch: BatchAsRead }): Outcome =>
-  planningBatch(SideEffect.PlanBatch({ batch }))
+/** The batch was planned while the machine planned it: hand on the batch as read, and its plan. */
+const applyBatchWasPlanned = ({
+  event,
+}: {
+  readonly state: Data.TaggedEnum.Value<State, 'PlanningBatch'>
+  readonly event: Data.TaggedEnum.Value<Event, 'BatchWasPlanned'>
+}): Outcome => Machine.Outcome.Finished({ handedOn: { ...event.answers.batch, plan: event.plan } })
+
+/** Reading the files or planning the batch failed: fail with the side effect that failed. */
+const applyFailed = ({
+  event,
+}: {
+  readonly state: State
+  readonly event: Data.TaggedEnum.Value<Event, 'ReadingFilesFailed' | 'PlanningBatchFailed'>
+}): Outcome => Machine.Outcome.Failed({ failure: event.answers })
 
 /**
  * `state` after `event`.
@@ -145,18 +161,35 @@ const planningBatchAsRead = ({ batch }: { readonly batch: BatchAsRead }): Outcom
  *
  * An event is taken only when it answers the very side effect `state`
  * waits on, compared by reference. Any other event changes nothing.
+ *
+ * @remarks
+ * Past the reference check, an event answers the side effect its state
+ * waits on, so the pairs that give `Unchanged` below cannot be reached.
+ * They are listed so a new event or state must be decided at each.
  */
-const apply = (state: State, event: Event): Outcome =>
+// oxlint-disable no-shadow -- each match case's `state` and `event` are the outer ones, narrowed
+const apply = ({ state, event }: { readonly state: State; readonly event: Event }): Outcome =>
   event.answers !== state.waitingOn
     ? Machine.Outcome.Unchanged()
-    : Event.$match(event, {
-        FilesWereRead: planningBatchAsRead,
-        FilesWereReadAgain: planningBatchAsRead,
-        ReadingFilesFailed: ({ answers }) => Machine.Outcome.Failed({ failure: answers }),
-        BatchWasPlanned: ({ answers, plan }) =>
-          Machine.Outcome.Finished({ handedOn: { ...answers.batch, plan } }),
-        PlanningBatchFailed: ({ answers }) => Machine.Outcome.Failed({ failure: answers }),
+    : State.$match(state, {
+        ReadingFiles: (state) =>
+          Event.$match(event, {
+            FilesWereRead: (event) => applyFilesWereRead({ state, event }),
+            FilesWereReadAgain: (event) => applyFilesWereRead({ state, event }),
+            ReadingFilesFailed: (event) => applyFailed({ state, event }),
+            BatchWasPlanned: () => Machine.Outcome.Unchanged(),
+            PlanningBatchFailed: () => Machine.Outcome.Unchanged(),
+          }),
+        PlanningBatch: (state) =>
+          Event.$match(event, {
+            FilesWereRead: () => Machine.Outcome.Unchanged(),
+            FilesWereReadAgain: () => Machine.Outcome.Unchanged(),
+            ReadingFilesFailed: () => Machine.Outcome.Unchanged(),
+            BatchWasPlanned: (event) => applyBatchWasPlanned({ state, event }),
+            PlanningBatchFailed: (event) => applyFailed({ state, event }),
+          }),
       })
+// oxlint-enable no-shadow
 
 /**
  * The answer to `sideEffect` when it failed or never ran:

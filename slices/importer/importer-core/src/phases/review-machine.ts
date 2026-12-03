@@ -12,7 +12,7 @@
  */
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
-import { Data, Match, Option } from 'effect'
+import { Data, Option } from 'effect'
 
 import type * as RecordKey from '../pipeline/4-group/record-key.ts'
 import * as ImportPlan from '../pipeline/plan/import-plan.ts'
@@ -87,19 +87,76 @@ const readAgainFinished = (state: State, plannedBatch: PlannedBatch): State => {
   }
 }
 
-/** `state` with `plan` in place of its plan: a choice of the reviewer. It clears the choices not kept. */
-const chosen = (state: State, plan: ImportPlan.Type): Outcome =>
+/** A choice was made: the plan with it, the choices not kept cleared. */
+const applyChoiceMade = ({
+  state,
+  event,
+}: {
+  readonly state: State
+  readonly event: Data.TaggedEnum.Value<Event, 'ChoiceMade'>
+}): Outcome =>
   Machine.Outcome.Continues({
-    state: { plannedBatch: { ...state.plannedBatch, plan }, choicesNotKept: [] },
+    destination: {
+      plannedBatch: {
+        ...state.plannedBatch,
+        plan: ImportPlan.choose(state.plannedBatch.plan, event.keys, event.choice),
+      },
+      choicesNotKept: [],
+    },
+    sideEffects: [],
+  })
+
+/** Choices were reset: the plan with the reset, the choices not kept cleared. */
+const applyChoicesReset = ({
+  state,
+  event,
+}: {
+  readonly state: State
+  readonly event: Data.TaggedEnum.Value<Event, 'ChoicesReset'>
+}): Outcome =>
+  Machine.Outcome.Continues({
+    destination: {
+      plannedBatch: {
+        ...state.plannedBatch,
+        plan: ImportPlan.reset(state.plannedBatch.plan, event.keys),
+      },
+      choicesNotKept: [],
+    },
     sideEffects: [],
   })
 
 /**
- * `state` after Import was asked. It hands on the batch and its write's
- * resources when the write is ready and writes something. Else it is
- * unchanged. This is the one place the import resolves a plan (`reviewOf`).
+ * An existing record was picked: the plan with the record merged into it
+ * (`chooseExisting`), the choices not kept cleared. Nothing changes when
+ * the plan holds no entry for the record.
  */
-const importAsked = (state: State): Outcome =>
+const applyExistingRecordPicked = ({
+  state,
+  event,
+}: {
+  readonly state: State
+  readonly event: Data.TaggedEnum.Value<Event, 'ExistingRecordPicked'>
+}): Outcome =>
+  Option.match(chooseExisting(state.plannedBatch.plan, event.key, event.existing), {
+    onNone: () => Machine.Outcome.Unchanged(),
+    onSome: (plan) =>
+      Machine.Outcome.Continues({
+        destination: { plannedBatch: { ...state.plannedBatch, plan }, choicesNotKept: [] },
+        sideEffects: [],
+      }),
+  })
+
+/**
+ * Import was asked: hand on the batch and its write's resources when the
+ * write is ready and writes something. Else nothing changes. This is the
+ * one place the import resolves a plan (`reviewOf`).
+ */
+const applyImportAsked = ({
+  state,
+}: {
+  readonly state: State
+  readonly event: Data.TaggedEnum.Value<Event, 'ImportAsked'>
+}): Outcome =>
   Option.match(writeToSendOf(reviewOf(state.plannedBatch)), {
     onNone: () => Machine.Outcome.Unchanged(),
     onSome: ({ resources }) =>
@@ -114,23 +171,15 @@ const importAsked = (state: State): Outcome =>
  *   plan holds no entry for changes nothing.
  * - Import asked: hand on the batch ready to write, when it is.
  */
-const apply = (state: State, event: Event): Outcome =>
-  Match.value(event).pipe(
-    Match.tag('ChoiceMade', ({ keys, choice }) =>
-      chosen(state, ImportPlan.choose(state.plannedBatch.plan, keys, choice))
-    ),
-    Match.tag('ChoicesReset', ({ keys }) =>
-      chosen(state, ImportPlan.reset(state.plannedBatch.plan, keys))
-    ),
-    Match.tag('ExistingRecordPicked', ({ key, existing }) =>
-      Option.match(chooseExisting(state.plannedBatch.plan, key, existing), {
-        onNone: () => Machine.Outcome.Unchanged(),
-        onSome: (plan) => chosen(state, plan),
-      })
-    ),
-    Match.tag('ImportAsked', () => importAsked(state)),
-    Match.exhaustive
-  )
+// oxlint-disable no-shadow -- each match case's `event` is the outer one, narrowed
+const apply = ({ state, event }: { readonly state: State; readonly event: Event }): Outcome =>
+  Event.$match(event, {
+    ChoiceMade: (event) => applyChoiceMade({ state, event }),
+    ChoicesReset: (event) => applyChoicesReset({ state, event }),
+    ExistingRecordPicked: (event) => applyExistingRecordPicked({ state, event }),
+    ImportAsked: (event) => applyImportAsked({ state, event }),
+  })
+// oxlint-enable no-shadow
 
 export { apply, Event, readAgainFinished, readAgainStarted, start }
 export type { ReadyToWrite, State }

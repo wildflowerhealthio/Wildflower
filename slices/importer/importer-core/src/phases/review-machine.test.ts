@@ -67,7 +67,7 @@ const undecidedTyraPlan = (): ImportPlan.Type =>
 
 /** `state` continuing at `next`, with no side effect. */
 const continuesAt = (next: ReviewMachine.State): ReturnType<typeof ReviewMachine.apply> =>
-  Machine.Outcome.Continues({ state: next, sideEffects: [] })
+  Machine.Outcome.Continues({ destination: next, sideEffects: [] })
 
 describe('ReviewMachine.start, readAgainStarted and readAgainFinished', () => {
   it('should start with no choices not kept, and clear them when a read again starts', () => {
@@ -115,14 +115,14 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
     const keys = [keyOf(prescription)]
 
     // Act
-    const chosen = ReviewMachine.apply(
-      before,
-      Event.ChoiceMade({ keys, choice: RecordChoice.DontAdd() })
-    )
-    const reset = ReviewMachine.apply(
-      { ...before, choicesNotKept: [keyOf(tyraA)] },
-      Event.ChoicesReset({ keys })
-    )
+    const chosen = ReviewMachine.apply({
+      state: before,
+      event: Event.ChoiceMade({ keys, choice: RecordChoice.DontAdd() }),
+    })
+    const reset = ReviewMachine.apply({
+      state: { ...before, choicesNotKept: [keyOf(tyraA)] },
+      event: Event.ChoicesReset({ keys }),
+    })
 
     // Assert
     const { plan } = before.plannedBatch
@@ -147,10 +147,10 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
     const picked = storedTyraUnder('p-9')
 
     // Act
-    const merged = ReviewMachine.apply(
-      before,
-      Event.ExistingRecordPicked({ key: keyOf(tyraA), existing: picked })
-    )
+    const merged = ReviewMachine.apply({
+      state: before,
+      event: Event.ExistingRecordPicked({ key: keyOf(tyraA), existing: picked }),
+    })
 
     // Assert
     expect(merged).toEqual(
@@ -169,10 +169,10 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
     const before = ReviewMachine.start(plannedBatchOf(planOf([tyraA])))
 
     // Act
-    const applied = ReviewMachine.apply(
-      before,
-      Event.ExistingRecordPicked({ key: keyOf(prescription), existing: storedTyra })
-    )
+    const applied = ReviewMachine.apply({
+      state: before,
+      event: Event.ExistingRecordPicked({ key: keyOf(prescription), existing: storedTyra }),
+    })
 
     // Assert
     expect(applied).toEqual(Machine.Outcome.Unchanged())
@@ -186,7 +186,7 @@ describe('ReviewMachine.apply: Import asked', () => {
     const { write } = reviewOf(before.plannedBatch)
 
     // Act
-    const asked = ReviewMachine.apply(before, Event.ImportAsked())
+    const asked = ReviewMachine.apply({ state: before, event: Event.ImportAsked() })
 
     // Assert
     expect({
@@ -215,7 +215,7 @@ describe('ReviewMachine.apply: Import asked', () => {
 
     // Act
     const asked = [blocked, nothingToWrite].map((state) =>
-      ReviewMachine.apply(state, Event.ImportAsked())
+      ReviewMachine.apply({ state, event: Event.ImportAsked() })
     )
 
     // Assert
