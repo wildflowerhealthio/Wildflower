@@ -103,6 +103,9 @@ tests share are in `testing/` (see below).
 
 ### Steps, phases and machines
 
+The [Pipeline Explanation](../docs/Pipeline%20Explanation.md) draws what
+follows.
+
 A **pipeline step** transforms: Batch, Decode, Place, Group, Match,
 Suggest, Resolve and Write each take a value and give another. A
 **phase** is where the import is: each of the six (`ImportMachine.Phase`,
@@ -1661,6 +1664,8 @@ Planning's and Review's steps and names no machine.
 
 ## References
 
+- [Pipeline Explanation](../docs/Pipeline%20Explanation.md) — the phases,
+  machines and steps these folders hold, drawn.
 - [slices/importer AGENTS.md](../../../slices/importer/AGENTS.md) — package roles and layering.
 - [importer-fundamentals AGENTS.md](../../../slices/importer/importer-fundamentals/AGENTS.md) — the
   `FileImporter` contract and the source file seam.
