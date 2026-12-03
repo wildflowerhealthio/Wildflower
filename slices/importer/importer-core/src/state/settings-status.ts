@@ -33,6 +33,26 @@ const readAgainFailureOf = (failedSideEffect: PlanningMachine.SideEffect): ReadA
     PlanBatch: () => ReadAgainFailure.PlanningBatchFailed(),
   })
 
+/** Every format's settings `sideEffect` ran under: a read's own, and for a plan those its batch was read under. */
+const settingsOf = (sideEffect: PlanningMachine.SideEffect): FormatSettings =>
+  PlanningMachine.SideEffect.$match(sideEffect, {
+    ReadFiles: ({ settings }) => settings,
+    ReadFilesAgain: ({ settings }) => settings,
+    PlanBatch: ({ batch }) => batch.settings,
+  })
+
+/**
+ * Why a read again failed under `asSet`, every format's settings as set,
+ * from `failedSideEffect`. `None` when it ran under other settings: they
+ * were changed since, and nothing was tried under them.
+ */
+const readAgainFailureUnder =
+  (asSet: FormatSettings) =>
+  (failedSideEffect: PlanningMachine.SideEffect): Option.Option<ReadAgainFailure> =>
+    formatsChangedBetween(settingsOf(failedSideEffect), asSet).length === 0
+      ? Option.some(readAgainFailureOf(failedSideEffect))
+      : Option.none()
+
 /**
  * Whether the plan shown was read under the reviewer's settings.
  *
@@ -41,9 +61,10 @@ const readAgainFailureOf = (failedSideEffect: PlanningMachine.SideEffect): ReadA
  *   stays, and Import waits until the read again finishes.
  * - `NotApplied`: `formats` have settings that differ from those the plan
  *   was read under. The plan shown, and what Import writes, is the one
- *   read before. `readAgainFailure` is why the last read again failed.
- *   It is `None` when none failed since the last one started: the settings
- *   were set while a write was sent, so no read again was tried.
+ *   read before. `readAgainFailure` is why the last read again failed,
+ *   when it ran under the settings as set. It is `None` when no read again
+ *   failed under them: they were set while the files were first read or
+ *   while a write was sent, so none was tried under them.
  *
  * Derived, never held: {@link settingsStatusOf}.
  */
@@ -64,7 +85,8 @@ const SettingsStatus = Data.taggedEnum<SettingsStatus>()
  * Whether a plan read under `readUnder` was read under `asSet`, every
  * format's settings as set. `ReadingAgain` while the files are read again.
  * Else `Applied`, or `NotApplied` for the formats whose settings differ,
- * with why the last read again failed (`lastReadAgainFailure`).
+ * with why the last read again failed (`lastReadAgainFailure`) when it ran
+ * under `asSet`.
  *
  * @param of.asSet - Every format's settings, as set
  * @param of.readUnder - Every format's settings, as the plan was read under them
@@ -89,7 +111,7 @@ const settingsStatusOf = ({
     ? SettingsStatus.Applied()
     : SettingsStatus.NotApplied({
         formats,
-        readAgainFailure: Option.map(lastReadAgainFailure, readAgainFailureOf),
+        readAgainFailure: Option.flatMap(lastReadAgainFailure, readAgainFailureUnder(asSet)),
       })
 }
 
