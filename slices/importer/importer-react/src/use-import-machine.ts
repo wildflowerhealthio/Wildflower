@@ -257,8 +257,8 @@ const actionsOf = (
  * by its plan against the server. A write in flight lands, and the
  * source-file list and the server records are invalidated.
  *
- * The hook builds no review. `ReviewedPlan` builds it, while the phase
- * holds a planned batch.
+ * The hook builds no review: the phase holds it from Reviewing to Done,
+ * and `ReviewedPlan` shows it.
  */
 const useImportMachine = (): {
   /**

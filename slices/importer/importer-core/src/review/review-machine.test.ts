@@ -76,8 +76,8 @@ describe('ReviewMachine.startReviewing, applyReadAgainStarted and applyReadAgain
       ReviewMachine.startReviewing(plannedBatch),
       ReviewMachine.applyReadAgainStarted({ state: withNotKept() }),
     ]).toEqual([
-      { plannedBatch, choicesNotKept: [] },
-      { plannedBatch, choicesNotKept: [] },
+      { review: reviewOf(plannedBatch), choicesNotKept: [] },
+      { review: reviewOf(plannedBatch), choicesNotKept: [] },
     ])
   })
 
@@ -98,11 +98,11 @@ describe('ReviewMachine.startReviewing, applyReadAgainStarted and applyReadAgain
 
     // Assert
     const { plan: planWithChoicesKept } = keepChoices({
-      from: before.plannedBatch.plan,
+      from: before.review.plan,
       onto: finished.plan,
     })
     expect(after).toEqual({
-      plannedBatch: { ...finished, plan: planWithChoicesKept },
+      review: reviewOf({ ...finished, plan: planWithChoicesKept }),
       choicesNotKept: [keyOf(prescription)],
     })
   })
@@ -125,17 +125,14 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
     })
 
     // Assert
-    const { plan } = before.plannedBatch
+    const { plan, ...read } = before.review
     expect([chosen, reset]).toEqual([
       continuesAt({
-        plannedBatch: {
-          ...before.plannedBatch,
-          plan: ImportPlan.choose(plan, keys, RecordChoice.DontAdd()),
-        },
+        review: reviewOf({ ...read, plan: ImportPlan.choose(plan, keys, RecordChoice.DontAdd()) }),
         choicesNotKept: [],
       }),
       continuesAt({
-        plannedBatch: { ...before.plannedBatch, plan: ImportPlan.reset(plan, keys) },
+        review: reviewOf({ ...read, plan: ImportPlan.reset(plan, keys) }),
         choicesNotKept: [],
       }),
     ])
@@ -155,10 +152,10 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
     // Assert
     expect(merged).toEqual(
       continuesAt({
-        plannedBatch: {
-          ...before.plannedBatch,
-          plan: Option.getOrThrow(chooseExisting(before.plannedBatch.plan, keyOf(tyraA), picked)),
-        },
+        review: reviewOf({
+          ...before.review,
+          plan: Option.getOrThrow(chooseExisting(before.review.plan, keyOf(tyraA), picked)),
+        }),
         choicesNotKept: [],
       })
     )
@@ -180,10 +177,10 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
 })
 
 describe('ReviewMachine.apply: Import asked', () => {
-  it('should hand on the planned batch and its ready write’s resources', () => {
+  it('should hand on the review and its ready write’s resources', () => {
     // Arrange
     const before = withNotKept()
-    const { write } = reviewOf(before.plannedBatch)
+    const { write } = before.review
 
     // Act
     const asked = ReviewMachine.apply({ state: before, event: Event.ImportAsked() })
@@ -191,16 +188,15 @@ describe('ReviewMachine.apply: Import asked', () => {
     // Assert
     expect({
       asked,
-      samePlannedBatch:
-        asked._tag === 'Finished' && asked.handedOn.plannedBatch === before.plannedBatch,
+      sameReview: asked._tag === 'Finished' && asked.handedOn.review === before.review,
     }).toEqual({
       asked: Machine.Outcome.Finished({
         handedOn: {
-          plannedBatch: before.plannedBatch,
+          review: before.review,
           resources: write._tag === 'Ready' ? write.resources : [],
         },
       }),
-      samePlannedBatch: true,
+      sameReview: true,
     })
   })
 

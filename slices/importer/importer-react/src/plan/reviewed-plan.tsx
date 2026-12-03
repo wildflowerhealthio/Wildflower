@@ -3,33 +3,29 @@
  *
  * @packageDocumentation
  */
-import { type PlannedBatch } from '@wildflowerhealthio/importer-core/domain'
 import { type FormatSettings } from '@wildflowerhealthio/importer-core/formats'
 import {
   type ImportMachine,
   settingsStatusOf,
 } from '@wildflowerhealthio/importer-core/import-machine'
-import { reviewOf } from '@wildflowerhealthio/importer-core/review'
+import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { type Data, Match, Option } from 'effect'
-import { type JSX, useMemo } from 'react'
+import type { JSX } from 'react'
 
 import type { ImportActions } from '../use-import-machine.ts'
 import { ImportCompleteNotice } from './import-complete-notice.tsx'
 import { ImportPlanPage } from './import-plan-page.tsx'
 
-/** A phase that holds a planned batch: Reviewing, Writing or Done. */
-type HoldingPlannedBatch = Data.TaggedEnum.Value<
-  ImportMachine.Phase,
-  'Reviewing' | 'Writing' | 'Done'
->
+/** A phase that holds a review: Reviewing, Writing or Done. */
+type HoldingReview = Data.TaggedEnum.Value<ImportMachine.Phase, 'Reviewing' | 'Writing' | 'Done'>
 
-/** The planned batch `phase` holds. */
-const plannedBatchOf = (phase: HoldingPlannedBatch): PlannedBatch =>
+/** The review `phase` holds. */
+const reviewHeldBy = (phase: HoldingReview): Review =>
   Match.value(phase).pipe(
     Match.tagsExhaustive({
-      Reviewing: ({ review }) => review.plannedBatch,
-      Writing: ({ plannedBatch }) => plannedBatch,
-      Done: ({ plannedBatch }) => plannedBatch,
+      Reviewing: ({ reviewing }) => reviewing.review,
+      Writing: ({ review }) => review,
+      Done: ({ review }) => review,
     })
   )
 
@@ -37,31 +33,25 @@ interface ReviewedPlanProps {
   /** Every format's settings as the reviewer last set them. */
   readonly settings: FormatSettings
   /** The phase the import is at: Reviewing, Writing or Done. */
-  readonly phase: HoldingPlannedBatch
+  readonly phase: HoldingReview
   /** The import's actions. */
   readonly actions: ImportActions
 }
 
 /**
- * The review of `phase`'s planned batch, shown as the phase shows it: the
- * import plan page at Reviewing and Writing, the complete notice at Done.
+ * The review `phase` holds, shown as the phase shows it: the import plan
+ * page at Reviewing and Writing, the complete notice at Done.
  *
  * @remarks
- * It exists only while the phase holds a planned batch, so it always has
- * one to review. It builds the review with `reviewOf` under `useMemo`,
- * keyed on the planned batch. The state holds the same planned batch until
- * a choice or a read again gives a new one. The screen renders this one
- * component for all three phases, so the memo stays from Reviewing to
- * Writing to Done. So the page resolves a plan once per planned batch,
- * however often it renders.
+ * It exists only while the phase holds a review, so it always has one to
+ * show. The import's machine makes the review: the page resolves nothing.
  */
 const ReviewedPlan = ({ settings, phase, actions }: ReviewedPlanProps): JSX.Element => {
-  const plannedBatch = plannedBatchOf(phase)
-  const review = useMemo(() => reviewOf(plannedBatch), [plannedBatch])
+  const review = reviewHeldBy(phase)
   return Match.value(phase).pipe(
     Match.tagsExhaustive({
       Reviewing: ({
-        review: { choicesNotKept },
+        reviewing: { choicesNotKept },
         readAgain,
         lastReadAgainFailure,
         lastWriteFailure,
@@ -73,7 +63,7 @@ const ReviewedPlan = ({ settings, phase, actions }: ReviewedPlanProps): JSX.Elem
           settings={settings}
           settingsStatus={settingsStatusOf({
             asSet: settings,
-            readUnder: plannedBatch.settings,
+            readUnder: review.settings,
             isReadingAgain: Option.isSome(readAgain),
             lastReadAgainFailure,
           })}
@@ -89,7 +79,7 @@ const ReviewedPlan = ({ settings, phase, actions }: ReviewedPlanProps): JSX.Elem
           settings={settings}
           settingsStatus={settingsStatusOf({
             asSet: settings,
-            readUnder: plannedBatch.settings,
+            readUnder: review.settings,
             isReadingAgain: false,
             lastReadAgainFailure,
           })}
