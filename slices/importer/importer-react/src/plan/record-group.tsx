@@ -1,13 +1,9 @@
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import {
-  type ImportPlan,
-  RecordChoice,
-  type RecordKey,
-} from '@wildflowerhealthio/importer-core/domain'
+import { type ImportPlan, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import { Menu, type MenuItem } from '@wildflowerhealthio/react-tundraish'
 import type { DateTime } from 'effect'
 import { type JSX, useState } from 'react'
 
+import type { ImportActions } from '../use-import-machine.ts'
 import { recordKeyText } from './decision-card-ids.ts'
 import { PlanRecordRow } from './plan-record-row.tsx'
 import * as PlanSections from './plan-sections.ts'
@@ -34,10 +30,9 @@ interface RecordGroupProps {
   readonly now: DateTime.DateTime
   /** The plan under review, which the existing-record picker shows a merge's differences in. */
   readonly plan: ImportPlan.Type
-  readonly onChoose: (keys: Iterable<RecordKey.Type>, choice: RecordChoice.Type) => void
-  /** Merge the record under `key` into `existing`, an existing record the reviewer picked. */
-  readonly onChooseExisting: (key: RecordKey.Type, existing: FhirResourceWithId) => void
-  readonly onReset: (keys: Iterable<RecordKey.Type>) => void
+  readonly makeChoice: ImportActions['makeChoice']
+  readonly resetChoices: ImportActions['resetChoices']
+  readonly pickExistingRecord: ImportActions['pickExistingRecord']
 }
 
 /**
@@ -60,9 +55,9 @@ const RecordGroup = ({
   sectionTag,
   now,
   plan,
-  onChoose,
-  onChooseExisting,
-  onReset,
+  makeChoice,
+  resetChoices,
+  pickExistingRecord,
 }: RecordGroupProps): JSX.Element => {
   const [shown, setShown] = useState(PlanSections.FIRST_PAGE_SIZE)
   const [isUnfolded, setUnfolded] = useState(false)
@@ -74,14 +69,14 @@ const RecordGroup = ({
       id: 'create-all',
       label: createAllLabel(keys.length),
       onSelect: () => {
-        onChoose(keys, RecordChoice.SaveAsNewRecord())
+        makeChoice(keys, RecordChoice.SaveAsNewRecord())
       },
     },
     {
       id: 'reset',
       label: RESET_TO_SUGGESTED_LABEL,
       onSelect: () => {
-        onReset(keys)
+        resetChoices(keys)
       },
     },
     {
@@ -89,7 +84,7 @@ const RecordGroup = ({
       label: DONT_ADD_ANY_LABEL,
       destructive: true,
       onSelect: () => {
-        onChoose(keys, RecordChoice.DontAdd())
+        makeChoice(keys, RecordChoice.DontAdd())
       },
     },
   ]
@@ -109,13 +104,13 @@ const RecordGroup = ({
           plan={plan}
           reasonLine={PlanSections.reasonLineOf(sectionTag, row)}
           onChoose={(choice) => {
-            onChoose([key], choice)
+            makeChoice([key], choice)
           }}
           onChooseExisting={(existing) => {
-            onChooseExisting(key, existing)
+            pickExistingRecord(key, existing)
           }}
           onReset={() => {
-            onReset([key])
+            resetChoices([key])
           }}
         />
       </li>

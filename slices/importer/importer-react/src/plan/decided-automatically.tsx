@@ -1,11 +1,10 @@
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import type { RecordChoice, RecordKey } from '@wildflowerhealthio/importer-core/domain'
-import type { FormatKind, FormatSettings } from '@wildflowerhealthio/importer-core/formats'
+import type { FormatSettings } from '@wildflowerhealthio/importer-core/formats'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import { Match } from 'effect'
 import { type JSX, useId, useMemo } from 'react'
 
+import type { ImportActions } from '../use-import-machine.ts'
 import { FileSection } from './file-section.tsx'
 import { PeopleSection } from './people-section.tsx'
 import * as PlanSections from './plan-sections.ts'
@@ -23,14 +22,8 @@ interface DecidedAutomaticallyProps {
   readonly importing: boolean
   /** Every format's settings as the reviewer last set them. */
   readonly settings: FormatSettings
-  readonly onChoose: (keys: Iterable<RecordKey.Type>, choice: RecordChoice.Type) => void
-  /** Merge the record under `key` into `existing`, an existing record the reviewer picked. */
-  readonly onChooseExisting: (key: RecordKey.Type, existing: FhirResourceWithId) => void
-  readonly onReset: (keys: Iterable<RecordKey.Type>) => void
-  readonly onApplySettings: <K extends FormatKind>(
-    format: K,
-    formatSettings: FormatSettings[K]
-  ) => void
+  /** The import's actions. */
+  readonly actions: ImportActions
 }
 
 /**
@@ -45,10 +38,7 @@ const DecidedAutomatically = ({
   review,
   importing,
   settings,
-  onChoose,
-  onChooseExisting,
-  onReset,
-  onApplySettings,
+  actions,
 }: DecidedAutomaticallyProps): JSX.Element | null => {
   const sections = useMemo(() => PlanSections.sectionsOf(review), [review])
   const headingDomId = useId()
@@ -82,9 +72,7 @@ const DecidedAutomatically = ({
                 groups={groups}
                 now={review.readAt}
                 plan={review.plan}
-                onChoose={onChoose}
-                onChooseExisting={onChooseExisting}
-                onReset={onReset}
+                actions={actions}
               />
             )),
             Match.tag('FileSet', ({ origin, format, groups, notes, formatFileSets }) => (
@@ -98,10 +86,7 @@ const DecidedAutomatically = ({
                 settings={settings}
                 now={review.readAt}
                 plan={review.plan}
-                onChoose={onChoose}
-                onChooseExisting={onChooseExisting}
-                onReset={onReset}
-                onApplySettings={onApplySettings}
+                actions={actions}
               />
             )),
             Match.exhaustive
