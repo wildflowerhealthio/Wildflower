@@ -37,7 +37,7 @@ note per thing that did not become a resource.
 | Persistence     | shell-owned                                    | one shared `persistTransactionBundle` — write no sink         |
 | Source file     | the `sourceFileFormat` you state               | minted by `importer-core`'s Place step                        |
 | Settings picker | `*-importer-react/src/settings-picker.tsx`     | `SettingsPickerProps<TSettings>` (only if it has settings)    |
-| Registry entry  | `importer-core/src/registry.ts`                | `FormatSettings` + `formatRegistry` + `defaultFormatSettings` |
+| Registry entry  | `importer-core/src/formats/registry.ts`        | `FormatSettings` + `formatRegistry` + `defaultFormatSettings` |
 | Picker entry    | `importer-react/src/registry.ts`               | the same key's `SettingsPicker`                               |
 
 ## When a format is _not_ HTTP traffic
@@ -117,7 +117,7 @@ the shell runs across the picks the format claimed. That lifted decode:
   failing set;
 - returns each set apart, as your `decodeFileSet` returned it.
 
-`importer-core`'s Place step (`fileCopiesOf`, which `readBatchCopies` runs
+`importer-core`'s Place step (`fileCopiesOf`, which `readPickedFiles` runs
 over every format's `decode`) then, per set:
 
 - mints a source file for **every** picked file, its `masterIdentifier` what
@@ -151,7 +151,7 @@ pure by requiring that library as an Effect service rather than importing it.
 LifeLabs' `decodeFileSet` requires `positioned-text`'s
 `PositionedTextExtractor`, so its importer is a
 `FileImporter.Type<LifeLabsPdfSettings, 'lifelabs-pdf', PositionedTextExtractor>`.
-The requirement surfaces at `importer-core`'s `readBatchCopies` as part of
+The requirement surfaces at `importer-core`'s `readPickedFiles` as part of
 `DecodeRequirements`, and `importer-react` provides the adapter's layer
 (`positioned-text-web`'s `positionedTextExtractorPdfjs`) where it runs the read.
 A new service of this kind is one more `Effect.provide` there. Tests provide a

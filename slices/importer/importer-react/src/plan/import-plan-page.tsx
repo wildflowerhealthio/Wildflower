@@ -1,10 +1,9 @@
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import type {
-  FormatKind,
-  FormatSettings,
-  RecordChoice,
-  RecordKey,
-} from '@wildflowerhealthio/importer-core'
+import type { RecordChoice, RecordKey } from '@wildflowerhealthio/importer-core/domain'
+import type { FormatKind, FormatSettings } from '@wildflowerhealthio/importer-core/formats'
+import type { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
+import type { Review } from '@wildflowerhealthio/importer-core/review'
+import type { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import { LinkButton } from '@wildflowerhealthio/react-tundraish'
 import type { Option } from 'effect'
 import type { JSX } from 'react'
@@ -14,8 +13,6 @@ import { ImportBar } from './import-bar.tsx'
 import { NeedsADecision } from './needs-a-decision.tsx'
 import { CANCEL_IMPORT_LABEL } from './plan-text.ts'
 import { SummaryCard } from './summary-card.tsx'
-import type { Review, SettingsStatus } from './use-import-plan-page.ts'
-import type * as WriteFailure from './write-failure.ts'
 import styles from './import-plan-page.module.css'
 
 /** What {@link ImportPlanPage} shows and does. */

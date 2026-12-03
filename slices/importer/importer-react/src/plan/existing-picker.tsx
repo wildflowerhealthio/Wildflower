@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- the picker searches the server over the plan's values and the review's possible merges, each importer-core sub-path its own module
 import { type MatchGrade, MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   type FhirResource,
@@ -9,9 +10,11 @@ import {
   type ExistingRecord,
   type ImportPlan,
   PlanEntry,
+} from '@wildflowerhealthio/importer-core/domain'
+import {
   type PossibleMerge,
   possibleMergeIntoPicked,
-} from '@wildflowerhealthio/importer-core'
+} from '@wildflowerhealthio/importer-core/review'
 import {
   Dialog,
   Notice,

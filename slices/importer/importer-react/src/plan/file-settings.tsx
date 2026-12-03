@@ -1,4 +1,4 @@
-import type { FormatKind, FormatSettings } from '@wildflowerhealthio/importer-core'
+import type { FormatKind, FormatSettings } from '@wildflowerhealthio/importer-core/formats'
 import type { JSX } from 'react'
 
 import { type FormatSettingsPicker, formatRegistry } from '../registry.ts'
