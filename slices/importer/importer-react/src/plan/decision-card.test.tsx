@@ -12,7 +12,8 @@ import { DateTime, Option } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import type { ImportActions } from '../use-import-machine.ts'
-import { DecisionCard } from './decision-card.tsx'
+import { DecisionCard, type DecisionCardProps } from './decision-card.tsx'
+import type * as MergeDifferencesModule from './merge-differences.ts'
 import {
   countingMinter,
   incomingRecordOf,
@@ -22,6 +23,22 @@ import {
   probableMatch,
   storedOf,
 } from './plan.test-helpers.ts'
+
+/** How many times a card has listed the fields its options differ on: once per render of the card. */
+const cardRenders = vi.hoisted(() => ({ count: 0 }))
+
+vi.mock('./merge-differences.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof MergeDifferencesModule>()
+  return {
+    ...actual,
+    differingFieldsOf: (
+      ...args: Parameters<typeof actual.differingFieldsOf>
+    ): ReturnType<typeof actual.differingFieldsOf> => {
+      cardRenders.count += 1
+      return actual.differingFieldsOf(...args)
+    },
+  }
+})
 
 const NOW = DateTime.unsafeMake('2026-11-27T12:00:00Z')
 
@@ -48,7 +65,11 @@ const bare = storedOf({ ...tyraWire(), id: 's-2' })
 /** The card of Tyra matched to both stored Tyras, with `choice` made, referenced by two records. */
 const renderCard = (
   choice: Option.Option<RecordChoice.Type>
-): { readonly makeChoice: ReturnType<typeof vi.fn<ImportActions['makeChoice']>> } => {
+): {
+  readonly makeChoice: ReturnType<typeof vi.fn<ImportActions['makeChoice']>>
+  readonly props: DecisionCardProps
+  readonly renderAgain: (props: DecisionCardProps) => void
+} => {
   const suggested = needingDecision(tyra, [probableMatch(withPhone), probableMatch(bare)])
   const entry = Option.match(choice, {
     onNone: () => suggested,
@@ -57,27 +78,37 @@ const renderCard = (
   return renderEntry(entry, 2)
 }
 
-/** The card of `entry`, referenced by `referrers` records, alone in its plan. */
+/**
+ * The card of `entry`, referenced by `referrers` records, alone in its
+ * plan. It gives the `makeChoice` it was handed, its props, and a function
+ * that renders it again with `props`.
+ */
 const renderEntry = (
   entry: PlanEntry.Type,
   referrers: number
-): { readonly makeChoice: ReturnType<typeof vi.fn<ImportActions['makeChoice']>> } => {
-  const possibleMerges = possibleMergesOf(planOfEntries([entry]))
+): {
+  readonly makeChoice: ReturnType<typeof vi.fn<ImportActions['makeChoice']>>
+  readonly props: DecisionCardProps
+  readonly renderAgain: (props: DecisionCardProps) => void
+} => {
+  const plan = planOfEntries([entry])
   const makeChoice = vi.fn<ImportActions['makeChoice']>()
-  render(
-    <DecisionCard
-      entry={entry}
-      now={NOW}
-      referrers={referrers}
-      possibleMerges={possibleMergesOfRecord(possibleMerges, entry.record.key)}
-      domId="import-plan-record-0"
-      importing={false}
-      plan={planOfEntries([entry])}
-      makeChoice={makeChoice}
-      pickExistingRecord={vi.fn()}
-    />
-  )
-  return { makeChoice }
+  const props: DecisionCardProps = {
+    entry,
+    now: NOW,
+    referrers,
+    possibleMerges: possibleMergesOfRecord(possibleMergesOf(plan), entry.record.key),
+    domId: 'import-plan-record-0',
+    importing: false,
+    plan,
+    makeChoice,
+    pickExistingRecord: vi.fn(),
+  }
+  const { rerender } = render(<DecisionCard {...props} />)
+  const renderAgain = (againProps: DecisionCardProps): void => {
+    rerender(<DecisionCard {...againProps} />)
+  }
+  return { makeChoice, props, renderAgain }
 }
 
 /** The card's option whose radio is `radio`. */
@@ -213,5 +244,19 @@ describe('DecisionCard', () => {
         .getAllByRole('radio', { name: 'Use this existing record' })
         .map((radio) => radio.getAttribute('value'))
     ).toEqual(['Patient/s-3', 'Patient/s-4'])
+  })
+
+  it('is not rendered again with its parent while its props are unchanged, and is once one changes', () => {
+    // Arrange
+    const { props, renderAgain } = renderCard(Option.none())
+    const before = cardRenders.count
+
+    // Act — its parent renders it again with the same props, then with a new makeChoice
+    renderAgain({ ...props })
+    const afterSameProps = cardRenders.count
+    renderAgain({ ...props, makeChoice: vi.fn() })
+
+    // Assert
+    expect([afterSameProps - before, cardRenders.count - afterSameProps]).toEqual([0, 1])
   })
 })

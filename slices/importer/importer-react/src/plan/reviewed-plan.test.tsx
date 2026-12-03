@@ -17,13 +17,15 @@ import { clearRecorded, routingServer } from '../screen-server.test-helpers.ts'
 import { useImportMachine } from '../use-import-machine.ts'
 import { READING_AGAIN_MESSAGE, settingsNotAppliedMessage } from './plan-text.ts'
 import { ReviewedPlan } from './reviewed-plan.tsx'
+import type * as RowDetailTextModule from './row-detail-text.tsx'
 
 /**
  * Covers `ReviewedPlan`, under `useImportMachine`, as the screen renders it.
  * It is where the page resolves a plan. A settings change at Reviewing,
  * and the moves from Reviewing to Writing to Done, resolve nothing again.
  * A choice, which gives a new planned batch, resolves it. At Writing, the
- * settings are never shown as read again.
+ * settings are never shown as read again. Neither a settings change at
+ * Reviewing nor an import asked renders a row of the plan again.
  */
 
 /** The planned batches the page has called `reviewOf` with, in order. */
@@ -36,6 +38,20 @@ vi.mock('@wildflowerhealthio/importer-core/review', async (importOriginal) => {
     reviewOf: (plannedBatch: PlannedBatch): ImporterCoreReview.Review => {
       resolves.plannedBatches.push(plannedBatch)
       return actual.reviewOf(plannedBatch)
+    },
+  }
+})
+
+/** How many times a row's detail has rendered: once per render of a plan record row. */
+const detailRenders = vi.hoisted(() => ({ count: 0 }))
+
+vi.mock('./row-detail-text.tsx', async (importOriginal) => {
+  const actual = await importOriginal<typeof RowDetailTextModule>()
+  return {
+    ...actual,
+    RowDetailText: (props: Parameters<typeof actual.RowDetailText>[0]): JSX.Element => {
+      detailRenders.count += 1
+      return actual.RowDetailText(props)
     },
   }
 })
@@ -59,6 +75,7 @@ class RealmSafeTextEncoder extends AmbientTextEncoder {
 beforeEach(() => {
   clearRecorded()
   resolves.plannedBatches = []
+  detailRenders.count = 0
   currentRunAuthed = routingServer({})
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   vi.stubGlobal('TextEncoder', RealmSafeTextEncoder)
@@ -280,5 +297,57 @@ describe('ReviewedPlan', () => {
     expect(
       screen.queryByText(settingsNotAppliedMessage(['LifeLabs report'], Option.none())) !== null
     ).toBe(true)
+  })
+
+  it('should render no row again for a settings change at Reviewing', async () => {
+    // Arrange — one runner throughout, which holds every effect once told to
+    const answering = currentRunAuthed
+    let isHolding = false
+    currentRunAuthed = (effect, options) =>
+      isHolding ? new Promise<never>(() => {}) : answering(effect, options)
+    const pages: ImportOnScreen[] = []
+    await reviewingPage(pages)
+    const before = detailRenders.count
+
+    // Act — the read again the settings change starts never lands
+    isHolding = true
+    act(() => {
+      lastOf(pages).actions.changeSettings('lifelabs-pdf', {
+        ...lastOf(pages).state.settings['lifelabs-pdf'],
+        timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver'),
+      })
+    })
+    await waitFor(() => {
+      const { phase } = lastOf(pages).state
+      expect(phase._tag === 'Reviewing' && Option.isSome(phase.readAgain)).toBe(true)
+    })
+
+    // Assert
+    expect({ rowsShown: before > 0, rendersAgain: detailRenders.count - before }).toEqual({
+      rowsShown: true,
+      rendersAgain: 0,
+    })
+  })
+
+  it('should render no row again for an import asked', async () => {
+    // Arrange — the server holds the transaction, so the page stays at Writing
+    currentRunAuthed = routingServer({ transactionsHeldUntil: new Promise<never>(() => {}) })
+    const pages: ImportOnScreen[] = []
+    await reviewingPage(pages)
+    const before = detailRenders.count
+
+    // Act
+    act(() => {
+      lastOf(pages).actions.askToImport()
+    })
+    await waitFor(() => {
+      expect(lastOf(pages).state.phase._tag).toBe('Writing')
+    })
+
+    // Assert
+    expect({ rowsShown: before > 0, rendersAgain: detailRenders.count - before }).toEqual({
+      rowsShown: true,
+      rendersAgain: 0,
+    })
   })
 })
