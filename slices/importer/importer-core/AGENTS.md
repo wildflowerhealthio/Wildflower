@@ -1029,10 +1029,10 @@ the machine waits on the server's searches.
 
 Its events:
 
-- `FilesRead { batch }`, `FilesReadAgain { batch }`: plan the batch as
-  read.
-- `BatchPlanned { plan }`: hand on the batch as read that the `PlanBatch`
-  names, and its plan.
+- `FilesWereRead { batch }`, `FilesWereReadAgain { batch }`: plan the
+  batch as read.
+- `BatchWasPlanned { plan }`: hand on the batch as read that the
+  `PlanBatch` names, and its plan.
 - `ReadingFilesFailed`, `PlanningBatchFailed`: fail with the side effect
   that failed.
 
@@ -1123,13 +1123,13 @@ is **`start(resources)`**. Its side effect is
 
 Its events:
 
-- `ResourcesWritten`: finish.
+- `ResourcesWereWritten`: finish.
 - `WritingResourcesFailed { failure }`: fail with why the write did not
   end in an import.
 
 Its handler, **`handleWriteResourcesSideEffect(write)`**, sends the
 resources as one transaction (`persistTransactionBundle`). It answers
-`ResourcesWritten` when the server accepted every entry, else
+`ResourcesWereWritten` when the server accepted every entry, else
 `WritingResourcesFailed` with why (`WriteFailure.fromOutcomes`).
 **`failedAnswerTo`** answers `WritingResourcesFailed` as `Unanswered`: the
 write may have landed.
