@@ -76,6 +76,7 @@ const applyPlanningEventAtPlanning = ({
         phase: Phase.Reviewing({
           review: ReviewMachine.startReviewing(plannedBatch),
           readAgain: Option.none(),
+          lastReadAgainFailure: Option.none(),
           lastWriteFailure: Option.none(),
         }),
       },
@@ -91,7 +92,7 @@ const applyPlanningEventAtPlanning = ({
  * The Planning machine's event, the import being at Reviewing: it goes to
  * the read again under way, if any. Finished, its planned batch is under
  * review, with the reviewer's choices kept. Failed, the review stays as it
- * was.
+ * was, and the import holds the side effect that failed.
  */
 const applyPlanningEventAtReviewing = ({
   state,
@@ -125,10 +126,14 @@ const applyPlanningEventAtReviewing = ({
           },
           sideEffects: [],
         }),
-        transitionWhenFailed: () => ({
+        transitionWhenFailed: (failedSideEffect) => ({
           destination: {
             ...state,
-            phase: Phase.Reviewing({ ...state.phase, readAgain: Option.none() }),
+            phase: Phase.Reviewing({
+              ...state.phase,
+              readAgain: Option.none(),
+              lastReadAgainFailure: Option.some(failedSideEffect),
+            }),
           },
           sideEffects: [],
         }),
@@ -165,7 +170,11 @@ const applyReviewEventAtReviewing = ({
           return {
             destination: {
               ...state,
-              phase: Phase.Writing({ plannedBatch, writing: writingDestination }),
+              phase: Phase.Writing({
+                plannedBatch,
+                writing: writingDestination,
+                lastReadAgainFailure: state.phase.lastReadAgainFailure,
+              }),
             },
             sideEffects: writingSideEffects.map((sideEffect) =>
               SideEffect.WritingMachine({ sideEffect })
@@ -175,7 +184,7 @@ const applyReviewEventAtReviewing = ({
         transitionWhenFailed: (failure: never) => Function.absurd(failure),
       })
 
-/** The Writing machine's event, the import being at Writing. Finished, the import is done. Failed, the planned batch is under review again, with why. */
+/** The Writing machine's event, the import being at Writing. Finished, the import is done. Failed, the planned batch is under review again, with why, and with the last read again's failure as it was. */
 const applyWritingEventAtWriting = ({
   state,
   event: { event: writingEvent },
@@ -201,6 +210,7 @@ const applyWritingEventAtWriting = ({
         phase: Phase.Reviewing({
           review: ReviewMachine.startReviewing(state.phase.plannedBatch),
           readAgain: Option.none(),
+          lastReadAgainFailure: state.phase.lastReadAgainFailure,
           lastWriteFailure: Option.some(failure),
         }),
       },

@@ -69,7 +69,12 @@ const ReviewedPlan = ({ settings, phase, actions }: ReviewedPlanProps): JSX.Elem
   }
   return Match.value(phase).pipe(
     Match.tagsExhaustive({
-      Reviewing: ({ review: { choicesNotKept }, readAgain, lastWriteFailure }) => (
+      Reviewing: ({
+        review: { choicesNotKept },
+        readAgain,
+        lastReadAgainFailure,
+        lastWriteFailure,
+      }) => (
         <ImportPlanPage
           review={review}
           writeFailure={lastWriteFailure}
@@ -79,12 +84,13 @@ const ReviewedPlan = ({ settings, phase, actions }: ReviewedPlanProps): JSX.Elem
             asSet: settings,
             readUnder: plannedBatch.settings,
             isReadingAgain: Option.isSome(readAgain),
+            lastReadAgainFailure,
           })}
           choicesNotKept={choicesNotKept.length}
           {...pageActions}
         />
       ),
-      Writing: () => (
+      Writing: ({ lastReadAgainFailure }) => (
         <ImportPlanPage
           review={review}
           writeFailure={Option.none()}
@@ -94,6 +100,7 @@ const ReviewedPlan = ({ settings, phase, actions }: ReviewedPlanProps): JSX.Elem
             asSet: settings,
             readUnder: plannedBatch.settings,
             isReadingAgain: false,
+            lastReadAgainFailure,
           })}
           choicesNotKept={0}
           {...pageActions}

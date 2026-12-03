@@ -8,7 +8,12 @@
 import type { DicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import { HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
 import type { BatchEntryOutcome, MatchGrade } from '@wildflowerhealthio/fhir-r4/clients'
-import { type ExistingRecord, PlanTotals, WriteFailure } from '@wildflowerhealthio/importer-core'
+import {
+  type ExistingRecord,
+  PlanTotals,
+  ReadAgainFailure,
+  WriteFailure,
+} from '@wildflowerhealthio/importer-core'
 import type { LifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
 import { Array as Arr, Data, Match, Option } from 'effect'
 
@@ -626,14 +631,40 @@ const settingsSummaryLine = ({
 /** Said while the files are read again under changed settings: why Import waits. */
 const READING_AGAIN_MESSAGE = 'Reading the files again under the new settings…'
 
+/** What every settings-not-applied message ends with: which plan is shown, and what Import writes. */
+const PLAN_READ_BEFORE_SENTENCE =
+  'The import plan shown was read under the settings before, and Import writes that plan.'
+
 /**
  * Said, above the import bar, when the settings of the formats titled
- * `formatTitles` were not applied: "The new DICOM image settings were not
- * applied. The import plan shown was read under the settings before, and
- * Import writes that plan."
+ * `formatTitles` were not applied. It opens with why, then says which plan
+ * is shown ({@link PLAN_READ_BEFORE_SENTENCE}).
+ *
+ * - The files could not be read again (`ReadingFilesFailed`): "The files
+ *   could not be read again under the new DICOM image settings."
+ * - They were read again, and the batch could not be planned against the
+ *   server (`PlanningBatchFailed`): "The files were read again under the
+ *   new DICOM image settings, but their records could not be matched
+ *   against the server."
+ * - No read again's failure is held: "The new DICOM image settings were
+ *   not applied."
  */
-const settingsNotAppliedMessage = (formatTitles: readonly string[]): string =>
-  `The new ${formatTitles.join(' and ')} settings were not applied. The import plan shown was read under the settings before, and Import writes that plan.`
+const settingsNotAppliedMessage = (
+  formatTitles: readonly string[],
+  readAgainFailure: Option.Option<ReadAgainFailure>
+): string => {
+  const titles = formatTitles.join(' and ')
+  const why = Option.match(readAgainFailure, {
+    onNone: () => `The new ${titles} settings were not applied.`,
+    onSome: ReadAgainFailure.$match({
+      ReadingFilesFailed: () =>
+        `The files could not be read again under the new ${titles} settings.`,
+      PlanningBatchFailed: () =>
+        `The files were read again under the new ${titles} settings, but their records could not be matched against the server.`,
+    }),
+  })
+  return `${why} ${PLAN_READ_BEFORE_SENTENCE}`
+}
 
 /** The action that reads the files again under the settings that were not applied. */
 const TRY_AGAIN_LABEL = 'Try again'

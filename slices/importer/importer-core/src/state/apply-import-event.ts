@@ -63,7 +63,8 @@ const applySettingsChanged = ({
 /**
  * A read again was asked at Reviewing: a read again starts under the
  * settings as set (`PlanningMachine.startReadingFilesAgain`). It overtakes
- * a read again under way, and clears the choices not kept.
+ * a read again under way, and clears the choices not kept and the last
+ * read again's failure.
  */
 const applyReadAgainAsked = ({ state }: { readonly state: StateAt<'Reviewing'> }): Transition => {
   const { destination: readAgainDestination, sideEffects: readAgainSideEffects } =
@@ -75,6 +76,7 @@ const applyReadAgainAsked = ({ state }: { readonly state: StateAt<'Reviewing'> }
         ...state.phase,
         review: ReviewMachine.applyReadAgainStarted({ state: state.phase.review }),
         readAgain: Option.some(readAgainDestination),
+        lastReadAgainFailure: Option.none(),
       }),
     },
     sideEffects: readAgainSideEffects.map((sideEffect) =>

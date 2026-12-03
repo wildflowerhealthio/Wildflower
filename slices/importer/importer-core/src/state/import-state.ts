@@ -6,7 +6,7 @@
  * The import is the one place that knows the phases and more than one
  * machine. It holds what is between and beyond the machines: the picks,
  * the settings, starting over, the read again beside a review, and the
- * last write's failure.
+ * failures of the last read again and the last write.
  *
  * @packageDocumentation
  */
@@ -28,10 +28,12 @@ import type { SideEffect } from './import-side-effect.ts'
  * - `Planning`: the picks are read and planned, by the Planning machine.
  * - `Failed`: the planning failed. It waits for Start over.
  * - `Reviewing`: the planned batch is reviewed, in the Review machine.
- *   Beside the review: a read again under way, in the Planning machine,
- *   and why the last write did not end in an import.
+ *   Beside the review: a read again under way, in the Planning machine;
+ *   the side effect of the last read again that failed, until the next
+ *   one starts; and why the last write did not end in an import.
  * - `Writing`: the planned batch's write is sent, and its answer awaited,
- *   by the Writing machine.
+ *   by the Writing machine. It keeps the last read again's failure for the
+ *   review a failed write goes back to.
  * - `Done`: the planned batch is written.
  */
 type Phase = Data.TaggedEnum<{
@@ -43,9 +45,14 @@ type Phase = Data.TaggedEnum<{
   Reviewing: {
     readonly review: ReviewMachine.State
     readonly readAgain: Option.Option<PlanningMachine.State>
+    readonly lastReadAgainFailure: Option.Option<PlanningMachine.SideEffect>
     readonly lastWriteFailure: Option.Option<WriteFailure.Type>
   }
-  Writing: { readonly plannedBatch: PlannedBatch; readonly writing: WritingMachine.State }
+  Writing: {
+    readonly plannedBatch: PlannedBatch
+    readonly writing: WritingMachine.State
+    readonly lastReadAgainFailure: Option.Option<PlanningMachine.SideEffect>
+  }
   Done: { readonly plannedBatch: PlannedBatch }
 }>
 
