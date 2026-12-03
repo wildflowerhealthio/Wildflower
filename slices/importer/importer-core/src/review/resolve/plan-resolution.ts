@@ -10,9 +10,10 @@ import {
   type FhirResourceWithId,
   ResourceReferences,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Option, Schema } from 'effect'
+import { Option, pipe, Schema } from 'effect'
 
 import { PlanEntry, RecordChoice } from '../../domain/index.ts'
+import { type Contribution, Contributions } from '../../merging/index.ts'
 
 /**
  * How the plan counts a resolved record: its choice's label
@@ -53,13 +54,41 @@ type Type = readonly ResolvedRecord[]
 /**
  * A record of the plan once its references have landed: its entry, the id
  * it is written under or links to, and the entry's resource as reviewed (its
- * edit, else the record's resource) with its references resolved.
+ * edit, else the record's resource) with its references resolved. Beside
+ * them, what that resolved resource gives: its references, what the record
+ * contributes to the existing record it merges into, and what is written for
+ * it if it is saved as new.
  */
 interface LandedRecord {
   readonly entry: PlanEntry.Type
   readonly id: Option.Option<string>
   readonly resolved: FhirResource
+  /** Every reference of `resolved`. */
+  readonly references: readonly ResourceReferences.ReferenceAt[]
+  /** What the record contributes, bringing `resolved` (`Contributions.contributionOf`); `None` when its choice is not a merge. */
+  readonly contribution: Option.Option<Contribution.Type>
+  /** `resolved` under `id`, when the entry's choice saves it as new; `None` for any other choice. */
+  readonly newRecordWrite: Option.Option<FhirResourceWithId>
 }
+
+/** The record of `entry` landed: `id` its id, `resolved` its resource as reviewed with its references resolved. */
+const makeLandedRecord = (
+  entry: PlanEntry.Type,
+  id: Option.Option<string>,
+  resolved: FhirResource
+): LandedRecord => ({
+  entry,
+  id,
+  resolved,
+  references: ResourceReferences.collect(resolved),
+  contribution: Contributions.contributionOf(entry, resolved),
+  newRecordWrite: pipe(
+    PlanEntry.effectiveChoice(entry),
+    Option.filter(RecordChoice.is('SaveAsNewRecord')),
+    Option.flatMap(() => id),
+    Option.map((writtenId) => ({ ...resolved, id: writtenId }))
+  ),
+})
 
 /**
  * How an entry whose choice writes or links its record is counted, `written`
@@ -79,24 +108,24 @@ const labelOf = (entry: PlanEntry.Type, written: Option.Option<FhirResourceWithI
 
 /** The record of `entry` resolved, labelled by what happens to it ({@link labelOf}), `written` written for it. */
 const makeRecord = (
-  { entry, id, resolved }: LandedRecord,
+  { entry, id, references }: LandedRecord,
   written: Option.Option<FhirResourceWithId>
 ): ResolvedRecord => ({
   entry,
   label: labelOf(entry, written),
   id,
-  resolvedReferences: ResourceReferences.collect(resolved),
+  resolvedReferences: references,
   written,
 })
 
 /** The record of `entry` resolved as unneeded: its choice would write something, but nothing written names it, so nothing is written for it. */
-const makeUnneededRecord = ({ entry, id, resolved }: LandedRecord): ResolvedRecord => ({
+const makeUnneededRecord = ({ entry, id, references }: LandedRecord): ResolvedRecord => ({
   entry,
   label: 'Unneeded',
   id,
-  resolvedReferences: ResourceReferences.collect(resolved),
+  resolvedReferences: references,
   written: Option.none(),
 })
 
-export { LabelSchema, labels, makeRecord, makeUnneededRecord }
+export { LabelSchema, labels, makeLandedRecord, makeRecord, makeUnneededRecord }
 export type { Label, LandedRecord, ResolvedRecord, Type }

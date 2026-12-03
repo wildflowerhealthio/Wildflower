@@ -12,18 +12,19 @@ import {
   LogicalReference,
   ResourceReferences,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, HashMap, Option, pipe } from 'effect'
+import { type Array as Arr, HashMap, Option, pipe } from 'effect'
 
-import {
-  existingOf,
-  rebuiltIfChanged,
-  type Contribution,
-  Contributions,
-} from '../../merging/index.ts'
+import { existingOf, rebuiltIfChanged, type Contribution } from '../../merging/index.ts'
 import * as ReferenceTable from './reference-table.ts'
 
-/** What is written for each existing record that is written, by its stored literal. */
-type Type = HashMap.HashMap<string, FhirResourceWithId>
+/** What is written for one existing record, beside the references it holds. */
+interface Write {
+  readonly written: FhirResourceWithId
+  readonly references: readonly ResourceReferences.ReferenceAt[]
+}
+
+/** What is written for each existing record that is written, by its stored literal ({@link storedLiteralOf}). */
+type Type = HashMap.HashMap<string, Write>
 
 /**
  * The link `heldReference` gains: the literal `table` lands it on. Only an
@@ -61,12 +62,13 @@ const withLinksLanded = (
   )
 
 /**
- * What is written for the existing record `contributionsToOne` go to. When
- * they change it, that is the record rebuilt with them applied
- * (`rebuiltIfChanged`). Otherwise it is the existing record itself, when
- * one of its references gains its link ({@link gainsLink}). Either way its
- * links are landed by `table` ({@link withLinksLanded}). `None` when they
- * do not change it and no reference gains its link.
+ * What is written for the existing record `contributionsToOne` go to,
+ * beside the references it holds. When they change it, that is the record
+ * rebuilt with them applied (`rebuiltIfChanged`). Otherwise it is the
+ * existing record itself, when one of its references gains its link
+ * ({@link gainsLink}). Either way its links are landed by `table`
+ * ({@link withLinksLanded}). `None` when they do not change it and no
+ * reference gains its link.
  *
  * @param table - Where each reference lands
  * @param contributionsToOne - The contributions to one existing record, in
@@ -78,67 +80,27 @@ const withLinksLanded = (
  * server records its unlinked references land on. A display alone writes
  * nothing.
  */
-const writtenForOneExisting = (
+const writeOfOneExisting = (
   table: ReferenceTable.Type,
   contributionsToOne: Arr.NonEmptyReadonlyArray<Contribution.Type>
-): Option.Option<FhirResourceWithId> =>
+): Option.Option<Write> =>
   pipe(
     rebuiltIfChanged(contributionsToOne),
     Option.orElse(() =>
       Option.liftPredicate(existingOf(contributionsToOne), (existing) => gainsLink(table, existing))
     ),
-    Option.map((written) => withLinksLanded(table, written))
+    Option.map((toWrite) => withLinksLanded(table, toWrite)),
+    Option.map((written) => ({ written, references: ResourceReferences.collect(written) }))
   )
 
-/** The stored literal of the existing record `contributionsToOne` go to (`existingOf`). */
+/** The stored literal of the existing record `contributionsToOne` go to (`existingOf`): what its write is held under in a {@link Type}. */
 const storedLiteralOf = (
   contributionsToOne: Arr.NonEmptyReadonlyArray<Contribution.Type>
 ): string => literalReferenceOf(existingOf(contributionsToOne))
 
-/**
- * What is written for each existing record `contributions` go to, its
- * links landed by `table` ({@link writtenForOneExisting}). An existing
- * record nothing is written for is absent.
- */
-const writesOf = (table: ReferenceTable.Type, contributions: Contributions.Type): Type =>
-  HashMap.fromIterable(
-    Arr.filterMap(Contributions.toEachExisting(contributions), (contributionsToOne) =>
-      Option.map(
-        writtenForOneExisting(table, contributionsToOne),
-        (written) => [storedLiteralOf(contributionsToOne), written] as const
-      )
-    )
-  )
-
-/**
- * What is written for each existing record once the contributions of
- * `later` are applied after those of `earlier`. `earlierWrites` is what is
- * written for `earlier` ({@link writesOf}). An existing record `later`
- * contributes nothing to keeps its write from `earlierWrites`. Every other
- * one is written with the contributions of both, `earlier`'s first
- * (`Contributions.afterContributionsAhead`).
- *
- * @remarks
- * For a caller that has read what `earlier` writes and needs what it writes
- * with `later`'s contributions after. Resolving a plan does this with its
- * decoded records and then its placeholders. The write of an existing
- * record `later` contributes nothing to is the same object as in
- * `earlierWrites`.
- */
-const writesWithContributionsAfter = (
-  table: ReferenceTable.Type,
-  earlier: Contributions.Type,
-  earlierWrites: Type,
-  later: Contributions.Type
-): Type =>
-  HashMap.union(
-    HashMap.removeMany(earlierWrites, Contributions.toEachExisting(later).map(storedLiteralOf)),
-    writesOf(table, Contributions.afterContributionsAhead(earlier, later))
-  )
-
 /** What `writes` holds for `existing`; `None` when nothing is written for it. */
 const writeFor = (writes: Type, existing: FhirResourceWithId): Option.Option<FhirResourceWithId> =>
-  HashMap.get(writes, literalReferenceOf(existing))
+  Option.map(HashMap.get(writes, literalReferenceOf(existing)), ({ written }) => written)
 
-export { writeFor, writesOf, writesWithContributionsAfter, writtenForOneExisting }
-export type { Type }
+export { storedLiteralOf, writeFor, writeOfOneExisting }
+export type { Type, Write }

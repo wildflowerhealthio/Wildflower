@@ -18,11 +18,11 @@ describe('PlanResolution.makeRecord and makeUnneededRecord', () => {
 
     // Act
     const resolved = entries.map((entry) => {
-      const facts = {
+      const facts = PlanResolution.makeLandedRecord(
         entry,
-        id: Option.some('x'),
-        resolved: IncomingRecord.resourceOf(entry.record),
-      }
+        Option.some('x'),
+        IncomingRecord.resourceOf(entry.record)
+      )
       return [
         PlanResolution.makeRecord(facts, Option.none()).label,
         PlanResolution.makeUnneededRecord(facts),
@@ -44,11 +44,12 @@ describe('PlanResolution.makeRecord and makeUnneededRecord', () => {
     const [tyra, , drBrown] = samplePlan().entries
     if (tyra === undefined || drBrown === undefined)
       throw new Error('The sample plan has three records')
-    const factsOf = (entry: PlanEntry.Type): PlanResolution.LandedRecord => ({
-      entry,
-      id: Option.some('x'),
-      resolved: IncomingRecord.resourceOf(entry.record),
-    })
+    const factsOf = (entry: PlanEntry.Type): PlanResolution.LandedRecord =>
+      PlanResolution.makeLandedRecord(
+        entry,
+        Option.some('x'),
+        IncomingRecord.resourceOf(entry.record)
+      )
     const written = Option.some(stored({ ...tyraWire('tyra'), id: 'p-1' }))
 
     // Act
