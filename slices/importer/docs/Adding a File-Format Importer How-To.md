@@ -37,7 +37,7 @@ note per thing that did not become a resource.
 | Persistence     | shell-owned                                    | one shared `persistTransactionBundle` — write no sink         |
 | Source file     | the `sourceFileFormat` you state               | minted by `importer-core`'s Place step                        |
 | Settings picker | `*-importer-react/src/settings-picker.tsx`     | `SettingsPickerProps<TSettings>` (only if it has settings)    |
-| Registry entry  | `importer-core/src/registry.ts`                | `FormatSettings` + `formatRegistry` + `defaultFormatSettings` |
+| Registry entry  | `importer-core/src/formats/registry.ts`        | `FormatSettings` + `formatRegistry` + `defaultFormatSettings` |
 | Picker entry    | `importer-react/src/registry.ts`               | the same key's `SettingsPicker`                               |
 
 ## When a format is _not_ HTTP traffic

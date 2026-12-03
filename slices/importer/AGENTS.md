@@ -147,13 +147,15 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   when handed it. It also holds the **import plan** (`ImportPlan`: one
   entry per record across files, each holding a choice suggested from what
   the server holds of the record, resolved by those choices into a `PlanResolution` and written as one
-  `ImportWrite`, and its `PlanTotals`), and lays its code out as the
-  pipeline: `src/pipeline/` holds one numbered folder per pipeline step (`1-batch`,
-  `2-decode`, `3-place`, `4-group`, `5-match`, `6-suggest`, `7-resolve`,
-  `8-write`) with `merging` and `plan` beside them, and `src/read/` composes
-  the first three. An import moves through **phases**, where it is, and
-  runs **machines** under `src/phases/`, each waiting on something outside
-  the import: the Planning machine on the files and the server's searches,
+  `ImportWrite`, and its `PlanTotals`). Its code is grouped by the machine
+  that runs it: `src/planning/`, `src/review/` and `src/writing/` each hold
+  one machine and the pipeline steps it runs, `src/domain/` the values two or
+  more machines know, `src/formats/` the registry, `src/import-machine/`
+  the import, and `src/import-with-suggestions/` the import with no
+  reviewer. The package has no root entry: each of those seven folders is a
+  sub-path (`importer-core/domain` and so on). An import moves through
+  **phases**, where it is, and runs **machines**, each waiting on something
+  outside the import: the Planning machine on the files and the server's searches,
   the Review machine on a person, the Writing machine on the server's
   write. The import is itself a machine, their parent
   (`ImportMachine`): every format's settings beside the phase the import is

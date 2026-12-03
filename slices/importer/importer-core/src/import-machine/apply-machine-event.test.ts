@@ -1,4 +1,4 @@
-// oxlint-disable import/max-dependencies -- folds every machine's events over plans built from the pipeline folders' helpers
+// oxlint-disable import/max-dependencies -- folds every machine's events over plans built from testing/'s helpers
 import { DateTime, Equal, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 

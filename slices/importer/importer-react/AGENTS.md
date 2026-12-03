@@ -34,7 +34,7 @@ walkthrough itself is the host's.
 [slices/AGENTS.md](../../../slices/AGENTS.md): it depends on its sources, never the reverse.
 It depends on `importer-core` (the importer registry, `matchAgainstServer`,
 the import and its machines, `ImportMachine`, `ReviewMachine`,
-`PlanningEnvironment`, `PlannedBatch`, `reviewOf`, `Review`,
+`PlanningMachine.Environment`, `PlannedBatch`, `reviewOf`, `Review`,
 `SettingsStatus` and `settingsStatusOf`, the match's `MatchFailure`, the
 write's
 `WriteFailure`, and the import
@@ -80,7 +80,7 @@ with the React part a format contributes — its `SettingsPicker` and
 **spread**, not a subclass: a
 `FileImporter` is a plain record with no prototype, so the spread is total and
 a field added to it cannot be silently dropped on the way through. The importer
-half is registered in `importer-core/src/registry.ts`; this file is the single
+half is registered in `importer-core/src/formats/registry.ts`; this file is the single
 edit point for a format's UI. **`FormatWithComponents<K>`** — named for what it
 adds, and defined as `importer-core`'s `BoundFormat<K>` intersected with the settings slot rather than restating it — keeps per-format concrete types against
 `FormatSettings[K]`, so a picker typed against another format's settings fails
