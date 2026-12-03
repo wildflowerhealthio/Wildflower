@@ -29,8 +29,8 @@ read itself): it gets back the resources of one transaction
 and persists them itself. The page runs the import's machine
 (`ImportMachine`) in a kitchen-sink `Machine`. It hands each side effect
 to `ImportMachine.handleSideEffect`, and answers one its runner did not
-run with `ImportMachine.failedAnswerTo`. It builds the review of the planned batch with
-`reviewOf`.
+run with `ImportMachine.failedAnswerTo`. It reads the review of the
+planned batch off the phase: the Review machine makes it (`reviewOf`).
 
 ## Shape
 
@@ -112,7 +112,7 @@ phases and the machines, not the steps inside them.
 | Machine           | File                           | Run at                               | Waits on                         | Pipeline steps inside it                    | Hands on                                                    |
 | ----------------- | ------------------------------ | ------------------------------------ | -------------------------------- | ------------------------------------------- | ----------------------------------------------------------- |
 | `PlanningMachine` | `planning/planning-machine.ts` | Planning; Reviewing, as a read again | the files, the server's searches | Batch, Decode, Place; Group, Match, Suggest | a `PlannedBatch`, or fails with the side effect that failed |
-| `ReviewMachine`   | `review/review-machine.ts`     | Reviewing                            | a person                         | Resolve (`reviewOf`)                        | the planned batch and its write's resources                 |
+| `ReviewMachine`   | `review/review-machine.ts`     | Reviewing                            | a person                         | Resolve (`reviewOf`)                        | the review and its write's resources                        |
 | `WritingMachine`  | `writing/writing-machine.ts`   | Writing                              | the server's write               | Write                                       | nothing, or fails with a `WriteFailure`                     |
 
 At Picking, Failed and Done the import runs no machine: it waits on a
@@ -492,8 +492,8 @@ folders of the package. No app names them.
   effects take it and its reads answer with it.
 - **`PlannedBatch`** (`planned-batch.ts`) — a
   `BatchAsRead` and its plan. The Planning machine hands it on. Each
-  choice of the reviewer gives a new one. At Writing and Done, the import
-  holds the one the Review machine handed on. `readAt` is when the files were first read, so the page names a
+  choice of the reviewer gives a new one, under review as a `Review`
+  (`review/`), which the import holds from Reviewing to Done. `readAt` is when the files were first read, so the page names a
   person the same way after a read again.
 
 ### `src/merging/` — what a record contributes to an existing one
@@ -554,14 +554,15 @@ Merge vocabulary:
   by the existing record they go to, keyed by its stored literal
   (`Type/id`). It is a `HashMap` of `NonEmptyReadonlyArray<Contribution.Type>`,
   each list in merge order. An existing record nothing contributes to is
-  absent. **`withContributionOf(contributions, entry, incomingResource)`**
-  adds what the entry's record contributes, after those already there. It
-  contributes only when the entry's effective choice is a merge:
-  `incomingResource` with the fields taken. The walk in merge order passes
-  `PlanEntry.reviewedResourceOf(entry)`. `resolvePlan` passes the
-  resource with its references resolved. Contributions grow only this way,
-  from **`empty`**: the walk adds them as it goes, and `resolvePlan` reduces
-  its records, put in merge order (`IncomingRecord.inMergeOrder`), over it.
+  absent. **`contributionOf(entry, incomingResource)`** is what the entry's
+  record contributes: `incomingResource` with the fields taken, only when
+  the entry's effective choice is a merge, else `None`.
+  **`withContribution(contributions, contribution)`** adds one after those
+  already there. Contributions grow only this way, from **`empty`**. The
+  walk in merge order adds each entry's as it goes, made from
+  `PlanEntry.reviewedResourceOf(entry)`. Resolve makes each record's
+  contribution once, from its resource with its references resolved, and
+  adds its records' in merge order.
   **`withContributionsApplied(contributions, existing)`** is `existing`
   with the contributions to it applied (`appliedToOneExisting`), itself
   when there are none. The contributions may name it through another copy
@@ -576,7 +577,8 @@ Merge vocabulary:
 - `walk-in-merge-order.ts` — the walk of a plan's entries in merge order
   (`IncomingRecord.inMergeOrder`), each entry beside the contributions
   ahead of its record. After each entry, its record's contribution is added
-  for the records after it (`Contributions.withContributionOf`). It
+  for the records after it (`Contributions.contributionOf`,
+  `Contributions.withContribution`). It
   contributes by the entry's effective choice and brings the entry's
   resource as reviewed. Two functions read
   the walk. **`decideInMergeOrder(values, decide)`** is for choices decided
@@ -895,35 +897,40 @@ Exports `ReviewMachine`, `reviewOf`, `Review`, `PlanResolution`,
 `possibleMergesOf`, `possibleMergesOfRecord`, `possibleMergeInto` and
 `possibleMergeIntoPicked`. The page builds the reviewer's events with
 `ReviewMachine`. `resolvePlan` is exported for `import-with-suggestions/`.
-`chooseExisting`, `keepChoices`, `writeToSendOf`, `countTotals`,
-`ReferenceTable`, `ExistingWrites` and `landReferences` stay inside the
-folder.
+`chooseExisting`, `keepChoices`, `reviewWithPlan`, `writeToSendOf`,
+`countTotals`, `ResolutionMemo`, `resolvePlanThrough`, `ReferenceTable`,
+`ExistingWrites` and `landReferences` stay inside the folder.
 
 #### `ReviewMachine` (`review-machine.ts`)
 
-Its state is `{ plannedBatch, choicesNotKept }`. `plannedBatch` holds the
-reviewer's choices on its plan. `choicesNotKept` are the keys of the
-records whose choice the last read again could not keep. It has no side
-effect and no handler, and never fails. Its start is
-**`startReviewing(plannedBatch)`**. A read again is the import's, and no
+Its state is `{ review, choicesNotKept }`. `review` is the `Review` of
+the batch under review, whose plan holds the reviewer's choices.
+`choicesNotKept` are the keys of the records whose choice the last read
+again could not keep. It has no side effect and no handler, and never
+fails. Its start is **`startReviewing(plannedBatch)`**, which reviews the
+batch as read (`reviewOf`). **`resumeReviewing(review)`** is the machine
+back at a review it handed on, as it was: a write that fails goes back to
+it without resolving anything. A read again is the import's, and no
 event of the reviewer's, so the import tells the review of it through two
 applies that give the state, not an outcome:
 **`applyReadAgainStarted({ state })`**, which clears the choices not
 kept, and **`applyReadAgainFinished({ state, plannedBatch })`**, which
-puts the planned batch read again under review with the reviewer's
-choices kept on its plan (`keepChoices`). A choice made while the read
-again ran is kept too.
+reviews the planned batch read again (`reviewOf`, with a new resolution
+memo) with the reviewer's choices kept on its plan (`keepChoices`). A
+choice made while the read again ran is kept too.
 
 Its events:
 
-- `ChoiceMade { keys, choice }`, `ChoicesReset { keys }`: the plan with
-  the choice or the reset. The choices not kept are cleared.
+- `ChoiceMade { keys, choice }`, `ChoicesReset { keys }`: the review of
+  the plan with the choice or the reset (`reviewWithPlan`). The choices
+  not kept are cleared.
 - `ExistingRecordPicked { key, existing }`: as a choice, with the plan
   `chooseExisting` gives. Nothing changes when the plan holds no record
   under the key.
-- `ImportAsked`: hand on the planned batch and its write's resources, when
-  the write is ready and writes something (`writeToSendOf`). Else nothing
-  changes. This is the one place the import resolves a plan.
+- `ImportAsked`: hand on the review and its write's resources, when the
+  write is ready and writes something (`writeToSendOf`). Else nothing
+  changes. The write is the one the review holds: nothing is resolved
+  again.
 
 Beside it:
 
@@ -965,11 +972,22 @@ Beside it:
   changes, a merge rebound to the server record as read again, and a
   hand-picked server record that the merge still goes into.
 - **`reviewOf(plannedBatch)`** (`review.ts`) — the **`Review`** of
-  a planned batch. It is a pure function with no cache. It resolves the
-  plan at `readAt` (`resolvePlan`), counts the totals (`countTotals`),
-  builds the write (`ImportWrite.of`) and finds the possible merges
-  (`possibleMergesOf`). `Review` extends `PlannedBatch` with
-  `resolution`, `totals`, `write` and `possibleMerges`.
+  a planned batch as read. It makes a resolution memo of the plan at
+  `readAt` (`ResolutionMemo.of`), resolves the plan through it
+  (`resolvePlanThrough`), counts the totals (`countTotals`), builds the write
+  (`ImportWrite.of`) and finds the possible merges (`possibleMergesOf`).
+  `Review` extends `PlannedBatch` with `resolution`, `totals`, `write`,
+  `possibleMerges` and `resolutionMemo`.
+  **`reviewWithPlan(review, plan)`** is the review of the same batch with
+  `plan`, the review's plan with other choices or edits. It resolves
+  `plan` through the review's resolution memo. Its value is what
+  `reviewOf` gives of the batch with `plan`. A record nothing in `plan`
+  changes for is resolved as the object it was (see `ResolutionMemo` under
+  Resolve).
+  Beside its plan's differences memo, the resolution memo is the one
+  mutable value a review holds. Every review made from one
+  `reviewOf` shares it, as every copy of a plan shares its differences
+  memo, and a read again makes a new one.
   `writeToSendOf(review)` is the write Import sends: a ready write that
   writes something.
 - `possible-merges.ts` — the existing records each entry could merge
@@ -1022,9 +1040,47 @@ Beside it:
 #### `resolve/` — Resolve
 
 Takes an `ImportPlan`; gives its `PlanResolution`, the `ImportWrite` the
-shell sends and the `PlanTotals`. `reviewOf` calls `resolvePlan` and
-`countTotals`, and the imports with no reviewer call `resolvePlan`.
-`landReferences` is a step of `resolvePlan`.
+shell sends and the `PlanTotals`. A review resolves through its resolution
+memo (`resolvePlanThrough`) and calls `countTotals`; the imports with no
+reviewer call `resolvePlan`, which resolves once through a memo of its
+own. `landReferences` is a step of resolving.
+
+- **`ResolutionMemo`** (`resolution-memo.ts`) — what resolving a plan
+  found for each record, held by the objects it was found from. A review
+  holds it. **`of(now, plan)`** makes one, nothing found yet. It holds the
+  instant it resolves at. It holds the keys of `plan`'s records by each
+  spelling that names them (`RecordKeysBySpelling`): a provisional
+  literal, an identifier, a source URL. Neither is part of any key. A plan
+  resolved through the memo is `plan` with other choices or edits, so its
+  records and instant are the memo's.
+
+  A resource can reach a record when resolving the resource can read where
+  a reference to that record lands. Its references can reach records, by
+  their literal or their identifier. Its attachments' URLs can, and so can
+  its `meta.source`. A resource can reach more records than it names
+  (`RecordReferences.Type`'s `named`).
+
+  **`Type`** holds four kitchen-sink `WeakTupleMap`s, each named for what
+  it holds:
+  - `reachableRecordsFound`: by a resource, the keys of the records it can
+    reach (**`reachableRecordsOf(memo, resource)`**).
+  - `landedRecordsFound`: by an entry, then the entries of the records its
+    resource as reviewed can reach, the record landed
+    (`PlanResolution.LandedRecord`).
+  - `existingWritesFound`: by the contributions to one existing record in
+    merge order, then the entries of the records the existing record can
+    reach, what is written for it (`ExistingWrites.Write`). A contribution
+    is never an entry, so where one list ends is never in doubt.
+  - `resolvedRecordsFound`: by a landed record and what is written for it,
+    when something is, the `ResolvedRecord`.
+
+  What a caller may rely on: take two plans resolved through one memo. A
+  record's `ResolvedRecord` is the same object in both when these are the
+  same objects in both: its entry, and the entries of the records its
+  resource as reviewed can reach. When it merges into a server record that
+  something is written for, these must be the same too: the contributions
+  to that record, and the entries of the records that record can reach. A
+  placeholder that is left out as unneeded is a new object each time.
 
 - **`ReferenceTable`** (`reference-table.ts`) — where a reference to each record lands, by every
   spelling the plan's copies name a record by. A **`Target`** is
@@ -1053,9 +1109,10 @@ shell sends and the `PlanTotals`. `reviewOf` calls `resolvePlan` and
   existing records an import contributes to. **`Type`** is the write of
   each existing record that is written, by its stored literal. An existing
   record nothing is written for is absent.
-  **`writtenForOneExisting(table, contributionsToOne)`** is what is written
-  for one existing record: the record rebuilt with its contributions
-  applied (`rebuiltIfChanged`), its unlinked references given their links.
+  **`writeOfOneExisting(table, contributionsToOne)`** is what is written
+  for one existing record, a **`Write`** `{ written, references }`: the
+  record rebuilt with its contributions applied (`rebuiltIfChanged`), its
+  unlinked references given their links, beside the references it holds.
   An unlinked reference names its target by a type and a qualified
   identifier, with no literal. Its link is the literal the table lands it
   on (`ReferenceTable.literalReferenceFor`). The reference keeps its
@@ -1063,15 +1120,11 @@ shell sends and the `PlanTotals`. `reviewOf` calls `resolvePlan` and
   identifiers are, whatever fields are taken. Nothing the existing record
   says is replaced. It is `None` when no contribution takes a field, edits
   it or adds an identifier it lacks, and no reference gains its link. A
-  display alone writes nothing.
-  **`writesOf(table, contributions)`** is the write of each existing record
-  the contributions go to (`writtenForOneExisting`).
-  **`writeFor(writes, existing)`** reads one.
-  **`writesWithContributionsAfter(table, earlier, earlierWrites, later)`**
-  is what is written once `later`'s contributions are applied after
-  `earlier`'s. It reuses `earlierWrites`, the same objects, for every
-  existing record `later` contributes nothing to. `resolvePlan` calls it
-  with its decoded records, then its placeholders.
+  display alone writes nothing. It holds no memo: resolving asks the
+  resolution memo for each existing record's write.
+  **`storedLiteralOf(contributionsToOne)`** is what a write is held under
+  in a `Type`. **`writeFor(writes, existing)`** reads one's written
+  resource.
 - **`PlanResolution`** (`plan-resolution.ts`) — **`Type`**, the resolved records, one
   **`ResolvedRecord`** per plan entry, in plan order: its `entry`, its
   `label`, the `id` its record is written under or links to (`None` when
@@ -1090,8 +1143,11 @@ shell sends and the `PlanTotals`. `reviewOf` calls `resolvePlan` and
   edit, an identifier or a link it gains) and `LinkToExisting` when
   nothing is, any other by its choice; **`makeUnneededRecord(landed)`** labels it
   `Unneeded` and writes nothing, each from a **`LandedRecord`**
-  `{ entry, id, resolved }`, a record of the plan once its references
-  have landed.
+  `{ entry, id, resolved, references, contribution, newRecordWrite }`, a
+  record of the plan once its references have landed, beside what that
+  gives: the resolved resource's references, what the record contributes
+  when it merges, and what is written for it when it is saved as new.
+  **`makeLandedRecord(entry, id, resolved)`** makes one.
 - **`ImportWrite`** (`import-write.ts`) — **`Ready`** `{ resources }`, one transaction, each
   resource once in plan order (the first written under its literal
   reference), or **`Blocked`** `{ undecided }`, the keys
@@ -1127,26 +1183,30 @@ shell sends and the `PlanTotals`. `reviewOf` calls `resolvePlan` and
   source URL. An external reference lands on the one
   server record found for it by identifier, read off the plan's matched
   external references (`MatchedExternalReference.serverCopiesOf`).
-- **`resolvePlan(now, plan)`** (`resolve-plan.ts`) — the plan resolved at
-  `now`, the instant a stub's name is read at. It is a pure function, so
-  one plan at one instant always gives the same resolution. Every step
-  under it is a pure function too, its parameters running from what
-  changes least to what changes most. In order:
+- **`resolvePlanThrough(memo, plan)`** (`resolve-plan.ts`) — the plan
+  resolved through `memo`. It resolves at the memo's instant, the instant
+  a stub's name is read at. What it gives depends on that instant and the
+  plan alone: it is what a new memo gives. So one plan at one instant
+  always gives the same resolution. **`resolvePlan(now, plan)`** resolves
+  through a memo of its own, for a caller that resolves a plan once.
+  In order:
   1. Each record that is written or linked gets its id. A merge into
      existing takes the server record's id. Save as new takes the entry's
      `idIfSavedAsNew`.
   2. `landReferences` says where a reference to each record lands.
   3. Each entry's resource as reviewed (`PlanEntry.reviewedResourceOf`),
      its edit or its record's resource, is resolved by that table (a
-     `PlanResolution.LandedRecord`). The records are split once into
-     decoded records and placeholders.
+     `PlanResolution.LandedRecord`, the one the memo holds). The records
+     are split once into decoded records and placeholders.
   4. The decoded records' writes are made. A placeholder is left out unless
      one of them names it by literal reference.
   5. Each server record the remaining records merge into is written once.
      The decoded records' write is reused, unless a placeholder not left
-     out merges into it. Then its contributions are applied after theirs
-     (`ExistingWrites.writesWithContributionsAfter`).
-  6. Each record is resolved, in plan order.
+     out merges into it. Then its contributions are applied after theirs.
+     An existing record no such placeholder merges into keeps the decoded
+     records' write.
+  6. Each record is resolved, in plan order (the one the memo holds, but
+     for a placeholder left out as unneeded).
 
   What each choice writes:
   - Save as new: the resolved resource under its id.
@@ -1224,7 +1284,7 @@ its parts as every machine names its own. `import-machine.ts` gathers them
 from the files below. `index.ts` exports the namespace, and beside it
 `SettingsStatus`, `settingsStatusOf` and `ReadAgainFailure`. The folder
 imports `formats/`, `domain/` and the three machines' folders.
-It holds the planned batch, never a review: `reviewOf` builds one.
+From Reviewing to Done it holds the review the Review machine makes.
 
 - `import-state.ts` — what the import holds. **`State`** is
   `{ settings, phase }`: every format's settings beside one phase. It is
@@ -1232,9 +1292,10 @@ It holds the planned batch, never a review: `reviewOf` builds one.
   matching on `phase._tag` narrows the whole state. `settings` is every
   format's settings as last set: what the next read runs under.
   **`Phase`** is `Picking`, `Planning { planning }`, `Failed`,
-  `Reviewing { review, readAgain, lastReadAgainFailure, lastWriteFailure }`,
-  `Writing { plannedBatch, writing, lastReadAgainFailure }` or
-  `Done { plannedBatch }`.
+  `Reviewing { reviewing, readAgain, lastReadAgainFailure, lastWriteFailure }`,
+  `Writing { review, writing, lastReadAgainFailure }` or
+  `Done { review }`. `reviewing` is the Review machine's state, and
+  `review` the review it handed on.
   **`initial(settings)`** is a new import at Picking. A
   **`Transition`** is what an event does to it: the state it leads to
   and the side effects to run.
@@ -1284,10 +1345,11 @@ between phases:
 - `SettingsChanged`, `ReadAgainAsked` at Reviewing: a read again starts.
 - `PlanningMachine` at Reviewing: to the read again under way, if any.
 - `ReviewMachine` at Reviewing: to the Review machine. When it hands on the
-  batch ready to write, Writing, the Writing machine giving its write.
+  review ready to write, Writing, the Writing machine giving its write.
   `ImportAsked` while a read again is under way changes nothing.
 - `WritingMachine` at Writing: to the Writing machine. When it finishes, Done.
-  When it fails, Reviewing, with the failure.
+  When it fails, Reviewing, at the review it left, with the failure
+  (`ReviewMachine.resumeReviewing`).
 - Any other event: nothing changes.
 
 **The read again** is the Planning machine run a second time, at
@@ -1377,7 +1439,7 @@ index, production never imports it, and it is not packed.
   plan, built from entities alone but for a plan's record references
   (`groupPlacedResources`).
 - `resolve-plan.test-helpers.ts` — a plan with choices made, and its
-  resolution.
+  resolution at one instant (`NOW`).
 - `plan-import.test-helpers.ts` — an in-memory server, which can refuse a
   kind of request or hold an answer, and decoded file sets.
 - `planned-batch.test-helpers.ts` — a batch as read and a planned batch.
@@ -1390,7 +1452,28 @@ starts, its apply event by event, and its handlers over a fake registry
 `writing-machine.test.ts` runs the Writing machine's handler against an in-memory
 server. Each pins a failure, a defect or an interruption raised inside
 the run logged and answered as failed, and `failedAnswerTo`. `review-machine.test.ts` pins
-the Review machine's starts and apply event by event.
+the Review machine's starts and apply event by event. It pins a record a
+choice does not touch kept as the same object, so a review after a choice
+shares its memo. It pins Import handing on the resources of the write the
+review holds, and a review resumed as it was.
+
+`review/resolve/resolution-memo.test.ts` pins resolving through one
+resolution memo. Each part of what a record is held by has a test that
+fails when that part is left out:
+
+- the record's own choice, and its edit;
+- a record it names by identifier, by provisional literal, by a literal
+  spelling a source URL, by an attachment's URL and by `meta.source`;
+- a record of another type that a reference landing on a stub is linked
+  to by the stub's key identifier;
+- a later record taking a field from the server record it merges into;
+- a record the server record's unlinked reference names.
+
+A property over reviewer steps
+(`review/resolve/generated-import.test-helpers.ts`) pins each plan
+resolved through one memo as a new memo resolves it, deeply and as JSON.
+It pins every record resolved from the same objects as before, as the
+memo's guarantee states them, as the same object it was.
 
 The import's tests fold events through `apply` over the sample plan,
 each answer built by hand for the side effect the state waits on
