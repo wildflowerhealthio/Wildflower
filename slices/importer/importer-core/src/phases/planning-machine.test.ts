@@ -485,23 +485,28 @@ describe('PlanningMachine.handleSideEffect', () => {
       readAt: READ_AT,
       plan: planOf([]),
     }
-    const started = PlanningMachine.startReadingFilesAgain(SETTINGS_WITH_VANCOUVER, plannedBatch)
+    const {
+      destination: readingFilesAgain,
+      sideEffects: [readFilesAgain],
+    } = PlanningMachine.startReadingFilesAgain(SETTINGS_WITH_VANCOUVER, plannedBatch)
 
     // Act
     const finished = await Effect.runPromise(
       Effect.gen(function* () {
-        const [readAgain] = started.sideEffects
-        if (readAgain === undefined) return Option.none()
+        if (readFilesAgain === undefined) return Option.none()
         const readAgainAnswered = PlanningMachine.apply({
-          state: started.destination,
-          event: yield* PlanningMachine.handleSideEffect(environment, readAgain),
+          state: readingFilesAgain,
+          event: yield* PlanningMachine.handleSideEffect(environment, readFilesAgain),
         })
         if (readAgainAnswered._tag !== 'Continues') return Option.none()
-        const [planBatch] = readAgainAnswered.sideEffects
+        const {
+          destination: planningBatch,
+          sideEffects: [planBatch],
+        } = readAgainAnswered
         if (planBatch === undefined) return Option.none()
         return Option.some(
           PlanningMachine.apply({
-            state: readAgainAnswered.destination,
+            state: planningBatch,
             event: yield* PlanningMachine.handleSideEffect(environment, planBatch),
           })
         )

@@ -18,17 +18,20 @@ import { Phase } from './import-state.ts'
 describe('failedAnswerTo', () => {
   it('should end the import at Failed for the read it gave', () => {
     // Arrange
-    const started = apply({ state: foldOf([]), event: Event.FilesPicked({ picks: PICKS }) })
+    const { destination: planning, sideEffects: planningSideEffects } = apply({
+      state: foldOf([]),
+      event: Event.FilesPicked({ picks: PICKS }),
+    })
 
     // Act
-    const answered = started.sideEffects.reduce(
+    const answered = planningSideEffects.reduce(
       (state, sideEffect) => apply({ state, event: failedAnswerTo(sideEffect) }).destination,
-      started.destination
+      planning
     )
 
     // Assert
     expect({
-      given: started.sideEffects.map(({ sideEffect }) => sideEffect._tag),
+      given: planningSideEffects.map(({ sideEffect }) => sideEffect._tag),
       phase: answered.phase,
     }).toEqual({ given: ['ReadFiles'], phase: Phase.Failed() })
   })

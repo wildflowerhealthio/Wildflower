@@ -18,11 +18,11 @@ import * as WritingMachine from './writing-machine.ts'
 
 const { Event, SideEffect } = WritingMachine
 
-/** The Writing machine started on Tyra. */
-const STARTED = WritingMachine.startWritingResources([storedTyra])
+/** The Writing machine waiting on the write of Tyra, as it starts. */
+const { destination: WAITING_ON_WRITE } = WritingMachine.startWritingResources([storedTyra])
 
 /** The write of Tyra. */
-const WRITE = STARTED.destination.waitingOn
+const WRITE = WAITING_ON_WRITE.waitingOn
 
 /** A refusal of the write. */
 const REFUSED = Option.getOrThrow(WriteFailure.fromOutcomes([outcomeOf('400 Bad Request', false)]))
@@ -50,15 +50,15 @@ describe('WritingMachine.apply', () => {
     // Act
     const outcomes = [
       WritingMachine.apply({
-        state: STARTED.destination,
+        state: WAITING_ON_WRITE,
         event: Event.ResourcesWereWritten({ answers: WRITE }),
       }),
       WritingMachine.apply({
-        state: STARTED.destination,
+        state: WAITING_ON_WRITE,
         event: Event.WritingResourcesFailed({ answers: WRITE, failure: REFUSED }),
       }),
       WritingMachine.apply({
-        state: STARTED.destination,
+        state: WAITING_ON_WRITE,
         event: Event.WritingResourcesFailed({ answers: WRITE, failure: WriteFailure.Unanswered() }),
       }),
     ]
@@ -78,11 +78,11 @@ describe('WritingMachine.apply', () => {
     // Act
     const outcomes = [
       WritingMachine.apply({
-        state: STARTED.destination,
+        state: WAITING_ON_WRITE,
         event: Event.ResourcesWereWritten({ answers: other }),
       }),
       WritingMachine.apply({
-        state: STARTED.destination,
+        state: WAITING_ON_WRITE,
         event: Event.WritingResourcesFailed({ answers: other, failure: REFUSED }),
       }),
     ]

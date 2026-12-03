@@ -100,9 +100,12 @@ describe('ReviewMachine.startReviewing, applyReadAgainStarted and applyReadAgain
     const after = ReviewMachine.applyReadAgainFinished({ state: before, plannedBatch: finished })
 
     // Assert
-    const kept = keepChoices({ from: before.plannedBatch.plan, onto: finished.plan })
+    const { plan: planWithChoicesKept } = keepChoices({
+      from: before.plannedBatch.plan,
+      onto: finished.plan,
+    })
     expect(after).toEqual({
-      plannedBatch: { ...finished, plan: kept.plan },
+      plannedBatch: { ...finished, plan: planWithChoicesKept },
       choicesNotKept: [keyOf(prescription)],
     })
   })

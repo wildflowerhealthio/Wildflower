@@ -185,11 +185,11 @@ const followMove = (followed: Followed, move: Move): Followed => {
     afterEvents(followed.state, [lifeLabsZoneChanged(DateTime.zoneUnsafeMakeNamed(move.zone))]),
     landedPlan
   )
-  const kept = keepChoices({ from: followed.plan, onto: landedPlan })
+  const { plan, keysNoLongerInPlan } = keepChoices({ from: followed.plan, onto: landedPlan })
   return {
     state,
-    plan: kept.plan,
-    notKept: kept.keysNoLongerInPlan,
+    plan,
+    notKept: keysNoLongerInPlan,
     lastRead: Option.some({ zone: move.zone, plan: landedPlan }),
   }
 }
