@@ -191,11 +191,12 @@ The importer has no HTTP wire union to derive, so there is no separate
     and Writing, and the `ImportCompleteNotice` at Done. At Reviewing the
     page's `writeFailure` is the phase's `lastWriteFailure` and its
     `choicesNotKept` the count of its review's `choicesNotKept`.
-    `settingsStatusOf({ asSet, readUnder, isReadingAgain })` gives the
-    page's `SettingsStatus`: `ReadingAgain`, `Applied` or
-    `NotApplied { formats }`. It is `ReadingAgain` at Reviewing while a
-    read again is under way, and never at Writing. It is derived, never
-    held. Its tests render it under `useImportMachine`. They pin that a
+    `settingsStatusOf({ asSet, readUnder, isReadingAgain,
+    lastReadAgainFailure })` gives the page's `SettingsStatus`:
+    `ReadingAgain`, `Applied` or `NotApplied { formats, readAgainFailure }`.
+    It is `ReadingAgain` at Reviewing while a read again is under way, and
+    never at Writing. `lastReadAgainFailure` is the phase's, at Reviewing
+    and at Writing. It is derived, never held. Its tests render it under `useImportMachine`. They pin that a
     settings change at Reviewing and the moves to Writing and Done resolve
     nothing again, that a choice resolves the new plan, and that the
     settings are never shown as read again at Writing.
@@ -298,9 +299,15 @@ The importer has no HTTP wire union to derive, so there is no separate
     settings…" and the button is disabled. Above it, full width: why the last
     write did not end in an import, in a danger `Notice` listing each
     distinct refusal; settings not applied to the plan shown, by format,
-    once, in a danger `Notice` ("The new DICOM image settings were not
-    applied. The import plan shown was read under the settings before, and
-    Import writes that plan.") with **Try again**; and the choices the last
+    once, in a danger `Notice` with **Try again**
+    (`settingsNotAppliedMessage`). The notice opens with why: "The files
+    could not be read again under the new DICOM image settings." when the
+    last read again failed in its read; "The files were read again under
+    the new DICOM image settings, but their records could not be matched
+    against the server." when it failed in its plan; "The new DICOM image
+    settings were not applied." when none failed. It ends "The import plan
+    shown was read under the settings before, and Import writes that
+    plan."; and the choices the last
     read again could not keep, as a plain muted line ("2 choices were not
     kept: their records changed under the new settings."). Below 768px the bar's own box goes (`display:
     contents`), so the sentence scrolls with the page and only the action's
@@ -798,9 +805,11 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   no longer differs dropped, so the update becomes a link, and the time
   zone kept for the next files; a second study's field showing a change
   made in the first's, both summaries saying it is every study's; a read
-  again whose search fails keeping the plan and saying so once, above
-  Import; still saying so after a refused write, and Try again reading
-  again and writing the plan read again;
+  again whose search fails keeping the plan and saying once, above
+  Import, that the records could not be matched; one whose read is
+  rejected saying that the files could not be read again; still saying
+  why after a refused write, and Try again reading again and writing the
+  plan read again;
   a study's decode notes before its Settings, and no Settings for a
   capture), the red lines of an unreadable and an unrecognised file with no record read
   from either, the loader card while a read is in flight, a failed search,

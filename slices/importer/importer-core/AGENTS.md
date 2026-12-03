@@ -1162,8 +1162,9 @@ the files below. Beside it the package exports `SettingsStatus` and
   matching on `phase._tag` narrows the whole state. `settings` is every
   format's settings as last set: what the next read runs under.
   **`Phase`** is `Picking`, `Planning { planning }`, `Failed`,
-  `Reviewing { review, readAgain, lastWriteFailure }`,
-  `Writing { plannedBatch, writing }` or `Done { plannedBatch }`.
+  `Reviewing { review, readAgain, lastReadAgainFailure, lastWriteFailure }`,
+  `Writing { plannedBatch, writing, lastReadAgainFailure }` or
+  `Done { plannedBatch }`.
   **`initial(settings)`** is a new import at Picking. A
   **`Transition`** is what an event does to it: the state it leads to
   and the side effects to run.
@@ -1225,7 +1226,14 @@ Reviewing, beside the Review machine. The import holds it in
 under the settings as set. A later change overtakes it. When it hands on
 its planned batch, the Review machine takes it
 (`ReviewMachine.applyReadAgainFinished`). When it fails, the review stays
-as it was, so the status reads not applied.
+as it was, so the status reads not applied, and the import holds the
+side effect that failed.
+
+**The last read again's failure** is `lastReadAgainFailure` at Reviewing
+and Writing: the side effect of the Planning machine that failed, the
+read (`ReadFilesAgain`) or the plan (`PlanBatch`). A read again that
+fails sets it. It stays through choices, a write and a write's failure,
+until the next read again starts.
 
 **The last write's failure** is `lastWriteFailure` at Reviewing. A write
 that fails sets it. It stays through choices and reads again, until the
@@ -1262,10 +1270,16 @@ next write.
   `writeToSendOf(review)` is the write Import sends: a ready write that
   writes something.
 - **`SettingsStatus`** (`state/settings-status.ts`) — `Applied`,
-  `ReadingAgain` or `NotApplied { formats }`. **`settingsStatusOf({
-  asSet, readUnder, isReadingAgain })`** is `ReadingAgain` while the files
-  are read again. Else it says whether the plan read under `readUnder` was
-  read under every format's settings as set.
+  `ReadingAgain` or `NotApplied { formats, readAgainFailure }`.
+  **`settingsStatusOf({ asSet, readUnder, isReadingAgain,
+  lastReadAgainFailure })`** is `ReadingAgain` while the files are read
+  again. Else it says whether the plan read under `readUnder` was read
+  under every format's settings as set. `NotApplied` says why the last
+  read again failed, as a **`ReadAgainFailure`**: `ReadingFilesFailed`
+  (the files could not be read again) or `PlanningBatchFailed` (they were
+  read again, and the batch could not be matched against the server and
+  planned). It is `None` when none failed since the last one started:
+  the settings were set while a write was sent.
 
 Each machine's tests sit beside its file. `planning-machine.test.ts` pins its
 starts, its apply event by event, and its handlers over a fake registry
