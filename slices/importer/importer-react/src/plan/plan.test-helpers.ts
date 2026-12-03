@@ -12,22 +12,26 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   type BatchCopies,
-  type FormatKind,
-  formatKinds,
   type PlacedResource,
-  groupPlacedResources,
   type IncomingRecord,
   ImportPlan,
   MatchedExternalReference,
   PlanEntry,
   type RecordChoice,
-  resolvePlan,
   MatchedRecord,
-  MatchedRecords,
   Suggestion,
-  possibleMergesOf,
+} from '@wildflowerhealthio/importer-core/domain'
+import {
+  defaultFormatSettings,
+  type FormatKind,
+  formatKinds,
+} from '@wildflowerhealthio/importer-core/formats'
+import {
+  groupPlacedResources,
+  MatchedRecords,
   suggestPlan,
-} from '@wildflowerhealthio/importer-core'
+} from '@wildflowerhealthio/importer-core/planning'
+import { reviewOf } from '@wildflowerhealthio/importer-core/review'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, DateTime, Option, Schema } from 'effect'
 
@@ -190,14 +194,14 @@ const batchCopiesOf = (plan: ImportPlan.Type): BatchCopies => ({
   unrecognizedFiles: [],
 })
 
-/** `plan` reviewed as the page hook reviews it, read and resolved at {@link READ_AT} from {@link batchCopiesOf}. */
-const reviewedPlanOf = (plan: ImportPlan.Type): PlanSections.ReviewedPlan => ({
-  batchCopies: batchCopiesOf(plan),
-  plan,
-  resolution: resolvePlan(READ_AT, plan),
-  possibleMerges: possibleMergesOf(plan),
-  readAt: READ_AT,
-})
+/** `plan` reviewed as `ReviewedPlan` reviews it (`reviewOf`), read from {@link batchCopiesOf} under the default settings at {@link READ_AT}. */
+const reviewedPlanOf = (plan: ImportPlan.Type): PlanSections.ReviewedPlan =>
+  reviewOf({
+    batchCopies: batchCopiesOf(plan),
+    settings: defaultFormatSettings,
+    readAt: READ_AT,
+    plan,
+  })
 
 export {
   batchCopiesOf,

@@ -1,5 +1,5 @@
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import type { ImportPlan, RecordChoice } from '@wildflowerhealthio/importer-core'
+import type { ImportPlan, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import { Chip, RecordRow } from '@wildflowerhealthio/react-tundraish'
 import { type DateTime, Option } from 'effect'
 import { type JSX, useRef, useState } from 'react'

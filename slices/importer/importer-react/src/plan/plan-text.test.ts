@@ -1,5 +1,8 @@
 import { type BatchEntryOutcome, NO_RESPONSE_STATUS } from '@wildflowerhealthio/fhir-r4/clients'
-import { ExistingRecord, PlanResolution, PlanTotals } from '@wildflowerhealthio/importer-core'
+import { ExistingRecord } from '@wildflowerhealthio/importer-core/domain'
+import { ReadAgainFailure } from '@wildflowerhealthio/importer-core/import-machine'
+import { PlanResolution, PlanTotals } from '@wildflowerhealthio/importer-core/review'
+import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { DateTime, Option } from 'effect'
 import * as fc from 'fast-check'
@@ -23,7 +26,7 @@ import {
   choicesNotKeptLine,
   settingsNotAppliedMessage,
   TRY_AGAIN_LABEL,
-  REREADING_MESSAGE,
+  READING_AGAIN_MESSAGE,
   SETTINGS_LABEL,
   settingsSummaryLine,
   createAllLabel,
@@ -59,7 +62,6 @@ import {
   updateWithImportLabel,
   writeFailureMessage,
 } from './plan-text.ts'
-import * as WriteFailure from './write-failure.ts'
 
 /** Counts with `byLabel` as given, every label left out counting zero. */
 const countsOf = (
@@ -470,7 +472,7 @@ describe('a file’s settings’ text', () => {
   })
 
   it('says why Import waits while the files are read again', () => {
-    expect([SETTINGS_LABEL, REREADING_MESSAGE]).toEqual([
+    expect([SETTINGS_LABEL, READING_AGAIN_MESSAGE]).toEqual([
       'Settings',
       'Reading the files again under the new settings…',
     ])
@@ -478,13 +480,29 @@ describe('a file’s settings’ text', () => {
 
   it('says which formats’ settings were not applied and what Import writes, with its action', () => {
     expect([
-      settingsNotAppliedMessage(['DICOM image']),
-      settingsNotAppliedMessage(['LifeLabs report', 'DICOM image']),
+      settingsNotAppliedMessage(['DICOM image'], Option.none()),
+      settingsNotAppliedMessage(['LifeLabs report', 'DICOM image'], Option.none()),
       TRY_AGAIN_LABEL,
     ]).toEqual([
       'The new DICOM image settings were not applied. The import plan shown was read under the settings before, and Import writes that plan.',
       'The new LifeLabs report and DICOM image settings were not applied. The import plan shown was read under the settings before, and Import writes that plan.',
       'Try again',
+    ])
+  })
+
+  it('says why the settings were not applied when the last read again failed: the files not read again, or their records not matched', () => {
+    expect([
+      settingsNotAppliedMessage(
+        ['DICOM image'],
+        Option.some(ReadAgainFailure.ReadingFilesFailed())
+      ),
+      settingsNotAppliedMessage(
+        ['LifeLabs report', 'DICOM image'],
+        Option.some(ReadAgainFailure.PlanningBatchFailed())
+      ),
+    ]).toEqual([
+      'The files could not be read again under the new DICOM image settings. The import plan shown was read under the settings before, and Import writes that plan.',
+      'The files were read again under the new LifeLabs report and DICOM image settings, but their records could not be matched against the server. The import plan shown was read under the settings before, and Import writes that plan.',
     ])
   })
 

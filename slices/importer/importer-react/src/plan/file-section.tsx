@@ -1,12 +1,11 @@
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import type {
-  FormatKind,
-  FormatSettings,
   FileSetOrigin,
   ImportPlan,
   RecordChoice,
   RecordKey,
-} from '@wildflowerhealthio/importer-core'
+} from '@wildflowerhealthio/importer-core/domain'
+import type { FormatKind, FormatSettings } from '@wildflowerhealthio/importer-core/formats'
 import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import type { DateTime } from 'effect'
 import { type JSX, useId } from 'react'

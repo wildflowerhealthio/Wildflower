@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- the card shows a record's choice over the plan's values and the review's possible merges, each importer-core sub-path its own module
 import {
   type FhirResource,
   type FhirResourceWithId,
@@ -9,8 +10,8 @@ import {
   PlanEntry,
   RecordChoice,
   MatchedRecord,
-  type PossibleMerge,
-} from '@wildflowerhealthio/importer-core'
+} from '@wildflowerhealthio/importer-core/domain'
+import { type PossibleMerge } from '@wildflowerhealthio/importer-core/review'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { LinkButton, RadioCard, RadioCardGroup } from '@wildflowerhealthio/react-tundraish'
 import { type DateTime, type HashSet, Match, Option } from 'effect'

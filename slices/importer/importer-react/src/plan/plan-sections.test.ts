@@ -1,8 +1,6 @@
 import { FhirResourceSchema, type FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   type ImportPlan,
-  type FormatKind,
-  formatKinds,
   Difference,
   FileSetOrigin,
   type PlacedResource,
@@ -11,7 +9,8 @@ import {
   RecordChoice,
   MatchedRecord,
   Suggestion,
-} from '@wildflowerhealthio/importer-core'
+} from '@wildflowerhealthio/importer-core/domain'
+import { type FormatKind, formatKinds } from '@wildflowerhealthio/importer-core/formats'
 import { FormatDecode, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, Option, ParseResult, Schema } from 'effect'

@@ -3,11 +3,10 @@ import { dicomImporter } from '@wildflowerhealthio/dicom-importer-core'
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResource, withSubject } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  fileCopiesOf,
   importCopiesWithSuggestions,
-  noServer,
   type UndecidedRecords,
-} from '@wildflowerhealthio/importer-core'
+} from '@wildflowerhealthio/importer-core/import-with-suggestions'
+import { fileCopiesOf, noServer } from '@wildflowerhealthio/importer-core/planning'
 import type { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import * as Seeding from '@wildflowerhealthio/synthetic-data-fundamentals/seeding'
 import { Person, StoryDay } from '@wildflowerhealthio/synthetic-data-fundamentals/story'

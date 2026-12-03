@@ -1,12 +1,9 @@
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import type { FhirResource, Patient } from '@wildflowerhealthio/fhir-r4/resources'
 import { harImporter } from '@wildflowerhealthio/har-importer-core'
-import {
-  fileCopiesOf,
-  importCopiesWithSuggestions,
-  isSourceFileOf,
-  noServer,
-} from '@wildflowerhealthio/importer-core'
+import { isSourceFileOf } from '@wildflowerhealthio/importer-core/formats'
+import { importCopiesWithSuggestions } from '@wildflowerhealthio/importer-core/import-with-suggestions'
+import { fileCopiesOf, noServer } from '@wildflowerhealthio/importer-core/planning'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import type { Story } from '@wildflowerhealthio/synthetic-data-fundamentals/story'

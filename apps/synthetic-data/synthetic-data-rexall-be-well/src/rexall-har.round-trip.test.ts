@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- a round trip through the generator, its importer and the import plan, each importer-core sub-path its own module
 import {
   CanadianCodingSystem,
   CodeableConcept,
@@ -9,12 +10,9 @@ import type {
   Patient,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { harImporter } from '@wildflowerhealthio/har-importer-core'
-import {
-  fileCopiesOf,
-  importCopiesWithSuggestions,
-  isSourceFileOf,
-  noServer,
-} from '@wildflowerhealthio/importer-core'
+import { isSourceFileOf } from '@wildflowerhealthio/importer-core/formats'
+import { importCopiesWithSuggestions } from '@wildflowerhealthio/importer-core/import-with-suggestions'
+import { fileCopiesOf, noServer } from '@wildflowerhealthio/importer-core/planning'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import {

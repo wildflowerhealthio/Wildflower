@@ -134,8 +134,8 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   reads it as copies of records through the parts of Place (minting
   each set's source files, placing its records, linking and stamping
   `meta.source`) with no reference between a set's records resolved;
-  `readBatchCopies` reads a picked batch into each claimed format's copies
-  and the `UnrecognizedFile`s, `rereadFormatCopies` one format of it again
+  `readPickedFiles` reads a picked batch into each claimed format's copies
+  and the `UnrecognizedFile`s, `readFormatAgain` one format of it again
   under new settings; `matchAgainstServer`
   matches an import once against the server (building its queries, asking
   the server, attributing the answers), `noServer` against none;
@@ -147,20 +147,34 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   when handed it. It also holds the **import plan** (`ImportPlan`: one
   entry per record across files, each holding a choice suggested from what
   the server holds of the record, resolved by those choices into a `PlanResolution` and written as one
-  `ImportWrite`, and its `PlanTotals`), and lays its code out as the
-  pipeline: `src/pipeline/` holds one numbered folder per step (`1-batch`,
-  `2-decode`, `3-place`, `4-group`, `5-match`, `6-suggest`, `7-resolve`)
-  with `merging` and `plan` beside them, and `src/read/` composes the first
-  three. There
-  is no `persist` sink: the write is the shell's one
-  `persistTransactionBundle`.
+  `ImportWrite`, and its `PlanTotals`). Its code is grouped by the machine
+  that runs it: `src/planning/`, `src/review/` and `src/writing/` each hold
+  one machine and the pipeline steps it runs, `src/domain/` the values two or
+  more machines know, `src/formats/` the registry, `src/import-machine/`
+  the import, and `src/import-with-suggestions/` the import with no
+  reviewer. The package has no root entry: each of those seven folders is a
+  sub-path (`importer-core/domain` and so on). An import moves through
+  **phases**, where it is, and runs **machines**, each waiting on something
+  outside the import: the Planning machine on the files and the server's searches,
+  the Review machine on a person, the Writing machine on the server's
+  write. The import is itself a machine, their parent
+  (`ImportMachine`): every format's settings beside the phase the import is
+  at (Picking, Planning, Failed, Reviewing, Writing, Done), changed by
+  events through one pure function. That function gives side effects
+  (`ImportMachine.SideEffect`), and `ImportMachine.handleSideEffect` runs
+  each with its machine's handler: reading the files, planning the batch,
+  and writing the resources as one `persistTransactionBundle`. A kitchen-sink `Machine` runs the two
+  together. The state holds the planned batch (`PlannedBatch`), not the
+  review: `reviewOf` builds the review from it.
 - **[`importer-react`](./importer-react/AGENTS.md)** (the shell) —
   `ImporterScreen`, the whole flow a host app mounts: choose files, read them
-  into an import plan against the existing records (`readBatchCopies`,
-  `planImport` with `matchAgainstServer`, `resolvePlan`), review the plan on the
+  into an import plan against the existing records (a `Machine` over
+  `ImportMachine` the screen holds through `useImportMachine`, its side
+  effects handled with `matchAgainstServer`), review the plan on the
   import plan page (its summary, its Needs a decision cards, its import
   bar, the records decided automatically and each file's notes and
-  Settings, a settings change reading that format again), and write it as
+  Settings, a settings change reading again every format whose settings
+  differ from those the batch was read under), and write it as
   one transaction; plus the React half of the registry (each `importer-core`
   importer spread with that format's `SettingsPicker` and the line that
   says what its settings are, for a format that has settings). Also `ServerSourceFileList`, the uploaded-source-files pick
@@ -204,13 +218,13 @@ sits above `http-extraction` and below every binding.
   particular not `FhirR4ResourcesHttpApiClient` — so what a file decodes to
   is a pure function of its bytes and its format's settings, and the write
   client is unreachable from it by construction. Planning the decoded records
-  only searches and reads the server (`matchAgainstServer`). Writing is the
-  shell's one `persistTransactionBundle` of the resolved plan's write
-  (`ImportWrite.of`), sent only when the reviewer presses Import, with no
-  re-parse. This split is the whole point; do not collapse it. A settings
+  only searches and reads the server (`matchAgainstServer`). Writing is
+  `importer-core`'s Write step, one `persistTransactionBundle` of the
+  resolved plan's write (`ImportWrite.of`), sent only when the reviewer
+  presses Import, with no re-parse. This split is the whole point; do not collapse it. A settings
   change on the import plan page (the LifeLabs or DICOM time zone, the
   LifeLabs health card province) reads that format again from the picked
-  files its read kept (`rereadFormatCopies`), plans the batch again and
+  files its read kept (`readFormatAgain`), plans the batch again and
   keeps the reviewer's choices on the new plan (`keepChoices`) — still the
   read half.
 - **Identity is decided by the import plan, never by a format.** The copies
@@ -236,7 +250,7 @@ sits above `http-extraction` and below every binding.
   mints the source file it came from, because the id is a hash of its bytes and its
   name. The picker runs each registered format's `detect` on every
   drop and yields the pick tagged with the first format that claims it, so
-  a batch may span formats — `importer-core`'s `readBatchCopies` splits the batch by
+  a batch may span formats — `importer-core`'s `readPickedFiles` splits the batch by
   the format that claims each pick, runs each format's `decode` on the picks
   it claimed under that format's settings, and places what it decoded:
   `importer-core`'s Place step mints each picked file's source file
@@ -247,9 +261,8 @@ sits above `http-extraction` and below every binding.
   LifeLabs decode a file at a time, DICOM a whole study — the shell hands every
   claimed file to one `decode` either way, and the server source-file list hands
   on every row the reviewer selected without deciding what they make up. The
-  write itself is format-blind — one shared `persistTransactionBundle` at the
-  shell, of the resolved plan's write across every format, landing whole or not
-  at all.
+  write itself is format-blind — one shared `persistTransactionBundle`, of the resolved
+  plan's write across every format, landing whole or not at all.
 - **The registry is closed and compile-time.** The importer registry is
   `importer-core`'s literal `{ har, 'lifelabs-pdf', dicom }`, and
   `importer-react`'s registry spreads each entry with that format's

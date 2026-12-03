@@ -1,9 +1,6 @@
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
-import {
-  type Difference,
-  RecordChoice,
-  type PossibleMerge,
-} from '@wildflowerhealthio/importer-core'
+import { type Difference, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
+import { type PossibleMerge } from '@wildflowerhealthio/importer-core/review'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { Checkbox } from '@wildflowerhealthio/react-tundraish'
 import { type DateTime, type HashSet, Match, Option } from 'effect'

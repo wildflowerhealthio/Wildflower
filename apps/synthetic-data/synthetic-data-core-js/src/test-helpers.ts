@@ -1,11 +1,8 @@
 // oxlint-disable import/max-dependencies -- every source's generator, through its importer and the import plan
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { harImporter } from '@wildflowerhealthio/har-importer-core'
-import {
-  fileCopiesOf,
-  importCopiesWithSuggestions,
-  noServer,
-} from '@wildflowerhealthio/importer-core'
+import { importCopiesWithSuggestions } from '@wildflowerhealthio/importer-core/import-with-suggestions'
+import { fileCopiesOf, noServer } from '@wildflowerhealthio/importer-core/planning'
 import { sha256Base64 } from '@wildflowerhealthio/importer-fundamentals'
 import type { DateTime } from 'effect'
 import { Effect, Either } from 'effect'
