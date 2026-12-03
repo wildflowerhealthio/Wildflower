@@ -13,15 +13,11 @@ import {
 import { Array as Arr, DateTime, Effect, Either, Option, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import { type BatchCopies, copiesOf } from '../domain/batch/batch-copies.ts'
 import type { FileSetNotes } from '../index.ts'
 import type { ReadRegistry } from '../pipeline/1-batch/claim-picks.ts'
 import { defaultFormatSettings, type FormatKind, type FormatSettings } from '../registry.ts'
-import {
-  type BatchCopies,
-  copiesOf,
-  readPickedFiles,
-  readFormatAgain,
-} from './read-picked-files.ts'
+import { readPickedFiles, readFormatAgain } from './read-picked-files.ts'
 
 /**
  * Covers a batch read into copies of records over a fake registry: what each

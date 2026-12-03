@@ -18,12 +18,13 @@ import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
 import { Data, DateTime, Effect } from 'effect'
 
+import { copiesOf } from '../domain/batch/batch-copies.ts'
 import type { ReadRegistry } from '../pipeline/1-batch/claim-picks.ts'
 import type { Matcher } from '../pipeline/5-match/matcher.ts'
 import type * as ImportPlan from '../pipeline/plan/import-plan.ts'
 import { planImport } from '../pipeline/plan/plan-import.ts'
 import type { BatchAsRead, PlannedBatch } from '../pipeline/plan/planned-batch.ts'
-import { copiesOf, readPickedFiles, readFormatAgain } from '../read/read-picked-files.ts'
+import { readPickedFiles, readFormatAgain } from '../read/read-picked-files.ts'
 import { type FormatKind, formatsChangedBetween, type FormatSettings } from '../registry.ts'
 
 /**

@@ -4,4 +4,4 @@
  *
  * @packageDocumentation
  */
-export type { BatchCopies } from './read-picked-files.ts'
+export type { BatchCopies } from '../domain/batch/batch-copies.ts'

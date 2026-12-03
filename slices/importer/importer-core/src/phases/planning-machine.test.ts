@@ -3,6 +3,7 @@ import { LoggingLayerTest } from '@wildflowerhealthio/kitchen-sink/test'
 import { DateTime, Effect, Option, TestClock, TestContext } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import { type BatchCopies, copiesOf } from '../domain/batch/batch-copies.ts'
 import { matchAgainstServer, type Matcher, noServer } from '../pipeline/5-match/matcher.ts'
 import { planOf } from '../pipeline/7-resolve/resolve-plan.test-helpers.ts'
 import { SAMPLE_COPIES, storedTyra, tyraA } from '../pipeline/plan/import-plan.test-helpers.ts'
@@ -23,7 +24,6 @@ import {
   registryDecodingAfter,
   REPORT_PICKS,
 } from '../read/read-picked-files.test-helpers.ts'
-import { type BatchCopies, copiesOf } from '../read/read-picked-files.ts'
 import { defaultFormatSettings } from '../registry.ts'
 import * as PlanningMachine from './planning-machine.ts'
 

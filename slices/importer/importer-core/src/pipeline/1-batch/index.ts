@@ -4,4 +4,4 @@
  *
  * @packageDocumentation
  */
-export type { UnrecognizedFile } from './claim-picks.ts'
+export type { UnrecognizedFile } from '../../domain/batch/unrecognized-file.ts'

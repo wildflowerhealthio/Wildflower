@@ -9,10 +9,10 @@ import {
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, DateTime, Effect, Either, Option } from 'effect'
 
+import { type BatchCopies, copiesOf } from '../domain/batch/batch-copies.ts'
 import type { ReadRegistry } from '../pipeline/1-batch/claim-picks.ts'
 import * as IncomingRecord from '../pipeline/4-group/incoming-record.ts'
 import type * as ImportPlan from '../pipeline/plan/import-plan.ts'
-import { type BatchCopies, copiesOf } from './read-picked-files.ts'
 
 /**
  * A fake registry for the tests of reading and planning a batch: a LifeLabs

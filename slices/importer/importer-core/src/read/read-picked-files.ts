@@ -7,25 +7,16 @@
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Effect, Option } from 'effect'
 
+import type { BatchCopies } from '../domain/batch/batch-copies.ts'
 import {
   claimedEntries,
   claimPicks,
   type ReadRegistry,
-  type UnrecognizedFile,
   unrecognizedFileOf,
 } from '../pipeline/1-batch/claim-picks.ts'
 import { decodeFormat } from '../pipeline/2-decode/decode-format.ts'
-import { fileCopiesOf, type FormatCopies } from '../pipeline/3-place/file-copies-of.ts'
-import type * as PlacedResource from '../pipeline/3-place/placed-resource.ts'
+import { fileCopiesOf } from '../pipeline/3-place/file-copies-of.ts'
 import type { FormatKind, FormatSettings } from '../registry.ts'
-
-/** A picked batch read as copies: what each claimed format read, and the picks no format claimed. */
-interface BatchCopies {
-  /** What each claimed format read, in registry order. */
-  readonly formats: readonly FormatCopies<FormatKind>[]
-  /** The picks no registered format claimed, in pick order. */
-  readonly unrecognizedFiles: readonly UnrecognizedFile[]
-}
 
 /**
  * Read `picks` as copies of records: each format that claims a pick decodes
@@ -104,9 +95,4 @@ const readFormatAgain = <R>(
     })
   )
 
-/** Every copy `batchCopies` holds, format by format in registry order: the import plan's order. */
-const copiesOf = (batchCopies: BatchCopies): readonly PlacedResource.Type[] =>
-  batchCopies.formats.flatMap(({ copies }) => copies)
-
-export { copiesOf, readPickedFiles, readFormatAgain }
-export type { BatchCopies }
+export { readPickedFiles, readFormatAgain }

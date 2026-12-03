@@ -14,11 +14,12 @@ import { DateTime, Effect, Layer, Option, ParseResult, Schema } from 'effect'
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
+import type { BatchCopies } from '../domain/batch/batch-copies.ts'
+import { type FormatCopies } from '../domain/batch/format-copies.ts'
 import { claimPicks, type ReadRegistry } from '../pipeline/1-batch/claim-picks.ts'
-import { type FormatCopies } from '../pipeline/3-place/file-copies-of.ts'
 import type * as PlacedResource from '../pipeline/3-place/placed-resource.ts'
 import { defaultFormatSettings, type FormatKind, formatKinds, formatRegistry } from '../registry.ts'
-import { type BatchCopies, readPickedFiles, readFormatAgain } from './read-picked-files.ts'
+import { readPickedFiles, readFormatAgain } from './read-picked-files.ts'
 
 /**
  * The batch read over a fake registry whose formats claim files by name
