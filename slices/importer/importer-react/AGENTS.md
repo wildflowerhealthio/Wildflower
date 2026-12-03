@@ -199,7 +199,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     and at Writing. It is derived, never held. Its tests render it under
     `useImportMachine`. They pin that a settings change at Reviewing and
     the moves to Writing and Done resolve nothing again, that a choice
-    resolves the new plan, that the settings are never shown as read again
+    resolves the planned batch it gives, the one then under review, that the settings are never shown as read again
     at Writing, and that settings changed while a write is sent are said
     not applied, with no failure of a read again, at Writing and back at
     Reviewing when the write fails.

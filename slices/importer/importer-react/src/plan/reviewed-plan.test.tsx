@@ -2,7 +2,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
-import { type PlannedBatch, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
+import {
+  PlanEntry,
+  type PlannedBatch,
+  RecordChoice,
+} from '@wildflowerhealthio/importer-core/domain'
 import type * as ImporterCoreReview from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, DateTime, Option } from 'effect'
 import { type JSX, StrictMode } from 'react'
@@ -22,15 +26,15 @@ import { ReviewedPlan } from './reviewed-plan.tsx'
  * settings are never shown as read again.
  */
 
-/** How many times the page has called `reviewOf`. */
-const resolves = vi.hoisted(() => ({ count: 0 }))
+/** The planned batches the page has called `reviewOf` with, in order. */
+const resolves = vi.hoisted((): { plannedBatches: PlannedBatch[] } => ({ plannedBatches: [] }))
 
 vi.mock('@wildflowerhealthio/importer-core/review', async (importOriginal) => {
   const actual = await importOriginal<typeof ImporterCoreReview>()
   return {
     ...actual,
     reviewOf: (plannedBatch: PlannedBatch): ImporterCoreReview.Review => {
-      resolves.count += 1
+      resolves.plannedBatches.push(plannedBatch)
       return actual.reviewOf(plannedBatch)
     },
   }
@@ -54,7 +58,7 @@ class RealmSafeTextEncoder extends AmbientTextEncoder {
 
 beforeEach(() => {
   clearRecorded()
-  resolves.count = 0
+  resolves.plannedBatches = []
   currentRunAuthed = routingServer({})
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   vi.stubGlobal('TextEncoder', RealmSafeTextEncoder)
@@ -123,7 +127,7 @@ describe('ReviewedPlan', () => {
     // Arrange
     const pages: ImportOnScreen[] = []
     const renderAgain = await reviewingPage(pages)
-    const before = resolves.count
+    const before = resolves.plannedBatches.length
 
     // Act — the read again the settings change starts never lands
     currentRunAuthed = () => new Promise<never>(() => {})
@@ -140,7 +144,7 @@ describe('ReviewedPlan', () => {
       const { phase } = lastOf(pages).state
       expect(phase._tag === 'Reviewing' && Option.isSome(phase.readAgain)).toBe(true)
     })
-    expect(resolves.count - before).toBe(0)
+    expect(resolves.plannedBatches.length - before).toBe(0)
   })
 
   it('should not resolve the plan again from Reviewing to Writing to Done', async () => {
@@ -152,7 +156,7 @@ describe('ReviewedPlan', () => {
     currentRunAuthed = routingServer({ transactionsHeldUntil: held })
     const pages: ImportOnScreen[] = []
     await reviewingPage(pages)
-    const before = resolves.count
+    const before = resolves.plannedBatches.length
 
     // Act
     act(() => {
@@ -167,14 +171,14 @@ describe('ReviewedPlan', () => {
     })
 
     // Assert
-    expect(resolves.count - before).toBe(0)
+    expect(resolves.plannedBatches.length - before).toBe(0)
   })
 
-  it('should resolve the plan a choice makes', async () => {
+  it('should resolve the planned batch a choice gives: the one under review, with the choice made', async () => {
     // Arrange
     const pages: ImportOnScreen[] = []
     await reviewingPage(pages)
-    const before = resolves.count
+    const before = resolves.plannedBatches.length
     const { phase } = lastOf(pages).state
     if (phase._tag !== 'Reviewing') throw new Error('The page reviews a planned batch')
     const keys = phase.review.plannedBatch.plan.entries.map(({ record }) => record.key)
@@ -186,9 +190,20 @@ describe('ReviewedPlan', () => {
 
     // Assert
     await waitFor(() => {
-      expect(resolves.count).toBeGreaterThan(before)
+      expect(resolves.plannedBatches.length).toBeGreaterThan(before)
     })
+    const { phase: phaseAfterChoice } = lastOf(pages).state
+    if (phaseAfterChoice._tag !== 'Reviewing') throw new Error('The page reviews a planned batch')
+    const underReview = phaseAfterChoice.review.plannedBatch
+    expect({
+      isLastResolvedUnderReview: Option.exists(
+        Arr.last(resolves.plannedBatches),
+        (resolved) => resolved === underReview
+      ),
+      labels: underReview.plan.entries.map(PlanEntry.labelOf),
+    }).toEqual({ isLastResolvedUnderReview: true, labels: keys.map(() => 'DontAdd') })
   })
+
   it('should never show the settings as read again at Writing, the settings changed while writing included, which it says were not applied', async () => {
     // Arrange — the server holds the transaction until released
     let release = (): void => {}

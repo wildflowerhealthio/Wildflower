@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { ReviewMachine } from '../review/index.ts'
 import { storedTyra, tyraA } from '../testing/import-plan.test-helpers.ts'
-import { SETTINGS_WITH_VANCOUVER } from '../testing/planned-batch.test-helpers.ts'
 import { WritingMachine } from '../writing/index.ts'
 import { apply } from './apply.ts'
 import { Event } from './import-event.ts'
@@ -13,7 +12,6 @@ import {
   foldOf,
   IMPORT_ASKED,
   keyOf,
-  lifeLabsZoneChanged,
   PICKS,
   reviewEvent,
   reviewing,
@@ -62,7 +60,7 @@ describe('ImportMachine: an event for a phase the import is not at', () => {
     })
   })
 
-  it('should give back the same state for a write’s answer while reviewing, and for a settings change or a read again asked while writing', () => {
+  it('should give back the same state for a write’s answer while reviewing, and for a read again asked while writing', () => {
     // Arrange
     const reviewed = reviewing()
     const importing = writing(reviewing())
@@ -73,22 +71,12 @@ describe('ImportMachine: an event for a phase the import is not at', () => {
       writingEvent(WritingMachine.Event.ResourcesWereWritten({ answers: write })),
     ])
     const atWrite = folded(importing, [Event.ReadAgainAsked()])
-    const changedAtWrite = apply({ state: importing, event: lifeLabsZoneChanged() })
 
     // Assert
     expect({
       atReview: atReview.destination === reviewed && atReview.sideEffects.length === 0,
       atWrite: atWrite.destination === importing && atWrite.sideEffects.length === 0,
-      changedAtWrite: {
-        phase: changedAtWrite.destination.phase === importing.phase,
-        settings: changedAtWrite.destination.settings,
-        sideEffects: changedAtWrite.sideEffects,
-      },
-    }).toEqual({
-      atReview: true,
-      atWrite: true,
-      changedAtWrite: { phase: true, settings: SETTINGS_WITH_VANCOUVER, sideEffects: [] },
-    })
+    }).toEqual({ atReview: true, atWrite: true })
   })
 
   it('should take no choice, reset or existing record picked while writing', () => {

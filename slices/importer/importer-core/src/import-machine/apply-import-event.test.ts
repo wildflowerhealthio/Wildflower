@@ -105,6 +105,25 @@ describe('ImportMachine: settings changed and a read again asked', () => {
     })
   })
 
+  it('should keep a settings change while writing, the write still awaited and nothing read again', () => {
+    // Arrange
+    const importing = writing(reviewing())
+
+    // Act
+    const changed = apply({ state: importing, event: lifeLabsZoneChanged() })
+
+    // Assert
+    expect({
+      settings: changed.destination.settings,
+      isSamePhase: changed.destination.phase === importing.phase,
+      sideEffects: changed.sideEffects,
+    }).toEqual({
+      settings: SETTINGS_WITH_VANCOUVER,
+      isSamePhase: true,
+      sideEffects: [],
+    })
+  })
+
   it('should read the changed format again while reviewing, the planned batch staying', () => {
     // Arrange
     const before = reviewing()
