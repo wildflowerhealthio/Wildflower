@@ -13,6 +13,7 @@ import {
   applyFilesPicked,
   applyReadAgainAsked,
   applySettingsChanged,
+  applySettingsChangedAtReviewing,
   applyStartedOver,
 } from './apply-import-event.ts'
 import {
@@ -65,12 +66,12 @@ const apply = ({ state, event }: { readonly state: State; readonly event: Event 
     FilesPicked: (event) => applyFilesPicked({ state, event }),
     SettingsChanged: (event) =>
       Match.value(state).pipe(
-        whenPhaseTagIs('Reviewing', (state) => applyReadAgainAsked({ state, event })),
+        whenPhaseTagIs('Reviewing', (state) => applySettingsChangedAtReviewing({ state, event })),
         Match.orElse((state) => applySettingsChanged({ state, event }))
       ),
-    ReadAgainAsked: (event) =>
+    ReadAgainAsked: () =>
       Match.value(state).pipe(
-        whenPhaseTagIs('Reviewing', (state) => applyReadAgainAsked({ state, event })),
+        whenPhaseTagIs('Reviewing', (state) => applyReadAgainAsked({ state })),
         Match.orElse(unchanged)
       ),
     StartedOver: (event) =>

@@ -60,7 +60,7 @@ const writingEvent = (event: WritingMachine.Event): Event => Event.WritingMachin
 const lifeLabsZoneChanged = (timeZone: DateTime.TimeZone.Named = VANCOUVER): Event =>
   Event.SettingsChanged({
     format: 'lifelabs-pdf',
-    settings: { ...defaultFormatSettings['lifelabs-pdf'], timeZone },
+    formatSettings: { ...defaultFormatSettings['lifelabs-pdf'], timeZone },
   })
 
 /** `state` after each of `events`, in order, and every side effect they gave. */

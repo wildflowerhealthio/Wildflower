@@ -9,9 +9,28 @@ import { Array as Arr, type Data, Option } from 'effect'
 
 import * as PlanningMachine from '../phases/planning-machine.ts'
 import * as ReviewMachine from '../phases/review-machine.ts'
+import type { FormatSettings } from '../registry.ts'
 import type { Event } from './import-event.ts'
 import { SideEffect } from './import-side-effect.ts'
 import { Phase, type State, type StateAt, type Transition } from './import-state.ts'
+
+/**
+ * `state` with the settings of the event's `format` set to its
+ * `formatSettings`. Every other format's settings stay, and so does the
+ * phase.
+ *
+ * @example
+ * The LifeLabs time zone was set to Vancouver. `settings['lifelabs-pdf']`
+ * is the event's `formatSettings`. `settings.har` and `settings.dicom` are
+ * `state`'s.
+ */
+const withSettingsChanged = <S extends State>(
+  state: S,
+  { format, formatSettings }: Data.TaggedEnum.Value<Event, 'SettingsChanged'>
+): S => {
+  const settings: FormatSettings = { ...state.settings, [format]: formatSettings }
+  return { ...state, settings }
+}
 
 /** Files were picked: the import is at Planning, the Planning machine started on the picks. With no picks, nothing changes. */
 const applyFilesPicked = ({
@@ -39,32 +58,19 @@ const applySettingsChanged = ({
 }: {
   readonly state: State
   readonly event: Data.TaggedEnum.Value<Event, 'SettingsChanged'>
-}): Transition => ({
-  destination: { ...state, settings: { ...state.settings, [event.format]: event.settings } },
-  sideEffects: [],
-})
+}): Transition => ({ destination: withSettingsChanged(state, event), sideEffects: [] })
 
 /**
- * A read again was asked, or a format's settings changed and are set, at
- * Reviewing: a read again starts under the settings (`PlanningMachine.startReadingFilesAgain`).
- * It overtakes a read again under way, and clears the choices not kept.
+ * A read again was asked at Reviewing: a read again starts under the
+ * settings as set (`PlanningMachine.startReadingFilesAgain`). It overtakes
+ * a read again under way, and clears the choices not kept.
  */
-const applyReadAgainAsked = ({
-  state,
-  event,
-}: {
-  readonly state: StateAt<'Reviewing'>
-  readonly event: Data.TaggedEnum.Value<Event, 'SettingsChanged' | 'ReadAgainAsked'>
-}): Transition => {
-  const settings =
-    event._tag === 'SettingsChanged'
-      ? { ...state.settings, [event.format]: event.settings }
-      : state.settings
+const applyReadAgainAsked = ({ state }: { readonly state: StateAt<'Reviewing'> }): Transition => {
   const { destination: readAgainDestination, sideEffects: readAgainSideEffects } =
-    PlanningMachine.startReadingFilesAgain(settings, state.phase.review.plannedBatch)
+    PlanningMachine.startReadingFilesAgain(state.settings, state.phase.review.plannedBatch)
   return {
     destination: {
-      settings,
+      ...state,
       phase: Phase.Reviewing({
         ...state.phase,
         review: ReviewMachine.applyReadAgainStarted({ state: state.phase.review }),
@@ -77,6 +83,19 @@ const applyReadAgainAsked = ({
   }
 }
 
+/**
+ * A format's settings changed at Reviewing: they are set, then a read
+ * again starts under them, as when one is asked
+ * ({@link applyReadAgainAsked}).
+ */
+const applySettingsChangedAtReviewing = ({
+  state,
+  event,
+}: {
+  readonly state: StateAt<'Reviewing'>
+  readonly event: Data.TaggedEnum.Value<Event, 'SettingsChanged'>
+}): Transition => applyReadAgainAsked({ state: withSettingsChanged(state, event) })
+
 /** The import started over: it is at Picking. Only the settings stay. */
 const applyStartedOver = ({
   state,
@@ -85,4 +104,10 @@ const applyStartedOver = ({
   readonly event: Data.TaggedEnum.Value<Event, 'StartedOver'>
 }): Transition => ({ destination: { ...state, phase: Phase.Picking() }, sideEffects: [] })
 
-export { applyFilesPicked, applyReadAgainAsked, applySettingsChanged, applyStartedOver }
+export {
+  applyFilesPicked,
+  applyReadAgainAsked,
+  applySettingsChanged,
+  applySettingsChangedAtReviewing,
+  applyStartedOver,
+}

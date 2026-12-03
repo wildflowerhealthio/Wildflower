@@ -19,8 +19,8 @@ import type { FormatKind, FormatSettings } from '../registry.ts'
 /**
  * What happened.
  *
- * The import's own: `FilesPicked`; `SettingsChanged`, one format's
- * settings set; `ReadAgainAsked`, the files asked to be read again under
+ * The import's own: `FilesPicked`; `SettingsChanged`, the settings of
+ * `format` set to `formatSettings`; `ReadAgainAsked`, the files asked to be read again under
  * the settings as set; `StartedOver`.
  *
  * A machine's: `PlanningMachine`, `ReviewMachine` and `WritingMachine`,
@@ -30,7 +30,7 @@ type Event = Data.TaggedEnum<{
   FilesPicked: { readonly picks: readonly PickedFile.NamedBytes[] }
   SettingsChanged: {
     readonly format: FormatKind
-    readonly settings: FormatSettings[FormatKind]
+    readonly formatSettings: FormatSettings[FormatKind]
   }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   ReadAgainAsked: Record<never, never>
@@ -44,12 +44,12 @@ type Event = Data.TaggedEnum<{
 const taggedEnum = Data.taggedEnum<Event>()
 
 /**
- * `format`'s settings set to `settings`: the one constructor of a
+ * `format`'s settings set to `formatSettings`: the one constructor of a
  * `SettingsChanged`, so a format's settings always have its own type.
  */
 const SettingsChanged = <K extends FormatKind>(change: {
   readonly format: K
-  readonly settings: FormatSettings[K]
+  readonly formatSettings: FormatSettings[K]
 }): Event => taggedEnum.SettingsChanged(change)
 
 /** Every event's constructor, and the matcher over them. */

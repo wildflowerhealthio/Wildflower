@@ -480,7 +480,7 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
       lifeLabsZoneChanged(),
       Event.SettingsChanged({
         format: 'lifelabs-pdf',
-        settings: defaultFormatSettings['lifelabs-pdf'],
+        formatSettings: defaultFormatSettings['lifelabs-pdf'],
       }),
     ])
 

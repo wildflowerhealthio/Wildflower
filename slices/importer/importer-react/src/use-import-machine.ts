@@ -211,7 +211,7 @@ const actionsOf = (
       deliverToReview(ReviewMachine.Event.ChoicesReset({ keys: Arr.fromIterable(keys) }))
     },
     changeSettings: (format, formatSettings) => {
-      deliver(ImportMachine.Event.SettingsChanged({ format, settings: formatSettings }))
+      deliver(ImportMachine.Event.SettingsChanged({ format, formatSettings }))
     },
     askToReadAgain: () => {
       deliver(ImportMachine.Event.ReadAgainAsked())
