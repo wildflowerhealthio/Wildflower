@@ -82,7 +82,7 @@ import {
 } from './screen-server.test-helpers.ts'
 
 /**
- * The whole import flow, driven end to end over the real screen → page hook
+ * The whole import flow, driven end to end over the real screen → `useImportMachine`
  * → FHIR client → `HttpClient` path with a recording stub server. Only the
  * runner seams (`useRunAuthed`, `useRunSmart`) are replaced, so every request
  * the flow sends lands in one ordered log the tests read.

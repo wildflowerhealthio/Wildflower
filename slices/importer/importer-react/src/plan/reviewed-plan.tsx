@@ -13,9 +13,9 @@ import {
 import { type Data, Match, Option } from 'effect'
 import { type JSX, useMemo } from 'react'
 
+import type { ImportActions } from '../use-import-machine.ts'
 import { ImportCompleteNotice } from './import-complete-notice.tsx'
 import { ImportPlanPage } from './import-plan-page.tsx'
-import type { ImportPlanActions } from './use-import-plan-page.ts'
 
 /** A phase that holds a planned batch: Reviewing, Writing or Done. */
 type HoldingPlannedBatch = Data.TaggedEnum.Value<
@@ -38,8 +38,8 @@ interface ReviewedPlanProps {
   readonly settings: FormatSettings
   /** The phase the import is at: Reviewing, Writing or Done. */
   readonly phase: HoldingPlannedBatch
-  /** The page's actions. */
-  readonly actions: ImportPlanActions
+  /** The import's actions. */
+  readonly actions: ImportActions
 }
 
 /**
@@ -59,12 +59,12 @@ const ReviewedPlan = ({ settings, phase, actions }: ReviewedPlanProps): JSX.Elem
   const plannedBatch = plannedBatchOf(phase)
   const review = useMemo(() => reviewOf(plannedBatch), [plannedBatch])
   const pageActions = {
-    onChoose: actions.choose,
-    onChooseExisting: actions.chooseExisting,
-    onReset: actions.reset,
-    onApplySettings: actions.applySettings,
-    onApplySettingsAgain: actions.applySettingsAgain,
-    onImport: actions.importPlan,
+    onChoose: actions.makeChoice,
+    onChooseExisting: actions.pickExistingRecord,
+    onReset: actions.resetChoices,
+    onApplySettings: actions.changeSettings,
+    onApplySettingsAgain: actions.askToReadAgain,
+    onImport: actions.askToImport,
     onCancel: actions.startOver,
   }
   return Match.value(phase).pipe(

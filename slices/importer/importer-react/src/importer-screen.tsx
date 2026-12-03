@@ -4,9 +4,9 @@ import type { JSX } from 'react'
 
 import { CHOOSE_OTHER_FILES_LABEL, READ_FAILED_MESSAGE, READING_MESSAGE } from './plan/plan-text.ts'
 import { ReviewedPlan } from './plan/reviewed-plan.tsx'
-import { useImportPlanPage } from './plan/use-import-plan-page.ts'
 import { formatRegistry } from './registry.ts'
 import { SourcePicker } from './sources/source-picker.tsx'
+import { useImportMachine } from './use-import-machine.ts'
 import styles from './importer-screen.module.css'
 
 /**
@@ -37,9 +37,11 @@ const registeredDetectors = Object.values(formatRegistry)
  * Reviewing, Writing and Done.
  */
 const ImporterScreen = (): JSX.Element => {
-  const page = useImportPlanPage()
+  const page = useImportMachine()
   const body = Match.value(page.state.phase).pipe(
-    Match.tag('Picking', () => <SourcePicker detectors={registeredDetectors} onPick={page.read} />),
+    Match.tag('Picking', () => (
+      <SourcePicker detectors={registeredDetectors} onPick={page.pickFiles} />
+    )),
     Match.tag('Planning', () => <GateCard title={READING_MESSAGE} />),
     Match.tag('Failed', () => (
       <Notice tone="danger" action={{ label: CHOOSE_OTHER_FILES_LABEL, onClick: page.startOver }}>

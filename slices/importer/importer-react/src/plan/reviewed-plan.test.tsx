@@ -10,12 +10,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { RECOGNIZED_HAR } from '../screen-fixtures.ts'
 import { clearRecorded, routingServer } from '../screen-server.test-helpers.ts'
+import { useImportMachine } from '../use-import-machine.ts'
 import { READING_AGAIN_MESSAGE } from './plan-text.ts'
 import { ReviewedPlan } from './reviewed-plan.tsx'
-import { type ImportPlanPage, useImportPlanPage } from './use-import-plan-page.ts'
 
 /**
- * Covers `ReviewedPlan`, under the page hook, as the screen renders it.
+ * Covers `ReviewedPlan`, under `useImportMachine`, as the screen renders it.
  * It is where the page resolves a plan. A settings change at Reviewing,
  * and the moves from Reviewing to Writing to Done, resolve nothing again.
  * A choice, which gives a new planned batch, resolves it. At Writing, the
@@ -66,14 +66,17 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+/** What `useImportMachine` gives on one render. */
+type ImportOnScreen = ReturnType<typeof useImportMachine>
+
 /**
- * The page hook with `ReviewedPlan` under it, rendered as the screen
+ * `useImportMachine` with `ReviewedPlan` under it, rendered as the screen
  * renders it, under StrictMode. `pages` gets the hook's answer on every
- * render.
+ * render. It gives a function that renders it again.
  */
-const renderPage = (pages: ImportPlanPage[]): void => {
+const renderPage = (pages: ImportOnScreen[]): (() => void) => {
   const Page = (): JSX.Element => {
-    const page = useImportPlanPage()
+    const page = useImportMachine()
     pages.push(page)
     const { phase, settings } = page.state
     return (
@@ -84,43 +87,49 @@ const renderPage = (pages: ImportPlanPage[]): void => {
       </div>
     )
   }
-  render(
+  const tree = (): JSX.Element => (
     <StrictMode>
       <QueryClientProvider client={queryClient}>
         <Page />
       </QueryClientProvider>
     </StrictMode>
   )
+  const { rerender } = render(tree())
+  return () => {
+    rerender(tree())
+  }
 }
 
-/** The last answer of the page hook. */
-const lastOf = (pages: readonly ImportPlanPage[]): ImportPlanPage =>
+/** The last answer of `useImportMachine`. */
+const lastOf = (pages: readonly ImportOnScreen[]): ImportOnScreen =>
   Option.getOrThrowWith(Arr.last(pages), () => new Error('The page has not rendered'))
 
-/** The page under review after reading the recognized HAR. */
-const reviewingPage = async (pages: ImportPlanPage[]): Promise<void> => {
-  renderPage(pages)
+/** The page under review after reading the recognized HAR. It gives a function that renders the page again. */
+const reviewingPage = async (pages: ImportOnScreen[]): Promise<() => void> => {
+  const renderAgain = renderPage(pages)
   act(() => {
-    lastOf(pages).read([
+    lastOf(pages).pickFiles([
       { fileName: 'portal-session.har', bytes: new TextEncoder().encode(RECOGNIZED_HAR) },
     ])
   })
   await waitFor(() => {
     expect(lastOf(pages).state.phase._tag).toBe('Reviewing')
   })
+  return renderAgain
 }
 
 describe('ReviewedPlan', () => {
   it('should not resolve the plan again for a settings change at Reviewing', async () => {
     // Arrange
-    const pages: ImportPlanPage[] = []
-    await reviewingPage(pages)
+    const pages: ImportOnScreen[] = []
+    const renderAgain = await reviewingPage(pages)
     const before = resolves.count
 
     // Act — the read again the settings change starts never lands
     currentRunAuthed = () => new Promise<never>(() => {})
+    renderAgain()
     act(() => {
-      lastOf(pages).applySettings('lifelabs-pdf', {
+      lastOf(pages).changeSettings('lifelabs-pdf', {
         ...lastOf(pages).state.settings['lifelabs-pdf'],
         timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver'),
       })
@@ -141,13 +150,13 @@ describe('ReviewedPlan', () => {
       release = resolve
     })
     currentRunAuthed = routingServer({ transactionsHeldUntil: held })
-    const pages: ImportPlanPage[] = []
+    const pages: ImportOnScreen[] = []
     await reviewingPage(pages)
     const before = resolves.count
 
     // Act
     act(() => {
-      lastOf(pages).importPlan()
+      lastOf(pages).askToImport()
     })
     await waitFor(() => {
       expect(lastOf(pages).state.phase._tag).toBe('Writing')
@@ -163,7 +172,7 @@ describe('ReviewedPlan', () => {
 
   it('should resolve the plan a choice makes', async () => {
     // Arrange
-    const pages: ImportPlanPage[] = []
+    const pages: ImportOnScreen[] = []
     await reviewingPage(pages)
     const before = resolves.count
     const { phase } = lastOf(pages).state
@@ -172,7 +181,7 @@ describe('ReviewedPlan', () => {
 
     // Act
     act(() => {
-      lastOf(pages).choose(keys, RecordChoice.DontAdd())
+      lastOf(pages).makeChoice(keys, RecordChoice.DontAdd())
     })
 
     // Assert
@@ -187,18 +196,18 @@ describe('ReviewedPlan', () => {
       release = resolve
     })
     currentRunAuthed = routingServer({ transactionsHeldUntil: held })
-    const pages: ImportPlanPage[] = []
+    const pages: ImportOnScreen[] = []
     await reviewingPage(pages)
 
     // Act
     act(() => {
-      lastOf(pages).importPlan()
+      lastOf(pages).askToImport()
     })
     await waitFor(() => {
       expect(lastOf(pages).state.phase._tag).toBe('Writing')
     })
     act(() => {
-      lastOf(pages).applySettings('lifelabs-pdf', {
+      lastOf(pages).changeSettings('lifelabs-pdf', {
         ...lastOf(pages).state.settings['lifelabs-pdf'],
         timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver'),
       })
