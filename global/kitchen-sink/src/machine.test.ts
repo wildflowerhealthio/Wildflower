@@ -138,6 +138,44 @@ describe('Machine', () => {
     }).toEqual({ defects: ['the line dropped'], state: { total: 0, took: ['Asked'] } })
   })
 
+  it('should interrupt the other side effect an event gave when one handler dies, its answer never delivered', async () => {
+    // Act — the first fetch dies once the second has started, and the second never answers by itself
+    const { exit, secondInterrupted, state } = await Effect.runPromise(
+      Effect.gen(function* () {
+        const secondStarted = yield* Deferred.make<void>()
+        const secondWasInterrupted = yield* Deferred.make<void>()
+        const handle = ({ key }: Fetch): Effect.Effect<Event> =>
+          key === 1
+            ? Effect.zipRight(Deferred.await(secondStarted), Effect.die('the line dropped'))
+            : Deferred.succeed(secondStarted, undefined).pipe(
+                Effect.zipRight(Effect.never),
+                Effect.onInterrupt(() => Deferred.succeed(secondWasInterrupted, undefined))
+              )
+        const machine = yield* Machine.make({ initial, apply: applyUpTo(0), handle })
+        const delivered = yield* Effect.exit(machine.deliver(AskedBoth({ first: 1, second: 2 })))
+        return {
+          exit: delivered,
+          secondInterrupted: yield* Deferred.isDone(secondWasInterrupted),
+          state: yield* machine.state.get,
+        }
+      })
+    )
+
+    // Assert
+    expect({
+      defects: Exit.match(exit, {
+        onFailure: (cause) => [...Cause.defects(cause)],
+        onSuccess: () => [],
+      }),
+      secondInterrupted,
+      state,
+    }).toEqual({
+      defects: ['the line dropped'],
+      secondInterrupted: true,
+      state: { total: 0, took: ['AskedBoth'] },
+    })
+  })
+
   it('should run a side effect an answer gives, and so on down the chain', async () => {
     // Arrange / Act
     const state = await Effect.runPromise(
