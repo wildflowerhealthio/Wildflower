@@ -106,9 +106,10 @@ const failedAnswerTo = (writeResources: WriteResources): Event =>
  * (`WriteFailure.fromOutcomes`).
  *
  * @remarks
- * It never fails. A failure, a defect or an interruption is logged with
- * `Effect.logError` and answered `WritingResourcesFailed` as `Unanswered`:
- * the write may have landed.
+ * It never fails. A failure, a defect or an interruption raised inside
+ * the run is logged with `Effect.logError` and answered
+ * `WritingResourcesFailed` as `Unanswered`: the write may have landed. A
+ * run interrupted from outside answers nothing.
  */
 const handleWriteResourcesSideEffect = (
   writeResources: WriteResources

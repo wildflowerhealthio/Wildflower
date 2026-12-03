@@ -209,8 +209,10 @@ const failedAnswerTo = (sideEffect: SideEffect): Event =>
   })
 
 /**
- * `answer` as it is, or `failed` when it fails, dies or is interrupted.
- * The failure is logged with `Effect.logError` as `message`.
+ * `answer` as it is, or `failed` when it fails, dies or raises an
+ * interruption inside its run. The failure is logged with
+ * `Effect.logError` as `message`. A run interrupted from outside answers
+ * nothing.
  */
 const answeredOrLoggedAs =
   (message: string, failed: Event) =>
@@ -223,8 +225,8 @@ const answeredOrLoggedAs =
  * clock's instant when the read starts.
  *
  * @remarks
- * It never fails. A failure, a defect or an interruption is logged and
- * answered with `ReadingFilesFailed`.
+ * It never fails. A failure, a defect or an interruption raised inside
+ * the run is logged and answered with `ReadingFilesFailed`.
  *
  * @param registry - The formats to read with
  * @param readFiles - The read to run
@@ -252,8 +254,8 @@ const handleReadFilesSideEffect = <R>(
  * instant it was first read.
  *
  * @remarks
- * It never fails. A failure, a defect or an interruption is logged and
- * answered with `ReadingFilesFailed`.
+ * It never fails. A failure, a defect or an interruption raised inside
+ * the run is logged and answered with `ReadingFilesFailed`.
  *
  * @param registry - The formats to read with
  * @param readFilesAgain - The read again to run
@@ -284,8 +286,8 @@ const handleReadFilesAgainSideEffect = <R>(
  * server by `matcher` and planned (`planImport`).
  *
  * @remarks
- * It never fails. A failure, a defect or an interruption is logged and
- * answered with `PlanningBatchFailed`.
+ * It never fails. A failure, a defect or an interruption raised inside
+ * the run is logged and answered with `PlanningBatchFailed`.
  *
  * @param matcher - How the plan finds what the server holds
  * @param planBatch - The batch to plan
