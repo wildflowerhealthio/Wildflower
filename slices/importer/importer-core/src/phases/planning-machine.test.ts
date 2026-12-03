@@ -127,7 +127,7 @@ describe('PlanningMachine.apply', () => {
     // Act
     const outcome = PlanningMachine.apply(
       readingFilesOn(read),
-      Event.FilesRead({ answers: read, batch })
+      Event.FilesWereRead({ answers: read, batch })
     )
 
     // Assert
@@ -154,7 +154,7 @@ describe('PlanningMachine.apply', () => {
     // Act
     const outcome = PlanningMachine.apply(
       readingFilesOn(READ_AGAIN),
-      Event.FilesReadAgain({ answers: READ_AGAIN, batch })
+      Event.FilesWereReadAgain({ answers: READ_AGAIN, batch })
     )
 
     // Assert
@@ -171,7 +171,7 @@ describe('PlanningMachine.apply', () => {
     // Act
     const outcome = PlanningMachine.apply(
       planningBatchOn(PLAN_BATCH),
-      Event.BatchPlanned({ answers: PLAN_BATCH, plan })
+      Event.BatchWasPlanned({ answers: PLAN_BATCH, plan })
     )
 
     // Assert
@@ -219,14 +219,14 @@ describe('PlanningMachine.apply', () => {
     const planBatch = SideEffect.PlanBatch({ ...PLAN_BATCH })
     const states = [readingFilesOn(readOf()), readingFilesOn(readAgain), planningBatchOn(planBatch)]
     const events = [
-      Event.FilesRead({ answers: read, batch: BATCH_AS_READ }),
+      Event.FilesWereRead({ answers: read, batch: BATCH_AS_READ }),
       Event.ReadingFilesFailed({ answers: read }),
-      Event.FilesReadAgain({
+      Event.FilesWereReadAgain({
         answers: READ_AGAIN,
         batch: { ...BATCH_AS_READ, batchCopies: BATCH_READ_AGAIN },
       }),
       Event.ReadingFilesFailed({ answers: READ_AGAIN }),
-      Event.BatchPlanned({ answers: PLAN_BATCH, plan: planOf([tyraA]) }),
+      Event.BatchWasPlanned({ answers: PLAN_BATCH, plan: planOf([tyraA]) }),
       Event.PlanningBatchFailed({ answers: PLAN_BATCH }),
     ]
 
@@ -291,11 +291,11 @@ describe('PlanningMachine.handleReadFilesSideEffect and handleReadFilesAgainSide
     expect({
       tag: answer._tag,
       answers: answer.answers === sideEffect,
-      settings: answer._tag === 'FilesRead' ? answer.batch.settings : null,
-      readAt: answer._tag === 'FilesRead' ? answer.batch.readAt : null,
-      patients: answer._tag === 'FilesRead' ? patientsReadIn(answer.batch.batchCopies) : [],
+      settings: answer._tag === 'FilesWereRead' ? answer.batch.settings : null,
+      readAt: answer._tag === 'FilesWereRead' ? answer.batch.readAt : null,
+      patients: answer._tag === 'FilesWereRead' ? patientsReadIn(answer.batch.batchCopies) : [],
     }).toEqual({
-      tag: 'FilesRead',
+      tag: 'FilesWereRead',
       answers: true,
       settings: sideEffect.settings,
       readAt: DateTime.unsafeMake(0),
@@ -315,7 +315,7 @@ describe('PlanningMachine.handleReadFilesSideEffect and handleReadFilesAgainSide
     )
 
     // Assert
-    expect(answer._tag === 'FilesRead' ? answer.batch.readAt : answer._tag).toEqual(
+    expect(answer._tag === 'FilesWereRead' ? answer.batch.readAt : answer._tag).toEqual(
       DateTime.unsafeMake(0)
     )
   })
@@ -325,7 +325,7 @@ describe('PlanningMachine.handleReadFilesSideEffect and handleReadFilesAgainSide
     const read = await Effect.runPromise(
       PlanningMachine.handleReadFilesSideEffect(registry, readOf())
     )
-    const batchCopies = read._tag === 'FilesRead' ? read.batch.batchCopies : BATCH
+    const batchCopies = read._tag === 'FilesWereRead' ? read.batch.batchCopies : BATCH
     const sideEffect = SideEffect.ReadFilesAgain({
       batch: { batchCopies, settings: defaultFormatSettings, readAt: READ_AT },
       formats: ['lifelabs-pdf'],
@@ -341,12 +341,13 @@ describe('PlanningMachine.handleReadFilesSideEffect and handleReadFilesAgainSide
     expect({
       tag: answer._tag,
       answers: answer.answers === sideEffect,
-      settings: answer._tag === 'FilesReadAgain' ? answer.batch.settings : null,
-      readAt: answer._tag === 'FilesReadAgain' ? answer.batch.readAt : null,
-      patients: answer._tag === 'FilesReadAgain' ? patientsReadIn(answer.batch.batchCopies) : [],
-      copies: answer._tag === 'FilesReadAgain' ? copiesOf(answer.batch.batchCopies).length : 0,
+      settings: answer._tag === 'FilesWereReadAgain' ? answer.batch.settings : null,
+      readAt: answer._tag === 'FilesWereReadAgain' ? answer.batch.readAt : null,
+      patients:
+        answer._tag === 'FilesWereReadAgain' ? patientsReadIn(answer.batch.batchCopies) : [],
+      copies: answer._tag === 'FilesWereReadAgain' ? copiesOf(answer.batch.batchCopies).length : 0,
     }).toEqual({
-      tag: 'FilesReadAgain',
+      tag: 'FilesWereReadAgain',
       answers: true,
       settings: SETTINGS_WITH_VANCOUVER,
       readAt: READ_AT,
@@ -363,7 +364,7 @@ describe('PlanningMachine.handleReadFilesSideEffect and handleReadFilesAgainSide
     const readAgain = SideEffect.ReadFilesAgain({
       batch: await Effect.runPromise(
         PlanningMachine.handleReadFilesSideEffect(registry, read).pipe(
-          Effect.map((answer) => (answer._tag === 'FilesRead' ? answer.batch : BATCH_AS_READ))
+          Effect.map((answer) => (answer._tag === 'FilesWereRead' ? answer.batch : BATCH_AS_READ))
         )
       ),
       formats: ['lifelabs-pdf'],
@@ -418,7 +419,7 @@ describe('PlanningMachine.handlePlanBatchSideEffect', () => {
 
     // Assert
     expect({ answer, answers: answer.answers === PLAN_BATCH }).toEqual({
-      answer: Event.BatchPlanned({ answers: PLAN_BATCH, plan: expected }),
+      answer: Event.BatchWasPlanned({ answers: PLAN_BATCH, plan: expected }),
       answers: true,
     })
   })
@@ -463,7 +464,7 @@ describe('PlanningMachine.handleSideEffect', () => {
       PlanningMachine.handleReadFilesSideEffect(registry, readOf())
     )
     const plannedBatch: PlannedBatch = {
-      batchCopies: read._tag === 'FilesRead' ? read.batch.batchCopies : BATCH,
+      batchCopies: read._tag === 'FilesWereRead' ? read.batch.batchCopies : BATCH,
       settings: defaultFormatSettings,
       readAt: READ_AT,
       plan: planOf([]),

@@ -88,11 +88,11 @@ const answeredBy = (
   })
 
 /** `state` once the files it waits on are read as {@link BATCH}, under the read's settings, at {@link READ_AT}. */
-const filesRead = (state: State): State =>
+const filesWereRead = (state: State): State =>
   answeredBy(state, (sideEffect) =>
     sideEffect._tag === 'ReadFiles'
       ? Option.some(
-          PlanningMachine.Event.FilesRead({
+          PlanningMachine.Event.FilesWereRead({
             answers: sideEffect,
             batch: { batchCopies: BATCH, settings: sideEffect.settings, readAt: READ_AT },
           })
@@ -101,11 +101,11 @@ const filesRead = (state: State): State =>
   )
 
 /** `state` once the files it waits on are read again as {@link BATCH_READ_AGAIN}, under the read again's settings, the batch keeping the instant it was first read. */
-const filesReadAgain = (state: State): State =>
+const filesWereReadAgain = (state: State): State =>
   answeredBy(state, (sideEffect) =>
     sideEffect._tag === 'ReadFilesAgain'
       ? Option.some(
-          PlanningMachine.Event.FilesReadAgain({
+          PlanningMachine.Event.FilesWereReadAgain({
             answers: sideEffect,
             batch: {
               batchCopies: BATCH_READ_AGAIN,
@@ -118,20 +118,20 @@ const filesReadAgain = (state: State): State =>
   )
 
 /** `state` once the batch it waits on is planned as `plan`. */
-const batchPlanned = (state: State, plan: ImportPlan.Type): State =>
+const batchWasPlanned = (state: State, plan: ImportPlan.Type): State =>
   answeredBy(state, (sideEffect) =>
     sideEffect._tag === 'PlanBatch'
-      ? Option.some(PlanningMachine.Event.BatchPlanned({ answers: sideEffect, plan }))
+      ? Option.some(PlanningMachine.Event.BatchWasPlanned({ answers: sideEffect, plan }))
       : Option.none()
   )
 
 /** `state` after the read it waits on was read and planned as `plan`. */
 const readAndPlannedAs = (state: State, plan: ImportPlan.Type): State =>
-  batchPlanned(filesRead(state), plan)
+  batchWasPlanned(filesWereRead(state), plan)
 
 /** `state` after the read again it waits on was read and planned as `plan`. */
 const readAgainPlannedAs = (state: State, plan: ImportPlan.Type): State =>
-  batchPlanned(filesReadAgain(state), plan)
+  batchWasPlanned(filesWereReadAgain(state), plan)
 
 /** An import reviewing `plan` (the sample plan by default), read under the default settings. */
 const reviewing = (plan: ImportPlan.Type = samplePlan()): State =>
@@ -170,14 +170,14 @@ export {
   foldOf,
   keyOf,
   lifeLabsZoneChanged,
-  batchPlanned,
+  batchWasPlanned,
   PICKS,
   plannedBatchIn,
   planningWaitingOn,
-  filesReadAgain,
+  filesWereReadAgain,
   readAgainPlannedAs,
   readAndPlannedAs,
-  filesRead,
+  filesWereRead,
   reviewing,
   settingsStatusIn,
   waitingOnTagOf,

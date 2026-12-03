@@ -33,12 +33,12 @@ const SideEffect = Data.taggedEnum<SideEffect>()
 /**
  * The write's answer. Each names the write it answers in `answers`.
  *
- * - `ResourcesWritten`: the server accepted every entry.
+ * - `ResourcesWereWritten`: the server accepted every entry.
  * - `WritingResourcesFailed`: the write did not end in an import, for
  *   `failure`.
  */
 type Event = Data.TaggedEnum<{
-  ResourcesWritten: { readonly answers: WriteResources }
+  ResourcesWereWritten: { readonly answers: WriteResources }
   WritingResourcesFailed: { readonly answers: WriteResources; readonly failure: WriteFailure.Type }
 }>
 
@@ -69,7 +69,7 @@ const apply = (state: State, event: Event): Outcome =>
   event.answers !== state.waitingOn
     ? Machine.Outcome.Unchanged()
     : Event.$match(event, {
-        ResourcesWritten: () => Machine.Outcome.Finished({ handedOn: undefined }),
+        ResourcesWereWritten: () => Machine.Outcome.Finished({ handedOn: undefined }),
         WritingResourcesFailed: ({ failure }) => Machine.Outcome.Failed({ failure }),
       })
 
@@ -83,7 +83,7 @@ const failedAnswerTo = (sideEffect: WriteResources): Event =>
 
 /**
  * The answer to `sideEffect`: its resources sent as one transaction
- * (`persistTransactionBundle`). `ResourcesWritten` when the server
+ * (`persistTransactionBundle`). `ResourcesWereWritten` when the server
  * accepted every entry. Else `WritingResourcesFailed`, with why
  * (`WriteFailure.fromOutcomes`).
  *
@@ -98,7 +98,7 @@ const handleWriteResourcesSideEffect = (
   persistTransactionBundle(sideEffect.resources).pipe(
     Effect.map((outcomes) =>
       Option.match(WriteFailure.fromOutcomes(outcomes), {
-        onNone: () => Event.ResourcesWritten({ answers: sideEffect }),
+        onNone: () => Event.ResourcesWereWritten({ answers: sideEffect }),
         onSome: (failure) => Event.WritingResourcesFailed({ answers: sideEffect, failure }),
       })
     ),

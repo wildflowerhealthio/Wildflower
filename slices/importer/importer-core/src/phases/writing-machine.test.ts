@@ -45,7 +45,7 @@ describe('WritingMachine.apply', () => {
   it('should finish when its resources were written, and fail with why when they were not', () => {
     // Act
     const outcomes = [
-      WritingMachine.apply(STARTED.state, Event.ResourcesWritten({ answers: WRITE })),
+      WritingMachine.apply(STARTED.state, Event.ResourcesWereWritten({ answers: WRITE })),
       WritingMachine.apply(
         STARTED.state,
         Event.WritingResourcesFailed({ answers: WRITE, failure: REFUSED })
@@ -70,7 +70,7 @@ describe('WritingMachine.apply', () => {
 
     // Act
     const outcomes = [
-      WritingMachine.apply(STARTED.state, Event.ResourcesWritten({ answers: other })),
+      WritingMachine.apply(STARTED.state, Event.ResourcesWereWritten({ answers: other })),
       WritingMachine.apply(
         STARTED.state,
         Event.WritingResourcesFailed({ answers: other, failure: REFUSED })
@@ -99,7 +99,7 @@ describe('WritingMachine.failedAnswerTo', () => {
 })
 
 describe('WritingMachine.handleWriteResourcesSideEffect', () => {
-  it('should send the write as one transaction and answer ResourcesWritten when every entry is accepted', async () => {
+  it('should send the write as one transaction and answer ResourcesWereWritten when every entry is accepted', async () => {
     // Arrange / Act
     const { exit, requests } = await exitAgainst(
       WritingMachine.handleWriteResourcesSideEffect(WRITE),
@@ -116,7 +116,7 @@ describe('WritingMachine.handleWriteResourcesSideEffect', () => {
       }),
       requests,
     }).toEqual({
-      exit: Exit.succeed(Event.ResourcesWritten({ answers: WRITE })),
+      exit: Exit.succeed(Event.ResourcesWereWritten({ answers: WRITE })),
       answers: true,
       requests: ['read Patient/p-1'],
     })

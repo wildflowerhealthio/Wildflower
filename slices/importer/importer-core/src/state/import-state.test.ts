@@ -42,14 +42,14 @@ import {
   foldOf,
   keyOf,
   lifeLabsZoneChanged,
-  batchPlanned,
+  batchWasPlanned,
   PICKS,
   plannedBatchIn,
   planningWaitingOn,
-  filesReadAgain,
+  filesWereReadAgain,
   readAgainPlannedAs,
   readAndPlannedAs,
-  filesRead,
+  filesWereRead,
   reviewing,
   settingsStatusIn,
   waitingOnTagOf,
@@ -211,7 +211,7 @@ describe('ImportMachine: planning', () => {
     const read = apply(
       picked.state,
       planning(
-        PlanningMachine.Event.FilesRead({
+        PlanningMachine.Event.FilesWereRead({
           answers: readFiles,
           batch: { batchCopies: BATCH, settings: readFiles.settings, readAt: READ_AT },
         })
@@ -220,7 +220,7 @@ describe('ImportMachine: planning', () => {
     const planned = apply(
       read.state,
       planning(
-        PlanningMachine.Event.BatchPlanned({ answers: waitingOn(read.state, 'PlanBatch'), plan })
+        PlanningMachine.Event.BatchWasPlanned({ answers: waitingOn(read.state, 'PlanBatch'), plan })
       )
     )
 
@@ -265,7 +265,7 @@ describe('ImportMachine: planning', () => {
   it('should be at Failed when reading the files fails, and when planning the batch fails', () => {
     // Arrange
     const picked = foldOf([Event.FilesPicked({ picks: PICKS })])
-    const planningBatch = filesRead(picked)
+    const planningBatch = filesWereRead(picked)
 
     // Act
     const readingFilesFailed = apply(
@@ -301,7 +301,7 @@ describe('ImportMachine: planning', () => {
       lifeLabsZoneChanged(),
     ])
     const changedWhileMatching = afterEvents(
-      filesRead(foldOf([Event.FilesPicked({ picks: PICKS })])),
+      filesWereRead(foldOf([Event.FilesPicked({ picks: PICKS })])),
       [lifeLabsZoneChanged()]
     )
 
@@ -335,7 +335,7 @@ describe('ImportMachine: an answer to a side effect no longer waited on', () => 
     // Act
     const answered = folded(second, [
       planning(
-        PlanningMachine.Event.FilesRead({
+        PlanningMachine.Event.FilesWereRead({
           answers: overtaken,
           batch: { batchCopies: BATCH, settings: overtaken.settings, readAt: READ_AT },
         })
@@ -353,15 +353,17 @@ describe('ImportMachine: an answer to a side effect no longer waited on', () => 
 
   it('should change nothing at Planning: a PlanBatch that starting over overtook', () => {
     // Arrange
-    const first = filesRead(foldOf([Event.FilesPicked({ picks: PICKS })]))
+    const first = filesWereRead(foldOf([Event.FilesPicked({ picks: PICKS })]))
     const overtaken = waitingOn(first, 'PlanBatch')
-    const second = filesRead(
+    const second = filesWereRead(
       afterEvents(first, [Event.StartedOver(), Event.FilesPicked({ picks: PICKS })])
     )
 
     // Act
     const answered = folded(second, [
-      planning(PlanningMachine.Event.BatchPlanned({ answers: overtaken, plan: planOf([tyraA]) })),
+      planning(
+        PlanningMachine.Event.BatchWasPlanned({ answers: overtaken, plan: planOf([tyraA]) })
+      ),
       planning(PlanningMachine.Event.PlanningBatchFailed({ answers: overtaken })),
     ])
 
@@ -377,19 +379,21 @@ describe('ImportMachine: an answer to a side effect no longer waited on', () => 
     // Arrange
     const picked = foldOf([Event.FilesPicked({ picks: PICKS })])
     const read = waitingOn(picked, 'ReadFiles')
-    const planningBatch = filesRead(picked)
+    const planningBatch = filesWereRead(picked)
     const planBatch = waitingOn(planningBatch, 'PlanBatch')
-    const reviewed = batchPlanned(planningBatch, planOf([tyraA, tyraB]))
+    const reviewed = batchWasPlanned(planningBatch, planOf([tyraA, tyraB]))
 
     // Act
     const answered = folded(reviewed, [
       planning(
-        PlanningMachine.Event.FilesRead({
+        PlanningMachine.Event.FilesWereRead({
           answers: read,
           batch: { batchCopies: BATCH, settings: read.settings, readAt: READ_AT },
         })
       ),
-      planning(PlanningMachine.Event.BatchPlanned({ answers: planBatch, plan: planOf([tyraA]) })),
+      planning(
+        PlanningMachine.Event.BatchWasPlanned({ answers: planBatch, plan: planOf([tyraA]) })
+      ),
       planning(PlanningMachine.Event.PlanningBatchFailed({ answers: planBatch })),
     ])
 
@@ -408,7 +412,7 @@ describe('ImportMachine: an answer to a side effect no longer waited on', () => 
 
     // Act
     const answered = folded(startedOver, [
-      writingEvent(WritingMachine.Event.ResourcesWritten({ answers: write })),
+      writingEvent(WritingMachine.Event.ResourcesWereWritten({ answers: write })),
       writingEvent(
         WritingMachine.Event.WritingResourcesFailed({
           answers: write,
@@ -433,7 +437,7 @@ describe('ImportMachine: an answer to a side effect no longer waited on', () => 
 
     // Act
     const answered = folded(secondWrite, [
-      writingEvent(WritingMachine.Event.ResourcesWritten({ answers: overtaken })),
+      writingEvent(WritingMachine.Event.ResourcesWereWritten({ answers: overtaken })),
       writingEvent(
         WritingMachine.Event.WritingResourcesFailed({
           answers: overtaken,
@@ -458,12 +462,12 @@ describe('ImportMachine: an event for a phase the import is not at', () => {
     const events = [
       DONT_ADD_PRESCRIPTION,
       IMPORT_ASKED,
-      writingEvent(WritingMachine.Event.ResourcesWritten({ answers: write })),
+      writingEvent(WritingMachine.Event.ResourcesWereWritten({ answers: write })),
     ]
     const importing = writing(reviewing())
     const finished = apply(
       importing,
-      writingEvent(WritingMachine.Event.ResourcesWritten({ answers: writeOf(importing) }))
+      writingEvent(WritingMachine.Event.ResourcesWereWritten({ answers: writeOf(importing) }))
     ).state
     const states = [foldOf([Event.FilesPicked({ picks: PICKS })]), failed(), finished]
 
@@ -490,7 +494,7 @@ describe('ImportMachine: an event for a phase the import is not at', () => {
 
     // Act
     const atReview = folded(reviewed, [
-      writingEvent(WritingMachine.Event.ResourcesWritten({ answers: write })),
+      writingEvent(WritingMachine.Event.ResourcesWereWritten({ answers: write })),
     ])
     const atWrite = folded(importing, [Event.ReadAgainAsked()])
     const changedAtWrite = apply(importing, lifeLabsZoneChanged())
@@ -667,7 +671,7 @@ describe('ImportMachine: settings', () => {
     const read = apply(
       readingAgain,
       planning(
-        PlanningMachine.Event.FilesReadAgain({
+        PlanningMachine.Event.FilesWereReadAgain({
           answers: readFilesAgain,
           batch: {
             batchCopies: BATCH_READ_AGAIN,
@@ -711,7 +715,7 @@ describe('ImportMachine: settings', () => {
     const read = apply(
       readingAgain,
       planning(
-        PlanningMachine.Event.FilesReadAgain({
+        PlanningMachine.Event.FilesWereReadAgain({
           answers: readFilesAgain,
           batch: {
             batchCopies: BATCH_READ_AGAIN,
@@ -821,7 +825,7 @@ describe('ImportMachine: settings', () => {
     // Act
     const afterOvertaken = folded(secondChange.state, [
       planning(
-        PlanningMachine.Event.FilesReadAgain({
+        PlanningMachine.Event.FilesWereReadAgain({
           answers: overtaken,
           batch: { batchCopies: BATCH, settings: overtaken.settings, readAt: READ_AT },
         })
@@ -849,13 +853,15 @@ describe('ImportMachine: settings', () => {
 
   it('should drop a read again’s PlanBatch that a later change overtook', () => {
     // Arrange
-    const planningBatchAgain = filesReadAgain(apply(reviewing(), lifeLabsZoneChanged()).state)
+    const planningBatchAgain = filesWereReadAgain(apply(reviewing(), lifeLabsZoneChanged()).state)
     const overtaken = waitingOn(planningBatchAgain, 'PlanBatch')
     const askedAgain = apply(planningBatchAgain, Event.ReadAgainAsked()).state
 
     // Act
     const answered = folded(askedAgain, [
-      planning(PlanningMachine.Event.BatchPlanned({ answers: overtaken, plan: planOf([tyraA]) })),
+      planning(
+        PlanningMachine.Event.BatchWasPlanned({ answers: overtaken, plan: planOf([tyraA]) })
+      ),
       planning(PlanningMachine.Event.PlanningBatchFailed({ answers: overtaken })),
     ])
 
@@ -870,7 +876,7 @@ describe('ImportMachine: settings', () => {
     const unanswered = writeFailed(writing(reviewing()), WriteFailure.Unanswered())
     const before = afterEvents(unanswered, [DONT_ADD_PRESCRIPTION])
     const changed = apply(before, lifeLabsZoneChanged()).state
-    const planningBatchAgain = filesReadAgain(changed)
+    const planningBatchAgain = filesWereReadAgain(changed)
 
     // Act
     const failedAgain = [
@@ -948,7 +954,7 @@ describe('ImportMachine: importing', () => {
     const asked = apply(before, IMPORT_ASKED)
     const finished = apply(
       asked.state,
-      writingEvent(WritingMachine.Event.ResourcesWritten({ answers: writeOf(asked.state) }))
+      writingEvent(WritingMachine.Event.ResourcesWereWritten({ answers: writeOf(asked.state) }))
     )
 
     // Assert
@@ -1040,7 +1046,7 @@ describe('ImportMachine: starting over and picking again', () => {
       importing,
       apply(
         importing,
-        writingEvent(WritingMachine.Event.ResourcesWritten({ answers: writeOf(importing) }))
+        writingEvent(WritingMachine.Event.ResourcesWereWritten({ answers: writeOf(importing) }))
       ).state,
     ]
 
@@ -1073,7 +1079,7 @@ describe('ImportMachine: starting over and picking again', () => {
       importing,
       apply(
         importing,
-        writingEvent(WritingMachine.Event.ResourcesWritten({ answers: writeOf(importing) }))
+        writingEvent(WritingMachine.Event.ResourcesWereWritten({ answers: writeOf(importing) }))
       ).state,
     ]
 
