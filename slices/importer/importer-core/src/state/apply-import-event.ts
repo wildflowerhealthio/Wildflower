@@ -22,10 +22,11 @@ const applyFilesPicked = ({
   readonly event: Data.TaggedEnum.Value<Event, 'FilesPicked'>
 }): Transition => {
   if (!Arr.isNonEmptyReadonlyArray(event.picks)) return { destination: state, sideEffects: [] }
-  const started = PlanningMachine.fromPicks(state.settings, event.picks)
+  const { destination: planningDestination, sideEffects: planningSideEffects } =
+    PlanningMachine.fromPicks(state.settings, event.picks)
   return {
-    destination: { ...state, phase: Phase.Planning({ planning: started.destination }) },
-    sideEffects: started.sideEffects.map((sideEffect) =>
+    destination: { ...state, phase: Phase.Planning({ planning: planningDestination }) },
+    sideEffects: planningSideEffects.map((sideEffect) =>
       SideEffect.PlanningMachine({ sideEffect })
     ),
   }
@@ -59,17 +60,18 @@ const applyReadAgainAsked = ({
     event._tag === 'SettingsChanged'
       ? { ...state.settings, [event.format]: event.settings }
       : state.settings
-  const started = PlanningMachine.again(settings, state.phase.review.plannedBatch)
+  const { destination: readAgainDestination, sideEffects: readAgainSideEffects } =
+    PlanningMachine.again(settings, state.phase.review.plannedBatch)
   return {
     destination: {
       settings,
       phase: Phase.Reviewing({
         ...state.phase,
         review: ReviewMachine.readAgainStarted(state.phase.review),
-        readAgain: Option.some(started.destination),
+        readAgain: Option.some(readAgainDestination),
       }),
     },
-    sideEffects: started.sideEffects.map((sideEffect) =>
+    sideEffects: readAgainSideEffects.map((sideEffect) =>
       SideEffect.PlanningMachine({ sideEffect })
     ),
   }

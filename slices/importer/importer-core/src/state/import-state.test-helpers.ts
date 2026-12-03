@@ -67,11 +67,8 @@ const lifeLabsZoneChanged = (timeZone: DateTime.TimeZone.Named = VANCOUVER): Eve
 const folded = (state: State, events: readonly Event[]): Transition =>
   events.reduce<Transition>(
     (transition, event) => {
-      const next = apply({ state: transition.destination, event })
-      return {
-        destination: next.destination,
-        sideEffects: [...transition.sideEffects, ...next.sideEffects],
-      }
+      const { destination, sideEffects } = apply({ state: transition.destination, event })
+      return { destination, sideEffects: [...transition.sideEffects, ...sideEffects] }
     },
     { destination: state, sideEffects: [] }
   )

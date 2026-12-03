@@ -94,8 +94,8 @@ const make = <State, Event, SideEffect, R>(options: {
   Effect.map(SubscriptionRef.make(options.initial), (ref) => {
     const deliver = (event: Event): Effect.Effect<void, never, R> =>
       SubscriptionRef.modify(ref, (state) => {
-        const transition = options.apply({ state, event })
-        return [transition.sideEffects, transition.destination] as const
+        const { destination, sideEffects } = options.apply({ state, event })
+        return [sideEffects, destination] as const
       }).pipe(
         Effect.flatMap((sideEffects) =>
           Effect.forEach(

@@ -59,14 +59,14 @@ const applyMachineOutcome = <MachineState, MachineSideEffect, HandedOn, Failure>
 /** The Planning machine's event, the import being at Planning. Finished, its planned batch is under review. Failed, the import is at Failed. */
 const applyPlanningEventAtPlanning = ({
   state,
-  event,
+  event: { event: planningEvent },
 }: {
   readonly state: StateAt<'Planning'>
   readonly event: Data.TaggedEnum.Value<Event, 'PlanningMachine'>
 }): Transition =>
   applyMachineOutcome({
     state,
-    outcome: PlanningMachine.apply({ state: state.phase.planning, event: event.event }),
+    outcome: PlanningMachine.apply({ state: state.phase.planning, event: planningEvent }),
     continued: (planning) => ({ ...state, phase: Phase.Planning({ planning }) }),
     sideEffectWrapper: SideEffect.PlanningMachine,
     finished: (plannedBatch) => ({
@@ -91,7 +91,7 @@ const applyPlanningEventAtPlanning = ({
  */
 const applyPlanningEventAtReviewing = ({
   state,
-  event,
+  event: { event: planningEvent },
 }: {
   readonly state: StateAt<'Reviewing'>
   readonly event: Data.TaggedEnum.Value<Event, 'PlanningMachine'>
@@ -101,7 +101,7 @@ const applyPlanningEventAtReviewing = ({
     onSome: (readAgain) =>
       applyMachineOutcome({
         state,
-        outcome: PlanningMachine.apply({ state: readAgain, event: event.event }),
+        outcome: PlanningMachine.apply({ state: readAgain, event: planningEvent }),
         continued: (continuedReadAgain) => ({
           ...state,
           phase: Phase.Reviewing({ ...state.phase, readAgain: Option.some(continuedReadAgain) }),
@@ -136,44 +136,46 @@ const applyPlanningEventAtReviewing = ({
  */
 const applyReviewEventAtReviewing = ({
   state,
-  event,
+  event: { event: reviewEvent },
 }: {
   readonly state: StateAt<'Reviewing'>
   readonly event: Data.TaggedEnum.Value<Event, 'ReviewMachine'>
 }): Transition =>
-  event.event._tag === 'ImportAsked' && Option.isSome(state.phase.readAgain)
+  reviewEvent._tag === 'ImportAsked' && Option.isSome(state.phase.readAgain)
     ? { destination: state, sideEffects: [] }
     : applyMachineOutcome({
         state,
-        outcome: ReviewMachine.apply({ state: state.phase.review, event: event.event }),
+        outcome: ReviewMachine.apply({ state: state.phase.review, event: reviewEvent }),
         continued: (review) => ({ ...state, phase: Phase.Reviewing({ ...state.phase, review }) }),
-        sideEffectWrapper: ({ sideEffect }) => Function.absurd(sideEffect),
+        sideEffectWrapper: ({ sideEffect }: { readonly sideEffect: never }) =>
+          Function.absurd(sideEffect),
         finished: ({ plannedBatch, resources }) => {
-          const started = WritingMachine.start(resources)
+          const { destination: writingDestination, sideEffects: writingSideEffects } =
+            WritingMachine.start(resources)
           return {
             destination: {
               ...state,
-              phase: Phase.Writing({ plannedBatch, writing: started.destination }),
+              phase: Phase.Writing({ plannedBatch, writing: writingDestination }),
             },
-            sideEffects: started.sideEffects.map((sideEffect) =>
+            sideEffects: writingSideEffects.map((sideEffect) =>
               SideEffect.WritingMachine({ sideEffect })
             ),
           }
         },
-        failed: Function.absurd,
+        failed: (failure: never) => Function.absurd(failure),
       })
 
 /** The Writing machine's event, the import being at Writing. Finished, the import is done. Failed, the planned batch is under review again, with why. */
 const applyWritingEventAtWriting = ({
   state,
-  event,
+  event: { event: writingEvent },
 }: {
   readonly state: StateAt<'Writing'>
   readonly event: Data.TaggedEnum.Value<Event, 'WritingMachine'>
 }): Transition =>
   applyMachineOutcome({
     state,
-    outcome: WritingMachine.apply({ state: state.phase.writing, event: event.event }),
+    outcome: WritingMachine.apply({ state: state.phase.writing, event: writingEvent }),
     continued: (writing) => ({ ...state, phase: Phase.Writing({ ...state.phase, writing }) }),
     sideEffectWrapper: SideEffect.WritingMachine,
     finished: () => ({

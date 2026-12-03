@@ -80,11 +80,11 @@ const readAgainStarted = (state: State): State => ({ ...state, choicesNotKept: [
  *   key is among the choices not kept.
  */
 const readAgainFinished = (state: State, plannedBatch: PlannedBatch): State => {
-  const kept = keepChoices({ from: state.plannedBatch.plan, onto: plannedBatch.plan })
-  return {
-    plannedBatch: { ...plannedBatch, plan: kept.plan },
-    choicesNotKept: kept.keysNoLongerInPlan,
-  }
+  const { plan, keysNoLongerInPlan } = keepChoices({
+    from: state.plannedBatch.plan,
+    onto: plannedBatch.plan,
+  })
+  return { plannedBatch: { ...plannedBatch, plan }, choicesNotKept: keysNoLongerInPlan }
 }
 
 /** A choice was made: the plan with it, the choices not kept cleared. */
