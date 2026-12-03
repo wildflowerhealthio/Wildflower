@@ -6,8 +6,7 @@
  * @remarks
  * A page builds the reviewer's events (`ReviewMachine`) and names what the
  * Planning machine's handlers run with (`PlanningEnvironment`). The rest of
- * each machine is reached through the import (`ImportState`,
- * `handleSideEffect`).
+ * each machine is reached through the import (`ImportMachine`).
  *
  * @packageDocumentation
  */

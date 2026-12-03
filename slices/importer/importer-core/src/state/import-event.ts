@@ -1,6 +1,6 @@
 /**
  * An import event: one thing that happened to an import, and the only way
- * its state changes (`ImportState.apply`).
+ * its state changes (`ImportMachine.apply`).
  *
  * @remarks
  * It defines the import's own four events, and holds each machine's
@@ -26,7 +26,7 @@ import type { FormatKind, FormatSettings } from '../registry.ts'
  * A machine's: `Planning`, `Review` and `Writing`, each holding that
  * machine's `event`.
  */
-type Type = Data.TaggedEnum<{
+type Event = Data.TaggedEnum<{
   FilesPicked: { readonly picks: readonly PickedFile.NamedBytes[] }
   SettingsChanged: {
     readonly format: FormatKind
@@ -41,9 +41,7 @@ type Type = Data.TaggedEnum<{
   Writing: { readonly event: WritingMachine.Event }
 }>
 
-const taggedEnum = Data.taggedEnum<Type>()
-
-const { FilesPicked, ReadAgainAsked, StartedOver, Planning, Review, Writing } = taggedEnum
+const taggedEnum = Data.taggedEnum<Event>()
 
 /**
  * `format`'s settings set to `settings`: the one constructor of a
@@ -52,7 +50,17 @@ const { FilesPicked, ReadAgainAsked, StartedOver, Planning, Review, Writing } = 
 const SettingsChanged = <K extends FormatKind>(change: {
   readonly format: K
   readonly settings: FormatSettings[K]
-}): Type => taggedEnum.SettingsChanged(change)
+}): Event => taggedEnum.SettingsChanged(change)
 
-export { FilesPicked, Planning, ReadAgainAsked, Review, SettingsChanged, StartedOver, Writing }
-export type { Type }
+/** Every event's constructor. */
+const Event = {
+  FilesPicked: taggedEnum.FilesPicked,
+  SettingsChanged,
+  ReadAgainAsked: taggedEnum.ReadAgainAsked,
+  StartedOver: taggedEnum.StartedOver,
+  Planning: taggedEnum.Planning,
+  Review: taggedEnum.Review,
+  Writing: taggedEnum.Writing,
+}
+
+export { Event }

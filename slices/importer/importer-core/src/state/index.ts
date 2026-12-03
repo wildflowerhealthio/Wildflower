@@ -1,14 +1,13 @@
 /**
- * The state of an import: every format's settings beside the phase it is
- * at, changed only by events through one pure function. Beside it: the
- * handler of the side effects the events give, the answer to a side effect
- * that failed or never ran, and whether the batch under review was read
- * under the settings as set.
+ * The import's machine: every format's settings beside the phase the
+ * import is at, changed only by events through one pure function. Beside
+ * it: the handler of the side effects the events give, and the answer to
+ * a side effect that failed or never ran.
  *
  * @packageDocumentation
  */
-export * as ImportState from './import-state.ts'
-export * as ImportEvent from './import-event.ts'
-export type * as ImportSideEffect from './import-side-effect.ts'
+export { apply, initial, Phase } from './import-state.ts'
+export type { Applied, State } from './import-state.ts'
+export { Event } from './import-event.ts'
+export type { SideEffect } from './import-side-effect.ts'
 export { failedAnswerTo, handleSideEffect } from './handle-side-effect.ts'
-export { SettingsStatus, settingsStatusOf } from './settings-status.ts'

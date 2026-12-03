@@ -18,10 +18,10 @@ import {
 } from '../read/read-batch-copies.test-helpers.ts'
 import { defaultFormatSettings } from '../registry.ts'
 import { handleSideEffect } from './handle-side-effect.ts'
-import * as ImportEvent from './import-event.ts'
-import type * as ImportSideEffect from './import-side-effect.ts'
+import { Event } from './import-event.ts'
+import type { SideEffect } from './import-side-effect.ts'
 import { lifeLabsZoneChanged } from './import-state.test-helpers.ts'
-import * as ImportState from './import-state.ts'
+import { apply, initial, type State } from './import-state.ts'
 
 /**
  * Covers an import end to end, its state in a `Machine` with the real
@@ -91,23 +91,21 @@ const emptyServer = (): {
 
 /** The handlers of the machine: the registry's formats, matched against the server. */
 const handle = (
-  sideEffect: ImportSideEffect.Type
-): Effect.Effect<ImportEvent.Type, never, FhirR4ResourcesHttpApiClient> =>
+  sideEffect: SideEffect
+): Effect.Effect<Event, never, FhirR4ResourcesHttpApiClient> =>
   handleSideEffect({ registry, matcher: matchAgainstServer }, sideEffect)
 
 /** The plan under review at `state`'s phase, while it reviews. */
-const reviewedPlanOf = ({ phase }: ImportState.Type): Option.Option<ImportPlan.Type> =>
+const reviewedPlanOf = ({ phase }: State): Option.Option<ImportPlan.Type> =>
   phase._tag === 'Reviewing' ? Option.some(phase.review.plannedBatch.plan) : Option.none()
 
 /** A new import's machine under the default settings, each side effect run by `handleWith`. */
 const machineOf = (
-  handleWith: (
-    sideEffect: ImportSideEffect.Type
-  ) => Effect.Effect<ImportEvent.Type, never, FhirR4ResourcesHttpApiClient>
-): Effect.Effect<Machine.Type<ImportState.Type, ImportEvent.Type, FhirR4ResourcesHttpApiClient>> =>
+  handleWith: (sideEffect: SideEffect) => Effect.Effect<Event, never, FhirR4ResourcesHttpApiClient>
+): Effect.Effect<Machine.Type<State, Event, FhirR4ResourcesHttpApiClient>> =>
   Machine.make({
-    initial: ImportState.initial(defaultFormatSettings),
-    apply: ImportState.apply,
+    initial: initial(defaultFormatSettings),
+    apply,
     handle: handleWith,
   })
 
@@ -124,7 +122,7 @@ const practitionerKeyIn = (plan: ImportPlan.Type): RecordKey.Type =>
 const choiceIn = (plan: ImportPlan.Type, key: RecordKey.Type): Option.Option<RecordChoice.Type> =>
   Option.flatMap(ImportPlan.get(plan, key), ({ chosen }) => chosen)
 
-describe('ImportState in a Machine, with the real handlers', () => {
+describe('ImportMachine in a Machine, with the real handlers', () => {
   it('should read, match and review the picks delivered, then write the plan and be done when Import is asked', async () => {
     // Arrange
     const server = emptyServer()
@@ -133,9 +131,9 @@ describe('ImportState in a Machine, with the real handlers', () => {
     const { reviewed, done } = await Effect.runPromise(
       Effect.gen(function* () {
         const machine = yield* machineOf(handle)
-        yield* machine.deliver(ImportEvent.FilesPicked({ picks: REPORT_PICKS }))
+        yield* machine.deliver(Event.FilesPicked({ picks: REPORT_PICKS }))
         const atReview = yield* machine.state.get
-        yield* machine.deliver(ImportEvent.Review({ event: ReviewMachine.Event.ImportAsked() }))
+        yield* machine.deliver(Event.Review({ event: ReviewMachine.Event.ImportAsked() }))
         return { reviewed: atReview, done: yield* machine.state.get }
       }).pipe(Effect.provide(server.layer))
     )
@@ -164,8 +162,8 @@ describe('ImportState in a Machine, with the real handlers', () => {
         const readingAgain = yield* Deferred.make<void>()
         const release = yield* Deferred.make<void>()
         const heldReadAgain = (
-          sideEffect: ImportSideEffect.Type
-        ): Effect.Effect<ImportEvent.Type, never, FhirR4ResourcesHttpApiClient> =>
+          sideEffect: SideEffect
+        ): Effect.Effect<Event, never, FhirR4ResourcesHttpApiClient> =>
           sideEffect._tag === 'Planning' && sideEffect.sideEffect._tag === 'ReadAgain'
             ? Deferred.succeed(readingAgain, undefined).pipe(
                 Effect.zipRight(Deferred.await(release)),
@@ -173,14 +171,14 @@ describe('ImportState in a Machine, with the real handlers', () => {
               )
             : handle(sideEffect)
         const machine = yield* machineOf(heldReadAgain)
-        yield* machine.deliver(ImportEvent.FilesPicked({ picks: REPORT_PICKS }))
+        yield* machine.deliver(Event.FilesPicked({ picks: REPORT_PICKS }))
         const practitioner = practitionerKeyIn(
           Option.getOrThrow(reviewedPlanOf(yield* machine.state.get))
         )
         const changed = yield* Effect.fork(machine.deliver(lifeLabsZoneChanged()))
         yield* Deferred.await(readingAgain)
         yield* machine.deliver(
-          ImportEvent.Review({
+          Event.Review({
             event: ReviewMachine.Event.ChoiceMade({
               keys: [practitioner],
               choice: RecordChoice.DontAdd(),

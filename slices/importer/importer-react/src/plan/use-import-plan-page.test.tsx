@@ -30,14 +30,14 @@ vi.mock('@wildflowerhealthio/importer-core', async (importOriginal) => {
   const actual = await importOriginal<typeof ImporterCore>()
   return {
     ...actual,
-    ImportState: {
-      ...actual.ImportState,
+    ImportMachine: {
+      ...actual.ImportMachine,
       apply: (
-        state: ImporterCore.ImportState.Type,
-        event: ImporterCore.ImportEvent.Type
-      ): ImporterCore.ImportState.Applied => {
+        state: ImporterCore.ImportMachine.State,
+        event: ImporterCore.ImportMachine.Event
+      ): ImporterCore.ImportMachine.Applied => {
         if (applyThrows.on) throw new Error('The apply broke')
-        return actual.ImportState.apply(state, event)
+        return actual.ImportMachine.apply(state, event)
       },
     },
   }

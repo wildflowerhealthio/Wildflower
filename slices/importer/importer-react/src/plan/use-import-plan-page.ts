@@ -12,13 +12,9 @@ import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   type DecodeRequirements,
   defaultFormatSettings,
-  failedAnswerTo,
   type FormatKind,
   type FormatSettings,
-  handleSideEffect,
-  ImportEvent,
-  type ImportSideEffect,
-  ImportState,
+  ImportMachine,
   matchAgainstServer,
   type MatchFailure,
   type PlanningEnvironment,
@@ -84,7 +80,7 @@ interface ImportPlanPage extends ImportPlanActions {
    * settings as the reviewer last set them (`settings`), what the next
    * read runs under.
    */
-  readonly state: ImportState.Type
+  readonly state: ImportMachine.State
 }
 
 /** What the Planning machine's handlers run with on the page: the registered formats, matched against the server. */
@@ -100,28 +96,28 @@ interface SideEffectServices {
 }
 
 /** The page's machine over an import. Its handler needs nothing more. */
-type ImportStateMachine = Machine.Type<ImportState.Type, ImportEvent.Type, never>
+type ImportStateMachine = Machine.Type<ImportMachine.State, ImportMachine.Event, never>
 
 /**
  * The event that answers `sideEffect`, run through the authed runner the
  * latest services hold. It never fails.
  *
  * @remarks
- * `handleSideEffect` answers every failure of its own. When the runner's
+ * `ImportMachine.handleSideEffect` answers every failure of its own. When the runner's
  * promise rejects, the rejection is logged and the side effect is answered
- * as failed (`failedAnswerTo`): a read ends at Failed, and a write goes
+ * as failed (`ImportMachine.failedAnswerTo`): a read ends at Failed, and a write goes
  * back to Reviewing as `Unanswered`. After a write, answered or not, the
  * source-file list and the stored records are invalidated, since it may
  * have landed either way.
  */
 const answerTo = (
   latestServices: Ref.Ref<SideEffectServices>,
-  sideEffect: ImportSideEffect.Type
-): Effect.Effect<ImportEvent.Type> =>
+  sideEffect: ImportMachine.SideEffect
+): Effect.Effect<ImportMachine.Event> =>
   Effect.flatMap(Ref.get(latestServices), ({ runAuthed, queryClient }) =>
     Effect.tryPromise(() =>
       runAuthed(
-        handleSideEffect(PAGE_ENVIRONMENT, sideEffect).pipe(
+        ImportMachine.handleSideEffect(PAGE_ENVIRONMENT, sideEffect).pipe(
           Effect.provide(positionedTextExtractorPdfjs)
         )
       )
@@ -129,7 +125,7 @@ const answerTo = (
       Effect.catchAll((rejection) =>
         Effect.as(
           Effect.logError('The authed runner did not run the side effect', rejection),
-          failedAnswerTo(sideEffect)
+          ImportMachine.failedAnswerTo(sideEffect)
         )
       ),
       Effect.ensuring(
@@ -154,9 +150,9 @@ const mountedImportOf = (services: SideEffectServices): MountedImport =>
     Effect.flatMap(Ref.make(services), (latestServices) =>
       Effect.map(
         Machine.make({
-          initial: ImportState.initial(defaultFormatSettings),
-          apply: ImportState.apply,
-          handle: (sideEffect: ImportSideEffect.Type) => answerTo(latestServices, sideEffect),
+          initial: ImportMachine.initial(defaultFormatSettings),
+          apply: ImportMachine.apply,
+          handle: (sideEffect: ImportMachine.SideEffect) => answerTo(latestServices, sideEffect),
         }),
         (machine) => ({ machine, latestServices })
       )
@@ -168,7 +164,7 @@ const mountedImportOf = (services: SideEffectServices): MountedImport =>
  * delivery that fails is logged.
  */
 const actionsOf = (machine: ImportStateMachine): ImportPlanActions => {
-  const deliver = (event: ImportEvent.Type): void => {
+  const deliver = (event: ImportMachine.Event): void => {
     Effect.runFork(
       machine
         .deliver(event)
@@ -180,11 +176,11 @@ const actionsOf = (machine: ImportStateMachine): ImportPlanActions => {
     )
   }
   const review = (event: ReviewMachine.Event): void => {
-    deliver(ImportEvent.Review({ event }))
+    deliver(ImportMachine.Event.Review({ event }))
   }
   return {
     read: (picks) => {
-      deliver(ImportEvent.FilesPicked({ picks }))
+      deliver(ImportMachine.Event.FilesPicked({ picks }))
     },
     choose: (keys, choice) => {
       review(ReviewMachine.Event.ChoiceMade({ keys: Arr.fromIterable(keys), choice }))
@@ -196,16 +192,16 @@ const actionsOf = (machine: ImportStateMachine): ImportPlanActions => {
       review(ReviewMachine.Event.ChoicesReset({ keys: Arr.fromIterable(keys) }))
     },
     applySettings: (format, formatSettings) => {
-      deliver(ImportEvent.SettingsChanged({ format, settings: formatSettings }))
+      deliver(ImportMachine.Event.SettingsChanged({ format, settings: formatSettings }))
     },
     applySettingsAgain: () => {
-      deliver(ImportEvent.ReadAgainAsked())
+      deliver(ImportMachine.Event.ReadAgainAsked())
     },
     importPlan: () => {
       review(ReviewMachine.Event.ImportAsked())
     },
     startOver: () => {
-      deliver(ImportEvent.StartedOver())
+      deliver(ImportMachine.Event.StartedOver())
     },
   }
 }
@@ -216,11 +212,11 @@ const actionsOf = (machine: ImportStateMachine): ImportPlanActions => {
  *
  * @remarks
  * The page holds one machine for as long as it is mounted. Every action
- * delivers one `ImportEvent` to it. An action returns before its event is
+ * delivers one `ImportMachine.Event` to it. An action returns before its event is
  * applied: the event is applied a moment later (one microtask). The
  * machine applies its events one at a time, so two actions in one tick
  * compose, each seeing what the one before left. What each action does at
- * each phase is `ImportState.apply`'s:
+ * each phase is `ImportMachine.apply`'s:
  *
  * - A choice, an existing record picked or a reset is taken only at
  *   Reviewing, a read again under way or not.

@@ -26,8 +26,8 @@ import * as WritingMachine from '../phases/writing-machine.ts'
 import type * as WriteFailure from '../pipeline/8-write/write-failure.ts'
 import type { PlannedBatch } from '../pipeline/plan/planned-batch.ts'
 import type { FormatSettings } from '../registry.ts'
-import type * as ImportEvent from './import-event.ts'
-import * as ImportSideEffect from './import-side-effect.ts'
+import type { Event } from './import-event.ts'
+import { SideEffect } from './import-side-effect.ts'
 
 /**
  * The phase an import is at, and what each holds.
@@ -67,20 +67,20 @@ type Reviewing = Data.TaggedEnum.Value<Phase, 'Reviewing'>
 type Writing = Data.TaggedEnum.Value<Phase, 'Writing'>
 
 /** An import's state. */
-interface Type {
+interface State {
   /** Every format's settings, as last set: what the next read runs under. */
   readonly settings: FormatSettings
   readonly phase: Phase
 }
 
 /** What an event does to an import: its next state, and the side effects to run. */
-type Applied = Machine.Applied<Type, ImportSideEffect.Type>
+type Applied = Machine.Applied<State, SideEffect>
 
 /** What an event does at a phase: the next phase, and the side effects to run. */
-type PhaseApplied = Machine.Applied<Phase, ImportSideEffect.Type>
+type PhaseApplied = Machine.Applied<Phase, SideEffect>
 
 /** A new import, choosing files, with every format's settings `settings`. */
-const initial = (settings: FormatSettings): Type => ({ settings, phase: Phase.Picking() })
+const initial = (settings: FormatSettings): State => ({ settings, phase: Phase.Picking() })
 
 /** `phase`, with no side effect to run. */
 const withNoSideEffects = (phase: Phase): PhaseApplied => ({ state: phase, sideEffects: [] })
@@ -105,7 +105,7 @@ const wrapPlanningAppliedAtPlanning = ({
   sideEffects,
 }: Machine.Applied<PlanningMachine.State, PlanningMachine.SideEffect>): PhaseApplied => ({
   state: Phase.Planning({ planning: state }),
-  sideEffects: sideEffects.map((sideEffect) => ImportSideEffect.Planning({ sideEffect })),
+  sideEffects: sideEffects.map((sideEffect) => SideEffect.Planning({ sideEffect })),
 })
 
 /** What the Planning machine gave, as the import's at Reviewing: its state as the read again beside `phase`'s review, its side effects as the import's. */
@@ -114,7 +114,7 @@ const wrapPlanningAppliedAtReviewing = (
   { state, sideEffects }: Machine.Applied<PlanningMachine.State, PlanningMachine.SideEffect>
 ): PhaseApplied => ({
   state: Phase.Reviewing({ ...phase, readingAgain: Option.some(state) }),
-  sideEffects: sideEffects.map((sideEffect) => ImportSideEffect.Planning({ sideEffect })),
+  sideEffects: sideEffects.map((sideEffect) => SideEffect.Planning({ sideEffect })),
 })
 
 /** What the Writing machine gave, as the import's at Writing `plannedBatch`: its state beside the batch, its side effects as the import's. */
@@ -123,7 +123,7 @@ const wrapWritingAppliedAtWriting = (
   { state, sideEffects }: Machine.Applied<WritingMachine.State, WritingMachine.SideEffect>
 ): PhaseApplied => ({
   state: Phase.Writing({ plannedBatch, writing: state }),
-  sideEffects: sideEffects.map((sideEffect) => ImportSideEffect.Writing({ sideEffect })),
+  sideEffects: sideEffects.map((sideEffect) => SideEffect.Writing({ sideEffect })),
 })
 
 // A machine's event is applied where the import is. Each apply says
@@ -220,11 +220,7 @@ const startReadAgain = (settings: FormatSettings, phase: Reviewing): PhaseApplie
  *
  * Any other event changes nothing.
  */
-const applyEventAtPhase = (
-  settings: FormatSettings,
-  phase: Phase,
-  event: ImportEvent.Type
-): PhaseApplied =>
+const applyEventAtPhase = (settings: FormatSettings, phase: Phase, event: Event): PhaseApplied =>
   Match.value(event).pipe(
     Match.tag('FilesPicked', ({ picks }) =>
       Arr.isNonEmptyReadonlyArray(picks)
@@ -268,7 +264,7 @@ const applyEventAtPhase = (
  * phase like any event. An event for a phase the import is not at changes
  * nothing.
  */
-const apply = (state: Type, event: ImportEvent.Type): Applied => {
+const apply = (state: State, event: Event): Applied => {
   const settings =
     event._tag === 'SettingsChanged'
       ? { ...state.settings, [event.format]: event.settings }
@@ -282,4 +278,4 @@ const apply = (state: Type, event: ImportEvent.Type): Applied => {
 }
 
 export { apply, initial, Phase }
-export type { Applied, Type }
+export type { Applied, State }

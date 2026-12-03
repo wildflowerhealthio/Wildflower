@@ -15,14 +15,14 @@
  * - With no reviewer, a batch imported through its plan, every suggestion
  *   taken ({@link importWithSuggestions}), or copies already read imported
  *   the same way ({@link importCopiesWithSuggestions}).
- * - The state of an import as a page holds it ({@link ImportState}):
+ * - The import's machine as a page holds it ({@link ImportMachine}):
  *   every format's settings beside the phase it is at, changed by events
  *   through one pure function, which gives side effects.
- *   {@link handleSideEffect} runs each with its machine's handler, and
- *   {@link failedAnswerTo} answers one that failed or never ran. The page
- *   runs the state and the handler together in a kitchen-sink `Machine`.
- *   {@link reviewOf}
- *   builds the review of the planned batch under review.
+ *   `ImportMachine.handleSideEffect` runs each with its machine's handler,
+ *   and `ImportMachine.failedAnswerTo` answers one that failed or never
+ *   ran. The page runs the state and the handler together in a kitchen-sink
+ *   `Machine`. {@link reviewOf} builds the review of the planned batch
+ *   under review.
  *
  * Each pipeline step is one folder under `pipeline/` (`1-batch`,
  * `2-decode`, `3-place`, `4-group`, `5-match`, `6-suggest`, `7-resolve`,
@@ -42,7 +42,7 @@
  * ({@link DecodeRequirements}), which the host provides, but for
  * `matchAgainstServer`, which asks the server and so also requires the FHIR
  * client (`FhirR4ResourcesHttpApiClient`), and for
- * `planImport`, {@link handleSideEffect},
+ * `planImport`, `ImportMachine.handleSideEffect`,
  * {@link importWithSuggestions} and {@link importCopiesWithSuggestions}, which also require what the
  * `Matcher` they are handed requires (nothing for `noServer`).
  *
@@ -64,4 +64,5 @@ export * from './pipeline/7-resolve/index.ts'
 export * from './pipeline/8-write/index.ts'
 export * from './pipeline/plan/index.ts'
 export * from './phases/index.ts'
-export * from './state/index.ts'
+export * as ImportMachine from './state/index.ts'
+export { SettingsStatus, settingsStatusOf } from './state/settings-status.ts'

@@ -1,6 +1,6 @@
 /**
  * The handler of an import's side effects: each run by its machine's
- * handler, its answer an `ImportEvent`. Beside it, the answer to a side
+ * handler, its answer an `ImportMachine.Event`. Beside it, the answer to a side
  * effect that failed or never ran.
  *
  * @packageDocumentation
@@ -10,8 +10,8 @@ import { Effect } from 'effect'
 
 import * as PlanningMachine from '../phases/planning-machine.ts'
 import * as WritingMachine from '../phases/writing-machine.ts'
-import * as ImportEvent from './import-event.ts'
-import * as ImportSideEffect from './import-side-effect.ts'
+import { Event } from './import-event.ts'
+import { SideEffect } from './import-side-effect.ts'
 
 /**
  * The event that answers `sideEffect`, from its machine's handler.
@@ -25,16 +25,16 @@ import * as ImportSideEffect from './import-side-effect.ts'
  */
 const handleSideEffect = <E, R>(
   environment: PlanningMachine.Environment<E, R>,
-  sideEffect: ImportSideEffect.Type
-): Effect.Effect<ImportEvent.Type, never, R | FhirR4ResourcesHttpApiClient> =>
-  ImportSideEffect.match(sideEffect, {
+  sideEffect: SideEffect
+): Effect.Effect<Event, never, R | FhirR4ResourcesHttpApiClient> =>
+  SideEffect.$match(sideEffect, {
     Planning: ({ sideEffect: planning }) =>
       Effect.map(PlanningMachine.handleSideEffect(environment, planning), (event) =>
-        ImportEvent.Planning({ event })
+        Event.Planning({ event })
       ),
     Writing: ({ sideEffect: writing }) =>
       Effect.map(WritingMachine.handleWriteSideEffect(writing), (event) =>
-        ImportEvent.Writing({ event })
+        Event.Writing({ event })
       ),
   })
 
@@ -47,12 +47,12 @@ const handleSideEffect = <E, R>(
  * A page that runs a side effect through a runner of its own answers with
  * this when the runner did not run it.
  */
-const failedAnswerTo = (sideEffect: ImportSideEffect.Type): ImportEvent.Type =>
-  ImportSideEffect.match(sideEffect, {
+const failedAnswerTo = (sideEffect: SideEffect): Event =>
+  SideEffect.$match(sideEffect, {
     Planning: ({ sideEffect: planning }) =>
-      ImportEvent.Planning({ event: PlanningMachine.failedAnswerTo(planning) }),
+      Event.Planning({ event: PlanningMachine.failedAnswerTo(planning) }),
     Writing: ({ sideEffect: writing }) =>
-      ImportEvent.Writing({ event: WritingMachine.failedAnswerTo(writing) }),
+      Event.Writing({ event: WritingMachine.failedAnswerTo(writing) }),
   })
 
 export { failedAnswerTo, handleSideEffect }

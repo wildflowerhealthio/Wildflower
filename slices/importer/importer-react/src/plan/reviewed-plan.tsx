@@ -5,7 +5,7 @@
  */
 import {
   type FormatSettings,
-  type ImportState,
+  type ImportMachine,
   type PlannedBatch,
   reviewOf,
   settingsStatusOf,
@@ -19,7 +19,7 @@ import type { ImportPlanActions } from './use-import-plan-page.ts'
 
 /** A phase that holds a planned batch: Reviewing, Writing or Done. */
 type HoldingPlannedBatch = Data.TaggedEnum.Value<
-  ImportState.Phase,
+  ImportMachine.Phase,
   'Reviewing' | 'Writing' | 'Done'
 >
 
