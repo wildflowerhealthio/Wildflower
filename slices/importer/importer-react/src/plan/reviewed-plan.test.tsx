@@ -232,4 +232,38 @@ describe('ReviewedPlan', () => {
       expect(lastOf(pages).state.phase._tag).toBe('Done')
     })
   })
+
+  it('should say the settings were not applied, with no failure of a read again, back at Reviewing after settings changed while a write that fails was sent', async () => {
+    // Arrange — the server holds the transaction until released, then refuses it
+    let release = (): void => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    currentRunAuthed = routingServer({ transactionsHeldUntil: held, failWrite: () => true })
+    const pages: ImportOnScreen[] = []
+    await reviewingPage(pages)
+    act(() => {
+      lastOf(pages).askToImport()
+    })
+    await waitFor(() => {
+      expect(lastOf(pages).state.phase._tag).toBe('Writing')
+    })
+    act(() => {
+      lastOf(pages).changeSettings('lifelabs-pdf', {
+        ...lastOf(pages).state.settings['lifelabs-pdf'],
+        timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver'),
+      })
+    })
+
+    // Act
+    release()
+    await waitFor(() => {
+      expect(lastOf(pages).state.phase._tag).toBe('Reviewing')
+    })
+
+    // Assert
+    expect(
+      screen.queryByText(settingsNotAppliedMessage(['LifeLabs report'], Option.none())) !== null
+    ).toBe(true)
+  })
 })

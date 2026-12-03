@@ -772,6 +772,23 @@ describe('ImportMachine: the Review machine and the Writing machine: importing',
     ).toEqual(Array.from({ length: 3 }, () => ({ same: true, sideEffects: [] })))
   })
 
+  it('should say the settings not applied, with no read again’s failure, when they change while a write is sent and the write fails', () => {
+    // Arrange
+    const changedWhileWriting = afterEvents(writing(reviewing()), [lifeLabsZoneChanged()])
+
+    // Act
+    const afterWriteFailed = writeFailed(changedWhileWriting, WriteFailure.Unanswered())
+
+    // Assert
+    expect(summaryOf(afterWriteFailed)).toEqual({
+      ...SETTLED,
+      settingsStatus: Option.some(
+        SettingsStatus.NotApplied({ formats: ['lifelabs-pdf'], readAgainFailure: Option.none() })
+      ),
+      lastWriteFailure: Option.some(WriteFailure.Unanswered()),
+    })
+  })
+
   it('should give a WriteResources with the ready write’s resources when Import is asked, and be done once every entry is accepted', () => {
     // Arrange
     const before = reviewing()
