@@ -4,7 +4,7 @@ import {
   type FormatKind,
   formatRegistry as coreRegistry,
   type FormatSettings,
-} from '@wildflowerhealthio/importer-core'
+} from '@wildflowerhealthio/importer-core/formats'
 import { type SettingsPickerProps } from '@wildflowerhealthio/importer-fundamentals'
 import { LifeLabsPdfSettingsPicker } from '@wildflowerhealthio/lifelabs-pdf-importer-react'
 import type { JSX } from 'react'

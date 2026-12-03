@@ -1,5 +1,5 @@
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import type { ImportPlan, RecordChoice, RecordKey } from '@wildflowerhealthio/importer-core'
+import type { ImportPlan, RecordChoice, RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import type { DateTime } from 'effect'
 import { type JSX, useId } from 'react'
 

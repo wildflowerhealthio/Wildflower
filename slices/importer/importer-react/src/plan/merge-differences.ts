@@ -12,11 +12,8 @@ import {
   type FhirResourceWithId,
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import {
-  type Difference,
-  type PossibleMerge,
-  RecordChoice,
-} from '@wildflowerhealthio/importer-core'
+import { type Difference, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
+import { type PossibleMerge } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, HashSet, Match, Option } from 'effect'
 
 /** Whether `field` is one of `possibleMerge`'s differences. */

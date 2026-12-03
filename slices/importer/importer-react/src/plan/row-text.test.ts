@@ -1,11 +1,11 @@
 import { FhirResourceSchema, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   PlanEntry,
-  type PlanResolution,
   RecordChoice,
   MatchedRecord,
   Suggestion,
-} from '@wildflowerhealthio/importer-core'
+} from '@wildflowerhealthio/importer-core/domain'
+import { type PlanResolution } from '@wildflowerhealthio/importer-core/review'
 import { Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 

@@ -4,14 +4,13 @@ import {
   type RecordChoice,
   type RecordKey,
   RecordReferences,
-  possibleMergesOfRecord,
-} from '@wildflowerhealthio/importer-core'
+} from '@wildflowerhealthio/importer-core/domain'
+import { possibleMergesOfRecord, type Review } from '@wildflowerhealthio/importer-core/review'
 import type { JSX } from 'react'
 
 import { decisionCardDomId, recordKeyText } from './decision-card-ids.ts'
 import { DecisionCard } from './decision-card.tsx'
 import { CountLabel, NEEDS_A_DECISION_LINE } from './plan-text.ts'
-import type { Review } from './use-import-plan-page.ts'
 import styles from './needs-a-decision.module.css'
 
 /** What {@link NeedsADecision} shows and does. */

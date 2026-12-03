@@ -13,7 +13,7 @@ itself, not the anonymizer's JSON output: this binding does its own extraction.
 
 It holds no DOM code, no `fs`, no React and no extraction library. The
 extractor is a requirement of the decode's `Effect`, so it reaches the caller
-through `FileImporter.Type`'s `R` and `importer-core`'s `readBatchCopies`. The host
+through `FileImporter.Type`'s `R` and `importer-core`'s `readPickedFiles`. The host
 provides `positioned-text-web`'s `positionedTextExtractorPdfjs`, the same pdfjs
 extraction the anonymizer's PDF format descriptor calls; tests provide a fake
 that hands back a hand-written positioned-text document.

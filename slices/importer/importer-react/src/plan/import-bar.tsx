@@ -1,16 +1,16 @@
 import { prefersReducedMotion } from '@wildflowerhealthio/react-kitchen-sink'
 import { LinkButton, Notice } from '@wildflowerhealthio/react-tundraish'
-import { type DateTime, Match, Option } from 'effect'
+import { type Data, type DateTime, Match, Option } from 'effect'
 import { type JSX, useId } from 'react'
 
 import {
-  type FormatKind,
-  IncomingRecord,
   ImportPlan,
-  ImportWrite,
-  PlanTotals,
+  IncomingRecord,
   type RecordKey,
-} from '@wildflowerhealthio/importer-core'
+} from '@wildflowerhealthio/importer-core/domain'
+import { type SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
+import { ImportWrite, PlanTotals, type Review } from '@wildflowerhealthio/importer-core/review'
+import { type WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 
 import { formatRegistry } from '../registry.ts'
 import { decisionCardDomIdOf } from './decision-card-ids.ts'
@@ -21,7 +21,7 @@ import {
   NOTHING_TO_IMPORT_SENTENCE,
   readySentence,
   refusalMessagesOf,
-  REREADING_MESSAGE,
+  READING_AGAIN_MESSAGE,
   settingsNotAppliedMessage,
   TRY_AGAIN_LABEL,
   choicesNotKeptLine,
@@ -29,8 +29,6 @@ import {
   writeFailureMessage,
 } from './plan-text.ts'
 import * as RecordText from './record-text.ts'
-import type { Review, SettingsStatus } from './use-import-plan-page.ts'
-import type * as WriteFailure from './write-failure.ts'
 import styles from './import-bar.module.css'
 
 /** What {@link ImportBar} shows and does. */
@@ -98,11 +96,11 @@ const GoToRecordButton = ({
   )
 }
 
-/** The formats whose settings were not applied to the plan shown, when there are any. */
-const notAppliedFormatsOf = (
+/** `settingsStatus` when settings were not applied to the plan shown: their formats, and why the last read again failed. */
+const notAppliedOf = (
   settingsStatus: SettingsStatus
-): Option.Option<readonly FormatKind[]> =>
-  settingsStatus._tag === 'NotApplied' ? Option.some(settingsStatus.formats) : Option.none()
+): Option.Option<Data.TaggedEnum.Value<SettingsStatus, 'NotApplied'>> =>
+  settingsStatus._tag === 'NotApplied' ? Option.some(settingsStatus) : Option.none()
 
 /** Why the last write did not end in an import, above the bar, with each distinct refusal. */
 const WriteFailureNotice = ({ failure }: { readonly failure: WriteFailure.Type }): JSX.Element => {
@@ -155,8 +153,9 @@ const ImportButton = ({
  * when nothing would be written, only the sentence saying so. While the
  * files are read again under changed settings the sentence says so and the
  * button is disabled. Above it, full width: why the last write did not end
- * in an import; settings that were not applied, by format, in a danger
- * `Notice` whose Try again reads those formats again; and, as a plain line,
+ * in an import; settings that were not applied, by format, with why the
+ * last read again failed when it did, in a danger `Notice` whose Try again
+ * reads those formats again; and, as a plain line,
  * how many choices the last read again could not keep.
  *
  * @remarks
@@ -174,7 +173,7 @@ const ImportBar = ({
   onApplySettingsAgain,
   onImport,
 }: ImportBarProps): JSX.Element => {
-  const rereading = settingsStatus._tag === 'Rereading'
+  const isReadingAgain = settingsStatus._tag === 'ReadingAgain'
   const sentenceId = useId()
   const { overall } = review.totals
   const label = importButtonLabel(overall)
@@ -208,12 +207,12 @@ const ImportBar = ({
       ) : (
         <>
           <p id={sentenceId} role="status" className={styles['import-bar__sentence']}>
-            {rereading ? REREADING_MESSAGE : readySentence(overall)}
+            {isReadingAgain ? READING_AGAIN_MESSAGE : readySentence(overall)}
           </p>
           <div className={styles['import-bar__action']}>
             <ImportButton
               label={label}
-              disabled={importing || rereading}
+              disabled={importing || isReadingAgain}
               sentenceId={sentenceId}
               onImport={onImport}
             />
@@ -229,15 +228,16 @@ const ImportBar = ({
         Option.map((failure) => <WriteFailureNotice key="failure" failure={failure} />),
         Option.getOrNull
       )}
-      {notAppliedFormatsOf(settingsStatus).pipe(
-        Option.map((formats) => (
+      {notAppliedOf(settingsStatus).pipe(
+        Option.map(({ formats, readAgainFailure }) => (
           <Notice
             key="settings-not-applied"
             tone="danger"
             action={{ label: TRY_AGAIN_LABEL, onClick: onApplySettingsAgain }}
           >
             {settingsNotAppliedMessage(
-              formats.map((format) => formatRegistry[format].display.title)
+              formats.map((format) => formatRegistry[format].display.title),
+              readAgainFailure
             )}
           </Notice>
         )),

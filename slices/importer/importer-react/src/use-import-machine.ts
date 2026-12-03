@@ -1,0 +1,292 @@
+// oxlint-disable import/max-dependencies -- the hook runs the import's machine over every phase's machine, each importer-core sub-path its own module
+/**
+ * The import the importer screen holds. The screen's actions deliver
+ * events to its machine, and the side effects those events give run
+ * through the authed runner: reading the picked files, planning the batch
+ * against the server, and writing it.
+ *
+ * @packageDocumentation
+ */
+import { type QueryClient, useQueryClient } from '@tanstack/react-query'
+import { type RunAuthed, useRunAuthed } from '@wildflowerhealthio/fhir-r4-react'
+import type { FhirR4ResourcesHttpApiClient } from '@wildflowerhealthio/fhir-r4/clients'
+import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import { type RecordChoice, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
+import {
+  type DecodeRequirements,
+  defaultFormatSettings,
+  type FormatKind,
+  type FormatSettings,
+} from '@wildflowerhealthio/importer-core/formats'
+import { ImportMachine } from '@wildflowerhealthio/importer-core/import-machine'
+import {
+  matchAgainstServer,
+  type MatchFailure,
+  type PlanningMachine,
+} from '@wildflowerhealthio/importer-core/planning'
+import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
+import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import { Machine } from '@wildflowerhealthio/kitchen-sink'
+import { positionedTextExtractorPdfjs } from '@wildflowerhealthio/positioned-text-web'
+import { useSubscribable } from '@wildflowerhealthio/react-kitchen-sink'
+import { Array as Arr, Cause, Context, Effect } from 'effect'
+import { useMemo, useState } from 'react'
+
+import { SERVER_RESOURCES_QUERY_KEY, SOURCE_FILES_QUERY_KEY } from './queries/keys.ts'
+import { formatRegistry } from './registry.ts'
+
+/**
+ * The screen's actions. Each is named for the event it delivers to the
+ * import, and delivers only that event.
+ */
+interface ImportActions {
+  /** Deliver `FilesPicked`: read `picks` into a plan to review, at any phase. No picks change nothing. */
+  readonly pickFiles: (picks: readonly PickedFile.NamedBytes[]) => void
+  /**
+   * Deliver the Review machine's `ChoiceMade`: make `choice` the
+   * reviewer's choice for every record under one of `keys`. Taken only at
+   * Reviewing. The last write's failure stays.
+   */
+  readonly makeChoice: (keys: Iterable<RecordKey.Type>, choice: RecordChoice.Type) => void
+  /**
+   * Deliver the Review machine's `ExistingRecordPicked`: merge the record
+   * under `key` into `existing`, an existing record the reviewer picked,
+   * taking the fields that fill a gap in it. It is a choice, as
+   * `makeChoice` makes one. Taken only at Reviewing, and only when the plan
+   * under review holds a record under `key`.
+   */
+  readonly pickExistingRecord: (key: RecordKey.Type, existing: FhirResourceWithId) => void
+  /**
+   * Deliver the Review machine's `ChoicesReset`: clear the reviewer's
+   * choice for every record under one of `keys`, back to its suggestion.
+   * Taken only at Reviewing. The last write's failure stays.
+   */
+  readonly resetChoices: (keys: Iterable<RecordKey.Type>) => void
+  /**
+   * Deliver `SettingsChanged`: make `formatSettings` the settings of
+   * `format`, at any phase. At Reviewing it also starts a read again: every
+   * format whose settings differ from those the batch was read under is
+   * read again, and the batch is planned again. The reviewer's choices are
+   * kept for the records the new plan still has; the page shows how many
+   * were not kept.
+   */
+  readonly changeSettings: <K extends FormatKind>(
+    format: K,
+    formatSettings: FormatSettings[K]
+  ) => void
+  /**
+   * Deliver `ReadAgainAsked`: at Reviewing, start a read again under the
+   * settings as set, as a settings change does. At any other phase it
+   * changes nothing.
+   */
+  readonly askToReadAgain: () => void
+  /**
+   * Deliver the Review machine's `ImportAsked`: write the plan under review
+   * as one transaction. Taken only at Reviewing, while no read again is
+   * under way, when the write is ready and writes something.
+   */
+  readonly askToImport: () => void
+  /**
+   * Deliver `StartedOver`: go back to choosing files, keeping the settings.
+   * What is read or planned is dropped. A write under way still lands and
+   * the queries it changes are invalidated; only its answer is not taken.
+   */
+  readonly startOver: () => void
+}
+
+/**
+ * What the import's side effects run with: the authed runner, and the
+ * query client whose queries a write changes.
+ */
+class SideEffectServices extends Context.Tag('importer-react/SideEffectServices')<
+  SideEffectServices,
+  { readonly runAuthed: RunAuthed; readonly queryClient: QueryClient }
+>() {}
+
+/**
+ * What the Planning machine's side effects run with on the screen: this
+ * package's format registry (`formatRegistry`), and the matcher against the
+ * server (`matchAgainstServer`).
+ */
+const PLANNING_ENVIRONMENT: PlanningMachine.Environment<
+  MatchFailure,
+  DecodeRequirements | FhirR4ResourcesHttpApiClient
+> = { registry: formatRegistry, matcher: matchAgainstServer }
+
+/**
+ * The event that answers `sideEffect`, from `ImportMachine.handleSideEffect`
+ * with the pdfjs text extractor, run through `runAuthed`. It fails with
+ * the rejection itself when the runner's promise rejects.
+ */
+const runThroughAuthedRunner = (
+  runAuthed: RunAuthed,
+  sideEffect: ImportMachine.SideEffect
+): Effect.Effect<ImportMachine.Event, unknown> =>
+  Effect.tryPromise({
+    try: () =>
+      runAuthed(
+        ImportMachine.handleSideEffect(PLANNING_ENVIRONMENT, sideEffect).pipe(
+          Effect.provide(positionedTextExtractorPdfjs)
+        )
+      ),
+    catch: (rejection) => rejection,
+  })
+
+/** The answer to `sideEffect` when its run was rejected with `rejection`: the rejection logged as the cause, and the side effect's failed answer. */
+const failedAnswerOnRejection = (
+  sideEffect: ImportMachine.SideEffect,
+  rejection: unknown
+): Effect.Effect<ImportMachine.Event> =>
+  Effect.as(
+    Effect.logError(
+      "A side effect's run through the authed runner was rejected",
+      Cause.fail(rejection)
+    ),
+    ImportMachine.failedAnswerTo(sideEffect)
+  )
+
+/** Invalidate the queries a write changes: the source-file list and the server records. */
+const invalidateAfterWrite = (queryClient: QueryClient): Effect.Effect<void> =>
+  Effect.sync(() => {
+    void queryClient.invalidateQueries({ queryKey: SOURCE_FILES_QUERY_KEY })
+    void queryClient.invalidateQueries({ queryKey: SERVER_RESOURCES_QUERY_KEY })
+  })
+
+/**
+ * The event that answers `sideEffect`, run through the authed runner the
+ * delivery provided (`SideEffectServices`). It never fails.
+ *
+ * @remarks
+ * `ImportMachine.handleSideEffect` never fails: a failure of a machine's
+ * handler is logged there and answered with the side effect's failed
+ * answer. When the runner's promise rejects, the rejection is logged and
+ * the side effect is answered as failed (`ImportMachine.failedAnswerTo`):
+ * a read ends at Failed, a read again ends with the review as it was, and
+ * a write goes back to Reviewing as `Unanswered`.
+ */
+const handleSideEffectThroughAuthedRunner = (
+  sideEffect: ImportMachine.SideEffect
+): Effect.Effect<ImportMachine.Event, never, SideEffectServices> =>
+  Effect.flatMap(SideEffectServices, ({ runAuthed, queryClient }) =>
+    runThroughAuthedRunner(runAuthed, sideEffect).pipe(
+      Effect.catchAll((rejection) => failedAnswerOnRejection(sideEffect, rejection)),
+      // A write may have landed however its run ended: answered, rejected or interrupted.
+      Effect.ensuring(
+        sideEffect._tag === 'WritingMachine' ? invalidateAfterWrite(queryClient) : Effect.void
+      )
+    )
+  )
+
+/**
+ * The screen's actions over `machine`. Each delivers its event with
+ * `services` provided, so the side effects the event gives, and those
+ * their answers give, run with them. A delivery that fails is logged.
+ */
+const actionsOf = (
+  machine: Machine.Type<ImportMachine.State, ImportMachine.Event, SideEffectServices>,
+  services: Context.Tag.Service<SideEffectServices>
+): ImportActions => {
+  const deliver = (event: ImportMachine.Event): void => {
+    Effect.runFork(
+      machine.deliver(event).pipe(
+        Effect.provideService(SideEffectServices, services),
+        Effect.tapErrorCause((cause) =>
+          Effect.logError('The import could not take the event', cause)
+        )
+      )
+    )
+  }
+  const deliverToReview = (event: ReviewMachine.Event): void => {
+    deliver(ImportMachine.Event.ReviewMachine({ event }))
+  }
+  return {
+    pickFiles: (picks) => {
+      deliver(ImportMachine.Event.FilesPicked({ picks }))
+    },
+    makeChoice: (keys, choice) => {
+      deliverToReview(ReviewMachine.Event.ChoiceMade({ keys: Arr.fromIterable(keys), choice }))
+    },
+    pickExistingRecord: (key, existing) => {
+      deliverToReview(ReviewMachine.Event.ExistingRecordPicked({ key, existing }))
+    },
+    resetChoices: (keys) => {
+      deliverToReview(ReviewMachine.Event.ChoicesReset({ keys: Arr.fromIterable(keys) }))
+    },
+    changeSettings: (format, formatSettings) => {
+      deliver(ImportMachine.Event.SettingsChanged({ format, formatSettings }))
+    },
+    askToReadAgain: () => {
+      deliver(ImportMachine.Event.ReadAgainAsked())
+    },
+    askToImport: () => {
+      deliverToReview(ReviewMachine.Event.ImportAsked())
+    },
+    startOver: () => {
+      deliver(ImportMachine.Event.StartedOver())
+    },
+  }
+}
+
+/**
+ * The importer screen's import: its state and its actions, over the
+ * authed runner from router context and the query client from React
+ * Query's provider.
+ *
+ * @remarks
+ * The hook makes one machine for as long as the screen is mounted, in a
+ * lazy `useState` initialiser. Making it runs nothing, so StrictMode's
+ * second call of the initialiser handles no side effect. Every action
+ * delivers one event to it ({@link ImportActions}) and returns before the
+ * event is applied: the event is applied after the action returns, never
+ * inside it. The machine applies its events one at a time, so two actions
+ * in one tick compose, each seeing what the one before left. What each
+ * event does at each phase is `ImportMachine.apply`'s. A delivery that
+ * fails, such as an apply that throws, is logged with `Effect.logError`.
+ *
+ * The machine gives each side effect once, to its handler
+ * ({@link handleSideEffectThroughAuthedRunner}). Each action provides the
+ * `runAuthed` and query client of the render that built it
+ * (`SideEffectServices`). The side effects its event gives run with them,
+ * and so do the side effects their answers give. A new `runAuthed` or query
+ * client makes no new machine: the render that brings it builds new
+ * actions, which provide it to the events they deliver.
+ *
+ * Nothing in flight is stopped when the screen unmounts. A side effect in
+ * flight runs to its end, its answer is applied to the machine nothing
+ * reads, and the side effects that answer gives run too: a read is followed
+ * by its plan against the server. A write in flight lands, and the
+ * source-file list and the server records are invalidated.
+ *
+ * The hook builds no review. `ReviewedPlan` builds it, while the phase
+ * holds a planned batch.
+ */
+const useImportMachine = (): ImportActions & {
+  /**
+   * The import's state: the phase it is at (`phase`), and every format's
+   * settings as the reviewer last set them (`settings`), what the next
+   * read runs under.
+   */
+  readonly state: ImportMachine.State
+} => {
+  const runAuthed = useRunAuthed()
+  const queryClient = useQueryClient()
+  const [machine] = useState(() =>
+    Effect.runSync(
+      Machine.make({
+        initial: ImportMachine.initial(defaultFormatSettings),
+        apply: ImportMachine.apply,
+        handle: handleSideEffectThroughAuthedRunner,
+      })
+    )
+  )
+  const state = useSubscribable(machine.state)
+  const actions = useMemo(
+    () => actionsOf(machine, { runAuthed, queryClient }),
+    [machine, runAuthed, queryClient]
+  )
+
+  return { state, ...actions }
+}
+
+export { useImportMachine }
+export type { ImportActions }

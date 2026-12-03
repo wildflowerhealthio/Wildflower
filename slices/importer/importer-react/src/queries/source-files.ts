@@ -17,7 +17,7 @@ import { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import type { DateTime } from 'effect'
 import { Array as Arr, Effect, Option, Schema } from 'effect'
 
-import { formatKinds, type FormatKind } from '@wildflowerhealthio/importer-core'
+import { formatKinds, type FormatKind } from '@wildflowerhealthio/importer-core/formats'
 
 import { formatRegistry } from '../registry.ts'
 import { SOURCE_FILES_QUERY_KEY } from './keys.ts'

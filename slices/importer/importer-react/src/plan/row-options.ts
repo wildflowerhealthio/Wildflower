@@ -6,7 +6,8 @@
  * @packageDocumentation
  */
 import { sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
-import { PlanEntry, RecordChoice, type PossibleMerge } from '@wildflowerhealthio/importer-core'
+import { PlanEntry, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
+import { type PossibleMerge } from '@wildflowerhealthio/importer-core/review'
 import type { RecordRowTone } from '@wildflowerhealthio/react-tundraish'
 import { Array as Arr, Match, Option } from 'effect'
 

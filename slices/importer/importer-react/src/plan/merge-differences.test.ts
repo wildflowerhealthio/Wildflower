@@ -1,11 +1,10 @@
 import {
   Difference,
   type ImportPlan,
-  possibleMergesOf,
   PlanEntry,
   RecordChoice,
-  possibleMergesOfRecord,
-} from '@wildflowerhealthio/importer-core'
+} from '@wildflowerhealthio/importer-core/domain'
+import { possibleMergesOf, possibleMergesOfRecord } from '@wildflowerhealthio/importer-core/review'
 import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 

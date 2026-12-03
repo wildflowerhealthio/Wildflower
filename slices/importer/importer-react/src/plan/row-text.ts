@@ -12,12 +12,8 @@ import {
   literalReferenceOf,
   LogicalReference,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import {
-  IncomingRecord,
-  type PlanResolution,
-  PlanEntry,
-  type RecordKey,
-} from '@wildflowerhealthio/importer-core'
+import { IncomingRecord, PlanEntry, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
+import { type PlanResolution } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Data, type DateTime, HashMap, Match, Option } from 'effect'
 
 import { summaryIfDescribed } from './describe-resource.ts'

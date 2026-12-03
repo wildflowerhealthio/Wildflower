@@ -4,7 +4,7 @@
  *
  * @packageDocumentation
  */
-import type { ImportPlan, RecordKey } from '@wildflowerhealthio/importer-core'
+import type { ImportPlan, RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import { Array as Arr, Equal, Match, Option } from 'effect'
 
 /**

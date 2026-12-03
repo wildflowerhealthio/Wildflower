@@ -6,7 +6,7 @@ import {
   type RecordKey,
   MatchedRecord,
   Suggestion,
-} from '@wildflowerhealthio/importer-core'
+} from '@wildflowerhealthio/importer-core/domain'
 import { Array as Arr, Option } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
