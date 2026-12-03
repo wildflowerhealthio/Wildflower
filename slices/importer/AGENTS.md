@@ -14,7 +14,8 @@ The slice is layered as a mostly resource-agnostic
 **fundamentals** package under a **format binding** (core + React), under a
 pure **core** (the registry, the batch machinery and the import plan) and a
 **shell**. See the [Adding a File-Format Importer How-To](./docs/Adding%20a%20File-Format%20Importer%20How-To.md)
-before adding a format.
+before adding a format, and the [Pipeline Explanation](./docs/Pipeline%20Explanation.md)
+for how an import's phases, machines and steps fit together.
 
 The Importer web app that mounts the shell is
 [`apps/importer-web`](../../apps/importer-web/AGENTS.md), published at
@@ -294,6 +295,9 @@ sits above `http-extraction` and below every binding.
 
 ## References
 
+- [Pipeline Explanation](./docs/Pipeline%20Explanation.md) — an import's
+  phases, the machines that run its eight steps, and the values between
+  them.
 - [Adding a File-Format Importer How-To](./docs/Adding%20a%20File-Format%20Importer%20How-To.md)
   — the checklist for a new format binding.
 - [importer-fundamentals AGENTS.md](./importer-fundamentals/AGENTS.md) — the
