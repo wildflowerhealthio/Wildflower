@@ -30,7 +30,7 @@ import {
 describe('ImportMachine: an event for a phase the import is not at', () => {
   it('should give back the same state for the reviewer’s and the write’s events while planning, failed or done', () => {
     // Arrange
-    const write = WritingMachine.start([storedTyra]).destination.waitingOn
+    const write = WritingMachine.startWritingResources([storedTyra]).destination.waitingOn
     const events = [
       DONT_ADD_PRESCRIPTION,
       IMPORT_ASKED,

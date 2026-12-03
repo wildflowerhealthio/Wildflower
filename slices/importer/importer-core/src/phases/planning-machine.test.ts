@@ -82,10 +82,10 @@ const continuing = (
     ? Option.some({ destination: outcome.destination, sideEffects: outcome.sideEffects })
     : Option.none()
 
-describe('PlanningMachine.fromPicks and again', () => {
+describe('PlanningMachine.startReadingFiles and startReadingFilesAgain', () => {
   it('should start reading the picks under the settings it starts with, giving that read', () => {
     // Arrange / Act
-    const { destination, sideEffects } = PlanningMachine.fromPicks(
+    const { destination, sideEffects } = PlanningMachine.startReadingFiles(
       SETTINGS_WITH_VANCOUVER,
       REPORT_PICKS
     )
@@ -108,8 +108,8 @@ describe('PlanningMachine.fromPicks and again', () => {
     const plannedBatch = plannedBatchOf(planOf([tyraA]))
 
     // Act
-    const changed = PlanningMachine.again(SETTINGS_WITH_VANCOUVER, plannedBatch)
-    const unchanged = PlanningMachine.again(defaultFormatSettings, plannedBatch)
+    const changed = PlanningMachine.startReadingFilesAgain(SETTINGS_WITH_VANCOUVER, plannedBatch)
+    const unchanged = PlanningMachine.startReadingFilesAgain(defaultFormatSettings, plannedBatch)
 
     // Assert
     const unchangedRead = SideEffect.ReadFilesAgain({
@@ -485,7 +485,7 @@ describe('PlanningMachine.handleSideEffect', () => {
       readAt: READ_AT,
       plan: planOf([]),
     }
-    const started = PlanningMachine.again(SETTINGS_WITH_VANCOUVER, plannedBatch)
+    const started = PlanningMachine.startReadingFilesAgain(SETTINGS_WITH_VANCOUVER, plannedBatch)
 
     // Act
     const finished = await Effect.runPromise(

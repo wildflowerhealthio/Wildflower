@@ -52,8 +52,10 @@ interface State {
 /** What the Writing machine's apply gives the import: it is unchanged, finishes, or fails with why. */
 type Outcome = Machine.Outcome<State, SideEffect, void, WriteFailure.Type>
 
-/** The Writing machine started on `resources`, and the write to run. */
-const start = (resources: readonly FhirResourceWithId[]): Machine.Transition<State, SideEffect> => {
+/** The Writing machine started writing `resources`, and the write to run. */
+const startWritingResources = (
+  resources: readonly FhirResourceWithId[]
+): Machine.Transition<State, SideEffect> => {
   const write = SideEffect.WriteResources({ resources })
   return { destination: { waitingOn: write }, sideEffects: [write] }
 }
@@ -126,5 +128,12 @@ const handleWriteResourcesSideEffect = (
     )
   )
 
-export { apply, Event, failedAnswerTo, handleWriteResourcesSideEffect, SideEffect, start }
+export {
+  apply,
+  Event,
+  failedAnswerTo,
+  handleWriteResourcesSideEffect,
+  SideEffect,
+  startWritingResources,
+}
 export type { State, WriteResources }

@@ -63,14 +63,26 @@ interface ReadyToWrite {
 /** What the Review machine's apply gives the import: it is unchanged, continues, or hands on the batch ready to write. */
 type Outcome = Machine.Outcome<State, never, ReadyToWrite, never>
 
-/** `plannedBatch` under review, with no choices not kept. */
-const start = (plannedBatch: PlannedBatch): State => ({ plannedBatch, choicesNotKept: [] })
-
-/** `state` when a read again starts: it clears the choices not kept. */
-const readAgainStarted = (state: State): State => ({ ...state, choicesNotKept: [] })
+/** The Review machine started reviewing `plannedBatch`, with no choices not kept. */
+const startReviewing = (plannedBatch: PlannedBatch): State => ({ plannedBatch, choicesNotKept: [] })
 
 /**
- * `state` when a read again finishes as `plannedBatch`.
+ * A read again started beside the review: the choices not kept cleared.
+ *
+ * @remarks
+ * The import tells the review so, since the read again is the import's and
+ * no event of the reviewer's. It gives the state, not an outcome: the
+ * review always continues.
+ */
+const applyReadAgainStarted = ({ state }: { readonly state: State }): State => ({
+  ...state,
+  choicesNotKept: [],
+})
+
+/**
+ * A read again finished as `plannedBatch`. Like
+ * {@link applyReadAgainStarted}, the import tells the review so, and it
+ * gives the state.
  *
  * - The batch under review is `plannedBatch`: its batch, its settings and
  *   the instant the files were first read.
@@ -79,7 +91,13 @@ const readAgainStarted = (state: State): State => ({ ...state, choicesNotKept: [
  * - A choice for a record the new plan holds no entry for is not kept. Its
  *   key is among the choices not kept.
  */
-const readAgainFinished = (state: State, plannedBatch: PlannedBatch): State => {
+const applyReadAgainFinished = ({
+  state,
+  plannedBatch,
+}: {
+  readonly state: State
+  readonly plannedBatch: PlannedBatch
+}): State => {
   const { plan, keysNoLongerInPlan } = keepChoices({
     from: state.plannedBatch.plan,
     onto: plannedBatch.plan,
@@ -181,5 +199,5 @@ const apply = ({ state, event }: { readonly state: State; readonly event: Event 
   })
 // oxlint-enable no-shadow
 
-export { apply, Event, readAgainFinished, readAgainStarted, start }
+export { apply, applyReadAgainFinished, applyReadAgainStarted, Event, startReviewing }
 export type { ReadyToWrite, State }

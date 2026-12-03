@@ -46,7 +46,7 @@ const tyraB = copyOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra', '
 
 /** The Review machine on the sample plan, with the prescription's choice not kept by the last read again. */
 const withNotKept = (): ReviewMachine.State => ({
-  ...ReviewMachine.start(plannedBatchOf(samplePlan())),
+  ...ReviewMachine.startReviewing(plannedBatchOf(samplePlan())),
   choicesNotKept: [keyOf(prescription)],
 })
 
@@ -69,15 +69,15 @@ const undecidedTyraPlan = (): ImportPlan.Type =>
 const continuesAt = (next: ReviewMachine.State): ReturnType<typeof ReviewMachine.apply> =>
   Machine.Outcome.Continues({ destination: next, sideEffects: [] })
 
-describe('ReviewMachine.start, readAgainStarted and readAgainFinished', () => {
+describe('ReviewMachine.startReviewing, applyReadAgainStarted and applyReadAgainFinished', () => {
   it('should start with no choices not kept, and clear them when a read again starts', () => {
     // Arrange
     const plannedBatch = plannedBatchOf(samplePlan())
 
     // Act / Assert
     expect([
-      ReviewMachine.start(plannedBatch),
-      ReviewMachine.readAgainStarted(withNotKept()),
+      ReviewMachine.startReviewing(plannedBatch),
+      ReviewMachine.applyReadAgainStarted({ state: withNotKept() }),
     ]).toEqual([
       { plannedBatch, choicesNotKept: [] },
       { plannedBatch, choicesNotKept: [] },
@@ -86,7 +86,7 @@ describe('ReviewMachine.start, readAgainStarted and readAgainFinished', () => {
 
   it('should put the planned batch a read again finished as under review with the reviewer’s choices kept, and the keys of the choices it could not keep', () => {
     // Arrange
-    const before = ReviewMachine.start(
+    const before = ReviewMachine.startReviewing(
       plannedBatchOf(ImportPlan.choose(samplePlan(), [keyOf(prescription)], RecordChoice.DontAdd()))
     )
     const finished: PlannedBatch = {
@@ -97,7 +97,7 @@ describe('ReviewMachine.start, readAgainStarted and readAgainFinished', () => {
     }
 
     // Act
-    const after = ReviewMachine.readAgainFinished(before, finished)
+    const after = ReviewMachine.applyReadAgainFinished({ state: before, plannedBatch: finished })
 
     // Assert
     const kept = keepChoices({ from: before.plannedBatch.plan, onto: finished.plan })
@@ -166,7 +166,7 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
 
   it('should be unchanged by an existing record picked for a record the plan holds no entry for', () => {
     // Arrange
-    const before = ReviewMachine.start(plannedBatchOf(planOf([tyraA])))
+    const before = ReviewMachine.startReviewing(plannedBatchOf(planOf([tyraA])))
 
     // Act
     const applied = ReviewMachine.apply({
@@ -206,8 +206,8 @@ describe('ReviewMachine.apply: Import asked', () => {
 
   it('should be unchanged by Import asked for a write that is blocked, and for one that writes nothing', () => {
     // Arrange
-    const blocked = ReviewMachine.start(plannedBatchOf(undecidedTyraPlan()))
-    const nothingToWrite = ReviewMachine.start(
+    const blocked = ReviewMachine.startReviewing(plannedBatchOf(undecidedTyraPlan()))
+    const nothingToWrite = ReviewMachine.startReviewing(
       plannedBatchOf(
         ImportPlan.choose(planOf([tyraA, tyraB]), [keyOf(tyraA)], RecordChoice.DontAdd())
       )

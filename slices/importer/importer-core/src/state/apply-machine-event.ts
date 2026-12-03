@@ -73,7 +73,7 @@ const applyPlanningEventAtPlanning = ({
       destination: {
         ...state,
         phase: Phase.Reviewing({
-          review: ReviewMachine.start(plannedBatch),
+          review: ReviewMachine.startReviewing(plannedBatch),
           readAgain: Option.none(),
           lastWriteFailure: Option.none(),
         }),
@@ -112,7 +112,10 @@ const applyPlanningEventAtReviewing = ({
             ...state,
             phase: Phase.Reviewing({
               ...state.phase,
-              review: ReviewMachine.readAgainFinished(state.phase.review, plannedBatch),
+              review: ReviewMachine.applyReadAgainFinished({
+                state: state.phase.review,
+                plannedBatch,
+              }),
               readAgain: Option.none(),
             }),
           },
@@ -151,7 +154,7 @@ const applyReviewEventAtReviewing = ({
           Function.absurd(sideEffect),
         finished: ({ plannedBatch, resources }) => {
           const { destination: writingDestination, sideEffects: writingSideEffects } =
-            WritingMachine.start(resources)
+            WritingMachine.startWritingResources(resources)
           return {
             destination: {
               ...state,
@@ -186,7 +189,7 @@ const applyWritingEventAtWriting = ({
       destination: {
         ...state,
         phase: Phase.Reviewing({
-          review: ReviewMachine.start(state.phase.plannedBatch),
+          review: ReviewMachine.startReviewing(state.phase.plannedBatch),
           readAgain: Option.none(),
           lastWriteFailure: Option.some(failure),
         }),

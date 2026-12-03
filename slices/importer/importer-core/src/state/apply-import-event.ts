@@ -23,7 +23,7 @@ const applyFilesPicked = ({
 }): Transition => {
   if (!Arr.isNonEmptyReadonlyArray(event.picks)) return { destination: state, sideEffects: [] }
   const { destination: planningDestination, sideEffects: planningSideEffects } =
-    PlanningMachine.fromPicks(state.settings, event.picks)
+    PlanningMachine.startReadingFiles(state.settings, event.picks)
   return {
     destination: { ...state, phase: Phase.Planning({ planning: planningDestination }) },
     sideEffects: planningSideEffects.map((sideEffect) =>
@@ -46,7 +46,7 @@ const applySettingsChanged = ({
 
 /**
  * A read again was asked, or a format's settings changed and are set, at
- * Reviewing: a read again starts under the settings (`PlanningMachine.again`).
+ * Reviewing: a read again starts under the settings (`PlanningMachine.startReadingFilesAgain`).
  * It overtakes a read again under way, and clears the choices not kept.
  */
 const applyReadAgainAsked = ({
@@ -61,13 +61,13 @@ const applyReadAgainAsked = ({
       ? { ...state.settings, [event.format]: event.settings }
       : state.settings
   const { destination: readAgainDestination, sideEffects: readAgainSideEffects } =
-    PlanningMachine.again(settings, state.phase.review.plannedBatch)
+    PlanningMachine.startReadingFilesAgain(settings, state.phase.review.plannedBatch)
   return {
     destination: {
       settings,
       phase: Phase.Reviewing({
         ...state.phase,
-        review: ReviewMachine.readAgainStarted(state.phase.review),
+        review: ReviewMachine.applyReadAgainStarted({ state: state.phase.review }),
         readAgain: Option.some(readAgainDestination),
       }),
     },

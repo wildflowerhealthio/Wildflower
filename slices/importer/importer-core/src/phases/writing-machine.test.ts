@@ -19,7 +19,7 @@ import * as WritingMachine from './writing-machine.ts'
 const { Event, SideEffect } = WritingMachine
 
 /** The Writing machine started on Tyra. */
-const STARTED = WritingMachine.start([storedTyra])
+const STARTED = WritingMachine.startWritingResources([storedTyra])
 
 /** The write of Tyra. */
 const WRITE = STARTED.destination.waitingOn
@@ -27,10 +27,10 @@ const WRITE = STARTED.destination.waitingOn
 /** A refusal of the write. */
 const REFUSED = Option.getOrThrow(WriteFailure.fromOutcomes([outcomeOf('400 Bad Request', false)]))
 
-describe('WritingMachine.start', () => {
+describe('WritingMachine.startWritingResources', () => {
   it('should wait on the write of the resources, giving that write', () => {
     // Arrange / Act
-    const { destination, sideEffects } = WritingMachine.start([storedTyra])
+    const { destination, sideEffects } = WritingMachine.startWritingResources([storedTyra])
 
     // Assert
     expect({

@@ -92,8 +92,8 @@ const State = Data.taggedEnum<State>()
 /** What the Planning machine's apply gives the import: it is unchanged, continues, hands on the planned batch, or fails with the side effect that failed. */
 type Outcome = Machine.Outcome<State, SideEffect, PlannedBatch, SideEffect>
 
-/** The Planning machine started on `picks`, read under `settings`. */
-const fromPicks = (
+/** The Planning machine started reading `picks` under `settings`, and the read to run. */
+const startReadingFiles = (
   settings: FormatSettings,
   picks: readonly PickedFile.NamedBytes[]
 ): Machine.Transition<State, SideEffect> => {
@@ -102,11 +102,12 @@ const fromPicks = (
 }
 
 /**
- * The Planning machine started again on `plannedBatch`'s batch, under
- * `settings`. It reads again every format whose settings differ from those
- * the batch was read under. The batch keeps the instant it was first read.
+ * The Planning machine started reading `plannedBatch`'s batch again under
+ * `settings`, and the read again to run. It reads again every format whose
+ * settings differ from those the batch was read under. The batch keeps the
+ * instant it was first read.
  */
-const again = (
+const startReadingFilesAgain = (
   settings: FormatSettings,
   plannedBatch: PlannedBatch
 ): Machine.Transition<State, SideEffect> => {
@@ -327,16 +328,16 @@ const handleSideEffect = <E, R>(
   })
 
 export {
-  again,
   apply,
   Event,
   failedAnswerTo,
-  fromPicks,
   handlePlanBatchSideEffect,
   handleReadFilesAgainSideEffect,
   handleReadFilesSideEffect,
   handleSideEffect,
   SideEffect,
+  startReadingFiles,
+  startReadingFilesAgain,
   State,
 }
 export type { Environment, PlanBatch, ReadFiles, ReadFilesAgain }
