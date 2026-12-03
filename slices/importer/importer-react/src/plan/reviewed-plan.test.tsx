@@ -86,7 +86,7 @@ const renderPage = (pages: ImportOnScreen[]): (() => void) => {
     return (
       <div>
         {phase._tag === 'Reviewing' || phase._tag === 'Writing' || phase._tag === 'Done' ? (
-          <ReviewedPlan settings={settings} phase={phase} actions={page} />
+          <ReviewedPlan settings={settings} phase={phase} actions={page.actions} />
         ) : null}
       </div>
     )
@@ -112,7 +112,7 @@ const lastOf = (pages: readonly ImportOnScreen[]): ImportOnScreen =>
 const reviewingPage = async (pages: ImportOnScreen[]): Promise<() => void> => {
   const renderAgain = renderPage(pages)
   act(() => {
-    lastOf(pages).pickFiles([
+    lastOf(pages).actions.pickFiles([
       { fileName: 'portal-session.har', bytes: new TextEncoder().encode(RECOGNIZED_HAR) },
     ])
   })
@@ -133,7 +133,7 @@ describe('ReviewedPlan', () => {
     currentRunAuthed = () => new Promise<never>(() => {})
     renderAgain()
     act(() => {
-      lastOf(pages).changeSettings('lifelabs-pdf', {
+      lastOf(pages).actions.changeSettings('lifelabs-pdf', {
         ...lastOf(pages).state.settings['lifelabs-pdf'],
         timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver'),
       })
@@ -160,7 +160,7 @@ describe('ReviewedPlan', () => {
 
     // Act
     act(() => {
-      lastOf(pages).askToImport()
+      lastOf(pages).actions.askToImport()
     })
     await waitFor(() => {
       expect(lastOf(pages).state.phase._tag).toBe('Writing')
@@ -185,7 +185,7 @@ describe('ReviewedPlan', () => {
 
     // Act
     act(() => {
-      lastOf(pages).makeChoice(keys, RecordChoice.DontAdd())
+      lastOf(pages).actions.makeChoice(keys, RecordChoice.DontAdd())
     })
 
     // Assert
@@ -216,13 +216,13 @@ describe('ReviewedPlan', () => {
 
     // Act
     act(() => {
-      lastOf(pages).askToImport()
+      lastOf(pages).actions.askToImport()
     })
     await waitFor(() => {
       expect(lastOf(pages).state.phase._tag).toBe('Writing')
     })
     act(() => {
-      lastOf(pages).changeSettings('lifelabs-pdf', {
+      lastOf(pages).actions.changeSettings('lifelabs-pdf', {
         ...lastOf(pages).state.settings['lifelabs-pdf'],
         timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver'),
       })
@@ -258,13 +258,13 @@ describe('ReviewedPlan', () => {
     const pages: ImportOnScreen[] = []
     await reviewingPage(pages)
     act(() => {
-      lastOf(pages).askToImport()
+      lastOf(pages).actions.askToImport()
     })
     await waitFor(() => {
       expect(lastOf(pages).state.phase._tag).toBe('Writing')
     })
     act(() => {
-      lastOf(pages).changeSettings('lifelabs-pdf', {
+      lastOf(pages).actions.changeSettings('lifelabs-pdf', {
         ...lastOf(pages).state.settings['lifelabs-pdf'],
         timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver'),
       })

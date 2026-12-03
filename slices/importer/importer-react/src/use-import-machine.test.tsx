@@ -109,7 +109,7 @@ const renderReviewing = async (): Promise<
 > => {
   const rendered = renderHook(useImportMachine, { wrapper: strictWithQueryClient })
   act(() => {
-    rendered.result.current.pickFiles(harPicks())
+    rendered.result.current.actions.pickFiles(harPicks())
   })
   await waitFor(() => {
     expect(rendered.result.current.state.phase._tag).toBe('Reviewing')
@@ -130,7 +130,7 @@ describe('useImportMachine', () => {
 
     // Act — the same server, behind a runner of a new identity
     act(() => {
-      result.current.askToImport()
+      result.current.actions.askToImport()
     })
     currentRunAuthed = (effect, options) => heldServer(effect, options)
     rerender()
@@ -156,7 +156,7 @@ describe('useImportMachine', () => {
 
     // Act
     act(() => {
-      result.current.askToImport()
+      result.current.actions.askToImport()
     })
     await waitFor(() => {
       expect(result.current.state.phase._tag).toBe('Done')
@@ -176,7 +176,7 @@ describe('useImportMachine', () => {
 
     // Act
     act(() => {
-      result.current.askToImport()
+      result.current.actions.askToImport()
     })
     await waitFor(() => {
       expect(result.current.state.phase._tag).toBe('Done')
@@ -213,7 +213,7 @@ describe('useImportMachine', () => {
 
     // Act
     act(() => {
-      result.current.pickFiles(harPicks())
+      result.current.actions.pickFiles(harPicks())
     })
 
     // Assert
@@ -237,7 +237,7 @@ describe('useImportMachine', () => {
 
     // Act
     act(() => {
-      result.current.pickFiles(harPicks())
+      result.current.actions.pickFiles(harPicks())
     })
 
     // Assert
@@ -260,7 +260,7 @@ describe('useImportMachine', () => {
 
     // Act
     act(() => {
-      result.current.askToReadAgain()
+      result.current.actions.askToReadAgain()
     })
 
     // Assert — the read again was rejected, then ended
@@ -288,7 +288,7 @@ describe('useImportMachine', () => {
 
     // Act
     act(() => {
-      result.current.askToImport()
+      result.current.actions.askToImport()
     })
 
     // Assert
@@ -316,7 +316,7 @@ describe('useImportMachine', () => {
 
     // Act
     act(() => {
-      result.current.askToImport()
+      result.current.actions.askToImport()
     })
     await waitFor(() => {
       expect(result.current.state.phase._tag).toBe('Done')
@@ -337,7 +337,7 @@ describe('useImportMachine', () => {
 
     // Act
     act(() => {
-      result.current.startOver()
+      result.current.actions.startOver()
     })
 
     // Assert

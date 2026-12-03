@@ -260,13 +260,18 @@ const actionsOf = (
  * The hook builds no review. `ReviewedPlan` builds it, while the phase
  * holds a planned batch.
  */
-const useImportMachine = (): ImportActions & {
+const useImportMachine = (): {
   /**
    * The import's state: the phase it is at (`phase`), and every format's
    * settings as the reviewer last set them (`settings`), what the next
    * read runs under.
    */
   readonly state: ImportMachine.State
+  /**
+   * The import's actions: one object while the authed runner and the query
+   * client stay the same from render to render.
+   */
+  readonly actions: ImportActions
 } => {
   const runAuthed = useRunAuthed()
   const queryClient = useQueryClient()
@@ -285,7 +290,7 @@ const useImportMachine = (): ImportActions & {
     [machine, runAuthed, queryClient]
   )
 
-  return { state, ...actions }
+  return { state, actions }
 }
 
 export { useImportMachine }
