@@ -9,18 +9,15 @@ import {
 import { Array as Arr, Cause, Effect, Exit, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import type * as ImportPlan from '../../domain/plan/import-plan.ts'
-import * as PlanEntry from '../../domain/plan/plan-entry.ts'
-import * as RecordChoice from '../../domain/plan/record-choice.ts'
-import { importCopiesWithSuggestions } from '../../import-with-suggestions/import-with-suggestions.ts'
-import { IncomingRecord, RecordReferences } from '../../pipeline/4-group/index.ts'
 import {
-  matchAgainstServer,
-  MatchedRecords,
-  type Matcher,
-  noServer,
-} from '../../pipeline/5-match/index.ts'
-import { possibleMergeIntoPicked } from '../../review/possible-merges.ts'
+  IncomingRecord,
+  RecordReferences,
+  type ImportPlan,
+  PlanEntry,
+  RecordChoice,
+} from '../../domain/index.ts'
+import { importCopiesWithSuggestions } from '../../import-with-suggestions/index.ts'
+import { possibleMergeIntoPicked } from '../../review/index.ts'
 import {
   decodedOf,
   derivedId,
@@ -35,6 +32,8 @@ import {
   tyraWire,
 } from '../../testing/plan-import.test-helpers.ts'
 import { fileCopiesOf } from '../read-files/file-copies-of.ts'
+import * as MatchedRecords from './match/matched-records.ts'
+import { matchAgainstServer, type Matcher, noServer } from './match/matcher.ts'
 import { planImport } from './plan-import.ts'
 
 /**

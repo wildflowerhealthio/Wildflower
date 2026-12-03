@@ -9,19 +9,17 @@ import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Data, DateTime, Effect, Option } from 'effect'
 
-import { type BatchCopies, copiesOf } from '../domain/batch/batch-copies.ts'
-import * as ImportPlan from '../domain/plan/import-plan.ts'
-import * as IncomingRecord from '../domain/records/incoming-record.ts'
-import type * as PlacedResource from '../domain/records/placed-resource.ts'
-import type * as RecordKey from '../domain/records/record-key.ts'
-import type { FormatSettings } from '../formats/registry.ts'
-import type { Matcher } from '../planning/plan-batch/match/matcher.ts'
-import { planImport } from '../planning/plan-batch/plan-import.ts'
-import type { ReadRegistry } from '../planning/read-files/claim-picks.ts'
-import { readPickedFiles } from '../planning/read-files/read-picked-files.ts'
-import * as ImportWrite from '../review/resolve/import-write.ts'
-import type * as PlanResolution from '../review/resolve/plan-resolution.ts'
-import { resolvePlan } from '../review/resolve/resolve-plan.ts'
+import {
+  type BatchCopies,
+  copiesOf,
+  ImportPlan,
+  IncomingRecord,
+  type PlacedResource,
+  type RecordKey,
+} from '../domain/index.ts'
+import type { FormatSettings } from '../formats/index.ts'
+import { type Matcher, planImport, type ReadRegistry, readPickedFiles } from '../planning/index.ts'
+import { ImportWrite, type PlanResolution, resolvePlan } from '../review/index.ts'
 
 /** One record with no choice, as a failure names it: its key and its title. */
 interface UndecidedRecord {

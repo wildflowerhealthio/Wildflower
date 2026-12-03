@@ -9,12 +9,14 @@ import { type LogicalReference, literalReferenceOf } from '@wildflowerhealthio/f
 import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, type DateTime, HashMap, Match, Option } from 'effect'
 
-import * as MatchedExternalReference from '../../domain/matches/matched-external-reference.ts'
-import type * as ImportPlan from '../../domain/plan/import-plan.ts'
-import * as PlanEntry from '../../domain/plan/plan-entry.ts'
-import * as IncomingRecord from '../../domain/records/incoming-record.ts'
-import type * as RecordKey from '../../domain/records/record-key.ts'
-import type * as RecordReferences from '../../domain/records/record-references.ts'
+import {
+  MatchedExternalReference,
+  type ImportPlan,
+  PlanEntry,
+  IncomingRecord,
+  type RecordKey,
+  type RecordReferences,
+} from '../../domain/index.ts'
 import * as ReferenceTable from './reference-table.ts'
 
 /**

@@ -3,9 +3,7 @@ import { HashSet } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ImportPlan from '../../domain/plan/import-plan.ts'
-import * as RecordChoice from '../../domain/plan/record-choice.ts'
-import * as PlacedResource from '../../domain/records/placed-resource.ts'
+import { ImportPlan, RecordChoice, PlacedResource } from '../../domain/index.ts'
 import {
   afterSteps,
   copyOf,

@@ -6,7 +6,7 @@
  */
 import { type Data, Option } from 'effect'
 
-import type { PlannedBatch } from '../domain/plan/planned-batch.ts'
+import type { PlannedBatch } from '../domain/index.ts'
 import { type PossibleMerges, possibleMergesOf } from './possible-merges.ts'
 import { countTotals } from './resolve/count-totals.ts'
 import * as ImportWrite from './resolve/import-write.ts'

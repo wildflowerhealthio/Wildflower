@@ -12,8 +12,8 @@ import {
 import { Effect, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import type * as PlacedResource from '../../domain/records/placed-resource.ts'
-import { defaultFormatSettings, formatRegistry } from '../../formats/registry.ts'
+import type { PlacedResource } from '../../domain/index.ts'
+import { defaultFormatSettings, formatRegistry } from '../../formats/index.ts'
 import {
   decodedOf,
   detached,

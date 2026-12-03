@@ -10,11 +10,8 @@ import {
 import { Array as Arr, DateTime, Effect, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ImportPlan from '../../domain/plan/import-plan.ts'
-import * as RecordChoice from '../../domain/plan/record-choice.ts'
-import { matchAgainstServer } from '../../planning/plan-batch/match/matcher.ts'
-import { planImport } from '../../planning/plan-batch/plan-import.ts'
-import { fileCopiesOf } from '../../planning/read-files/file-copies-of.ts'
+import { ImportPlan, RecordChoice } from '../../domain/index.ts'
+import { matchAgainstServer, planImport, fileCopiesOf } from '../../planning/index.ts'
 import {
   detached,
   observationWire,

@@ -2,10 +2,7 @@ import { Machine } from '@wildflowerhealthio/kitchen-sink'
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ImportPlan from '../domain/plan/import-plan.ts'
-import type { PlannedBatch } from '../domain/plan/planned-batch.ts'
-import * as RecordChoice from '../domain/plan/record-choice.ts'
-import * as PlacedResource from '../domain/records/placed-resource.ts'
+import { ImportPlan, type PlannedBatch, RecordChoice, PlacedResource } from '../domain/index.ts'
 import {
   candidate,
   copyOf,

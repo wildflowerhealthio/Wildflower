@@ -1,15 +1,16 @@
-// oxlint-disable import/max-dependencies -- builds states from the pipeline folders' helpers and every machine's events
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { type DateTime, Option } from 'effect'
 
-import * as ImportPlan from '../domain/plan/import-plan.ts'
-import type { PlannedBatch } from '../domain/plan/planned-batch.ts'
-import * as RecordChoice from '../domain/plan/record-choice.ts'
-import * as PlacedResource from '../domain/records/placed-resource.ts'
-import type * as RecordKey from '../domain/records/record-key.ts'
-import { defaultFormatSettings } from '../formats/registry.ts'
-import * as PlanningMachine from '../planning/planning-machine.ts'
-import * as ReviewMachine from '../review/review-machine.ts'
+import {
+  ImportPlan,
+  type PlannedBatch,
+  RecordChoice,
+  PlacedResource,
+  type RecordKey,
+} from '../domain/index.ts'
+import { defaultFormatSettings } from '../formats/index.ts'
+import { PlanningMachine } from '../planning/index.ts'
+import { ReviewMachine } from '../review/index.ts'
 import {
   copyOf,
   detached,
@@ -23,8 +24,7 @@ import {
   READ_AT,
   VANCOUVER,
 } from '../testing/planned-batch.test-helpers.ts'
-import type * as WriteFailure from '../writing/write-failure.ts'
-import * as WritingMachine from '../writing/writing-machine.ts'
+import { type WriteFailure, WritingMachine } from '../writing/index.ts'
 import { apply } from './apply.ts'
 import { Event } from './import-event.ts'
 import { initial, Phase, type State, type Transition } from './import-state.ts'

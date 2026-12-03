@@ -1,11 +1,8 @@
 import { type BatchEntryOutcome, NO_RESPONSE_STATUS } from '@wildflowerhealthio/fhir-r4/clients'
-import {
-  ExistingRecord,
-  PlanResolution,
-  PlanTotals,
-  ReadAgainFailure,
-  WriteFailure,
-} from '@wildflowerhealthio/importer-core'
+import { ExistingRecord } from '@wildflowerhealthio/importer-core/domain'
+import { ReadAgainFailure } from '@wildflowerhealthio/importer-core/import-machine'
+import { PlanResolution, PlanTotals } from '@wildflowerhealthio/importer-core/review'
+import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { DateTime, Option } from 'effect'
 import * as fc from 'fast-check'

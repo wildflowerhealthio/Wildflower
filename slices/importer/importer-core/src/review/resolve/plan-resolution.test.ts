@@ -1,8 +1,7 @@
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import type * as PlanEntry from '../../domain/plan/plan-entry.ts'
-import * as IncomingRecord from '../../domain/records/incoming-record.ts'
+import { type PlanEntry, IncomingRecord } from '../../domain/index.ts'
 import { samplePlan, stored, tyraWire } from '../../testing/import-plan.test-helpers.ts'
 import * as PlanResolution from './plan-resolution.ts'
 

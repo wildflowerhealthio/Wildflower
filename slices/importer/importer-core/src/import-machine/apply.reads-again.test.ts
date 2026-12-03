@@ -4,16 +4,11 @@ import { Array as Arr, DateTime, Option } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ImportPlan from '../domain/plan/import-plan.ts'
-import * as RecordChoice from '../domain/plan/record-choice.ts'
-import type * as PlacedResource from '../domain/records/placed-resource.ts'
-import type * as RecordKey from '../domain/records/record-key.ts'
-import type { FormatSettings } from '../formats/registry.ts'
-import type * as PlanningMachine from '../planning/planning-machine.ts'
+import { ImportPlan, RecordChoice, type PlacedResource, type RecordKey } from '../domain/index.ts'
+import type { FormatSettings } from '../formats/index.ts'
+import type { PlanningMachine } from '../planning/index.ts'
+import { possibleMergeIntoPicked, ReviewMachine, type Review, reviewOf } from '../review/index.ts'
 import { keepChoices } from '../review/keep-choices.ts'
-import { possibleMergeIntoPicked } from '../review/possible-merges.ts'
-import * as ReviewMachine from '../review/review-machine.ts'
-import { type Review, reviewOf } from '../review/review.ts'
 import {
   copyOf,
   detached,

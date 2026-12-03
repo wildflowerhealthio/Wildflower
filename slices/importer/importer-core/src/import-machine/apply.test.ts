@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ReviewMachine from '../review/review-machine.ts'
+import { ReviewMachine } from '../review/index.ts'
 import { storedTyra, tyraA } from '../testing/import-plan.test-helpers.ts'
 import { SETTINGS_WITH_VANCOUVER } from '../testing/planned-batch.test-helpers.ts'
-import * as WritingMachine from '../writing/writing-machine.ts'
+import { WritingMachine } from '../writing/index.ts'
 import { apply } from './apply.ts'
 import { Event } from './import-event.ts'
 import {

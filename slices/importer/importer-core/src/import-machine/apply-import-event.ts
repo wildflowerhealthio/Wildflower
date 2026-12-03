@@ -7,9 +7,9 @@
  */
 import { Array as Arr, type Data, Option } from 'effect'
 
-import type { FormatSettings } from '../formats/registry.ts'
-import * as PlanningMachine from '../planning/planning-machine.ts'
-import * as ReviewMachine from '../review/review-machine.ts'
+import type { FormatSettings } from '../formats/index.ts'
+import { PlanningMachine } from '../planning/index.ts'
+import { ReviewMachine } from '../review/index.ts'
 import type { Event } from './import-event.ts'
 import { SideEffect } from './import-side-effect.ts'
 import { Phase, type State, type StateAt, type Transition } from './import-state.ts'

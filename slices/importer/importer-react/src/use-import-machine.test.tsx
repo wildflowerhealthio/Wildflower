@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, renderHook, type RenderHookResult, waitFor } from '@testing-library/react'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
-import type * as ImporterCore from '@wildflowerhealthio/importer-core'
+import type * as ImporterCoreImportMachine from '@wildflowerhealthio/importer-core/import-machine'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Option } from 'effect'
 import { type JSX, type ReactNode, StrictMode } from 'react'
@@ -29,8 +29,8 @@ import { useImportMachine } from './use-import-machine.ts'
 /** Whether the import's apply throws, for the test of a failed delivery. */
 const applyThrows = vi.hoisted(() => ({ on: false }))
 
-vi.mock('@wildflowerhealthio/importer-core', async (importOriginal) => {
-  const actual = await importOriginal<typeof ImporterCore>()
+vi.mock('@wildflowerhealthio/importer-core/import-machine', async (importOriginal) => {
+  const actual = await importOriginal<typeof ImporterCoreImportMachine>()
   return {
     ...actual,
     ImportMachine: {
@@ -39,9 +39,9 @@ vi.mock('@wildflowerhealthio/importer-core', async (importOriginal) => {
         state,
         event,
       }: {
-        readonly state: ImporterCore.ImportMachine.State
-        readonly event: ImporterCore.ImportMachine.Event
-      }): ImporterCore.ImportMachine.Transition => {
+        readonly state: ImporterCoreImportMachine.ImportMachine.State
+        readonly event: ImporterCoreImportMachine.ImportMachine.Event
+      }): ImporterCoreImportMachine.ImportMachine.Transition => {
         if (applyThrows.on) throw new Error('The apply broke')
         return actual.ImportMachine.apply({ state, event })
       },

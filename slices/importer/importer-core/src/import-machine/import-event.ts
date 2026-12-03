@@ -11,10 +11,10 @@
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Data } from 'effect'
 
-import type { FormatKind, FormatSettings } from '../formats/registry.ts'
-import type * as PlanningMachine from '../planning/planning-machine.ts'
-import type * as ReviewMachine from '../review/review-machine.ts'
-import type * as WritingMachine from '../writing/writing-machine.ts'
+import type { FormatKind, FormatSettings } from '../formats/index.ts'
+import type { PlanningMachine } from '../planning/index.ts'
+import type { ReviewMachine } from '../review/index.ts'
+import type { WritingMachine } from '../writing/index.ts'
 
 /**
  * What happened.

@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- the hook runs the import's machine over every phase's machine, each importer-core sub-path its own module
 /**
  * The import the importer screen holds. The screen's actions deliver
  * events to its machine, and the side effects those events give run
@@ -10,19 +11,20 @@ import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import { type RunAuthed, useRunAuthed } from '@wildflowerhealthio/fhir-r4-react'
 import type { FhirR4ResourcesHttpApiClient } from '@wildflowerhealthio/fhir-r4/clients'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import { type RecordChoice, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import {
   type DecodeRequirements,
   defaultFormatSettings,
   type FormatKind,
   type FormatSettings,
-  ImportMachine,
+} from '@wildflowerhealthio/importer-core/formats'
+import { ImportMachine } from '@wildflowerhealthio/importer-core/import-machine'
+import {
   matchAgainstServer,
   type MatchFailure,
-  type PlanningEnvironment,
-  type RecordChoice,
-  type RecordKey,
-  ReviewMachine,
-} from '@wildflowerhealthio/importer-core'
+  type PlanningMachine,
+} from '@wildflowerhealthio/importer-core/planning'
+import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
 import { positionedTextExtractorPdfjs } from '@wildflowerhealthio/positioned-text-web'
@@ -106,7 +108,7 @@ class SideEffectServices extends Context.Tag('importer-react/SideEffectServices'
  * package's format registry (`formatRegistry`), and the matcher against the
  * server (`matchAgainstServer`).
  */
-const PLANNING_ENVIRONMENT: PlanningEnvironment<
+const PLANNING_ENVIRONMENT: PlanningMachine.Environment<
   MatchFailure,
   DecodeRequirements | FhirR4ResourcesHttpApiClient
 > = { registry: formatRegistry, matcher: matchAgainstServer }

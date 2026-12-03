@@ -1,13 +1,9 @@
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import type {
-  FormatKind,
-  FormatSettings,
-  RecordChoice,
-  RecordKey,
-  Review,
-  SettingsStatus,
-  WriteFailure,
-} from '@wildflowerhealthio/importer-core'
+import type { RecordChoice, RecordKey } from '@wildflowerhealthio/importer-core/domain'
+import type { FormatKind, FormatSettings } from '@wildflowerhealthio/importer-core/formats'
+import type { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
+import type { Review } from '@wildflowerhealthio/importer-core/review'
+import type { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import { LinkButton } from '@wildflowerhealthio/react-tundraish'
 import type { Option } from 'effect'
 import type { JSX } from 'react'

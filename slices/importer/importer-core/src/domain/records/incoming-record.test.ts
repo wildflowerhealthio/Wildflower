@@ -1,7 +1,7 @@
 import { Array as Arr, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { groupPlacedResources } from '../../planning/plan-batch/group-placed-resources.ts'
+import { groupPlacedResources } from '../../planning/index.ts'
 import {
   copyOf,
   detached,

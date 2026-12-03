@@ -3,9 +3,8 @@ import { LoggingLayerTest } from '@wildflowerhealthio/kitchen-sink/test'
 import { DateTime, Effect, Option, TestClock, TestContext } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { type BatchCopies, copiesOf } from '../domain/batch/batch-copies.ts'
-import type { BatchAsRead, PlannedBatch } from '../domain/plan/planned-batch.ts'
-import { defaultFormatSettings } from '../formats/registry.ts'
+import { type BatchCopies, copiesOf, type BatchAsRead, type PlannedBatch } from '../domain/index.ts'
+import { defaultFormatSettings } from '../formats/index.ts'
 import { SAMPLE_COPIES, storedTyra, tyraA } from '../testing/import-plan.test-helpers.ts'
 import { runAgainst } from '../testing/plan-import.test-helpers.ts'
 import {

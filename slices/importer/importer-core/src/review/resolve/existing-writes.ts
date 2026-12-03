@@ -14,9 +14,12 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, HashMap, Option, pipe } from 'effect'
 
-import { existingOf, rebuiltIfChanged } from '../../merging/apply-to-one-existing.ts'
-import type * as Contribution from '../../merging/contribution.ts'
-import * as Contributions from '../../merging/contributions.ts'
+import {
+  existingOf,
+  rebuiltIfChanged,
+  type Contribution,
+  Contributions,
+} from '../../merging/index.ts'
 import * as ReferenceTable from './reference-table.ts'
 
 /** What is written for each existing record that is written, by its stored literal. */

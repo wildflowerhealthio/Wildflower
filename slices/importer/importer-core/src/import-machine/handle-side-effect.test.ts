@@ -1,8 +1,8 @@
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ReviewMachine from '../review/review-machine.ts'
-import * as WriteFailure from '../writing/write-failure.ts'
+import { ReviewMachine } from '../review/index.ts'
+import { WriteFailure } from '../writing/index.ts'
 import { apply } from './apply.ts'
 import { failedAnswerTo } from './handle-side-effect.ts'
 import { Event } from './import-event.ts'

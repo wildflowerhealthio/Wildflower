@@ -9,8 +9,7 @@
  */
 import { Array as Arr, Order } from 'effect'
 
-import * as PlanEntry from '../domain/plan/plan-entry.ts'
-import * as IncomingRecord from '../domain/records/incoming-record.ts'
+import { PlanEntry, IncomingRecord } from '../domain/index.ts'
 import * as Contributions from './contributions.ts'
 
 /** An entry of a plan beside the contributions ahead of its record in merge order. */

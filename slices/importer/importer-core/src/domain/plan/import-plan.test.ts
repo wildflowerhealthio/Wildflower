@@ -3,7 +3,6 @@ import { Equal, Option } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import type { RecordKey } from '../../pipeline/4-group/index.ts'
 import {
   afterSteps,
   drBrown,
@@ -14,6 +13,7 @@ import {
   tyraA,
 } from '../../testing/import-plan.test-helpers.ts'
 import * as PlacedResource from '../records/placed-resource.ts'
+import type * as RecordKey from '../records/record-key.ts'
 import * as ImportPlan from './import-plan.ts'
 import * as PlanEntry from './plan-entry.ts'
 import * as RecordChoice from './record-choice.ts'

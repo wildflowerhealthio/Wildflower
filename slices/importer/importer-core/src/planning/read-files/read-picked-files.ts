@@ -7,8 +7,8 @@
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Effect, Option } from 'effect'
 
-import type { BatchCopies } from '../../domain/batch/batch-copies.ts'
-import type { FormatKind, FormatSettings } from '../../formats/registry.ts'
+import type { BatchCopies } from '../../domain/index.ts'
+import type { FormatKind, FormatSettings } from '../../formats/index.ts'
 import { claimedEntries, claimPicks, type ReadRegistry, unrecognizedFileOf } from './claim-picks.ts'
 import { decodeFormat } from './decode-format.ts'
 import { fileCopiesOf } from './file-copies-of.ts'

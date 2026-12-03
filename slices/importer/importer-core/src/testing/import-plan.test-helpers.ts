@@ -11,17 +11,18 @@ import { Array as Arr, Either, Equal, HashSet, Option, Order, Schema } from 'eff
 import fc from 'fast-check'
 
 import * as DifferencesMemo from '../domain/differences/differences-memo.ts'
+import {
+  type IncomingRecord,
+  RecordKey,
+  MatchedExternalReference,
+  MatchedRecord,
+} from '../domain/index.ts'
 import * as ImportPlan from '../domain/plan/import-plan.ts'
 import * as PlanEntry from '../domain/plan/plan-entry.ts'
 import * as RecordChoice from '../domain/plan/record-choice.ts'
 import * as Suggestion from '../domain/plan/suggestion.ts'
 import * as PlacedResource from '../domain/records/placed-resource.ts'
-import { type IncomingRecord, RecordKey, groupPlacedResources } from '../pipeline/4-group/index.ts'
-import {
-  MatchedExternalReference,
-  MatchedRecord,
-  MatchedRecords,
-} from '../pipeline/5-match/index.ts'
+import { groupPlacedResources, MatchedRecords } from '../planning/index.ts'
 
 /**
  * Builders for the import plan's tests, entities and operations alike:

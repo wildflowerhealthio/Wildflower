@@ -6,8 +6,8 @@ import {
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Option } from 'effect'
 
-import type { UnrecognizedFile } from '../../domain/batch/unrecognized-file.ts'
-import { type FormatKind, formatKinds, type FormatSettings } from '../../formats/registry.ts'
+import type { UnrecognizedFile } from '../../domain/index.ts'
+import { type FormatKind, formatKinds, type FormatSettings } from '../../formats/index.ts'
 
 /**
  * The first step of the read half of an import, as pure functions over the

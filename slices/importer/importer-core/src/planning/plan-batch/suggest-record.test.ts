@@ -9,11 +9,8 @@ import { Array as Arr, HashMap, HashSet, Match, Option } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as DifferencesMemo from '../../domain/differences/differences-memo.ts'
-import * as MatchedRecord from '../../domain/matches/matched-record.ts'
-import * as RecordChoice from '../../domain/plan/record-choice.ts'
-import * as Suggestion from '../../domain/plan/suggestion.ts'
-import * as Contributions from '../../merging/contributions.ts'
+import { DifferencesMemo, MatchedRecord, RecordChoice, Suggestion } from '../../domain/index.ts'
+import { Contributions } from '../../merging/index.ts'
 import {
   candidate,
   copyOf,

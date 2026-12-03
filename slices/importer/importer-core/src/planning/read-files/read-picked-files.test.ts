@@ -13,13 +13,8 @@ import {
 import { Array as Arr, DateTime, Effect, Either, Option, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { type BatchCopies, copiesOf } from '../../domain/batch/batch-copies.ts'
-import {
-  defaultFormatSettings,
-  type FormatKind,
-  type FormatSettings,
-} from '../../formats/registry.ts'
-import type { FileSetNotes } from '../../index.ts'
+import { type BatchCopies, copiesOf, type FileSetNotes } from '../../domain/index.ts'
+import { defaultFormatSettings, type FormatKind, type FormatSettings } from '../../formats/index.ts'
 import type { ReadRegistry } from './claim-picks.ts'
 import { readPickedFiles, readFormatAgain } from './read-picked-files.ts'
 

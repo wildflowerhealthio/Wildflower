@@ -1,7 +1,7 @@
 import type { FormatDecode, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Effect } from 'effect'
 
-import type { FormatKind, FormatSettings } from '../../formats/registry.ts'
+import type { FormatKind, FormatSettings } from '../../formats/index.ts'
 import type { ReadRegistry } from './claim-picks.ts'
 import type { PlacingFormat } from './place-decoded.ts'
 

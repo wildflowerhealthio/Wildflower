@@ -6,8 +6,7 @@
  */
 import { Effect } from 'effect'
 
-import type * as ImportPlan from '../../domain/plan/import-plan.ts'
-import type * as PlacedResource from '../../domain/records/placed-resource.ts'
+import type { ImportPlan, PlacedResource } from '../../domain/index.ts'
 import { groupPlacedResources } from './group-placed-resources.ts'
 import type { Matcher } from './match/matcher.ts'
 import { thatThrowsIfAnswersDifferFromInput } from './match/that-throws-if-answers-differ-from-input.ts'

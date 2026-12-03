@@ -4,7 +4,7 @@ import { LogicalReference, literalReferenceOf } from '@wildflowerhealthio/fhir-r
 import { Cause, Deferred, Effect, Exit, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as IncomingRecord from '../../../domain/records/incoming-record.ts'
+import { IncomingRecord } from '../../../domain/index.ts'
 import { countingMinter } from '../../../testing/import-plan.test-helpers.ts'
 import {
   ANSWERS_AT_ONCE,

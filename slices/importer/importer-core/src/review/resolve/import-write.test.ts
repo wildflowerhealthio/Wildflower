@@ -2,10 +2,7 @@ import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import type * as PlanEntry from '../../domain/plan/plan-entry.ts'
-import * as Suggestion from '../../domain/plan/suggestion.ts'
-import * as IncomingRecord from '../../domain/records/incoming-record.ts'
-import * as PlacedResource from '../../domain/records/placed-resource.ts'
+import { type PlanEntry, Suggestion, IncomingRecord, PlacedResource } from '../../domain/index.ts'
 import {
   drBrown,
   entryOf,

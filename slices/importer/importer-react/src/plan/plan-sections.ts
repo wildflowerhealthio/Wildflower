@@ -10,20 +10,22 @@ import {
   type Difference,
   FileSetOrigin,
   type FormatCopies,
-  type FormatKind,
   IncomingRecord,
   PlanEntry,
+  RecordChoice,
+  type RecordKey,
+  RecordReferences,
+} from '@wildflowerhealthio/importer-core/domain'
+import { type FormatKind } from '@wildflowerhealthio/importer-core/formats'
+import {
   type PlanResolution,
   PlanTotals,
   type PossibleMerge,
   possibleMergeInto,
   type PossibleMerges,
   possibleMergesOfRecord,
-  RecordChoice,
-  type RecordKey,
-  RecordReferences,
   type Review,
-} from '@wildflowerhealthio/importer-core'
+} from '@wildflowerhealthio/importer-core/review'
 import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Data, HashMap, Number as Num, Option, Order } from 'effect'

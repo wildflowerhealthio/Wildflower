@@ -5,22 +5,18 @@ import { HashMap, HashSet, Match, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as ComparableReferences from '../../domain/differences/comparable-references.ts'
-import * as Difference from '../../domain/differences/difference.ts'
 import { differencesOf } from '../../domain/differences/differences-of.ts'
-import * as IncomingRecord from '../../domain/records/incoming-record.ts'
-import * as PlacedResource from '../../domain/records/placed-resource.ts'
 import {
+  Difference,
   MatchedExternalReference,
   MatchedRecord,
-  MatchedRecords,
-} from '../../pipeline/5-match/index.ts'
-import {
-  possibleMergeIntoPicked,
   ImportPlan,
   PlanEntry,
-  possibleMergesOf,
   RecordChoice,
-} from '../../pipeline/plan/index.ts'
+  IncomingRecord,
+  PlacedResource,
+} from '../../domain/index.ts'
+import { possibleMergeIntoPicked, possibleMergesOf } from '../../review/index.ts'
 import {
   candidate,
   copyOf,
@@ -41,6 +37,7 @@ import {
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
 import { groupPlacedResources } from './group-placed-resources.ts'
+import * as MatchedRecords from './match/matched-records.ts'
 import { suggestPlan } from './suggest-plan.ts'
 
 /**

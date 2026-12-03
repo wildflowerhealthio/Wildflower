@@ -3,8 +3,7 @@ import { LogicalReference, literalReferenceOf } from '@wildflowerhealthio/fhir-r
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { groupPlacedResources } from '../../planning/plan-batch/group-placed-resources.ts'
-import * as MatchedRecords from '../../planning/plan-batch/match/matched-records.ts'
+import { groupPlacedResources, MatchedRecords } from '../../planning/index.ts'
 import {
   candidate,
   countingMinter,

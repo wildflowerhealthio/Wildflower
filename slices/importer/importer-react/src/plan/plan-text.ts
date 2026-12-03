@@ -8,12 +8,10 @@
 import type { DicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import { HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
 import type { BatchEntryOutcome, MatchGrade } from '@wildflowerhealthio/fhir-r4/clients'
-import {
-  type ExistingRecord,
-  PlanTotals,
-  ReadAgainFailure,
-  WriteFailure,
-} from '@wildflowerhealthio/importer-core'
+import { type ExistingRecord } from '@wildflowerhealthio/importer-core/domain'
+import { ReadAgainFailure } from '@wildflowerhealthio/importer-core/import-machine'
+import { PlanTotals } from '@wildflowerhealthio/importer-core/review'
+import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import type { LifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
 import { Array as Arr, Data, Match, Option } from 'effect'
 

@@ -7,7 +7,7 @@ import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type * as FhirR4Smart from '@wildflowerhealthio/fhir-r4-react/smart'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
-import type { PlacedResource } from '@wildflowerhealthio/importer-core'
+import type { PlacedResource } from '@wildflowerhealthio/importer-core/domain'
 import {
   DecodedFileSet,
   DecodeFunction,

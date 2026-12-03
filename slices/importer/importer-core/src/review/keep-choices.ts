@@ -7,14 +7,15 @@
 import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, HashMap, HashSet, Match, Option } from 'effect'
 
-import type * as DifferencesMemo from '../domain/differences/differences-memo.ts'
-import * as ExistingRecord from '../domain/matches/existing-record.ts'
-import * as ImportPlan from '../domain/plan/import-plan.ts'
-import * as PlanEntry from '../domain/plan/plan-entry.ts'
-import * as RecordChoice from '../domain/plan/record-choice.ts'
-import type * as RecordKey from '../domain/records/record-key.ts'
-import type * as Contributions from '../merging/contributions.ts'
-import { decideInMergeOrder } from '../merging/walk-in-merge-order.ts'
+import {
+  type DifferencesMemo,
+  ExistingRecord,
+  ImportPlan,
+  PlanEntry,
+  RecordChoice,
+  type RecordKey,
+} from '../domain/index.ts'
+import { type Contributions, decideInMergeOrder } from '../merging/index.ts'
 import { possibleMergeOf } from './possible-merges.ts'
 
 /**

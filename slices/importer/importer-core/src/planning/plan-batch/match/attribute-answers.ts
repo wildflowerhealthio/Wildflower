@@ -7,8 +7,7 @@
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Option } from 'effect'
 
-import * as MatchedExternalReference from '../../../domain/matches/matched-external-reference.ts'
-import * as MatchedRecord from '../../../domain/matches/matched-record.ts'
+import { MatchedExternalReference, MatchedRecord } from '../../../domain/index.ts'
 import type { ServerAnswers } from './ask-server.ts'
 import type * as MatchQueries from './match-queries.ts'
 import * as MatchedRecords from './matched-records.ts'

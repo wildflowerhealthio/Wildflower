@@ -14,10 +14,12 @@ import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
 import { Data, Option } from 'effect'
 
-import * as ImportPlan from '../domain/plan/import-plan.ts'
-import type { PlannedBatch } from '../domain/plan/planned-batch.ts'
-import type * as RecordChoice from '../domain/plan/record-choice.ts'
-import type * as RecordKey from '../domain/records/record-key.ts'
+import {
+  ImportPlan,
+  type PlannedBatch,
+  type RecordChoice,
+  type RecordKey,
+} from '../domain/index.ts'
 import { chooseExisting } from './choose-existing.ts'
 import { keepChoices } from './keep-choices.ts'
 import { reviewOf, writeToSendOf } from './review.ts'

@@ -14,15 +14,13 @@ import { DateTime, Effect, Layer, Option, ParseResult, Schema } from 'effect'
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import type { BatchCopies } from '../../domain/batch/batch-copies.ts'
-import { type FormatCopies } from '../../domain/batch/format-copies.ts'
-import type * as PlacedResource from '../../domain/records/placed-resource.ts'
+import type { BatchCopies, FormatCopies, PlacedResource } from '../../domain/index.ts'
 import {
   defaultFormatSettings,
   type FormatKind,
   formatKinds,
   formatRegistry,
-} from '../../formats/registry.ts'
+} from '../../formats/index.ts'
 import { claimPicks, type ReadRegistry } from './claim-picks.ts'
 import { readPickedFiles, readFormatAgain } from './read-picked-files.ts'
 

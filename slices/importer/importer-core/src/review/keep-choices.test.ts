@@ -4,12 +4,15 @@ import { Array as Arr, HashSet, Option } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ImportPlan from '../domain/plan/import-plan.ts'
-import * as PlanEntry from '../domain/plan/plan-entry.ts'
-import * as RecordChoice from '../domain/plan/record-choice.ts'
-import * as IncomingRecord from '../domain/records/incoming-record.ts'
-import * as PlacedResource from '../domain/records/placed-resource.ts'
-import { MatchedRecord, MatchedRecords } from '../pipeline/5-match/index.ts'
+import {
+  MatchedRecord,
+  ImportPlan,
+  PlanEntry,
+  RecordChoice,
+  IncomingRecord,
+  PlacedResource,
+} from '../domain/index.ts'
+import { MatchedRecords } from '../planning/index.ts'
 import {
   candidate,
   copyOf,

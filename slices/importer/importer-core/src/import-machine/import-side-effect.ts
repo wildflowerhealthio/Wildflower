@@ -11,8 +11,8 @@
  */
 import { Data } from 'effect'
 
-import type * as PlanningMachine from '../planning/planning-machine.ts'
-import type * as WritingMachine from '../writing/writing-machine.ts'
+import type { PlanningMachine } from '../planning/index.ts'
+import type { WritingMachine } from '../writing/index.ts'
 
 /**
  * A thing to do: a side effect of the Planning machine (`PlanningMachine`)

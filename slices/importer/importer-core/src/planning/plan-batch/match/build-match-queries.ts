@@ -7,7 +7,7 @@
 import { MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
 import type { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 
-import * as IncomingRecord from '../../../domain/records/incoming-record.ts'
+import { IncomingRecord } from '../../../domain/index.ts'
 import * as MatchQueries from './match-queries.ts'
 
 /**

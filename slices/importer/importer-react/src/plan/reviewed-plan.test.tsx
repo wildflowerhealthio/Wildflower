@@ -2,8 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
-import type * as ImporterCore from '@wildflowerhealthio/importer-core'
-import { RecordChoice } from '@wildflowerhealthio/importer-core'
+import { type PlannedBatch, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
+import type * as ImporterCoreReview from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, DateTime, Option } from 'effect'
 import { type JSX, StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -25,11 +25,11 @@ import { ReviewedPlan } from './reviewed-plan.tsx'
 /** How many times the page has called `reviewOf`. */
 const resolves = vi.hoisted(() => ({ count: 0 }))
 
-vi.mock('@wildflowerhealthio/importer-core', async (importOriginal) => {
-  const actual = await importOriginal<typeof ImporterCore>()
+vi.mock('@wildflowerhealthio/importer-core/review', async (importOriginal) => {
+  const actual = await importOriginal<typeof ImporterCoreReview>()
   return {
     ...actual,
-    reviewOf: (plannedBatch: ImporterCore.PlannedBatch): ImporterCore.Review => {
+    reviewOf: (plannedBatch: PlannedBatch): ImporterCoreReview.Review => {
       resolves.count += 1
       return actual.reviewOf(plannedBatch)
     },

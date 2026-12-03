@@ -12,8 +12,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { Option, Schema } from 'effect'
 
-import * as PlanEntry from '../../domain/plan/plan-entry.ts'
-import * as RecordChoice from '../../domain/plan/record-choice.ts'
+import { PlanEntry, RecordChoice } from '../../domain/index.ts'
 
 /**
  * How the plan counts a resolved record: its choice's label

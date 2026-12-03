@@ -2,13 +2,11 @@
 import { DateTime, Equal, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ImportPlan from '../domain/plan/import-plan.ts'
-import * as RecordChoice from '../domain/plan/record-choice.ts'
-import { defaultFormatSettings } from '../formats/registry.ts'
-import * as PlanningMachine from '../planning/planning-machine.ts'
+import { ImportPlan, RecordChoice } from '../domain/index.ts'
+import { defaultFormatSettings } from '../formats/index.ts'
+import { PlanningMachine } from '../planning/index.ts'
 import { chooseExisting } from '../review/choose-existing.ts'
-import * as ReviewMachine from '../review/review-machine.ts'
-import { reviewOf } from '../review/review.ts'
+import { ReviewMachine, reviewOf } from '../review/index.ts'
 import {
   candidate,
   prescription,
@@ -26,8 +24,7 @@ import {
   SETTINGS_WITH_VANCOUVER,
 } from '../testing/planned-batch.test-helpers.ts'
 import { planOf } from '../testing/resolve-plan.test-helpers.ts'
-import * as WriteFailure from '../writing/write-failure.ts'
-import * as WritingMachine from '../writing/writing-machine.ts'
+import { WriteFailure, WritingMachine } from '../writing/index.ts'
 import { apply } from './apply.ts'
 import { Event } from './import-event.ts'
 import { SideEffect } from './import-side-effect.ts'

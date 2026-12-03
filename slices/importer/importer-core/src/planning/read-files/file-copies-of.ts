@@ -15,9 +15,12 @@ import {
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Effect, Option, type ParseResult } from 'effect'
 
-import type { FileSetNotes, FormatCopies } from '../../domain/batch/format-copies.ts'
-import * as FileSetOrigin from '../../domain/records/file-set-origin.ts'
-import * as PlacedResource from '../../domain/records/placed-resource.ts'
+import {
+  type FileSetNotes,
+  type FormatCopies,
+  FileSetOrigin,
+  PlacedResource,
+} from '../../domain/index.ts'
 import {
   finishEachFileSet,
   type PlacingFormat,

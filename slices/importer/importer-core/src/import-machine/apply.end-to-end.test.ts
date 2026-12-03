@@ -5,13 +5,10 @@ import { Machine } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Deferred, Effect, Fiber, Layer, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ImportPlan from '../domain/plan/import-plan.ts'
-import * as RecordChoice from '../domain/plan/record-choice.ts'
-import * as IncomingRecord from '../domain/records/incoming-record.ts'
-import type * as RecordKey from '../domain/records/record-key.ts'
-import { defaultFormatSettings } from '../formats/registry.ts'
-import { matchAgainstServer } from '../planning/plan-batch/match/matcher.ts'
-import * as ReviewMachine from '../review/review-machine.ts'
+import { ImportPlan, RecordChoice, IncomingRecord, type RecordKey } from '../domain/index.ts'
+import { defaultFormatSettings } from '../formats/index.ts'
+import { matchAgainstServer } from '../planning/index.ts'
+import { ReviewMachine } from '../review/index.ts'
 import {
   patientsPlannedIn,
   registry,

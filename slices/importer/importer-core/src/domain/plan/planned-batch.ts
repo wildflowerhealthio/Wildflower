@@ -5,7 +5,7 @@
  */
 import type { DateTime } from 'effect'
 
-import type { FormatSettings } from '../../formats/registry.ts'
+import type { FormatSettings } from '../../formats/index.ts'
 import type { BatchCopies } from '../batch/batch-copies.ts'
 import type * as ImportPlan from './import-plan.ts'
 

@@ -1,7 +1,3 @@
-import * as DifferencesMemo from '../../domain/differences/differences-memo.ts'
-import type * as MatchedRecord from '../../domain/matches/matched-record.ts'
-import * as ImportPlan from '../../domain/plan/import-plan.ts'
-import * as PlanEntry from '../../domain/plan/plan-entry.ts'
 /**
  * Suggest a plan: every record of an import suggested in merge order, so
  * that two records merging into one existing record never take one field
@@ -9,9 +5,14 @@ import * as PlanEntry from '../../domain/plan/plan-entry.ts'
  *
  * @packageDocumentation
  */
-import * as RecordReferences from '../../domain/records/record-references.ts'
-import type * as Contributions from '../../merging/contributions.ts'
-import { decideInMergeOrder } from '../../merging/walk-in-merge-order.ts'
+import {
+  DifferencesMemo,
+  type MatchedRecord,
+  ImportPlan,
+  PlanEntry,
+  RecordReferences,
+} from '../../domain/index.ts'
+import { type Contributions, decideInMergeOrder } from '../../merging/index.ts'
 import type * as MatchedRecords from './match/matched-records.ts'
 import { suggestRecord } from './suggest-record.ts'
 

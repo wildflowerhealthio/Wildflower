@@ -6,21 +6,16 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import * as ComparableReferences from '../domain/differences/comparable-references.ts'
 import { differencesOf } from '../domain/differences/differences-of.ts'
-import * as IncomingRecord from '../domain/records/incoming-record.ts'
-import * as PlacedResource from '../domain/records/placed-resource.ts'
-import * as Contributions from '../merging/contributions.ts'
-import { ExistingRecord } from '../pipeline/5-match/index.ts'
-import { Difference } from '../pipeline/merging/index.ts'
 import {
+  ExistingRecord,
+  Difference,
   ImportPlan,
   PlanEntry,
-  type PossibleMerge,
-  possibleMergeInto,
-  possibleMergeIntoPicked,
-  possibleMergesOf,
-  possibleMergesOfRecord,
   RecordChoice,
-} from '../pipeline/plan/index.ts'
+  IncomingRecord,
+  PlacedResource,
+} from '../domain/index.ts'
+import { Contributions } from '../merging/index.ts'
 import {
   candidate,
   copyOf,
@@ -33,6 +28,13 @@ import {
   tyraWire,
 } from '../testing/import-plan.test-helpers.ts'
 import { planOf } from '../testing/resolve-plan.test-helpers.ts'
+import {
+  type PossibleMerge,
+  possibleMergeInto,
+  possibleMergeIntoPicked,
+  possibleMergesOf,
+  possibleMergesOfRecord,
+} from './possible-merges.ts'
 
 /**
  * Covers an entry's possible merge into a record it could merge into, with

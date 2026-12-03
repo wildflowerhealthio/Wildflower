@@ -9,10 +9,12 @@ import { LogicalReference, ResourceReferences } from '@wildflowerhealthio/fhir-r
 import { dedupeInOrderBy, groupInOrder, onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Data, Equal, HashMap, identity, Option, pipe } from 'effect'
 
-import * as IncomingRecord from '../../domain/records/incoming-record.ts'
-import type * as PlacedResource from '../../domain/records/placed-resource.ts'
-import * as RecordKey from '../../domain/records/record-key.ts'
-import * as RecordReferences from '../../domain/records/record-references.ts'
+import {
+  IncomingRecord,
+  type PlacedResource,
+  RecordKey,
+  RecordReferences,
+} from '../../domain/index.ts'
 
 /**
  * Where one distinct logical reference points.

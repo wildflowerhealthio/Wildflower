@@ -6,9 +6,7 @@
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Option } from 'effect'
 
-import * as ImportPlan from '../domain/plan/import-plan.ts'
-import * as RecordChoice from '../domain/plan/record-choice.ts'
-import type * as RecordKey from '../domain/records/record-key.ts'
+import { ImportPlan, RecordChoice, type RecordKey } from '../domain/index.ts'
 import { possibleMergeIntoPicked } from './possible-merges.ts'
 
 /**

@@ -1,4 +1,3 @@
-// oxlint-disable import/max-dependencies -- runs a batch end to end, so it names an entity from most step folders
 import { DetachedResource, randomResourceId } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
@@ -18,20 +17,25 @@ import {
 import { Cause, Effect, Either, Exit, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as DifferencesMemo from '../domain/differences/differences-memo.ts'
-import * as MatchedExternalReference from '../domain/matches/matched-external-reference.ts'
-import * as MatchedRecord from '../domain/matches/matched-record.ts'
-import * as ImportPlan from '../domain/plan/import-plan.ts'
-import * as PlanEntry from '../domain/plan/plan-entry.ts'
-import * as RecordChoice from '../domain/plan/record-choice.ts'
-import * as IncomingRecord from '../domain/records/incoming-record.ts'
-import { defaultFormatSettings } from '../formats/registry.ts'
-import { groupPlacedResources } from '../planning/plan-batch/group-placed-resources.ts'
-import * as MatchedRecords from '../planning/plan-batch/match/matched-records.ts'
-import { matchAgainstServer, type Matcher, noServer } from '../planning/plan-batch/match/matcher.ts'
-import type { ReadRegistry } from '../planning/read-files/claim-picks.ts'
-import { possibleMergeIntoPicked } from '../review/possible-merges.ts'
-import * as ImportWrite from '../review/resolve/import-write.ts'
+import {
+  DifferencesMemo,
+  MatchedExternalReference,
+  MatchedRecord,
+  ImportPlan,
+  PlanEntry,
+  RecordChoice,
+  IncomingRecord,
+} from '../domain/index.ts'
+import { defaultFormatSettings } from '../formats/index.ts'
+import {
+  groupPlacedResources,
+  MatchedRecords,
+  matchAgainstServer,
+  type Matcher,
+  noServer,
+  type ReadRegistry,
+} from '../planning/index.ts'
+import { possibleMergeIntoPicked, ImportWrite } from '../review/index.ts'
 import { runAgainst } from '../testing/plan-import.test-helpers.ts'
 import {
   importWithSuggestions,

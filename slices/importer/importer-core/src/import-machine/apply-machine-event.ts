@@ -14,9 +14,9 @@
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
 import { type Data, Function, Option } from 'effect'
 
-import * as PlanningMachine from '../planning/planning-machine.ts'
-import * as ReviewMachine from '../review/review-machine.ts'
-import * as WritingMachine from '../writing/writing-machine.ts'
+import { PlanningMachine } from '../planning/index.ts'
+import { ReviewMachine } from '../review/index.ts'
+import { WritingMachine } from '../writing/index.ts'
 import type { Event } from './import-event.ts'
 import { SideEffect } from './import-side-effect.ts'
 import { Phase, type State, type StateAt, type Transition } from './import-state.ts'

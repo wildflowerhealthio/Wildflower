@@ -12,8 +12,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, HashMap, Option, pipe } from 'effect'
 
-import * as PlanEntry from '../domain/plan/plan-entry.ts'
-import * as RecordChoice from '../domain/plan/record-choice.ts'
+import { PlanEntry, RecordChoice } from '../domain/index.ts'
 import { appliedToOneExisting } from './apply-to-one-existing.ts'
 import type * as Contribution from './contribution.ts'
 

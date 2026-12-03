@@ -2,8 +2,7 @@ import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { Cause, Effect, Exit, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import type * as MatchedRecord from '../../../domain/matches/matched-record.ts'
-import * as IncomingRecord from '../../../domain/records/incoming-record.ts'
+import { type MatchedRecord, IncomingRecord } from '../../../domain/index.ts'
 import {
   copyOf,
   detached,

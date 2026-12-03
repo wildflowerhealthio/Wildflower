@@ -10,11 +10,8 @@ import { Equal, HashSet, Option, Schema } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as MatchedRecord from '../../domain/matches/matched-record.ts'
-import * as ImportPlan from '../../domain/plan/import-plan.ts'
-import * as RecordChoice from '../../domain/plan/record-choice.ts'
-import * as PlacedResource from '../../domain/records/placed-resource.ts'
-import * as MatchedRecords from '../../planning/plan-batch/match/matched-records.ts'
+import { MatchedRecord, ImportPlan, RecordChoice, PlacedResource } from '../../domain/index.ts'
+import { MatchedRecords } from '../../planning/index.ts'
 import {
   candidate,
   copyOf,

@@ -8,8 +8,8 @@
 import type { FhirR4ResourcesHttpApiClient } from '@wildflowerhealthio/fhir-r4/clients'
 import { Effect } from 'effect'
 
-import * as PlanningMachine from '../planning/planning-machine.ts'
-import * as WritingMachine from '../writing/writing-machine.ts'
+import { PlanningMachine } from '../planning/index.ts'
+import { WritingMachine } from '../writing/index.ts'
 import { Event } from './import-event.ts'
 import { SideEffect } from './import-side-effect.ts'
 

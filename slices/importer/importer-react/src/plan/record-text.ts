@@ -10,7 +10,7 @@ import {
   type FhirResourceWithId,
   literalReferenceOf,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { IncomingRecord } from '@wildflowerhealthio/importer-core'
+import { IncomingRecord } from '@wildflowerhealthio/importer-core/domain'
 import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import { DateTime, Option, Record } from 'effect'
 

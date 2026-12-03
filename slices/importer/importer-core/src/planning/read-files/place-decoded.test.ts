@@ -22,8 +22,7 @@ import { Array as Arr, Effect, Either, Option, ParseResult, Schema } from 'effec
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import type { FormatCopies } from '../../domain/batch/format-copies.ts'
-import type * as PlacedResource from '../../domain/records/placed-resource.ts'
+import type { FormatCopies, PlacedResource } from '../../domain/index.ts'
 import { fileCopiesOf } from './file-copies-of.ts'
 import type { PlacingFormat } from './place-decoded.ts'
 

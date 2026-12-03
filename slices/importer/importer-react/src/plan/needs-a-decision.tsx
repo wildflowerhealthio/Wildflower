@@ -1,12 +1,11 @@
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   PlanEntry,
-  possibleMergesOfRecord,
   type RecordChoice,
   type RecordKey,
   RecordReferences,
-  type Review,
-} from '@wildflowerhealthio/importer-core'
+} from '@wildflowerhealthio/importer-core/domain'
+import { possibleMergesOfRecord, type Review } from '@wildflowerhealthio/importer-core/review'
 import type { JSX } from 'react'
 
 import { decisionCardDomId, recordKeyText } from './decision-card-ids.ts'

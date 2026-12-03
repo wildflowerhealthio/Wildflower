@@ -12,22 +12,26 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   type BatchCopies,
-  defaultFormatSettings,
-  type FormatKind,
-  formatKinds,
   type PlacedResource,
-  groupPlacedResources,
   type IncomingRecord,
   ImportPlan,
   MatchedExternalReference,
   PlanEntry,
   type RecordChoice,
   MatchedRecord,
-  MatchedRecords,
   Suggestion,
-  reviewOf,
+} from '@wildflowerhealthio/importer-core/domain'
+import {
+  defaultFormatSettings,
+  type FormatKind,
+  formatKinds,
+} from '@wildflowerhealthio/importer-core/formats'
+import {
+  groupPlacedResources,
+  MatchedRecords,
   suggestPlan,
-} from '@wildflowerhealthio/importer-core'
+} from '@wildflowerhealthio/importer-core/planning'
+import { reviewOf } from '@wildflowerhealthio/importer-core/review'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, DateTime, Option, Schema } from 'effect'
 

@@ -9,12 +9,8 @@ import {
 import { Array as Arr, HashMap, HashSet, Option, Record } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as PlanEntry from '../../domain/plan/plan-entry.ts'
-import * as RecordChoice from '../../domain/plan/record-choice.ts'
-import * as Suggestion from '../../domain/plan/suggestion.ts'
-import type * as PlacedResource from '../../domain/records/placed-resource.ts'
-import type * as Contribution from '../../merging/contribution.ts'
-import * as Contributions from '../../merging/contributions.ts'
+import { PlanEntry, RecordChoice, Suggestion, type PlacedResource } from '../../domain/index.ts'
+import { type Contribution, Contributions } from '../../merging/index.ts'
 import {
   copyOf,
   detached,

@@ -3,13 +3,13 @@
  *
  * @packageDocumentation
  */
+import { type PlannedBatch } from '@wildflowerhealthio/importer-core/domain'
+import { type FormatSettings } from '@wildflowerhealthio/importer-core/formats'
 import {
-  type FormatSettings,
   type ImportMachine,
-  type PlannedBatch,
-  reviewOf,
   settingsStatusOf,
-} from '@wildflowerhealthio/importer-core'
+} from '@wildflowerhealthio/importer-core/import-machine'
+import { reviewOf } from '@wildflowerhealthio/importer-core/review'
 import { type Data, Match, Option } from 'effect'
 import { type JSX, useMemo } from 'react'
 

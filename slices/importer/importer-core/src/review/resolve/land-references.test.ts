@@ -4,15 +4,15 @@ import { LogicalReference, ResourceReferences } from '@wildflowerhealthio/fhir-r
 import { DateTime, HashMap, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import type * as ImportPlan from '../../domain/plan/import-plan.ts'
-import * as RecordChoice from '../../domain/plan/record-choice.ts'
-import * as PlacedResource from '../../domain/records/placed-resource.ts'
-import type * as RecordKey from '../../domain/records/record-key.ts'
 import {
   MatchedExternalReference,
   MatchedRecord,
-  MatchedRecords,
-} from '../../pipeline/5-match/index.ts'
+  type ImportPlan,
+  RecordChoice,
+  PlacedResource,
+  type RecordKey,
+} from '../../domain/index.ts'
+import { MatchedRecords } from '../../planning/index.ts'
 import {
   candidate,
   serverHolding,

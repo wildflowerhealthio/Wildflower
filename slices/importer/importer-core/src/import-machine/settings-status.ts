@@ -6,8 +6,8 @@
  */
 import { Data, Option } from 'effect'
 
-import { type FormatKind, formatsChangedBetween, type FormatSettings } from '../formats/registry.ts'
-import * as PlanningMachine from '../planning/planning-machine.ts'
+import { type FormatKind, formatsChangedBetween, type FormatSettings } from '../formats/index.ts'
+import { PlanningMachine } from '../planning/index.ts'
 
 /**
  * Why a read again did not end in a plan read under the settings as set.

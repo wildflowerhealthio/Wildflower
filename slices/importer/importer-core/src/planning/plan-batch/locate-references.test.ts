@@ -6,10 +6,12 @@ import { Array as Arr, Equal, HashMap, Option, Order } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import type * as IncomingRecord from '../../domain/records/incoming-record.ts'
-import * as PlacedResource from '../../domain/records/placed-resource.ts'
-import type * as RecordKey from '../../domain/records/record-key.ts'
-import * as RecordReferences from '../../domain/records/record-references.ts'
+import {
+  type IncomingRecord,
+  PlacedResource,
+  type RecordKey,
+  RecordReferences,
+} from '../../domain/index.ts'
 import {
   copyOf,
   detached,

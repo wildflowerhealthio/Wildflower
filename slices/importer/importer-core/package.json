@@ -14,9 +14,33 @@
   ],
   "type": "module",
   "exports": {
-    ".": {
-      "source": "./src/index.ts",
-      "default": "./dist/index.js"
+    "./formats": {
+      "source": "./src/formats/index.ts",
+      "default": "./dist/formats/index.js"
+    },
+    "./domain": {
+      "source": "./src/domain/index.ts",
+      "default": "./dist/domain/index.js"
+    },
+    "./planning": {
+      "source": "./src/planning/index.ts",
+      "default": "./dist/planning/index.js"
+    },
+    "./review": {
+      "source": "./src/review/index.ts",
+      "default": "./dist/review/index.js"
+    },
+    "./writing": {
+      "source": "./src/writing/index.ts",
+      "default": "./dist/writing/index.js"
+    },
+    "./import-machine": {
+      "source": "./src/import-machine/index.ts",
+      "default": "./dist/import-machine/index.js"
+    },
+    "./import-with-suggestions": {
+      "source": "./src/import-with-suggestions/index.ts",
+      "default": "./dist/import-with-suggestions/index.js"
     },
     "./package.json": "./package.json"
   },

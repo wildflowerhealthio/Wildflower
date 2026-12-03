@@ -13,12 +13,11 @@
 import type { Machine } from '@wildflowerhealthio/kitchen-sink'
 import { Data, type Option } from 'effect'
 
-import type { PlannedBatch } from '../domain/plan/planned-batch.ts'
-import type { FormatSettings } from '../formats/registry.ts'
-import type * as PlanningMachine from '../planning/planning-machine.ts'
-import type * as ReviewMachine from '../review/review-machine.ts'
-import type * as WriteFailure from '../writing/write-failure.ts'
-import type * as WritingMachine from '../writing/writing-machine.ts'
+import type { PlannedBatch } from '../domain/index.ts'
+import type { FormatSettings } from '../formats/index.ts'
+import type { PlanningMachine } from '../planning/index.ts'
+import type { ReviewMachine } from '../review/index.ts'
+import type { WriteFailure, WritingMachine } from '../writing/index.ts'
 import type { SideEffect } from './import-side-effect.ts'
 
 /**

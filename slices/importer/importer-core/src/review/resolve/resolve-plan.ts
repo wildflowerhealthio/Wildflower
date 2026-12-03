@@ -7,12 +7,14 @@
 import { type FhirResourceWithId, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, type DateTime, HashMap, HashSet, Match, Option, pipe } from 'effect'
 
-import type * as ImportPlan from '../../domain/plan/import-plan.ts'
-import * as PlanEntry from '../../domain/plan/plan-entry.ts'
-import * as RecordChoice from '../../domain/plan/record-choice.ts'
-import * as IncomingRecord from '../../domain/records/incoming-record.ts'
-import type * as RecordKey from '../../domain/records/record-key.ts'
-import * as Contributions from '../../merging/contributions.ts'
+import {
+  type ImportPlan,
+  PlanEntry,
+  RecordChoice,
+  IncomingRecord,
+  type RecordKey,
+} from '../../domain/index.ts'
+import { Contributions } from '../../merging/index.ts'
 import * as ExistingWrites from './existing-writes.ts'
 import { landReferences } from './land-references.ts'
 import * as PlanResolution from './plan-resolution.ts'

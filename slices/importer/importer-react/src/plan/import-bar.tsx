@@ -5,14 +5,12 @@ import { type JSX, useId } from 'react'
 
 import {
   ImportPlan,
-  ImportWrite,
   IncomingRecord,
-  PlanTotals,
   type RecordKey,
-  type Review,
-  type SettingsStatus,
-  type WriteFailure,
-} from '@wildflowerhealthio/importer-core'
+} from '@wildflowerhealthio/importer-core/domain'
+import { type SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
+import { ImportWrite, PlanTotals, type Review } from '@wildflowerhealthio/importer-core/review'
+import { type WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 
 import { formatRegistry } from '../registry.ts'
 import { decisionCardDomIdOf } from './decision-card-ids.ts'
