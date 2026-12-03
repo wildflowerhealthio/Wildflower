@@ -6,9 +6,8 @@ import {
   RecordChoice,
   MatchedRecord,
   Suggestion,
-  possibleMergesOf,
-  possibleMergesOfRecord,
-} from '@wildflowerhealthio/importer-core'
+} from '@wildflowerhealthio/importer-core/domain'
+import { possibleMergesOf, possibleMergesOfRecord } from '@wildflowerhealthio/importer-core/review'
 import { DateTime, Option } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 

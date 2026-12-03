@@ -7,22 +7,25 @@
  * @packageDocumentation
  */
 import {
-  type FormatCopies,
-  type FormatKind,
   type Difference,
   FileSetOrigin,
+  type FormatCopies,
   IncomingRecord,
-  type PlanResolution,
-  PlanTotals,
   PlanEntry,
   RecordChoice,
   type RecordKey,
   RecordReferences,
+} from '@wildflowerhealthio/importer-core/domain'
+import { type FormatKind } from '@wildflowerhealthio/importer-core/formats'
+import {
+  type PlanResolution,
+  PlanTotals,
   type PossibleMerge,
-  type PossibleMerges,
   possibleMergeInto,
+  type PossibleMerges,
   possibleMergesOfRecord,
-} from '@wildflowerhealthio/importer-core'
+  type Review,
+} from '@wildflowerhealthio/importer-core/review'
 import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Data, HashMap, Number as Num, Option, Order } from 'effect'
@@ -32,7 +35,6 @@ import { personReasonLine, recordReasonLine } from './plan-text.ts'
 import * as ReasonTag from './reason-tag.ts'
 import * as RecordText from './record-text.ts'
 import * as RowText from './row-text.ts'
-import type { Review } from './use-import-plan-page.ts'
 
 /**
  * One record decided automatically, as its row shows it.

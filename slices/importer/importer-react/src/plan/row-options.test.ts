@@ -5,10 +5,12 @@ import {
   RecordChoice,
   MatchedRecord,
   Suggestion,
+} from '@wildflowerhealthio/importer-core/domain'
+import {
   possibleMergesOf,
   type PossibleMerge,
   possibleMergesOfRecord,
-} from '@wildflowerhealthio/importer-core'
+} from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 

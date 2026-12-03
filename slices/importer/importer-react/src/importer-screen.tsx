@@ -1,13 +1,12 @@
 import { GateCard, Notice } from '@wildflowerhealthio/react-tundraish'
-import { Match, Option } from 'effect'
+import { Match } from 'effect'
 import type { JSX } from 'react'
 
-import { ImportCompleteNotice } from './plan/import-complete-notice.tsx'
-import { ImportPlanPage } from './plan/import-plan-page.tsx'
 import { CHOOSE_OTHER_FILES_LABEL, READ_FAILED_MESSAGE, READING_MESSAGE } from './plan/plan-text.ts'
-import { settingsStatusOf, useImportPlanPage } from './plan/use-import-plan-page.ts'
+import { ReviewedPlan } from './plan/reviewed-plan.tsx'
 import { formatRegistry } from './registry.ts'
 import { SourcePicker } from './sources/source-picker.tsx'
+import { useImportMachine } from './use-import-machine.ts'
 import styles from './importer-screen.module.css'
 
 /**
@@ -29,55 +28,31 @@ import styles from './importer-screen.module.css'
 /** The registered formats' detectors, in registry (priority) order. */
 const registeredDetectors = Object.values(formatRegistry)
 
-/** The importer flow. Takes no props — it reads everything from router context. */
+/**
+ * The importer flow. Takes no props — it reads everything from router context.
+ *
+ * @remarks
+ * It shows the import's phase: the picker at Picking; the reading gate at
+ * Planning; the read-failed notice at Failed; the planned batch at
+ * Reviewing, Writing and Done.
+ */
 const ImporterScreen = (): JSX.Element => {
-  const page = useImportPlanPage()
-  const body = Match.value(page.state).pipe(
-    Match.tag('ChoosingFiles', () => (
-      <SourcePicker detectors={registeredDetectors} onPick={page.read} />
+  const importMachine = useImportMachine()
+  const body = Match.value(importMachine.state.phase).pipe(
+    Match.tag('Picking', () => (
+      <SourcePicker detectors={registeredDetectors} onPick={importMachine.pickFiles} />
     )),
-    Match.tag('Reading', () => <GateCard title={READING_MESSAGE} />),
-    Match.tag('ReadFailed', () => (
-      <Notice tone="danger" action={{ label: CHOOSE_OTHER_FILES_LABEL, onClick: page.startOver }}>
+    Match.tag('Planning', () => <GateCard title={READING_MESSAGE} />),
+    Match.tag('Failed', () => (
+      <Notice
+        tone="danger"
+        action={{ label: CHOOSE_OTHER_FILES_LABEL, onClick: importMachine.startOver }}
+      >
         {READ_FAILED_MESSAGE}
       </Notice>
     )),
-    Match.tag('Reviewing', ({ review, writeFailure, isRereading, choicesNotKept }) => (
-      <ImportPlanPage
-        review={review}
-        writeFailure={writeFailure}
-        importing={false}
-        settings={page.settings}
-        settingsStatus={settingsStatusOf(review, isRereading, page.settings)}
-        choicesNotKept={choicesNotKept.length}
-        onChoose={page.choose}
-        onChooseExisting={page.chooseExisting}
-        onReset={page.reset}
-        onApplySettings={page.applySettings}
-        onApplySettingsAgain={page.applySettingsAgain}
-        onImport={page.importPlan}
-        onCancel={page.startOver}
-      />
-    )),
-    Match.tag('Importing', ({ review }) => (
-      <ImportPlanPage
-        review={review}
-        writeFailure={Option.none()}
-        importing
-        settings={page.settings}
-        settingsStatus={settingsStatusOf(review, false, page.settings)}
-        choicesNotKept={0}
-        onChoose={page.choose}
-        onChooseExisting={page.chooseExisting}
-        onReset={page.reset}
-        onApplySettings={page.applySettings}
-        onApplySettingsAgain={page.applySettingsAgain}
-        onImport={page.importPlan}
-        onCancel={page.startOver}
-      />
-    )),
-    Match.tag('Imported', ({ review }) => (
-      <ImportCompleteNotice totals={review.totals} onImportMore={page.startOver} />
+    Match.tag('Reviewing', 'Writing', 'Done', (phase) => (
+      <ReviewedPlan settings={importMachine.state.settings} phase={phase} actions={importMachine} />
     )),
     Match.exhaustive
   )
