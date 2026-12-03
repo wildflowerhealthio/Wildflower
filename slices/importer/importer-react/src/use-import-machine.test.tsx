@@ -1,0 +1,352 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, cleanup, renderHook, type RenderHookResult, waitFor } from '@testing-library/react'
+import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
+import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
+import type * as ImporterCoreImportMachine from '@wildflowerhealthio/importer-core/import-machine'
+import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import { Option } from 'effect'
+import { type JSX, type ReactNode, StrictMode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vite-plus/test'
+
+import { SERVER_RESOURCES_QUERY_KEY, SOURCE_FILES_QUERY_KEY } from './queries/keys.ts'
+import { RECOGNIZED_HAR } from './screen-fixtures.ts'
+import { bundleTypes, clearRecorded, routingServer } from './screen-server.test-helpers.ts'
+import { useImportMachine } from './use-import-machine.ts'
+
+/**
+ * Covers what the screen tests cannot reach of `useImportMachine`. A new
+ * `runAuthed` keeps the machine, and the next action runs its side effects
+ * through it; a write in flight sends one transaction whatever runner the
+ * next render brings. A new query client is the one a write started after
+ * it invalidates. One pick runs one read. A runner that rejects is logged,
+ * ends a read at Failed, leaves a read again at Reviewing with the review
+ * as it was, and takes a write back to Reviewing as `Unanswered`. A write,
+ * answered or not, invalidates the source-file list and the server records.
+ * A delivery that fails is logged. The hook is rendered under StrictMode,
+ * as the screen is in development.
+ */
+
+/** Whether the import's apply throws, for the test of a failed delivery. */
+const applyThrows = vi.hoisted(() => ({ on: false }))
+
+vi.mock('@wildflowerhealthio/importer-core/import-machine', async (importOriginal) => {
+  const actual = await importOriginal<typeof ImporterCoreImportMachine>()
+  return {
+    ...actual,
+    ImportMachine: {
+      ...actual.ImportMachine,
+      apply: ({
+        state,
+        event,
+      }: {
+        readonly state: ImporterCoreImportMachine.ImportMachine.State
+        readonly event: ImporterCoreImportMachine.ImportMachine.Event
+      }): ImporterCoreImportMachine.ImportMachine.Transition => {
+        if (applyThrows.on) throw new Error('The apply broke')
+        return actual.ImportMachine.apply({ state, event })
+      },
+    },
+  }
+})
+
+vi.mock('@wildflowerhealthio/fhir-r4-react', async (importOriginal) => {
+  const actual = await importOriginal<typeof FhirR4React>()
+  return { ...actual, useRunAuthed: (): RunSmart => currentRunAuthed }
+})
+
+let currentRunAuthed: RunSmart
+let queryClient: QueryClient
+
+/** `TextEncoder` with bytes of the test's own realm, as the screen tests stub it. */
+const AmbientTextEncoder = globalThis.TextEncoder
+class RealmSafeTextEncoder extends AmbientTextEncoder {
+  override encode(input?: string): Uint8Array<ArrayBuffer> {
+    return new Uint8Array(super.encode(input))
+  }
+}
+
+beforeEach(() => {
+  clearRecorded()
+  applyThrows.on = false
+  currentRunAuthed = routingServer({})
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  vi.stubGlobal('TextEncoder', RealmSafeTextEncoder)
+})
+
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+  queryClient.clear()
+  vi.unstubAllGlobals()
+})
+
+/** The hook's providers, under StrictMode, over the query client the test holds at each render. */
+const strictWithQueryClient = ({ children }: { readonly children: ReactNode }): JSX.Element => (
+  <StrictMode>
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  </StrictMode>
+)
+
+/** The error every effect given to {@link rejectingRunner} is rejected with. */
+const RUNNER_DOWN = new Error('The runner is down')
+
+/** A runner that rejects every effect it is given. */
+const rejectingRunner: RunSmart = () => Promise.reject(RUNNER_DOWN)
+
+/** The recognized HAR, as one pick. */
+const harPicks = (): readonly PickedFile.NamedBytes[] => [
+  { fileName: 'portal-session.har', bytes: new TextEncoder().encode(RECOGNIZED_HAR) },
+]
+
+/** The query keys `invalidate` was asked to invalidate, in order. */
+const invalidatedKeys = (
+  invalidate: MockInstance<QueryClient['invalidateQueries']>
+): readonly unknown[] => invalidate.mock.calls.map(([filters]) => filters?.queryKey)
+
+/** The hook rendered, its import under review after reading the recognized HAR. */
+const renderReviewing = async (): Promise<
+  RenderHookResult<ReturnType<typeof useImportMachine>, unknown>
+> => {
+  const rendered = renderHook(useImportMachine, { wrapper: strictWithQueryClient })
+  act(() => {
+    rendered.result.current.pickFiles(harPicks())
+  })
+  await waitFor(() => {
+    expect(rendered.result.current.state.phase._tag).toBe('Reviewing')
+  })
+  return rendered
+}
+
+describe('useImportMachine', () => {
+  it('should send one transaction for one import asked, a new runAuthed while it is in flight included', async () => {
+    // Arrange — the server holds the transaction until released
+    let release = (): void => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const heldServer = routingServer({ transactionsHeldUntil: held })
+    currentRunAuthed = heldServer
+    const { result, rerender } = await renderReviewing()
+
+    // Act — the same server, behind a runner of a new identity
+    act(() => {
+      result.current.askToImport()
+    })
+    currentRunAuthed = (effect, options) => heldServer(effect, options)
+    rerender()
+    release()
+    await waitFor(() => {
+      expect(result.current.state.phase._tag).toBe('Done')
+    })
+
+    // Assert
+    expect(bundleTypes().filter((type) => type === 'transaction')).toEqual(['transaction'])
+  })
+
+  it('should keep the machine and run the next action’s side effects through a new runAuthed', async () => {
+    // Arrange — the same server, behind a runner of a new identity that counts its runs
+    const { result, rerender } = await renderReviewing()
+    const server = currentRunAuthed
+    let runs = 0
+    currentRunAuthed = (effect, options) => {
+      runs += 1
+      return server(effect, options)
+    }
+    rerender()
+
+    // Act
+    act(() => {
+      result.current.askToImport()
+    })
+    await waitFor(() => {
+      expect(result.current.state.phase._tag).toBe('Done')
+    })
+
+    // Assert — the write
+    expect(runs).toBe(1)
+  })
+
+  it('should invalidate the queries on the query client of the render whose action started the write', async () => {
+    // Arrange — a query client of a new identity, brought by a render
+    const { result, rerender } = await renderReviewing()
+    const first = vi.spyOn(queryClient, 'invalidateQueries')
+    queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const second = vi.spyOn(queryClient, 'invalidateQueries')
+    rerender()
+
+    // Act
+    act(() => {
+      result.current.askToImport()
+    })
+    await waitFor(() => {
+      expect(result.current.state.phase._tag).toBe('Done')
+    })
+
+    // Assert
+    expect({ first: invalidatedKeys(first), second: invalidatedKeys(second) }).toEqual({
+      first: [],
+      second: [SOURCE_FILES_QUERY_KEY, SERVER_RESOURCES_QUERY_KEY],
+    })
+  })
+
+  it('should run one read for one pick', async () => {
+    // Arrange — a runner that counts the side effects it runs
+    const server = routingServer({})
+    let runs = 0
+    currentRunAuthed = (effect, options) => {
+      runs += 1
+      return server(effect, options)
+    }
+
+    // Act
+    await renderReviewing()
+
+    // Assert — the read, then the match
+    expect(runs).toBe(2)
+  })
+
+  it('should log the rejection when the runner rejects a side effect', async () => {
+    // Arrange — the default logger writes to the console
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    currentRunAuthed = rejectingRunner
+    const { result } = renderHook(useImportMachine, { wrapper: strictWithQueryClient })
+
+    // Act
+    act(() => {
+      result.current.pickFiles(harPicks())
+    })
+
+    // Assert
+    await waitFor(() => {
+      expect(
+        log.mock.calls.some(
+          (args) =>
+            args.some((arg) =>
+              String(arg).includes("A side effect's run through the authed runner was rejected")
+            ) && args.some((arg) => String(arg).includes(RUNNER_DOWN.message))
+        )
+      ).toBe(true)
+    })
+  })
+
+  it('should end the read at Failed when the runner rejects it', async () => {
+    // Arrange
+    currentRunAuthed = rejectingRunner
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    const { result } = renderHook(useImportMachine, { wrapper: strictWithQueryClient })
+
+    // Act
+    act(() => {
+      result.current.pickFiles(harPicks())
+    })
+
+    // Assert
+    await waitFor(() => {
+      expect(result.current.state.phase._tag).toBe('Failed')
+    })
+    expect(invalidatedKeys(invalidate)).toEqual([])
+  })
+
+  it('should leave the import at Reviewing with the review as it was when the runner rejects a read again', async () => {
+    // Arrange
+    const { result, rerender } = await renderReviewing()
+    const { phase: before } = result.current.state
+    let rejected = false
+    currentRunAuthed = (effect, options) => {
+      rejected = true
+      return rejectingRunner(effect, options)
+    }
+    rerender()
+
+    // Act
+    act(() => {
+      result.current.askToReadAgain()
+    })
+
+    // Assert — the read again was rejected, then ended
+    await waitFor(() => {
+      const { phase } = result.current.state
+      expect(rejected && phase._tag === 'Reviewing' && Option.isNone(phase.readAgain)).toBe(true)
+    })
+    const { phase: after } = result.current.state
+    expect({
+      phase: after._tag,
+      plannedBatch:
+        before._tag === 'Reviewing' &&
+        after._tag === 'Reviewing' &&
+        after.review.plannedBatch === before.review.plannedBatch,
+      choicesNotKept: after._tag === 'Reviewing' ? after.review.choicesNotKept : null,
+    }).toEqual({ phase: 'Reviewing', plannedBatch: true, choicesNotKept: [] })
+  })
+
+  it('should take the write back to Reviewing as Unanswered and invalidate the queries when the runner rejects it', async () => {
+    // Arrange
+    const { result, rerender } = await renderReviewing()
+    currentRunAuthed = rejectingRunner
+    rerender()
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+
+    // Act
+    act(() => {
+      result.current.askToImport()
+    })
+
+    // Assert
+    await waitFor(() => {
+      expect(invalidatedKeys(invalidate)).toEqual([
+        SOURCE_FILES_QUERY_KEY,
+        SERVER_RESOURCES_QUERY_KEY,
+      ])
+    })
+    const { phase } = result.current.state
+    expect(
+      phase._tag === 'Reviewing'
+        ? phase.lastWriteFailure.pipe(
+            Option.map(({ _tag }) => _tag),
+            Option.getOrNull
+          )
+        : phase._tag
+    ).toBe('Unanswered')
+  })
+
+  it('should invalidate the queries when the write is answered', async () => {
+    // Arrange
+    const { result } = await renderReviewing()
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+
+    // Act
+    act(() => {
+      result.current.askToImport()
+    })
+    await waitFor(() => {
+      expect(result.current.state.phase._tag).toBe('Done')
+    })
+
+    // Assert
+    expect(invalidatedKeys(invalidate)).toEqual([
+      SOURCE_FILES_QUERY_KEY,
+      SERVER_RESOURCES_QUERY_KEY,
+    ])
+  })
+
+  it('should log a delivery the import could not take', async () => {
+    // Arrange — the default logger writes to the console
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const { result } = renderHook(useImportMachine, { wrapper: strictWithQueryClient })
+    applyThrows.on = true
+
+    // Act
+    act(() => {
+      result.current.startOver()
+    })
+
+    // Assert
+    await waitFor(() => {
+      expect(
+        log.mock.calls.some((args) =>
+          args.some((arg) => String(arg).includes('The import could not take the event'))
+        )
+      ).toBe(true)
+    })
+  })
+})

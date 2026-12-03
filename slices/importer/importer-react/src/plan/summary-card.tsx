@@ -1,4 +1,5 @@
-import { type BatchCopies, PlanTotals } from '@wildflowerhealthio/importer-core'
+import { type BatchCopies } from '@wildflowerhealthio/importer-core/domain'
+import { PlanTotals } from '@wildflowerhealthio/importer-core/review'
 import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import { Number as Num } from 'effect'
 import type { JSX } from 'react'
