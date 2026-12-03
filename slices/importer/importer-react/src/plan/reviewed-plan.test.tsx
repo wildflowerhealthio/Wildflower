@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { RECOGNIZED_HAR } from '../screen-fixtures.ts'
 import { clearRecorded, routingServer } from '../screen-server.test-helpers.ts'
 import { useImportMachine } from '../use-import-machine.ts'
-import { READING_AGAIN_MESSAGE } from './plan-text.ts'
+import { READING_AGAIN_MESSAGE, settingsNotAppliedMessage } from './plan-text.ts'
 import { ReviewedPlan } from './reviewed-plan.tsx'
 
 /**
@@ -189,7 +189,7 @@ describe('ReviewedPlan', () => {
       expect(resolves.count).toBeGreaterThan(before)
     })
   })
-  it('should never show the settings as read again at Writing, the settings changed while writing included', async () => {
+  it('should never show the settings as read again at Writing, the settings changed while writing included, which it says were not applied', async () => {
     // Arrange — the server holds the transaction until released
     let release = (): void => {}
     const held = new Promise<void>((resolve) => {
@@ -224,7 +224,9 @@ describe('ReviewedPlan', () => {
       readAgainShown: screen
         .getAllByRole('status')
         .some(({ textContent }) => textContent === READING_AGAIN_MESSAGE),
-    }).toEqual({ phase: 'Writing', readAgainShown: false })
+      notAppliedSaid:
+        screen.queryByText(settingsNotAppliedMessage(['LifeLabs report'], Option.none())) !== null,
+    }).toEqual({ phase: 'Writing', readAgainShown: false, notAppliedSaid: true })
     release()
     await waitFor(() => {
       expect(lastOf(pages).state.phase._tag).toBe('Done')

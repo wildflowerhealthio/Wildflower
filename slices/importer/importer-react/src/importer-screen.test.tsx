@@ -5,7 +5,8 @@ import type { RunAuthed } from '@wildflowerhealthio/fhir-r4-react'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type * as FhirR4Smart from '@wildflowerhealthio/fhir-r4-react/smart'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
-import { Schema } from 'effect'
+import { ReadAgainFailure } from '@wildflowerhealthio/importer-core'
+import { Option, Schema } from 'effect'
 import type { JSX, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -1716,7 +1717,7 @@ describe('ImporterScreen', () => {
       expect(document.activeElement).toBe(firstZone)
     })
 
-    it('keeps the plan and says once, above the import bar, that the settings were not applied when the search of the read again fails', async () => {
+    it('keeps the plan and says once, above the import bar, that the records could not be matched when the search of the read again fails', async () => {
       // Arrange
       currentRunAuthed = routingServer({})
       let planRunner: RunAuthed = currentRunAuthed
@@ -1737,7 +1738,7 @@ describe('ImporterScreen', () => {
       // Assert — one notice, above Import and not in the Settings, the field
       // as typed and focused, Import back
       const notice = await screen.findByRole('alert')
-      expect(notice.textContent).toBe(`⚠Error: ${NOT_APPLIED_TO_STUDY} ${TRY_AGAIN_LABEL}`)
+      expect(notice.textContent).toBe(`⚠Error: ${STUDY_NOT_MATCHED_AGAIN} ${TRY_AGAIN_LABEL}`)
       expect(screen.getAllByRole('alert')).toEqual([notice])
       expect(study.contains(notice)).toBe(false)
       expect(notice.compareDocumentPosition(importButton())).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
@@ -1756,7 +1757,40 @@ describe('ImporterScreen', () => {
       expect(writtenStudies()).toHaveLength(1)
     })
 
-    it('still says the settings were not applied after a write fails, and reads again with Try again, writing the plan read again', async () => {
+    it('says that the files could not be read again when the read of the read again is rejected, and reads again with Try again', async () => {
+      // Arrange
+      currentRunAuthed = routingServer({})
+      let planRunner: RunAuthed = currentRunAuthed
+      currentRunPlan = (effect, options) => planRunner(effect, options)
+      render(<ImporterScreen />, { wrapper: withQueryClient })
+      await userEvent.upload(
+        screen.getByLabelText('Import file'),
+        dicomFile('I1.dcm', STUDY_AT_NOON)
+      )
+      const zoneInput = await openZoneField(
+        await screen.findByRole('region', { name: 'DICOM image I1.dcm' })
+      )
+      planRunner = () => Promise.reject(new Error('The runner is gone'))
+
+      // Act
+      await userEvent.clear(zoneInput)
+      await userEvent.type(zoneInput, `${CHATHAM}{Enter}`)
+
+      // Assert
+      const notice = await screen.findByRole('alert')
+      expect(notice.textContent).toBe(`⚠Error: ${STUDY_NOT_READ_AGAIN} ${TRY_AGAIN_LABEL}`)
+
+      // Act
+      planRunner = currentRunAuthed
+      await userEvent.click(screen.getByRole('button', { name: TRY_AGAIN_LABEL }))
+
+      // Assert
+      await waitFor(() => {
+        expect(screen.queryByRole('alert')).toBeNull()
+      })
+    })
+
+    it('still says why the settings were not applied after a write fails, and reads again with Try again, writing the plan read again', async () => {
       // Arrange — a read again that fails, then a write the server refuses
       currentRunAuthed = routingServer({})
       let planRunner: RunAuthed = currentRunAuthed
@@ -1772,21 +1806,21 @@ describe('ImporterScreen', () => {
       planRunner = routingServer({ failSearches: true })
       await userEvent.clear(zoneInput)
       await userEvent.type(zoneInput, `${CHATHAM}{Enter}`)
-      await screen.findByText(NOT_APPLIED_TO_STUDY)
+      await screen.findByText(STUDY_NOT_MATCHED_AGAIN)
       planRunner = routingServer({ failWrite: () => true })
 
       // Act
       await userEvent.click(importButton())
 
-      // Assert — the refusal said, and the settings still not applied
+      // Assert — the refusal said, and the read again's failure as before
       expect(await screen.findByText(REFUSED_MESSAGE)).toBeDefined()
-      expect(screen.getByText(NOT_APPLIED_TO_STUDY)).toBeDefined()
+      expect(screen.getByText(STUDY_NOT_MATCHED_AGAIN)).toBeDefined()
 
       // Act
       planRunner = currentRunAuthed
       await userEvent.click(screen.getByRole('button', { name: TRY_AGAIN_LABEL }))
       await waitFor(() => {
-        expect(screen.queryByText(NOT_APPLIED_TO_STUDY)).toBeNull()
+        expect(screen.queryByText(STUDY_NOT_MATCHED_AGAIN)).toBeNull()
       })
       await userEvent.click(importButton())
       await screen.findByRole('heading', { name: COMPLETE_HEADING })
@@ -1835,8 +1869,17 @@ const STUDY_AT_NOON = {
   StudyTime: '120000',
 }
 
-/** What the page says when the DICOM study's new settings were not applied. */
-const NOT_APPLIED_TO_STUDY = settingsNotAppliedMessage(['DICOM image'])
+/** What the page says when the DICOM study was read again under new settings and its records could not be matched against the server. */
+const STUDY_NOT_MATCHED_AGAIN = settingsNotAppliedMessage(
+  ['DICOM image'],
+  Option.some(ReadAgainFailure.PlanningBatchFailed())
+)
+
+/** What the page says when the DICOM study could not be read again under new settings. */
+const STUDY_NOT_READ_AGAIN = settingsNotAppliedMessage(
+  ['DICOM image'],
+  Option.some(ReadAgainFailure.ReadingFilesFailed())
+)
 
 /** A time zone 13:45 ahead of UTC in January. */
 const CHATHAM = 'Pacific/Chatham'

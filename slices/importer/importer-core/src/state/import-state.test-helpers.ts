@@ -183,6 +183,7 @@ const settingsStatusIn = (state: State): Option.Option<SettingsStatus> => {
       asSet: state.settings,
       readUnder: settings,
       isReadingAgain: phase._tag === 'Reviewing' && Option.isSome(phase.readAgain),
+      lastReadAgainFailure: phase.lastReadAgainFailure,
     })
   )
 }
@@ -239,6 +240,20 @@ const failed = (): State => {
   }).destination
 }
 
+/** `state` after the side effect its Planning machine waits on failed: a read again's, while reviewing. */
+const planningFailed = (state: State): State =>
+  apply({
+    state,
+    event: planningEvent(
+      PlanningMachine.failedAnswerTo(
+        Option.getOrThrowWith(
+          planningWaitingOn(state),
+          () => new Error('The Planning machine waits on nothing')
+        )
+      )
+    ),
+  }).destination
+
 /** The planned batch `state` holds; a test that asks for one with none is wrong. */
 const plannedBatchOf = (state: State): PlannedBatch =>
   Option.getOrThrowWith(plannedBatchIn(state), () => new Error('No planned batch'))
@@ -251,6 +266,7 @@ const chosenFor = (state: State, copy: PlacedResource.Type): Option.Option<Recor
 interface Summary {
   readonly phase: Phase['_tag']
   readonly settingsStatus: Option.Option<SettingsStatus>
+  readonly lastReadAgainFailure: Option.Option<PlanningMachine.SideEffect>
   readonly lastWriteFailure: Option.Option<WriteFailure.Type>
   readonly choicesNotKept: readonly RecordKey.Type[]
   readonly waitingOn: Option.Option<string>
@@ -266,6 +282,10 @@ const summaryOf = (state: State): Summary => {
   return {
     phase: phase._tag,
     settingsStatus: settingsStatusIn(state),
+    lastReadAgainFailure:
+      phase._tag === 'Reviewing' || phase._tag === 'Writing'
+        ? phase.lastReadAgainFailure
+        : Option.none(),
     lastWriteFailure: phase._tag === 'Reviewing' ? phase.lastWriteFailure : Option.none(),
     choicesNotKept: phase._tag === 'Reviewing' ? phase.review.choicesNotKept : [],
     waitingOn: waitingOnTagOf(state),
@@ -276,6 +296,7 @@ const summaryOf = (state: State): Summary => {
 const SETTLED: Summary = {
   phase: 'Reviewing',
   settingsStatus: Option.some(SettingsStatus.Applied()),
+  lastReadAgainFailure: Option.none(),
   lastWriteFailure: Option.none(),
   choicesNotKept: [],
   waitingOn: Option.none(),
@@ -298,6 +319,7 @@ export {
   plannedBatchIn,
   plannedBatchOf,
   planningEvent,
+  planningFailed,
   planningWaitingOn,
   readAgainPlannedAs,
   readAndPlannedAs,

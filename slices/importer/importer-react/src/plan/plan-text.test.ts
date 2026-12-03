@@ -3,6 +3,7 @@ import {
   ExistingRecord,
   PlanResolution,
   PlanTotals,
+  ReadAgainFailure,
   WriteFailure,
 } from '@wildflowerhealthio/importer-core'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
@@ -482,13 +483,29 @@ describe('a file’s settings’ text', () => {
 
   it('says which formats’ settings were not applied and what Import writes, with its action', () => {
     expect([
-      settingsNotAppliedMessage(['DICOM image']),
-      settingsNotAppliedMessage(['LifeLabs report', 'DICOM image']),
+      settingsNotAppliedMessage(['DICOM image'], Option.none()),
+      settingsNotAppliedMessage(['LifeLabs report', 'DICOM image'], Option.none()),
       TRY_AGAIN_LABEL,
     ]).toEqual([
       'The new DICOM image settings were not applied. The import plan shown was read under the settings before, and Import writes that plan.',
       'The new LifeLabs report and DICOM image settings were not applied. The import plan shown was read under the settings before, and Import writes that plan.',
       'Try again',
+    ])
+  })
+
+  it('says why the settings were not applied when the last read again failed: the files not read again, or their records not matched', () => {
+    expect([
+      settingsNotAppliedMessage(
+        ['DICOM image'],
+        Option.some(ReadAgainFailure.ReadingFilesFailed())
+      ),
+      settingsNotAppliedMessage(
+        ['LifeLabs report', 'DICOM image'],
+        Option.some(ReadAgainFailure.PlanningBatchFailed())
+      ),
+    ]).toEqual([
+      'The files could not be read again under the new DICOM image settings. The import plan shown was read under the settings before, and Import writes that plan.',
+      'The files were read again under the new LifeLabs report and DICOM image settings, but their records could not be matched against the server. The import plan shown was read under the settings before, and Import writes that plan.',
     ])
   })
 

@@ -238,6 +238,7 @@ const answersOf = (state: State): Answers => ({
       ? Phase.Reviewing({
           review: { ...state.phase.review, choicesNotKept: [] },
           readAgain: state.phase.readAgain,
+          lastReadAgainFailure: state.phase.lastReadAgainFailure,
           lastWriteFailure: state.phase.lastWriteFailure,
         })
       : state.phase,

@@ -46,6 +46,7 @@ import {
   PICKS,
   plannedBatchOf,
   planningEvent,
+  planningFailed,
   planningWaitingOn,
   readAgainPlannedAs,
   readAndPlannedAs,
@@ -61,7 +62,7 @@ import {
   writingEvent,
 } from './import-state.test-helpers.ts'
 import { Phase } from './import-state.ts'
-import { SettingsStatus } from './settings-status.ts'
+import { ReadAgainFailure, SettingsStatus } from './settings-status.ts'
 
 /**
  * Covers a machine's event, through the import's apply, where the import
@@ -213,7 +214,9 @@ describe('ImportMachine: the Planning machine at Planning', () => {
       }))
     ).toEqual(
       Array.from({ length: 2 }, () => ({
-        settingsStatus: Option.some(SettingsStatus.NotApplied({ formats: ['lifelabs-pdf'] })),
+        settingsStatus: Option.some(
+          SettingsStatus.NotApplied({ formats: ['lifelabs-pdf'], readAgainFailure: Option.none() })
+        ),
         readUnder: defaultFormatSettings,
       }))
     )
@@ -631,12 +634,14 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
     }).toEqual({ unchanged: true, sideEffects: [] })
   })
 
-  it('should keep the plan, the settings and the last write’s failure when a read again fails, in reading the files or in planning the batch', () => {
+  it('should keep the plan, the settings and the last write’s failure when a read again fails, and hold the side effect that failed: the read, or the plan', () => {
     // Arrange
     const unanswered = writeFailed(writing(reviewing()), WriteFailure.Unanswered())
     const before = afterEvents(unanswered, [DONT_ADD_PRESCRIPTION])
     const changed = apply({ state: before, event: lifeLabsZoneChanged() }).destination
     const planningBatchAgain = filesWereReadAgain(changed)
+    const readFilesAgain = waitingOn(changed, 'ReadFilesAgain')
+    const planBatch = waitingOn(planningBatchAgain, 'PlanBatch')
 
     // Act
     const failedAgain = [
@@ -666,16 +671,79 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
         settings: state.settings,
       }))
     ).toEqual(
-      Array.from({ length: 2 }, () => ({
+      [
+        { held: readFilesAgain, why: ReadAgainFailure.ReadingFilesFailed() },
+        { held: planBatch, why: ReadAgainFailure.PlanningBatchFailed() },
+      ].map(({ held, why }) => ({
         summary: {
           ...SETTLED,
-          settingsStatus: Option.some(SettingsStatus.NotApplied({ formats: ['lifelabs-pdf'] })),
+          settingsStatus: Option.some(
+            SettingsStatus.NotApplied({
+              formats: ['lifelabs-pdf'],
+              readAgainFailure: Option.some(why),
+            })
+          ),
+          lastReadAgainFailure: Option.some(held),
           lastWriteFailure: Option.some(WriteFailure.Unanswered()),
         },
         samePlannedBatch: true,
         settings: SETTINGS_WITH_VANCOUVER,
       }))
     )
+  })
+
+  it('should keep a read again’s failure through a choice, clear it when the next read again starts, asked or by a settings change, and hold none once one finishes', () => {
+    // Arrange
+    const failedAgain = planningFailed(
+      apply({ state: reviewing(), event: lifeLabsZoneChanged() }).destination
+    )
+
+    // Act
+    const afterChoice = afterEvents(failedAgain, [DONT_ADD_PRESCRIPTION])
+    const askedAgain = apply({ state: failedAgain, event: Event.ReadAgainAsked() }).destination
+    const changedAgain = apply({ state: failedAgain, event: lifeLabsZoneChanged() }).destination
+    const finished = readAgainPlannedAs(askedAgain, planOf([tyraA]))
+
+    // Assert
+    expect(
+      [failedAgain, afterChoice, askedAgain, changedAgain, finished].map((state) =>
+        Option.isSome(summaryOf(state).lastReadAgainFailure)
+      )
+    ).toEqual([true, true, false, false, false])
+  })
+
+  it('should keep a read again’s failure while a write is sent after it, and when that write fails', () => {
+    // Arrange
+    const readAgainAsked = apply({ state: reviewing(), event: lifeLabsZoneChanged() }).destination
+    const readFilesAgain = waitingOn(readAgainAsked, 'ReadFilesAgain')
+    const failedAgain = planningFailed(readAgainAsked)
+
+    // Act
+    const importing = writing(failedAgain)
+    const afterWriteFailed = writeFailed(importing, WriteFailure.Unanswered())
+
+    // Assert
+    const notApplied = Option.some(
+      SettingsStatus.NotApplied({
+        formats: ['lifelabs-pdf'],
+        readAgainFailure: Option.some(ReadAgainFailure.ReadingFilesFailed()),
+      })
+    )
+    expect([importing, afterWriteFailed].map(summaryOf)).toEqual([
+      {
+        ...SETTLED,
+        phase: 'Writing',
+        settingsStatus: notApplied,
+        lastReadAgainFailure: Option.some(readFilesAgain),
+        waitingOn: Option.some('WriteResources'),
+      },
+      {
+        ...SETTLED,
+        settingsStatus: notApplied,
+        lastReadAgainFailure: Option.some(readFilesAgain),
+        lastWriteFailure: Option.some(WriteFailure.Unanswered()),
+      },
+    ])
   })
 })
 
