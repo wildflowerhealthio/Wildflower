@@ -127,11 +127,17 @@ The importer has no HTTP wire union to derive, so there is no separate
     deliver the import's own: `pickFiles(picks)` `FilesPicked`,
     `changeSettings(format, formatSettings)` `SettingsChanged`,
     `askToReadAgain()` (the not-applied notice's Try again)
-    `ReadAgainAsked` and `startOver()` `StartedOver`. The components'
-    props keep their own names (`onChoose`, `onChooseExisting`, `onReset`,
-    `onApplySettings`, `onApplySettingsAgain`, `onImport`, `onCancel`,
-    `onPick`, `onImportMore`); `ReviewedPlan` and the screen map the
-    actions to them. An action returns before its event is applied: the
+    `ReadAgainAsked` and `startOver()` `StartedOver`. The plan page's
+    components take the actions under these names. A component that calls
+    actions or hands them to a row or card takes those actions by name,
+    typed `ImportActions['makeChoice']` and so on: `RecordGroup`,
+    `NeedsADecision`, `ImportBar`, `FileSettings` and
+    `ImportCompleteNotice`. The components above those (`ReviewedPlan`,
+    `ImportPlanPage`, `DecidedAutomatically`, `PeopleSection`,
+    `FileSection`) take `actions` whole and hand them on; `ImportPlanPage`
+    also calls `startOver` for Cancel import. `SourcePicker`, outside the
+    page, takes `pickFiles` as its `onPick`.
+    An action returns before its event is applied: the
     event is applied after the action returns, never inside it. The
     machine applies its events one at a time, so two actions in one tick
     compose, each seeing what the one before left. A delivery that fails,
@@ -161,9 +167,13 @@ The importer has no HTTP wire union to derive, so there is no separate
     a read is followed by its plan against the server. A write in flight
     lands, and the source-file list and the server records are
     invalidated.
-  - The hook returns the state itself, `state` (`ImportMachine.State`: its
-    `phase` and `settings`, every format's as last set), and the actions.
-    It builds no review. Its tests, under StrictMode, pin one transaction
+  - The hook returns `{ state, actions }`: the state itself
+    (`ImportMachine.State`: its `phase` and `settings`, every format's as
+    last set), and the actions, one object while the authed runner and
+    the query client stay the same from render to render, so a new action
+    never renders a memoised row or card again. It builds no review. Its tests, under
+    StrictMode, pin one actions object through a choice, a settings
+    change, a read again and an import, one transaction
     for one Import asked (a new runner while the write is held), the
     machine kept and the next action run through a new runner, the queries
     invalidated on the query client of the render whose action started the
@@ -202,7 +212,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     resolves the planned batch it gives, the one then under review, that the settings are never shown as read again
     at Writing, and that settings changed while a write is sent are said
     not applied, with no failure of a read again, at Writing and back at
-    Reviewing when the write fails.
+    Reviewing when the write fails, and that neither a settings change at
+    Reviewing nor an import asked renders a row again.
     While a read again runs the plan shown stays and Import is disabled,
     and the page is never unmounted, so the settings field being typed in
     keeps its element and focus. The first read failing leaves the import
@@ -235,9 +246,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     at most 720px wide holding the summary, the records that need a
     decision, the import bar, the records decided automatically with each
     file's notes and Settings, and a centred **Cancel import**, which is
-    gone while the write is in flight. It hands the import bar the settings status, the choices not kept and
-    `onApplySettingsAgain` (`askToReadAgain`), and the records decided
-    automatically the settings and `onApplySettings` (`changeSettings`).
+    gone while the write is in flight (`startOver`). It hands the import
+    bar the settings status, the choices not kept, `askToReadAgain` and
+    `askToImport`. It hands the records that need a decision `makeChoice`
+    and `pickExistingRecord`. It hands the records decided automatically
+    the settings and the actions.
   - `summary-card.tsx` — the kicker, "N records from M files" (M counts every
     picked file, those nothing was read from included), the four counts
     (Create, Update, Link to existing, Needs a decision, the last
@@ -346,7 +359,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     with " · for every DICOM image in this import" when the format brings
     several file sets, since settings are a format's while sections are
     file sets'; its panel holds the format's registered picker, wired to
-    `onApplySettings` (`changeSettings`). The summary says the settings as the reviewer set them;
+    `changeSettings`. The summary says the settings as the reviewer set them;
     whether the plan shown was read under them is said once, above the import
     bar. Whether it is open is the element's own state. Every section of
     the format shows a change made in one, and the picker being typed in
@@ -398,7 +411,16 @@ The importer has no HTTP wire union to derive, so there is no separate
     focus, when a choice moves it between the folded and the listed rows.
     How many rows are shown and whether the fold is open are its own state,
     kept across a choice since the group is keyed by its type within its
-    section.
+    section. It hands each row `makeChoice`, `resetChoices` and
+    `pickExistingRecord` as they are.
+  - `plan-record-row.tsx` and `decision-card.tsx` are `React.memo`: a
+    row or card whose props are unchanged is not rendered again with its
+    parent. Within one review their props keep their values from render to
+    render: the row, the entry and `plan` come from the review, `now` is
+    its `readAt`, and the actions are the hook's own, which they call with
+    their record's key. A card's possible merges do too, except for a
+    record with none, which `possibleMergesOfRecord` answers with a new
+    empty list each time.
   - `plan-record-row.tsx` — one row: react-tundraish's `RecordRow` with the
     row's title, a Changed `Chip` and Reset (the hook's `resetChoices`) only when
     the reviewer changed its choice (`PlanEntry.isChanged`; Reset takes
@@ -884,7 +906,10 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   `plan/decision-card.test.tsx` renders a
   card not selected, with an existing record selected, with Don't add
   selected, and for a record several existing records carry the identifier
-  of. They build
+  of. Both pin that a row or card is not rendered again when its parent
+  renders it with the same props, and is rendered again once a prop
+  changes. `plan/needs-a-decision.test.tsx` pins that the list, rendered
+  again with the same review and actions, renders no card again. They build
   records and plans with `plan/plan.test-helpers.ts`.
 
 ## References
