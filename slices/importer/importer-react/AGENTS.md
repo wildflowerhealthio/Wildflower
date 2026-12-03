@@ -33,8 +33,8 @@ walkthrough itself is the host's.
 `importer-react` is an adapter and follows the rule in
 [slices/AGENTS.md](../../../slices/AGENTS.md): it depends on its sources, never the reverse.
 It depends on `importer-core` (the importer registry, `matchAgainstServer`,
-the import and its phases, `ImportState`, `ImportEvent`,
-`ImportSideEffect`, `ReviewPhase`, `handleSideEffect`, `failedAnswerTo`,
+the import and its machines, `ImportState`, `ImportEvent`,
+`ImportSideEffect`, `ReviewMachine`, `handleSideEffect`, `failedAnswerTo`,
 `PlanningEnvironment`, `PlannedBatch`, `reviewOf`, `Review`,
 `SettingsStatus` and `settingsStatusOf`, the match's `MatchFailure`, the
 write's
@@ -58,7 +58,7 @@ under), `react-kitchen-sink` (`cn`, `prefersReducedMotion`, and
 only place `http-archive` and `web-trace-core` appear at all.
 
 The seam between this package and a format is its **`FileImporter`** (reached
-through `importer-core`'s registry) and the import's phases: their side
+through `importer-core`'s registry) and the import's machines: their side
 effects, run by `handleSideEffect`, read the picks (no writes) into each
 claimed format's copies of records, match them against the server and plan
 them, and send the review's `ImportWrite.Ready` resources as one
@@ -122,7 +122,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     runner does not make a new machine. It reads the state with
     `useSubscribable(machine.state)`.
     Each action delivers one event with `Effect.runFork`. The reviewer's
-    are Review's events, wrapped in `ImportEvent.Review`: `choose(keys,
+    are the Review machine's events, wrapped in `ImportEvent.Review`: `choose(keys,
     choice)` `ChoiceMade`, `reset(keys)` `ChoicesReset`,
     `chooseExisting(key, existing)` `ExistingRecordPicked` and
     `importPlan()` `ImportAsked`. The rest are the import's own:
@@ -587,8 +587,8 @@ The importer has no HTTP wire union to derive, so there is no separate
   under a memo keyed on the planned batch.** `reviewOf` is a pure function
   of the planned batch, but resolving takes time in proportion to the
   plan. `ReviewedPlan` calls it under `useMemo`, keyed on the planned
-  batch, so the page resolves once per planned batch. Review resolves once
-  more, at Import, to see whether the write is ready. Both resolve the
+  batch, so the page resolves once per planned batch. The Review machine
+  resolves once more, at Import, to see whether the write is ready. Both resolve the
   same plan at the same `readAt`, so the write sends exactly the
   resolution on screen.
 - **The write lands whole or not at all, and a failed write keeps the

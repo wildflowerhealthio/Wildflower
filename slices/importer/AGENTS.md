@@ -151,14 +151,15 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   pipeline: `src/pipeline/` holds one numbered folder per pipeline step (`1-batch`,
   `2-decode`, `3-place`, `4-group`, `5-match`, `6-suggest`, `7-resolve`,
   `8-write`) with `merging` and `plan` beside them, and `src/read/` composes
-  the first three. An import moves through **phases**, each a state
-  machine under `src/phases/` that waits on something outside the import:
-  Planning on the files and the server's searches, Review on a person,
-  Writing on the server's write. It holds the **state of an import**
+  the first three. An import moves through **phases**, where it is, and
+  runs **machines** under `src/phases/`, each waiting on something outside
+  the import: the Planning machine on the files and the server's searches,
+  the Review machine on a person, the Writing machine on the server's
+  write. It holds the **state of an import**
   (`ImportState`): every format's settings beside the phase the import is
   at (Picking, Planning, Failed, Reviewing, Writing, Done), changed by
   events through one pure function. That function gives side effects
-  (`ImportSideEffect`), and `handleSideEffect` runs each with its phase's
+  (`ImportSideEffect`), and `handleSideEffect` runs each with its machine's
   handler: reading, matching, and sending the write as one
   `persistTransactionBundle`. A kitchen-sink `Machine` runs the two
   together. The state holds the planned batch (`PlannedBatch`), not the

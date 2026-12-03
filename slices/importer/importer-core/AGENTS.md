@@ -39,10 +39,10 @@ merges into, which Suggest, Resolve and the page's possible merges use.
 `pipeline/plan/` holds the import plan itself, the operations on it (its
 possible merges, the rule for a picked server record, the choices kept
 across a read again), `planImport` and the imports with no reviewer.
-`src/phases/` holds the phases of an import, one file each:
-`planning-phase.ts`, `review-phase.ts` and `writing-phase.ts`. Beside
-Review are `review.ts` (`reviewOf`), `choose-existing.ts` and
-`keep-choices.ts`. `src/state/` holds the import: the settings beside one
+`src/phases/` holds the machines of an import, one file each:
+`planning-machine.ts`, `review-machine.ts` and `writing-machine.ts`.
+Beside the Review machine are `review.ts` (`reviewOf`),
+`choose-existing.ts` and `keep-choices.ts`. `src/state/` holds the import: the settings beside one
 phase, its events and side effects, the movement between phases, and the
 handler of every side effect. It holds the planned batch, never a review:
 `reviewOf` builds one. Each
@@ -219,8 +219,8 @@ set (`FormatCopies`). Exports `FileSetOrigin`, `PlacedResource`,
 Takes the registry, every format's settings and a picked batch; gives a
 `BatchCopies`, through `pipeline/1-batch/`, `pipeline/2-decode/` and `pipeline/3-place/`. Exports
 `BatchCopies`. `copiesOf`, `readBatchCopies` and `rereadFormatCopies` are
-imported file to file inside the package. Planning runs the read and the
-read again (see `src/phases/`).
+imported file to file inside the package. The Planning machine runs the
+read and the read again (see `src/phases/`).
 
 - `read-batch-copies.ts` — **`readBatchCopies(registry, settings,
   picks)`** reads a picked batch as copies of records for the import plan,
@@ -777,9 +777,9 @@ and the imports with no reviewer call the first two.
 
 ### `src/pipeline/8-write/` — Write
 
-Writing (`phases/writing-phase.ts`, see `src/phases/`) sends the write
-as one FHIR `transaction`, with `fhir-r4`'s `persistTransactionBundle`. Every entry
-lands, or none. The send never fails: a round trip with no readable answer
+The Writing machine (`phases/writing-machine.ts`, see `src/phases/`)
+sends the write as one FHIR `transaction`, with `fhir-r4`'s
+`persistTransactionBundle`. Every entry lands, or none. The send never fails: a round trip with no readable answer
 is an outcome of `NO_RESPONSE_STATUS`. This folder reads the answer. It
 takes every entry's `BatchEntryOutcome` and gives why a write that was
 sent did not end in an import. Exports `WriteFailure`.
@@ -795,14 +795,15 @@ sent did not end in an import. Exports `WriteFailure`.
 
 The plan the pipeline steps build and the reviewer changes, the functions
 that run the pipeline steps over a batch, and the operations on a plan the
-page and the phases use. Exports `RecordChoice`, `PlanEntry`, `ImportPlan`,
+page and the machines use. Exports `RecordChoice`, `PlanEntry`, `ImportPlan`,
 `possibleMergesOf`, `PossibleMerge`, `PossibleMerges`,
 `possibleMergesOfRecord`, `possibleMergeInto`, `possibleMergeIntoPicked`,
 `planImport`, `importCopiesWithSuggestions`, `importWithSuggestions`,
 `SuggestedImport`, `SuggestedWrite`, `UndecidedRecord`,
 `UndecidedRecords` and `PlannedBatch`. `planned-batch.ts` is the planned
-batch the phases hand on (see `src/phases/`). Choosing an existing record
-and keeping choices across a read again are Review's (see `src/phases/`).
+batch the machines hand on (see `src/phases/`). Choosing an existing record
+and keeping choices across a read again are the Review machine's (see
+`src/phases/`).
 
 - **`RecordChoice`** (`record-choice.ts`) — **`MergeIntoExistingRecord`** `{ existing,
   fieldsTaken }` (the top-level fields taken from the import; none taken
@@ -946,24 +947,31 @@ and keeping choices across a read again are Review's (see `src/phases/`).
   decode with `fileCopiesOf` and run `importCopiesWithSuggestions` over it
   with `noServer`.
 
-### `src/phases/` — the phases of an import
+### `src/phases/` — the machines of an import
 
 A **pipeline step** transforms: Batch, Decode, Place, Group, Match,
 Suggest, Resolve and Write each take a value and give another. A
-**phase** waits: it is a state machine that exists because the import
-waits on something outside it. A phase runs pipeline steps inside it.
-Those steps are its own business. The page sees only phases.
+**phase** is where the import is: each of the six (`ImportState.Phase`,
+see `src/state/`) exists because the import waits on something outside
+it. A **machine** waits too: it has its own state, events, side effects
+and apply. The import runs a machine at a phase. A machine runs pipeline
+steps inside it. Those steps are its own business. The page sees the
+phases and the machines, not the steps inside them.
 
-| Phase    | File                | Waits on                         | Pipeline steps inside it                    | Hands on                                                    |
-| -------- | ------------------- | -------------------------------- | ------------------------------------------- | ----------------------------------------------------------- |
-| Planning | `planning-phase.ts` | the files, the server's searches | Batch, Decode, Place; Group, Match, Suggest | a `PlannedBatch`, or fails with the side effect that failed |
-| Review   | `review-phase.ts`   | a person                         | Resolve (`reviewOf`)                        | the planned batch and its write's resources                 |
-| Writing  | `writing-phase.ts`  | the server's write               | Write                                       | nothing, or fails with a `WriteFailure`                     |
+| Machine           | File                  | Run at                               | Waits on                         | Pipeline steps inside it                    | Hands on                                                    |
+| ----------------- | --------------------- | ------------------------------------ | -------------------------------- | ------------------------------------------- | ----------------------------------------------------------- |
+| `PlanningMachine` | `planning-machine.ts` | Planning; Reviewing, as a read again | the files, the server's searches | Batch, Decode, Place; Group, Match, Suggest | a `PlannedBatch`, or fails with the side effect that failed |
+| `ReviewMachine`   | `review-machine.ts`   | Reviewing                            | a person                         | Resolve (`reviewOf`)                        | the planned batch and its write's resources                 |
+| `WritingMachine`  | `writing-machine.ts`  | Writing                              | the server's write               | Write                                       | nothing, or fails with a `WriteFailure`                     |
 
-Exports `ReviewPhase`, `PlanningEnvironment` (a type), `reviewOf` and
-`Review`. The page builds the reviewer's events with `ReviewPhase` and
-names what Planning's handlers run with as `PlanningEnvironment`.
-`PlanningPhase`, `WritingPhase`, `chooseExisting`, `keepChoices` and
+At Picking, Failed and Done the import runs no machine: it waits on a
+person to pick files or start over.
+
+Exports `ReviewMachine`, `PlanningEnvironment` (a type), `reviewOf` and
+`Review`. The page builds the reviewer's events with `ReviewMachine` and
+names what the Planning machine's handlers run with as
+`PlanningEnvironment`.
+`PlanningMachine`, `WritingMachine`, `chooseExisting`, `keepChoices` and
 `writeToSendOf` are not exported from the package: `src/state/` reaches
 them file to file.
 
@@ -971,14 +979,15 @@ them file to file.
 Messages go in. Side effects come out. Applying a message gives a
 **`Machine.Applied`**: the next state and the side effects to run. A
 handler runs a side effect and answers with a message, which goes in like
-any other. **`Machine.make({ initial, apply, handle })`** makes one. A
-phase is a child machine: its apply gives its parent a
+any other. **`Machine.make({ initial, apply, handle })`** makes one.
+Each machine here is a child machine: its apply gives its parent, the
+import, a
 **`Machine.Outcome`**. `Unchanged` says it does not take the event.
 `Continues` holds its next state and side effects. `Finished` holds what
 it hands on. `Failed` holds why it could not do its job. The parent
 decides what follows.
 
-Every phase module exports:
+Every machine's module exports:
 
 - its **`State`**, its **`Event`** and, when it has any, its
   **`SideEffect`**;
@@ -991,17 +1000,17 @@ Every phase module exports:
   **`failedAnswerTo(sideEffect)`**, the event that answers a side effect
   that failed or never ran.
 
-**An answer is taken only while it answers the side effect the phase
+**An answer is taken only while it answers the side effect the machine
 waits on**, compared by reference. Each answer names the side effect it
 answers in `answers`. So the answer to a side effect a later event
 overtook changes nothing, though it equals the one waited on.
 
-A phase imports pipeline steps and shared values (`registry.ts`, `read/`,
-`pipeline/plan/`). It never imports another phase or `state/`. Review's
-helpers (`review.ts`, `choose-existing.ts`, `keep-choices.ts`) sit beside
-it and import no phase.
+A machine imports pipeline steps and shared values (`registry.ts`, `read/`,
+`pipeline/plan/`). It never imports another machine or `state/`. The
+Review machine's helpers (`review.ts`, `choose-existing.ts`,
+`keep-choices.ts`) sit beside it and import no machine.
 
-#### Planning (`planning-phase.ts`)
+#### `PlanningMachine` (`planning-machine.ts`)
 
 Its state is `Reading { waitingOn }` (a `Read` or a `ReadAgain`) or
 `Matching { waitingOn }` (a `Match`). Its starts are
@@ -1032,7 +1041,7 @@ the server holds. `R` is what the registry's decodes and the matcher
 require between them. **`failedAnswerTo`** answers a read or a read again
 `ReadFailed` and a match `MatchFailed`.
 
-#### Review (`review-phase.ts`)
+#### `ReviewMachine` (`review-machine.ts`)
 
 Its state is `{ plannedBatch, choicesNotKept }`. `plannedBatch` holds the
 reviewer's choices on its plan. `choicesNotKept` are the keys of the
@@ -1062,9 +1071,10 @@ Beside it:
   under `key` merged into `existing`. The merge takes the fields that fill
   a gap in it (`RecordChoice.mergeFillingGaps` over the differences of
   `possibleMergeIntoPicked`). It is `None` when `plan` holds no entry for a
-  record under `key`. Review's apply calls it for `ExistingRecordPicked`. Its
-  tests pin a field that fills a gap taken, a field that overwrites not
-  taken, and `None` for a key the plan does not hold.
+  record under `key`. The Review machine's apply calls it for
+  `ExistingRecordPicked`. Its tests pin a field that fills a gap taken, a
+  field that overwrites not taken, and `None` for a key the plan does not
+  hold.
 - **`keepChoices({ from, onto })`** (`keep-choices.ts`) — the reviewer's
   choices on `from` kept on `onto`, a plan of the same batch read again
   under other settings. It gives **`KeptChoices`** `{ plan,
@@ -1094,7 +1104,7 @@ Beside it:
   changes, a merge rebound to the server record as read again, and a
   hand-picked server record that the merge still goes into.
 
-#### Writing (`writing-phase.ts`)
+#### `WritingMachine` (`writing-machine.ts`)
 
 Its state is `{ waitingOn }`, the `Write` it waits on. Its start is
 **`start(resources)`**. Its side effect is `Write { resources }`.
@@ -1113,9 +1123,10 @@ as `Unanswered`: the write may have landed.
 
 ### `src/state/` — the import
 
-The import is the one place that knows more than one phase. It owns what
-is between and beyond them: the picks, the settings, starting over, the
-read again beside a review, and the last write's failure. Exports
+The import is the one place that knows the phases and more than one
+machine. It owns what is between and beyond the machines: the picks, the
+settings, starting over, the read again beside a review, and the last
+write's failure. Exports
 `ImportState`, `ImportEvent`, `ImportSideEffect` (a type),
 `handleSideEffect`, `failedAnswerTo`, `SettingsStatus` and
 `settingsStatusOf`.
@@ -1128,19 +1139,19 @@ read again beside a review, and the last write's failure. Exports
   `Writing { plannedBatch, writing }` or `Done { plannedBatch }`.
   **`initial(settings)`** is a new import at Picking.
   **`apply(state, event)`** gives the next state and the side effects to
-  run, and `state` itself when nothing changes. A phase machine's event is
+  run, and `state` itself when nothing changes. A machine's event is
   applied where the import is: `applyPlanningEventAtPlanning`,
   `applyPlanningEventAtReviewing` (to the read again under way),
   `applyReviewEventAtReviewing` and `applyWritingEventAtWriting`.
   `applyEventAtPhase` applies the import's own events, and sends each
-  phase machine's event to one of these.
+  machine's event to one of these.
 - **`ImportEvent`** (`import-event.ts`) — the import's own events,
   `FilesPicked { picks }`, `SettingsChanged { format, settings }` (built
   by its generic constructor alone, so a format's settings have its own
-  type), `ReadAgainAsked` and `StartedOver`, beside each phase's events as
+  type), `ReadAgainAsked` and `StartedOver`, beside each machine's events as
   they are: `Planning { event }`, `Review { event }` and
   `Writing { event }`.
-- **`ImportSideEffect`** (`import-side-effect.ts`) — each phase's side
+- **`ImportSideEffect`** (`import-side-effect.ts`) — each machine's side
   effects as they are: `Planning { sideEffect }` and
   `Writing { sideEffect }`.
 
@@ -1148,23 +1159,24 @@ A `SettingsChanged` sets its format's settings at any phase, then goes to
 the phase like any event. The movement between phases:
 
 - `StartedOver`: Picking, from any phase. Only the settings stay.
-- `FilesPicked`: Planning, from any phase, giving its read. No files
-  changes nothing.
-- `Planning` at Planning: to Planning. When it hands on the planned batch,
-  Reviewing. When it fails, Failed.
+- `FilesPicked`: Planning, from any phase, the Planning machine giving
+  its read. No files changes nothing.
+- `Planning` at Planning: to the Planning machine. When it hands on the
+  planned batch, Reviewing. When it fails, Failed.
 - `SettingsChanged`, `ReadAgainAsked` at Reviewing: a read again starts.
 - `Planning` at Reviewing: to the read again under way, if any.
-- `Review` at Reviewing: to Review. When it hands on the batch ready to
-  write, Writing, giving its write. `ImportAsked` while a read again is
-  under way changes nothing.
-- `Writing` at Writing: to Writing. When it finishes, Done. When it fails,
-  Reviewing, with the failure.
+- `Review` at Reviewing: to the Review machine. When it hands on the
+  batch ready to write, Writing, the Writing machine giving its write.
+  `ImportAsked` while a read again is under way changes nothing.
+- `Writing` at Writing: to the Writing machine. When it finishes, Done.
+  When it fails, Reviewing, with the failure.
 - Any other event: nothing changes.
 
-**The read again** is a second Planning beside the Review, held in
-`readingAgain`. It starts with `PlanningPhase.again`, under the settings
+**The read again** is the Planning machine run a second time, at
+Reviewing, beside the Review machine. The import holds it in
+`readingAgain`. It starts with `PlanningMachine.again`, under the settings
 as set. A later change overtakes it. When it hands on its planned batch,
-Review takes it (`ReviewPhase.readAgainFinished`). When it fails, the
+the Review machine takes it (`ReviewMachine.readAgainFinished`). When it fails, the
 review stays as it was, so the status reads not applied.
 
 **The last write's failure** is `lastWriteFailure` at Reviewing. A write
@@ -1173,10 +1185,10 @@ next write.
 
 - **`handleSideEffect(environment, sideEffect)`**
   (`handle-side-effect.ts`) — the event that answers a side effect, from
-  its phase's handler. `environment` is Planning's. It requires the
+  its machine's handler. `environment` is the Planning machine's. It requires the
   decodes' and matcher's requirements and the FHIR client. It never fails.
 - **`failedAnswerTo(sideEffect)`** (`handle-side-effect.ts`) — the event
-  that answers a side effect that failed or never ran, as its phase says.
+  that answers a side effect that failed or never ran, as its machine says.
   A page that runs side effects through a runner of its own answers with
   it when the runner did not run one: a read ends at Failed, a write goes
   back to Reviewing as `Unanswered`.
@@ -1185,9 +1197,9 @@ next write.
 
 - **`PlannedBatch`** (`pipeline/plan/planned-batch.ts`) — the batch as
   read (`batchCopies`), the settings it was read under, when it was first
-  read (`readAt`), and its plan. Planning hands it on. Each choice of the
-  reviewer gives a new one. Writing and Done hold the one Review handed
-  on. `readAt` is when the files were first read, so the page names a
+  read (`readAt`), and its plan. The Planning machine hands it on. Each
+  choice of the reviewer gives a new one. At Writing and Done, the import
+  holds the one the Review machine handed on. `readAt` is when the files were first read, so the page names a
   person the same way after a read again.
 - **`reviewOf(plannedBatch)`** (`phases/review.ts`) — the **`Review`** of
   a planned batch. It is a pure function with no cache. It resolves the
@@ -1203,13 +1215,13 @@ next write.
   are read again. Else it says whether the plan read under `readUnder` was
   read under every format's settings as set.
 
-Each phase's tests sit beside its file. `planning-phase.test.ts` pins its
+Each machine's tests sit beside its file. `planning-machine.test.ts` pins its
 starts, its apply event by event, and its handlers over a fake registry
 (`read/read-batch-copies.test-helpers.ts`) and an in-memory server.
-`writing-phase.test.ts` runs Writing's handler against an in-memory
+`writing-machine.test.ts` runs the Writing machine's handler against an in-memory
 server. Each pins a failure, a defect or an interruption logged and
-answered as failed, and `failedAnswerTo`. `review-phase.test.ts` pins
-Review's starts and apply event by event. `import-state.test.ts` folds
+answered as failed, and `failedAnswerTo`. `review-machine.test.ts` pins
+the Review machine's starts and apply event by event. `import-state.test.ts` folds
 events over the sample plan, each answer built by hand for the side
 effect the state waits on (`import-state.test-helpers.ts`). It pins the
 movement between phases, the side effects each event gives, an answer
@@ -1241,16 +1253,16 @@ ids and the ids `matchAgainstServer` draws for records saved as new),
 vocabulary (`ResourceMatch`, `MatchGrade`, `MatchQuery`, `IdentifierUnion`,
 `diffJson`) and `fhir-r4/data-types`' `HumanName` for the name its stubs show
 a person by; of the whole package, only `matchAgainstServer` (its
-`askServer`) and Writing's handler (`fhir-r4/clients`'
+`askServer`) and the Writing machine's handler (`fhir-r4/clients`'
 `persistTransactionBundle`) send a request. Depended on by
 `importer-react` and by `apps/synthetic-data`, which imports what it generates
 through `importWithSuggestions` (the import golden) and
 `importCopiesWithSuggestions` (the DICOM generator and the round-trip tests). Imports no `*-importer-react` and no `web-trace-core`.
 
 Inside the package, imports go one way. The pipeline folders and `read/`
-import no phase and nothing of `state/`. A phase imports pipeline steps
-and shared values, never another phase or `state/`. `state/` imports the
-phases. Beside it, only `src/index.ts` names them, to re-export them.
+import no machine and nothing of `state/`. A machine imports pipeline
+steps and shared values, never another machine or `state/`. `state/`
+imports the machines. Beside it, only `src/index.ts` names them, to re-export them.
 
 ## Guardrails
 
