@@ -1002,10 +1002,11 @@ Every machine's module exports:
   compile until each pair is decided;
 - for each side effect, **`handle<Name>SideEffect`**, which runs it and
   answers with an event. It never fails. It logs a failure, a defect or an
-  interruption with `Effect.logError` and answers with
-  **`failedAnswerTo(sideEffect)`**, the event that answers a side effect
-  that failed or never ran. A handler names its parameter for the side
-  effect it runs (`readFiles`, `planBatch`, `writeResources`).
+  interruption raised inside the run with `Effect.logError` and answers
+  with **`failedAnswerTo(sideEffect)`**, the event that answers a side
+  effect that failed or never ran. A run interrupted from outside answers
+  nothing. A handler names its parameter for the side effect it runs
+  (`readFiles`, `planBatch`, `writeResources`).
 
 **An answer is taken only while it answers the side effect the machine
 waits on**, compared by reference. Each answer names the side effect it
@@ -1270,8 +1271,8 @@ Each machine's tests sit beside its file. `planning-machine.test.ts` pins its
 starts, its apply event by event, and its handlers over a fake registry
 (`read/read-picked-files.test-helpers.ts`) and an in-memory server.
 `writing-machine.test.ts` runs the Writing machine's handler against an in-memory
-server. Each pins a failure, a defect or an interruption logged and
-answered as failed, and `failedAnswerTo`. `review-machine.test.ts` pins
+server. Each pins a failure, a defect or an interruption raised inside
+the run logged and answered as failed, and `failedAnswerTo`. `review-machine.test.ts` pins
 the Review machine's starts and apply event by event.
 
 The import's tests fold events through `apply` over the sample plan,
