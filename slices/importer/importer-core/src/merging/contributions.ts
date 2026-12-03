@@ -50,38 +50,18 @@ const contributionOf = (
   )
 
 /**
- * `contributions` with what `entry`'s record contributes, bringing
- * `incomingResource` ({@link contributionOf}). It is added after the
- * contributions already there. `contributions` itself when it contributes
- * nothing.
- *
- * @param contributions - The contributions of the records ahead of
- *   `entry`'s record in merge order
- * @param entry - The plan's entry for the record
- * @param incomingResource - The resource the record brings: the entry's
- *   resource as reviewed (`PlanEntry.reviewedResourceOf`), or that resource
- *   with its references resolved
+ * `contributions` with `contribution` added after the contributions already
+ * there to the same existing record.
  */
-const withContributionOf = (
-  contributions: Type,
-  entry: PlanEntry.Type,
-  incomingResource: FhirResource
-): Type =>
-  Option.match(contributionOf(entry, incomingResource), {
-    onNone: () => contributions,
-    onSome: (contribution) =>
-      HashMap.modifyAt(
-        contributions,
-        literalReferenceOf(contribution.existing),
-        (contributionsToOne) =>
-          Option.some(
-            Option.match(contributionsToOne, {
-              onNone: () => Arr.of(contribution),
-              onSome: (ahead) => Arr.append(ahead, contribution),
-            })
-          )
-      ),
-  })
+const withContribution = (contributions: Type, contribution: Contribution.Type): Type =>
+  HashMap.modifyAt(contributions, literalReferenceOf(contribution.existing), (contributionsToOne) =>
+    Option.some(
+      Option.match(contributionsToOne, {
+        onNone: () => Arr.of(contribution),
+        onSome: (ahead) => Arr.append(ahead, contribution),
+      })
+    )
+  )
 
 /**
  * `existing` with the contributions to it applied (`appliedToOneExisting`);
@@ -129,9 +109,10 @@ const afterContributionsAhead = (ahead: Type, contributions: Type): Type =>
 
 export {
   afterContributionsAhead,
+  contributionOf,
   empty,
   toEachExisting,
-  withContributionOf,
+  withContribution,
   withContributionsApplied,
 }
 export type { Type }

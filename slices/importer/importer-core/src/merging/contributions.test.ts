@@ -29,7 +29,10 @@ const withContributionOfReviewed = (
   contributions: Contributions.Type,
   entry: PlanEntry.Type
 ): Contributions.Type =>
-  Contributions.withContributionOf(contributions, entry, PlanEntry.reviewedResourceOf(entry))
+  Option.match(Contributions.contributionOf(entry, PlanEntry.reviewedResourceOf(entry)), {
+    onNone: () => contributions,
+    onSome: (contribution) => Contributions.withContribution(contributions, contribution),
+  })
 
 /**
  * What the records of `entries` contribute, added in the order given, each
@@ -59,7 +62,7 @@ const byStoredLiteral = <V>(map: HashMap.HashMap<string, V>): Record.ReadonlyRec
 const genderOf = (resource: FhirResource): unknown =>
   resource.resourceType === 'Patient' ? resource.gender : null
 
-describe('Contributions.withContributionOf, a plan’s entries one after another', () => {
+describe('Contributions.withContribution, a plan’s entries one after another', () => {
   it('should make each choice that merges into a server record a contribution to it, in order, and none for any other choice', () => {
     // Arrange
     const entries = [
@@ -116,7 +119,7 @@ describe('Contributions.withContributionsApplied', () => {
   })
 })
 
-describe('Contributions.withContributionOf', () => {
+describe('Contributions.withContribution', () => {
   it('should add a record’s contribution after those already in them, and leave the contributions as they are for a record that contributes nothing', () => {
     // Arrange
     const first = entrySuggesting(tyraStating('tyra', 'male'), takingGender)

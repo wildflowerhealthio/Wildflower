@@ -7,7 +7,7 @@
  *
  * @packageDocumentation
  */
-import { Array as Arr, Order } from 'effect'
+import { Array as Arr, Option, Order } from 'effect'
 
 import { PlanEntry, IncomingRecord } from '../domain/index.ts'
 import * as Contributions from './contributions.ts'
@@ -37,7 +37,7 @@ const byPosition = Order.mapInput(Order.number, ({ position }: InPlanOrder<unkno
  * @remarks
  * The order is `IncomingRecord.inMergeOrder`'s. After each entry is decided,
  * its record's contribution is added to the contributions ahead of the next
- * (`Contributions.withContributionOf`). It contributes by the entry's
+ * (`Contributions.contributionOf`, `Contributions.withContribution`). It contributes by the entry's
  * effective choice and brings the entry's resource as reviewed. So a
  * record's own contribution is never among those ahead of it.
  */
@@ -51,14 +51,14 @@ const walkInMergeOrder = <A extends { readonly record: IncomingRecord.Type }>(
     { position, value }: InPlanOrder<A>
   ): [Contributions.Type, InPlanOrder<EntryWithContributionsAhead>] => {
     const entry = decide(contributionsAhead, value)
-    return [
-      Contributions.withContributionOf(
-        contributionsAhead,
-        entry,
-        PlanEntry.reviewedResourceOf(entry)
-      ),
-      { position, value: { entry, contributionsAhead } },
-    ]
+    const withEntryContribution = Option.match(
+      Contributions.contributionOf(entry, PlanEntry.reviewedResourceOf(entry)),
+      {
+        onNone: () => contributionsAhead,
+        onSome: (contribution) => Contributions.withContribution(contributionsAhead, contribution),
+      }
+    )
+    return [withEntryContribution, { position, value: { entry, contributionsAhead } }]
   }
   const inMergeOrder = IncomingRecord.inMergeOrder(
     Arr.map(values, (value, position): InPlanOrder<A> => ({ position, value })),

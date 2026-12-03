@@ -297,14 +297,17 @@ const withContributionOfReviewed = (
   contributions: Contributions.Type,
   entry: PlanEntry.Type
 ): Contributions.Type =>
-  Contributions.withContributionOf(contributions, entry, PlanEntry.reviewedResourceOf(entry))
+  Option.match(Contributions.contributionOf(entry, PlanEntry.reviewedResourceOf(entry)), {
+    onNone: () => contributions,
+    onSome: (contribution) => Contributions.withContribution(contributions, contribution),
+  })
 
 /**
  * The possible merge of `entry` into `existingRecord` built with no walk in
  * merge order: the entries ahead of it in merge order taken from the plan sorted
  * whole (`IncomingRecord.inMergeOrder`, `Arr.takeWhile`), their
  * contributions added one after another as reviewed
- * (`Contributions.withContributionOf`), and the comparable references made of
+ * (`Contributions.withContribution`), and the comparable references made of
  * the entries again.
  */
 const possibleMergeBuiltWhole = (
