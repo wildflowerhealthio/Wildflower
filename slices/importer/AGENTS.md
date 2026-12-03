@@ -167,11 +167,12 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
 - **[`importer-react`](./importer-react/AGENTS.md)** (the shell) —
   `ImporterScreen`, the whole flow a host app mounts: choose files, read them
   into an import plan against the existing records (a `Machine` over
-  `ImportMachine` held by the page, its side effects handled with
-  `matchAgainstServer`), review the plan on the
+  `ImportMachine` the screen holds through `useImportMachine`, its side
+  effects handled with `matchAgainstServer`), review the plan on the
   import plan page (its summary, its Needs a decision cards, its import
   bar, the records decided automatically and each file's notes and
-  Settings, a settings change reading that format again), and write it as
+  Settings, a settings change reading again every format whose settings
+  differ from those the batch was read under), and write it as
   one transaction; plus the React half of the registry (each `importer-core`
   importer spread with that format's `SettingsPicker` and the line that
   says what its settings are, for a format that has settings). Also `ServerSourceFileList`, the uploaded-source-files pick

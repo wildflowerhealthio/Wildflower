@@ -1150,7 +1150,7 @@ the files below. Beside it the package exports `SettingsStatus` and
   format's settings beside one phase.
   `settings` is every format's settings as last set: what the next read
   runs under. **`Phase`** is `Picking`, `Planning { planning }`, `Failed`,
-  `Reviewing { review, readingAgain, lastWriteFailure }`,
+  `Reviewing { review, readAgain, lastWriteFailure }`,
   `Writing { plannedBatch, writing }` or `Done { plannedBatch }`.
   **`initial(settings)`** is a new import at Picking.
   **`apply(state, event)`** gives an **`Applied`**: the next state and the
@@ -1164,11 +1164,12 @@ the files below. Beside it the package exports `SettingsStatus` and
   `FilesPicked { picks }`, `SettingsChanged { format, settings }` (built
   by its generic constructor alone, so a format's settings have its own
   type), `ReadAgainAsked` and `StartedOver`, beside each machine's events as
-  they are: `Planning { event }`, `Review { event }` and
-  `Writing { event }`.
+  they are, each case named for its machine: `PlanningMachine { event }`,
+  `ReviewMachine { event }` and `WritingMachine { event }`.
 - `import-side-effect.ts` — **`SideEffect`** (exported as a type only):
-  each machine's side effects as they are, `Planning { sideEffect }` and
-  `Writing { sideEffect }`.
+  each machine's side effects as they are, each case named for its
+  machine: `PlanningMachine { sideEffect }` and
+  `WritingMachine { sideEffect }`.
 
 A `SettingsChanged` sets its format's settings at any phase, then goes to
 the phase like any event. The movement between phases:
@@ -1176,20 +1177,20 @@ the phase like any event. The movement between phases:
 - `StartedOver`: Picking, from any phase. Only the settings stay.
 - `FilesPicked`: Planning, from any phase, the Planning machine giving
   its read. No files changes nothing.
-- `Planning` at Planning: to the Planning machine. When it hands on the
+- `PlanningMachine` at Planning: to the Planning machine. When it hands on the
   planned batch, Reviewing. When it fails, Failed.
 - `SettingsChanged`, `ReadAgainAsked` at Reviewing: a read again starts.
-- `Planning` at Reviewing: to the read again under way, if any.
-- `Review` at Reviewing: to the Review machine. When it hands on the
+- `PlanningMachine` at Reviewing: to the read again under way, if any.
+- `ReviewMachine` at Reviewing: to the Review machine. When it hands on the
   batch ready to write, Writing, the Writing machine giving its write.
   `ImportAsked` while a read again is under way changes nothing.
-- `Writing` at Writing: to the Writing machine. When it finishes, Done.
+- `WritingMachine` at Writing: to the Writing machine. When it finishes, Done.
   When it fails, Reviewing, with the failure.
 - Any other event: nothing changes.
 
 **The read again** is the Planning machine run a second time, at
 Reviewing, beside the Review machine. The import holds it in
-`readingAgain`. It starts with `PlanningMachine.again`, under the settings
+`readAgain`. It starts with `PlanningMachine.again`, under the settings
 as set. A later change overtakes it. When it hands on its planned batch,
 the Review machine takes it (`ReviewMachine.readAgainFinished`). When it fails, the
 review stays as it was, so the status reads not applied.
@@ -1205,8 +1206,9 @@ next write.
 - **`failedAnswerTo(sideEffect)`** (`handle-side-effect.ts`) — the event
   that answers a side effect that failed or never ran, as its machine says.
   A page that runs side effects through a runner of its own answers with
-  it when the runner did not run one: a read ends at Failed, a write goes
-  back to Reviewing as `Unanswered`.
+  it when the runner's run of one is rejected: a read ends at Failed, a
+  read again ends with the review as it was, and a write goes back to
+  Reviewing as `Unanswered`.
 
 ### The planned batch, the review and the settings status
 

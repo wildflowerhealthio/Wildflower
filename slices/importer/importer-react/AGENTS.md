@@ -100,7 +100,7 @@ The importer has no HTTP wire union to derive, so there is no separate
 ## Module layout
 
 - **`src/importer-screen.tsx`** — the flow, top to bottom: one exhaustive
-  `Match` over the phase of the page hook's state (`useImportPlanPage`).
+  `Match` over the phase of the import's state (`useImportMachine`).
   Picking is the `SourcePicker`. Planning is react-tundraish's
   `GateCard`, the loader card, with one reading message. Failed is a
   danger `Notice` with **Choose other files** as its action. Reviewing,
@@ -109,52 +109,70 @@ The importer has no HTTP wire union to derive, so there is no separate
   of the flow that is a notice is react-tundraish's `Notice`, so it looks
   and announces as an `ErrorBanner` does.
   It reads everything from router context (no props).
-- **`src/plan/`** — the import plan page.
-  - `use-import-plan-page.ts` — `useImportPlanPage`, the page's logic.
-    It runs `importer-core`'s `ImportMachine` in a kitchen-sink `Machine`.
-    What every event does at every phase is `ImportMachine.apply`'s,
-    described in importer-core's AGENTS.md. The page makes one machine
-    when it mounts, from `defaultFormatSettings`, in a lazy `useState`.
-    Beside it, it makes an Effect `Ref` that holds what the page runs side
-    effects with: the latest `runAuthed` and query client. The hook sets
-    the `Ref` from an effect after each render that changes them, so a new
-    runner does not make a new machine. It reads the state with
-    `useSubscribable(machine.state)`.
-    Each action delivers one event with `Effect.runFork`. The reviewer's
-    are the Review machine's events, wrapped in `ImportMachine.Event.Review`: `choose(keys,
-    choice)` `ChoiceMade`, `reset(keys)` `ChoicesReset`,
-    `chooseExisting(key, existing)` `ExistingRecordPicked` and
-    `importPlan()` `ImportAsked`. The rest are the import's own:
-    `read(picks)` `FilesPicked`, `applySettings(format, formatSettings)`
-    `SettingsChanged`, `applySettingsAgain()` (the not-applied notice's
-    Try again) `ReadAgainAsked` and `startOver()` `StartedOver`. An action
-    returns before its event is applied: the event is applied one
-    microtask later. The machine applies its events one at a time, so two
-    actions in one tick compose, each seeing what the one before left. A
-    delivery that fails, such as an apply that throws, is logged with
-    `Effect.logError`.
-    The machine's handler runs each side effect with
-    `ImportMachine.handleSideEffect`
-    over this package's `formatRegistry` and `matchAgainstServer`
-    (`PAGE_ENVIRONMENT`), under the pdfjs layer, through the latest
-    authed runner. The machine gives each side effect once, so each is run
-    once. When the runner's promise rejects, the rejection is logged
-    (`Effect.logError`) and the side effect is answered with
-    `ImportMachine.failedAnswerTo`: a read ends at Failed, a write goes back to
-    Reviewing as `Unanswered`. After a write, answered or not, the handler
-    invalidates the source-file list and the server records, since it may
-    have landed either way. Making the machine runs nothing, so
-    StrictMode's second call of the initialiser handles no side effect. A
-    side effect in flight when the page unmounts runs to its end, and its
-    answer goes to a machine nothing reads.
-    The hook returns the state itself, `state` (`ImportMachine.State`: its
+- **`src/use-import-machine.ts`** — `useImportMachine`, the import the
+  screen holds, beside its one caller. It runs `importer-core`'s
+  `ImportMachine` in a kitchen-sink `Machine`. What every event does at
+  every phase is `ImportMachine.apply`'s, described in importer-core's
+  AGENTS.md. The hook makes one machine for as long as the screen is
+  mounted, from `defaultFormatSettings`, in a lazy `useState`. Making it
+  runs nothing, so StrictMode's second call of the initialiser handles no
+  side effect. It reads the state with `useSubscribable(machine.state)`.
+  - **Actions** (`ImportActions`). Each is named for the event it
+    delivers, and delivers it with `Effect.runFork`. The reviewer's
+    deliver the Review machine's events, wrapped in
+    `ImportMachine.Event.ReviewMachine`, and are taken only at Reviewing:
+    `makeChoice(keys, choice)` `ChoiceMade`, `resetChoices(keys)`
+    `ChoicesReset`, `pickExistingRecord(key, existing)`
+    `ExistingRecordPicked` and `askToImport()` `ImportAsked`. The rest
+    deliver the import's own: `pickFiles(picks)` `FilesPicked`,
+    `changeSettings(format, formatSettings)` `SettingsChanged`,
+    `askToReadAgain()` (the not-applied notice's Try again)
+    `ReadAgainAsked` and `startOver()` `StartedOver`. The components'
+    props keep their own names (`onChoose`, `onChooseExisting`, `onReset`,
+    `onApplySettings`, `onApplySettingsAgain`, `onImport`, `onCancel`,
+    `onPick`, `onImportMore`); `ReviewedPlan` and the screen map the
+    actions to them. An action returns before its event is applied: the
+    event is applied after the action returns, never inside it. The
+    machine applies its events one at a time, so two actions in one tick
+    compose, each seeing what the one before left. A delivery that fails,
+    such as an apply that throws, is logged with `Effect.logError`.
+  - **Side effects.** The machine's handler
+    (`handleSideEffectThroughAuthedRunner`) requires `SideEffectServices`,
+    a `Context.Tag` holding the authed runner and the query client. Each
+    action provides the `runAuthed` and query client of the render that
+    built it (the actions are a `useMemo` keyed on the machine, `runAuthed`
+    and the query client), so a new runner or query client makes no new
+    machine, and the actions built with it provide it from then on. A
+    chain of side effects runs on the services of the action that began
+    it. The handler runs each side effect with
+    `ImportMachine.handleSideEffect` over this package's `formatRegistry`
+    and `matchAgainstServer` (`PLANNING_ENVIRONMENT`), under the pdfjs
+    layer, through `runAuthed`. The machine gives each side effect once,
+    so each is run once. When the runner's promise rejects, the rejection
+    is logged as the cause (`Effect.logError`) and the side effect is
+    answered with `ImportMachine.failedAnswerTo`: a read ends at Failed, a
+    read again ends with the import at Reviewing and the review as it was,
+    and a write goes back to Reviewing as `Unanswered`. After a write,
+    answered, rejected or interrupted, the handler invalidates the
+    source-file list and the server records, since it may have landed.
+  - **Unmount.** Nothing in flight is stopped when the screen unmounts. A
+    side effect in flight runs to its end, its answer is applied to the
+    machine nothing reads, and the side effects that answer gives run too:
+    a read is followed by its plan against the server. A write in flight
+    lands, and the source-file list and the server records are
+    invalidated.
+  - The hook returns the state itself, `state` (`ImportMachine.State`: its
     `phase` and `settings`, every format's as last set), and the actions.
     It builds no review. Its tests, under StrictMode, pin one transaction
-    for one Import asked (a settings change or a new runner while the
-    write is held), one read for one pick, a rejected read ending at
-    Failed, a rejected write back at Reviewing as `Unanswered`, the queries
+    for one Import asked (a new runner while the write is held), the
+    machine kept and the next action run through a new runner, the queries
+    invalidated on the query client of the render whose action started the
+    write, one read for one pick, a rejected run logged, a rejected read
+    ending at Failed, a rejected read again leaving the review as it was,
+    a rejected write back at Reviewing as `Unanswered`, the queries
     invalidated after a write either way, and a delivery whose apply
     throws logged.
+- **`src/plan/`** — the import plan page.
   - `reviewed-plan.tsx` — `ReviewedPlan`, the planned batch on screen.
     The screen renders it for the `Reviewing`, `Writing` and `Done`
     phases, at the same place, so it stays mounted from Reviewing to
@@ -177,7 +195,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     page's `SettingsStatus`: `ReadingAgain`, `Applied` or
     `NotApplied { formats }`. It is `ReadingAgain` at Reviewing while a
     read again is under way, and never at Writing. It is derived, never
-    held. Its tests render it under the page hook. They pin that a
+    held. Its tests render it under `useImportMachine`. They pin that a
     settings change at Reviewing and the moves to Writing and Done resolve
     nothing again, that a choice resolves the new plan, and that the
     settings are never shown as read again at Writing.
@@ -213,8 +231,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     decision, the import bar, the records decided automatically with each
     file's notes and Settings, and a centred **Cancel import**, which is
     gone while the write is in flight. It hands the import bar the settings status, the choices not kept and
-    `applySettingsAgain`, and the records decided automatically the settings
-    and `applySettings`.
+    `onApplySettingsAgain` (`askToReadAgain`), and the records decided
+    automatically the settings and `onApplySettings` (`changeSettings`).
   - `summary-card.tsx` — the kicker, "N records from M files" (M counts every
     picked file, those nothing was read from included), the four counts
     (Create, Update, Link to existing, Needs a decision, the last
@@ -316,7 +334,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     with " · for every DICOM image in this import" when the format brings
     several file sets, since settings are a format's while sections are
     file sets'; its panel holds the format's registered picker, wired to
-    `applySettings`. The summary says the settings as the reviewer set them;
+    `onApplySettings` (`changeSettings`). The summary says the settings as the reviewer set them;
     whether the plan shown was read under them is said once, above the import
     bar. Whether it is open is the element's own state. Every section of
     the format shows a change made in one, and the picker being typed in
@@ -370,7 +388,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     kept across a choice since the group is keyed by its type within its
     section.
   - `plan-record-row.tsx` — one row: react-tundraish's `RecordRow` with the
-    row's title, a Changed `Chip` and Reset (the hook's `reset`) only when
+    row's title, a Changed `Chip` and Reset (the hook's `resetChoices`) only when
     the reviewer changed its choice (`PlanEntry.isChanged`; Reset takes
     itself away, so it commits the reset and moves focus to the row's
     select), its detail
@@ -432,7 +450,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     what a grade is read off, while a record listed has one, over Cancel
     and Use this record, which reads "Choose a record" and is disabled until
     a record listed is selected. Using it calls the hook's
-    `chooseExisting` and closes the dialog; Cancel, Escape and the × close it
+    `pickExistingRecord` and closes the dialog; Cancel, Escape and the × close it
     leaving the choice as it was. The search field takes focus once the
     dialog opens, and the `Dialog` puts focus back on what opened it (the
     row's link, the card's link) when it closes. The opener mounts the

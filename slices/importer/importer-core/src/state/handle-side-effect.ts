@@ -45,7 +45,7 @@ const handleSideEffect = <E, R>(
  *
  * @remarks
  * A page that runs a side effect through a runner of its own answers with
- * this when the runner did not run it.
+ * this when the runner's run of it is rejected.
  */
 const failedAnswerTo = (sideEffect: SideEffect): Event =>
   SideEffect.$match(sideEffect, {
