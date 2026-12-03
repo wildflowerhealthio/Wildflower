@@ -992,7 +992,8 @@ Every machine's module exports:
 
 - its **`State`**, its **`Event`** and, when it has any, its
   **`SideEffect`**;
-- its starts, each a `Machine.Transition` or a `State`;
+- its starts, each a `Machine.Transition` or a `State`, and each named
+  `start` plus what the machine starts doing;
 - **`apply({ state, event })`**, which gives a `Machine.Outcome`, and
   `Unchanged` for an event it does not take. It only routes: a `$match`
   on the state (when it has more than one), then on the event, hands
@@ -1003,7 +1004,8 @@ Every machine's module exports:
   answers with an event. It never fails. It logs a failure, a defect or an
   interruption with `Effect.logError` and answers with
   **`failedAnswerTo(sideEffect)`**, the event that answers a side effect
-  that failed or never ran.
+  that failed or never ran. A handler names its parameter for the side
+  effect it runs (`readFiles`, `planBatch`, `writeResources`).
 
 **An answer is taken only while it answers the side effect the machine
 waits on**, compared by reference. Each answer names the side effect it
@@ -1019,9 +1021,9 @@ Review machine's helpers (`review.ts`, `choose-existing.ts`,
 
 Its state is `ReadingFiles { waitingOn }` (a `ReadFiles` or a
 `ReadFilesAgain`) or `PlanningBatch { waitingOn }` (a `PlanBatch`). Its
-starts are **`fromPicks(settings, picks)`**, a read, and
-**`again(settings, plannedBatch)`**, a read again of every format whose
-settings differ from those the batch was read under
+starts are **`startReadingFiles(settings, picks)`**, a read, and
+**`startReadingFilesAgain(settings, plannedBatch)`**, a read again of
+every format whose settings differ from those the batch was read under
 (`formatsChangedBetween`). The batch keeps the instant it was first read.
 Its side effects are `ReadFiles { picks, settings }`: read `picks` under
 `settings`; `ReadFilesAgain { batch, formats, settings }`: read `formats`
@@ -1062,11 +1064,14 @@ Its state is `{ plannedBatch, choicesNotKept }`. `plannedBatch` holds the
 reviewer's choices on its plan. `choicesNotKept` are the keys of the
 records whose choice the last read again could not keep. It has no side
 effect and no handler, and never fails. Its start is
-**`start(plannedBatch)`**. The import calls
-**`readAgainStarted(state)`**, which clears the choices not kept, and
-**`readAgainFinished(state, plannedBatch)`**, which puts the planned
-batch read again under review with the reviewer's choices kept on its plan
-(`keepChoices`). A choice made while the read again ran is kept too.
+**`startReviewing(plannedBatch)`**. A read again is the import's, and no
+event of the reviewer's, so the import tells the review of it through two
+applies that give the state, not an outcome:
+**`applyReadAgainStarted({ state })`**, which clears the choices not
+kept, and **`applyReadAgainFinished({ state, plannedBatch })`**, which
+puts the planned batch read again under review with the reviewer's
+choices kept on its plan (`keepChoices`). A choice made while the read
+again ran is kept too.
 
 Its events:
 
@@ -1122,7 +1127,7 @@ Beside it:
 #### `WritingMachine` (`writing-machine.ts`)
 
 Its state is `{ waitingOn }`, the `WriteResources` it waits on. Its start
-is **`start(resources)`**. Its side effect is
+is **`startWritingResources(resources)`**. Its side effect is
 `WriteResources { resources }`, which runs Write.
 
 Its events:
@@ -1169,8 +1174,10 @@ the files below. Beside it the package exports `SettingsStatus` and
   phases, so a new event must be decided but a new phase need not be.
 - `apply-import-event.ts` — the import's own events, at a phase that
   takes them: `applyFilesPicked`, `applySettingsChanged`,
-  `applyReadAgainAsked` (at Reviewing, for a `SettingsChanged` too) and
-  `applyStartedOver`.
+  `applySettingsChangedAtReviewing`, `applyReadAgainAsked` and
+  `applyStartedOver`. A settings change at Reviewing sets the settings,
+  then starts the read again an ask starts. One function,
+  `withSettingsChanged`, sets a format's settings in a state.
 - `apply-machine-event.ts` — a machine's event, where the import runs
   that machine: `applyPlanningEventAtPlanning`,
   `applyPlanningEventAtReviewing` (to the read again under way, if any),
@@ -1178,12 +1185,15 @@ the files below. Beside it the package exports `SettingsStatus` and
   takes the import's state, its phase narrowed, and the event, and hands
   the machine's outcome to `applyMachineOutcome`. Unchanged and
   continuing are its own: it puts a continuing machine's state back with
-  the apply's `continued`, which builds the phase through its
-  constructor. Finishing and failing are the apply's.
+  the apply's `destinationWhenContinues`, which builds the phase through
+  its constructor, and makes the machine's side effects the import's
+  with the apply's `sideEffectWrapper`. Finishing and failing are the
+  apply's: `transitionWhenFinished` and `transitionWhenFailed` each give
+  the whole transition.
 - `import-event.ts` — **`Event`**: the import's own events,
-  `FilesPicked { picks }`, `SettingsChanged { format, settings }` (built
-  by its generic constructor alone, so a format's settings have its own
-  type), `ReadAgainAsked` and `StartedOver`, beside each machine's events as
+  `FilesPicked { picks }`, `SettingsChanged { format, formatSettings }`
+  (built by its generic constructor alone, so a format's settings have
+  its own type), `ReadAgainAsked` and `StartedOver`, beside each machine's events as
   they are, each case named for its machine: `PlanningMachine { event }`,
   `ReviewMachine { event }` and `WritingMachine { event }`.
 - `import-side-effect.ts` — **`SideEffect`** (exported as a type only):
@@ -1210,10 +1220,11 @@ between phases:
 
 **The read again** is the Planning machine run a second time, at
 Reviewing, beside the Review machine. The import holds it in
-`readAgain`. It starts with `PlanningMachine.again`, under the settings
-as set. A later change overtakes it. When it hands on its planned batch,
-the Review machine takes it (`ReviewMachine.readAgainFinished`). When it fails, the
-review stays as it was, so the status reads not applied.
+`readAgain`. It starts with `PlanningMachine.startReadingFilesAgain`,
+under the settings as set. A later change overtakes it. When it hands on
+its planned batch, the Review machine takes it
+(`ReviewMachine.applyReadAgainFinished`). When it fails, the review stays
+as it was, so the status reads not applied.
 
 **The last write's failure** is `lastWriteFailure` at Reviewing. A write
 that fails sets it. It stays through choices and reads again, until the
