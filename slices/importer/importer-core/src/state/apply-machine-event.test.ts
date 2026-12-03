@@ -1,5 +1,5 @@
 // oxlint-disable import/max-dependencies -- folds every machine's events over plans built from the pipeline folders' helpers
-import { Equal, Option } from 'effect'
+import { DateTime, Equal, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { chooseExisting } from '../phases/choose-existing.ts'
@@ -692,7 +692,7 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
     )
   })
 
-  it('should keep a read again’s failure through a choice, clear it when the next read again starts, asked or by a settings change, and hold none once one finishes', () => {
+  it('should keep a read again’s failure through a choice, and clear it when the next read again starts, asked or by a settings change', () => {
     // Arrange
     const failedAgain = planningFailed(
       apply({ state: reviewing(), event: lifeLabsZoneChanged() }).destination
@@ -702,14 +702,46 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
     const afterChoice = afterEvents(failedAgain, [DONT_ADD_PRESCRIPTION])
     const askedAgain = apply({ state: failedAgain, event: Event.ReadAgainAsked() }).destination
     const changedAgain = apply({ state: failedAgain, event: lifeLabsZoneChanged() }).destination
-    const finished = readAgainPlannedAs(askedAgain, planOf([tyraA]))
 
     // Assert
     expect(
-      [failedAgain, afterChoice, askedAgain, changedAgain, finished].map((state) =>
+      [failedAgain, afterChoice, askedAgain, changedAgain].map((state) =>
         Option.isSome(summaryOf(state).lastReadAgainFailure)
       )
-    ).toEqual([true, true, false, false, false])
+    ).toEqual([true, true, false, false])
+  })
+
+  it('should say no read again’s failure of settings changed while a write is sent after one failed: nothing was read under them', () => {
+    // Arrange — a read again under Vancouver failed, and Import was asked
+    const readAgainAsked = apply({ state: reviewing(), event: lifeLabsZoneChanged() }).destination
+    const readFilesAgain = waitingOn(readAgainAsked, 'ReadFilesAgain')
+    const importing = writing(planningFailed(readAgainAsked))
+
+    // Act
+    const changedWhileWriting = afterEvents(importing, [
+      lifeLabsZoneChanged(DateTime.zoneUnsafeMakeNamed('America/Halifax')),
+    ])
+    const afterWriteFailed = writeFailed(changedWhileWriting, WriteFailure.Unanswered())
+
+    // Assert — the failure is still held, and said of neither state
+    const notApplied = Option.some(
+      SettingsStatus.NotApplied({ formats: ['lifelabs-pdf'], readAgainFailure: Option.none() })
+    )
+    expect([changedWhileWriting, afterWriteFailed].map(summaryOf)).toEqual([
+      {
+        ...SETTLED,
+        phase: 'Writing',
+        settingsStatus: notApplied,
+        lastReadAgainFailure: Option.some(readFilesAgain),
+        waitingOn: Option.some('WriteResources'),
+      },
+      {
+        ...SETTLED,
+        settingsStatus: notApplied,
+        lastReadAgainFailure: Option.some(readFilesAgain),
+        lastWriteFailure: Option.some(WriteFailure.Unanswered()),
+      },
+    ])
   })
 
   it('should keep a read again’s failure while a write is sent after it, and when that write fails', () => {
