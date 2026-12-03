@@ -231,7 +231,7 @@ const answersOf = (state: State): Answers => ({
   phase:
     state.phase._tag === 'Reviewing'
       ? Phase.Reviewing({
-          review: { ...state.phase.review, choicesNotKept: [] },
+          reviewing: { ...state.phase.reviewing, choicesNotKept: [] },
           readAgain: state.phase.readAgain,
           lastReadAgainFailure: state.phase.lastReadAgainFailure,
           lastWriteFailure: state.phase.lastWriteFailure,
@@ -245,7 +245,7 @@ const answersOf = (state: State): Answers => ({
 
 /** The keys of the choices the last read again could not keep, while reviewing; else none. */
 const choicesNotKeptOf = ({ phase }: State): readonly RecordKey.Type[] =>
-  phase._tag === 'Reviewing' ? phase.review.choicesNotKept : []
+  phase._tag === 'Reviewing' ? phase.reviewing.choicesNotKept : []
 
 describe('ImportMachine reads again', () => {
   it('should answer every query after choices and reads again as on the last plan read with the choices in force kept, and not keep the choices keeping drops', () => {

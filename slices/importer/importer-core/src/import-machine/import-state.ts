@@ -13,10 +13,9 @@
 import type { Machine } from '@wildflowerhealthio/kitchen-sink'
 import { Data, type Option } from 'effect'
 
-import type { PlannedBatch } from '../domain/index.ts'
 import type { FormatSettings } from '../formats/index.ts'
 import type { PlanningMachine } from '../planning/index.ts'
-import type { ReviewMachine } from '../review/index.ts'
+import type { Review, ReviewMachine } from '../review/index.ts'
 import type { WriteFailure, WritingMachine } from '../writing/index.ts'
 import type { SideEffect } from './import-side-effect.ts'
 
@@ -30,10 +29,11 @@ import type { SideEffect } from './import-side-effect.ts'
  *   Beside the review: a read again under way, in the Planning machine;
  *   the side effect of the last read again that failed, until the next
  *   one starts; and why the last write did not end in an import.
- * - `Writing`: the planned batch's write is sent, and its answer awaited,
- *   by the Writing machine. It keeps the last read again's failure for the
- *   review a failed write goes back to.
- * - `Done`: the planned batch is written.
+ * - `Writing`: the review's write is sent, and its answer awaited, by the
+ *   Writing machine. It keeps the review the write was handed on from, and
+ *   the last read again's failure, for the review a failed write goes back
+ *   to.
+ * - `Done`: the review's write is written. It keeps the review.
  */
 type Phase = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
@@ -42,17 +42,17 @@ type Phase = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   Failed: Record<never, never>
   Reviewing: {
-    readonly review: ReviewMachine.State
+    readonly reviewing: ReviewMachine.State
     readonly readAgain: Option.Option<PlanningMachine.State>
     readonly lastReadAgainFailure: Option.Option<PlanningMachine.SideEffect>
     readonly lastWriteFailure: Option.Option<WriteFailure.Type>
   }
   Writing: {
-    readonly plannedBatch: PlannedBatch
+    readonly review: Review
     readonly writing: WritingMachine.State
     readonly lastReadAgainFailure: Option.Option<PlanningMachine.SideEffect>
   }
-  Done: { readonly plannedBatch: PlannedBatch }
+  Done: { readonly review: Review }
 }>
 
 const Phase = Data.taggedEnum<Phase>()

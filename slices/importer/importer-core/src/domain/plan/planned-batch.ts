@@ -24,8 +24,8 @@ interface BatchAsRead {
 
 /**
  * A batch as read, and its plan. Each choice of the reviewer gives a new
- * one. At Writing and Done, the import holds the one the Review machine
- * handed on.
+ * one. From Reviewing to Done, the import holds it in the review the
+ * Review machine makes of it.
  */
 interface PlannedBatch extends BatchAsRead {
   readonly plan: ImportPlan.Type
