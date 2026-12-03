@@ -77,6 +77,15 @@ interface Type<State, Event, R> {
  * nothing: two deliveries run as two fibers, and an apply waits for no
  * handler.
  *
+ * The side effects one event gives run as one group, in the delivery's
+ * fiber. When one of them dies, in its handler or in the apply of its
+ * answer, the delivery dies with that defect and the others of the group
+ * are interrupted: their answers are never delivered. A delivery
+ * interrupted from outside delivers no further answer either. In both
+ * cases the state stays where the last apply left it, which can be a
+ * state that waits on an answer. So a handler answers its own failures
+ * and defects with an event, and an apply does not throw.
+ *
  * @param options.initial - The state before any event
  * @param options.apply - The transition an event makes from a state: the
  *   state it leads to, and the side effects to run
