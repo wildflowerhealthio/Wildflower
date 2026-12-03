@@ -4,6 +4,6 @@
  *
  * @packageDocumentation
  */
-export * as PlanTotals from './plan-totals.ts'
-export * as PlanResolution from './plan-resolution.ts'
-export * as ImportWrite from './import-write.ts'
+export * as PlanTotals from '../../review/resolve/plan-totals.ts'
+export * as PlanResolution from '../../review/resolve/plan-resolution.ts'
+export * as ImportWrite from '../../review/resolve/import-write.ts'

@@ -4,5 +4,5 @@
  *
  * @packageDocumentation
  */
-export * as Suggestion from './suggestion.ts'
-export { suggestPlan } from './suggest-plan.ts'
+export * as Suggestion from '../../domain/plan/suggestion.ts'
+export { suggestPlan } from '../../planning/plan-batch/suggest-plan.ts'

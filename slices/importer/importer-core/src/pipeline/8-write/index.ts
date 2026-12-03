@@ -4,4 +4,4 @@
  *
  * @packageDocumentation
  */
-export * as WriteFailure from './write-failure.ts'
+export * as WriteFailure from '../../writing/write-failure.ts'

@@ -4,9 +4,13 @@
  *
  * @packageDocumentation
  */
-export * as ExistingRecord from './existing-record.ts'
-export * as MatchedExternalReference from './matched-external-reference.ts'
-export * as MatchedRecord from './matched-record.ts'
-export * as MatchedRecords from './matched-records.ts'
-export type { MatchFailure } from './ask-server.ts'
-export { matchAgainstServer, type Matcher, noServer } from './matcher.ts'
+export * as ExistingRecord from '../../domain/matches/existing-record.ts'
+export * as MatchedExternalReference from '../../domain/matches/matched-external-reference.ts'
+export * as MatchedRecord from '../../domain/matches/matched-record.ts'
+export * as MatchedRecords from '../../planning/plan-batch/match/matched-records.ts'
+export type { MatchFailure } from '../../planning/plan-batch/match/ask-server.ts'
+export {
+  matchAgainstServer,
+  type Matcher,
+  noServer,
+} from '../../planning/plan-batch/match/matcher.ts'

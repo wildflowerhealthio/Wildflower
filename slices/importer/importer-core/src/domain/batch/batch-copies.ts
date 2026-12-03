@@ -1,11 +1,11 @@
+import type { FormatKind } from '../../formats/registry.ts'
 /**
  * A picked batch read as copies of records: what each claimed format read,
  * and the picks no format claimed.
  *
  * @packageDocumentation
  */
-import type * as PlacedResource from '../../pipeline/3-place/placed-resource.ts'
-import type { FormatKind } from '../../registry.ts'
+import type * as PlacedResource from '../records/placed-resource.ts'
 import type { FormatCopies } from './format-copies.ts'
 import type { UnrecognizedFile } from './unrecognized-file.ts'
 

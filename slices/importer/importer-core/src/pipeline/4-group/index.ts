@@ -4,7 +4,7 @@
  *
  * @packageDocumentation
  */
-export * as RecordKey from './record-key.ts'
-export * as IncomingRecord from './incoming-record.ts'
-export * as RecordReferences from './record-references.ts'
-export { groupPlacedResources } from './group-placed-resources.ts'
+export * as RecordKey from '../../domain/records/record-key.ts'
+export * as IncomingRecord from '../../domain/records/incoming-record.ts'
+export * as RecordReferences from '../../domain/records/record-references.ts'
+export { groupPlacedResources } from '../../planning/plan-batch/group-placed-resources.ts'

@@ -5,4 +5,4 @@
  *
  * @packageDocumentation
  */
-export * as Difference from './difference.ts'
+export * as Difference from '../../domain/differences/difference.ts'

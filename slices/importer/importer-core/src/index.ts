@@ -48,8 +48,18 @@
  *
  * @packageDocumentation
  */
-export { defaultFormatSettings, formatKinds, formatRegistry, isSourceFileOf } from './registry.ts'
-export type { BoundFormat, DecodeRequirements, FormatKind, FormatSettings } from './registry.ts'
+export {
+  defaultFormatSettings,
+  formatKinds,
+  formatRegistry,
+  isSourceFileOf,
+} from './formats/registry.ts'
+export type {
+  BoundFormat,
+  DecodeRequirements,
+  FormatKind,
+  FormatSettings,
+} from './formats/registry.ts'
 // `identifyPick`, `claimPicks` and `decodeFormat` are steps of
 // `readPickedFiles`, not a surface. They stay module-level exports for it
 // and for `read-batch.test.ts` and are not re-exported here.
@@ -64,5 +74,9 @@ export * from './pipeline/7-resolve/index.ts'
 export * from './pipeline/8-write/index.ts'
 export * from './pipeline/plan/index.ts'
 export * from './phases/index.ts'
-export * as ImportMachine from './state/index.ts'
-export { ReadAgainFailure, SettingsStatus, settingsStatusOf } from './state/settings-status.ts'
+export * as ImportMachine from './import-machine/import-machine.ts'
+export {
+  ReadAgainFailure,
+  SettingsStatus,
+  settingsStatusOf,
+} from './import-machine/settings-status.ts'

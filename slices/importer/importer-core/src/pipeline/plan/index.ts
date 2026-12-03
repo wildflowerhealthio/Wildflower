@@ -6,18 +6,18 @@
  *
  * @packageDocumentation
  */
-export * as RecordChoice from './record-choice.ts'
-export * as PlanEntry from './plan-entry.ts'
-export * as ImportPlan from './import-plan.ts'
+export * as RecordChoice from '../../domain/plan/record-choice.ts'
+export * as PlanEntry from '../../domain/plan/plan-entry.ts'
+export * as ImportPlan from '../../domain/plan/import-plan.ts'
 export {
   possibleMergeInto,
   possibleMergeIntoPicked,
   possibleMergesOf,
   possibleMergesOfRecord,
-} from './possible-merges.ts'
-export type { PossibleMerge, PossibleMerges } from './possible-merges.ts'
-export type { PlannedBatch } from './planned-batch.ts'
-export { planImport } from './plan-import.ts'
+} from '../../review/possible-merges.ts'
+export type { PossibleMerge, PossibleMerges } from '../../review/possible-merges.ts'
+export type { PlannedBatch } from '../../domain/plan/planned-batch.ts'
+export { planImport } from '../../planning/plan-batch/plan-import.ts'
 export {
   importCopiesWithSuggestions,
   importWithSuggestions,
@@ -25,4 +25,4 @@ export {
   type SuggestedWrite,
   type UndecidedRecord,
   UndecidedRecords,
-} from './import-with-suggestions.ts'
+} from '../../import-with-suggestions/import-with-suggestions.ts'

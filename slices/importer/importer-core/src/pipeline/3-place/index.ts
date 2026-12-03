@@ -4,8 +4,8 @@
  *
  * @packageDocumentation
  */
-export * as FileSetOrigin from './file-set-origin.ts'
-export * as PlacedResource from './placed-resource.ts'
-export type { PlacingFormat } from './place-decoded.ts'
+export * as FileSetOrigin from '../../domain/records/file-set-origin.ts'
+export * as PlacedResource from '../../domain/records/placed-resource.ts'
+export type { PlacingFormat } from '../../planning/read-files/place-decoded.ts'
 export type { FileSetNotes, FormatCopies } from '../../domain/batch/format-copies.ts'
-export { fileCopiesOf } from './file-copies-of.ts'
+export { fileCopiesOf } from '../../planning/read-files/file-copies-of.ts'
