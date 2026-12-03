@@ -5,7 +5,7 @@ import { Machine } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Deferred, Effect, Fiber, Layer, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ReviewPhase from '../phases/review-phase.ts'
+import * as ReviewMachine from '../phases/review-machine.ts'
 import * as IncomingRecord from '../pipeline/4-group/incoming-record.ts'
 import type * as RecordKey from '../pipeline/4-group/record-key.ts'
 import { matchAgainstServer } from '../pipeline/5-match/matcher.ts'
@@ -135,7 +135,7 @@ describe('ImportState in a Machine, with the real handlers', () => {
         const machine = yield* machineOf(handle)
         yield* machine.deliver(ImportEvent.FilesPicked({ picks: REPORT_PICKS }))
         const atReview = yield* machine.state.get
-        yield* machine.deliver(ImportEvent.Review({ event: ReviewPhase.Event.ImportAsked() }))
+        yield* machine.deliver(ImportEvent.Review({ event: ReviewMachine.Event.ImportAsked() }))
         return { reviewed: atReview, done: yield* machine.state.get }
       }).pipe(Effect.provide(server.layer))
     )
@@ -181,7 +181,7 @@ describe('ImportState in a Machine, with the real handlers', () => {
         yield* Deferred.await(readingAgain)
         yield* machine.deliver(
           ImportEvent.Review({
-            event: ReviewPhase.Event.ChoiceMade({
+            event: ReviewMachine.Event.ChoiceMade({
               keys: [practitioner],
               choice: RecordChoice.DontAdd(),
             }),

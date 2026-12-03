@@ -24,7 +24,7 @@ import {
   type PlanningEnvironment,
   type RecordChoice,
   type RecordKey,
-  ReviewPhase,
+  ReviewMachine,
 } from '@wildflowerhealthio/importer-core'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
@@ -87,7 +87,7 @@ interface ImportPlanPage extends ImportPlanActions {
   readonly state: ImportState.Type
 }
 
-/** What Planning's handlers run with on the page: the registered formats, matched against the server. */
+/** What the Planning machine's handlers run with on the page: the registered formats, matched against the server. */
 const PAGE_ENVIRONMENT: PlanningEnvironment<
   MatchFailure,
   DecodeRequirements | FhirR4ResourcesHttpApiClient
@@ -179,7 +179,7 @@ const actionsOf = (machine: ImportStateMachine): ImportPlanActions => {
         )
     )
   }
-  const review = (event: ReviewPhase.Event): void => {
+  const review = (event: ReviewMachine.Event): void => {
     deliver(ImportEvent.Review({ event }))
   }
   return {
@@ -187,13 +187,13 @@ const actionsOf = (machine: ImportStateMachine): ImportPlanActions => {
       deliver(ImportEvent.FilesPicked({ picks }))
     },
     choose: (keys, choice) => {
-      review(ReviewPhase.Event.ChoiceMade({ keys: Arr.fromIterable(keys), choice }))
+      review(ReviewMachine.Event.ChoiceMade({ keys: Arr.fromIterable(keys), choice }))
     },
     chooseExisting: (key, existing) => {
-      review(ReviewPhase.Event.ExistingRecordPicked({ key, existing }))
+      review(ReviewMachine.Event.ExistingRecordPicked({ key, existing }))
     },
     reset: (keys) => {
-      review(ReviewPhase.Event.ChoicesReset({ keys: Arr.fromIterable(keys) }))
+      review(ReviewMachine.Event.ChoicesReset({ keys: Arr.fromIterable(keys) }))
     },
     applySettings: (format, formatSettings) => {
       deliver(ImportEvent.SettingsChanged({ format, settings: formatSettings }))
@@ -202,7 +202,7 @@ const actionsOf = (machine: ImportStateMachine): ImportPlanActions => {
       deliver(ImportEvent.ReadAgainAsked())
     },
     importPlan: () => {
-      review(ReviewPhase.Event.ImportAsked())
+      review(ReviewMachine.Event.ImportAsked())
     },
     startOver: () => {
       deliver(ImportEvent.StartedOver())

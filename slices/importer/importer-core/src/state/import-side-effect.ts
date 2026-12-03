@@ -4,19 +4,19 @@
  * (`handleSideEffect`), answering with an `ImportEvent`.
  *
  * @remarks
- * It holds each phase's side effects as they are.
+ * It holds each machine's side effects as they are.
  *
  * @packageDocumentation
  */
 import { Data } from 'effect'
 
-import type * as PlanningPhase from '../phases/planning-phase.ts'
-import type * as WritingPhase from '../phases/writing-phase.ts'
+import type * as PlanningMachine from '../phases/planning-machine.ts'
+import type * as WritingMachine from '../phases/writing-machine.ts'
 
-/** A thing to do: a `Planning` or a `Writing` side effect. */
+/** A thing to do: a side effect of the Planning machine or of the Writing machine. */
 type Type = Data.TaggedEnum<{
-  Planning: { readonly sideEffect: PlanningPhase.SideEffect }
-  Writing: { readonly sideEffect: WritingPhase.SideEffect }
+  Planning: { readonly sideEffect: PlanningMachine.SideEffect }
+  Writing: { readonly sideEffect: WritingMachine.SideEffect }
 }>
 
 const { Planning, Writing, $match: match } = Data.taggedEnum<Type>()

@@ -18,7 +18,7 @@
  * - The state of an import as a page holds it ({@link ImportState}):
  *   every format's settings beside the phase it is at, changed by events
  *   through one pure function, which gives side effects.
- *   {@link handleSideEffect} runs each with its phase's handler, and
+ *   {@link handleSideEffect} runs each with its machine's handler, and
  *   {@link failedAnswerTo} answers one that failed or never ran. The page
  *   runs the state and the handler together in a kitchen-sink `Machine`.
  *   {@link reviewOf}
@@ -27,9 +27,9 @@
  * Each pipeline step is one folder under `pipeline/` (`1-batch`,
  * `2-decode`, `3-place`, `4-group`, `5-match`, `6-suggest`, `7-resolve`,
  * `8-write`), with `merging` and `plan` beside them, and `read` above them.
- * Each phase of an import is one file under `phases/`: Planning, Review
- * and Writing. `state` holds the import, the one place that knows more
- * than one phase.
+ * Each machine of an import is one file under `phases/`: the Planning,
+ * Review and Writing machines. `state` holds the import, the one place
+ * that knows the phases and more than one machine.
  * Entities export as namespaces, operations as one flat verb each.
  *
  * @remarks

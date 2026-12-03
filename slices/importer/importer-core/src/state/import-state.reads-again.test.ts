@@ -5,8 +5,8 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { keepChoices } from '../phases/keep-choices.ts'
-import type * as PlanningPhase from '../phases/planning-phase.ts'
-import * as ReviewPhase from '../phases/review-phase.ts'
+import type * as PlanningMachine from '../phases/planning-machine.ts'
+import * as ReviewMachine from '../phases/review-machine.ts'
 import { type Review, reviewOf } from '../phases/review.ts'
 import type * as PlacedResource from '../pipeline/3-place/placed-resource.ts'
 import type * as RecordKey from '../pipeline/4-group/record-key.ts'
@@ -93,14 +93,14 @@ const reviewerEventArbitrary: fc.Arbitrary<ReviewerEvent> = fc.oneof(
     .map(({ indexes, choice }): ReviewerEvent => (keyAt) => {
       const keys = indexes.map(keyAt)
       return {
-        event: ImportEvent.Review({ event: ReviewPhase.Event.ChoiceMade({ keys, choice }) }),
+        event: ImportEvent.Review({ event: ReviewMachine.Event.ChoiceMade({ keys, choice }) }),
         modelPlan: (plan) => Option.some(ImportPlan.choose(plan, keys, choice)),
       }
     }),
   indexesArbitrary.map((indexes): ReviewerEvent => (keyAt) => {
     const keys = indexes.map(keyAt)
     return {
-      event: ImportEvent.Review({ event: ReviewPhase.Event.ChoicesReset({ keys }) }),
+      event: ImportEvent.Review({ event: ReviewMachine.Event.ChoicesReset({ keys }) }),
       modelPlan: (plan) => Option.some(ImportPlan.reset(plan, keys)),
     }
   }),
@@ -110,7 +110,7 @@ const reviewerEventArbitrary: fc.Arbitrary<ReviewerEvent> = fc.oneof(
       const key = keyAt(index)
       return {
         event: ImportEvent.Review({
-          event: ReviewPhase.Event.ExistingRecordPicked({ key, existing }),
+          event: ReviewMachine.Event.ExistingRecordPicked({ key, existing }),
         }),
         modelPlan: (plan) =>
           Option.map(possibleMergeIntoPicked(plan, key, existing), ({ differences }) =>
@@ -214,7 +214,7 @@ const rebuiltOf = (firstPlan: ImportPlan.Type, followed: Followed): ImportState.
     Arr.filterMap(followed.plan.entries, ({ record, chosen }) =>
       Option.map(chosen, (choice) =>
         ImportEvent.Review({
-          event: ReviewPhase.Event.ChoiceMade({ keys: [record.key], choice }),
+          event: ReviewMachine.Event.ChoiceMade({ keys: [record.key], choice }),
         })
       )
     )
@@ -225,7 +225,7 @@ const rebuiltOf = (firstPlan: ImportPlan.Type, followed: Followed): ImportState.
 interface Answers {
   readonly phase: unknown
   readonly settings: FormatSettings
-  readonly waitingOn: Option.Option<PlanningPhase.SideEffect>
+  readonly waitingOn: Option.Option<PlanningMachine.SideEffect>
   readonly settingsStatus: Option.Option<SettingsStatus>
   readonly review: Option.Option<Review>
 }

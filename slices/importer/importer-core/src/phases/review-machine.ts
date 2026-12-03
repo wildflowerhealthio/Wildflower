@@ -1,11 +1,11 @@
 /**
- * Review: the phase of an import in which a person reviews a planned
- * batch. It waits on the reviewer.
+ * The Review machine: in it a person reviews a planned batch. It waits on
+ * the reviewer. The import runs it at Reviewing.
  *
  * @remarks
  * The reviewer's choices change the batch's plan. Resolve runs inside this
- * phase (`reviewOf`). When Import is asked and the write is ready, the
- * phase hands on the planned batch and the resources its write sends. It
+ * machine (`reviewOf`). When Import is asked and the write is ready, the
+ * machine hands on the planned batch and the resources its write sends. It
  * gives no side effect.
  *
  * @packageDocumentation
@@ -42,7 +42,7 @@ type Event = Data.TaggedEnum<{
 const Event = Data.taggedEnum<Event>()
 
 /**
- * Review's state.
+ * The Review machine's state.
  *
  * - `plannedBatch`: the batch under review. Its plan holds the reviewer's
  *   choices.
@@ -54,13 +54,13 @@ interface State {
   readonly choicesNotKept: readonly RecordKey.Type[]
 }
 
-/** What Review hands on when Import is asked: the planned batch, and the resources its write sends. */
+/** What the Review machine hands on when Import is asked: the planned batch, and the resources its write sends. */
 interface ReadyToWrite {
   readonly plannedBatch: PlannedBatch
   readonly resources: readonly FhirResourceWithId[]
 }
 
-/** What Review's apply gives the import: it is unchanged, continues, or hands on the batch ready to write. */
+/** What the Review machine's apply gives the import: it is unchanged, continues, or hands on the batch ready to write. */
 type Outcome = Machine.Outcome<State, never, ReadyToWrite, never>
 
 /** `plannedBatch` under review, with no choices not kept. */

@@ -1,11 +1,15 @@
 /**
- * Planning: the phase of an import that turns picked files into a planned
- * batch. It waits on the files, then on the server's searches.
+ * The Planning machine: it turns picked files into a planned batch. It
+ * waits on the files, then on the server's searches.
  *
  * @remarks
+ * The import runs it in two places. At Planning, it is the whole phase. At
+ * Reviewing, it reads the batch again under changed settings: a read
+ * again.
+ *
  * Reading the files runs Batch, Decode and Place. Matching the batch runs
- * Group, Match and Suggest. The phase takes an answer only when it answers
- * the very side effect the phase waits on. It hands on the planned batch,
+ * Group, Match and Suggest. The machine takes an answer only when it
+ * answers the very side effect it waits on. It hands on the planned batch,
  * or fails with the side effect that failed.
  *
  * @packageDocumentation
@@ -28,7 +32,7 @@ import {
 import { type FormatKind, formatsChangedBetween, type FormatSettings } from '../registry.ts'
 
 /**
- * A thing for Planning to do.
+ * A thing for the Planning machine to do.
  *
  * - `Read`: read `picks` under `settings`.
  * - `ReadAgain`: read `formats` of `batchCopies` again under `settings`.
@@ -89,7 +93,7 @@ type Event = Data.TaggedEnum<{
 const Event = Data.taggedEnum<Event>()
 
 /**
- * Where Planning is, and the side effect it waits on.
+ * Where the Planning machine is, and the side effect it waits on.
  *
  * - `Reading`: the files are read, or read again.
  * - `Matching`: the batch as read is matched against the server.
@@ -101,23 +105,24 @@ type State = Data.TaggedEnum<{
 
 const State = Data.taggedEnum<State>()
 
-/** What Planning's apply gives the import: it is unchanged, continues, hands on the planned batch, or fails with the side effect that failed. */
+/** What the Planning machine's apply gives the import: it is unchanged, continues, hands on the planned batch, or fails with the side effect that failed. */
 type Outcome = Machine.Outcome<State, SideEffect, PlannedBatch, SideEffect>
 
-/** Planning reading `read`, and the read to run. */
+/** The Planning machine reading `read`, and the read to run. */
 const reading = (read: Read | ReadAgain): Machine.Applied<State, SideEffect> => ({
   state: State.Reading({ waitingOn: read }),
   sideEffects: [read],
 })
 
-/** Planning started on `picks`, read under `settings`. */
+/** The Planning machine started on `picks`, read under `settings`. */
 const fromPicks = (
   settings: FormatSettings,
   picks: readonly PickedFile.NamedBytes[]
 ): Machine.Applied<State, SideEffect> => reading(SideEffect.Read({ picks, settings }))
 
 /**
- * Planning started again on `plannedBatch`'s batch, under `settings`. It
+ * The Planning machine started again on `plannedBatch`'s batch, under
+ * `settings`. It
  * reads again every format whose settings differ from those the batch was
  * read under. The batch keeps the instant it was first read.
  */
@@ -268,8 +273,9 @@ const handleMatchSideEffect = <E, R>(
   )
 
 /**
- * What Planning's handlers run with: the formats they read with, and how
- * they find what the server holds (`matchAgainstServer` on the page).
+ * What the Planning machine's handlers run with: the formats they read
+ * with, and how they find what the server holds (`matchAgainstServer` on
+ * the page).
  *
  * @typeParam E - What `matcher` fails with
  * @typeParam R - What `registry`'s decodes and `matcher` require between them

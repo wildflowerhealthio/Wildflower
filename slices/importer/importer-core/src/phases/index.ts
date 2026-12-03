@@ -1,15 +1,16 @@
 /**
- * The phases of an import: each a state machine that waits on something
- * outside the import. Planning waits on the files and the server's
- * searches, Review on a person, Writing on the server's write.
+ * The machines of an import: each waits on something outside the import.
+ * The Planning machine waits on the files and the server's searches, the
+ * Review machine on a person, the Writing machine on the server's write.
  *
  * @remarks
- * A page builds the reviewer's events (`ReviewPhase`) and names what
- * Planning's handlers run with (`PlanningEnvironment`). The rest of each
- * phase is reached through the import (`ImportState`, `handleSideEffect`).
+ * A page builds the reviewer's events (`ReviewMachine`) and names what the
+ * Planning machine's handlers run with (`PlanningEnvironment`). The rest of
+ * each machine is reached through the import (`ImportState`,
+ * `handleSideEffect`).
  *
  * @packageDocumentation
  */
-export type { Environment as PlanningEnvironment } from './planning-phase.ts'
-export * as ReviewPhase from './review-phase.ts'
+export type { Environment as PlanningEnvironment } from './planning-machine.ts'
+export * as ReviewMachine from './review-machine.ts'
 export { reviewOf, type Review } from './review.ts'

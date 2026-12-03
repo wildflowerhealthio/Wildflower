@@ -1,8 +1,8 @@
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { type DateTime, Option } from 'effect'
 
-import * as PlanningPhase from '../phases/planning-phase.ts'
-import type * as WritingPhase from '../phases/writing-phase.ts'
+import * as PlanningMachine from '../phases/planning-machine.ts'
+import type * as WritingMachine from '../phases/writing-machine.ts'
 import * as PlacedResource from '../pipeline/3-place/placed-resource.ts'
 import { samplePlan } from '../pipeline/plan/import-plan.test-helpers.ts'
 import type * as ImportPlan from '../pipeline/plan/import-plan.ts'
@@ -61,8 +61,10 @@ const afterEvents = (
 const foldOf = (events: readonly ImportEvent.Type[]): ImportState.Type =>
   afterEvents(ImportState.initial(defaultFormatSettings), events)
 
-/** The side effect Planning waits on in `state`: at Planning, or the read again beside a review. */
-const planningWaitingOn = ({ phase }: ImportState.Type): Option.Option<PlanningPhase.SideEffect> =>
+/** The side effect the Planning machine waits on in `state`: at Planning, or the read again beside a review. */
+const planningWaitingOn = ({
+  phase,
+}: ImportState.Type): Option.Option<PlanningMachine.SideEffect> =>
   ImportState.Phase.$match(phase, {
     Picking: () => Option.none(),
     Planning: ({ planning }) => Option.some(planning.waitingOn),
@@ -73,7 +75,7 @@ const planningWaitingOn = ({ phase }: ImportState.Type): Option.Option<PlanningP
   })
 
 /** The write `state` waits on, at Writing. */
-const writingWaitingOn = ({ phase }: ImportState.Type): Option.Option<WritingPhase.Write> =>
+const writingWaitingOn = ({ phase }: ImportState.Type): Option.Option<WritingMachine.Write> =>
   phase._tag === 'Writing' ? Option.some(phase.writing.waitingOn) : Option.none()
 
 /** The tag of the side effect `state` waits on, if any. */
@@ -83,10 +85,10 @@ const waitingOnTagOf = (state: ImportState.Type): Option.Option<string> =>
     () => Option.map(writingWaitingOn(state), ({ _tag }) => _tag)
   )
 
-/** `state` after Planning's answer `answer` gives for the side effect Planning waits on; `state` itself when it gives none. */
+/** `state` after the answer `answer` gives for the side effect the Planning machine waits on; `state` itself when it gives none. */
 const answeredBy = (
   state: ImportState.Type,
-  answer: (sideEffect: PlanningPhase.SideEffect) => Option.Option<PlanningPhase.Event>
+  answer: (sideEffect: PlanningMachine.SideEffect) => Option.Option<PlanningMachine.Event>
 ): ImportState.Type =>
   Option.match(Option.flatMap(planningWaitingOn(state), answer), {
     onNone: () => state,
@@ -98,7 +100,7 @@ const readFinished = (state: ImportState.Type): ImportState.Type =>
   answeredBy(state, (sideEffect) =>
     sideEffect._tag === 'Read'
       ? Option.some(
-          PlanningPhase.Event.ReadFinished({
+          PlanningMachine.Event.ReadFinished({
             answers: sideEffect,
             batchCopies: BATCH,
             readAt: READ_AT,
@@ -112,7 +114,7 @@ const readAgainFinished = (state: ImportState.Type): ImportState.Type =>
   answeredBy(state, (sideEffect) =>
     sideEffect._tag === 'ReadAgain'
       ? Option.some(
-          PlanningPhase.Event.ReadAgainFinished({
+          PlanningMachine.Event.ReadAgainFinished({
             answers: sideEffect,
             batchCopies: BATCH_READ_AGAIN,
           })
@@ -124,7 +126,7 @@ const readAgainFinished = (state: ImportState.Type): ImportState.Type =>
 const matchFinished = (state: ImportState.Type, plan: ImportPlan.Type): ImportState.Type =>
   answeredBy(state, (sideEffect) =>
     sideEffect._tag === 'Match'
-      ? Option.some(PlanningPhase.Event.MatchFinished({ answers: sideEffect, plan }))
+      ? Option.some(PlanningMachine.Event.MatchFinished({ answers: sideEffect, plan }))
       : Option.none()
   )
 

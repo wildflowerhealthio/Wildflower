@@ -3,17 +3,17 @@
  * its state changes (`ImportState.apply`).
  *
  * @remarks
- * It defines the import's own four events, and holds each phase's events
- * as they are.
+ * It defines the import's own four events, and holds each machine's
+ * events as they are.
  *
  * @packageDocumentation
  */
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Data } from 'effect'
 
-import type * as PlanningPhase from '../phases/planning-phase.ts'
-import type * as ReviewPhase from '../phases/review-phase.ts'
-import type * as WritingPhase from '../phases/writing-phase.ts'
+import type * as PlanningMachine from '../phases/planning-machine.ts'
+import type * as ReviewMachine from '../phases/review-machine.ts'
+import type * as WritingMachine from '../phases/writing-machine.ts'
 import type { FormatKind, FormatSettings } from '../registry.ts'
 
 /**
@@ -23,8 +23,8 @@ import type { FormatKind, FormatSettings } from '../registry.ts'
  * settings set; `ReadAgainAsked`, the files asked to be read again under
  * the settings as set; `StartedOver`.
  *
- * A phase's: `Planning`, `Review` and `Writing`, each holding that phase's
- * `event`.
+ * A machine's: `Planning`, `Review` and `Writing`, each holding that
+ * machine's `event`.
  */
 type Type = Data.TaggedEnum<{
   FilesPicked: { readonly picks: readonly PickedFile.NamedBytes[] }
@@ -36,9 +36,9 @@ type Type = Data.TaggedEnum<{
   ReadAgainAsked: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   StartedOver: Record<never, never>
-  Planning: { readonly event: PlanningPhase.Event }
-  Review: { readonly event: ReviewPhase.Event }
-  Writing: { readonly event: WritingPhase.Event }
+  Planning: { readonly event: PlanningMachine.Event }
+  Review: { readonly event: ReviewMachine.Event }
+  Writing: { readonly event: WritingMachine.Event }
 }>
 
 const taggedEnum = Data.taggedEnum<Type>()

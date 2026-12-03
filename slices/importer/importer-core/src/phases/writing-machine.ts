@@ -1,6 +1,7 @@
 /**
- * Writing: the phase of an import that sends a plan's write to the server
- * as one transaction. It waits on the server's write.
+ * The Writing machine: it sends a plan's write to the server as one
+ * transaction. It waits on the server's write. The import runs it at
+ * Writing.
  *
  * @remarks
  * It runs Write. It takes an answer only when it answers the very write it
@@ -19,7 +20,7 @@ import { Data, Effect, Option } from 'effect'
 
 import * as WriteFailure from '../pipeline/8-write/write-failure.ts'
 
-/** A thing for Writing to do. `Write`: send `resources` as one transaction. */
+/** A thing for the Writing machine to do. `Write`: send `resources` as one transaction. */
 type SideEffect = Data.TaggedEnum<{
   Write: { readonly resources: readonly FhirResourceWithId[] }
 }>
@@ -42,15 +43,15 @@ type Event = Data.TaggedEnum<{
 
 const Event = Data.taggedEnum<Event>()
 
-/** Writing's state: the write it waits on. */
+/** The Writing machine's state: the write it waits on. */
 interface State {
   readonly waitingOn: Write
 }
 
-/** What Writing's apply gives the import: it is unchanged, finishes, or fails with why. */
+/** What the Writing machine's apply gives the import: it is unchanged, finishes, or fails with why. */
 type Outcome = Machine.Outcome<State, SideEffect, void, WriteFailure.Type>
 
-/** Writing started on `resources`, and the write to run. */
+/** The Writing machine started on `resources`, and the write to run. */
 const start = (resources: readonly FhirResourceWithId[]): Machine.Applied<State, SideEffect> => {
   const write = SideEffect.Write({ resources })
   return { state: { waitingOn: write }, sideEffects: [write] }

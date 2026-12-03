@@ -28,25 +28,25 @@ import type { PlannedBatch } from '../pipeline/plan/planned-batch.ts'
 import * as RecordChoice from '../pipeline/plan/record-choice.ts'
 import { chooseExisting } from './choose-existing.ts'
 import { keepChoices } from './keep-choices.ts'
-import * as ReviewPhase from './review-phase.ts'
+import * as ReviewMachine from './review-machine.ts'
 import { reviewOf } from './review.ts'
 
 /**
- * Covers Review: how it starts, how a read again starts and finishes
- * beside it, and its apply event by event: what each choice does to the
- * plan, and when Import hands on the batch ready to write.
+ * Covers the Review machine: how it starts, how a read again starts and
+ * finishes beside it, and its apply event by event: what each choice does
+ * to the plan, and when Import hands on the batch ready to write.
  */
 
-const { Event } = ReviewPhase
+const { Event } = ReviewMachine
 
 const keyOf = PlacedResource.recordKeyOf
 
 /** Tyra's Patient from `b.pdf`, which states her gender, as the sample plan's second copy of her. */
 const tyraB = copyOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra', 'b.pdf')
 
-/** Review of the sample plan, with the prescription's choice not kept by the last read again. */
-const withNotKept = (): ReviewPhase.State => ({
-  ...ReviewPhase.start(plannedBatchOf(samplePlan())),
+/** The Review machine on the sample plan, with the prescription's choice not kept by the last read again. */
+const withNotKept = (): ReviewMachine.State => ({
+  ...ReviewMachine.start(plannedBatchOf(samplePlan())),
   choicesNotKept: [keyOf(prescription)],
 })
 
@@ -66,16 +66,19 @@ const undecidedTyraPlan = (): ImportPlan.Type =>
   )
 
 /** `state` continuing at `next`, with no side effect. */
-const continuesAt = (next: ReviewPhase.State): ReturnType<typeof ReviewPhase.apply> =>
+const continuesAt = (next: ReviewMachine.State): ReturnType<typeof ReviewMachine.apply> =>
   Machine.Outcome.Continues({ state: next, sideEffects: [] })
 
-describe('ReviewPhase.start, readAgainStarted and readAgainFinished', () => {
+describe('ReviewMachine.start, readAgainStarted and readAgainFinished', () => {
   it('should start with no choices not kept, and clear them when a read again starts', () => {
     // Arrange
     const plannedBatch = plannedBatchOf(samplePlan())
 
     // Act / Assert
-    expect([ReviewPhase.start(plannedBatch), ReviewPhase.readAgainStarted(withNotKept())]).toEqual([
+    expect([
+      ReviewMachine.start(plannedBatch),
+      ReviewMachine.readAgainStarted(withNotKept()),
+    ]).toEqual([
       { plannedBatch, choicesNotKept: [] },
       { plannedBatch, choicesNotKept: [] },
     ])
@@ -83,7 +86,7 @@ describe('ReviewPhase.start, readAgainStarted and readAgainFinished', () => {
 
   it('should put the planned batch a read again finished as under review with the reviewer’s choices kept, and the keys of the choices it could not keep', () => {
     // Arrange
-    const before = ReviewPhase.start(
+    const before = ReviewMachine.start(
       plannedBatchOf(ImportPlan.choose(samplePlan(), [keyOf(prescription)], RecordChoice.DontAdd()))
     )
     const finished: PlannedBatch = {
@@ -94,7 +97,7 @@ describe('ReviewPhase.start, readAgainStarted and readAgainFinished', () => {
     }
 
     // Act
-    const after = ReviewPhase.readAgainFinished(before, finished)
+    const after = ReviewMachine.readAgainFinished(before, finished)
 
     // Assert
     const kept = keepChoices({ from: before.plannedBatch.plan, onto: finished.plan })
@@ -105,18 +108,18 @@ describe('ReviewPhase.start, readAgainStarted and readAgainFinished', () => {
   })
 })
 
-describe('ReviewPhase.apply: the reviewer’s choices', () => {
+describe('ReviewMachine.apply: the reviewer’s choices', () => {
   it('should put a choice and a reset on the plan, clearing the choices not kept', () => {
     // Arrange
     const before = withNotKept()
     const keys = [keyOf(prescription)]
 
     // Act
-    const chosen = ReviewPhase.apply(
+    const chosen = ReviewMachine.apply(
       before,
       Event.ChoiceMade({ keys, choice: RecordChoice.DontAdd() })
     )
-    const reset = ReviewPhase.apply(
+    const reset = ReviewMachine.apply(
       { ...before, choicesNotKept: [keyOf(tyraA)] },
       Event.ChoicesReset({ keys })
     )
@@ -144,7 +147,7 @@ describe('ReviewPhase.apply: the reviewer’s choices', () => {
     const picked = storedTyraUnder('p-9')
 
     // Act
-    const merged = ReviewPhase.apply(
+    const merged = ReviewMachine.apply(
       before,
       Event.ExistingRecordPicked({ key: keyOf(tyraA), existing: picked })
     )
@@ -163,10 +166,10 @@ describe('ReviewPhase.apply: the reviewer’s choices', () => {
 
   it('should be unchanged by an existing record picked for a record the plan holds no entry for', () => {
     // Arrange
-    const before = ReviewPhase.start(plannedBatchOf(planOf([tyraA])))
+    const before = ReviewMachine.start(plannedBatchOf(planOf([tyraA])))
 
     // Act
-    const applied = ReviewPhase.apply(
+    const applied = ReviewMachine.apply(
       before,
       Event.ExistingRecordPicked({ key: keyOf(prescription), existing: storedTyra })
     )
@@ -176,14 +179,14 @@ describe('ReviewPhase.apply: the reviewer’s choices', () => {
   })
 })
 
-describe('ReviewPhase.apply: Import asked', () => {
+describe('ReviewMachine.apply: Import asked', () => {
   it('should hand on the planned batch and its ready write’s resources', () => {
     // Arrange
     const before = withNotKept()
     const { write } = reviewOf(before.plannedBatch)
 
     // Act
-    const asked = ReviewPhase.apply(before, Event.ImportAsked())
+    const asked = ReviewMachine.apply(before, Event.ImportAsked())
 
     // Assert
     expect({
@@ -203,8 +206,8 @@ describe('ReviewPhase.apply: Import asked', () => {
 
   it('should be unchanged by Import asked for a write that is blocked, and for one that writes nothing', () => {
     // Arrange
-    const blocked = ReviewPhase.start(plannedBatchOf(undecidedTyraPlan()))
-    const nothingToWrite = ReviewPhase.start(
+    const blocked = ReviewMachine.start(plannedBatchOf(undecidedTyraPlan()))
+    const nothingToWrite = ReviewMachine.start(
       plannedBatchOf(
         ImportPlan.choose(planOf([tyraA, tyraB]), [keyOf(tyraA)], RecordChoice.DontAdd())
       )
@@ -212,7 +215,7 @@ describe('ReviewPhase.apply: Import asked', () => {
 
     // Act
     const asked = [blocked, nothingToWrite].map((state) =>
-      ReviewPhase.apply(state, Event.ImportAsked())
+      ReviewMachine.apply(state, Event.ImportAsked())
     )
 
     // Assert

@@ -12,8 +12,8 @@ import type * as ImportPlan from './import-plan.ts'
 /**
  * A batch and its plan: the batch as read, the settings it was read
  * under, when it was first read, and its plan. Each choice of the
- * reviewer gives a new one. Writing and Done hold the one Review handed
- * on.
+ * reviewer gives a new one. At Writing and Done, the import holds the one
+ * the Review machine handed on.
  */
 interface PlannedBatch {
   readonly batchCopies: BatchCopies

@@ -25,16 +25,16 @@ import {
 } from '../read/read-batch-copies.test-helpers.ts'
 import { type BatchCopies, copiesOf } from '../read/read-batch-copies.ts'
 import { defaultFormatSettings } from '../registry.ts'
-import * as PlanningPhase from './planning-phase.ts'
+import * as PlanningMachine from './planning-machine.ts'
 
 /**
- * Covers Planning: how it starts, its apply event by event, and its
- * handlers over a fake registry (a LifeLabs report that reads a Patient
+ * Covers the Planning machine: how it starts, its apply event by event, and
+ * its handlers over a fake registry (a LifeLabs report that reads a Patient
  * keyed by its time zone) and an in-memory server. An answer is taken only
  * when it answers the very side effect waited on.
  */
 
-const { Event, SideEffect, State } = PlanningPhase
+const { Event, SideEffect, State } = PlanningMachine
 
 /** The sample copies as one format's batch. */
 const SAMPLE_BATCH: BatchCopies = {
@@ -43,7 +43,7 @@ const SAMPLE_BATCH: BatchCopies = {
 }
 
 /** The read of the tests' pick under `settings`. */
-const readOf = (settings = defaultFormatSettings): PlanningPhase.Read =>
+const readOf = (settings = defaultFormatSettings): PlanningMachine.Read =>
   SideEffect.Read({ picks: REPORT_PICKS, settings })
 
 /** The match of {@link SAMPLE_BATCH}, under the Vancouver settings, read at the tests' instant. */
@@ -53,12 +53,12 @@ const MATCH = SideEffect.Match({
   readAt: READ_AT,
 })
 
-/** Planning reading `read`. */
-const readingOn = (read: PlanningPhase.Read | PlanningPhase.ReadAgain): PlanningPhase.State =>
+/** The Planning machine reading `read`. */
+const readingOn = (read: PlanningMachine.Read | PlanningMachine.ReadAgain): PlanningMachine.State =>
   State.Reading({ waitingOn: read })
 
-/** Planning matching `match`. */
-const matchingOn = (match: PlanningPhase.Match): PlanningPhase.State =>
+/** The Planning machine matching `match`. */
+const matchingOn = (match: PlanningMachine.Match): PlanningMachine.State =>
   State.Matching({ waitingOn: match })
 
 /** The read again of {@link BATCH}'s LifeLabs files under the Vancouver settings, first read at the tests' instant. */
@@ -71,16 +71,16 @@ const READ_AGAIN = SideEffect.ReadAgain({
 
 /** The side effects an outcome gives, and the state it continues at; `None` for an outcome that does not continue. */
 const continuing = (
-  outcome: Machine.Outcome<PlanningPhase.State, PlanningPhase.SideEffect, PlannedBatch, unknown>
-): Option.Option<Machine.Applied<PlanningPhase.State, PlanningPhase.SideEffect>> =>
+  outcome: Machine.Outcome<PlanningMachine.State, PlanningMachine.SideEffect, PlannedBatch, unknown>
+): Option.Option<Machine.Applied<PlanningMachine.State, PlanningMachine.SideEffect>> =>
   outcome._tag === 'Continues'
     ? Option.some({ state: outcome.state, sideEffects: outcome.sideEffects })
     : Option.none()
 
-describe('PlanningPhase.fromPicks and again', () => {
+describe('PlanningMachine.fromPicks and again', () => {
   it('should start reading the picks under the settings it starts with, giving that read', () => {
     // Arrange / Act
-    const { state, sideEffects } = PlanningPhase.fromPicks(SETTINGS_WITH_VANCOUVER, REPORT_PICKS)
+    const { state, sideEffects } = PlanningMachine.fromPicks(SETTINGS_WITH_VANCOUVER, REPORT_PICKS)
 
     // Assert
     const read = SideEffect.Read({ picks: REPORT_PICKS, settings: SETTINGS_WITH_VANCOUVER })
@@ -96,8 +96,8 @@ describe('PlanningPhase.fromPicks and again', () => {
     const plannedBatch = plannedBatchOf(planOf([tyraA]))
 
     // Act
-    const changed = PlanningPhase.again(SETTINGS_WITH_VANCOUVER, plannedBatch)
-    const unchanged = PlanningPhase.again(defaultFormatSettings, plannedBatch)
+    const changed = PlanningMachine.again(SETTINGS_WITH_VANCOUVER, plannedBatch)
+    const unchanged = PlanningMachine.again(defaultFormatSettings, plannedBatch)
 
     // Assert
     const unchangedRead = SideEffect.ReadAgain({
@@ -114,13 +114,13 @@ describe('PlanningPhase.fromPicks and again', () => {
   })
 })
 
-describe('PlanningPhase.apply', () => {
+describe('PlanningMachine.apply', () => {
   it('should match the batch a read finished, under the read’s settings, at the instant the read started', () => {
     // Arrange
     const read = readOf(SETTINGS_WITH_VANCOUVER)
 
     // Act
-    const outcome = PlanningPhase.apply(
+    const outcome = PlanningMachine.apply(
       readingOn(read),
       Event.ReadFinished({ answers: read, batchCopies: BATCH, readAt: READ_AT })
     )
@@ -144,7 +144,7 @@ describe('PlanningPhase.apply', () => {
 
   it('should match the batch a read again finished under the read again’s own settings, at the instant the batch was first read', () => {
     // Act
-    const outcome = PlanningPhase.apply(
+    const outcome = PlanningMachine.apply(
       readingOn(READ_AGAIN),
       Event.ReadAgainFinished({ answers: READ_AGAIN, batchCopies: BATCH_READ_AGAIN })
     )
@@ -165,7 +165,7 @@ describe('PlanningPhase.apply', () => {
     const plan = planOf([tyraA])
 
     // Act
-    const outcome = PlanningPhase.apply(
+    const outcome = PlanningMachine.apply(
       matchingOn(MATCH),
       Event.MatchFinished({ answers: MATCH, plan })
     )
@@ -189,9 +189,9 @@ describe('PlanningPhase.apply', () => {
 
     // Act
     const outcomes = [
-      PlanningPhase.apply(readingOn(read), Event.ReadFailed({ answers: read })),
-      PlanningPhase.apply(readingOn(READ_AGAIN), Event.ReadFailed({ answers: READ_AGAIN })),
-      PlanningPhase.apply(matchingOn(MATCH), Event.MatchFailed({ answers: MATCH })),
+      PlanningMachine.apply(readingOn(read), Event.ReadFailed({ answers: read })),
+      PlanningMachine.apply(readingOn(READ_AGAIN), Event.ReadFailed({ answers: READ_AGAIN })),
+      PlanningMachine.apply(matchingOn(MATCH), Event.MatchFailed({ answers: MATCH })),
     ]
 
     // Assert
@@ -219,7 +219,7 @@ describe('PlanningPhase.apply', () => {
 
     // Act
     const outcomes = states.flatMap((state) =>
-      events.map((event) => PlanningPhase.apply(state, event))
+      events.map((event) => PlanningMachine.apply(state, event))
     )
 
     // Assert
@@ -236,14 +236,14 @@ describe('PlanningPhase.apply', () => {
   })
 })
 
-describe('PlanningPhase.failedAnswerTo', () => {
+describe('PlanningMachine.failedAnswerTo', () => {
   it('should answer a read and a read again as ReadFailed and a match as MatchFailed, each answering that very side effect', () => {
     // Arrange
     const read = readOf()
     const sideEffects = [read, READ_AGAIN, MATCH]
 
     // Act
-    const answers = sideEffects.map(PlanningPhase.failedAnswerTo)
+    const answers = sideEffects.map(PlanningMachine.failedAnswerTo)
 
     // Assert
     expect({
@@ -262,14 +262,14 @@ describe('PlanningPhase.failedAnswerTo', () => {
   })
 })
 
-describe('PlanningPhase.handleReadSideEffect and handleReadAgainSideEffect', () => {
+describe('PlanningMachine.handleReadSideEffect and handleReadAgainSideEffect', () => {
   it('should read the picks under the side effect’s settings, at the clock’s instant, answering that very side effect', async () => {
     // Arrange
     const sideEffect = readOf()
 
     // Act
     const answer = await Effect.runPromise(
-      PlanningPhase.handleReadSideEffect(registry, sideEffect).pipe(
+      PlanningMachine.handleReadSideEffect(registry, sideEffect).pipe(
         Effect.provide(TestContext.TestContext)
       )
     )
@@ -294,7 +294,7 @@ describe('PlanningPhase.handleReadSideEffect and handleReadAgainSideEffect', () 
 
     // Act
     const answer = await Effect.runPromise(
-      PlanningPhase.handleReadSideEffect(anHourLong, readOf()).pipe(
+      PlanningMachine.handleReadSideEffect(anHourLong, readOf()).pipe(
         Effect.provide(TestContext.TestContext)
       )
     )
@@ -307,7 +307,7 @@ describe('PlanningPhase.handleReadSideEffect and handleReadAgainSideEffect', () 
 
   it('should read the formats asked again under the new settings, the rest of the batch as read', async () => {
     // Arrange
-    const read = await Effect.runPromise(PlanningPhase.handleReadSideEffect(registry, readOf()))
+    const read = await Effect.runPromise(PlanningMachine.handleReadSideEffect(registry, readOf()))
     const batchCopies = read._tag === 'ReadFinished' ? read.batchCopies : BATCH
     const sideEffect = SideEffect.ReadAgain({
       batchCopies,
@@ -318,7 +318,7 @@ describe('PlanningPhase.handleReadSideEffect and handleReadAgainSideEffect', () 
 
     // Act
     const answer = await Effect.runPromise(
-      PlanningPhase.handleReadAgainSideEffect(registry, sideEffect)
+      PlanningMachine.handleReadAgainSideEffect(registry, sideEffect)
     )
 
     // Assert
@@ -342,7 +342,7 @@ describe('PlanningPhase.handleReadSideEffect and handleReadAgainSideEffect', () 
     const read = readOf()
     const readAgain = SideEffect.ReadAgain({
       batchCopies: await Effect.runPromise(
-        PlanningPhase.handleReadSideEffect(registry, read).pipe(
+        PlanningMachine.handleReadSideEffect(registry, read).pipe(
           Effect.map((answer) => (answer._tag === 'ReadFinished' ? answer.batchCopies : BATCH))
         )
       ),
@@ -355,9 +355,9 @@ describe('PlanningPhase.handleReadSideEffect and handleReadAgainSideEffect', () 
     // Act
     const answers = await Effect.runPromise(
       Effect.all([
-        PlanningPhase.handleReadSideEffect(dies, read),
-        PlanningPhase.handleReadAgainSideEffect(dies, readAgain),
-        PlanningPhase.handleReadSideEffect(interrupted, read),
+        PlanningMachine.handleReadSideEffect(dies, read),
+        PlanningMachine.handleReadAgainSideEffect(dies, readAgain),
+        PlanningMachine.handleReadSideEffect(interrupted, read),
       ]).pipe(Effect.provide(layer))
     )
 
@@ -384,7 +384,7 @@ describe('PlanningPhase.handleReadSideEffect and handleReadAgainSideEffect', () 
   })
 })
 
-describe('PlanningPhase.handleMatchSideEffect', () => {
+describe('PlanningMachine.handleMatchSideEffect', () => {
   it('should plan the side effect’s batch against the server, answering that very side effect', async () => {
     // Arrange
     const { result: expected } = await runAgainst(planImport(SAMPLE_COPIES, matchAgainstServer), [
@@ -393,7 +393,7 @@ describe('PlanningPhase.handleMatchSideEffect', () => {
 
     // Act
     const { result: answer } = await runAgainst(
-      PlanningPhase.handleMatchSideEffect(matchAgainstServer, MATCH),
+      PlanningMachine.handleMatchSideEffect(matchAgainstServer, MATCH),
       [storedTyra]
     )
 
@@ -414,9 +414,9 @@ describe('PlanningPhase.handleMatchSideEffect', () => {
     // Act
     const answers = await Effect.runPromise(
       Effect.all([
-        PlanningPhase.handleMatchSideEffect(unreachable, MATCH),
-        PlanningPhase.handleMatchSideEffect(dies, MATCH),
-        PlanningPhase.handleMatchSideEffect(interrupted, MATCH),
+        PlanningMachine.handleMatchSideEffect(unreachable, MATCH),
+        PlanningMachine.handleMatchSideEffect(dies, MATCH),
+        PlanningMachine.handleMatchSideEffect(interrupted, MATCH),
       ]).pipe(Effect.provide(layer))
     )
 
@@ -436,35 +436,35 @@ describe('PlanningPhase.handleMatchSideEffect', () => {
   })
 })
 
-describe('PlanningPhase.handleSideEffect', () => {
+describe('PlanningMachine.handleSideEffect', () => {
   it('should read again and match under the read again’s settings, at the instant the batch was first read, through each side effect’s own handler', async () => {
     // Arrange
     const environment = { registry, matcher: noServer }
-    const read = await Effect.runPromise(PlanningPhase.handleReadSideEffect(registry, readOf()))
+    const read = await Effect.runPromise(PlanningMachine.handleReadSideEffect(registry, readOf()))
     const plannedBatch: PlannedBatch = {
       batchCopies: read._tag === 'ReadFinished' ? read.batchCopies : BATCH,
       settings: defaultFormatSettings,
       readAt: READ_AT,
       plan: planOf([]),
     }
-    const started = PlanningPhase.again(SETTINGS_WITH_VANCOUVER, plannedBatch)
+    const started = PlanningMachine.again(SETTINGS_WITH_VANCOUVER, plannedBatch)
 
     // Act
     const finished = await Effect.runPromise(
       Effect.gen(function* () {
         const [readAgain] = started.sideEffects
         if (readAgain === undefined) return Option.none()
-        const readAgainAnswered = PlanningPhase.apply(
+        const readAgainAnswered = PlanningMachine.apply(
           started.state,
-          yield* PlanningPhase.handleSideEffect(environment, readAgain)
+          yield* PlanningMachine.handleSideEffect(environment, readAgain)
         )
         if (readAgainAnswered._tag !== 'Continues') return Option.none()
         const [match] = readAgainAnswered.sideEffects
         if (match === undefined) return Option.none()
         return Option.some(
-          PlanningPhase.apply(
+          PlanningMachine.apply(
             readAgainAnswered.state,
-            yield* PlanningPhase.handleSideEffect(environment, match)
+            yield* PlanningMachine.handleSideEffect(environment, match)
           )
         )
       })

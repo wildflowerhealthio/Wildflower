@@ -1,6 +1,6 @@
 /**
- * The review of a planned batch: what the page reads off it in the Review
- * phase, and what Import writes. Building one runs Resolve.
+ * The review of a planned batch: what the page reads off it from
+ * Reviewing to Done, and what Import writes. Building one runs Resolve.
  *
  * @packageDocumentation
  */

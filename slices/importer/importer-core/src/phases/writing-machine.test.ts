@@ -7,19 +7,19 @@ import * as WriteFailure from '../pipeline/8-write/write-failure.ts'
 import { storedTyra } from '../pipeline/plan/import-plan.test-helpers.ts'
 import { ANSWERS_AT_ONCE, exitAgainst } from '../pipeline/plan/plan-import.test-helpers.ts'
 import { outcomeOf } from '../pipeline/plan/planned-batch.test-helpers.ts'
-import * as WritingPhase from './writing-phase.ts'
+import * as WritingMachine from './writing-machine.ts'
 
 /**
- * Covers Writing: how it starts, its apply event by event, and its handler
- * against an in-memory server: a write accepted, refused, or with no
- * readable answer, and an interrupted one logged and answered as
+ * Covers the Writing machine: how it starts, its apply event by event, and
+ * its handler against an in-memory server: a write accepted, refused, or
+ * with no readable answer, and an interrupted one logged and answered as
  * unanswered.
  */
 
-const { Event, SideEffect } = WritingPhase
+const { Event, SideEffect } = WritingMachine
 
-/** Writing started on Tyra. */
-const STARTED = WritingPhase.start([storedTyra])
+/** The Writing machine started on Tyra. */
+const STARTED = WritingMachine.start([storedTyra])
 
 /** The write of Tyra. */
 const WRITE = STARTED.state.waitingOn
@@ -27,10 +27,10 @@ const WRITE = STARTED.state.waitingOn
 /** A refusal of the write. */
 const REFUSED = Option.getOrThrow(WriteFailure.fromOutcomes([outcomeOf('400 Bad Request', false)]))
 
-describe('WritingPhase.start', () => {
+describe('WritingMachine.start', () => {
   it('should wait on the write of the resources, giving that write', () => {
     // Arrange / Act
-    const { state, sideEffects } = WritingPhase.start([storedTyra])
+    const { state, sideEffects } = WritingMachine.start([storedTyra])
 
     // Assert
     expect({ state, sideEffects, waitsOnWhatItGave: state.waitingOn === sideEffects[0] }).toEqual({
@@ -41,13 +41,13 @@ describe('WritingPhase.start', () => {
   })
 })
 
-describe('WritingPhase.apply', () => {
+describe('WritingMachine.apply', () => {
   it('should finish when its write was written, and fail with why when it was not', () => {
     // Act
     const outcomes = [
-      WritingPhase.apply(STARTED.state, Event.Written({ answers: WRITE })),
-      WritingPhase.apply(STARTED.state, Event.NotWritten({ answers: WRITE, failure: REFUSED })),
-      WritingPhase.apply(
+      WritingMachine.apply(STARTED.state, Event.Written({ answers: WRITE })),
+      WritingMachine.apply(STARTED.state, Event.NotWritten({ answers: WRITE, failure: REFUSED })),
+      WritingMachine.apply(
         STARTED.state,
         Event.NotWritten({ answers: WRITE, failure: WriteFailure.Unanswered() })
       ),
@@ -67,8 +67,8 @@ describe('WritingPhase.apply', () => {
 
     // Act
     const outcomes = [
-      WritingPhase.apply(STARTED.state, Event.Written({ answers: other })),
-      WritingPhase.apply(STARTED.state, Event.NotWritten({ answers: other, failure: REFUSED })),
+      WritingMachine.apply(STARTED.state, Event.Written({ answers: other })),
+      WritingMachine.apply(STARTED.state, Event.NotWritten({ answers: other, failure: REFUSED })),
     ]
 
     // Assert
@@ -79,10 +79,10 @@ describe('WritingPhase.apply', () => {
   })
 })
 
-describe('WritingPhase.failedAnswerTo', () => {
+describe('WritingMachine.failedAnswerTo', () => {
   it('should answer the write NotWritten as Unanswered, answering that very write', () => {
     // Act
-    const answer = WritingPhase.failedAnswerTo(WRITE)
+    const answer = WritingMachine.failedAnswerTo(WRITE)
 
     // Assert
     expect({ answer, answersThatVeryWrite: answer.answers === WRITE }).toEqual({
@@ -92,11 +92,11 @@ describe('WritingPhase.failedAnswerTo', () => {
   })
 })
 
-describe('WritingPhase.handleWriteSideEffect', () => {
+describe('WritingMachine.handleWriteSideEffect', () => {
   it('should send the write as one transaction and answer Written when every entry is accepted', async () => {
     // Arrange / Act
     const { exit, requests } = await exitAgainst(
-      WritingPhase.handleWriteSideEffect(WRITE),
+      WritingMachine.handleWriteSideEffect(WRITE),
       [storedTyra],
       ANSWERS_AT_ONCE
     )
@@ -118,7 +118,7 @@ describe('WritingPhase.handleWriteSideEffect', () => {
 
   it('should answer NotWritten with the refusal when the server refuses the write', async () => {
     // Arrange / Act
-    const { exit } = await exitAgainst(WritingPhase.handleWriteSideEffect(WRITE), [storedTyra], {
+    const { exit } = await exitAgainst(WritingMachine.handleWriteSideEffect(WRITE), [storedTyra], {
       refuses: Option.some('read'),
       beforeAnswering: () => Effect.void,
     })
@@ -141,7 +141,7 @@ describe('WritingPhase.handleWriteSideEffect', () => {
 
   it('should answer NotWritten as Unanswered when no readable answer comes back', async () => {
     // Arrange / Act
-    const { exit } = await exitAgainst(WritingPhase.handleWriteSideEffect(WRITE), [storedTyra], {
+    const { exit } = await exitAgainst(WritingMachine.handleWriteSideEffect(WRITE), [storedTyra], {
       refuses: Option.none(),
       beforeAnswering: () => Effect.dieMessage('the line dropped'),
     })
@@ -158,7 +158,7 @@ describe('WritingPhase.handleWriteSideEffect', () => {
 
     // Act
     const { exit } = await exitAgainst(
-      WritingPhase.handleWriteSideEffect(WRITE).pipe(Effect.provide(layer)),
+      WritingMachine.handleWriteSideEffect(WRITE).pipe(Effect.provide(layer)),
       [storedTyra],
       { refuses: Option.none(), beforeAnswering: () => Effect.interrupt }
     )

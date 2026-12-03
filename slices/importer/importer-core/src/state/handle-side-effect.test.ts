@@ -1,7 +1,7 @@
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ReviewPhase from '../phases/review-phase.ts'
+import * as ReviewMachine from '../phases/review-machine.ts'
 import * as WriteFailure from '../pipeline/8-write/write-failure.ts'
 import { failedAnswerTo } from './handle-side-effect.ts'
 import * as ImportEvent from './import-event.ts'
@@ -36,7 +36,7 @@ describe('failedAnswerTo', () => {
     // Arrange
     const asked = ImportState.apply(
       reviewing(),
-      ImportEvent.Review({ event: ReviewPhase.Event.ImportAsked() })
+      ImportEvent.Review({ event: ReviewMachine.Event.ImportAsked() })
     )
 
     // Act

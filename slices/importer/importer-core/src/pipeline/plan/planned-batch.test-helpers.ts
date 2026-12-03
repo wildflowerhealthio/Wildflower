@@ -7,7 +7,7 @@ import type * as ImportPlan from './import-plan.ts'
 import type { PlannedBatch } from './planned-batch.ts'
 
 /**
- * Builders for the tests of an import's phases and state: when the files
+ * Builders for the tests of an import's machines and state: when the files
  * are read, a batch as read, a planned batch, settings that differ from
  * the default, and a server's outcome.
  */
