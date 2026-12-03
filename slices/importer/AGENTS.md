@@ -164,8 +164,9 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   (`ImportMachine.SideEffect`), and `ImportMachine.handleSideEffect` runs
   each with its machine's handler: reading the files, planning the batch,
   and writing the resources as one `persistTransactionBundle`. A kitchen-sink `Machine` runs the two
-  together. The state holds the planned batch (`PlannedBatch`), not the
-  review: `reviewOf` builds the review from it.
+  together. From Reviewing to Done the state holds the review of the
+  planned batch (`Review`): the Review machine makes it (`reviewOf`), and
+  the page reads it off the phase.
 - **[`importer-react`](./importer-react/AGENTS.md)** (the shell) —
   `ImporterScreen`, the whole flow a host app mounts: choose files, read them
   into an import plan against the existing records (a `Machine` over
