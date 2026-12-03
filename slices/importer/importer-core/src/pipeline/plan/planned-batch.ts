@@ -9,13 +9,8 @@ import type { BatchCopies } from '../../read/read-picked-files.ts'
 import type { FormatSettings } from '../../registry.ts'
 import type * as ImportPlan from './import-plan.ts'
 
-/**
- * A batch and its plan: the batch as read, the settings it was read
- * under, when it was first read, and its plan. Each choice of the
- * reviewer gives a new one. At Writing and Done, the import holds the one
- * the Review machine handed on.
- */
-interface PlannedBatch {
+/** A batch as read: its copies, the settings it was read under, and when it was first read. */
+interface BatchAsRead {
   readonly batchCopies: BatchCopies
   /** Every format's settings, as its files were read under them. */
   readonly settings: FormatSettings
@@ -25,7 +20,15 @@ interface PlannedBatch {
    * again.
    */
   readonly readAt: DateTime.Utc
+}
+
+/**
+ * A batch as read, and its plan. Each choice of the reviewer gives a new
+ * one. At Writing and Done, the import holds the one the Review machine
+ * handed on.
+ */
+interface PlannedBatch extends BatchAsRead {
   readonly plan: ImportPlan.Type
 }
 
-export type { PlannedBatch }
+export type { BatchAsRead, PlannedBatch }

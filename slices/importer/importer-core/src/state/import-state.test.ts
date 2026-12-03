@@ -207,13 +207,13 @@ describe('ImportMachine: planning', () => {
 
     // Act
     const picked = apply(changed, Event.FilesPicked({ picks: PICKS }))
+    const readFiles = waitingOn(picked.state, 'ReadFiles')
     const read = apply(
       picked.state,
       planning(
         PlanningMachine.Event.FilesRead({
-          answers: waitingOn(picked.state, 'ReadFiles'),
-          batchCopies: BATCH,
-          readAt: READ_AT,
+          answers: readFiles,
+          batch: { batchCopies: BATCH, settings: readFiles.settings, readAt: READ_AT },
         })
       )
     )
@@ -246,9 +246,7 @@ describe('ImportMachine: planning', () => {
       matchGiven: [
         SideEffect.Planning({
           sideEffect: PlanningMachine.SideEffect.PlanBatch({
-            batchCopies: BATCH,
-            settings: SETTINGS_WITH_VANCOUVER,
-            readAt: READ_AT,
+            batch: { batchCopies: BATCH, settings: SETTINGS_WITH_VANCOUVER, readAt: READ_AT },
           }),
         }),
       ],
@@ -339,8 +337,7 @@ describe('ImportMachine: an answer to a side effect no longer waited on', () => 
       planning(
         PlanningMachine.Event.FilesRead({
           answers: overtaken,
-          batchCopies: BATCH,
-          readAt: READ_AT,
+          batch: { batchCopies: BATCH, settings: overtaken.settings, readAt: READ_AT },
         })
       ),
       planning(PlanningMachine.Event.ReadingFilesFailed({ answers: overtaken })),
@@ -387,7 +384,10 @@ describe('ImportMachine: an answer to a side effect no longer waited on', () => 
     // Act
     const answered = folded(reviewed, [
       planning(
-        PlanningMachine.Event.FilesRead({ answers: read, batchCopies: BATCH, readAt: READ_AT })
+        PlanningMachine.Event.FilesRead({
+          answers: read,
+          batch: { batchCopies: BATCH, settings: read.settings, readAt: READ_AT },
+        })
       ),
       planning(PlanningMachine.Event.BatchPlanned({ answers: planBatch, plan: planOf([tyraA]) })),
       planning(PlanningMachine.Event.PlanningBatchFailed({ answers: planBatch })),
@@ -622,10 +622,9 @@ describe('ImportMachine: settings', () => {
       sideEffects: [
         SideEffect.Planning({
           sideEffect: PlanningMachine.SideEffect.ReadFilesAgain({
-            batchCopies: BATCH,
+            batch: { batchCopies: BATCH, settings: defaultFormatSettings, readAt: READ_AT },
             formats: ['lifelabs-pdf'],
             settings: SETTINGS_WITH_VANCOUVER,
-            readAt: READ_AT,
           }),
         }),
       ],
@@ -650,10 +649,9 @@ describe('ImportMachine: settings', () => {
       sideEffects: [
         SideEffect.Planning({
           sideEffect: PlanningMachine.SideEffect.ReadFilesAgain({
-            batchCopies: BATCH,
+            batch: { batchCopies: BATCH, settings: defaultFormatSettings, readAt: READ_AT },
             formats: [],
             settings: defaultFormatSettings,
-            readAt: READ_AT,
           }),
         }),
       ],
@@ -663,23 +661,26 @@ describe('ImportMachine: settings', () => {
   it('should plan the batch read again under its settings at the instant the files were first read', () => {
     // Arrange
     const readingAgain = apply(reviewing(), lifeLabsZoneChanged()).state
+    const readFilesAgain = waitingOn(readingAgain, 'ReadFilesAgain')
 
     // Act
     const read = apply(
       readingAgain,
       planning(
         PlanningMachine.Event.FilesReadAgain({
-          answers: waitingOn(readingAgain, 'ReadFilesAgain'),
-          batchCopies: BATCH_READ_AGAIN,
+          answers: readFilesAgain,
+          batch: {
+            batchCopies: BATCH_READ_AGAIN,
+            settings: readFilesAgain.settings,
+            readAt: readFilesAgain.batch.readAt,
+          },
         })
       )
     )
 
     // Assert
     const planBatch = PlanningMachine.SideEffect.PlanBatch({
-      batchCopies: BATCH_READ_AGAIN,
-      settings: SETTINGS_WITH_VANCOUVER,
-      readAt: READ_AT,
+      batch: { batchCopies: BATCH_READ_AGAIN, settings: SETTINGS_WITH_VANCOUVER, readAt: READ_AT },
     })
     expect({
       sideEffects: read.sideEffects,
@@ -704,33 +705,40 @@ describe('ImportMachine: settings', () => {
       }),
     ])
 
+    const readFilesAgain = waitingOn(readingAgain, 'ReadFilesAgain')
+
     // Act
     const read = apply(
       readingAgain,
       planning(
         PlanningMachine.Event.FilesReadAgain({
-          answers: waitingOn(readingAgain, 'ReadFilesAgain'),
-          batchCopies: BATCH_READ_AGAIN,
+          answers: readFilesAgain,
+          batch: {
+            batchCopies: BATCH_READ_AGAIN,
+            settings: readFilesAgain.settings,
+            readAt: readFilesAgain.batch.readAt,
+          },
         })
       )
     )
 
     // Assert
     expect({
-      readAgain: waitingOn(readingAgain, 'ReadFilesAgain'),
+      readAgain: readFilesAgain,
       planBatch: read.sideEffects.map(({ sideEffect }) => sideEffect),
     }).toEqual({
       readAgain: PlanningMachine.SideEffect.ReadFilesAgain({
-        batchCopies: BATCH,
+        batch: { batchCopies: BATCH, settings: defaultFormatSettings, readAt: READ_AT },
         formats: [],
         settings: defaultFormatSettings,
-        readAt: READ_AT,
       }),
       planBatch: [
         PlanningMachine.SideEffect.PlanBatch({
-          batchCopies: BATCH_READ_AGAIN,
-          settings: defaultFormatSettings,
-          readAt: READ_AT,
+          batch: {
+            batchCopies: BATCH_READ_AGAIN,
+            settings: defaultFormatSettings,
+            readAt: READ_AT,
+          },
         }),
       ],
     })
@@ -812,7 +820,12 @@ describe('ImportMachine: settings', () => {
 
     // Act
     const afterOvertaken = folded(secondChange.state, [
-      planning(PlanningMachine.Event.FilesReadAgain({ answers: overtaken, batchCopies: BATCH })),
+      planning(
+        PlanningMachine.Event.FilesReadAgain({
+          answers: overtaken,
+          batch: { batchCopies: BATCH, settings: overtaken.settings, readAt: READ_AT },
+        })
+      ),
       planning(PlanningMachine.Event.ReadingFilesFailed({ answers: overtaken })),
     ])
     const landed = readAgainPlannedAs(afterOvertaken.state, planOf([tyraA, tyraB]))

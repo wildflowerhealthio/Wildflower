@@ -87,28 +87,31 @@ const answeredBy = (
     onSome: (event) => apply(state, Event.Planning({ event })).state,
   })
 
-/** `state` once the files it waits on are read as {@link BATCH} at {@link READ_AT}. */
+/** `state` once the files it waits on are read as {@link BATCH}, under the read's settings, at {@link READ_AT}. */
 const filesRead = (state: State): State =>
   answeredBy(state, (sideEffect) =>
     sideEffect._tag === 'ReadFiles'
       ? Option.some(
           PlanningMachine.Event.FilesRead({
             answers: sideEffect,
-            batchCopies: BATCH,
-            readAt: READ_AT,
+            batch: { batchCopies: BATCH, settings: sideEffect.settings, readAt: READ_AT },
           })
         )
       : Option.none()
   )
 
-/** `state` once the files it waits on are read again as {@link BATCH_READ_AGAIN}. */
+/** `state` once the files it waits on are read again as {@link BATCH_READ_AGAIN}, under the read again's settings, the batch keeping the instant it was first read. */
 const filesReadAgain = (state: State): State =>
   answeredBy(state, (sideEffect) =>
     sideEffect._tag === 'ReadFilesAgain'
       ? Option.some(
           PlanningMachine.Event.FilesReadAgain({
             answers: sideEffect,
-            batchCopies: BATCH_READ_AGAIN,
+            batch: {
+              batchCopies: BATCH_READ_AGAIN,
+              settings: sideEffect.settings,
+              readAt: sideEffect.batch.readAt,
+            },
           })
         )
       : Option.none()
