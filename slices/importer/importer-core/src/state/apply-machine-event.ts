@@ -25,35 +25,36 @@ import { Phase, type State, type StateAt, type Transition } from './import-state
  * `state` after a machine's `outcome`.
  *
  * - `Unchanged`: `state` itself, with no side effect.
- * - `Continues`: the import holding the machine's destination
- *   (`continued`), and the machine's side effects as the import's
- *   (`sideEffectWrapper`).
- * - `Finished`, `Failed`: what `finished` or `failed` gives, which each
+ * - `Continues`: a transition built here. Its destination is the import
+ *   holding the machine's (`destinationWhenContinues`), and its side
+ *   effects are the machine's as the import's (`sideEffectWrapper`).
+ * - `Finished`, `Failed`: the whole transition that
+ *   `transitionWhenFinished` or `transitionWhenFailed` gives, which each
  *   apply decides.
  */
 const applyMachineOutcome = <MachineState, MachineSideEffect, HandedOn, Failure>({
   state,
   outcome,
-  continued,
+  destinationWhenContinues,
   sideEffectWrapper,
-  finished,
-  failed,
+  transitionWhenFinished,
+  transitionWhenFailed,
 }: {
   readonly state: State
   readonly outcome: Machine.Outcome<MachineState, MachineSideEffect, HandedOn, Failure>
-  readonly continued: (destination: MachineState) => State
+  readonly destinationWhenContinues: (machineDestination: MachineState) => State
   readonly sideEffectWrapper: (wrapped: { readonly sideEffect: MachineSideEffect }) => SideEffect
-  readonly finished: (handedOn: HandedOn) => Transition
-  readonly failed: (failure: Failure) => Transition
+  readonly transitionWhenFinished: (handedOn: HandedOn) => Transition
+  readonly transitionWhenFailed: (failure: Failure) => Transition
 }): Transition =>
   Machine.Outcome.$match(outcome, {
     Unchanged: () => ({ destination: state, sideEffects: [] }),
-    Continues: ({ destination, sideEffects }) => ({
-      destination: continued(destination),
-      sideEffects: sideEffects.map((sideEffect) => sideEffectWrapper({ sideEffect })),
+    Continues: ({ destination: machineDestination, sideEffects: machineSideEffects }) => ({
+      destination: destinationWhenContinues(machineDestination),
+      sideEffects: machineSideEffects.map((sideEffect) => sideEffectWrapper({ sideEffect })),
     }),
-    Finished: ({ handedOn }) => finished(handedOn),
-    Failed: ({ failure }) => failed(failure),
+    Finished: ({ handedOn }) => transitionWhenFinished(handedOn),
+    Failed: ({ failure }) => transitionWhenFailed(failure),
   })
 
 /** The Planning machine's event, the import being at Planning. Finished, its planned batch is under review. Failed, the import is at Failed. */
@@ -67,9 +68,9 @@ const applyPlanningEventAtPlanning = ({
   applyMachineOutcome({
     state,
     outcome: PlanningMachine.apply({ state: state.phase.planning, event: planningEvent }),
-    continued: (planning) => ({ ...state, phase: Phase.Planning({ planning }) }),
+    destinationWhenContinues: (planning) => ({ ...state, phase: Phase.Planning({ planning }) }),
     sideEffectWrapper: SideEffect.PlanningMachine,
-    finished: (plannedBatch) => ({
+    transitionWhenFinished: (plannedBatch) => ({
       destination: {
         ...state,
         phase: Phase.Reviewing({
@@ -80,7 +81,10 @@ const applyPlanningEventAtPlanning = ({
       },
       sideEffects: [],
     }),
-    failed: () => ({ destination: { ...state, phase: Phase.Failed() }, sideEffects: [] }),
+    transitionWhenFailed: () => ({
+      destination: { ...state, phase: Phase.Failed() },
+      sideEffects: [],
+    }),
   })
 
 /**
@@ -102,12 +106,12 @@ const applyPlanningEventAtReviewing = ({
       applyMachineOutcome({
         state,
         outcome: PlanningMachine.apply({ state: readAgain, event: planningEvent }),
-        continued: (continuedReadAgain) => ({
+        destinationWhenContinues: (continuedReadAgain) => ({
           ...state,
           phase: Phase.Reviewing({ ...state.phase, readAgain: Option.some(continuedReadAgain) }),
         }),
         sideEffectWrapper: SideEffect.PlanningMachine,
-        finished: (plannedBatch) => ({
+        transitionWhenFinished: (plannedBatch) => ({
           destination: {
             ...state,
             phase: Phase.Reviewing({
@@ -121,7 +125,7 @@ const applyPlanningEventAtReviewing = ({
           },
           sideEffects: [],
         }),
-        failed: () => ({
+        transitionWhenFailed: () => ({
           destination: {
             ...state,
             phase: Phase.Reviewing({ ...state.phase, readAgain: Option.none() }),
@@ -149,10 +153,13 @@ const applyReviewEventAtReviewing = ({
     : applyMachineOutcome({
         state,
         outcome: ReviewMachine.apply({ state: state.phase.review, event: reviewEvent }),
-        continued: (review) => ({ ...state, phase: Phase.Reviewing({ ...state.phase, review }) }),
+        destinationWhenContinues: (review) => ({
+          ...state,
+          phase: Phase.Reviewing({ ...state.phase, review }),
+        }),
         sideEffectWrapper: ({ sideEffect }: { readonly sideEffect: never }) =>
           Function.absurd(sideEffect),
-        finished: ({ plannedBatch, resources }) => {
+        transitionWhenFinished: ({ plannedBatch, resources }) => {
           const { destination: writingDestination, sideEffects: writingSideEffects } =
             WritingMachine.startWritingResources(resources)
           return {
@@ -165,7 +172,7 @@ const applyReviewEventAtReviewing = ({
             ),
           }
         },
-        failed: (failure: never) => Function.absurd(failure),
+        transitionWhenFailed: (failure: never) => Function.absurd(failure),
       })
 
 /** The Writing machine's event, the import being at Writing. Finished, the import is done. Failed, the planned batch is under review again, with why. */
@@ -179,13 +186,16 @@ const applyWritingEventAtWriting = ({
   applyMachineOutcome({
     state,
     outcome: WritingMachine.apply({ state: state.phase.writing, event: writingEvent }),
-    continued: (writing) => ({ ...state, phase: Phase.Writing({ ...state.phase, writing }) }),
+    destinationWhenContinues: (writing) => ({
+      ...state,
+      phase: Phase.Writing({ ...state.phase, writing }),
+    }),
     sideEffectWrapper: SideEffect.WritingMachine,
-    finished: () => ({
+    transitionWhenFinished: () => ({
       destination: { ...state, phase: Phase.Done({ plannedBatch: state.phase.plannedBatch }) },
       sideEffects: [],
     }),
-    failed: (failure) => ({
+    transitionWhenFailed: (failure) => ({
       destination: {
         ...state,
         phase: Phase.Reviewing({
