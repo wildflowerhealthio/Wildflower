@@ -309,7 +309,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     last read again failed in its read; "The files were read again under
     the new DICOM image settings, but their records could not be matched
     against the server." when it failed in its plan; "The new DICOM image
-    settings were not applied." when none failed. It ends "The import plan
+    settings were not applied." when none failed under the settings as
+    set. It ends "The import plan
     shown was read under the settings before, and Import writes that
     plan."; and the choices the last
     read again could not keep, as a plain muted line ("2 choices were not

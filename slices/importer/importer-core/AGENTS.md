@@ -1233,7 +1233,9 @@ side effect that failed.
 and Writing: the side effect of the Planning machine that failed, the
 read (`ReadFilesAgain`) or the plan (`PlanBatch`). A read again that
 fails sets it. It stays through choices, a write and a write's failure,
-until the next read again starts.
+until the next read again starts. It is a fact about the settings that
+read again ran under: the settings status says it only while those are
+the settings as set.
 
 **The last write's failure** is `lastWriteFailure` at Reviewing. A write
 that fails sets it. It stays through choices and reads again, until the
@@ -1278,8 +1280,10 @@ next write.
   read again failed, as a **`ReadAgainFailure`**: `ReadingFilesFailed`
   (the files could not be read again) or `PlanningBatchFailed` (they were
   read again, and the batch could not be matched against the server and
-  planned). It is `None` when none failed since the last one started:
-  the settings were set while a write was sent.
+  planned). It says so only when that read again ran under the settings
+  as set. It is `None` when no read again failed under them: they were
+  set while the files were first read or while a write was sent, so none
+  was tried under them.
 
 Each machine's tests sit beside its file. `planning-machine.test.ts` pins its
 starts, its apply event by event, and its handlers over a fake registry
