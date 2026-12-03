@@ -14,17 +14,17 @@ requirement is **`DecodeRequirements`**, what the registered formats' decodes
 need to read their bytes (LifeLabs' `PositionedTextExtractor`), but for
 `matchAgainstServer`, which asks the server and so also requires the FHIR
 client, `FhirR4ResourcesHttpApiClient`, and for `planImport`,
-`handleSideEffect`, `importWithSuggestions` and
+`ImportMachine.handleSideEffect`, `importWithSuggestions` and
 `importCopiesWithSuggestions`, which also require what the `Matcher` they
 are handed requires (nothing for `noServer`), and, for
-`handleSideEffect`'s write, the FHIR client. A headless host can run a
+`ImportMachine.handleSideEffect`'s write, the FHIR client. A headless host can run a
 whole import with this package alone and a layer that provides those
 (`importWithSuggestions`, or `importCopiesWithSuggestions` over copies it
 read itself): it gets back the resources of one transaction
-and persists them itself. The page runs an import's state (`ImportState`)
-in a kitchen-sink `Machine`. It hands each side effect to
-`handleSideEffect`, and answers one its runner did not run with
-`failedAnswerTo`. It builds the review of the planned batch with
+and persists them itself. The page runs the import's machine
+(`ImportMachine`) in a kitchen-sink `Machine`. It hands each side effect
+to `ImportMachine.handleSideEffect`, and answers one its runner did not
+run with `ImportMachine.failedAnswerTo`. It builds the review of the planned batch with
 `reviewOf`.
 
 ## Shape
@@ -130,7 +130,7 @@ the import step it is handed makes of that format's decode. Exports nothing.
   picks it claimed under its own settings (generic in `K` so `registry[kind]`
   and `settings[kind]` stay correlated with no per-format `Match` branch),
   then the import step it is handed: `fileCopiesOf` in `readBatchCopies` and
-  `rereadFormatCopies`. A module-level export for this package's own steps
+  `readFormatAgain`. A module-level export for this package's own steps
   and tests, **not** re-exported from `index.ts`: the shell drives the whole
   read, never a leg of it.
 
@@ -218,7 +218,7 @@ set (`FormatCopies`). Exports `FileSetOrigin`, `PlacedResource`,
 
 Takes the registry, every format's settings and a picked batch; gives a
 `BatchCopies`, through `pipeline/1-batch/`, `pipeline/2-decode/` and `pipeline/3-place/`. Exports
-`BatchCopies`. `copiesOf`, `readBatchCopies` and `rereadFormatCopies` are
+`BatchCopies`. `copiesOf`, `readBatchCopies` and `readFormatAgain` are
 imported file to file inside the package. The Planning machine runs the
 read and the read again (see `src/phases/`).
 
@@ -231,7 +231,7 @@ read and the read again (see `src/phases/`).
   the files it could not read) in registry order, and the picks no format
   claimed (`unrecognizedFileOf`).
   **`copiesOf(batchCopies)`** is every format's copies, format by format in
-  registry order: the plan's order. **`rereadFormatCopies(registry,
+  registry order: the plan's order. **`readFormatAgain(registry,
   settings, format, batchCopies)`** reads one format of a read batch again
   under new settings: the picked files its entry holds (`files`) decoded
   again and read as copies (`decodeFormat` with `fileCopiesOf`), that
@@ -951,7 +951,7 @@ and keeping choices across a read again are the Review machine's (see
 
 A **pipeline step** transforms: Batch, Decode, Place, Group, Match,
 Suggest, Resolve and Write each take a value and give another. A
-**phase** is where the import is: each of the six (`ImportState.Phase`,
+**phase** is where the import is: each of the six (`ImportMachine.Phase`,
 see `src/state/`) exists because the import waits on something outside
 it. A **machine** waits too: it has its own state, events, side effects
 and apply. The import runs a machine at a phase. A machine runs pipeline
@@ -1012,34 +1012,41 @@ Review machine's helpers (`review.ts`, `choose-existing.ts`,
 
 #### `PlanningMachine` (`planning-machine.ts`)
 
-Its state is `Reading { waitingOn }` (a `Read` or a `ReadAgain`) or
-`Matching { waitingOn }` (a `Match`). Its starts are
-**`fromPicks(settings, picks)`**, a read, and **`again(settings,
-plannedBatch)`**, a read again of every format whose settings differ from
-those the batch was read under (`formatsChangedBetween`). The batch keeps
-the instant it was first read. Its side effects are
-`Read { picks, settings }`, `ReadAgain { batchCopies, formats, settings,
-readAt }` and `Match { batchCopies, settings, readAt }`.
+Its state is `ReadingFiles { waitingOn }` (a `ReadFiles` or a
+`ReadFilesAgain`) or `PlanningBatch { waitingOn }` (a `PlanBatch`). Its
+starts are **`fromPicks(settings, picks)`**, a read, and
+**`again(settings, plannedBatch)`**, a read again of every format whose
+settings differ from those the batch was read under
+(`formatsChangedBetween`). The batch keeps the instant it was first read.
+Its side effects are `ReadFiles { picks, settings }`,
+`ReadFilesAgain { batchCopies, formats, settings, readAt }` and
+`PlanBatch { batchCopies, settings, readAt }`. `ReadFiles` and
+`ReadFilesAgain` run Batch, Decode and Place. `PlanBatch` runs Group,
+Match and Suggest, so in `PlanningBatch` the machine waits on the server's
+searches.
 
 Its events:
 
-- `ReadFinished { batchCopies, readAt }`: match the batch, under the
-  read's settings, at the instant the read started.
-- `ReadAgainFinished { batchCopies }`: match the batch, under the read
+- `FilesRead { batchCopies, readAt }`: plan the batch, under the read's
+  settings, at the instant the read started.
+- `FilesReadAgain { batchCopies }`: plan the batch, under the read
   again's settings, at the instant the batch was first read.
-- `MatchFinished { plan }`: hand on the planned batch.
-- `ReadFailed`, `MatchFailed`: fail with the side effect that failed.
+- `BatchPlanned { plan }`: hand on the planned batch.
+- `ReadingFilesFailed`, `PlanningBatchFailed`: fail with the side effect
+  that failed.
 
-Its handlers: **`handleReadSideEffect(registry, read)`** reads the picks
-(`readBatchCopies`), timed at the clock's instant when it starts.
-**`handleReadAgainSideEffect(registry, readAgain)`** reads each format
-asked again (`rereadFormatCopies`). **`handleMatchSideEffect(matcher,
-match)`** plans the batch (`planImport`). **`handleSideEffect(environment,
-sideEffect)`** runs any of them. Its **`Environment<E, R>`**
+Its handlers: **`handleReadFilesSideEffect(registry, read)`** reads the
+picks (`readBatchCopies`), timed at the clock's instant when it starts.
+**`handleReadFilesAgainSideEffect(registry, readAgain)`** reads each
+format asked again (`readFormatAgain`).
+**`handlePlanBatchSideEffect(matcher, planBatch)`** matches the batch
+against the server and plans it (`planImport`).
+**`handleSideEffect(environment, sideEffect)`** runs any of them. Its **`Environment<E, R>`**
 `{ registry, matcher }` is the formats it reads with and how it finds what
 the server holds. `R` is what the registry's decodes and the matcher
-require between them. **`failedAnswerTo`** answers a read or a read again
-`ReadFailed` and a match `MatchFailed`.
+require between them. **`failedAnswerTo`** answers `ReadFiles` and
+`ReadFilesAgain` with `ReadingFilesFailed`, and `PlanBatch` with
+`PlanningBatchFailed`.
 
 #### `ReviewMachine` (`review-machine.ts`)
 
@@ -1106,53 +1113,57 @@ Beside it:
 
 #### `WritingMachine` (`writing-machine.ts`)
 
-Its state is `{ waitingOn }`, the `Write` it waits on. Its start is
-**`start(resources)`**. Its side effect is `Write { resources }`.
+Its state is `{ waitingOn }`, the `WriteResources` it waits on. Its start
+is **`start(resources)`**. Its side effect is
+`WriteResources { resources }`, which runs Write.
 
 Its events:
 
-- `Written`: finish.
-- `NotWritten { failure }`: fail with why the write did not end in an
-  import.
+- `ResourcesWritten`: finish.
+- `WritingResourcesFailed { failure }`: fail with why the write did not
+  end in an import.
 
-Its handler, **`handleWriteSideEffect(write)`**, sends the resources as
-one transaction (`persistTransactionBundle`). It answers `Written` when
-the server accepted every entry, else `NotWritten` with why
-(`WriteFailure.fromOutcomes`). **`failedAnswerTo`** answers `NotWritten`
-as `Unanswered`: the write may have landed.
+Its handler, **`handleWriteResourcesSideEffect(write)`**, sends the
+resources as one transaction (`persistTransactionBundle`). It answers
+`ResourcesWritten` when the server accepted every entry, else
+`WritingResourcesFailed` with why (`WriteFailure.fromOutcomes`).
+**`failedAnswerTo`** answers `WritingResourcesFailed` as `Unanswered`: the
+write may have landed.
 
 ### `src/state/` — the import
 
-The import is the one place that knows the phases and more than one
-machine. It owns what is between and beyond the machines: the picks, the
-settings, starting over, the read again beside a review, and the last
-write's failure. Exports
-`ImportState`, `ImportEvent`, `ImportSideEffect` (a type),
-`handleSideEffect`, `failedAnswerTo`, `SettingsStatus` and
+The import is a machine too, the parent of the other three. It is the one
+place that knows the phases and more than one machine. It owns what is
+between and beyond the machines: the picks, the settings, starting over,
+the read again beside a review, and the last write's failure.
+
+The package exports it as one namespace, **`ImportMachine`**, which names
+its parts as every machine names its own. `index.ts` gathers them from
+the files below. Beside it the package exports `SettingsStatus` and
 `settingsStatusOf`.
 
-- **`ImportState`** (`import-state.ts`) — **`Type`** is
-  `{ settings, phase }`: every format's settings beside one phase.
+- `import-state.ts` — **`State`** is `{ settings, phase }`: every
+  format's settings beside one phase.
   `settings` is every format's settings as last set: what the next read
   runs under. **`Phase`** is `Picking`, `Planning { planning }`, `Failed`,
   `Reviewing { review, readingAgain, lastWriteFailure }`,
   `Writing { plannedBatch, writing }` or `Done { plannedBatch }`.
   **`initial(settings)`** is a new import at Picking.
-  **`apply(state, event)`** gives the next state and the side effects to
-  run, and `state` itself when nothing changes. A machine's event is
-  applied where the import is: `applyPlanningEventAtPlanning`,
+  **`apply(state, event)`** gives an **`Applied`**: the next state and the
+  side effects to run, and `state` itself when nothing changes. A
+  machine's event is applied where the import is: `applyPlanningEventAtPlanning`,
   `applyPlanningEventAtReviewing` (to the read again under way),
   `applyReviewEventAtReviewing` and `applyWritingEventAtWriting`.
   `applyEventAtPhase` applies the import's own events, and sends each
   machine's event to one of these.
-- **`ImportEvent`** (`import-event.ts`) — the import's own events,
+- `import-event.ts` — **`Event`**: the import's own events,
   `FilesPicked { picks }`, `SettingsChanged { format, settings }` (built
   by its generic constructor alone, so a format's settings have its own
   type), `ReadAgainAsked` and `StartedOver`, beside each machine's events as
   they are: `Planning { event }`, `Review { event }` and
   `Writing { event }`.
-- **`ImportSideEffect`** (`import-side-effect.ts`) — each machine's side
-  effects as they are: `Planning { sideEffect }` and
+- `import-side-effect.ts` — **`SideEffect`** (exported as a type only):
+  each machine's side effects as they are, `Planning { sideEffect }` and
   `Writing { sideEffect }`.
 
 A `SettingsChanged` sets its format's settings at any phase, then goes to
@@ -1233,8 +1244,8 @@ the review of its planned batch, answers what it answers on a state
 rebuilt from the last plan read with the choices in force made. A model
 follows the choices and keeps them across each read again as
 `keepChoices` does. The choices not kept are the model's.
-`handle-side-effect.test.ts` pins `failedAnswerTo` as the import takes
-it. `import-state.end-to-end.test.ts` runs the import in a `Machine` end
+`handle-side-effect.test.ts` pins `ImportMachine.failedAnswerTo` as the
+import takes it. `import-state.end-to-end.test.ts` runs the import in a `Machine` end
 to end with the real handlers over a fake registry and an in-memory
 server.
 

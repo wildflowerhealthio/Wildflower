@@ -33,8 +33,7 @@ walkthrough itself is the host's.
 `importer-react` is an adapter and follows the rule in
 [slices/AGENTS.md](../../../slices/AGENTS.md): it depends on its sources, never the reverse.
 It depends on `importer-core` (the importer registry, `matchAgainstServer`,
-the import and its machines, `ImportState`, `ImportEvent`,
-`ImportSideEffect`, `ReviewMachine`, `handleSideEffect`, `failedAnswerTo`,
+the import and its machines, `ImportMachine`, `ReviewMachine`,
 `PlanningEnvironment`, `PlannedBatch`, `reviewOf`, `Review`,
 `SettingsStatus` and `settingsStatusOf`, the match's `MatchFailure`, the
 write's
@@ -52,14 +51,14 @@ beside a file's Settings words, `fhir-r4` (the typed client and
 `positioned-text-web` (the pdfjs `PositionedTextExtractor` layer the read runs
 under), `react-kitchen-sink` (`cn`, `prefersReducedMotion`, and
 `useSubscribable`, which reads the machine's state), `kitchen-sink`
-(`Machine`, which runs the import's state) and
+(`Machine`, which runs the import's machine) and
 `react-tundraish`. It names no format's core package and no
 `web-trace-core` at runtime — HAR fixtures in `screen-fixtures.ts` are the
 only place `http-archive` and `web-trace-core` appear at all.
 
 The seam between this package and a format is its **`FileImporter`** (reached
 through `importer-core`'s registry) and the import's machines: their side
-effects, run by `handleSideEffect`, read the picks (no writes) into each
+effects, run by `ImportMachine.handleSideEffect`, read the picks (no writes) into each
 claimed format's copies of records, match them against the server and plan
 them, and send the review's `ImportWrite.Ready` resources as one
 `persistTransactionBundle`. If a
@@ -112,8 +111,8 @@ The importer has no HTTP wire union to derive, so there is no separate
   It reads everything from router context (no props).
 - **`src/plan/`** — the import plan page.
   - `use-import-plan-page.ts` — `useImportPlanPage`, the page's logic.
-    It runs `importer-core`'s `ImportState` in a kitchen-sink `Machine`.
-    What every event does at every phase is `ImportState.apply`'s,
+    It runs `importer-core`'s `ImportMachine` in a kitchen-sink `Machine`.
+    What every event does at every phase is `ImportMachine.apply`'s,
     described in importer-core's AGENTS.md. The page makes one machine
     when it mounts, from `defaultFormatSettings`, in a lazy `useState`.
     Beside it, it makes an Effect `Ref` that holds what the page runs side
@@ -122,7 +121,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     runner does not make a new machine. It reads the state with
     `useSubscribable(machine.state)`.
     Each action delivers one event with `Effect.runFork`. The reviewer's
-    are the Review machine's events, wrapped in `ImportEvent.Review`: `choose(keys,
+    are the Review machine's events, wrapped in `ImportMachine.Event.Review`: `choose(keys,
     choice)` `ChoiceMade`, `reset(keys)` `ChoicesReset`,
     `chooseExisting(key, existing)` `ExistingRecordPicked` and
     `importPlan()` `ImportAsked`. The rest are the import's own:
@@ -134,20 +133,21 @@ The importer has no HTTP wire union to derive, so there is no separate
     actions in one tick compose, each seeing what the one before left. A
     delivery that fails, such as an apply that throws, is logged with
     `Effect.logError`.
-    The machine's handler runs each side effect with `handleSideEffect`
+    The machine's handler runs each side effect with
+    `ImportMachine.handleSideEffect`
     over this package's `formatRegistry` and `matchAgainstServer`
     (`PAGE_ENVIRONMENT`), under the pdfjs layer, through the latest
     authed runner. The machine gives each side effect once, so each is run
     once. When the runner's promise rejects, the rejection is logged
     (`Effect.logError`) and the side effect is answered with
-    `failedAnswerTo`: a read ends at Failed, a write goes back to
+    `ImportMachine.failedAnswerTo`: a read ends at Failed, a write goes back to
     Reviewing as `Unanswered`. After a write, answered or not, the handler
     invalidates the source-file list and the server records, since it may
     have landed either way. Making the machine runs nothing, so
     StrictMode's second call of the initialiser handles no side effect. A
     side effect in flight when the page unmounts runs to its end, and its
     answer goes to a machine nothing reads.
-    The hook returns the state itself, `state` (`ImportState.Type`: its
+    The hook returns the state itself, `state` (`ImportMachine.State`: its
     `phase` and `settings`, every format's as last set), and the actions.
     It builds no review. Its tests, under StrictMode, pin one transaction
     for one Import asked (a settings change or a new runner while the

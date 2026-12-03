@@ -135,7 +135,7 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   each set's source files, placing its records, linking and stamping
   `meta.source`) with no reference between a set's records resolved;
   `readBatchCopies` reads a picked batch into each claimed format's copies
-  and the `UnrecognizedFile`s, `rereadFormatCopies` one format of it again
+  and the `UnrecognizedFile`s, `readFormatAgain` one format of it again
   under new settings; `matchAgainstServer`
   matches an import once against the server (building its queries, asking
   the server, attributing the answers), `noServer` against none;
@@ -155,19 +155,19 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   runs **machines** under `src/phases/`, each waiting on something outside
   the import: the Planning machine on the files and the server's searches,
   the Review machine on a person, the Writing machine on the server's
-  write. It holds the **state of an import**
-  (`ImportState`): every format's settings beside the phase the import is
+  write. The import is itself a machine, their parent
+  (`ImportMachine`): every format's settings beside the phase the import is
   at (Picking, Planning, Failed, Reviewing, Writing, Done), changed by
   events through one pure function. That function gives side effects
-  (`ImportSideEffect`), and `handleSideEffect` runs each with its machine's
-  handler: reading, matching, and sending the write as one
-  `persistTransactionBundle`. A kitchen-sink `Machine` runs the two
+  (`ImportMachine.SideEffect`), and `ImportMachine.handleSideEffect` runs
+  each with its machine's handler: reading the files, planning the batch,
+  and writing the resources as one `persistTransactionBundle`. A kitchen-sink `Machine` runs the two
   together. The state holds the planned batch (`PlannedBatch`), not the
   review: `reviewOf` builds the review from it.
 - **[`importer-react`](./importer-react/AGENTS.md)** (the shell) —
   `ImporterScreen`, the whole flow a host app mounts: choose files, read them
   into an import plan against the existing records (a `Machine` over
-  `ImportState` held by the page, its side effects handled with
+  `ImportMachine` held by the page, its side effects handled with
   `matchAgainstServer`), review the plan on the
   import plan page (its summary, its Needs a decision cards, its import
   bar, the records decided automatically and each file's notes and
@@ -221,7 +221,7 @@ sits above `http-extraction` and below every binding.
   presses Import, with no re-parse. This split is the whole point; do not collapse it. A settings
   change on the import plan page (the LifeLabs or DICOM time zone, the
   LifeLabs health card province) reads that format again from the picked
-  files its read kept (`rereadFormatCopies`), plans the batch again and
+  files its read kept (`readFormatAgain`), plans the batch again and
   keeps the reviewer's choices on the new plan (`keepChoices`) — still the
   read half.
 - **Identity is decided by the import plan, never by a format.** The copies
