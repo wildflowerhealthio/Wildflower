@@ -196,14 +196,18 @@ The importer has no HTTP wire union to derive, so there is no separate
     `ReadingAgain`, `Applied` or `NotApplied { formats, readAgainFailure }`.
     It is `ReadingAgain` at Reviewing while a read again is under way, and
     never at Writing. `lastReadAgainFailure` is the phase's, at Reviewing
-    and at Writing. It is derived, never held. Its tests render it under `useImportMachine`. They pin that a
-    settings change at Reviewing and the moves to Writing and Done resolve
-    nothing again, that a choice resolves the new plan, and that the
-    settings are never shown as read again at Writing.
+    and at Writing. It is derived, never held. Its tests render it under
+    `useImportMachine`. They pin that a settings change at Reviewing and
+    the moves to Writing and Done resolve nothing again, that a choice
+    resolves the new plan, that the settings are never shown as read again
+    at Writing, and that settings changed while a write is sent are said
+    not applied, with no failure of a read again, at Writing and back at
+    Reviewing when the write fails.
     While a read again runs the plan shown stays and Import is disabled,
     and the page is never unmounted, so the settings field being typed in
-    keeps its element and focus. A read that failed holds nothing, since
-    nothing in a failure is worth showing a reviewer.
+    keeps its element and focus. The first read failing leaves the import
+    at Failed, which holds nothing of the failure: the screen says one
+    sentence for it.
   - `merge-differences.ts` — the `MergeDifferences` namespace: the page's
     reading of each entry's **possible merges**. The review holds them as
     `importer-core`'s `PossibleMerges` (`possibleMergesOf`), read once per
