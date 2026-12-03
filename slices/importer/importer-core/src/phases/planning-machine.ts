@@ -97,8 +97,8 @@ const startReadingFiles = (
   settings: FormatSettings,
   picks: readonly PickedFile.NamedBytes[]
 ): Machine.Transition<State, SideEffect> => {
-  const read = SideEffect.ReadFiles({ picks, settings })
-  return { destination: State.ReadingFiles({ waitingOn: read }), sideEffects: [read] }
+  const readFiles = SideEffect.ReadFiles({ picks, settings })
+  return { destination: State.ReadingFiles({ waitingOn: readFiles }), sideEffects: [readFiles] }
 }
 
 /**
@@ -111,7 +111,7 @@ const startReadingFilesAgain = (
   settings: FormatSettings,
   plannedBatch: PlannedBatch
 ): Machine.Transition<State, SideEffect> => {
-  const readAgain = SideEffect.ReadFilesAgain({
+  const readFilesAgain = SideEffect.ReadFilesAgain({
     batch: {
       batchCopies: plannedBatch.batchCopies,
       settings: plannedBatch.settings,
@@ -120,7 +120,10 @@ const startReadingFilesAgain = (
     formats: formatsChangedBetween(plannedBatch.settings, settings),
     settings,
   })
-  return { destination: State.ReadingFiles({ waitingOn: readAgain }), sideEffects: [readAgain] }
+  return {
+    destination: State.ReadingFiles({ waitingOn: readFilesAgain }),
+    sideEffects: [readFilesAgain],
+  }
 }
 
 /** The files were read, or read again, while the machine read them: plan the batch as read. */
@@ -200,8 +203,8 @@ const apply = ({ state, event }: { readonly state: State; readonly event: Event 
  */
 const failedAnswerTo = (sideEffect: SideEffect): Event =>
   SideEffect.$match(sideEffect, {
-    ReadFiles: (read) => Event.ReadingFilesFailed({ answers: read }),
-    ReadFilesAgain: (readAgain) => Event.ReadingFilesFailed({ answers: readAgain }),
+    ReadFiles: (readFiles) => Event.ReadingFilesFailed({ answers: readFiles }),
+    ReadFilesAgain: (readFilesAgain) => Event.ReadingFilesFailed({ answers: readFilesAgain }),
     PlanBatch: (planBatch) => Event.PlanningBatchFailed({ answers: planBatch }),
   })
 
@@ -215,7 +218,7 @@ const answeredOrLoggedAs =
     Effect.catchAllCause(answer, (cause) => Effect.as(Effect.logError(message, cause), failed))
 
 /**
- * The answer to `sideEffect`: its picks read under its settings
+ * The answer to `readFiles`: its picks read under its settings
  * (`readPickedFiles`), as a batch read under those settings at the
  * clock's instant when the read starts.
  *
@@ -224,59 +227,60 @@ const answeredOrLoggedAs =
  * answered with `ReadingFilesFailed`.
  *
  * @param registry - The formats to read with
- * @param sideEffect - The read
+ * @param readFiles - The read to run
  */
 const handleReadFilesSideEffect = <R>(
   registry: ReadRegistry<R>,
-  sideEffect: ReadFiles
-): Effect.Effect<Event, never, R> =>
-  Effect.all({
+  readFiles: ReadFiles
+): Effect.Effect<Event, never, R> => {
+  const { picks, settings } = readFiles
+  return Effect.all({
     readAt: DateTime.now,
-    batchCopies: readPickedFiles(registry, sideEffect.settings, sideEffect.picks),
+    batchCopies: readPickedFiles(registry, settings, picks),
   }).pipe(
     Effect.map(({ readAt, batchCopies }) =>
-      Event.FilesWereRead({
-        answers: sideEffect,
-        batch: { batchCopies, settings: sideEffect.settings, readAt },
-      })
+      Event.FilesWereRead({ answers: readFiles, batch: { batchCopies, settings, readAt } })
     ),
-    answeredOrLoggedAs('The picked files could not be read', failedAnswerTo(sideEffect))
+    answeredOrLoggedAs('The picked files could not be read', failedAnswerTo(readFiles))
   )
+}
 
 /**
- * The answer to `sideEffect`: its formats of its batch read again under
- * its settings (`readFormatAgain`), as a batch read under those settings.
- * The other formats stay as read, and the batch keeps the instant it was
- * first read.
+ * The answer to `readFilesAgain`: its formats of its batch read again
+ * under its settings (`readFormatAgain`), as a batch read under those
+ * settings. The other formats stay as read, and the batch keeps the
+ * instant it was first read.
  *
  * @remarks
  * It never fails. A failure, a defect or an interruption is logged and
  * answered with `ReadingFilesFailed`.
  *
  * @param registry - The formats to read with
- * @param sideEffect - The read again
+ * @param readFilesAgain - The read again to run
  */
 const handleReadFilesAgainSideEffect = <R>(
   registry: ReadRegistry<R>,
-  sideEffect: ReadFilesAgain
-): Effect.Effect<Event, never, R> =>
-  Effect.reduce(sideEffect.formats, sideEffect.batch.batchCopies, (batchCopies, format) =>
-    readFormatAgain(registry, sideEffect.settings, format, batchCopies)
+  readFilesAgain: ReadFilesAgain
+): Effect.Effect<Event, never, R> => {
+  const { batch, formats, settings } = readFilesAgain
+  return Effect.reduce(formats, batch.batchCopies, (batchCopies, format) =>
+    readFormatAgain(registry, settings, format, batchCopies)
   ).pipe(
     Effect.map((batchCopies) =>
       Event.FilesWereReadAgain({
-        answers: sideEffect,
-        batch: { batchCopies, settings: sideEffect.settings, readAt: sideEffect.batch.readAt },
+        answers: readFilesAgain,
+        batch: { batchCopies, settings, readAt: batch.readAt },
       })
     ),
     answeredOrLoggedAs(
       'The files could not be read again under the new settings',
-      failedAnswerTo(sideEffect)
+      failedAnswerTo(readFilesAgain)
     )
   )
+}
 
 /**
- * The answer to `sideEffect`: its batch's copies matched against the
+ * The answer to `planBatch`: its batch's copies matched against the
  * server by `matcher` and planned (`planImport`).
  *
  * @remarks
@@ -284,17 +288,17 @@ const handleReadFilesAgainSideEffect = <R>(
  * answered with `PlanningBatchFailed`.
  *
  * @param matcher - How the plan finds what the server holds
- * @param sideEffect - The batch to plan
+ * @param planBatch - The batch to plan
  */
 const handlePlanBatchSideEffect = <E, R>(
   matcher: Matcher<E, R>,
-  sideEffect: PlanBatch
+  planBatch: PlanBatch
 ): Effect.Effect<Event, never, R> =>
-  planImport(copiesOf(sideEffect.batch.batchCopies), matcher).pipe(
-    Effect.map((plan) => Event.BatchWasPlanned({ answers: sideEffect, plan })),
+  planImport(copiesOf(planBatch.batch.batchCopies), matcher).pipe(
+    Effect.map((plan) => Event.BatchWasPlanned({ answers: planBatch, plan })),
     answeredOrLoggedAs(
       "The files' records could not be matched against the server",
-      failedAnswerTo(sideEffect)
+      failedAnswerTo(planBatch)
     )
   )
 
@@ -322,8 +326,9 @@ const handleSideEffect = <E, R>(
   sideEffect: SideEffect
 ): Effect.Effect<Event, never, R> =>
   SideEffect.$match(sideEffect, {
-    ReadFiles: (read) => handleReadFilesSideEffect(environment.registry, read),
-    ReadFilesAgain: (readAgain) => handleReadFilesAgainSideEffect(environment.registry, readAgain),
+    ReadFiles: (readFiles) => handleReadFilesSideEffect(environment.registry, readFiles),
+    ReadFilesAgain: (readFilesAgain) =>
+      handleReadFilesAgainSideEffect(environment.registry, readFilesAgain),
     PlanBatch: (planBatch) => handlePlanBatchSideEffect(environment.matcher, planBatch),
   })
 

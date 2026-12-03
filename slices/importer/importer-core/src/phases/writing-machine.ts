@@ -56,8 +56,8 @@ type Outcome = Machine.Outcome<State, SideEffect, void, WriteFailure.Type>
 const startWritingResources = (
   resources: readonly FhirResourceWithId[]
 ): Machine.Transition<State, SideEffect> => {
-  const write = SideEffect.WriteResources({ resources })
-  return { destination: { waitingOn: write }, sideEffects: [write] }
+  const writeResources = SideEffect.WriteResources({ resources })
+  return { destination: { waitingOn: writeResources }, sideEffects: [writeResources] }
 }
 
 /** The resources were written: finish. */
@@ -92,15 +92,15 @@ const apply = ({ state, event }: { readonly state: State; readonly event: Event 
 // oxlint-enable no-shadow
 
 /**
- * The answer to `sideEffect` when it failed or never ran:
+ * The answer to `writeResources` when it failed or never ran:
  * `WritingResourcesFailed` as `Unanswered`, since the write may have
  * landed. The handler answers its own failure with it.
  */
-const failedAnswerTo = (sideEffect: WriteResources): Event =>
-  Event.WritingResourcesFailed({ answers: sideEffect, failure: WriteFailure.Unanswered() })
+const failedAnswerTo = (writeResources: WriteResources): Event =>
+  Event.WritingResourcesFailed({ answers: writeResources, failure: WriteFailure.Unanswered() })
 
 /**
- * The answer to `sideEffect`: its resources sent as one transaction
+ * The answer to `writeResources`: its resources sent as one transaction
  * (`persistTransactionBundle`). `ResourcesWereWritten` when the server
  * accepted every entry. Else `WritingResourcesFailed`, with why
  * (`WriteFailure.fromOutcomes`).
@@ -111,19 +111,19 @@ const failedAnswerTo = (sideEffect: WriteResources): Event =>
  * the write may have landed.
  */
 const handleWriteResourcesSideEffect = (
-  sideEffect: WriteResources
+  writeResources: WriteResources
 ): Effect.Effect<Event, never, FhirR4ResourcesHttpApiClient> =>
-  persistTransactionBundle(sideEffect.resources).pipe(
+  persistTransactionBundle(writeResources.resources).pipe(
     Effect.map((outcomes) =>
       Option.match(WriteFailure.fromOutcomes(outcomes), {
-        onNone: () => Event.ResourcesWereWritten({ answers: sideEffect }),
-        onSome: (failure) => Event.WritingResourcesFailed({ answers: sideEffect, failure }),
+        onNone: () => Event.ResourcesWereWritten({ answers: writeResources }),
+        onSome: (failure) => Event.WritingResourcesFailed({ answers: writeResources, failure }),
       })
     ),
     Effect.catchAllCause((cause) =>
       Effect.as(
         Effect.logError('The import plan could not be written', cause),
-        failedAnswerTo(sideEffect)
+        failedAnswerTo(writeResources)
       )
     )
   )

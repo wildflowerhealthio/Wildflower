@@ -28,12 +28,12 @@ const handleSideEffect = <E, R>(
   sideEffect: SideEffect
 ): Effect.Effect<Event, never, R | FhirR4ResourcesHttpApiClient> =>
   SideEffect.$match(sideEffect, {
-    PlanningMachine: ({ sideEffect: planning }) =>
-      Effect.map(PlanningMachine.handleSideEffect(environment, planning), (event) =>
+    PlanningMachine: ({ sideEffect: planningSideEffect }) =>
+      Effect.map(PlanningMachine.handleSideEffect(environment, planningSideEffect), (event) =>
         Event.PlanningMachine({ event })
       ),
-    WritingMachine: ({ sideEffect: writing }) =>
-      Effect.map(WritingMachine.handleWriteResourcesSideEffect(writing), (event) =>
+    WritingMachine: ({ sideEffect: writeResources }) =>
+      Effect.map(WritingMachine.handleWriteResourcesSideEffect(writeResources), (event) =>
         Event.WritingMachine({ event })
       ),
   })
@@ -49,10 +49,10 @@ const handleSideEffect = <E, R>(
  */
 const failedAnswerTo = (sideEffect: SideEffect): Event =>
   SideEffect.$match(sideEffect, {
-    PlanningMachine: ({ sideEffect: planning }) =>
-      Event.PlanningMachine({ event: PlanningMachine.failedAnswerTo(planning) }),
-    WritingMachine: ({ sideEffect: writing }) =>
-      Event.WritingMachine({ event: WritingMachine.failedAnswerTo(writing) }),
+    PlanningMachine: ({ sideEffect: planningSideEffect }) =>
+      Event.PlanningMachine({ event: PlanningMachine.failedAnswerTo(planningSideEffect) }),
+    WritingMachine: ({ sideEffect: writeResources }) =>
+      Event.WritingMachine({ event: WritingMachine.failedAnswerTo(writeResources) }),
   })
 
 export { failedAnswerTo, handleSideEffect }
