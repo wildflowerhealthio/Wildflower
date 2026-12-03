@@ -10,6 +10,7 @@ import {
 import { Array as Arr, Option } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import type { ImportActions } from '../use-import-machine.ts'
 import { PlanRecordRow } from './plan-record-row.tsx'
 import * as PlanSections from './plan-sections.ts'
 import {
@@ -42,7 +43,10 @@ const entryOf = (suggestion: Suggestion.Type, isFound: boolean): PlanEntry.Type 
 /** The row of `entry`, alone in its plan, rendered. */
 const renderRow = (
   entry: PlanEntry.Type
-): { readonly onChoose: ReturnType<typeof vi.fn>; readonly onReset: ReturnType<typeof vi.fn> } => {
+): {
+  readonly makeChoice: ReturnType<typeof vi.fn<ImportActions['makeChoice']>>
+  readonly resetChoices: ReturnType<typeof vi.fn<ImportActions['resetChoices']>>
+} => {
   const plan = planOfEntries([entry])
   const reviewed = reviewedPlanOf(plan)
   const row = Option.getOrThrow(
@@ -52,20 +56,20 @@ const renderRow = (
       )
     )
   )
-  const onChoose = vi.fn()
-  const onReset = vi.fn()
+  const makeChoice = vi.fn<ImportActions['makeChoice']>()
+  const resetChoices = vi.fn<ImportActions['resetChoices']>()
   render(
     <PlanRecordRow
       row={row}
       now={READ_AT}
       plan={plan}
       reasonLine={PlanSections.reasonLineOf('People', row)}
-      onChoose={onChoose}
-      onChooseExisting={vi.fn()}
-      onReset={onReset}
+      makeChoice={makeChoice}
+      resetChoices={resetChoices}
+      pickExistingRecord={vi.fn()}
     />
   )
-  return { onChoose, onReset }
+  return { makeChoice, resetChoices }
 }
 
 /** The row's choice. */
@@ -96,7 +100,7 @@ describe('PlanRecordRow', () => {
   })
 
   it('selects an identifier match’s update, and chooses another option', async () => {
-    const { onChoose } = renderRow(
+    const { makeChoice } = renderRow(
       entryOf(
         Suggestion.make(
           Option.some(
@@ -115,11 +119,11 @@ describe('PlanRecordRow', () => {
 
     await userEvent.selectOptions(choice(), "Don't add")
 
-    expect(onChoose.mock.calls).toEqual([[RecordChoice.DontAdd()]])
+    expect(makeChoice.mock.calls).toEqual([[[tyra.key], RecordChoice.DontAdd()]])
   })
 
   it('marks a changed row and resets it', async () => {
-    const { onReset } = renderRow(
+    const { resetChoices } = renderRow(
       PlanEntry.withChoice(
         entryOf(
           Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch()),
@@ -134,6 +138,6 @@ describe('PlanRecordRow', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Reset' }))
 
-    expect(onReset).toHaveBeenCalledOnce()
+    expect(resetChoices.mock.calls).toEqual([[[tyra.key]]])
   })
 })

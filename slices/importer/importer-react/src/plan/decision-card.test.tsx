@@ -11,6 +11,7 @@ import { possibleMergesOf, possibleMergesOfRecord } from '@wildflowerhealthio/im
 import { DateTime, Option } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import type { ImportActions } from '../use-import-machine.ts'
 import { DecisionCard } from './decision-card.tsx'
 import {
   countingMinter,
@@ -47,7 +48,7 @@ const bare = storedOf({ ...tyraWire(), id: 's-2' })
 /** The card of Tyra matched to both stored Tyras, with `choice` made, referenced by two records. */
 const renderCard = (
   choice: Option.Option<RecordChoice.Type>
-): { readonly onChoose: ReturnType<typeof vi.fn> } => {
+): { readonly makeChoice: ReturnType<typeof vi.fn<ImportActions['makeChoice']>> } => {
   const suggested = needingDecision(tyra, [probableMatch(withPhone), probableMatch(bare)])
   const entry = Option.match(choice, {
     onNone: () => suggested,
@@ -60,9 +61,9 @@ const renderCard = (
 const renderEntry = (
   entry: PlanEntry.Type,
   referrers: number
-): { readonly onChoose: ReturnType<typeof vi.fn> } => {
+): { readonly makeChoice: ReturnType<typeof vi.fn<ImportActions['makeChoice']>> } => {
   const possibleMerges = possibleMergesOf(planOfEntries([entry]))
-  const onChoose = vi.fn()
+  const makeChoice = vi.fn<ImportActions['makeChoice']>()
   render(
     <DecisionCard
       entry={entry}
@@ -72,11 +73,11 @@ const renderEntry = (
       domId="import-plan-record-0"
       importing={false}
       plan={planOfEntries([entry])}
-      onChoose={onChoose}
-      onChooseExisting={vi.fn()}
+      makeChoice={makeChoice}
+      pickExistingRecord={vi.fn()}
     />
   )
-  return { onChoose }
+  return { makeChoice }
 }
 
 /** The card's option whose radio is `radio`. */
@@ -123,7 +124,7 @@ describe('DecisionCard', () => {
 
   it('takes the gap-filling fields when an existing record is used', async () => {
     // Arrange
-    const { onChoose } = renderCard(Option.none())
+    const { makeChoice } = renderCard(Option.none())
 
     // Act
     await userEvent.click(
@@ -131,8 +132,11 @@ describe('DecisionCard', () => {
     )
 
     // Assert
-    expect(onChoose.mock.calls).toEqual([
-      [RecordChoice.mergeTakingEveryField(withPhone, [Difference.FillsGap({ field: 'gender' })])],
+    expect(makeChoice.mock.calls).toEqual([
+      [
+        [tyra.key],
+        RecordChoice.mergeTakingEveryField(withPhone, [Difference.FillsGap({ field: 'gender' })]),
+      ],
     ])
   })
 

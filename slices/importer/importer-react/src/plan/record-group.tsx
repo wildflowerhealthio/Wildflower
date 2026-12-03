@@ -48,7 +48,9 @@ interface RecordGroupProps {
  * component's own state, so they survive a choice: the group is keyed by
  * its type within its section. Its rows, "Show more" and the fold line are
  * one keyed list, so a row keeps its element, and its select its focus,
- * when a choice moves it between the folded and the listed rows.
+ * when a choice moves it between the folded and the listed rows. Each
+ * row is handed the import's own actions as they are, so a row whose props
+ * are unchanged is not rendered again with its group.
  */
 const RecordGroup = ({
   group,
@@ -94,28 +96,19 @@ const RecordGroup = ({
   const handleToggleFold = (): void => {
     setUnfolded((previous) => !previous)
   }
-  const rowItem = (row: PlanSections.Row): JSX.Element => {
-    const { key } = row.resolved.entry.record
-    return (
-      <li key={recordKeyText(key)} className={styles['record-group__item']}>
-        <PlanRecordRow
-          row={row}
-          now={now}
-          plan={plan}
-          reasonLine={PlanSections.reasonLineOf(sectionTag, row)}
-          onChoose={(choice) => {
-            makeChoice([key], choice)
-          }}
-          onChooseExisting={(existing) => {
-            pickExistingRecord(key, existing)
-          }}
-          onReset={() => {
-            resetChoices([key])
-          }}
-        />
-      </li>
-    )
-  }
+  const rowItem = (row: PlanSections.Row): JSX.Element => (
+    <li key={recordKeyText(row.resolved.entry.record.key)} className={styles['record-group__item']}>
+      <PlanRecordRow
+        row={row}
+        now={now}
+        plan={plan}
+        reasonLine={PlanSections.reasonLineOf(sectionTag, row)}
+        makeChoice={makeChoice}
+        resetChoices={resetChoices}
+        pickExistingRecord={pickExistingRecord}
+      />
+    </li>
+  )
   const showMoreItem = (
     <li key="show-more" className={styles['record-group__item']}>
       <button type="button" className={styles['record-group__more']} onClick={handleShowMore}>

@@ -1,9 +1,4 @@
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import {
-  PlanEntry,
-  type RecordChoice,
-  RecordReferences,
-} from '@wildflowerhealthio/importer-core/domain'
+import { PlanEntry, RecordReferences } from '@wildflowerhealthio/importer-core/domain'
 import { possibleMergesOfRecord, type Review } from '@wildflowerhealthio/importer-core/review'
 import type { JSX } from 'react'
 
@@ -46,12 +41,6 @@ const NeedsADecision = ({
       </div>
       {entries.map(({ entry, index }) => {
         const { key } = entry.record
-        const handleChoose = (choice: RecordChoice.Type): void => {
-          makeChoice([key], choice)
-        }
-        const handleChooseExisting = (existing: FhirResourceWithId): void => {
-          pickExistingRecord(key, existing)
-        }
         return (
           <DecisionCard
             key={recordKeyText(key)}
@@ -62,8 +51,8 @@ const NeedsADecision = ({
             domId={decisionCardDomId(index)}
             importing={importing}
             plan={review.plan}
-            onChoose={handleChoose}
-            onChooseExisting={handleChooseExisting}
+            makeChoice={makeChoice}
+            pickExistingRecord={pickExistingRecord}
           />
         )
       })}
