@@ -800,7 +800,8 @@ page and the machines use. Exports `RecordChoice`, `PlanEntry`, `ImportPlan`,
 `possibleMergesOfRecord`, `possibleMergeInto`, `possibleMergeIntoPicked`,
 `planImport`, `importCopiesWithSuggestions`, `importWithSuggestions`,
 `SuggestedImport`, `SuggestedWrite`, `UndecidedRecord`,
-`UndecidedRecords` and `PlannedBatch`. `planned-batch.ts` is the planned
+`UndecidedRecords` and `PlannedBatch`. `planned-batch.ts` is the batch as
+read, which the Planning machine's side effects take, and the planned
 batch the machines hand on (see `src/phases/`). Choosing an existing record
 and keeping choices across a read again are the Review machine's (see
 `src/phases/`).
@@ -1018,29 +1019,32 @@ starts are **`fromPicks(settings, picks)`**, a read, and
 **`again(settings, plannedBatch)`**, a read again of every format whose
 settings differ from those the batch was read under
 (`formatsChangedBetween`). The batch keeps the instant it was first read.
-Its side effects are `ReadFiles { picks, settings }`,
-`ReadFilesAgain { batchCopies, formats, settings, readAt }` and
-`PlanBatch { batchCopies, settings, readAt }`. `ReadFiles` and
-`ReadFilesAgain` run Batch, Decode and Place. `PlanBatch` runs Group,
-Match and Suggest, so in `PlanningBatch` the machine waits on the server's
-searches.
+Its side effects are `ReadFiles { picks, settings }`: read `picks` under
+`settings`; `ReadFilesAgain { batch, formats, settings }`: read `formats`
+of `batch` again under `settings`; and `PlanBatch { batch }`: match
+`batch`'s copies against the server and plan them. Each `batch` is a
+`BatchAsRead`. `ReadFiles` and `ReadFilesAgain` run Batch, Decode and
+Place. `PlanBatch` runs Group, Match and Suggest, so in `PlanningBatch`
+the machine waits on the server's searches.
 
 Its events:
 
-- `FilesRead { batchCopies, readAt }`: plan the batch, under the read's
-  settings, at the instant the read started.
-- `FilesReadAgain { batchCopies }`: plan the batch, under the read
-  again's settings, at the instant the batch was first read.
-- `BatchPlanned { plan }`: hand on the planned batch.
+- `FilesRead { batch }`, `FilesReadAgain { batch }`: plan the batch as
+  read.
+- `BatchPlanned { plan }`: hand on the batch as read that the `PlanBatch`
+  names, and its plan.
 - `ReadingFilesFailed`, `PlanningBatchFailed`: fail with the side effect
   that failed.
 
 Its handlers: **`handleReadFilesSideEffect(registry, read)`** reads the
-picks (`readPickedFiles`), timed at the clock's instant when it starts.
+picks (`readPickedFiles`) and answers with the batch as read: its copies,
+the read's settings, and the clock's instant when the read starts.
 **`handleReadFilesAgainSideEffect(registry, readAgain)`** reads each
-format asked again (`readFormatAgain`).
-**`handlePlanBatchSideEffect(matcher, planBatch)`** matches the batch
-against the server and plans it (`planImport`).
+format asked again (`readFormatAgain`) and answers with the batch as read
+again: its copies, the read again's settings, and the instant the batch
+was first read.
+**`handlePlanBatchSideEffect(matcher, planBatch)`** matches the batch's
+copies against the server and plans them (`planImport`).
 **`handleSideEffect(environment, sideEffect)`** runs any of them. Its **`Environment<E, R>`**
 `{ registry, matcher }` is the formats it reads with and how it finds what
 the server holds. `R` is what the registry's decodes and the matcher
@@ -1206,9 +1210,12 @@ next write.
 
 ### The planned batch, the review and the settings status
 
-- **`PlannedBatch`** (`pipeline/plan/planned-batch.ts`) — the batch as
-  read (`batchCopies`), the settings it was read under, when it was first
-  read (`readAt`), and its plan. The Planning machine hands it on. Each
+- **`BatchAsRead`** (`pipeline/plan/planned-batch.ts`) — a batch as read:
+  its copies (`batchCopies`), the settings it was read under (`settings`),
+  and when it was first read (`readAt`). The Planning machine's side
+  effects take it and its reads answer with it.
+- **`PlannedBatch`** (`pipeline/plan/planned-batch.ts`) — a
+  `BatchAsRead` and its plan. The Planning machine hands it on. Each
   choice of the reviewer gives a new one. At Writing and Done, the import
   holds the one the Review machine handed on. `readAt` is when the files were first read, so the page names a
   person the same way after a read again.
