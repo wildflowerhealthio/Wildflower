@@ -140,7 +140,7 @@ describe('ImportMachine: settings changed and a read again asked', () => {
     })
   })
 
-  it('should read every format again when a read again is asked, under the settings as set', () => {
+  it('should start a read again of no format when a read again is asked under the settings the batch was read under', () => {
     // Arrange
     const before = reviewing()
 
