@@ -21,7 +21,7 @@ positioned-text preview viewer is React and would land as a separate
 - `src/positioned-text-extractor-pdfjs.ts` — **`positionedTextExtractorPdfjs`**,
   the `Layer` that provides `positioned-text`'s `PositionedTextExtractor` with
   `extractPositionedText`, a rejection becoming `UnreadablePdf`.
-  `importer-react` provides it where it runs `readBatchCopies` and
+  `importer-react` provides it where it runs `readPickedFiles` and
   `rereadFormatCopies`.
 - `src/index.ts` — the package barrel.
 

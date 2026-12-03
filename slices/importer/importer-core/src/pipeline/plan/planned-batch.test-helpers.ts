@@ -1,7 +1,7 @@
 import type { BatchEntryOutcome } from '@wildflowerhealthio/fhir-r4/clients'
 import { DateTime } from 'effect'
 
-import type { BatchCopies } from '../../read/read-batch-copies.ts'
+import type { BatchCopies } from '../../read/read-picked-files.ts'
 import { defaultFormatSettings, type FormatSettings } from '../../registry.ts'
 import type * as ImportPlan from './import-plan.ts'
 import type { PlannedBatch } from './planned-batch.ts'

@@ -19,9 +19,9 @@ import { defaultFormatSettings, type FormatKind, type FormatSettings } from '../
 import {
   type BatchCopies,
   copiesOf,
-  readBatchCopies,
+  readPickedFiles,
   readFormatAgain,
-} from './read-batch-copies.ts'
+} from './read-picked-files.ts'
 
 /**
  * Covers a batch read into copies of records over a fake registry: what each
@@ -170,13 +170,13 @@ const settingsInZone = (name: string): FormatSettings => ({
   },
 })
 
-describe('readBatchCopies', () => {
+describe('readPickedFiles', () => {
   it('should read a mixed batch into each claimed format’s copies, notes and unreadable files, in registry order, beside the picks no format claimed', async () => {
     // Arrange
     const picks = ['r.pdf', 'a.har', 'notes.txt', 'bad.pdf', 'lost.har'].map(pick)
 
     // Act
-    const read = await Effect.runPromise(readBatchCopies(registry, defaultFormatSettings, picks))
+    const read = await Effect.runPromise(readPickedFiles(registry, defaultFormatSettings, picks))
 
     // Assert
     expect({
@@ -214,7 +214,7 @@ describe('readBatchCopies', () => {
     const picks = ['r.pdf', 'a.har', 'b.har'].map(pick)
 
     // Act
-    const read = await Effect.runPromise(readBatchCopies(registry, defaultFormatSettings, picks))
+    const read = await Effect.runPromise(readPickedFiles(registry, defaultFormatSettings, picks))
 
     // Assert
     expect(copiesOf(read).map(({ importerAssignedKey }) => importerAssignedKey)).toEqual([
@@ -230,7 +230,7 @@ describe('readBatchCopies', () => {
   it('should read nothing from a batch no format claims', async () => {
     // Arrange / Act
     const read = await Effect.runPromise(
-      readBatchCopies(registry, defaultFormatSettings, [pick('notes.txt')])
+      readPickedFiles(registry, defaultFormatSettings, [pick('notes.txt')])
     )
 
     // Assert
@@ -247,7 +247,7 @@ describe('readFormatAgain', () => {
     // Arrange
     const picks = ['r.pdf', 'a.har', 's.pdf'].map(pick)
     const read = await Effect.runPromise(
-      readBatchCopies(zonedRegistry, settingsInZone('America/Toronto'), picks)
+      readPickedFiles(zonedRegistry, settingsInZone('America/Toronto'), picks)
     )
 
     // Act
@@ -316,7 +316,7 @@ describe('readFormatAgain', () => {
     // Arrange
     const picks = ['r.pdf', 'a.har', 'notes.txt'].map(pick)
     const read = await Effect.runPromise(
-      readBatchCopies(zonedRegistry, settingsInZone('America/Toronto'), picks)
+      readPickedFiles(zonedRegistry, settingsInZone('America/Toronto'), picks)
     )
 
     // Act
@@ -341,7 +341,7 @@ describe('readFormatAgain', () => {
   it('should give back the batch as read for a format that claimed nothing', async () => {
     // Arrange
     const read = await Effect.runPromise(
-      readBatchCopies(zonedRegistry, defaultFormatSettings, [pick('a.har')])
+      readPickedFiles(zonedRegistry, defaultFormatSettings, [pick('a.har')])
     )
 
     // Act

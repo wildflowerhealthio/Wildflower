@@ -8,7 +8,7 @@ import type { PlacingFormat } from '../3-place/place-decoded.ts'
 /**
  * The step of the read half of an import that runs one format's `decode`
  * under its current settings and hands what it decoded to Place,
- * as a pure function over the registry. `readBatchCopies` and
+ * as a pure function over the registry. `readPickedFiles` and
  * `readFormatAgain` are built from it, after `claimPicks`. No writes, and
  * no services but what the registry's decodes require — `DecodeRequirements`
  * for the real registry — which the shell provides when it runs the read and

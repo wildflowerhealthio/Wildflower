@@ -134,7 +134,7 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   reads it as copies of records through the parts of Place (minting
   each set's source files, placing its records, linking and stamping
   `meta.source`) with no reference between a set's records resolved;
-  `readBatchCopies` reads a picked batch into each claimed format's copies
+  `readPickedFiles` reads a picked batch into each claimed format's copies
   and the `UnrecognizedFile`s, `readFormatAgain` one format of it again
   under new settings; `matchAgainstServer`
   matches an import once against the server (building its queries, asking
@@ -247,7 +247,7 @@ sits above `http-extraction` and below every binding.
   mints the source file it came from, because the id is a hash of its bytes and its
   name. The picker runs each registered format's `detect` on every
   drop and yields the pick tagged with the first format that claims it, so
-  a batch may span formats — `importer-core`'s `readBatchCopies` splits the batch by
+  a batch may span formats — `importer-core`'s `readPickedFiles` splits the batch by
   the format that claims each pick, runs each format's `decode` on the picks
   it claimed under that format's settings, and places what it decoded:
   `importer-core`'s Place step mints each picked file's source file

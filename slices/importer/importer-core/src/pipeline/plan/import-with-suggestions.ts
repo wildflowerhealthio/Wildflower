@@ -9,7 +9,7 @@ import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Data, DateTime, Effect, Option } from 'effect'
 
-import { type BatchCopies, copiesOf, readBatchCopies } from '../../read/read-batch-copies.ts'
+import { type BatchCopies, copiesOf, readPickedFiles } from '../../read/read-picked-files.ts'
 import type { FormatSettings } from '../../registry.ts'
 import type { ReadRegistry } from '../1-batch/claim-picks.ts'
 import type * as PlacedResource from '../3-place/placed-resource.ts'
@@ -52,7 +52,7 @@ interface SuggestedWrite {
 }
 
 /**
- * A run's result: the batch as read (`readBatchCopies`), each claimed
+ * A run's result: the batch as read (`readPickedFiles`), each claimed
  * format's `FormatCopies` (its format, copies, notes and unreadable files)
  * in registry order and the picks no format claimed, beside the plan
  * resolved and the resources of the one transaction that writes it
@@ -106,7 +106,7 @@ const importCopiesWithSuggestions = <E, R>(
 
 /**
  * Read `picks` and import them with every suggestion taken: the batch is
- * read as copies of records (`readBatchCopies`) and its copies imported
+ * read as copies of records (`readPickedFiles`) and its copies imported
  * ({@link importCopiesWithSuggestions}).
  *
  * @param registry - The registered formats
@@ -121,7 +121,7 @@ const importCopiesWithSuggestions = <E, R>(
  *
  * @remarks
  * A file set Place cannot finish is reported as an unreadable row
- * per picked file of its format, as `readBatchCopies` reports it, and the
+ * per picked file of its format, as `readPickedFiles` reports it, and the
  * rest of the batch is imported.
  */
 const importWithSuggestions = <E, R, RMatch>(
@@ -131,7 +131,7 @@ const importWithSuggestions = <E, R, RMatch>(
   matcher: Matcher<E, RMatch>
 ): Effect.Effect<SuggestedImport, E | UndecidedRecords, R | RMatch> =>
   Effect.gen(function* () {
-    const batchCopies = yield* readBatchCopies(registry, settings, picks)
+    const batchCopies = yield* readPickedFiles(registry, settings, picks)
     const suggestedWrite = yield* importCopiesWithSuggestions(copiesOf(batchCopies), matcher)
     return { ...batchCopies, ...suggestedWrite }
   })

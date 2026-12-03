@@ -129,7 +129,7 @@ the import step it is handed makes of that format's decode. Exports nothing.
 - `decode-format.ts` — **`decodeFormat`** runs one format's `decode` on the
   picks it claimed under its own settings (generic in `K` so `registry[kind]`
   and `settings[kind]` stay correlated with no per-format `Match` branch),
-  then the import step it is handed: `fileCopiesOf` in `readBatchCopies` and
+  then the import step it is handed: `fileCopiesOf` in `readPickedFiles` and
   `readFormatAgain`. A module-level export for this package's own steps
   and tests, **not** re-exported from `index.ts`: the shell drives the whole
   read, never a leg of it.
@@ -218,11 +218,11 @@ set (`FormatCopies`). Exports `FileSetOrigin`, `PlacedResource`,
 
 Takes the registry, every format's settings and a picked batch; gives a
 `BatchCopies`, through `pipeline/1-batch/`, `pipeline/2-decode/` and `pipeline/3-place/`. Exports
-`BatchCopies`. `copiesOf`, `readBatchCopies` and `readFormatAgain` are
+`BatchCopies`. `copiesOf`, `readPickedFiles` and `readFormatAgain` are
 imported file to file inside the package. The Planning machine runs the
 read and the read again (see `src/phases/`).
 
-- `read-batch-copies.ts` — **`readBatchCopies(registry, settings,
+- `read-picked-files.ts` — **`readPickedFiles(registry, settings,
   picks)`** reads a picked batch as copies of records for the import plan,
   planning nothing: it claims the picks (`claimPicks`) and decodes each
   claimed format concurrently, reading it as copies (`decodeFormat` with
@@ -930,7 +930,7 @@ and keeping choices across a read again are the Review machine's (see
   (`ImportWrite.of`), giving a
   **`SuggestedWrite`**, the resolution and the transaction's resources in
   plan order. **`importWithSuggestions(registry, settings, picks,
-  matcher)`** reads the batch first (`readBatchCopies`) and imports its
+  matcher)`** reads the batch first (`readPickedFiles`) and imports its
   copies (`copiesOf`) through it. Neither sends anything: a
   **`SuggestedImport`** is the `BatchCopies` it read beside the
   `SuggestedWrite`, so its `formats[].copies` are the copies the plan
@@ -1036,7 +1036,7 @@ Its events:
   that failed.
 
 Its handlers: **`handleReadFilesSideEffect(registry, read)`** reads the
-picks (`readBatchCopies`), timed at the clock's instant when it starts.
+picks (`readPickedFiles`), timed at the clock's instant when it starts.
 **`handleReadFilesAgainSideEffect(registry, readAgain)`** reads each
 format asked again (`readFormatAgain`).
 **`handlePlanBatchSideEffect(matcher, planBatch)`** matches the batch
@@ -1228,7 +1228,7 @@ next write.
 
 Each machine's tests sit beside its file. `planning-machine.test.ts` pins its
 starts, its apply event by event, and its handlers over a fake registry
-(`read/read-batch-copies.test-helpers.ts`) and an in-memory server.
+(`read/read-picked-files.test-helpers.ts`) and an in-memory server.
 `writing-machine.test.ts` runs the Writing machine's handler against an in-memory
 server. Each pins a failure, a defect or an interruption logged and
 answered as failed, and `failedAnswerTo`. `review-machine.test.ts` pins

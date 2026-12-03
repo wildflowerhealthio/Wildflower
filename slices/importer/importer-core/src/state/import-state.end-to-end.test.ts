@@ -15,7 +15,7 @@ import {
   patientsPlannedIn,
   registry,
   REPORT_PICKS,
-} from '../read/read-batch-copies.test-helpers.ts'
+} from '../read/read-picked-files.test-helpers.ts'
 import { defaultFormatSettings } from '../registry.ts'
 import { handleSideEffect } from './handle-side-effect.ts'
 import { Event } from './import-event.ts'

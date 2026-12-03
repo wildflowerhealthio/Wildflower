@@ -11,7 +11,7 @@ import { type FormatKind, formatKinds, type FormatSettings } from '../../registr
 /**
  * The first step of the read half of an import, as pure functions over the
  * registry: split a picked batch by the format that claims each file.
- * `readBatchCopies` and `readFormatAgain` are built from it, with
+ * `readPickedFiles` and `readFormatAgain` are built from it, with
  * `decodeFormat`. No writes, and no services.
  *
  * @packageDocumentation

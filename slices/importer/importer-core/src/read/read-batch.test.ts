@@ -18,7 +18,7 @@ import { claimPicks, type ReadRegistry } from '../pipeline/1-batch/claim-picks.t
 import { type FormatCopies } from '../pipeline/3-place/file-copies-of.ts'
 import type * as PlacedResource from '../pipeline/3-place/placed-resource.ts'
 import { defaultFormatSettings, type FormatKind, formatKinds, formatRegistry } from '../registry.ts'
-import { type BatchCopies, readBatchCopies, readFormatAgain } from './read-batch-copies.ts'
+import { type BatchCopies, readPickedFiles, readFormatAgain } from './read-picked-files.ts'
 
 /**
  * The batch read over a fake registry whose formats claim files by name
@@ -170,12 +170,12 @@ describe('claimPicks', () => {
   })
 })
 
-describe('readBatchCopies', () => {
+describe('readPickedFiles', () => {
   it('property: every format gets its claimed files, unreadable files separate from decoded, unrecognized files collected', async () => {
     await fc.assert(
       fc.asyncProperty(batchArbitrary(8), async (picks) => {
         const batch = await Effect.runPromise(
-          readBatchCopies(fakeRegistry, defaultFormatSettings, picks)
+          readPickedFiles(fakeRegistry, defaultFormatSettings, picks)
         )
         const stamped = withIds(picks)
         for (const kind of formatKinds) {
@@ -211,7 +211,7 @@ describe('readBatchCopies', () => {
       },
     }
     const batch = await Effect.runPromise(
-      readBatchCopies(fakeRegistry, settings, [{ fileName: 'pdf-a', bytes: new Uint8Array([1]) }])
+      readPickedFiles(fakeRegistry, settings, [{ fileName: 'pdf-a', bytes: new Uint8Array([1]) }])
     )
     expect(notesOf(formatCopiesOf(batch, 'lifelabs-pdf'))).toEqual([
       `lifelabs-pdf:${JSON.stringify(settings['lifelabs-pdf'])}`,
@@ -227,7 +227,7 @@ describe('readFormatAgain', () => {
         fc.constantFrom(...formatKinds),
         async (picks, changed) => {
           const before = await Effect.runPromise(
-            readBatchCopies(fakeRegistry, defaultFormatSettings, picks)
+            readPickedFiles(fakeRegistry, defaultFormatSettings, picks)
           )
           const settings = { ...defaultFormatSettings, [changed]: { marker: 'changed' } }
           const after = await Effect.runPromise(
@@ -273,7 +273,7 @@ const extractorReadingBlankPage = Layer.succeed(PositionedTextExtractor, {
     }),
 })
 
-describe('readBatchCopies over the real registry', () => {
+describe('readPickedFiles over the real registry', () => {
   it('should read a DICOM file into copies led by its source file, run a PDF through the extractor, and leave a text file unrecognized', async () => {
     const dicomBytes = writeDicom({
       StudyInstanceUID: '1.2.3.4.5',
@@ -290,7 +290,7 @@ describe('readBatchCopies over the real registry', () => {
       { fileName: 'blank.pdf', bytes: new TextEncoder().encode('%PDF-1.7 stand-in') },
     ]
     const batch = await Effect.runPromise(
-      readBatchCopies(formatRegistry, defaultFormatSettings, picks).pipe(
+      readPickedFiles(formatRegistry, defaultFormatSettings, picks).pipe(
         Effect.provide(extractorReadingBlankPage)
       )
     )
@@ -327,7 +327,7 @@ describe('a DICOM study read over the real registry', () => {
       picks: readonly PickedFile.NamedBytes[]
     ): Promise<readonly FhirResourceWithId[]> => {
       const batch = await Effect.runPromise(
-        readBatchCopies(formatRegistry, defaultFormatSettings, picks).pipe(
+        readPickedFiles(formatRegistry, defaultFormatSettings, picks).pipe(
           Effect.provide(extractorReadingBlankPage)
         )
       )
@@ -344,12 +344,12 @@ describe('a DICOM study read over the real registry', () => {
   })
 })
 
-describe('readBatchCopies, the formats that take part', () => {
+describe('readPickedFiles, the formats that take part', () => {
   it('property: reads exactly the formats a pick gave files to, in registry order', async () => {
     await fc.assert(
       fc.asyncProperty(batchArbitrary(6), async (picks) => {
         const batch = await Effect.runPromise(
-          readBatchCopies(fakeRegistry, defaultFormatSettings, picks)
+          readPickedFiles(fakeRegistry, defaultFormatSettings, picks)
         )
         const expected = formatKinds.filter((kind) =>
           picks.some((pick) => kindOf(pick.fileName) === kind)
@@ -362,7 +362,7 @@ describe('readBatchCopies, the formats that take part', () => {
 
   it('reads no format for a batch of unrecognized picks only', async () => {
     const batch = await Effect.runPromise(
-      readBatchCopies(fakeRegistry, defaultFormatSettings, [
+      readPickedFiles(fakeRegistry, defaultFormatSettings, [
         { fileName: 'txt-a', bytes: new Uint8Array([1]) },
       ])
     )
@@ -377,7 +377,7 @@ describe('unrecognized picks', () => {
       bytes: new Uint8Array([1]),
     })
     const batch = await Effect.runPromise(
-      readBatchCopies(fakeRegistry, defaultFormatSettings, [pick(), pick()])
+      readPickedFiles(fakeRegistry, defaultFormatSettings, [pick(), pick()])
     )
     const ids = batch.unrecognizedFiles.map((file) => file.id)
     expect(ids.length).toBe(2)

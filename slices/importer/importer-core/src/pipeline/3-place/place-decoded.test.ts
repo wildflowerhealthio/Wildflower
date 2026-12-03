@@ -91,7 +91,7 @@ const sourceFileFormat: PickedFile.FormatValue = {
   descriptionPrefix: 'Example: ',
 }
 
-/** A format's decode, then Place over it, as `readBatchCopies` runs them. */
+/** A format's decode, then Place over it, as `readPickedFiles` runs them. */
 type DecodeAndImport = (
   files: readonly PickedFile.Type[],
   settings: null

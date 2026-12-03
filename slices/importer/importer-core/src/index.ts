@@ -4,7 +4,7 @@
  * - The closed format registry: every registered {@link FileImporter},
  *   typed per format.
  * - The read of a batch: its picks split by the format that claims each
- *   and read into copies of records through Place (`readBatchCopies`), and
+ *   and read into copies of records through Place (`readPickedFiles`), and
  *   one format read again under new settings (`readFormatAgain`).
  * - The import plan: one entry per record of an import, over every file
  *   that brought it. Each entry holds a choice suggested from what the
@@ -51,7 +51,7 @@
 export { defaultFormatSettings, formatKinds, formatRegistry, isSourceFileOf } from './registry.ts'
 export type { BoundFormat, DecodeRequirements, FormatKind, FormatSettings } from './registry.ts'
 // `identifyPick`, `claimPicks` and `decodeFormat` are steps of
-// `readBatchCopies`, not a surface. They stay module-level exports for it
+// `readPickedFiles`, not a surface. They stay module-level exports for it
 // and for `read-batch.test.ts` and are not re-exported here.
 export * from './pipeline/1-batch/index.ts'
 export * from './pipeline/3-place/index.ts'

@@ -43,7 +43,7 @@ interface BatchCopies {
  * an unreadable row per picked file of its format (`fileCopiesOf`), and the
  * rest of the batch is read.
  */
-const readBatchCopies = <R>(
+const readPickedFiles = <R>(
   registry: ReadRegistry<R>,
   settings: FormatSettings,
   picks: readonly PickedFile.NamedBytes[]
@@ -108,5 +108,5 @@ const readFormatAgain = <R>(
 const copiesOf = (batchCopies: BatchCopies): readonly PlacedResource.Type[] =>
   batchCopies.formats.flatMap(({ copies }) => copies)
 
-export { copiesOf, readBatchCopies, readFormatAgain }
+export { copiesOf, readPickedFiles, readFormatAgain }
 export type { BatchCopies }

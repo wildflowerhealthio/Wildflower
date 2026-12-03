@@ -521,7 +521,7 @@ The importer has no HTTP wire union to derive, so there is no separate
 - **`src/registry.ts`** — the React half of the closed format registry (above).
 - **`src/sources/`** — the picker. Every source here yields
   `PickedFile.NamedBytes` (`{ fileName, bytes }`); the id a pick is known by is
-  `importer-core`'s `readBatchCopies` to mint, and nothing in this directory does.
+  `importer-core`'s `readPickedFiles` to mint, and nothing in this directory does.
   `local-file.ts` is the
   format-blind "read a local file's bytes and identify it against the
   registered formats' `detect`" gate — no format's `decode` runs at
@@ -562,7 +562,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   query-key roots.
 - **The source file is a record of the plan Place minted.**
   Every pick's source file `DocumentReference` is minted by `importer-core`'s
-  Place step, which `readBatchCopies` runs over every format's `decode`, under
+  Place step, which `readPickedFiles` runs over every format's `decode`, under
   that format's constants, and is its file set's first copy, keyed `<pick
   id>/source-file/<fileName>`. The shell neither mints it nor keys it, and
   dispatches on no format tag to get it: the plan suggests a choice for it like

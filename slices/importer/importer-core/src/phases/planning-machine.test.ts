@@ -22,8 +22,8 @@ import {
   registry,
   registryDecodingAfter,
   REPORT_PICKS,
-} from '../read/read-batch-copies.test-helpers.ts'
-import { type BatchCopies, copiesOf } from '../read/read-batch-copies.ts'
+} from '../read/read-picked-files.test-helpers.ts'
+import { type BatchCopies, copiesOf } from '../read/read-picked-files.ts'
 import { defaultFormatSettings } from '../registry.ts'
 import * as PlanningMachine from './planning-machine.ts'
 

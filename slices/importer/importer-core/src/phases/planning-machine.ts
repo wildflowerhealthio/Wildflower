@@ -26,9 +26,9 @@ import type { PlannedBatch } from '../pipeline/plan/planned-batch.ts'
 import {
   type BatchCopies,
   copiesOf,
-  readBatchCopies,
+  readPickedFiles,
   readFormatAgain,
-} from '../read/read-batch-copies.ts'
+} from '../read/read-picked-files.ts'
 import { type FormatKind, formatsChangedBetween, type FormatSettings } from '../registry.ts'
 
 /**
@@ -209,7 +209,7 @@ const answeredOrLoggedAs =
 
 /**
  * The answer to `sideEffect`: its picks read under its settings
- * (`readBatchCopies`). The read is timed at the clock's instant when it
+ * (`readPickedFiles`). The read is timed at the clock's instant when it
  * starts.
  *
  * @remarks
@@ -225,7 +225,7 @@ const handleReadFilesSideEffect = <R>(
 ): Effect.Effect<Event, never, R> =>
   Effect.all({
     readAt: DateTime.now,
-    batchCopies: readBatchCopies(registry, sideEffect.settings, sideEffect.picks),
+    batchCopies: readPickedFiles(registry, sideEffect.settings, sideEffect.picks),
   }).pipe(
     Effect.map(({ readAt, batchCopies }) =>
       Event.FilesRead({ answers: sideEffect, batchCopies, readAt })
