@@ -69,7 +69,7 @@ const ReviewedPlan = ({ settings, phase, actions }: ReviewedPlanProps): JSX.Elem
   }
   return Match.value(phase).pipe(
     Match.tagsExhaustive({
-      Reviewing: ({ review: { choicesNotKept }, readingAgain, lastWriteFailure }) => (
+      Reviewing: ({ review: { choicesNotKept }, readAgain, lastWriteFailure }) => (
         <ImportPlanPage
           review={review}
           writeFailure={lastWriteFailure}
@@ -78,7 +78,7 @@ const ReviewedPlan = ({ settings, phase, actions }: ReviewedPlanProps): JSX.Elem
           settingsStatus={settingsStatusOf({
             asSet: settings,
             readUnder: plannedBatch.settings,
-            isReadingAgain: Option.isSome(readingAgain),
+            isReadingAgain: Option.isSome(readAgain),
           })}
           choicesNotKept={choicesNotKept.length}
           {...pageActions}

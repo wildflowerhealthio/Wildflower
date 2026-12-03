@@ -50,7 +50,7 @@ type Phase = Data.TaggedEnum<{
   Failed: Record<never, never>
   Reviewing: {
     readonly review: ReviewMachine.State
-    readonly readingAgain: Option.Option<PlanningMachine.State>
+    readonly readAgain: Option.Option<PlanningMachine.State>
     readonly lastWriteFailure: Option.Option<WriteFailure.Type>
   }
   Writing: { readonly plannedBatch: PlannedBatch; readonly writing: WritingMachine.State }
@@ -92,7 +92,7 @@ const startReviewing = (
 ): Phase =>
   Phase.Reviewing({
     review: ReviewMachine.start(plannedBatch),
-    readingAgain: Option.none(),
+    readAgain: Option.none(),
     lastWriteFailure,
   })
 
@@ -105,7 +105,7 @@ const wrapPlanningAppliedAtPlanning = ({
   sideEffects,
 }: Machine.Applied<PlanningMachine.State, PlanningMachine.SideEffect>): PhaseApplied => ({
   state: Phase.Planning({ planning: state }),
-  sideEffects: sideEffects.map((sideEffect) => SideEffect.Planning({ sideEffect })),
+  sideEffects: sideEffects.map((sideEffect) => SideEffect.PlanningMachine({ sideEffect })),
 })
 
 /** What the Planning machine gave, as the import's at Reviewing: its state as the read again beside `phase`'s review, its side effects as the import's. */
@@ -113,8 +113,8 @@ const wrapPlanningAppliedAtReviewing = (
   phase: Reviewing,
   { state, sideEffects }: Machine.Applied<PlanningMachine.State, PlanningMachine.SideEffect>
 ): PhaseApplied => ({
-  state: Phase.Reviewing({ ...phase, readingAgain: Option.some(state) }),
-  sideEffects: sideEffects.map((sideEffect) => SideEffect.Planning({ sideEffect })),
+  state: Phase.Reviewing({ ...phase, readAgain: Option.some(state) }),
+  sideEffects: sideEffects.map((sideEffect) => SideEffect.PlanningMachine({ sideEffect })),
 })
 
 /** What the Writing machine gave, as the import's at Writing `plannedBatch`: its state beside the batch, its side effects as the import's. */
@@ -123,7 +123,7 @@ const wrapWritingAppliedAtWriting = (
   { state, sideEffects }: Machine.Applied<WritingMachine.State, WritingMachine.SideEffect>
 ): PhaseApplied => ({
   state: Phase.Writing({ plannedBatch, writing: state }),
-  sideEffects: sideEffects.map((sideEffect) => SideEffect.Writing({ sideEffect })),
+  sideEffects: sideEffects.map((sideEffect) => SideEffect.WritingMachine({ sideEffect })),
 })
 
 // A machine's event is applied where the import is. Each apply says
@@ -151,10 +151,10 @@ const applyPlanningEventAtReviewing = (
   phase: Reviewing,
   event: PlanningMachine.Event
 ): PhaseApplied =>
-  Option.match(phase.readingAgain, {
+  Option.match(phase.readAgain, {
     onNone: () => withNoSideEffects(phase),
-    onSome: (readingAgain) =>
-      Machine.Outcome.$match(PlanningMachine.apply(readingAgain, event), {
+    onSome: (readAgain) =>
+      Machine.Outcome.$match(PlanningMachine.apply(readAgain, event), {
         Unchanged: () => withNoSideEffects(phase),
         Continues: (applied) => wrapPlanningAppliedAtReviewing(phase, applied),
         Finished: ({ handedOn }) =>
@@ -162,10 +162,10 @@ const applyPlanningEventAtReviewing = (
             Phase.Reviewing({
               ...phase,
               review: ReviewMachine.readAgainFinished(phase.review, handedOn),
-              readingAgain: Option.none(),
+              readAgain: Option.none(),
             })
           ),
-        Failed: () => withNoSideEffects(Phase.Reviewing({ ...phase, readingAgain: Option.none() })),
+        Failed: () => withNoSideEffects(Phase.Reviewing({ ...phase, readAgain: Option.none() })),
       }),
   })
 
@@ -176,7 +176,7 @@ const applyPlanningEventAtReviewing = (
  * the batch ready to write.
  */
 const applyReviewEventAtReviewing = (phase: Reviewing, event: ReviewMachine.Event): PhaseApplied =>
-  event._tag === 'ImportAsked' && Option.isSome(phase.readingAgain)
+  event._tag === 'ImportAsked' && Option.isSome(phase.readAgain)
     ? withNoSideEffects(phase)
     : Machine.Outcome.$match(ReviewMachine.apply(phase.review, event), {
         Unchanged: () => withNoSideEffects(phase),
@@ -233,7 +233,7 @@ const applyEventAtPhase = (settings: FormatSettings, phase: Phase, event: Event)
     Match.tag('SettingsChanged', 'ReadAgainAsked', () =>
       phase._tag === 'Reviewing' ? startReadAgain(settings, phase) : withNoSideEffects(phase)
     ),
-    Match.tag('Planning', ({ event: planningEvent }) =>
+    Match.tag('PlanningMachine', ({ event: planningEvent }) =>
       Match.value(phase).pipe(
         Match.tag('Planning', (planning) => applyPlanningEventAtPlanning(planning, planningEvent)),
         Match.tag('Reviewing', (reviewing) =>
@@ -242,12 +242,12 @@ const applyEventAtPhase = (settings: FormatSettings, phase: Phase, event: Event)
         Match.orElse(() => withNoSideEffects(phase))
       )
     ),
-    Match.tag('Review', ({ event: reviewEvent }) =>
+    Match.tag('ReviewMachine', ({ event: reviewEvent }) =>
       phase._tag === 'Reviewing'
         ? applyReviewEventAtReviewing(phase, reviewEvent)
         : withNoSideEffects(phase)
     ),
-    Match.tag('Writing', ({ event: writingEvent }) =>
+    Match.tag('WritingMachine', ({ event: writingEvent }) =>
       phase._tag === 'Writing'
         ? applyWritingEventAtWriting(phase, writingEvent)
         : withNoSideEffects(phase)

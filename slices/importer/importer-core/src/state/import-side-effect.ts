@@ -14,10 +14,13 @@ import { Data } from 'effect'
 import type * as PlanningMachine from '../phases/planning-machine.ts'
 import type * as WritingMachine from '../phases/writing-machine.ts'
 
-/** A thing to do: a side effect of the Planning machine or of the Writing machine. */
+/**
+ * A thing to do: a side effect of the Planning machine (`PlanningMachine`)
+ * or of the Writing machine (`WritingMachine`).
+ */
 type SideEffect = Data.TaggedEnum<{
-  Planning: { readonly sideEffect: PlanningMachine.SideEffect }
-  Writing: { readonly sideEffect: WritingMachine.SideEffect }
+  PlanningMachine: { readonly sideEffect: PlanningMachine.SideEffect }
+  WritingMachine: { readonly sideEffect: WritingMachine.SideEffect }
 }>
 
 const SideEffect = Data.taggedEnum<SideEffect>()

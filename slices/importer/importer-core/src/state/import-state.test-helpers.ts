@@ -61,7 +61,7 @@ const planningWaitingOn = ({ phase }: State): Option.Option<PlanningMachine.Side
     Picking: () => Option.none(),
     Planning: ({ planning }) => Option.some(planning.waitingOn),
     Failed: () => Option.none(),
-    Reviewing: ({ readingAgain }) => Option.map(readingAgain, ({ waitingOn }) => waitingOn),
+    Reviewing: ({ readAgain }) => Option.map(readAgain, ({ waitingOn }) => waitingOn),
     Writing: () => Option.none(),
     Done: () => Option.none(),
   })
@@ -84,7 +84,7 @@ const answeredBy = (
 ): State =>
   Option.match(Option.flatMap(planningWaitingOn(state), answer), {
     onNone: () => state,
-    onSome: (event) => apply(state, Event.Planning({ event })).state,
+    onSome: (event) => apply(state, Event.PlanningMachine({ event })).state,
   })
 
 /** `state` once the files it waits on are read as {@link BATCH}, under the read's settings, at {@link READ_AT}. */
@@ -156,7 +156,7 @@ const settingsStatusIn = (state: State): Option.Option<SettingsStatus> => {
     settingsStatusOf({
       asSet: state.settings,
       readUnder: settings,
-      isReadingAgain: phase._tag === 'Reviewing' && Option.isSome(phase.readingAgain),
+      isReadingAgain: phase._tag === 'Reviewing' && Option.isSome(phase.readAgain),
     })
   )
 }

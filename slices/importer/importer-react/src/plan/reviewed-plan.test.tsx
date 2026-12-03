@@ -129,7 +129,7 @@ describe('ReviewedPlan', () => {
     // Assert
     await waitFor(() => {
       const { phase } = lastOf(pages).state
-      expect(phase._tag === 'Reviewing' && Option.isSome(phase.readingAgain)).toBe(true)
+      expect(phase._tag === 'Reviewing' && Option.isSome(phase.readAgain)).toBe(true)
     })
     expect(resolves.count - before).toBe(0)
   })

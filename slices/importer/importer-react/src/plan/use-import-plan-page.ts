@@ -130,7 +130,7 @@ const answerTo = (
       ),
       Effect.ensuring(
         Effect.sync(() => {
-          if (sideEffect._tag !== 'Writing') return
+          if (sideEffect._tag !== 'WritingMachine') return
           void queryClient.invalidateQueries({ queryKey: SOURCE_FILES_QUERY_KEY })
           void queryClient.invalidateQueries({ queryKey: SERVER_RESOURCES_QUERY_KEY })
         })
@@ -176,7 +176,7 @@ const actionsOf = (machine: ImportStateMachine): ImportPlanActions => {
     )
   }
   const review = (event: ReviewMachine.Event): void => {
-    deliver(ImportMachine.Event.Review({ event }))
+    deliver(ImportMachine.Event.ReviewMachine({ event }))
   }
   return {
     read: (picks) => {

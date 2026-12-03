@@ -93,14 +93,14 @@ const reviewerEventArbitrary: fc.Arbitrary<ReviewerEvent> = fc.oneof(
     .map(({ indexes, choice }): ReviewerEvent => (keyAt) => {
       const keys = indexes.map(keyAt)
       return {
-        event: Event.Review({ event: ReviewMachine.Event.ChoiceMade({ keys, choice }) }),
+        event: Event.ReviewMachine({ event: ReviewMachine.Event.ChoiceMade({ keys, choice }) }),
         modelPlan: (plan) => Option.some(ImportPlan.choose(plan, keys, choice)),
       }
     }),
   indexesArbitrary.map((indexes): ReviewerEvent => (keyAt) => {
     const keys = indexes.map(keyAt)
     return {
-      event: Event.Review({ event: ReviewMachine.Event.ChoicesReset({ keys }) }),
+      event: Event.ReviewMachine({ event: ReviewMachine.Event.ChoicesReset({ keys }) }),
       modelPlan: (plan) => Option.some(ImportPlan.reset(plan, keys)),
     }
   }),
@@ -109,7 +109,7 @@ const reviewerEventArbitrary: fc.Arbitrary<ReviewerEvent> = fc.oneof(
     .map(({ index, existing }): ReviewerEvent => (keyAt) => {
       const key = keyAt(index)
       return {
-        event: Event.Review({
+        event: Event.ReviewMachine({
           event: ReviewMachine.Event.ExistingRecordPicked({ key, existing }),
         }),
         modelPlan: (plan) =>
@@ -213,7 +213,7 @@ const rebuiltOf = (firstPlan: ImportPlan.Type, followed: Followed): State => {
     read,
     Arr.filterMap(followed.plan.entries, ({ record, chosen }) =>
       Option.map(chosen, (choice) =>
-        Event.Review({
+        Event.ReviewMachine({
           event: ReviewMachine.Event.ChoiceMade({ keys: [record.key], choice }),
         })
       )
@@ -236,7 +236,7 @@ const answersOf = (state: State): Answers => ({
     state.phase._tag === 'Reviewing'
       ? Phase.Reviewing({
           review: { ...state.phase.review, choicesNotKept: [] },
-          readingAgain: state.phase.readingAgain,
+          readAgain: state.phase.readAgain,
           lastWriteFailure: state.phase.lastWriteFailure,
         })
       : state.phase,

@@ -23,8 +23,8 @@ import type { FormatKind, FormatSettings } from '../registry.ts'
  * settings set; `ReadAgainAsked`, the files asked to be read again under
  * the settings as set; `StartedOver`.
  *
- * A machine's: `Planning`, `Review` and `Writing`, each holding that
- * machine's `event`.
+ * A machine's: `PlanningMachine`, `ReviewMachine` and `WritingMachine`,
+ * each holding that machine's `event`.
  */
 type Event = Data.TaggedEnum<{
   FilesPicked: { readonly picks: readonly PickedFile.NamedBytes[] }
@@ -36,9 +36,9 @@ type Event = Data.TaggedEnum<{
   ReadAgainAsked: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   StartedOver: Record<never, never>
-  Planning: { readonly event: PlanningMachine.Event }
-  Review: { readonly event: ReviewMachine.Event }
-  Writing: { readonly event: WritingMachine.Event }
+  PlanningMachine: { readonly event: PlanningMachine.Event }
+  ReviewMachine: { readonly event: ReviewMachine.Event }
+  WritingMachine: { readonly event: WritingMachine.Event }
 }>
 
 const taggedEnum = Data.taggedEnum<Event>()
@@ -58,9 +58,9 @@ const Event = {
   SettingsChanged,
   ReadAgainAsked: taggedEnum.ReadAgainAsked,
   StartedOver: taggedEnum.StartedOver,
-  Planning: taggedEnum.Planning,
-  Review: taggedEnum.Review,
-  Writing: taggedEnum.Writing,
+  PlanningMachine: taggedEnum.PlanningMachine,
+  ReviewMachine: taggedEnum.ReviewMachine,
+  WritingMachine: taggedEnum.WritingMachine,
 }
 
 export { Event }

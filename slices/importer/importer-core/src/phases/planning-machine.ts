@@ -106,9 +106,8 @@ const fromPicks = (
 
 /**
  * The Planning machine started again on `plannedBatch`'s batch, under
- * `settings`. It
- * reads again every format whose settings differ from those the batch was
- * read under. The batch keeps the instant it was first read.
+ * `settings`. It reads again every format whose settings differ from those
+ * the batch was read under. The batch keeps the instant it was first read.
  */
 const again = (
   settings: FormatSettings,

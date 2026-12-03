@@ -34,7 +34,10 @@ describe('failedAnswerTo', () => {
 
   it('should take the planned batch back under review, the write unanswered, for the write it gave', () => {
     // Arrange
-    const asked = apply(reviewing(), Event.Review({ event: ReviewMachine.Event.ImportAsked() }))
+    const asked = apply(
+      reviewing(),
+      Event.ReviewMachine({ event: ReviewMachine.Event.ImportAsked() })
+    )
 
     // Act
     const answered = asked.sideEffects.reduce(

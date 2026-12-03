@@ -89,13 +89,13 @@ const writeOf = (state: State): WritingMachine.WriteResources =>
   Option.getOrThrowWith(writingWaitingOn(state), () => new Error('Waits on no write'))
 
 /** The Planning machine's `event`, as the import's. */
-const planning = (event: PlanningMachine.Event): Event => Event.Planning({ event })
+const planning = (event: PlanningMachine.Event): Event => Event.PlanningMachine({ event })
 
 /** The reviewer's `event`, as the import's. */
-const review = (event: ReviewMachine.Event): Event => Event.Review({ event })
+const review = (event: ReviewMachine.Event): Event => Event.ReviewMachine({ event })
 
 /** The Writing machine's `event`, as the import's. */
-const writingEvent = (event: WritingMachine.Event): Event => Event.Writing({ event })
+const writingEvent = (event: WritingMachine.Event): Event => Event.WritingMachine({ event })
 
 /** A choice not to add the prescription. */
 const DONT_ADD_PRESCRIPTION = review(
@@ -235,7 +235,7 @@ describe('ImportMachine: planning', () => {
       plannedBatch: plannedBatchOf(planned.state),
     }).toEqual({
       readGiven: [
-        SideEffect.Planning({
+        SideEffect.PlanningMachine({
           sideEffect: PlanningMachine.SideEffect.ReadFiles({
             picks: PICKS,
             settings: SETTINGS_WITH_VANCOUVER,
@@ -244,7 +244,7 @@ describe('ImportMachine: planning', () => {
       ],
       readPhase: 'Planning',
       matchGiven: [
-        SideEffect.Planning({
+        SideEffect.PlanningMachine({
           sideEffect: PlanningMachine.SideEffect.PlanBatch({
             batch: { batchCopies: BATCH, settings: SETTINGS_WITH_VANCOUVER, readAt: READ_AT },
           }),
@@ -620,7 +620,7 @@ describe('ImportMachine: settings', () => {
         waitingOn: Option.some('ReadFilesAgain'),
       },
       sideEffects: [
-        SideEffect.Planning({
+        SideEffect.PlanningMachine({
           sideEffect: PlanningMachine.SideEffect.ReadFilesAgain({
             batch: { batchCopies: BATCH, settings: defaultFormatSettings, readAt: READ_AT },
             formats: ['lifelabs-pdf'],
@@ -647,7 +647,7 @@ describe('ImportMachine: settings', () => {
         waitingOn: Option.some('ReadFilesAgain'),
       },
       sideEffects: [
-        SideEffect.Planning({
+        SideEffect.PlanningMachine({
           sideEffect: PlanningMachine.SideEffect.ReadFilesAgain({
             batch: { batchCopies: BATCH, settings: defaultFormatSettings, readAt: READ_AT },
             formats: [],
@@ -689,7 +689,7 @@ describe('ImportMachine: settings', () => {
         Option.getOrNull(planningWaitingOn(read.state)) ===
         read.sideEffects.map(({ sideEffect }) => sideEffect)[0],
     }).toEqual({
-      sideEffects: [SideEffect.Planning({ sideEffect: planBatch })],
+      sideEffects: [SideEffect.PlanningMachine({ sideEffect: planBatch })],
       settingsStatus: Option.some(SettingsStatus.ReadingAgain()),
       waitsOnWhatItGave: true,
     })
@@ -839,7 +839,7 @@ describe('ImportMachine: settings', () => {
       settingsStatus: summaryOf(landed).settingsStatus,
       readUnder: plannedBatchOf(landed).settings,
     }).toEqual({
-      secondGave: [SideEffect.Planning({ sideEffect: overtaken })],
+      secondGave: [SideEffect.PlanningMachine({ sideEffect: overtaken })],
       equalSideEffects: overtaken,
       overtakenDropped: true,
       settingsStatus: Option.some(SettingsStatus.Applied()),
@@ -960,7 +960,7 @@ describe('ImportMachine: importing', () => {
       doneGives: finished.sideEffects,
     }).toEqual({
       sideEffects: [
-        SideEffect.Writing({
+        SideEffect.WritingMachine({
           sideEffect: WritingMachine.SideEffect.WriteResources({
             resources: write._tag === 'Ready' ? write.resources : [],
           }),
@@ -1019,7 +1019,7 @@ describe('ImportMachine: starting over and picking again', () => {
       startedOver: { settings: SETTINGS_WITH_VANCOUVER, phase: Phase.Picking() },
       sideEffects: [],
       pickedAgain: [
-        SideEffect.Planning({
+        SideEffect.PlanningMachine({
           sideEffect: PlanningMachine.SideEffect.ReadFiles({
             picks: PICKS,
             settings: SETTINGS_WITH_VANCOUVER,

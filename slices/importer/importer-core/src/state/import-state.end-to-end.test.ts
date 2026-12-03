@@ -133,7 +133,7 @@ describe('ImportMachine in a Machine, with the real handlers', () => {
         const machine = yield* machineOf(handle)
         yield* machine.deliver(Event.FilesPicked({ picks: REPORT_PICKS }))
         const atReview = yield* machine.state.get
-        yield* machine.deliver(Event.Review({ event: ReviewMachine.Event.ImportAsked() }))
+        yield* machine.deliver(Event.ReviewMachine({ event: ReviewMachine.Event.ImportAsked() }))
         return { reviewed: atReview, done: yield* machine.state.get }
       }).pipe(Effect.provide(server.layer))
     )
@@ -164,7 +164,7 @@ describe('ImportMachine in a Machine, with the real handlers', () => {
         const heldReadAgain = (
           sideEffect: SideEffect
         ): Effect.Effect<Event, never, FhirR4ResourcesHttpApiClient> =>
-          sideEffect._tag === 'Planning' && sideEffect.sideEffect._tag === 'ReadFilesAgain'
+          sideEffect._tag === 'PlanningMachine' && sideEffect.sideEffect._tag === 'ReadFilesAgain'
             ? Deferred.succeed(readingAgain, undefined).pipe(
                 Effect.zipRight(Deferred.await(release)),
                 Effect.zipRight(handle(sideEffect))
@@ -178,7 +178,7 @@ describe('ImportMachine in a Machine, with the real handlers', () => {
         const changed = yield* Effect.fork(machine.deliver(lifeLabsZoneChanged()))
         yield* Deferred.await(readingAgain)
         yield* machine.deliver(
-          Event.Review({
+          Event.ReviewMachine({
             event: ReviewMachine.Event.ChoiceMade({
               keys: [practitioner],
               choice: RecordChoice.DontAdd(),
@@ -194,8 +194,8 @@ describe('ImportMachine in a Machine, with the real handlers', () => {
 
     // Assert
     expect({
-      readingAgain: during.phase._tag === 'Reviewing' && Option.isSome(during.phase.readingAgain),
-      landed: landed.phase._tag === 'Reviewing' && Option.isNone(landed.phase.readingAgain),
+      readingAgain: during.phase._tag === 'Reviewing' && Option.isSome(during.phase.readAgain),
+      landed: landed.phase._tag === 'Reviewing' && Option.isNone(landed.phase.readAgain),
       patients: Option.map(reviewedPlanOf(landed), patientsPlannedIn),
       chosen: Option.flatMap(reviewedPlanOf(landed), (plan) => choiceIn(plan, key)),
     }).toEqual({
