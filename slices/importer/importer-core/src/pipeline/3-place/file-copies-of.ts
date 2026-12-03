@@ -42,7 +42,7 @@ interface FileSetNotes {
  * @remarks
  * `files` are the picks the format's decode read (`FormatDecode.Decoded`'s
  * `files`), every one of them whether it was read or not, so the format can
- * be read again from them under other settings (`rereadFormatCopies`).
+ * be read again from them under other settings (`readFormatAgain`).
  */
 interface FormatCopies<TFormat extends string> {
   readonly format: TFormat

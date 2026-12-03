@@ -20,32 +20,33 @@ import { Data, Effect, Option } from 'effect'
 
 import * as WriteFailure from '../pipeline/8-write/write-failure.ts'
 
-/** A thing for the Writing machine to do. `Write`: send `resources` as one transaction. */
+/** A thing for the Writing machine to do. `WriteResources`: send `resources` as one transaction. */
 type SideEffect = Data.TaggedEnum<{
-  Write: { readonly resources: readonly FhirResourceWithId[] }
+  WriteResources: { readonly resources: readonly FhirResourceWithId[] }
 }>
 
 /** A write sent as one transaction. */
-type Write = Data.TaggedEnum.Value<SideEffect, 'Write'>
+type WriteResources = Data.TaggedEnum.Value<SideEffect, 'WriteResources'>
 
 const SideEffect = Data.taggedEnum<SideEffect>()
 
 /**
  * The write's answer. Each names the write it answers in `answers`.
  *
- * - `Written`: the server accepted every entry.
- * - `NotWritten`: the write did not end in an import, for `failure`.
+ * - `ResourcesWritten`: the server accepted every entry.
+ * - `WritingResourcesFailed`: the write did not end in an import, for
+ *   `failure`.
  */
 type Event = Data.TaggedEnum<{
-  Written: { readonly answers: Write }
-  NotWritten: { readonly answers: Write; readonly failure: WriteFailure.Type }
+  ResourcesWritten: { readonly answers: WriteResources }
+  WritingResourcesFailed: { readonly answers: WriteResources; readonly failure: WriteFailure.Type }
 }>
 
 const Event = Data.taggedEnum<Event>()
 
 /** The Writing machine's state: the write it waits on. */
 interface State {
-  readonly waitingOn: Write
+  readonly waitingOn: WriteResources
 }
 
 /** What the Writing machine's apply gives the import: it is unchanged, finishes, or fails with why. */
@@ -53,13 +54,13 @@ type Outcome = Machine.Outcome<State, SideEffect, void, WriteFailure.Type>
 
 /** The Writing machine started on `resources`, and the write to run. */
 const start = (resources: readonly FhirResourceWithId[]): Machine.Applied<State, SideEffect> => {
-  const write = SideEffect.Write({ resources })
+  const write = SideEffect.WriteResources({ resources })
   return { state: { waitingOn: write }, sideEffects: [write] }
 }
 
 /**
- * `state` after `event`: finished when the write was written, failed with
- * why when it was not.
+ * `state` after `event`: finished when the resources were written, failed
+ * with why when they were not.
  *
  * An event is taken only when it answers the very write `state` waits on,
  * compared by reference. Any other event changes nothing.
@@ -68,36 +69,37 @@ const apply = (state: State, event: Event): Outcome =>
   event.answers !== state.waitingOn
     ? Machine.Outcome.Unchanged()
     : Event.$match(event, {
-        Written: () => Machine.Outcome.Finished({ handedOn: undefined }),
-        NotWritten: ({ failure }) => Machine.Outcome.Failed({ failure }),
+        ResourcesWritten: () => Machine.Outcome.Finished({ handedOn: undefined }),
+        WritingResourcesFailed: ({ failure }) => Machine.Outcome.Failed({ failure }),
       })
 
 /**
- * The answer to `sideEffect` when it failed or never ran: `NotWritten` as
- * `Unanswered`, since the write may have landed. The handler answers its
- * own failure with it.
+ * The answer to `sideEffect` when it failed or never ran:
+ * `WritingResourcesFailed` as `Unanswered`, since the write may have
+ * landed. The handler answers its own failure with it.
  */
-const failedAnswerTo = (sideEffect: Write): Event =>
-  Event.NotWritten({ answers: sideEffect, failure: WriteFailure.Unanswered() })
+const failedAnswerTo = (sideEffect: WriteResources): Event =>
+  Event.WritingResourcesFailed({ answers: sideEffect, failure: WriteFailure.Unanswered() })
 
 /**
  * The answer to `sideEffect`: its resources sent as one transaction
- * (`persistTransactionBundle`). `Written` when the server accepted every
- * entry. Else `NotWritten`, with why (`WriteFailure.fromOutcomes`).
+ * (`persistTransactionBundle`). `ResourcesWritten` when the server
+ * accepted every entry. Else `WritingResourcesFailed`, with why
+ * (`WriteFailure.fromOutcomes`).
  *
  * @remarks
  * It never fails. A failure, a defect or an interruption is logged with
- * `Effect.logError` and answered `NotWritten` as `Unanswered`: the write
- * may have landed.
+ * `Effect.logError` and answered `WritingResourcesFailed` as `Unanswered`:
+ * the write may have landed.
  */
-const handleWriteSideEffect = (
-  sideEffect: Write
+const handleWriteResourcesSideEffect = (
+  sideEffect: WriteResources
 ): Effect.Effect<Event, never, FhirR4ResourcesHttpApiClient> =>
   persistTransactionBundle(sideEffect.resources).pipe(
     Effect.map((outcomes) =>
       Option.match(WriteFailure.fromOutcomes(outcomes), {
-        onNone: () => Event.Written({ answers: sideEffect }),
-        onSome: (failure) => Event.NotWritten({ answers: sideEffect, failure }),
+        onNone: () => Event.ResourcesWritten({ answers: sideEffect }),
+        onSome: (failure) => Event.WritingResourcesFailed({ answers: sideEffect, failure }),
       })
     ),
     Effect.catchAllCause((cause) =>
@@ -108,5 +110,5 @@ const handleWriteSideEffect = (
     )
   )
 
-export { apply, Event, failedAnswerTo, handleWriteSideEffect, SideEffect, start }
-export type { State, Write }
+export { apply, Event, failedAnswerTo, handleWriteResourcesSideEffect, SideEffect, start }
+export type { State, WriteResources }

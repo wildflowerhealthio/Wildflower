@@ -42,14 +42,14 @@ import {
   foldOf,
   keyOf,
   lifeLabsZoneChanged,
-  matchFinished,
+  batchPlanned,
   PICKS,
   plannedBatchIn,
   planningWaitingOn,
-  readAgainFinished,
+  filesReadAgain,
   readAgainPlannedAs,
   readAndPlannedAs,
-  readFinished,
+  filesRead,
   reviewing,
   settingsStatusIn,
   waitingOnTagOf,
@@ -85,7 +85,7 @@ const waitingOn = <Tag extends PlanningMachine.SideEffect['_tag']>(
 }
 
 /** The write `state` waits on; a test that asks for one with none is wrong. */
-const writeOf = (state: State): WritingMachine.Write =>
+const writeOf = (state: State): WritingMachine.WriteResources =>
   Option.getOrThrowWith(writingWaitingOn(state), () => new Error('Waits on no write'))
 
 /** The Planning machine's `event`, as the import's. */
@@ -171,15 +171,17 @@ const writing = (state: State): State => apply(state, IMPORT_ASKED).state
 
 /** `state` after the write it waits on failed with `failure`. */
 const writeFailed = (state: State, failure: WriteFailure.Type): State =>
-  apply(state, writingEvent(WritingMachine.Event.NotWritten({ answers: writeOf(state), failure })))
-    .state
+  apply(
+    state,
+    writingEvent(WritingMachine.Event.WritingResourcesFailed({ answers: writeOf(state), failure }))
+  ).state
 
 /** An import whose planning failed. */
 const failed = (): State => {
   const picked = foldOf([Event.FilesPicked({ picks: PICKS })])
   return apply(
     picked,
-    planning(PlanningMachine.Event.ReadFailed({ answers: waitingOn(picked, 'Read') }))
+    planning(PlanningMachine.Event.ReadingFilesFailed({ answers: waitingOn(picked, 'ReadFiles') }))
   ).state
 }
 
@@ -198,7 +200,7 @@ describe('ImportMachine: planning', () => {
     })
   })
 
-  it('should read the picks under the settings as set, match the batch read, and review the batch once it is planned', () => {
+  it('should read the picks under the settings as set, plan the batch read, and review the batch once it is planned', () => {
     // Arrange
     const plan = planOf([tyraA, tyraB], sampleServer())
     const changed = foldOf([lifeLabsZoneChanged()])
@@ -208,8 +210,8 @@ describe('ImportMachine: planning', () => {
     const read = apply(
       picked.state,
       planning(
-        PlanningMachine.Event.ReadFinished({
-          answers: waitingOn(picked.state, 'Read'),
+        PlanningMachine.Event.FilesRead({
+          answers: waitingOn(picked.state, 'ReadFiles'),
           batchCopies: BATCH,
           readAt: READ_AT,
         })
@@ -218,7 +220,7 @@ describe('ImportMachine: planning', () => {
     const planned = apply(
       read.state,
       planning(
-        PlanningMachine.Event.MatchFinished({ answers: waitingOn(read.state, 'Match'), plan })
+        PlanningMachine.Event.BatchPlanned({ answers: waitingOn(read.state, 'PlanBatch'), plan })
       )
     )
 
@@ -234,7 +236,7 @@ describe('ImportMachine: planning', () => {
     }).toEqual({
       readGiven: [
         SideEffect.Planning({
-          sideEffect: PlanningMachine.SideEffect.Read({
+          sideEffect: PlanningMachine.SideEffect.ReadFiles({
             picks: PICKS,
             settings: SETTINGS_WITH_VANCOUVER,
           }),
@@ -243,7 +245,7 @@ describe('ImportMachine: planning', () => {
       readPhase: 'Planning',
       matchGiven: [
         SideEffect.Planning({
-          sideEffect: PlanningMachine.SideEffect.Match({
+          sideEffect: PlanningMachine.SideEffect.PlanBatch({
             batchCopies: BATCH,
             settings: SETTINGS_WITH_VANCOUVER,
             readAt: READ_AT,
@@ -262,24 +264,30 @@ describe('ImportMachine: planning', () => {
     })
   })
 
-  it('should be at Failed when the read fails, and when the match fails', () => {
+  it('should be at Failed when reading the files fails, and when planning the batch fails', () => {
     // Arrange
     const picked = foldOf([Event.FilesPicked({ picks: PICKS })])
-    const matching = readFinished(picked)
+    const planningBatch = filesRead(picked)
 
     // Act
-    const readFailed = apply(
+    const readingFilesFailed = apply(
       picked,
-      planning(PlanningMachine.Event.ReadFailed({ answers: waitingOn(picked, 'Read') }))
+      planning(
+        PlanningMachine.Event.ReadingFilesFailed({ answers: waitingOn(picked, 'ReadFiles') })
+      )
     )
-    const matchFailed = apply(
-      matching,
-      planning(PlanningMachine.Event.MatchFailed({ answers: waitingOn(matching, 'Match') }))
+    const planningBatchFailed = apply(
+      planningBatch,
+      planning(
+        PlanningMachine.Event.PlanningBatchFailed({
+          answers: waitingOn(planningBatch, 'PlanBatch'),
+        })
+      )
     )
 
     // Assert
     expect(
-      [readFailed, matchFailed].map(({ state, sideEffects }) => ({
+      [readingFilesFailed, planningBatchFailed].map(({ state, sideEffects }) => ({
         phase: state.phase,
         sideEffects,
       }))
@@ -289,13 +297,13 @@ describe('ImportMachine: planning', () => {
     ])
   })
 
-  it('should review the batch as read under the settings of its read, when the settings change while it is read or matched', () => {
+  it('should review the batch as read under the settings of its read, when the settings change while it is read or planned', () => {
     // Arrange
     const changedWhileReading = afterEvents(foldOf([Event.FilesPicked({ picks: PICKS })]), [
       lifeLabsZoneChanged(),
     ])
     const changedWhileMatching = afterEvents(
-      readFinished(foldOf([Event.FilesPicked({ picks: PICKS })])),
+      filesRead(foldOf([Event.FilesPicked({ picks: PICKS })])),
       [lifeLabsZoneChanged()]
     )
 
@@ -323,66 +331,66 @@ describe('ImportMachine: an answer to a side effect no longer waited on', () => 
   it('should change nothing at Planning: a read that starting over and picking the same files again overtook', () => {
     // Arrange — the second read is equal to the first, but not the same object
     const first = foldOf([Event.FilesPicked({ picks: PICKS })])
-    const overtaken = waitingOn(first, 'Read')
+    const overtaken = waitingOn(first, 'ReadFiles')
     const second = afterEvents(first, [Event.StartedOver(), Event.FilesPicked({ picks: PICKS })])
 
     // Act
     const answered = folded(second, [
       planning(
-        PlanningMachine.Event.ReadFinished({
+        PlanningMachine.Event.FilesRead({
           answers: overtaken,
           batchCopies: BATCH,
           readAt: READ_AT,
         })
       ),
-      planning(PlanningMachine.Event.ReadFailed({ answers: overtaken })),
+      planning(PlanningMachine.Event.ReadingFilesFailed({ answers: overtaken })),
     ])
 
     // Assert
     expect({
-      equalSideEffects: waitingOn(second, 'Read'),
+      equalSideEffects: waitingOn(second, 'ReadFiles'),
       unchanged: answered.state === second,
       sideEffects: answered.sideEffects,
     }).toEqual({ equalSideEffects: overtaken, unchanged: true, sideEffects: [] })
   })
 
-  it('should change nothing at Planning: a match that starting over overtook', () => {
+  it('should change nothing at Planning: a PlanBatch that starting over overtook', () => {
     // Arrange
-    const first = readFinished(foldOf([Event.FilesPicked({ picks: PICKS })]))
-    const overtaken = waitingOn(first, 'Match')
-    const second = readFinished(
+    const first = filesRead(foldOf([Event.FilesPicked({ picks: PICKS })]))
+    const overtaken = waitingOn(first, 'PlanBatch')
+    const second = filesRead(
       afterEvents(first, [Event.StartedOver(), Event.FilesPicked({ picks: PICKS })])
     )
 
     // Act
     const answered = folded(second, [
-      planning(PlanningMachine.Event.MatchFinished({ answers: overtaken, plan: planOf([tyraA]) })),
-      planning(PlanningMachine.Event.MatchFailed({ answers: overtaken })),
+      planning(PlanningMachine.Event.BatchPlanned({ answers: overtaken, plan: planOf([tyraA]) })),
+      planning(PlanningMachine.Event.PlanningBatchFailed({ answers: overtaken })),
     ])
 
     // Assert
     expect({
-      equalSideEffects: waitingOn(second, 'Match'),
+      equalSideEffects: waitingOn(second, 'PlanBatch'),
       unchanged: answered.state === second,
       sideEffects: answered.sideEffects,
     }).toEqual({ equalSideEffects: overtaken, unchanged: true, sideEffects: [] })
   })
 
-  it('should change nothing at Reviewing: an answer to a read and a match that have finished', () => {
+  it('should change nothing at Reviewing: an answer to a ReadFiles and a PlanBatch already answered', () => {
     // Arrange
     const picked = foldOf([Event.FilesPicked({ picks: PICKS })])
-    const read = waitingOn(picked, 'Read')
-    const matching = readFinished(picked)
-    const matched = waitingOn(matching, 'Match')
-    const reviewed = matchFinished(matching, planOf([tyraA, tyraB]))
+    const read = waitingOn(picked, 'ReadFiles')
+    const planningBatch = filesRead(picked)
+    const planBatch = waitingOn(planningBatch, 'PlanBatch')
+    const reviewed = batchPlanned(planningBatch, planOf([tyraA, tyraB]))
 
     // Act
     const answered = folded(reviewed, [
       planning(
-        PlanningMachine.Event.ReadFinished({ answers: read, batchCopies: BATCH, readAt: READ_AT })
+        PlanningMachine.Event.FilesRead({ answers: read, batchCopies: BATCH, readAt: READ_AT })
       ),
-      planning(PlanningMachine.Event.MatchFinished({ answers: matched, plan: planOf([tyraA]) })),
-      planning(PlanningMachine.Event.MatchFailed({ answers: matched })),
+      planning(PlanningMachine.Event.BatchPlanned({ answers: planBatch, plan: planOf([tyraA]) })),
+      planning(PlanningMachine.Event.PlanningBatchFailed({ answers: planBatch })),
     ])
 
     // Assert
@@ -400,9 +408,12 @@ describe('ImportMachine: an answer to a side effect no longer waited on', () => 
 
     // Act
     const answered = folded(startedOver, [
-      writingEvent(WritingMachine.Event.Written({ answers: write })),
+      writingEvent(WritingMachine.Event.ResourcesWritten({ answers: write })),
       writingEvent(
-        WritingMachine.Event.NotWritten({ answers: write, failure: WriteFailure.Unanswered() })
+        WritingMachine.Event.WritingResourcesFailed({
+          answers: write,
+          failure: WriteFailure.Unanswered(),
+        })
       ),
     ])
 
@@ -422,9 +433,12 @@ describe('ImportMachine: an answer to a side effect no longer waited on', () => 
 
     // Act
     const answered = folded(secondWrite, [
-      writingEvent(WritingMachine.Event.Written({ answers: overtaken })),
+      writingEvent(WritingMachine.Event.ResourcesWritten({ answers: overtaken })),
       writingEvent(
-        WritingMachine.Event.NotWritten({ answers: overtaken, failure: WriteFailure.Unanswered() })
+        WritingMachine.Event.WritingResourcesFailed({
+          answers: overtaken,
+          failure: WriteFailure.Unanswered(),
+        })
       ),
     ])
 
@@ -444,12 +458,12 @@ describe('ImportMachine: an event for a phase the import is not at', () => {
     const events = [
       DONT_ADD_PRESCRIPTION,
       IMPORT_ASKED,
-      writingEvent(WritingMachine.Event.Written({ answers: write })),
+      writingEvent(WritingMachine.Event.ResourcesWritten({ answers: write })),
     ]
     const importing = writing(reviewing())
     const finished = apply(
       importing,
-      writingEvent(WritingMachine.Event.Written({ answers: writeOf(importing) }))
+      writingEvent(WritingMachine.Event.ResourcesWritten({ answers: writeOf(importing) }))
     ).state
     const states = [foldOf([Event.FilesPicked({ picks: PICKS })]), failed(), finished]
 
@@ -476,7 +490,7 @@ describe('ImportMachine: an event for a phase the import is not at', () => {
 
     // Act
     const atReview = folded(reviewed, [
-      writingEvent(WritingMachine.Event.Written({ answers: write })),
+      writingEvent(WritingMachine.Event.ResourcesWritten({ answers: write })),
     ])
     const atWrite = folded(importing, [Event.ReadAgainAsked()])
     const changedAtWrite = apply(importing, lifeLabsZoneChanged())
@@ -603,11 +617,11 @@ describe('ImportMachine: settings', () => {
       summary: {
         ...SETTLED,
         settingsStatus: Option.some(SettingsStatus.ReadingAgain()),
-        waitingOn: Option.some('ReadAgain'),
+        waitingOn: Option.some('ReadFilesAgain'),
       },
       sideEffects: [
         SideEffect.Planning({
-          sideEffect: PlanningMachine.SideEffect.ReadAgain({
+          sideEffect: PlanningMachine.SideEffect.ReadFilesAgain({
             batchCopies: BATCH,
             formats: ['lifelabs-pdf'],
             settings: SETTINGS_WITH_VANCOUVER,
@@ -631,11 +645,11 @@ describe('ImportMachine: settings', () => {
       summary: {
         ...SETTLED,
         settingsStatus: Option.some(SettingsStatus.ReadingAgain()),
-        waitingOn: Option.some('ReadAgain'),
+        waitingOn: Option.some('ReadFilesAgain'),
       },
       sideEffects: [
         SideEffect.Planning({
-          sideEffect: PlanningMachine.SideEffect.ReadAgain({
+          sideEffect: PlanningMachine.SideEffect.ReadFilesAgain({
             batchCopies: BATCH,
             formats: [],
             settings: defaultFormatSettings,
@@ -646,7 +660,7 @@ describe('ImportMachine: settings', () => {
     })
   })
 
-  it('should match the batch read again under its settings at the instant the files were first read', () => {
+  it('should plan the batch read again under its settings at the instant the files were first read', () => {
     // Arrange
     const readingAgain = apply(reviewing(), lifeLabsZoneChanged()).state
 
@@ -654,15 +668,15 @@ describe('ImportMachine: settings', () => {
     const read = apply(
       readingAgain,
       planning(
-        PlanningMachine.Event.ReadAgainFinished({
-          answers: waitingOn(readingAgain, 'ReadAgain'),
+        PlanningMachine.Event.FilesReadAgain({
+          answers: waitingOn(readingAgain, 'ReadFilesAgain'),
           batchCopies: BATCH_READ_AGAIN,
         })
       )
     )
 
     // Assert
-    const match = PlanningMachine.SideEffect.Match({
+    const planBatch = PlanningMachine.SideEffect.PlanBatch({
       batchCopies: BATCH_READ_AGAIN,
       settings: SETTINGS_WITH_VANCOUVER,
       readAt: READ_AT,
@@ -674,13 +688,13 @@ describe('ImportMachine: settings', () => {
         Option.getOrNull(planningWaitingOn(read.state)) ===
         read.sideEffects.map(({ sideEffect }) => sideEffect)[0],
     }).toEqual({
-      sideEffects: [SideEffect.Planning({ sideEffect: match })],
+      sideEffects: [SideEffect.Planning({ sideEffect: planBatch })],
       settingsStatus: Option.some(SettingsStatus.ReadingAgain()),
       waitsOnWhatItGave: true,
     })
   })
 
-  it('should overtake a read again with the settings changed back to those the batch was read under, reading no format again and matching under them', () => {
+  it('should overtake a read again with the settings changed back to those the batch was read under, reading no format again and planning the batch under them', () => {
     // Arrange — the settings change back to the default while the read again runs
     const readingAgain = afterEvents(reviewing(), [
       lifeLabsZoneChanged(),
@@ -694,8 +708,8 @@ describe('ImportMachine: settings', () => {
     const read = apply(
       readingAgain,
       planning(
-        PlanningMachine.Event.ReadAgainFinished({
-          answers: waitingOn(readingAgain, 'ReadAgain'),
+        PlanningMachine.Event.FilesReadAgain({
+          answers: waitingOn(readingAgain, 'ReadFilesAgain'),
           batchCopies: BATCH_READ_AGAIN,
         })
       )
@@ -703,17 +717,17 @@ describe('ImportMachine: settings', () => {
 
     // Assert
     expect({
-      readAgain: waitingOn(readingAgain, 'ReadAgain'),
-      match: read.sideEffects.map(({ sideEffect }) => sideEffect),
+      readAgain: waitingOn(readingAgain, 'ReadFilesAgain'),
+      planBatch: read.sideEffects.map(({ sideEffect }) => sideEffect),
     }).toEqual({
-      readAgain: PlanningMachine.SideEffect.ReadAgain({
+      readAgain: PlanningMachine.SideEffect.ReadFilesAgain({
         batchCopies: BATCH,
         formats: [],
         settings: defaultFormatSettings,
         readAt: READ_AT,
       }),
-      match: [
-        PlanningMachine.SideEffect.Match({
+      planBatch: [
+        PlanningMachine.SideEffect.PlanBatch({
           batchCopies: BATCH_READ_AGAIN,
           settings: defaultFormatSettings,
           readAt: READ_AT,
@@ -785,7 +799,7 @@ describe('ImportMachine: settings', () => {
       after: {
         ...SETTLED,
         settingsStatus: Option.some(SettingsStatus.ReadingAgain()),
-        waitingOn: Option.some('ReadAgain'),
+        waitingOn: Option.some('ReadFilesAgain'),
       },
     })
   })
@@ -793,20 +807,20 @@ describe('ImportMachine: settings', () => {
   it('should read again under the second of two overlapping changes, the first’s answer changing nothing', () => {
     // Arrange
     const firstChange = apply(reviewing(), lifeLabsZoneChanged()).state
-    const overtaken = waitingOn(firstChange, 'ReadAgain')
+    const overtaken = waitingOn(firstChange, 'ReadFilesAgain')
     const secondChange = apply(firstChange, Event.ReadAgainAsked())
 
     // Act
     const afterOvertaken = folded(secondChange.state, [
-      planning(PlanningMachine.Event.ReadAgainFinished({ answers: overtaken, batchCopies: BATCH })),
-      planning(PlanningMachine.Event.ReadFailed({ answers: overtaken })),
+      planning(PlanningMachine.Event.FilesReadAgain({ answers: overtaken, batchCopies: BATCH })),
+      planning(PlanningMachine.Event.ReadingFilesFailed({ answers: overtaken })),
     ])
     const landed = readAgainPlannedAs(afterOvertaken.state, planOf([tyraA, tyraB]))
 
     // Assert
     expect({
       secondGave: secondChange.sideEffects,
-      equalSideEffects: waitingOn(secondChange.state, 'ReadAgain'),
+      equalSideEffects: waitingOn(secondChange.state, 'ReadFilesAgain'),
       overtakenDropped:
         afterOvertaken.state === secondChange.state && afterOvertaken.sideEffects.length === 0,
       settingsStatus: summaryOf(landed).settingsStatus,
@@ -820,16 +834,16 @@ describe('ImportMachine: settings', () => {
     })
   })
 
-  it('should drop a read again’s match that a later change overtook', () => {
+  it('should drop a read again’s PlanBatch that a later change overtook', () => {
     // Arrange
-    const matchingAgain = readAgainFinished(apply(reviewing(), lifeLabsZoneChanged()).state)
-    const overtaken = waitingOn(matchingAgain, 'Match')
-    const askedAgain = apply(matchingAgain, Event.ReadAgainAsked()).state
+    const planningBatchAgain = filesReadAgain(apply(reviewing(), lifeLabsZoneChanged()).state)
+    const overtaken = waitingOn(planningBatchAgain, 'PlanBatch')
+    const askedAgain = apply(planningBatchAgain, Event.ReadAgainAsked()).state
 
     // Act
     const answered = folded(askedAgain, [
-      planning(PlanningMachine.Event.MatchFinished({ answers: overtaken, plan: planOf([tyraA]) })),
-      planning(PlanningMachine.Event.MatchFailed({ answers: overtaken })),
+      planning(PlanningMachine.Event.BatchPlanned({ answers: overtaken, plan: planOf([tyraA]) })),
+      planning(PlanningMachine.Event.PlanningBatchFailed({ answers: overtaken })),
     ])
 
     // Assert
@@ -838,22 +852,30 @@ describe('ImportMachine: settings', () => {
     )
   })
 
-  it('should keep the plan, the settings and the last write’s failure when a read again fails, in its read or its match', () => {
+  it('should keep the plan, the settings and the last write’s failure when a read again fails, in reading the files or in planning the batch', () => {
     // Arrange
     const unanswered = writeFailed(writing(reviewing()), WriteFailure.Unanswered())
     const before = afterEvents(unanswered, [DONT_ADD_PRESCRIPTION])
     const changed = apply(before, lifeLabsZoneChanged()).state
-    const matchingAgain = readAgainFinished(changed)
+    const planningBatchAgain = filesReadAgain(changed)
 
     // Act
     const failedAgain = [
       apply(
         changed,
-        planning(PlanningMachine.Event.ReadFailed({ answers: waitingOn(changed, 'ReadAgain') }))
+        planning(
+          PlanningMachine.Event.ReadingFilesFailed({
+            answers: waitingOn(changed, 'ReadFilesAgain'),
+          })
+        )
       ).state,
       apply(
-        matchingAgain,
-        planning(PlanningMachine.Event.MatchFailed({ answers: waitingOn(matchingAgain, 'Match') }))
+        planningBatchAgain,
+        planning(
+          PlanningMachine.Event.PlanningBatchFailed({
+            answers: waitingOn(planningBatchAgain, 'PlanBatch'),
+          })
+        )
       ).state,
     ]
 
@@ -903,7 +925,7 @@ describe('ImportMachine: importing', () => {
     ).toEqual(Array.from({ length: 3 }, () => ({ same: true, sideEffects: [] })))
   })
 
-  it('should give a Write with the ready write’s resources when Import is asked, and be done once every entry is accepted', () => {
+  it('should give a WriteResources with the ready write’s resources when Import is asked, and be done once every entry is accepted', () => {
     // Arrange
     const before = reviewing()
     const plannedBatch = plannedBatchOf(before)
@@ -913,7 +935,7 @@ describe('ImportMachine: importing', () => {
     const asked = apply(before, IMPORT_ASKED)
     const finished = apply(
       asked.state,
-      writingEvent(WritingMachine.Event.Written({ answers: writeOf(asked.state) }))
+      writingEvent(WritingMachine.Event.ResourcesWritten({ answers: writeOf(asked.state) }))
     )
 
     // Assert
@@ -926,7 +948,7 @@ describe('ImportMachine: importing', () => {
     }).toEqual({
       sideEffects: [
         SideEffect.Writing({
-          sideEffect: WritingMachine.SideEffect.Write({
+          sideEffect: WritingMachine.SideEffect.WriteResources({
             resources: write._tag === 'Ready' ? write.resources : [],
           }),
         }),
@@ -985,7 +1007,7 @@ describe('ImportMachine: starting over and picking again', () => {
       sideEffects: [],
       pickedAgain: [
         SideEffect.Planning({
-          sideEffect: PlanningMachine.SideEffect.Read({
+          sideEffect: PlanningMachine.SideEffect.ReadFiles({
             picks: PICKS,
             settings: SETTINGS_WITH_VANCOUVER,
           }),
@@ -1003,8 +1025,10 @@ describe('ImportMachine: starting over and picking again', () => {
       failed(),
       reviewing(),
       importing,
-      apply(importing, writingEvent(WritingMachine.Event.Written({ answers: writeOf(importing) })))
-        .state,
+      apply(
+        importing,
+        writingEvent(WritingMachine.Event.ResourcesWritten({ answers: writeOf(importing) }))
+      ).state,
     ]
 
     // Act
@@ -1034,8 +1058,10 @@ describe('ImportMachine: starting over and picking again', () => {
       failed(),
       apply(reviewing(), lifeLabsZoneChanged()).state,
       importing,
-      apply(importing, writingEvent(WritingMachine.Event.Written({ answers: writeOf(importing) })))
-        .state,
+      apply(
+        importing,
+        writingEvent(WritingMachine.Event.ResourcesWritten({ answers: writeOf(importing) }))
+      ).state,
     ]
 
     // Act
@@ -1050,7 +1076,7 @@ describe('ImportMachine: starting over and picking again', () => {
     ).toEqual(
       states.map(({ settings }) => ({
         phase: 'Planning',
-        sideEffects: [PlanningMachine.SideEffect.Read({ picks: PICKS, settings })],
+        sideEffects: [PlanningMachine.SideEffect.ReadFiles({ picks: PICKS, settings })],
       }))
     )
   })
@@ -1083,7 +1109,11 @@ describe('ImportMachine: the planned batch', () => {
     const askedAgain = apply(unanswered, Event.ReadAgainAsked()).state
     const failedAgain = apply(
       askedAgain,
-      planning(PlanningMachine.Event.ReadFailed({ answers: waitingOn(askedAgain, 'ReadAgain') }))
+      planning(
+        PlanningMachine.Event.ReadingFilesFailed({
+          answers: waitingOn(askedAgain, 'ReadFilesAgain'),
+        })
+      )
     ).state
     const changed = apply(failedAgain, lifeLabsZoneChanged()).state
 

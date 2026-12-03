@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { RECOGNIZED_HAR } from '../screen-fixtures.ts'
 import { clearRecorded, routingServer } from '../screen-server.test-helpers.ts'
-import { REREADING_MESSAGE } from './plan-text.ts'
+import { READING_AGAIN_MESSAGE } from './plan-text.ts'
 import { ReviewedPlan } from './reviewed-plan.tsx'
 import { type ImportPlanPage, useImportPlanPage } from './use-import-plan-page.ts'
 
@@ -214,7 +214,7 @@ describe('ReviewedPlan', () => {
       phase: lastOf(pages).state.phase._tag,
       readAgainShown: screen
         .getAllByRole('status')
-        .some(({ textContent }) => textContent === REREADING_MESSAGE),
+        .some(({ textContent }) => textContent === READING_AGAIN_MESSAGE),
     }).toEqual({ phase: 'Writing', readAgainShown: false })
     release()
     await waitFor(() => {

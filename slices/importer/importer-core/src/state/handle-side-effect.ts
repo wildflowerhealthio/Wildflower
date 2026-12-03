@@ -33,15 +33,15 @@ const handleSideEffect = <E, R>(
         Event.Planning({ event })
       ),
     Writing: ({ sideEffect: writing }) =>
-      Effect.map(WritingMachine.handleWriteSideEffect(writing), (event) =>
+      Effect.map(WritingMachine.handleWriteResourcesSideEffect(writing), (event) =>
         Event.Writing({ event })
       ),
   })
 
 /**
  * The event that answers `sideEffect` when it failed or never ran, as its
- * machine says: a read, a read again or a match failed, or the write not
- * written as `Unanswered`.
+ * machine says: reading the files or planning the batch failed, or
+ * writing the resources failed as `Unanswered`.
  *
  * @remarks
  * A page that runs a side effect through a runner of its own answers with

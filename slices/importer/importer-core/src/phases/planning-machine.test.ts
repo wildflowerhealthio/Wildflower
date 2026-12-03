@@ -43,26 +43,27 @@ const SAMPLE_BATCH: BatchCopies = {
 }
 
 /** The read of the tests' pick under `settings`. */
-const readOf = (settings = defaultFormatSettings): PlanningMachine.Read =>
-  SideEffect.Read({ picks: REPORT_PICKS, settings })
+const readOf = (settings = defaultFormatSettings): PlanningMachine.ReadFiles =>
+  SideEffect.ReadFiles({ picks: REPORT_PICKS, settings })
 
-/** The match of {@link SAMPLE_BATCH}, under the Vancouver settings, read at the tests' instant. */
-const MATCH = SideEffect.Match({
+/** The plan of {@link SAMPLE_BATCH} to run, the batch read under the Vancouver settings at the tests' instant. */
+const PLAN_BATCH = SideEffect.PlanBatch({
   batchCopies: SAMPLE_BATCH,
   settings: SETTINGS_WITH_VANCOUVER,
   readAt: READ_AT,
 })
 
-/** The Planning machine reading `read`. */
-const readingOn = (read: PlanningMachine.Read | PlanningMachine.ReadAgain): PlanningMachine.State =>
-  State.Reading({ waitingOn: read })
+/** The Planning machine waiting on `read`. */
+const readingFilesOn = (
+  read: PlanningMachine.ReadFiles | PlanningMachine.ReadFilesAgain
+): PlanningMachine.State => State.ReadingFiles({ waitingOn: read })
 
-/** The Planning machine matching `match`. */
-const matchingOn = (match: PlanningMachine.Match): PlanningMachine.State =>
-  State.Matching({ waitingOn: match })
+/** The Planning machine waiting on `planBatch`. */
+const planningBatchOn = (planBatch: PlanningMachine.PlanBatch): PlanningMachine.State =>
+  State.PlanningBatch({ waitingOn: planBatch })
 
 /** The read again of {@link BATCH}'s LifeLabs files under the Vancouver settings, first read at the tests' instant. */
-const READ_AGAIN = SideEffect.ReadAgain({
+const READ_AGAIN = SideEffect.ReadFilesAgain({
   batchCopies: BATCH,
   formats: ['lifelabs-pdf'],
   settings: SETTINGS_WITH_VANCOUVER,
@@ -83,9 +84,9 @@ describe('PlanningMachine.fromPicks and again', () => {
     const { state, sideEffects } = PlanningMachine.fromPicks(SETTINGS_WITH_VANCOUVER, REPORT_PICKS)
 
     // Assert
-    const read = SideEffect.Read({ picks: REPORT_PICKS, settings: SETTINGS_WITH_VANCOUVER })
+    const read = SideEffect.ReadFiles({ picks: REPORT_PICKS, settings: SETTINGS_WITH_VANCOUVER })
     expect({ state, sideEffects, waitsOnWhatItGave: state.waitingOn === sideEffects[0] }).toEqual({
-      state: State.Reading({ waitingOn: read }),
+      state: State.ReadingFiles({ waitingOn: read }),
       sideEffects: [read],
       waitsOnWhatItGave: true,
     })
@@ -100,39 +101,39 @@ describe('PlanningMachine.fromPicks and again', () => {
     const unchanged = PlanningMachine.again(defaultFormatSettings, plannedBatch)
 
     // Assert
-    const unchangedRead = SideEffect.ReadAgain({
+    const unchangedRead = SideEffect.ReadFilesAgain({
       batchCopies: BATCH,
       formats: [],
       settings: defaultFormatSettings,
       readAt: READ_AT,
     })
     expect([changed, unchanged]).toEqual([
-      { state: readingOn(READ_AGAIN), sideEffects: [READ_AGAIN] },
-      { state: readingOn(unchangedRead), sideEffects: [unchangedRead] },
+      { state: readingFilesOn(READ_AGAIN), sideEffects: [READ_AGAIN] },
+      { state: readingFilesOn(unchangedRead), sideEffects: [unchangedRead] },
     ])
     expect(changed.state.waitingOn).toBe(changed.sideEffects[0])
   })
 })
 
 describe('PlanningMachine.apply', () => {
-  it('should match the batch a read finished, under the read’s settings, at the instant the read started', () => {
+  it('should plan the batch the files were read as, under the read’s settings, at the instant the read started', () => {
     // Arrange
     const read = readOf(SETTINGS_WITH_VANCOUVER)
 
     // Act
     const outcome = PlanningMachine.apply(
-      readingOn(read),
-      Event.ReadFinished({ answers: read, batchCopies: BATCH, readAt: READ_AT })
+      readingFilesOn(read),
+      Event.FilesRead({ answers: read, batchCopies: BATCH, readAt: READ_AT })
     )
 
     // Assert
-    const match = SideEffect.Match({
+    const planBatch = SideEffect.PlanBatch({
       batchCopies: BATCH,
       settings: SETTINGS_WITH_VANCOUVER,
       readAt: READ_AT,
     })
     expect(outcome).toEqual(
-      Machine.Outcome.Continues({ state: matchingOn(match), sideEffects: [match] })
+      Machine.Outcome.Continues({ state: planningBatchOn(planBatch), sideEffects: [planBatch] })
     )
     expect(
       Option.map(
@@ -142,32 +143,32 @@ describe('PlanningMachine.apply', () => {
     ).toEqual(Option.some(true))
   })
 
-  it('should match the batch a read again finished under the read again’s own settings, at the instant the batch was first read', () => {
+  it('should plan the batch the files were read again as, under the read again’s own settings, at the instant the batch was first read', () => {
     // Act
     const outcome = PlanningMachine.apply(
-      readingOn(READ_AGAIN),
-      Event.ReadAgainFinished({ answers: READ_AGAIN, batchCopies: BATCH_READ_AGAIN })
+      readingFilesOn(READ_AGAIN),
+      Event.FilesReadAgain({ answers: READ_AGAIN, batchCopies: BATCH_READ_AGAIN })
     )
 
     // Assert
-    const match = SideEffect.Match({
+    const planBatch = SideEffect.PlanBatch({
       batchCopies: BATCH_READ_AGAIN,
       settings: SETTINGS_WITH_VANCOUVER,
       readAt: READ_AT,
     })
     expect(outcome).toEqual(
-      Machine.Outcome.Continues({ state: matchingOn(match), sideEffects: [match] })
+      Machine.Outcome.Continues({ state: planningBatchOn(planBatch), sideEffects: [planBatch] })
     )
   })
 
-  it('should hand on the planned batch a match finished: the batch, its settings and its instant as the match names them, and the plan', () => {
+  it('should hand on the batch planned: the batch, its settings and its instant as the PlanBatch names them, and the plan', () => {
     // Arrange
     const plan = planOf([tyraA])
 
     // Act
     const outcome = PlanningMachine.apply(
-      matchingOn(MATCH),
-      Event.MatchFinished({ answers: MATCH, plan })
+      planningBatchOn(PLAN_BATCH),
+      Event.BatchPlanned({ answers: PLAN_BATCH, plan })
     )
 
     // Assert
@@ -183,38 +184,44 @@ describe('PlanningMachine.apply', () => {
     )
   })
 
-  it('should fail with the side effect that failed: a read, a read again, or a match', () => {
+  it('should fail with the side effect that failed: a ReadFiles, a ReadFilesAgain or a PlanBatch', () => {
     // Arrange
     const read = readOf()
 
     // Act
     const outcomes = [
-      PlanningMachine.apply(readingOn(read), Event.ReadFailed({ answers: read })),
-      PlanningMachine.apply(readingOn(READ_AGAIN), Event.ReadFailed({ answers: READ_AGAIN })),
-      PlanningMachine.apply(matchingOn(MATCH), Event.MatchFailed({ answers: MATCH })),
+      PlanningMachine.apply(readingFilesOn(read), Event.ReadingFilesFailed({ answers: read })),
+      PlanningMachine.apply(
+        readingFilesOn(READ_AGAIN),
+        Event.ReadingFilesFailed({ answers: READ_AGAIN })
+      ),
+      PlanningMachine.apply(
+        planningBatchOn(PLAN_BATCH),
+        Event.PlanningBatchFailed({ answers: PLAN_BATCH })
+      ),
     ]
 
     // Assert
     expect(outcomes).toEqual([
       Machine.Outcome.Failed({ failure: read }),
       Machine.Outcome.Failed({ failure: READ_AGAIN }),
-      Machine.Outcome.Failed({ failure: MATCH }),
+      Machine.Outcome.Failed({ failure: PLAN_BATCH }),
     ])
   })
 
   it('should change nothing for an answer to a side effect it does not wait on, though equal to the one it does', () => {
     // Arrange — each state waits on an equal side effect that is not the same object
     const read = readOf()
-    const readAgain = SideEffect.ReadAgain({ ...READ_AGAIN })
-    const match = SideEffect.Match({ ...MATCH })
-    const states = [readingOn(readOf()), readingOn(readAgain), matchingOn(match)]
+    const readAgain = SideEffect.ReadFilesAgain({ ...READ_AGAIN })
+    const planBatch = SideEffect.PlanBatch({ ...PLAN_BATCH })
+    const states = [readingFilesOn(readOf()), readingFilesOn(readAgain), planningBatchOn(planBatch)]
     const events = [
-      Event.ReadFinished({ answers: read, batchCopies: BATCH, readAt: READ_AT }),
-      Event.ReadFailed({ answers: read }),
-      Event.ReadAgainFinished({ answers: READ_AGAIN, batchCopies: BATCH_READ_AGAIN }),
-      Event.ReadFailed({ answers: READ_AGAIN }),
-      Event.MatchFinished({ answers: MATCH, plan: planOf([tyraA]) }),
-      Event.MatchFailed({ answers: MATCH }),
+      Event.FilesRead({ answers: read, batchCopies: BATCH, readAt: READ_AT }),
+      Event.ReadingFilesFailed({ answers: read }),
+      Event.FilesReadAgain({ answers: READ_AGAIN, batchCopies: BATCH_READ_AGAIN }),
+      Event.ReadingFilesFailed({ answers: READ_AGAIN }),
+      Event.BatchPlanned({ answers: PLAN_BATCH, plan: planOf([tyraA]) }),
+      Event.PlanningBatchFailed({ answers: PLAN_BATCH }),
     ]
 
     // Act
@@ -224,8 +231,8 @@ describe('PlanningMachine.apply', () => {
 
     // Assert
     expect({
-      equal: [readAgain, match].map(
-        (sideEffect, index) => sideEffect === [READ_AGAIN, MATCH][index]
+      equal: [readAgain, planBatch].map(
+        (sideEffect, index) => sideEffect === [READ_AGAIN, PLAN_BATCH][index]
       ),
       outcomes,
     }).toEqual({
@@ -237,10 +244,10 @@ describe('PlanningMachine.apply', () => {
 })
 
 describe('PlanningMachine.failedAnswerTo', () => {
-  it('should answer a read and a read again as ReadFailed and a match as MatchFailed, each answering that very side effect', () => {
+  it('should answer a ReadFiles and a ReadFilesAgain as ReadingFilesFailed and a PlanBatch as PlanningBatchFailed, each answering that very side effect', () => {
     // Arrange
     const read = readOf()
-    const sideEffects = [read, READ_AGAIN, MATCH]
+    const sideEffects = [read, READ_AGAIN, PLAN_BATCH]
 
     // Act
     const answers = sideEffects.map(PlanningMachine.failedAnswerTo)
@@ -253,23 +260,23 @@ describe('PlanningMachine.failedAnswerTo', () => {
       ),
     }).toEqual({
       answers: [
-        Event.ReadFailed({ answers: read }),
-        Event.ReadFailed({ answers: READ_AGAIN }),
-        Event.MatchFailed({ answers: MATCH }),
+        Event.ReadingFilesFailed({ answers: read }),
+        Event.ReadingFilesFailed({ answers: READ_AGAIN }),
+        Event.PlanningBatchFailed({ answers: PLAN_BATCH }),
       ],
       answersThatVerySideEffect: [true, true, true],
     })
   })
 })
 
-describe('PlanningMachine.handleReadSideEffect and handleReadAgainSideEffect', () => {
+describe('PlanningMachine.handleReadFilesSideEffect and handleReadFilesAgainSideEffect', () => {
   it('should read the picks under the side effect’s settings, at the clock’s instant, answering that very side effect', async () => {
     // Arrange
     const sideEffect = readOf()
 
     // Act
     const answer = await Effect.runPromise(
-      PlanningMachine.handleReadSideEffect(registry, sideEffect).pipe(
+      PlanningMachine.handleReadFilesSideEffect(registry, sideEffect).pipe(
         Effect.provide(TestContext.TestContext)
       )
     )
@@ -278,10 +285,10 @@ describe('PlanningMachine.handleReadSideEffect and handleReadAgainSideEffect', (
     expect({
       tag: answer._tag,
       answers: answer.answers === sideEffect,
-      readAt: answer._tag === 'ReadFinished' ? answer.readAt : null,
-      patients: answer._tag === 'ReadFinished' ? patientsReadIn(answer.batchCopies) : [],
+      readAt: answer._tag === 'FilesRead' ? answer.readAt : null,
+      patients: answer._tag === 'FilesRead' ? patientsReadIn(answer.batchCopies) : [],
     }).toEqual({
-      tag: 'ReadFinished',
+      tag: 'FilesRead',
       answers: true,
       readAt: DateTime.unsafeMake(0),
       patients: ['America/Toronto'],
@@ -294,22 +301,24 @@ describe('PlanningMachine.handleReadSideEffect and handleReadAgainSideEffect', (
 
     // Act
     const answer = await Effect.runPromise(
-      PlanningMachine.handleReadSideEffect(anHourLong, readOf()).pipe(
+      PlanningMachine.handleReadFilesSideEffect(anHourLong, readOf()).pipe(
         Effect.provide(TestContext.TestContext)
       )
     )
 
     // Assert
-    expect(answer._tag === 'ReadFinished' ? answer.readAt : answer._tag).toEqual(
+    expect(answer._tag === 'FilesRead' ? answer.readAt : answer._tag).toEqual(
       DateTime.unsafeMake(0)
     )
   })
 
   it('should read the formats asked again under the new settings, the rest of the batch as read', async () => {
     // Arrange
-    const read = await Effect.runPromise(PlanningMachine.handleReadSideEffect(registry, readOf()))
-    const batchCopies = read._tag === 'ReadFinished' ? read.batchCopies : BATCH
-    const sideEffect = SideEffect.ReadAgain({
+    const read = await Effect.runPromise(
+      PlanningMachine.handleReadFilesSideEffect(registry, readOf())
+    )
+    const batchCopies = read._tag === 'FilesRead' ? read.batchCopies : BATCH
+    const sideEffect = SideEffect.ReadFilesAgain({
       batchCopies,
       formats: ['lifelabs-pdf'],
       settings: SETTINGS_WITH_VANCOUVER,
@@ -318,17 +327,17 @@ describe('PlanningMachine.handleReadSideEffect and handleReadAgainSideEffect', (
 
     // Act
     const answer = await Effect.runPromise(
-      PlanningMachine.handleReadAgainSideEffect(registry, sideEffect)
+      PlanningMachine.handleReadFilesAgainSideEffect(registry, sideEffect)
     )
 
     // Assert
     expect({
       tag: answer._tag,
       answers: answer.answers === sideEffect,
-      patients: answer._tag === 'ReadAgainFinished' ? patientsReadIn(answer.batchCopies) : [],
-      copies: answer._tag === 'ReadAgainFinished' ? copiesOf(answer.batchCopies).length : 0,
+      patients: answer._tag === 'FilesReadAgain' ? patientsReadIn(answer.batchCopies) : [],
+      copies: answer._tag === 'FilesReadAgain' ? copiesOf(answer.batchCopies).length : 0,
     }).toEqual({
-      tag: 'ReadAgainFinished',
+      tag: 'FilesReadAgain',
       answers: true,
       patients: ['America/Vancouver'],
       copies: copiesOf(batchCopies).length,
@@ -340,10 +349,10 @@ describe('PlanningMachine.handleReadSideEffect and handleReadAgainSideEffect', (
     const dies = registryDecodingAfter(Effect.dieMessage('the file vanished'))
     const interrupted = registryDecodingAfter(Effect.interrupt)
     const read = readOf()
-    const readAgain = SideEffect.ReadAgain({
+    const readAgain = SideEffect.ReadFilesAgain({
       batchCopies: await Effect.runPromise(
-        PlanningMachine.handleReadSideEffect(registry, read).pipe(
-          Effect.map((answer) => (answer._tag === 'ReadFinished' ? answer.batchCopies : BATCH))
+        PlanningMachine.handleReadFilesSideEffect(registry, read).pipe(
+          Effect.map((answer) => (answer._tag === 'FilesRead' ? answer.batchCopies : BATCH))
         )
       ),
       formats: ['lifelabs-pdf'],
@@ -355,9 +364,9 @@ describe('PlanningMachine.handleReadSideEffect and handleReadAgainSideEffect', (
     // Act
     const answers = await Effect.runPromise(
       Effect.all([
-        PlanningMachine.handleReadSideEffect(dies, read),
-        PlanningMachine.handleReadAgainSideEffect(dies, readAgain),
-        PlanningMachine.handleReadSideEffect(interrupted, read),
+        PlanningMachine.handleReadFilesSideEffect(dies, read),
+        PlanningMachine.handleReadFilesAgainSideEffect(dies, readAgain),
+        PlanningMachine.handleReadFilesSideEffect(interrupted, read),
       ]).pipe(Effect.provide(layer))
     )
 
@@ -370,9 +379,9 @@ describe('PlanningMachine.handleReadSideEffect and handleReadAgainSideEffect', (
       logs: logSink.map(({ level, message }) => `${level} ${message}`),
     }).toEqual({
       answers: [
-        Event.ReadFailed({ answers: read }),
-        Event.ReadFailed({ answers: readAgain }),
-        Event.ReadFailed({ answers: read }),
+        Event.ReadingFilesFailed({ answers: read }),
+        Event.ReadingFilesFailed({ answers: readAgain }),
+        Event.ReadingFilesFailed({ answers: read }),
       ],
       sameSideEffects: [true, true, true],
       logs: [
@@ -384,7 +393,7 @@ describe('PlanningMachine.handleReadSideEffect and handleReadAgainSideEffect', (
   })
 })
 
-describe('PlanningMachine.handleMatchSideEffect', () => {
+describe('PlanningMachine.handlePlanBatchSideEffect', () => {
   it('should plan the side effect’s batch against the server, answering that very side effect', async () => {
     // Arrange
     const { result: expected } = await runAgainst(planImport(SAMPLE_COPIES, matchAgainstServer), [
@@ -393,18 +402,18 @@ describe('PlanningMachine.handleMatchSideEffect', () => {
 
     // Act
     const { result: answer } = await runAgainst(
-      PlanningMachine.handleMatchSideEffect(matchAgainstServer, MATCH),
+      PlanningMachine.handlePlanBatchSideEffect(matchAgainstServer, PLAN_BATCH),
       [storedTyra]
     )
 
     // Assert
-    expect({ answer, answers: answer.answers === MATCH }).toEqual({
-      answer: Event.MatchFinished({ answers: MATCH, plan: expected }),
+    expect({ answer, answers: answer.answers === PLAN_BATCH }).toEqual({
+      answer: Event.BatchPlanned({ answers: PLAN_BATCH, plan: expected }),
       answers: true,
     })
   })
 
-  it('should log and answer as failed a match that fails, one that dies and one that is interrupted', async () => {
+  it('should log and answer as failed a PlanBatch that fails, one that dies and one that is interrupted', async () => {
     // Arrange
     const unreachable: Matcher<string, never> = () => Effect.fail('unreachable')
     const dies: Matcher<never, never> = () => Effect.dieMessage('the server vanished')
@@ -414,19 +423,19 @@ describe('PlanningMachine.handleMatchSideEffect', () => {
     // Act
     const answers = await Effect.runPromise(
       Effect.all([
-        PlanningMachine.handleMatchSideEffect(unreachable, MATCH),
-        PlanningMachine.handleMatchSideEffect(dies, MATCH),
-        PlanningMachine.handleMatchSideEffect(interrupted, MATCH),
+        PlanningMachine.handlePlanBatchSideEffect(unreachable, PLAN_BATCH),
+        PlanningMachine.handlePlanBatchSideEffect(dies, PLAN_BATCH),
+        PlanningMachine.handlePlanBatchSideEffect(interrupted, PLAN_BATCH),
       ]).pipe(Effect.provide(layer))
     )
 
     // Assert
     expect({
       answers,
-      sameSideEffect: answers.map((answer) => answer.answers === MATCH),
+      sameSideEffect: answers.map((answer) => answer.answers === PLAN_BATCH),
       logs: logSink.map(({ level, message }) => `${level} ${message}`),
     }).toEqual({
-      answers: Array.from({ length: 3 }, () => Event.MatchFailed({ answers: MATCH })),
+      answers: Array.from({ length: 3 }, () => Event.PlanningBatchFailed({ answers: PLAN_BATCH })),
       sameSideEffect: [true, true, true],
       logs: Array.from(
         { length: 3 },
@@ -437,12 +446,14 @@ describe('PlanningMachine.handleMatchSideEffect', () => {
 })
 
 describe('PlanningMachine.handleSideEffect', () => {
-  it('should read again and match under the read again’s settings, at the instant the batch was first read, through each side effect’s own handler', async () => {
+  it('should read again and plan the batch under the read again’s settings, at the instant the batch was first read, through each side effect’s own handler', async () => {
     // Arrange
     const environment = { registry, matcher: noServer }
-    const read = await Effect.runPromise(PlanningMachine.handleReadSideEffect(registry, readOf()))
+    const read = await Effect.runPromise(
+      PlanningMachine.handleReadFilesSideEffect(registry, readOf())
+    )
     const plannedBatch: PlannedBatch = {
-      batchCopies: read._tag === 'ReadFinished' ? read.batchCopies : BATCH,
+      batchCopies: read._tag === 'FilesRead' ? read.batchCopies : BATCH,
       settings: defaultFormatSettings,
       readAt: READ_AT,
       plan: planOf([]),
@@ -459,12 +470,12 @@ describe('PlanningMachine.handleSideEffect', () => {
           yield* PlanningMachine.handleSideEffect(environment, readAgain)
         )
         if (readAgainAnswered._tag !== 'Continues') return Option.none()
-        const [match] = readAgainAnswered.sideEffects
-        if (match === undefined) return Option.none()
+        const [planBatch] = readAgainAnswered.sideEffects
+        if (planBatch === undefined) return Option.none()
         return Option.some(
           PlanningMachine.apply(
             readAgainAnswered.state,
-            yield* PlanningMachine.handleSideEffect(environment, match)
+            yield* PlanningMachine.handleSideEffect(environment, planBatch)
           )
         )
       })

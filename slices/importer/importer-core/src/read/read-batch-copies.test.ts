@@ -20,7 +20,7 @@ import {
   type BatchCopies,
   copiesOf,
   readBatchCopies,
-  rereadFormatCopies,
+  readFormatAgain,
 } from './read-batch-copies.ts'
 
 /**
@@ -242,7 +242,7 @@ describe('readBatchCopies', () => {
   })
 })
 
-describe('rereadFormatCopies', () => {
+describe('readFormatAgain', () => {
   it('should read one format again under new settings, its copies, notes and unreadable files changing with them', async () => {
     // Arrange
     const picks = ['r.pdf', 'a.har', 's.pdf'].map(pick)
@@ -254,7 +254,7 @@ describe('rereadFormatCopies', () => {
     const [inVancouver, nowhere] = await Effect.runPromise(
       Effect.all(
         [settingsInZone('America/Vancouver'), settingsInZone(NOWHERE)].map((settings) =>
-          rereadFormatCopies(zonedRegistry, settings, 'lifelabs-pdf', read)
+          readFormatAgain(zonedRegistry, settings, 'lifelabs-pdf', read)
         )
       )
     )
@@ -320,16 +320,16 @@ describe('rereadFormatCopies', () => {
     )
 
     // Act
-    const reread = await Effect.runPromise(
-      rereadFormatCopies(zonedRegistry, settingsInZone('America/Vancouver'), 'lifelabs-pdf', read)
+    const readAgain = await Effect.runPromise(
+      readFormatAgain(zonedRegistry, settingsInZone('America/Vancouver'), 'lifelabs-pdf', read)
     )
 
     // Assert
     expect({
-      formats: reread.formats.map(({ format }) => format),
-      harIsAsRead: reread.formats[0] === read.formats[0],
-      lifeLabsIsAsRead: reread.formats[1] === read.formats[1],
-      unrecognizedIsAsRead: reread.unrecognizedFiles === read.unrecognizedFiles,
+      formats: readAgain.formats.map(({ format }) => format),
+      harIsAsRead: readAgain.formats[0] === read.formats[0],
+      lifeLabsIsAsRead: readAgain.formats[1] === read.formats[1],
+      unrecognizedIsAsRead: readAgain.unrecognizedFiles === read.unrecognizedFiles,
     }).toEqual({
       formats: ['har', 'lifelabs-pdf'],
       harIsAsRead: true,
@@ -345,11 +345,11 @@ describe('rereadFormatCopies', () => {
     )
 
     // Act
-    const reread = await Effect.runPromise(
-      rereadFormatCopies(zonedRegistry, settingsInZone('America/Vancouver'), 'lifelabs-pdf', read)
+    const readAgain = await Effect.runPromise(
+      readFormatAgain(zonedRegistry, settingsInZone('America/Vancouver'), 'lifelabs-pdf', read)
     )
 
     // Assert
-    expect(reread).toBe(read)
+    expect(readAgain).toBe(read)
   })
 })

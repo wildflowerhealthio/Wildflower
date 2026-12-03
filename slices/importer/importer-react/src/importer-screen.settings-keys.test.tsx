@@ -24,7 +24,7 @@ import {
   choicesNotKeptLine,
   DONT_ADD_LABEL,
   onImportLabel,
-  REREADING_MESSAGE,
+  READING_AGAIN_MESSAGE,
   SAVE_AS_NEW_LABEL,
   SETTINGS_LABEL,
 } from './plan/plan-text.ts'
@@ -146,7 +146,7 @@ describe('ImporterScreen, a settings change that changes a record’s key', () =
     await userEvent.clear(zoneInput)
     await userEvent.type(zoneInput, 'Pacific/Chatham{Enter}')
     await waitFor(() => {
-      expect(statusLine()).not.toBe(REREADING_MESSAGE)
+      expect(statusLine()).not.toBe(READING_AGAIN_MESSAGE)
     })
 
     // Assert — the Patient's choice is gone and said, the Observation's kept

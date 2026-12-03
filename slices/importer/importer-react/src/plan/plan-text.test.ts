@@ -28,7 +28,7 @@ import {
   choicesNotKeptLine,
   settingsNotAppliedMessage,
   TRY_AGAIN_LABEL,
-  REREADING_MESSAGE,
+  READING_AGAIN_MESSAGE,
   SETTINGS_LABEL,
   settingsSummaryLine,
   createAllLabel,
@@ -474,7 +474,7 @@ describe('a file’s settings’ text', () => {
   })
 
   it('says why Import waits while the files are read again', () => {
-    expect([SETTINGS_LABEL, REREADING_MESSAGE]).toEqual([
+    expect([SETTINGS_LABEL, READING_AGAIN_MESSAGE]).toEqual([
       'Settings',
       'Reading the files again under the new settings…',
     ])

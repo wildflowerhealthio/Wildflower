@@ -164,7 +164,7 @@ describe('ImportMachine in a Machine, with the real handlers', () => {
         const heldReadAgain = (
           sideEffect: SideEffect
         ): Effect.Effect<Event, never, FhirR4ResourcesHttpApiClient> =>
-          sideEffect._tag === 'Planning' && sideEffect.sideEffect._tag === 'ReadAgain'
+          sideEffect._tag === 'Planning' && sideEffect.sideEffect._tag === 'ReadFilesAgain'
             ? Deferred.succeed(readingAgain, undefined).pipe(
                 Effect.zipRight(Deferred.await(release)),
                 Effect.zipRight(handle(sideEffect))

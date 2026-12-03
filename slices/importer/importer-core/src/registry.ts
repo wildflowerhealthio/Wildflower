@@ -71,7 +71,7 @@ type FormatRequirements = {
 /**
  * What reading a batch requires of the host: the union of every registered
  * format's {@link FormatRequirements}. `readBatchCopies` and
- * `rereadFormatCopies` require it; the host provides it where it runs them.
+ * `readFormatAgain` require it; the host provides it where it runs them.
  */
 type DecodeRequirements = FormatRequirements[FormatKind]
 

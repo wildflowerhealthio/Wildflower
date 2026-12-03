@@ -82,7 +82,7 @@ const readBatchCopies = <R>(
  * `claimPicks` gave them, and each copy's importer-assigned key and record key are
  * built on them as before.
  */
-const rereadFormatCopies = <R>(
+const readFormatAgain = <R>(
   registry: ReadRegistry<R>,
   settings: FormatSettings,
   format: FormatKind,
@@ -94,10 +94,10 @@ const rereadFormatCopies = <R>(
       onSome: ({ files }) =>
         Effect.map(
           decodeFormat(registry, settings, format, files, fileCopiesOf),
-          (reread): BatchCopies => ({
+          (readAgain): BatchCopies => ({
             ...batchCopies,
             formats: batchCopies.formats.map((formatCopies) =>
-              formatCopies.format === format ? reread : formatCopies
+              formatCopies.format === format ? readAgain : formatCopies
             ),
           })
         ),
@@ -108,5 +108,5 @@ const rereadFormatCopies = <R>(
 const copiesOf = (batchCopies: BatchCopies): readonly PlacedResource.Type[] =>
   batchCopies.formats.flatMap(({ copies }) => copies)
 
-export { copiesOf, readBatchCopies, rereadFormatCopies }
+export { copiesOf, readBatchCopies, readFormatAgain }
 export type { BatchCopies }

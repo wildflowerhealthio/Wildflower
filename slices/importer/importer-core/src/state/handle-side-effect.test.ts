@@ -29,7 +29,7 @@ describe('failedAnswerTo', () => {
     expect({
       given: started.sideEffects.map(({ sideEffect }) => sideEffect._tag),
       phase: answered.phase,
-    }).toEqual({ given: ['Read'], phase: Phase.Failed() })
+    }).toEqual({ given: ['ReadFiles'], phase: Phase.Failed() })
   })
 
   it('should take the planned batch back under review, the write unanswered, for the write it gave', () => {
@@ -49,7 +49,7 @@ describe('failedAnswerTo', () => {
       lastWriteFailure:
         answered.phase._tag === 'Reviewing' ? answered.phase.lastWriteFailure : Option.none(),
     }).toEqual({
-      given: ['Write'],
+      given: ['WriteResources'],
       phase: 'Reviewing',
       lastWriteFailure: Option.some(WriteFailure.Unanswered()),
     })

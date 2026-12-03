@@ -33,7 +33,7 @@ import { SideEffect } from './import-side-effect.ts'
  * The phase an import is at, and what each holds.
  *
  * - `Picking`: the files are chosen.
- * - `Planning`: the picks are read and matched, by the Planning machine.
+ * - `Planning`: the picks are read and planned, by the Planning machine.
  * - `Failed`: the planning failed. It waits for Start over.
  * - `Reviewing`: the planned batch is reviewed, in the Review machine.
  *   Beside the review: a read again under way, in the Planning machine,

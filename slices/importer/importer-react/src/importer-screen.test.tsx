@@ -41,7 +41,7 @@ import {
   REFUSED_MESSAGE,
   settingsNotAppliedMessage,
   TRY_AGAIN_LABEL,
-  REREADING_MESSAGE,
+  READING_AGAIN_MESSAGE,
   RESET_TO_SUGGESTED_LABEL,
   sameAsExistingLine,
   SAVE_AS_NEW_LABEL,
@@ -1483,17 +1483,17 @@ describe('ImporterScreen', () => {
       await userEvent.click(pickerLink(tyra, USE_EXISTING_LINK_LABEL))
       await within(pickerDialog()).findByRole('radio', { name: /Tyra Banks/u })
       await userEvent.click(within(pickerDialog()).getByRole('button', { name: CANCEL_LABEL }))
-      let releaseReread = (): void => {}
-      const rereadHeld = new Promise<void>((resolve) => {
-        releaseReread = resolve
+      let releaseReadAgain = (): void => {}
+      const readAgainHeld = new Promise<void>((resolve) => {
+        releaseReadAgain = resolve
       })
-      planRunner = (effect, options) => rereadHeld.then(() => currentRunAuthed(effect, options))
+      planRunner = (effect, options) => readAgainHeld.then(() => currentRunAuthed(effect, options))
       const zoneInput = await openZoneField(
         screen.getByRole('region', { name: 'DICOM image I1.dcm' })
       )
       await userEvent.clear(zoneInput)
       await userEvent.type(zoneInput, `${CHATHAM}{Enter}`)
-      expect(statusLine()).toBe(REREADING_MESSAGE)
+      expect(statusLine()).toBe(READING_AGAIN_MESSAGE)
 
       // Act — pick her while the files are read again
       await userEvent.click(pickerLink(tyra, USE_EXISTING_LINK_LABEL))
@@ -1505,11 +1505,11 @@ describe('ImporterScreen', () => {
       expect(tyra.selectedOptions[0]?.textContent).toBe('Use Tyra Banks')
 
       // Act
-      releaseReread()
+      releaseReadAgain()
 
       // Assert — still hers on the plan read again
       await waitFor(() => {
-        expect(statusLine()).not.toBe(REREADING_MESSAGE)
+        expect(statusLine()).not.toBe(READING_AGAIN_MESSAGE)
       })
       const tyraAgain = await findRowChoice('Tyra Banks')
       expect([rowTextOf(tyraAgain)[0], tyraAgain.selectedOptions[0]?.textContent]).toEqual([
@@ -1556,29 +1556,29 @@ describe('ImporterScreen', () => {
       await userEvent.selectOptions(tyra, DONT_ADD_LABEL)
       const study = screen.getByRole('region', { name: 'DICOM image I1.dcm' })
       const zoneInput = await openZoneField(study)
-      let releaseReread = (): void => {}
-      const rereadHeld = new Promise<void>((resolve) => {
-        releaseReread = resolve
+      let releaseReadAgain = (): void => {}
+      const readAgainHeld = new Promise<void>((resolve) => {
+        releaseReadAgain = resolve
       })
-      planRunner = (effect, options) => rereadHeld.then(() => currentRunAuthed(effect, options))
+      planRunner = (effect, options) => readAgainHeld.then(() => currentRunAuthed(effect, options))
 
       // Act
       await userEvent.clear(zoneInput)
       await userEvent.type(zoneInput, `${CHATHAM}{Enter}`)
 
       // Assert — the plan read before stays, Import waits, the field keeps its focus
-      expect(statusLine()).toBe(REREADING_MESSAGE)
+      expect(statusLine()).toBe(READING_AGAIN_MESSAGE)
       expect(importButton().disabled).toBe(true)
       expect(document.activeElement).toBe(zoneInput)
       expect(settingsSummaryOf(study)).toBe(`${SETTINGS_LABEL}${CHATHAM}`)
 
       // Act
-      releaseReread()
+      releaseReadAgain()
 
       // Assert — the plan read again is up under the same field, still focused,
       // and the capture's row keeps its element and its Don't add
       await waitFor(() => {
-        expect(statusLine()).not.toBe(REREADING_MESSAGE)
+        expect(statusLine()).not.toBe(READING_AGAIN_MESSAGE)
       })
       expect(within(study).getByLabelText('Equipment time zone')).toBe(zoneInput)
       expect(document.activeElement).toBe(zoneInput)
@@ -1613,19 +1613,19 @@ describe('ImporterScreen', () => {
       const zoneInput = await openZoneField(
         screen.getByRole('region', { name: 'DICOM image I1.dcm' })
       )
-      let releaseReread = (): void => {}
-      const rereadHeld = new Promise<void>((resolve) => {
-        releaseReread = resolve
+      let releaseReadAgain = (): void => {}
+      const readAgainHeld = new Promise<void>((resolve) => {
+        releaseReadAgain = resolve
       })
-      planRunner = (effect, options) => rereadHeld.then(() => currentRunAuthed(effect, options))
+      planRunner = (effect, options) => readAgainHeld.then(() => currentRunAuthed(effect, options))
       await userEvent.clear(zoneInput)
       await userEvent.type(zoneInput, `${CHATHAM}{Enter}`)
 
       // Act — Don't add Tyra Banks while the study is read again, then let it land
       await userEvent.selectOptions(tyra, DONT_ADD_LABEL)
-      releaseReread()
+      releaseReadAgain()
       await waitFor(() => {
-        expect(statusLine()).not.toBe(REREADING_MESSAGE)
+        expect(statusLine()).not.toBe(READING_AGAIN_MESSAGE)
       })
 
       // Assert
@@ -1881,7 +1881,7 @@ const setTimeZone = async (sectionName: string, timeZone: string): Promise<void>
   await userEvent.clear(zoneInput)
   await userEvent.type(zoneInput, `${timeZone}{Enter}`)
   await waitFor(() => {
-    expect(statusLine()).not.toBe(REREADING_MESSAGE)
+    expect(statusLine()).not.toBe(READING_AGAIN_MESSAGE)
   })
 }
 

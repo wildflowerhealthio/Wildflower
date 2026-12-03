@@ -624,7 +624,7 @@ const settingsSummaryLine = ({
   formatFileSets > 1 ? `${statement} · for every ${formatTitle} in this import` : statement
 
 /** Said while the files are read again under changed settings: why Import waits. */
-const REREADING_MESSAGE = 'Reading the files again under the new settings…'
+const READING_AGAIN_MESSAGE = 'Reading the files again under the new settings…'
 
 /**
  * Said, above the import bar, when the settings of the formats titled
@@ -736,7 +736,7 @@ export {
   referencePart,
   referencesDetail,
   REFUSED_MESSAGE,
-  REREADING_MESSAGE,
+  READING_AGAIN_MESSAGE,
   refusalMessagesOf,
   RESET_TO_SUGGESTED_LABEL,
   sameAsExistingLine,

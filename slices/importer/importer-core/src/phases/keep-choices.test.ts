@@ -93,7 +93,7 @@ const stoppedPrescription = copyOf(
 )
 
 /** Each copy of the batch beside the copy a read under other settings may give for it instead. */
-const COPIES_AND_REREAD: readonly (readonly [PlacedResource.Type, PlacedResource.Type])[] = [
+const COPIES_AND_READ_AGAIN: readonly (readonly [PlacedResource.Type, PlacedResource.Type])[] = [
   [placeholderTyra, placeholderTyra],
   [first, firstWithoutGender],
   [prescription, stoppedPrescription],
@@ -163,10 +163,10 @@ const anyChoiceArbitrary: fc.Arbitrary<RecordChoice.Type> = fc.oneof(
 )
 
 /** The copies of a batch read again: each copy left out, kept, or read as its other copy. */
-const rereadCopiesArbitrary: fc.Arbitrary<readonly PlacedResource.Type[]> = fc
+const readAgainCopiesArbitrary: fc.Arbitrary<readonly PlacedResource.Type[]> = fc
   .tuple(
-    ...COPIES_AND_REREAD.map(([asRead, asReread]) =>
-      fc.constantFrom<readonly PlacedResource.Type[]>([], [asRead], [asReread])
+    ...COPIES_AND_READ_AGAIN.map(([asRead, asReadAgain]) =>
+      fc.constantFrom<readonly PlacedResource.Type[]>([], [asRead], [asReadAgain])
     )
   )
   .map((copies) => copies.flat())
@@ -174,11 +174,11 @@ const rereadCopiesArbitrary: fc.Arbitrary<readonly PlacedResource.Type[]> = fc
 /** The batch's plan with the reviewer's choices, `null` for none, laid on its entries in plan order. */
 const reviewedPlanArbitrary: fc.Arbitrary<ImportPlan.Type> = fc
   .array(fc.option(anyChoiceArbitrary, { nil: null }), {
-    minLength: COPIES_AND_REREAD.length,
-    maxLength: COPIES_AND_REREAD.length,
+    minLength: COPIES_AND_READ_AGAIN.length,
+    maxLength: COPIES_AND_READ_AGAIN.length,
   })
   .map((choices) => {
-    const suggested = planOfCopies(COPIES_AND_REREAD.map(([asRead]) => asRead))
+    const suggested = planOfCopies(COPIES_AND_READ_AGAIN.map(([asRead]) => asRead))
     return suggested.entries.reduce(
       (reviewed, { record }, index) =>
         Option.match(Option.fromNullable(choices[index]), {
@@ -231,10 +231,10 @@ const consistentPlanArbitrary: fc.Arbitrary<ImportPlan.Type> = fc
       ),
       existing: fc.constantFrom(sharedTyra, storedBrown),
     }),
-    { minLength: COPIES_AND_REREAD.length, maxLength: COPIES_AND_REREAD.length }
+    { minLength: COPIES_AND_READ_AGAIN.length, maxLength: COPIES_AND_READ_AGAIN.length }
   )
   .map((picks) => {
-    const suggested = planOfCopies(COPIES_AND_REREAD.map(([asRead]) => asRead))
+    const suggested = planOfCopies(COPIES_AND_READ_AGAIN.map(([asRead]) => asRead))
     return IncomingRecord.inMergeOrder(suggested.entries, ({ record }) => record).reduce(
       (reviewed, entry, index) => {
         const { pick, existing } = picks[index] ?? { pick: 'None', existing: sharedTyra }
@@ -527,7 +527,7 @@ describe('keepChoices properties', () => {
 
   it('should leave every kept merge taking only fields that differ in the plan returned', () => {
     fc.assert(
-      fc.property(reviewedPlanArbitrary, rereadCopiesArbitrary, (from, copies) => {
+      fc.property(reviewedPlanArbitrary, readAgainCopiesArbitrary, (from, copies) => {
         // Act
         const { plan: withChoicesKept } = keepChoices({ from, onto: planOfCopies(copies) })
 
@@ -551,7 +551,7 @@ describe('keepChoices properties', () => {
 
   it('should keep the entries of the plan read again and their suggestions, keep a choice only where the plan the choices were made on has one, and name the keys no longer in the plan', () => {
     fc.assert(
-      fc.property(reviewedPlanArbitrary, rereadCopiesArbitrary, (from, copies) => {
+      fc.property(reviewedPlanArbitrary, readAgainCopiesArbitrary, (from, copies) => {
         // Arrange
         const onto = planOfCopies(copies)
 
@@ -592,7 +592,7 @@ describe('keepChoices properties', () => {
         // Act
         const { plan: withChoicesKept } = keepChoices({
           from: plan,
-          onto: planOfCopies(COPIES_AND_REREAD.map(([asRead]) => asRead)),
+          onto: planOfCopies(COPIES_AND_READ_AGAIN.map(([asRead]) => asRead)),
         })
 
         // Assert
@@ -606,7 +606,7 @@ describe('keepChoices properties', () => {
 
   it('should keep whether an entry is changed when its suggestion did not change and its choice is not a merge', () => {
     fc.assert(
-      fc.property(reviewedPlanArbitrary, rereadCopiesArbitrary, (from, copies) => {
+      fc.property(reviewedPlanArbitrary, readAgainCopiesArbitrary, (from, copies) => {
         // Act
         const { plan: withChoicesKept } = keepChoices({ from, onto: planOfCopies(copies) })
 

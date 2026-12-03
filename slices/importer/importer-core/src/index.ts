@@ -5,7 +5,7 @@
  *   typed per format.
  * - The read of a batch: its picks split by the format that claims each
  *   and read into copies of records through Place (`readBatchCopies`), and
- *   one format read again under new settings (`rereadFormatCopies`).
+ *   one format read again under new settings (`readFormatAgain`).
  * - The import plan: one entry per record of an import, over every file
  *   that brought it. Each entry holds a choice suggested from what the
  *   server holds, which the reviewer can change. The copies are matched

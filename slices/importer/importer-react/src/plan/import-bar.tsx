@@ -24,7 +24,7 @@ import {
   NOTHING_TO_IMPORT_SENTENCE,
   readySentence,
   refusalMessagesOf,
-  REREADING_MESSAGE,
+  READING_AGAIN_MESSAGE,
   settingsNotAppliedMessage,
   TRY_AGAIN_LABEL,
   choicesNotKeptLine,
@@ -209,7 +209,7 @@ const ImportBar = ({
       ) : (
         <>
           <p id={sentenceId} role="status" className={styles['import-bar__sentence']}>
-            {isReadingAgain ? REREADING_MESSAGE : readySentence(overall)}
+            {isReadingAgain ? READING_AGAIN_MESSAGE : readySentence(overall)}
           </p>
           <div className={styles['import-bar__action']}>
             <ImportButton

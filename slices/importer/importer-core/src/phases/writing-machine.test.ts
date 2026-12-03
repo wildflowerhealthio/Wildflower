@@ -34,22 +34,25 @@ describe('WritingMachine.start', () => {
 
     // Assert
     expect({ state, sideEffects, waitsOnWhatItGave: state.waitingOn === sideEffects[0] }).toEqual({
-      state: { waitingOn: SideEffect.Write({ resources: [storedTyra] }) },
-      sideEffects: [SideEffect.Write({ resources: [storedTyra] })],
+      state: { waitingOn: SideEffect.WriteResources({ resources: [storedTyra] }) },
+      sideEffects: [SideEffect.WriteResources({ resources: [storedTyra] })],
       waitsOnWhatItGave: true,
     })
   })
 })
 
 describe('WritingMachine.apply', () => {
-  it('should finish when its write was written, and fail with why when it was not', () => {
+  it('should finish when its resources were written, and fail with why when they were not', () => {
     // Act
     const outcomes = [
-      WritingMachine.apply(STARTED.state, Event.Written({ answers: WRITE })),
-      WritingMachine.apply(STARTED.state, Event.NotWritten({ answers: WRITE, failure: REFUSED })),
+      WritingMachine.apply(STARTED.state, Event.ResourcesWritten({ answers: WRITE })),
       WritingMachine.apply(
         STARTED.state,
-        Event.NotWritten({ answers: WRITE, failure: WriteFailure.Unanswered() })
+        Event.WritingResourcesFailed({ answers: WRITE, failure: REFUSED })
+      ),
+      WritingMachine.apply(
+        STARTED.state,
+        Event.WritingResourcesFailed({ answers: WRITE, failure: WriteFailure.Unanswered() })
       ),
     ]
 
@@ -63,12 +66,15 @@ describe('WritingMachine.apply', () => {
 
   it('should change nothing for the answer to a write it does not wait on, though equal to the one it does', () => {
     // Arrange
-    const other = SideEffect.Write({ resources: [storedTyra] })
+    const other = SideEffect.WriteResources({ resources: [storedTyra] })
 
     // Act
     const outcomes = [
-      WritingMachine.apply(STARTED.state, Event.Written({ answers: other })),
-      WritingMachine.apply(STARTED.state, Event.NotWritten({ answers: other, failure: REFUSED })),
+      WritingMachine.apply(STARTED.state, Event.ResourcesWritten({ answers: other })),
+      WritingMachine.apply(
+        STARTED.state,
+        Event.WritingResourcesFailed({ answers: other, failure: REFUSED })
+      ),
     ]
 
     // Assert
@@ -80,23 +86,23 @@ describe('WritingMachine.apply', () => {
 })
 
 describe('WritingMachine.failedAnswerTo', () => {
-  it('should answer the write NotWritten as Unanswered, answering that very write', () => {
+  it('should answer the write WritingResourcesFailed as Unanswered, answering that very write', () => {
     // Act
     const answer = WritingMachine.failedAnswerTo(WRITE)
 
     // Assert
     expect({ answer, answersThatVeryWrite: answer.answers === WRITE }).toEqual({
-      answer: Event.NotWritten({ answers: WRITE, failure: WriteFailure.Unanswered() }),
+      answer: Event.WritingResourcesFailed({ answers: WRITE, failure: WriteFailure.Unanswered() }),
       answersThatVeryWrite: true,
     })
   })
 })
 
-describe('WritingMachine.handleWriteSideEffect', () => {
-  it('should send the write as one transaction and answer Written when every entry is accepted', async () => {
+describe('WritingMachine.handleWriteResourcesSideEffect', () => {
+  it('should send the write as one transaction and answer ResourcesWritten when every entry is accepted', async () => {
     // Arrange / Act
     const { exit, requests } = await exitAgainst(
-      WritingMachine.handleWriteSideEffect(WRITE),
+      WritingMachine.handleWriteResourcesSideEffect(WRITE),
       [storedTyra],
       ANSWERS_AT_ONCE
     )
@@ -110,23 +116,27 @@ describe('WritingMachine.handleWriteSideEffect', () => {
       }),
       requests,
     }).toEqual({
-      exit: Exit.succeed(Event.Written({ answers: WRITE })),
+      exit: Exit.succeed(Event.ResourcesWritten({ answers: WRITE })),
       answers: true,
       requests: ['read Patient/p-1'],
     })
   })
 
-  it('should answer NotWritten with the refusal when the server refuses the write', async () => {
+  it('should answer WritingResourcesFailed with the refusal when the server refuses the write', async () => {
     // Arrange / Act
-    const { exit } = await exitAgainst(WritingMachine.handleWriteSideEffect(WRITE), [storedTyra], {
-      refuses: Option.some('read'),
-      beforeAnswering: () => Effect.void,
-    })
+    const { exit } = await exitAgainst(
+      WritingMachine.handleWriteResourcesSideEffect(WRITE),
+      [storedTyra],
+      {
+        refuses: Option.some('read'),
+        beforeAnswering: () => Effect.void,
+      }
+    )
 
     // Assert
     expect(
       Exit.map(exit, (answer) =>
-        answer._tag === 'NotWritten'
+        answer._tag === 'WritingResourcesFailed'
           ? {
               failure: answer.failure._tag,
               ok:
@@ -139,16 +149,22 @@ describe('WritingMachine.handleWriteSideEffect', () => {
     ).toEqual(Exit.succeed({ failure: 'Refused', ok: [false] }))
   })
 
-  it('should answer NotWritten as Unanswered when no readable answer comes back', async () => {
+  it('should answer WritingResourcesFailed as Unanswered when no readable answer comes back', async () => {
     // Arrange / Act
-    const { exit } = await exitAgainst(WritingMachine.handleWriteSideEffect(WRITE), [storedTyra], {
-      refuses: Option.none(),
-      beforeAnswering: () => Effect.dieMessage('the line dropped'),
-    })
+    const { exit } = await exitAgainst(
+      WritingMachine.handleWriteResourcesSideEffect(WRITE),
+      [storedTyra],
+      {
+        refuses: Option.none(),
+        beforeAnswering: () => Effect.dieMessage('the line dropped'),
+      }
+    )
 
     // Assert
     expect(
-      Exit.map(exit, (answer) => (answer._tag === 'NotWritten' ? answer.failure._tag : answer._tag))
+      Exit.map(exit, (answer) =>
+        answer._tag === 'WritingResourcesFailed' ? answer.failure._tag : answer._tag
+      )
     ).toEqual(Exit.succeed('Unanswered'))
   })
 
@@ -158,7 +174,7 @@ describe('WritingMachine.handleWriteSideEffect', () => {
 
     // Act
     const { exit } = await exitAgainst(
-      WritingMachine.handleWriteSideEffect(WRITE).pipe(Effect.provide(layer)),
+      WritingMachine.handleWriteResourcesSideEffect(WRITE).pipe(Effect.provide(layer)),
       [storedTyra],
       { refuses: Option.none(), beforeAnswering: () => Effect.interrupt }
     )
@@ -168,7 +184,9 @@ describe('WritingMachine.handleWriteSideEffect', () => {
       exit,
       logs: logSink.map(({ level, message }) => `${level} ${message}`),
     }).toEqual({
-      exit: Exit.succeed(Event.NotWritten({ answers: WRITE, failure: WriteFailure.Unanswered() })),
+      exit: Exit.succeed(
+        Event.WritingResourcesFailed({ answers: WRITE, failure: WriteFailure.Unanswered() })
+      ),
       logs: ['ERROR The import plan could not be written'],
     })
   })

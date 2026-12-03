@@ -18,7 +18,7 @@ import { claimPicks, type ReadRegistry } from '../pipeline/1-batch/claim-picks.t
 import { type FormatCopies } from '../pipeline/3-place/file-copies-of.ts'
 import type * as PlacedResource from '../pipeline/3-place/placed-resource.ts'
 import { defaultFormatSettings, type FormatKind, formatKinds, formatRegistry } from '../registry.ts'
-import { type BatchCopies, readBatchCopies, rereadFormatCopies } from './read-batch-copies.ts'
+import { type BatchCopies, readBatchCopies, readFormatAgain } from './read-batch-copies.ts'
 
 /**
  * The batch read over a fake registry whose formats claim files by name
@@ -219,7 +219,7 @@ describe('readBatchCopies', () => {
   })
 })
 
-describe('rereadFormatCopies', () => {
+describe('readFormatAgain', () => {
   it('property: only the changed format is read again, under its new settings and its old ids; every other format keeps its reference', async () => {
     await fc.assert(
       fc.asyncProperty(
@@ -231,7 +231,7 @@ describe('rereadFormatCopies', () => {
           )
           const settings = { ...defaultFormatSettings, [changed]: { marker: 'changed' } }
           const after = await Effect.runPromise(
-            rereadFormatCopies(fakeRegistry, settings, changed, before)
+            readFormatAgain(fakeRegistry, settings, changed, before)
           )
           for (const kind of formatKinds) {
             if (kind !== changed) {

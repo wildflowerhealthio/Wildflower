@@ -67,7 +67,7 @@ const planningWaitingOn = ({ phase }: State): Option.Option<PlanningMachine.Side
   })
 
 /** The write `state` waits on, at Writing. */
-const writingWaitingOn = ({ phase }: State): Option.Option<WritingMachine.Write> =>
+const writingWaitingOn = ({ phase }: State): Option.Option<WritingMachine.WriteResources> =>
   phase._tag === 'Writing' ? Option.some(phase.writing.waitingOn) : Option.none()
 
 /** The tag of the side effect `state` waits on, if any. */
@@ -87,12 +87,12 @@ const answeredBy = (
     onSome: (event) => apply(state, Event.Planning({ event })).state,
   })
 
-/** `state` after the read it waits on finished as {@link BATCH} at {@link READ_AT}. */
-const readFinished = (state: State): State =>
+/** `state` once the files it waits on are read as {@link BATCH} at {@link READ_AT}. */
+const filesRead = (state: State): State =>
   answeredBy(state, (sideEffect) =>
-    sideEffect._tag === 'Read'
+    sideEffect._tag === 'ReadFiles'
       ? Option.some(
-          PlanningMachine.Event.ReadFinished({
+          PlanningMachine.Event.FilesRead({
             answers: sideEffect,
             batchCopies: BATCH,
             readAt: READ_AT,
@@ -101,12 +101,12 @@ const readFinished = (state: State): State =>
       : Option.none()
   )
 
-/** `state` after the read again it waits on finished as {@link BATCH_READ_AGAIN}. */
-const readAgainFinished = (state: State): State =>
+/** `state` once the files it waits on are read again as {@link BATCH_READ_AGAIN}. */
+const filesReadAgain = (state: State): State =>
   answeredBy(state, (sideEffect) =>
-    sideEffect._tag === 'ReadAgain'
+    sideEffect._tag === 'ReadFilesAgain'
       ? Option.some(
-          PlanningMachine.Event.ReadAgainFinished({
+          PlanningMachine.Event.FilesReadAgain({
             answers: sideEffect,
             batchCopies: BATCH_READ_AGAIN,
           })
@@ -114,21 +114,21 @@ const readAgainFinished = (state: State): State =>
       : Option.none()
   )
 
-/** `state` after the match it waits on finished as `plan`. */
-const matchFinished = (state: State, plan: ImportPlan.Type): State =>
+/** `state` once the batch it waits on is planned as `plan`. */
+const batchPlanned = (state: State, plan: ImportPlan.Type): State =>
   answeredBy(state, (sideEffect) =>
-    sideEffect._tag === 'Match'
-      ? Option.some(PlanningMachine.Event.MatchFinished({ answers: sideEffect, plan }))
+    sideEffect._tag === 'PlanBatch'
+      ? Option.some(PlanningMachine.Event.BatchPlanned({ answers: sideEffect, plan }))
       : Option.none()
   )
 
 /** `state` after the read it waits on was read and planned as `plan`. */
 const readAndPlannedAs = (state: State, plan: ImportPlan.Type): State =>
-  matchFinished(readFinished(state), plan)
+  batchPlanned(filesRead(state), plan)
 
 /** `state` after the read again it waits on was read and planned as `plan`. */
 const readAgainPlannedAs = (state: State, plan: ImportPlan.Type): State =>
-  matchFinished(readAgainFinished(state), plan)
+  batchPlanned(filesReadAgain(state), plan)
 
 /** An import reviewing `plan` (the sample plan by default), read under the default settings. */
 const reviewing = (plan: ImportPlan.Type = samplePlan()): State =>
@@ -167,14 +167,14 @@ export {
   foldOf,
   keyOf,
   lifeLabsZoneChanged,
-  matchFinished,
+  batchPlanned,
   PICKS,
   plannedBatchIn,
   planningWaitingOn,
-  readAgainFinished,
+  filesReadAgain,
   readAgainPlannedAs,
   readAndPlannedAs,
-  readFinished,
+  filesRead,
   reviewing,
   settingsStatusIn,
   waitingOnTagOf,
