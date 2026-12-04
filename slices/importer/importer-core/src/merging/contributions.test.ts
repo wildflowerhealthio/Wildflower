@@ -1,5 +1,5 @@
-import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, HashMap, HashSet, Option, Record } from 'effect'
+import { type FhirResource, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
+import { Array as Arr, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { PlanEntry, RecordChoice, Suggestion, type PlacedResource } from '../domain/index.ts'
@@ -11,6 +11,7 @@ import {
   storedTyra,
   tyraWire,
 } from '../testing/import-plan.test-helpers.ts'
+import { existingOf } from './apply-to-one-existing.ts'
 import * as Contributions from './contributions.ts'
 
 /**
@@ -55,10 +56,6 @@ const takingGender = Option.some(
   })
 )
 
-/** `map`'s entries as a record by stored literal, so two maps holding the same entries compare equal. */
-const byStoredLiteral = <V>(map: HashMap.HashMap<string, V>): Record.ReadonlyRecord<string, V> =>
-  Record.fromEntries(HashMap.toEntries(map))
-
 const genderOf = (resource: FhirResource): unknown =>
   resource.resourceType === 'Patient' ? resource.gender : null
 
@@ -77,7 +74,9 @@ describe('Contributions.withContribution, a plan’s entries one after another',
 
     // Assert
     expect({
-      contributedTo: Arr.fromIterable(HashMap.keys(contributions)),
+      contributedTo: Contributions.toEachExisting(contributions).map((contributionsToOne) =>
+        literalReferenceOf(existingOf(contributionsToOne))
+      ),
       gender: genderOf(Contributions.withContributionsApplied(contributions, storedTyra)),
       untouched: Contributions.withContributionsApplied(
         contributions,
@@ -139,12 +138,12 @@ describe('Contributions.withContribution', () => {
       afterFirst: genderOf(Contributions.withContributionsApplied(afterFirst, storedTyra)),
       unchanged: afterNotMerging === afterFirst,
       afterSecond: genderOf(Contributions.withContributionsApplied(afterSecond, storedTyra)),
-      sameAsBuiltWhole: byStoredLiteral(afterSecond),
+      sameAsBuiltWhole: Contributions.toEachExisting(afterSecond),
     }).toEqual({
       afterFirst: 'male',
       unchanged: true,
       afterSecond: 'female',
-      sameAsBuiltWhole: byStoredLiteral(contributionsOf([first, notMerging, second])),
+      sameAsBuiltWhole: Contributions.toEachExisting(contributionsOf([first, notMerging, second])),
     })
   })
 })
@@ -182,32 +181,5 @@ describe('Contributions.toEachExisting', () => {
       ],
       [{ existing: 'p-2', gender: 'other' }],
     ])
-  })
-})
-
-describe('Contributions.afterContributionsAhead', () => {
-  it('should put each list after the contributions ahead to the same existing record, and leave out an existing record only those ahead contribute to', () => {
-    // Arrange
-    const otherTyra = stored({ ...tyraWire('tyra'), id: 'p-2' })
-    const intoOtherTyra = Option.some(
-      RecordChoice.MergeIntoExistingRecord({ existing: otherTyra, fieldsTaken: HashSet.empty() })
-    )
-    const ahead = contributionsOf([
-      entrySuggesting(tyraStating('tyra', 'male'), takingGender),
-      entrySuggesting(tyraStating('tyra-other', 'other'), intoOtherTyra),
-    ])
-    const contributions = contributionsOf([
-      entrySuggesting(tyraStating('tyra-again', 'female'), takingGender),
-    ])
-
-    // Act
-    const after = Contributions.afterContributionsAhead(ahead, contributions)
-
-    // Assert
-    expect(
-      Record.map(byStoredLiteral(after), (contributionsToOne) =>
-        contributionsToOne.map(({ incomingResource }) => genderOf(incomingResource))
-      )
-    ).toEqual({ 'Patient/p-1': ['male', 'female'] })
   })
 })

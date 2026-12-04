@@ -10,21 +10,26 @@ import {
   type FhirResourceWithId,
   literalReferenceOf,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, flow, HashMap, Option, pipe } from 'effect'
+import { TextKeyedMap } from '@wildflowerhealthio/kitchen-sink'
+import { type Array as Arr, Option, pipe } from 'effect'
 
 import { PlanEntry, RecordChoice } from '../domain/index.ts'
 import { appliedToOneExisting } from './apply-to-one-existing.ts'
 import type * as Contribution from './contribution.ts'
 
 /**
- * The contributions to each existing record, by its stored literal (the
- * `Type/id` it is stored under), each list in merge order. An existing
- * record nothing contributes to is absent.
+ * The contributions to each existing record, each list in merge order. An
+ * existing record nothing contributes to is absent.
+ *
+ * @remarks
+ * A `TextKeyedMap` keyed by the existing record, told from another by its
+ * stored literal (`literalReferenceOf`, the `Type/id` it is stored under).
+ * So two copies of one stored resource are one existing record.
  */
-type Type = HashMap.HashMap<string, Arr.NonEmptyReadonlyArray<Contribution.Type>>
+type Type = TextKeyedMap.Type<FhirResourceWithId, Arr.NonEmptyReadonlyArray<Contribution.Type>>
 
 /** Nothing contributed yet. */
-const empty: Type = HashMap.empty()
+const empty: Type = TextKeyedMap.empty(literalReferenceOf)
 
 /**
  * What `entry`'s record contributes, bringing `incomingResource`. It
@@ -54,14 +59,7 @@ const contributionOf = (
  * there to the same existing record.
  */
 const withContribution = (contributions: Type, contribution: Contribution.Type): Type =>
-  HashMap.modifyAt(
-    contributions,
-    literalReferenceOf(contribution.existing),
-    flow(
-      Option.map(Arr.append(contribution)),
-      Option.orElseSome(() => Arr.of(contribution))
-    )
-  )
+  TextKeyedMap.appendAt(contributions, contribution.existing, contribution)
 
 /**
  * `existing` with the contributions to it applied (`appliedToOneExisting`);
@@ -76,10 +74,11 @@ const withContributionsApplied = (
   contributions: Type,
   existing: FhirResourceWithId
 ): FhirResourceWithId =>
-  Option.match(HashMap.get(contributions, literalReferenceOf(existing)), {
-    onNone: () => existing,
-    onSome: appliedToOneExisting,
-  })
+  pipe(
+    TextKeyedMap.get(contributions, existing),
+    Option.map(appliedToOneExisting),
+    Option.getOrElse(() => existing)
+  )
 
 /**
  * The contributions to each existing record `contributions` go to, one
@@ -87,32 +86,7 @@ const withContributionsApplied = (
  */
 const toEachExisting = (
   contributions: Type
-): readonly Arr.NonEmptyReadonlyArray<Contribution.Type>[] =>
-  Arr.fromIterable(HashMap.values(contributions))
+): readonly Arr.NonEmptyReadonlyArray<Contribution.Type>[] => TextKeyedMap.toValues(contributions)
 
-/**
- * `contributions`, each list put after the contributions `ahead` to the
- * same existing record. An existing record only `ahead` contributes to is
- * absent.
- *
- * @param ahead - Contributions of records before those of `contributions`
- *   in merge order
- * @param contributions - The contributions to put after them
- */
-const afterContributionsAhead = (ahead: Type, contributions: Type): Type =>
-  HashMap.map(contributions, (contributionsToOne, storedLiteral) =>
-    Option.match(HashMap.get(ahead, storedLiteral), {
-      onNone: () => contributionsToOne,
-      onSome: (aheadToOne) => Arr.appendAll(aheadToOne, contributionsToOne),
-    })
-  )
-
-export {
-  afterContributionsAhead,
-  contributionOf,
-  empty,
-  toEachExisting,
-  withContribution,
-  withContributionsApplied,
-}
+export { contributionOf, empty, toEachExisting, withContribution, withContributionsApplied }
 export type { Type }

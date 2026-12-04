@@ -12,7 +12,8 @@ import {
   LogicalReference,
   ResourceReferences,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { type Array as Arr, HashMap, Option, pipe } from 'effect'
+import { TextKeyedMap } from '@wildflowerhealthio/kitchen-sink'
+import { type Array as Arr, Option, pipe } from 'effect'
 
 import { existingOf, rebuiltIfChanged, type Contribution } from '../../merging/index.ts'
 import * as ReferenceTable from './reference-table.ts'
@@ -23,8 +24,15 @@ interface Write {
   readonly references: readonly ResourceReferences.ReferenceAt[]
 }
 
-/** What is written for each existing record that is written, by its stored literal ({@link storedLiteralOf}). */
-type Type = HashMap.HashMap<string, Write>
+/**
+ * What is written for each existing record that is written. An existing
+ * record nothing is written for is absent.
+ *
+ * @remarks
+ * A `TextKeyedMap` keyed by the existing record, told from another by its
+ * stored literal (`literalReferenceOf`), as `Contributions.Type` is.
+ */
+type Type = TextKeyedMap.Type<FhirResourceWithId, Write>
 
 /**
  * The link `heldReference` gains: the literal `table` lands it on. Only an
@@ -93,14 +101,16 @@ const writeOfOneExisting = (
     Option.map((written) => ({ written, references: ResourceReferences.collect(written) }))
   )
 
-/** The stored literal of the existing record `contributionsToOne` go to (`existingOf`): what its write is held under in a {@link Type}. */
-const storedLiteralOf = (
-  contributionsToOne: Arr.NonEmptyReadonlyArray<Contribution.Type>
-): string => literalReferenceOf(existingOf(contributionsToOne))
+/** The writes of `entries`: each existing record that is written beside what is written for it. */
+const fromIterable = (entries: Iterable<readonly [FhirResourceWithId, Write]>): Type =>
+  TextKeyedMap.fromIterable(literalReferenceOf, entries)
+
+/** What is written for each existing record `writes` hold a write for. */
+const toEachExisting = (writes: Type): readonly Write[] => TextKeyedMap.toValues(writes)
 
 /** What `writes` holds for `existing`; `None` when nothing is written for it. */
 const writeFor = (writes: Type, existing: FhirResourceWithId): Option.Option<FhirResourceWithId> =>
-  Option.map(HashMap.get(writes, literalReferenceOf(existing)), ({ written }) => written)
+  Option.map(TextKeyedMap.get(writes, existing), ({ written }) => written)
 
-export { storedLiteralOf, writeFor, writeOfOneExisting }
+export { fromIterable, toEachExisting, writeFor, writeOfOneExisting }
 export type { Type, Write }

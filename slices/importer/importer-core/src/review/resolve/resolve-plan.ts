@@ -6,7 +6,7 @@
  */
 import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { WeakTupleMap } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, type DateTime, HashMap, HashSet, Match, Option } from 'effect'
+import { Array as Arr, type DateTime, HashMap, HashSet, Match, Option, pipe } from 'effect'
 
 import { type ImportPlan, PlanEntry, IncomingRecord, type RecordKey } from '../../domain/index.ts'
 import { type Contribution, Contributions, existingOf } from '../../merging/index.ts'
@@ -17,34 +17,37 @@ import * as ReferenceTable from './reference-table.ts'
 import * as ResolutionMemo from './resolution-memo.ts'
 
 /**
- * The id each record of `plan` that is written or linked is written under or
- * links to: the server record's for merge into existing, its id if saved as
- * new for save as new (`PlanEntry.idIfSavedAsNew`).
+ * The id `entry`'s record is written under or links to, by its effective
+ * choice: the server record's for merge into existing, its id if saved as
+ * new for save as new (`PlanEntry.idIfSavedAsNew`). `None` for don't add,
+ * and for no choice.
  */
+const idOf = (entry: PlanEntry.Type): Option.Option<string> =>
+  Option.flatMap(PlanEntry.effectiveChoice(entry), (choice) =>
+    Match.value(choice).pipe(
+      Match.tagsExhaustive({
+        MergeIntoExistingRecord: ({ existing }) => Option.some(existing.id),
+        SaveAsNewRecord: () => Option.some(entry.idIfSavedAsNew),
+        DontAdd: () => Option.none(),
+      })
+    )
+  )
+
+/** The id of each record of `plan` that is written or linked ({@link idOf}), by its key. */
 const idsOf = (plan: ImportPlan.Type): HashMap.HashMap<RecordKey.Type, string> =>
   HashMap.fromIterable(
     Arr.filterMap(plan.entries, (entry) =>
-      Option.flatMap(PlanEntry.effectiveChoice(entry), (choice) =>
-        Match.value(choice).pipe(
-          Match.tagsExhaustive({
-            MergeIntoExistingRecord: ({ existing }) => Option.some(existing.id),
-            SaveAsNewRecord: () => Option.some(entry.idIfSavedAsNew),
-            DontAdd: () => Option.none(),
-          }),
-          Option.map((id) => [entry.record.key, id] as const)
-        )
-      )
+      Option.map(idOf(entry), (id) => [entry.record.key, id] as const)
     )
   )
 
 /**
  * What resolving one plan looks things up in: the memo it reads and fills,
- * the plan's ids ({@link idsOf}) and reference table (`landReferences`),
- * and its entries by their records' keys.
+ * the plan's reference table (`landReferences`), and its entries by their
+ * records' keys.
  */
 interface Lookups {
   readonly memo: ResolutionMemo.Type
-  readonly ids: HashMap.HashMap<RecordKey.Type, string>
   readonly table: ReferenceTable.Type
   readonly entriesByKey: HashMap.HashMap<RecordKey.Type, PlanEntry.Type>
 }
@@ -59,10 +62,11 @@ const reachableEntriesOf = (
   )
 
 /**
- * `entry`'s record landed: its id, and its resource as reviewed resolved by
- * the reference table (`PlanResolution.makeLandedRecord`). It is the one
- * the memo holds under `entry` and the entries of the records that resource
- * can reach, the same object while none of them changes.
+ * `entry`'s record landed: its id ({@link idOf}), and its resource as
+ * reviewed resolved by the reference table
+ * (`PlanResolution.makeLandedRecord`). It is the one the memo holds under
+ * `entry` and the entries of the records that resource can reach, the same
+ * object while none of them changes.
  */
 const landedRecordOf = (lookups: Lookups, entry: PlanEntry.Type): PlanResolution.LandedRecord => {
   const reviewed = PlanEntry.reviewedResourceOf(entry)
@@ -72,7 +76,7 @@ const landedRecordOf = (lookups: Lookups, entry: PlanEntry.Type): PlanResolution
     () =>
       PlanResolution.makeLandedRecord(
         entry,
-        HashMap.get(lookups.ids, entry.record.key),
+        idOf(entry),
         ReferenceTable.resolve(lookups.table, reviewed)
       )
   )
@@ -95,58 +99,33 @@ const existingWriteOf = (
   )
 
 /**
- * What is written for each existing record `contributions` go to
- * ({@link existingWriteOf}), by its stored literal. An existing record
- * nothing is written for is absent.
+ * What is written for each existing record `records` merge into, with the
+ * contribution of each of them that merges into it applied
+ * ({@link existingWriteOf}). An existing record nothing is written for is
+ * absent.
+ *
+ * @param records - The records, in merge order: decoded records before
+ *   placeholders, each in plan order. Each brings its resolved resource
+ *   (`PlanResolution.LandedRecord`'s `contribution`).
  */
 const existingWritesOf = (
   lookups: Lookups,
-  contributions: Contributions.Type
-): ExistingWrites.Type =>
-  HashMap.fromIterable(
-    Arr.filterMap(Contributions.toEachExisting(contributions), (contributionsToOne) =>
-      Option.map(
-        existingWriteOf(lookups, contributionsToOne),
-        (write) => [ExistingWrites.storedLiteralOf(contributionsToOne), write] as const
-      )
-    )
-  )
-
-/**
- * What is written for each existing record once the contributions of
- * `later` are applied after those of `earlier`. `earlierWrites` is what is
- * written for `earlier` ({@link existingWritesOf}). An existing record
- * `later` contributes nothing to keeps its write from `earlierWrites`.
- * Every other one is written with the contributions of both, `earlier`'s
- * first (`Contributions.afterContributionsAhead`).
- */
-const existingWritesWithContributionsAfter = (
-  lookups: Lookups,
-  earlier: Contributions.Type,
-  earlierWrites: ExistingWrites.Type,
-  later: Contributions.Type
-): ExistingWrites.Type =>
-  HashMap.union(
-    HashMap.removeMany(
-      earlierWrites,
-      Contributions.toEachExisting(later).map(ExistingWrites.storedLiteralOf)
-    ),
-    existingWritesOf(lookups, Contributions.afterContributionsAhead(earlier, later))
-  )
-
-/**
- * What `records` contribute to the server records they merge into, each
- * bringing its resolved resource. `records` are in merge order: all decoded
- * records or all placeholders, each in plan order. The contribution of
- * each record that merges is added after those of the records before it
- * (`Contributions.withContribution`).
- */
-const contributionsOf = (records: readonly PlanResolution.LandedRecord[]): Contributions.Type =>
-  Arr.reduce(
+  records: readonly PlanResolution.LandedRecord[]
+): ExistingWrites.Type => {
+  const contributions = Arr.reduce(
     Arr.filterMap(records, ({ contribution }) => contribution),
     Contributions.empty,
     Contributions.withContribution
   )
+  return ExistingWrites.fromIterable(
+    Arr.filterMap(Contributions.toEachExisting(contributions), (contributionsToOne) =>
+      Option.map(
+        existingWriteOf(lookups, contributionsToOne),
+        (write) => [existingOf(contributionsToOne), write] as const
+      )
+    )
+  )
+}
 
 /** The literal references held by what `records` write when saved as new, and by `existingWrites`. */
 const literalReferencesWritten = (
@@ -156,7 +135,7 @@ const literalReferencesWritten = (
   HashSet.fromIterable(
     [
       ...records.filter(({ newRecordWrite }) => Option.isSome(newRecordWrite)),
-      ...HashMap.values(existingWrites),
+      ...ExistingWrites.toEachExisting(existingWrites),
     ].flatMap(({ references }) =>
       Arr.filterMap(references, ({ reference: heldReference }) =>
         Option.fromNullable(heldReference.reference)
@@ -168,7 +147,8 @@ const literalReferencesWritten = (
  * Whether `record` is left out: a placeholder
  * (`IncomingRecord.isPlaceholder`), written or linked under an id, that no
  * decoded record's write names by literal reference among `named`. Nothing
- * is written for it and its merge is not made.
+ * is written for it and its merge is not made. A decoded record is never
+ * left out.
  */
 const isLeftOut = (
   named: HashSet.HashSet<string>,
@@ -197,17 +177,29 @@ const resolvedRecordOf = (
   )
 
 /**
+ * Whether `record`'s choice, made alone, writes something: it is saved as
+ * new, or it merges into a server record and has a field, an edit, an
+ * identifier or a link to add to it ({@link existingWriteOf} of its
+ * contribution alone).
+ */
+const writesSomethingAlone = (lookups: Lookups, record: PlanResolution.LandedRecord): boolean =>
+  Option.isSome(record.newRecordWrite) ||
+  pipe(
+    record.contribution,
+    Option.flatMap((contribution) => existingWriteOf(lookups, Arr.of(contribution))),
+    Option.isSome
+  )
+
+/**
  * `record` resolved when it is left out ({@link isLeftOut}), nothing written
- * for it: `Unneeded` when its choice, made alone, writes something (it is
- * saved as new, or it merges into a server record and has a field, an edit,
- * an identifier or a link to add to it), else labelled by its choice.
+ * for it: `Unneeded` when its choice, made alone, writes something
+ * ({@link writesSomethingAlone}), else labelled by its choice.
  */
 const leftOutRecordOf = (
   lookups: Lookups,
   record: PlanResolution.LandedRecord
 ): PlanResolution.ResolvedRecord =>
-  Option.isSome(record.newRecordWrite) ||
-  HashMap.size(existingWritesOf(lookups, contributionsOf([record]))) > 0
+  writesSomethingAlone(lookups, record)
     ? PlanResolution.makeUnneededRecord(record)
     : resolvedRecordOf(lookups.memo, record, Option.none())
 
@@ -255,15 +247,14 @@ const writtenOf = (
  * 3. Each record as reviewed, its edit or its resource, has its references
  *    resolved by that table ({@link landedRecordOf}), and the records are
  *    split once into the decoded records and the placeholders.
- * 4. The decoded records' writes are made: what is written for each server
- *    record they contribute to ({@link existingWritesOf}). A placeholder is
- *    left out unless one of those writes names it ({@link isLeftOut}).
- * 5. Each server record the remaining records merge into is written once:
- *    as the decoded records' writes have it when no placeholder that is
- *    not left out merges into it, else with those placeholders'
- *    contributions applied after the decoded records'
- *    ({@link existingWritesWithContributionsAfter}), as merge order puts
- *    decoded records first.
+ * 4. The decoded records' writes are made alone: what is written for each
+ *    server record they merge into ({@link existingWritesOf}). A
+ *    placeholder is left out unless one of those writes names it
+ *    ({@link isLeftOut}).
+ * 5. The writes are made again, of the decoded records and then the
+ *    placeholders not left out, as merge order puts decoded records first
+ *    ({@link existingWritesOf}). The write of a server record no such
+ *    placeholder merges into is the one step 4 made, read from the memo.
  * 6. Each record is resolved, in plan order ({@link writtenOf},
  *    {@link leftOutRecordOf}).
  *
@@ -295,11 +286,9 @@ const resolvePlanThrough = (
   memo: ResolutionMemo.Type,
   plan: ImportPlan.Type
 ): PlanResolution.Type => {
-  const ids = idsOf(plan)
   const lookups: Lookups = {
     memo,
-    ids,
-    table: landReferences(memo.now, plan, ids),
+    table: landReferences(memo.now, plan, idsOf(plan)),
     entriesByKey: HashMap.fromIterable(
       plan.entries.map((entry) => [entry.record.key, entry] as const)
     ),
@@ -308,21 +297,16 @@ const resolvePlanThrough = (
   const [decoded, placeholders] = Arr.partition(landed, ({ entry }) =>
     IncomingRecord.isPlaceholder(entry.record)
   )
-  const decodedContributions = contributionsOf(decoded)
-  const decodedExistingWrites = existingWritesOf(lookups, decodedContributions)
-  const namedByDecodedWrites = literalReferencesWritten(decoded, decodedExistingWrites)
-  const [includedPlaceholders, leftOut] = Arr.partition(placeholders, (placeholder) =>
-    isLeftOut(namedByDecodedWrites, placeholder)
+
+  const decodedWrites = existingWritesOf(lookups, decoded)
+  const namedByDecodedWrites = literalReferencesWritten(decoded, decodedWrites)
+  const includedPlaceholders = placeholders.filter(
+    (placeholder) => !isLeftOut(namedByDecodedWrites, placeholder)
   )
-  const existingWrites = existingWritesWithContributionsAfter(
-    lookups,
-    decodedContributions,
-    decodedExistingWrites,
-    contributionsOf(includedPlaceholders)
-  )
-  const leftOutKeys = HashSet.fromIterable(leftOut.map(({ entry }) => entry.record.key))
+
+  const existingWrites = existingWritesOf(lookups, [...decoded, ...includedPlaceholders])
   return landed.map((record) =>
-    HashSet.has(leftOutKeys, record.entry.record.key)
+    isLeftOut(namedByDecodedWrites, record)
       ? leftOutRecordOf(lookups, record)
       : resolvedRecordOf(memo, record, writtenOf(existingWrites, record))
   )
