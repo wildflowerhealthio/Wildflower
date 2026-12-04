@@ -93,12 +93,22 @@ const possibleMergesOf = (plan: ImportPlan.Type): PossibleMerges =>
     })
   )
 
-/** The possible merges of the record under `key`; none when it has no existing record. */
+/** The possible merges of a record with no existing record: one list, so every such record's are the same value. */
+const NO_POSSIBLE_MERGES: readonly PossibleMerge[] = []
+
+/**
+ * The possible merges of the record under `key`; none when it has no
+ * existing record.
+ *
+ * @remarks
+ * A record with none gets the same empty list on every call, so a memoised
+ * component handed it sees an unchanged prop.
+ */
 const possibleMergesOfRecord = (
   possibleMerges: PossibleMerges,
   key: RecordKey.Type
 ): readonly PossibleMerge[] =>
-  HashMap.get(possibleMerges, key).pipe(Option.getOrElse((): readonly PossibleMerge[] => []))
+  HashMap.get(possibleMerges, key).pipe(Option.getOrElse(() => NO_POSSIBLE_MERGES))
 
 /**
  * The possible merge of the record under `key` into `existing`, found among
