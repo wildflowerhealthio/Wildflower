@@ -6,7 +6,7 @@
  *
  * @packageDocumentation
  */
-import { IdentifierAndReference, type ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
+import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResource,
   type FhirResourceWithId,
@@ -14,8 +14,8 @@ import {
   ResourceReferences,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { MetaSource } from '@wildflowerhealthio/importer-fundamentals'
-import { WeakTupleMap } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, type DateTime, Equal, HashMap, Option, pipe } from 'effect'
+import { groupInOrder, WeakTupleMap } from '@wildflowerhealthio/kitchen-sink'
+import { Array as Arr, type DateTime, Function, HashMap, Option } from 'effect'
 
 import {
   type ImportPlan,
@@ -26,6 +26,53 @@ import {
 import type { Contribution } from '../../merging/index.ts'
 import type * as ExistingWrites from './existing-writes.ts'
 import type * as PlanResolution from './plan-resolution.ts'
+
+/**
+ * An index of record keys: the keys of a plan's records under each spelling
+ * of one kind that names them. A `Spelling` may be of any type. The index
+ * is made with the function that gives a spelling its text (`textOf`) and
+ * holds the keys under that text. So its callers hand it spellings, and
+ * never the text.
+ *
+ * @remarks
+ * Two spellings with the same text are one spelling: two `URL`s of one
+ * `href`, two identifiers of one system and value. A `HashMap` keyed by the
+ * spellings themselves would hold each object apart.
+ */
+interface RecordKeyIndex<Spelling> {
+  readonly textOf: (spelling: Spelling) => string
+  readonly recordKeysByText: HashMap.HashMap<string, readonly RecordKey.Type[]>
+}
+
+/**
+ * The index of `named`: each spelling beside a record key it names. The
+ * keys under one spelling are in the order given.
+ */
+const recordKeyIndexOf = <Spelling>(
+  textOf: (spelling: Spelling) => string,
+  named: readonly (readonly [Spelling, RecordKey.Type])[]
+): RecordKeyIndex<Spelling> => ({
+  textOf,
+  recordKeysByText: HashMap.fromIterable(
+    groupInOrder(named, ([spelling]) => textOf(spelling)).map(
+      ({ key: text, items: namedByText }) =>
+        [text, namedByText.map(([, recordKey]) => recordKey)] as const
+    )
+  ),
+})
+
+/** The record keys `index` holds under `spelling`; none when it holds none. */
+const recordKeysUnder = <Spelling>(
+  { textOf, recordKeysByText }: RecordKeyIndex<Spelling>,
+  spelling: Spelling
+): readonly RecordKey.Type[] =>
+  Option.getOrElse(HashMap.get(recordKeysByText, textOf(spelling)), () => [])
+
+/** The record keys `index` holds under each of `spellings`, one spelling's after another's. */
+const recordKeysUnderEach = <Spelling>(
+  index: RecordKeyIndex<Spelling>,
+  spellings: readonly Spelling[]
+): readonly RecordKey.Type[] => spellings.flatMap((spelling) => recordKeysUnder(index, spelling))
 
 /**
  * The keys of a plan's records by each spelling a reference, an
@@ -40,65 +87,50 @@ import type * as PlanResolution from './plan-resolution.ts'
  * type.
  */
 interface RecordKeysBySpelling {
-  readonly byProvisionalLiteral: HashMap.HashMap<string, readonly RecordKey.Type[]>
-  readonly byIdentifier: HashMap.HashMap<string, readonly RecordKey.Type[]>
-  readonly bySourceUrl: HashMap.HashMap<string, readonly RecordKey.Type[]>
+  readonly byProvisionalLiteral: RecordKeyIndex<string>
+  readonly byIdentifier: RecordKeyIndex<IdentifierAndReference.QualifiedIdentifierType>
+  readonly bySourceUrl: RecordKeyIndex<URL>
 }
 
-/** The key the records named by an identifier are held under: its system and its value. */
-const identifierKeyOf = ({
+/** The text the records named by an identifier are held under: its system and its value. */
+const identifierTextOf = ({
   system,
   value,
 }: IdentifierAndReference.QualifiedIdentifierType): string => `${system.href}|${value}`
 
-/** The key of `identifier` when it is qualified ({@link identifierKeyOf}); `None` otherwise. */
-const qualifiedIdentifierKeyOf = (
-  identifier: IdentifierAndReference.IdentifierType | null
-): Option.Option<string> =>
-  pipe(
-    Option.fromNullable(identifier),
-    Option.filter(IdentifierAndReference.isQualifiedIdentifier),
-    Option.map(identifierKeyOf)
-  )
-
-/** `pairs` grouped: each key beside every value it comes with, in order. */
-const groupedPairs = <A>(
-  pairs: readonly (readonly [string, A])[]
-): HashMap.HashMap<string, readonly A[]> =>
-  Arr.reduce(pairs, HashMap.empty<string, readonly A[]>(), (grouped, [key, value]) =>
-    HashMap.modifyAt(grouped, key, (values) =>
-      Option.some([...Option.getOrElse(values, (): readonly A[] => []), value])
-    )
-  )
+/** The text the records read from a source URL are held under: its `href`. */
+const sourceUrlTextOf = ({ href }: URL): string => href
 
 /** The keys of `plan`'s records by each spelling that names them ({@link RecordKeysBySpelling}). */
 const recordKeysBySpellingOf = (plan: ImportPlan.Type): RecordKeysBySpelling => {
-  const byIdentifier = groupedPairs(
+  const byIdentifier = recordKeyIndexOf(
+    identifierTextOf,
     plan.recordReferences.named.map(
-      ({ logicalReference, key }) => [identifierKeyOf(logicalReference.identifier[0]), key] as const
+      ({ logicalReference, key }) => [logicalReference.identifier[0], key] as const
     )
   )
-  /** `record`'s key beside the keys of the records its key identifier names. */
-  const withNamedByKeyIdentifier = (record: IncomingRecord.Type): readonly RecordKey.Type[] => [
+  /** The keys held under each provisional literal of `record`: its key, then the keys of the records its key identifier names. */
+  const keysUnderProvisionalLiteralsOf = (
+    record: IncomingRecord.Type
+  ): readonly RecordKey.Type[] => [
     record.key,
-    ...pipe(
-      IncomingRecord.keyIdentifierOf(record),
-      Option.flatMap((keyIdentifier) => HashMap.get(byIdentifier, identifierKeyOf(keyIdentifier))),
-      Option.getOrElse((): readonly RecordKey.Type[] => [])
-    ),
+    ...recordKeysUnderEach(byIdentifier, Option.toArray(IncomingRecord.keyIdentifierOf(record))),
   ]
   return {
-    byProvisionalLiteral: groupedPairs(
+    byProvisionalLiteral: recordKeyIndexOf(
+      Function.identity,
       plan.entries.flatMap(({ record }) =>
-        record.provisionalLiterals.map(
-          (provisionalLiteral) => [provisionalLiteral, withNamedByKeyIdentifier(record)] as const
-        )
+        Arr.cartesian(record.provisionalLiterals, keysUnderProvisionalLiteralsOf(record))
       )
-    ).pipe(HashMap.map((named) => named.flat())),
+    ),
     byIdentifier,
-    bySourceUrl: groupedPairs(
+    bySourceUrl: recordKeyIndexOf(
+      sourceUrlTextOf,
       Arr.filterMap(plan.entries, ({ record }) =>
-        Option.map(IncomingRecord.sourceUrlOf(record), ({ href }) => [href, record.key] as const)
+        Option.map(
+          IncomingRecord.sourceUrlOf(record),
+          (sourceUrl) => [sourceUrl, record.key] as const
+        )
       )
     ),
   }
@@ -163,30 +195,6 @@ const of = (now: DateTime.DateTime, plan: ImportPlan.Type): Type => ({
   resolvedRecordsFound: WeakTupleMap.make(),
 })
 
-/** The keys of the records `reference` can reach: by its literal, as a provisional literal or a source URL, and by its identifier. */
-const reachableByReference = (
-  { byProvisionalLiteral, byIdentifier, bySourceUrl }: RecordKeysBySpelling,
-  reference: ReferenceType
-): readonly RecordKey.Type[] => [
-  ...pipe(
-    Option.fromNullable(reference.reference),
-    Option.map((literal) => [
-      ...Option.getOrElse(HashMap.get(byProvisionalLiteral, literal), () => []),
-      ...pipe(
-        Option.fromNullable(URL.parse(literal)),
-        Option.flatMap(({ href }) => HashMap.get(bySourceUrl, href)),
-        Option.getOrElse((): readonly RecordKey.Type[] => [])
-      ),
-    ]),
-    Option.getOrElse((): readonly RecordKey.Type[] => [])
-  ),
-  ...pipe(
-    qualifiedIdentifierKeyOf(reference.identifier),
-    Option.flatMap((identifierKey) => HashMap.get(byIdentifier, identifierKey)),
-    Option.getOrElse((): readonly RecordKey.Type[] => [])
-  ),
-]
-
 /** The URL of each attachment of `resource`. */
 const attachmentUrlsOf = (resource: FhirResource): readonly string[] => {
   const urls: string[] = []
@@ -202,6 +210,12 @@ const attachmentUrlsOf = (resource: FhirResource): readonly string[] => {
  * can reach records, and so can its attachments' URLs and its
  * `meta.source`.
  *
+ * - A reference's literal can be a record's provisional literal or its
+ *   source URL.
+ * - A reference's identifier, when qualified, can name records.
+ * - An attachment's URL can be a record's source URL.
+ * - `meta.source` can be a record's provisional literal.
+ *
  * @remarks
  * A record a resource can reach is one whose target resolving the resource
  * can read. Every spelling `ReferenceTable.resolve` looks up names one of
@@ -212,29 +226,30 @@ const attachmentUrlsOf = (resource: FhirResource): readonly string[] => {
  * (`RecordReferences.Type`'s `named`).
  */
 const reachableRecordsIn = (
-  recordKeysBySpelling: RecordKeysBySpelling,
+  { byProvisionalLiteral, byIdentifier, bySourceUrl }: RecordKeysBySpelling,
   resource: FhirResource
-): readonly RecordKey.Type[] =>
-  Arr.dedupeWith(
-    [
-      ...ResourceReferences.collect(resource).flatMap(({ reference }) =>
-        reachableByReference(recordKeysBySpelling, reference)
-      ),
-      ...attachmentUrlsOf(resource).flatMap((url) =>
-        pipe(
-          Option.fromNullable(URL.parse(url)),
-          Option.flatMap(({ href }) => HashMap.get(recordKeysBySpelling.bySourceUrl, href)),
-          Option.getOrElse((): readonly RecordKey.Type[] => [])
-        )
-      ),
-      ...pipe(
-        MetaSource.sourceOf(resource),
-        Option.flatMap((source) => HashMap.get(recordKeysBySpelling.byProvisionalLiteral, source)),
-        Option.getOrElse((): readonly RecordKey.Type[] => [])
-      ),
-    ],
-    Equal.equals
+): readonly RecordKey.Type[] => {
+  const references = ResourceReferences.collect(resource).map(({ reference }) => reference)
+  const referenceLiterals = Arr.filterMap(references, ({ reference: literal }) =>
+    Option.fromNullable(literal)
   )
+  const referenceIdentifiers = Arr.filterMap(references, ({ identifier }) =>
+    Option.filter(Option.fromNullable(identifier), IdentifierAndReference.isQualifiedIdentifier)
+  )
+  const possibleProvisionalLiterals = [
+    ...referenceLiterals,
+    ...Option.toArray(MetaSource.sourceOf(resource)),
+  ]
+  const possibleSourceUrls = Arr.filterMap(
+    [...referenceLiterals, ...attachmentUrlsOf(resource)],
+    (text) => Option.fromNullable(URL.parse(text))
+  )
+  return Arr.dedupe([
+    ...recordKeysUnderEach(byProvisionalLiteral, possibleProvisionalLiterals),
+    ...recordKeysUnderEach(byIdentifier, referenceIdentifiers),
+    ...recordKeysUnderEach(bySourceUrl, possibleSourceUrls),
+  ])
+}
 
 /**
  * The keys of the records `resource` can reach ({@link reachableRecordsIn}):

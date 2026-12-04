@@ -1055,6 +1055,13 @@ own. `landReferences` is a step of resolving.
   resolved through the memo is `plan` with other choices or edits, so its
   records and instant are the memo's.
 
+  Each kind of spelling has a `RecordKeyIndex`, private to the file: the
+  record keys under each spelling of that kind. It is made with the
+  function that gives a spelling its text, and holds the keys under that
+  text. So its callers hand it a spelling (a literal, an identifier, a
+  `URL`) and never the text, and a spelling that names no record gives no
+  keys.
+
   A resource can reach a record when resolving the resource can read where
   a reference to that record lands. Its references can reach records, by
   their literal or their identifier. Its attachments' URLs can, and so can
