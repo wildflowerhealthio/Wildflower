@@ -9,11 +9,11 @@ import {
 } from '@wildflowerhealthio/importer-core/domain'
 import { possibleMergesOf, possibleMergesOfRecord } from '@wildflowerhealthio/importer-core/review'
 import { DateTime, Option } from 'effect'
+import type * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import type { ImportActions } from '../use-import-machine.ts'
 import { DecisionCard, type DecisionCardProps } from './decision-card.tsx'
-import type * as MergeDifferencesModule from './merge-differences.ts'
 import {
   countingMinter,
   incomingRecordOf,
@@ -23,21 +23,11 @@ import {
   probableMatch,
   storedOf,
 } from './plan.test-helpers.ts'
+import { rendersOf } from './render-counts.test-helpers.ts'
 
-/** How many times a card has listed the fields its options differ on: once per render of the card. */
-const cardRenders = vi.hoisted(() => ({ count: 0 }))
-
-vi.mock('./merge-differences.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof MergeDifferencesModule>()
-  return {
-    ...actual,
-    differingFieldsOf: (
-      ...args: Parameters<typeof actual.differingFieldsOf>
-    ): ReturnType<typeof actual.differingFieldsOf> => {
-      cardRenders.count += 1
-      return actual.differingFieldsOf(...args)
-    },
-  }
+vi.mock('react', async (importOriginal) => {
+  const { withCountedMemo } = await import('./render-counts.test-helpers.ts')
+  return withCountedMemo(await importOriginal<typeof React>())
 })
 
 const NOW = DateTime.unsafeMake('2026-11-27T12:00:00Z')
@@ -249,14 +239,14 @@ describe('DecisionCard', () => {
   it('is not rendered again with its parent while its props are unchanged, and is once one changes', () => {
     // Arrange
     const { props, renderAgain } = renderCard(Option.none())
-    const before = cardRenders.count
+    const before = rendersOf(DecisionCard)
 
     // Act — its parent renders it again with the same props, then with a new makeChoice
     renderAgain({ ...props })
-    const afterSameProps = cardRenders.count
+    const afterSameProps = rendersOf(DecisionCard)
     renderAgain({ ...props, makeChoice: vi.fn() })
 
     // Assert
-    expect([afterSameProps - before, cardRenders.count - afterSameProps]).toEqual([0, 1])
+    expect([afterSameProps - before, rendersOf(DecisionCard) - afterSameProps]).toEqual([0, 1])
   })
 })

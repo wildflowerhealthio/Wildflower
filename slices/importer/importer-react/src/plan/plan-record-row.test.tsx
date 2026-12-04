@@ -8,7 +8,7 @@ import {
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { Array as Arr, Option } from 'effect'
-import type { JSX } from 'react'
+import type * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import type { ImportActions } from '../use-import-machine.ts'
@@ -23,20 +23,11 @@ import {
   reviewedPlanOf,
   storedOf,
 } from './plan.test-helpers.ts'
-import type * as RowDetailTextModule from './row-detail-text.tsx'
+import { rendersOf } from './render-counts.test-helpers.ts'
 
-/** How many times a row's detail has rendered: once per render of its row. */
-const detailRenders = vi.hoisted(() => ({ count: 0 }))
-
-vi.mock('./row-detail-text.tsx', async (importOriginal) => {
-  const actual = await importOriginal<typeof RowDetailTextModule>()
-  return {
-    ...actual,
-    RowDetailText: (props: Parameters<typeof actual.RowDetailText>[0]): JSX.Element => {
-      detailRenders.count += 1
-      return actual.RowDetailText(props)
-    },
-  }
+vi.mock('react', async (importOriginal) => {
+  const { withCountedMemo } = await import('./render-counts.test-helpers.ts')
+  return withCountedMemo(await importOriginal<typeof React>())
 })
 
 /** Tyra's Patient as `a.har` brings it, giving her a gender. */
@@ -172,14 +163,14 @@ describe('PlanRecordRow', () => {
         false
       )
     )
-    const before = detailRenders.count
+    const before = rendersOf(PlanRecordRow)
 
     // Act — its parent renders it again with the same props, then with a new makeChoice
     renderAgain({ ...props })
-    const afterSameProps = detailRenders.count
+    const afterSameProps = rendersOf(PlanRecordRow)
     renderAgain({ ...props, makeChoice: vi.fn() })
 
     // Assert
-    expect([afterSameProps - before, detailRenders.count - afterSameProps]).toEqual([0, 1])
+    expect([afterSameProps - before, rendersOf(PlanRecordRow) - afterSameProps]).toEqual([0, 1])
   })
 })

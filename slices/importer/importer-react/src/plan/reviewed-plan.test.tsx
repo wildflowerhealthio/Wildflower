@@ -10,14 +10,15 @@ import {
 import type * as ImporterCoreReview from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, DateTime, Option } from 'effect'
 import { type JSX, StrictMode } from 'react'
+import type * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { RECOGNIZED_HAR } from '../screen-fixtures.ts'
 import { clearRecorded, routingServer } from '../screen-server.test-helpers.ts'
 import { useImportMachine } from '../use-import-machine.ts'
 import { READING_AGAIN_MESSAGE, settingsNotAppliedMessage } from './plan-text.ts'
+import { rendersOfEveryMemoised } from './render-counts.test-helpers.ts'
 import { ReviewedPlan } from './reviewed-plan.tsx'
-import type * as RowDetailTextModule from './row-detail-text.tsx'
 
 /**
  * Covers `ReviewedPlan`, under `useImportMachine`, as the screen renders it.
@@ -25,7 +26,8 @@ import type * as RowDetailTextModule from './row-detail-text.tsx'
  * and the moves from Reviewing to Writing to Done, resolve nothing again.
  * A choice, which gives a new planned batch, resolves it. At Writing, the
  * settings are never shown as read again. Neither a settings change at
- * Reviewing nor an import asked renders a row of the plan again.
+ * Reviewing nor an import asked renders a row of the plan, or any other
+ * memoised component, again.
  */
 
 /** The planned batches the page has called `reviewOf` with, in order. */
@@ -42,18 +44,9 @@ vi.mock('@wildflowerhealthio/importer-core/review', async (importOriginal) => {
   }
 })
 
-/** How many times a row's detail has rendered: once per render of a plan record row. */
-const detailRenders = vi.hoisted(() => ({ count: 0 }))
-
-vi.mock('./row-detail-text.tsx', async (importOriginal) => {
-  const actual = await importOriginal<typeof RowDetailTextModule>()
-  return {
-    ...actual,
-    RowDetailText: (props: Parameters<typeof actual.RowDetailText>[0]): JSX.Element => {
-      detailRenders.count += 1
-      return actual.RowDetailText(props)
-    },
-  }
+vi.mock('react', async (importOriginal) => {
+  const { withCountedMemo } = await import('./render-counts.test-helpers.ts')
+  return withCountedMemo(await importOriginal<typeof React>())
 })
 
 vi.mock('@wildflowerhealthio/fhir-r4-react', async (importOriginal) => {
@@ -75,7 +68,6 @@ class RealmSafeTextEncoder extends AmbientTextEncoder {
 beforeEach(() => {
   clearRecorded()
   resolves.plannedBatches = []
-  detailRenders.count = 0
   currentRunAuthed = routingServer({})
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   vi.stubGlobal('TextEncoder', RealmSafeTextEncoder)
@@ -299,7 +291,7 @@ describe('ReviewedPlan', () => {
     ).toBe(true)
   })
 
-  it('should render no row again for a settings change at Reviewing', async () => {
+  it('should render no row, nor any other memoised component, again for a settings change at Reviewing', async () => {
     // Arrange — one runner throughout, which holds every effect once told to
     const answering = currentRunAuthed
     let isHolding = false
@@ -307,7 +299,7 @@ describe('ReviewedPlan', () => {
       isHolding ? new Promise<never>(() => {}) : answering(effect, options)
     const pages: ImportOnScreen[] = []
     await reviewingPage(pages)
-    const before = detailRenders.count
+    const before = rendersOfEveryMemoised()
 
     // Act — the read again the settings change starts never lands
     isHolding = true
@@ -323,18 +315,18 @@ describe('ReviewedPlan', () => {
     })
 
     // Assert
-    expect({ rowsShown: before > 0, rendersAgain: detailRenders.count - before }).toEqual({
+    expect({ rowsShown: before > 0, rendersAgain: rendersOfEveryMemoised() - before }).toEqual({
       rowsShown: true,
       rendersAgain: 0,
     })
   })
 
-  it('should render no row again for an import asked', async () => {
+  it('should render no row, nor any other memoised component, again for an import asked', async () => {
     // Arrange — the server holds the transaction, so the page stays at Writing
     currentRunAuthed = routingServer({ transactionsHeldUntil: new Promise<never>(() => {}) })
     const pages: ImportOnScreen[] = []
     await reviewingPage(pages)
-    const before = detailRenders.count
+    const before = rendersOfEveryMemoised()
 
     // Act
     act(() => {
@@ -345,7 +337,7 @@ describe('ReviewedPlan', () => {
     })
 
     // Assert
-    expect({ rowsShown: before > 0, rendersAgain: detailRenders.count - before }).toEqual({
+    expect({ rowsShown: before > 0, rendersAgain: rendersOfEveryMemoised() - before }).toEqual({
       rowsShown: true,
       rendersAgain: 0,
     })

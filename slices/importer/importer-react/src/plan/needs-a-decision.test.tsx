@@ -2,10 +2,11 @@ import { cleanup, render } from '@testing-library/react'
 import { defaultFormatSettings } from '@wildflowerhealthio/importer-core/formats'
 import { reviewOf } from '@wildflowerhealthio/importer-core/review'
 import type { JSX } from 'react'
+import type * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import type { ImportActions } from '../use-import-machine.ts'
-import type * as MergeDifferencesModule from './merge-differences.ts'
+import { DecisionCard } from './decision-card.tsx'
 import { NeedsADecision } from './needs-a-decision.tsx'
 import {
   batchCopiesOf,
@@ -17,6 +18,7 @@ import {
   storedOf,
   tyraWire,
 } from './plan.test-helpers.ts'
+import { rendersOf } from './render-counts.test-helpers.ts'
 
 /**
  * Covers `NeedsADecision` handing its cards the import's actions as they
@@ -24,20 +26,9 @@ import {
  * again.
  */
 
-/** How many times a card has listed the fields its options differ on: once per render of the card. */
-const cardRenders = vi.hoisted(() => ({ count: 0 }))
-
-vi.mock('./merge-differences.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof MergeDifferencesModule>()
-  return {
-    ...actual,
-    differingFieldsOf: (
-      ...args: Parameters<typeof actual.differingFieldsOf>
-    ): ReturnType<typeof actual.differingFieldsOf> => {
-      cardRenders.count += 1
-      return actual.differingFieldsOf(...args)
-    },
-  }
+vi.mock('react', async (importOriginal) => {
+  const { withCountedMemo } = await import('./render-counts.test-helpers.ts')
+  return withCountedMemo(await importOriginal<typeof React>())
 })
 
 afterEach(cleanup)
@@ -70,13 +61,13 @@ describe('NeedsADecision', () => {
       />
     )
     const { rerender } = render(list())
-    const before = cardRenders.count
+    const before = rendersOf(DecisionCard)
 
     // Act
     rerender(list())
 
     // Assert
-    expect({ cardsShown: before, rendersAgain: cardRenders.count - before }).toEqual({
+    expect({ cardsShown: before, rendersAgain: rendersOf(DecisionCard) - before }).toEqual({
       cardsShown: 1,
       rendersAgain: 0,
     })
