@@ -92,12 +92,15 @@ interface Found {
  * `nameSuffix` is appended to every Practitioner's family name and every
  * medication's text, as a read again under other settings might read them.
  * The copies titled one of `leftOut` are not read, as a read again under
- * other settings might drop them.
+ * other settings might drop them. `otherPractitioners` more Practitioners,
+ * Dr Other 0, Dr Other 1, …, each new, come after the four, so the
+ * Practitioners' group can be longer than its first page.
  */
 const generatedBatchOf = (
   prescriptions: number,
   nameSuffix = '',
-  leftOut: readonly string[] = []
+  leftOut: readonly string[] = [],
+  otherPractitioners = 0
 ): PlannedBatch => {
   const sharedPractitioner = storedOf({
     ...personWire('Practitioner', 'cole', 'Cole', `Cole${nameSuffix}`),
@@ -216,6 +219,14 @@ const generatedBatchOf = (
         found: { byIdentifier: [], byName: [] },
       },
     ]),
+    ...Array.from({ length: otherPractitioners }, (_, index) => ({
+      copy: copyOf(
+        personWire('Practitioner', `other-${index}`, 'Olive', `Other${index}`),
+        `other-${index}`,
+        `Dr Other ${index}`
+      ),
+      found: { byIdentifier: [], byName: [] },
+    })),
     ...Array.from({ length: prescriptions }, (_, index) => ({
       copy: copyOf(
         {
