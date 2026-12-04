@@ -17,10 +17,13 @@ import { ImportCompleteNotice } from './import-complete-notice.tsx'
 import { ImportPlanPage } from './import-plan-page.tsx'
 
 /** A phase that holds a review: Reviewing, Writing or Done. */
-type HoldingReview = Data.TaggedEnum.Value<ImportMachine.Phase, 'Reviewing' | 'Writing' | 'Done'>
+type PhaseHoldingReview = Data.TaggedEnum.Value<
+  ImportMachine.Phase,
+  'Reviewing' | 'Writing' | 'Done'
+>
 
 /** The review `phase` holds. */
-const reviewHeldBy = (phase: HoldingReview): Review =>
+const reviewHeldBy = (phase: PhaseHoldingReview): Review =>
   Match.value(phase).pipe(
     Match.tagsExhaustive({
       Reviewing: ({ reviewing }) => reviewing.review,
@@ -33,7 +36,7 @@ interface ReviewedPlanProps {
   /** Every format's settings as the reviewer last set them. */
   readonly settings: FormatSettings
   /** The phase the import is at: Reviewing, Writing or Done. */
-  readonly phase: HoldingReview
+  readonly phase: PhaseHoldingReview
   /** The import's actions. */
   readonly actions: ImportActions
 }
