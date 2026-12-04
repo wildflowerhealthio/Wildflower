@@ -1,11 +1,12 @@
-import { DateTime, Either, Option, Schema } from 'effect'
+import { DateTime, Match, Option } from 'effect'
 
 import {
-  choiceElementSetPassthroughFields,
-  ChoiceElementSet,
+  type CodeableConcept,
   HumanName,
+  type Period,
+  type Quantity,
 } from '@wildflowerhealthio/fhir-r4/data-types'
-import { type FhirResource, FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
+import { type FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 
 /**
  * The one-line summary of one FHIR resource, which a plan record row reads
@@ -13,137 +14,25 @@ import { type FhirResource, FhirResourceSchema } from '@wildflowerhealthio/fhir-
  * summaries are asserted per resource type in this module's test.
  *
  * @remarks
- * A decoded `FhirResource` is read in its wire form, which is what the
- * summary fields are written against (a decode carries `null` for every
- * absent field, which the summary schemas would reject); one that does not
- * encode is a defect, thrown to the render's error boundary. The read is a
- * per-type Effect
- * Schema decode against the summary fields we care about (never the whole
- * resource), so a partial or mis-typed field folds cleanly to `''` instead
- * of throwing, and there is no summary when nothing survives.
+ * It reads the few fields a summary shows straight off the decoded
+ * resource, which fhir-r4 has already checked and typed: a field the
+ * decode left absent is `null`, and every part a summary joins is trimmed,
+ * so an absent or blank part says nothing. There is no summary when
+ * nothing is left.
  *
  * @packageDocumentation
  */
 
-/** The permissive shape every resource shares — enough to read the type. */
-const ResourceHeader = Schema.Struct({
-  resourceType: Schema.optional(Schema.String),
-})
-
-/** Any value at all, decoded as absent. */
-const AsAbsent = Schema.transform(Schema.Unknown, Schema.Undefined, {
-  strict: true,
-  decode: () => undefined,
-  encode: () => undefined,
-})
-
 /**
- * An optional field read as `schema` when it decodes as one, and as absent when
- * it does not — for a field that only refines the summary, so a mistyped value
- * is ignored rather than costing the whole summary.
+ * A CodeableConcept's user-facing text: its `text`, else the first coding
+ * with a `display` or a `code`, its `display` before its `code`; empty for
+ * none.
  */
-const OptionalOrIgnored = <A, I>(
-  schema: Schema.Schema<A, I>
-): Schema.optional<Schema.Union<[Schema.Schema<A, I>, typeof AsAbsent]>> =>
-  Schema.optional(Schema.Union(schema, AsAbsent))
-
-/**
- * The `HumanName` fields the summaries read — the shared shape a Patient and a
- * Practitioner both carry, so both summaries reference it rather than repeating
- * it. Exactly what `fhir-r4`'s `HumanName.displayName` picks and renders a name
- * from, so the summary shows the name that rule chooses. `use` and `period`
- * only steer which name is chosen, so a mistyped one is ignored rather than
- * failing the summary.
- */
-const HumanNames = Schema.Array(
-  Schema.Struct({
-    use: OptionalOrIgnored(Schema.String),
-    text: Schema.optional(Schema.String),
-    given: Schema.optional(Schema.Array(Schema.String)),
-    family: Schema.optional(Schema.String),
-    period: OptionalOrIgnored(Schema.Struct({ end: Schema.optional(Schema.String) })),
-  })
-)
-
-/** The Patient summary fields. */
-const PatientSummary = Schema.Struct({
-  name: Schema.optional(HumanNames),
-  birthDate: Schema.optional(Schema.String),
-})
-
-/** The MedicationRequest / MedicationDispense summary fields. */
-const MedicationSummary = Schema.Struct({
-  status: Schema.optional(Schema.String),
-  medicationCodeableConcept: Schema.optional(
-    Schema.Struct({
-      text: Schema.optional(Schema.String),
-      coding: Schema.optional(
-        Schema.Array(
-          Schema.Struct({
-            display: Schema.optional(Schema.String),
-            code: Schema.optional(Schema.String),
-          })
-        )
-      ),
-    })
-  ),
-})
-
-/** A shared CodeableConcept summary shape used by Observation.code / value. */
-const CodeableFields = Schema.Struct({
-  text: Schema.optional(Schema.String),
-  coding: Schema.optional(
-    Schema.Array(
-      Schema.Struct({
-        display: Schema.optional(Schema.String),
-        code: Schema.optional(Schema.String),
-      })
-    )
-  ),
-})
-
-/** The DiagnosticReport summary fields. */
-const DiagnosticReportSummary = Schema.Struct({
-  code: Schema.optional(CodeableFields),
-  status: Schema.optional(Schema.String),
-  ...choiceElementSetPassthroughFields(
-    'effective',
-    ChoiceElementSet.FhirR4SetChoices['DiagnosticReport.effective[x]']
-  ),
-  result: Schema.optional(Schema.Array(Schema.Struct({}))),
-})
-
-/** The Practitioner summary fields — its names, the same shape a Patient carries. */
-const PractitionerSummary = Schema.Struct({
-  name: Schema.optional(HumanNames),
-})
-
-/** The Observation summary fields. */
-const ObservationSummary = Schema.Struct({
-  code: Schema.optional(CodeableFields),
-  valueCodeableConcept: Schema.optional(CodeableFields),
-  valueQuantity: Schema.optional(
-    Schema.Struct({
-      value: Schema.optional(Schema.Number),
-      unit: Schema.optional(Schema.String),
-      code: Schema.optional(Schema.String),
-    })
-  ),
-  valueString: Schema.optional(Schema.String),
-})
-
-/** Decode a resource against `schema`, folding a decode error to `undefined`. */
-const decode = <A, I>(schema: Schema.Schema<A, I>, resource: unknown): A | undefined => {
-  const result = Schema.decodeUnknownEither(schema)(resource)
-  return Either.isRight(result) ? result.right : undefined
-}
-
-/** A CodeableConcept's user-facing text: prefer `text`, else `coding.display`, else `coding.code`. */
-const codeableText = (concept: typeof CodeableFields.Type | undefined): string => {
-  if (concept === undefined) return ''
+const codeableText = (concept: CodeableConcept.Type | null): string => {
+  if (concept === null) return ''
   const text = (concept.text ?? '').trim()
   if (text.length > 0) return text
-  for (const coding of concept.coding ?? []) {
+  for (const coding of concept.coding) {
     const display = (coding.display ?? '').trim()
     if (display.length > 0) return display
     const code = (coding.code ?? '').trim()
@@ -153,11 +42,9 @@ const codeableText = (concept: typeof CodeableFields.Type | undefined): string =
 }
 
 /** A Quantity's display: `value unit`, or just one of them, or empty. */
-const quantityText = (
-  quantity: { readonly value?: number; readonly unit?: string; readonly code?: string } | undefined
-): string => {
-  if (quantity === undefined) return ''
-  const value = quantity.value === undefined ? '' : String(quantity.value)
+const quantityText = (quantity: Quantity.Type | null): string => {
+  if (quantity === null) return ''
+  const value = quantity.value === null ? '' : String(quantity.value)
   const unit = (quantity.unit ?? quantity.code ?? '').trim()
   return [value, unit].filter((part) => part.length > 0).join(' ')
 }
@@ -169,92 +56,58 @@ const joinSummary = (parts: readonly string[]): string =>
     .filter((part) => part.length > 0)
     .join(' · ')
 
-/** A decoded `FhirResource` in its wire form; throws when it does not encode. */
-const wireOf: (resource: FhirResource) => unknown = Schema.encodeSync(FhirResourceSchema)
-
 /** `text`; `None` when it is empty. */
 const nonEmpty = (text: string): Option.Option<string> =>
   Option.liftPredicate(text, (summary) => summary.length > 0)
 
-/**
- * The summary of a resource read in its wire form; `None` for a type with no
- * summary, or one whose summary fields say nothing.
- */
-const summaryOf = (resource: unknown): Option.Option<string> => {
-  const header = decode(ResourceHeader, resource) ?? {}
-  const resourceType = header.resourceType ?? 'Unknown'
-  switch (resourceType) {
-    case 'Patient': {
-      const patient = decode(PatientSummary, resource)
-      const primary = HumanName.displayName(patient?.name ?? []) ?? ''
-      const birthDate = (patient?.birthDate ?? '').trim()
-      const summary = joinSummary([primary, birthDate])
-      return nonEmpty(summary)
-    }
-    case 'MedicationRequest': {
-      const medication = decode(MedicationSummary, resource)
-      const medicationText = codeableText(medication?.medicationCodeableConcept)
-      const status = (medication?.status ?? '').trim()
-      const summary = joinSummary([medicationText, status])
-      return nonEmpty(summary)
-    }
-    case 'MedicationDispense': {
-      const medication = decode(MedicationSummary, resource)
-      const medicationText = codeableText(medication?.medicationCodeableConcept)
-      const status = (medication?.status ?? '').trim()
-      const summary = joinSummary([medicationText, status])
-      return nonEmpty(summary)
-    }
-    case 'Observation': {
-      const observation = decode(ObservationSummary, resource)
-      const code = codeableText(observation?.code)
-      const valueQuantity = quantityText(observation?.valueQuantity)
-      const valueCode = codeableText(observation?.valueCodeableConcept)
-      const valueString = (observation?.valueString ?? '').trim()
-      const value =
-        [valueQuantity, valueCode, valueString].find((part) => part.trim().length > 0) ?? ''
-      const summary = joinSummary([code, value])
-      return nonEmpty(summary)
-    }
-    case 'DiagnosticReport': {
-      const report = decode(DiagnosticReportSummary, resource)
-      const code = codeableText(report?.code)
-      const effectiveDateTime = report?.effectiveDateTime
-      // oxlint-disable-next-line typescript/no-unsafe-assignment -- SchemaFor<'Period'> is `Schema<any>` for complex types; the Period fields (start/end) are DateTime.Utc by construction.
-      const effectivePeriod = report?.effectivePeriod
-      let effective = ''
-      if (effectiveDateTime != null) {
-        effective = DateTime.formatIso(effectiveDateTime)
-      } else if (effectivePeriod != null) {
-        const start = effectivePeriod.start != null ? DateTime.formatIso(effectivePeriod.start) : ''
-        const end = effectivePeriod.end != null ? DateTime.formatIso(effectivePeriod.end) : ''
-        effective = [start, end].filter((part) => part.length > 0).join(' – ')
-      }
-      const results = report?.result ?? []
-      const resultCount =
-        results.length === 0
-          ? ''
-          : `${results.length} ${results.length === 1 ? 'result' : 'results'}`
-      const status = (report?.status ?? '').trim()
-      const summary = joinSummary([code, effective, resultCount, status])
-      return nonEmpty(summary)
-    }
-    case 'Practitioner': {
-      const practitioner = decode(PractitionerSummary, resource)
-      const primary = HumanName.displayName(practitioner?.name ?? []) ?? ''
-      return nonEmpty(primary)
-    }
-    default:
-      return Option.none()
-  }
+/** A DiagnosticReport's `effective[x]` as text: the instant, or the period's start and end. */
+const effectiveText = (
+  effectiveDateTime: DateTime.Utc | null,
+  effectivePeriod: typeof Period.Schema.Type | null
+): string => {
+  if (effectiveDateTime !== null) return DateTime.formatIso(effectiveDateTime)
+  if (effectivePeriod === null) return ''
+  return [effectivePeriod.start, effectivePeriod.end]
+    .map((instant) => (instant === null ? '' : DateTime.formatIso(instant)))
+    .filter((part) => part.length > 0)
+    .join(' – ')
 }
 
 /**
- * `resource`'s one-line summary, read in its wire form; `None` for a type
- * with no summary, or one whose summary fields say nothing. Throws when
- * `resource` does not encode.
+ * `resource`'s one-line summary; `None` for a type with no summary, or one
+ * whose summary fields say nothing.
  */
 const summaryIfDescribed = (resource: FhirResource): Option.Option<string> =>
-  summaryOf(wireOf(resource))
+  Match.value(resource).pipe(
+    Match.discriminators('resourceType')({
+      Patient: ({ name, birthDate }) =>
+        joinSummary([HumanName.displayName(name) ?? '', birthDate ?? '']),
+      MedicationRequest: ({ medicationCodeableConcept, status }) =>
+        joinSummary([codeableText(medicationCodeableConcept), status]),
+      MedicationDispense: ({ medicationCodeableConcept, status }) =>
+        joinSummary([codeableText(medicationCodeableConcept), status]),
+      Observation: ({ code, valueQuantity, valueCodeableConcept, valueString }) =>
+        joinSummary([
+          codeableText(code),
+          [
+            quantityText(valueQuantity),
+            codeableText(valueCodeableConcept),
+            (valueString ?? '').trim(),
+          ].find((part) => part.length > 0) ?? '',
+        ]),
+      DiagnosticReport: ({ code, effectiveDateTime, effectivePeriod, result, status }) =>
+        joinSummary([
+          codeableText(code),
+          effectiveText(effectiveDateTime, effectivePeriod),
+          result.length === 0
+            ? ''
+            : `${result.length} ${result.length === 1 ? 'result' : 'results'}`,
+          status,
+        ]),
+      Practitioner: ({ name }) => HumanName.displayName(name) ?? '',
+    }),
+    Match.option,
+    Option.flatMap(nonEmpty)
+  )
 
 export { summaryIfDescribed }
