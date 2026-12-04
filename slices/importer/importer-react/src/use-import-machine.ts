@@ -270,6 +270,13 @@ const useImportMachine = (): {
   /**
    * The import's actions: one object while the authed runner and the query
    * client stay the same from render to render.
+   *
+   * @remarks
+   * `useMemo` holds them. React may drop a memo's cache, though it does
+   * not today while the component stays mounted; if it did, the next
+   * render would build new actions, which only renders every memoised row
+   * and card again. They would still deliver to the same machine with the
+   * same runner and query client, so nothing an action does would change.
    */
   readonly actions: ImportActions
 } => {
