@@ -50,4 +50,17 @@ const mapUrls = <TResource extends FhirResource>(
     return url === attachment.url ? attachment : { ...attachment, url }
   }) as TResource
 
-export { mapUrls }
+/**
+ * The `url` of every `Attachment` `resource` carries, at any depth, in the
+ * order the walk meets them. An attachment with no `url` gives none.
+ */
+const collectUrls = (resource: FhirResource): readonly string[] => {
+  const found: string[] = []
+  mapTargets(resource, '', isAttachment, (attachment) => {
+    if (attachment.url !== null) found.push(attachment.url)
+    return attachment
+  })
+  return found
+}
+
+export { collectUrls, mapUrls }

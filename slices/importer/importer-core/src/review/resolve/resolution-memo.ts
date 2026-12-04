@@ -195,16 +195,6 @@ const of = (now: DateTime.DateTime, plan: ImportPlan.Type): Type => ({
   resolvedRecordsFound: WeakTupleMap.make(),
 })
 
-/** The URL of each attachment of `resource`. */
-const attachmentUrlsOf = (resource: FhirResource): readonly string[] => {
-  const urls: string[] = []
-  ResourceAttachments.mapUrls(resource, (url) => {
-    urls.push(url)
-    return url
-  })
-  return urls
-}
-
 /**
  * The keys of the records `resource` can reach, each once. Its references
  * can reach records, and so can its attachments' URLs and its
@@ -241,7 +231,7 @@ const reachableRecordsIn = (
     ...Option.toArray(MetaSource.sourceOf(resource)),
   ]
   const possibleSourceUrls = Arr.filterMap(
-    [...referenceLiterals, ...attachmentUrlsOf(resource)],
+    [...referenceLiterals, ...ResourceAttachments.collectUrls(resource)],
     (text) => Option.fromNullable(URL.parse(text))
   )
   return Arr.dedupe([
