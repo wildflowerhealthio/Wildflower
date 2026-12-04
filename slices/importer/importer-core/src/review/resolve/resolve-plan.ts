@@ -90,11 +90,7 @@ const existingWriteOf = (
 ): Option.Option<ExistingWrites.Write> =>
   WeakTupleMap.getOrInsertComputed(
     lookups.memo.existingWritesFound,
-    [
-      Arr.headNonEmpty(contributionsToOne),
-      ...Arr.tailNonEmpty(contributionsToOne),
-      ...reachableEntriesOf(lookups, existingOf(contributionsToOne)),
-    ],
+    [...contributionsToOne, ...reachableEntriesOf(lookups, existingOf(contributionsToOne))],
     () => ExistingWrites.writeOfOneExisting(lookups.table, contributionsToOne)
   )
 
@@ -138,25 +134,19 @@ const existingWritesWithContributionsAfter = (
     existingWritesOf(lookups, Contributions.afterContributionsAhead(earlier, later))
   )
 
-/** `contributions` with what a landed record contributes, when it merges into an existing record. */
-const withContributionOfLanded = (
-  contributions: Contributions.Type,
-  { contribution }: PlanResolution.LandedRecord
-): Contributions.Type =>
-  Option.match(contribution, {
-    onNone: () => contributions,
-    onSome: (landedContribution) =>
-      Contributions.withContribution(contributions, landedContribution),
-  })
-
 /**
  * What `records` contribute to the server records they merge into, each
  * bringing its resolved resource. `records` are in merge order: all decoded
- * records or all placeholders, each in plan order. Their contributions are
- * added one after another ({@link withContributionOfLanded}).
+ * records or all placeholders, each in plan order. The contribution of
+ * each record that merges is added after those of the records before it
+ * (`Contributions.withContribution`).
  */
 const contributionsOf = (records: readonly PlanResolution.LandedRecord[]): Contributions.Type =>
-  Arr.reduce(records, Contributions.empty, withContributionOfLanded)
+  Arr.reduce(
+    Arr.filterMap(records, ({ contribution }) => contribution),
+    Contributions.empty,
+    Contributions.withContribution
+  )
 
 /** The literal references held by what `records` write when saved as new, and by `existingWrites`. */
 const literalReferencesWritten = (

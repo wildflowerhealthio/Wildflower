@@ -10,7 +10,7 @@ import {
   type FhirResourceWithId,
   literalReferenceOf,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, HashMap, Option, pipe } from 'effect'
+import { Array as Arr, flow, HashMap, Option, pipe } from 'effect'
 
 import { PlanEntry, RecordChoice } from '../domain/index.ts'
 import { appliedToOneExisting } from './apply-to-one-existing.ts'
@@ -54,12 +54,12 @@ const contributionOf = (
  * there to the same existing record.
  */
 const withContribution = (contributions: Type, contribution: Contribution.Type): Type =>
-  HashMap.modifyAt(contributions, literalReferenceOf(contribution.existing), (contributionsToOne) =>
-    Option.some(
-      Option.match(contributionsToOne, {
-        onNone: () => Arr.of(contribution),
-        onSome: (ahead) => Arr.append(ahead, contribution),
-      })
+  HashMap.modifyAt(
+    contributions,
+    literalReferenceOf(contribution.existing),
+    flow(
+      Option.map(Arr.append(contribution)),
+      Option.orElseSome(() => Arr.of(contribution))
     )
   )
 
