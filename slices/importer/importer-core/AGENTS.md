@@ -500,11 +500,11 @@ folders of the package. No app names them.
 
 Not a step, and not exported from the package. Suggest (`planning/`) and
 Resolve, keeping choices and the possible merges (`review/`) use it through
-its index, which exports `Contribution`, `Contributions`, `existingOf`,
-`rebuiltIfChanged`, `decideInMergeOrder` and `contributionsAheadOfEach`.
-`decideInMergeOrder` walks the plan for `suggestPlan` and `keepChoices`,
-and `contributionsAheadOfEach` for the plan's possible merges. It imports
-`domain/` alone.
+its index, which exports `Contribution`, `ContributionsByExistingRecord`,
+`MergeSequence`, `decideEntriesInMergeOrder` and
+`contributionsAheadOfEach`. `decideEntriesInMergeOrder` walks the plan for
+`suggestPlan` and `keepChoices`, and `contributionsAheadOfEach` for the
+plan's possible merges. It imports `domain/` alone.
 
 Merge vocabulary:
 
@@ -522,6 +522,8 @@ Merge vocabulary:
   record. A merge that takes no field still contributes its identifiers.
   The contributions **ahead** of a record are those of the records before
   it in merge order.
+- A **merge sequence** is the contributions to one existing record, in
+  merge order: one per incoming record that merges into it.
 - A **possible merge** is an existing record a record could merge into,
   how the plan knows of it, the existing record with the contributions
   ahead applied, and the differences of the record's resource from it. A
@@ -530,63 +532,69 @@ Merge vocabulary:
 - Copies of one record under one key are not a merge: which copy is the
   record is `IncomingRecord`'s decision.
 
-- **`Contribution`** (`contribution.ts`) — the type alone: **`Type`**
+- **`Contribution`** (`contribution.ts`) — **`Type`**
   `{ existing, incomingResource, fieldsTaken, isEdit }`, what one incoming
   record brings to `existing`. `incomingResource` is its resource as
   reviewed, or that resource with its references resolved. `fieldsTaken`
   are the fields taken from it, and `isEdit` says whether it is the
-  reviewer's edit.
-- `apply-to-one-existing.ts` — applying the contributions to one existing
-  record. Not exported whole; `contributions.ts` and Resolve's
-  `existing-writes.ts` use it. Each function takes the contributions to one
-  existing record: a non-empty list in merge order, built on the first
-  one's `existing` (**`existingOf`**).
-  **`rebuiltIfChanged(contributionsToOne)`** is the existing record rebuilt
-  with them applied, under its own id, or `None` when they do not change
-  it. Its fields are the last edit's, else its own. Each later
+  reviewer's edit. **`fromEntryIfMerge(entry, incomingResource)`** is what
+  the entry's record contributes: `incomingResource` with the fields
+  taken, only when the entry's effective choice is a merge, else `None`.
+- **`MergeSequence`** (`merge-sequence.ts`) — **`Type`**: the contributions
+  to one existing record, a non-empty list in merge order, one per
+  incoming record that merges into it. It is built on the first one's
+  `existing` (**`existingOf`**).
+  **`rebuiltIfChanged(mergeSequence)`** is the existing record rebuilt
+  with its contributions applied, under its own id, or `None` when they do
+  not change it. Its fields are the last edit's, else its own. Each later
   contribution's taken fields are laid over them, and later ones win. Its
   identifiers gain every incoming resource's. They change it when one is an
   edit, takes a field or adds an identifier. It reads the identifiers with
   them applied once.
-  **`appliedToOneExisting(contributionsToOne)`** is that rebuilt record, or
-  the existing record itself, the same object, when they do not change it.
-- **`Contributions`** (`contributions.ts`) — **`Type`**: the contributions
-  by the existing record they go to. It is a kitchen-sink `TextKeyedMap`
-  of `NonEmptyReadonlyArray<Contribution.Type>`, each list in merge order,
-  keyed by the existing record and told apart by its stored literal
+  **`existingWithContributionsApplied(mergeSequence)`** is that rebuilt
+  record, or the existing record itself, the same object, when they do not
+  change it.
+- **`ContributionsByExistingRecord`**
+  (`contributions-by-existing-record.ts`) — **`Type`**: each existing
+  record's merge sequence, by the existing record it goes to. It is a
+  kitchen-sink `TextKeyedMap` of `MergeSequence.Type`, keyed by the
+  existing record and told apart by its stored literal
   (`literalReferenceOf`, its `Type/id`). So a caller hands it the existing
   record, never the literal. An existing record nothing contributes to is
-  absent. **`contributionOf(entry, incomingResource)`** is what the entry's
-  record contributes: `incomingResource` with the fields taken, only when
-  the entry's effective choice is a merge, else `None`.
-  **`withContribution(contributions, contribution)`** adds one after those
-  already there. Contributions grow only this way, from **`empty`**. The
-  walk in merge order adds each entry's as it goes, made from
-  `PlanEntry.reviewedResourceOf(entry)`. Resolve makes each record's
+  absent.
+  **`withContribution(contributionsByExistingRecord, contribution)`** adds
+  one after those already there. They grow only this way, from
+  **`empty`**. The walk in merge order adds each entry's as it goes, made
+  from `PlanEntry.reviewedResourceOf(entry)`. Resolve makes each record's
   contribution once, from its resource with its references resolved, and
   adds its records' in merge order.
-  **`withContributionsApplied(contributions, existing)`** is `existing`
-  with the contributions to it applied (`appliedToOneExisting`), itself
-  when there are none. The contributions may name it through another copy
-  of its resource. Then the result is built on the first contribution's
+  **`applyTo(contributionsByExistingRecord, existing)`** is `existing`
+  with the contributions to it applied
+  (`MergeSequence.existingWithContributionsApplied`), itself when there
+  are none. The contributions may name it through another copy of its
+  resource. Then the result is built on the first contribution's
   `existing`.
-  **`toEachExisting(contributions)`** is the contributions to each
-  existing record, one list per record. Resolve reads them through it.
-- `walk-in-merge-order.ts` — the walk of a plan's entries in merge order
-  (`IncomingRecord.inMergeOrder`), each entry beside the contributions
-  ahead of its record. After each entry, its record's contribution is added
-  for the records after it (`Contributions.contributionOf`,
-  `Contributions.withContribution`). It
-  contributes by the entry's effective choice and brings the entry's
-  resource as reviewed. Two functions read
-  the walk. **`decideInMergeOrder(values, decide)`** is for choices decided
-  during the walk. `decide` is handed the contributions ahead and a value
-  holding its `record`, and gives the record's plan entry. The entries come
-  back in plan order. `suggestPlan` passes matched records and
-  `keepChoices` plan entries. **`contributionsAheadOfEach(entries)`** is
-  for a plan already decided. It gives each entry beside the contributions
-  ahead of its record, an **`EntryWithContributionsAhead`** `{ entry,
-  contributionsAhead }`, in plan order. The plan's possible merges read it.
+  **`toValues(contributionsByExistingRecord)`** is every existing record's
+  merge sequence. Resolve reads them through it.
+- `walk-in-merge-order.ts` — the walk in merge order
+  (`IncomingRecord.inMergeOrder`) of values that each hold a plan's
+  `record`. A step of the walk (`WalkStep`) takes the contributions
+  accumulated from the values before one. It gives what the walk gives for
+  that value, beside the contributions accumulated once it is passed. An
+  entry's contribution is added by its effective choice, bringing its
+  resource as reviewed (`Contribution.fromEntryIfMerge`,
+  `ContributionsByExistingRecord.withContribution`). The results come back
+  in plan order. Two functions walk.
+  **`decideEntriesInMergeOrder(values, decideEntry)`** is for choices
+  decided during the walk. `decideEntry` is handed the contributions ahead
+  and a value holding its `record`, and gives the record's plan entry, its
+  choice decided. `suggestPlan` passes matched records and `keepChoices`
+  plan entries. **`contributionsAheadOfEach(entries)`** is for a plan
+  already decided. It gives each entry beside the contributions ahead of
+  its record, an **`EntryWithContributionsAhead`** `{ entry,
+  contributionsAhead }`. `contributionsAhead` is what the walk had
+  accumulated when it reached the entry, so the entry's own contribution
+  is never among them. The plan's possible merges read it.
 
 ### `src/planning/` — the Planning machine
 
@@ -877,7 +885,7 @@ Suggest:
   It returns the plan (`ImportPlan.make`): its entries in plan order, the
   record references, that same memo, and the matched external references.
   So the plan's first possible merges read the differences Suggest found. Its
-  `suggestNext` decides each entry in merge order (`decideInMergeOrder`).
+  `suggestNext` decides each entry in merge order (`decideEntriesInMergeOrder`).
   Each suggestion reads the contributions ahead of it. Say a record merges
   into a server record that a record ahead of it merges into. Then it is
   compared with that server record with the contributions ahead applied.
@@ -960,7 +968,7 @@ Beside it:
   the plan returned (`possibleMergeOf`). So a field that is the same in both
   never turns a link into an update. A record's differences depend on the
   contributions ahead of it in merge order, so the choices are kept in
-  merge order: `keepNext` decides each entry (`decideInMergeOrder`). Each
+  merge order: `keepNext` decides each entry (`decideEntriesInMergeOrder`). Each
   record's differences are then those of the plan returned, whose ids if
   saved as new and differences memo are `onto`'s. A reviewer's edit is not
   kept. Its tests pin four properties. A plan whose merges take only their
@@ -1045,15 +1053,15 @@ memo (`resolvePlanThrough`) and calls `countTotals`; the imports with no
 reviewer call `resolvePlan`, which resolves once through a memo of its
 own. `landReferences` is a step of resolving.
 
-- **`RecordKeysBySpelling`** (`record-keys-by-spelling.ts`) — the keys of
-  a plan's records by each spelling that can name one, and which records a
+- **`RecordKeyIndex`** (`record-key-index.ts`) — the keys of a plan's
+  records by everything a resource can name one by, and which records a
   resource can reach. **`Type`** holds the keys by provisional literal, by
   identifier and by source URL, each a kitchen-sink `TextKeyedMap` of
-  lists. A caller hands one a spelling (a literal, an identifier, a `URL`)
-  and never the text it is held under, and a spelling that names no record
-  gives no keys. **`of(plan)`** makes one.
+  lists. A caller hands one an index key (a literal, an identifier, a
+  `URL`) and never the text it is held under, and an index key that names
+  no record gives no keys. **`fromPlan(plan)`** makes one.
 
-  **`reachableFrom(recordKeysBySpelling, resource)`** is the keys of the
+  **`reachableFrom(recordKeyIndex, resource)`** is the keys of the
   records `resource` can reach. A resource can reach a record when
   resolving the resource can read where a reference to that record lands.
   Its references can reach records, by their literal or their identifier.
@@ -1063,23 +1071,23 @@ own. `landReferences` is a step of resolving.
 
 - **`ResolutionMemo`** (`resolution-memo.ts`) — what resolving a plan
   found for each record, held by the objects it was found from. A review
-  holds it. **`of(now, plan)`** makes one, nothing found yet. It holds the
-  instant it resolves at. It holds the keys of `plan`'s records by each
-  spelling that names them (`RecordKeysBySpelling.Type`). Neither is part
-  of any key. A plan resolved through the memo is `plan` with other
-  choices or edits, so its records and instant are the memo's.
+  holds it. **`of(resolvesAt, plan)`** makes one, nothing found yet. It
+  holds the instant it resolves at (`resolvesAt`). It holds `plan`'s
+  record key index (`RecordKeyIndex.Type`). Neither is part of any key. A
+  plan resolved through the memo is `plan` with other choices or edits, so
+  its records and instant are the memo's.
 
   **`Type`** holds four kitchen-sink `WeakTupleMap`s, each named for what
   it holds:
-  - `reachableRecordsFound`: by a resource, the keys of the records it can
-    reach (**`reachableRecordsOf(memo, resource)`**).
+  - `reachableRecordKeysFound`: by a resource, the keys of the records it
+    can reach (**`reachableRecordKeysOf(memo, resource)`**).
   - `landedRecordsFound`: by an entry, then the entries of the records its
     resource as reviewed can reach, the record landed
     (`PlanResolution.LandedRecord`).
-  - `existingWritesFound`: by the contributions to one existing record in
-    merge order, then the entries of the records the existing record can
-    reach, what is written for it (`ExistingWrites.Write`). A contribution
-    is never an entry, so where one list ends is never in doubt.
+  - `existingWritesFound`: by the contributions of one merge sequence,
+    then the entries of the records the existing record can reach, what is
+    written for it (`ExistingWrites.Write`). A contribution is never an
+    entry, so where one list ends is never in doubt.
   - `resolvedRecordsFound`: by a landed record and what is written for it,
     when something is, the `ResolvedRecord`.
 
@@ -1091,14 +1099,14 @@ own. `landReferences` is a step of resolving.
   to that record, and the entries of the records that record can reach. A
   placeholder that is left out as unneeded is a new object each time.
 
-- **`ReferenceTable`** (`reference-table.ts`) — where a reference to each record lands, by every
-  spelling the plan's copies name a record by. A **`Target`** is
+- **`ReferenceTable`** (`reference-table.ts`) — where a reference to each record lands, by
+  everything the plan's copies name a record by. A **`Target`** is
   **`Literal`** `{ literalReference }` or a name-only **`Stub`**
   `{ resourceType, keyIdentifier, display }` (its `type`, `identifier`
   and `display`, no literal; `keyIdentifier` is `None` for a record with
   no key identifier, and `display` is `None` when there is nothing to
   show). **`make({ logicalReferences, provisionalLiterals,
-  sourceUrls })`** builds the table from each spelling beside its target,
+  sourceUrls })`** builds the table from each of them beside its target,
   as labelled entries (`{ logicalReference, target }`,
   `{ provisionalLiteral, target }`, `{ sourceUrl, target }`), the literal ones
   of logical references and source URLs as a `fhir-r4-adoption`
@@ -1110,19 +1118,20 @@ own. `landReferences` is a step of resolving.
   and display alone when it has none, so no literal to a record not
   written survives); a logical reference to a stub gets the stub's display, when
   there is one, if it has none of its own; a logical reference, an
-  `Attachment.url` or a literal spelling a source URL with a literal target
+  `Attachment.url` or a literal that is a source URL with a literal target
   is made literal (`resolveReferences`); `meta.source`, read and stamped
   through `MetaSource` (`sourceOf`, `stamp`), follows its source file to a
   literal; every other reference stays.
 - **`ExistingWrites`** (`existing-writes.ts`) — what is written for the
   existing records an import contributes to. **`Type`** is the write of
   each existing record that is written, a `TextKeyedMap` keyed by the
-  existing record as `Contributions.Type` is. An existing record nothing
-  is written for is absent.
-  **`writeOfOneExisting(table, contributionsToOne)`** is what is written
-  for one existing record, a **`Write`** `{ written, references }`: the
-  record rebuilt with its contributions applied (`rebuiltIfChanged`), its
-  unlinked references given their links, beside the references it holds.
+  existing record as `ContributionsByExistingRecord.Type` is. An existing
+  record nothing is written for is absent.
+  **`writeOfOneExisting(table, mergeSequence)`** is what is written for
+  one existing record, a **`Write`** `{ written, references }`: the record
+  rebuilt with its contributions applied
+  (`MergeSequence.rebuiltIfChanged`), its unlinked references given their
+  links, beside the references it holds.
   An unlinked reference names its target by a type and a qualified
   identifier, with no literal. Its link is the literal the table lands it
   on (`ReferenceTable.literalReferenceFor`). The reference keeps its
@@ -1133,8 +1142,8 @@ own. `landReferences` is a step of resolving.
   display alone writes nothing. It holds no memo: resolving asks the
   resolution memo for each existing record's write.
   **`fromIterable(entries)`** makes a `Type` of each existing record
-  beside its write. **`writeFor(writes, existing)`** reads one's written
-  resource, and **`toEachExisting(writes)`** every write.
+  beside its write. **`writtenResourceFor(writes, existing)`** reads one's
+  written resource, and **`toValues(writes)`** every write.
 - **`PlanResolution`** (`plan-resolution.ts`) — **`Type`**, the resolved records, one
   **`ResolvedRecord`** per plan entry, in plan order: its `entry`, its
   `label`, the `id` its record is written under or links to (`None` when
@@ -1147,17 +1156,21 @@ own. `landReferences` is a step of resolving.
   nothing written names, whose choice would otherwise have
   written something (saved it as new, or added a field, an edit, an
   identifier or a link to the server record it merges into), so nothing is
-  written for it. **`makeRecord(landed, written)`** labels a
+  written for it. **`makeResolvedRecord(landed, written)`** labels a
   record by what happens to it: one that merges into a server record is `Update`
   when something is written for that server record (a taken field, an
   edit, an identifier or a link it gains) and `LinkToExisting` when
   nothing is, any other by its choice; **`makeUnneededRecord(landed)`** labels it
   `Unneeded` and writes nothing, each from a **`LandedRecord`**
-  `{ entry, id, resolved, references, contribution, newRecordWrite }`, a
-  record of the plan once its references have landed, beside what that
-  gives: the resolved resource's references, what the record contributes
-  when it merges, and what is written for it when it is saved as new.
-  **`makeLandedRecord(entry, id, resolved)`** makes one.
+  `{ entry, id, references, landedChoice }`, a record of the plan once its
+  references have landed, beside what its resolved resource gives: its
+  references, and what the entry's choice makes of it. That is a
+  **`LandedChoice`**: `MergedIntoExisting { contribution }`, what the
+  record contributes; `SavedAsNew { newRecord }`, the resolved resource
+  under its id if saved as new; or `NotAdded`, for don't add and for no
+  choice. **`makeLandedRecord(entry, id, resolvedResource)`** makes one.
+  **`contributionIfMerged(landed)`** and **`isSavedAsNew(landed)`** read
+  its landed choice.
 - **`ImportWrite`** (`import-write.ts`) — **`Ready`** `{ resources }`, one transaction, each
   resource once in plan order (the first written under its literal
   reference), or **`Blocked`** `{ undecided }`, the keys
@@ -1473,7 +1486,7 @@ fails when that part is left out:
 
 - the record's own choice, and its edit;
 - a record it names by identifier, by provisional literal, by a literal
-  spelling a source URL, by an attachment's URL and by `meta.source`;
+  that is a source URL, by an attachment's URL and by `meta.source`;
 - a record of another type that a reference landing on a stub is linked
   to by the stub's key identifier;
 - a later record taking a field from the server record it merges into;
@@ -1519,7 +1532,7 @@ import plan keys, walks and names records by), `fhir-r4-adoption`
 (`DetachedResource`, `LiteralReferenceMap` and `resolveReferences` for the
 import plan's `ReferenceTable`, and `randomResourceId` for Place's minted
 ids and the ids `matchAgainstServer` draws for records saved as new),
-`kitchen-sink` (`onlyElement`, `groupInOrder`, `dedupeInOrderBy`, `WeakTupleMap`, `Machine`, and its test helpers), and
+`kitchen-sink` (`onlyElement`, `groupInOrder`, `dedupeInOrderBy`, `WeakTupleMap`, `TextKeyedMap`, `someIfTrue`, `Machine`, and its test helpers), and
 `effect`. The import plan reads `fhir-r4/clients` for its match and diff
 vocabulary (`ResourceMatch`, `MatchGrade`, `MatchQuery`, `IdentifierUnion`,
 `diffJson`) and `fhir-r4/data-types`' `HumanName` for the name its stubs show
