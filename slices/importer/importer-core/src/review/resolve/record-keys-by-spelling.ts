@@ -11,57 +11,24 @@ import {
   ResourceReferences,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { MetaSource } from '@wildflowerhealthio/importer-fundamentals'
-import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Function, HashMap, Option } from 'effect'
+import { TextKeyedMap } from '@wildflowerhealthio/kitchen-sink'
+import { Array as Arr, Function, Option } from 'effect'
 
 import { type ImportPlan, IncomingRecord, type RecordKey } from '../../domain/index.ts'
 
 /**
- * An index of record keys: the keys of a plan's records under each spelling
- * of one kind that names them. A `Spelling` may be of any type. The index
- * is made with the function that gives a spelling its text (`textOf`) and
- * holds the keys under that text. So its callers hand it spellings, and
- * never the text.
- *
- * @remarks
- * Two spellings with the same text are one spelling: two `URL`s of one
- * `href`, two identifiers of one system and value. A `HashMap` keyed by the
- * spellings themselves would hold each object apart.
+ * The record keys under each spelling of one kind (`TextKeyedMap`): a
+ * caller hands it a spelling, and the map turns it into the text the keys
+ * are held under.
  */
-interface RecordKeyIndex<Spelling> {
-  readonly textOf: (spelling: Spelling) => string
-  readonly recordKeysByText: HashMap.HashMap<string, readonly RecordKey.Type[]>
-}
+type RecordKeysBy<Spelling> = TextKeyedMap.Type<Spelling, Arr.NonEmptyReadonlyArray<RecordKey.Type>>
 
-/**
- * The index of `named`: each spelling beside a record key it names. The
- * keys under one spelling are in the order given.
- */
-const recordKeyIndexOf = <Spelling>(
-  textOf: (spelling: Spelling) => string,
-  named: readonly (readonly [Spelling, RecordKey.Type])[]
-): RecordKeyIndex<Spelling> => ({
-  textOf,
-  recordKeysByText: HashMap.fromIterable(
-    groupInOrder(named, ([spelling]) => textOf(spelling)).map(
-      ({ key: text, items: namedByText }) =>
-        [text, namedByText.map(([, recordKey]) => recordKey)] as const
-    )
-  ),
-})
-
-/** The record keys `index` holds under `spelling`; none when it holds none. */
-const recordKeysUnder = <Spelling>(
-  { textOf, recordKeysByText }: RecordKeyIndex<Spelling>,
-  spelling: Spelling
-): readonly RecordKey.Type[] =>
-  Option.getOrElse(HashMap.get(recordKeysByText, textOf(spelling)), () => [])
-
-/** The record keys `index` holds under each of `spellings`, one spelling's after another's. */
+/** The record keys `recordKeysBy` holds under each of `spellings`, one spelling's after another's. */
 const recordKeysUnderEach = <Spelling>(
-  index: RecordKeyIndex<Spelling>,
+  recordKeysBy: RecordKeysBy<Spelling>,
   spellings: readonly Spelling[]
-): readonly RecordKey.Type[] => spellings.flatMap((spelling) => recordKeysUnder(index, spelling))
+): readonly RecordKey.Type[] =>
+  spellings.flatMap((spelling) => TextKeyedMap.listAt(recordKeysBy, spelling))
 
 /**
  * The keys of a plan's records by each spelling a reference, an
@@ -76,9 +43,9 @@ const recordKeysUnderEach = <Spelling>(
  * type.
  */
 interface Type {
-  readonly byProvisionalLiteral: RecordKeyIndex<string>
-  readonly byIdentifier: RecordKeyIndex<IdentifierAndReference.QualifiedIdentifierType>
-  readonly bySourceUrl: RecordKeyIndex<URL>
+  readonly byProvisionalLiteral: RecordKeysBy<string>
+  readonly byIdentifier: RecordKeysBy<IdentifierAndReference.QualifiedIdentifierType>
+  readonly bySourceUrl: RecordKeysBy<URL>
 }
 
 /** The text the records named by an identifier are held under: its system and its value. */
@@ -92,7 +59,7 @@ const sourceUrlTextOf = ({ href }: URL): string => href
 
 /** The keys of `plan`'s records by each spelling that names them. */
 const of = (plan: ImportPlan.Type): Type => {
-  const byIdentifier = recordKeyIndexOf(
+  const byIdentifier = TextKeyedMap.grouped(
     identifierTextOf,
     plan.recordReferences.named.map(
       ({ logicalReference, key }) => [logicalReference.identifier[0], key] as const
@@ -106,14 +73,14 @@ const of = (plan: ImportPlan.Type): Type => {
     ...recordKeysUnderEach(byIdentifier, Option.toArray(IncomingRecord.keyIdentifierOf(record))),
   ]
   return {
-    byProvisionalLiteral: recordKeyIndexOf(
+    byProvisionalLiteral: TextKeyedMap.grouped(
       Function.identity,
       plan.entries.flatMap(({ record }) =>
         Arr.cartesian(record.provisionalLiterals, keysUnderProvisionalLiteralsOf(record))
       )
     ),
     byIdentifier,
-    bySourceUrl: recordKeyIndexOf(
+    bySourceUrl: TextKeyedMap.grouped(
       sourceUrlTextOf,
       Arr.filterMap(plan.entries, ({ record }) =>
         Option.map(
