@@ -10,6 +10,7 @@ export { onlyElement } from './only-element.ts'
 export { pad2 } from './pad2.ts'
 export { partitionPoint } from './partition-point.ts'
 export { sentenceJoin } from './sentence-join.ts'
+export { someIfTrue } from './some-if-true.ts'
 export {
   getStorageItem,
   removeStorageItem,
