@@ -90,9 +90,9 @@ const renderEntry = (
     possibleMerges: possibleMergesOfRecord(possibleMergesOf(plan), entry.record.key),
     domId: 'import-plan-record-0',
     importing: false,
-    plan,
     makeChoice,
-    pickExistingRecord: vi.fn(),
+    openPicker: vi.fn(),
+    picker: null,
   }
   const { rerender } = render(<DecisionCard {...props} />)
   const renderAgain = (againProps: DecisionCardProps): void => {

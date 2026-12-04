@@ -6,6 +6,7 @@ import type { ImportActions } from '../use-import-machine.ts'
 import { decisionCardDomId, recordKeyText } from './decision-card-ids.ts'
 import { DecisionCard } from './decision-card.tsx'
 import { CountLabel, NEEDS_A_DECISION_LINE } from './plan-text.ts'
+import { useExistingRecordPicking } from './use-existing-record-picking.tsx'
 import styles from './needs-a-decision.module.css'
 
 /** What {@link NeedsADecision} shows and does. */
@@ -29,6 +30,11 @@ const NeedsADecision = ({
   makeChoice,
   pickExistingRecord,
 }: NeedsADecisionProps): JSX.Element | null => {
+  const { openPicker, pickerFor } = useExistingRecordPicking(
+    pickExistingRecord,
+    review.readAt,
+    review.plan
+  )
   const entries = review.plan.entries.flatMap((entry, index) =>
     PlanEntry.needsDecision(entry) ? [{ entry, index }] : []
   )
@@ -50,9 +56,9 @@ const NeedsADecision = ({
             possibleMerges={possibleMergesOfRecord(review.possibleMerges, key)}
             domId={decisionCardDomId(index)}
             importing={importing}
-            plan={review.plan}
             makeChoice={makeChoice}
-            pickExistingRecord={pickExistingRecord}
+            openPicker={openPicker}
+            picker={pickerFor(entry)}
           />
         )
       })}

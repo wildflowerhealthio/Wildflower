@@ -19,7 +19,6 @@ import {
   incomingRecordOf,
   planOfEntries,
   tyraWire,
-  READ_AT,
   reviewedPlanOf,
   storedOf,
 } from './plan.test-helpers.ts'
@@ -72,12 +71,11 @@ const renderRow = (
   const resetChoices = vi.fn<ImportActions['resetChoices']>()
   const props: PlanRecordRowProps = {
     row,
-    now: READ_AT,
-    plan,
     reasonLine: PlanSections.reasonLineOf('People', row),
     makeChoice,
     resetChoices,
-    pickExistingRecord: vi.fn(),
+    openPicker: vi.fn(),
+    picker: null,
   }
   const { rerender } = render(<PlanRecordRow {...props} />)
   const renderAgain = (againProps: PlanRecordRowProps): void => {
