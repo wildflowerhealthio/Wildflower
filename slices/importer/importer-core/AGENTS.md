@@ -676,12 +676,9 @@ decode, and Place finishes each file set.
   picks)`** reads a picked batch as copies of records for the import plan,
   planning nothing: it claims the picks (`claimPicks`) and decodes each
   claimed format concurrently, reading it as copies (`decodeFormat` with
-  `fileCopiesOf`). A **`BatchCopies`** holds each claimed format's
-  `FormatCopies<FormatKind>` (its format, copies, the decode's notes and
-  the files it could not read) in registry order, and the picks no format
-  claimed (`unrecognizedFileOf`).
-  **`copiesOf(batchCopies)`** is every format's copies, format by format in
-  registry order: the plan's order. **`readFormatAgain(registry,
+  `fileCopiesOf`). It gives a `BatchCopies` (`domain/batch/`), the picks
+  no format claimed as `UnrecognizedFile`s (`unrecognizedFileOf`).
+  **`readFormatAgain(registry,
   settings, format, batchCopies)`** reads one format of a read batch again
   under new settings: the picked files its entry holds (`files`) decoded
   again and read as copies (`decodeFormat` with `fileCopiesOf`), that
@@ -1356,8 +1353,11 @@ write may have landed.
 
 The import is a machine too, the parent of the other three. It is the one
 place that knows the phases and more than one machine. It owns what is
-between and beyond the machines: the picks, the settings, starting over,
-the read again beside a review, and the last write's failure.
+between and beyond the machines: the settings, starting over, the read
+again beside a review, and the failures of the last read again and the
+last write. It holds no list of picks: they ride in `FilesPicked` and in
+the Planning machine's `ReadFiles`, and once read, each format's copies
+hold the picks it claimed (`FormatCopies`' `files`).
 
 The package exports it as one namespace, **`ImportMachine`**, which names
 its parts as every machine names its own. `import-machine.ts` gathers them
