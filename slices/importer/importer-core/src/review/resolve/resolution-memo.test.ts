@@ -157,7 +157,7 @@ describe('resolvePlanThrough, what a record is held by', () => {
     expect(throughOne).toEqual(throughNew)
   })
 
-  it('should resolve a record again when a record of another type, named by the key identifier of the record its reference spells by provisional literal, changes its choice', () => {
+  it('should resolve a record again when a record of another type, named by the key identifier of the record its reference names by provisional literal, changes its choice', () => {
     // Arrange
     const practitionerKeyedLikeTyra = copyOf(
       detached({
@@ -215,7 +215,7 @@ describe('resolvePlanThrough, what a record is held by', () => {
     expect(throughOne).toEqual(throughNew)
   })
 
-  it('should resolve a record again when a Binary a literal reference of it spells by source URL changes its choice', () => {
+  it('should resolve a record again when a Binary a literal reference of it names by source URL changes its choice', () => {
     // Arrange
     const naming = copyOf(
       detached({
@@ -330,13 +330,13 @@ describe('resolvePlanThrough, what a record is held by', () => {
   })
 })
 
-/** The entries in `plan` of the records `resource` can reach (`ResolutionMemo.reachableRecordsOf`). */
+/** The entries in `plan` of the records `resource` can reach (`ResolutionMemo.reachableRecordKeysOf`). */
 const reachableEntriesIn = (
   memo: ResolutionMemo.Type,
   plan: ImportPlan.Type,
   resource: FhirResource
 ): readonly (PlanEntry.Type | null)[] =>
-  ResolutionMemo.reachableRecordsOf(memo, resource).map((key) =>
+  ResolutionMemo.reachableRecordKeysOf(memo, resource).map((key) =>
     Option.getOrNull(ImportPlan.get(plan, key))
   )
 

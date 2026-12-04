@@ -19,8 +19,8 @@ import * as RecordKeyIndex from './record-key-index.ts'
 /**
  * The memo of one plan's resolution at one instant.
  *
- * - `reachableRecordsFound`: by a resource, the keys of the records it can
- *   reach ({@link reachableRecordsOf}).
+ * - `reachableRecordKeysFound`: by a resource, the keys of the records it can
+ *   reach ({@link reachableRecordKeysOf}).
  * - `landedRecordsFound`: by an entry, then the entries of the records its
  *   resource as reviewed can reach, the record landed.
  * - `existingWritesFound`: by the contributions to one existing record in
@@ -38,9 +38,9 @@ import * as RecordKeyIndex from './record-key-index.ts'
  * read with is that plan with other choices.
  */
 interface Type {
-  readonly now: DateTime.DateTime
+  readonly resolvesAt: DateTime.DateTime
   readonly recordKeyIndex: RecordKeyIndex.Type
-  readonly reachableRecordsFound: WeakTupleMap.Type<
+  readonly reachableRecordKeysFound: WeakTupleMap.Type<
     readonly [FhirResource],
     readonly RecordKey.Type[]
   >
@@ -59,17 +59,17 @@ interface Type {
 }
 
 /**
- * The memo of `plan`'s resolution at `now`, nothing found yet.
+ * The memo of `plan`'s resolution at `resolvesAt`, nothing found yet.
  *
  * @remarks
  * The caller keeps one rule: a plan resolved by this memo is `plan` with
  * other choices or edits (`ImportPlan.choose`, `reset`, `setEdit`), so its
  * records are `plan`'s. A read again makes a new memo.
  */
-const of = (now: DateTime.DateTime, plan: ImportPlan.Type): Type => ({
-  now,
+const of = (resolvesAt: DateTime.DateTime, plan: ImportPlan.Type): Type => ({
+  resolvesAt,
   recordKeyIndex: RecordKeyIndex.fromPlan(plan),
-  reachableRecordsFound: WeakTupleMap.make(),
+  reachableRecordKeysFound: WeakTupleMap.make(),
   landedRecordsFound: WeakTupleMap.make(),
   existingWritesFound: WeakTupleMap.make(),
   resolvedRecordsFound: WeakTupleMap.make(),
@@ -80,10 +80,10 @@ const of = (now: DateTime.DateTime, plan: ImportPlan.Type): Type => ({
  * (`RecordKeyIndex.reachableFrom`): the ones `memo` holds for it.
  * When it holds none, they are found and held there.
  */
-const reachableRecordsOf = (memo: Type, resource: FhirResource): readonly RecordKey.Type[] =>
-  WeakTupleMap.getOrInsertComputed(memo.reachableRecordsFound, [resource], () =>
+const reachableRecordKeysOf = (memo: Type, resource: FhirResource): readonly RecordKey.Type[] =>
+  WeakTupleMap.getOrInsertComputed(memo.reachableRecordKeysFound, [resource], () =>
     RecordKeyIndex.reachableFrom(memo.recordKeyIndex, resource)
   )
 
-export { of, reachableRecordsOf }
+export { of, reachableRecordKeysOf }
 export type { Type }

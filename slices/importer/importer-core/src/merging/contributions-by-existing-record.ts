@@ -10,15 +10,12 @@ import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio
 import { TextKeyedMap } from '@wildflowerhealthio/kitchen-sink'
 import { Option, pipe } from 'effect'
 
-import {
-  type ContributionsToOne,
-  existingWithContributionsApplied,
-} from './apply-to-one-existing.ts'
 import type * as Contribution from './contribution.ts'
+import * as MergeSequence from './merge-sequence.ts'
 
 /**
- * The contributions to each existing record (`ContributionsToOne`), by the
- * existing record they go to. An existing record nothing contributes to is
+ * Each existing record's merge sequence (`MergeSequence.Type`), by the
+ * existing record it goes to. An existing record nothing contributes to is
  * absent.
  *
  * @remarks
@@ -26,7 +23,7 @@ import type * as Contribution from './contribution.ts'
  * stored literal (`literalReferenceOf`, the `Type/id` it is stored under).
  * So two copies of one stored resource are one existing record.
  */
-type Type = TextKeyedMap.Type<FhirResourceWithId, ContributionsToOne>
+type Type = TextKeyedMap.Type<FhirResourceWithId, MergeSequence.Type>
 
 /** Nothing contributed yet. */
 const empty: Type = TextKeyedMap.empty(literalReferenceOf)
@@ -42,7 +39,7 @@ const withContribution = (
 
 /**
  * `existing` with the contributions `contributionsByExistingRecord` holds
- * for it applied (`existingWithContributionsApplied`); `existing` itself
+ * for it applied (`MergeSequence.existingWithContributionsApplied`); `existing` itself
  * when it holds none.
  *
  * @remarks
@@ -56,16 +53,16 @@ const applyTo = (
 ): FhirResourceWithId =>
   pipe(
     TextKeyedMap.get(contributionsByExistingRecord, existing),
-    Option.map(existingWithContributionsApplied),
+    Option.map(MergeSequence.existingWithContributionsApplied),
     Option.getOrElse(() => existing)
   )
 
 /**
- * The contributions to each existing record `contributionsByExistingRecord`
- * holds contributions for, one list per existing record.
+ * The merge sequence of each existing record `contributionsByExistingRecord`
+ * holds contributions for.
  */
-const toEachExisting = (contributionsByExistingRecord: Type): readonly ContributionsToOne[] =>
+const toValues = (contributionsByExistingRecord: Type): readonly MergeSequence.Type[] =>
   TextKeyedMap.toValues(contributionsByExistingRecord)
 
-export { applyTo, empty, toEachExisting, withContribution }
+export { applyTo, empty, toValues, withContribution }
 export type { Type }

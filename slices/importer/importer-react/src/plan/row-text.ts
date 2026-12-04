@@ -70,7 +70,7 @@ interface ReferencedRecord {
 
 /**
  * Every record of a resolved plan, titled once ({@link rowTitleOf}), by its
- * key and by each spelling a resolved reference can name it by: a literal
+ * key and by everything a resolved reference can name it by: a literal
  * reference (`<Type>/<id>` where it is written or linked, then each copy's
  * provisional literal, which a reference to a record with no choice yet keeps),
  * and each logical reference by a qualified identifier it carries.

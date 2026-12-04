@@ -15,7 +15,7 @@ import {
 import { TextKeyedMap } from '@wildflowerhealthio/kitchen-sink'
 import { Option, pipe } from 'effect'
 
-import { type ContributionsToOne, existingOf, rebuiltIfChanged } from '../../merging/index.ts'
+import { MergeSequence } from '../../merging/index.ts'
 import * as ReferenceTable from './reference-table.ts'
 
 /** What is written for one existing record, beside the references it holds. */
@@ -70,16 +70,16 @@ const withLinksLanded = (
   )
 
 /**
- * What is written for the existing record `contributionsToOne` go to,
- * beside the references it holds. When they change it, that is the record
- * rebuilt with them applied (`rebuiltIfChanged`). Otherwise it is the
- * existing record itself, when one of its references gains its link
- * ({@link gainsLink}). Either way its links are landed by `table`
- * ({@link withLinksLanded}). `None` when they do not change it and no
- * reference gains its link.
+ * What is written for the existing record `mergeSequence` goes to, beside
+ * the references it holds. When its contributions change that record, it is
+ * the record rebuilt with them applied (`MergeSequence.rebuiltIfChanged`).
+ * Otherwise it is the existing record itself, when one of its references
+ * gains its link ({@link gainsLink}). Either way its links are landed by
+ * `table` ({@link withLinksLanded}). `None` when the contributions do not
+ * change it and no reference gains its link.
  *
  * @param table - Where each reference lands
- * @param contributionsToOne - The contributions to one existing record, in
+ * @param mergeSequence - The contributions to one existing record, in
  *   merge order
  *
  * @remarks
@@ -90,12 +90,14 @@ const withLinksLanded = (
  */
 const writeOfOneExisting = (
   table: ReferenceTable.Type,
-  contributionsToOne: ContributionsToOne
+  mergeSequence: MergeSequence.Type
 ): Option.Option<Write> =>
   pipe(
-    rebuiltIfChanged(contributionsToOne),
+    MergeSequence.rebuiltIfChanged(mergeSequence),
     Option.orElse(() =>
-      Option.liftPredicate(existingOf(contributionsToOne), (existing) => gainsLink(table, existing))
+      Option.liftPredicate(MergeSequence.existingOf(mergeSequence), (existing) =>
+        gainsLink(table, existing)
+      )
     ),
     Option.map((toWrite) => withLinksLanded(table, toWrite)),
     Option.map((written) => ({ written, references: ResourceReferences.collect(written) }))
@@ -106,7 +108,7 @@ const fromIterable = (entries: Iterable<readonly [FhirResourceWithId, Write]>): 
   TextKeyedMap.fromIterable({ textOf: literalReferenceOf, entries })
 
 /** What is written for each existing record `writes` hold a write for. */
-const toEachExisting = (writes: Type): readonly Write[] => TextKeyedMap.toValues(writes)
+const toValues = (writes: Type): readonly Write[] => TextKeyedMap.toValues(writes)
 
 /** The resource `writes` holds as written for `existing`; `None` when nothing is written for it. */
 const writtenResourceFor = (
@@ -115,5 +117,5 @@ const writtenResourceFor = (
 ): Option.Option<FhirResourceWithId> =>
   Option.map(TextKeyedMap.get(writes, existing), ({ written }) => written)
 
-export { fromIterable, toEachExisting, writeOfOneExisting, writtenResourceFor }
+export { fromIterable, toValues, writeOfOneExisting, writtenResourceFor }
 export type { Type, Write }

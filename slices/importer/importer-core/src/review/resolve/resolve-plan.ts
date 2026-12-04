@@ -9,11 +9,7 @@ import { WeakTupleMap } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, type DateTime, HashMap, HashSet, Match, Option } from 'effect'
 
 import { type ImportPlan, PlanEntry, IncomingRecord, type RecordKey } from '../../domain/index.ts'
-import {
-  ContributionsByExistingRecord,
-  type ContributionsToOne,
-  existingOf,
-} from '../../merging/index.ts'
+import { ContributionsByExistingRecord, MergeSequence } from '../../merging/index.ts'
 import * as ExistingWrites from './existing-writes.ts'
 import { landReferences } from './land-references.ts'
 import * as PlanResolution from './plan-resolution.ts'
@@ -56,12 +52,12 @@ interface Lookups {
   readonly entriesByKey: HashMap.HashMap<RecordKey.Type, PlanEntry.Type>
 }
 
-/** The entries of the records `resource` can reach (`ResolutionMemo.reachableRecordsOf`). */
+/** The entries of the records `resource` can reach (`ResolutionMemo.reachableRecordKeysOf`). */
 const reachableEntriesOf = (
   { memo, entriesByKey }: Lookups,
   resource: FhirResource
 ): readonly PlanEntry.Type[] =>
-  Arr.filterMap(ResolutionMemo.reachableRecordsOf(memo, resource), (key) =>
+  Arr.filterMap(ResolutionMemo.reachableRecordKeysOf(memo, resource), (key) =>
     HashMap.get(entriesByKey, key)
   )
 
@@ -87,19 +83,19 @@ const landedRecordOf = (lookups: Lookups, entry: PlanEntry.Type): PlanResolution
 }
 
 /**
- * What is written for the existing record `contributionsToOne` go to
+ * What is written for the existing record `mergeSequence` goes to
  * (`ExistingWrites.writeOfOneExisting`). It is the one the memo holds under
- * those contributions and the entries of the records the existing record
+ * its contributions and the entries of the records the existing record
  * can reach, whose links it lands.
  */
 const existingWriteOf = (
   lookups: Lookups,
-  contributionsToOne: ContributionsToOne
+  mergeSequence: MergeSequence.Type
 ): Option.Option<ExistingWrites.Write> =>
   WeakTupleMap.getOrInsertComputed(
     lookups.memo.existingWritesFound,
-    [...contributionsToOne, ...reachableEntriesOf(lookups, existingOf(contributionsToOne))],
-    () => ExistingWrites.writeOfOneExisting(lookups.table, contributionsToOne)
+    [...mergeSequence, ...reachableEntriesOf(lookups, MergeSequence.existingOf(mergeSequence))],
+    () => ExistingWrites.writeOfOneExisting(lookups.table, mergeSequence)
   )
 
 /**
@@ -123,11 +119,11 @@ const existingWritesOf = (
   )
   return ExistingWrites.fromIterable(
     Arr.filterMap(
-      ContributionsByExistingRecord.toEachExisting(contributionsByExistingRecord),
-      (contributionsToOne) =>
+      ContributionsByExistingRecord.toValues(contributionsByExistingRecord),
+      (mergeSequence) =>
         Option.map(
-          existingWriteOf(lookups, contributionsToOne),
-          (write) => [existingOf(contributionsToOne), write] as const
+          existingWriteOf(lookups, mergeSequence),
+          (write) => [MergeSequence.existingOf(mergeSequence), write] as const
         )
     )
   )
@@ -141,7 +137,7 @@ const literalReferencesWritten = (
   HashSet.fromIterable(
     [
       ...records.filter(PlanResolution.isSavedAsNew),
-      ...ExistingWrites.toEachExisting(existingWrites),
+      ...ExistingWrites.toValues(existingWrites),
     ].flatMap(({ references }) =>
       Arr.filterMap(references, ({ reference: heldReference }) =>
         Option.fromNullable(heldReference.reference)
@@ -152,18 +148,22 @@ const literalReferencesWritten = (
 /**
  * Whether `record` is left out: a placeholder
  * (`IncomingRecord.isPlaceholder`), written or linked under an id, that no
- * decoded record's write names by literal reference among `named`. Nothing
+ * decoded record's write names by literal reference among `namedByDecodedWrites`. Nothing
  * is written for it and its merge is not made. A decoded record is never
  * left out.
  */
 const isLeftOut = (
-  named: HashSet.HashSet<string>,
+  namedByDecodedWrites: HashSet.HashSet<string>,
   { entry, id }: PlanResolution.LandedRecord
 ): boolean =>
   IncomingRecord.isPlaceholder(entry.record) &&
   Option.exists(
     id,
-    (written) => !HashSet.has(named, IncomingRecord.literalReferenceUnder(entry.record, written))
+    (recordId) =>
+      !HashSet.has(
+        namedByDecodedWrites,
+        IncomingRecord.literalReferenceUnder(entry.record, recordId)
+      )
   )
 
 /**
@@ -179,7 +179,7 @@ const resolvedRecordOf = (
   WeakTupleMap.getOrInsertComputed(
     memo.resolvedRecordsFound,
     [landed, ...Option.toArray(written)],
-    () => PlanResolution.makeRecord(landed, written)
+    () => PlanResolution.makeResolvedRecord(landed, written)
   )
 
 /**
@@ -218,7 +218,7 @@ const leftOutRecordOf = (
  * server record it merges into, the one write every record merging into it
  * shares; not added, nothing.
  */
-const writtenOf = (
+const writtenResourceOf = (
   existingWrites: ExistingWrites.Type,
   record: PlanResolution.LandedRecord
 ): Option.Option<FhirResourceWithId> =>
@@ -259,7 +259,7 @@ const writtenOf = (
  *    placeholders not left out, as merge order puts decoded records first
  *    ({@link existingWritesOf}). The write of a server record no such
  *    placeholder merges into is the one step 4 made, read from the memo.
- * 6. Each record is resolved, in plan order ({@link writtenOf},
+ * 6. Each record is resolved, in plan order ({@link writtenResourceOf},
  *    {@link leftOutRecordOf}).
  *
  * What is written for a record:
@@ -292,13 +292,13 @@ const resolvePlanThrough = (
 ): PlanResolution.Type => {
   const lookups: Lookups = {
     memo,
-    table: landReferences(memo.now, plan, idsOf(plan)),
+    table: landReferences(memo.resolvesAt, plan, idsOf(plan)),
     entriesByKey: HashMap.fromIterable(
       plan.entries.map((entry) => [entry.record.key, entry] as const)
     ),
   }
-  const landed = plan.entries.map((entry) => landedRecordOf(lookups, entry))
-  const [decoded, placeholders] = Arr.partition(landed, ({ entry }) =>
+  const landedRecords = plan.entries.map((entry) => landedRecordOf(lookups, entry))
+  const [decoded, placeholders] = Arr.partition(landedRecords, ({ entry }) =>
     IncomingRecord.isPlaceholder(entry.record)
   )
 
@@ -309,10 +309,10 @@ const resolvePlanThrough = (
   )
 
   const existingWrites = existingWritesOf(lookups, [...decoded, ...includedPlaceholders])
-  return landed.map((record) =>
+  return landedRecords.map((record) =>
     isLeftOut(namedByDecodedWrites, record)
       ? leftOutRecordOf(lookups, record)
-      : resolvedRecordOf(memo, record, writtenOf(existingWrites, record))
+      : resolvedRecordOf(memo, record, writtenResourceOf(existingWrites, record))
   )
 }
 

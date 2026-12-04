@@ -11,9 +11,9 @@ import {
   storedTyra,
   tyraWire,
 } from '../testing/import-plan.test-helpers.ts'
-import { existingOf } from './apply-to-one-existing.ts'
 import * as Contribution from './contribution.ts'
 import * as ContributionsByExistingRecord from './contributions-by-existing-record.ts'
+import * as MergeSequence from './merge-sequence.ts'
 
 /**
  * Covers the contributions of an import: one entry's choice at a time, the
@@ -76,9 +76,9 @@ describe('ContributionsByExistingRecord.withContribution, a plan’s entries one
 
     // Assert
     expect({
-      contributedTo: ContributionsByExistingRecord.toEachExisting(
-        contributionsByExistingRecord
-      ).map((contributionsToOne) => literalReferenceOf(existingOf(contributionsToOne))),
+      contributedTo: ContributionsByExistingRecord.toValues(contributionsByExistingRecord).map(
+        (mergeSequence) => literalReferenceOf(MergeSequence.existingOf(mergeSequence))
+      ),
       gender: genderOf(
         ContributionsByExistingRecord.applyTo(contributionsByExistingRecord, storedTyra)
       ),
@@ -147,19 +147,19 @@ describe('ContributionsByExistingRecord.withContribution', () => {
       afterFirst: genderOf(ContributionsByExistingRecord.applyTo(afterFirst, storedTyra)),
       unchanged: afterNotMerging === afterFirst,
       afterSecond: genderOf(ContributionsByExistingRecord.applyTo(afterSecond, storedTyra)),
-      sameAsBuiltWhole: ContributionsByExistingRecord.toEachExisting(afterSecond),
+      sameAsBuiltWhole: ContributionsByExistingRecord.toValues(afterSecond),
     }).toEqual({
       afterFirst: 'male',
       unchanged: true,
       afterSecond: 'female',
-      sameAsBuiltWhole: ContributionsByExistingRecord.toEachExisting(
+      sameAsBuiltWhole: ContributionsByExistingRecord.toValues(
         contributionsOf([first, notMerging, second])
       ),
     })
   })
 })
 
-describe('ContributionsByExistingRecord.toEachExisting', () => {
+describe('ContributionsByExistingRecord.toValues', () => {
   it('should give the contributions to each existing record as one list, in merge order', () => {
     // Arrange
     const otherTyra = stored({ ...tyraWire('tyra'), id: 'p-2' })
@@ -173,13 +173,13 @@ describe('ContributionsByExistingRecord.toEachExisting', () => {
     ])
 
     // Act
-    const toEach = ContributionsByExistingRecord.toEachExisting(contributionsByExistingRecord)
+    const toEach = ContributionsByExistingRecord.toValues(contributionsByExistingRecord)
 
     // Assert
     expect(
       toEach
-        .map((contributionsToOne) =>
-          contributionsToOne.map(({ existing, incomingResource }) => ({
+        .map((mergeSequence) =>
+          mergeSequence.map(({ existing, incomingResource }) => ({
             existing: existing.id,
             gender: genderOf(incomingResource),
           }))

@@ -27,7 +27,7 @@ const resolutionOf = (
   writes: readonly (FhirResourceWithId | null)[]
 ): PlanResolution.Type =>
   entries.map((entry, index) =>
-    PlanResolution.makeRecord(
+    PlanResolution.makeResolvedRecord(
       PlanResolution.makeLandedRecord(
         entry,
         Option.none(),

@@ -114,7 +114,7 @@ describe('PlanResolution.isSavedAsNew', () => {
   })
 })
 
-describe('PlanResolution.makeRecord and makeUnneededRecord', () => {
+describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
   it('should label a record by its choice, or as unneeded with nothing written', () => {
     // Arrange
     const { entries } = samplePlan()
@@ -127,7 +127,7 @@ describe('PlanResolution.makeRecord and makeUnneededRecord', () => {
         IncomingRecord.resourceOf(entry.record)
       )
       return [
-        PlanResolution.makeRecord(facts, Option.none()).label,
+        PlanResolution.makeResolvedRecord(facts, Option.none()).label,
         PlanResolution.makeUnneededRecord(facts),
       ] as const
     })
@@ -157,8 +157,8 @@ describe('PlanResolution.makeRecord and makeUnneededRecord', () => {
 
     // Act
     const labels = [tyra, drBrown].flatMap((entry) => [
-      PlanResolution.makeRecord(factsOf(entry), written).label,
-      PlanResolution.makeRecord(factsOf(entry), Option.none()).label,
+      PlanResolution.makeResolvedRecord(factsOf(entry), written).label,
+      PlanResolution.makeResolvedRecord(factsOf(entry), Option.none()).label,
     ])
 
     // Assert
