@@ -215,7 +215,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     at Writing, and that settings changed while a write is sent are said
     not applied, with no failure of a read again, at Writing and back at
     Reviewing when the write fails, and that neither a settings change at
-    Reviewing nor an import asked renders a row again.
+    Reviewing nor an import asked renders a row, or any other memoised
+    component, again.
     While a read again runs the plan shown stays and Import is disabled,
     and the page is never unmounted, so the settings field being typed in
     keeps its element and focus. The first read failing leaves the import
@@ -912,7 +913,13 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   renders it with the same props, and is rendered again once a prop
   changes. `plan/needs-a-decision.test.tsx` pins that the list, rendered
   again with the same review and actions, renders no card again. They build
-  records and plans with `plan/plan.test-helpers.ts`.
+  records and plans with `plan/plan.test-helpers.ts`. These tests, and
+  `plan/reviewed-plan.test.tsx`'s, count renders with
+  `plan/render-counts.test-helpers.ts`: the file mocks `react` with
+  `withCountedMemo`, whose `memo` counts each render of the function
+  component it wraps, and reads a component's count with
+  `rendersOf(DecisionCard)`, or every memoised component's together with
+  `rendersOfEveryMemoised()`.
 
 ## References
 
