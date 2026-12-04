@@ -1,10 +1,9 @@
 /**
  * Applying contributions to one existing record: the record with them
- * applied ({@link appliedToOneExisting}), or rebuilt with them applied when
- * they change it ({@link rebuiltIfChanged}). Each function takes the
- * contributions to one existing record. That is a non-empty list in merge
- * order. Its first contribution's `existing` is the record they are applied
- * to ({@link existingOf}).
+ * applied ({@link existingWithContributionsApplied}), or rebuilt with them
+ * applied when they change it ({@link rebuiltIfChanged}). Each function
+ * takes the contributions to one existing record
+ * ({@link ContributionsToOne}).
  *
  * @packageDocumentation
  */
@@ -19,6 +18,13 @@ import {
 import { Array as Arr, HashSet, Option, Record, Schema } from 'effect'
 
 import type * as Contribution from './contribution.ts'
+
+/**
+ * The contributions to one existing record: a non-empty list in merge
+ * order. The first one's `existing` is the record they are applied to
+ * ({@link existingOf}), and the others name the same record.
+ */
+type ContributionsToOne = Arr.NonEmptyReadonlyArray<Contribution.Type>
 
 /**
  * `resource`'s every top-level field as its schema encodes it.
@@ -37,9 +43,8 @@ const fieldsOf = (resource: FhirResource): Record.ReadonlyRecord<string, unknown
  * `existing`. The others name the same record, maybe through another copy
  * of its resource.
  */
-const existingOf = (
-  contributionsToOne: Arr.NonEmptyReadonlyArray<Contribution.Type>
-): FhirResourceWithId => Arr.headNonEmpty(contributionsToOne).existing
+const existingOf = (contributionsToOne: ContributionsToOne): FhirResourceWithId =>
+  Arr.headNonEmpty(contributionsToOne).existing
 
 /**
  * The resource the existing record's fields start from, and the
@@ -48,7 +53,7 @@ const existingOf = (
  * existing record itself and every contribution.
  */
 const baseOf = (
-  contributionsToOne: Arr.NonEmptyReadonlyArray<Contribution.Type>
+  contributionsToOne: ContributionsToOne
 ): { readonly base: FhirResource; readonly fieldContributions: readonly Contribution.Type[] } =>
   Option.match(
     Arr.findLastIndex(contributionsToOne, ({ isEdit }) => isEdit),
@@ -66,7 +71,7 @@ const baseOf = (
 
 /** The existing record's own identifiers; none for a type with no `identifier` element. */
 const ownIdentifiersOf = (
-  contributionsToOne: Arr.NonEmptyReadonlyArray<Contribution.Type>
+  contributionsToOne: ContributionsToOne
 ): readonly IdentifierAndReference.IdentifierType[] => {
   const existing = existingOf(contributionsToOne)
   return DetachedResource.hasIdentifier(existing) ? existing.identifier : []
@@ -78,7 +83,7 @@ const ownIdentifiersOf = (
  * that they lack (`IdentifierUnion.union`).
  */
 const identifiersOf = (
-  contributionsToOne: Arr.NonEmptyReadonlyArray<Contribution.Type>
+  contributionsToOne: ContributionsToOne
 ): readonly IdentifierAndReference.IdentifierType[] =>
   IdentifierUnion.union(
     ownIdentifiersOf(contributionsToOne),
@@ -114,7 +119,7 @@ const withTakenFields = (
  * hold one it lacks.
  */
 const isChangedBy = (
-  contributionsToOne: Arr.NonEmptyReadonlyArray<Contribution.Type>,
+  contributionsToOne: ContributionsToOne,
   identifiers: readonly IdentifierAndReference.IdentifierType[]
 ): boolean =>
   contributionsToOne.some(({ isEdit, fieldsTaken }) => isEdit || HashSet.size(fieldsTaken) > 0) ||
@@ -130,7 +135,7 @@ const isChangedBy = (
  *   from decoded resources of one type, so that is a defect.
  */
 const rebuiltWith = (
-  contributionsToOne: Arr.NonEmptyReadonlyArray<Contribution.Type>,
+  contributionsToOne: ContributionsToOne,
   identifiers: readonly IdentifierAndReference.IdentifierType[]
 ): FhirResourceWithId => {
   const existing = existingOf(contributionsToOne)
@@ -159,7 +164,7 @@ const rebuiltWith = (
  *   from decoded resources of one type, so that is a defect.
  */
 const rebuiltIfChanged = (
-  contributionsToOne: Arr.NonEmptyReadonlyArray<Contribution.Type>
+  contributionsToOne: ContributionsToOne
 ): Option.Option<FhirResourceWithId> => {
   const identifiers = identifiersOf(contributionsToOne)
   return isChangedBy(contributionsToOne, identifiers)
@@ -175,9 +180,10 @@ const rebuiltIfChanged = (
  * @param contributionsToOne - The contributions to one existing record, in
  *   merge order
  */
-const appliedToOneExisting = (
-  contributionsToOne: Arr.NonEmptyReadonlyArray<Contribution.Type>
+const existingWithContributionsApplied = (
+  contributionsToOne: ContributionsToOne
 ): FhirResourceWithId =>
   Option.getOrElse(rebuiltIfChanged(contributionsToOne), () => existingOf(contributionsToOne))
 
-export { appliedToOneExisting, existingOf, rebuiltIfChanged }
+export { existingOf, existingWithContributionsApplied, rebuiltIfChanged }
+export type { ContributionsToOne }

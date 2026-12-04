@@ -9,7 +9,11 @@ import { WeakTupleMap } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, type DateTime, HashMap, HashSet, Match, Option, pipe } from 'effect'
 
 import { type ImportPlan, PlanEntry, IncomingRecord, type RecordKey } from '../../domain/index.ts'
-import { type Contribution, Contributions, existingOf } from '../../merging/index.ts'
+import {
+  ContributionsByExistingRecord,
+  type ContributionsToOne,
+  existingOf,
+} from '../../merging/index.ts'
 import * as ExistingWrites from './existing-writes.ts'
 import { landReferences } from './land-references.ts'
 import * as PlanResolution from './plan-resolution.ts'
@@ -90,7 +94,7 @@ const landedRecordOf = (lookups: Lookups, entry: PlanEntry.Type): PlanResolution
  */
 const existingWriteOf = (
   lookups: Lookups,
-  contributionsToOne: Arr.NonEmptyReadonlyArray<Contribution.Type>
+  contributionsToOne: ContributionsToOne
 ): Option.Option<ExistingWrites.Write> =>
   WeakTupleMap.getOrInsertComputed(
     lookups.memo.existingWritesFound,
@@ -112,17 +116,19 @@ const existingWritesOf = (
   lookups: Lookups,
   records: readonly PlanResolution.LandedRecord[]
 ): ExistingWrites.Type => {
-  const contributions = Arr.reduce(
+  const contributionsByExistingRecord = Arr.reduce(
     Arr.filterMap(records, ({ contribution }) => contribution),
-    Contributions.empty,
-    Contributions.withContribution
+    ContributionsByExistingRecord.empty,
+    ContributionsByExistingRecord.withContribution
   )
   return ExistingWrites.fromIterable(
-    Arr.filterMap(Contributions.toEachExisting(contributions), (contributionsToOne) =>
-      Option.map(
-        existingWriteOf(lookups, contributionsToOne),
-        (write) => [existingOf(contributionsToOne), write] as const
-      )
+    Arr.filterMap(
+      ContributionsByExistingRecord.toEachExisting(contributionsByExistingRecord),
+      (contributionsToOne) =>
+        Option.map(
+          existingWriteOf(lookups, contributionsToOne),
+          (write) => [existingOf(contributionsToOne), write] as const
+        )
     )
   )
 }

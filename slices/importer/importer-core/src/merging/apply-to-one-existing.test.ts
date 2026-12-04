@@ -9,7 +9,7 @@ import {
   stored,
   tyraWire,
 } from '../testing/import-plan.test-helpers.ts'
-import { appliedToOneExisting } from './apply-to-one-existing.ts'
+import { existingWithContributionsApplied } from './apply-to-one-existing.ts'
 import type * as Contribution from './contribution.ts'
 
 /**
@@ -26,7 +26,7 @@ const contributionTo = (
   fieldsTaken: HashSet.HashSet<string>
 ): Contribution.Type => ({ existing, incomingResource, fieldsTaken, isEdit: false })
 
-describe('appliedToOneExisting', () => {
+describe('existingWithContributionsApplied', () => {
   it('should be the existing record itself when no contribution is an edit, takes a field or adds an identifier', () => {
     // Arrange — two links, one from a copy saying more than the server record does
     const contributionsToTyra = [
@@ -35,7 +35,7 @@ describe('appliedToOneExisting', () => {
     ] as const
 
     // Act
-    const applied = appliedToOneExisting(contributionsToTyra)
+    const applied = existingWithContributionsApplied(contributionsToTyra)
 
     // Assert
     expect(applied).toBe(storedTyra)
@@ -60,7 +60,7 @@ describe('appliedToOneExisting', () => {
     ] as const
 
     // Act
-    const applied = appliedToOneExisting(contributionsToTyra)
+    const applied = existingWithContributionsApplied(contributionsToTyra)
 
     // Assert
     expect(
@@ -92,7 +92,7 @@ const demographicsOf = (resource: FhirResourceWithId): unknown =>
       }
     : null
 
-describe('appliedToOneExisting, an edit among the contributions', () => {
+describe('existingWithContributionsApplied, an edit among the contributions', () => {
   it('should replace the existing record’s content with the last edit, lay later taken fields over it, and keep every identifier', () => {
     // Arrange
     const storedWithOther = stored({
@@ -111,7 +111,7 @@ describe('appliedToOneExisting, an edit among the contributions', () => {
     ] as const
 
     // Act
-    const applied = appliedToOneExisting(contributionsToTyra)
+    const applied = existingWithContributionsApplied(contributionsToTyra)
 
     // Assert
     expect(demographicsOf(applied)).toEqual({

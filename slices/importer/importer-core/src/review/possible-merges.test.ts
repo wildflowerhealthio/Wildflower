@@ -15,7 +15,7 @@ import {
   IncomingRecord,
   PlacedResource,
 } from '../domain/index.ts'
-import { Contributions } from '../merging/index.ts'
+import { Contribution, ContributionsByExistingRecord } from '../merging/index.ts'
 import {
   candidate,
   copyOf,
@@ -292,14 +292,15 @@ const reviewedPlanArbitrary: fc.Arbitrary<ImportPlan.Type> = fc
     }, suggested)
   })
 
-/** `contributions` with what `entry`'s record contributes, bringing the entry's resource as reviewed. */
+/** `contributionsByExistingRecord` with what `entry`'s record contributes, bringing the entry's resource as reviewed. */
 const withContributionOfReviewed = (
-  contributions: Contributions.Type,
+  contributionsByExistingRecord: ContributionsByExistingRecord.Type,
   entry: PlanEntry.Type
-): Contributions.Type =>
-  Option.match(Contributions.contributionOf(entry, PlanEntry.reviewedResourceOf(entry)), {
-    onNone: () => contributions,
-    onSome: (contribution) => Contributions.withContribution(contributions, contribution),
+): ContributionsByExistingRecord.Type =>
+  Option.match(Contribution.fromEntryIfMerge(entry, PlanEntry.reviewedResourceOf(entry)), {
+    onNone: () => contributionsByExistingRecord,
+    onSome: (contribution) =>
+      ContributionsByExistingRecord.withContribution(contributionsByExistingRecord, contribution),
   })
 
 /**
@@ -307,7 +308,7 @@ const withContributionOfReviewed = (
  * merge order: the entries ahead of it in merge order taken from the plan sorted
  * whole (`IncomingRecord.inMergeOrder`, `Arr.takeWhile`), their
  * contributions added one after another as reviewed
- * (`Contributions.withContribution`), and the comparable references made of
+ * (`ContributionsByExistingRecord.withContribution`), and the comparable references made of
  * the entries again.
  */
 const possibleMergeBuiltWhole = (
@@ -320,8 +321,8 @@ const possibleMergeBuiltWhole = (
     ({ record }) => !Equal.equals(record.key, entry.record.key)
   )
   const incoming = PlanEntry.reviewedResourceOf(entry)
-  const existingWithContributionsApplied = Contributions.withContributionsApplied(
-    Arr.reduce(ahead, Contributions.empty, withContributionOfReviewed),
+  const existingWithContributionsApplied = ContributionsByExistingRecord.applyTo(
+    Arr.reduce(ahead, ContributionsByExistingRecord.empty, withContributionOfReviewed),
     existing
   )
   return {

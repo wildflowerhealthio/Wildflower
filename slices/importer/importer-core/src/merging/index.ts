@@ -6,6 +6,6 @@
  * @packageDocumentation
  */
 export * as Contribution from './contribution.ts'
-export * as Contributions from './contributions.ts'
-export { existingOf, rebuiltIfChanged } from './apply-to-one-existing.ts'
+export * as ContributionsByExistingRecord from './contributions-by-existing-record.ts'
+export { type ContributionsToOne, existingOf, rebuiltIfChanged } from './apply-to-one-existing.ts'
 export { contributionsAheadOfEach, decideInMergeOrder } from './walk-in-merge-order.ts'

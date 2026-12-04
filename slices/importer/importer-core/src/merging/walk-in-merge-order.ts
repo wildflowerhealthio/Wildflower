@@ -10,12 +10,13 @@
 import { Array as Arr, Option, Order, pipe } from 'effect'
 
 import { PlanEntry, IncomingRecord } from '../domain/index.ts'
-import * as Contributions from './contributions.ts'
+import * as Contribution from './contribution.ts'
+import * as ContributionsByExistingRecord from './contributions-by-existing-record.ts'
 
 /** An entry of a plan beside the contributions ahead of its record in merge order. */
 interface EntryWithContributionsAhead {
   readonly entry: PlanEntry.Type
-  readonly contributionsAhead: Contributions.Type
+  readonly contributionsAhead: ContributionsByExistingRecord.Type
 }
 
 /** A value beside its position in plan order. */
@@ -41,28 +42,28 @@ const byPosition = Order.mapInput(Order.number, ({ position }: InPlanOrder<unkno
  */
 const walkInMergeOrder = <A extends { readonly record: IncomingRecord.Type }>(
   values: readonly A[],
-  decide: (contributionsAhead: Contributions.Type, value: A) => PlanEntry.Type
+  decide: (contributionsAhead: ContributionsByExistingRecord.Type, value: A) => PlanEntry.Type
 ): readonly EntryWithContributionsAhead[] => {
   /**
    * One step of the walk. `value`'s entry is decided from the contributions
    * ahead of it. The contributions ahead of the next value are those, with
    * what this entry's record contributes added
-   * (`Contributions.contributionOf`): by the entry's effective choice,
+   * (`Contribution.fromEntryIfMerge`): by the entry's effective choice,
    * bringing its resource as reviewed. When it contributes nothing, they
    * are unchanged.
    */
   const decideNext = (
-    contributionsAhead: Contributions.Type,
+    contributionsAhead: ContributionsByExistingRecord.Type,
     { position, value }: InPlanOrder<A>
   ): [
-    contributionsAheadOfNext: Contributions.Type,
+    contributionsAheadOfNext: ContributionsByExistingRecord.Type,
     decided: InPlanOrder<EntryWithContributionsAhead>,
   ] => {
     const entry = decide(contributionsAhead, value)
     const contributionsAheadOfNext = pipe(
-      Contributions.contributionOf(entry, PlanEntry.reviewedResourceOf(entry)),
+      Contribution.fromEntryIfMerge(entry, PlanEntry.reviewedResourceOf(entry)),
       Option.map((contribution) =>
-        Contributions.withContribution(contributionsAhead, contribution)
+        ContributionsByExistingRecord.withContribution(contributionsAhead, contribution)
       ),
       Option.getOrElse(() => contributionsAhead)
     )
@@ -72,7 +73,11 @@ const walkInMergeOrder = <A extends { readonly record: IncomingRecord.Type }>(
     Arr.map(values, (value, position): InPlanOrder<A> => ({ position, value })),
     ({ value }) => value.record
   )
-  const [, decidedInMergeOrder] = Arr.mapAccum(valuesInMergeOrder, Contributions.empty, decideNext)
+  const [, decidedInMergeOrder] = Arr.mapAccum(
+    valuesInMergeOrder,
+    ContributionsByExistingRecord.empty,
+    decideNext
+  )
   return Arr.map(Arr.sort(decidedInMergeOrder, byPosition), ({ value }) => value)
 }
 
@@ -93,7 +98,7 @@ const walkInMergeOrder = <A extends { readonly record: IncomingRecord.Type }>(
  */
 const decideInMergeOrder = <A extends { readonly record: IncomingRecord.Type }>(
   values: readonly A[],
-  decide: (contributionsAhead: Contributions.Type, value: A) => PlanEntry.Type
+  decide: (contributionsAhead: ContributionsByExistingRecord.Type, value: A) => PlanEntry.Type
 ): readonly PlanEntry.Type[] => Arr.map(walkInMergeOrder(values, decide), ({ entry }) => entry)
 
 /**

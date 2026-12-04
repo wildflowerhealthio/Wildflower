@@ -13,9 +13,9 @@ import {
   ResourceReferences,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { TextKeyedMap } from '@wildflowerhealthio/kitchen-sink'
-import { type Array as Arr, Option, pipe } from 'effect'
+import { Option, pipe } from 'effect'
 
-import { existingOf, rebuiltIfChanged, type Contribution } from '../../merging/index.ts'
+import { type ContributionsToOne, existingOf, rebuiltIfChanged } from '../../merging/index.ts'
 import * as ReferenceTable from './reference-table.ts'
 
 /** What is written for one existing record, beside the references it holds. */
@@ -30,7 +30,7 @@ interface Write {
  *
  * @remarks
  * A `TextKeyedMap` keyed by the existing record, told from another by its
- * stored literal (`literalReferenceOf`), as `Contributions.Type` is.
+ * stored literal (`literalReferenceOf`), as `ContributionsByExistingRecord.Type` is.
  */
 type Type = TextKeyedMap.Type<FhirResourceWithId, Write>
 
@@ -90,7 +90,7 @@ const withLinksLanded = (
  */
 const writeOfOneExisting = (
   table: ReferenceTable.Type,
-  contributionsToOne: Arr.NonEmptyReadonlyArray<Contribution.Type>
+  contributionsToOne: ContributionsToOne
 ): Option.Option<Write> =>
   pipe(
     rebuiltIfChanged(contributionsToOne),

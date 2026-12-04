@@ -14,7 +14,7 @@ import { someIfTrue } from '@wildflowerhealthio/kitchen-sink'
 import { Option, pipe, Schema } from 'effect'
 
 import { PlanEntry, RecordChoice } from '../../domain/index.ts'
-import { type Contribution, Contributions } from '../../merging/index.ts'
+import { Contribution } from '../../merging/index.ts'
 
 /**
  * How the plan counts a resolved record: its choice's label
@@ -66,7 +66,7 @@ interface LandedRecord {
   readonly resolved: FhirResource
   /** Every reference of `resolved`. */
   readonly references: readonly ResourceReferences.ReferenceAt[]
-  /** What the record contributes, bringing `resolved` (`Contributions.contributionOf`); `None` when its choice is not a merge. */
+  /** What the record contributes, bringing `resolved` (`Contribution.fromEntryIfMerge`); `None` when its choice is not a merge. */
   readonly contribution: Option.Option<Contribution.Type>
   /** `resolved` under the entry's id if saved as new (`PlanEntry.idIfSavedAsNew`), when its choice saves it as new; `None` for any other choice. */
   readonly newRecordWrite: Option.Option<FhirResourceWithId>
@@ -82,7 +82,7 @@ const makeLandedRecord = (
   id,
   resolved,
   references: ResourceReferences.collect(resolved),
-  contribution: Contributions.contributionOf(entry, resolved),
+  contribution: Contribution.fromEntryIfMerge(entry, resolved),
   newRecordWrite: pipe(
     PlanEntry.effectiveChoice(entry),
     Option.exists(RecordChoice.is('SaveAsNewRecord')),
