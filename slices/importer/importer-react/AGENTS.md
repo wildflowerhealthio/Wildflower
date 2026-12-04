@@ -170,8 +170,10 @@ The importer has no HTTP wire union to derive, so there is no separate
   - The hook returns `{ state, actions }`: the state itself
     (`ImportMachine.State`: its `phase` and `settings`, every format's as
     last set), and the actions, one object while the authed runner and
-    the query client stay the same from render to render, so a new action
-    never renders a memoised row or card again. It builds no review. Its tests, under
+    the query client stay the same from render to render, so a render
+    that hands them on gives a memoised row or card no changed prop. A
+    choice still renders every row and card again, since it gives a new
+    plan. It builds no review. Its tests, under
     StrictMode, pin one actions object through a choice, a settings
     change, a read again and an import, one transaction
     for one Import asked (a new runner while the write is held), the
@@ -418,8 +420,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     parent. Within one review their props keep their values from render to
     render: the row, the entry and `plan` come from the review, `now` is
     its `readAt`, and the actions are the hook's own, which they call with
-    their record's key. A card's possible merges do too, except for a
-    record with none, which `possibleMergesOfRecord` answers with a new
+    their record's key. A card's possible merges do too:
+    `possibleMergesOfRecord` answers a record with none with the same
     empty list each time.
   - `plan-record-row.tsx` — one row: react-tundraish's `RecordRow` with the
     row's title, a Changed `Chip` and Reset (the hook's `resetChoices`) only when
