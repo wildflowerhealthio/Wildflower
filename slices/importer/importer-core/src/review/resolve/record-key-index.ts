@@ -1,6 +1,8 @@
 /**
- * The keys of a plan's records by each spelling that can name one, and the
- * rule read from them: which records a resource can reach.
+ * A record key index: the keys of a plan's records under everything a
+ * resource can name a record by (a provisional literal, an identifier, a
+ * source URL), and the rule read from it: which records a resource can
+ * reach.
  *
  * @packageDocumentation
  */
@@ -17,23 +19,27 @@ import { Array as Arr, Function, Option } from 'effect'
 import { type ImportPlan, IncomingRecord, type RecordKey } from '../../domain/index.ts'
 
 /**
- * The record keys under each spelling of one kind (`TextKeyedMap`): a
- * caller hands it a spelling, and the map turns it into the text the keys
- * are held under.
+ * The record keys under each index key of one kind (`TextKeyedMap`): a
+ * caller hands it an index key, and the map turns it into the text the
+ * record keys are held under.
+ *
+ * @typeParam IndexKey - What the record keys are looked up by: a
+ *   provisional literal, a qualified identifier or a source URL
  */
-type RecordKeysBy<Spelling> = TextKeyedMap.Type<Spelling, Arr.NonEmptyReadonlyArray<RecordKey.Type>>
+type RecordKeysBy<IndexKey> = TextKeyedMap.Type<IndexKey, Arr.NonEmptyReadonlyArray<RecordKey.Type>>
 
-/** The record keys `recordKeysBy` holds under each of `spellings`, one spelling's after another's. */
-const recordKeysUnderEach = <Spelling>(
-  recordKeysBy: RecordKeysBy<Spelling>,
-  spellings: readonly Spelling[]
+/** The record keys `recordKeysBy` holds under each of `indexKeys`, one index key's after another's. */
+const recordKeysUnderEach = <IndexKey>(
+  recordKeysBy: RecordKeysBy<IndexKey>,
+  indexKeys: readonly IndexKey[]
 ): readonly RecordKey.Type[] =>
-  spellings.flatMap((spelling) => TextKeyedMap.listAt(recordKeysBy, spelling))
+  indexKeys.flatMap((indexKey) => TextKeyedMap.listAt(recordKeysBy, indexKey))
 
 /**
- * The keys of a plan's records by each spelling a reference, an
- * attachment's URL or `meta.source` can name one by. The plan's records do
- * not change with its choices, so these do not either.
+ * The keys of a plan's records by everything a reference, an attachment's
+ * URL or `meta.source` can name one by: a provisional literal, an
+ * identifier, a source URL. The plan's records do not change with its
+ * choices, so these do not either.
  *
  * @remarks
  * A provisional literal gives its record's key and the keys of the records
@@ -57,8 +63,11 @@ const identifierTextOf = ({
 /** The text the records read from a source URL are held under: its `href`. */
 const sourceUrlTextOf = ({ href }: URL): string => href
 
-/** The keys of `plan`'s records by each spelling that names them. */
-const of = (plan: ImportPlan.Type): Type => {
+/**
+ * The record key index of `plan`: the keys of its records by each
+ * provisional literal, identifier and source URL that names them.
+ */
+const fromPlan = (plan: ImportPlan.Type): Type => {
   const byIdentifier = TextKeyedMap.fromGroupedEntries({
     textOf: identifierTextOf,
     entries: plan.recordReferences.named.map(
@@ -105,12 +114,12 @@ const of = (plan: ImportPlan.Type): Type => {
  *
  * @remarks
  * A record a resource can reach is one whose target resolving the resource
- * can read. Every spelling `ReferenceTable.resolve` looks up names one of
- * these records or an external reference. An external reference lands the
- * same way for every plan of one read. So `resource` resolves the same way
- * by two plans of one read whose entries for these records are the same.
- * These records can be more than the ones it names
- * (`RecordReferences.Type`'s `named`).
+ * can read. Everything `ReferenceTable.resolve` looks up (a provisional
+ * literal, a logical reference, a source URL) names one of these records
+ * or an external reference. An external reference lands the same way for
+ * every plan of one read. So `resource` resolves the same way by two plans
+ * of one read whose entries for these records are the same. These records
+ * can be more than the ones it names (`RecordReferences.Type`'s `named`).
  */
 const reachableFrom = (
   { byProvisionalLiteral, byIdentifier, bySourceUrl }: Type,
@@ -138,5 +147,5 @@ const reachableFrom = (
   ])
 }
 
-export { of, reachableFrom }
+export { fromPlan, reachableFrom }
 export type { Type }

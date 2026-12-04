@@ -14,7 +14,7 @@ import type { ImportPlan, PlanEntry, RecordKey } from '../../domain/index.ts'
 import type { Contribution } from '../../merging/index.ts'
 import type * as ExistingWrites from './existing-writes.ts'
 import type * as PlanResolution from './plan-resolution.ts'
-import * as RecordKeysBySpelling from './record-keys-by-spelling.ts'
+import * as RecordKeyIndex from './record-key-index.ts'
 
 /**
  * The memo of one plan's resolution at one instant.
@@ -39,7 +39,7 @@ import * as RecordKeysBySpelling from './record-keys-by-spelling.ts'
  */
 interface Type {
   readonly now: DateTime.DateTime
-  readonly recordKeysBySpelling: RecordKeysBySpelling.Type
+  readonly recordKeyIndex: RecordKeyIndex.Type
   readonly reachableRecordsFound: WeakTupleMap.Type<
     readonly [FhirResource],
     readonly RecordKey.Type[]
@@ -68,7 +68,7 @@ interface Type {
  */
 const of = (now: DateTime.DateTime, plan: ImportPlan.Type): Type => ({
   now,
-  recordKeysBySpelling: RecordKeysBySpelling.of(plan),
+  recordKeyIndex: RecordKeyIndex.fromPlan(plan),
   reachableRecordsFound: WeakTupleMap.make(),
   landedRecordsFound: WeakTupleMap.make(),
   existingWritesFound: WeakTupleMap.make(),
@@ -77,12 +77,12 @@ const of = (now: DateTime.DateTime, plan: ImportPlan.Type): Type => ({
 
 /**
  * The keys of the records `resource` can reach
- * (`RecordKeysBySpelling.reachableFrom`): the ones `memo` holds for it.
+ * (`RecordKeyIndex.reachableFrom`): the ones `memo` holds for it.
  * When it holds none, they are found and held there.
  */
 const reachableRecordsOf = (memo: Type, resource: FhirResource): readonly RecordKey.Type[] =>
   WeakTupleMap.getOrInsertComputed(memo.reachableRecordsFound, [resource], () =>
-    RecordKeysBySpelling.reachableFrom(memo.recordKeysBySpelling, resource)
+    RecordKeyIndex.reachableFrom(memo.recordKeyIndex, resource)
   )
 
 export { of, reachableRecordsOf }
