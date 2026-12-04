@@ -19,6 +19,7 @@ import {
   SHOW_LABEL,
   showMoreLabel,
 } from './plan-text.ts'
+import { useExistingRecordPicking } from './use-existing-record-picking.tsx'
 import styles from './record-group.module.css'
 
 /** What {@link RecordGroup} shows and does. */
@@ -61,6 +62,7 @@ const RecordGroup = ({
   resetChoices,
   pickExistingRecord,
 }: RecordGroupProps): JSX.Element => {
+  const { openPicker, pickerFor } = useExistingRecordPicking(pickExistingRecord, now, plan)
   const [shown, setShown] = useState(PlanSections.FIRST_PAGE_SIZE)
   const [isUnfolded, setUnfolded] = useState(false)
   const keys = PlanSections.keysOf(group)
@@ -100,12 +102,11 @@ const RecordGroup = ({
     <li key={recordKeyText(row.resolved.entry.record.key)} className={styles['record-group__item']}>
       <PlanRecordRow
         row={row}
-        now={now}
-        plan={plan}
         reasonLine={PlanSections.reasonLineOf(sectionTag, row)}
         makeChoice={makeChoice}
         resetChoices={resetChoices}
-        pickExistingRecord={pickExistingRecord}
+        openPicker={openPicker}
+        picker={pickerFor(row.resolved.entry)}
       />
     </li>
   )
