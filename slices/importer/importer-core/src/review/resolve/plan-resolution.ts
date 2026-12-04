@@ -10,6 +10,7 @@ import {
   type FhirResourceWithId,
   ResourceReferences,
 } from '@wildflowerhealthio/fhir-r4/resources'
+import { someIfTrue } from '@wildflowerhealthio/kitchen-sink'
 import { Option, pipe, Schema } from 'effect'
 
 import { PlanEntry, RecordChoice } from '../../domain/index.ts'
@@ -67,7 +68,7 @@ interface LandedRecord {
   readonly references: readonly ResourceReferences.ReferenceAt[]
   /** What the record contributes, bringing `resolved` (`Contributions.contributionOf`); `None` when its choice is not a merge. */
   readonly contribution: Option.Option<Contribution.Type>
-  /** `resolved` under `id`, when the entry's choice saves it as new; `None` for any other choice. */
+  /** `resolved` under the entry's id if saved as new (`PlanEntry.idIfSavedAsNew`), when its choice saves it as new; `None` for any other choice. */
   readonly newRecordWrite: Option.Option<FhirResourceWithId>
 }
 
@@ -84,9 +85,8 @@ const makeLandedRecord = (
   contribution: Contributions.contributionOf(entry, resolved),
   newRecordWrite: pipe(
     PlanEntry.effectiveChoice(entry),
-    Option.filter(RecordChoice.is('SaveAsNewRecord')),
-    Option.flatMap(() => id),
-    Option.map((writtenId) => ({ ...resolved, id: writtenId }))
+    Option.exists(RecordChoice.is('SaveAsNewRecord')),
+    someIfTrue(() => ({ ...resolved, id: entry.idIfSavedAsNew }))
   ),
 })
 
