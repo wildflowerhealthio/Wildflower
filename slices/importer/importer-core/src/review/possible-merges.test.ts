@@ -480,19 +480,22 @@ describe('possibleMergesOfRecord', () => {
     })
   })
 
-  it('should give no possible merge for a record with no existing record', () => {
+  it('should give no possible merge for a record with no existing record, the same empty list each time', () => {
     // Arrange
     const plan = planOf([tyraWithPhone])
     const key = PlacedResource.recordKeyOf(tyraWithPhone)
 
     // Act
     const possibleMerges = possibleMergesOf(plan)
+    const firstAnswer = possibleMergesOfRecord(possibleMerges, key)
+    const secondAnswer = possibleMergesOfRecord(possibleMerges, key)
 
     // Assert
     expect({
       isAbsent: !HashMap.has(possibleMerges, key),
-      ofRecord: possibleMergesOfRecord(possibleMerges, key),
-    }).toEqual({ isAbsent: true, ofRecord: [] })
+      ofRecord: firstAnswer,
+      isSameList: firstAnswer === secondAnswer,
+    }).toEqual({ isAbsent: true, ofRecord: [], isSameList: true })
   })
 })
 
