@@ -59,12 +59,12 @@ const sourceUrlTextOf = ({ href }: URL): string => href
 
 /** The keys of `plan`'s records by each spelling that names them. */
 const of = (plan: ImportPlan.Type): Type => {
-  const byIdentifier = TextKeyedMap.grouped(
-    identifierTextOf,
-    plan.recordReferences.named.map(
+  const byIdentifier = TextKeyedMap.fromGroupedEntries({
+    textOf: identifierTextOf,
+    entries: plan.recordReferences.named.map(
       ({ logicalReference, key }) => [logicalReference.identifier[0], key] as const
-    )
-  )
+    ),
+  })
   /** The keys held under each provisional literal of `record`: its key, then the keys of the records its key identifier names. */
   const keysUnderProvisionalLiteralsOf = (
     record: IncomingRecord.Type
@@ -73,22 +73,22 @@ const of = (plan: ImportPlan.Type): Type => {
     ...recordKeysUnderEach(byIdentifier, Option.toArray(IncomingRecord.keyIdentifierOf(record))),
   ]
   return {
-    byProvisionalLiteral: TextKeyedMap.grouped(
-      Function.identity,
-      plan.entries.flatMap(({ record }) =>
+    byProvisionalLiteral: TextKeyedMap.fromGroupedEntries({
+      textOf: Function.identity,
+      entries: plan.entries.flatMap(({ record }) =>
         Arr.cartesian(record.provisionalLiterals, keysUnderProvisionalLiteralsOf(record))
-      )
-    ),
+      ),
+    }),
     byIdentifier,
-    bySourceUrl: TextKeyedMap.grouped(
-      sourceUrlTextOf,
-      Arr.filterMap(plan.entries, ({ record }) =>
+    bySourceUrl: TextKeyedMap.fromGroupedEntries({
+      textOf: sourceUrlTextOf,
+      entries: Arr.filterMap(plan.entries, ({ record }) =>
         Option.map(
           IncomingRecord.sourceUrlOf(record),
           (sourceUrl) => [sourceUrl, record.key] as const
         )
-      )
-    ),
+      ),
+    }),
   }
 }
 

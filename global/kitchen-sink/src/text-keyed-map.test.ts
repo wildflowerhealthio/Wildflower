@@ -15,10 +15,13 @@ const hrefOf = ({ href }: URL): string => href
 describe('TextKeyedMap', () => {
   it('should hold a value under every key of the same text', () => {
     // Arrange
-    const map = TextKeyedMap.fromIterable(hrefOf, [
-      [new URL('https://a.example/x'), 'x'],
-      [new URL('https://a.example/y'), 'y'],
-    ])
+    const map = TextKeyedMap.fromIterable({
+      textOf: hrefOf,
+      entries: [
+        [new URL('https://a.example/x'), 'x'],
+        [new URL('https://a.example/y'), 'y'],
+      ],
+    })
 
     // Act
     const read = [
@@ -33,10 +36,13 @@ describe('TextKeyedMap', () => {
 
   it('should hold the later value of two entries under one key', () => {
     // Arrange / Act
-    const map = TextKeyedMap.fromIterable(hrefOf, [
-      [new URL('https://a.example/x'), 'first'],
-      [new URL('https://a.example/x'), 'second'],
-    ])
+    const map = TextKeyedMap.fromIterable({
+      textOf: hrefOf,
+      entries: [
+        [new URL('https://a.example/x'), 'first'],
+        [new URL('https://a.example/x'), 'second'],
+      ],
+    })
 
     // Assert
     expect(TextKeyedMap.toValues(map)).toEqual(['second'])
@@ -74,7 +80,7 @@ describe('TextKeyedMap', () => {
   it('should leave the map it was given unchanged', () => {
     // Arrange
     const x = new URL('https://a.example/x')
-    const map = TextKeyedMap.fromIterable(hrefOf, [[x, 1]])
+    const map = TextKeyedMap.fromIterable({ textOf: hrefOf, entries: [[x, 1]] })
 
     // Act
     TextKeyedMap.modifyAt(map, x, () => Option.some(2))
@@ -87,11 +93,14 @@ describe('TextKeyedMap', () => {
 describe('TextKeyedMap, a map of lists', () => {
   it('should group every value under its key, in the order given', () => {
     // Arrange / Act
-    const map = TextKeyedMap.grouped(hrefOf, [
-      [new URL('https://a.example/x'), 1],
-      [new URL('https://a.example/y'), 2],
-      [new URL('https://a.example/x'), 3],
-    ])
+    const map = TextKeyedMap.fromGroupedEntries({
+      textOf: hrefOf,
+      entries: [
+        [new URL('https://a.example/x'), 1],
+        [new URL('https://a.example/y'), 2],
+        [new URL('https://a.example/x'), 3],
+      ],
+    })
 
     // Assert
     expect([
@@ -102,7 +111,10 @@ describe('TextKeyedMap, a map of lists', () => {
 
   it('should read an empty list under a key that holds none', () => {
     // Arrange
-    const map = TextKeyedMap.grouped(hrefOf, [[new URL('https://a.example/x'), 1]])
+    const map = TextKeyedMap.fromGroupedEntries({
+      textOf: hrefOf,
+      entries: [[new URL('https://a.example/x'), 1]],
+    })
 
     // Act
     const list = TextKeyedMap.listAt(map, new URL('https://a.example/z'))
@@ -115,7 +127,7 @@ describe('TextKeyedMap, a map of lists', () => {
     // Arrange
     const x = new URL('https://a.example/x')
     const y = new URL('https://a.example/y')
-    const map = TextKeyedMap.grouped(hrefOf, [[x, 1]])
+    const map = TextKeyedMap.fromGroupedEntries({ textOf: hrefOf, entries: [[x, 1]] })
 
     // Act
     const appended = TextKeyedMap.appendAt(TextKeyedMap.appendAt(map, x, 2), y, 3)

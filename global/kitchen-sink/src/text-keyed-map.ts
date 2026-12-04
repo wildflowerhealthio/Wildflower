@@ -10,7 +10,7 @@
  * themselves would hold each object apart, unless they implement `Equal`.
  *
  * The functions are named for the `HashMap` functions that do the same.
- * A map whose values are lists has three more: {@link grouped},
+ * A map whose values are lists has three more: {@link fromGroupedEntries},
  * {@link appendAt} and {@link listAt}.
  *
  * A map holds its `textOf`, so two maps are deeply equal only when theirs
@@ -46,10 +46,13 @@ const empty = <K, V>(textOf: (key: K) => string): Type<K, V> => ({
  * apart by `textOf`. Of two entries under one key, the later one's value is
  * held.
  */
-const fromIterable = <K, V>(
-  textOf: (key: K) => string,
-  entries: Iterable<readonly [K, V]>
-): Type<K, V> => ({
+const fromIterable = <K, V>({
+  textOf,
+  entries,
+}: {
+  readonly textOf: (key: K) => string
+  readonly entries: Iterable<readonly [K, V]>
+}): Type<K, V> => ({
   textOf,
   valuesByText: HashMap.fromIterable(
     Arr.map(Arr.fromIterable(entries), ([key, value]) => [textOf(key), value] as const)
@@ -82,10 +85,13 @@ const toValues = <K, V>({ valuesByText }: Type<K, V>): readonly V[] =>
  * The map of `entries` grouped: under each key, every value it comes
  * beside, in the order given. Its keys are told apart by `textOf`.
  */
-const grouped = <K, V>(
-  textOf: (key: K) => string,
-  entries: Iterable<readonly [K, V]>
-): Type<K, Arr.NonEmptyReadonlyArray<V>> => ({
+const fromGroupedEntries = <K, V>({
+  textOf,
+  entries,
+}: {
+  readonly textOf: (key: K) => string
+  readonly entries: Iterable<readonly [K, V]>
+}): Type<K, Arr.NonEmptyReadonlyArray<V>> => ({
   textOf,
   valuesByText: HashMap.fromIterable(
     groupInOrder(entries, ([key]) => textOf(key)).map(
@@ -117,5 +123,5 @@ const appendAt = <K, V>(
 const listAt = <K, V>(map: Type<K, Arr.NonEmptyReadonlyArray<V>>, key: K): readonly V[] =>
   Option.getOrElse(get(map, key), () => [])
 
-export { appendAt, empty, fromIterable, get, grouped, listAt, modifyAt, toValues }
+export { appendAt, empty, fromGroupedEntries, fromIterable, get, listAt, modifyAt, toValues }
 export type { Type }

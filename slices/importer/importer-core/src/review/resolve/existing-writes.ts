@@ -103,7 +103,7 @@ const writeOfOneExisting = (
 
 /** The writes of `entries`: each existing record that is written beside what is written for it. */
 const fromIterable = (entries: Iterable<readonly [FhirResourceWithId, Write]>): Type =>
-  TextKeyedMap.fromIterable(literalReferenceOf, entries)
+  TextKeyedMap.fromIterable({ textOf: literalReferenceOf, entries })
 
 /** What is written for each existing record `writes` hold a write for. */
 const toEachExisting = (writes: Type): readonly Write[] => TextKeyedMap.toValues(writes)
