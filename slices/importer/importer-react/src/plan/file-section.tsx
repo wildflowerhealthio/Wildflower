@@ -1,16 +1,11 @@
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import type {
-  FileSetOrigin,
-  ImportPlan,
-  RecordChoice,
-  RecordKey,
-} from '@wildflowerhealthio/importer-core/domain'
+import type { FileSetOrigin, ImportPlan } from '@wildflowerhealthio/importer-core/domain'
 import type { FormatKind, FormatSettings } from '@wildflowerhealthio/importer-core/formats'
 import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import type { DateTime } from 'effect'
 import { type JSX, useId } from 'react'
 
 import { formatRegistry } from '../registry.ts'
+import type { ImportActions } from '../use-import-machine.ts'
 import { FileSettings } from './file-settings.tsx'
 import type * as PlanSections from './plan-sections.ts'
 import { RecordGroup } from './record-group.tsx'
@@ -33,14 +28,8 @@ interface FileSectionProps {
   readonly now: DateTime.DateTime
   /** The plan under review, which the existing-record picker shows a merge's differences in. */
   readonly plan: ImportPlan.Type
-  readonly onChoose: (keys: Iterable<RecordKey.Type>, choice: RecordChoice.Type) => void
-  /** Merge the record under `key` into `existing`, an existing record the reviewer picked. */
-  readonly onChooseExisting: (key: RecordKey.Type, existing: FhirResourceWithId) => void
-  readonly onReset: (keys: Iterable<RecordKey.Type>) => void
-  readonly onApplySettings: <K extends FormatKind>(
-    format: K,
-    formatSettings: FormatSettings[K]
-  ) => void
+  /** The import's actions. */
+  readonly actions: ImportActions
 }
 
 /**
@@ -58,10 +47,7 @@ const FileSection = ({
   settings,
   now,
   plan,
-  onChoose,
-  onChooseExisting,
-  onReset,
-  onApplySettings,
+  actions,
 }: FileSectionProps): JSX.Element => {
   const headingDomId = useId()
   const filesDomId = useId()
@@ -82,9 +68,9 @@ const FileSection = ({
           sectionTag="FileSet"
           now={now}
           plan={plan}
-          onChoose={onChoose}
-          onChooseExisting={onChooseExisting}
-          onReset={onReset}
+          makeChoice={actions.makeChoice}
+          resetChoices={actions.resetChoices}
+          pickExistingRecord={actions.pickExistingRecord}
         />
       ))}
       {notes.length === 0 ? null : (
@@ -100,7 +86,7 @@ const FileSection = ({
         format={format}
         settings={settings}
         formatFileSets={formatFileSets}
-        onApplySettings={onApplySettings}
+        changeSettings={actions.changeSettings}
       />
     </section>
   )

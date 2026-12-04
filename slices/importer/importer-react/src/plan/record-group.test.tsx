@@ -3,13 +3,13 @@ import { userEvent } from '@testing-library/user-event'
 import {
   PlanEntry,
   RecordChoice,
-  type RecordKey,
   MatchedRecord,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { Array as Arr, Option } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import type { ImportActions } from '../use-import-machine.ts'
 import { recordKeyText } from './decision-card-ids.ts'
 import * as PlanSections from './plan-sections.ts'
 import { DONT_ADD_ANY_LABEL, RESET_TO_SUGGESTED_LABEL, setEveryLabel } from './plan-text.ts'
@@ -71,17 +71,17 @@ describe('RecordGroup', () => {
     const group = Option.getOrThrow(
       Arr.head(PlanSections.sectionsOf(reviewedPlanOf(plan)).flatMap(({ groups }) => groups))
     )
-    const onChoose = vi.fn<(keys: Iterable<RecordKey.Type>, choice: RecordChoice.Type) => void>()
-    const onReset = vi.fn<(keys: Iterable<RecordKey.Type>) => void>()
+    const makeChoice = vi.fn<ImportActions['makeChoice']>()
+    const resetChoices = vi.fn<ImportActions['resetChoices']>()
     render(
       <RecordGroup
         group={group}
         sectionTag="FileSet"
         now={READ_AT}
         plan={plan}
-        onChoose={onChoose}
-        onChooseExisting={vi.fn()}
-        onReset={onReset}
+        makeChoice={makeChoice}
+        resetChoices={resetChoices}
+        pickExistingRecord={vi.fn()}
       />
     )
     expect([screen.getAllByRole('combobox').length, group.folded.length]).toEqual([6, 2])
@@ -93,10 +93,13 @@ describe('RecordGroup', () => {
     // Assert
     const everyKey = plan.entries.map(({ record }) => recordKeyText(record.key))
     expect(
-      onChoose.mock.calls.map(([keys, choice]) => [[...keys].map(recordKeyText).toSorted(), choice])
+      makeChoice.mock.calls.map(([keys, choice]) => [
+        [...keys].map(recordKeyText).toSorted(),
+        choice,
+      ])
     ).toEqual([[everyKey.toSorted(), RecordChoice.DontAdd()]])
-    expect(onReset.mock.calls.map(([keys]) => [...keys].map(recordKeyText).toSorted())).toEqual([
-      everyKey.toSorted(),
-    ])
+    expect(
+      resetChoices.mock.calls.map(([keys]) => [...keys].map(recordKeyText).toSorted())
+    ).toEqual([everyKey.toSorted()])
   })
 })

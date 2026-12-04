@@ -995,7 +995,8 @@ Beside it:
   `possibleMergeOf`. They are **`PossibleMerges`**, by record key, in the
   order of the entry's existing records. An entry with none is absent. The
   page holds them. **`possibleMergesOfRecord(possibleMerges, key)`** reads
-  a record's, none when it is absent. **`possibleMergeInto(possibleMerges,
+  a record's, none when it is absent: the same empty list on every call,
+  so a memoised card handed it sees an unchanged prop. **`possibleMergeInto(possibleMerges,
   key, existing)`** finds the one into a server record the plan lists for
   the record. **`possibleMergeIntoPicked(plan, key, picked)`** makes the
   one into a server record the reviewer picks, which need not be one the
