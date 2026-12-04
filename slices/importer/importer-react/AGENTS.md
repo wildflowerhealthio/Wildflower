@@ -189,9 +189,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     The screen renders it for the `Reviewing`, `Writing` and `Done`
     phases, at the same place, so it stays mounted from Reviewing to
     Writing to Done. It takes that phase, the settings as set and the
-    actions. It reads the phase's `Review` with one total function
-    (`reviewHeldBy`): Reviewing's `reviewing.review`, and Writing's and Done's
-    `review`. The import's machine makes the review, so the page resolves
+    actions. Each phase's case reads the `Review` the phase holds:
+    Reviewing's `reviewing.review`, and Writing's and Done's `review`. The import's machine makes the review, so the page resolves
     nothing: a settings change, a write failure or the move to Writing
     keeps the same review. The `Review` holds the batch as read, the settings it
     was read under, `readAt`, the `plan`, its `resolution`, `totals` and

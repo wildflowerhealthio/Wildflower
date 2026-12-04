@@ -8,7 +8,6 @@ import {
   type ImportMachine,
   settingsStatusOf,
 } from '@wildflowerhealthio/importer-core/import-machine'
-import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { type Data, Match, Option } from 'effect'
 import type { JSX } from 'react'
 
@@ -21,16 +20,6 @@ type PhaseHoldingReview = Data.TaggedEnum.Value<
   ImportMachine.Phase,
   'Reviewing' | 'Writing' | 'Done'
 >
-
-/** The review `phase` holds. */
-const reviewHeldBy = (phase: PhaseHoldingReview): Review =>
-  Match.value(phase).pipe(
-    Match.tagsExhaustive({
-      Reviewing: ({ reviewing }) => reviewing.review,
-      Writing: ({ review }) => review,
-      Done: ({ review }) => review,
-    })
-  )
 
 interface ReviewedPlanProps {
   /** Every format's settings as the reviewer last set them. */
@@ -49,12 +38,11 @@ interface ReviewedPlanProps {
  * It exists only while the phase holds a review, so it always has one to
  * show. The import's machine makes the review: the page resolves nothing.
  */
-const ReviewedPlan = ({ settings, phase, actions }: ReviewedPlanProps): JSX.Element => {
-  const review = reviewHeldBy(phase)
-  return Match.value(phase).pipe(
+const ReviewedPlan = ({ settings, phase, actions }: ReviewedPlanProps): JSX.Element =>
+  Match.value(phase).pipe(
     Match.tagsExhaustive({
       Reviewing: ({
-        reviewing: { choicesNotKept },
+        reviewing: { review, choicesNotKept },
         readAgain,
         lastReadAgainFailure,
         lastWriteFailure,
@@ -74,7 +62,7 @@ const ReviewedPlan = ({ settings, phase, actions }: ReviewedPlanProps): JSX.Elem
           actions={actions}
         />
       ),
-      Writing: ({ lastReadAgainFailure }) => (
+      Writing: ({ review, lastReadAgainFailure }) => (
         <ImportPlanPage
           review={review}
           writeFailure={Option.none()}
@@ -90,9 +78,10 @@ const ReviewedPlan = ({ settings, phase, actions }: ReviewedPlanProps): JSX.Elem
           actions={actions}
         />
       ),
-      Done: () => <ImportCompleteNotice totals={review.totals} startOver={actions.startOver} />,
+      Done: ({ review }) => (
+        <ImportCompleteNotice totals={review.totals} startOver={actions.startOver} />
+      ),
     })
   )
-}
 
 export { ReviewedPlan }
