@@ -1029,8 +1029,20 @@ Beside it:
   order of the entry's existing records. An entry with none is absent. The
   page holds them. **`possibleMergesOfRecord(possibleMerges, key)`** reads
   a record's, none when it is absent: the same empty list on every call,
-  so a memoised card handed it sees an unchanged prop. **`possibleMergeInto(possibleMerges,
-  key, existing)`** finds the one into a server record the plan lists for
+  so a memoised card handed it sees an unchanged prop.
+  A possible merge is a `Data` value and each record's list a `Data`
+  list, so `Equal.equals` compares them by their parts: the existing
+  record, that record with what has accumulated into it applied and the
+  differences each the same object, and how the plan knows of it equal.
+  After a choice, a record the choice leaves the same accumulated into
+  existing gets equal possible merges, since the differences memo gives
+  back the same differences, and the page renders its row or card again
+  only when they change. A record merging into an existing record that
+  records ahead of it contribute to has their merge sequence applied again
+  on every review, as a new resource, so its possible merges are new on
+  every review: never stale, only new. Comparing costs one `Equal.equals`
+  per part of each possible merge a row or card holds.
+  **`possibleMergeInto(possibleMerges, key, existing)`** finds the one into a server record the plan lists for
   the record. **`possibleMergeIntoPicked(plan, key, picked)`** makes the
   one into a server record the reviewer picks, which need not be one the
   plan lists. It is known by `ChosenByReviewer`, which is what the record
@@ -1047,7 +1059,10 @@ Beside it:
   choice, an entry it leaves the same accumulated into existing gets the
   same objects back through the plan's differences memo. That holds for a
   record with nothing accumulated, and for one with a contribution
-  accumulated into another existing record. They pin the two lookups. A record
+  accumulated into another existing record. They pin that such a record's
+  possible merges are equal after the choice, and that the later of two
+  records into one existing record gets unequal ones after every choice.
+  They pin the two lookups. A record
   that needs no decision has its possible merges too, and a record with no
   existing record has none. The possible merge into a given server record
   is found, and for the second of two records into one it is compared with
