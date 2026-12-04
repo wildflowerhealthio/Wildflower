@@ -8,9 +8,11 @@ import {
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { Array as Arr, Option } from 'effect'
+import type * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { PlanRecordRow } from './plan-record-row.tsx'
+import type { ImportActions } from '../use-import-machine.ts'
+import { PlanRecordRow, type PlanRecordRowProps } from './plan-record-row.tsx'
 import * as PlanSections from './plan-sections.ts'
 import {
   countingMinter,
@@ -21,6 +23,12 @@ import {
   reviewedPlanOf,
   storedOf,
 } from './plan.test-helpers.ts'
+import { rendersOf } from './render-counts.test-helpers.ts'
+
+vi.mock('react', async (importOriginal) => {
+  const { withCountedMemo } = await import('./render-counts.test-helpers.ts')
+  return withCountedMemo(await importOriginal<typeof React>())
+})
 
 /** Tyra's Patient as `a.har` brings it, giving her a gender. */
 const tyra = incomingRecordOf(tyraWire({ gender: 'female' }), 'Patient/pat-7')
@@ -39,10 +47,18 @@ const entryOf = (suggestion: Suggestion.Type, isFound: boolean): PlanEntry.Type 
     suggestion
   )
 
-/** The row of `entry`, alone in its plan, rendered. */
+/**
+ * The row of `entry`, alone in its plan, rendered. It gives the actions it
+ * was handed, its props, and a function that renders it again with `props`.
+ */
 const renderRow = (
   entry: PlanEntry.Type
-): { readonly onChoose: ReturnType<typeof vi.fn>; readonly onReset: ReturnType<typeof vi.fn> } => {
+): {
+  readonly makeChoice: ReturnType<typeof vi.fn<ImportActions['makeChoice']>>
+  readonly resetChoices: ReturnType<typeof vi.fn<ImportActions['resetChoices']>>
+  readonly props: PlanRecordRowProps
+  readonly renderAgain: (props: PlanRecordRowProps) => void
+} => {
   const plan = planOfEntries([entry])
   const reviewed = reviewedPlanOf(plan)
   const row = Option.getOrThrow(
@@ -52,20 +68,22 @@ const renderRow = (
       )
     )
   )
-  const onChoose = vi.fn()
-  const onReset = vi.fn()
-  render(
-    <PlanRecordRow
-      row={row}
-      now={READ_AT}
-      plan={plan}
-      reasonLine={PlanSections.reasonLineOf('People', row)}
-      onChoose={onChoose}
-      onChooseExisting={vi.fn()}
-      onReset={onReset}
-    />
-  )
-  return { onChoose, onReset }
+  const makeChoice = vi.fn<ImportActions['makeChoice']>()
+  const resetChoices = vi.fn<ImportActions['resetChoices']>()
+  const props: PlanRecordRowProps = {
+    row,
+    now: READ_AT,
+    plan,
+    reasonLine: PlanSections.reasonLineOf('People', row),
+    makeChoice,
+    resetChoices,
+    pickExistingRecord: vi.fn(),
+  }
+  const { rerender } = render(<PlanRecordRow {...props} />)
+  const renderAgain = (againProps: PlanRecordRowProps): void => {
+    rerender(<PlanRecordRow {...againProps} />)
+  }
+  return { makeChoice, resetChoices, props, renderAgain }
 }
 
 /** The row's choice. */
@@ -96,7 +114,7 @@ describe('PlanRecordRow', () => {
   })
 
   it('selects an identifier match’s update, and chooses another option', async () => {
-    const { onChoose } = renderRow(
+    const { makeChoice } = renderRow(
       entryOf(
         Suggestion.make(
           Option.some(
@@ -115,11 +133,11 @@ describe('PlanRecordRow', () => {
 
     await userEvent.selectOptions(choice(), "Don't add")
 
-    expect(onChoose.mock.calls).toEqual([[RecordChoice.DontAdd()]])
+    expect(makeChoice.mock.calls).toEqual([[[tyra.key], RecordChoice.DontAdd()]])
   })
 
   it('marks a changed row and resets it', async () => {
-    const { onReset } = renderRow(
+    const { resetChoices } = renderRow(
       PlanEntry.withChoice(
         entryOf(
           Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch()),
@@ -134,6 +152,25 @@ describe('PlanRecordRow', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Reset' }))
 
-    expect(onReset).toHaveBeenCalledOnce()
+    expect(resetChoices.mock.calls).toEqual([[[tyra.key]]])
+  })
+
+  it('is not rendered again with its parent while its props are unchanged, and is once one changes', () => {
+    // Arrange
+    const { props, renderAgain } = renderRow(
+      entryOf(
+        Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch()),
+        false
+      )
+    )
+    const before = rendersOf(PlanRecordRow)
+
+    // Act — its parent renders it again with the same props, then with a new makeChoice
+    renderAgain({ ...props })
+    const afterSameProps = rendersOf(PlanRecordRow)
+    renderAgain({ ...props, makeChoice: vi.fn() })
+
+    // Assert
+    expect([afterSameProps - before, rendersOf(PlanRecordRow) - afterSameProps]).toEqual([0, 1])
   })
 })

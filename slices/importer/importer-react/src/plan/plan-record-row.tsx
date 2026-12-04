@@ -1,10 +1,11 @@
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import type { ImportPlan, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
+import type { ImportPlan } from '@wildflowerhealthio/importer-core/domain'
 import { Chip, RecordRow } from '@wildflowerhealthio/react-tundraish'
 import { type DateTime, Option } from 'effect'
-import { type JSX, useRef, useState } from 'react'
+import { type JSX, memo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 
+import type { ImportActions } from '../use-import-machine.ts'
 import { ExistingPicker } from './existing-picker.tsx'
 import * as ExistingRecordQuery from './existing-record-query.ts'
 import * as PlanSections from './plan-sections.ts'
@@ -27,11 +28,12 @@ interface PlanRecordRowProps {
   readonly plan: ImportPlan.Type
   /** The row's last line: its reason tag, and what its section adds to it. */
   readonly reasonLine: string
-  readonly onChoose: (choice: RecordChoice.Type) => void
-  /** Merge the record into `existing`, an existing record the reviewer picked. */
-  readonly onChooseExisting: (existing: FhirResourceWithId) => void
-  /** Clear the reviewer's choice, back to the suggestion. */
-  readonly onReset: () => void
+  /** Called with the row's own record's key. */
+  readonly makeChoice: ImportActions['makeChoice']
+  /** Called with the row's own record's key. */
+  readonly resetChoices: ImportActions['resetChoices']
+  /** Called with the row's own record's key. */
+  readonly pickExistingRecord: ImportActions['pickExistingRecord']
 }
 
 /**
@@ -43,34 +45,46 @@ interface PlanRecordRowProps {
  * or a Practitioner's row also links to the existing-record picker: "Use
  * existing…" while it has no existing record, else "Choose another existing
  * record…"; the picker puts focus back on the link when it closes.
+ *
+ * @remarks
+ * Exported memoised ({@link PlanRecordRow}): it renders again only when
+ * one of its props changes. Its group hands it the import's own actions,
+ * the same functions on every render, and it calls them with its record's
+ * key.
  */
-const PlanRecordRow = ({
+const UnmemoisedPlanRecordRow = ({
   row,
   now,
   plan,
   reasonLine,
-  onChoose,
-  onChooseExisting,
-  onReset,
+  makeChoice,
+  resetChoices,
+  pickExistingRecord,
 }: PlanRecordRowProps): JSX.Element => {
   const options = rowOptionsOf(row)
   const isChanged = PlanSections.isChanged(row)
   const rowRef = useRef<HTMLDivElement>(null)
   const [isPicking, setIsPicking] = useState(false)
   const { entry } = row.resolved
+  const { key } = entry.record
   const personType = ExistingRecordQuery.personTypeOf(entry.record)
   const handleReset = (): void => {
     // The Reset link takes itself away: commit the reset now, then focus the
     // row's choice, so focus is not left on nothing.
-    flushSync(onReset)
+    flushSync(() => {
+      resetChoices([key])
+    })
     rowRef.current?.querySelector('select')?.focus()
   }
   const handleChoose = (value: RowOptionValue): void => {
     const picked = options.find((option) => option.value === value)
-    if (picked !== undefined) onChoose(picked.choice)
+    if (picked !== undefined) makeChoice([key], picked.choice)
   }
   const handlePickExisting = (): void => {
     setIsPicking(true)
+  }
+  const handlePick = (existing: FhirResourceWithId): void => {
+    pickExistingRecord(key, existing)
   }
   return (
     <>
@@ -110,7 +124,7 @@ const PlanRecordRow = ({
             plan={plan}
             entry={entry}
             resourceType={resourceType}
-            onPick={onChooseExisting}
+            onPick={handlePick}
             onClosed={() => {
               setIsPicking(false)
             }}
@@ -121,6 +135,9 @@ const PlanRecordRow = ({
     </>
   )
 }
+
+/** {@link UnmemoisedPlanRecordRow}, memoised. */
+const PlanRecordRow = memo(UnmemoisedPlanRecordRow)
 
 export { PlanRecordRow }
 export type { PlanRecordRowProps }

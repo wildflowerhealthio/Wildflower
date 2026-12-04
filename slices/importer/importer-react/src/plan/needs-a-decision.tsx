@@ -1,13 +1,8 @@
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import {
-  PlanEntry,
-  type RecordChoice,
-  type RecordKey,
-  RecordReferences,
-} from '@wildflowerhealthio/importer-core/domain'
+import { PlanEntry, RecordReferences } from '@wildflowerhealthio/importer-core/domain'
 import { possibleMergesOfRecord, type Review } from '@wildflowerhealthio/importer-core/review'
 import type { JSX } from 'react'
 
+import type { ImportActions } from '../use-import-machine.ts'
 import { decisionCardDomId, recordKeyText } from './decision-card-ids.ts'
 import { DecisionCard } from './decision-card.tsx'
 import { CountLabel, NEEDS_A_DECISION_LINE } from './plan-text.ts'
@@ -18,9 +13,8 @@ interface NeedsADecisionProps {
   readonly review: Review
   /** Whether the write is in flight: no choice can be made until it settles. */
   readonly importing: boolean
-  readonly onChoose: (keys: Iterable<RecordKey.Type>, choice: RecordChoice.Type) => void
-  /** Merge the record under `key` into `existing`, an existing record the reviewer picked. */
-  readonly onChooseExisting: (key: RecordKey.Type, existing: FhirResourceWithId) => void
+  readonly makeChoice: ImportActions['makeChoice']
+  readonly pickExistingRecord: ImportActions['pickExistingRecord']
 }
 
 /**
@@ -32,8 +26,8 @@ interface NeedsADecisionProps {
 const NeedsADecision = ({
   review,
   importing,
-  onChoose,
-  onChooseExisting,
+  makeChoice,
+  pickExistingRecord,
 }: NeedsADecisionProps): JSX.Element | null => {
   const entries = review.plan.entries.flatMap((entry, index) =>
     PlanEntry.needsDecision(entry) ? [{ entry, index }] : []
@@ -47,12 +41,6 @@ const NeedsADecision = ({
       </div>
       {entries.map(({ entry, index }) => {
         const { key } = entry.record
-        const handleChoose = (choice: RecordChoice.Type): void => {
-          onChoose([key], choice)
-        }
-        const handleChooseExisting = (existing: FhirResourceWithId): void => {
-          onChooseExisting(key, existing)
-        }
         return (
           <DecisionCard
             key={recordKeyText(key)}
@@ -63,8 +51,8 @@ const NeedsADecision = ({
             domId={decisionCardDomId(index)}
             importing={importing}
             plan={review.plan}
-            onChoose={handleChoose}
-            onChooseExisting={handleChooseExisting}
+            makeChoice={makeChoice}
+            pickExistingRecord={pickExistingRecord}
           />
         )
       })}

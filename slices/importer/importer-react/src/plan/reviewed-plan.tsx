@@ -58,15 +58,6 @@ interface ReviewedPlanProps {
 const ReviewedPlan = ({ settings, phase, actions }: ReviewedPlanProps): JSX.Element => {
   const plannedBatch = plannedBatchOf(phase)
   const review = useMemo(() => reviewOf(plannedBatch), [plannedBatch])
-  const pageActions = {
-    onChoose: actions.makeChoice,
-    onChooseExisting: actions.pickExistingRecord,
-    onReset: actions.resetChoices,
-    onApplySettings: actions.changeSettings,
-    onApplySettingsAgain: actions.askToReadAgain,
-    onImport: actions.askToImport,
-    onCancel: actions.startOver,
-  }
   return Match.value(phase).pipe(
     Match.tagsExhaustive({
       Reviewing: ({
@@ -87,7 +78,7 @@ const ReviewedPlan = ({ settings, phase, actions }: ReviewedPlanProps): JSX.Elem
             lastReadAgainFailure,
           })}
           choicesNotKept={choicesNotKept.length}
-          {...pageActions}
+          actions={actions}
         />
       ),
       Writing: ({ lastReadAgainFailure }) => (
@@ -103,10 +94,10 @@ const ReviewedPlan = ({ settings, phase, actions }: ReviewedPlanProps): JSX.Elem
             lastReadAgainFailure,
           })}
           choicesNotKept={0}
-          {...pageActions}
+          actions={actions}
         />
       ),
-      Done: () => <ImportCompleteNotice totals={review.totals} onImportMore={actions.startOver} />,
+      Done: () => <ImportCompleteNotice totals={review.totals} startOver={actions.startOver} />,
     })
   )
 }
