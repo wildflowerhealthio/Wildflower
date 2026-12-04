@@ -44,10 +44,17 @@ import * as RowText from './row-text.ts'
  * reviewer chose since: `suggestedDifferences` is what merging into the
  * existing record the suggestion merges into would change, given the plan's
  * choices, and none when the suggestion merges into none.
+ *
+ * A row is a `Data` value: it is `Equal.equals` to another when each of its
+ * parts is, its entry and its differences the same objects, its text the
+ * same, and its possible merges equal. It holds only what its row shows, not
+ * the record's resolution, so a choice that resolves a record again but
+ * changes nothing its row shows gives an equal row.
  */
 interface Row {
-  readonly resolved: PlanResolution.ResolvedRecord
-  /** How the plan counts it (`resolved.label`), never `Open`: a record decided automatically always has a choice. */
+  /** The plan entry of the record. */
+  readonly entry: PlanEntry.Type
+  /** How the plan counts it (its resolution's `label`), never `Open`: a record decided automatically always has a choice. */
   readonly label: RowLabel
   readonly reason: ReasonTag.DecidedReason
   readonly suggestedDifferences: readonly Difference.Type[]
@@ -63,7 +70,7 @@ interface Row {
 /** How the plan counts a record decided automatically: any label but `Open`. */
 type RowLabel = Exclude<PlanResolution.Label, 'Open'>
 
-/** An existing record a row's record could merge into, and its title (`RowText.existingRecordTitleOf`). */
+/** An existing record a row's record could merge into, and its title (`RowText.existingRecordTitleOf`), as a `Data` value. */
 interface RowPossibleMerge {
   readonly possibleMerge: PossibleMerge
   readonly title: string
@@ -114,7 +121,7 @@ const FIRST_PAGE_SIZE = 6
 const PAGE_SIZE = 20
 
 /** The plan entry of the record a row shows. */
-const entryOf = (row: Row): PlanEntry.Type => row.resolved.entry
+const entryOf = (row: Row): PlanEntry.Type => row.entry
 
 /** Whether the reviewer chose something other than the row's suggestion (`PlanEntry.isChanged`). */
 const isChanged = (row: Row): boolean => PlanEntry.isChanged(entryOf(row))
@@ -163,6 +170,13 @@ const groupOf = (resourceType: string, rows: readonly Row[]): Group => {
 /** The resource type of the record a row shows. */
 const resourceTypeOf = (row: Row): string => IncomingRecord.resourceTypeOf(entryOf(row).record)
 
+/**
+ * No differences, one shared list: a row's `suggestedDifferences` is a plain
+ * array, which comparing rows (`Equal.equals`) compares by reference, so
+ * every row with none holds this one.
+ */
+const NO_DIFFERENCES: readonly Difference.Type[] = []
+
 /** The differences of the merge `entry`'s suggestion makes, given the plan's choices; none when it merges into none. */
 const suggestedDifferencesOf = (
   possibleMerges: PossibleMerges,
@@ -172,7 +186,7 @@ const suggestedDifferencesOf = (
     Option.filter(RecordChoice.is('MergeIntoExistingRecord')),
     Option.flatMap(({ existing }) => possibleMergeInto(possibleMerges, entry.record.key, existing)),
     Option.map(({ differences }) => differences),
-    Option.getOrElse((): readonly Difference.Type[] => [])
+    Option.getOrElse(() => NO_DIFFERENCES)
   )
 
 /**
@@ -204,20 +218,23 @@ const rowsOf = (review: ReviewedPlan): readonly Row[] => {
   const referencedRecords = RowText.referencedRecordsOf(review.readAt, review.resolution)
   return Arr.filterMap(review.resolution, (resolved) => {
     const { key } = resolved.entry.record
-    return Option.map(
-      ReasonTag.decidedReasonOf(resolved.entry.suggestion.reason),
-      (reason): Row => ({
-        resolved,
+    return Option.map(ReasonTag.decidedReasonOf(resolved.entry.suggestion.reason), (reason): Row =>
+      Data.struct({
+        entry: resolved.entry,
         label: rowLabelOf(resolved.label),
         reason,
         suggestedDifferences: suggestedDifferencesOf(review.possibleMerges, resolved.entry),
         title: RowText.titleOf(referencedRecords, key),
         detail: RowText.detailOf(review.readAt, referencedRecords, resolved),
         referrers: RecordReferences.referrersOf(review.plan.recordReferences, key).length,
-        possibleMerges: possibleMergesOfRecord(review.possibleMerges, key).map((possibleMerge) => ({
-          possibleMerge,
-          title: RowText.existingRecordTitleOf(review.readAt, possibleMerge.existing),
-        })),
+        possibleMerges: Data.array(
+          possibleMergesOfRecord(review.possibleMerges, key).map((possibleMerge) =>
+            Data.struct({
+              possibleMerge,
+              title: RowText.existingRecordTitleOf(review.readAt, possibleMerge.existing),
+            })
+          )
+        ),
       })
     )
   })

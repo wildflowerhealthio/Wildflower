@@ -1,12 +1,11 @@
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import type { ImportPlan } from '@wildflowerhealthio/importer-core/domain'
+import type { RecordKey } from '@wildflowerhealthio/importer-core/domain'
+import { everyPropEqual } from '@wildflowerhealthio/react-kitchen-sink'
 import { Chip, RecordRow } from '@wildflowerhealthio/react-tundraish'
-import { type DateTime, Option } from 'effect'
-import { type JSX, memo, useRef, useState } from 'react'
+import { Option } from 'effect'
+import { type JSX, memo, type ReactNode, useRef } from 'react'
 import { flushSync } from 'react-dom'
 
 import type { ImportActions } from '../use-import-machine.ts'
-import { ExistingPicker } from './existing-picker.tsx'
 import * as ExistingRecordQuery from './existing-record-query.ts'
 import * as PlanSections from './plan-sections.ts'
 import {
@@ -22,18 +21,16 @@ import { type RowOptionValue, rowOptionsOf, selectedValueOf } from './row-option
 /** What {@link PlanRecordRow} shows and does. */
 interface PlanRecordRowProps {
   readonly row: PlanSections.Row
-  /** The instant a person's name in use is judged at. */
-  readonly now: DateTime.DateTime
-  /** The plan under review, which the existing-record picker shows a merge's differences in. */
-  readonly plan: ImportPlan.Type
   /** The row's last line: its reason tag, and what its section adds to it. */
   readonly reasonLine: string
   /** Called with the row's own record's key. */
   readonly makeChoice: ImportActions['makeChoice']
   /** Called with the row's own record's key. */
   readonly resetChoices: ImportActions['resetChoices']
-  /** Called with the row's own record's key. */
-  readonly pickExistingRecord: ImportActions['pickExistingRecord']
+  /** Open the existing-record picker for the row's own record. */
+  readonly openPicker: (key: RecordKey.Type) => void
+  /** The existing-record picker while it is open for the row's record, else `null`: shown after the row. */
+  readonly picker: ReactNode
 }
 
 /**
@@ -44,28 +41,29 @@ interface PlanRecordRowProps {
  * row is back to its suggestion, focus moves to the row's choice. A Patient's
  * or a Practitioner's row also links to the existing-record picker: "Use
  * existing…" while it has no existing record, else "Choose another existing
- * record…"; the picker puts focus back on the link when it closes.
+ * record…". Its group holds which record the picker is open for, and hands
+ * the open picker to its row; the picker puts focus back on the link when it
+ * closes.
  *
  * @remarks
  * Exported memoised ({@link PlanRecordRow}): it renders again only when
- * one of its props changes. Its group hands it the import's own actions,
- * the same functions on every render, and it calls them with its record's
- * key.
+ * one of its props changes in value (`everyPropEqual`). Its row is a `Data`
+ * value of what it shows, and its group hands it the import's own actions,
+ * the same functions on every render, which it calls with its record's key.
+ * So after a choice it renders again only when what it shows changed.
  */
 const UnmemoisedPlanRecordRow = ({
   row,
-  now,
-  plan,
   reasonLine,
   makeChoice,
   resetChoices,
-  pickExistingRecord,
+  openPicker,
+  picker,
 }: PlanRecordRowProps): JSX.Element => {
   const options = rowOptionsOf(row)
   const isChanged = PlanSections.isChanged(row)
   const rowRef = useRef<HTMLDivElement>(null)
-  const [isPicking, setIsPicking] = useState(false)
-  const { entry } = row.resolved
+  const { entry } = row
   const { key } = entry.record
   const personType = ExistingRecordQuery.personTypeOf(entry.record)
   const handleReset = (): void => {
@@ -81,10 +79,7 @@ const UnmemoisedPlanRecordRow = ({
     if (picked !== undefined) makeChoice([key], picked.choice)
   }
   const handlePickExisting = (): void => {
-    setIsPicking(true)
-  }
-  const handlePick = (existing: FhirResourceWithId): void => {
-    pickExistingRecord(key, existing)
+    openPicker(key)
   }
   return (
     <>
@@ -115,29 +110,13 @@ const UnmemoisedPlanRecordRow = ({
           }))
         )}
       />
-      {personType.pipe(
-        Option.filter(() => isPicking),
-        Option.map((resourceType) => (
-          <ExistingPicker
-            key="existing-picker"
-            now={now}
-            plan={plan}
-            entry={entry}
-            resourceType={resourceType}
-            onPick={handlePick}
-            onClosed={() => {
-              setIsPicking(false)
-            }}
-          />
-        )),
-        Option.getOrNull
-      )}
+      {picker}
     </>
   )
 }
 
-/** {@link UnmemoisedPlanRecordRow}, memoised. */
-const PlanRecordRow = memo(UnmemoisedPlanRecordRow)
+/** {@link UnmemoisedPlanRecordRow}, memoised over props compared by value (`everyPropEqual`). */
+const PlanRecordRow = memo(UnmemoisedPlanRecordRow, everyPropEqual)
 
 export { PlanRecordRow }
 export type { PlanRecordRowProps }

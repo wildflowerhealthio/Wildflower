@@ -1,25 +1,20 @@
 // oxlint-disable import/max-dependencies -- the card shows a record's choice over the plan's values and the review's possible merges, each importer-core sub-path its own module
-import {
-  type FhirResource,
-  type FhirResourceWithId,
-  literalReferenceOf,
-} from '@wildflowerhealthio/fhir-r4/resources'
+import { type FhirResource, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   IncomingRecord,
-  type ImportPlan,
   PlanEntry,
   RecordChoice,
+  type RecordKey,
   MatchedRecord,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type PossibleMerge } from '@wildflowerhealthio/importer-core/review'
-import { cn } from '@wildflowerhealthio/react-kitchen-sink'
+import { cn, everyPropEqual } from '@wildflowerhealthio/react-kitchen-sink'
 import { LinkButton, RadioCard, RadioCardGroup } from '@wildflowerhealthio/react-tundraish'
 import { type DateTime, type HashSet, Match, Option } from 'effect'
-import { type JSX, memo, type ReactNode, useId, useState } from 'react'
+import { type JSX, memo, type ReactNode, useId } from 'react'
 
 import type { ImportActions } from '../use-import-machine.ts'
 import { DifferencesTray } from './differences-tray.tsx'
-import { ExistingPicker } from './existing-picker.tsx'
 import * as ExistingRecordQuery from './existing-record-query.ts'
 import * as FieldValueText from './field-value-text.ts'
 import { FieldValue } from './field-value.tsx'
@@ -60,10 +55,10 @@ interface DecisionCardProps {
   readonly importing: boolean
   /** Called with the card's own record's key. */
   readonly makeChoice: ImportActions['makeChoice']
-  /** Called with the card's own record's key. */
-  readonly pickExistingRecord: ImportActions['pickExistingRecord']
-  /** The plan under review, which the existing-record picker shows a merge's differences in. */
-  readonly plan: ImportPlan.Type
+  /** Open the existing-record picker for the card's own record. */
+  readonly openPicker: (key: RecordKey.Type) => void
+  /** The existing-record picker while it is open for the card's record, else `null`: shown at the card's end. */
+  readonly picker: ReactNode
 }
 
 /** One field an option shows: its value in that option's resource, and whether it is one of that option's differences. */
@@ -292,7 +287,8 @@ const matchesOf = (
  * own, don't add it; then, for a Patient or a Practitioner, a link
  * that opens the existing-record picker, whose record, once picked, is one
  * of the options, selected. Its edge is the warning colour while nothing is
- * chosen.
+ * chosen. Its list holds which record the picker is open for, and hands the
+ * open picker to its card.
  *
  * @remarks
  * Each option shows the fields the options differ on, an existing record's
@@ -303,9 +299,10 @@ const matchesOf = (
  * in it and none that overwrite one.
  *
  * Exported memoised ({@link DecisionCard}): it renders again only when
- * one of its props changes. Its list hands it the import's own actions,
- * the same functions on every render, and it calls them with its record's
- * key.
+ * one of its props changes in value (`everyPropEqual`). Its possible
+ * merges are a `Data` list, equal while each is, and its list hands it the
+ * import's own actions, the same functions on every render, which it calls
+ * with its record's key.
  */
 const UnmemoisedDecisionCard = ({
   entry,
@@ -314,11 +311,10 @@ const UnmemoisedDecisionCard = ({
   possibleMerges,
   domId,
   importing,
-  plan,
   makeChoice,
-  pickExistingRecord,
+  openPicker,
+  picker,
 }: DecisionCardProps): JSX.Element => {
-  const [isPicking, setIsPicking] = useState(false)
   const radioName = useId()
   const titleDomId = useId()
   const { record } = entry
@@ -342,11 +338,8 @@ const UnmemoisedDecisionCard = ({
   const handleDontAdd = (): void => {
     handleChoose(RecordChoice.DontAdd())
   }
-  const handlePick = (existing: FhirResourceWithId): void => {
-    pickExistingRecord(record.key, existing)
-  }
   const handlePickExisting = (): void => {
-    setIsPicking(true)
+    openPicker(record.key)
   }
   const personType = ExistingRecordQuery.personTypeOf(record)
   return (
@@ -439,29 +432,13 @@ const UnmemoisedDecisionCard = ({
           Option.getOrNull
         )}
       </fieldset>
-      {personType.pipe(
-        Option.filter(() => isPicking),
-        Option.map((searchedType) => (
-          <ExistingPicker
-            key="existing-picker"
-            now={now}
-            plan={plan}
-            entry={entry}
-            resourceType={searchedType}
-            onPick={handlePick}
-            onClosed={() => {
-              setIsPicking(false)
-            }}
-          />
-        )),
-        Option.getOrNull
-      )}
+      {picker}
     </section>
   )
 }
 
-/** {@link UnmemoisedDecisionCard}, memoised. */
-const DecisionCard = memo(UnmemoisedDecisionCard)
+/** {@link UnmemoisedDecisionCard}, memoised over props compared by value (`everyPropEqual`). */
+const DecisionCard = memo(UnmemoisedDecisionCard, everyPropEqual)
 
 export { DecisionCard }
 export type { DecisionCardProps }

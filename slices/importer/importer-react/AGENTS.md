@@ -379,15 +379,20 @@ The importer has no HTTP wire union to derive, so there is no separate
     as a set of its own, since a setting may be why and its settings are
     where that is put right. A set has a section when it has a row, notes or
     settings. A record several sets bring is under the set it is listed
-    under (`IncomingRecord.Type`'s `listedUnder`). A `Row` is the resolved record, its
+    under (`IncomingRecord.Type`'s `listedUnder`). A `Row` is the record's plan entry, its
     label (`RowLabel`, never `Open`, since a record decided automatically
     always has a choice), its suggestion's reason narrowed to a
     `DecidedReason`, the differences of the merge its suggestion makes
     (`suggestedDifferences`, from the review's possible merges), its title and
     detail (`row-text.ts`, every record of the plan titled once per review),
     how many records reference it, and its possible merges, each with the title
-    its option names it by. A group's `listed` rows run changed first, then by
-    label (Update, Create, Don't add and not needed, Link to existing), plan
+    its option names it by. A row is a `Data` value of only what its row
+    shows, not the record's resolution: two rows are `Equal.equals` when each
+    part is (the entry and the differences the same objects, the text the
+    same, the possible merges equal), so a choice that resolves a record
+    again but changes nothing its row shows gives an equal row. The sections
+    are found again for each review, in time proportional to the plan. A
+    group's `listed` rows run changed first, then by label (Update, Create, Don't add and not needed, Link to existing), plan
     order among equals (`rowOrder`); its `folded` rows are those the same as
     existing (`isSameAsExisting`: one identifier match, no differences from
     the record it merges into, linked, not changed). It also gives a group's
@@ -408,16 +413,28 @@ The importer has no HTTP wire union to derive, so there is no separate
     focus, when a choice moves it between the folded and the listed rows.
     How many rows are shown and whether the fold is open are its own state,
     kept across a choice since the group is keyed by its type within its
-    section. It hands each row `makeChoice`, `resetChoices` and
-    `pickExistingRecord` as they are.
-  - `plan-record-row.tsx` and `decision-card.tsx` are `React.memo`: a
-    row or card whose props are unchanged is not rendered again with its
-    parent. Within one review their props keep their values from render to
-    render: the row, the entry and `plan` come from the review, `now` is
-    its `readAt`, and the actions are the hook's own, which they call with
-    their record's key. A card's possible merges do too, except for a
-    record with none, which `possibleMergesOfRecord` answers with a new
-    empty list each time.
+    section. It hands each row `makeChoice` and `resetChoices` as they are,
+    and holds which of its records the existing-record picker is open for
+    (`use-existing-record-picking.tsx`): each row gets the one stable
+    `openPicker`, and the open picker as `picker` while it is open for its
+    record, else `null`. `NeedsADecision` does the same for its cards. So a
+    row and a card take no plan.
+  - `plan-record-row.tsx` and `decision-card.tsx` are `React.memo` over
+    `everyPropEqual` (react-kitchen-sink): a row or card renders again only
+    when a prop changes in value (`Equal.equals`). The row is a `Data`
+    value, a card's possible merges a `Data` list (importer-core), the
+    actions and `openPicker` the same functions on every render, and
+    `picker` `null` but for the one record the picker is open for. So after
+    a choice a row renders again only when what it shows changed: the
+    record chosen for; a record whose detail names a record whose title or
+    "not added" changes; a record whose label, and so its last line,
+    changes, a placeholder becoming needed or not among them; and a record
+    whose possible merges change. A card renders again when it is chosen
+    for, when its possible merges change, and, every card, when the write
+    starts or settles. A record merging into an existing record that
+    records ahead of it in merge order contribute to has new possible
+    merges on every review (importer-core), so its row or card renders
+    again on every step: never stale, only new.
   - `plan-record-row.tsx` — one row: react-tundraish's `RecordRow` with the
     row's title, a Changed `Chip` and Reset (the hook's `resetChoices`) only when
     the reviewer changed its choice (`PlanEntry.isChanged`; Reset takes
@@ -435,7 +452,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     the entry's choice: a merge selects its existing record's option
     whatever fields it takes. The select holds choices only. A Patient's or
     a Practitioner's row also carries a link into the existing-record
-    picker, `RecordRow`'s `action` under its select: "Use existing…" while the
+    picker, `RecordRow`'s `action` under its select, which asks its group to
+    open the picker for its record: "Use existing…" while the
     record has no existing record, else "Choose another existing record…".
     It is a link rather than an option because arrowing through a closed
     select changes its value per option on Windows and in Firefox, so an
@@ -484,10 +502,14 @@ The importer has no HTTP wire union to derive, so there is no separate
     `pickExistingRecord` and closes the dialog; Cancel, Escape and the × close it
     leaving the choice as it was. The search field takes focus once the
     dialog opens, and the `Dialog` puts focus back on what opened it (the
-    row's link, the card's link) when it closes. The opener mounts the
-    picker while it is open and unmounts it once it has closed, so a read
-    again that drops the record takes its picker away with its row or
-    card. The lists it shows are computed once per search and selection,
+    row's link, the card's link) when it closes. The list that holds the
+    row or card mounts the picker, inside that row or card, while it is
+    open for its record, and holds that record as the one it is open for
+    only while the picker is mounted (`held-while-mounted.tsx`): once the
+    dialog closes, or the row or card leaves the page with the picker open
+    (a pick that folds the row away, a read again that drops the record),
+    the list holds none, so the row or card coming back does not open
+    it. The lists it shows are computed once per search and selection,
     not per keystroke. A third
     group, "Other imported records", picking which would merge two incoming
     records, is #1470 and not built.
@@ -546,9 +568,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     to a record with no choice yet keeps) or by identifier, whatever its
     choice, with " (display only)" for a record not added or a reference
     that names nothing, else the reference's own display, else its literal.
-  - `describe-resource.ts` — a resource's one-line summary per type, read in
-    its wire form (`summaryIfDescribed`, `None` for a type with no summary
-    or one whose summary fields say nothing).
+  - `describe-resource.ts` — a resource's one-line summary per type, read
+    off the decoded resource's summary fields (`summaryIfDescribed`, `None`
+    for a type with no summary or one whose summary fields say nothing).
+    It encodes nothing to the wire form.
   - `import-complete-notice.tsx` — a section labelled by its heading,
     **Import complete**, then a success `Notice` of what was created,
     updated and linked, with **Import more files** as its action.
@@ -902,8 +925,22 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   of. Both pin that a row or card is not rendered again when its parent
   renders it with the same props, and is rendered again once a prop
   changes. `plan/needs-a-decision.test.tsx` pins that the list, rendered
-  again with the same review and actions, renders no card again. They build
-  records and plans with `plan/plan.test-helpers.ts`.
+  again with the same review and actions, renders no card again.
+  `plan/decided-automatically.test.tsx` pins, over the batch
+  `plan/generated-batch.test-helpers.ts` builds, which rows and cards one
+  step renders again, case by case as `plan-record-row.tsx` lists them, and
+  that every card and no row renders again when the write is sent and when
+  a write that failed settles back at its review.
+  `plan/decided-automatically.warm-and-cold.test.tsx` holds, over random
+  steps (choices, merges taking fields, existing records picked, resets,
+  reads again under renamed records), that the two lists rendered through
+  every step show what they show rendered once from a review of the same
+  plan through a new memo, every fold open.
+  `plan/use-existing-record-picking.test.tsx`, under StrictMode, pins that
+  the picker does not open again for a row a pick folded away once it is
+  unfolded, nor for a record a read again dropped while it was open once a
+  later read again brings it back. They build records and
+  plans with `plan/plan.test-helpers.ts`.
 
 ## References
 
