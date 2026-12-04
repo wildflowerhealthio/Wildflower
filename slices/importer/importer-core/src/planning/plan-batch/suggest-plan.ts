@@ -12,7 +12,10 @@ import {
   PlanEntry,
   RecordReferences,
 } from '../../domain/index.ts'
-import { type ContributionsByExistingRecord, decideInMergeOrder } from '../../merging/index.ts'
+import {
+  type ContributionsByExistingRecord,
+  decideEntriesInMergeOrder,
+} from '../../merging/index.ts'
 import type * as MatchedRecords from './match/matched-records.ts'
 import { suggestRecord } from './suggest-record.ts'
 
@@ -53,7 +56,7 @@ const suggestedEntryOf = (
  *   (`groupPlacedResources`)
  *
  * @remarks
- * Records are suggested in merge order (`decideInMergeOrder`:
+ * Records are suggested in merge order (`decideEntriesInMergeOrder`:
  * `IncomingRecord.mergeOrder`, then plan order): decoded records first,
  * placeholders after. Several records can be suggested to merge into one
  * server record. Each of them has its differences measured against that
@@ -77,7 +80,7 @@ const suggestPlan = (
   ): PlanEntry.Type =>
     suggestedEntryOf(recordReferences, differencesMemo, contributionsAhead, matchedRecord)
   return ImportPlan.make({
-    entries: decideInMergeOrder(matchedRecords.records, suggestNext),
+    entries: decideEntriesInMergeOrder(matchedRecords.records, suggestNext),
     recordReferences,
     differencesMemo,
     matchedExternalReferences: matchedRecords.externalReferences,

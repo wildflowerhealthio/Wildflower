@@ -10,7 +10,7 @@ import {
   tyraWire,
 } from '../testing/import-plan.test-helpers.ts'
 import * as ContributionsByExistingRecord from './contributions-by-existing-record.ts'
-import { contributionsAheadOfEach, decideInMergeOrder } from './walk-in-merge-order.ts'
+import { contributionsAheadOfEach, decideEntriesInMergeOrder } from './walk-in-merge-order.ts'
 
 /**
  * Covers the walk of a plan in merge order: each entry is handed the
@@ -57,7 +57,7 @@ const threeTyras = (choice: Option.Option<RecordChoice.Type>): readonly PlanEntr
   tyraWith('tyra-again', 'female', choice),
 ]
 
-describe('decideInMergeOrder', () => {
+describe('decideEntriesInMergeOrder', () => {
   it('should hand each decision the contributions the decisions ahead of it in merge order make, the entries in plan order', () => {
     // Arrange — each entry takes Tyra's gender only while no record ahead has given her one
     const takingGenderWhileUnset = (
@@ -70,7 +70,7 @@ describe('decideInMergeOrder', () => {
       )
 
     // Act
-    const decided = decideInMergeOrder(threeTyras(Option.none()), takingGenderWhileUnset)
+    const decided = decideEntriesInMergeOrder(threeTyras(Option.none()), takingGenderWhileUnset)
 
     // Assert — the decoded Tyra first in merge order takes it, the placeholder last
     expect(

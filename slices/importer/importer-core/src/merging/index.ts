@@ -8,4 +8,4 @@
 export * as Contribution from './contribution.ts'
 export * as ContributionsByExistingRecord from './contributions-by-existing-record.ts'
 export { type ContributionsToOne, existingOf, rebuiltIfChanged } from './apply-to-one-existing.ts'
-export { contributionsAheadOfEach, decideInMergeOrder } from './walk-in-merge-order.ts'
+export { contributionsAheadOfEach, decideEntriesInMergeOrder } from './walk-in-merge-order.ts'

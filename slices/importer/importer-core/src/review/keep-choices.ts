@@ -15,7 +15,7 @@ import {
   RecordChoice,
   type RecordKey,
 } from '../domain/index.ts'
-import { type ContributionsByExistingRecord, decideInMergeOrder } from '../merging/index.ts'
+import { type ContributionsByExistingRecord, decideEntriesInMergeOrder } from '../merging/index.ts'
 import { possibleMergeOf } from './possible-merges.ts'
 
 /**
@@ -131,7 +131,7 @@ const keysNoLongerInPlanOf = (
  *
  * A record's differences depend on the contributions ahead of it in merge
  * order (`possibleMergeOf`). So the choices are kept in merge order
- * (`decideInMergeOrder`). When an entry's choice is kept, every entry ahead
+ * (`decideEntriesInMergeOrder`). When an entry's choice is kept, every entry ahead
  * of it holds its final choice, and the entries after it do not count. Every
  * kept merge's fields taken are a subset of its differences in the plan
  * returned.
@@ -161,7 +161,7 @@ const keepChoices = ({
         ),
     })
   return {
-    plan: ImportPlan.withEntries(onto, decideInMergeOrder(onto.entries, keepNext)),
+    plan: ImportPlan.withEntries(onto, decideEntriesInMergeOrder(onto.entries, keepNext)),
     keysNoLongerInPlan: keysNoLongerInPlanOf(from, onto),
   }
 }
