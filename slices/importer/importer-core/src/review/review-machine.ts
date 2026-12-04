@@ -14,7 +14,7 @@
  */
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
-import { Data, Option } from 'effect'
+import { Data, Option, pipe } from 'effect'
 
 import {
   ImportPlan,
@@ -120,61 +120,62 @@ const applyReadAgainFinished = ({
   return { review: reviewOf({ ...plannedBatch, plan }), choicesNotKept: keysNoLongerInPlan }
 }
 
-/** A choice was made: the review of the plan with it (`reviewWithPlan`), the choices not kept cleared. */
+/**
+ * The reviewer changed the plan to `plan`: the review continues with the
+ * review of the same batch with `plan`, made through the same resolution
+ * memo (`reviewWithPlan`), and the choices not kept cleared.
+ *
+ * @remarks
+ * No event of its own: each event of the reviewer's that changes the plan
+ * ends here, with the plan it gives.
+ */
+const applyPlanChanged = ({
+  state,
+  plan,
+}: {
+  readonly state: State
+  readonly plan: ImportPlan.Type
+}): Outcome =>
+  Machine.Outcome.Continues({
+    destination: { review: reviewWithPlan(state.review, plan), choicesNotKept: [] },
+    sideEffects: [],
+  })
+
+/** A choice was made: the plan with it (`ImportPlan.choose`, {@link applyPlanChanged}). */
 const applyChoiceMade = ({
   state,
-  event,
+  event: { keys, choice },
 }: {
   readonly state: State
   readonly event: Data.TaggedEnum.Value<Event, 'ChoiceMade'>
-}): Outcome =>
-  Machine.Outcome.Continues({
-    destination: {
-      review: reviewWithPlan(
-        state.review,
-        ImportPlan.choose(state.review.plan, event.keys, event.choice)
-      ),
-      choicesNotKept: [],
-    },
-    sideEffects: [],
-  })
+}): Outcome => applyPlanChanged({ state, plan: ImportPlan.choose(state.review.plan, keys, choice) })
 
-/** Choices were reset: the review of the plan with the reset (`reviewWithPlan`), the choices not kept cleared. */
+/** Choices were reset: the plan with the reset (`ImportPlan.reset`, {@link applyPlanChanged}). */
 const applyChoicesReset = ({
   state,
-  event,
+  event: { keys },
 }: {
   readonly state: State
   readonly event: Data.TaggedEnum.Value<Event, 'ChoicesReset'>
-}): Outcome =>
-  Machine.Outcome.Continues({
-    destination: {
-      review: reviewWithPlan(state.review, ImportPlan.reset(state.review.plan, event.keys)),
-      choicesNotKept: [],
-    },
-    sideEffects: [],
-  })
+}): Outcome => applyPlanChanged({ state, plan: ImportPlan.reset(state.review.plan, keys) })
 
 /**
- * An existing record was picked: the review of the plan with the record
- * merged into it (`chooseExisting`, `reviewWithPlan`), the choices not kept
- * cleared. Nothing changes when the plan holds no entry for the record.
+ * An existing record was picked: the plan with the record merged into it
+ * (`chooseExisting`, {@link applyPlanChanged}). Nothing changes when the
+ * plan holds no entry for the record.
  */
 const applyExistingRecordPicked = ({
   state,
-  event,
+  event: { key, existing },
 }: {
   readonly state: State
   readonly event: Data.TaggedEnum.Value<Event, 'ExistingRecordPicked'>
 }): Outcome =>
-  Option.match(chooseExisting(state.review.plan, event.key, event.existing), {
-    onNone: () => Machine.Outcome.Unchanged(),
-    onSome: (plan) =>
-      Machine.Outcome.Continues({
-        destination: { review: reviewWithPlan(state.review, plan), choicesNotKept: [] },
-        sideEffects: [],
-      }),
-  })
+  pipe(
+    chooseExisting(state.review.plan, key, existing),
+    Option.map((plan) => applyPlanChanged({ state, plan })),
+    Option.getOrElse(() => Machine.Outcome.Unchanged())
+  )
 
 /**
  * Import was asked: hand on the review and its write's resources when the

@@ -921,12 +921,13 @@ choice made while the read again ran is kept too.
 
 Its events:
 
-- `ChoiceMade { keys, choice }`, `ChoicesReset { keys }`: the review of
-  the plan with the choice or the reset (`reviewWithPlan`). The choices
-  not kept are cleared.
-- `ExistingRecordPicked { key, existing }`: as a choice, with the plan
-  `chooseExisting` gives. Nothing changes when the plan holds no record
-  under the key.
+- `ChoiceMade { keys, choice }`, `ChoicesReset { keys }`: the plan with
+  the choice or the reset.
+- `ExistingRecordPicked { key, existing }`: the plan `chooseExisting`
+  gives. Nothing changes when the plan holds no record under the key.
+- Each of the three ends in `applyPlanChanged({ state, plan })`, private
+  to the file: the review of the same batch with the plan, through the
+  same resolution memo (`reviewWithPlan`), the choices not kept cleared.
 - `ImportAsked`: hand on the review and its write's resources, when the
   write is ready and writes something (`writeToSendOf`). Else nothing
   changes. The write is the one the review holds: nothing is resolved
