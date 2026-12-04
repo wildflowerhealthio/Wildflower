@@ -518,7 +518,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     open for its record, and holds that record as the one it is open for
     only while the picker is mounted (`held-while-mounted.tsx`): once the
     dialog closes, or the row or card leaves the page with the picker open
-    (a pick that folds the row away, a read again that drops the record),
+    (a pick that folds the row away or sorts it below its group's shown
+    page, a read again that drops the record),
     the list holds none, so the row or card coming back does not open
     it. The lists it shows are computed once per search and selection,
     not per keystroke. A third
@@ -949,8 +950,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   plan through a new memo, every fold open.
   `plan/use-existing-record-picking.test.tsx`, under StrictMode, pins that
   the picker does not open again for a row a pick folded away once it is
-  unfolded, nor for a record a read again dropped while it was open once a
-  later read again brings it back. They build
+  unfolded, nor for a row a pick sorted below its group's shown page once
+  "Show more" shows it, nor for a record a read again dropped while it was
+  open once a later read again brings it back. They build
   records and plans with `plan/plan.test-helpers.ts`. These tests, and
   `plan/reviewed-plan.test.tsx`'s, count renders with
   `plan/render-counts.test-helpers.ts`: the file mocks `react` with

@@ -17,9 +17,9 @@ import { NeedsADecision } from './needs-a-decision.tsx'
 
 /**
  * Covers the existing-record picker a list holds for its rows: once its row
- * leaves the page while it is open, by a pick that folds the row away or a
- * read again that drops the record, it does not open again when the row
- * comes back. Under StrictMode, whose effects run twice on mount, an
+ * leaves the page while it is open, by a pick that folds the row away or
+ * sorts it below its group's shown page, or a read again that drops the
+ * record, it does not open again when the row comes back. Under StrictMode, whose effects run twice on mount, an
  * opened picker stays open.
  */
 
@@ -180,5 +180,41 @@ describe('the existing-record picker a list holds', () => {
       isListedAgain: screen.queryByLabelText('On import: Bo Bell') !== null,
       openAfter: screen.queryAllByRole('dialog').length,
     }).toEqual({ openBefore: 1, openWhileDropped: 0, isListedAgain: true, openAfter: 0 })
+  })
+
+  it('does not open again when the row a pick moved below its group’s shown page is shown by Show more', async () => {
+    // Arrange — seven more Practitioners and Dr Cole set to Don't add, so eight
+    // changed rows lead the group and Dr Cole, first in plan order, is on its first page
+    const asRead = ReviewMachine.startReviewing(generatedBatchOf(6, '', [], 7)).review
+    const notAdded = asRead.plan.entries
+      .filter(({ record }) => record.title === 'Dr Cole' || record.title.startsWith('Dr Other'))
+      .map(({ record }) => record.key)
+    renderPage(
+      afterEvent(
+        asRead,
+        ReviewMachine.Event.ChoiceMade({ keys: notAdded, choice: RecordChoice.DontAdd() })
+      )
+    )
+    await userEvent.click(
+      within(rowOf('Cole Cole')).getByRole('button', { name: 'Choose another existing record…' })
+    )
+    const dialog = screen.getByRole('dialog')
+    const [storedCole] = within(dialog).getAllByRole('radio')
+    if (storedCole === undefined) throw new Error('The picker lists his stored record')
+    await userEvent.click(storedCole)
+
+    // Act — picking his stored record is his suggestion again, so he is no
+    // longer changed and sorts after the seven changed rows, off the first
+    // page; then the group shows more
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use this record' }))
+    const isOnFirstPageAfterPick = screen.queryByLabelText('On import: Cole Cole') !== null
+    await userEvent.click(screen.getByRole('button', { name: /^Show \d+ more$/u }))
+
+    // Assert
+    expect({
+      isOnFirstPageAfterPick,
+      isShownAgain: screen.queryByLabelText('On import: Cole Cole') !== null,
+      dialogs: screen.queryAllByRole('dialog').length,
+    }).toEqual({ isOnFirstPageAfterPick: false, isShownAgain: true, dialogs: 0 })
   })
 })
