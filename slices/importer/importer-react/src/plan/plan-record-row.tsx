@@ -1,4 +1,5 @@
 import type { RecordKey } from '@wildflowerhealthio/importer-core/domain'
+import { everyPropEqual } from '@wildflowerhealthio/react-kitchen-sink'
 import { Chip, RecordRow } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
 import { type JSX, memo, type ReactNode, useRef } from 'react'
@@ -46,9 +47,10 @@ interface PlanRecordRowProps {
  *
  * @remarks
  * Exported memoised ({@link PlanRecordRow}): it renders again only when
- * one of its props changes. Its group hands it the import's own actions,
- * the same functions on every render, and it calls them with its record's
- * key.
+ * one of its props changes in value (`everyPropEqual`). Its row is a `Data`
+ * value of what it shows, and its group hands it the import's own actions,
+ * the same functions on every render, which it calls with its record's key.
+ * So after a choice it renders again only when what it shows changed.
  */
 const UnmemoisedPlanRecordRow = ({
   row,
@@ -61,7 +63,7 @@ const UnmemoisedPlanRecordRow = ({
   const options = rowOptionsOf(row)
   const isChanged = PlanSections.isChanged(row)
   const rowRef = useRef<HTMLDivElement>(null)
-  const { entry } = row.resolved
+  const { entry } = row
   const { key } = entry.record
   const personType = ExistingRecordQuery.personTypeOf(entry.record)
   const handleReset = (): void => {
@@ -113,8 +115,8 @@ const UnmemoisedPlanRecordRow = ({
   )
 }
 
-/** {@link UnmemoisedPlanRecordRow}, memoised. */
-const PlanRecordRow = memo(UnmemoisedPlanRecordRow)
+/** {@link UnmemoisedPlanRecordRow}, memoised over props compared by value (`everyPropEqual`). */
+const PlanRecordRow = memo(UnmemoisedPlanRecordRow, everyPropEqual)
 
 export { PlanRecordRow }
 export type { PlanRecordRowProps }
