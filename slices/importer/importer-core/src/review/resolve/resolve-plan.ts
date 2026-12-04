@@ -6,7 +6,7 @@
  */
 import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { WeakTupleMap } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, type DateTime, HashMap, HashSet, Match, Option, pipe } from 'effect'
+import { Array as Arr, type DateTime, HashMap, HashSet, Match, Option } from 'effect'
 
 import { type ImportPlan, PlanEntry, IncomingRecord, type RecordKey } from '../../domain/index.ts'
 import {
@@ -110,14 +110,14 @@ const existingWriteOf = (
  *
  * @param records - The records, in merge order: decoded records before
  *   placeholders, each in plan order. Each brings its resolved resource
- *   (`PlanResolution.LandedRecord`'s `contribution`).
+ *   (`PlanResolution.contributionIfMerged`).
  */
 const existingWritesOf = (
   lookups: Lookups,
   records: readonly PlanResolution.LandedRecord[]
 ): ExistingWrites.Type => {
   const contributionsByExistingRecord = Arr.reduce(
-    Arr.filterMap(records, ({ contribution }) => contribution),
+    Arr.filterMap(records, PlanResolution.contributionIfMerged),
     ContributionsByExistingRecord.empty,
     ContributionsByExistingRecord.withContribution
   )
@@ -140,7 +140,7 @@ const literalReferencesWritten = (
 ): HashSet.HashSet<string> =>
   HashSet.fromIterable(
     [
-      ...records.filter(({ newRecordWrite }) => Option.isSome(newRecordWrite)),
+      ...records.filter(PlanResolution.isSavedAsNew),
       ...ExistingWrites.toEachExisting(existingWrites),
     ].flatMap(({ references }) =>
       Arr.filterMap(references, ({ reference: heldReference }) =>
@@ -189,11 +189,13 @@ const resolvedRecordOf = (
  * contribution alone).
  */
 const writesSomethingAlone = (lookups: Lookups, record: PlanResolution.LandedRecord): boolean =>
-  Option.isSome(record.newRecordWrite) ||
-  pipe(
-    record.contribution,
-    Option.flatMap((contribution) => existingWriteOf(lookups, Arr.of(contribution))),
-    Option.isSome
+  Match.value(record.landedChoice).pipe(
+    Match.tagsExhaustive({
+      SavedAsNew: () => true,
+      MergedIntoExisting: ({ contribution }) =>
+        Option.isSome(existingWriteOf(lookups, Arr.of(contribution))),
+      NotAdded: () => false,
+    })
   )
 
 /**
@@ -210,27 +212,23 @@ const leftOutRecordOf = (
     : resolvedRecordOf(lookups.memo, record, Option.none())
 
 /**
- * What is written for `record`, by its effective choice: save as new writes
- * its resolved resource under its id (its `newRecordWrite`); merge into
- * existing writes what `existingWrites` holds for the server record it
- * merges into, the one write every record merging into it shares; don't
- * add, or no choice, writes nothing.
+ * What is written for `record`, by what its choice makes of its resolved
+ * resource (`PlanResolution.LandedChoice`): saved as new, that resource
+ * under its id; merged into existing, what `existingWrites` holds for the
+ * server record it merges into, the one write every record merging into it
+ * shares; not added, nothing.
  */
 const writtenOf = (
   existingWrites: ExistingWrites.Type,
   record: PlanResolution.LandedRecord
 ): Option.Option<FhirResourceWithId> =>
-  Option.flatMap(
-    PlanEntry.effectiveChoice(record.entry),
-    (choice): Option.Option<FhirResourceWithId> =>
-      Match.value(choice).pipe(
-        Match.tagsExhaustive({
-          SaveAsNewRecord: () => record.newRecordWrite,
-          MergeIntoExistingRecord: ({ existing }) =>
-            ExistingWrites.writeFor(existingWrites, existing),
-          DontAdd: () => Option.none(),
-        })
-      )
+  Match.value(record.landedChoice).pipe(
+    Match.tagsExhaustive({
+      SavedAsNew: ({ newRecord }) => Option.some(newRecord),
+      MergedIntoExisting: ({ contribution }) =>
+        ExistingWrites.writtenResourceFor(existingWrites, contribution.existing),
+      NotAdded: () => Option.none(),
+    })
   )
 
 /**

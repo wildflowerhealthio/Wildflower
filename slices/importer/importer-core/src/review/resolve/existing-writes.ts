@@ -108,9 +108,12 @@ const fromIterable = (entries: Iterable<readonly [FhirResourceWithId, Write]>): 
 /** What is written for each existing record `writes` hold a write for. */
 const toEachExisting = (writes: Type): readonly Write[] => TextKeyedMap.toValues(writes)
 
-/** What `writes` holds for `existing`; `None` when nothing is written for it. */
-const writeFor = (writes: Type, existing: FhirResourceWithId): Option.Option<FhirResourceWithId> =>
+/** The resource `writes` holds as written for `existing`; `None` when nothing is written for it. */
+const writtenResourceFor = (
+  writes: Type,
+  existing: FhirResourceWithId
+): Option.Option<FhirResourceWithId> =>
   Option.map(TextKeyedMap.get(writes, existing), ({ written }) => written)
 
-export { fromIterable, toEachExisting, writeFor, writeOfOneExisting }
+export { fromIterable, toEachExisting, writeOfOneExisting, writtenResourceFor }
 export type { Type, Write }
