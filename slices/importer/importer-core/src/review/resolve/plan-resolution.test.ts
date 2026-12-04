@@ -1,30 +1,133 @@
-import { Option } from 'effect'
+import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { type PlanEntry, IncomingRecord } from '../../domain/index.ts'
-import { samplePlan, stored, tyraWire } from '../../testing/import-plan.test-helpers.ts'
+import { IncomingRecord, PlanEntry, RecordChoice, Suggestion } from '../../domain/index.ts'
+import {
+  entryOf,
+  samplePlan,
+  stored,
+  storedTyra,
+  tyraA,
+  tyraWire,
+} from '../../testing/import-plan.test-helpers.ts'
 import * as PlanResolution from './plan-resolution.ts'
 
 /**
- * Covers a resolved record's label: its choice's, a record that merges into a
- * server record's by whether anything is written for it, or `Unneeded`,
- * which writes nothing.
+ * Covers a landed record: what its entry's choice makes of its resolved
+ * resource. And a resolved record's label: its choice's, a record that
+ * merges into a server record's by whether anything is written for it, or
+ * `Unneeded`, which writes nothing.
  */
 
-describe('PlanResolution.makeRecord and makeUnneededRecord', () => {
+describe('PlanResolution.makeLandedRecord', () => {
+  it('should hold what a record that merges into an existing record contributes, bringing its resolved resource', () => {
+    // Arrange
+    const [tyra] = samplePlan().entries
+    if (tyra === undefined) throw new Error('The sample plan has three records')
+    const resolved = IncomingRecord.resourceOf(tyra.record)
+
+    // Act
+    const { landedChoice } = PlanResolution.makeLandedRecord(tyra, Option.some('p-1'), resolved)
+
+    // Assert
+    expect(landedChoice).toEqual({
+      _tag: 'MergedIntoExisting',
+      contribution: {
+        existing: storedTyra,
+        incomingResource: resolved,
+        fieldsTaken: HashSet.make('gender'),
+        isEdit: false,
+      },
+    })
+  })
+
+  it('should hold the resolved resource of a record saved as new, under its id if saved as new', () => {
+    // Arrange
+    const [, prescription] = samplePlan().entries
+    if (prescription === undefined) throw new Error('The sample plan has three records')
+    const resolved = IncomingRecord.resourceOf(prescription.record)
+
+    // Act
+    const { landedChoice } = PlanResolution.makeLandedRecord(
+      prescription,
+      Option.some(prescription.idIfSavedAsNew),
+      resolved
+    )
+
+    // Assert
+    expect(landedChoice).toEqual({
+      _tag: 'SavedAsNew',
+      newRecord: { ...resolved, id: prescription.idIfSavedAsNew },
+    })
+  })
+
+  it('should hold nothing for a record that is not added, and for one with no choice', () => {
+    // Arrange
+    const [tyra] = samplePlan().entries
+    if (tyra === undefined) throw new Error('The sample plan has three records')
+    const notAdded = PlanEntry.withChoice(tyra, RecordChoice.DontAdd())
+    const undecided = entryOf(
+      [tyraA],
+      Suggestion.make(Option.none(), Suggestion.SeveralIdentifierMatches())
+    )
+
+    // Act
+    const landedChoices = [notAdded, undecided].map(
+      (entry) =>
+        PlanResolution.makeLandedRecord(
+          entry,
+          Option.none(),
+          IncomingRecord.resourceOf(entry.record)
+        ).landedChoice
+    )
+
+    // Assert
+    expect(landedChoices).toEqual([{ _tag: 'NotAdded' }, { _tag: 'NotAdded' }])
+  })
+})
+
+describe('PlanResolution.contributionIfMerged', () => {
+  it('should give the contribution of a record that merges, and none for any other', () => {
+    // Arrange — Tyra merges, the prescription is saved as new, Dr. Brown merges
+    const landed = sampleLandedRecords()
+
+    // Act
+    const contributesTo = landed.map((record) =>
+      Option.map(PlanResolution.contributionIfMerged(record), ({ existing }) => existing.id)
+    )
+
+    // Assert
+    expect(contributesTo).toEqual([Option.some('p-1'), Option.none(), Option.some('pr-1')])
+  })
+})
+
+describe('PlanResolution.isSavedAsNew', () => {
+  it('should hold only for a record saved as new', () => {
+    // Arrange — Tyra merges, the prescription is saved as new, Dr. Brown merges
+    const landed = sampleLandedRecords()
+
+    // Act
+    const savedAsNew = landed.map(PlanResolution.isSavedAsNew)
+
+    // Assert
+    expect(savedAsNew).toEqual([false, true, false])
+  })
+})
+
+describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
   it('should label a record by its choice, or as unneeded with nothing written', () => {
     // Arrange
     const { entries } = samplePlan()
 
     // Act
     const resolved = entries.map((entry) => {
-      const facts = {
+      const facts = PlanResolution.makeLandedRecord(
         entry,
-        id: Option.some('x'),
-        resolved: IncomingRecord.resourceOf(entry.record),
-      }
+        Option.some('x'),
+        IncomingRecord.resourceOf(entry.record)
+      )
       return [
-        PlanResolution.makeRecord(facts, Option.none()).label,
+        PlanResolution.makeResolvedRecord(facts, Option.none()).label,
         PlanResolution.makeUnneededRecord(facts),
       ] as const
     })
@@ -44,17 +147,18 @@ describe('PlanResolution.makeRecord and makeUnneededRecord', () => {
     const [tyra, , drBrown] = samplePlan().entries
     if (tyra === undefined || drBrown === undefined)
       throw new Error('The sample plan has three records')
-    const factsOf = (entry: PlanEntry.Type): PlanResolution.LandedRecord => ({
-      entry,
-      id: Option.some('x'),
-      resolved: IncomingRecord.resourceOf(entry.record),
-    })
+    const factsOf = (entry: PlanEntry.Type): PlanResolution.LandedRecord =>
+      PlanResolution.makeLandedRecord(
+        entry,
+        Option.some('x'),
+        IncomingRecord.resourceOf(entry.record)
+      )
     const written = Option.some(stored({ ...tyraWire('tyra'), id: 'p-1' }))
 
     // Act
     const labels = [tyra, drBrown].flatMap((entry) => [
-      PlanResolution.makeRecord(factsOf(entry), written).label,
-      PlanResolution.makeRecord(factsOf(entry), Option.none()).label,
+      PlanResolution.makeResolvedRecord(factsOf(entry), written).label,
+      PlanResolution.makeResolvedRecord(factsOf(entry), Option.none()).label,
     ])
 
     // Assert
@@ -69,3 +173,11 @@ describe('PlanResolution.makeRecord and makeUnneededRecord', () => {
     expect(labels).toEqual(['Create', 'Update', 'LinkToExisting', 'DontAdd', 'Open', 'Unneeded'])
   })
 })
+
+// Helpers
+
+/** Each record of the sample plan landed, its resource as decoded. */
+const sampleLandedRecords = (): readonly PlanResolution.LandedRecord[] =>
+  samplePlan().entries.map((entry) =>
+    PlanResolution.makeLandedRecord(entry, Option.none(), IncomingRecord.resourceOf(entry.record))
+  )

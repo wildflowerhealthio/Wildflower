@@ -74,7 +74,7 @@ const applyPlanningEventAtPlanning = ({
       destination: {
         ...state,
         phase: Phase.Reviewing({
-          review: ReviewMachine.startReviewing(plannedBatch),
+          reviewing: ReviewMachine.startReviewing(plannedBatch),
           readAgain: Option.none(),
           lastReadAgainFailure: Option.none(),
           lastWriteFailure: Option.none(),
@@ -117,8 +117,8 @@ const applyPlanningEventAtReviewing = ({
             ...state,
             phase: Phase.Reviewing({
               ...state.phase,
-              review: ReviewMachine.applyReadAgainFinished({
-                state: state.phase.review,
+              reviewing: ReviewMachine.applyReadAgainFinished({
+                state: state.phase.reviewing,
                 plannedBatch,
               }),
               readAgain: Option.none(),
@@ -143,8 +143,8 @@ const applyPlanningEventAtReviewing = ({
 /**
  * The Review machine's event, the import being at Reviewing. Import asked
  * while a read again is under way changes nothing. Finished, the import is
- * at Writing, the Writing machine started on the resources of the batch
- * ready to write.
+ * at Writing with the review handed on, the Writing machine started on
+ * the resources of its write.
  */
 const applyReviewEventAtReviewing = ({
   state,
@@ -157,21 +157,21 @@ const applyReviewEventAtReviewing = ({
     ? { destination: state, sideEffects: [] }
     : applyMachineOutcome({
         state,
-        outcome: ReviewMachine.apply({ state: state.phase.review, event: reviewEvent }),
-        destinationWhenContinues: (review) => ({
+        outcome: ReviewMachine.apply({ state: state.phase.reviewing, event: reviewEvent }),
+        destinationWhenContinues: (reviewing) => ({
           ...state,
-          phase: Phase.Reviewing({ ...state.phase, review }),
+          phase: Phase.Reviewing({ ...state.phase, reviewing }),
         }),
         sideEffectWrapper: ({ sideEffect }: { readonly sideEffect: never }) =>
           Function.absurd(sideEffect),
-        transitionWhenFinished: ({ plannedBatch, resources }) => {
+        transitionWhenFinished: ({ review, resources }) => {
           const { destination: writingDestination, sideEffects: writingSideEffects } =
             WritingMachine.startWritingResources(resources)
           return {
             destination: {
               ...state,
               phase: Phase.Writing({
-                plannedBatch,
+                review,
                 writing: writingDestination,
                 lastReadAgainFailure: state.phase.lastReadAgainFailure,
               }),
@@ -184,7 +184,7 @@ const applyReviewEventAtReviewing = ({
         transitionWhenFailed: (failure: never) => Function.absurd(failure),
       })
 
-/** The Writing machine's event, the import being at Writing. Finished, the import is done. Failed, the planned batch is under review again, with why, and with the last read again's failure as it was. */
+/** The Writing machine's event, the import being at Writing. Finished, the import is done. Failed, the review the write was handed on from is under review again, as it was, with why, and with the last read again's failure as it was. */
 const applyWritingEventAtWriting = ({
   state,
   event: { event: writingEvent },
@@ -201,14 +201,14 @@ const applyWritingEventAtWriting = ({
     }),
     sideEffectWrapper: SideEffect.WritingMachine,
     transitionWhenFinished: () => ({
-      destination: { ...state, phase: Phase.Done({ plannedBatch: state.phase.plannedBatch }) },
+      destination: { ...state, phase: Phase.Done({ review: state.phase.review }) },
       sideEffects: [],
     }),
     transitionWhenFailed: (failure) => ({
       destination: {
         ...state,
         phase: Phase.Reviewing({
-          review: ReviewMachine.startReviewing(state.phase.plannedBatch),
+          reviewing: ReviewMachine.resumeReviewing(state.phase.review),
           readAgain: Option.none(),
           lastReadAgainFailure: state.phase.lastReadAgainFailure,
           lastWriteFailure: Option.some(failure),

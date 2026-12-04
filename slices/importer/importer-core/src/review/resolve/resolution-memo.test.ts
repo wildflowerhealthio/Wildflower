@@ -1,0 +1,458 @@
+import { type FhirResource, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
+import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
+import { Array as Arr, HashSet, Option } from 'effect'
+import fc from 'fast-check'
+import { describe, expect, it } from 'vite-plus/test'
+
+import { ImportPlan, PlacedResource, PlanEntry, RecordChoice } from '../../domain/index.ts'
+import {
+  copyOf,
+  detached,
+  NAMES,
+  OTHER_SOURCE,
+  prescription,
+  prescriptionWire,
+  SOURCE,
+  stored,
+  tyraA as tyra,
+  tyraWire,
+} from '../../testing/import-plan.test-helpers.ts'
+import { NOW, planWith, resolutionOf } from '../../testing/resolve-plan.test-helpers.ts'
+import {
+  afterPlanStep,
+  BINARY_URL,
+  generatedImportArbitrary,
+  generatedPlanOf,
+  planStepArbitrary,
+} from './generated-import.test-helpers.ts'
+import type * as PlanResolution from './plan-resolution.ts'
+import * as ResolutionMemo from './resolution-memo.ts'
+import { resolvePlanThrough } from './resolve-plan.ts'
+
+/**
+ * Covers resolving plans of one read through one resolution memo: each
+ * resolution is the one a new memo gives, whatever the memo resolved
+ * before, and a record nothing it is resolved from changed for is the same
+ * object it was. Each part of what a record is held by has a test that
+ * fails when that part is left out.
+ */
+
+const keyOf = PlacedResource.recordKeyOf
+
+/** What a resolution says, as JSON: each record's label, id, resolved references and write. */
+const jsonOf = (resolution: PlanResolution.Type): string =>
+  JSON.stringify(
+    resolution.map(({ label, id, resolvedReferences, written }) => ({
+      label,
+      id,
+      resolvedReferences,
+      written,
+    }))
+  )
+
+/** `after` resolved through a memo that resolved `before` first; `after` is `before` with other choices or edits. */
+const resolvedAfter = (before: ImportPlan.Type, after: ImportPlan.Type): PlanResolution.Type => {
+  const memo = ResolutionMemo.of(NOW, before)
+  resolvePlanThrough(memo, before)
+  return resolvePlanThrough(memo, after)
+}
+
+/** `after` resolved after `before` through one memo ({@link resolvedAfter}), and through a memo of its own, each deeply and as JSON. */
+const bothWaysOf = (
+  before: ImportPlan.Type,
+  after: ImportPlan.Type
+): { readonly throughOne: unknown; readonly throughNew: unknown } => {
+  const [throughOne, throughNew] = [resolvedAfter(before, after), resolutionOf(after)]
+  return {
+    throughOne: { resolution: throughOne, json: jsonOf(throughOne) },
+    throughNew: { resolution: throughNew, json: jsonOf(throughNew) },
+  }
+}
+
+/** A Binary a source served at {@link BINARY_URL}. */
+const binary = copyOf(
+  detached({ resourceType: 'Binary', contentType: 'text/plain' }),
+  'b-1',
+  'a.har',
+  {
+    sourceUrl: Option.some(new URL(BINARY_URL)),
+  }
+)
+
+/** A source file Place filed under a derived id. */
+const sourceFile = copyOf(
+  detached({
+    resourceType: 'DocumentReference',
+    status: 'current',
+    content: [{ attachment: { contentType: 'text/plain' } }],
+  }),
+  'source-file',
+  'a.har',
+  { provisionalId: { _tag: 'Derived', id: 'source-file-id' } }
+)
+
+/** `plan` with `copy`'s record not added. */
+const notAdding = (plan: ImportPlan.Type, copy: PlacedResource.Type): ImportPlan.Type =>
+  ImportPlan.choose(plan, [keyOf(copy)], RecordChoice.DontAdd())
+
+describe('resolvePlanThrough, what a record is held by', () => {
+  it('should resolve a record again when its own choice changes', () => {
+    // Arrange
+    const before = planWith([tyra, prescription])
+
+    // Act
+    const { throughOne, throughNew } = bothWaysOf(before, notAdding(before, prescription))
+
+    // Assert
+    expect(throughOne).toEqual(throughNew)
+  })
+
+  it('should resolve a record again when it is edited', () => {
+    // Arrange
+    const before = planWith([tyra, prescription])
+    const edited = detached({
+      ...prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' }),
+      status: 'stopped',
+    })
+
+    // Act
+    const { throughOne, throughNew } = bothWaysOf(
+      before,
+      ImportPlan.setEdit(before, keyOf(prescription), Option.some(edited))
+    )
+
+    // Assert
+    expect(throughOne).toEqual(throughNew)
+  })
+
+  it('should resolve a record again when a record it names by identifier changes its choice', () => {
+    // Arrange
+    const before = planWith([tyra, prescription])
+
+    // Act
+    const { throughOne, throughNew } = bothWaysOf(before, notAdding(before, tyra))
+
+    // Assert
+    expect(throughOne).toEqual(throughNew)
+  })
+
+  it('should resolve a record again when a record it names by provisional literal changes its choice', () => {
+    // Arrange
+    const filedUnderTyra = copyOf(
+      detached({
+        resourceType: 'DocumentReference',
+        identifier: [{ system: SOURCE, value: 'doc-1' }],
+        status: 'current',
+        subject: { reference: `Patient/${tyra.provisionalId.id}` },
+        content: [{ attachment: { contentType: 'text/plain' } }],
+      }),
+      'doc-1'
+    )
+    const before = planWith([tyra, filedUnderTyra])
+
+    // Act
+    const { throughOne, throughNew } = bothWaysOf(before, notAdding(before, tyra))
+
+    // Assert
+    expect(throughOne).toEqual(throughNew)
+  })
+
+  it('should resolve a record again when a record of another type, named by the key identifier of the record its reference names by provisional literal, changes its choice', () => {
+    // Arrange
+    const practitionerKeyedLikeTyra = copyOf(
+      detached({
+        resourceType: 'Practitioner',
+        identifier: [{ system: SOURCE, value: 'tyra' }],
+        name: [{ text: 'Dr. Tyra' }],
+      }),
+      'pr-tyra'
+    )
+    const mistyped = copyOf(
+      detached({
+        resourceType: 'DocumentReference',
+        identifier: [{ system: SOURCE, value: 'doc-1' }],
+        status: 'current',
+        subject: { reference: `Patient/${tyra.provisionalId.id}`, type: 'Practitioner' },
+        content: [{ attachment: { contentType: 'text/plain' } }],
+      }),
+      'doc-1'
+    )
+    const before = planWith(
+      [tyra, practitionerKeyedLikeTyra, mistyped],
+      [
+        [tyra, RecordChoice.DontAdd()],
+        [practitionerKeyedLikeTyra, RecordChoice.SaveAsNewRecord()],
+      ]
+    )
+
+    // Act
+    const { throughOne, throughNew } = bothWaysOf(
+      before,
+      notAdding(before, practitionerKeyedLikeTyra)
+    )
+
+    // Assert
+    expect(throughOne).toEqual(throughNew)
+  })
+
+  it('should resolve a record again when a Binary its attachment names by source URL changes its choice', () => {
+    // Arrange
+    const document = copyOf(
+      detached({
+        resourceType: 'DocumentReference',
+        identifier: [{ system: SOURCE, value: 'doc-1' }],
+        status: 'current',
+        content: [{ attachment: { contentType: 'text/plain', url: BINARY_URL } }],
+      }),
+      'doc-1'
+    )
+    const before = planWith([binary, document])
+
+    // Act
+    const { throughOne, throughNew } = bothWaysOf(before, notAdding(before, binary))
+
+    // Assert
+    expect(throughOne).toEqual(throughNew)
+  })
+
+  it('should resolve a record again when a Binary a literal reference of it names by source URL changes its choice', () => {
+    // Arrange
+    const naming = copyOf(
+      detached({
+        ...prescriptionWire('rx-2', { system: NAMES, value: 'Dr. Brown' }),
+        supportingInformation: [{ reference: BINARY_URL }],
+      }),
+      'rx-2'
+    )
+    const before = planWith([binary, naming])
+
+    // Act
+    const { throughOne, throughNew } = bothWaysOf(before, notAdding(before, binary))
+
+    // Assert
+    expect(throughOne).toEqual(throughNew)
+  })
+
+  it('should resolve a record again when the source file its `meta.source` names changes its choice', () => {
+    // Arrange
+    const stamped = copyOf(
+      detached({ ...tyraWire('tyra'), meta: { source: 'DocumentReference/source-file-id' } }),
+      'tyra'
+    )
+    const before = planWith([sourceFile, stamped])
+
+    // Act
+    const { throughOne, throughNew } = bothWaysOf(
+      before,
+      ImportPlan.choose(
+        before,
+        [keyOf(sourceFile)],
+        RecordChoice.MergeIntoExistingRecord({
+          existing: stored({
+            resourceType: 'DocumentReference',
+            id: 'd-9',
+            status: 'current',
+            content: [{ attachment: { contentType: 'text/plain' } }],
+          }),
+          fieldsTaken: HashSet.empty(),
+        })
+      )
+    )
+
+    // Assert
+    expect(throughOne).toEqual(throughNew)
+  })
+
+  it('should write a server record again, and resolve again each record that merges into it, when a later record takes a field from it', () => {
+    // Arrange
+    const otherTyra = copyOf(
+      detached(tyraWire('tyra-2', { gender: 'female' }, OTHER_SOURCE)),
+      'tyra-2',
+      'b.pdf'
+    )
+    const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
+    const mergeTaking = (fieldsTaken: readonly string[]): RecordChoice.Type =>
+      RecordChoice.MergeIntoExistingRecord({
+        existing: storedTyra,
+        fieldsTaken: HashSet.fromIterable(fieldsTaken),
+      })
+    const before = planWith(
+      [tyra, otherTyra],
+      [
+        [tyra, mergeTaking([])],
+        [otherTyra, mergeTaking([])],
+      ]
+    )
+
+    // Act
+    const { throughOne, throughNew } = bothWaysOf(
+      before,
+      ImportPlan.choose(before, [keyOf(otherTyra)], mergeTaking(['gender']))
+    )
+
+    // Assert
+    expect(throughOne).toEqual(throughNew)
+  })
+
+  it('should write a server record again when a record its unlinked reference names changes its choice, though no record merging into it names that record', () => {
+    // Arrange
+    const storedWithStub = stored({
+      ...prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' }),
+      id: 'm-1',
+      subject: { type: 'Patient', identifier: { system: SOURCE, value: 'tyra' }, display: 'Tyra' },
+    })
+    const forAnotherPatient = copyOf(
+      detached({
+        ...prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' }),
+        subject: { type: 'Patient', identifier: { system: OTHER_SOURCE, value: 'someone-else' } },
+      }),
+      'rx-1'
+    )
+    const before = planWith(
+      [forAnotherPatient, tyra],
+      [
+        [
+          forAnotherPatient,
+          RecordChoice.MergeIntoExistingRecord({
+            existing: storedWithStub,
+            fieldsTaken: HashSet.empty(),
+          }),
+        ],
+        [tyra, RecordChoice.SaveAsNewRecord()],
+      ]
+    )
+
+    // Act
+    const { throughOne, throughNew } = bothWaysOf(before, notAdding(before, tyra))
+
+    // Assert
+    expect(throughOne).toEqual(throughNew)
+  })
+})
+
+/** The entries in `plan` of the records `resource` can reach (`ResolutionMemo.reachableRecordKeysOf`). */
+const reachableEntriesIn = (
+  memo: ResolutionMemo.Type,
+  plan: ImportPlan.Type,
+  resource: FhirResource
+): readonly (PlanEntry.Type | null)[] =>
+  ResolutionMemo.reachableRecordKeysOf(memo, resource).map((key) =>
+    Option.getOrNull(ImportPlan.get(plan, key))
+  )
+
+/** The stored literal of the server record `entry`'s effective choice merges it into; `None` for any other choice. */
+const mergedIntoOf = (entry: PlanEntry.Type): Option.Option<string> =>
+  Option.flatMap(PlanEntry.effectiveChoice(entry), (choice) =>
+    choice._tag === 'MergeIntoExistingRecord'
+      ? Option.some(literalReferenceOf(choice.existing))
+      : Option.none()
+  )
+
+/** Where one list of a record's inputs ends and the next starts. */
+const LIST_END = {}
+
+/**
+ * What the record at `index` of `resolution`, `plan` resolved, is resolved
+ * from, as the guarantee of resolving through one memo states it: its
+ * entry, and the entries of the records its resource as reviewed can
+ * reach. When it merges into a server record that something is written
+ * for, beside them: each record merging there with something written for
+ * it, by its entry and the entries of the records its resource can reach,
+ * and the entries of the records the server record can reach.
+ */
+const resolvedFromOf = (
+  memo: ResolutionMemo.Type,
+  plan: ImportPlan.Type,
+  resolution: PlanResolution.Type,
+  index: number
+): readonly unknown[] => {
+  const { entry, written } = resolution[index]
+  const fromEntry = (merging: PlanEntry.Type): readonly unknown[] => [
+    merging,
+    ...reachableEntriesIn(memo, plan, PlanEntry.reviewedResourceOf(merging)),
+    LIST_END,
+  ]
+  return Option.match(
+    Option.filter(mergedIntoOf(entry), () => Option.isSome(written)),
+    {
+      onNone: () => fromEntry(entry),
+      onSome: (storedLiteral) => [
+        ...fromEntry(entry),
+        ...resolution
+          .filter(
+            (other) =>
+              Option.contains(mergedIntoOf(other.entry), storedLiteral) &&
+              Option.isSome(other.written)
+          )
+          .flatMap(({ entry: merging }) => fromEntry(merging)),
+        ...Option.match(PlanEntry.effectiveChoice(entry), {
+          onNone: () => [],
+          onSome: (choice) =>
+            choice._tag === 'MergeIntoExistingRecord'
+              ? reachableEntriesIn(memo, plan, choice.existing)
+              : [],
+        }),
+      ],
+    }
+  )
+}
+
+/** Whether `left` and `right` hold the same objects in the same order. */
+const isSameObjects = (left: readonly unknown[], right: readonly unknown[]): boolean =>
+  left.length === right.length && left.every((part, index) => part === right[index])
+
+describe('resolvePlanThrough, a plan resolved after each reviewer step', () => {
+  it('should resolve each plan as a new memo resolves it, and keep as the same object every record resolved from the same objects', () => {
+    fc.assert(
+      fc.property(
+        generatedImportArbitrary,
+        fc.array(planStepArbitrary, { minLength: 1, maxLength: 40 }),
+        (generated, steps) => {
+          // Arrange
+          const plans = Arr.scan(steps, generatedPlanOf(generated), afterPlanStep)
+          const memo = ResolutionMemo.of(NOW, Arr.headNonEmpty(plans))
+
+          // Act
+          const resolutions = plans.map((plan) => resolvePlanThrough(memo, plan))
+
+          // Assert
+          const throughNew = plans.map(resolutionOf)
+          expect({ resolutions, json: resolutions.map(jsonOf) }).toEqual({
+            resolutions: throughNew,
+            json: throughNew.map(jsonOf),
+          })
+          const changedIdentity = Arr.zip(
+            Arr.zip(plans.slice(0, -1), plans.slice(1)),
+            Arr.zip(resolutions.slice(0, -1), resolutions.slice(1))
+          ).flatMap(([[before, after], [resolvedBefore, resolvedAfterStep]]) =>
+            resolvedAfterStep.filter(
+              (resolved, index) =>
+                resolved.label !== 'Unneeded' &&
+                resolvedBefore[index]?.label !== 'Unneeded' &&
+                isSameObjects(
+                  resolvedFromOf(memo, before, resolvedBefore, index),
+                  resolvedFromOf(memo, after, resolvedAfterStep, index)
+                ) &&
+                resolved !== resolvedBefore[index]
+            )
+          )
+          expect(changedIdentity.map(({ entry }) => entry.record.title)).toEqual([])
+        }
+      ),
+      { numRuns: numRunsFor({ base: 20, minimum: 10 }) }
+    )
+  })
+
+  it('should resolve a plan, once resolved, as the same objects each time', () => {
+    // Arrange
+    const plan = planWith([tyra, prescription])
+    const memo = ResolutionMemo.of(NOW, plan)
+    const first = resolvePlanThrough(memo, plan)
+
+    // Act
+    const again = resolvePlanThrough(memo, plan)
+
+    // Assert
+    expect(again.map((resolved, index) => resolved === first[index])).toEqual([true, true])
+  })
+})

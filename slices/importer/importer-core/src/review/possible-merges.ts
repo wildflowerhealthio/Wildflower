@@ -17,7 +17,7 @@ import {
   PlanEntry,
   type RecordKey,
 } from '../domain/index.ts'
-import { Contributions, contributionsAheadOfEach } from '../merging/index.ts'
+import { ContributionsByExistingRecord, contributionsAheadOfEach } from '../merging/index.ts'
 
 /**
  * An existing record an entry of the plan could merge into, how the plan
@@ -46,16 +46,16 @@ interface PossibleMerge {
  * The possible merge of `entry` into `existingRecord`.
  * `contributionsAhead` are the contributions ahead of `entry`'s record in
  * merge order. They are applied to the existing record first
- * (`Contributions.withContributionsApplied`). The differences are read from
+ * (`ContributionsByExistingRecord.applyTo`). The differences are read from
  * `differencesMemo` (`DifferencesMemo.differencesOf`).
  */
 const possibleMergeOf = (
   differencesMemo: DifferencesMemo.Type,
-  contributionsAhead: Contributions.Type,
+  contributionsAhead: ContributionsByExistingRecord.Type,
   entry: PlanEntry.Type,
   { resource: existing, knownBy }: ExistingRecord.Type
 ): PossibleMerge => {
-  const existingWithContributionsApplied = Contributions.withContributionsApplied(
+  const existingWithContributionsApplied = ContributionsByExistingRecord.applyTo(
     contributionsAhead,
     existing
   )

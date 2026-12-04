@@ -10,6 +10,7 @@ export { onlyElement } from './only-element.ts'
 export { pad2 } from './pad2.ts'
 export { partitionPoint } from './partition-point.ts'
 export { sentenceJoin } from './sentence-join.ts'
+export { someIfTrue } from './some-if-true.ts'
 export {
   getStorageItem,
   removeStorageItem,
@@ -24,5 +25,6 @@ export { utf8Bytes } from './utf8-bytes.ts'
 export * as Lift from './lift.ts'
 export * as Machine from './machine.ts'
 export * as Schema from './schema/index.ts'
+export * as TextKeyedMap from './text-keyed-map.ts'
 export * as Types from './types/index.ts'
 export * as WeakTupleMap from './weak-tuple-map.ts'

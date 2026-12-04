@@ -2,8 +2,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, renderHook, type RenderHookResult, waitFor } from '@testing-library/react'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
-import { type PlannedBatch, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
+import { RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import type * as ImporterCoreImportMachine from '@wildflowerhealthio/importer-core/import-machine'
+import type { Review } from '@wildflowerhealthio/importer-core/review'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { DateTime, Option } from 'effect'
 import { type JSX, type ReactNode, StrictMode } from 'react'
@@ -132,19 +133,19 @@ describe('useImportMachine', () => {
       },
       { wrapper: strictWithQueryClient }
     )
-    /** The planned batch under review, or `None` at any other phase or while it is read again. */
-    const settledBatch = (): Option.Option<PlannedBatch> => {
+    /** The review the Reviewing phase holds, or `None` at any other phase or while the batch is read again. */
+    const settledReview = (): Option.Option<Review> => {
       const { phase } = result.current.state
       return phase._tag === 'Reviewing' && Option.isNone(phase.readAgain)
-        ? Option.some(phase.review.plannedBatch)
+        ? Option.some(phase.reviewing.review)
         : Option.none()
     }
-    /** Wait until a planned batch other than `before` is under review, no read again under way. */
-    const settledOtherThan = async (before: Option.Option<PlannedBatch>): Promise<void> => {
+    /** Wait until the phase holds a review other than `before`, no read again under way. */
+    const settledOtherThan = async (before: Option.Option<Review>): Promise<void> => {
       await waitFor(() => {
         expect(
           Option.exists(
-            settledBatch(),
+            settledReview(),
             (settled) => !Option.exists(before, (earlier) => earlier === settled)
           )
         ).toBe(true)
@@ -154,16 +155,16 @@ describe('useImportMachine', () => {
       result.current.actions.pickFiles(harPicks())
     })
     await settledOtherThan(Option.none())
-    const [firstEntry] = Option.getOrThrow(settledBatch()).plan.entries
+    const [firstEntry] = Option.getOrThrow(settledReview()).plan.entries
     if (firstEntry === undefined) throw new Error('The plan has an entry')
 
     // Act — each lands before the next
-    const beforeChoice = settledBatch()
+    const beforeChoice = settledReview()
     act(() => {
       result.current.actions.makeChoice([firstEntry.record.key], RecordChoice.DontAdd())
     })
     await settledOtherThan(beforeChoice)
-    const beforeSettings = settledBatch()
+    const beforeSettings = settledReview()
     act(() => {
       result.current.actions.changeSettings('lifelabs-pdf', {
         ...result.current.state.settings['lifelabs-pdf'],
@@ -171,7 +172,7 @@ describe('useImportMachine', () => {
       })
     })
     await settledOtherThan(beforeSettings)
-    const beforeReadAgain = settledBatch()
+    const beforeReadAgain = settledReview()
     act(() => {
       result.current.actions.askToReadAgain()
     })
@@ -340,12 +341,12 @@ describe('useImportMachine', () => {
     const { phase: after } = result.current.state
     expect({
       phase: after._tag,
-      plannedBatch:
+      sameReview:
         before._tag === 'Reviewing' &&
         after._tag === 'Reviewing' &&
-        after.review.plannedBatch === before.review.plannedBatch,
-      choicesNotKept: after._tag === 'Reviewing' ? after.review.choicesNotKept : null,
-    }).toEqual({ phase: 'Reviewing', plannedBatch: true, choicesNotKept: [] })
+        after.reviewing.review === before.reviewing.review,
+      choicesNotKept: after._tag === 'Reviewing' ? after.reviewing.choicesNotKept : null,
+    }).toEqual({ phase: 'Reviewing', sameReview: true, choicesNotKept: [] })
   })
 
   it('should take the write back to Reviewing as Unanswered and invalidate the queries when the runner rejects it', async () => {

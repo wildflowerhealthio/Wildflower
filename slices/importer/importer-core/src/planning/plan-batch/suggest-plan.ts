@@ -12,7 +12,10 @@ import {
   PlanEntry,
   RecordReferences,
 } from '../../domain/index.ts'
-import { type Contributions, decideInMergeOrder } from '../../merging/index.ts'
+import {
+  type ContributionsByExistingRecord,
+  decideEntriesInMergeOrder,
+} from '../../merging/index.ts'
 import type * as MatchedRecords from './match/matched-records.ts'
 import { suggestRecord } from './suggest-record.ts'
 
@@ -24,7 +27,7 @@ import { suggestRecord } from './suggest-record.ts'
 const suggestedEntryOf = (
   recordReferences: RecordReferences.Type,
   differencesMemo: DifferencesMemo.Type,
-  contributionsAhead: Contributions.Type,
+  contributionsAhead: ContributionsByExistingRecord.Type,
   matchedRecord: MatchedRecord.Type
 ): PlanEntry.Type =>
   PlanEntry.make(
@@ -53,12 +56,12 @@ const suggestedEntryOf = (
  *   (`groupPlacedResources`)
  *
  * @remarks
- * Records are suggested in merge order (`decideInMergeOrder`:
+ * Records are suggested in merge order (`decideEntriesInMergeOrder`:
  * `IncomingRecord.mergeOrder`, then plan order): decoded records first,
  * placeholders after. Several records can be suggested to merge into one
  * server record. Each of them has its differences measured against that
  * record with the contributions ahead of it applied
- * (`Contributions.withContributionsApplied`). So two suggestions never take
+ * (`ContributionsByExistingRecord.applyTo`). So two suggestions never take
  * one field twice, and a decoded record never leaves a field to a
  * placeholder the write may drop. References compare by what they name
  * (`ComparableReferences`), not by their literal. The plan holds the memo
@@ -72,12 +75,12 @@ const suggestPlan = (
   const differencesMemo = DifferencesMemo.of(matchedRecords.records)
   /** The entry made for the next record in merge order, suggested with the contributions ahead of it. */
   const suggestNext = (
-    contributionsAhead: Contributions.Type,
+    contributionsAhead: ContributionsByExistingRecord.Type,
     matchedRecord: MatchedRecord.Type
   ): PlanEntry.Type =>
     suggestedEntryOf(recordReferences, differencesMemo, contributionsAhead, matchedRecord)
   return ImportPlan.make({
-    entries: decideInMergeOrder(matchedRecords.records, suggestNext),
+    entries: decideEntriesInMergeOrder(matchedRecords.records, suggestNext),
     recordReferences,
     differencesMemo,
     matchedExternalReferences: matchedRecords.externalReferences,

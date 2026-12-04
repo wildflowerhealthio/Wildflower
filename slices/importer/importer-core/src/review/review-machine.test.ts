@@ -1,5 +1,5 @@
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
-import { Option } from 'effect'
+import { Array as Arr, Equal, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { ImportPlan, type PlannedBatch, RecordChoice, PlacedResource } from '../domain/index.ts'
@@ -76,8 +76,8 @@ describe('ReviewMachine.startReviewing, applyReadAgainStarted and applyReadAgain
       ReviewMachine.startReviewing(plannedBatch),
       ReviewMachine.applyReadAgainStarted({ state: withNotKept() }),
     ]).toEqual([
-      { plannedBatch, choicesNotKept: [] },
-      { plannedBatch, choicesNotKept: [] },
+      { review: reviewOf(plannedBatch), choicesNotKept: [] },
+      { review: reviewOf(plannedBatch), choicesNotKept: [] },
     ])
   })
 
@@ -98,13 +98,29 @@ describe('ReviewMachine.startReviewing, applyReadAgainStarted and applyReadAgain
 
     // Assert
     const { plan: planWithChoicesKept } = keepChoices({
-      from: before.plannedBatch.plan,
+      from: before.review.plan,
       onto: finished.plan,
     })
     expect(after).toEqual({
-      plannedBatch: { ...finished, plan: planWithChoicesKept },
+      review: reviewOf({ ...finished, plan: planWithChoicesKept }),
       choicesNotKept: [keyOf(prescription)],
     })
+  })
+})
+
+describe('ReviewMachine.resumeReviewing', () => {
+  it('should review the review it is given, the same object, with no choices not kept', () => {
+    // Arrange
+    const { review } = withNotKept()
+
+    // Act
+    const resumed = ReviewMachine.resumeReviewing(review)
+
+    // Assert
+    expect({
+      sameReview: resumed.review === review,
+      choicesNotKept: resumed.choicesNotKept,
+    }).toEqual({ sameReview: true, choicesNotKept: [] })
   })
 })
 
@@ -125,20 +141,37 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
     })
 
     // Assert
-    const { plan } = before.plannedBatch
+    const { plan, ...read } = before.review
     expect([chosen, reset]).toEqual([
       continuesAt({
-        plannedBatch: {
-          ...before.plannedBatch,
-          plan: ImportPlan.choose(plan, keys, RecordChoice.DontAdd()),
-        },
+        review: reviewOf({ ...read, plan: ImportPlan.choose(plan, keys, RecordChoice.DontAdd()) }),
         choicesNotKept: [],
       }),
       continuesAt({
-        plannedBatch: { ...before.plannedBatch, plan: ImportPlan.reset(plan, keys) },
+        review: reviewOf({ ...read, plan: ImportPlan.reset(plan, keys) }),
         choicesNotKept: [],
       }),
     ])
+  })
+
+  it('should resolve a record the choice does not touch as the same object it was', () => {
+    // Arrange
+    const before = ReviewMachine.startReviewing(plannedBatchOf(samplePlan()))
+
+    // Act
+    const chosen = ReviewMachine.apply({
+      state: before,
+      event: Event.ChoiceMade({ keys: [keyOf(prescription)], choice: RecordChoice.DontAdd() }),
+    })
+
+    // Assert
+    const tyraOf = (state: ReviewMachine.State): unknown =>
+      Option.getOrThrow(
+        Arr.findFirst(state.review.resolution, ({ entry }) =>
+          Equal.equals(entry.record.key, keyOf(tyraA))
+        )
+      )
+    expect(chosen._tag === 'Continues' && tyraOf(chosen.destination) === tyraOf(before)).toBe(true)
   })
 
   it('should merge a record into the existing record picked for it by the rule for a picked record, clearing the choices not kept', () => {
@@ -155,10 +188,10 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
     // Assert
     expect(merged).toEqual(
       continuesAt({
-        plannedBatch: {
-          ...before.plannedBatch,
-          plan: Option.getOrThrow(chooseExisting(before.plannedBatch.plan, keyOf(tyraA), picked)),
-        },
+        review: reviewOf({
+          ...before.review,
+          plan: Option.getOrThrow(chooseExisting(before.review.plan, keyOf(tyraA), picked)),
+        }),
         choicesNotKept: [],
       })
     )
@@ -180,10 +213,10 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
 })
 
 describe('ReviewMachine.apply: Import asked', () => {
-  it('should hand on the planned batch and its ready write’s resources', () => {
+  it('should hand on the review and its ready write’s resources', () => {
     // Arrange
     const before = withNotKept()
-    const { write } = reviewOf(before.plannedBatch)
+    const { write } = before.review
 
     // Act
     const asked = ReviewMachine.apply({ state: before, event: Event.ImportAsked() })
@@ -191,17 +224,31 @@ describe('ReviewMachine.apply: Import asked', () => {
     // Assert
     expect({
       asked,
-      samePlannedBatch:
-        asked._tag === 'Finished' && asked.handedOn.plannedBatch === before.plannedBatch,
+      sameReview: asked._tag === 'Finished' && asked.handedOn.review === before.review,
     }).toEqual({
       asked: Machine.Outcome.Finished({
         handedOn: {
-          plannedBatch: before.plannedBatch,
+          review: before.review,
           resources: write._tag === 'Ready' ? write.resources : [],
         },
       }),
-      samePlannedBatch: true,
+      sameReview: true,
     })
+  })
+
+  it('should hand on the resources of the write the review holds, resolving nothing again', () => {
+    // Arrange
+    const before = withNotKept()
+
+    // Act
+    const asked = ReviewMachine.apply({ state: before, event: Event.ImportAsked() })
+
+    // Assert
+    expect(
+      asked._tag === 'Finished' &&
+        before.review.write._tag === 'Ready' &&
+        asked.handedOn.resources === before.review.write.resources
+    ).toBe(true)
   })
 
   it('should be unchanged by Import asked for a write that is blocked, and for one that writes nothing', () => {

@@ -16,7 +16,7 @@ import {
   Suggestion,
   IncomingRecord,
 } from '../../domain/index.ts'
-import { Contributions } from '../../merging/index.ts'
+import { ContributionsByExistingRecord } from '../../merging/index.ts'
 
 /** The facts a record's suggestion is read from. */
 interface SuggestionFacts {
@@ -25,7 +25,7 @@ interface SuggestionFacts {
   /** Whether another incoming record references it. */
   readonly isReferenced: boolean
   /** The contributions ahead of this record in merge order. */
-  readonly contributionsAhead: Contributions.Type
+  readonly contributionsAhead: ContributionsByExistingRecord.Type
   /** How the references of the import and the server records compare, and the differences found with references compared that way. */
   readonly differencesMemo: DifferencesMemo.Type
 }
@@ -33,7 +33,7 @@ interface SuggestionFacts {
 /**
  * The differences of the record's resource (`IncomingRecord.resourceOf`)
  * from `existing` with the contributions ahead of it applied
- * (`Contributions.withContributionsApplied`).
+ * (`ContributionsByExistingRecord.applyTo`).
  */
 const differencesFor = (
   facts: SuggestionFacts,
@@ -42,7 +42,7 @@ const differencesFor = (
   DifferencesMemo.differencesOf(
     facts.differencesMemo,
     IncomingRecord.resourceOf(facts.matchedRecord.record),
-    Contributions.withContributionsApplied(facts.contributionsAhead, existing)
+    ContributionsByExistingRecord.applyTo(facts.contributionsAhead, existing)
   )
 
 /** Merge into `existing`, the server record that is the record, taking only the fields that fill a gap. */

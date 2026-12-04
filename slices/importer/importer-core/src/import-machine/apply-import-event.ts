@@ -68,13 +68,13 @@ const applySettingsChanged = ({
  */
 const applyReadAgainAsked = ({ state }: { readonly state: StateAt<'Reviewing'> }): Transition => {
   const { destination: readAgainDestination, sideEffects: readAgainSideEffects } =
-    PlanningMachine.startReadingFilesAgain(state.settings, state.phase.review.plannedBatch)
+    PlanningMachine.startReadingFilesAgain(state.settings, state.phase.reviewing.review)
   return {
     destination: {
       ...state,
       phase: Phase.Reviewing({
         ...state.phase,
-        review: ReviewMachine.applyReadAgainStarted({ state: state.phase.review }),
+        reviewing: ReviewMachine.applyReadAgainStarted({ state: state.phase.reviewing }),
         readAgain: Option.some(readAgainDestination),
         lastReadAgainFailure: Option.none(),
       }),
