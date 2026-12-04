@@ -15,8 +15,9 @@ import { type PossibleMerge } from '@wildflowerhealthio/importer-core/review'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { LinkButton, RadioCard, RadioCardGroup } from '@wildflowerhealthio/react-tundraish'
 import { type DateTime, type HashSet, Match, Option } from 'effect'
-import { type JSX, type ReactNode, useId, useState } from 'react'
+import { type JSX, memo, type ReactNode, useId, useState } from 'react'
 
+import type { ImportActions } from '../use-import-machine.ts'
 import { DifferencesTray } from './differences-tray.tsx'
 import { ExistingPicker } from './existing-picker.tsx'
 import * as ExistingRecordQuery from './existing-record-query.ts'
@@ -57,9 +58,10 @@ interface DecisionCardProps {
   readonly domId: string
   /** Whether the write is in flight: every control is disabled until it settles. */
   readonly importing: boolean
-  readonly onChoose: (choice: RecordChoice.Type) => void
-  /** Merge the record into `existing`, an existing record the reviewer picked. */
-  readonly onChooseExisting: (existing: FhirResourceWithId) => void
+  /** Called with the card's own record's key. */
+  readonly makeChoice: ImportActions['makeChoice']
+  /** Called with the card's own record's key. */
+  readonly pickExistingRecord: ImportActions['pickExistingRecord']
   /** The plan under review, which the existing-record picker shows a merge's differences in. */
   readonly plan: ImportPlan.Type
 }
@@ -299,8 +301,13 @@ const matchesOf = (
  * is the option's title and never a row. While the write is in flight every
  * control is disabled (one `<fieldset disabled>`). Using an existing record takes the fields that fill a gap
  * in it and none that overwrite one.
+ *
+ * Exported memoised ({@link DecisionCard}): it renders again only when
+ * one of its props changes. Its list hands it the import's own actions,
+ * the same functions on every render, and it calls them with its record's
+ * key.
  */
-const DecisionCard = ({
+const UnmemoisedDecisionCard = ({
   entry,
   now,
   referrers,
@@ -308,8 +315,8 @@ const DecisionCard = ({
   domId,
   importing,
   plan,
-  onChoose,
-  onChooseExisting,
+  makeChoice,
+  pickExistingRecord,
 }: DecisionCardProps): JSX.Element => {
   const [isPicking, setIsPicking] = useState(false)
   const radioName = useId()
@@ -326,11 +333,17 @@ const DecisionCard = ({
   )
   const isSaveAsNew = Option.exists(choice, RecordChoice.is('SaveAsNewRecord'))
   const isDontAdd = Option.exists(choice, RecordChoice.is('DontAdd'))
+  const handleChoose = (chosen: RecordChoice.Type): void => {
+    makeChoice([record.key], chosen)
+  }
   const handleSaveAsNew = (): void => {
-    onChoose(RecordChoice.SaveAsNewRecord())
+    handleChoose(RecordChoice.SaveAsNewRecord())
   }
   const handleDontAdd = (): void => {
-    onChoose(RecordChoice.DontAdd())
+    handleChoose(RecordChoice.DontAdd())
+  }
+  const handlePick = (existing: FhirResourceWithId): void => {
+    pickExistingRecord(record.key, existing)
   }
   const handlePickExisting = (): void => {
     setIsPicking(true)
@@ -389,7 +402,7 @@ const DecisionCard = ({
               fields={fields}
               fieldsTaken={MergeDifferences.fieldsTakenInto(choice, possibleMerge.existing)}
               referrers={referrers}
-              onChoose={onChoose}
+              onChoose={handleChoose}
             />
           ))}
           <label className={cn('radio-row', styles['decision-card__dont-add'])}>
@@ -435,7 +448,7 @@ const DecisionCard = ({
             plan={plan}
             entry={entry}
             resourceType={searchedType}
-            onPick={onChooseExisting}
+            onPick={handlePick}
             onClosed={() => {
               setIsPicking(false)
             }}
@@ -446,6 +459,9 @@ const DecisionCard = ({
     </section>
   )
 }
+
+/** {@link UnmemoisedDecisionCard}, memoised. */
+const DecisionCard = memo(UnmemoisedDecisionCard)
 
 export { DecisionCard }
 export type { DecisionCardProps }

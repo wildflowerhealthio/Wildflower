@@ -37,22 +37,22 @@ const registeredDetectors = Object.values(formatRegistry)
  * Reviewing, Writing and Done.
  */
 const ImporterScreen = (): JSX.Element => {
-  const importMachine = useImportMachine()
-  const body = Match.value(importMachine.state.phase).pipe(
+  const { state, actions } = useImportMachine()
+  const body = Match.value(state.phase).pipe(
     Match.tag('Picking', () => (
-      <SourcePicker detectors={registeredDetectors} onPick={importMachine.pickFiles} />
+      <SourcePicker detectors={registeredDetectors} onPick={actions.pickFiles} />
     )),
     Match.tag('Planning', () => <GateCard title={READING_MESSAGE} />),
     Match.tag('Failed', () => (
       <Notice
         tone="danger"
-        action={{ label: CHOOSE_OTHER_FILES_LABEL, onClick: importMachine.startOver }}
+        action={{ label: CHOOSE_OTHER_FILES_LABEL, onClick: actions.startOver }}
       >
         {READ_FAILED_MESSAGE}
       </Notice>
     )),
     Match.tag('Reviewing', 'Writing', 'Done', (phase) => (
-      <ReviewedPlan settings={importMachine.state.settings} phase={phase} actions={importMachine} />
+      <ReviewedPlan settings={state.settings} phase={phase} actions={actions} />
     )),
     Match.exhaustive
   )

@@ -1,6 +1,4 @@
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import type { RecordChoice, RecordKey } from '@wildflowerhealthio/importer-core/domain'
-import type { FormatKind, FormatSettings } from '@wildflowerhealthio/importer-core/formats'
+import type { FormatSettings } from '@wildflowerhealthio/importer-core/formats'
 import type { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import type { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
@@ -8,6 +6,7 @@ import { LinkButton } from '@wildflowerhealthio/react-tundraish'
 import type { Option } from 'effect'
 import type { JSX } from 'react'
 
+import type { ImportActions } from '../use-import-machine.ts'
 import { DecidedAutomatically } from './decided-automatically.tsx'
 import { ImportBar } from './import-bar.tsx'
 import { NeedsADecision } from './needs-a-decision.tsx'
@@ -28,21 +27,8 @@ interface ImportPlanPageProps {
   readonly settingsStatus: SettingsStatus
   /** How many of the reviewer's choices the last read again could not keep. */
   readonly choicesNotKept: number
-  /** Make `choice` the reviewer's choice for every record under one of `keys`. */
-  readonly onChoose: (keys: Iterable<RecordKey.Type>, choice: RecordChoice.Type) => void
-  /** Merge the record under `key` into `existing`, an existing record the reviewer picked. */
-  readonly onChooseExisting: (key: RecordKey.Type, existing: FhirResourceWithId) => void
-  /** Clear the reviewer's choice for every record under one of `keys`, back to its suggestion. */
-  readonly onReset: (keys: Iterable<RecordKey.Type>) => void
-  /** Make `formatSettings` `format`'s settings, and read its files again under them. */
-  readonly onApplySettings: <K extends FormatKind>(
-    format: K,
-    formatSettings: FormatSettings[K]
-  ) => void
-  /** Read again every format whose settings were not applied. */
-  readonly onApplySettingsAgain: () => void
-  readonly onImport: () => void
-  readonly onCancel: () => void
+  /** The import's actions. */
+  readonly actions: ImportActions
 }
 
 /**
@@ -62,21 +48,15 @@ const ImportPlanPage = ({
   settings,
   settingsStatus,
   choicesNotKept,
-  onChoose,
-  onChooseExisting,
-  onReset,
-  onApplySettings,
-  onApplySettingsAgain,
-  onImport,
-  onCancel,
+  actions,
 }: ImportPlanPageProps): JSX.Element => (
   <section aria-label="Import plan" className={styles['import-plan-page']}>
     <SummaryCard totals={review.totals} batchCopies={review.batchCopies} />
     <NeedsADecision
       review={review}
       importing={importing}
-      onChoose={onChoose}
-      onChooseExisting={onChooseExisting}
+      makeChoice={actions.makeChoice}
+      pickExistingRecord={actions.pickExistingRecord}
     />
     <ImportBar
       review={review}
@@ -84,20 +64,17 @@ const ImportPlanPage = ({
       importing={importing}
       settingsStatus={settingsStatus}
       choicesNotKept={choicesNotKept}
-      onApplySettingsAgain={onApplySettingsAgain}
-      onImport={onImport}
+      askToReadAgain={actions.askToReadAgain}
+      askToImport={actions.askToImport}
     />
     <DecidedAutomatically
       review={review}
       importing={importing}
       settings={settings}
-      onChoose={onChoose}
-      onChooseExisting={onChooseExisting}
-      onReset={onReset}
-      onApplySettings={onApplySettings}
+      actions={actions}
     />
     {importing ? null : (
-      <LinkButton className={styles['import-plan-page__cancel']} onClick={onCancel}>
+      <LinkButton className={styles['import-plan-page__cancel']} onClick={actions.startOver}>
         {CANCEL_IMPORT_LABEL}
       </LinkButton>
     )}
