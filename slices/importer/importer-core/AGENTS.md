@@ -551,9 +551,11 @@ Merge vocabulary:
   **`appliedToOneExisting(contributionsToOne)`** is that rebuilt record, or
   the existing record itself, the same object, when they do not change it.
 - **`Contributions`** (`contributions.ts`) — **`Type`**: the contributions
-  by the existing record they go to, keyed by its stored literal
-  (`Type/id`). It is a `HashMap` of `NonEmptyReadonlyArray<Contribution.Type>`,
-  each list in merge order. An existing record nothing contributes to is
+  by the existing record they go to. It is a kitchen-sink `TextKeyedMap`
+  of `NonEmptyReadonlyArray<Contribution.Type>`, each list in merge order,
+  keyed by the existing record and told apart by its stored literal
+  (`literalReferenceOf`, its `Type/id`). So a caller hands it the existing
+  record, never the literal. An existing record nothing contributes to is
   absent. **`contributionOf(entry, incomingResource)`** is what the entry's
   record contributes: `incomingResource` with the fields taken, only when
   the entry's effective choice is a merge, else `None`.
@@ -568,12 +570,8 @@ Merge vocabulary:
   when there are none. The contributions may name it through another copy
   of its resource. Then the result is built on the first contribution's
   `existing`.
-  Resolve reads contributions through two operations, never through the
-  `HashMap`. **`toEachExisting(contributions)`** is the contributions to
-  each existing record, one list per record.
-  **`afterContributionsAhead(ahead, contributions)`** puts each list of
-  `contributions` after the contributions `ahead` to the same existing
-  record. An existing record only `ahead` contributes to is absent.
+  **`toEachExisting(contributions)`** is the contributions to each
+  existing record, one list per record. Resolve reads them through it.
 - `walk-in-merge-order.ts` — the walk of a plan's entries in merge order
   (`IncomingRecord.inMergeOrder`), each entry beside the contributions
   ahead of its record. After each entry, its record's contribution is added
@@ -1047,27 +1045,29 @@ memo (`resolvePlanThrough`) and calls `countTotals`; the imports with no
 reviewer call `resolvePlan`, which resolves once through a memo of its
 own. `landReferences` is a step of resolving.
 
+- **`RecordKeysBySpelling`** (`record-keys-by-spelling.ts`) — the keys of
+  a plan's records by each spelling that can name one, and which records a
+  resource can reach. **`Type`** holds the keys by provisional literal, by
+  identifier and by source URL, each a kitchen-sink `TextKeyedMap` of
+  lists. A caller hands one a spelling (a literal, an identifier, a `URL`)
+  and never the text it is held under, and a spelling that names no record
+  gives no keys. **`of(plan)`** makes one.
+
+  **`reachableFrom(recordKeysBySpelling, resource)`** is the keys of the
+  records `resource` can reach. A resource can reach a record when
+  resolving the resource can read where a reference to that record lands.
+  Its references can reach records, by their literal or their identifier.
+  Its attachments' URLs can (`ResourceAttachments.collectUrls`), and so
+  can its `meta.source`. A resource can reach more records than it names
+  (`RecordReferences.Type`'s `named`).
+
 - **`ResolutionMemo`** (`resolution-memo.ts`) — what resolving a plan
   found for each record, held by the objects it was found from. A review
   holds it. **`of(now, plan)`** makes one, nothing found yet. It holds the
   instant it resolves at. It holds the keys of `plan`'s records by each
-  spelling that names them (`RecordKeysBySpelling`): a provisional
-  literal, an identifier, a source URL. Neither is part of any key. A plan
-  resolved through the memo is `plan` with other choices or edits, so its
-  records and instant are the memo's.
-
-  Each kind of spelling has a `RecordKeyIndex`, private to the file: the
-  record keys under each spelling of that kind. It is made with the
-  function that gives a spelling its text, and holds the keys under that
-  text. So its callers hand it a spelling (a literal, an identifier, a
-  `URL`) and never the text, and a spelling that names no record gives no
-  keys.
-
-  A resource can reach a record when resolving the resource can read where
-  a reference to that record lands. Its references can reach records, by
-  their literal or their identifier. Its attachments' URLs can, and so can
-  its `meta.source`. A resource can reach more records than it names
-  (`RecordReferences.Type`'s `named`).
+  spelling that names them (`RecordKeysBySpelling.Type`). Neither is part
+  of any key. A plan resolved through the memo is `plan` with other
+  choices or edits, so its records and instant are the memo's.
 
   **`Type`** holds four kitchen-sink `WeakTupleMap`s, each named for what
   it holds:
@@ -1116,8 +1116,9 @@ own. `landReferences` is a step of resolving.
   literal; every other reference stays.
 - **`ExistingWrites`** (`existing-writes.ts`) — what is written for the
   existing records an import contributes to. **`Type`** is the write of
-  each existing record that is written, by its stored literal. An existing
-  record nothing is written for is absent.
+  each existing record that is written, a `TextKeyedMap` keyed by the
+  existing record as `Contributions.Type` is. An existing record nothing
+  is written for is absent.
   **`writeOfOneExisting(table, contributionsToOne)`** is what is written
   for one existing record, a **`Write`** `{ written, references }`: the
   record rebuilt with its contributions applied (`rebuiltIfChanged`), its
@@ -1131,9 +1132,9 @@ own. `landReferences` is a step of resolving.
   it or adds an identifier it lacks, and no reference gains its link. A
   display alone writes nothing. It holds no memo: resolving asks the
   resolution memo for each existing record's write.
-  **`storedLiteralOf(contributionsToOne)`** is what a write is held under
-  in a `Type`. **`writeFor(writes, existing)`** reads one's written
-  resource.
+  **`fromIterable(entries)`** makes a `Type` of each existing record
+  beside its write. **`writeFor(writes, existing)`** reads one's written
+  resource, and **`toEachExisting(writes)`** every write.
 - **`PlanResolution`** (`plan-resolution.ts`) — **`Type`**, the resolved records, one
   **`ResolvedRecord`** per plan entry, in plan order: its `entry`, its
   `label`, the `id` its record is written under or links to (`None` when
@@ -1207,13 +1208,13 @@ own. `landReferences` is a step of resolving.
      its edit or its record's resource, is resolved by that table (a
      `PlanResolution.LandedRecord`, the one the memo holds). The records
      are split once into decoded records and placeholders.
-  4. The decoded records' writes are made. A placeholder is left out unless
-     one of them names it by literal reference.
-  5. Each server record the remaining records merge into is written once.
-     The decoded records' write is reused, unless a placeholder not left
-     out merges into it. Then its contributions are applied after theirs.
-     An existing record no such placeholder merges into keeps the decoded
-     records' write.
+  4. The decoded records' writes are made alone. A placeholder is left out
+     unless one of them names it by literal reference.
+  5. The writes are made again, of the decoded records and then the
+     placeholders not left out, as merge order puts decoded records first.
+     One function makes both (`existingWritesOf`). The write of a server
+     record no such placeholder merges into is the one step 4 made, read
+     from the memo.
   6. Each record is resolved, in plan order (the one the memo holds, but
      for a placeholder left out as unneeded).
 
