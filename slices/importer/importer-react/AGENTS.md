@@ -944,6 +944,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
 
 ## References
 
+- [Pipeline Explanation](../docs/Pipeline%20Explanation.md) — the import's
+  phases and machines, and what the page reads of them.
 - [slices/importer AGENTS.md](../../../slices/importer/AGENTS.md) — the slice's package roles,
   guardrails, and the per-URL pick-review-confirm pipeline this package's flow
   drives.
