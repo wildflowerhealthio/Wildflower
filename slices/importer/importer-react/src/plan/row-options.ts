@@ -88,7 +88,7 @@ const updates = (choice: RecordChoice.Type, possibleMerge: PossibleMerge): boole
  * `success`, a merge that only links `neutral`, don't add `muted`.
  */
 const rowOptionsOf = (row: PlanSections.Row): readonly RowOption[] => {
-  const ownMerge = effectiveMergeOf(row.resolved.entry)
+  const ownMerge = effectiveMergeOf(row.entry)
   return [
     ...row.possibleMerges.map(({ possibleMerge, title }, index): RowOption => {
       const choice = RecordChoice.mergeFillingGaps(

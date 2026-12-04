@@ -99,14 +99,14 @@ const RecordGroup = ({
     setUnfolded((previous) => !previous)
   }
   const rowItem = (row: PlanSections.Row): JSX.Element => (
-    <li key={recordKeyText(row.resolved.entry.record.key)} className={styles['record-group__item']}>
+    <li key={recordKeyText(row.entry.record.key)} className={styles['record-group__item']}>
       <PlanRecordRow
         row={row}
         reasonLine={PlanSections.reasonLineOf(sectionTag, row)}
         makeChoice={makeChoice}
         resetChoices={resetChoices}
         openPicker={openPicker}
-        picker={pickerFor(row.resolved.entry)}
+        picker={pickerFor(row.entry)}
       />
     </li>
   )
