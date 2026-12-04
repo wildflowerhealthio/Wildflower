@@ -2,26 +2,29 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, renderHook, type RenderHookResult, waitFor } from '@testing-library/react'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
+import { type PlannedBatch, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import type * as ImporterCoreImportMachine from '@wildflowerhealthio/importer-core/import-machine'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
-import { Option } from 'effect'
+import { DateTime, Option } from 'effect'
 import { type JSX, type ReactNode, StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vite-plus/test'
 
 import { SERVER_RESOURCES_QUERY_KEY, SOURCE_FILES_QUERY_KEY } from './queries/keys.ts'
 import { RECOGNIZED_HAR } from './screen-fixtures.ts'
 import { bundleTypes, clearRecorded, routingServer } from './screen-server.test-helpers.ts'
-import { useImportMachine } from './use-import-machine.ts'
+import { type ImportActions, useImportMachine } from './use-import-machine.ts'
 
 /**
- * Covers what the screen tests cannot reach of `useImportMachine`. A new
- * `runAuthed` keeps the machine, and the next action runs its side effects
- * through it; a write in flight sends one transaction whatever runner the
- * next render brings. A new query client is the one a write started after
- * it invalidates. One pick runs one read. A runner that rejects is logged,
- * ends a read at Failed, leaves a read again at Reviewing with the review
- * as it was, and takes a write back to Reviewing as `Unanswered`. A write,
- * answered or not, invalidates the source-file list and the server records.
+ * Covers what the screen tests cannot reach of `useImportMachine`. The
+ * actions are one object through a choice, a settings change, a read again
+ * and an import. A new `runAuthed` keeps the machine, and the next action
+ * runs its side effects through it; a write in flight sends one
+ * transaction whatever runner the next render brings. A new query client
+ * is the one a write started after it invalidates. One pick runs one read.
+ * A runner that rejects is logged, ends a read at Failed, leaves a read
+ * again at Reviewing with the review as it was, and takes a write back to
+ * Reviewing as `Unanswered`. A write, answered or not, invalidates the
+ * source-file list and the server records.
  * A delivery that fails is logged. The hook is rendered under StrictMode,
  * as the screen is in development.
  */
@@ -109,7 +112,7 @@ const renderReviewing = async (): Promise<
 > => {
   const rendered = renderHook(useImportMachine, { wrapper: strictWithQueryClient })
   act(() => {
-    rendered.result.current.pickFiles(harPicks())
+    rendered.result.current.actions.pickFiles(harPicks())
   })
   await waitFor(() => {
     expect(rendered.result.current.state.phase._tag).toBe('Reviewing')
@@ -118,6 +121,72 @@ const renderReviewing = async (): Promise<
 }
 
 describe('useImportMachine', () => {
+  it('should give one actions object through a choice, a settings change, a read again and an import', async () => {
+    // Arrange
+    const actionsSeen = new Set<ImportActions>()
+    const { result } = renderHook(
+      () => {
+        const importMachine = useImportMachine()
+        actionsSeen.add(importMachine.actions)
+        return importMachine
+      },
+      { wrapper: strictWithQueryClient }
+    )
+    /** The planned batch under review, or `None` at any other phase or while it is read again. */
+    const settledBatch = (): Option.Option<PlannedBatch> => {
+      const { phase } = result.current.state
+      return phase._tag === 'Reviewing' && Option.isNone(phase.readAgain)
+        ? Option.some(phase.review.plannedBatch)
+        : Option.none()
+    }
+    /** Wait until a planned batch other than `before` is under review, no read again under way. */
+    const settledOtherThan = async (before: Option.Option<PlannedBatch>): Promise<void> => {
+      await waitFor(() => {
+        expect(
+          Option.exists(
+            settledBatch(),
+            (settled) => !Option.exists(before, (earlier) => earlier === settled)
+          )
+        ).toBe(true)
+      })
+    }
+    act(() => {
+      result.current.actions.pickFiles(harPicks())
+    })
+    await settledOtherThan(Option.none())
+    const [firstEntry] = Option.getOrThrow(settledBatch()).plan.entries
+    if (firstEntry === undefined) throw new Error('The plan has an entry')
+
+    // Act — each lands before the next
+    const beforeChoice = settledBatch()
+    act(() => {
+      result.current.actions.makeChoice([firstEntry.record.key], RecordChoice.DontAdd())
+    })
+    await settledOtherThan(beforeChoice)
+    const beforeSettings = settledBatch()
+    act(() => {
+      result.current.actions.changeSettings('lifelabs-pdf', {
+        ...result.current.state.settings['lifelabs-pdf'],
+        timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver'),
+      })
+    })
+    await settledOtherThan(beforeSettings)
+    const beforeReadAgain = settledBatch()
+    act(() => {
+      result.current.actions.askToReadAgain()
+    })
+    await settledOtherThan(beforeReadAgain)
+    act(() => {
+      result.current.actions.askToImport()
+    })
+    await waitFor(() => {
+      expect(result.current.state.phase._tag).toBe('Done')
+    })
+
+    // Assert
+    expect(actionsSeen.size).toBe(1)
+  })
+
   it('should send one transaction for one import asked, a new runAuthed while it is in flight included', async () => {
     // Arrange — the server holds the transaction until released
     let release = (): void => {}
@@ -130,7 +199,7 @@ describe('useImportMachine', () => {
 
     // Act — the same server, behind a runner of a new identity
     act(() => {
-      result.current.askToImport()
+      result.current.actions.askToImport()
     })
     currentRunAuthed = (effect, options) => heldServer(effect, options)
     rerender()
@@ -156,7 +225,7 @@ describe('useImportMachine', () => {
 
     // Act
     act(() => {
-      result.current.askToImport()
+      result.current.actions.askToImport()
     })
     await waitFor(() => {
       expect(result.current.state.phase._tag).toBe('Done')
@@ -176,7 +245,7 @@ describe('useImportMachine', () => {
 
     // Act
     act(() => {
-      result.current.askToImport()
+      result.current.actions.askToImport()
     })
     await waitFor(() => {
       expect(result.current.state.phase._tag).toBe('Done')
@@ -213,7 +282,7 @@ describe('useImportMachine', () => {
 
     // Act
     act(() => {
-      result.current.pickFiles(harPicks())
+      result.current.actions.pickFiles(harPicks())
     })
 
     // Assert
@@ -237,7 +306,7 @@ describe('useImportMachine', () => {
 
     // Act
     act(() => {
-      result.current.pickFiles(harPicks())
+      result.current.actions.pickFiles(harPicks())
     })
 
     // Assert
@@ -260,7 +329,7 @@ describe('useImportMachine', () => {
 
     // Act
     act(() => {
-      result.current.askToReadAgain()
+      result.current.actions.askToReadAgain()
     })
 
     // Assert — the read again was rejected, then ended
@@ -288,7 +357,7 @@ describe('useImportMachine', () => {
 
     // Act
     act(() => {
-      result.current.askToImport()
+      result.current.actions.askToImport()
     })
 
     // Assert
@@ -316,7 +385,7 @@ describe('useImportMachine', () => {
 
     // Act
     act(() => {
-      result.current.askToImport()
+      result.current.actions.askToImport()
     })
     await waitFor(() => {
       expect(result.current.state.phase._tag).toBe('Done')
@@ -337,7 +406,7 @@ describe('useImportMachine', () => {
 
     // Act
     act(() => {
-      result.current.startOver()
+      result.current.actions.startOver()
     })
 
     // Assert

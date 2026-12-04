@@ -260,13 +260,25 @@ const actionsOf = (
  * The hook builds no review. `ReviewedPlan` builds it, while the phase
  * holds a planned batch.
  */
-const useImportMachine = (): ImportActions & {
+const useImportMachine = (): {
   /**
    * The import's state: the phase it is at (`phase`), and every format's
    * settings as the reviewer last set them (`settings`), what the next
    * read runs under.
    */
   readonly state: ImportMachine.State
+  /**
+   * The import's actions: one object while the authed runner and the query
+   * client stay the same from render to render.
+   *
+   * @remarks
+   * `useMemo` holds them. React may drop a memo's cache, though it does
+   * not today while the component stays mounted; if it did, the next
+   * render would build new actions, which only renders every memoised row
+   * and card again. They would still deliver to the same machine with the
+   * same runner and query client, so nothing an action does would change.
+   */
+  readonly actions: ImportActions
 } => {
   const runAuthed = useRunAuthed()
   const queryClient = useQueryClient()
@@ -285,7 +297,7 @@ const useImportMachine = (): ImportActions & {
     [machine, runAuthed, queryClient]
   )
 
-  return { state, ...actions }
+  return { state, actions }
 }
 
 export { useImportMachine }

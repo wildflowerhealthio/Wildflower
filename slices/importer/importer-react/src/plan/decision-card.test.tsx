@@ -9,9 +9,11 @@ import {
 } from '@wildflowerhealthio/importer-core/domain'
 import { possibleMergesOf, possibleMergesOfRecord } from '@wildflowerhealthio/importer-core/review'
 import { DateTime, Option } from 'effect'
+import type * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { DecisionCard } from './decision-card.tsx'
+import type { ImportActions } from '../use-import-machine.ts'
+import { DecisionCard, type DecisionCardProps } from './decision-card.tsx'
 import {
   countingMinter,
   incomingRecordOf,
@@ -21,6 +23,12 @@ import {
   probableMatch,
   storedOf,
 } from './plan.test-helpers.ts'
+import { rendersOf } from './render-counts.test-helpers.ts'
+
+vi.mock('react', async (importOriginal) => {
+  const { withCountedMemo } = await import('./render-counts.test-helpers.ts')
+  return withCountedMemo(await importOriginal<typeof React>())
+})
 
 const NOW = DateTime.unsafeMake('2026-11-27T12:00:00Z')
 
@@ -47,7 +55,11 @@ const bare = storedOf({ ...tyraWire(), id: 's-2' })
 /** The card of Tyra matched to both stored Tyras, with `choice` made, referenced by two records. */
 const renderCard = (
   choice: Option.Option<RecordChoice.Type>
-): { readonly onChoose: ReturnType<typeof vi.fn> } => {
+): {
+  readonly makeChoice: ReturnType<typeof vi.fn<ImportActions['makeChoice']>>
+  readonly props: DecisionCardProps
+  readonly renderAgain: (props: DecisionCardProps) => void
+} => {
   const suggested = needingDecision(tyra, [probableMatch(withPhone), probableMatch(bare)])
   const entry = Option.match(choice, {
     onNone: () => suggested,
@@ -56,27 +68,37 @@ const renderCard = (
   return renderEntry(entry, 2)
 }
 
-/** The card of `entry`, referenced by `referrers` records, alone in its plan. */
+/**
+ * The card of `entry`, referenced by `referrers` records, alone in its
+ * plan. It gives the `makeChoice` it was handed, its props, and a function
+ * that renders it again with `props`.
+ */
 const renderEntry = (
   entry: PlanEntry.Type,
   referrers: number
-): { readonly onChoose: ReturnType<typeof vi.fn> } => {
-  const possibleMerges = possibleMergesOf(planOfEntries([entry]))
-  const onChoose = vi.fn()
-  render(
-    <DecisionCard
-      entry={entry}
-      now={NOW}
-      referrers={referrers}
-      possibleMerges={possibleMergesOfRecord(possibleMerges, entry.record.key)}
-      domId="import-plan-record-0"
-      importing={false}
-      plan={planOfEntries([entry])}
-      onChoose={onChoose}
-      onChooseExisting={vi.fn()}
-    />
-  )
-  return { onChoose }
+): {
+  readonly makeChoice: ReturnType<typeof vi.fn<ImportActions['makeChoice']>>
+  readonly props: DecisionCardProps
+  readonly renderAgain: (props: DecisionCardProps) => void
+} => {
+  const plan = planOfEntries([entry])
+  const makeChoice = vi.fn<ImportActions['makeChoice']>()
+  const props: DecisionCardProps = {
+    entry,
+    now: NOW,
+    referrers,
+    possibleMerges: possibleMergesOfRecord(possibleMergesOf(plan), entry.record.key),
+    domId: 'import-plan-record-0',
+    importing: false,
+    plan,
+    makeChoice,
+    pickExistingRecord: vi.fn(),
+  }
+  const { rerender } = render(<DecisionCard {...props} />)
+  const renderAgain = (againProps: DecisionCardProps): void => {
+    rerender(<DecisionCard {...againProps} />)
+  }
+  return { makeChoice, props, renderAgain }
 }
 
 /** The card's option whose radio is `radio`. */
@@ -123,7 +145,7 @@ describe('DecisionCard', () => {
 
   it('takes the gap-filling fields when an existing record is used', async () => {
     // Arrange
-    const { onChoose } = renderCard(Option.none())
+    const { makeChoice } = renderCard(Option.none())
 
     // Act
     await userEvent.click(
@@ -131,8 +153,11 @@ describe('DecisionCard', () => {
     )
 
     // Assert
-    expect(onChoose.mock.calls).toEqual([
-      [RecordChoice.mergeTakingEveryField(withPhone, [Difference.FillsGap({ field: 'gender' })])],
+    expect(makeChoice.mock.calls).toEqual([
+      [
+        [tyra.key],
+        RecordChoice.mergeTakingEveryField(withPhone, [Difference.FillsGap({ field: 'gender' })]),
+      ],
     ])
   })
 
@@ -209,5 +234,19 @@ describe('DecisionCard', () => {
         .getAllByRole('radio', { name: 'Use this existing record' })
         .map((radio) => radio.getAttribute('value'))
     ).toEqual(['Patient/s-3', 'Patient/s-4'])
+  })
+
+  it('is not rendered again with its parent while its props are unchanged, and is once one changes', () => {
+    // Arrange
+    const { props, renderAgain } = renderCard(Option.none())
+    const before = rendersOf(DecisionCard)
+
+    // Act — its parent renders it again with the same props, then with a new makeChoice
+    renderAgain({ ...props })
+    const afterSameProps = rendersOf(DecisionCard)
+    renderAgain({ ...props, makeChoice: vi.fn() })
+
+    // Assert
+    expect([afterSameProps - before, rendersOf(DecisionCard) - afterSameProps]).toEqual([0, 1])
   })
 })

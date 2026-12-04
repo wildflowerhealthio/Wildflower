@@ -13,6 +13,7 @@ import { ImportWrite, PlanTotals, type Review } from '@wildflowerhealthio/import
 import { type WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 
 import { formatRegistry } from '../registry.ts'
+import type { ImportActions } from '../use-import-machine.ts'
 import { decisionCardDomIdOf } from './decision-card-ids.ts'
 import {
   GO_TO_RECORD_LABEL,
@@ -45,9 +46,8 @@ interface ImportBarProps {
   readonly settingsStatus: SettingsStatus
   /** How many of the reviewer's choices the last read again could not keep, said above it. */
   readonly choicesNotKept: number
-  /** Read again every format whose settings were not applied. */
-  readonly onApplySettingsAgain: () => void
-  readonly onImport: () => void
+  readonly askToReadAgain: ImportActions['askToReadAgain']
+  readonly askToImport: ImportActions['askToImport']
 }
 
 /** The line naming the record under `key`, the first that has no choice. */
@@ -127,19 +127,19 @@ const ImportButton = ({
   label,
   disabled,
   sentenceId,
-  onImport,
+  askToImport,
 }: {
   readonly label: string
   readonly disabled: boolean
   readonly sentenceId: string
-  readonly onImport: () => void
+  readonly askToImport: ImportActions['askToImport']
 }): JSX.Element => (
   <button
     type="button"
     className={`button-2 filled ${styles['import-bar__button']}`}
     disabled={disabled}
     aria-describedby={sentenceId}
-    onClick={onImport}
+    onClick={askToImport}
   >
     {label}
   </button>
@@ -170,8 +170,8 @@ const ImportBar = ({
   importing,
   settingsStatus,
   choicesNotKept,
-  onApplySettingsAgain,
-  onImport,
+  askToReadAgain,
+  askToImport,
 }: ImportBarProps): JSX.Element => {
   const isReadingAgain = settingsStatus._tag === 'ReadingAgain'
   const sentenceId = useId()
@@ -194,7 +194,7 @@ const ImportBar = ({
           Option.getOrNull
         )}
         <GoToRecordButton plan={review.plan} recordKey={undecided[0]} />
-        <ImportButton label={label} disabled sentenceId={sentenceId} onImport={onImport} />
+        <ImportButton label={label} disabled sentenceId={sentenceId} askToImport={askToImport} />
       </div>
     )),
     Match.tag('Ready', (ready) =>
@@ -214,7 +214,7 @@ const ImportBar = ({
               label={label}
               disabled={importing || isReadingAgain}
               sentenceId={sentenceId}
-              onImport={onImport}
+              askToImport={askToImport}
             />
           </div>
         </>
@@ -233,7 +233,7 @@ const ImportBar = ({
           <Notice
             key="settings-not-applied"
             tone="danger"
-            action={{ label: TRY_AGAIN_LABEL, onClick: onApplySettingsAgain }}
+            action={{ label: TRY_AGAIN_LABEL, onClick: askToReadAgain }}
           >
             {settingsNotAppliedMessage(
               formats.map((format) => formatRegistry[format].display.title),
