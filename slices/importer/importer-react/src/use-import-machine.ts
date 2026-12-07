@@ -253,7 +253,9 @@ const actionsOf = (
  *
  * A delivery that dies is logged with `Effect.logError`, and the hook
  * throws what it died of on its next render (`Cause.squash`), so the
- * nearest error boundary shows it. A delivery dies when an apply throws,
+ * nearest error boundary shows it. An app that mounts the screen puts a
+ * crash-reporting boundary around it, as `importer-web`'s Import tab does,
+ * so it is reported too. A delivery dies when an apply throws,
  * as resolving a plan does on a defect (the Review machine resolves in its
  * apply), or when a side effect's handler dies. The machine's state stays
  * where the last apply left it, which can be a state that waits on an
