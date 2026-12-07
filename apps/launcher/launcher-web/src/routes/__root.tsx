@@ -42,3 +42,4 @@ const Route = createRootRouteWithContext<RouterContext>()({
 })
 
 export { Route, rootSearchOptions }
+export type { RootSearch }
