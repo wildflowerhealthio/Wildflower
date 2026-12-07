@@ -4,16 +4,14 @@
  *
  * @packageDocumentation
  */
-import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import { WeakTupleMap } from '@wildflowerhealthio/kitchen-sink'
+import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, type DateTime, HashMap, HashSet, Match, Option } from 'effect'
 
 import { type ImportPlan, PlanEntry, IncomingRecord, type RecordKey } from '../../domain/index.ts'
-import { MergeSequencesByExistingRecord, MergeSequence } from '../../merging/index.ts'
+import { MergeSequencesByExistingRecord } from '../../merging/index.ts'
 import * as ExistingWrites from './existing-writes.ts'
 import { landReferences } from './land-references.ts'
 import * as PlanResolution from './plan-resolution.ts'
-import * as ReferenceTable from './reference-table.ts'
 import * as ResolutionMemo from './resolution-memo.ts'
 
 /**
@@ -47,68 +45,17 @@ const idsOf = (plan: ImportPlan.Type): HashMap.HashMap<RecordKey.Type, string> =
   )
 
 /**
- * What resolving one plan looks things up in: the memo it reads and fills,
- * the plan's reference table (`landReferences`), and its entries by their
- * records' keys.
- */
-interface Lookups {
-  readonly memo: ResolutionMemo.Type
-  readonly table: ReferenceTable.Type
-  readonly entriesByKey: HashMap.HashMap<RecordKey.Type, PlanEntry.Type>
-}
-
-/** The entries of the records `resource` can reach (`ResolutionMemo.reachableRecordKeysOf`). */
-const reachableEntriesOf = (
-  { memo, entriesByKey }: Lookups,
-  resource: FhirResource
-): readonly PlanEntry.Type[] =>
-  Arr.filterMap(ResolutionMemo.reachableRecordKeysOf(memo, resource), (key) =>
-    HashMap.get(entriesByKey, key)
-  )
-
-/**
- * `entry`'s record landed: its resource as reviewed resolved by the
- * reference table (`PlanResolution.makeLandedRecord`). It is the one the memo holds under
- * `entry` and the entries of the records that resource can reach, the same
- * object while none of them changes.
- */
-const landedRecordOf = (lookups: Lookups, entry: PlanEntry.Type): PlanResolution.LandedRecord => {
-  const reviewed = PlanEntry.reviewedResourceOf(entry)
-  return WeakTupleMap.getOrInsertComputed(
-    lookups.memo.landedRecordsFound,
-    [entry, ...reachableEntriesOf(lookups, reviewed)],
-    () => PlanResolution.makeLandedRecord(entry, ReferenceTable.resolve(lookups.table, reviewed))
-  )
-}
-
-/**
- * What is written for the existing record `mergeSequence` goes to
- * (`ExistingWrites.writeOfOneExisting`). It is the one the memo holds under
- * its contributions and the entries of the records the existing record
- * can reach, whose links it lands.
- */
-const writeOfMergeSequence = (
-  lookups: Lookups,
-  mergeSequence: MergeSequence.Type
-): Option.Option<ExistingWrites.Write> =>
-  WeakTupleMap.getOrInsertComputed(
-    lookups.memo.existingWritesFound,
-    [...mergeSequence, ...reachableEntriesOf(lookups, MergeSequence.existingOf(mergeSequence))],
-    () => ExistingWrites.writeOfOneExisting(lookups.table, mergeSequence)
-  )
-
-/**
  * What is written for each existing record `records` merge into, with the
  * contribution of each of them that merges into it applied
- * ({@link writeOfMergeSequence}). An existing record nothing is written
- * for is absent.
+ * (`ResolutionMemo.writeOfMergeSequence`). An existing record nothing is
+ * written for is absent.
  *
  * @param records - The records, in any order: they contribute in merge
  *   order (`IncomingRecord.inMergeOrder`). Each brings its resolved
  *   resource (`PlanResolution.contributionIfMerged`).
  */
 const existingWritesOf = (
-  lookups: Lookups,
+  memoForPlan: ResolutionMemo.ForPlan,
   records: readonly PlanResolution.LandedRecord[]
 ): ExistingWrites.Type => {
   const recordsInMergeOrder = IncomingRecord.inMergeOrder(records, ({ entry }) => entry.record)
@@ -116,7 +63,7 @@ const existingWritesOf = (
   const mergeSequencesByExistingRecord =
     MergeSequencesByExistingRecord.fromContributions(contributions)
   return ExistingWrites.fromMergeSequences(mergeSequencesByExistingRecord, (mergeSequence) =>
-    writeOfMergeSequence(lookups, mergeSequence)
+    ResolutionMemo.writeOfMergeSequence(memoForPlan, mergeSequence)
   )
 }
 
@@ -158,33 +105,20 @@ const isLeftOut = (
   )
 
 /**
- * The record of `landed` resolved, `written` written for it. It is the one
- * the memo holds under `landed` and what is written, the same object while
- * neither changes.
- */
-const resolvedRecordOf = (
-  memo: ResolutionMemo.Type,
-  landed: PlanResolution.LandedRecord,
-  written: Option.Option<FhirResourceWithId>
-): PlanResolution.ResolvedRecord =>
-  WeakTupleMap.getOrInsertComputed(
-    memo.resolvedRecordsFound,
-    [landed, ...Option.toArray(written)],
-    () => PlanResolution.makeResolvedRecord(landed, written)
-  )
-
-/**
  * Whether `record`'s choice, made alone, writes something: it is saved as
  * new, or it merges into a server record and has a field, an edit, an
- * identifier or a link to add to it ({@link writeOfMergeSequence} of the
- * merge sequence that is its contribution alone).
+ * identifier or a link to add to it (`ResolutionMemo.writeOfMergeSequence`
+ * of the merge sequence that is its contribution alone).
  */
-const writesSomethingAlone = (lookups: Lookups, record: PlanResolution.LandedRecord): boolean =>
+const writesSomethingAlone = (
+  memoForPlan: ResolutionMemo.ForPlan,
+  record: PlanResolution.LandedRecord
+): boolean =>
   Match.value(record.landedChoice).pipe(
     Match.tagsExhaustive({
       SavedAsNew: () => true,
       MergedIntoExisting: ({ contribution }) =>
-        Option.isSome(writeOfMergeSequence(lookups, Arr.of(contribution))),
+        Option.isSome(ResolutionMemo.writeOfMergeSequence(memoForPlan, Arr.of(contribution))),
       NotAdded: () => false,
     })
   )
@@ -195,12 +129,12 @@ const writesSomethingAlone = (lookups: Lookups, record: PlanResolution.LandedRec
  * ({@link writesSomethingAlone}), else labelled by its choice.
  */
 const leftOutRecordOf = (
-  lookups: Lookups,
+  memoForPlan: ResolutionMemo.ForPlan,
   record: PlanResolution.LandedRecord
 ): PlanResolution.ResolvedRecord =>
-  writesSomethingAlone(lookups, record)
+  writesSomethingAlone(memoForPlan, record)
     ? PlanResolution.makeUnneededRecord(record)
-    : resolvedRecordOf(lookups.memo, record, Option.none())
+    : ResolutionMemo.resolvedRecordOf(memoForPlan, record, Option.none())
 
 /**
  * What is written for `record`, by what its choice makes of its resolved
@@ -240,7 +174,7 @@ const writtenResourceOf = (
  * 2. The plan's choices say where a reference to each record lands
  *    (`landReferences`).
  * 3. Each record as reviewed, its edit or its resource, has its references
- *    resolved by that table ({@link landedRecordOf}).
+ *    resolved by that table (`ResolutionMemo.landedRecordOf`).
  * 4. The decoded records' writes are made alone: what is written for each
  *    server record they merge into ({@link existingWritesOf}). A
  *    placeholder is left out unless one of those writes names it
@@ -270,36 +204,37 @@ const writtenResourceOf = (
  * would have written something, else labelled by its choice.
  *
  * What the memo gives back: a record's landed record, the write of an
- * existing record, and a resolved record are each the object the memo
- * holds under what they are found from ({@link landedRecordOf},
- * {@link writeOfMergeSequence}, {@link resolvedRecordOf}). So a record whose
- * entry, the entries of the records its resource can reach, and what is
- * written for it are the objects they were at an earlier resolving
- * through `memo` is resolved as the same object. A placeholder that is
- * left out as unneeded is a new object each time.
+ * existing record, and a resolved record are each read through the memo
+ * for this plan (`ResolutionMemo.ForPlan`), and each is the object the
+ * memo holds under what it is found from (`ResolutionMemo.Type`). So a
+ * record whose entry, the entries of the records its resource can reach,
+ * and what is written for it are the objects they were at an earlier
+ * resolving through `memo` is resolved as the same object. A placeholder
+ * that is left out as unneeded is a new object each time.
  */
 const resolvePlanThrough = (
   memo: ResolutionMemo.Type,
   plan: ImportPlan.Type
 ): PlanResolution.Type => {
-  const lookups: Lookups = {
-    memo,
-    table: landReferences(memo.resolvesAt, plan, idsOf(plan)),
-    entriesByKey: HashMap.fromIterable(
-      plan.entries.map((entry) => [entry.record.key, entry] as const)
-    ),
-  }
-  const landedRecords = plan.entries.map((entry) => landedRecordOf(lookups, entry))
+  const table = landReferences(memo.resolvesAt, plan, idsOf(plan))
+  const memoForPlan = ResolutionMemo.forPlan(memo, plan, table)
+  const landedRecords = plan.entries.map((entry) =>
+    ResolutionMemo.landedRecordOf(memoForPlan, entry)
+  )
   const decoded = landedRecords.filter(({ entry }) => !IncomingRecord.isPlaceholder(entry.record))
-  const decodedWrites = existingWritesOf(lookups, decoded)
+  const decodedWrites = existingWritesOf(memoForPlan, decoded)
   const namedByDecodedWrites = literalReferencesWritten(decoded, decodedWrites)
 
   const notLeftOut = landedRecords.filter((record) => !isLeftOut(namedByDecodedWrites, record))
-  const existingWrites = existingWritesOf(lookups, notLeftOut)
+  const existingWrites = existingWritesOf(memoForPlan, notLeftOut)
   return landedRecords.map((record) =>
     isLeftOut(namedByDecodedWrites, record)
-      ? leftOutRecordOf(lookups, record)
-      : resolvedRecordOf(memo, record, writtenResourceOf(existingWrites, record))
+      ? leftOutRecordOf(memoForPlan, record)
+      : ResolutionMemo.resolvedRecordOf(
+          memoForPlan,
+          record,
+          writtenResourceOf(existingWrites, record)
+        )
   )
 }
 

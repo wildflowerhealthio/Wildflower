@@ -3,18 +3,20 @@
  * held by the objects it was found from, beside the instant and the plan's
  * records it was found under. Resolving a plan again gives back the same
  * object for each record nothing it is resolved from has changed for.
+ * Resolve reads it through the memo for one plan ({@link ForPlan}).
  *
  * @packageDocumentation
  */
 import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { WeakTupleMap } from '@wildflowerhealthio/kitchen-sink'
-import type { DateTime, Option } from 'effect'
+import { Array as Arr, type DateTime, HashMap, Option } from 'effect'
 
-import type { ImportPlan, PlanEntry, RecordKey } from '../../domain/index.ts'
-import type { Contribution } from '../../merging/index.ts'
-import type * as ExistingWrites from './existing-writes.ts'
-import type * as PlanResolution from './plan-resolution.ts'
+import { type ImportPlan, PlanEntry, type RecordKey } from '../../domain/index.ts'
+import { type Contribution, MergeSequence } from '../../merging/index.ts'
+import * as ExistingWrites from './existing-writes.ts'
+import * as PlanResolution from './plan-resolution.ts'
 import * as RecordKeyIndex from './record-key-index.ts'
+import * as ReferenceTable from './reference-table.ts'
 
 /**
  * The memo of one plan's resolution at one instant.
@@ -85,5 +87,110 @@ const reachableRecordKeysOf = (memo: Type, resource: FhirResource): readonly Rec
     RecordKeyIndex.reachableFrom(memo.recordKeyIndex, resource)
   )
 
-export { of, reachableRecordKeysOf }
-export type { Type }
+/**
+ * The memo for one plan: a memo pointed at one plan as it now stands, with
+ * that plan's reference table (`landReferences`) and its entries by their
+ * records' keys. It is what the memo's tables are read through
+ * ({@link landedRecordOf}, {@link writeOfMergeSequence},
+ * {@link resolvedRecordOf}).
+ *
+ * @remarks
+ * The memo itself is made once per read ({@link of}) and outlives every
+ * choice. A memo for one plan is made once per resolving
+ * ({@link forPlan}), for the plan with its choices and edits as they now
+ * stand: the table and the entries change with them.
+ */
+interface ForPlan {
+  readonly memo: Type
+  readonly table: ReferenceTable.Type
+  readonly entriesByKey: HashMap.HashMap<RecordKey.Type, PlanEntry.Type>
+}
+
+/**
+ * `memo` for `plan` ({@link ForPlan}).
+ *
+ * @param memo - The memo of the plan `plan` is with other choices or edits
+ *   ({@link of})
+ * @param plan - The plan as it now stands
+ * @param table - Where a reference to each record of `plan` lands
+ *   (`landReferences`), which Resolve decides
+ */
+const forPlan = (memo: Type, plan: ImportPlan.Type, table: ReferenceTable.Type): ForPlan => ({
+  memo,
+  table,
+  entriesByKey: HashMap.fromIterable(
+    plan.entries.map((entry) => [entry.record.key, entry] as const)
+  ),
+})
+
+/** The plan's entries of the records `resource` can reach ({@link reachableRecordKeysOf}). */
+const reachableEntriesOf = (
+  { memo, entriesByKey }: ForPlan,
+  resource: FhirResource
+): readonly PlanEntry.Type[] =>
+  Arr.filterMap(reachableRecordKeysOf(memo, resource), (key) => HashMap.get(entriesByKey, key))
+
+/**
+ * `entry`'s record landed: its resource as reviewed resolved by the plan's
+ * reference table (`PlanResolution.makeLandedRecord`). It is the one the
+ * memo holds for it (`landedRecordsFound`), the same object while what it
+ * is held by stays the same.
+ */
+const landedRecordOf = (
+  memoForPlan: ForPlan,
+  entry: PlanEntry.Type
+): PlanResolution.LandedRecord => {
+  const reviewed = PlanEntry.reviewedResourceOf(entry)
+  return WeakTupleMap.getOrInsertComputed(
+    memoForPlan.memo.landedRecordsFound,
+    [entry, ...reachableEntriesOf(memoForPlan, reviewed)],
+    () =>
+      PlanResolution.makeLandedRecord(entry, ReferenceTable.resolve(memoForPlan.table, reviewed))
+  )
+}
+
+/**
+ * What is written for the existing record `mergeSequence` goes to, its
+ * links landed by the plan's reference table
+ * (`ExistingWrites.writeOfOneExisting`). It is the one the memo holds for
+ * it (`existingWritesFound`).
+ */
+const writeOfMergeSequence = (
+  memoForPlan: ForPlan,
+  mergeSequence: MergeSequence.Type
+): Option.Option<ExistingWrites.Write> =>
+  WeakTupleMap.getOrInsertComputed(
+    memoForPlan.memo.existingWritesFound,
+    [...mergeSequence, ...reachableEntriesOf(memoForPlan, MergeSequence.existingOf(mergeSequence))],
+    () => ExistingWrites.writeOfOneExisting(memoForPlan.table, mergeSequence)
+  )
+
+/**
+ * The record of `landed` resolved, `written` written for it
+ * (`PlanResolution.makeResolvedRecord`). It is the one the memo holds for
+ * them (`resolvedRecordsFound`), the same object while neither changes.
+ *
+ * @remarks
+ * It reads the memo alone, and takes the memo for one plan as the other
+ * readers do, so Resolve reads every table through the one value.
+ */
+const resolvedRecordOf = (
+  { memo }: ForPlan,
+  landed: PlanResolution.LandedRecord,
+  written: Option.Option<FhirResourceWithId>
+): PlanResolution.ResolvedRecord =>
+  WeakTupleMap.getOrInsertComputed(
+    memo.resolvedRecordsFound,
+    [landed, ...Option.toArray(written)],
+    () => PlanResolution.makeResolvedRecord(landed, written)
+  )
+
+export {
+  forPlan,
+  landedRecordOf,
+  of,
+  reachableRecordKeysOf,
+  resolvedRecordOf,
+  writeOfMergeSequence,
+}
+export type { ForPlan, Type }
