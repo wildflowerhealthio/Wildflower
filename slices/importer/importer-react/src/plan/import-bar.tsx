@@ -38,7 +38,7 @@ interface ImportBarProps {
   /** Why the last write did not end in an import, when one was sent. */
   readonly writeFailure: Option.Option<WriteFailure.Type>
   /** Whether the write is in flight. */
-  readonly importing: boolean
+  readonly importInFlight: boolean
   /**
    * Whether the plan shown was read under the reviewer's settings: while it
    * is read again Import waits, and settings not applied are said above it.
@@ -167,7 +167,7 @@ const ImportButton = ({
 const ImportBar = ({
   review,
   writeFailure,
-  importing,
+  importInFlight,
   settingsStatus,
   choicesNotKept,
   askToReadAgain,
@@ -212,7 +212,7 @@ const ImportBar = ({
           <div className={styles['import-bar__action']}>
             <ImportButton
               label={label}
-              disabled={importing || isReadingAgain}
+              disabled={importInFlight || isReadingAgain}
               sentenceId={sentenceId}
               askToImport={askToImport}
             />

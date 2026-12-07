@@ -47,13 +47,17 @@ import {
   completeLine,
   DecisionMatches,
   decisionMetaLine,
+  dontAddConsequence,
   dontAddOutcome,
   existingKicker,
+  existingRecordConsequence,
+  existingRecordLabel,
   existingRecordOutcome,
   fileSetLine,
   importButtonLabel,
   readySentence,
   refusalMessagesOf,
+  saveAsNewConsequence,
   saveAsNewOutcome,
   selectRecordLead,
   selectRecordTitle,
@@ -295,6 +299,53 @@ describe('dontAddOutcome', () => {
       Option.some('1 record keeps the display “Tyra Banks” with no reference'),
       Option.none(),
     ])
+  })
+})
+
+describe('existingRecordConsequence', () => {
+  it('says how many records will reference the existing record, that the record is linked to it when none does, and to select one while there is none', () => {
+    expect([
+      existingRecordConsequence({ hasExisting: true, referrers: 22 }),
+      existingRecordConsequence({ hasExisting: true, referrers: 1 }),
+      existingRecordConsequence({ hasExisting: true, referrers: 0 }),
+      existingRecordConsequence({ hasExisting: false, referrers: 22 }),
+      existingRecordConsequence({ hasExisting: false, referrers: 0 }),
+    ]).toEqual([
+      '22 records will reference it instead.',
+      '1 record will reference it instead.',
+      'Linked to it.',
+      'Select an existing record.',
+      'Select an existing record.',
+    ])
+  })
+})
+
+describe('saveAsNewConsequence', () => {
+  it('says how many records will reference the new record, and that it is written as one when none will', () => {
+    expect([saveAsNewConsequence(22), saveAsNewConsequence(0)]).toEqual([
+      '22 records will reference the new record.',
+      'Written as a new record.',
+    ])
+  })
+})
+
+describe('dontAddConsequence', () => {
+  it('says the record is not written, and how many records keep its display with no reference', () => {
+    expect([
+      dontAddConsequence({ referrers: 22, title: 'Tyra Banks' }),
+      dontAddConsequence({ referrers: 1, title: 'Tyra Banks' }),
+      dontAddConsequence({ referrers: 0, title: 'Tyra Banks' }),
+    ]).toEqual([
+      'Not written. 22 records keep the display “Tyra Banks” with no reference.',
+      'Not written. 1 record keeps the display “Tyra Banks” with no reference.',
+      'Not written.',
+    ])
+  })
+})
+
+describe('existingRecordLabel', () => {
+  it('names the existing record a choice uses', () => {
+    expect(existingRecordLabel('Tyra Banks')).toBe('Tyra Banks · existing record')
   })
 })
 

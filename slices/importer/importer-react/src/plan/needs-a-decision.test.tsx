@@ -55,7 +55,7 @@ describe('NeedsADecision', () => {
     const list = (): JSX.Element => (
       <NeedsADecision
         review={review}
-        importing={false}
+        importInFlight={false}
         makeChoice={makeChoice}
         pickExistingRecord={pickExistingRecord}
       />

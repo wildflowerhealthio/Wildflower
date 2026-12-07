@@ -29,11 +29,14 @@ interface PlanRecordRowProps {
   readonly resetChoices: ImportActions['resetChoices']
   /** Called with the row's own record's key: opens the existing-record picker its group shows. */
   readonly openPicker: (key: RecordKey.Type) => void
+  /** Called with the row's own record's key: opens the record's sheet, which the page shows. */
+  readonly openRecord: (key: RecordKey.Type) => void
 }
 
 /**
  * One record decided automatically: its title, with a Changed chip once the
- * reviewer changed its choice, its detail, its reason line, and its choice:
+ * reviewer changed its choice, its detail and its reason line, which
+ * together are a button that opens the record's sheet, and its choice:
  * use one of its existing records, save it as a new record, or don't add it.
  * Reset is offered only for a changed row; it takes itself away, so once the
  * row is back to its suggestion, focus moves to the row's choice. A Patient's
@@ -46,7 +49,8 @@ interface PlanRecordRowProps {
  * Exported memoised ({@link PlanRecordRow}): it renders again only when
  * one of its props changes in value (`propsAreEffectTsEqual`). Its row is a `Data`
  * value of what it shows, and its group hands it the import's own actions,
- * the same functions on every render, which it calls with its record's key.
+ * `openPicker` and `openRecord`, the same functions on every render, which
+ * it calls with its record's key.
  * So after a choice it renders again only when what it shows changed.
  */
 const UnmemoisedPlanRecordRow = ({
@@ -55,6 +59,7 @@ const UnmemoisedPlanRecordRow = ({
   makeChoice,
   resetChoices,
   openPicker,
+  openRecord,
 }: PlanRecordRowProps): JSX.Element => {
   const options = rowOptionsOf(row)
   const isChanged = PlanSections.isChanged(row)
@@ -77,6 +82,9 @@ const UnmemoisedPlanRecordRow = ({
   const handlePickExisting = (): void => {
     openPicker(key)
   }
+  const handleOpen = (): void => {
+    openRecord(key)
+  }
   return (
     <>
       <RecordRow
@@ -94,6 +102,7 @@ const UnmemoisedPlanRecordRow = ({
         )}
         placeholder={SELECT_PLACEHOLDER}
         onChoose={handleChoose}
+        onOpen={handleOpen}
         choiceLabel={onImportLabel(row.title)}
         onReset={isChanged ? handleReset : undefined}
         action={Option.getOrUndefined(

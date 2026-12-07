@@ -16,6 +16,7 @@ import type { ImportActions } from '../use-import-machine.ts'
 import { DecidedAutomatically } from './decided-automatically.tsx'
 import { generatedBatchOf } from './generated-batch.test-helpers.ts'
 import { NeedsADecision } from './needs-a-decision.tsx'
+import { NO_RECORD_SHEET } from './plan.test-helpers.ts'
 
 /**
  * Covers that no row or card the page leaves alone after a step shows
@@ -43,15 +44,16 @@ const pageOf = (review: Review): JSX.Element => (
   <div>
     <NeedsADecision
       review={review}
-      importing={false}
+      importInFlight={false}
       makeChoice={actions.makeChoice}
       pickExistingRecord={actions.pickExistingRecord}
     />
     <DecidedAutomatically
       review={review}
-      importing={false}
+      importInFlight={false}
       settings={defaultFormatSettings}
       actions={actions}
+      {...NO_RECORD_SHEET}
     />
   </div>
 )
