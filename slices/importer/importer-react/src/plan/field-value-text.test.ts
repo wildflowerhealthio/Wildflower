@@ -60,6 +60,11 @@ describe('FieldValueText.textOfValue', () => {
       ]),
       shown('effectivePeriod', { start: '2026-01-02', end: '2026-02-03' }),
       shown('valueQuantity', { value: 72.5, unit: 'kg' }),
+      shown('valueQuantity', { value: 5, comparator: '<', unit: 'mg' }),
+      shown('valueQuantity', { value: 81, code: 'mg' }),
+      shown('code', {
+        coding: [{ code: '29463-7' }, { code: '27113001', display: 'Body weight' }],
+      }),
       shown('extension', [{ url: 'https://a.example/x' }, { url: 'https://a.example/y' }]),
       shown('extension', [{ url: 'https://a.example/x' }]),
     ]).toEqual([
@@ -72,6 +77,9 @@ describe('FieldValueText.textOfValue', () => {
       'pr-9, Dr. Brown',
       '2026-01-02 – 2026-02-03',
       '72.5 kg',
+      '<5 mg',
+      '81 mg',
+      'Body weight',
       '2 extensions',
       '1 extension',
     ])

@@ -1,0 +1,214 @@
+import { act, cleanup, fireEvent, render } from '@testing-library/react'
+import { RecordChoice } from '@wildflowerhealthio/importer-core/domain'
+import { defaultFormatSettings } from '@wildflowerhealthio/importer-core/formats'
+import {
+  possibleMergesOfRecord,
+  type Review,
+  ReviewMachine,
+} from '@wildflowerhealthio/importer-core/review'
+import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
+import { Array as Arr, Option } from 'effect'
+import * as fc from 'fast-check'
+import type { JSX } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+
+import type { ImportActions } from '../use-import-machine.ts'
+import { DecidedAutomatically } from './decided-automatically.tsx'
+import { generatedBatchOf } from './generated-batch.test-helpers.ts'
+import { NeedsADecision } from './needs-a-decision.tsx'
+
+/**
+ * Covers that no row or card the page leaves alone after a step shows
+ * anything stale, the rows folded away as same as existing included: the page rendered through a sequence of steps ("warm")
+ * shows, after every step, exactly what a page rendered once from a review
+ * of the same plan through a new memo ("cold") shows.
+ */
+
+afterEach(cleanup)
+
+/** Actions that do nothing: the property delivers steps to the Review machine itself. */
+const actions: ImportActions = {
+  pickFiles: vi.fn(),
+  makeChoice: vi.fn(),
+  pickExistingRecord: vi.fn(),
+  resetChoices: vi.fn(),
+  changeSettings: vi.fn(),
+  askToReadAgain: vi.fn(),
+  askToImport: vi.fn(),
+  startOver: vi.fn(),
+}
+
+/** The two lists of the plan page for `review`. */
+const pageOf = (review: Review): JSX.Element => (
+  <div>
+    <NeedsADecision
+      review={review}
+      importing={false}
+      makeChoice={actions.makeChoice}
+      pickExistingRecord={actions.pickExistingRecord}
+    />
+    <DecidedAutomatically
+      review={review}
+      importing={false}
+      settings={defaultFormatSettings}
+      actions={actions}
+    />
+  </div>
+)
+
+/** How many prescriptions the generated batch holds. */
+const PRESCRIPTIONS = 6
+
+/**
+ * One step: a choice for the `entry`th record (save as new, don't add, a
+ * merge taking no field, or one filling its gaps), its choice reset, an
+ * existing record the reviewer picked for it (the `existing`th any record
+ * is matched to), or a read again under another name suffix.
+ */
+type Step =
+  | { readonly _tag: 'Choice'; readonly entry: number; readonly choice: number }
+  | { readonly _tag: 'Reset'; readonly entry: number }
+  | { readonly _tag: 'ExistingPicked'; readonly entry: number; readonly existing: number }
+  | { readonly _tag: 'ReadAgain'; readonly nameSuffix: string }
+
+const stepArbitrary: fc.Arbitrary<Step> = fc.oneof(
+  fc.record({ _tag: fc.constant('Choice' as const), entry: fc.nat(), choice: fc.nat({ max: 3 }) }),
+  fc.record({ _tag: fc.constant('Reset' as const), entry: fc.nat() }),
+  fc.record({ _tag: fc.constant('ExistingPicked' as const), entry: fc.nat(), existing: fc.nat() }),
+  fc.record({ _tag: fc.constant('ReadAgain' as const), nameSuffix: fc.constantFrom('', ' Jr') })
+)
+
+/** `review` after `step`, as the Review machine gives it. */
+const afterStep = (review: Review, step: Step): Review => {
+  const entries = review.plan.entries
+  const event = (): ReviewMachine.Event => {
+    if (step._tag === 'ReadAgain') throw new Error('A read again is no reviewer event')
+    const entry = entries[step.entry % entries.length]
+    if (entry === undefined) throw new Error('The plan has entries')
+    if (step._tag === 'Reset') return ReviewMachine.Event.ChoicesReset({ keys: [entry.record.key] })
+    if (step._tag === 'ExistingPicked') {
+      const matched = entries.flatMap(({ candidates }) =>
+        candidates.map(({ resource }) => resource)
+      )
+      const existing = matched[step.existing % matched.length]
+      if (existing === undefined) throw new Error('The plan has matched records')
+      return ReviewMachine.Event.ExistingRecordPicked({ key: entry.record.key, existing })
+    }
+    const choices: readonly RecordChoice.Type[] = [
+      RecordChoice.SaveAsNewRecord(),
+      RecordChoice.DontAdd(),
+      ...Option.toArray(
+        Option.map(Arr.head(entry.candidates), ({ resource }) =>
+          RecordChoice.mergeTakingNoField(resource)
+        )
+      ),
+      ...Option.toArray(
+        Option.map(
+          Arr.head(possibleMergesOfRecord(review.possibleMerges, entry.record.key)),
+          ({ existing, differences }) => RecordChoice.mergeFillingGaps(existing, differences)
+        )
+      ),
+    ]
+    const choice = choices[step.choice % choices.length] ?? RecordChoice.DontAdd()
+    return ReviewMachine.Event.ChoiceMade({ keys: [entry.record.key], choice })
+  }
+  if (step._tag === 'ReadAgain') {
+    return ReviewMachine.applyReadAgainFinished({
+      state: { review, choicesNotKept: [] },
+      plannedBatch: generatedBatchOf(PRESCRIPTIONS, step.nameSuffix),
+    }).review
+  }
+  const outcome = ReviewMachine.apply({ state: { review, choicesNotKept: [] }, event: event() })
+  return outcome._tag === 'Continues' ? outcome.destination.review : review
+}
+
+/**
+ * `html` with each id React's `useId` made (`_r_1t_`) renamed by the order
+ * it first comes in: `useId` counts across every mount, so two renders of one
+ * page differ in their ids alone.
+ */
+const withIdsInOrder = (html: string): string => {
+  const renamed = new Map<string, string>()
+  return html.replaceAll(/_r_[0-9a-z]+_/gu, (id) => {
+    const inOrder = renamed.get(id) ?? `id-${renamed.size}`
+    renamed.set(id, inOrder)
+    return inOrder
+  })
+}
+
+/** Open every fold of `container`'s groups, so the rows folded away are shown and compared too. */
+const unfoldEvery = (container: HTMLElement): void => {
+  const folds = [
+    ...container.querySelectorAll<HTMLButtonElement>('button[aria-expanded="false"]'),
+  ].filter(({ textContent }) => textContent.includes('same as existing'))
+  for (const fold of folds) {
+    act(() => {
+      fireEvent.click(fold)
+    })
+  }
+}
+
+/**
+ * What `container` shows, as HTML: each radio's and checkbox's `checked`
+ * and each option's `selected` written as attributes from the controls' own
+ * state, which React sets as attributes only when it mounts them, and the
+ * ids in order ({@link withIdsInOrder}).
+ */
+const shownHtmlOf = (container: HTMLElement): string => {
+  const controls = [
+    ...[...container.querySelectorAll('input')].map((input) => ({
+      element: input,
+      attribute: 'checked',
+      isOn: input.checked,
+    })),
+    ...[...container.querySelectorAll('option')].map((option) => ({
+      element: option,
+      attribute: 'selected',
+      isOn: option.selected,
+    })),
+  ]
+  for (const { element, attribute, isOn } of controls) {
+    element.removeAttribute(attribute)
+    if (isOn) element.setAttribute(attribute, '')
+  }
+  return withIdsInOrder(container.innerHTML)
+}
+
+/** The page as it shows a review of `review`'s plan made through a new memo, rendered once. */
+const coldHtmlOf = (review: Review): string => {
+  const cold = ReviewMachine.startReviewing({
+    batchCopies: review.batchCopies,
+    settings: review.settings,
+    readAt: review.readAt,
+    plan: review.plan,
+  }).review
+  const { container, unmount } = render(pageOf(cold))
+  unfoldEvery(container)
+  const html = shownHtmlOf(container)
+  unmount()
+  return html
+}
+
+describe('the plan page through a sequence of steps', () => {
+  it('should show after every step what a page rendered once from a new review shows', () => {
+    fc.assert(
+      fc.property(fc.array(stepArbitrary, { maxLength: 8 }), (steps) => {
+        let review = ReviewMachine.startReviewing(generatedBatchOf(PRESCRIPTIONS)).review
+        const warm = render(pageOf(review))
+        try {
+          for (const step of steps) {
+            review = afterStep(review, step)
+            act(() => {
+              warm.rerender(pageOf(review))
+            })
+            unfoldEvery(warm.container)
+            expect(shownHtmlOf(warm.container)).toBe(coldHtmlOf(review))
+          }
+        } finally {
+          warm.unmount()
+        }
+      }),
+      { numRuns: numRunsFor({ base: 20 }) }
+    )
+  }, 120_000)
+})

@@ -410,6 +410,39 @@ describe('possibleMergesOf', () => {
     ])
   })
 
+  it('should give an entry with nothing accumulated into existing equal possible merges after a choice, and the later of two records into one existing record new ones after every choice', () => {
+    // Arrange — `first` and `second` both merge into shared Tyra, `first` ahead
+    const plan = fourRecords()
+    const firstKey = PlacedResource.recordKeyOf(first)
+    const secondKey = PlacedResource.recordKeyOf(second)
+    const before = possibleMergesOf(plan)
+
+    // Act
+    const afterUnrelated = possibleMergesOf(
+      ImportPlan.choose(
+        plan,
+        [PlacedResource.recordKeyOf(unmatchedPrescription)],
+        RecordChoice.DontAdd()
+      )
+    )
+    const afterFirstNotAdded = possibleMergesOf(
+      ImportPlan.choose(plan, [firstKey], RecordChoice.DontAdd())
+    )
+
+    // Assert — `second` has `first`'s contribution applied to shared Tyra again on
+    // every review, as a new resource: its possible merges are never stale, only new
+    /** Whether `key`'s possible merges in `possibleMerges` equal those before. */
+    const equalBefore = (possibleMerges: typeof before, key: typeof firstKey): boolean =>
+      Equal.equals(possibleMergesOfRecord(before, key), possibleMergesOfRecord(possibleMerges, key))
+    expect({
+      afterUnrelated: [
+        equalBefore(afterUnrelated, firstKey),
+        equalBefore(afterUnrelated, secondKey),
+      ],
+      afterFirstNotAdded: equalBefore(afterFirstNotAdded, secondKey),
+    }).toEqual({ afterUnrelated: [true, false], afterFirstNotAdded: false })
+  })
+
   it('should measure the later of two records into one existing record after the earlier one’s merge', () => {
     // Arrange
     const plan = twoRecordsIntoOne()

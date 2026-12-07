@@ -1,7 +1,7 @@
 import { type ImportPlan, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import { Menu, type MenuItem } from '@wildflowerhealthio/react-tundraish'
 import type { DateTime } from 'effect'
-import { type JSX, useState } from 'react'
+import { type JSX, useRef, useState } from 'react'
 
 import type { ImportActions } from '../use-import-machine.ts'
 import { recordKeyText } from './decision-card-ids.ts'
@@ -19,6 +19,7 @@ import {
   SHOW_LABEL,
   showMoreLabel,
 } from './plan-text.ts'
+import { useExistingRecordPicking } from './use-existing-record-picking.tsx'
 import styles from './record-group.module.css'
 
 /** What {@link RecordGroup} shows and does. */
@@ -50,7 +51,10 @@ interface RecordGroupProps {
  * one keyed list, so a row keeps its element, and its select its focus,
  * when a choice moves it between the folded and the listed rows. Each
  * row is handed the import's own actions as they are, so a row whose props
- * are unchanged is not rendered again with its group.
+ * are unchanged is not rendered again with its group. The group holds
+ * which of its records the existing-record picker is open for, and shows
+ * the picker after its rows (`useExistingRecordPicking`); its heading takes
+ * focus when the picker closes and the row that opened it is no longer shown.
  */
 const RecordGroup = ({
   group,
@@ -61,6 +65,14 @@ const RecordGroup = ({
   resetChoices,
   pickExistingRecord,
 }: RecordGroupProps): JSX.Element => {
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const { openPicker, picker } = useExistingRecordPicking(
+    pickExistingRecord,
+    headingRef,
+    now,
+    plan,
+    PlanSections.entriesOf(group)
+  )
   const [shown, setShown] = useState(PlanSections.FIRST_PAGE_SIZE)
   const [isUnfolded, setUnfolded] = useState(false)
   const keys = PlanSections.keysOf(group)
@@ -97,15 +109,13 @@ const RecordGroup = ({
     setUnfolded((previous) => !previous)
   }
   const rowItem = (row: PlanSections.Row): JSX.Element => (
-    <li key={recordKeyText(row.resolved.entry.record.key)} className={styles['record-group__item']}>
+    <li key={recordKeyText(row.entry.record.key)} className={styles['record-group__item']}>
       <PlanRecordRow
         row={row}
-        now={now}
-        plan={plan}
         reasonLine={PlanSections.reasonLineOf(sectionTag, row)}
         makeChoice={makeChoice}
         resetChoices={resetChoices}
-        pickExistingRecord={pickExistingRecord}
+        openPicker={openPicker}
       />
     </li>
   )
@@ -137,7 +147,9 @@ const RecordGroup = ({
     <div className={styles['record-group']}>
       <div className={styles['record-group__heading']}>
         <span className={styles['record-group__titles']}>
-          <h4 className={styles['record-group__title']}>{heading}</h4>
+          <h4 ref={headingRef} tabIndex={-1} className={styles['record-group__title']}>
+            {heading}
+          </h4>
           <span className={styles['record-group__line']}>{recordGroupLine(group.counts)}</span>
         </span>
         {sectionTag === 'FileSet' ? (
@@ -152,6 +164,7 @@ const RecordGroup = ({
           ...(isUnfolded ? group.folded.map(rowItem) : []),
         ]}
       </ul>
+      {picker}
     </div>
   )
 }

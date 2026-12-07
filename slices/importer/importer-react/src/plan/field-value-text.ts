@@ -9,9 +9,11 @@
 import { normalizedFieldsOf } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   Address,
+  CodeableConcept,
   ContactPoint,
   HumanName,
   IdentifierAndReference,
+  Quantity,
 } from '@wildflowerhealthio/fhir-r4/data-types'
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, type DateTime, Equal, Match, Option, Record, Schema } from 'effect'
@@ -124,11 +126,19 @@ const OptionalString = Schema.optional(Schema.String)
 /**
  * The common FHIR shapes, in the order they are tried, each read only when
  * it says something: a string, number or boolean as itself; a Narrative
- * (`div`) as "Narrative"; a CodeableConcept as its `text`, else a coding's
- * `display`, else its `code`; anything else with a `text` as it; a Coding as
- * its `display`, else its `code`; a Reference as its `display`, else its
- * `reference`, else its identifier's value; a Period as its start and end,
- * as stored; a Quantity as its value and unit.
+ * (`div`) as "Narrative"; a CodeableConcept as fhir-r4 shows it
+ * (`CodeableConcept.labelOrCode`: its `text`, else a coding's `display`,
+ * else a coding's `code`); anything else with a `text` as it; a Quantity
+ * as fhir-r4 shows it (`Quantity.text`: its comparator and value, then its
+ * unit, else its code), read before a Coding since both may carry a `code`;
+ * a Coding as its `display`, else its `code`; a Reference as its `display`,
+ * else its `reference`, else its identifier's value; a Period as its start
+ * and end, as stored.
+ *
+ * @remarks
+ * A resource's one-line summary (`describe-resource.ts`) shows a
+ * CodeableConcept and a Quantity by the same two fhir-r4 rules, so a value
+ * reads the same in a row's title and in a difference.
  */
 const SHAPE_READERS: readonly ShapeReader[] = [
   shapeReader(Schema.Union(Schema.String, Schema.Number, Schema.Boolean), (scalar) =>
@@ -140,12 +150,18 @@ const SHAPE_READERS: readonly ShapeReader[] = [
       coding: Schema.Array(Schema.Struct({ display: OptionalString, code: OptionalString })),
       text: OptionalString,
     }),
-    ({ text, coding }) =>
-      Option.orElse(firstText([text]), () =>
-        Arr.findFirst(coding, ({ display, code }) => firstText([display, code]))
-      )
+    CodeableConcept.labelOrCode
   ),
   shapeReader(Schema.Struct({ text: Schema.String }), ({ text }) => firstText([text])),
+  shapeReader(
+    Schema.Struct({
+      value: Schema.Number,
+      comparator: OptionalString,
+      unit: OptionalString,
+      code: OptionalString,
+    }),
+    Quantity.text
+  ),
   shapeReader(
     Schema.Struct({ code: Schema.String, display: OptionalString }),
     ({ code, display }) => firstText([display, code])
@@ -160,9 +176,6 @@ const SHAPE_READERS: readonly ShapeReader[] = [
   ),
   shapeReader(Schema.Struct({ start: OptionalString, end: OptionalString }), ({ start, end }) =>
     Option.map(firstText([start, end]), () => `${start ?? ''} – ${end ?? ''}`.trim())
-  ),
-  shapeReader(Schema.Struct({ value: Schema.Number, unit: OptionalString }), ({ value, unit }) =>
-    joinedText([String(value), unit], ' ')
   ),
 ]
 

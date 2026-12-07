@@ -8,7 +8,7 @@
  * @packageDocumentation
  */
 import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Equal, HashMap, Option } from 'effect'
+import { Array as Arr, Data, Equal, HashMap, Option } from 'effect'
 
 import {
   type Difference,
@@ -32,6 +32,18 @@ import { MergeSequencesByExistingRecord, accumulatedIntoExistingOfEach } from '.
  * difference's field. It reads the identifiers the merge would add as
  * `IdentifierUnion.missingFrom` of its identifiers and the incoming
  * resource.
+ *
+ * Two possible merges are equal (`Equal.equals`) when they are of the same
+ * existing record, known the same way, with the same record with what has
+ * accumulated into it applied and the same differences, each of those
+ * resources and the differences the same object. A list of them
+ * ({@link PossibleMerges}) is equal to another of equal possible merges in
+ * the same order. So after a choice, the possible merges of a record the
+ * choice changes nothing for are equal to those before it. A record that
+ * merges into an existing record other records ahead of it contribute to
+ * has their merge sequence applied again on each review, as a new resource, so
+ * its possible merges are never equal to the ones before: never stale, only
+ * new.
  */
 interface PossibleMerge {
   /** The existing record as the server holds it: what a choice names. */
@@ -61,7 +73,7 @@ const possibleMergeOf = (
     accumulatedIntoExisting,
     existing
   )
-  return {
+  return Data.struct({
     existing,
     knownBy,
     existingWithContributionsApplied,
@@ -70,10 +82,14 @@ const possibleMergeOf = (
       PlanEntry.reviewedResourceOf(entry),
       existingWithContributionsApplied
     ),
-  }
+  })
 }
 
-/** The possible merges of each entry of a plan that has an existing record, by its record's key. */
+/**
+ * The possible merges of each entry of a plan that has an existing record,
+ * by its record's key, each list equal to another of equal possible merges
+ * in the same order (`Data.array`).
+ */
 type PossibleMerges = HashMap.HashMap<RecordKey.Type, readonly PossibleMerge[]>
 
 /**
@@ -93,7 +109,7 @@ const possibleMergesOf = (plan: ImportPlan.Type): PossibleMerges =>
           possibleMergeOf(plan.differencesMemo, accumulatedIntoExisting, entry, existingRecord)
         )
         return Arr.isNonEmptyReadonlyArray(possibleMerges)
-          ? Option.some([entry.record.key, possibleMerges] as const)
+          ? Option.some([entry.record.key, Data.array(possibleMerges)] as const)
           : Option.none()
       }
     )

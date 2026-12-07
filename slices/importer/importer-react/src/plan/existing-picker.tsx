@@ -76,13 +76,14 @@ interface ExistingPickerProps {
   readonly plan: ImportPlan.Type
   /** The entry an existing record is picked for, one of `plan`'s. */
   readonly entry: PlanEntry.Type
-  /** Its type: the picker searches people only. */
-  readonly resourceType: ExistingRecordQuery.PersonResourceType
+  /** Its type, one an existing-record query can be made for. */
+  readonly resourceType: ExistingRecordQuery.QueriableResourceType
   /** Merge the record into `existing`, the record picked. */
   readonly onPick: (existing: FhirResourceWithId) => void
   /**
    * The dialog has closed, by a pick, Cancel, Escape or its ×, and focus is
-   * back on what opened it: the opener unmounts the picker.
+   * back on what opened it when that is still on the page: the opener
+   * unmounts the picker.
    */
   readonly onClosed: () => void
 }
