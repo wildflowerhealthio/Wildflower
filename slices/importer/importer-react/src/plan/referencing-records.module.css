@@ -1,0 +1,52 @@
+/*
+ * The records that reference a record not added, in its sheet: a warning
+ * note, then one card of records, a divider between them, each its title
+ * over what it keeps.
+ */
+.referencing-records {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--card-color-border);
+  border-radius: var(--radius-4);
+  background: var(--card-color-background);
+}
+
+.referencing-records__warning {
+  margin: 0;
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-3);
+  background: var(--color-warning-background);
+  font-size: var(--font-size-3);
+  font-weight: var(--font-weight-2);
+  color: var(--color-warning-foreground);
+  text-wrap: pretty;
+}
+
+.referencing-records__record {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-5) var(--space-6);
+}
+
+.referencing-records__record + .referencing-records__record {
+  border-top: 1px solid var(--color-divider);
+}
+
+.referencing-records__title {
+  font-size: var(--font-size-3);
+  font-weight: var(--font-weight-2);
+  overflow-wrap: anywhere;
+}
+
+.referencing-records__kept,
+.referencing-records__more {
+  font-size: var(--font-size-2);
+  color: var(--color-neutral-5);
+  overflow-wrap: anywhere;
+}

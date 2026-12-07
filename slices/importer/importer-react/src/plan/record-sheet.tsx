@@ -1,6 +1,9 @@
+// oxlint-disable import/max-dependencies -- the sheet composes its sections over the review's values, each section a file of its own
 import {
   IncomingRecord,
   PlanEntry,
+  RecordChoice,
+  type RecordKey,
   RecordReferences,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
@@ -10,16 +13,23 @@ import {
 } from '@wildflowerhealthio/importer-core/review'
 import { Chip, Dialog } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
-import { type JSX, useRef } from 'react'
+import { type JSX, useMemo, useRef } from 'react'
+import { flushSync } from 'react-dom'
 
+import { ChangedFields } from './changed-fields.tsx'
+import * as MergeDifferences from './merge-differences.ts'
 import { OnImportChoice } from './on-import-choice.tsx'
 import * as PlanSections from './plan-sections.ts'
 import { CHANGED_CHIP, ON_IMPORT_HEADING } from './plan-text.ts'
 import * as ReasonTag from './reason-tag.ts'
 import { RecordSheetDetails } from './record-sheet-details.tsx'
+import * as SheetReferences from './record-sheet-references.ts'
 import { RecordSheetSection } from './record-sheet-section.tsx'
 import * as RecordText from './record-text.ts'
-import { rowTitleOf } from './row-text.ts'
+import { ReferencedBy } from './referenced-by.tsx'
+import { ReferencesMade } from './references-made.tsx'
+import { ReferencingRecords } from './referencing-records.tsx'
+import { referencedRecordsOf, rowTitleOf } from './row-text.ts'
 import { useExistingRecordPicking } from './use-existing-record-picking.tsx'
 import styles from './record-sheet.module.css'
 
@@ -31,6 +41,8 @@ interface RecordSheetProps {
   readonly resolved: PlanResolution.ResolvedRecord
   /** Whether the write is in flight: no choice can be made until it settles. */
   readonly importInFlight: boolean
+  /** Show the record under `key` in the sheet, in place of this one. */
+  readonly showRecord: (key: RecordKey.Type) => void
   /**
    * The sheet has closed, by Escape, its × or its backdrop, and focus is
    * back on what opened it when that is still on the page: the opener
@@ -52,11 +64,18 @@ interface RecordSheetProps {
  * (`useExistingRecordPicking`, over this one record) and shows it after the
  * sheet's own dialog, so the picker opens over the sheet. When the picker
  * closes and what opened it is gone, focus goes to the record's title.
+ *
+ * A reference to a record of the import shows that record in the same
+ * sheet (`showRecord`), and focus goes to its title: the row that was
+ * followed is gone. The references between the records are read off the
+ * review's resolution, every record titled once per resolution
+ * (`referencedRecordsOf`).
  */
 const RecordSheet = ({
   review,
   resolved,
   importInFlight,
+  showRecord,
   onClosed,
 }: RecordSheetProps): JSX.Element => {
   const titleRef = useRef<HTMLHeadingElement>(null)
@@ -67,6 +86,21 @@ const RecordSheet = ({
   const title = rowTitleOf(now, entry)
   const referrers = RecordReferences.referrersOf(plan.recordReferences, record.key).length
   const possibleMerges = possibleMergesOfRecord(review.possibleMerges, record.key)
+  const choice = PlanEntry.effectiveChoice(entry)
+  const referencedRecords = useMemo(
+    () => referencedRecordsOf(now, review.resolution),
+    [now, review.resolution]
+  )
+  const referringRecords = SheetReferences.referrersOf(referencedRecords, review, record.key)
+  const referencesMade = SheetReferences.referencesMadeBy(referencedRecords, resolved)
+  const handleShowRecord = (key: RecordKey.Type): void => {
+    // The row followed is gone once the other record is shown: show it now,
+    // then focus its title, so focus is not left on nothing.
+    flushSync(() => {
+      showRecord(key)
+    })
+    titleRef.current?.focus()
+  }
   return (
     <>
       <Dialog open onClose={onClosed} title={IncomingRecord.resourceTypeOf(record)}>
@@ -101,6 +135,43 @@ const RecordSheet = ({
               openPicker={openPicker}
             />
           </RecordSheetSection>
+          {MergeDifferences.possibleMergeChosenBy(possibleMerges, choice).pipe(
+            Option.filter(({ differences }) => differences.length > 0),
+            Option.flatMap((possibleMerge) =>
+              Option.map(
+                MergeDifferences.fieldsTakenInto(choice, possibleMerge.existing),
+                (fieldsTaken) => (
+                  <ChangedFields
+                    key="changed-fields"
+                    now={now}
+                    incoming={PlanEntry.reviewedResourceOf(entry)}
+                    possibleMerge={possibleMerge}
+                    fieldsTaken={fieldsTaken}
+                    recordKey={record.key}
+                    importInFlight={importInFlight}
+                  />
+                )
+              )
+            ),
+            Option.getOrNull
+          )}
+          {referringRecords.length > 0 && Option.exists(choice, RecordChoice.is('DontAdd')) ? (
+            <ReferencingRecords
+              title={title}
+              referrers={referringRecords}
+              withoutLinkedPatient={
+                IncomingRecord.resourceTypeOf(record) === 'Patient'
+                  ? SheetReferences.subjectReferrersIn(referringRecords)
+                  : 0
+              }
+            />
+          ) : null}
+          {referringRecords.length > 0 ? (
+            <ReferencedBy counts={SheetReferences.countsByFieldOf(referringRecords)} />
+          ) : null}
+          {referencesMade.length > 0 ? (
+            <ReferencesMade references={referencesMade} showRecord={handleShowRecord} />
+          ) : null}
           <RecordSheetDetails
             literalReference={Option.map(id, (idIfAdded) =>
               IncomingRecord.literalReferenceUnder(record, idIfAdded)

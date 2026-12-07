@@ -1,0 +1,29 @@
+/* How many records reference a record, in its sheet: one line per field, its count at the end. */
+.referenced-by {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.referenced-by__line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+
+.referenced-by__field {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-3);
+  overflow-wrap: anywhere;
+}
+
+.referenced-by__count {
+  font-size: var(--font-size-3);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-neutral-3);
+}

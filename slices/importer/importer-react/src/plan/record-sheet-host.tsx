@@ -45,6 +45,9 @@ interface RecordSheetHostProps {
  * opened it. When that row is gone from the page, focus goes to
  * `fallbackFocus` instead of being left on nothing.
  *
+ * A reference followed in the sheet shows the record it names in the same
+ * sheet, so what opened the sheet stays the row focus goes back to.
+ *
  * When the plan no longer holds the record the sheet is open for, because
  * a read again dropped it, the sheet is open for none from that render on,
  * so a later read that brings the record back does not open it.
@@ -61,6 +64,9 @@ const RecordSheetHost = ({
     opener.current = document.activeElement
     setOpenFor(Option.some(key))
   }, [])
+  const showRecord = useCallback((key: RecordKey.Type): void => {
+    setOpenFor(Option.some(key))
+  }, [])
   const openForResolved = Option.flatMap(openFor, (key) =>
     Arr.findFirst(review.resolution, ({ entry }) => Equal.equals(entry.record.key, key))
   )
@@ -75,6 +81,7 @@ const RecordSheetHost = ({
             review={review}
             resolved={resolved}
             importInFlight={importInFlight}
+            showRecord={showRecord}
             onClosed={() => {
               setOpenFor(Option.none())
               if (opener.current?.isConnected !== true) fallbackFocus.current?.focus()
