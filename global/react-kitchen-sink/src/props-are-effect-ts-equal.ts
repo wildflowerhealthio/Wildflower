@@ -1,8 +1,8 @@
 import { Equal } from 'effect'
 
 /**
- * Whether two props of a component hold the same keys, each value
- * `Equal.equals` to the other's: the comparison `React.memo` takes as its
+ * Whether two props of a component hold the same keys, each value equal to
+ * the other's by Effect TS's `Equal.equals`: the comparison `React.memo` takes as its
  * second argument, so a memoised component renders again only when a prop
  * changes in value.
  *
@@ -16,10 +16,13 @@ import { Equal } from 'effect'
  *
  * @example
  * ```tsx
- * const Row = memo(UnmemoisedRow, everyPropEqual)
+ * const Row = memo(UnmemoisedRow, propsAreEffectTsEqual)
  * ```
  */
-const everyPropEqual = <P extends object>(before: Readonly<P>, after: Readonly<P>): boolean => {
+const propsAreEffectTsEqual = <P extends object>(
+  before: Readonly<P>,
+  after: Readonly<P>
+): boolean => {
   const keys = Object.keys(before)
   return (
     keys.length === Object.keys(after).length &&
@@ -30,4 +33,4 @@ const everyPropEqual = <P extends object>(before: Readonly<P>, after: Readonly<P
   )
 }
 
-export { everyPropEqual }
+export { propsAreEffectTsEqual }

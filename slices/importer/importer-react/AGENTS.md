@@ -429,7 +429,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     `NeedsADecision` does the same for its cards. So a row and a card take
     neither the picker nor the plan it reads.
   - `plan-record-row.tsx` and `decision-card.tsx` are `React.memo` over
-    `everyPropEqual` (react-kitchen-sink): a row or card renders again only
+    `propsAreEffectTsEqual` (react-kitchen-sink): a row or card renders again only
     when a prop changes in value (`Equal.equals`). The row is a `Data`
     value, a card's possible merges a `Data` list (importer-core;
     `possibleMergesOfRecord` answers a record with none with the same

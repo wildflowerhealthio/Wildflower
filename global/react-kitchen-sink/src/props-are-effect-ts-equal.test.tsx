@@ -3,16 +3,16 @@ import { Data, Option } from 'effect'
 import { memo } from 'react'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { everyPropEqual } from './every-prop-equal.ts'
+import { propsAreEffectTsEqual } from './props-are-effect-ts-equal.ts'
 
-describe('everyPropEqual', () => {
+describe('propsAreEffectTsEqual', () => {
   it('holds props whose values are equal Data values, Options and primitives equal', () => {
     // Arrange
     const before = { point: Data.struct({ x: 1 }), shown: Option.some('a'), label: 'a', count: 1 }
     const after = { point: Data.struct({ x: 1 }), shown: Option.some('a'), label: 'a', count: 1 }
 
     // Act
-    const isEqual = everyPropEqual(before, after)
+    const isEqual = propsAreEffectTsEqual(before, after)
 
     // Assert
     expect(isEqual).toBe(true)
@@ -25,10 +25,10 @@ describe('everyPropEqual', () => {
 
     // Act
     const answers = [
-      everyPropEqual(base, { ...base, point: Data.struct({ x: 2 }) }),
-      everyPropEqual(base, { ...base, plain: { x: 1 } }),
-      everyPropEqual(base, { ...base, onClick: (): void => {} }),
-      everyPropEqual(base, { ...base }),
+      propsAreEffectTsEqual(base, { ...base, point: Data.struct({ x: 2 }) }),
+      propsAreEffectTsEqual(base, { ...base, plain: { x: 1 } }),
+      propsAreEffectTsEqual(base, { ...base, onClick: (): void => {} }),
+      propsAreEffectTsEqual(base, { ...base }),
     ]
 
     // Assert
@@ -47,7 +47,7 @@ describe('everyPropEqual', () => {
     }
 
     // Act
-    const isEqual = everyPropEqual(before, after)
+    const isEqual = propsAreEffectTsEqual(before, after)
 
     // Assert
     expect(isEqual).toBe(false)
@@ -59,7 +59,7 @@ describe('everyPropEqual', () => {
     const after: { readonly a: number; readonly b?: number } = { a: 1, b: 2 }
 
     // Act
-    const answers = [everyPropEqual(before, after), everyPropEqual(after, before)]
+    const answers = [propsAreEffectTsEqual(before, after), propsAreEffectTsEqual(after, before)]
 
     // Assert
     expect(answers).toEqual([false, false])
@@ -71,7 +71,7 @@ describe('everyPropEqual', () => {
     const Shown = memo(({ point }: { readonly point: { readonly x: number } }) => {
       renders += 1
       return <span>{point.x}</span>
-    }, everyPropEqual)
+    }, propsAreEffectTsEqual)
     const { rerender } = render(<Shown point={Data.struct({ x: 1 })} />)
 
     // Act

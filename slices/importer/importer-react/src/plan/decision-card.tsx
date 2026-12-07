@@ -8,7 +8,7 @@ import {
   MatchedRecord,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type PossibleMerge } from '@wildflowerhealthio/importer-core/review'
-import { cn, everyPropEqual } from '@wildflowerhealthio/react-kitchen-sink'
+import { cn, propsAreEffectTsEqual } from '@wildflowerhealthio/react-kitchen-sink'
 import { LinkButton, RadioCard, RadioCardGroup } from '@wildflowerhealthio/react-tundraish'
 import { type DateTime, type HashSet, Match, Option } from 'effect'
 import { type JSX, memo, type ReactNode, useId } from 'react'
@@ -297,7 +297,7 @@ const matchesOf = (
  * in it and none that overwrite one.
  *
  * Exported memoised ({@link DecisionCard}): it renders again only when
- * one of its props changes in value (`everyPropEqual`). Its possible
+ * one of its props changes in value (`propsAreEffectTsEqual`). Its possible
  * merges are a `Data` list, equal while each is, and its list hands it the
  * import's own actions, the same functions on every render, which it calls
  * with its record's key.
@@ -433,8 +433,8 @@ const UnmemoisedDecisionCard = ({
   )
 }
 
-/** {@link UnmemoisedDecisionCard}, memoised over props compared by value (`everyPropEqual`). */
-const DecisionCard = memo(UnmemoisedDecisionCard, everyPropEqual)
+/** {@link UnmemoisedDecisionCard}, memoised over props compared by value (`propsAreEffectTsEqual`). */
+const DecisionCard = memo(UnmemoisedDecisionCard, propsAreEffectTsEqual)
 
 export { DecisionCard }
 export type { DecisionCardProps }
