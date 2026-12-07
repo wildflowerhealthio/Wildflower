@@ -1,7 +1,7 @@
 import { type ImportPlan, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import { Menu, type MenuItem } from '@wildflowerhealthio/react-tundraish'
 import type { DateTime } from 'effect'
-import { type JSX, useState } from 'react'
+import { type JSX, useRef, useState } from 'react'
 
 import type { ImportActions } from '../use-import-machine.ts'
 import { recordKeyText } from './decision-card-ids.ts'
@@ -53,7 +53,8 @@ interface RecordGroupProps {
  * row is handed the import's own actions as they are, so a row whose props
  * are unchanged is not rendered again with its group. The group holds
  * which of its records the existing-record picker is open for, and shows
- * the picker after its rows (`useExistingRecordPicking`).
+ * the picker after its rows (`useExistingRecordPicking`); its heading takes
+ * focus when the picker closes and the row that opened it is no longer shown.
  */
 const RecordGroup = ({
   group,
@@ -64,7 +65,14 @@ const RecordGroup = ({
   resetChoices,
   pickExistingRecord,
 }: RecordGroupProps): JSX.Element => {
-  const { openPicker, picker } = useExistingRecordPicking(pickExistingRecord, now, plan)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const { openPicker, picker } = useExistingRecordPicking(
+    pickExistingRecord,
+    headingRef,
+    now,
+    plan,
+    PlanSections.entriesOf(group)
+  )
   const [shown, setShown] = useState(PlanSections.FIRST_PAGE_SIZE)
   const [isUnfolded, setUnfolded] = useState(false)
   const keys = PlanSections.keysOf(group)
@@ -139,7 +147,9 @@ const RecordGroup = ({
     <div className={styles['record-group']}>
       <div className={styles['record-group__heading']}>
         <span className={styles['record-group__titles']}>
-          <h4 className={styles['record-group__title']}>{heading}</h4>
+          <h4 ref={headingRef} tabIndex={-1} className={styles['record-group__title']}>
+            {heading}
+          </h4>
           <span className={styles['record-group__line']}>{recordGroupLine(group.counts)}</span>
         </span>
         {sectionTag === 'FileSet' ? (
