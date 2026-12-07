@@ -1,107 +1,145 @@
 /**
  * The walk in merge order: the entries of a plan taken in merge order of
- * their records (`IncomingRecord.inMergeOrder`), each beside the
- * contributions ahead of it. Several incoming records can merge into one
- * existing record. So what merging one would change depends on the
- * contributions ahead of it.
+ * their records (`IncomingRecord.inMergeOrder`), each beside what has
+ * accumulated into existing when its record's turn comes
+ * (`EntryWithAccumulatedMergeSequences`). Several incoming records can
+ * merge into one existing record. So what merging one would change depends
+ * on what has accumulated into that record.
  *
  * @packageDocumentation
  */
-import { Array as Arr, Order } from 'effect'
+import { Array as Arr, Option, Order, pipe } from 'effect'
 
 import { PlanEntry, IncomingRecord } from '../domain/index.ts'
-import * as Contributions from './contributions.ts'
+import * as Contribution from './contribution.ts'
+import * as MergeSequencesByExistingRecord from './merge-sequences-by-existing-record.ts'
 
-/** An entry of a plan beside the contributions ahead of its record in merge order. */
-interface EntryWithContributionsAhead {
+/** An entry of a plan beside what has accumulated into existing when its record's turn comes. */
+interface EntryWithAccumulatedMergeSequences {
   readonly entry: PlanEntry.Type
-  readonly contributionsAhead: Contributions.Type
+  /**
+   * Records merge one at a time, in merge order. What has accumulated into
+   * existing when a record's turn comes is, for each existing record, the
+   * merge sequence of the records that merged into it first. The record's
+   * own contribution is in none of them.
+   */
+  readonly accumulatedIntoExisting: MergeSequencesByExistingRecord.Type
 }
-
-/** A value beside its position in plan order. */
-interface InPlanOrder<A> {
-  readonly position: number
-  readonly value: A
-}
-
-/** In plan order: by position. */
-const byPosition = Order.mapInput(Order.number, ({ position }: InPlanOrder<unknown>) => position)
 
 /**
- * The plan entry `decide` makes of each of `values`, beside the
- * contributions ahead of it. `values` hold one value per record of a plan,
- * in plan order. They are decided in merge order: decoded records before
- * placeholders, each group in plan order. `decide` is handed the
- * contributions ahead of each value. The result is in plan order.
- *
- * @remarks
- * The order is `IncomingRecord.inMergeOrder`'s. After each entry is decided,
- * its record's contribution is added to the contributions ahead of the next
- * (`Contributions.withContributionOf`). It contributes by the entry's
- * effective choice and brings the entry's resource as reviewed. So a
- * record's own contribution is never among those ahead of it.
+ * One step of a walk in merge order. It takes what has accumulated into
+ * existing when `value`'s turn comes, and gives what has accumulated once
+ * `value` is passed, beside what the walk gives for `value`.
  */
-const walkInMergeOrder = <A extends { readonly record: IncomingRecord.Type }>(
-  values: readonly A[],
-  decide: (contributionsAhead: Contributions.Type, value: A) => PlanEntry.Type
-): readonly EntryWithContributionsAhead[] => {
-  /** The next value decided, and the contributions with its contribution added. */
-  const decideNext = (
-    contributionsAhead: Contributions.Type,
-    { position, value }: InPlanOrder<A>
-  ): [Contributions.Type, InPlanOrder<EntryWithContributionsAhead>] => {
-    const entry = decide(contributionsAhead, value)
-    return [
-      Contributions.withContributionOf(
-        contributionsAhead,
-        entry,
-        PlanEntry.reviewedResourceOf(entry)
-      ),
-      { position, value: { entry, contributionsAhead } },
-    ]
-  }
-  const inMergeOrder = IncomingRecord.inMergeOrder(
-    Arr.map(values, (value, position): InPlanOrder<A> => ({ position, value })),
+type WalkStep<A, B> = (
+  accumulatedIntoExisting: MergeSequencesByExistingRecord.Type,
+  value: A
+) => readonly [nextAccumulatedIntoExisting: MergeSequencesByExistingRecord.Type, result: B]
+
+/**
+ * `accumulatedIntoExisting` with what `entry`'s record contributes added
+ * (`Contribution.fromEntryIfMerge`): by the entry's effective choice,
+ * bringing its resource as reviewed. It is unchanged when the record
+ * contributes nothing.
+ */
+const withContributionOf = (
+  accumulatedIntoExisting: MergeSequencesByExistingRecord.Type,
+  entry: PlanEntry.Type
+): MergeSequencesByExistingRecord.Type =>
+  pipe(
+    Contribution.fromEntryIfMerge(entry, PlanEntry.reviewedResourceOf(entry)),
+    Option.map((contribution) =>
+      MergeSequencesByExistingRecord.withContribution(accumulatedIntoExisting, contribution)
+    ),
+    Option.getOrElse(() => accumulatedIntoExisting)
+  )
+
+/**
+ * What `step` gives for each of `valuesInPlanOrder`, in plan order. The
+ * values are taken in merge order (`IncomingRecord.inMergeOrder`). The walk
+ * starts with nothing accumulated into existing.
+ *
+ * @param valuesInPlanOrder - One value per record of a plan, each holding
+ *   its `record`
+ * @param step - What the walk gives for the next value, and what has
+ *   accumulated into existing once it is passed
+ */
+const walkInMergeOrder = <A extends { readonly record: IncomingRecord.Type }, B>(
+  valuesInPlanOrder: readonly A[],
+  step: WalkStep<A, B>
+): readonly B[] => {
+  const positionedInMergeOrder = IncomingRecord.inMergeOrder(
+    Arr.map(valuesInPlanOrder, (value, planPosition) => ({ value, planPosition })),
     ({ value }) => value.record
   )
-  const [, decided] = Arr.mapAccum(inMergeOrder, Contributions.empty, decideNext)
-  return Arr.map(Arr.sort(decided, byPosition), ({ value }) => value)
+  const valuesInMergeOrder: readonly A[] = Arr.map(positionedInMergeOrder, ({ value }) => value)
+  const [, resultsInMergeOrder] = Arr.mapAccum(
+    valuesInMergeOrder,
+    MergeSequencesByExistingRecord.empty,
+    step
+  )
+  return pipe(
+    Arr.zip(positionedInMergeOrder, resultsInMergeOrder),
+    Arr.sortWith(([{ planPosition }]) => planPosition, Order.number),
+    Arr.map(([, result]) => result)
+  )
 }
 
 /**
- * The plan entry `decide` makes of each of `values`. The values are decided
- * in merge order. `decide` is handed the contributions ahead of each one.
- * The entries come back in plan order.
+ * The plan entry `decideEntry` makes of each of `values`. The entries are
+ * decided in merge order. `decideEntry` is handed what has accumulated
+ * into existing when each value's turn comes. The entries come back in plan
+ * order.
  *
  * @param values - One value per record, each holding its `record`, in plan
  *   order
- * @param decide - The record's entry, from the contributions ahead of it
- *   and its value
+ * @param decideEntry - The record's entry, its choice decided, from what
+ *   has accumulated into existing and its value
  *
  * @remarks
  * For choices decided during the walk (`suggestPlan`, `keepChoices`). A
- * record's contribution, by the choice `decide` gives its entry, is among
- * the contributions ahead of every record after it.
+ * record's contribution, by the choice `decideEntry` gives its entry, has
+ * accumulated into existing for every record after it, and never for
+ * itself.
  */
-const decideInMergeOrder = <A extends { readonly record: IncomingRecord.Type }>(
+const decideEntriesInMergeOrder = <A extends { readonly record: IncomingRecord.Type }>(
   values: readonly A[],
-  decide: (contributionsAhead: Contributions.Type, value: A) => PlanEntry.Type
-): readonly PlanEntry.Type[] => Arr.map(walkInMergeOrder(values, decide), ({ entry }) => entry)
+  decideEntry: (
+    accumulatedIntoExisting: MergeSequencesByExistingRecord.Type,
+    value: A
+  ) => PlanEntry.Type
+): readonly PlanEntry.Type[] => {
+  /** The entry decided for `value` from what has accumulated into existing, which then gains its contribution. */
+  const decideNext: WalkStep<A, PlanEntry.Type> = (accumulatedIntoExisting, value) => {
+    const entry = decideEntry(accumulatedIntoExisting, value)
+    return [withContributionOf(accumulatedIntoExisting, entry), entry]
+  }
+  return walkInMergeOrder(values, decideNext)
+}
+
+/** `entry` beside what has accumulated into existing at its turn, which then gains its contribution. */
+const pairWithAccumulatedIntoExisting: WalkStep<
+  PlanEntry.Type,
+  EntryWithAccumulatedMergeSequences
+> = (accumulatedIntoExisting, entry) => [
+  withContributionOf(accumulatedIntoExisting, entry),
+  { entry, accumulatedIntoExisting },
+]
 
 /**
- * Each of `entries` beside the contributions ahead of its record in merge
- * order. `entries` are the entries of a plan, in plan order, and the result
- * is in that order too. Each record contributes by its entry's effective
- * choice.
+ * Each of `entries` beside what has accumulated into existing when its
+ * record's turn comes. `entries` are the entries of a plan, in plan order,
+ * and the result is in that order too. Each record contributes by its
+ * entry's effective choice.
  *
  * @remarks
  * For a plan whose choices are decided (`possibleMergesOf`,
  * `possibleMergeIntoPicked`).
  */
-const contributionsAheadOfEach = (
+const accumulatedIntoExistingOfEach = (
   entries: readonly PlanEntry.Type[]
-): readonly EntryWithContributionsAhead[] =>
-  walkInMergeOrder(entries, (_contributionsAhead, entry) => entry)
+): readonly EntryWithAccumulatedMergeSequences[] =>
+  walkInMergeOrder(entries, pairWithAccumulatedIntoExisting)
 
-export { contributionsAheadOfEach, decideInMergeOrder }
-export type { EntryWithContributionsAhead }
+export { accumulatedIntoExistingOfEach, decideEntriesInMergeOrder }
+export type { EntryWithAccumulatedMergeSequences }

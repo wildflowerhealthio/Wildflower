@@ -218,8 +218,8 @@ const choiceOfPick = (
 
 /**
  * The batch's plan with choices made as a reviewer makes them, in merge
- * order: each merge taking fields of its differences given the choices ahead
- * of it, so every merge's fields are a subset of its current differences.
+ * order: each merge taking fields of its differences given the choices before
+ * it, so every merge's fields are a subset of its current differences.
  */
 const consistentPlanArbitrary: fc.Arbitrary<ImportPlan.Type> = fc
   .array(
@@ -449,7 +449,7 @@ describe('keepChoices', () => {
     })
   })
 
-  it('should measure a merge after the choices ahead of it in merge order are kept', () => {
+  it('should measure a merge after the choices before it in merge order are kept', () => {
     // Arrange — the placeholder Tyra, ahead of the first in plan order and after
     // it in merge order, takes the gender the first, not added, leaves a gap
     // for; measured before the first's Don't add is kept, the first's

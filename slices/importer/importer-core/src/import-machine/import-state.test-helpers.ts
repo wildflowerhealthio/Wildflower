@@ -10,7 +10,7 @@ import {
 } from '../domain/index.ts'
 import { defaultFormatSettings } from '../formats/index.ts'
 import { PlanningMachine } from '../planning/index.ts'
-import { ReviewMachine } from '../review/index.ts'
+import { type Review, ReviewMachine } from '../review/index.ts'
 import {
   copyOf,
   detached,
@@ -163,16 +163,25 @@ const readAgainPlannedAs = (state: State, plan: ImportPlan.Type): State =>
 const reviewing = (plan: ImportPlan.Type = samplePlan()): State =>
   readAndPlannedAs(foldOf([Event.FilesPicked({ picks: PICKS })]), plan)
 
-/** The planned batch `state`'s phase holds; `None` at a phase that holds none. */
-const plannedBatchIn = ({ phase }: State): Option.Option<PlannedBatch> =>
+/** The review `state`'s phase holds; `None` at a phase that holds none. */
+const reviewIn = ({ phase }: State): Option.Option<Review> =>
   Phase.$match(phase, {
     Picking: () => Option.none(),
     Planning: () => Option.none(),
     Failed: () => Option.none(),
-    Reviewing: ({ review }) => Option.some(review.plannedBatch),
-    Writing: ({ plannedBatch }) => Option.some(plannedBatch),
-    Done: ({ plannedBatch }) => Option.some(plannedBatch),
+    Reviewing: ({ reviewing: { review } }) => Option.some(review),
+    Writing: ({ review }) => Option.some(review),
+    Done: ({ review }) => Option.some(review),
   })
+
+/** The planned batch of the review `state`'s phase holds: its batch as read, and its plan; `None` at a phase that holds none. */
+const plannedBatchIn = (state: State): Option.Option<PlannedBatch> =>
+  Option.map(reviewIn(state), ({ batchCopies, settings, readAt, plan }) => ({
+    batchCopies,
+    settings,
+    readAt,
+    plan,
+  }))
 
 /** Whether `state`'s planned batch was read under its settings as set; `None` at a phase that shows no settings. */
 const settingsStatusIn = (state: State): Option.Option<SettingsStatus> => {
@@ -258,6 +267,10 @@ const planningFailed = (state: State): State =>
 const plannedBatchOf = (state: State): PlannedBatch =>
   Option.getOrThrowWith(plannedBatchIn(state), () => new Error('No planned batch'))
 
+/** The review `state` holds; a test that asks for one with none is wrong. */
+const reviewAt = (state: State): Review =>
+  Option.getOrThrowWith(reviewIn(state), () => new Error('No review'))
+
 /** The reviewer's choice for `copy`'s record in `state`'s planned batch. */
 const chosenFor = (state: State, copy: PlacedResource.Type): Option.Option<RecordChoice.Type> =>
   Option.flatMap(ImportPlan.get(plannedBatchOf(state).plan, keyOf(copy)), ({ chosen }) => chosen)
@@ -287,7 +300,7 @@ const summaryOf = (state: State): Summary => {
         ? phase.lastReadAgainFailure
         : Option.none(),
     lastWriteFailure: phase._tag === 'Reviewing' ? phase.lastWriteFailure : Option.none(),
-    choicesNotKept: phase._tag === 'Reviewing' ? phase.review.choicesNotKept : [],
+    choicesNotKept: phase._tag === 'Reviewing' ? phase.reviewing.choicesNotKept : [],
     waitingOn: waitingOnTagOf(state),
   }
 }
@@ -323,6 +336,7 @@ export {
   planningWaitingOn,
   readAgainPlannedAs,
   readAndPlannedAs,
+  reviewAt,
   reviewEvent,
   reviewing,
   settingsStatusIn,
