@@ -11,7 +11,7 @@ import { Array as Arr, Option, Order, pipe } from 'effect'
 
 import { PlanEntry, IncomingRecord } from '../domain/index.ts'
 import * as Contribution from './contribution.ts'
-import * as ContributionsByExistingRecord from './contributions-by-existing-record.ts'
+import * as MergeSequencesByExistingRecord from './merge-sequences-by-existing-record.ts'
 
 /** An entry of a plan beside the contributions ahead of its record in merge order. */
 interface EntryWithContributionsAhead {
@@ -21,7 +21,7 @@ interface EntryWithContributionsAhead {
    * the contributions the walk had accumulated when it reached the entry.
    * The entry's own contribution is not among them.
    */
-  readonly contributionsAhead: ContributionsByExistingRecord.Type
+  readonly contributionsAhead: MergeSequencesByExistingRecord.Type
 }
 
 /**
@@ -30,9 +30,9 @@ interface EntryWithContributionsAhead {
  * is passed, beside what the walk gives for `value`.
  */
 type WalkStep<A, B> = (
-  accumulatedContributions: ContributionsByExistingRecord.Type,
+  accumulatedContributions: MergeSequencesByExistingRecord.Type,
   value: A
-) => readonly [nextAccumulatedContributions: ContributionsByExistingRecord.Type, result: B]
+) => readonly [nextAccumulatedContributions: MergeSequencesByExistingRecord.Type, result: B]
 
 /**
  * `accumulatedContributions` with what `entry`'s record contributes added
@@ -41,13 +41,13 @@ type WalkStep<A, B> = (
  * nothing.
  */
 const withContributionOf = (
-  accumulatedContributions: ContributionsByExistingRecord.Type,
+  accumulatedContributions: MergeSequencesByExistingRecord.Type,
   entry: PlanEntry.Type
-): ContributionsByExistingRecord.Type =>
+): MergeSequencesByExistingRecord.Type =>
   pipe(
     Contribution.fromEntryIfMerge(entry, PlanEntry.reviewedResourceOf(entry)),
     Option.map((contribution) =>
-      ContributionsByExistingRecord.withContribution(accumulatedContributions, contribution)
+      MergeSequencesByExistingRecord.withContribution(accumulatedContributions, contribution)
     ),
     Option.getOrElse(() => accumulatedContributions)
   )
@@ -74,7 +74,7 @@ const walkInMergeOrder = <A extends { readonly record: IncomingRecord.Type }, B>
   const valuesInMergeOrder: readonly A[] = Arr.map(positionedInMergeOrder, ({ value }) => value)
   const [, resultsInMergeOrder] = Arr.mapAccum(
     valuesInMergeOrder,
-    ContributionsByExistingRecord.empty,
+    MergeSequencesByExistingRecord.empty,
     step
   )
   return pipe(
@@ -102,7 +102,7 @@ const walkInMergeOrder = <A extends { readonly record: IncomingRecord.Type }, B>
  */
 const decideEntriesInMergeOrder = <A extends { readonly record: IncomingRecord.Type }>(
   values: readonly A[],
-  decideEntry: (contributionsAhead: ContributionsByExistingRecord.Type, value: A) => PlanEntry.Type
+  decideEntry: (contributionsAhead: MergeSequencesByExistingRecord.Type, value: A) => PlanEntry.Type
 ): readonly PlanEntry.Type[] => {
   /** The entry decided for `value` from the contributions accumulated before it, which then gain its contribution. */
   const decideNext: WalkStep<A, PlanEntry.Type> = (accumulatedContributions, value) => {

@@ -9,7 +9,7 @@ import { WeakTupleMap } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, type DateTime, HashMap, HashSet, Match, Option } from 'effect'
 
 import { type ImportPlan, PlanEntry, IncomingRecord, type RecordKey } from '../../domain/index.ts'
-import { ContributionsByExistingRecord, MergeSequence } from '../../merging/index.ts'
+import { MergeSequencesByExistingRecord, MergeSequence } from '../../merging/index.ts'
 import * as ExistingWrites from './existing-writes.ts'
 import { landReferences } from './land-references.ts'
 import * as PlanResolution from './plan-resolution.ts'
@@ -112,14 +112,14 @@ const existingWritesOf = (
   lookups: Lookups,
   records: readonly PlanResolution.LandedRecord[]
 ): ExistingWrites.Type => {
-  const contributionsByExistingRecord = Arr.reduce(
+  const mergeSequencesByExistingRecord = Arr.reduce(
     Arr.filterMap(records, PlanResolution.contributionIfMerged),
-    ContributionsByExistingRecord.empty,
-    ContributionsByExistingRecord.withContribution
+    MergeSequencesByExistingRecord.empty,
+    MergeSequencesByExistingRecord.withContribution
   )
   return ExistingWrites.fromIterable(
     Arr.filterMap(
-      ContributionsByExistingRecord.toValues(contributionsByExistingRecord),
+      MergeSequencesByExistingRecord.toValues(mergeSequencesByExistingRecord),
       (mergeSequence) =>
         Option.map(
           existingWriteOf(lookups, mergeSequence),

@@ -500,7 +500,7 @@ folders of the package. No app names them.
 
 Not a step, and not exported from the package. Suggest (`planning/`) and
 Resolve, keeping choices and the possible merges (`review/`) use it through
-its index, which exports `Contribution`, `ContributionsByExistingRecord`,
+its index, which exports `Contribution`, `MergeSequencesByExistingRecord`,
 `MergeSequence`, `decideEntriesInMergeOrder` and
 `contributionsAheadOfEach`. `decideEntriesInMergeOrder` walks the plan for
 `suggestPlan` and `keepChoices`, and `contributionsAheadOfEach` for the
@@ -554,27 +554,27 @@ Merge vocabulary:
   **`existingWithContributionsApplied(mergeSequence)`** is that rebuilt
   record, or the existing record itself, the same object, when they do not
   change it.
-- **`ContributionsByExistingRecord`**
-  (`contributions-by-existing-record.ts`) — **`Type`**: each existing
+- **`MergeSequencesByExistingRecord`**
+  (`merge-sequences-by-existing-record.ts`) — **`Type`**: each existing
   record's merge sequence, by the existing record it goes to. It is a
   kitchen-sink `TextKeyedMap` of `MergeSequence.Type`, keyed by the
   existing record and told apart by its stored literal
   (`literalReferenceOf`, its `Type/id`). So a caller hands it the existing
   record, never the literal. An existing record nothing contributes to is
   absent.
-  **`withContribution(contributionsByExistingRecord, contribution)`** adds
+  **`withContribution(mergeSequencesByExistingRecord, contribution)`** adds
   one after those already there. They grow only this way, from
   **`empty`**. The walk in merge order adds each entry's as it goes, made
   from `PlanEntry.reviewedResourceOf(entry)`. Resolve makes each record's
   contribution once, from its resource with its references resolved, and
   adds its records' in merge order.
-  **`applyTo(contributionsByExistingRecord, existing)`** is `existing`
+  **`applyTo(mergeSequencesByExistingRecord, existing)`** is `existing`
   with the contributions to it applied
   (`MergeSequence.existingWithContributionsApplied`), itself when there
   are none. The contributions may name it through another copy of its
   resource. Then the result is built on the first contribution's
   `existing`.
-  **`toValues(contributionsByExistingRecord)`** is every existing record's
+  **`toValues(mergeSequencesByExistingRecord)`** is every existing record's
   merge sequence. Resolve reads them through it.
 - `walk-in-merge-order.ts` — the walk in merge order
   (`IncomingRecord.inMergeOrder`) of values that each hold a plan's
@@ -583,7 +583,7 @@ Merge vocabulary:
   that value, beside the contributions accumulated once it is passed. An
   entry's contribution is added by its effective choice, bringing its
   resource as reviewed (`Contribution.fromEntryIfMerge`,
-  `ContributionsByExistingRecord.withContribution`). The results come back
+  `MergeSequencesByExistingRecord.withContribution`). The results come back
   in plan order. Two functions walk.
   **`decideEntriesInMergeOrder(values, decideEntry)`** is for choices
   decided during the walk. `decideEntry` is handed the contributions ahead
@@ -1125,7 +1125,7 @@ own. `landReferences` is a step of resolving.
 - **`ExistingWrites`** (`existing-writes.ts`) — what is written for the
   existing records an import contributes to. **`Type`** is the write of
   each existing record that is written, a `TextKeyedMap` keyed by the
-  existing record as `ContributionsByExistingRecord.Type` is. An existing
+  existing record as `MergeSequencesByExistingRecord.Type` is. An existing
   record nothing is written for is absent.
   **`writeOfOneExisting(table, mergeSequence)`** is what is written for
   one existing record, a **`Write`** `{ written, references }`: the record

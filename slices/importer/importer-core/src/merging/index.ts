@@ -6,6 +6,6 @@
  * @packageDocumentation
  */
 export * as Contribution from './contribution.ts'
-export * as ContributionsByExistingRecord from './contributions-by-existing-record.ts'
+export * as MergeSequencesByExistingRecord from './merge-sequences-by-existing-record.ts'
 export * as MergeSequence from './merge-sequence.ts'
 export { contributionsAheadOfEach, decideEntriesInMergeOrder } from './walk-in-merge-order.ts'

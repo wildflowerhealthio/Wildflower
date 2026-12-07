@@ -9,7 +9,7 @@ import {
   storedTyra,
   tyraWire,
 } from '../testing/import-plan.test-helpers.ts'
-import * as ContributionsByExistingRecord from './contributions-by-existing-record.ts'
+import * as MergeSequencesByExistingRecord from './merge-sequences-by-existing-record.ts'
 import { contributionsAheadOfEach, decideEntriesInMergeOrder } from './walk-in-merge-order.ts'
 
 /**
@@ -39,8 +39,8 @@ const intoTyraTaking = (...fieldsTaken: readonly string[]): RecordChoice.Type =>
   })
 
 /** The gender Tyra's server record has with `contributionsAhead` applied, `null` when none. */
-const genderWith = (contributionsAhead: ContributionsByExistingRecord.Type): unknown => {
-  const applied = ContributionsByExistingRecord.applyTo(contributionsAhead, storedTyra)
+const genderWith = (contributionsAhead: MergeSequencesByExistingRecord.Type): unknown => {
+  const applied = MergeSequencesByExistingRecord.applyTo(contributionsAhead, storedTyra)
   return applied.resourceType === 'Patient' ? (applied.gender ?? null) : null
 }
 
@@ -61,7 +61,7 @@ describe('decideEntriesInMergeOrder', () => {
   it('should hand each decision the contributions the decisions ahead of it in merge order make, the entries in plan order', () => {
     // Arrange — each entry takes Tyra's gender only while no record ahead has given her one
     const takingGenderWhileUnset = (
-      contributionsAhead: ContributionsByExistingRecord.Type,
+      contributionsAhead: MergeSequencesByExistingRecord.Type,
       entry: PlanEntry.Type
     ): PlanEntry.Type =>
       PlanEntry.withChoice(

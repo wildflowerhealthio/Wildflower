@@ -10,7 +10,7 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { DifferencesMemo, MatchedRecord, RecordChoice, Suggestion } from '../../domain/index.ts'
-import { ContributionsByExistingRecord } from '../../merging/index.ts'
+import { MergeSequencesByExistingRecord } from '../../merging/index.ts'
 import {
   candidate,
   copyOf,
@@ -44,7 +44,7 @@ const factsFor = (
       serverRecordUnderDerivedId,
     }),
     isReferenced: false,
-    contributionsAhead: ContributionsByExistingRecord.empty,
+    contributionsAhead: MergeSequencesByExistingRecord.empty,
     differencesMemo: DifferencesMemo.of([]),
     ...overrides,
   }
@@ -281,8 +281,8 @@ describe('suggestRecord', () => {
   it('should leave the fields an earlier record takes out of the gaps it fills', () => {
     // Arrange
     const earlier = detached(tyraWire('tyra-copy', { gender: 'female' }))
-    const contributionsAhead = ContributionsByExistingRecord.withContribution(
-      ContributionsByExistingRecord.empty,
+    const contributionsAhead = MergeSequencesByExistingRecord.withContribution(
+      MergeSequencesByExistingRecord.empty,
       {
         existing: storedTyra,
         incomingResource: earlier,

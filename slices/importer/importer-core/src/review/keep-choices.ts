@@ -15,7 +15,7 @@ import {
   RecordChoice,
   type RecordKey,
 } from '../domain/index.ts'
-import { type ContributionsByExistingRecord, decideEntriesInMergeOrder } from '../merging/index.ts'
+import { type MergeSequencesByExistingRecord, decideEntriesInMergeOrder } from '../merging/index.ts'
 import { possibleMergeOf } from './possible-merges.ts'
 
 /**
@@ -69,7 +69,7 @@ const reboundExistingOf = (
  */
 const keptChoiceOf = (
   differencesMemo: DifferencesMemo.Type,
-  contributionsAhead: ContributionsByExistingRecord.Type,
+  contributionsAhead: MergeSequencesByExistingRecord.Type,
   entry: PlanEntry.Type,
   choice: RecordChoice.Type
 ): RecordChoice.Type =>
@@ -149,7 +149,7 @@ const keepChoices = ({
   const reviewerChoices = reviewerChoicesOf(from)
   /** `entry` with the reviewer's choice for its record kept, when they made one. */
   const keepNext = (
-    contributionsAhead: ContributionsByExistingRecord.Type,
+    contributionsAhead: MergeSequencesByExistingRecord.Type,
     entry: PlanEntry.Type
   ): PlanEntry.Type =>
     Option.match(HashMap.get(reviewerChoices, entry.record.key), {

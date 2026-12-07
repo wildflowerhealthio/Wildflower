@@ -30,7 +30,7 @@ interface Write {
  *
  * @remarks
  * A `TextKeyedMap` keyed by the existing record, told from another by its
- * stored literal (`literalReferenceOf`), as `ContributionsByExistingRecord.Type` is.
+ * stored literal (`literalReferenceOf`), as `MergeSequencesByExistingRecord.Type` is.
  */
 type Type = TextKeyedMap.Type<FhirResourceWithId, Write>
 

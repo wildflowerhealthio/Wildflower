@@ -13,7 +13,7 @@ import {
   RecordReferences,
 } from '../../domain/index.ts'
 import {
-  type ContributionsByExistingRecord,
+  type MergeSequencesByExistingRecord,
   decideEntriesInMergeOrder,
 } from '../../merging/index.ts'
 import type * as MatchedRecords from './match/matched-records.ts'
@@ -27,7 +27,7 @@ import { suggestRecord } from './suggest-record.ts'
 const suggestedEntryOf = (
   recordReferences: RecordReferences.Type,
   differencesMemo: DifferencesMemo.Type,
-  contributionsAhead: ContributionsByExistingRecord.Type,
+  contributionsAhead: MergeSequencesByExistingRecord.Type,
   matchedRecord: MatchedRecord.Type
 ): PlanEntry.Type =>
   PlanEntry.make(
@@ -61,7 +61,7 @@ const suggestedEntryOf = (
  * placeholders after. Several records can be suggested to merge into one
  * server record. Each of them has its differences measured against that
  * record with the contributions ahead of it applied
- * (`ContributionsByExistingRecord.applyTo`). So two suggestions never take
+ * (`MergeSequencesByExistingRecord.applyTo`). So two suggestions never take
  * one field twice, and a decoded record never leaves a field to a
  * placeholder the write may drop. References compare by what they name
  * (`ComparableReferences`), not by their literal. The plan holds the memo
@@ -75,7 +75,7 @@ const suggestPlan = (
   const differencesMemo = DifferencesMemo.of(matchedRecords.records)
   /** The entry made for the next record in merge order, suggested with the contributions ahead of it. */
   const suggestNext = (
-    contributionsAhead: ContributionsByExistingRecord.Type,
+    contributionsAhead: MergeSequencesByExistingRecord.Type,
     matchedRecord: MatchedRecord.Type
   ): PlanEntry.Type =>
     suggestedEntryOf(recordReferences, differencesMemo, contributionsAhead, matchedRecord)

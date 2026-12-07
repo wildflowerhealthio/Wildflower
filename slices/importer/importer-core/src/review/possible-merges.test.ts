@@ -15,7 +15,7 @@ import {
   IncomingRecord,
   PlacedResource,
 } from '../domain/index.ts'
-import { Contribution, ContributionsByExistingRecord } from '../merging/index.ts'
+import { Contribution, MergeSequencesByExistingRecord } from '../merging/index.ts'
 import {
   candidate,
   copyOf,
@@ -292,15 +292,15 @@ const reviewedPlanArbitrary: fc.Arbitrary<ImportPlan.Type> = fc
     }, suggested)
   })
 
-/** `contributionsByExistingRecord` with what `entry`'s record contributes, bringing the entry's resource as reviewed. */
+/** `mergeSequencesByExistingRecord` with what `entry`'s record contributes, bringing the entry's resource as reviewed. */
 const withContributionOfReviewed = (
-  contributionsByExistingRecord: ContributionsByExistingRecord.Type,
+  mergeSequencesByExistingRecord: MergeSequencesByExistingRecord.Type,
   entry: PlanEntry.Type
-): ContributionsByExistingRecord.Type =>
+): MergeSequencesByExistingRecord.Type =>
   Option.match(Contribution.fromEntryIfMerge(entry, PlanEntry.reviewedResourceOf(entry)), {
-    onNone: () => contributionsByExistingRecord,
+    onNone: () => mergeSequencesByExistingRecord,
     onSome: (contribution) =>
-      ContributionsByExistingRecord.withContribution(contributionsByExistingRecord, contribution),
+      MergeSequencesByExistingRecord.withContribution(mergeSequencesByExistingRecord, contribution),
   })
 
 /**
@@ -308,7 +308,7 @@ const withContributionOfReviewed = (
  * merge order: the entries ahead of it in merge order taken from the plan sorted
  * whole (`IncomingRecord.inMergeOrder`, `Arr.takeWhile`), their
  * contributions added one after another as reviewed
- * (`ContributionsByExistingRecord.withContribution`), and the comparable references made of
+ * (`MergeSequencesByExistingRecord.withContribution`), and the comparable references made of
  * the entries again.
  */
 const possibleMergeBuiltWhole = (
@@ -321,8 +321,8 @@ const possibleMergeBuiltWhole = (
     ({ record }) => !Equal.equals(record.key, entry.record.key)
   )
   const incoming = PlanEntry.reviewedResourceOf(entry)
-  const existingWithContributionsApplied = ContributionsByExistingRecord.applyTo(
-    Arr.reduce(ahead, ContributionsByExistingRecord.empty, withContributionOfReviewed),
+  const existingWithContributionsApplied = MergeSequencesByExistingRecord.applyTo(
+    Arr.reduce(ahead, MergeSequencesByExistingRecord.empty, withContributionOfReviewed),
     existing
   )
   return {
