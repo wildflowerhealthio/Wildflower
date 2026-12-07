@@ -112,20 +112,11 @@ const existingWritesOf = (
   lookups: Lookups,
   records: readonly PlanResolution.LandedRecord[]
 ): ExistingWrites.Type => {
-  const mergeSequencesByExistingRecord = Arr.reduce(
-    Arr.filterMap(records, PlanResolution.contributionIfMerged),
-    MergeSequencesByExistingRecord.empty,
-    MergeSequencesByExistingRecord.withContribution
-  )
-  return ExistingWrites.fromIterable(
-    Arr.filterMap(
-      MergeSequencesByExistingRecord.toValues(mergeSequencesByExistingRecord),
-      (mergeSequence) =>
-        Option.map(
-          existingWriteOf(lookups, mergeSequence),
-          (write) => [MergeSequence.existingOf(mergeSequence), write] as const
-        )
-    )
+  const contributions = Arr.filterMap(records, PlanResolution.contributionIfMerged)
+  const mergeSequencesByExistingRecord =
+    MergeSequencesByExistingRecord.fromContributions(contributions)
+  return ExistingWrites.fromMergeSequences(mergeSequencesByExistingRecord, (mergeSequence) =>
+    existingWriteOf(lookups, mergeSequence)
   )
 }
 

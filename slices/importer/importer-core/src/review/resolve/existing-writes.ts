@@ -8,14 +8,13 @@
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResourceWithId,
-  literalReferenceOf,
   LogicalReference,
   ResourceReferences,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { TextKeyedMap } from '@wildflowerhealthio/kitchen-sink'
 import { Option, pipe } from 'effect'
 
-import { MergeSequence } from '../../merging/index.ts'
+import { MergeSequence, type MergeSequencesByExistingRecord } from '../../merging/index.ts'
 import * as ReferenceTable from './reference-table.ts'
 
 /** What is written for one existing record, beside the references it holds. */
@@ -29,8 +28,9 @@ interface Write {
  * record nothing is written for is absent.
  *
  * @remarks
- * A `TextKeyedMap` keyed by the existing record, told from another by its
- * stored literal (`literalReferenceOf`), as `MergeSequencesByExistingRecord.Type` is.
+ * A `TextKeyedMap` keyed by the existing record as
+ * `MergeSequencesByExistingRecord.Type` is, from which it is made
+ * ({@link fromMergeSequences}).
  */
 type Type = TextKeyedMap.Type<FhirResourceWithId, Write>
 
@@ -103,9 +103,15 @@ const writeOfOneExisting = (
     Option.map((written) => ({ written, references: ResourceReferences.collect(written) }))
   )
 
-/** The writes of `entries`: each existing record that is written beside what is written for it. */
-const fromIterable = (entries: Iterable<readonly [FhirResourceWithId, Write]>): Type =>
-  TextKeyedMap.fromIterable({ textOf: literalReferenceOf, entries })
+/**
+ * The writes of `mergeSequencesByExistingRecord`: under each existing
+ * record, what `writeOf` gives of its merge sequence. An existing record
+ * `writeOf` gives `None` for is absent.
+ */
+const fromMergeSequences = (
+  mergeSequencesByExistingRecord: MergeSequencesByExistingRecord.Type,
+  writeOf: (mergeSequence: MergeSequence.Type) => Option.Option<Write>
+): Type => TextKeyedMap.filterMap(mergeSequencesByExistingRecord, writeOf)
 
 /** What is written for each existing record `writes` hold a write for. */
 const toValues = (writes: Type): readonly Write[] => TextKeyedMap.toValues(writes)
@@ -117,5 +123,5 @@ const writtenResourceFor = (
 ): Option.Option<FhirResourceWithId> =>
   Option.map(TextKeyedMap.get(writes, existing), ({ written }) => written)
 
-export { fromIterable, toValues, writeOfOneExisting, writtenResourceFor }
+export { fromMergeSequences, toValues, writeOfOneExisting, writtenResourceFor }
 export type { Type, Write }

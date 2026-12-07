@@ -28,6 +28,18 @@ type Type = TextKeyedMap.Type<FhirResourceWithId, MergeSequence.Type>
 const empty: Type = TextKeyedMap.empty(literalReferenceOf)
 
 /**
+ * The merge sequences of `contributions`: under each existing record, the
+ * contributions that go to it, in the order given.
+ *
+ * @param contributions - The contributions, in merge order
+ */
+const fromContributions = (contributions: readonly Contribution.Type[]): Type =>
+  TextKeyedMap.fromGroupedEntries({
+    textOf: literalReferenceOf,
+    entries: contributions.map((contribution) => [contribution.existing, contribution] as const),
+  })
+
+/**
  * `mergeSequencesByExistingRecord` with `contribution` added at the end of
  * the merge sequence of the existing record it goes to. When that record
  * has none yet, its merge sequence is `contribution` alone.
@@ -63,5 +75,5 @@ const applyTo = (
 const toValues = (mergeSequencesByExistingRecord: Type): readonly MergeSequence.Type[] =>
   TextKeyedMap.toValues(mergeSequencesByExistingRecord)
 
-export { applyTo, empty, toValues, withContribution }
+export { applyTo, empty, fromContributions, toValues, withContribution }
 export type { Type }

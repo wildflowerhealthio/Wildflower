@@ -61,6 +61,14 @@ const takingGender = Option.some(
 const genderOf = (resource: FhirResource): unknown =>
   resource.resourceType === 'Patient' ? resource.gender : null
 
+/** Every merge sequence `mergeSequencesByExistingRecord` holds, ordered by its existing record's id. */
+const sequencesByExistingId = (
+  mergeSequencesByExistingRecord: MergeSequencesByExistingRecord.Type
+): readonly MergeSequence.Type[] =>
+  MergeSequencesByExistingRecord.toValues(mergeSequencesByExistingRecord).toSorted((a, b) =>
+    MergeSequence.existingOf(a).id.localeCompare(MergeSequence.existingOf(b).id)
+  )
+
 describe('MergeSequencesByExistingRecord.withContribution, a plan’s entries one after another', () => {
   it('should make each choice that merges into a server record a contribution to it, in order, and none for any other choice', () => {
     // Arrange
@@ -159,6 +167,46 @@ describe('MergeSequencesByExistingRecord.withContribution', () => {
         contributionsOf([first, notMerging, second])
       ),
     })
+  })
+})
+
+describe('MergeSequencesByExistingRecord.fromContributions', () => {
+  it('should give the merge sequences that adding each contribution in order gives', () => {
+    // Arrange
+    const otherTyra = stored({ ...tyraWire('tyra'), id: 'p-2' })
+    const intoOtherTyra = Option.some(
+      RecordChoice.MergeIntoExistingRecord({ existing: otherTyra, fieldsTaken: HashSet.empty() })
+    )
+    const contributions = Arr.filterMap(
+      [
+        entrySuggesting(tyraStating('tyra', 'male'), takingGender),
+        entrySuggesting(tyraStating('tyra-other', 'other'), intoOtherTyra),
+        entrySuggesting(tyraStating('tyra-again', 'female'), takingGender),
+      ],
+      (entry) => Contribution.fromEntryIfMerge(entry, PlanEntry.reviewedResourceOf(entry))
+    )
+    const addedOneByOne = Arr.reduce(
+      contributions,
+      MergeSequencesByExistingRecord.empty,
+      MergeSequencesByExistingRecord.withContribution
+    )
+
+    // Act
+    const madeWhole = MergeSequencesByExistingRecord.fromContributions(contributions)
+
+    // Assert
+    expect({
+      lengths: sequencesByExistingId(madeWhole).map((mergeSequence) => mergeSequence.length),
+      sequences: sequencesByExistingId(madeWhole),
+    }).toEqual({ lengths: [2, 1], sequences: sequencesByExistingId(addedOneByOne) })
+  })
+
+  it('should hold no merge sequence when there are no contributions', () => {
+    // Act
+    const madeWhole = MergeSequencesByExistingRecord.fromContributions([])
+
+    // Assert
+    expect(MergeSequencesByExistingRecord.toValues(madeWhole)).toEqual([])
   })
 })
 
