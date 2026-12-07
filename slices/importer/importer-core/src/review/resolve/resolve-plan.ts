@@ -88,7 +88,7 @@ const landedRecordOf = (lookups: Lookups, entry: PlanEntry.Type): PlanResolution
  * its contributions and the entries of the records the existing record
  * can reach, whose links it lands.
  */
-const existingWriteOf = (
+const writeOfMergeSequence = (
   lookups: Lookups,
   mergeSequence: MergeSequence.Type
 ): Option.Option<ExistingWrites.Write> =>
@@ -101,8 +101,8 @@ const existingWriteOf = (
 /**
  * What is written for each existing record `records` merge into, with the
  * contribution of each of them that merges into it applied
- * ({@link existingWriteOf}). An existing record nothing is written for is
- * absent.
+ * ({@link writeOfMergeSequence}). An existing record nothing is written
+ * for is absent.
  *
  * @param records - The records, in merge order: decoded records before
  *   placeholders, each in plan order. Each brings its resolved resource
@@ -116,7 +116,7 @@ const existingWritesOf = (
   const mergeSequencesByExistingRecord =
     MergeSequencesByExistingRecord.fromContributions(contributions)
   return ExistingWrites.fromMergeSequences(mergeSequencesByExistingRecord, (mergeSequence) =>
-    existingWriteOf(lookups, mergeSequence)
+    writeOfMergeSequence(lookups, mergeSequence)
   )
 }
 
@@ -176,15 +176,15 @@ const resolvedRecordOf = (
 /**
  * Whether `record`'s choice, made alone, writes something: it is saved as
  * new, or it merges into a server record and has a field, an edit, an
- * identifier or a link to add to it ({@link existingWriteOf} of its
- * contribution alone).
+ * identifier or a link to add to it ({@link writeOfMergeSequence} of the
+ * merge sequence that is its contribution alone).
  */
 const writesSomethingAlone = (lookups: Lookups, record: PlanResolution.LandedRecord): boolean =>
   Match.value(record.landedChoice).pipe(
     Match.tagsExhaustive({
       SavedAsNew: () => true,
       MergedIntoExisting: ({ contribution }) =>
-        Option.isSome(existingWriteOf(lookups, Arr.of(contribution))),
+        Option.isSome(writeOfMergeSequence(lookups, Arr.of(contribution))),
       NotAdded: () => false,
     })
   )
@@ -271,7 +271,7 @@ const writtenResourceOf = (
  * What the memo gives back: a record's landed record, the write of an
  * existing record, and a resolved record are each the object the memo
  * holds under what they are found from ({@link landedRecordOf},
- * {@link existingWriteOf}, {@link resolvedRecordOf}). So a record whose
+ * {@link writeOfMergeSequence}, {@link resolvedRecordOf}). So a record whose
  * entry, the entries of the records its resource can reach, and what is
  * written for it are the objects they were at an earlier resolving
  * through `memo` is resolved as the same object. A placeholder that is
