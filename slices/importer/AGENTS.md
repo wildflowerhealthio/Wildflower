@@ -56,12 +56,15 @@ Part of the offline FHIR HAR importer epic (#489).
 - **Contribution**: what one incoming record brings to the existing record
   it merges into (`Contribution`). A merge that takes no field still
   contributes the record's identifiers.
-- **Ahead**: the contributions ahead of a record are those of the records
-  before it in merge order (decoded records before placeholders, each in
-  plan order).
+- **Accumulated into existing**: records merge one at a time, in merge
+  order (`IncomingRecord.mergeOrder`). What has accumulated into existing
+  when a record's turn comes is, for each existing record, the merge
+  sequence of the records that merged into it first
+  (`accumulatedIntoExisting`). The record's own contribution is in none of
+  them.
 - **Possible merge**: an existing record an entry's record could merge into,
-  how the plan knows of it, the existing record with the contributions
-  ahead applied, and the differences of the entry's resource from it
+  how the plan knows of it, the existing record with what has accumulated
+  into it applied, and the differences of the entry's resource from it
   (`PossibleMerge`).
   A search's candidates are something else: the server records Match found.
 - **Keeping choices**: the reviewer's choices on a plan kept on the plan of

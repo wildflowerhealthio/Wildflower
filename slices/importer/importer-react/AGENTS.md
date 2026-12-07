@@ -140,8 +140,13 @@ The importer has no HTTP wire union to derive, so there is no separate
     An action returns before its event is applied: the
     event is applied after the action returns, never inside it. The
     machine applies its events one at a time, so two actions in one tick
-    compose, each seeing what the one before left. A delivery that fails,
-    such as an apply that throws, is logged with `Effect.logError`.
+    compose, each seeing what the one before left. A delivery that dies
+    is logged with `Effect.logError`, and the hook throws what it died of
+    on its next render (`Cause.squash`), so the nearest error boundary
+    shows it. A delivery dies when an apply throws, as resolving a plan
+    does on a defect, or when a side effect's handler dies. The machine's
+    state then stays where the last apply left it, which can be a state
+    that waits on an answer that will not come.
   - **Side effects.** The machine's handler
     (`handleSideEffectThroughAuthedRunner`) requires `SideEffectServices`,
     a `Context.Tag` holding the authed runner and the query client. Each
@@ -183,7 +188,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     ending at Failed, a rejected read again leaving the review as it was,
     a rejected write back at Reviewing as `Unanswered`, the queries
     invalidated after a write either way, and a delivery whose apply
-    throws logged.
+    throws logged and thrown once to the nearest error boundary.
 - **`src/plan/`** — the import plan page.
   - `reviewed-plan.tsx` — `ReviewedPlan`, the review on screen.
     The screen renders it for the `Reviewing`, `Writing` and `Done`
@@ -224,8 +229,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     plan value: every choice makes a new plan and reads them again. A
     possible merge is a `PossibleMerge`: the stored resource a choice names
     (`existing`), how the plan knows of it (`knownBy`, an
-    `ExistingRecord.KnownBy`), that record with the contributions ahead
-    applied (`existingWithContributionsApplied`), and the `differences` of
+    `ExistingRecord.KnownBy`), that record with what has accumulated into
+    it applied (`existingWithContributionsApplied`), and the `differences` of
     the entry's resource as reviewed from it. The page holds the entry, so
     whatever reads a possible merge's values is also handed that resource
     (`PlanEntry.reviewedResourceOf`) by the component that holds the entry.

@@ -299,11 +299,12 @@ folders of the package. No app names them.
   existing record merge in: decoded records before placeholders,
   each group in plan order (a stable sort), since a placeholder is written
   only when something written names it and no other record's merge may
-  wait on it. Plan order itself does not change.
+  wait on it. Plan order itself does not change. This is the one place the
+  order is explained: everything else that says merge order means it.
   **`inMergeOrder(values, recordOf)`** sorts values by it, each group
   keeping the order the values came in, so plan order within it. It is how
-  the walk in merge order (`merging/walk-in-merge-order.ts`) and `resolvePlan` put
-  records in merge order. **`provisionalLiteralOf`** is `<Type>/<id>` under the record's
+  the walk in merge order (`merging/walk-in-merge-order.ts`) and Resolve's
+  `existingWritesOf` put records in merge order. **`provisionalLiteralOf`** is `<Type>/<id>` under the record's
   own provisional id; **`literalReferenceIfDerived`** is that literal when
   the provisional id is `Derived`, where a server copy from an earlier
   import sits, so a record keyed by its source URL, its ids minted, has
@@ -520,13 +521,17 @@ Merge vocabulary:
   resource is the `incomingResource`.
 - A **contribution** is what one incoming record brings to one existing
   record. A merge that takes no field still contributes its identifiers.
-  The contributions **ahead** of a record are those of the records before
-  it in merge order.
 - A **merge sequence** is the contributions to one existing record, in
-  merge order: one per incoming record that merges into it.
+  merge order (`IncomingRecord.mergeOrder`): one per incoming record that
+  merges into it.
+- Records merge one at a time, in merge order. What has **accumulated into
+  existing** when a record's turn comes is, for each existing record, the
+  merge sequence of the records that merged into it first
+  (`accumulatedIntoExisting`). The record's own contribution is in none of
+  them.
 - A **possible merge** is an existing record a record could merge into,
-  how the plan knows of it, the existing record with the contributions
-  ahead applied, and the differences of the record's resource from it. A
+  how the plan knows of it, the existing record with what has accumulated
+  into it applied, and the differences of the record's resource from it. A
   search's **candidates** are something else: the server records Match
   found.
 - Copies of one record under one key are not a merge: which copy is the
@@ -537,9 +542,12 @@ Merge vocabulary:
   record brings to `existing`. `incomingResource` is its resource as
   reviewed, or that resource with its references resolved. `fieldsTaken`
   are the fields taken from it, and `isEdit` says whether it is the
-  reviewer's edit. **`fromEntryIfMerge(entry, incomingResource)`** is what
-  the entry's record contributes: `incomingResource` with the fields
-  taken, only when the entry's effective choice is a merge, else `None`.
+  reviewer's edit. **`fromMerge(entry, merge, incomingResource)`** is what
+  the entry's record contributes by `merge`, for a caller that has read
+  that the entry's effective choice is that merge: `incomingResource` with
+  the fields the merge takes. **`fromEntryIfMerge(entry, incomingResource)`**
+  reads the effective choice itself, and gives `None` when it is not a
+  merge.
 - **`MergeSequence`** (`merge-sequence.ts`) — **`Type`**: the contributions
   to one existing record, a non-empty list in merge order, one per
   incoming record that merges into it. It is built on the first one's
@@ -576,27 +584,24 @@ Merge vocabulary:
   are none. The contributions may name it through another copy of its
   resource. Then the result is built on the first contribution's
   `existing`.
-  **`toValues(mergeSequencesByExistingRecord)`** is every existing record's
-  merge sequence.
 - `walk-in-merge-order.ts` — the walk in merge order
   (`IncomingRecord.inMergeOrder`) of values that each hold a plan's
-  `record`. A step of the walk (`WalkStep`) takes the contributions
-  accumulated from the values before one. It gives what the walk gives for
-  that value, beside the contributions accumulated once it is passed. An
+  `record`. A step of the walk (`WalkStep`) takes what has accumulated
+  into existing when a value's turn comes. It gives what the walk gives
+  for that value, beside what has accumulated once it is passed. An
   entry's contribution is added by its effective choice, bringing its
   resource as reviewed (`Contribution.fromEntryIfMerge`,
   `MergeSequencesByExistingRecord.withContribution`). The results come back
   in plan order. Two functions walk.
   **`decideEntriesInMergeOrder(values, decideEntry)`** is for choices
-  decided during the walk. `decideEntry` is handed the contributions ahead
-  and a value holding its `record`, and gives the record's plan entry, its
-  choice decided. `suggestPlan` passes matched records and `keepChoices`
-  plan entries. **`accumulatedIntoExistingOfEach(entries)`** is for a plan
-  already decided. It gives each entry beside the contributions ahead of
-  its record, an **`EntryWithAccumulatedMergeSequences`** `{ entry,
-  accumulatedIntoExisting }`. `accumulatedIntoExisting` is what the walk had
-  accumulated when it reached the entry, so the entry's own contribution
-  is never among them. The plan's possible merges read it.
+  decided during the walk. `decideEntry` is handed
+  `accumulatedIntoExisting` and a value holding its `record`, and gives
+  the record's plan entry, its choice decided. `suggestPlan` passes
+  matched records and `keepChoices` plan entries.
+  **`accumulatedIntoExistingOfEach(entries)`** is for a plan already
+  decided. It gives each entry as an
+  **`EntryWithAccumulatedMergeSequences`** `{ entry,
+  accumulatedIntoExisting }`. The plan's possible merges read it.
 
 ### `src/planning/` — the Planning machine
 
@@ -869,8 +874,8 @@ Suggest:
 
 - **`suggestRecord(facts)`** (`suggest-record.ts`) reads as the rule list.
   Its **`SuggestionFacts`** are the matched record, whether it is
-  referenced, the contributions ahead of it (`accumulatedIntoExisting`) and the
-  differences memo. Several server copies leave the record undecided
+  referenced, what has accumulated into existing when its turn comes
+  (`accumulatedIntoExisting`) and the differences memo. Several server copies leave the record undecided
   (`SeveralIdentifierMatches`). One server copy is merged into
   (`OneIdentifierMatch`), taking the fields whose difference fills a gap
   (`RecordChoice.mergeFillingGaps`). With no look-alike
@@ -888,9 +893,10 @@ Suggest:
   record references, that same memo, and the matched external references.
   So the plan's first possible merges read the differences Suggest found. Its
   `suggestNext` decides each entry in merge order (`decideEntriesInMergeOrder`).
-  Each suggestion reads the contributions ahead of it. Say a record merges
-  into a server record that a record ahead of it merges into. Then it is
-  compared with that server record with the contributions ahead applied.
+  Each suggestion reads `accumulatedIntoExisting`. Say a record merges
+  into a server record that a record before it in merge order merges into.
+  Then it is compared with that server record with what has accumulated
+  into it applied.
   So a gap two records could fill is suggested to the decoded one, never
   to a placeholder the write may drop.
 
@@ -968,9 +974,9 @@ Beside it:
   own, which stays a `ChosenByReviewer` existing record. Of its fields
   taken, it keeps only those that still differ from that server record in
   the plan returned (`possibleMergeOf`). So a field that is the same in both
-  never turns a link into an update. A record's differences depend on the
-  contributions ahead of it in merge order, so the choices are kept in
-  merge order: `keepNext` decides each entry (`decideEntriesInMergeOrder`). Each
+  never turns a link into an update. A record's differences depend on what
+  has accumulated into existing when its turn comes, so the choices are
+  kept in merge order: `keepNext` decides each entry (`decideEntriesInMergeOrder`). Each
   record's differences are then those of the plan returned, whose ids if
   saved as new and differences memo are `onto`'s. A reviewer's edit is not
   kept. Its tests pin four properties. A plan whose merges take only their
@@ -1003,21 +1009,21 @@ Beside it:
   into, and what merging into each would change. A **`PossibleMerge`**
   `{ existing, knownBy, existingWithContributionsApplied, differences }`
   holds the server record as the server holds it, which is what a choice
-  names, and how the plan knows of it. It holds that record with the
-  contributions ahead of the entry's record in merge order applied. Each
-  record ahead contributes by its entry's effective choice and brings that
-  entry's reviewed resource. The record itself and the records after it
-  never contribute. Its differences are those of the entry's resource as
+  names, and how the plan knows of it. It holds that record with what has
+  accumulated into it when the entry's record's turn comes applied. Each
+  record before it in merge order contributes by its entry's effective
+  choice and brings that entry's reviewed resource. The record itself and
+  the records after it never contribute. Its differences are those of the entry's resource as
   reviewed (`PlanEntry.reviewedResourceOf`) from that record. They are read
   from the plan's differences memo, as `suggestPlan` reads them. The page
   holds the entry, so it reads field values off its resource and
   `existingWithContributionsApplied`. It also reads off them the
   identifiers the merge would add (`IdentifierUnion.missingFrom`).
-  **`possibleMergeOf`** makes one from the differences memo, the
-  contributions ahead, a plan entry and an `ExistingRecord`. The package
+  **`possibleMergeOf`** makes one from the differences memo,
+  `accumulatedIntoExisting`, a plan entry and an `ExistingRecord`. The package
   does not export it; `keepChoices` calls it too.
-  **`possibleMergesOf(plan)`** pairs each entry with the contributions
-  ahead of its record (`accumulatedIntoExistingOfEach`). It maps each entry's
+  **`possibleMergesOf(plan)`** pairs each entry with what has accumulated
+  into existing at its turn (`accumulatedIntoExistingOfEach`). It maps each entry's
   existing records (`PlanEntry.existingRecordsOf`) through
   `possibleMergeOf`. They are **`PossibleMerges`**, by record key, in the
   order of the entry's existing records. An entry with none is absent. The
@@ -1028,20 +1034,20 @@ Beside it:
   the record. **`possibleMergeIntoPicked(plan, key, picked)`** makes the
   one into a server record the reviewer picks, which need not be one the
   plan lists. It is known by `ChosenByReviewer`, which is what the record
-  becomes once picked. It reads the one record's contributions ahead. It
-  is `None` when the plan holds no entry for a record under `key`. Then
+  becomes once picked. It reads what has accumulated into existing at that
+  one record's turn. It is `None` when the plan holds no entry for a record under `key`. Then
   `chooseExisting` gives `None` and the picker previews nothing.
   Their tests pin, as a property over reviewed plans with edits, that
   `possibleMergesOf` gives every pair what building it with no walk in
-  merge order gives. That oracle takes the entries ahead from the plan
+  merge order gives. That oracle takes the entries before it from the plan
   sorted whole and adds their contributions one after another. They pin
   that the single-pair form gives `None` for a record not in the plan, and
   the differences from a server record the reviewer chose that no search
   found, which is `ChosenByReviewer`. They pin that after one entry's
-  choice, an entry whose contributions ahead it leaves as they were gets
-  the same objects back through the plan's differences memo. That holds
-  for a record with none ahead, and for one with a contribution ahead
-  going to another existing record. They pin the two lookups. A record
+  choice, an entry it leaves the same accumulated into existing gets the
+  same objects back through the plan's differences memo. That holds for a
+  record with nothing accumulated, and for one with a contribution
+  accumulated into another existing record. They pin the two lookups. A record
   that needs no decision has its possible merges too, and a record with no
   existing record has none. The possible merge into a given server record
   is found, and for the second of two records into one it is compared with
@@ -1092,6 +1098,18 @@ own. `landReferences` is a step of resolving.
     entry, so where one list ends is never in doubt.
   - `resolvedRecordsFound`: by a landed record and what is written for it,
     when something is, the `ResolvedRecord`.
+
+  Resolve reads the last three through the memo for one plan,
+  **`ForPlan`**: the memo beside one plan's reference table and its
+  entries by their records' keys. The memo is made once per read; a
+  `ForPlan` is made once per resolving, by
+  **`forPlan(memo, plan, table)`**, for the plan with its choices and
+  edits as they now stand. Resolve decides the ids and lands the
+  references, and hands the table in. **`landedRecordOf(memoForPlan,
+  entry)`**, **`writeOfMergeSequence(memoForPlan, mergeSequence)`** and
+  **`resolvedRecordOf(memoForPlan, landed, written)`** each give what the
+  memo holds, found and held there when it holds none. So
+  `resolve-plan.ts` holds Resolve's rules, and never a table or its key.
 
   What a caller may rely on: take two plans resolved through one memo. A
   record's `ResolvedRecord` is the same object in both when these are the
@@ -1166,15 +1184,19 @@ own. `landReferences` is a step of resolving.
   edit, an identifier or a link it gains) and `LinkToExisting` when
   nothing is, any other by its choice; **`makeUnneededRecord(landed)`** labels it
   `Unneeded` and writes nothing, each from a **`LandedRecord`**
-  `{ entry, id, references, landedChoice }`, a record of the plan once its
+  `{ entry, references, landedChoice }`, a record of the plan once its
   references have landed, beside what its resolved resource gives: its
   references, and what the entry's choice makes of it. That is a
   **`LandedChoice`**: `MergedIntoExisting { contribution }`, what the
   record contributes; `SavedAsNew { newRecord }`, the resolved resource
   under its id if saved as new; or `NotAdded`, for don't add and for no
-  choice. **`makeLandedRecord(entry, id, resolvedResource)`** makes one.
+  choice. **`makeLandedRecord(entry, resolvedResource)`** makes one, by
+  one exhaustive match on the entry's effective choice.
   **`contributionIfMerged(landed)`** and **`isSavedAsNew(landed)`** read
-  its landed choice.
+  its landed choice, and **`idIfAdded(landed)`** reads off it the id the
+  record is written under or links to: the existing record's, the new
+  record's, or none when it is not added. A resolved record's label reads
+  whether it merges off the landed choice too.
 - **`ImportWrite`** (`import-write.ts`) — **`Ready`** `{ resources }`, one transaction, each
   resource once in plan order (the first written under its literal
   reference), or **`Blocked`** `{ undecided }`, the keys
@@ -1217,21 +1239,23 @@ own. `landReferences` is a step of resolving.
   always gives the same resolution. **`resolvePlan(now, plan)`** resolves
   through a memo of its own, for a caller that resolves a plan once.
   In order:
-  1. Each record that is written or linked gets its id. A merge into
-     existing takes the server record's id. Save as new takes the entry's
-     `idIfSavedAsNew`.
+  1. Each record that is written or linked gets its id, read off its
+     entry, since the reference table needs every id before any record
+     lands. A merge into existing takes the server record's id. Save as
+     new takes the entry's `idIfSavedAsNew`.
   2. `landReferences` says where a reference to each record lands.
   3. Each entry's resource as reviewed (`PlanEntry.reviewedResourceOf`),
      its edit or its record's resource, is resolved by that table (a
-     `PlanResolution.LandedRecord`, the one the memo holds). The records
-     are split once into decoded records and placeholders.
+     `PlanResolution.LandedRecord`, the one the memo holds).
   4. The decoded records' writes are made alone. A placeholder is left out
-     unless one of them names it by literal reference.
-  5. The writes are made again, of the decoded records and then the
-     placeholders not left out, as merge order puts decoded records first.
-     One function makes both (`existingWritesOf`). The write of a server
-     record no such placeholder merges into is the one step 4 made, read
-     from the memo.
+     unless one of them names it by literal reference. No merge a decoded
+     record makes waits on a placeholder (`IncomingRecord.mergeOrder`), so
+     these writes can be read before any placeholder is counted in.
+  5. The writes are made again, of every record not left out. One function
+     makes both (`existingWritesOf`), and it puts the records it is handed
+     in merge order itself (`IncomingRecord.inMergeOrder`). The write of a
+     server record no placeholder among them merges into is the one step 4
+     made, read from the memo.
   6. Each record is resolved, in plan order (the one the memo holds, but
      for a placeholder left out as unneeded).
 
@@ -1496,6 +1520,14 @@ fails when that part is left out:
 - a later record taking a field from the server record it merges into;
 - a record the server record's unlinked reference names.
 
+`review/resolve/record-key-index.test.ts` pins which records a resource
+can reach, one test per thing `RecordKeyIndex.reachableFrom`'s rule names:
+a provisional literal, the records its record's key identifier names, a
+source URL however it is spelt, a qualified identifier whatever type the
+reference states, an attachment's URL and `meta.source`. It pins that an
+identifier with no system and a resource naming no record of the plan
+reach nothing, and that a record reached several ways is given once.
+
 A property over reviewer steps
 (`review/resolve/generated-import.test-helpers.ts`) pins each plan
 resolved through one memo as a new memo resolves it, deeply and as JSON.
@@ -1536,7 +1568,7 @@ import plan keys, walks and names records by), `fhir-r4-adoption`
 (`DetachedResource`, `LiteralReferenceMap` and `resolveReferences` for the
 import plan's `ReferenceTable`, and `randomResourceId` for Place's minted
 ids and the ids `matchAgainstServer` draws for records saved as new),
-`kitchen-sink` (`onlyElement`, `groupInOrder`, `dedupeInOrderBy`, `WeakTupleMap`, `TextKeyedMap`, `someIfTrue`, `Machine`, and its test helpers), and
+`kitchen-sink` (`onlyElement`, `groupInOrder`, `dedupeInOrderBy`, `WeakTupleMap`, `TextKeyedMap`, `Machine`, and its test helpers), and
 `effect`. The import plan reads `fhir-r4/clients` for its match and diff
 vocabulary (`ResourceMatch`, `MatchGrade`, `MatchQuery`, `IdentifierUnion`,
 `diffJson`) and `fhir-r4/data-types`' `HumanName` for the name its stubs show
