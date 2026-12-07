@@ -409,5 +409,6 @@ export {
   rowsOfGroup,
   Section,
   sectionsOf,
+  suggestedDifferencesOf,
 }
 export type { Group, ListedPage, ReviewedPlan, Row, RowPossibleMerge, RowLabel }
