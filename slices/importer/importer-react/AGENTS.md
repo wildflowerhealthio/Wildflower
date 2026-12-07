@@ -143,7 +143,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     compose, each seeing what the one before left. A delivery that dies
     is logged with `Effect.logError`, and the hook throws what it died of
     on its next render (`Cause.squash`), so the nearest error boundary
-    shows it. A delivery dies when an apply throws, as resolving a plan
+    shows it. An app that mounts the screen puts a crash-reporting
+    boundary around it, as `importer-web`'s Import tab does, so it is
+    reported too. A delivery dies when an apply throws, as resolving a plan
     does on a defect, or when a side effect's handler dies. The machine's
     state then stays where the last apply left it, which can be a state
     that waits on an answer that will not come.

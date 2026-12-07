@@ -1085,7 +1085,7 @@ own. `landReferences` is a step of resolving.
   plan resolved through the memo is `plan` with other choices or edits, so
   its records and instant are the memo's.
 
-  **`Type`** holds four kitchen-sink `WeakTupleMap`s, each named for what
+  **`Type`** holds five kitchen-sink `WeakTupleMap`s, each named for what
   it holds:
   - `reachableRecordKeysFound`: by a resource, the keys of the records it
     can reach (**`reachableRecordKeysOf(memo, resource)`**).
@@ -1098,17 +1098,23 @@ own. `landReferences` is a step of resolving.
     entry, so where one list ends is never in doubt.
   - `resolvedRecordsFound`: by a landed record and what is written for it,
     when something is, the `ResolvedRecord`.
+  - `unneededRecordsFound`: by a landed record, the record resolved as
+    unneeded. It is a table of its own: a record left out as unneeded and
+    one that links to its existing record with nothing written are both
+    held by the landed record alone, so in one table they would share a
+    key.
 
-  Resolve reads the last three through the memo for one plan,
+  Resolve reads the last four through the memo for one plan,
   **`ForPlan`**: the memo beside one plan's reference table and its
   entries by their records' keys. The memo is made once per read; a
   `ForPlan` is made once per resolving, by
   **`forPlan(memo, plan, table)`**, for the plan with its choices and
   edits as they now stand. Resolve decides the ids and lands the
   references, and hands the table in. **`landedRecordOf(memoForPlan,
-  entry)`**, **`writeOfMergeSequence(memoForPlan, mergeSequence)`** and
-  **`resolvedRecordOf(memoForPlan, landed, written)`** each give what the
-  memo holds, found and held there when it holds none. So
+  entry)`**, **`writeOfMergeSequence(memoForPlan, mergeSequence)`**,
+  **`resolvedRecordOf(memoForPlan, landed, written)`** and
+  **`unneededRecordOf(memoForPlan, landed)`** each give what the memo
+  holds, found and held there when it holds none. So
   `resolve-plan.ts` holds Resolve's rules, and never a table or its key.
 
   What a caller may rely on: take two plans resolved through one memo. A
@@ -1116,8 +1122,10 @@ own. `landReferences` is a step of resolving.
   same objects in both: its entry, and the entries of the records its
   resource as reviewed can reach. When it merges into a server record that
   something is written for, these must be the same too: the contributions
-  to that record, and the entries of the records that record can reach. A
-  placeholder that is left out as unneeded is a new object each time.
+  to that record, and the entries of the records that record can reach.
+  And it must be left out as unneeded in both or in neither: that is read
+  from the whole plan's writes, and an unneeded record is another object
+  than the same record when something names it.
 
 - **`ReferenceTable`** (`reference-table.ts`) — where a reference to each record lands, by
   everything the plan's copies name a record by. A **`Target`** is
@@ -1256,8 +1264,8 @@ own. `landReferences` is a step of resolving.
      in merge order itself (`IncomingRecord.inMergeOrder`). The write of a
      server record no placeholder among them merges into is the one step 4
      made, read from the memo.
-  6. Each record is resolved, in plan order (the one the memo holds, but
-     for a placeholder left out as unneeded).
+  6. Each record is resolved, in plan order (the one the memo holds, a
+     placeholder left out as unneeded included).
 
   What each choice writes:
   - Save as new: the resolved resource under its id.
@@ -1532,7 +1540,12 @@ A property over reviewer steps
 (`review/resolve/generated-import.test-helpers.ts`) pins each plan
 resolved through one memo as a new memo resolves it, deeply and as JSON.
 It pins every record resolved from the same objects as before, as the
-memo's guarantee states them, as the same object it was.
+memo's guarantee states them, as the same object it was, a placeholder
+left out as unneeded included. A direct test pins that such a placeholder
+is the same object after another record's choice and a new one after its
+own. The property takes up to 12 steps, the longest sequence fast-check
+makes at its default size. The package's tests run in the CPU-bound group
+(`cpuBoundTest` in `vite.config.ts`), after the rest of the workspace.
 
 The import's tests fold events through `apply` over the sample plan,
 each answer built by hand for the side effect the state waits on
