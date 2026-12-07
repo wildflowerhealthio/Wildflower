@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, HashMap, HashSet, Match, Option } from 'effect'
+import { Array as Arr, HashMap, HashSet, Match, Option, pipe } from 'effect'
 
 import {
   type DifferencesMemo,
@@ -158,14 +158,14 @@ const keepChoices = ({
     accumulatedIntoExisting: MergeSequencesByExistingRecord.Type,
     entry: PlanEntry.Type
   ): PlanEntry.Type =>
-    Option.match(HashMap.get(reviewerChoices, entry.record.key), {
-      onNone: () => entry,
-      onSome: (choice) =>
-        PlanEntry.withChoice(
-          entry,
-          keptChoiceOf(onto.differencesMemo, accumulatedIntoExisting, entry, choice)
-        ),
-    })
+    pipe(
+      HashMap.get(reviewerChoices, entry.record.key),
+      Option.map((choice) =>
+        keptChoiceOf(onto.differencesMemo, accumulatedIntoExisting, entry, choice)
+      ),
+      Option.map((keptChoice) => PlanEntry.withChoice(entry, keptChoice)),
+      Option.getOrElse(() => entry)
+    )
   return {
     plan: ImportPlan.withEntries(onto, decideEntriesInMergeOrder(onto.entries, keepNext)),
     keysNoLongerInPlan: keysNoLongerInPlanOf(from, onto),
