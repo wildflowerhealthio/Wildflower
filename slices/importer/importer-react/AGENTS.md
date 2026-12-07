@@ -307,8 +307,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     literal reference the record is written under or links to (the
     resolved record's `id`), in mono on the sunken surface, or that it is
     not written. It titles every record of the resolution once per
-    resolution (`referencedRecordsOf`), for the sections that name other
-    records. Following a reference shows the record it names in the same
+    resolution (`referencedRecordsOf`), and reads which record each logical
+    reference names once per plan read (`SheetReferences.namedRecordKeysOf`),
+    for the sections that name other records. Following a reference shows the record it names in the same
     sheet (`showRecord`), committed at once so focus can go to that
     record's title: the row followed is gone. The sheet holds the existing-record picker its choice
     opens (`useExistingRecordPicking` over its one record) and shows it
@@ -370,20 +371,24 @@ The importer has no HTTP wire union to derive, so there is no separate
     others. `referencesMadeBy` is the references a record makes that have
     something to show, each with its path, its top-level field, the type
     it names, what it shows and the record of the import it names, when
-    any. `referrersOf` is the records the plan counts as referencing a
+    any, with the R4 type its `type` or its literal states when it names
+    none. `referrersOf` is the records the plan counts as referencing a
     record (`RecordReferences.referrersOf`, the referrers the cards and
-    rows count, which hold a logical reference to it), once per top-level
-    field each does so in. Both read which record a reference names off
-    the referencing record's resource as reviewed, before its references
-    are resolved (`row-text.ts`' `recordNamedBy`): several records can
-    merge into one existing record, a resolved reference names them all
-    alike, and the reference as stated names the one it was written for.
-    `countsByFieldOf` counts referrers by type and field, and
-    `subjectReferrersIn` those that reference as `subject`.
+    rows count, which hold a logical reference to it), each once, with the
+    top-level fields it does so in. Both read which record a reference
+    names off the referencing record's resource as reviewed, before its
+    references are resolved: by its literal, else by the record the plan
+    names by its logical reference (`namedRecordKeysOf`, the plan's record
+    references' `named`). Several records can carry one identifier, and
+    several can merge into one existing record, where a resolved reference
+    names them all alike; the reference as held names the one it was
+    written for, the one the plan counts it for. `countsByFieldOf` counts
+    referrers by type and each field, and `subjectReferrersIn` those that
+    reference as `subject`.
   - `referencing-records.tsx` — `ReferencingRecords`, for a record not
     added: the first three records that reference it, each its title over
-    what it keeps (`subject.display “Tyra Banks”, no reference`), then "And
-    N more.". Over them, for a Patient that records reference as their
+    what it keeps in each field that references it (`subject.display “Tyra
+    Banks”, no reference`), then "And N more.", counting records. Over them, for a Patient that records reference as their
     subject, a warning note: "22 records will have a subject with no
     linked Patient record.".
   - `referenced-by.tsx` — `ReferencedBy`: one line per type and field that
@@ -738,10 +743,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     that names nothing, else the reference's own display, else its literal.
     Several incoming records can merge into one server record: a reference
     that lands on it is titled by the first of them in plan order
-    (`referencedRecordsOf`). `recordNamedBy` is the record of the import a
-    reference names, which a record's sheet also reads; each record
-    `referencedRecordsOf` holds says its key, its type, its title and how
-    the plan counts it.
+    (`referencedRecordsOf`). Each record `referencedRecordsOf` holds says
+    its key, its type, its title and how the plan counts it, which a
+    record's sheet also reads.
   - `describe-resource.ts` — a resource's one-line summary per type, read
     off the decoded resource's summary fields (`summaryIfDescribed`, `None`
     for a type with no summary or one whose summary fields say nothing).
@@ -1142,12 +1146,15 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   changed fields for a merge the import does not differ from or a record
   that merges into none; how many records reference a record by type and
   field; the records that reference a Patient not added, with the warning,
-  and the first three of five with "And 2 more."; and the references a
+  and the first three of five, one keeping two fields, with "And 2 more."; and the references a
   record makes, one followed to the record it names with focus on its
   title, and a reference that names no record of the import as a plain
   row. `plan/record-sheet-references.test.ts` pins the references a record
-  makes, to a record of the import and to none, the referrers the plan
-  counts by their field, and their counts by type and field.
+  makes, to a record of the import and to none (a literal that spells no
+  R4 type stating none), the referrers the plan counts with their fields,
+  a referrer listed once whatever fields and however many references name
+  the record, a reference by an identifier two records carry read as the
+  plan names it, and their counts by type and field.
   `plan/record-sheet-host.test.tsx`, under StrictMode, renders the
   import plan page and pins that a row's text opens its record's sheet, a
   choice made there is the row's, focus goes back to the row, or to the

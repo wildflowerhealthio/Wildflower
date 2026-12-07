@@ -783,18 +783,24 @@ describe('RecordSheet referrers', () => {
     })
   })
 
-  it('lists the first three records that reference a record not added, counts the rest, and warns of none for a record that is no Patient', () => {
+  it('lists the first three records that reference a record not added, each with what it keeps in each field, counts the rest, and warns of none for a record that is no Patient', () => {
     const review = asRead()
-    const referrerOf = (titled: string): { readonly record: never; readonly field: string } => ({
+    const referrerOf = (
+      titled: string,
+      ...fields: Arr.NonEmptyArray<string>
+    ): { readonly record: never; readonly fields: Arr.NonEmptyArray<string> } => ({
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only the title is shown
       record: { key: keyOf(review, titled), title: titled } as never,
-      field: 'requester',
+      fields,
     })
 
     render(
       <ReferencingRecords
         title="Bo Bell"
-        referrers={['Rx 1', 'Rx 2', 'Rx 3', 'Rx 4', 'Rx 5'].map(referrerOf)}
+        referrers={[
+          referrerOf('Rx 1', 'requester', 'performer'),
+          ...['Rx 2', 'Rx 3', 'Rx 4', 'Rx 5'].map((titled) => referrerOf(titled, 'requester')),
+        ]}
         withoutLinkedPatient={0}
       />
     )
@@ -805,7 +811,7 @@ describe('RecordSheet referrers', () => {
       warning: screen.queryByRole('note'),
     }).toEqual({
       listed: [
-        'Rx 1requester.display “Bo Bell”, no reference',
+        'Rx 1requester.display “Bo Bell”, no referenceperformer.display “Bo Bell”, no reference',
         'Rx 2requester.display “Bo Bell”, no reference',
         'Rx 3requester.display “Bo Bell”, no reference',
       ],
