@@ -73,8 +73,11 @@ another folder of the package uses; each folder's section says which.
 - A file imports another top-level folder only through its `index.ts`.
   Inside a folder, files import each other directly, never through their own
   folder's index. A sub-folder has no index.
-- Inside `domain/` the sub-folders are in an order too: `records`, `batch`,
-  `matches`, `differences`, `plan`.
+- A folder's sub-folders are in an order too, and a sub-folder imports, of
+  its own folder, only the sub-folders before it and none of the folder's
+  own files. In `domain/`: `records`, `batch`, `matches`, `differences`,
+  `plan`. In `planning/`, as the pipeline runs: `read-files`, then
+  `plan-batch/match`, then `plan-batch`. In `review/`: `resolve`.
 - `import-with-suggestions/` names no machine, and imports no machine's
   folder whole.
 - No production file imports a test, a test helper, `testing/` or the
