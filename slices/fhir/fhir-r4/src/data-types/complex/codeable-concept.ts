@@ -61,8 +61,7 @@ const label = (concept: Labelled): Option.Option<string> =>
   )
 
 /** The fields {@link labelOrCode} reads: a label's, and each coding's `code`. */
-interface LabelledOrCoded {
-  readonly text?: string | null | undefined
+interface LabelledOrCoded extends Labelled {
   readonly coding?:
     | readonly {
         readonly display?: string | null | undefined

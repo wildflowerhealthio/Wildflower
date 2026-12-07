@@ -59,4 +59,12 @@ describe('Quantity.text', () => {
       )
     ).toEqual([Option.some('72'), Option.some('kg'), Option.none(), Option.none()])
   })
+
+  it('should give the code when the unit is blank, and read a quantity still in its wire form', () => {
+    expect([
+      Quantity.text({ value: 81, unit: ' ', code: 'mg' }),
+      Quantity.text({ value: 5, comparator: '>=', unit: 'mg' }),
+      Quantity.text({ unit: '', code: ' ' }),
+    ]).toEqual([Option.some('81 mg'), Option.some('>=5 mg'), Option.none()])
+  })
 })
