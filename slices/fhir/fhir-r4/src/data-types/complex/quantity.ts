@@ -63,7 +63,7 @@ type Type = typeof QuantityStruct.Type
  * still in raw wire JSON (where absence may be `undefined`), so both are
  * worded by the same rule.
  */
-interface Worded {
+interface TextFields {
   readonly value?: number | null | undefined
   readonly comparator?: string | null | undefined
   readonly unit?: string | null | undefined
@@ -81,7 +81,7 @@ interface Worded {
  * shown only when there is no `unit`. The comparator is part of the value:
  * "<5" is not 5.
  */
-const text = (quantity: Worded): Option.Option<string> => {
+const text = (quantity: TextFields): Option.Option<string> => {
   const amount = Option.map(
     Option.fromNullable(quantity.value),
     (value) => `${quantity.comparator ?? ''}${value}`

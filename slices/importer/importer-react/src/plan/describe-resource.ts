@@ -24,24 +24,24 @@ import { type FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
  * @packageDocumentation
  */
 
-/** A summary field as its type says it is, or left out by a resource no decode made. */
-type Absent<A> = A | null | undefined
+/** A summary field, or `null` as a decode leaves an absent one, or `undefined` as a resource no decode made may (named as Effect names `Schema.NullishOr`). */
+type NullishOr<A> = A | null | undefined
 
 /** `text`; empty when it is absent. */
-const textOrEmpty = (text: Absent<string>): string => text ?? ''
+const textOrEmpty = (text: NullishOr<string>): string => text ?? ''
 
 /** `list`; empty when it is absent. */
-const listOrEmpty = <A>(list: Absent<readonly A[]>): readonly A[] => list ?? []
+const listOrEmpty = <A>(list: NullishOr<readonly A[]>): readonly A[] => list ?? []
 
 /** A CodeableConcept as a summary shows it (`CodeableConcept.labelOrCode`); empty for none. */
-const codeableText = (concept: Absent<CodeableConcept.Type>): string =>
+const codeableText = (concept: NullishOr<CodeableConcept.Type>): string =>
   Option.fromNullable(concept).pipe(
     Option.flatMap(CodeableConcept.labelOrCode),
     Option.getOrElse(() => '')
   )
 
 /** A Quantity as a summary shows it (`Quantity.text`); empty for none. */
-const quantityText = (quantity: Absent<Quantity.Type>): string =>
+const quantityText = (quantity: NullishOr<Quantity.Type>): string =>
   Option.fromNullable(quantity).pipe(
     Option.flatMap(Quantity.text),
     Option.getOrElse(() => '')
@@ -59,13 +59,13 @@ const nonEmpty = (text: string): Option.Option<string> =>
   Option.liftPredicate(text, (summary) => summary.length > 0)
 
 /** An instant as ISO text; `None` when it is absent. */
-const instantText = (instant: Absent<DateTime.Utc>): Option.Option<string> =>
+const instantText = (instant: NullishOr<DateTime.Utc>): Option.Option<string> =>
   Option.map(Option.fromNullable(instant), DateTime.formatIso)
 
 /** A DiagnosticReport's `effective[x]` as text: the instant, or the period's start and end. */
 const effectiveText = (
-  effectiveDateTime: Absent<DateTime.Utc>,
-  effectivePeriod: Absent<typeof Period.Schema.Type>
+  effectiveDateTime: NullishOr<DateTime.Utc>,
+  effectivePeriod: NullishOr<typeof Period.Schema.Type>
 ): string =>
   pipe(
     instantText(effectiveDateTime),
@@ -90,8 +90,8 @@ const medicationSummary = ({
   medicationCodeableConcept,
   status,
 }: {
-  readonly medicationCodeableConcept: Absent<CodeableConcept.Type>
-  readonly status: Absent<string>
+  readonly medicationCodeableConcept: NullishOr<CodeableConcept.Type>
+  readonly status: NullishOr<string>
 }): string => joinSummary([codeableText(medicationCodeableConcept), textOrEmpty(status)])
 
 /**
