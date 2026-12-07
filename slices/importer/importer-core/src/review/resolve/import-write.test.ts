@@ -27,8 +27,8 @@ const resolutionOf = (
   writes: readonly (FhirResourceWithId | null)[]
 ): PlanResolution.Type =>
   entries.map((entry, index) =>
-    PlanResolution.makeRecord(
-      { entry, id: Option.none(), resolved: IncomingRecord.resourceOf(entry.record) },
+    PlanResolution.makeResolvedRecord(
+      PlanResolution.makeLandedRecord(entry, IncomingRecord.resourceOf(entry.record)),
       Option.fromNullable(writes[index])
     )
   )

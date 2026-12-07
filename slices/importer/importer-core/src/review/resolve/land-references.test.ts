@@ -33,7 +33,7 @@ import * as ReferenceTable from './reference-table.ts'
 
 /**
  * Covers where a reference lands for each choice of the record it names, by
- * every spelling a copy names a record by, and what a stub shows.
+ * everything a copy names a record by, and what a stub shows.
  */
 
 /** The instant a stub's name for a person is judged at. */
