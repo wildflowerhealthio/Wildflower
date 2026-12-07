@@ -6,7 +6,7 @@
  *
  * @remarks
  * Two keys with the same text are one key: two `URL`s of one `href`, two
- * copies of one stored resource. An Effect `HashMap` keyed by the keys
+ * objects carrying the same id. An Effect `HashMap` keyed by the keys
  * themselves would hold each object apart, unless they implement `Equal`.
  *
  * The functions are named for the `HashMap` functions that do the same.

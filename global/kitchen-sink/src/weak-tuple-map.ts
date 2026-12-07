@@ -9,7 +9,7 @@
  * objects of its key are never changed, so a key holds immutable objects.
  *
  * A key's shape may end in a rest of objects
- * (`readonly [Resource, ...Entry[]]`), so the keys of one map may differ in
+ * (`readonly [Document, ...Section[]]`), so the keys of one map may differ in
  * length, and one key may be the start of another. Each is a key of its own.
  *
  * @packageDocumentation
