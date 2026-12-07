@@ -12,7 +12,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { Data, Match, Option, pipe, Schema } from 'effect'
 
-import { PlanEntry } from '../../domain/index.ts'
+import { PlanEntry, RecordChoice } from '../../domain/index.ts'
 import { Contribution } from '../../merging/index.ts'
 
 /**
@@ -68,7 +68,7 @@ type LandedChoice = Data.TaggedEnum<{
   NotAdded: Record<never, never>
 }>
 
-const { MergedIntoExisting, SavedAsNew, NotAdded, $is } = Data.taggedEnum<LandedChoice>()
+const { MergedIntoExisting, SavedAsNew, NotAdded, $is, $match } = Data.taggedEnum<LandedChoice>()
 
 /**
  * A record of the plan once its references have landed: its entry, and
@@ -92,18 +92,16 @@ interface LandedRecord {
 const landedChoiceOf = (entry: PlanEntry.Type, resolvedResource: FhirResource): LandedChoice =>
   pipe(
     PlanEntry.effectiveChoice(entry),
-    Option.map((choice): LandedChoice =>
-      Match.value(choice).pipe(
-        Match.tagsExhaustive({
-          MergeIntoExistingRecord: (merge) =>
-            MergedIntoExisting({
-              contribution: Contribution.fromMerge(entry, merge, resolvedResource),
-            }),
-          SaveAsNewRecord: () =>
-            SavedAsNew({ newRecord: { ...resolvedResource, id: entry.idIfSavedAsNew } }),
-          DontAdd: () => NotAdded(),
-        })
-      )
+    Option.map(
+      RecordChoice.match({
+        MergeIntoExistingRecord: (merge) =>
+          MergedIntoExisting({
+            contribution: Contribution.fromMerge(entry, merge, resolvedResource),
+          }),
+        SaveAsNewRecord: () =>
+          SavedAsNew({ newRecord: { ...resolvedResource, id: entry.idIfSavedAsNew } }),
+        DontAdd: () => NotAdded(),
+      })
     ),
     Option.getOrElse(() => NotAdded())
   )
@@ -121,13 +119,11 @@ const makeLandedRecord = (entry: PlanEntry.Type, resolvedResource: FhirResource)
  * the new record's when it is saved as new. `None` when it is not added.
  */
 const idIfAdded = ({ landedChoice }: LandedRecord): Option.Option<string> =>
-  Match.value(landedChoice).pipe(
-    Match.tagsExhaustive({
-      MergedIntoExisting: ({ contribution }) => Option.some(contribution.existing.id),
-      SavedAsNew: ({ newRecord }) => Option.some(newRecord.id),
-      NotAdded: () => Option.none(),
-    })
-  )
+  $match(landedChoice, {
+    MergedIntoExisting: ({ contribution }) => Option.some(contribution.existing.id),
+    SavedAsNew: ({ newRecord }) => Option.some(newRecord.id),
+    NotAdded: () => Option.none(),
+  })
 
 /** What `landed`'s record contributes to the existing record it merges into; `None` when its choice is not a merge. */
 const contributionIfMerged = ({ landedChoice }: LandedRecord): Option.Option<Contribution.Type> =>
@@ -147,10 +143,9 @@ const labelOf = (
   { entry, landedChoice }: LandedRecord,
   written: Option.Option<FhirResourceWithId>
 ): Label =>
-  Match.value(landedChoice).pipe(
-    Match.tag('MergedIntoExisting', (): Label =>
-      Option.isSome(written) ? 'Update' : 'LinkToExisting'
-    ),
+  Match.value({ isMerged: $is('MergedIntoExisting')(landedChoice), written }).pipe(
+    Match.when({ isMerged: true, written: Option.isSome }, (): Label => 'Update'),
+    Match.when({ isMerged: true, written: Option.isNone }, (): Label => 'LinkToExisting'),
     Match.orElse(() => PlanEntry.labelOf(entry))
   )
 
