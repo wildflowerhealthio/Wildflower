@@ -149,3 +149,31 @@ describe('onlyCodingIn', () => {
     )
   })
 })
+
+describe('labelOrCode', () => {
+  it('should give the label when the concept has one, though a coding before it has only a code', () => {
+    expect([
+      CodeableConcept.labelOrCode({ text: 'Weight', coding: [{ code: '29463-7' }] }),
+      CodeableConcept.labelOrCode({
+        text: null,
+        coding: [{ code: '29463-7' }, { display: 'Body weight', code: '27113001' }],
+      }),
+    ]).toEqual([Option.some('Weight'), Option.some('Body weight')])
+  })
+
+  it('should fall back to the first coding with a non-blank code when there is no label', () => {
+    expect(
+      CodeableConcept.labelOrCode({
+        text: ' ',
+        coding: [{ display: '', code: ' ' }, { code: '29463-7' }, { code: '27113001' }],
+      })
+    ).toEqual(Option.some('29463-7'))
+  })
+
+  it('should give none when the concept has no text, display or code', () => {
+    expect([
+      CodeableConcept.labelOrCode({}),
+      CodeableConcept.labelOrCode({ text: null, coding: [{ display: null, code: '' }] }),
+    ]).toEqual([Option.none(), Option.none()])
+  })
+})

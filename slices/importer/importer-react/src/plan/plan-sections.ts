@@ -44,12 +44,21 @@ import * as RowText from './row-text.ts'
  * reviewer chose since: `suggestedDifferences` is what merging into the
  * existing record the suggestion merges into would change, given the plan's
  * choices, and none when the suggestion merges into none.
+ *
+ * The suggestion's reason is read off the entry (`reasonOf`), not held
+ * beside it.
+ *
+ * A row is a `Data` value: it is `Equal.equals` to another when each of its
+ * parts is, its entry and its differences the same objects, its text the
+ * same, and its possible merges equal. It holds only what its row shows, not
+ * the record's resolution, so a choice that resolves a record again but
+ * changes nothing its row shows gives an equal row.
  */
 interface Row {
-  readonly resolved: PlanResolution.ResolvedRecord
-  /** How the plan counts it (`resolved.label`), never `Open`: a record decided automatically always has a choice. */
+  /** The plan entry of the record, suggested for a reason a row shows. */
+  readonly entry: ReasonTag.DecidedEntry
+  /** How the plan counts it (its resolution's `label`), never `Open`: a record decided automatically always has a choice. */
   readonly label: RowLabel
-  readonly reason: ReasonTag.DecidedReason
   readonly suggestedDifferences: readonly Difference.Type[]
   /** The name the row lists the record under (`RowText.rowTitleOf`). */
   readonly title: string
@@ -63,7 +72,7 @@ interface Row {
 /** How the plan counts a record decided automatically: any label but `Open`. */
 type RowLabel = Exclude<PlanResolution.Label, 'Open'>
 
-/** An existing record a row's record could merge into, and its title (`RowText.existingRecordTitleOf`). */
+/** An existing record a row's record could merge into, and its title (`RowText.existingRecordTitleOf`), as a `Data` value. */
 interface RowPossibleMerge {
   readonly possibleMerge: PossibleMerge
   readonly title: string
@@ -114,7 +123,10 @@ const FIRST_PAGE_SIZE = 6
 const PAGE_SIZE = 20
 
 /** The plan entry of the record a row shows. */
-const entryOf = (row: Row): PlanEntry.Type => row.resolved.entry
+const entryOf = (row: Row): PlanEntry.Type => row.entry
+
+/** Why the record a row shows was suggested what it was: its entry's suggestion's reason. */
+const reasonOf = (row: Row): ReasonTag.DecidedReason => row.entry.suggestion.reason
 
 /** Whether the reviewer chose something other than the row's suggestion (`PlanEntry.isChanged`). */
 const isChanged = (row: Row): boolean => PlanEntry.isChanged(entryOf(row))
@@ -125,7 +137,7 @@ const isChanged = (row: Row): boolean => PlanEntry.isChanged(entryOf(row))
  * to it, and not changed by the reviewer.
  */
 const isSameAsExisting = (row: Row): boolean =>
-  row.reason._tag === 'OneIdentifierMatch' &&
+  reasonOf(row)._tag === 'OneIdentifierMatch' &&
   row.suggestedDifferences.length === 0 &&
   row.label === 'LinkToExisting' &&
   !isChanged(row)
@@ -163,6 +175,13 @@ const groupOf = (resourceType: string, rows: readonly Row[]): Group => {
 /** The resource type of the record a row shows. */
 const resourceTypeOf = (row: Row): string => IncomingRecord.resourceTypeOf(entryOf(row).record)
 
+/**
+ * No differences, one shared list: a row's `suggestedDifferences` is a plain
+ * array, which comparing rows (`Equal.equals`) compares by reference, so
+ * every row with none holds this one.
+ */
+const NO_DIFFERENCES: readonly Difference.Type[] = []
+
 /** The differences of the merge `entry`'s suggestion makes, given the plan's choices; none when it merges into none. */
 const suggestedDifferencesOf = (
   possibleMerges: PossibleMerges,
@@ -172,7 +191,7 @@ const suggestedDifferencesOf = (
     Option.filter(RecordChoice.is('MergeIntoExistingRecord')),
     Option.flatMap(({ existing }) => possibleMergeInto(possibleMerges, entry.record.key, existing)),
     Option.map(({ differences }) => differences),
-    Option.getOrElse((): readonly Difference.Type[] => [])
+    Option.getOrElse(() => NO_DIFFERENCES)
   )
 
 /**
@@ -205,20 +224,24 @@ const rowsOf = (review: ReviewedPlan): readonly Row[] => {
   return Arr.filterMap(review.resolution, (resolved) => {
     const { key } = resolved.entry.record
     return Option.map(
-      ReasonTag.decidedReasonOf(resolved.entry.suggestion.reason),
-      (reason): Row => ({
-        resolved,
-        label: rowLabelOf(resolved.label),
-        reason,
-        suggestedDifferences: suggestedDifferencesOf(review.possibleMerges, resolved.entry),
-        title: RowText.titleOf(referencedRecords, key),
-        detail: RowText.detailOf(review.readAt, referencedRecords, resolved),
-        referrers: RecordReferences.referrersOf(review.plan.recordReferences, key).length,
-        possibleMerges: possibleMergesOfRecord(review.possibleMerges, key).map((possibleMerge) => ({
-          possibleMerge,
-          title: RowText.existingRecordTitleOf(review.readAt, possibleMerge.existing),
-        })),
-      })
+      Option.liftPredicate(resolved.entry, ReasonTag.isDecidedEntry),
+      (entry): Row =>
+        Data.struct({
+          entry,
+          label: rowLabelOf(resolved.label),
+          suggestedDifferences: suggestedDifferencesOf(review.possibleMerges, entry),
+          title: RowText.titleOf(referencedRecords, key),
+          detail: RowText.detailOf(review.readAt, referencedRecords, resolved),
+          referrers: RecordReferences.referrersOf(review.plan.recordReferences, key).length,
+          possibleMerges: Data.array(
+            possibleMergesOfRecord(review.possibleMerges, key).map((possibleMerge) =>
+              Data.struct({
+                possibleMerge,
+                title: RowText.existingRecordTitleOf(review.readAt, possibleMerge.existing),
+              })
+            )
+          ),
+        })
     )
   })
 }
@@ -338,13 +361,16 @@ const recordCountOf = (sections: readonly Section[]): number =>
 const keysOf = (group: Group): readonly RecordKey.Type[] =>
   rowsOfGroup(group).map((row) => entryOf(row).record.key)
 
+/** The plan entries of a group's records, listed and folded. */
+const entriesOf = (group: Group): readonly PlanEntry.Type[] => rowsOfGroup(group).map(entryOf)
+
 /**
  * A row's last line in a section `sectionTag` names: its reason tag
  * (`ReasonTag.reasonTagOf`), for a person also its file and how many records
  * reference it, then whether it is not needed.
  */
 const reasonLineOf = (sectionTag: Section['_tag'], row: Row): string => {
-  const tag = ReasonTag.reasonTagOf(row.reason, row.suggestedDifferences, row.label)
+  const tag = ReasonTag.reasonTagOf(reasonOf(row), row.suggestedDifferences, row.label)
   const isUnneeded = row.label === 'Unneeded'
   return sectionTag === 'People'
     ? personReasonLine({
@@ -369,6 +395,7 @@ const listedPageOf = (group: Group, shown: number): ListedPage => ({
 })
 
 export {
+  entriesOf,
   FIRST_PAGE_SIZE,
   hasSettings,
   isChanged,

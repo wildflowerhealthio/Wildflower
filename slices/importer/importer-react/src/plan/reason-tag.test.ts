@@ -1,5 +1,4 @@
 import { Difference, Suggestion } from '@wildflowerhealthio/importer-core/domain'
-import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as ReasonTag from './reason-tag.ts'
@@ -13,12 +12,12 @@ const REASONS: readonly Suggestion.Reason[] = [
   Suggestion.NameMatchNotReferenced(),
 ]
 
-describe('ReasonTag.decidedReasonOf', () => {
+describe('ReasonTag.isDecided', () => {
   it('keeps exactly the reasons of a record that does not need a decision', () => {
     expect(
       REASONS.map((reason) => [
         reason._tag,
-        Option.isSome(ReasonTag.decidedReasonOf(reason)),
+        ReasonTag.isDecided(reason),
         Suggestion.needsDecision(reason),
       ])
     ).toEqual([
