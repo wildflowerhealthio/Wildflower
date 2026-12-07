@@ -54,11 +54,19 @@ interface Type {
   readonly bySourceUrl: RecordKeysBy<URL>
 }
 
-/** The text the records named by an identifier are held under: its system and its value. */
+/**
+ * The text the records named by an identifier are held under: its system
+ * and its value as JSON, a text no other system and value give.
+ *
+ * @remarks
+ * Spelt as `LogicalReference.key` spells a logical reference, without the
+ * resource type. An identifier here names records whatever their type, so
+ * it is not a logical reference and has no `LogicalReference.key`.
+ */
 const identifierTextOf = ({
   system,
   value,
-}: IdentifierAndReference.QualifiedIdentifierType): string => `${system.href}|${value}`
+}: IdentifierAndReference.QualifiedIdentifierType): string => JSON.stringify([system.href, value])
 
 /** The text the records read from a source URL are held under: its `href`. */
 const sourceUrlTextOf = ({ href }: URL): string => href
