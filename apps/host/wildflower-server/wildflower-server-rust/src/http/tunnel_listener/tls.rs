@@ -40,6 +40,10 @@ impl TunnelTlsAcceptor {
     /// If the `ring` provider supports none of rustls's safe default protocol
     /// versions, which it always does.
     pub(crate) fn new(domain: &str, certificate_resolver: Arc<dyn ResolvesServerCert>) -> Self {
+        #[expect(
+            deprecated,
+            reason = "ring, not aws-lc-rs: see the rustls entry in Cargo.toml"
+        )]
         let mut config =
             ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
                 .with_safe_default_protocol_versions()
@@ -173,6 +177,10 @@ pub(in crate::http) mod tests {
     fn connector(certificate: &CertificateDer<'static>, alpn_protocols: &[&[u8]]) -> TlsConnector {
         let mut roots = RootCertStore::empty();
         roots.add(certificate.clone()).expect("a root");
+        #[expect(
+            deprecated,
+            reason = "ring, not aws-lc-rs: see the rustls entry in Cargo.toml"
+        )]
         let mut config =
             ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
                 .with_safe_default_protocol_versions()

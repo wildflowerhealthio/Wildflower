@@ -1628,6 +1628,10 @@ mod tests {
     /// directory at `directory_url`: a real [`AcmeError`], so a change to
     /// how rustls-acme reports a request's failure fails these tests.
     async fn order_error_reading(directory_url: &Url) -> CertificateOrderError {
+        #[expect(
+            deprecated,
+            reason = "ring, not aws-lc-rs: see the rustls entry in Cargo.toml"
+        )]
         let client_config = Arc::new(
             rustls::ClientConfig::builder_with_provider(Arc::new(
                 rustls::crypto::ring::default_provider(),

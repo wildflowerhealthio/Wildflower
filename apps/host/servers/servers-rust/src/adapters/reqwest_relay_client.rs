@@ -367,6 +367,10 @@ mod tests {
             let rcgen::CertifiedKey { cert, key_pair } =
                 rcgen::generate_simple_self_signed(vec![RELAY_DOMAIN.to_owned()]).unwrap();
             let cert = cert.der().clone();
+            #[expect(
+                deprecated,
+                reason = "ring, not aws-lc-rs: see the rustls entry in Cargo.toml"
+            )]
             let key = CertifiedKey::from_der(
                 vec![cert.clone()],
                 PrivateKeyDer::Pkcs8(key_pair.serialize_der().into()),
