@@ -1,0 +1,466 @@
+# Pipeline Explanation
+
+The importer turns files a person picked into FHIR records on the server. An import does that in eight pipeline steps: **Batch**, **Decode**, **Place**, **Group**, **Match**, **Suggest**, **Resolve** and **Write**. The steps run inside three machines: the Planning machine, the Review machine and the Writing machine. The import itself is a fourth machine, their parent.
+
+This page draws how those pieces fit. It names each value the steps hand each other, and says which machine runs each step and which folder holds it. The [importer-core AGENTS.md](../importer-core/AGENTS.md) is the reference for each file and export.
+
+**The server** is the FHIR server the web app is SMART-authorized against. An import reads from it and writes to it.
+
+## The import's phases
+
+An import is always at one phase. Each phase exists because the import waits on something outside it: a person, the files, or the server.
+
+```mermaid
+flowchart LR
+    picking["<b>Picking</b><br/>no machine<br/>waits on a person to pick files"]
+    planning["<b>Planning</b><br/>the Planning machine<br/>waits on the files,<br/>then on the server's searches"]
+    failed["<b>Failed</b><br/>no machine<br/>waits on a person to start over"]
+    reviewing["<b>Reviewing</b><br/>the Review machine<br/>waits on a person"]
+    writing["<b>Writing</b><br/>the Writing machine<br/>waits on the server's write"]
+    done["<b>Done</b><br/>no machine<br/>waits on a person to start over"]
+
+    picking -- "files picked" --> planning
+    planning -- "hands on the planned batch" --> reviewing
+    planning -- "fails" --> failed
+    reviewing -- "a read again" --> reviewing
+    reviewing -- "Import asked" --> writing
+    writing -- "every entry written" --> done
+    writing -- "a write failure" --> reviewing
+    failed -- "start over" --> picking
+    done -- "start over" --> picking
+```
+
+- **Picking**: the person chooses files.
+- **Planning**: the Planning machine reads the files, then plans them against the server. It hands on a planned batch, and the import moves to Reviewing. If it fails, the import moves to Failed.
+- **Failed**: the files could not be planned. Nothing is held but the settings.
+- **Reviewing**: the Review machine waits on the reviewer's choices. Beside it, a read again may be under way. When Import is asked and the write is ready, the import moves to Writing.
+- **Writing**: the Writing machine sends the review's write and waits on the server's answer. The import keeps the review. If every entry is written, the import moves to Done. If the write fails, the import goes back to Reviewing, at the same review, with the failure.
+- **Done**: the review's write is written. The import keeps the review.
+
+The diagram leaves out two moves that every phase takes:
+
+- Picking files moves the import to Planning, from any phase. A pick of no files changes nothing.
+- Starting over moves the import to Picking, from any phase but Picking. Only the settings stay.
+
+The import's own machine, `ImportMachine`, owns what is between and beyond the three machines:
+
+- every format's settings, as last set;
+- the read again beside a review;
+- starting over;
+- the last read again's failure, and the last write's failure.
+
+Its state is the settings beside one phase (`ImportMachine.State`). Each phase holds its machine's state. So the import holds no list of picks: they ride in `FilesPicked` and in the Planning machine's `ReadFiles`, and after the read each format's copies hold the picks that format claimed.
+
+## Words
+
+Each word below keeps one meaning on this page and in the code. The [slice's vocabulary](../AGENTS.md#vocabulary) uses the same words in the same sense.
+
+### How the import runs
+
+- A **phase** is where the import is: Picking, Planning, Failed, Reviewing, Writing or Done (`ImportMachine.Phase`).
+- A **machine** waits on something outside the import. It has its own state, its own events and its own side effects. The import runs at most one machine at a phase, but two at Reviewing during a read again.
+- An **event** is something that happened, delivered to a machine. It is a person's act, such as `ChoiceMade`, or the answer to a side effect, such as `FilesWereRead`.
+- A **side effect** is work a machine asks for outside itself, such as `ReadFiles` or `WriteResources`. A handler runs it and answers with an event. The answer names the side effect it answers (`answers`). A machine takes an answer only when that is the very side effect it waits on (`waitingOn`), compared by reference. Any other answer changes nothing.
+- A **transition** is what applying an event gives: the state it leads to, and the side effects to run (`Machine.Transition`).
+- An **outcome** is what one of the three machines gives the import when it applies an event (`Machine.Outcome`). The machine is `Unchanged`, `Continues`, is `Finished` and hands on a value, or `Failed`. The import decides what follows.
+- A **pipeline step**, a step for short, transforms: it takes a value and gives another. Steps run inside machines. The page sees phases and machines, never steps.
+- A **read again** is the Planning machine run a second time, at Reviewing, under changed settings. It reads again only the formats whose settings changed.
+
+### Files
+
+- A **pick** is one file the person picked: its name and its bytes (`PickedFile.NamedBytes`). Batch gives it an id (`PickedFile.Type`).
+- A **batch** is every pick of one go, across every format. It is planned together and written as one transaction.
+- A **file set** is the picks one format decodes together (`DecodedFileSet`). It is one file for HAR and LifeLabs, and a study's files for DICOM.
+- A **source file** is the `DocumentReference` Place makes for one picked file. It holds the file, and it is written like any other record.
+- An **unrecognized file** is a pick no format claimed (`UnrecognizedFile`). An **unreadable file** is a pick its format claimed but could not read, or whose file set Place could not finish (`FormatDecode.UnreadableFile`).
+
+### Records
+
+- A **resource** is a FHIR value in hand. A **record** is the identity several resources are copies of. The plan is about records.
+- A **copy** is one record as one file set brought it. Its value is a **placed resource** (`PlacedResource`): its resource, its file set, its importer-assigned key, its provisional id, its title, and whether it is a placeholder.
+- A **provisional id** is the id Place gives a resource before it is written (`PlacedResource.ProvisionalId`). A `Derived` one comes from the record's key identifier, or from a source file's bytes and name, and is the same on every import. A `Minted` one is random, and new on every read.
+- A record's **key identifier** is its first identifier, when that one has both a system and a value.
+- An **importer-assigned key** is the key the importer gives each copy in a batch (`importerAssignedKey`): its file set's prefix before the decoder's own key for the record. It is unique within the batch and means nothing outside it.
+- A **placeholder** is a record only a reference names. Place adds it to the file set from what the reference says of it. A **decoded record** is one a file brought.
+- A **record key** is what makes two copies one record (`RecordKey`). Copies with the same type and key identifier are one record. Copies with no key identifier, served at the same source URL, are one record. Any other copy is a record of its own, keyed by its importer-assigned key.
+- An **incoming record** is what the import says of one record, however many file sets brought it (`IncomingRecord`).
+- The **record references** say which records of the import name which (`RecordReferences`): each record's referrers, each identifier that names one record of the import, and the external references. An **external reference** is a reference by an identifier no record of the import carries. Match asks the server about it.
+- **Plan order** is the order of the placed resources: format by format in registry order, file set by file set, each set's source files before its records. Records are in the order of their first copies. **Merge order** is the decoded records, then the placeholders, each group in plan order (`IncomingRecord.mergeOrder`).
+- A search's **candidates** are the server records it found for a record, each found by identifier or by name, and graded certain, probable or possible.
+- A **matched record** is an incoming record beside what the server holds of it (`MatchedRecord`): its candidates, the server record under its derived provisional id, and its `idIfSavedAsNew`.
+- A **server copy** is a server record that is the incoming record: found by an identifier, or sitting under its derived provisional id (`serverCopiesOf`). A **look-alike** only resembles it by name, graded certain or probable (`probableLookAlikesOf`).
+- An **existing record** is a server record an incoming record could merge into, and how the plan knows of it (`ExistingRecord`): a search matched it, it sits under the record's derived provisional id, or the reviewer chose it.
+
+### The plan
+
+- The **import plan** is one **plan entry** per incoming record, in plan order (`ImportPlan`, `PlanEntry`). It also holds the record references, the matched external references and the plan's differences memo.
+- A **choice** is what the import does with one entry's record (`RecordChoice`): merge it into an existing record, save it as a new record, or don't add it. An entry with no choice is undecided.
+- A **suggestion** is the import's own choice for a record, or none, and the reason for it (`Suggestion`). The reviewer's choice, else the suggestion's, is the entry's **effective choice**.
+- An **edit** is the reviewer's own resource for an entry, in place of the record's. The entry's **resource as reviewed** is its edit, else its record's resource.
+- A **merge** is the choice to put an **incoming** record into an **existing** one. The existing record keeps its id and gains the incoming record's identifiers. References to the incoming record land on it.
+- A **difference** is one top-level field where the incoming record says something other than the existing record (`Difference`). It **fills a gap** when the existing record has no value, and **overwrites** one otherwise. `resourceType`, `id`, `meta`, `identifier` and `text` are never a difference. A merge's **fields taken** are the fields it takes from the incoming record.
+- The plan's **differences memo** holds how references compare, and the differences found so far (`DifferencesMemo`). Two references that name one record compare equal, whatever literal each carries. The same two resources give back the same differences without being compared again.
+- A **contribution** is what one incoming record brings to the existing record it merges into (`Contribution`): its resource, the fields taken from it, and whether that resource is an edit. A merge that takes no field still contributes the record's identifiers.
+- A **merge sequence** is the contributions to one existing record, in merge order (`MergeSequence`). A later contribution's taken fields win over an earlier one's. An edit replaces the existing record's content whole.
+- Records merge one at a time, in merge order. What has **accumulated into existing** when a record's turn comes is, for each existing record, the merge sequence of the records that merged into it first (`accumulatedIntoExisting`). The record's own contribution is in none of them.
+- A **possible merge** is an existing record an entry could merge into, how the plan knows of it, that record with what has accumulated into it applied, and the differences of the entry's resource as reviewed from it (`PossibleMerge`).
+- A reviewer's choice is **kept** across a read again when its record is still in the plan. A choice whose record is gone is not kept.
+- A **batch as read** is the batch's copies, the settings it was read under, and when its files were first read (`BatchAsRead`). A **planned batch** is a batch as read and its plan (`PlannedBatch`).
+- The **plan's resolution** is one resolved record per plan entry: its label, its id, its references once resolved, and what is written for it (`PlanResolution`). The **totals** count the resolved records by label, overall and per file set (`PlanTotals`).
+- The **write** is what Import sends (`ImportWrite`). It is `Ready`, with the resources of one transaction, or `Blocked`, naming the records with no choice.
+- The **review** is a planned batch with its plan's resolution, its totals, its write and its possible merges (`Review`). It also holds its resolution memo (see [What resolving gives back after a choice](#what-resolving-gives-back-after-a-choice)). It is what the plan page shows.
+
+## Planning
+
+The Planning machine turns picks into a planned batch. It waits twice, so it has two states. In `ReadingFiles` it waits on the files: Batch, Decode and Place. In `PlanningBatch` it waits on the server's searches: Group, Match and Suggest.
+
+```mermaid
+flowchart TB
+    picks[/"the picks, and every format's settings"/]
+    subgraph readingFiles ["ReadingFiles: waits on the files"]
+        direction TB
+        batch("<b>Batch</b>")
+        decode("<b>Decode</b><br/>once per format")
+        place("<b>Place</b><br/>once per file set")
+        batch -- "each format's claimed picks" --> decode
+        decode -- "the format's decoded file sets" --> place
+    end
+    unrecognized[/"unrecognized files"/]
+    batchAsRead["<b>the batch as read</b><br/>batch copies: each format's placed resources,<br/>its notes and its unreadable files;<br/>the settings; when the files were first read"]
+    subgraph planningBatch ["PlanningBatch: waits on the server's searches"]
+        direction TB
+        group("<b>Group</b>")
+        match("<b>Match</b>")
+        suggest("<b>Suggest</b>")
+        group -- "incoming records,<br/>record references" --> match
+        match -- "matched records" --> suggest
+    end
+    server{{"the server"}}
+    planned["<b>the planned batch</b><br/>the batch as read, and the import plan:<br/>one plan entry per incoming record,<br/>each with its suggestion"]
+
+    picks --> batch
+    batch -.-> unrecognized
+    place -- "FilesWereRead" --> batchAsRead
+    batchAsRead -- "PlanBatch" --> group
+    match -- "searches and reads" --> server
+    server -- "candidates, and the server records<br/>under derived provisional ids" --> match
+    suggest -- "BatchWasPlanned" --> planned
+```
+
+Each state waits on one side effect:
+
+| State           | Side effect      | Runs                     | Answered with        | Or, when it fails     |
+| --------------- | ---------------- | ------------------------ | -------------------- | --------------------- |
+| `ReadingFiles`  | `ReadFiles`      | Batch, Decode and Place  | `FilesWereRead`      | `ReadingFilesFailed`  |
+| `ReadingFiles`  | `ReadFilesAgain` | Decode and Place         | `FilesWereReadAgain` | `ReadingFilesFailed`  |
+| `PlanningBatch` | `PlanBatch`      | Group, Match and Suggest | `BatchWasPlanned`    | `PlanningBatchFailed` |
+
+When the files are read, the machine continues with `PlanBatch` on the batch as read. When the batch is planned, the machine hands on the planned batch. On a failed answer the machine fails with the side effect that failed. A handler never fails itself: it logs what went wrong and answers with the failed answer (`PlanningMachine.failedAnswerTo`).
+
+The handlers run with an environment: the formats to read with, and the matcher to match with (`PlanningMachine.Environment`).
+
+A read again starts with `ReadFilesAgain` instead of `ReadFiles`. It decodes and places again only the formats whose settings changed, from the picks each format's copies hold. It keeps the rest of the batch as it was, and the instant the files were first read. Then it plans the whole batch.
+
+### Batch
+
+- **Takes**: the picks.
+- **Gives**: each format's claimed picks, and the unrecognized files (`ClaimedPicks`).
+- **Folder**: `planning/read-files/`, `claimPicks`.
+- **Rule**: Batch is the one place a pick gets its id: its position in the batch and its file name. So a read again of the same files gives the same ids. A pick goes to the first format, in registry order, whose `detect` claims it.
+
+### Decode
+
+- **Takes**: one format's claimed picks, and that format's settings.
+- **Gives**: the format's decoded file sets, and the files it could not read (`FormatDecode.Decoded`).
+- **Folder**: `planning/read-files/`, `decodeFormat`. Each format writes its own decode in its binding.
+- **Rule**: what a file decodes to depends on its bytes and its format's settings alone. A decode never fails: a file it cannot read is an unreadable file. In a first read, formats decode concurrently. `decodeFormat` is handed Place as a function, so Decode knows nothing of Place.
+
+### Place
+
+- **Takes**: one format's decoded file sets.
+- **Gives**: the format's picks, its placed resources, its notes and its unreadable files (`FormatCopies`). The formats' results, with the unrecognized files, are the batch copies (`BatchCopies`).
+- **Folder**: `planning/read-files/`, `fileCopiesOf`. The placing of one file set is `importer-fundamentals`' (`DecodedFileSet.placedRecordsOf`).
+- **Rule**: Place finishes each file set without looking outside it. It makes the set's source files, gives every resource a provisional id, adds the placeholders, runs the format's links, and stamps every record's `meta.source`. It resolves no reference between the set's records: where a reference lands is the reviewer's choice of the record it names. A set Place cannot finish is an unreadable file per pick of the set, and the other sets keep their copies.
+
+### Group
+
+- **Takes**: the batch's placed resources, in plan order (`copiesOf`).
+- **Gives**: the incoming records, and the record references between them.
+- **Folder**: `planning/plan-batch/`, `groupPlacedResources`, with `locateReferences`.
+- **Rule**: placed resources under one record key are one record. Group is the only place a record is made, and nothing after it sees which copies a record was made of. What a record says is what its last decoded copy says, with the identifiers of its other decoded copies added. When every copy is a placeholder, it is the last one.
+
+### Match
+
+- **Takes**: the incoming records, and the external references.
+- **Gives**: the matched records: one matched record per incoming record, and one matched external reference per external reference (`MatchedRecords`). A failed search or read fails the Planning machine: it is never read as "no match".
+- **Folder**: `planning/plan-batch/match/`. A `Matcher` is any function from the two inputs to the matched records. `matchAgainstServer` is the one that asks the server: it builds the queries (`buildMatchQueries`), asks the server (`askServer`) and attributes the answers (`attributeAnswers`). `noServer` is Match with no server.
+- **Rule**: Match decides each record's `idIfSavedAsNew`. It is the record's provisional id, unless a server record already sits under that id. Then it is a new random id.
+
+Match asks two things of the server, at once: a search for each record and for each external reference, and a read of each derived provisional id. A matcher answers about the records it was asked about, in order. `planImport` checks that (`thatThrowsIfAnswersDifferFromInput`): an answer about other records is a defect, not a failure.
+
+### Suggest
+
+- **Takes**: the matched records, and the record references.
+- **Gives**: the import plan, each entry with its suggestion. The plan holds the differences memo its suggestions were measured with.
+- **Folder**: `planning/plan-batch/`, `suggestPlan` and `suggestRecord`. `planImport` runs Group, Match and Suggest together.
+- **Rule**: `suggestRecord` is the rule list, one reason each.
+  1. Several server copies: undecided (`SeveralIdentifierMatches`).
+  2. One server copy: merge into it, taking the fields that fill a gap (`OneIdentifierMatch`).
+  3. No look-alike: save as new (`NoMatch`).
+  4. Look-alikes, and another record names this one: merge into the one look-alike, taking the fields that fill a gap, or undecided with several (`NameMatchReferenced`).
+  5. Look-alikes, and no other record names this one: save as new (`NameMatchNotReferenced`).
+
+Suggest takes the records in merge order (`decideEntriesInMergeOrder`). Each record is compared with its existing record with what has accumulated into it applied. So two suggestions never take one field twice. Whether fields differ changes which fields a merge takes, never the reason.
+
+A record suggested for `SeveralIdentifierMatches` or `NameMatchReferenced` is listed under Needs a decision, whatever the reviewer chooses for it since.
+
+## Review
+
+The Review machine holds the review of the batch under review, and the keys of the records whose choice the last read again could not keep (`{ review, choicesNotKept }`). The import holds that state in its Reviewing phase, as `reviewing`. The machine waits on the reviewer. It gives no side effect and never fails.
+
+```mermaid
+flowchart TB
+    planned["<b>the planned batch</b><br/>from Planning"]
+    subgraph reviewMachine ["the Review machine: waits on a person"]
+        direction TB
+        resolve("<b>Resolve</b><br/>through the review's resolution memo")
+        theReview["<b>the review</b><br/>the planned batch, the plan's resolution,<br/>its totals, its write, the possible merges,<br/>its resolution memo"]
+        resolve --> theReview
+    end
+    reviewer(["the reviewer, on the plan page"])
+    handedOn["<b>handed on</b><br/>the review,<br/>and its write's resources"]
+    subgraph writingMachine ["the Writing machine: waits on the server's write"]
+        write("<b>Write</b>")
+    end
+    server{{"the server"}}
+    done["<b>Done</b><br/>the review kept"]
+    reviewingAgain["<b>Reviewing</b><br/>the same review,<br/>with the last write's failure"]
+
+    planned -- "startReviewing" --> resolve
+    theReview -- "shown" --> reviewer
+    reviewer -- "ChoiceMade, ChoicesReset, ExistingRecordPicked:<br/>the plan with the choice" --> resolve
+    reviewer -- "ImportAsked, the review's write Ready<br/>and not empty" --> handedOn
+    handedOn --> write
+    write -- "one transaction" --> server
+    write -- "every entry written" --> done
+    write -- "a write failure: resumeReviewing" --> reviewingAgain
+```
+
+The reviewer's events:
+
+- `ChoiceMade`: a choice made for the records under some keys (`ImportPlan.choose`).
+- `ChoicesReset`: the records under some keys back to their suggestions (`ImportPlan.reset`).
+- `ExistingRecordPicked`: a server record picked for one record to merge into (`chooseExisting`). The merge takes the fields that fill a gap in the picked record, with what has accumulated into it applied. It changes nothing when the plan holds no entry for the record.
+- `ImportAsked`: Import asked.
+
+The first three each give a plan. The machine continues with the review of the same batch with that plan (`reviewWithPlan`), and clears the choices not kept.
+
+In an import with a reviewer, Resolve runs only in the Review machine. It runs:
+
+- when the review starts, on the planned batch from Planning (`startReviewing`, `reviewOf`);
+- on each choice, reset or existing record picked, on the plan with that choice (`reviewWithPlan`);
+- when a read again lands, on the planned batch read again (`applyReadAgainFinished`, `reviewOf`).
+
+`ImportAsked` resolves nothing. When the review's write is `Ready` and writes something (`writeToSendOf`), the machine hands on the review and the write's resources. Otherwise nothing changes. Import asked while a read again is under way changes nothing either: the import does not pass it to the machine.
+
+### Resolve
+
+- **Takes**: a plan of one read, and the instant its files were first read.
+- **Gives**: the plan's resolution. From it come the totals (`countTotals`) and the write (`ImportWrite.of`). They are gathered, with the possible merges (`possibleMergesOf`), into the review.
+- **Folder**: `review/resolve/`, `resolvePlanThrough`. The Review machine runs it through `reviewOf` and `reviewWithPlan`. `resolvePlan` resolves a plan once, for the import with no reviewer.
+- **Rule**: Resolve is a pure function of the plan and the instant the files were first read. So one plan always resolves to the same write, and the plan the reviewer saw is the plan that is written.
+
+Resolve works in this order:
+
+1. Every record that is written or linked gets its id: the existing record's id for a merge, its `idIfSavedAsNew` for a record saved as new.
+2. The plan's choices say where a reference to each record lands (`landReferences`, a `ReferenceTable`).
+3. Each record's resource as reviewed has its references resolved by that table. That is the record landed (`LandedRecord`).
+4. The decoded records' writes are made alone. A placeholder is left out unless one of those writes names it.
+5. The writes are made again, of every record not left out.
+6. Each record is resolved, in plan order.
+
+Where a reference lands:
+
+- A reference to a record that is written or linked lands on that record's id. The reference may name the record by an identifier, by its provisional literal (`<Type>/<provisional id>`), or by the URL a source served it at.
+- A reference to a record not added becomes a stub: the record's type, its key identifier when it has one, and a display.
+- A reference to a record with no choice stays as it is.
+- An external reference lands on the one server record found for it by identifier. With several or none, it stays as it is.
+
+What is written for a record:
+
+- Saved as new: its resolved resource, under its id.
+- Merged into existing: the existing record with its merge sequence applied, and each of its own unlinked references linked where the table lands it. Every record that merges into one existing record shares that one write. Nothing is written when no contribution takes a field, edits it or adds an identifier, and no reference gains its link.
+- Not added, or undecided: nothing.
+
+A resolved record's label says how the plan counts it (`PlanResolution.Label`): `Create`, `Update`, `LinkToExisting`, `DontAdd`, `Open` or `Unneeded`. A merge is `Update` when something is written for its existing record, and `LinkToExisting` when nothing is. A placeholder that is left out is `Unneeded` when its choice, made alone, would have written something. `Open` is a record with no choice.
+
+The write is `Blocked` while any record is `Open`. Otherwise it is `Ready`, with each written resource once, in plan order.
+
+## What resolving gives back after a choice
+
+A choice changes one entry or a few. Most records of the plan resolve as they did before it. Resolving gives those records back as the same objects.
+
+A review holds a **resolution memo** (`ResolutionMemo`). `reviewOf(plannedBatch)` makes it, for the plan and the instant the files were first read. `reviewWithPlan(review, plan)` resolves another plan of the same read through it (`resolvePlanThrough`). Every review made from one `reviewOf` shares the memo. A read again makes a new one.
+
+The memo holds what resolving found, each answer by the objects it was found from. So an answer is reused only while those objects are the same. Beside its tables, the memo holds the instant it resolves at (`resolvesAt`), and the plan's **record key index** (`RecordKeyIndex`): the keys of the plan's records under each provisional literal, identifier and source URL that names them. Neither changes with a choice.
+
+A resource **can reach** a record when resolving the resource reads where a reference to that record lands (`RecordKeyIndex.reachableFrom`). A resource reaches a record through its references, by a literal or by an identifier. It also reaches one through an attachment's URL or its `meta.source`. A resource can reach more records than it names: a provisional literal reaches its own record, and every record named by that record's key identifier.
+
+The memo holds five tables:
+
+| Table                      | Holds                                                | By                                                                                |
+| -------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `reachableRecordKeysFound` | the keys of the records a resource can reach         | the resource                                                                      |
+| `landedRecordsFound`       | a record with its references landed (`LandedRecord`) | its entry, then the entries of the records its resource as reviewed can reach     |
+| `existingWritesFound`      | what is written for one existing record              | its merge sequence, then the entries of the records the existing record can reach |
+| `resolvedRecordsFound`     | a record resolved (`ResolvedRecord`)                 | its landed record, then what is written for it                                    |
+| `unneededRecordsFound`     | a record resolved as `Unneeded`                      | its landed record                                                                 |
+
+Resolve reads the tables through the memo for one plan (`ResolutionMemo.ForPlan`): the memo, that plan's reference table, and its entries by record key. One is made on each resolving.
+
+A caller may rely on this. Take two plans resolved through one memo. A record's `ResolvedRecord` is the same object in both when these are the same objects in both:
+
+- its entry;
+- the entries of the records its resource as reviewed can reach;
+- when it merges into an existing record that something is written for, the contributions to that existing record, and the entries of the records that existing record can reach.
+
+And it is left out as `Unneeded` in both, or in neither.
+
+A record's contribution is part of its landed record. So it stays the same object while the record's landed record does.
+
+One case is worth knowing. A choice for a record every other record can reach resolves every record again. A choice for the Patient every record references is one.
+
+The possible merges follow the same idea, through the plan's differences memo:
+
+- A possible merge is a value (`Data`). It is equal to another of the same existing record, known the same way, when the existing record with what has accumulated into it applied, and the differences, are the same objects.
+- A merge sequence that changes nothing gives the existing record back as the same object. So the possible merges of a record no choice touches are equal after the choice.
+- A record with no existing record gets the same empty list each time (`possibleMergesOfRecord`).
+- A record merging into an existing record that records before it in merge order change has that merge sequence applied again on each review, as a new resource. So its possible merges are never equal to the ones before.
+
+## Writing
+
+The Writing machine waits on the server's write. Its state is the write it waits on. It has one side effect, `WriteResources`.
+
+### Write
+
+- **Takes**: the write's resources.
+- **Gives**: nothing when the server took every entry (`ResourcesWereWritten`). Otherwise a write failure (`WritingResourcesFailed`, with a `WriteFailure`): `Refused` when the server answered and wrote nothing, `Unanswered` when no readable answer came back and the write may have landed.
+- **Folder**: `writing/`, the Writing machine's handler (`handleWriteResourcesSideEffect`), with `persistTransactionBundle`.
+- **Rule**: the write is one FHIR transaction. Every entry lands, or none.
+
+A write whose handler fails or never runs is answered as `Unanswered`.
+
+A write failure takes the import back to Reviewing, at the review it left (`ReviewMachine.resumeReviewing`). Nothing is resolved again. The page says why the write did not end in an import, until the next write.
+
+## A read again
+
+A settings change at Reviewing starts a read again (`SettingsChanged`). So does Try again (`ReadAgainAsked`), which the page offers while the settings shown are not applied. The Planning machine runs a second time, beside the Review machine. The reviewer can go on choosing while it runs, but Import waits.
+
+```mermaid
+flowchart TB
+    asked(["a setting changed, or Try again"])
+    subgraph reviewingPhase ["Reviewing"]
+        direction TB
+        readAgain["<b>the Planning machine</b><br/>reads the changed formats again,<br/>then plans the whole batch"]
+        underReview["<b>the Review machine</b><br/>the review of the batch read again,<br/>with a new resolution memo,<br/>the reviewer's choices kept on its plan"]
+        failedReadAgain["<b>the review as it was</b><br/>the import holds<br/>the last read again's failure"]
+    end
+    asked --> readAgain
+    readAgain -- "hands on a planned batch" --> underReview
+    readAgain -- "fails" --> failedReadAgain
+```
+
+- When a read again starts, the choices not kept and the last read again's failure are cleared.
+- When the read again hands on its planned batch, the Review machine reviews it, with a new resolution memo, as its plan has a new differences memo. The reviewer's choices are kept on its plan by record key (`keepChoices`). A choice made while the read again ran is kept too.
+- When the read again fails, the review stays as it was. The import holds the side effect that failed.
+- A later settings change overtakes a read again under way.
+
+Keeping choices has four rules:
+
+- Only a reviewer's choice is kept, never a suggestion. A reviewer's edit is not kept.
+- Save as new and don't add are kept as they are.
+- A kept merge goes into its server record as the new plan found it. Of its fields taken, it keeps only those that still differ.
+- A choice whose record is no longer in the plan is not kept. Its key is among the choices not kept, and the page says how many there are. A setting that changes a record's key makes it another record.
+
+A settings change at any other phase sets the settings and reads nothing again.
+
+Whether the plan shown was read under the settings as set is derived, never held (`SettingsStatus`, `settingsStatusOf`):
+
+- `Applied`: it was.
+- `ReadingAgain`: a read again is under way.
+- `NotApplied`: some formats' settings differ from those the plan was read under. It carries why the last read again failed, when that one ran under the settings as set. The page says the settings were not applied, and offers Try again.
+
+## The page
+
+`importer-react` holds the import in a kitchen-sink `Machine` over `ImportMachine`. `useImportMachine` gives `{ state, actions }`.
+
+- `state` is the import's state: every format's settings, beside one phase.
+- `actions` deliver events, one action per event (`ImportActions`). The import's own are `pickFiles`, `changeSettings`, `askToReadAgain` and `startOver`. The reviewer's are `makeChoice`, `resetChoices`, `pickExistingRecord` and `askToImport`, delivered to the Review machine.
+- Each side effect runs through `ImportMachine.handleSideEffect`, and its answer goes back in as an event. When the run itself is rejected, the side effect is answered as failed (`ImportMachine.failedAnswerTo`).
+- The hook makes one machine for as long as the screen is mounted. The actions are one object while the authed runner and the query client stay the same.
+- After a write, however it ended, the source-file list and the server records the page queried are invalidated.
+
+`ImporterScreen` shows the phase:
+
+- **Picking**: the source picker (`SourcePicker`).
+- **Planning**: a card that says the files are being read.
+- **Failed**: a notice that the files could not be planned, with Choose other files.
+- **Reviewing**, **Writing** and **Done**: the review (`ReviewedPlan`), at one place, so it stays mounted from Reviewing to Done. At Reviewing and Writing it is the plan page (`ImportPlanPage`). At Done it is the totals written, with Import more files.
+
+The plan page shows the review. Its summary reads the totals. Its cards and rows read the plan entries, their resolved records and their possible merges. Its import bar reads the write. `ReviewedPlan` takes the phase, which holds the review, so the page resolves nothing.
+
+After a choice, a row or a card renders again only when what it shows changes:
+
+- A row is a value of what it shows (`PlanSections.Row`). A possible merge is a value too.
+- Rows and cards compare their props by value (`propsAreEffectTsEqual`).
+- A record the choice leaves alone resolves to the same objects. So its row is equal, and it is left alone.
+- A record whose possible merges are new on every review has a row or card that renders again on every choice.
+
+A list of rows or cards holds which of its records the existing-record picker is open for (`useExistingRecordPicking`). So a row and a card take neither the picker nor the plan.
+
+A row's detail shows each reference by the title of the record it names. Several incoming records can merge into one server record. A reference that lands there is titled by the first of them in plan order.
+
+The [importer-react AGENTS.md](../importer-react/AGENTS.md#module-layout) lists each case.
+
+## With no reviewer
+
+`importWithSuggestions` runs every step but Write, with no machine and no waits. It reads a batch, plans it, takes every suggestion, and resolves the plan at the clock's instant. It gives back the batch copies, the plan's resolution and the resources of one transaction, and sends nothing. `importCopiesWithSuggestions` does the same for copies placed already. Both fail, naming the records, when a record has no choice (`UndecidedRecords`).
+
+## Where the code lives
+
+`importer-core/src/` is grouped by the machine that runs each file. Each folder below but `merging/` is one sub-path of the package, through its `index.ts`. The folders are in an order, and a file imports only folders before its own:
+
+1. `formats/`: which formats exist, and each format's settings.
+2. `domain/`: the values two or more machines know.
+3. `merging/`: what an incoming record contributes to an existing one, in merge order.
+4. `planning/`, `review/` and `writing/`: one machine each, and the steps it runs.
+5. `import-machine/` and `import-with-suggestions/`: the import, and the import with no reviewer.
+
+Folders at one place in the order never import each other, so no machine imports another.
+
+A folder's sub-folders are in an order too:
+
+- `domain/`: `records/`, `batch/`, `matches/`, `differences/`, `plan/`.
+- `planning/`, as the pipeline runs: `read-files/`, then `plan-batch/match/`, then `plan-batch/`.
+- `review/`: `resolve/`.
+
+`folder-order.test.ts` holds the folders to that order. The [importer-core AGENTS.md](../importer-core/AGENTS.md#shape) states the rules in full.
+
+The contract a format implements, and the placing of one file set, are in `importer-fundamentals`. The page is in `importer-react`. The `Machine` the machines are built on is in kitchen-sink.
+
+## Known gaps
+
+- **Minted ids are drawn again on every read.** A read again of its format gives a resource with no key identifier a new provisional id. A record that only sits under its derived provisional id counts as an identifier match (#1467).
+- **A file picked twice is read twice** (#1555).
+- **A merge takes fields three ways only**: those that fill a gap, every differing field, or none. Choosing field by field is #1469.
+- **The reviewer cannot edit a record.** The plan can hold an edit and Resolve writes it, but no event sets one (#1464).
+- **Two incoming records that are the same thing cannot be merged.** A reference several of them match names none, stays as it is, and the server is not asked about it (#1470).
+- **The server is read at Match and not checked again at Write.** A server that changes during the review is not noticed.
+
+## Further Reading
+
+- [Adding a File-Format Importer How-To](./Adding%20a%20File-Format%20Importer%20How-To.md): the steps a new format takes, and the contract Decode and Place run.
+- [slices/importer AGENTS.md](../AGENTS.md): the slice's packages and vocabulary.
+- [importer-core AGENTS.md](../importer-core/AGENTS.md): each folder, machine and step, file by file.
+- [importer-fundamentals AGENTS.md](../importer-fundamentals/AGENTS.md): the contract a format implements, and the placing of one file set.
+- [importer-react AGENTS.md](../importer-react/AGENTS.md): the page, `useImportMachine` and its actions.
