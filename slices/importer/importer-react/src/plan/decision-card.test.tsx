@@ -89,7 +89,7 @@ const renderEntry = (
     referrers,
     possibleMerges: possibleMergesOfRecord(possibleMergesOf(plan), entry.record.key),
     domId: 'import-plan-record-0',
-    importing: false,
+    importInFlight: false,
     makeChoice,
     openPicker: vi.fn(),
   }

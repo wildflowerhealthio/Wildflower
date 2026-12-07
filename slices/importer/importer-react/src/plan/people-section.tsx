@@ -1,4 +1,4 @@
-import type { ImportPlan } from '@wildflowerhealthio/importer-core/domain'
+import type { ImportPlan, RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import type { DateTime } from 'effect'
 import { type JSX, useId } from 'react'
 
@@ -17,6 +17,8 @@ interface PeopleSectionProps {
   readonly plan: ImportPlan.Type
   /** The import's actions. */
   readonly actions: ImportActions
+  /** Opens the sheet of the record under a key: the same function on every render. */
+  readonly openRecord: (key: RecordKey.Type) => void
 }
 
 /**
@@ -24,7 +26,13 @@ interface PeopleSectionProps {
  * brought them: the heading, the line saying other records reference them,
  * and one group per type.
  */
-const PeopleSection = ({ groups, now, plan, actions }: PeopleSectionProps): JSX.Element => {
+const PeopleSection = ({
+  groups,
+  now,
+  plan,
+  actions,
+  openRecord,
+}: PeopleSectionProps): JSX.Element => {
   const headingDomId = useId()
   return (
     <section aria-labelledby={headingDomId} className={styles['people-section']}>
@@ -44,6 +52,7 @@ const PeopleSection = ({ groups, now, plan, actions }: PeopleSectionProps): JSX.
           makeChoice={actions.makeChoice}
           resetChoices={actions.resetChoices}
           pickExistingRecord={actions.pickExistingRecord}
+          openRecord={openRecord}
         />
       ))}
     </section>

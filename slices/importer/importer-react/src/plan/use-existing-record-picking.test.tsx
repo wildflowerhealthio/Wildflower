@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- the test renders the two lists of the plan page over the import's own values, each importer-core sub-path its own module
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
@@ -14,6 +15,7 @@ import type { ImportActions } from '../use-import-machine.ts'
 import { DecidedAutomatically } from './decided-automatically.tsx'
 import { generatedBatchOf } from './generated-batch.test-helpers.ts'
 import { NeedsADecision } from './needs-a-decision.tsx'
+import { NO_RECORD_SHEET } from './plan.test-helpers.ts'
 
 /**
  * Covers the existing-record picker a list holds and shows for its rows:
@@ -102,15 +104,16 @@ const renderPage = (initial: Review): ((step: (review: Review) => Review) => voi
       <div>
         <NeedsADecision
           review={review}
-          importing={false}
+          importInFlight={false}
           makeChoice={actions.makeChoice}
           pickExistingRecord={actions.pickExistingRecord}
         />
         <DecidedAutomatically
           review={review}
-          importing={false}
+          importInFlight={false}
           settings={defaultFormatSettings}
           actions={actions}
+          {...NO_RECORD_SHEET}
         />
       </div>
     )

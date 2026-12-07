@@ -520,6 +520,72 @@ const USE_EXISTING_LINK_LABEL = 'Use existing…'
  */
 const CHOOSE_ANOTHER_EXISTING_LABEL = 'Choose another existing record…'
 
+/** The heading over a record's choice in its sheet, which names the choice's radio group. */
+const ON_IMPORT_HEADING = 'On import'
+
+/** The chip on the option of a record's sheet that its suggestion chose. */
+const SUGGESTED_CHIP = 'Suggested'
+
+/**
+ * Said under "Use this existing record" in a record's sheet: "22 records
+ * will reference it instead."; "Linked to it." when no record references
+ * the record; "Select an existing record." while there is none to use.
+ */
+const existingRecordConsequence = ({
+  hasExisting,
+  referrers,
+}: {
+  /** Whether there is an existing record the option would use. */
+  readonly hasExisting: boolean
+  readonly referrers: number
+}): string =>
+  Match.value({ hasExisting, isReferenced: referrers > 0 }).pipe(
+    Match.when({ hasExisting: false }, () => 'Select an existing record.'),
+    Match.when(
+      { isReferenced: true },
+      () => `${countOf(referrers, 'record')} will reference it instead.`
+    ),
+    Match.orElse(() => 'Linked to it.')
+  )
+
+/**
+ * Said under "Save as a new record" in a record's sheet: "22 records will
+ * reference the new record."; "Written as a new record." when no record
+ * references it.
+ */
+const saveAsNewConsequence = (referrers: number): string =>
+  Option.getOrElse(saveAsNewOutcome(referrers), () => 'Written as a new record.')
+
+/**
+ * Said under "Don't add" in a record's sheet: "Not written. 22 records keep
+ * the display “Tyra Banks” with no reference."; "Not written." when no
+ * record references it.
+ */
+const dontAddConsequence = (referred: {
+  readonly referrers: number
+  /** The record's title in a sentence, which its referrers show it by. */
+  readonly title: string
+}): string =>
+  [
+    'Not written.',
+    ...Option.toArray(dontAddOutcome(referred)).map((outcome) => `${outcome}.`),
+  ].join(' ')
+
+/** The existing record a record's sheet says its choice uses: "Tyra Banks · existing record". */
+const existingRecordLabel = (title: string): string => `${title} · existing record`
+
+/** The link of a record's sheet that opens the existing-record picker to use another existing record. */
+const CHANGE_EXISTING_LABEL = 'Change'
+
+/** The button of a record's sheet that opens the existing-record picker while the record has no existing record. */
+const CHOOSE_AN_EXISTING_LABEL = 'Choose an existing record…'
+
+/** The summary of a record's sheet's Details. */
+const DETAILS_LABEL = 'Details'
+
+/** What a record's sheet's Details say for a record that is not added: nothing is written under a reference. */
+const NO_REFERENCE_LINE = 'Not written, so it has no reference'
+
 /** The existing-record picker's dialog title. */
 const EXISTING_RECORDS_TITLE = 'Existing records'
 
@@ -699,8 +765,10 @@ export {
   ADDS_IDENTIFIER_LEAD,
   CANCEL_IMPORT_LABEL,
   CANCEL_LABEL,
+  CHANGE_EXISTING_LABEL,
   CHANGED_CHIP,
   CHOOSE_A_RECORD_LABEL,
+  CHOOSE_AN_EXISTING_LABEL,
   CHOOSE_ANOTHER_EXISTING_LABEL,
   chooseExistingForLine,
   chooseExistingHeading,
@@ -716,14 +784,18 @@ export {
   decidedAutomaticallyLine,
   DecisionMatches,
   decisionMetaLine,
+  DETAILS_LABEL,
   DIFFERENCES_HEADING,
   DONT_ADD_ANY_LABEL,
   DONT_ADD_LABEL,
   dicomSettingsLine,
+  dontAddConsequence,
   dontAddOutcome,
   EXISTING_RECORDS_TITLE,
   EXISTING_SEARCH_FAILED_MESSAGE,
   existingKicker,
+  existingRecordConsequence,
+  existingRecordLabel,
   existingRecordsCutOffLine,
   fileSetLine,
   GAINS_WORD,
@@ -744,6 +816,7 @@ export {
   NO_IDENTIFIER,
   NO_MATCH_TAG,
   NO_RECORDS_READ_SENTENCE,
+  NO_REFERENCE_LINE,
   NO_REFERENCES,
   noExistingRecords,
   noRecordsMatch,
@@ -751,6 +824,7 @@ export {
   NOT_RECORDED,
   NOT_REFERENCED_TAG,
   NOTHING_TO_IMPORT_SENTENCE,
+  ON_IMPORT_HEADING,
   onImportLabel,
   openLine,
   OTHER_EXISTING_RECORDS_HEADING,
@@ -772,6 +846,7 @@ export {
   RESET_TO_SUGGESTED_LABEL,
   sameAsExistingLine,
   SAVE_AS_NEW_LABEL,
+  saveAsNewConsequence,
   saveAsNewOutcome,
   SEARCH_LABEL,
   SEARCHING_EXISTING_MESSAGE,
@@ -786,6 +861,7 @@ export {
   SHOW_LABEL,
   showMoreLabel,
   SIMILAR_RECORDS_HEADING,
+  SUGGESTED_CHIP,
   summaryTitle,
   TRY_AGAIN_LABEL,
   UNANSWERED_MESSAGE,
