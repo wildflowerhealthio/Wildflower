@@ -5,6 +5,7 @@ import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as ExistingRecordQuery from './existing-record-query.ts'
+import { incomingRecordOf, tyraWire } from './plan.test-helpers.ts'
 
 const birthdateOf = Schema.decodeSync(DateSearchParam.Schema)
 
@@ -94,5 +95,22 @@ describe('ExistingRecordQuery.holdsEveryWord', () => {
       ExistingRecordQuery.holdsEveryWord(['tyra', 'ashford'], 'Tyra Banks'),
       ExistingRecordQuery.holdsEveryWord([], ''),
     ]).toEqual([true, true, false, true])
+  })
+})
+
+describe('ExistingRecordQuery.resourceTypeOf', () => {
+  it('gives a Patient’s or a Practitioner’s type, and none for any other', () => {
+    expect([
+      ExistingRecordQuery.resourceTypeOf(incomingRecordOf(tyraWire(), 'Tyra Banks')),
+      ExistingRecordQuery.resourceTypeOf(
+        incomingRecordOf({ resourceType: 'Practitioner', name: [{ family: 'Brown' }] }, 'Brown')
+      ),
+      ExistingRecordQuery.resourceTypeOf(
+        incomingRecordOf(
+          { resourceType: 'Observation', status: 'final', code: { text: 'Weight' } },
+          'Weight'
+        )
+      ),
+    ]).toEqual([Option.some('Patient'), Option.some('Practitioner'), Option.none()])
   })
 })

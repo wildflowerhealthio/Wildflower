@@ -15,7 +15,7 @@ import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import type { LifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
 import { Array as Arr, Data, Match, Option } from 'effect'
 
-import type * as PickableType from './pickable-type.ts'
+import type * as ExistingRecordQuery from './existing-record-query.ts'
 
 /** The kicker over the summary card's title: the plan is not written yet. */
 const IMPORT_PLAN_KICKER = 'Import plan · not imported yet'
@@ -541,7 +541,7 @@ const SEARCH_LABEL = 'Search'
  * looks at: a Patient's name, birthDate or identifier, a Practitioner's name
  * or identifier.
  */
-const SEARCH_PLACEHOLDERS: Readonly<Record<PickableType.Type, string>> = {
+const SEARCH_PLACEHOLDERS: Readonly<Record<ExistingRecordQuery.ResourceType, string>> = {
   Patient: 'Name, birthDate or identifier',
   Practitioner: 'Name or identifier',
 }
@@ -561,7 +561,7 @@ const GRADE_LABELS: Readonly<Record<MatchGrade.Type, string>> = {
 }
 
 /** Under the picker's records, what a grade is read off, by the record's type. */
-const GRADED_ON_LINES: Readonly<Record<PickableType.Type, string>> = {
+const GRADED_ON_LINES: Readonly<Record<ExistingRecordQuery.ResourceType, string>> = {
   Patient: 'Graded on name, birthDate and identifier.',
   Practitioner: 'Graded on name and identifier.',
 }

@@ -15,10 +15,10 @@ import { type JSX, memo, type ReactNode, useId } from 'react'
 
 import type { ImportActions } from '../use-import-machine.ts'
 import { DifferencesTray } from './differences-tray.tsx'
+import * as ExistingRecordQuery from './existing-record-query.ts'
 import * as FieldValueText from './field-value-text.ts'
 import { FieldValue } from './field-value.tsx'
 import * as MergeDifferences from './merge-differences.ts'
-import * as PickableType from './pickable-type.ts'
 import {
   ADDS_IDENTIFIER_LEAD,
   CHOOSE_ANOTHER_EXISTING_LABEL,
@@ -338,7 +338,7 @@ const UnmemoisedDecisionCard = ({
   const handlePickExisting = (): void => {
     openPicker(record.key)
   }
-  const pickableType = PickableType.ofRecord(record)
+  const queriedType = ExistingRecordQuery.resourceTypeOf(record)
   return (
     <section
       id={domId}
@@ -416,7 +416,7 @@ const UnmemoisedDecisionCard = ({
             )}
           </label>
         </RadioCardGroup>
-        {pickableType.pipe(
+        {queriedType.pipe(
           Option.map(() => (
             <LinkButton
               key="pick-existing"

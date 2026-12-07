@@ -28,7 +28,6 @@ import { type JSX, useEffect, useId, useLayoutEffect, useMemo, useRef, useState 
 import { DifferenceList } from './differences-tray.tsx'
 import * as ExistingRecordQuery from './existing-record-query.ts'
 import * as MergeDifferences from './merge-differences.ts'
-import type * as PickableType from './pickable-type.ts'
 import {
   ADDS_IDENTIFIER_LEAD,
   CANCEL_LABEL,
@@ -78,7 +77,7 @@ interface ExistingPickerProps {
   /** The entry an existing record is picked for, one of `plan`'s. */
   readonly entry: PlanEntry.Type
   /** Its type: the picker searches people only. */
-  readonly resourceType: PickableType.Type
+  readonly resourceType: ExistingRecordQuery.ResourceType
   /** Merge the record into `existing`, the record picked. */
   readonly onPick: (existing: FhirResourceWithId) => void
   /**

@@ -1,14 +1,31 @@
 /**
  * Existing record query: what the text typed into the existing-record
- * picker's search field asks the server for, by the pickable type
- * searched (`PickableType`).
+ * picker's search field asks the server for, by the type searched, and the
+ * one list of the types it has a query for. A row or card asks it whether
+ * to link into the picker, the picker and its search are typed by it, and
+ * the picker's text by type is keyed by it, so the compiler asks each of
+ * them about a type added here.
  *
  * @packageDocumentation
  */
+import type { SearchableResourceType } from '@wildflowerhealthio/fhir-r4/clients'
 import { DateSearchParam } from '@wildflowerhealthio/fhir-r4/resources'
+import { IncomingRecord } from '@wildflowerhealthio/importer-core/domain'
 import { Array as Arr, Data, Option, Schema } from 'effect'
 
-import type * as PickableType from './pickable-type.ts'
+/**
+ * The types an existing-record query can be made for: those {@link of} has
+ * a rule for, a Patient and a Practitioner, found by name, birth date and
+ * identifier. A record of any other type is someone's, and the picker
+ * cannot yet show whose.
+ */
+const RESOURCE_TYPES = [
+  'Patient',
+  'Practitioner',
+] as const satisfies readonly SearchableResourceType[]
+
+/** A resource type an existing-record query can be made for. */
+type ResourceType = (typeof RESOURCE_TYPES)[number]
 
 /**
  * What one search field's text asks for: every server record of the type
@@ -27,7 +44,7 @@ type Type = Data.TaggedEnum<{
     readonly identifier: Option.Option<string>
   }
   NameOrIdentifier: {
-    readonly resourceType: PickableType.Type
+    readonly resourceType: ResourceType
     readonly words: Arr.NonEmptyReadonlyArray<string>
     /** The text as an identifier value, when it is one word. */
     readonly identifier: Option.Option<string>
@@ -41,6 +58,17 @@ const DATE_TEXT = /^\d{4}(?:-\d{2}(?:-\d{2})?)?$/u
 
 /** A bare year, which may as well be an identifier's value. */
 const YEAR_TEXT = /^\d{4}$/u
+
+/** Whether `resourceType` is a {@link ResourceType}. */
+const isResourceType = Schema.is(Schema.Literal(...RESOURCE_TYPES))
+
+/**
+ * The type of `record` when an existing-record query can be made for it,
+ * which is when the existing-record picker can be opened for it; `None`
+ * for a record of any other type.
+ */
+const resourceTypeOf = (record: IncomingRecord.Type): Option.Option<ResourceType> =>
+  Option.liftPredicate(IncomingRecord.resourceTypeOf(record), isResourceType)
 
 /** `text` as a date search value, when it is typed as a date and is one. */
 const birthdateIfDate = (text: string): Option.Option<DateSearchParam.Type> =>
@@ -58,7 +86,7 @@ const birthdateIfDate = (text: string): Option.Option<DateSearchParam.Type> =>
  * each of its words, and, when it is one word, also for those carrying it
  * as an identifier's value.
  */
-const of = (resourceType: PickableType.Type, text: string): Type => {
+const of = (resourceType: ResourceType, text: string): Type => {
   const trimmed = text.trim()
   const words = trimmed.split(/\s+/u).filter((word) => word !== '')
   if (!Arr.isNonEmptyReadonlyArray(words)) return Everything()
@@ -99,5 +127,5 @@ const holdsEveryWord = (words: readonly string[], text: string): boolean => {
   return words.every((word) => foldedText.includes(folded(word)))
 }
 
-export { BornOn, Everything, holdsEveryWord, match, NameOrIdentifier, of, wordsOf }
-export type { Type }
+export { BornOn, Everything, holdsEveryWord, match, NameOrIdentifier, of, resourceTypeOf, wordsOf }
+export type { ResourceType, Type }
