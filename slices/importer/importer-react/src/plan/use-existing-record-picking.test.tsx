@@ -16,11 +16,11 @@ import { generatedBatchOf } from './generated-batch.test-helpers.ts'
 import { NeedsADecision } from './needs-a-decision.tsx'
 
 /**
- * Covers the existing-record picker a list holds for its rows: once its row
- * leaves the page while it is open, by a pick that folds the row away or
- * sorts it below its group's shown page, or a read again that drops the
- * record, it does not open again when the row comes back. Under StrictMode, whose effects run twice on mount, an
- * opened picker stays open.
+ * Covers the existing-record picker a list holds and shows for its rows:
+ * once a pick closes it, it does not open again when the row the pick
+ * folded away or sorted below its group's shown page comes back, and once a
+ * read again drops its record, it does not open again when a later one
+ * brings the record back. Rendered under StrictMode, as in development.
  */
 
 vi.mock('@wildflowerhealthio/fhir-r4-react', async (importOriginal) => {

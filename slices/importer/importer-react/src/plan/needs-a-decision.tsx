@@ -23,6 +23,8 @@ interface NeedsADecisionProps {
  * heading and why they are asked about; nothing when no record needs one.
  * A record stays listed once it is decided. Each card's DOM id is the
  * index of the record's entry in the plan, which the import bar finds it by.
+ * The list holds which record the existing-record picker is open for, and
+ * shows the picker after its cards (`useExistingRecordPicking`).
  */
 const NeedsADecision = ({
   review,
@@ -30,7 +32,7 @@ const NeedsADecision = ({
   makeChoice,
   pickExistingRecord,
 }: NeedsADecisionProps): JSX.Element | null => {
-  const { openPicker, pickerFor } = useExistingRecordPicking(
+  const { openPicker, picker } = useExistingRecordPicking(
     pickExistingRecord,
     review.readAt,
     review.plan
@@ -58,10 +60,10 @@ const NeedsADecision = ({
             importing={importing}
             makeChoice={makeChoice}
             openPicker={openPicker}
-            picker={pickerFor(entry)}
           />
         )
       })}
+      {picker}
     </section>
   )
 }

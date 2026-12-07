@@ -425,17 +425,16 @@ The importer has no HTTP wire union to derive, so there is no separate
     section. It hands each row `makeChoice` and `resetChoices` as they are,
     and holds which of its records the existing-record picker is open for
     (`use-existing-record-picking.tsx`): each row gets the one stable
-    `openPicker`, and the open picker as `picker` while it is open for its
-    record, else `null`. `NeedsADecision` does the same for its cards. So a
-    row and a card take no plan.
+    `openPicker`, and the group shows the picker itself, after its rows.
+    `NeedsADecision` does the same for its cards. So a row and a card take
+    neither the picker nor the plan it reads.
   - `plan-record-row.tsx` and `decision-card.tsx` are `React.memo` over
     `everyPropEqual` (react-kitchen-sink): a row or card renders again only
     when a prop changes in value (`Equal.equals`). The row is a `Data`
     value, a card's possible merges a `Data` list (importer-core;
     `possibleMergesOfRecord` answers a record with none with the same
     empty list each time), the
-    actions and `openPicker` the same functions on every render, and
-    `picker` `null` but for the one record the picker is open for. So after
+    actions and `openPicker` the same functions on every render. So after
     a choice a row renders again only when what it shows changed: the
     record chosen for; a record whose detail names a record whose title or
     "not added" changes; a record whose label, and so its last line,
@@ -514,14 +513,13 @@ The importer has no HTTP wire union to derive, so there is no separate
     leaving the choice as it was. The search field takes focus once the
     dialog opens, and the `Dialog` puts focus back on what opened it (the
     row's link, the card's link) when it closes. The list that holds the
-    row or card mounts the picker, inside that row or card, while it is
-    open for its record, and holds that record as the one it is open for
-    only while the picker is mounted (`held-while-mounted.tsx`): once the
-    dialog closes, or the row or card leaves the page with the picker open
-    (a pick that folds the row away or sorts it below its group's shown
-    page, a read again that drops the record),
-    the list holds none, so the row or card coming back does not open
-    it. The lists it shows are computed once per search and selection,
+    row or card holds which record the picker is open for and renders the
+    picker itself, after its rows or cards, so the picker stays until its
+    dialog closes though a pick folds the row away or sorts it below its
+    group's shown page. When a read again drops the record the picker is
+    open for, the list holds none from that render on, so a later read
+    that brings the record back does not open it. The lists it shows are
+    computed once per search and selection,
     not per keystroke. A third
     group, "Other imported records", picking which would merge two incoming
     records, is #1470 and not built.

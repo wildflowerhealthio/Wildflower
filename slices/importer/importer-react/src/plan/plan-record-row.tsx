@@ -2,7 +2,7 @@ import type { RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import { everyPropEqual } from '@wildflowerhealthio/react-kitchen-sink'
 import { Chip, RecordRow } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
-import { type JSX, memo, type ReactNode, useRef } from 'react'
+import { type JSX, memo, useRef } from 'react'
 import { flushSync } from 'react-dom'
 
 import type { ImportActions } from '../use-import-machine.ts'
@@ -27,10 +27,8 @@ interface PlanRecordRowProps {
   readonly makeChoice: ImportActions['makeChoice']
   /** Called with the row's own record's key. */
   readonly resetChoices: ImportActions['resetChoices']
-  /** Open the existing-record picker for the row's own record. */
+  /** Called with the row's own record's key: opens the existing-record picker its group shows. */
   readonly openPicker: (key: RecordKey.Type) => void
-  /** The existing-record picker while it is open for the row's record, else `null`: shown after the row. */
-  readonly picker: ReactNode
 }
 
 /**
@@ -41,9 +39,8 @@ interface PlanRecordRowProps {
  * row is back to its suggestion, focus moves to the row's choice. A Patient's
  * or a Practitioner's row also links to the existing-record picker: "Use
  * existing…" while it has no existing record, else "Choose another existing
- * record…". Its group holds which record the picker is open for, and hands
- * the open picker to its row; the picker puts focus back on the link when it
- * closes.
+ * record…". Its group holds which record the picker is open for and shows
+ * the picker; the picker puts focus back on the link when it closes.
  *
  * @remarks
  * Exported memoised ({@link PlanRecordRow}): it renders again only when
@@ -58,7 +55,6 @@ const UnmemoisedPlanRecordRow = ({
   makeChoice,
   resetChoices,
   openPicker,
-  picker,
 }: PlanRecordRowProps): JSX.Element => {
   const options = rowOptionsOf(row)
   const isChanged = PlanSections.isChanged(row)
@@ -110,7 +106,6 @@ const UnmemoisedPlanRecordRow = ({
           }))
         )}
       />
-      {picker}
     </>
   )
 }

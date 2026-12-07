@@ -92,7 +92,6 @@ const renderEntry = (
     importing: false,
     makeChoice,
     openPicker: vi.fn(),
-    picker: null,
   }
   const { rerender } = render(<DecisionCard {...props} />)
   const renderAgain = (againProps: DecisionCardProps): void => {

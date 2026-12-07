@@ -51,7 +51,9 @@ interface RecordGroupProps {
  * one keyed list, so a row keeps its element, and its select its focus,
  * when a choice moves it between the folded and the listed rows. Each
  * row is handed the import's own actions as they are, so a row whose props
- * are unchanged is not rendered again with its group.
+ * are unchanged is not rendered again with its group. The group holds
+ * which of its records the existing-record picker is open for, and shows
+ * the picker after its rows (`useExistingRecordPicking`).
  */
 const RecordGroup = ({
   group,
@@ -62,7 +64,7 @@ const RecordGroup = ({
   resetChoices,
   pickExistingRecord,
 }: RecordGroupProps): JSX.Element => {
-  const { openPicker, pickerFor } = useExistingRecordPicking(pickExistingRecord, now, plan)
+  const { openPicker, picker } = useExistingRecordPicking(pickExistingRecord, now, plan)
   const [shown, setShown] = useState(PlanSections.FIRST_PAGE_SIZE)
   const [isUnfolded, setUnfolded] = useState(false)
   const keys = PlanSections.keysOf(group)
@@ -106,7 +108,6 @@ const RecordGroup = ({
         makeChoice={makeChoice}
         resetChoices={resetChoices}
         openPicker={openPicker}
-        picker={pickerFor(row.entry)}
       />
     </li>
   )
@@ -153,6 +154,7 @@ const RecordGroup = ({
           ...(isUnfolded ? group.folded.map(rowItem) : []),
         ]}
       </ul>
+      {picker}
     </div>
   )
 }

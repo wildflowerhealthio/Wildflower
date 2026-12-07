@@ -75,7 +75,6 @@ const renderRow = (
     makeChoice,
     resetChoices,
     openPicker: vi.fn(),
-    picker: null,
   }
   const { rerender } = render(<PlanRecordRow {...props} />)
   const renderAgain = (againProps: PlanRecordRowProps): void => {

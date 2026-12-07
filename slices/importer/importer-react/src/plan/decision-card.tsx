@@ -55,10 +55,8 @@ interface DecisionCardProps {
   readonly importing: boolean
   /** Called with the card's own record's key. */
   readonly makeChoice: ImportActions['makeChoice']
-  /** Open the existing-record picker for the card's own record. */
+  /** Called with the card's own record's key: opens the existing-record picker its list shows. */
   readonly openPicker: (key: RecordKey.Type) => void
-  /** The existing-record picker while it is open for the card's record, else `null`: shown at the card's end. */
-  readonly picker: ReactNode
 }
 
 /** One field an option shows: its value in that option's resource, and whether it is one of that option's differences. */
@@ -287,8 +285,8 @@ const matchesOf = (
  * own, don't add it; then, for a Patient or a Practitioner, a link
  * that opens the existing-record picker, whose record, once picked, is one
  * of the options, selected. Its edge is the warning colour while nothing is
- * chosen. Its list holds which record the picker is open for, and hands the
- * open picker to its card.
+ * chosen. Its list holds which record the picker is open for and shows the
+ * picker.
  *
  * @remarks
  * Each option shows the fields the options differ on, an existing record's
@@ -313,7 +311,6 @@ const UnmemoisedDecisionCard = ({
   importing,
   makeChoice,
   openPicker,
-  picker,
 }: DecisionCardProps): JSX.Element => {
   const radioName = useId()
   const titleDomId = useId()
@@ -432,7 +429,6 @@ const UnmemoisedDecisionCard = ({
           Option.getOrNull
         )}
       </fieldset>
-      {picker}
     </section>
   )
 }
