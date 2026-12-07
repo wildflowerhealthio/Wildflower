@@ -22,11 +22,14 @@ import { possibleMergeOf } from './possible-merges.ts'
  * The reviewer's choices kept on a plan read again. `plan` is that plan
  * with the choices kept. `keysNoLongerInPlan` are the keys of the records
  * the reviewer chose for that the plan read again holds no entry for, in
- * the order of the plan the choices were made on.
+ * the order of the plan the choices were made on. `keysOfEditsNotKept` are
+ * the keys of the records the reviewer edited, in the same order: no edit
+ * is kept.
  */
 interface KeptChoices {
   readonly plan: ImportPlan.Type
   readonly keysNoLongerInPlan: readonly RecordKey.Type[]
+  readonly keysOfEditsNotKept: readonly RecordKey.Type[]
 }
 
 /** The reviewer's choice in each entry of `plan` that holds one, by its record's key. */
@@ -143,7 +146,8 @@ const keysNoLongerInPlanOf = (
  * differences in the plan returned.
  *
  * A reviewer's edit (`PlanEntry.edit`) is not kept: `onto`'s entries
- * have their own.
+ * have their own, read under other settings, which the edit was not made
+ * over. The key of each record edited in `from` is in `keysOfEditsNotKept`.
  */
 const keepChoices = ({
   from,
@@ -169,6 +173,9 @@ const keepChoices = ({
   return {
     plan: ImportPlan.withEntries(onto, decideEntriesInMergeOrder(onto.entries, keepNext)),
     keysNoLongerInPlan: keysNoLongerInPlanOf(from, onto),
+    keysOfEditsNotKept: from.entries
+      .filter(({ edit }) => Option.isSome(edit))
+      .map(({ record }) => record.key),
   }
 }
 

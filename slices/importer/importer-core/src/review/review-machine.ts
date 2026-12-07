@@ -12,7 +12,7 @@
  *
  * @packageDocumentation
  */
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
 import { Data, Option, pipe } from 'effect'
 
@@ -33,12 +33,15 @@ import { type Review, reviewOf, reviewWithPlan, writeToSendOf } from './review.t
  * - `ChoicesReset`: the records under `keys` back to their suggestions.
  * - `ExistingRecordPicked`: `existing`, a server record, picked for the
  *   record under `key` to merge into.
+ * - `RecordEdited`: the record under `key` edited to `edit`, which
+ *   replaces its resource as decoded, or its edit removed by `None`.
  * - `WriteAsked`: Write asked.
  */
 type Event = Data.TaggedEnum<{
   ChoiceMade: { readonly keys: readonly RecordKey.Type[]; readonly choice: RecordChoice.Type }
   ChoicesReset: { readonly keys: readonly RecordKey.Type[] }
   ExistingRecordPicked: { readonly key: RecordKey.Type; readonly existing: FhirResourceWithId }
+  RecordEdited: { readonly key: RecordKey.Type; readonly edit: Option.Option<FhirResource> }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   WriteAsked: Record<never, never>
 }>
@@ -52,10 +55,13 @@ const Event = Data.taggedEnum<Event>()
  *   reviewer's choices.
  * - `choicesNotKept`: the keys of the records whose choice the last read
  *   again could not keep.
+ * - `editsNotKept`: the keys of the records whose edit the last read again
+ *   did not keep. A read again keeps no edit.
  */
 interface State {
   readonly review: Review
   readonly choicesNotKept: readonly RecordKey.Type[]
+  readonly editsNotKept: readonly RecordKey.Type[]
 }
 
 /** What the Review machine hands on when a write is asked: the review, and the resources its write sends. */
@@ -67,20 +73,27 @@ interface ReadyToWrite {
 /** What the Review machine's apply gives the import: it is unchanged, continues, or hands on the batch ready to write. */
 type Outcome = Machine.Outcome<State, never, ReadyToWrite, never>
 
-/** The Review machine started reviewing `plannedBatch`, as read: its review (`reviewOf`), with no choices not kept. */
+/** The Review machine started reviewing `plannedBatch`, as read: its review (`reviewOf`), with no choices or edits not kept. */
 const startReviewing = (plannedBatch: PlannedBatch): State => ({
   review: reviewOf(plannedBatch),
   choicesNotKept: [],
+  editsNotKept: [],
 })
 
 /**
- * The Review machine back at `review`, with no choices not kept: a write
- * that failed goes back to the review it was handed on from, as it was.
+ * The Review machine back at `review`, with no choices or edits not kept: a
+ * write that failed goes back to the review it was handed on from, as it
+ * was.
  */
-const resumeReviewing = (review: Review): State => ({ review, choicesNotKept: [] })
+const resumeReviewing = (review: Review): State => ({
+  review,
+  choicesNotKept: [],
+  editsNotKept: [],
+})
 
 /**
- * A read again started beside the review: the choices not kept cleared.
+ * A read again started beside the review: the choices and edits not kept
+ * cleared.
  *
  * @remarks
  * The import tells the review so, since the read again is the import's and
@@ -90,6 +103,7 @@ const resumeReviewing = (review: Review): State => ({ review, choicesNotKept: []
 const applyReadAgainStarted = ({ state }: { readonly state: State }): State => ({
   ...state,
   choicesNotKept: [],
+  editsNotKept: [],
 })
 
 /**
@@ -103,6 +117,8 @@ const applyReadAgainStarted = ({ state }: { readonly state: State }): State => (
  *   made while the read again ran is kept too.
  * - A choice for a record the new plan holds no entry for is not kept. Its
  *   key is among the choices not kept.
+ * - No edit is kept: the key of each record the reviewer edited is among
+ *   the edits not kept.
  * - The review is the new batch's (`reviewOf`), with a new resolution
  *   memo, as its plan has a new differences memo.
  */
@@ -113,17 +129,21 @@ const applyReadAgainFinished = ({
   readonly state: State
   readonly plannedBatch: PlannedBatch
 }): State => {
-  const { plan, keysNoLongerInPlan } = keepChoices({
+  const { plan, keysNoLongerInPlan, keysOfEditsNotKept } = keepChoices({
     from: state.review.plan,
     onto: plannedBatch.plan,
   })
-  return { review: reviewOf({ ...plannedBatch, plan }), choicesNotKept: keysNoLongerInPlan }
+  return {
+    review: reviewOf({ ...plannedBatch, plan }),
+    choicesNotKept: keysNoLongerInPlan,
+    editsNotKept: keysOfEditsNotKept,
+  }
 }
 
 /**
  * The reviewer changed the plan to `plan`: the review continues with the
  * review of the same batch with `plan`, made through the same resolution
- * memo (`reviewWithPlan`), and the choices not kept cleared.
+ * memo (`reviewWithPlan`), and the choices and edits not kept cleared.
  *
  * @remarks
  * No event of its own: each event of the reviewer's that changes the plan
@@ -137,7 +157,11 @@ const applyPlanChanged = ({
   readonly plan: ImportPlan.Type
 }): Outcome =>
   Machine.Outcome.Continues({
-    destination: { review: reviewWithPlan(state.review, plan), choicesNotKept: [] },
+    destination: {
+      review: reviewWithPlan(state.review, plan),
+      choicesNotKept: [],
+      editsNotKept: [],
+    },
     sideEffects: [],
   })
 
@@ -178,6 +202,26 @@ const applyExistingRecordPicked = ({
   )
 
 /**
+ * A record was edited, or its edit removed: the plan with it
+ * (`ImportPlan.setEdit`, {@link applyPlanChanged}). Nothing changes when
+ * the plan holds no entry for the record.
+ */
+const applyRecordEdited = ({
+  state,
+  event: { key, edit },
+}: {
+  readonly state: State
+  readonly event: Data.TaggedEnum.Value<Event, 'RecordEdited'>
+}): Outcome =>
+  pipe(
+    ImportPlan.get(state.review.plan, key),
+    Option.map(() =>
+      applyPlanChanged({ state, plan: ImportPlan.setEdit(state.review.plan, key, edit) })
+    ),
+    Option.getOrElse(() => Machine.Outcome.Unchanged())
+  )
+
+/**
  * A write was asked: hand on the review and its write's resources when the
  * write is ready and writes something (`writeToSendOf`). Else nothing
  * changes. The write is the one the review holds: nothing is resolved
@@ -200,9 +244,10 @@ const applyWriteAsked = ({
 /**
  * `state` after `event`.
  *
- * - A choice, a reset or an existing record picked: the plan with it, the
- *   choices not kept cleared. An existing record picked for a record the
- *   plan holds no entry for changes nothing.
+ * - A choice, a reset, an existing record picked or a record edited: the
+ *   plan with it, the choices and edits not kept cleared. An existing
+ *   record picked, or an edit, for a record the plan holds no entry for
+ *   changes nothing.
  * - Write asked: hand on the batch ready to write, when it is.
  */
 // oxlint-disable no-shadow -- each match case's `event` is the outer one, narrowed
@@ -211,6 +256,7 @@ const apply = ({ state, event }: { readonly state: State; readonly event: Event 
     ChoiceMade: (event) => applyChoiceMade({ state, event }),
     ChoicesReset: (event) => applyChoicesReset({ state, event }),
     ExistingRecordPicked: (event) => applyExistingRecordPicked({ state, event }),
+    RecordEdited: (event) => applyRecordEdited({ state, event }),
     WriteAsked: (event) => applyWriteAsked({ state, event }),
   })
 // oxlint-enable no-shadow
