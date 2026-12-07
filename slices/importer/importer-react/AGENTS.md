@@ -252,8 +252,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     merges whether one differs on a field, the fields they differ on, the
     identity fields none differs on, the fields a choice takes into one, how
     much of its differences a merge takes (`takenShareOf`: `Every`, `Some`
-    or `None`, over its current differences only), and the identifiers a
-    merge into one adds (`IdentifierUnion.missingFrom`).
+    or `None`, over its current differences only), the identifiers a
+    merge into one adds (`IdentifierUnion.missingFrom`), the one of a
+    record's possible merges its choice merges into
+    (`possibleMergeChosenBy`), and the merge that takes one more field or
+    one fewer (`mergeTogglingField`).
   - `import-plan-page.tsx` — the Reviewing / Writing view: one column
     at most 720px wide holding the summary, the records that need a
     decision, the import bar, the records decided automatically with each
@@ -280,7 +283,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     so a later read that brings the record back does not open it. A read
     again that keeps the record leaves it open, and a choice made in it
     while one runs is taken as any other is. While the write is in flight
-    no row can open it, since the rows sit in a disabled fieldset.
+    no row can open it, since the rows sit in a disabled fieldset. It also
+    hands the sheet a stable `showRecord(key)`, which shows another record
+    in the same sheet and leaves what opened the sheet as it was, so focus
+    still goes back to that row when the sheet closes.
   - `record-sheet.tsx` — the **record sheet**: everything about one record
     and its choice, in react-tundraish's `Dialog`, which is a bottom sheet
     at every width, titled by the record's FHIR resource type. It takes the
@@ -290,11 +296,21 @@ The importer has no HTTP wire union to derive, so there is no separate
     `rowTitleOf`) with a Changed `Chip` once the reviewer changed its
     choice, over the file set it is listed under in mono; **On import**
     (`on-import-choice.tsx`), under a `RecordSheetSection`
-    (`record-sheet-section.tsx`, a region named by its small heading); and
+    (`record-sheet-section.tsx`, a region named by its small heading);
+    **Changed fields** (`changed-fields.tsx`), while its choice merges into
+    an existing record the import differs from; **Referencing records**
+    (`referencing-records.tsx`), while it is not added and records
+    reference it; **Referenced by** (`referenced-by.tsx`), while records
+    reference it; **References** (`references-made.tsx`), while it makes a
+    reference with something to show; and
     its Details (`record-sheet-details.tsx`), a `<details>` holding the
     literal reference the record is written under or links to (the
     resolved record's `id`), in mono on the sunken surface, or that it is
-    not written. The sheet holds the existing-record picker its choice
+    not written. It titles every record of the resolution once per
+    resolution (`referencedRecordsOf`), for the sections that name other
+    records. Following a reference shows the record it names in the same
+    sheet (`showRecord`), committed at once so focus can go to that
+    record's title: the row followed is gone. The sheet holds the existing-record picker its choice
     opens (`useExistingRecordPicking` over its one record) and shows it
     after its own dialog, so the picker opens over the sheet; focus goes
     back to what opened the picker, or to the record's title when that is
@@ -332,6 +348,56 @@ The importer has no HTTP wire union to derive, so there is no separate
     existing-record query can be made for, the sheet shows the one existing
     record and cannot change it; the row's select can. While the write is
     in flight one `<fieldset disabled>` disables every control in it.
+  - `changed-fields.tsx` — `ChangedFields`, the fields the import differs
+    on from the existing record the record's choice merges into (the
+    possible merge's current differences), one card of fields: the field's
+    name in mono and a **Take** checkbox named "Take birthDate", over its
+    value in the existing record ("Existing") and in the import
+    ("Imported"), side by side where there is room, each as
+    `field-value-text.ts` words it, as JSON where the two would read alike,
+    "Not recorded" for none. Once a field is taken the import's value is
+    bold in the success colour and an existing value it overwrites is
+    struck through; left, the import's value is muted. A checkbox takes or
+    leaves its one field and keeps the rest of the merge
+    (`MergeDifferences.mergeTogglingField`), as the record's choice (the
+    import's `makeChoice`, `useImportActions`). Over the card, how many are
+    taken: "Takes 1 of 2 fields from the import." in the success colour,
+    "No fields taken from the import." muted. It is shown whether or not a
+    field is taken, so a link can take one field. While the write is in
+    flight one `<fieldset disabled>` disables every checkbox.
+  - `record-sheet-references.ts` — the `SheetReferences` namespace, pure:
+    what a sheet reads of the references between its record and the
+    others. `referencesMadeBy` is the references a record makes that have
+    something to show, each with its path, its top-level field, the type
+    it names, what it shows and the record of the import it names, when
+    any. `referrersOf` is the records the plan counts as referencing a
+    record (`RecordReferences.referrersOf`, the referrers the cards and
+    rows count, which hold a logical reference to it), once per top-level
+    field each does so in. Both read which record a reference names off
+    the referencing record's resource as reviewed, before its references
+    are resolved (`row-text.ts`' `recordNamedBy`): several records can
+    merge into one existing record, a resolved reference names them all
+    alike, and the reference as stated names the one it was written for.
+    `countsByFieldOf` counts referrers by type and field, and
+    `subjectReferrersIn` those that reference as `subject`.
+  - `referencing-records.tsx` — `ReferencingRecords`, for a record not
+    added: the first three records that reference it, each its title over
+    what it keeps (`subject.display “Tyra Banks”, no reference`), then "And
+    N more.". Over them, for a Patient that records reference as their
+    subject, a warning note: "22 records will have a subject with no
+    linked Patient record.".
+  - `referenced-by.tsx` — `ReferencedBy`: one line per type and field that
+    references the record, `MedicationRequest.subject` in mono, with how
+    many records do.
+  - `references-made.tsx` — `ReferencesMade`: one card of rows, one per
+    reference the record makes: `subject → Patient` in mono (the field
+    alone when the reference says no type) over what the reference shows.
+    A reference to a record of the import is a button, with a chevron,
+    that shows that record in the sheet, a record that needs a decision
+    included, and says what the import does with it by its label ("Save as
+    a new record", "Use existing", "Use existing, updated", "Don't add",
+    "Not needed", "Select…" while it has no choice). Any other reference is
+    a plain row, which says "Display only" when it keeps its display alone.
   - `summary-card.tsx` — the kicker, "N records from M files" (M counts every
     picked file, those nothing was read from included), the four counts
     (Create, Update, Link to existing, Needs a decision, the last
@@ -672,7 +738,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     that names nothing, else the reference's own display, else its literal.
     Several incoming records can merge into one server record: a reference
     that lands on it is titled by the first of them in plan order
-    (`referencedRecordsOf`).
+    (`referencedRecordsOf`). `recordNamedBy` is the record of the import a
+    reference names, which a record's sheet also reads; each record
+    `referencedRecordsOf` holds says its key, its type, its title and how
+    the plan counts it.
   - `describe-resource.ts` — a resource's one-line summary per type, read
     off the decoded resource's summary fields (`summaryIfDescribed`, `None`
     for a type with no summary or one whose summary fields say nothing).
@@ -933,7 +1002,10 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   Reset; every select and menu disabled while a held transaction is in
   flight), the record sheet (a row's text opening its record's sheet,
   Don't add chosen there the row's choice and the counts', and focus back
-  on the row), the existing-record picker (a Patient with no birth date, which
+  on the row; an identifier match's overwritten field taken in its changed
+  fields, the row then its update, an Observation's reference followed to
+  its subject's sheet with focus on that title and back on the
+  Observation's row once closed, and the field taken written), the existing-record picker (a Patient with no birth date, which
   no search matches, merged into a server Patient picked from every
   existing Patient through the row's link, its select listing choices
   only, focus in the search field and back on the link, the same element
@@ -1000,7 +1072,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   possible merges (the fields they differ on, whether one differs on a
   field, the identity fields none differs on, the fields taken and their
   share, a field taken that no longer differs counting for nothing, the
-  identifiers a merge adds); the lookups that find them are importer-core's
+  identifiers a merge adds, the possible merge a choice merges into, and a
+  field taken or left keeping the rest); the lookups that find them are importer-core's
   and tested there; `plan/plan-sections.test.ts`
   pins as properties over arbitrary plans (records two file sets bring,
   placeholder copies, records not needed, identifier matches whose suggestion
@@ -1064,13 +1137,26 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   query, the existing record named while another option is chosen, with
   Change only once it is used, the existing record the suggestion merges into used over one
   listed ahead of it, and no Suggested chip on another, the Details' reference, and the sheet closing on its × and on
-  Escape. `plan/record-sheet-host.test.tsx`, under StrictMode, renders the
+  Escape; then the changed fields with their two values, one field taken
+  and another left with the rest of the merge kept, none taken, and no
+  changed fields for a merge the import does not differ from or a record
+  that merges into none; how many records reference a record by type and
+  field; the records that reference a Patient not added, with the warning,
+  and the first three of five with "And 2 more."; and the references a
+  record makes, one followed to the record it names with focus on its
+  title, and a reference that names no record of the import as a plain
+  row. `plan/record-sheet-references.test.ts` pins the references a record
+  makes, to a record of the import and to none, the referrers the plan
+  counts by their field, and their counts by type and field.
+  `plan/record-sheet-host.test.tsx`, under StrictMode, renders the
   import plan page and pins that a row's text opens its record's sheet, a
   choice made there is the row's, focus goes back to the row, or to the
   Decided automatically heading when the choice folded the row away, the
   sheet stays open through a read again that keeps its record, does not
   open again for a record a read again dropped once a later one brings it
-  back, and renders no row again when it opens or closes.
+  back, renders no row again when it opens or closes, and follows a
+  reference without rendering a row again, focus back on the row that
+  opened it once closed.
   `plan/use-existing-record-picking.test.tsx`, under StrictMode, pins that
   the picker does not open again for a row a pick folded away once it is
   unfolded, nor for a row a pick sorted below its group's shown page once
