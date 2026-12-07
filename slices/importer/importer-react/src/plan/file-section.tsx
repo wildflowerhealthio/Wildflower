@@ -1,4 +1,4 @@
-import type { FileSetOrigin, ImportPlan } from '@wildflowerhealthio/importer-core/domain'
+import type { FileSetOrigin, ImportPlan, RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import type { FormatKind, FormatSettings } from '@wildflowerhealthio/importer-core/formats'
 import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import type { DateTime } from 'effect'
@@ -30,6 +30,8 @@ interface FileSectionProps {
   readonly plan: ImportPlan.Type
   /** The import's actions. */
   readonly actions: ImportActions
+  /** Opens the sheet of the record under a key: the same function on every render. */
+  readonly openRecord: (key: RecordKey.Type) => void
 }
 
 /**
@@ -48,6 +50,7 @@ const FileSection = ({
   now,
   plan,
   actions,
+  openRecord,
 }: FileSectionProps): JSX.Element => {
   const headingDomId = useId()
   const filesDomId = useId()
@@ -71,6 +74,7 @@ const FileSection = ({
           makeChoice={actions.makeChoice}
           resetChoices={actions.resetChoices}
           pickExistingRecord={actions.pickExistingRecord}
+          openRecord={openRecord}
         />
       ))}
       {notes.length === 0 ? null : (
