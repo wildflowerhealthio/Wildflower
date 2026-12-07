@@ -589,6 +589,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     to a record with no choice yet keeps) or by identifier, whatever its
     choice, with " (display only)" for a record not added or a reference
     that names nothing, else the reference's own display, else its literal.
+    Several incoming records can merge into one server record: a reference
+    that lands on it is titled by the first of them in plan order
+    (`referencedRecordsOf`).
   - `describe-resource.ts` — a resource's one-line summary per type, read
     off the decoded resource's summary fields (`summaryIfDescribed`, `None`
     for a type with no summary or one whose summary fields say nothing).
