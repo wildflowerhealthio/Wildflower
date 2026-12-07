@@ -256,7 +256,72 @@ The importer has no HTTP wire union to derive, so there is no separate
     bar the settings status, the choices not kept, `askToReadAgain` and
     `askToImport`. It hands the records that need a decision `makeChoice`
     and `pickExistingRecord`. It hands the records decided automatically
-    the settings and the actions.
+    the settings and the actions. It holds the record sheet
+    (`use-record-sheet.tsx`): it hands the records decided automatically
+    the one stable `openRecord`, which goes down to each row by name, and
+    the ref of their heading, and shows the sheet itself, after its
+    sections.
+  - `use-record-sheet.tsx` — `useRecordSheet`, the page's record sheet:
+    which record of the plan it is open for, any record, a stable
+    `openRecord(key)`, and the sheet. The page renders the sheet, not the
+    record's row, so the sheet stays until its dialog closes though a
+    choice made in it folds the row away or sorts it off its group's shown
+    page. The `Dialog` puts focus back on the row's button when it closes;
+    when that row is gone from the page, focus goes to the Decided
+    automatically heading, which is focusable from script. When a read
+    again drops the record, the sheet is open for none from that render on,
+    so a later read that brings the record back does not open it. A read
+    again that keeps the record leaves it open, and a choice made in it
+    while one runs is taken as any other is. While the write is in flight
+    no row can open it, since the rows sit in a disabled fieldset.
+  - `record-sheet.tsx` — the **record sheet**: everything about one record
+    and its choice, in react-tundraish's `Dialog`, which is a bottom sheet
+    at every width, titled by the record's FHIR resource type. It takes the
+    review and the record as the review resolves it
+    (`PlanResolution.ResolvedRecord`). Its body is one column of sections,
+    each a component in a file of its own: the record's title (the row's,
+    `rowTitleOf`) with a Changed `Chip` once the reviewer changed its
+    choice, over the file set it is listed under in mono; **On import**
+    (`on-import-choice.tsx`), under a `RecordSheetSection`
+    (`record-sheet-section.tsx`, a region named by its small heading); and
+    its Details (`record-sheet-details.tsx`), a `<details>` holding the
+    literal reference the record is written under or links to (the
+    resolved record's `id`), in mono on the sunken surface, or that it is
+    not written. The sheet holds the existing-record picker its choice
+    opens (`useExistingRecordPicking` over its one record) and shows it
+    after its own dialog, so the picker opens over the sheet; focus goes
+    back to what opened the picker, or to the record's title when that is
+    gone.
+  - `on-import-choice.tsx` — `OnImportChoice`, a record's choice in its
+    sheet: one radio group named "On import", a card of stacked options,
+    the chosen one tinted. Each option's radio is named by its label and
+    described by what choosing it does: **Use this existing record** ("22
+    records will reference it instead.", "Linked to it." when nothing
+    references the record), **Save as a new record** ("22 records will
+    reference the new record.", "Written as a new record.") and **Don't
+    add** ("Not written. 22 records keep the display “Tyra Banks” with no
+    reference.", "Not written."). The option the record's suggestion chose
+    carries a Suggested `Chip` and why it was suggested
+    (`ReasonTag.suggestionReasonOf`: a row's reason tag, or what a card's
+    meta line counts for a record that needs a decision). Use this existing
+    record is offered when the record has an existing record, or is of a
+    type an existing-record query can be made for
+    (`ExistingRecordQuery.queriableResourceTypeOf`, the only thing that
+    decides whether the sheet links into the picker). The existing record
+    it uses is the one the record's choice merges into, else the first of
+    its possible merges; choosing it merges into that record taking the
+    fields that fill a gap (`RecordChoice.mergeFillingGaps`). Once chosen
+    it names that record ("Tyra Banks · existing record"), with, for a
+    queriable type, a **Change** link into the existing-record picker, and,
+    when the import differs from it, the card tray's update checkbox
+    (`differences-tray.tsx`' `UpdateWithImportCheckbox`). While the record
+    has no existing record, the option's radio is disabled, it says "Select
+    an existing record.", and a **Choose an existing record…** button opens
+    the picker: nothing is chosen until a record is picked there, so
+    arrowing through the radios never opens it. For a type no
+    existing-record query can be made for, the sheet shows the one existing
+    record and cannot change it; the row's select can. While the write is
+    in flight one `<fieldset disabled>` disables every control in it.
   - `summary-card.tsx` — the kicker, "N records from M files" (M counts every
     picked file, those nothing was read from included), the four counts
     (Create, Update, Link to existing, Needs a decision, the last
@@ -428,7 +493,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`use-existing-record-picking.tsx`): each row gets the one stable
     `openPicker`, and the group shows the picker itself, after its rows.
     `NeedsADecision` does the same for its cards. So a row and a card take
-    neither the picker nor the plan it reads. A list hands the hook the
+    neither the picker nor the plan it reads. It hands each row the page's
+    `openRecord` as it is. A list hands the hook the
     entries of its own records, shown or not, and its heading.
   - `plan-record-row.tsx` and `decision-card.tsx` are `React.memo` over
     `propsAreEffectTsEqual` (react-kitchen-sink): a row or card renders again only
@@ -436,7 +502,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     value, a card's possible merges a `Data` list (importer-core;
     `possibleMergesOfRecord` answers a record with none with the same
     empty list each time), the
-    actions and `openPicker` the same functions on every render. So after
+    actions, `openPicker` and `openRecord` the same functions on every
+    render, so opening or closing the record sheet renders no row again. So after
     a choice a row renders again only when what it shows changed: the
     record chosen for; a record whose detail names a record whose title or
     "not added" changes; a record whose label, and so its last line,
@@ -448,7 +515,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     merges on every review (importer-core), so its row or card renders
     again on every step: never stale, only new.
   - `plan-record-row.tsx` — one row: react-tundraish's `RecordRow` with the
-    row's title, a Changed `Chip` and Reset (the hook's `resetChoices`) only when
+    row's title, detail and last line as one button that opens the record's
+    sheet (`openRecord`), a Changed `Chip` and Reset (the hook's `resetChoices`) only when
     the reviewer changed its choice (`PlanEntry.isChanged`; Reset takes
     itself away, so it commits the reset and moves focus to the row's
     select), its detail
@@ -474,11 +542,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     its element when the row moves among the changed rows.
   - `existing-picker.tsx` — the **existing-record picker**: point an
     incoming Patient or Practitioner at an existing record the matcher did
-    not offer. It is for people only: a record of another type is someone's,
-    and the picker cannot yet show whose (the record sheet, #1464). It is
-    react-tundraish's `Dialog`, titled "Existing records", since there is no
-    sheet component yet (#1464, the record sheet, which reuses the picker,
-    brings one). It heads "Choose an existing Patient record", "For Tyra
+    not offer. It opens for a record of a type an existing-record query can
+    be made for (`ExistingRecordQuery.queriableResourceTypeOf`), from its
+    row's link, its card's link or its sheet. It is react-tundraish's
+    `Dialog`, titled "Existing records", and opens over the record sheet
+    when the sheet opens it. It heads "Choose an existing Patient record", "For Tyra
     Banks from a.har", then a search field ("Search", its placeholder what
     a search of the type looks at), then the records as radio rows in two
     groups: **Similar records**, the record's existing records
@@ -563,7 +631,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     before showing the picker, the picker and its search are typed by
     `QueriableResourceType`, and the picker's text by type (`SEARCH_PLACEHOLDERS`,
     `GRADED_ON_LINES`) is keyed by it.
-  - `reason-tag.ts` — a row's tag, the suggestion's whatever the reviewer
+  - `reason-tag.ts` — why a record is suggested what it is: what a card's
+    meta line counts (`decisionMatchesOf`), either kind of record's reason in
+    one line, as its sheet says it (`suggestionReasonOf`), and a row's tag,
+    the suggestion's whatever the reviewer
     chose since: "Identifier match · same as existing", "Identifier match ·
     N field(s) differ" (`suggestedDifferences`), or, with no field differing
     but the record counted an `Update` (an identifier or a link it adds),
@@ -850,7 +921,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   match whose field differs, its update selected and written; a folded
   row's select keeping focus when it is changed, and getting it back on
   Reset; every select and menu disabled while a held transaction is in
-  flight), the existing-record picker (a Patient with no birth date, which
+  flight), the record sheet (a row's text opening its record's sheet,
+  Don't add chosen there the row's choice and the counts', and focus back
+  on the row), the existing-record picker (a Patient with no birth date, which
   no search matches, merged into a server Patient picked from every
   existing Patient through the row's link, its select listing choices
   only, focus in the search field and back on the link, the same element
@@ -945,7 +1018,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   selection dropped once it lands without it;
   `plan/record-group.test.tsx` sets every record of a group from its menu,
   the rows not shown and those folded included;
-  `plan/plan-record-row.test.tsx` renders a row suggested new, an
+  `plan/plan-record-row.test.tsx` renders a row suggested new, whose text
+  opens its record's sheet, an
   identifier match's update, each with its choices only and its link into
   the existing-record picker, and a changed row reset;
   `plan/decision-card.test.tsx` renders a
@@ -966,6 +1040,21 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   reads again under renamed records), that the two lists rendered through
   every step show what they show rendered once from a review of the same
   plan through a new memo, every fold open.
+  `plan/record-sheet.test.tsx` renders the sheet of a record suggested
+  new, of an identifier match and of a record that needs a decision, each
+  option with what describes it, the Suggested chip and its reason, each
+  option's choice made by a click and by the arrow keys, the update
+  checkbox partly checked, then taking every field, then none, the picker
+  opened over the sheet from Change and from the button of a record with no
+  existing record, neither offered for a type with no existing-record
+  query, the Details' reference, and the sheet closing on its × and on
+  Escape. `plan/use-record-sheet.test.tsx`, under StrictMode, renders the
+  import plan page and pins that a row's text opens its record's sheet, a
+  choice made there is the row's, focus goes back to the row, or to the
+  Decided automatically heading when the choice folded the row away, the
+  sheet stays open through a read again that keeps its record, and does not
+  open again for a record a read again dropped once a later one brings it
+  back.
   `plan/use-existing-record-picking.test.tsx`, under StrictMode, pins that
   the picker does not open again for a row a pick folded away once it is
   unfolded, nor for a row a pick sorted below its group's shown page once
