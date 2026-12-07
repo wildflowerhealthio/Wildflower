@@ -202,7 +202,7 @@ const groupsIn = (sections: readonly PlanSections.Section[]): readonly PlanSecti
   sections.flatMap(({ groups }) => groups)
 
 /** The key of a row's record as text. */
-const keyTextOf = (row: PlanSections.Row): string => recordKeyText(row.resolved.entry.record.key)
+const keyTextOf = (row: PlanSections.Row): string => recordKeyText(row.entry.record.key)
 
 const arbitraryPlan = fc.array(arbitraryShape, { maxLength: 24 }).map(planOf)
 
@@ -245,11 +245,11 @@ describe('PlanSections.sectionsOf', () => {
           if (section._tag !== 'FileSet') continue
           for (const row of section.groups.flatMap(PlanSections.rowsOfGroup)) {
             expect(['Patient', 'Practitioner']).not.toContain(
-              IncomingRecord.resourceTypeOf(row.resolved.entry.record)
+              IncomingRecord.resourceTypeOf(row.entry.record)
             )
-            expect(
-              FileSetOrigin.equivalence(row.resolved.entry.record.listedUnder, section.origin)
-            ).toBe(true)
+            expect(FileSetOrigin.equivalence(row.entry.record.listedUnder, section.origin)).toBe(
+              true
+            )
           }
         }
         const origins = fileSets.flatMap((section) =>
