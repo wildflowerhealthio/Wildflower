@@ -82,6 +82,7 @@
   line-height: var(--line-height-4);
   color: var(--color-neutral-3);
   text-wrap: pretty;
+  overflow-wrap: anywhere;
 }
 
 /* Under the option's text, in its column. */

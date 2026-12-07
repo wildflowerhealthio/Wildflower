@@ -207,6 +207,38 @@ const reviewOfMatch = (
     ])
   )
 
+/** A stored Patient who only looks like Tyra, a `possible` match by name. */
+const lookAlikeTyra = storedOf({ ...tyraWire({ birthDate: '1985-05-06' }), id: 's-look-alike' })
+
+/**
+ * The review of a plan of Tyra alone: {@link lookAlikeTyra} found by name,
+ * listed ahead of {@link storedTyra} stored under her derived id, which her
+ * suggestion merges her into, filling its gap; `chosen` is the reviewer's choice, when any.
+ */
+const reviewOfTyraUnderDerivedId = (chosen: Option.Option<RecordChoice.Type>): Review => {
+  const suggested = PlanEntry.make(
+    MatchedRecord.make(countingMinter(), {
+      record: tyra,
+      candidates: [{ resource: lookAlikeTyra, grade: 'possible', by: 'name' }],
+      serverRecordUnderDerivedId: Option.some(storedTyra),
+    }),
+    Suggestion.make(
+      Option.some(
+        RecordChoice.mergeFillingGaps(storedTyra, [Difference.FillsGap({ field: 'gender' })])
+      ),
+      Suggestion.OneIdentifierMatch()
+    )
+  )
+  return reviewedPlanOf(
+    planOfEntries([
+      Option.match(chosen, {
+        onNone: () => suggested,
+        onSome: (choice) => PlanEntry.withChoice(suggested, choice),
+      }),
+    ])
+  )
+}
+
 describe('RecordSheet', () => {
   it('shows a new record under its type, its title and its file, with the option its suggestion chose and the reference it is written under', () => {
     renderSheet(asRead(), 'Dr Bell')
@@ -372,6 +404,37 @@ describe('RecordSheet', () => {
       isChanged: false,
       description: ['Suggested', 'Identifier match · 1 field differs', 'Linked to it.'],
     })
+  })
+
+  it('uses the existing record its suggestion merges into, not the first listed, once another option was chosen', async () => {
+    // Arrange — a look-alike listed ahead of the record stored under Tyra's derived id, which her suggestion merges into
+    const { choicesMade } = renderSheet(reviewOfTyraUnderDerivedId(Option.none()), 'Tyra')
+    await userEvent.click(option('Save as a new record'))
+
+    // Act
+    await userEvent.click(option('Use this existing record'))
+
+    // Assert
+    expect({
+      mergedInto: choicesMade.map((choice) =>
+        RecordChoice.is('MergeIntoExistingRecord')(choice) ? choice.existing.id : null
+      ),
+      isChanged: within(sheet()).queryByText('Changed') !== null,
+      description: descriptionOf(option('Use this existing record')).slice(0, 1),
+    }).toEqual({ mergedInto: [null, 's-1'], isChanged: false, description: ['Suggested'] })
+  })
+
+  it('does not mark an existing record Suggested when the suggestion merges into another', () => {
+    renderSheet(
+      reviewOfTyraUnderDerivedId(Option.some(RecordChoice.mergeTakingNoField(lookAlikeTyra))),
+      'Tyra'
+    )
+
+    expect(optionsShown().map(({ checked, description }) => [checked, description[0]])).toEqual([
+      [true, 'Linked to it.'],
+      [false, 'Written as a new record.'],
+      [false, 'Not written.'],
+    ])
   })
 
   it('says what each choice does to the records that reference a record that needs a decision, and why it is suggested', () => {

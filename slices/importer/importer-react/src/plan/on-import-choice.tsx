@@ -156,8 +156,10 @@ const ChoiceOption = ({
  * record, or is of a type an existing-record query can be made for
  * (`ExistingRecordQuery.queriableResourceTypeOf`), which alone decides
  * whether the choice links into the picker. The existing record it
- * uses is the one the record's choice merges into, else the first of its
- * possible merges. Choosing it merges into that record, taking the fields
+ * uses is the one the record's choice merges into, else the one its
+ * suggestion merges into, else the first of its possible merges. It
+ * carries the Suggested chip only while that record is the suggestion's.
+ * Choosing it merges into that record, taking the fields
  * that fill a gap (`RecordChoice.mergeFillingGaps`). Once chosen it names
  * that record, links to the existing-record picker to change it, for such
  * a type, and, when the import differs from it, offers to
@@ -188,9 +190,17 @@ const OnImportChoice = ({
       Option.exists(entry.suggestion.choice, RecordChoice.is(tag))
     )
   const isQueriable = Option.isSome(ExistingRecordQuery.queriableResourceTypeOf(entry.record))
-  const existingToUse = Arr.findFirst(possibleMerges, ({ existing }) =>
-    Option.isSome(MergeDifferences.fieldsTakenInto(choice, existing))
-  ).pipe(Option.orElse(() => Arr.head(possibleMerges)))
+  const possibleMergeInto = (
+    merging: Option.Option<RecordChoice.Type>
+  ): Option.Option<PossibleMerge> =>
+    Arr.findFirst(possibleMerges, ({ existing }) =>
+      Option.isSome(MergeDifferences.fieldsTakenInto(merging, existing))
+    )
+  const suggestedMerge = possibleMergeInto(entry.suggestion.choice)
+  const existingToUse = possibleMergeInto(choice).pipe(
+    Option.orElse(() => suggestedMerge),
+    Option.orElse(() => Arr.head(possibleMerges))
+  )
   const handleChoose = (chosen: RecordChoice.Type): void => {
     makeChoice([key], chosen)
   }
@@ -216,7 +226,9 @@ const OnImportChoice = ({
                 label={USE_EXISTING_LABEL}
                 consequence={existingRecordConsequence({ hasExisting: true, referrers })}
                 checked={Option.isSome(fieldsTaken)}
-                suggestionReason={suggestionReasonIfSuggested('MergeIntoExistingRecord')}
+                suggestionReason={Option.liftPredicate(suggestionReason, () =>
+                  Option.contains(suggestedMerge, possibleMerge)
+                )}
                 onSelect={() => {
                   handleChoose(RecordChoice.mergeFillingGaps(existing, differences))
                 }}

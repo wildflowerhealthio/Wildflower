@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- the test renders the import plan page over the import's own values, each importer-core sub-path its own module, and counts the rows react-tundraish renders
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
@@ -7,6 +8,7 @@ import { RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import { defaultFormatSettings } from '@wildflowerhealthio/importer-core/formats'
 import { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
+import type * as ReactTundraish from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
 import { type JSX, StrictMode, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -19,9 +21,24 @@ import { ImportPlanPage } from './import-plan-page.tsx'
  * Covers the record sheet the import plan page holds and shows for its
  * rows: a row opens its record's sheet, a choice made in the sheet is the
  * row's, the sheet does not open again for a record a read again dropped
- * once a later one brings it back, and where focus goes when it closes.
- * Rendered under StrictMode, as in development.
+ * once a later one brings it back, where focus goes when it closes, and
+ * that opening and closing it renders no row again. Rendered under
+ * StrictMode, as in development.
  */
+
+/** The rows rendered since last cleared, each by its select's name. */
+const rowsRendered = vi.hoisted(() => new Set<string>())
+
+vi.mock('@wildflowerhealthio/react-tundraish', async (importOriginal) => {
+  const actual = await importOriginal<typeof ReactTundraish>()
+  return {
+    ...actual,
+    RecordRow: (props: Parameters<typeof actual.RecordRow>[0]): JSX.Element => {
+      rowsRendered.add(props.choiceLabel)
+      return <actual.RecordRow {...props} />
+    },
+  }
+})
 
 vi.mock('@wildflowerhealthio/fhir-r4-react', async (importOriginal) => {
   const actual = await importOriginal<typeof FhirR4React>()
@@ -158,6 +175,30 @@ describe('the record sheet the import plan page holds', () => {
       choiceWhileOpen: 'dont-add',
       dialogs: 0,
       isFocusOnRow: true,
+    })
+  })
+
+  it('renders no row again when it opens or closes, and only the row chosen for after a choice made in it', async () => {
+    // Arrange
+    renderPage(ReviewMachine.startReviewing(generatedBatchOf(6)).review)
+    const bell = rowTextOf('Bo Bell')
+    rowsRendered.clear()
+
+    // Act — Dr Bell's sheet opened, Don't add chosen in it, then closed
+    await userEvent.click(bell)
+    const onOpening = [...rowsRendered]
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('radio', { name: "Don't add" })
+    )
+    const onChoice = [...rowsRendered].filter((name) => name === 'On import: Bo Bell')
+    rowsRendered.clear()
+    await closeSheet()
+
+    // Assert
+    expect({ onOpening, onChoice, onClosing: [...rowsRendered] }).toEqual({
+      onOpening: [],
+      onChoice: ['On import: Bo Bell'],
+      onClosing: [],
     })
   })
 

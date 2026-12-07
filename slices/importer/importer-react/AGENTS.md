@@ -308,8 +308,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     type an existing-record query can be made for
     (`ExistingRecordQuery.queriableResourceTypeOf`, the only thing that
     decides whether the sheet links into the picker). The existing record
-    it uses is the one the record's choice merges into, else the first of
-    its possible merges; choosing it merges into that record taking the
+    it uses is the one the record's choice merges into, else the one its
+    suggestion merges into, else the first of its possible merges, and it
+    carries the Suggested chip only while that record is the suggestion's;
+    choosing it merges into that record taking the
     fields that fill a gap (`RecordChoice.mergeFillingGaps`). Once chosen
     it names that record ("Tyra Banks · existing record"), with, for a
     queriable type, a **Change** link into the existing-record picker, and,
@@ -1047,14 +1049,15 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   checkbox partly checked, then taking every field, then none, the picker
   opened over the sheet from Change and from the button of a record with no
   existing record, neither offered for a type with no existing-record
-  query, the Details' reference, and the sheet closing on its × and on
+  query, the existing record the suggestion merges into used over one
+  listed ahead of it, and no Suggested chip on another, the Details' reference, and the sheet closing on its × and on
   Escape. `plan/use-record-sheet.test.tsx`, under StrictMode, renders the
   import plan page and pins that a row's text opens its record's sheet, a
   choice made there is the row's, focus goes back to the row, or to the
   Decided automatically heading when the choice folded the row away, the
-  sheet stays open through a read again that keeps its record, and does not
+  sheet stays open through a read again that keeps its record, does not
   open again for a record a read again dropped once a later one brings it
-  back.
+  back, and renders no row again when it opens or closes.
   `plan/use-existing-record-picking.test.tsx`, under StrictMode, pins that
   the picker does not open again for a row a pick folded away once it is
   unfolded, nor for a row a pick sorted below its group's shown page once
