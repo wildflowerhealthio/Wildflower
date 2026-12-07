@@ -569,7 +569,9 @@ describe('ImporterScreen', () => {
 
     // Assert — the gap is filled and the overwrite is not: partly checked
     const update = (): HTMLInputElement =>
-      within(card).getByRole<HTMLInputElement>('checkbox', { name: /^Update with import details/u })
+      within(card).getByRole<HTMLInputElement>('checkbox', {
+        name: /^Update with import details/u,
+      })
     expect(update().labels?.[0]?.textContent).toBe('Update with import details · 1 of 2')
     expect([update().checked, update().indeterminate]).toEqual([false, true])
     expect(
@@ -1114,7 +1116,7 @@ describe('ImporterScreen', () => {
       await userEvent.click(within(sheet).getByRole('radio', { name: DONT_ADD_LABEL }))
 
       // Assert — the sheet is hers, and the row and the counts follow its choice
-      expect(sheetHeadings).toEqual(['Patient', 'Tyra Banks', 'On import'])
+      expect(sheetHeadings).toEqual(['Patient', 'Tyra Banks', 'On import', 'Referenced by'])
       expect(tyra.value).toBe('dont-add')
       expect(rowTextOf(tyra)[0]).toBe(`Tyra Banks${CHANGED_CHIP}`)
       expect(fileLinesIn(screen.getByRole('region', { name: 'Summary', hidden: true }))).toEqual([
@@ -1127,6 +1129,83 @@ describe('ImporterScreen', () => {
       // Assert
       expect(screen.queryByRole('dialog')).toBeNull()
       expect(document.activeElement).toBe(tyraText)
+    })
+
+    it('takes a changed field in the sheet of an identifier match, follows a record’s reference to its subject’s sheet, and writes the field taken', async () => {
+      // Arrange — a stored Tyra Banks carrying her identifier off server A,
+      // a man; the capture says a woman, an overwrite her suggestion leaves
+      currentRunAuthed = routingServer({
+        stored: [
+          {
+            ...namesake('s-1', '2026-06-02T14:00:00Z'),
+            identifier: [{ system: `${SERVER_A.baseUrl}/Patient`, value: SERVER_A.patientId }],
+            gender: 'male',
+          },
+        ],
+      })
+      render(<ImporterScreen />, { wrapper: withQueryClient })
+      await userEvent.upload(
+        screen.getByLabelText('Import file'),
+        harOf(tyraBanksHar(SERVER_A, { gender: 'female' }), 'a.har')
+      )
+      const tyra = await findRowChoice('Tyra Banks')
+      const asSuggested = tyra.selectedOptions[0]?.textContent
+
+      // Act — her sheet, and her gender taken in its changed fields
+      await userEvent.click(within(rowOf(tyra)).getByRole('button', { name: /^Tyra Banks/u }))
+      await userEvent.click(
+        within(screen.getByRole('dialog')).getByRole('checkbox', { name: 'Take gender' })
+      )
+      await userEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' })
+      )
+
+      // Assert — her row's choice is the update
+      expect([asSuggested, tyra.selectedOptions[0]?.textContent]).toEqual([
+        useRecordLabel({ title: 'Tyra Banks', updates: false }),
+        useRecordLabel({ title: 'Tyra Banks', updates: true }),
+      ])
+
+      // Act — an Observation's sheet, and its subject followed
+      const [observationText] = within(groupOf('Observation')).getAllByRole('button', {
+        name: /subject: Tyra Banks/u,
+      })
+      if (observationText === undefined) throw new Error('An Observation is listed')
+      await userEvent.click(observationText)
+      const observationSheetType = within(screen.getByRole('dialog')).getByRole('heading', {
+        level: 2,
+      }).textContent
+      await userEvent.click(
+        within(screen.getByRole('region', { name: 'References' })).getByRole('button', {
+          name: /Tyra Banks/u,
+        })
+      )
+
+      // Assert — the same sheet shows her, focus on her title; closed, focus is back on the Observation's row
+      const sheet = screen.getByRole('dialog')
+      const sheetTitle = within(sheet).getByRole('heading', { level: 3 })
+      expect({
+        observationSheetType,
+        sheetType: within(sheet).getByRole('heading', { level: 2 }).textContent,
+        sheetTitle: sheetTitle.textContent,
+        titleHasFocus: document.activeElement === sheetTitle,
+      }).toEqual({
+        observationSheetType: 'Observation',
+        sheetType: 'Patient',
+        sheetTitle: 'Tyra Banks',
+        titleHasFocus: true,
+      })
+      await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
+      expect(document.activeElement).toBe(observationText)
+
+      // Act
+      await userEvent.click(importButton())
+      await screen.findByRole('heading', { name: COMPLETE_HEADING })
+
+      // Assert — the stored Patient written with the gender taken
+      const patients = writes().filter((write) => write.url.includes('/Patient/'))
+      expect(patients.map((write) => write.url)).toEqual(['/Patient/s-1'])
+      expect(JSON.parse(patients[0]?.body ?? '')).toMatchObject({ id: 's-1', gender: 'female' })
     })
   })
 

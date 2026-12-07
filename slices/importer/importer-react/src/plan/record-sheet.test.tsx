@@ -12,7 +12,7 @@ import {
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
-import { Array as Arr, Equal, Option } from 'effect'
+import { Array as Arr, Equal, HashSet, Option } from 'effect'
 import { type JSX, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -28,6 +28,7 @@ import {
   tyraWire,
 } from './plan.test-helpers.ts'
 import { RecordSheet } from './record-sheet.tsx'
+import { ReferencingRecords } from './referencing-records.tsx'
 
 /**
  * Covers a record's sheet: what it shows of a record suggested new and of
@@ -35,7 +36,11 @@ import { RecordSheet } from './record-sheet.tsx'
  * suggestion chose, the existing record named whether or not it is used,
  * the update checkbox's three states, the link into the
  * existing-record picker for a type an existing-record query can be made
- * for and none for a type with no query, the Details, and how it closes.
+ * for and none for a type with no query, the Details, and how it closes;
+ * then its other sections: the changed fields and the field each checkbox
+ * takes, the records that reference a record not added, how many records
+ * reference a record by field, and the references a record makes, a
+ * reference to a record of the import showing that record.
  */
 
 vi.mock('@wildflowerhealthio/fhir-r4-react', async (importOriginal) => {
@@ -90,11 +95,12 @@ interface RenderedSheet {
  * holds, which the choices made in it step as the Review machine does.
  */
 const renderSheet = (initial: Review, title: string): RenderedSheet => {
-  const key = keyOf(initial, title)
+  const initialKey = keyOf(initial, title)
   const choicesMade: RecordChoice.Type[] = []
   const onClosed = vi.fn<() => void>()
   const Sheet = (): JSX.Element => {
     const [review, setReview] = useState(initial)
+    const [key, setKey] = useState(initialKey)
     const [actions] = useState(() =>
       importActionsOf({
         makeChoice: (keys, choice) => {
@@ -121,6 +127,7 @@ const renderSheet = (initial: Review, title: string): RenderedSheet => {
             Arr.findFirst(review.resolution, ({ entry }) => Equal.equals(entry.record.key, key))
           )}
           importInFlight={false}
+          showRecord={setKey}
           onClosed={onClosed}
         />
       </PlanContexts>
@@ -626,6 +633,249 @@ describe('RecordSheet', () => {
     expect({ closedByButton, closedByEscape: onClosed.mock.calls.length }).toEqual({
       closedByButton: 1,
       closedByEscape: 2,
+    })
+  })
+})
+
+/** The sheet's section named `heading`; `null` when it shows none. */
+const section = (heading: string): HTMLElement | null =>
+  within(sheet()).queryByRole('region', { name: heading })
+
+/** The items of the list in the sheet's section named `heading`, each as text. */
+const itemsOf = (heading: string): readonly (string | null)[] =>
+  within(screen.getByRole('region', { name: heading }))
+    .getAllByRole('listitem')
+    .map((item) => item.textContent)
+
+/** Tyra found by identifier as {@link storedTyra}, her suggestion taking the gender it lacks and leaving its birth date. */
+const reviewOfTyraFillingGaps = (): Review =>
+  reviewOfMatch(
+    tyra,
+    storedTyra,
+    Suggestion.make(
+      Option.some(
+        RecordChoice.mergeFillingGaps(storedTyra, [Difference.FillsGap({ field: 'gender' })])
+      ),
+      Suggestion.OneIdentifierMatch()
+    )
+  )
+
+describe('RecordSheet changed fields', () => {
+  /** The changed fields as they read: the line over them, and each field with whether it is taken. */
+  const changedFieldsShown = (): unknown => {
+    const changedFields = within(screen.getByRole('region', { name: 'Changed fields' }))
+    return {
+      headline: changedFields.getByText(/from the import\.$/u).textContent,
+      fields: changedFields.getAllByRole('listitem').map((field) => ({
+        text: field.textContent,
+        take: within(field).getByRole<HTMLInputElement>('checkbox').getAttribute('aria-label'),
+        taken: within(field).getByRole<HTMLInputElement>('checkbox').checked,
+      })),
+    }
+  }
+
+  it('lists each field the import differs on, with its two values and whether the merge takes it', () => {
+    renderSheet(reviewOfTyraFillingGaps(), 'Tyra')
+
+    expect(changedFieldsShown()).toEqual({
+      headline: 'Takes 1 of 2 fields from the import.',
+      fields: [
+        {
+          text: 'birthDateTakeExisting1991-03-04Imported1990-01-02',
+          take: 'Take birthDate',
+          taken: false,
+        },
+        {
+          text: 'genderTakeExistingNot recordedImportedfemale',
+          take: 'Take gender',
+          taken: true,
+        },
+      ],
+    })
+  })
+
+  it('takes one field, and then leaves another, keeping the rest of the merge as it is', async () => {
+    const { choicesMade } = renderSheet(reviewOfTyraFillingGaps(), 'Tyra')
+
+    await userEvent.click(within(sheet()).getByRole('checkbox', { name: 'Take birthDate' }))
+    const takingBoth = changedFieldsShown()
+    await userEvent.click(within(sheet()).getByRole('checkbox', { name: 'Take gender' }))
+
+    // Assert — each choice by `Equal`, since a set of fields has no one structure
+    const expectedChoices = [
+      RecordChoice.MergeIntoExistingRecord({
+        existing: storedTyra,
+        fieldsTaken: HashSet.make('gender', 'birthDate'),
+      }),
+      RecordChoice.MergeIntoExistingRecord({
+        existing: storedTyra,
+        fieldsTaken: HashSet.make('birthDate'),
+      }),
+    ]
+    expect({
+      choicesAreAsExpected: Arr.zipWith(choicesMade, expectedChoices, Equal.equals),
+      takingBoth,
+      takingBirthDate: changedFieldsShown(),
+    }).toMatchObject({
+      choicesAreAsExpected: [true, true],
+      takingBoth: {
+        headline: 'Takes 2 of 2 fields from the import.',
+        fields: [{ taken: true }, { taken: true }],
+      },
+      takingBirthDate: {
+        headline: 'Takes 1 of 2 fields from the import.',
+        fields: [{ taken: true }, { taken: false }],
+      },
+    })
+  })
+
+  it('says no field is taken once none is, and shows no changed fields for a record that merges into none', async () => {
+    renderSheet(reviewOfTyraFillingGaps(), 'Tyra')
+
+    await userEvent.click(within(sheet()).getByRole('checkbox', { name: 'Take gender' }))
+    const takingNone = changedFieldsShown()
+    await userEvent.click(option('Save as a new record'))
+
+    expect({ takingNone, onceSavedAsNew: section('Changed fields') }).toMatchObject({
+      takingNone: { headline: 'No fields taken from the import.' },
+      onceSavedAsNew: null,
+    })
+  })
+
+  it('shows no changed fields for a merge into an existing record the import does not differ from', () => {
+    renderSheet(asRead(), 'Dr Ames')
+
+    expect({
+      chosen: option('Use this existing record').checked,
+      changedFields: section('Changed fields'),
+    }).toEqual({ chosen: true, changedFields: null })
+  })
+})
+
+describe('RecordSheet referrers', () => {
+  it('says how many records reference a record, by their type and field', () => {
+    renderSheet(asRead(), 'U0')
+
+    expect({
+      referencedBy: itemsOf('Referenced by'),
+      referencingRecords: section('Referencing records'),
+    }).toEqual({ referencedBy: ['Observation.subject1'], referencingRecords: null })
+  })
+
+  it('shows no referrers for a record nothing references', () => {
+    renderSheet(asRead(), 'Dr Bell')
+
+    expect(section('Referenced by')).toBeNull()
+  })
+
+  it('lists the records that reference a Patient not added, and warns that their subject is no linked Patient record', async () => {
+    renderSheet(asRead(), 'U0')
+
+    await userEvent.click(option("Don't add"))
+
+    expect({
+      warning: within(screen.getByRole('region', { name: 'Referencing records' })).getByRole('note')
+        .textContent,
+      referencingRecords: itemsOf('Referencing records'),
+    }).toEqual({
+      warning: '1 record will have a subject with no linked Patient record.',
+      referencingRecords: ['Weight 0subject.display “U0 Other”, no reference'],
+    })
+  })
+
+  it('lists the first three records that reference a record not added, counts the rest, and warns of none for a record that is no Patient', () => {
+    const review = asRead()
+    const referrerOf = (titled: string): { readonly record: never; readonly field: string } => ({
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only the title is shown
+      record: { key: keyOf(review, titled), title: titled } as never,
+      field: 'requester',
+    })
+
+    render(
+      <ReferencingRecords
+        title="Bo Bell"
+        referrers={['Rx 1', 'Rx 2', 'Rx 3', 'Rx 4', 'Rx 5'].map(referrerOf)}
+        withoutLinkedPatient={0}
+      />
+    )
+
+    expect({
+      listed: screen.getAllByRole('listitem').map((item) => item.textContent),
+      more: screen.getByText(/^And /u).textContent,
+      warning: screen.queryByRole('note'),
+    }).toEqual({
+      listed: [
+        'Rx 1requester.display “Bo Bell”, no reference',
+        'Rx 2requester.display “Bo Bell”, no reference',
+        'Rx 3requester.display “Bo Bell”, no reference',
+      ],
+      more: 'And 2 more.',
+      warning: null,
+    })
+  })
+})
+
+describe('RecordSheet references', () => {
+  it('lists each reference a record makes, by its field and the type it names, with what the import does with that record', () => {
+    renderSheet(asRead(), 'Rx 1')
+
+    expect(itemsOf('References')).toEqual([
+      'subject → PatientTyra BanksUse existing, updated',
+      'requester → PractitionerBo BellSave as a new record',
+    ])
+  })
+
+  it('shows the record a reference names in the same sheet, with focus on its title', async () => {
+    renderSheet(asRead(), 'Rx 1')
+
+    await userEvent.click(
+      within(screen.getByRole('region', { name: 'References' })).getByRole('button', {
+        name: /Tyra Banks/u,
+      })
+    )
+
+    const title = within(sheet()).getByRole('heading', { level: 3 })
+    expect({
+      type: within(sheet()).getByRole('heading', { level: 2 }).textContent,
+      title: title.textContent,
+      titleHasFocus: document.activeElement === title,
+      references: section('References'),
+    }).toEqual({ type: 'Patient', title: 'Tyra Banks', titleHasFocus: true, references: null })
+  })
+
+  it('lists a reference that names no record of the import as a plain row, saying when it keeps its display alone', () => {
+    // Arrange — a weight whose subject is a display alone and whose performer is a record outside the import
+    const review = reviewedPlanOf(
+      planOfEntries([
+        PlanEntry.make(
+          MatchedRecord.make(countingMinter(), {
+            record: incomingRecordOf(
+              {
+                resourceType: 'Observation',
+                status: 'final',
+                code: { text: 'Weight' },
+                subject: { display: 'Somebody' },
+                performer: [{ reference: 'Practitioner/elsewhere' }],
+              },
+              'Weight'
+            ),
+            candidates: [],
+            serverRecordUnderDerivedId: Option.none(),
+          }),
+          Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
+        ),
+      ])
+    )
+
+    renderSheet(review, 'Weight')
+
+    expect({
+      references: itemsOf('References'),
+      buttons: within(screen.getByRole('region', { name: 'References' })).queryAllByRole('button')
+        .length,
+    }).toEqual({
+      references: ['performer → PractitionerPractitioner/elsewhere', 'subjectSomebodyDisplay only'],
+      buttons: 0,
     })
   })
 })

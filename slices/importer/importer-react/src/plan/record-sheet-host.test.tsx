@@ -22,7 +22,8 @@ import { importActionsOf, PlanContexts } from './plan-contexts.test-helpers.tsx'
  * and shows for its rows: a row opens its record's sheet, a choice made in
  * the sheet is the row's, the sheet does not open again for a record a read again dropped
  * once a later one brings it back, where focus goes when it closes, and
- * that opening and closing it renders no row again. Rendered under
+ * that opening and closing it, and following a reference in it, renders
+ * no row again. Rendered under
  * StrictMode, as in development.
  */
 
@@ -198,6 +199,30 @@ describe('the record sheet the import plan page’s RecordSheetHost holds', () =
       onChoice: ['On import: Bo Bell'],
       onClosing: [],
     })
+  })
+
+  it('shows the record a reference names without rendering a row again, and puts focus back on the row that opened it when it closes', async () => {
+    // Arrange
+    renderPage(ReviewMachine.startReviewing(generatedBatchOf(6)).review)
+    const prescription = rowTextOf('Drug 1 · active')
+    rowsRendered.clear()
+
+    // Act — the prescription's sheet, and its requester followed
+    await userEvent.click(prescription)
+    await userEvent.click(
+      within(screen.getByRole('region', { name: 'References' })).getByRole('button', {
+        name: /Bo Bell/u,
+      })
+    )
+    const shown = within(screen.getByRole('dialog')).getByRole('heading', { level: 3 }).textContent
+    await closeSheet()
+
+    // Assert
+    expect({
+      shown,
+      rowsRendered: [...rowsRendered],
+      focusIsOnTheRow: document.activeElement === prescription,
+    }).toEqual({ shown: 'Bo Bell', rowsRendered: [], focusIsOnTheRow: true })
   })
 
   it('puts focus on the Decided automatically heading when a choice made in it folded away the row that opened it', async () => {

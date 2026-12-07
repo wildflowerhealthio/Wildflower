@@ -65,6 +65,15 @@ import {
   undecidedRecordLine,
   updateWithImportLabel,
   writeFailureMessage,
+  andMoreLine,
+  changedFieldsHeadline,
+  DISPLAY_ONLY_STATE,
+  noLinkedPatientWarning,
+  REFERENCED_RECORD_STATES,
+  referencedByField,
+  referenceFieldLabel,
+  referencingRecordLine,
+  takeFieldLabel,
 } from './plan-text.ts'
 
 /** Counts with `byLabel` as given, every label left out counting zero. */
@@ -610,5 +619,71 @@ describe('the existing-record picker’s text', () => {
       'Use existing…',
       'Choose another existing record…',
     ])
+  })
+})
+
+describe('changedFieldsHeadline', () => {
+  it('says how many of the differing fields are taken, the one field when one differs, and that none is', () => {
+    expect([
+      changedFieldsHeadline({ taken: 1, differing: 2 }),
+      changedFieldsHeadline({ taken: 2, differing: 2 }),
+      changedFieldsHeadline({ taken: 1, differing: 1 }),
+      changedFieldsHeadline({ taken: 0, differing: 1 }),
+      changedFieldsHeadline({ taken: 0, differing: 2 }),
+    ]).toEqual([
+      'Takes 1 of 2 fields from the import.',
+      'Takes 2 of 2 fields from the import.',
+      'Takes 1 field from the import.',
+      'No fields taken from the import.',
+      'No fields taken from the import.',
+    ])
+  })
+})
+
+describe('takeFieldLabel', () => {
+  it('names a changed field’s checkbox by its field', () => {
+    expect(takeFieldLabel('birthDate')).toBe('Take birthDate')
+  })
+})
+
+describe('a record’s sheet on the records that reference it', () => {
+  it('warns how many records are left with a subject that is no linked Patient record', () => {
+    expect([noLinkedPatientWarning(22), noLinkedPatientWarning(1)]).toEqual([
+      '22 records will have a subject with no linked Patient record.',
+      '1 record will have a subject with no linked Patient record.',
+    ])
+  })
+
+  it('says what a referencing record keeps of a record not added, how many more there are, and the field that references a record', () => {
+    expect([
+      referencingRecordLine({ field: 'subject', title: 'Tyra Banks' }),
+      andMoreLine(19),
+      referencedByField({ resourceType: 'MedicationRequest', field: 'subject' }),
+    ]).toEqual([
+      'subject.display “Tyra Banks”, no reference',
+      'And 19 more.',
+      'MedicationRequest.subject',
+    ])
+  })
+})
+
+describe('a record’s sheet on the references it makes', () => {
+  it('names a reference by its field and the type it names, the field alone when it says no type', () => {
+    expect([
+      referenceFieldLabel({ field: 'subject', referencedType: Option.some('Patient') }),
+      referenceFieldLabel({ field: 'subject', referencedType: Option.none() }),
+    ]).toEqual(['subject → Patient', 'subject'])
+  })
+
+  it('says what the import does with the record a reference names, by how the plan counts it, and when a reference keeps its display alone', () => {
+    expect({ ...REFERENCED_RECORD_STATES, displayOnly: DISPLAY_ONLY_STATE }).toEqual({
+      Create: 'Save as a new record',
+      Update: 'Use existing, updated',
+      LinkToExisting: 'Use existing',
+      DontAdd: "Don't add",
+      Unneeded: 'Not needed',
+      Open: 'Select…',
+      displayOnly: 'Display only',
+    })
   })
 })
