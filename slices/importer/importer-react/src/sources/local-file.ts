@@ -59,12 +59,6 @@ interface RejectedFile {
   readonly message: string
 }
 
-/** The rejection payload for a file no detector claims. */
-const unrecognizedRejection = (file: ReadableFile): RejectedFile => ({
-  name: file.name,
-  message: REJECTION_MESSAGE,
-})
-
 /**
  * Reads a local file's bytes and rejects it if no registered detector claims
  * them.
@@ -94,10 +88,4 @@ const acceptLocalFile = (
     })
   )
 
-export {
-  acceptLocalFile,
-  type ReadableFile,
-  REJECTION_MESSAGE,
-  type RejectedFile,
-  unrecognizedRejection,
-}
+export { acceptLocalFile, type ReadableFile, REJECTION_MESSAGE, type RejectedFile }
