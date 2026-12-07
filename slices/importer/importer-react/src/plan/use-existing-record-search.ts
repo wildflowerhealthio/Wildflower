@@ -115,7 +115,7 @@ const NONE_FOUND: Effect.Effect<SearchPages<FhirResourceWithId>> = Effect.succee
 /** The stored people of `resourceType` carrying `identifier` as a value of any system, or none for no identifier. */
 const searchByIdentifierValue = (
   paging: ListPaging,
-  resourceType: ExistingRecordQuery.ResourceType,
+  resourceType: ExistingRecordQuery.QueriableResourceType,
   identifier: Option.Option<string>
 ): Effect.Effect<SearchPages<FhirResourceWithId>, ReadFailure, FhirR4ResourcesHttpApiClient> =>
   Option.match(identifier, {
@@ -138,7 +138,7 @@ const searchByIdentifierValue = (
 const readPageOf = (
   paging: ListPaging,
   now: DateTime.DateTime,
-  resourceType: ExistingRecordQuery.ResourceType,
+  resourceType: ExistingRecordQuery.QueriableResourceType,
   query: ExistingRecordQuery.Type,
   pageToken: Option.Option<string>
 ): Effect.Effect<ReadPage, ReadFailure, FhirR4ResourcesHttpApiClient> => {
@@ -153,12 +153,12 @@ const readPageOf = (
         searchPagesOfType('Patient', { ...paging, where: { birthdate: [birthdate] } }),
         searchByIdentifierValue(paging, 'Patient', identifier),
       ]).pipe(Effect.map((found) => wholeSearch(unionOf(found)))),
-    NameOrIdentifier: ({ resourceType: queriedType, words, identifier }) => {
-      const where: ListedWhere<ExistingRecordQuery.ResourceType> = {
+    NameOrIdentifier: ({ resourceType: queriableType, words, identifier }) => {
+      const where: ListedWhere<ExistingRecordQuery.QueriableResourceType> = {
         name: StringSearchParam.anyOf(words),
       }
       return Effect.all([
-        searchPagesOfType(queriedType, { ...paging, where }).pipe(
+        searchPagesOfType(queriableType, { ...paging, where }).pipe(
           Effect.map(({ matches, truncated }) => ({
             matches: matches.filter((resource) =>
               ExistingRecordQuery.holdsEveryWord(words, existingRecordTitleOf(now, resource))
@@ -166,7 +166,7 @@ const readPageOf = (
             truncated,
           }))
         ),
-        searchByIdentifierValue(paging, queriedType, identifier),
+        searchByIdentifierValue(paging, queriableType, identifier),
       ]).pipe(Effect.map((found) => wholeSearch(unionOf(found))))
     },
   })
@@ -224,7 +224,7 @@ interface ExistingRecordSearchField {
 const useExistingRecordSearch = (
   paging: ListPaging,
   now: DateTime.DateTime,
-  resourceType: ExistingRecordQuery.ResourceType
+  resourceType: ExistingRecordQuery.QueriableResourceType
 ): ExistingRecordSearchField => {
   const runAuthed = useRunAuthed()
   const [text, setText] = useState('')

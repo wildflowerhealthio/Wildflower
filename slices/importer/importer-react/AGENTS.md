@@ -541,7 +541,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     `CutOff`) and whether they are the last search's (`isUpdating`).
   - `existing-record-query.ts` — the `ExistingRecordQuery` namespace, pure:
     what the text asks for, by the type searched (`of`), and the one list
-    of the types it has a query for (`ResourceType`: a Patient and a
+    of the types it has a query for (`QueriableResourceType`: a Patient and a
     Practitioner): blank text every record
     (`Everything`); for a Patient, text typed as a date (`1990`, `1990-01`,
     `1990-01-02`) those born on it, within the year or month for a partial
@@ -551,11 +551,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     word (a `name` search for any of the words, each found kept only when
     its title holds them all) and, for one word, those carrying it as an
     identifier's value of any system (`NameOrIdentifier`). Also
-    `holdsEveryWord` (case and accents aside) and `resourceTypeOf`, a
+    `holdsEveryWord` (case and accents aside) and `queriableResourceTypeOf`, a
     record's type when a query can be made for it. A row and a card ask
-    `resourceTypeOf` whether to link into the picker, the list asks it
+    `queriableResourceTypeOf` whether to link into the picker, the list asks it
     before showing the picker, the picker and its search are typed by
-    `ResourceType`, and the picker's text by type (`SEARCH_PLACEHOLDERS`,
+    `QueriableResourceType`, and the picker's text by type (`SEARCH_PLACEHOLDERS`,
     `GRADED_ON_LINES`) is keyed by it.
   - `reason-tag.ts` — a row's tag, the suggestion's whatever the reviewer
     chose since: "Identifier match · same as existing", "Identifier match ·

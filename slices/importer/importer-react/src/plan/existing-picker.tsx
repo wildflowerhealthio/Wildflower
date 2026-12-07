@@ -77,7 +77,7 @@ interface ExistingPickerProps {
   /** The entry an existing record is picked for, one of `plan`'s. */
   readonly entry: PlanEntry.Type
   /** Its type: the picker searches people only. */
-  readonly resourceType: ExistingRecordQuery.ResourceType
+  readonly resourceType: ExistingRecordQuery.QueriableResourceType
   /** Merge the record into `existing`, the record picked. */
   readonly onPick: (existing: FhirResourceWithId) => void
   /**

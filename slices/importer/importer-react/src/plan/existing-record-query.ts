@@ -19,13 +19,13 @@ import { Array as Arr, Data, Option, Schema } from 'effect'
  * identifier. A record of any other type is someone's, and the picker
  * cannot yet show whose.
  */
-const RESOURCE_TYPES = [
+const QUERIABLE_RESOURCE_TYPES = [
   'Patient',
   'Practitioner',
 ] as const satisfies readonly SearchableResourceType[]
 
 /** A resource type an existing-record query can be made for. */
-type ResourceType = (typeof RESOURCE_TYPES)[number]
+type QueriableResourceType = (typeof QUERIABLE_RESOURCE_TYPES)[number]
 
 /**
  * What one search field's text asks for: every server record of the type
@@ -44,7 +44,7 @@ type Type = Data.TaggedEnum<{
     readonly identifier: Option.Option<string>
   }
   NameOrIdentifier: {
-    readonly resourceType: ResourceType
+    readonly resourceType: QueriableResourceType
     readonly words: Arr.NonEmptyReadonlyArray<string>
     /** The text as an identifier value, when it is one word. */
     readonly identifier: Option.Option<string>
@@ -59,16 +59,18 @@ const DATE_TEXT = /^\d{4}(?:-\d{2}(?:-\d{2})?)?$/u
 /** A bare year, which may as well be an identifier's value. */
 const YEAR_TEXT = /^\d{4}$/u
 
-/** Whether `resourceType` is a {@link ResourceType}. */
-const isResourceType = Schema.is(Schema.Literal(...RESOURCE_TYPES))
+/** Whether `resourceType` is a {@link QueriableResourceType}. */
+const isQueriableResourceType = Schema.is(Schema.Literal(...QUERIABLE_RESOURCE_TYPES))
 
 /**
  * The type of `record` when an existing-record query can be made for it,
  * which is when the existing-record picker can be opened for it; `None`
  * for a record of any other type.
  */
-const resourceTypeOf = (record: IncomingRecord.Type): Option.Option<ResourceType> =>
-  Option.liftPredicate(IncomingRecord.resourceTypeOf(record), isResourceType)
+const queriableResourceTypeOf = (
+  record: IncomingRecord.Type
+): Option.Option<QueriableResourceType> =>
+  Option.liftPredicate(IncomingRecord.resourceTypeOf(record), isQueriableResourceType)
 
 /** `text` as a date search value, when it is typed as a date and is one. */
 const birthdateIfDate = (text: string): Option.Option<DateSearchParam.Type> =>
@@ -86,7 +88,7 @@ const birthdateIfDate = (text: string): Option.Option<DateSearchParam.Type> =>
  * each of its words, and, when it is one word, also for those carrying it
  * as an identifier's value.
  */
-const of = (resourceType: ResourceType, text: string): Type => {
+const of = (resourceType: QueriableResourceType, text: string): Type => {
   const trimmed = text.trim()
   const words = trimmed.split(/\s+/u).filter((word) => word !== '')
   if (!Arr.isNonEmptyReadonlyArray(words)) return Everything()
@@ -127,5 +129,14 @@ const holdsEveryWord = (words: readonly string[], text: string): boolean => {
   return words.every((word) => foldedText.includes(folded(word)))
 }
 
-export { BornOn, Everything, holdsEveryWord, match, NameOrIdentifier, of, resourceTypeOf, wordsOf }
-export type { ResourceType, Type }
+export {
+  BornOn,
+  Everything,
+  holdsEveryWord,
+  match,
+  NameOrIdentifier,
+  of,
+  queriableResourceTypeOf,
+  wordsOf,
+}
+export type { QueriableResourceType, Type }

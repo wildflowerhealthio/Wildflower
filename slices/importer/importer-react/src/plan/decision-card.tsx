@@ -338,7 +338,7 @@ const UnmemoisedDecisionCard = ({
   const handlePickExisting = (): void => {
     openPicker(record.key)
   }
-  const queriedType = ExistingRecordQuery.resourceTypeOf(record)
+  const queriableType = ExistingRecordQuery.queriableResourceTypeOf(record)
   return (
     <section
       id={domId}
@@ -416,7 +416,7 @@ const UnmemoisedDecisionCard = ({
             )}
           </label>
         </RadioCardGroup>
-        {queriedType.pipe(
+        {queriableType.pipe(
           Option.map(() => (
             <LinkButton
               key="pick-existing"

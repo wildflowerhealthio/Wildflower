@@ -98,14 +98,14 @@ describe('ExistingRecordQuery.holdsEveryWord', () => {
   })
 })
 
-describe('ExistingRecordQuery.resourceTypeOf', () => {
+describe('ExistingRecordQuery.queriableResourceTypeOf', () => {
   it('gives a Patient’s or a Practitioner’s type, and none for any other', () => {
     expect([
-      ExistingRecordQuery.resourceTypeOf(incomingRecordOf(tyraWire(), 'Tyra Banks')),
-      ExistingRecordQuery.resourceTypeOf(
+      ExistingRecordQuery.queriableResourceTypeOf(incomingRecordOf(tyraWire(), 'Tyra Banks')),
+      ExistingRecordQuery.queriableResourceTypeOf(
         incomingRecordOf({ resourceType: 'Practitioner', name: [{ family: 'Brown' }] }, 'Brown')
       ),
-      ExistingRecordQuery.resourceTypeOf(
+      ExistingRecordQuery.queriableResourceTypeOf(
         incomingRecordOf(
           { resourceType: 'Observation', status: 'final', code: { text: 'Weight' } },
           'Weight'

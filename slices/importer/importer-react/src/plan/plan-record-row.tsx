@@ -61,7 +61,7 @@ const UnmemoisedPlanRecordRow = ({
   const rowRef = useRef<HTMLDivElement>(null)
   const { entry } = row
   const { key } = entry.record
-  const queriedType = ExistingRecordQuery.resourceTypeOf(entry.record)
+  const queriableType = ExistingRecordQuery.queriableResourceTypeOf(entry.record)
   const handleReset = (): void => {
     // The Reset link takes itself away: commit the reset now, then focus the
     // row's choice, so focus is not left on nothing.
@@ -97,7 +97,7 @@ const UnmemoisedPlanRecordRow = ({
         choiceLabel={onImportLabel(row.title)}
         onReset={isChanged ? handleReset : undefined}
         action={Option.getOrUndefined(
-          Option.map(queriedType, () => ({
+          Option.map(queriableType, () => ({
             label:
               row.possibleMerges.length === 0
                 ? USE_EXISTING_LINK_LABEL

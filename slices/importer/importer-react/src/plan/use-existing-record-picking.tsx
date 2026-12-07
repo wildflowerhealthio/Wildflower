@@ -55,7 +55,7 @@ const useExistingRecordPicking = (
   if (Option.isSome(pickingFor) && Option.isNone(pickingForEntry)) setPickingFor(Option.none())
   const picker = pickingForEntry.pipe(
     Option.flatMap((entry) =>
-      Option.map(ExistingRecordQuery.resourceTypeOf(entry.record), (resourceType) => (
+      Option.map(ExistingRecordQuery.queriableResourceTypeOf(entry.record), (resourceType) => (
         <ExistingPicker
           key="existing-picker"
           now={now}
