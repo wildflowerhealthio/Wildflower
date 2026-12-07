@@ -4,9 +4,13 @@
  *
  * @packageDocumentation
  */
-import { type Difference, Suggestion } from '@wildflowerhealthio/importer-core/domain'
+import {
+  type Difference,
+  type PlanEntry,
+  Suggestion,
+} from '@wildflowerhealthio/importer-core/domain'
 import { type PlanResolution } from '@wildflowerhealthio/importer-core/review'
-import { Match, Option } from 'effect'
+import { Match } from 'effect'
 
 import {
   IDENTIFIER_MATCH_ADDS_TAG,
@@ -32,9 +36,17 @@ type DecidedReason = Exclude<
 const isDecided = (reason: Suggestion.Reason): reason is DecidedReason =>
   !Suggestion.needsDecision(reason)
 
-/** `reason` as a record decided automatically has it; `None` for a reason listed under Needs a decision. */
-const decidedReasonOf = (reason: Suggestion.Reason): Option.Option<DecidedReason> =>
-  Option.liftPredicate(reason, isDecided)
+/**
+ * The plan entry of a record decided automatically: one suggested for a
+ * {@link DecidedReason}, which a row reads off it.
+ */
+type DecidedEntry = PlanEntry.Type & {
+  readonly suggestion: { readonly reason: DecidedReason }
+}
+
+/** Whether `entry` is of a record decided automatically ({@link isDecided} of its suggestion's reason). */
+const isDecidedEntry = (entry: PlanEntry.Type): entry is DecidedEntry =>
+  isDecided(entry.suggestion.reason)
 
 /**
  * The tag of a record suggested for `reason`: "Identifier match · same as
@@ -68,5 +80,5 @@ const reasonTagOf = (
     })
   )
 
-export { decidedReasonOf, reasonTagOf }
-export type { DecidedReason }
+export { isDecided, isDecidedEntry, reasonTagOf }
+export type { DecidedEntry, DecidedReason }

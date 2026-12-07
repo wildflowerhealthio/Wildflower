@@ -161,15 +161,69 @@ describe('summaryIfDescribed', () => {
     expect(summaryIfDescribed(decoded(document))).toEqual(Option.none())
   })
 
-  it('throws on a resource that does not encode, rather than summarising it as it is', () => {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a value no decode produces, to reach the defect path
-    const notEncodable = { resourceType: 'Patient', id: 7 } as unknown as FhirResource
+  it('summarises a concept by a later coding’s display before an earlier coding’s code, and a quantity with its comparator', () => {
+    // Arrange
+    const observation = {
+      resourceType: 'Observation',
+      id: 'obs-2',
+      status: 'final',
+      code: { coding: [{ code: '29463-7' }, { code: '27113001', display: 'Body weight' }] },
+      valueQuantity: { value: 5, comparator: '<', unit: 'mg' },
+    }
 
-    expect(() => summaryIfDescribed(notEncodable)).toThrow()
+    // Act
+    const summary = summaryIfDescribed(decoded(observation))
+
+    // Assert
+    expect(summary).toEqual(Option.some('Body weight · <5 mg'))
   })
 
-  it('reads a decoded resource in its wire form, so its summary survives the nulls decoding leaves', () => {
-    // Arrange — what a decode hands the plan, every absent field null
+  it('summarises a quantity by its code when it has no unit, and a concept by a code when no coding has a display', () => {
+    // Arrange
+    const observation = {
+      resourceType: 'Observation',
+      id: 'obs-3',
+      status: 'final',
+      code: { coding: [{ code: '29463-7' }] },
+      valueQuantity: { value: 81, code: 'mg' },
+    }
+
+    // Act
+    const summary = summaryIfDescribed(decoded(observation))
+
+    // Assert
+    expect(summary).toEqual(Option.some('29463-7 · 81 mg'))
+  })
+
+  it('summarises what a resource no decode made does state, its other summary fields left undefined', () => {
+    // Arrange — resources built in code, which leave absent fields undefined where a decode leaves null
+    // oxlint-disable typescript/no-unsafe-type-assertion -- values no decode produces, to reach the fields left undefined
+    const undecoded = [
+      { resourceType: 'Patient', id: 'pat-9', birthDate: '1990-01-02' },
+      { resourceType: 'Practitioner', id: 'pr-9' },
+      { resourceType: 'MedicationRequest', id: 'mr-9', status: 'active' },
+      { resourceType: 'MedicationDispense', id: 'md-9' },
+      { resourceType: 'Observation', id: 'obs-9', valueString: 'positive' },
+      { resourceType: 'DiagnosticReport', id: 'dr-9', status: 'final' },
+    ] as unknown as readonly FhirResource[]
+    // oxlint-enable typescript/no-unsafe-type-assertion
+
+    // Act
+    const summaries = undecoded.map(summaryIfDescribed)
+
+    // Assert
+    expect(summaries).toEqual([
+      Option.some('1990-01-02'),
+      Option.none(),
+      Option.some('active'),
+      Option.none(),
+      Option.some('positive'),
+      Option.some('final'),
+    ])
+  })
+
+  it('summarises a decoded resource, every absent field null', () => {
+    // Arrange — what a decode hands the plan
     const patient = decoded({
       resourceType: 'Patient',
       id: 'pat-7',
