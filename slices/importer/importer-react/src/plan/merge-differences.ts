@@ -75,6 +75,31 @@ const fieldsTakenInto = (
   )
 
 /**
+ * The one of `possibleMerges` that `choice` merges into; `None` when it
+ * merges into none of them, or is no merge.
+ */
+const possibleMergeChosenBy = (
+  possibleMerges: readonly PossibleMerge[],
+  choice: Option.Option<RecordChoice.Type>
+): Option.Option<PossibleMerge> =>
+  Arr.findFirst(possibleMerges, ({ existing }) => Option.isSome(fieldsTakenInto(choice, existing)))
+
+/**
+ * The merge into `possibleMerge`'s existing record that takes `fieldsTaken`
+ * with `field` taken when it was not, and not taken when it was. Every
+ * other field stays as it is.
+ */
+const mergeTogglingField = (
+  { existing }: PossibleMerge,
+  fieldsTaken: HashSet.HashSet<string>,
+  field: string
+): RecordChoice.Type =>
+  RecordChoice.MergeIntoExistingRecord({
+    existing,
+    fieldsTaken: HashSet.toggle(fieldsTaken, field),
+  })
+
+/**
  * The qualified identifiers merging `incoming`, the incoming record's
  * resource as reviewed, into `possibleMerge` adds to it: those `incoming`
  * carries that the existing record lacks (`IdentifierUnion.missingFrom`).
@@ -107,6 +132,8 @@ export {
   differsOn,
   fieldsTakenInto,
   identifiersAddedBy,
+  mergeTogglingField,
+  possibleMergeChosenBy,
   sameIdentityFieldsOf,
   takenAmong,
   takenShareOf,

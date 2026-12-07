@@ -197,14 +197,11 @@ const OnImportChoice = ({
       Option.exists(entry.suggestion.choice, RecordChoice.is(tag))
     )
   const isQueriable = Option.isSome(ExistingRecordQuery.queriableResourceTypeOf(entry.record))
-  const possibleMergeInto = (
-    merging: Option.Option<RecordChoice.Type>
-  ): Option.Option<PossibleMerge> =>
-    Arr.findFirst(possibleMerges, ({ existing }) =>
-      Option.isSome(MergeDifferences.fieldsTakenInto(merging, existing))
-    )
-  const suggestedMerge = possibleMergeInto(entry.suggestion.choice)
-  const existingToUse = possibleMergeInto(choice).pipe(
+  const suggestedMerge = MergeDifferences.possibleMergeChosenBy(
+    possibleMerges,
+    entry.suggestion.choice
+  )
+  const existingToUse = MergeDifferences.possibleMergeChosenBy(possibleMerges, choice).pipe(
     Option.orElse(() => suggestedMerge),
     Option.orElse(() => Arr.head(possibleMerges))
   )

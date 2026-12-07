@@ -10,7 +10,7 @@ import { HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
 import type { BatchEntryOutcome, MatchGrade } from '@wildflowerhealthio/fhir-r4/clients'
 import { type ExistingRecord } from '@wildflowerhealthio/importer-core/domain'
 import { ReadAgainFailure } from '@wildflowerhealthio/importer-core/import-machine'
-import { PlanTotals } from '@wildflowerhealthio/importer-core/review'
+import { type PlanResolution, PlanTotals } from '@wildflowerhealthio/importer-core/review'
 import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import type { LifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
 import { Array as Arr, Data, Match, Option } from 'effect'
@@ -488,6 +488,9 @@ const patientDetail = ({
 /** A Practitioner's detail when it carries no identifier. */
 const NO_IDENTIFIER = 'No identifier'
 
+/** Said of a reference that keeps its display alone: the record it names is not added, or it names none. */
+const DISPLAY_ONLY = 'display only'
+
 /**
  * A reference's part of a row's detail: "subject: Tyra Banks", then " (display
  * only)" when the record it names is not added, so the reference keeps its
@@ -502,7 +505,7 @@ const referencePart = ({
   readonly field: string
   readonly display: string
   readonly isDisplayOnly: boolean
-}): string => `${field}: ${display}${isDisplayOnly ? ' (display only)' : ''}`
+}): string => `${field}: ${display}${isDisplayOnly ? ` (${DISPLAY_ONLY})` : ''}`
 
 /** A row's detail when its record holds no reference with anything to show. */
 const NO_REFERENCES = 'No references'
@@ -585,6 +588,106 @@ const DETAILS_LABEL = 'Details'
 
 /** What a record's sheet's Details say for a record that is not added: nothing is written under a reference. */
 const NO_REFERENCE_LINE = 'Not written, so it has no reference'
+
+/** The heading of a record's sheet over the fields its merge differs on. */
+const CHANGED_FIELDS_HEADING = 'Changed fields'
+
+/**
+ * Over a record's changed fields in its sheet, how many the merge takes:
+ * "Takes 1 of 2 fields from the import.", "Takes 1 field from the import."
+ * when one differs, and "No fields taken from the import." when it takes
+ * none.
+ */
+const changedFieldsHeadline = ({
+  taken,
+  differing,
+}: {
+  readonly taken: number
+  readonly differing: number
+}): string =>
+  Match.value({ taken, differing }).pipe(
+    Match.when({ taken: 0 }, () => 'No fields taken from the import.'),
+    Match.when({ differing: 1 }, () => 'Takes 1 field from the import.'),
+    Match.orElse(() => `Takes ${taken} of ${differing} fields from the import.`)
+  )
+
+/** The label of a changed field's checkbox in a record's sheet. */
+const TAKE_LABEL = 'Take'
+
+/** The name of a changed field's checkbox: "Take birthDate". */
+const takeFieldLabel = (field: string): string => `${TAKE_LABEL} ${field}`
+
+/** Over a changed field's value in the existing record. */
+const EXISTING_VALUE_LABEL = 'Existing'
+
+/** Over a changed field's value in the import. */
+const IMPORTED_VALUE_LABEL = 'Imported'
+
+/** The heading of a record's sheet over the records that reference a record not added. */
+const REFERENCING_RECORDS_HEADING = 'Referencing records'
+
+/**
+ * In a Patient's sheet, while it is not added: "22 records will have a
+ * subject with no linked Patient record."
+ */
+const noLinkedPatientWarning = (records: number): string =>
+  `${countOf(records, 'record')} will have a subject with no linked Patient record.`
+
+/** What a record that references a record not added keeps of it: "subject.display “Tyra Banks”, no reference". */
+const referencingRecordLine = ({
+  field,
+  title,
+}: {
+  /** The top-level field holding the reference. */
+  readonly field: string
+  /** The title of the record not added, which the reference shows it by. */
+  readonly title: string
+}): string => `${field}.display “${title}”, no reference`
+
+/** Under the first referencing records, how many more there are: "And 19 more." */
+const andMoreLine = (more: number): string => `And ${more} more.`
+
+/** The heading of a record's sheet over how many records reference it, by field. */
+const REFERENCED_BY_HEADING = 'Referenced by'
+
+/** A field that references a record, by the type of the record holding it: "MedicationRequest.subject". */
+const referencedByField = ({
+  resourceType,
+  field,
+}: {
+  readonly resourceType: string
+  /** The top-level field holding the reference. */
+  readonly field: string
+}): string => `${resourceType}.${field}`
+
+/** The heading of a record's sheet over the references it makes. */
+const REFERENCES_HEADING = 'References'
+
+/** A reference a record makes, by its field and the type it names: "subject → Patient"; the field alone when it says no type. */
+const referenceFieldLabel = ({
+  field,
+  referencedType,
+}: {
+  /** The top-level field holding the reference. */
+  readonly field: string
+  readonly referencedType: Option.Option<string>
+}): string => [field, ...Option.toArray(referencedType)].join(' → ')
+
+/**
+ * What a record's sheet says the import does with a record it references,
+ * by how the plan counts that record.
+ */
+const REFERENCED_RECORD_STATES: Readonly<Record<PlanResolution.Label, string>> = {
+  Create: SAVE_AS_NEW_LABEL,
+  Update: 'Use existing, updated',
+  LinkToExisting: 'Use existing',
+  DontAdd: DONT_ADD_LABEL,
+  Unneeded: 'Not needed',
+  Open: SELECT_PLACEHOLDER,
+}
+
+/** What a record's sheet says of a reference that keeps its display alone. */
+const DISPLAY_ONLY_STATE = 'Display only'
 
 /** The existing-record picker's dialog title. */
 const EXISTING_RECORDS_TITLE = 'Existing records'
@@ -872,5 +975,21 @@ export {
   useRecordLabel,
   existingRecordOutcome,
   writeFailureMessage,
+  CHANGED_FIELDS_HEADING,
+  changedFieldsHeadline,
+  TAKE_LABEL,
+  takeFieldLabel,
+  EXISTING_VALUE_LABEL,
+  IMPORTED_VALUE_LABEL,
+  REFERENCING_RECORDS_HEADING,
+  noLinkedPatientWarning,
+  referencingRecordLine,
+  andMoreLine,
+  REFERENCED_BY_HEADING,
+  referencedByField,
+  REFERENCES_HEADING,
+  referenceFieldLabel,
+  REFERENCED_RECORD_STATES,
+  DISPLAY_ONLY_STATE,
 }
 export type { RecordToSelect }

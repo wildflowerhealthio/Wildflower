@@ -61,11 +61,12 @@ const rowTitleOf = (now: DateTime.DateTime, entry: PlanEntry.Type): string =>
 const existingRecordTitleOf = (now: DateTime.DateTime, existing: FhirResourceWithId): string =>
   nameIfAny(now, existing).pipe(Option.getOrElse(() => literalReferenceOf(existing)))
 
-/** A record of the plan a reference can name: its key, its row title, and whether it is not added. */
+/** A record of the plan a reference can name: its key, its FHIR resource type, its row title, and how the plan counts it. */
 interface ReferencedRecord {
   readonly key: RecordKey.Type
+  readonly resourceType: string
   readonly title: string
-  readonly isNotAdded: boolean
+  readonly label: PlanResolution.Label
 }
 
 /**
@@ -94,8 +95,9 @@ const referencedRecordsOf = (
     resolved,
     referenced: {
       key: resolved.entry.record.key,
+      resourceType: IncomingRecord.resourceTypeOf(resolved.entry.record),
       title: rowTitleOf(now, resolved.entry),
-      isNotAdded: resolved.label === 'DontAdd',
+      label: resolved.label,
     } satisfies ReferencedRecord,
   }))
   return {
@@ -153,12 +155,35 @@ interface ReferenceDisplay {
 /** What `referenced` shows a reference to it as: its title, display only when it is not added. */
 const displayOfRecord = (referenced: ReferencedRecord): ReferenceDisplay => ({
   display: referenced.title,
-  isDisplayOnly: referenced.isNotAdded,
+  isDisplayOnly: referenced.label === 'DontAdd',
 })
 
 /**
+ * The record of the import `reference` names, by literal or by identifier,
+ * whatever its choice; `None` when it names none of them.
+ *
+ * @remarks
+ * A resolved reference names the first record in plan order among those
+ * that merge into one existing record. A reference as its record states
+ * it, by a provisional literal or an identifier, names the one record it
+ * was written for.
+ */
+const recordNamedBy = (
+  referencedRecords: ReferencedRecords,
+  reference: ReferenceType
+): Option.Option<ReferencedRecord> =>
+  Option.fromNullable(reference.reference).pipe(
+    Option.flatMap((literal) => HashMap.get(referencedRecords.byLiteral, literal)),
+    Option.orElse(() =>
+      Option.flatMap(LogicalReference.tryFromReference(reference), (logicalReference) =>
+        HashMap.get(referencedRecords.byLogicalReference, LogicalReference.key(logicalReference))
+      )
+    )
+  )
+
+/**
  * What a resolved `reference` shows: the title of the record of the import
- * it names by literal or identifier, whatever its choice, display only when
+ * it names ({@link recordNamedBy}), display only when
  * it is not added; else its own `display`, display only when it names
  * nothing by literal or identifier; else its literal reference. `None` when
  * it has nothing to show.
@@ -167,13 +192,7 @@ const referenceDisplayOf = (
   referencedRecords: ReferencedRecords,
   reference: ReferenceType
 ): Option.Option<ReferenceDisplay> =>
-  Option.fromNullable(reference.reference).pipe(
-    Option.flatMap((literal) => HashMap.get(referencedRecords.byLiteral, literal)),
-    Option.orElse(() =>
-      Option.flatMap(LogicalReference.tryFromReference(reference), (logicalReference) =>
-        HashMap.get(referencedRecords.byLogicalReference, LogicalReference.key(logicalReference))
-      )
-    ),
+  recordNamedBy(referencedRecords, reference).pipe(
     Option.map(displayOfRecord),
     Option.orElse(() =>
       Option.fromNullable(reference.display).pipe(
@@ -259,11 +278,15 @@ const existingDetailOf = (now: DateTime.DateTime, existing: FhirResourceWithId):
 
 export {
   detailOf,
+  displayOfRecord,
   existingDetailOf,
   existingRecordTitleOf,
+  recordNamedBy,
+  referenceDisplayOf,
   RowDetail,
   referencedRecordsOf,
   rowTitleOf,
   titleOf,
+  topLevelFieldOf,
 }
 export type { ReferencedRecord, ReferencedRecords }
