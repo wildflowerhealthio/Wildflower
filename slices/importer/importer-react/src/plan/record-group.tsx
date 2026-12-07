@@ -1,4 +1,8 @@
-import { type ImportPlan, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
+import {
+  type ImportPlan,
+  RecordChoice,
+  type RecordKey,
+} from '@wildflowerhealthio/importer-core/domain'
 import { Menu, type MenuItem } from '@wildflowerhealthio/react-tundraish'
 import type { DateTime } from 'effect'
 import { type JSX, useRef, useState } from 'react'
@@ -34,6 +38,8 @@ interface RecordGroupProps {
   readonly makeChoice: ImportActions['makeChoice']
   readonly resetChoices: ImportActions['resetChoices']
   readonly pickExistingRecord: ImportActions['pickExistingRecord']
+  /** Opens the sheet of the record under a key: the same function on every render. */
+  readonly openRecord: (key: RecordKey.Type) => void
 }
 
 /**
@@ -50,8 +56,8 @@ interface RecordGroupProps {
  * its type within its section. Its rows, "Show more" and the fold line are
  * one keyed list, so a row keeps its element, and its select its focus,
  * when a choice moves it between the folded and the listed rows. Each
- * row is handed the import's own actions as they are, so a row whose props
- * are unchanged is not rendered again with its group. The group holds
+ * row is handed the import's own actions and `openRecord` as they are, so
+ * a row whose props are unchanged is not rendered again with its group. The group holds
  * which of its records the existing-record picker is open for, and shows
  * the picker after its rows (`useExistingRecordPicking`); its heading takes
  * focus when the picker closes and the row that opened it is no longer shown.
@@ -64,6 +70,7 @@ const RecordGroup = ({
   makeChoice,
   resetChoices,
   pickExistingRecord,
+  openRecord,
 }: RecordGroupProps): JSX.Element => {
   const headingRef = useRef<HTMLHeadingElement>(null)
   const { openPicker, picker } = useExistingRecordPicking(
@@ -116,6 +123,7 @@ const RecordGroup = ({
         makeChoice={makeChoice}
         resetChoices={resetChoices}
         openPicker={openPicker}
+        openRecord={openRecord}
       />
     </li>
   )

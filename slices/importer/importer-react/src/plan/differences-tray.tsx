@@ -84,7 +84,8 @@ const DifferenceLine = ({
  * The checkbox that takes the import's differing fields into the existing
  * record: checked when every one is taken, empty when none is, partly
  * checked otherwise. A click takes none when every one is taken (a link),
- * else every one.
+ * else every one. A card's tray shows it over the differences, and a
+ * record's sheet under the existing record its choice uses.
  *
  * @remarks
  * It is the parent of a per-field list to come (#1469), so it reads as one.
@@ -186,5 +187,5 @@ const DifferencesTray = ({
     ))
   )
 
-export { DifferenceList, DifferencesTray }
+export { DifferenceList, DifferencesTray, UpdateWithImportCheckbox }
 export type { DifferencesTrayProps }

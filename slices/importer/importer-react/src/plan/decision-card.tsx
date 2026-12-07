@@ -5,12 +5,11 @@ import {
   PlanEntry,
   RecordChoice,
   type RecordKey,
-  MatchedRecord,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type PossibleMerge } from '@wildflowerhealthio/importer-core/review'
 import { cn, propsAreEffectTsEqual } from '@wildflowerhealthio/react-kitchen-sink'
 import { LinkButton, RadioCard, RadioCardGroup } from '@wildflowerhealthio/react-tundraish'
-import { type DateTime, type HashSet, Match, Option } from 'effect'
+import { type DateTime, type HashSet, Option } from 'effect'
 import { type JSX, memo, type ReactNode, useId } from 'react'
 
 import type { ImportActions } from '../use-import-machine.ts'
@@ -22,7 +21,6 @@ import * as MergeDifferences from './merge-differences.ts'
 import {
   ADDS_IDENTIFIER_LEAD,
   CHOOSE_ANOTHER_EXISTING_LABEL,
-  DecisionMatches,
   decisionMetaLine,
   DONT_ADD_LABEL,
   dontAddOutcome,
@@ -36,6 +34,7 @@ import {
   USE_EXISTING_LABEL,
   existingRecordOutcome,
 } from './plan-text.ts'
+import * as ReasonTag from './reason-tag.ts'
 import * as RecordText from './record-text.ts'
 import styles from './decision-card.module.css'
 
@@ -52,7 +51,7 @@ interface DecisionCardProps {
   /** The card's DOM id, which the import bar scrolls to. */
   readonly domId: string
   /** Whether the write is in flight: every control is disabled until it settles. */
-  readonly importing: boolean
+  readonly importInFlight: boolean
   /** Called with the card's own record's key. */
   readonly makeChoice: ImportActions['makeChoice']
   /** Called with the card's own record's key: opens the existing-record picker its list shows. */
@@ -252,33 +251,6 @@ const ExistingOption = ({
 }
 
 /**
- * Why `entry` needs a decision, counted for its meta line: the existing
- * records that carry its identifier (`MatchedRecord.serverCopiesOf`) when
- * several do, else the search's candidates and the identity fields none of
- * them differs on.
- */
-const matchesOf = (
-  entry: PlanEntry.Type,
-  possibleMerges: readonly PossibleMerge[]
-): DecisionMatches =>
-  Match.value(entry.suggestion.reason).pipe(
-    Match.tag('SeveralIdentifierMatches', () =>
-      DecisionMatches.IdentifierMatches({
-        count: MatchedRecord.serverCopiesOf(entry).length,
-      })
-    ),
-    Match.orElse(() =>
-      DecisionMatches.NameMatches({
-        count: entry.candidates.length,
-        sameFields: MergeDifferences.sameIdentityFieldsOf(
-          RecordText.statedIdentityFieldsOf(PlanEntry.reviewedResourceOf(entry)),
-          possibleMerges
-        ),
-      })
-    )
-  )
-
-/**
  * One record that needs a decision: its title and what is known of it, then
  * one option per way to import it, side by side: save it as a new record,
  * use one of the existing records it could merge into, or, on a line of its
@@ -308,7 +280,7 @@ const UnmemoisedDecisionCard = ({
   referrers,
   possibleMerges,
   domId,
-  importing,
+  importInFlight,
   makeChoice,
   openPicker,
 }: DecisionCardProps): JSX.Element => {
@@ -357,12 +329,12 @@ const UnmemoisedDecisionCard = ({
         >
           {decisionMetaLine({
             isOpen,
-            matches: matchesOf(entry, possibleMerges),
+            matches: ReasonTag.decisionMatchesOf(entry, possibleMerges),
             referrers,
           })}
         </p>
       </div>
-      <fieldset disabled={importing} className={styles['decision-card__options']}>
+      <fieldset disabled={importInFlight} className={styles['decision-card__options']}>
         <RadioCardGroup aria-label={selectRecordTitle({ resourceType, title, fileTitle })}>
           <RadioCard
             name={radioName}

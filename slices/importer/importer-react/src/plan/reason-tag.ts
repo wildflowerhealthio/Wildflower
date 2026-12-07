@@ -1,23 +1,30 @@
 /**
- * A row's reason tag: why a record decided automatically is suggested what
- * it is, as the last line of its row says it.
+ * Why a record is suggested what it is, as the page says it: a row's reason
+ * tag, the last line of the row of a record decided automatically; what a
+ * card's meta line counts for a record that needs a decision; and either,
+ * as a record's sheet says it under its suggested option.
  *
  * @packageDocumentation
  */
 import {
   type Difference,
-  type PlanEntry,
+  MatchedRecord,
+  PlanEntry,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
-import { type PlanResolution } from '@wildflowerhealthio/importer-core/review'
+import { type PlanResolution, type PossibleMerge } from '@wildflowerhealthio/importer-core/review'
 import { Match } from 'effect'
 
+import * as MergeDifferences from './merge-differences.ts'
 import {
+  DecisionMatches,
+  decisionMetaLine,
   IDENTIFIER_MATCH_ADDS_TAG,
   identifierMatchTag,
   NO_MATCH_TAG,
   NOT_REFERENCED_TAG,
 } from './plan-text.ts'
+import * as RecordText from './record-text.ts'
 
 /**
  * The reason of a record decided automatically: any suggestion's reason but
@@ -80,5 +87,68 @@ const reasonTagOf = (
     })
   )
 
-export { isDecided, isDecidedEntry, reasonTagOf }
+/**
+ * Why `entry` needs a decision, counted for its card's meta line: the
+ * existing records that carry its identifier
+ * (`MatchedRecord.serverCopiesOf`) when several do, else the search's
+ * candidates and the identity fields none of `possibleMerges` differs on.
+ */
+const decisionMatchesOf = (
+  entry: PlanEntry.Type,
+  possibleMerges: readonly PossibleMerge[]
+): DecisionMatches =>
+  Match.value(entry.suggestion.reason).pipe(
+    Match.tag('SeveralIdentifierMatches', () =>
+      DecisionMatches.IdentifierMatches({
+        count: MatchedRecord.serverCopiesOf(entry).length,
+      })
+    ),
+    Match.orElse(() =>
+      DecisionMatches.NameMatches({
+        count: entry.candidates.length,
+        sameFields: MergeDifferences.sameIdentityFieldsOf(
+          RecordText.statedIdentityFieldsOf(PlanEntry.reviewedResourceOf(entry)),
+          possibleMerges
+        ),
+      })
+    )
+  )
+
+/** What {@link suggestionReasonOf} reads of a record. */
+interface SuggestedRecord {
+  readonly entry: PlanEntry.Type
+  /** The existing records it could merge into. */
+  readonly possibleMerges: readonly PossibleMerge[]
+  /** What merging into the existing record its suggestion merges into would change. */
+  readonly suggestedDifferences: readonly Difference.Type[]
+  /** How the plan counts it now. */
+  readonly label: PlanResolution.Label
+  /** How many records of the import reference it. */
+  readonly referrers: number
+}
+
+/**
+ * Why a record is suggested what it is, in one line: its row's tag
+ * ({@link reasonTagOf}) for a record decided automatically, and what its
+ * card's meta line counts (`decisionMetaLine`, never "Not selected") for
+ * one that needs a decision.
+ */
+const suggestionReasonOf = ({
+  entry,
+  possibleMerges,
+  suggestedDifferences,
+  label,
+  referrers,
+}: SuggestedRecord): string => {
+  const { reason } = entry.suggestion
+  return isDecided(reason)
+    ? reasonTagOf(reason, suggestedDifferences, label)
+    : decisionMetaLine({
+        isOpen: false,
+        matches: decisionMatchesOf(entry, possibleMerges),
+        referrers,
+      })
+}
+
+export { decisionMatchesOf, isDecided, isDecidedEntry, reasonTagOf, suggestionReasonOf }
 export type { DecidedEntry, DecidedReason }
