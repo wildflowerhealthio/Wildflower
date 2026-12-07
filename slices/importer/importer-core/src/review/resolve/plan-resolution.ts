@@ -10,10 +10,9 @@ import {
   type FhirResourceWithId,
   ResourceReferences,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { someIfTrue } from '@wildflowerhealthio/kitchen-sink'
-import { Data, Option, pipe, Schema } from 'effect'
+import { Data, Match, Option, pipe, Schema } from 'effect'
 
-import { PlanEntry, RecordChoice } from '../../domain/index.ts'
+import { PlanEntry } from '../../domain/index.ts'
 import { Contribution } from '../../merging/index.ts'
 
 /**
@@ -57,7 +56,7 @@ type Type = readonly ResolvedRecord[]
  *
  * - `MergedIntoExisting`: what the record contributes to the existing
  *   record it merges into, bringing the resolved resource
- *   (`Contribution.fromEntryIfMerge`).
+ *   (`Contribution.fromMerge`).
  * - `SavedAsNew`: the resolved resource under the entry's id if saved as
  *   new (`PlanEntry.idIfSavedAsNew`).
  * - `NotAdded`: nothing, for don't add and for no choice.
@@ -87,26 +86,25 @@ interface LandedRecord {
 }
 
 /**
- * `resolvedResource` under `entry`'s id if saved as new, when its effective choice
- * saves its record as new; `None` for any other choice.
+ * What `entry`'s effective choice makes of `resolvedResource`, its resource
+ * with its references resolved. No choice makes nothing of it, as don't add
+ * does.
  */
-const newRecordOf = (
-  entry: PlanEntry.Type,
-  resolvedResource: FhirResource
-): Option.Option<FhirResourceWithId> =>
-  pipe(
-    PlanEntry.effectiveChoice(entry),
-    Option.exists(RecordChoice.is('SaveAsNewRecord')),
-    someIfTrue(() => ({ ...resolvedResource, id: entry.idIfSavedAsNew }))
-  )
-
-/** What `entry`'s effective choice makes of `resolvedResource`, its resource with its references resolved. */
 const landedChoiceOf = (entry: PlanEntry.Type, resolvedResource: FhirResource): LandedChoice =>
   pipe(
-    Contribution.fromEntryIfMerge(entry, resolvedResource),
-    Option.map((contribution) => MergedIntoExisting({ contribution })),
-    Option.orElse(() =>
-      Option.map(newRecordOf(entry, resolvedResource), (newRecord) => SavedAsNew({ newRecord }))
+    PlanEntry.effectiveChoice(entry),
+    Option.map((choice): LandedChoice =>
+      Match.value(choice).pipe(
+        Match.tagsExhaustive({
+          MergeIntoExistingRecord: (merge) =>
+            MergedIntoExisting({
+              contribution: Contribution.fromMerge(entry, merge, resolvedResource),
+            }),
+          SaveAsNewRecord: () =>
+            SavedAsNew({ newRecord: { ...resolvedResource, id: entry.idIfSavedAsNew } }),
+          DontAdd: () => NotAdded(),
+        })
+      )
     ),
     Option.getOrElse(() => NotAdded())
   )
@@ -131,30 +129,32 @@ const contributionIfMerged = ({ landedChoice }: LandedRecord): Option.Option<Con
 const isSavedAsNew = ({ landedChoice }: LandedRecord): boolean => $is('SavedAsNew')(landedChoice)
 
 /**
- * How an entry whose choice writes or links its record is counted, `written`
- * written for it: a record that merges into a server record is `Update` when
- * something is written for that server record (a taken field, an edit, an
- * identifier or a link it gains) and `LinkToExisting` when nothing is; any
- * other by its choice (`PlanEntry.labelOf`).
+ * How `landed`'s record is counted, `written` written for it. A record that
+ * merges into a server record is `Update` when something is written for
+ * that server record (a taken field, an edit, an identifier or a link it
+ * gains) and `LinkToExisting` when nothing is. Any other is counted by its
+ * entry's choice (`PlanEntry.labelOf`).
  */
-const labelOf = (entry: PlanEntry.Type, written: Option.Option<FhirResourceWithId>): Label => {
-  if (
-    !Option.exists(PlanEntry.effectiveChoice(entry), RecordChoice.is('MergeIntoExistingRecord'))
-  ) {
-    return PlanEntry.labelOf(entry)
-  }
-  return Option.isSome(written) ? 'Update' : 'LinkToExisting'
-}
+const labelOf = (
+  { entry, landedChoice }: LandedRecord,
+  written: Option.Option<FhirResourceWithId>
+): Label =>
+  Match.value(landedChoice).pipe(
+    Match.tag('MergedIntoExisting', (): Label =>
+      Option.isSome(written) ? 'Update' : 'LinkToExisting'
+    ),
+    Match.orElse(() => PlanEntry.labelOf(entry))
+  )
 
-/** The record of `entry` resolved, labelled by what happens to it ({@link labelOf}), `written` written for it. */
+/** `landed`'s record resolved, labelled by what happens to it ({@link labelOf}), `written` written for it. */
 const makeResolvedRecord = (
-  { entry, id, references }: LandedRecord,
+  landed: LandedRecord,
   written: Option.Option<FhirResourceWithId>
 ): ResolvedRecord => ({
-  entry,
-  label: labelOf(entry, written),
-  id,
-  resolvedReferences: references,
+  entry: landed.entry,
+  label: labelOf(landed, written),
+  id: landed.id,
+  resolvedReferences: landed.references,
   written,
 })
 
