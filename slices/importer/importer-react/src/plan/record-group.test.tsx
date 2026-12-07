@@ -82,6 +82,7 @@ describe('RecordGroup', () => {
         makeChoice={makeChoice}
         resetChoices={resetChoices}
         pickExistingRecord={vi.fn()}
+        openRecord={vi.fn()}
       />
     )
     expect([screen.getAllByRole('combobox').length, group.folded.length]).toEqual([6, 2])

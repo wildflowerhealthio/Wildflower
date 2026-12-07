@@ -11,6 +11,7 @@ import type { ImportActions } from '../use-import-machine.ts'
 import { DecidedAutomatically } from './decided-automatically.tsx'
 import { generatedBatchOf } from './generated-batch.test-helpers.ts'
 import { NeedsADecision } from './needs-a-decision.tsx'
+import { NO_RECORD_SHEET } from './plan.test-helpers.ts'
 
 /**
  * Covers which rows and cards the plan page renders again after one step:
@@ -74,6 +75,7 @@ const pageOf = (review: Review, importing = false): JSX.Element => (
       importing={importing}
       settings={defaultFormatSettings}
       actions={actions}
+      {...NO_RECORD_SHEET}
     />
   </div>
 )
