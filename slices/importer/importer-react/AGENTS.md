@@ -589,6 +589,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     to a record with no choice yet keeps) or by identifier, whatever its
     choice, with " (display only)" for a record not added or a reference
     that names nothing, else the reference's own display, else its literal.
+    Several incoming records can merge into one server record: a reference
+    that lands on it is titled by the first of them in plan order
+    (`referencedRecordsOf`).
   - `describe-resource.ts` — a resource's one-line summary per type, read
     off the decoded resource's summary fields (`summaryIfDescribed`, `None`
     for a type with no summary or one whose summary fields say nothing).
@@ -982,6 +985,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
 
 ## References
 
+- [Pipeline Explanation](../docs/Pipeline%20Explanation.md) — the import's
+  phases and machines, and what the page reads of them.
 - [slices/importer AGENTS.md](../../../slices/importer/AGENTS.md) — the slice's package roles,
   guardrails, and the per-URL pick-review-confirm pipeline this package's flow
   drives.
