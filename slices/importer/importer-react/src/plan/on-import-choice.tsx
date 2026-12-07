@@ -40,7 +40,7 @@ interface OnImportChoiceProps {
   /** Why the record is suggested what it is, said under the option its suggestion chose. */
   readonly suggestionReason: string
   /** Whether the write is in flight: no choice can be made until it settles. */
-  readonly importing: boolean
+  readonly importInFlight: boolean
   /** Called with the record's own key. */
   readonly makeChoice: ImportActions['makeChoice']
   /** Called with the record's own key: opens the existing-record picker the sheet shows. */
@@ -185,7 +185,7 @@ const OnImportChoice = ({
   referrers,
   possibleMerges,
   suggestionReason,
-  importing,
+  importInFlight,
   makeChoice,
   openPicker,
 }: OnImportChoiceProps): JSX.Element => {
@@ -217,7 +217,7 @@ const OnImportChoice = ({
     openPicker(key)
   }
   return (
-    <fieldset disabled={importing} className={styles['on-import-choice']}>
+    <fieldset disabled={importInFlight} className={styles['on-import-choice']}>
       <div
         role="radiogroup"
         aria-label={ON_IMPORT_HEADING}

@@ -21,7 +21,7 @@ interface ImportPlanPageProps {
   /** Why the last write did not end in an import, when one was sent. */
   readonly writeFailure: Option.Option<WriteFailure.Type>
   /** Whether the write is in flight: there is no way to leave the page until it settles. */
-  readonly importing: boolean
+  readonly importInFlight: boolean
   /** Every format's settings as the reviewer last set them. */
   readonly settings: FormatSettings
   /** Whether the plan shown was read under `settings`: Import waits while it is read again. */
@@ -48,7 +48,7 @@ interface ImportPlanPageProps {
 const ImportPlanPage = ({
   review,
   writeFailure,
-  importing,
+  importInFlight,
   settings,
   settingsStatus,
   choicesNotKept,
@@ -59,7 +59,7 @@ const ImportPlanPage = ({
     actions.makeChoice,
     actions.pickExistingRecord,
     decidedAutomaticallyHeadingRef,
-    importing,
+    importInFlight,
     review
   )
   return (
@@ -67,14 +67,14 @@ const ImportPlanPage = ({
       <SummaryCard totals={review.totals} batchCopies={review.batchCopies} />
       <NeedsADecision
         review={review}
-        importing={importing}
+        importInFlight={importInFlight}
         makeChoice={actions.makeChoice}
         pickExistingRecord={actions.pickExistingRecord}
       />
       <ImportBar
         review={review}
         writeFailure={writeFailure}
-        importing={importing}
+        importInFlight={importInFlight}
         settingsStatus={settingsStatus}
         choicesNotKept={choicesNotKept}
         askToReadAgain={actions.askToReadAgain}
@@ -82,13 +82,13 @@ const ImportPlanPage = ({
       />
       <DecidedAutomatically
         review={review}
-        importing={importing}
+        importInFlight={importInFlight}
         settings={settings}
         actions={actions}
         headingRef={decidedAutomaticallyHeadingRef}
         openRecord={openRecord}
       />
-      {importing ? null : (
+      {importInFlight ? null : (
         <LinkButton className={styles['import-plan-page__cancel']} onClick={actions.startOver}>
           {CANCEL_IMPORT_LABEL}
         </LinkButton>

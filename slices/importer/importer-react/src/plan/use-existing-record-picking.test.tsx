@@ -104,13 +104,13 @@ const renderPage = (initial: Review): ((step: (review: Review) => Review) => voi
       <div>
         <NeedsADecision
           review={review}
-          importing={false}
+          importInFlight={false}
           makeChoice={actions.makeChoice}
           pickExistingRecord={actions.pickExistingRecord}
         />
         <DecidedAutomatically
           review={review}
-          importing={false}
+          importInFlight={false}
           settings={defaultFormatSettings}
           actions={actions}
           {...NO_RECORD_SHEET}

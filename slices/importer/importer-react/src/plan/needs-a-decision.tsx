@@ -13,7 +13,7 @@ import styles from './needs-a-decision.module.css'
 interface NeedsADecisionProps {
   readonly review: Review
   /** Whether the write is in flight: no choice can be made until it settles. */
-  readonly importing: boolean
+  readonly importInFlight: boolean
   readonly makeChoice: ImportActions['makeChoice']
   readonly pickExistingRecord: ImportActions['pickExistingRecord']
 }
@@ -30,7 +30,7 @@ interface NeedsADecisionProps {
  */
 const NeedsADecision = ({
   review,
-  importing,
+  importInFlight,
   makeChoice,
   pickExistingRecord,
 }: NeedsADecisionProps): JSX.Element | null => {
@@ -64,7 +64,7 @@ const NeedsADecision = ({
             referrers={RecordReferences.referrersOf(review.plan.recordReferences, key).length}
             possibleMerges={possibleMergesOfRecord(review.possibleMerges, key)}
             domId={decisionCardDomId(index)}
-            importing={importing}
+            importInFlight={importInFlight}
             makeChoice={makeChoice}
             openPicker={openPicker}
           />

@@ -20,7 +20,7 @@ import styles from './decided-automatically.module.css'
 interface DecidedAutomaticallyProps {
   readonly review: Review
   /** Whether the write is in flight: nothing can be changed until it settles. */
-  readonly importing: boolean
+  readonly importInFlight: boolean
   /** Every format's settings as the reviewer last set them. */
   readonly settings: FormatSettings
   /** The import's actions. */
@@ -41,7 +41,7 @@ interface DecidedAutomaticallyProps {
  */
 const DecidedAutomatically = ({
   review,
-  importing,
+  importInFlight,
   settings,
   actions,
   headingRef,
@@ -72,7 +72,7 @@ const DecidedAutomatically = ({
         )}
       </div>
       <fieldset
-        disabled={importing}
+        disabled={importInFlight}
         aria-labelledby={headingDomId}
         className={styles['decided-automatically__sections']}
       >

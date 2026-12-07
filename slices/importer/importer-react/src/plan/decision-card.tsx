@@ -51,7 +51,7 @@ interface DecisionCardProps {
   /** The card's DOM id, which the import bar scrolls to. */
   readonly domId: string
   /** Whether the write is in flight: every control is disabled until it settles. */
-  readonly importing: boolean
+  readonly importInFlight: boolean
   /** Called with the card's own record's key. */
   readonly makeChoice: ImportActions['makeChoice']
   /** Called with the card's own record's key: opens the existing-record picker its list shows. */
@@ -280,7 +280,7 @@ const UnmemoisedDecisionCard = ({
   referrers,
   possibleMerges,
   domId,
-  importing,
+  importInFlight,
   makeChoice,
   openPicker,
 }: DecisionCardProps): JSX.Element => {
@@ -334,7 +334,7 @@ const UnmemoisedDecisionCard = ({
           })}
         </p>
       </div>
-      <fieldset disabled={importing} className={styles['decision-card__options']}>
+      <fieldset disabled={importInFlight} className={styles['decision-card__options']}>
         <RadioCardGroup aria-label={selectRecordTitle({ resourceType, title, fileTitle })}>
           <RadioCard
             name={radioName}

@@ -42,14 +42,14 @@ interface RecordSheetOpening {
  * @param makeChoice - The import's action
  * @param pickExistingRecord - The import's action
  * @param heading - A heading of the page, focusable from script (`tabIndex={-1}`)
- * @param importing - Whether the write is in flight
+ * @param importInFlight - Whether the write is in flight
  * @param review - The review under way, whose plan's records the sheet opens for
  */
 const useRecordSheet = (
   makeChoice: ImportActions['makeChoice'],
   pickExistingRecord: ImportActions['pickExistingRecord'],
   heading: RefObject<HTMLElement | null>,
-  importing: boolean,
+  importInFlight: boolean,
   review: Review
 ): RecordSheetOpening => {
   const [openFor, setOpenFor] = useState<Option.Option<RecordKey.Type>>(Option.none())
@@ -68,7 +68,7 @@ const useRecordSheet = (
         key="record-sheet"
         review={review}
         resolved={resolved}
-        importing={importing}
+        importInFlight={importInFlight}
         makeChoice={makeChoice}
         pickExistingRecord={pickExistingRecord}
         onClosed={() => {

@@ -32,7 +32,7 @@ interface RecordSheetProps {
   /** The record the sheet is open for, as `review` resolves it. */
   readonly resolved: PlanResolution.ResolvedRecord
   /** Whether the write is in flight: no choice can be made until it settles. */
-  readonly importing: boolean
+  readonly importInFlight: boolean
   readonly makeChoice: ImportActions['makeChoice']
   readonly pickExistingRecord: ImportActions['pickExistingRecord']
   /**
@@ -60,7 +60,7 @@ interface RecordSheetProps {
 const RecordSheet = ({
   review,
   resolved,
-  importing,
+  importInFlight,
   makeChoice,
   pickExistingRecord,
   onClosed,
@@ -105,7 +105,7 @@ const RecordSheet = ({
                 label,
                 referrers,
               })}
-              importing={importing}
+              importInFlight={importInFlight}
               makeChoice={makeChoice}
               openPicker={openPicker}
             />

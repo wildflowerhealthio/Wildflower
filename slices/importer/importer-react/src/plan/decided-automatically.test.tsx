@@ -61,18 +61,18 @@ const actions: ImportActions = {
   startOver: vi.fn(),
 }
 
-/** The two lists of the plan page for `review`, the write in flight when `importing`. */
-const pageOf = (review: Review, importing = false): JSX.Element => (
+/** The two lists of the plan page for `review`, the write in flight when `importInFlight`. */
+const pageOf = (review: Review, importInFlight = false): JSX.Element => (
   <div>
     <NeedsADecision
       review={review}
-      importing={importing}
+      importInFlight={importInFlight}
       makeChoice={actions.makeChoice}
       pickExistingRecord={actions.pickExistingRecord}
     />
     <DecidedAutomatically
       review={review}
-      importing={importing}
+      importInFlight={importInFlight}
       settings={defaultFormatSettings}
       actions={actions}
       {...NO_RECORD_SHEET}

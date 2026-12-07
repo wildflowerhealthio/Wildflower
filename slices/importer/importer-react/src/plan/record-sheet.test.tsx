@@ -117,7 +117,7 @@ const renderSheet = (initial: Review, title: string): RenderedSheet => {
         resolved={Option.getOrThrow(
           Arr.findFirst(review.resolution, ({ entry }) => Equal.equals(entry.record.key, key))
         )}
-        importing={false}
+        importInFlight={false}
         makeChoice={actions.makeChoice}
         pickExistingRecord={actions.pickExistingRecord}
         onClosed={onClosed}
