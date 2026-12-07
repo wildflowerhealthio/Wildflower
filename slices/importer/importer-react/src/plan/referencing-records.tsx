@@ -18,7 +18,7 @@ const LISTED = 3
 interface ReferencingRecordsProps {
   /** The title of the record not added, which its referrers show it by. */
   readonly title: string
-  /** The records that reference it, each by the field it does so in: at least one. */
+  /** The records that reference it, each with the fields it does so in: at least one. */
   readonly referrers: readonly SheetReferences.Referrer[]
   /** How many records are left with a subject that is no linked Patient record; none for a record that is no Patient. */
   readonly withoutLinkedPatient: number
@@ -27,7 +27,8 @@ interface ReferencingRecordsProps {
 /**
  * The **Referencing records** of a record's sheet, while the record is not
  * added: the first records that reference it, each with what it keeps of
- * it, then how many more there are. Over them, for a Patient, a warning of
+ * it in each field that references it, then how many more records there
+ * are. Over them, for a Patient, a warning of
  * how many records are left with a subject that is no linked Patient
  * record.
  */
@@ -45,15 +46,14 @@ const ReferencingRecords = ({
         </p>
       ) : null}
       <ul className={styles['referencing-records']}>
-        {referrers.slice(0, LISTED).map(({ record, field }) => (
-          <li
-            key={`${recordKeyText(record.key)}:${field}`}
-            className={styles['referencing-records__record']}
-          >
+        {referrers.slice(0, LISTED).map(({ record, fields }) => (
+          <li key={recordKeyText(record.key)} className={styles['referencing-records__record']}>
             <span className={styles['referencing-records__title']}>{record.title}</span>
-            <span className={styles['referencing-records__kept']}>
-              {referencingRecordLine({ field, title })}
-            </span>
+            {fields.map((field) => (
+              <span key={field} className={styles['referencing-records__kept']}>
+                {referencingRecordLine({ field, title })}
+              </span>
+            ))}
           </li>
         ))}
       </ul>

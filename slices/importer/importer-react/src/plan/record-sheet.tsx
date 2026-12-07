@@ -69,7 +69,8 @@ interface RecordSheetProps {
  * sheet (`showRecord`), and focus goes to its title: the row that was
  * followed is gone. The references between the records are read off the
  * review's resolution, every record titled once per resolution
- * (`referencedRecordsOf`).
+ * (`referencedRecordsOf`), and off the plan's naming of each logical
+ * reference, read once per plan read (`SheetReferences.namedRecordKeysOf`).
  */
 const RecordSheet = ({
   review,
@@ -91,8 +92,21 @@ const RecordSheet = ({
     () => referencedRecordsOf(now, review.resolution),
     [now, review.resolution]
   )
-  const referringRecords = SheetReferences.referrersOf(referencedRecords, review, record.key)
-  const referencesMade = SheetReferences.referencesMadeBy(referencedRecords, resolved)
+  const namedRecordKeys = useMemo(
+    () => SheetReferences.namedRecordKeysOf(plan.recordReferences),
+    [plan.recordReferences]
+  )
+  const referringRecords = SheetReferences.referrersOf(
+    namedRecordKeys,
+    referencedRecords,
+    review,
+    record.key
+  )
+  const referencesMade = SheetReferences.referencesMadeBy(
+    namedRecordKeys,
+    referencedRecords,
+    resolved
+  )
   const handleShowRecord = (key: RecordKey.Type): void => {
     // The row followed is gone once the other record is shown: show it now,
     // then focus its title, so focus is not left on nothing.

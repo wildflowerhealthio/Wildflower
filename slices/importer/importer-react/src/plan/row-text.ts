@@ -163,10 +163,8 @@ const displayOfRecord = (referenced: ReferencedRecord): ReferenceDisplay => ({
  * whatever its choice; `None` when it names none of them.
  *
  * @remarks
- * A resolved reference names the first record in plan order among those
- * that merge into one existing record. A reference as its record states
- * it, by a provisional literal or an identifier, names the one record it
- * was written for.
+ * Several records can merge into one existing record, or carry one
+ * identifier: a reference names the first of them in plan order.
  */
 const recordNamedBy = (
   referencedRecords: ReferencedRecords,
@@ -281,7 +279,6 @@ export {
   displayOfRecord,
   existingDetailOf,
   existingRecordTitleOf,
-  recordNamedBy,
   referenceDisplayOf,
   RowDetail,
   referencedRecordsOf,
