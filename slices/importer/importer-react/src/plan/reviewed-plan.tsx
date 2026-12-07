@@ -50,7 +50,7 @@ const ReviewedPlan = ({ settings, phase, actions }: ReviewedPlanProps): JSX.Elem
         <ImportPlanPage
           review={review}
           writeFailure={lastWriteFailure}
-          importing={false}
+          importInFlight={false}
           settings={settings}
           settingsStatus={settingsStatusOf({
             asSet: settings,
@@ -66,7 +66,7 @@ const ReviewedPlan = ({ settings, phase, actions }: ReviewedPlanProps): JSX.Elem
         <ImportPlanPage
           review={review}
           writeFailure={Option.none()}
-          importing
+          importInFlight
           settings={settings}
           settingsStatus={settingsStatusOf({
             asSet: settings,

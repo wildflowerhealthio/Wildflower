@@ -145,6 +145,39 @@ afterEach(() => {
   Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
 })
 
+/**
+ * For the tests of the `describe` it is called in: jsdom has no native
+ * `<dialog>`, so open and close one as a browser does, a close firing
+ * `close`.
+ */
+const openAndCloseDialogsAsABrowserDoes = (): void => {
+  const originalShowModal = Object.getOwnPropertyDescriptor(
+    HTMLDialogElement.prototype,
+    'showModal'
+  )
+  const originalClose = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'close')
+
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function showModal(): void {
+      this.setAttribute('open', '')
+    }
+    HTMLDialogElement.prototype.close = function closeDialog(): void {
+      this.removeAttribute('open')
+      this.dispatchEvent(new Event('close'))
+    }
+  })
+
+  afterEach(() => {
+    for (const [key, descriptor] of [
+      ['showModal', originalShowModal],
+      ['close', originalClose],
+    ] as const) {
+      if (descriptor === undefined) Reflect.deleteProperty(HTMLDialogElement.prototype, key)
+      else Object.defineProperty(HTMLDialogElement.prototype, key, descriptor)
+    }
+  })
+}
+
 describe('ImporterScreen', () => {
   it('reads a capture into its import plan, sending only searches and reads', async () => {
     // Arrange
@@ -781,7 +814,7 @@ describe('ImporterScreen', () => {
       // Assert — no row listed, each group folded
       const decided = await screen.findByRole('region', { name: DECIDED_AUTOMATICALLY_HEADING })
       expect(within(decided).queryAllByRole('combobox')).toEqual([])
-      const folds = within(decided).getAllByRole('button', { name: /same as existing/u })
+      const folds = within(decided).getAllByRole('button', { name: /^\d+ same as existing/u })
       expect(folds.map((fold) => fold.textContent)).toEqual([
         sameAsExistingLine(1) + SHOW_LABEL,
         sameAsExistingLine(1) + SHOW_LABEL,
@@ -885,7 +918,9 @@ describe('ImporterScreen', () => {
           .map((choice) => choice.value)
       ).toEqual(['dont-add', 'dont-add'])
       expect(within(observations).getAllByText(CHANGED_CHIP)).toHaveLength(2)
-      expect(within(observations).queryByRole('button', { name: /same as existing/u })).toBeNull()
+      expect(
+        within(observations).queryByRole('button', { name: /^\d+ same as existing/u })
+      ).toBeNull()
 
       // Act
       await chooseFromGroupMenu(observations, 'Observation', RESET_TO_SUGGESTED_LABEL)
@@ -918,7 +953,9 @@ describe('ImporterScreen', () => {
       await userEvent.upload(screen.getByLabelText('Import file'), harFile('portal-session.har'))
       await screen.findByRole('heading', { name: /^Observation ·/u })
       const observations = groupOf('Observation')
-      await userEvent.click(within(observations).getByRole('button', { name: /same as existing/u }))
+      await userEvent.click(
+        within(observations).getByRole('button', { name: /^\d+ same as existing/u })
+      )
       const [, second] = within(observations).getAllByRole<HTMLSelectElement>('combobox')
       if (second === undefined) throw new Error('Two Observation rows are shown')
 
@@ -1054,34 +1091,47 @@ describe('ImporterScreen', () => {
     expect(sourceFileIds).toEqual(expect.arrayContaining(instanceFileIds))
   })
 
+  describe('the record sheet', () => {
+    openAndCloseDialogsAsABrowserDoes()
+
+    it('opens a row’s sheet from its text, takes Don’t add chosen there as the row’s choice, and puts focus back on the row when it closes', async () => {
+      // Arrange
+      currentRunAuthed = routingServer({})
+      render(<ImporterScreen />, { wrapper: withQueryClient })
+      await userEvent.upload(
+        screen.getByLabelText('Import file'),
+        harOf(tyraBanksHar(SERVER_A), 'a.har')
+      )
+      const tyra = await findRowChoice('Tyra Banks')
+      const tyraText = within(rowOf(tyra)).getByRole('button', { name: /^Tyra Banks/u })
+
+      // Act — her sheet, and Don't add chosen in it
+      await userEvent.click(tyraText)
+      const sheet = screen.getByRole('dialog')
+      const sheetHeadings = within(sheet)
+        .getAllByRole('heading')
+        .map((heading) => heading.textContent)
+      await userEvent.click(within(sheet).getByRole('radio', { name: DONT_ADD_LABEL }))
+
+      // Assert — the sheet is hers, and the row and the counts follow its choice
+      expect(sheetHeadings).toEqual(['Patient', 'Tyra Banks', 'On import'])
+      expect(tyra.value).toBe('dont-add')
+      expect(rowTextOf(tyra)[0]).toBe(`Tyra Banks${CHANGED_CHIP}`)
+      expect(fileLinesIn(screen.getByRole('region', { name: 'Summary', hidden: true }))).toEqual([
+        ['a.har', '4 records · 3 new · 1 not added'],
+      ])
+
+      // Act
+      await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
+
+      // Assert
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(document.activeElement).toBe(tyraText)
+    })
+  })
+
   describe('the existing-record picker', () => {
-    const originalShowModal = Object.getOwnPropertyDescriptor(
-      HTMLDialogElement.prototype,
-      'showModal'
-    )
-    const originalClose = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'close')
-
-    beforeEach(() => {
-      // jsdom has no native <dialog>: open and close it as a browser does, a
-      // close firing `close`.
-      HTMLDialogElement.prototype.showModal = function showModal(): void {
-        this.setAttribute('open', '')
-      }
-      HTMLDialogElement.prototype.close = function closeDialog(): void {
-        this.removeAttribute('open')
-        this.dispatchEvent(new Event('close'))
-      }
-    })
-
-    afterEach(() => {
-      for (const [key, descriptor] of [
-        ['showModal', originalShowModal],
-        ['close', originalClose],
-      ] as const) {
-        if (descriptor === undefined) Reflect.deleteProperty(HTMLDialogElement.prototype, key)
-        else Object.defineProperty(HTMLDialogElement.prototype, key, descriptor)
-      }
-    })
+    openAndCloseDialogsAsABrowserDoes()
 
     /**
      * Read Tyra Banks off server A with no birth date, and whatever `patient`
@@ -2041,9 +2091,9 @@ const rowOf = (choice: HTMLElement): HTMLElement => {
   return row
 }
 
-/** The three lines of the row `choice` is the choice of: title (with its chips), detail, reason. */
+/** The three lines of the row `choice` is the choice of, which open its record's sheet: title (with its chips), detail, reason. */
 const rowTextOf = (choice: HTMLElement): readonly (string | null)[] =>
-  [...(rowOf(choice).querySelector('div > div')?.children ?? [])].map((line) => line.textContent)
+  [...(rowOf(choice).querySelector('div > button')?.children ?? [])].map((line) => line.textContent)
 
 /** Pick `item` off the menu of the group of `resourceType`, within `group`. */
 const chooseFromGroupMenu = async (
