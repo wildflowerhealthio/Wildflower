@@ -90,6 +90,33 @@ describe('TextKeyedMap', () => {
   })
 })
 
+describe('TextKeyedMap.filterMap', () => {
+  it('should hold what the function gives of each value under the same key, and drop a key it gives None for', () => {
+    // Arrange
+    const x = new URL('https://a.example/x')
+    const y = new URL('https://a.example/y')
+    const map = TextKeyedMap.fromIterable({
+      textOf: hrefOf,
+      entries: [
+        [x, 1],
+        [y, 2],
+      ],
+    })
+
+    // Act
+    const evensDoubled = TextKeyedMap.filterMap(map, (value) =>
+      value % 2 === 0 ? Option.some(`${value * 2}`) : Option.none()
+    )
+
+    // Assert
+    expect({
+      underX: TextKeyedMap.get(evensDoubled, new URL('https://a.example/x')),
+      underY: TextKeyedMap.get(evensDoubled, new URL('https://a.example/y')),
+      values: TextKeyedMap.toValues(evensDoubled),
+    }).toEqual({ underX: Option.none(), underY: Option.some('4'), values: ['4'] })
+  })
+})
+
 describe('TextKeyedMap, a map of lists', () => {
   it('should group every value under its key, in the order given', () => {
     // Arrange / Act

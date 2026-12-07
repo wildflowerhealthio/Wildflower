@@ -82,6 +82,18 @@ const toValues = <K, V>({ valuesByText }: Type<K, V>): readonly V[] =>
   HashMap.toValues(valuesByText)
 
 /**
+ * The map of what `f` gives of each value `map` holds, under the key that
+ * value is held under. A key whose value `f` gives `None` of is absent.
+ */
+const filterMap = <K, A, B>(
+  { textOf, valuesByText }: Type<K, A>,
+  f: (value: A) => Option.Option<B>
+): Type<K, B> => ({
+  textOf,
+  valuesByText: HashMap.filterMap(valuesByText, (value) => f(value)),
+})
+
+/**
  * The map of `entries` grouped: under each key, every value it comes
  * beside, in the order given. Its keys are told apart by `textOf`.
  */
@@ -123,5 +135,15 @@ const appendAt = <K, V>(
 const listAt = <K, V>(map: Type<K, Arr.NonEmptyReadonlyArray<V>>, key: K): readonly V[] =>
   Option.getOrElse(get(map, key), () => [])
 
-export { appendAt, empty, fromGroupedEntries, fromIterable, get, listAt, modifyAt, toValues }
+export {
+  appendAt,
+  empty,
+  filterMap,
+  fromGroupedEntries,
+  fromIterable,
+  get,
+  listAt,
+  modifyAt,
+  toValues,
+}
 export type { Type }
