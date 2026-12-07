@@ -10,12 +10,11 @@ import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Equal, Option } from 'effect'
 import { type ReactNode, type RefObject, useCallback, useRef, useState } from 'react'
 
-import type { ImportActions } from '../use-import-machine.ts'
 import { RecordSheet } from './record-sheet.tsx'
 
 /** What {@link useRecordSheet} gives the page. */
 interface RecordSheetOpening {
-  /** Open the sheet for the record under `key`: the same function on every render. */
+  /** Open the sheet for the record under `key`: the same function on every render, which the page provides to its rows (`OpenRecordContext`). */
   readonly openRecord: (key: RecordKey.Type) => void
   /** The sheet while it is open for a record of the plan, else `null`. The page renders it once, after its sections. */
   readonly sheet: ReactNode
@@ -39,15 +38,11 @@ interface RecordSheetOpening {
  * a read again dropped it, the sheet is open for none from that render on,
  * so a later read that brings the record back does not open it.
  *
- * @param makeChoice - The import's action
- * @param pickExistingRecord - The import's action
  * @param heading - A heading of the page, focusable from script (`tabIndex={-1}`)
  * @param importInFlight - Whether the write is in flight
  * @param review - The review under way, whose plan's records the sheet opens for
  */
 const useRecordSheet = (
-  makeChoice: ImportActions['makeChoice'],
-  pickExistingRecord: ImportActions['pickExistingRecord'],
   heading: RefObject<HTMLElement | null>,
   importInFlight: boolean,
   review: Review
@@ -69,8 +64,6 @@ const useRecordSheet = (
         review={review}
         resolved={resolved}
         importInFlight={importInFlight}
-        makeChoice={makeChoice}
-        pickExistingRecord={pickExistingRecord}
         onClosed={() => {
           setOpenFor(Option.none())
           if (opener.current?.isConnected !== true) heading.current?.focus()

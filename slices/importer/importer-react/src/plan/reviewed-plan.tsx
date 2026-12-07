@@ -11,7 +11,6 @@ import {
 import { type Data, Match, Option } from 'effect'
 import type { JSX } from 'react'
 
-import type { ImportActions } from '../use-import-machine.ts'
 import { ImportCompleteNotice } from './import-complete-notice.tsx'
 import { ImportPlanPage } from './import-plan-page.tsx'
 
@@ -26,8 +25,6 @@ interface ReviewedPlanProps {
   readonly settings: FormatSettings
   /** The phase the import is at: Reviewing, Writing or Done. */
   readonly phase: PhaseHoldingReview
-  /** The import's actions. */
-  readonly actions: ImportActions
 }
 
 /**
@@ -37,8 +34,10 @@ interface ReviewedPlanProps {
  * @remarks
  * It exists only while the phase holds a review, so it always has one to
  * show. The import's machine makes the review: the page resolves nothing.
+ * The components under it that call the import's actions read them with
+ * `useImportActions`, so the screen provides them above it.
  */
-const ReviewedPlan = ({ settings, phase, actions }: ReviewedPlanProps): JSX.Element =>
+const ReviewedPlan = ({ settings, phase }: ReviewedPlanProps): JSX.Element =>
   Match.value(phase).pipe(
     Match.tagsExhaustive({
       Reviewing: ({
@@ -59,7 +58,6 @@ const ReviewedPlan = ({ settings, phase, actions }: ReviewedPlanProps): JSX.Elem
             lastReadAgainFailure,
           })}
           choicesNotKept={choicesNotKept.length}
-          actions={actions}
         />
       ),
       Writing: ({ review, lastReadAgainFailure }) => (
@@ -75,12 +73,9 @@ const ReviewedPlan = ({ settings, phase, actions }: ReviewedPlanProps): JSX.Elem
             lastReadAgainFailure,
           })}
           choicesNotKept={0}
-          actions={actions}
         />
       ),
-      Done: ({ review }) => (
-        <ImportCompleteNotice totals={review.totals} startOver={actions.startOver} />
-      ),
+      Done: ({ review }) => <ImportCompleteNotice totals={review.totals} />,
     })
   )
 

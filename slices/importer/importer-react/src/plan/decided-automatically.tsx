@@ -1,11 +1,9 @@
-import type { RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import type { FormatSettings } from '@wildflowerhealthio/importer-core/formats'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import { Match } from 'effect'
 import { type JSX, type RefObject, useId, useMemo } from 'react'
 
-import type { ImportActions } from '../use-import-machine.ts'
 import { FileSection } from './file-section.tsx'
 import { PeopleSection } from './people-section.tsx'
 import * as PlanSections from './plan-sections.ts'
@@ -23,12 +21,8 @@ interface DecidedAutomaticallyProps {
   readonly importInFlight: boolean
   /** Every format's settings as the reviewer last set them. */
   readonly settings: FormatSettings
-  /** The import's actions. */
-  readonly actions: ImportActions
   /** Put on the section's heading, which is focusable from script: where focus goes when a record's sheet closes and its row is no longer shown. */
   readonly headingRef: RefObject<HTMLHeadingElement | null>
-  /** Opens the sheet of the record under a key: the same function on every render. */
-  readonly openRecord: (key: RecordKey.Type) => void
 }
 
 /**
@@ -43,9 +37,7 @@ const DecidedAutomatically = ({
   review,
   importInFlight,
   settings,
-  actions,
   headingRef,
-  openRecord,
 }: DecidedAutomaticallyProps): JSX.Element | null => {
   const sections = useMemo(() => PlanSections.sectionsOf(review), [review])
   const headingDomId = useId()
@@ -79,14 +71,7 @@ const DecidedAutomatically = ({
         {sections.map((section) =>
           Match.value(section).pipe(
             Match.tag('People', ({ groups }) => (
-              <PeopleSection
-                key="people"
-                groups={groups}
-                now={review.readAt}
-                plan={review.plan}
-                actions={actions}
-                openRecord={openRecord}
-              />
+              <PeopleSection key="people" groups={groups} now={review.readAt} plan={review.plan} />
             )),
             Match.tag('FileSet', ({ origin, format, groups, notes, formatFileSets }) => (
               <FileSection
@@ -99,8 +84,6 @@ const DecidedAutomatically = ({
                 settings={settings}
                 now={review.readAt}
                 plan={review.plan}
-                actions={actions}
-                openRecord={openRecord}
               />
             )),
             Match.exhaustive

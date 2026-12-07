@@ -5,8 +5,9 @@ import { Option } from 'effect'
 import { type JSX, memo, useRef } from 'react'
 import { flushSync } from 'react-dom'
 
-import type { ImportActions } from '../use-import-machine.ts'
 import * as ExistingRecordQuery from './existing-record-query.ts'
+import { useImportActions } from './import-actions-context.ts'
+import { useOpenRecord } from './open-record-context.ts'
 import * as PlanSections from './plan-sections.ts'
 import {
   CHANGED_CHIP,
@@ -23,14 +24,8 @@ interface PlanRecordRowProps {
   readonly row: PlanSections.Row
   /** The row's last line: its reason tag, and what its section adds to it. */
   readonly reasonLine: string
-  /** Called with the row's own record's key. */
-  readonly makeChoice: ImportActions['makeChoice']
-  /** Called with the row's own record's key. */
-  readonly resetChoices: ImportActions['resetChoices']
   /** Called with the row's own record's key: opens the existing-record picker its group shows. */
   readonly openPicker: (key: RecordKey.Type) => void
-  /** Called with the row's own record's key: opens the record's sheet, which the page shows. */
-  readonly openRecord: (key: RecordKey.Type) => void
 }
 
 /**
@@ -48,19 +43,19 @@ interface PlanRecordRowProps {
  * @remarks
  * Exported memoised ({@link PlanRecordRow}): it renders again only when
  * one of its props changes in value (`propsAreEffectTsEqual`). Its row is a `Data`
- * value of what it shows, and its group hands it the import's own actions,
- * `openPicker` and `openRecord`, the same functions on every render, which
- * it calls with its record's key.
+ * value of what it shows, and its group's `openPicker` is the same function
+ * on every render. It reads the import's actions (`useImportActions`) and
+ * the page's `openRecord` (`useOpenRecord`) from context, each the same on
+ * every render, and calls them, as `openPicker`, with its record's key.
  * So after a choice it renders again only when what it shows changed.
  */
 const UnmemoisedPlanRecordRow = ({
   row,
   reasonLine,
-  makeChoice,
-  resetChoices,
   openPicker,
-  openRecord,
 }: PlanRecordRowProps): JSX.Element => {
+  const { makeChoice, resetChoices } = useImportActions()
+  const openRecord = useOpenRecord()
   const options = rowOptionsOf(row)
   const isChanged = PlanSections.isChanged(row)
   const rowRef = useRef<HTMLDivElement>(null)
