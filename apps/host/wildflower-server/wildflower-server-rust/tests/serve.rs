@@ -264,6 +264,10 @@ impl TunnelClient {
     ) -> Self {
         let mut roots = rustls::RootCertStore::empty();
         roots.add(certificate).expect("a root");
+        #[expect(
+            deprecated,
+            reason = "ring, not aws-lc-rs: see the rustls entry in Cargo.toml"
+        )]
         let mut config = rustls::ClientConfig::builder_with_provider(Arc::new(
             rustls::crypto::ring::default_provider(),
         ))

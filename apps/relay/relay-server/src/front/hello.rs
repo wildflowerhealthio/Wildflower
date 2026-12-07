@@ -264,6 +264,10 @@ mod tests {
     /// The ClientHello a real rustls client sends for `server_name`,
     /// offering `alpn`.
     fn client_hello_offering(server_name: ServerName<'static>, alpn: &[&[u8]]) -> Vec<u8> {
+        #[expect(
+            deprecated,
+            reason = "ring, not aws-lc-rs: see the rustls entry in Cargo.toml"
+        )]
         let mut config =
             ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
                 .with_safe_default_protocol_versions()

@@ -75,6 +75,10 @@ impl Site {
         verifier: Arc<Verifier>,
         admin: Option<Arc<TunnelRegistry>>,
     ) -> Self {
+        #[expect(
+            deprecated,
+            reason = "ring, not aws-lc-rs: see the rustls entry in Cargo.toml"
+        )]
         let mut config =
             ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
                 .with_safe_default_protocol_versions()
@@ -187,6 +191,10 @@ mod tests {
                 .await;
         });
 
+        #[expect(
+            deprecated,
+            reason = "ring, not aws-lc-rs: see the rustls entry in Cargo.toml"
+        )]
         let config =
             ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
                 .with_safe_default_protocol_versions()

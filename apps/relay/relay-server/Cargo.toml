@@ -68,6 +68,8 @@ wildflowerhealthio-rathole-settings = { path = "../../../slices/rathole-settings
 # `rustls::server::Acceptor` reads the ClientHello's server name for routing.
 # `ring` is the provider for the site's TLS, the same one rustls-acme uses;
 # aws-lc-rs would need cmake to build.
+# rustls 0.23.48 deprecates the ring provider for its lack of post-quantum
+# key exchange; each call site `expect`s that warning.
 rustls = { version = "0.23", default-features = false, features = [
   "std",
   "ring",

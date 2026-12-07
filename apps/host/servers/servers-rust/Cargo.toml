@@ -93,6 +93,8 @@ wildflowerhealthio-persistence = { path = "../../../../slices/persistence-rust" 
 wildflowerhealthio-relay-server = { path = "../../../relay/relay-server" }
 # A self-signed certificate for that site, and the rustls types to serve it,
 # as the relay's own tests do.
+# rustls 0.23.48 deprecates the ring provider for its lack of post-quantum
+# key exchange; each call site `expect`s that warning.
 rcgen = { version = "0.13", default-features = false, features = ["crypto", "ring"] }
 rustls = { version = "0.23", default-features = false, features = ["std", "ring"] }
 # Collects log output to check that the token never reaches it.

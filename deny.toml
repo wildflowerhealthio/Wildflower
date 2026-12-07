@@ -54,6 +54,35 @@ ignore = [
   # database file from outside. Reviewed, temporary — drop once helios moves
   # to rusqlite 0.41.
   "RUSTSEC-2026-0459",
+  # chrono — unmaintained; no patched release exists. Most host crates use it
+  # directly (FHIR dates, request logs, token expiry, recordings), and so do
+  # diesel, arrow/parquet and the helios crates, so leaving it means moving
+  # all of those to `time` or `jiff`. The notice names no flaw. Drop once the
+  # tree is off chrono.
+  "RUSTSEC-2026-0543",
+  # curve25519-dalek < 5.1 — wrong scalar multiplication results on the
+  # AVX-512 backend. The 4.1.3 copy comes through `ed25519-dalek` 2 for
+  # `jsonwebtoken` 10 (authorization server) and through `snow` 0.9 for
+  # rathole; neither has a release on dalek 5. In 4.x the AVX-512 backend
+  # exists only on a nightly compiler, and rust-toolchain.toml pins stable, so
+  # our builds use the serial/AVX2 backends the advisory calls unaffected. Our
+  # own dalek 5 dependency (the relay's noise key) is on the patched 5.1. Drop
+  # once jsonwebtoken and snow move to dalek 5.
+  "RUSTSEC-2026-0620",
+  # serde_json < 1.0.157 — (0649) a `RawValue` deserialized from a `Map`
+  # skips validation; (0650) a crafted `$serde_json::private::RawValue` key in
+  # untrusted JSON nests past the depth limit when parsed as a `Value`, and
+  # overflows the stack. The helios crates pin `serde_json = "=1.0.144"` (see
+  # "The helios serde pin" in docs/Dependencies/Rust Dependency Alerts
+  # Explanation.md), and the lockfile holds one serde_json for the workspace.
+  # 0649 does not reach us: the only `RawValue` we deserialize
+  # (browser-sniffer-tauri) comes from a string, not a `Map`. 0650 does:
+  # axum, tauri and helios-fhir turn on `raw_value`, and helios-rest parses
+  # batch and patch bodies as `Value`, so an authorized client of the host's
+  # FHIR server can crash it. The relay parses request bodies only into typed
+  # structs. Accepted until helios relaxes its pin (#1072); drop then.
+  "RUSTSEC-2026-0649",
+  "RUSTSEC-2026-0650",
 ]
 # Only fail on "unmaintained" advisories for crates we depend on directly; deep
 # transitive ones (e.g. the gtk3/atk chain pulled in by Tauri, or unic-* and

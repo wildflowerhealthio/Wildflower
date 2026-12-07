@@ -36,6 +36,10 @@ const WAIT: Duration = Duration::from_secs(5);
 
 /// The ClientHello a real rustls client sends for `host`.
 fn client_hello(host: &str) -> Vec<u8> {
+    #[expect(
+        deprecated,
+        reason = "ring, not aws-lc-rs: see the rustls entry in Cargo.toml"
+    )]
     let config =
         ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
             .with_safe_default_protocol_versions()
@@ -84,6 +88,10 @@ fn self_signed_site() -> (Site, CertificateDer<'static>) {
     let rcgen::CertifiedKey { cert, signing_key } =
         rcgen::generate_simple_self_signed(vec![DOMAIN.to_owned()]).expect("self-signed cert");
     let cert = cert.der().clone();
+    #[expect(
+        deprecated,
+        reason = "ring, not aws-lc-rs: see the rustls entry in Cargo.toml"
+    )]
     let key = CertifiedKey::from_der(
         vec![cert.clone()],
         PrivateKeyDer::Pkcs8(signing_key.serialize_der().into()),
@@ -545,6 +553,10 @@ async fn http_redirects_known_tunnels_and_404s_the_rest() {
 async fn tls_connect(harness: &Harness, host: &str, alpn: &[&[u8]]) -> TlsStream<TcpStream> {
     let mut roots = RootCertStore::empty();
     roots.add(harness.site_cert.clone()).expect("site cert");
+    #[expect(
+        deprecated,
+        reason = "ring, not aws-lc-rs: see the rustls entry in Cargo.toml"
+    )]
     let mut config =
         ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
             .with_safe_default_protocol_versions()
@@ -733,6 +745,10 @@ impl<'writer> tracing_subscriber::fmt::MakeWriter<'writer> for Captured {
 /// rustls never sends an IP as the server name, but a scanner may.
 fn client_hello_naming_ip(stand_in: &str, ip: &str, alpn: &[&[u8]]) -> Vec<u8> {
     assert_eq!(stand_in.len(), ip.len());
+    #[expect(
+        deprecated,
+        reason = "ring, not aws-lc-rs: see the rustls entry in Cargo.toml"
+    )]
     let mut config =
         ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
             .with_safe_default_protocol_versions()

@@ -34,6 +34,8 @@ None of the three reaches us:
 - **serde_with (#51), panic in the `KeyValueMap` serializer** on an empty entry. `tauri-utils` is the only dependent, and it uses `serde_with` for `skip_serializing_none` alone; nothing in the tree serializes through `KeyValueMap`.
 - **glib (#25), unsound `VariantStrIter`.** A GVariant string-array iterator wrote through a shared reference; in optimised builds the result is a NULL dereference, a crash rather than a usable primitive. Only the Linux desktop build links `glib`, through `gtk` and `webkit2gtk`, and no Wildflower crate calls it directly.
 
+The pin also holds `serde_json` at 1.0.144, below the 1.0.157 that fixes RUSTSEC-2026-0649 and RUSTSEC-2026-0650. GitHub has no alert for these yet, but cargo-deny does, so both are in `deny.toml`'s `ignore`. Unlike the three above, 0650 reaches us: helios-rest parses batch and patch bodies as a `Value`, and a crafted body from an authorized client can overflow the FHIR server's stack. The `deny.toml` comment has the details.
+
 ## When another alert cannot move
 
 Check the blocker with `cargo update -p <crate> --precise <fixed version>`, and read the advisory for the path it needs. If the risk is tolerable, dismiss the alert on the Security tab (or with `gh api -X PATCH repos/wildflowerhealthio/Wildflower/dependabot/alerts/<n> -f state=dismissed -f dismissed_reason=tolerable_risk -f dismissed_comment='…'`) with a comment that points here, and add it to the table above. If RustSec carries the advisory too, cargo-deny fails as well: add its id to `ignore` in `deny.toml` with the same reasoning in the comment, and drop the entry when cargo-deny reports `advisory-not-detected`.
