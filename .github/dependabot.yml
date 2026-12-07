@@ -9,6 +9,15 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # helios stays on 0.2.8. From 0.2.9 helios-persistence needs rusqlite 0.41,
+      # whose libsqlite3-sys only diesel 2.4 accepts; diesel_migrations 2.4 reads
+      # toml 1, which needs serde >= 1.0.225, and helios pins `=1.0.224`. Dependabot
+      # can then bump only some helios crates, and a split helios doesn't
+      # compile (#1072).
+      - dependency-name: 'helios-*'
+        versions:
+          - '>0.2.8'
     groups:
       # Bundle routine version bumps into one PR to cut review noise.
       cargo-minor-patch:
