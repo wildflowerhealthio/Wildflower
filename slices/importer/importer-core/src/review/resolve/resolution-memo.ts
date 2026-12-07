@@ -31,6 +31,10 @@ import * as ReferenceTable from './reference-table.ts'
  *   where the one list ends and the other starts is never in doubt.
  * - `resolvedRecordsFound`: each record resolved, by its landed record and
  *   what is written for it, when something is.
+ * - `unneededRecordsFound`: each record resolved as unneeded, by its landed
+ *   record. It is a table of its own: a record left out as unneeded and one
+ *   that links to its existing record with nothing written are both held
+ *   by the landed record alone, so in one table they would share a key.
  *
  * @remarks
  * Like the plan's differences memo, a value that is filled as it is read:
@@ -58,6 +62,10 @@ interface Type {
     readonly [PlanResolution.LandedRecord, ...FhirResourceWithId[]],
     PlanResolution.ResolvedRecord
   >
+  readonly unneededRecordsFound: WeakTupleMap.Type<
+    readonly [PlanResolution.LandedRecord],
+    PlanResolution.ResolvedRecord
+  >
 }
 
 /**
@@ -75,6 +83,7 @@ const of = (resolvesAt: DateTime.DateTime, plan: ImportPlan.Type): Type => ({
   landedRecordsFound: WeakTupleMap.make(),
   existingWritesFound: WeakTupleMap.make(),
   resolvedRecordsFound: WeakTupleMap.make(),
+  unneededRecordsFound: WeakTupleMap.make(),
 })
 
 /**
@@ -92,7 +101,7 @@ const reachableRecordKeysOf = (memo: Type, resource: FhirResource): readonly Rec
  * that plan's reference table (`landReferences`) and its entries by their
  * records' keys. It is what the memo's tables are read through
  * ({@link landedRecordOf}, {@link writeOfMergeSequence},
- * {@link resolvedRecordOf}).
+ * {@link resolvedRecordOf}, {@link unneededRecordOf}).
  *
  * @remarks
  * The memo itself is made once per read ({@link of}) and outlives every
@@ -185,12 +194,31 @@ const resolvedRecordOf = (
     () => PlanResolution.makeResolvedRecord(landed, written)
   )
 
+/**
+ * The record of `landed` resolved as unneeded
+ * (`PlanResolution.makeUnneededRecord`). It is the one the memo holds for
+ * it (`unneededRecordsFound`), the same object while `landed` is.
+ *
+ * @remarks
+ * An unneeded record is made from its landed record and nothing else, so
+ * the landed record is the whole of what it is held by. Like
+ * {@link resolvedRecordOf}, it reads the memo alone.
+ */
+const unneededRecordOf = (
+  { memo }: ForPlan,
+  landed: PlanResolution.LandedRecord
+): PlanResolution.ResolvedRecord =>
+  WeakTupleMap.getOrInsertComputed(memo.unneededRecordsFound, [landed], () =>
+    PlanResolution.makeUnneededRecord(landed)
+  )
+
 export {
   forPlan,
   landedRecordOf,
   of,
   reachableRecordKeysOf,
   resolvedRecordOf,
+  unneededRecordOf,
   writeOfMergeSequence,
 }
 export type { ForPlan, Type }

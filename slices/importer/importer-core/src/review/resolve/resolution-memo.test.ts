@@ -8,6 +8,7 @@ import { ImportPlan, PlacedResource, PlanEntry, RecordChoice } from '../../domai
 import {
   copyOf,
   detached,
+  drBrown,
   NAMES,
   OTHER_SOURCE,
   prescription,
@@ -17,7 +18,7 @@ import {
   tyraA as tyra,
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
-import { NOW, planWith, resolutionOf } from '../../testing/resolve-plan.test-helpers.ts'
+import { NOW, planWith, resolutionOf, resolvedOf } from '../../testing/resolve-plan.test-helpers.ts'
 import {
   afterPlanStep,
   BINARY_URL,
@@ -33,8 +34,9 @@ import { resolvePlanThrough } from './resolve-plan.ts'
  * Covers resolving plans of one read through one resolution memo: each
  * resolution is the one a new memo gives, whatever the memo resolved
  * before, and a record nothing it is resolved from changed for is the same
- * object it was. Each part of what a record is held by has a test that
- * fails when that part is left out.
+ * object it was, a placeholder left out as unneeded included. Each part of
+ * what a record is held by has a test that fails when that part is left
+ * out.
  */
 
 const keyOf = PlacedResource.recordKeyOf
@@ -358,7 +360,10 @@ const LIST_END = {}
  * reach. When it merges into a server record that something is written
  * for, beside them: each record merging there with something written for
  * it, by its entry and the entries of the records its resource can reach,
- * and the entries of the records the server record can reach.
+ * and the entries of the records the server record can reach. First of
+ * all, whether it is left out as unneeded: that is read from the whole
+ * plan's writes, and an unneeded record is never the object the same
+ * record is when something names it.
  */
 const resolvedFromOf = (
   memo: ResolutionMemo.Type,
@@ -366,7 +371,8 @@ const resolvedFromOf = (
   resolution: PlanResolution.Type,
   index: number
 ): readonly unknown[] => {
-  const { entry, written } = resolution[index]
+  const { entry, label, written } = resolution[index]
+  const isUnneeded = label === 'Unneeded'
   const fromEntry = (merging: PlanEntry.Type): readonly unknown[] => [
     merging,
     ...reachableEntriesIn(memo, plan, PlanEntry.reviewedResourceOf(merging)),
@@ -375,8 +381,9 @@ const resolvedFromOf = (
   return Option.match(
     Option.filter(mergedIntoOf(entry), () => Option.isSome(written)),
     {
-      onNone: () => fromEntry(entry),
+      onNone: () => [isUnneeded, ...fromEntry(entry)],
       onSome: (storedLiteral) => [
+        isUnneeded,
         ...fromEntry(entry),
         ...resolution
           .filter(
@@ -433,13 +440,10 @@ describe('resolvePlanThrough, a plan resolved after each reviewer step', () => {
           ).flatMap(([[before, after], [resolvedBefore, resolvedAfterStep]]) =>
             resolvedAfterStep.filter(
               (resolved, index) =>
-                resolved.label !== 'Unneeded' &&
-                resolvedBefore[index]?.label !== 'Unneeded' &&
                 isSameObjects(
                   resolvedFromOf(memo, before, resolvedBefore, index),
                   resolvedFromOf(memo, after, resolvedAfterStep, index)
-                ) &&
-                resolved !== resolvedBefore[index]
+                ) && resolved !== resolvedBefore[index]
             )
           )
           expect(changedIdentity.map(({ entry }) => entry.record.title)).toEqual([])
@@ -447,6 +451,38 @@ describe('resolvePlanThrough, a plan resolved after each reviewer step', () => {
       ),
       { numRuns: numRunsFor({ base: 40, minimum: 10 }) }
     )
+  })
+
+  it('should resolve a placeholder left out as unneeded as the same object while its landed record is the same, and as a new one when its entry changes', () => {
+    // Arrange — nothing names Dr. Brown once the prescription is not added, and he is saved as new
+    const plan = planWith(
+      [tyra, prescription, drBrown],
+      [
+        [prescription, RecordChoice.DontAdd()],
+        [drBrown, RecordChoice.SaveAsNewRecord()],
+      ]
+    )
+    const memo = ResolutionMemo.of(NOW, plan)
+    const unneededIn = (resolved: ImportPlan.Type): PlanResolution.ResolvedRecord =>
+      resolvedOf(resolvePlanThrough(memo, resolved), drBrown)
+    const first = unneededIn(plan)
+
+    // Act
+    const afterAnotherRecordsChoice = unneededIn(notAdding(plan, tyra))
+    const afterItsOwnChoiceMadeAgain = unneededIn(
+      ImportPlan.choose(plan, [keyOf(drBrown)], RecordChoice.SaveAsNewRecord())
+    )
+
+    // Assert
+    expect({
+      labels: [first.label, afterAnotherRecordsChoice.label, afterItsOwnChoiceMadeAgain.label],
+      isSameAfterAnotherRecordsChoice: afterAnotherRecordsChoice === first,
+      isSameAfterItsOwnChoiceMadeAgain: afterItsOwnChoiceMadeAgain === first,
+    }).toEqual({
+      labels: ['Unneeded', 'Unneeded', 'Unneeded'],
+      isSameAfterAnotherRecordsChoice: true,
+      isSameAfterItsOwnChoiceMadeAgain: false,
+    })
   })
 
   it('should resolve a plan, once resolved, as the same objects each time', () => {

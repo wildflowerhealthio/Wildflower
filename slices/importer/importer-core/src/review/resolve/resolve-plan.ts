@@ -126,14 +126,16 @@ const writesSomethingAlone = (
 /**
  * `record` resolved when it is left out ({@link isLeftOut}), nothing written
  * for it: `Unneeded` when its choice, made alone, writes something
- * ({@link writesSomethingAlone}), else labelled by its choice.
+ * ({@link writesSomethingAlone}), else labelled by its choice. Either is
+ * the one the memo holds (`ResolutionMemo.unneededRecordOf`,
+ * `resolvedRecordOf`).
  */
 const leftOutRecordOf = (
   memoForPlan: ResolutionMemo.ForPlan,
   record: PlanResolution.LandedRecord
 ): PlanResolution.ResolvedRecord =>
   writesSomethingAlone(memoForPlan, record)
-    ? PlanResolution.makeUnneededRecord(record)
+    ? ResolutionMemo.unneededRecordOf(memoForPlan, record)
     : ResolutionMemo.resolvedRecordOf(memoForPlan, record, Option.none())
 
 /**
@@ -204,13 +206,13 @@ const writtenResourceOf = (
  * would have written something, else labelled by its choice.
  *
  * What the memo gives back: a record's landed record, the write of an
- * existing record, and a resolved record are each read through the memo
- * for this plan (`ResolutionMemo.ForPlan`), and each is the object the
- * memo holds under what it is found from (`ResolutionMemo.Type`). So a
- * record whose entry, the entries of the records its resource can reach,
- * and what is written for it are the objects they were at an earlier
- * resolving through `memo` is resolved as the same object. A placeholder
- * that is left out as unneeded is a new object each time.
+ * existing record, a resolved record and an unneeded record are each read
+ * through the memo for this plan (`ResolutionMemo.ForPlan`), and each is
+ * the object the memo holds under what it is found from
+ * (`ResolutionMemo.Type`). So a record whose entry, the entries of the
+ * records its resource can reach, and what is written for it are the
+ * objects they were at an earlier resolving through `memo` is resolved as
+ * the same object, when it is left out as unneeded at both or at neither.
  */
 const resolvePlanThrough = (
   memo: ResolutionMemo.Type,
