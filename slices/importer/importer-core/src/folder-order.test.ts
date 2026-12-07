@@ -9,8 +9,9 @@ import { describe, expect, it } from 'vite-plus/test'
  * only from folders before its own, and only through their `index.ts`;
  * folders at the same place in the order never import each other. Inside
  * a folder, files import each other directly, never through their own
- * folder's index, and a sub-folder has no index. Inside `domain/`, a
- * sub-folder imports only the sub-folders before it. `import-with-suggestions/`
+ * folder's index, and a sub-folder has no index. A folder's sub-folders
+ * are in an order too: a sub-folder imports, of its own folder, only the
+ * sub-folders before it, and none of the folder's own files. `import-with-suggestions/`
  * names no machine, and imports no machine's folder whole. No production
  * file imports a test, a test helper,
  * `testing/` or the package's own name. Tests and test helpers may reach
@@ -36,11 +37,19 @@ const FOLDER_ORDER: Readonly<Record<string, number>> = {
 /** The folder of `src/` that holds the test helpers several folders' tests share: no index, never imported by production. */
 const TESTING = 'testing'
 
-/** The folder whose sub-folders are ordered too. */
-const DOMAIN = 'domain'
-
-/** The sub-folders of `domain/`, in order: each imports only those before it. */
-const DOMAIN_ORDER: readonly string[] = ['records', 'batch', 'matches', 'differences', 'plan']
+/**
+ * The sub-folders of each folder that has any, by their path under it, in
+ * order: each imports, of its own folder, only those before it. The
+ * folder's own files come after them all. For `planning/` and `review/`
+ * the order is the pipeline's: a batch is read before it is planned, its
+ * records are matched before they are suggested, and a plan is resolved
+ * before it is reviewed.
+ */
+const SUB_FOLDER_ORDER: Readonly<Record<string, readonly string[]>> = {
+  domain: ['records', 'batch', 'matches', 'differences', 'plan'],
+  planning: ['read-files', 'plan-batch/match', 'plan-batch'],
+  review: ['resolve'],
+}
 
 /** The folder that runs an import with no reviewer, which names no machine. */
 const WITH_NO_REVIEWER = 'import-with-suggestions'
@@ -78,11 +87,27 @@ const folderOf = (file: string): string | undefined => {
   return rest.length > 0 ? first : undefined
 }
 
-/** The sub-folder of `domain/` `file`, a path under `src/`, sits in; undefined outside one. */
-const domainFolderOf = (file: string): string | undefined => {
-  const [first, second, ...rest] = file.split('/')
-  return first === DOMAIN && rest.length > 0 ? second : undefined
+/**
+ * The sub-folder `file`, a path under `src/`, sits in, by its path under
+ * the file's top-level folder; undefined for one of the folder's own files.
+ */
+const subFolderOf = (file: string): string | undefined => {
+  const between = file.split('/').slice(1, -1)
+  return between.length > 0 ? between.join('/') : undefined
 }
+
+/**
+ * The place of `subFolder` among the sub-folders of `folder`; the
+ * folder's own files, with no sub-folder, come after them all.
+ */
+const subFolderPlaceOf = (folder: string, subFolder: string | undefined): number => {
+  const order = SUB_FOLDER_ORDER[folder] ?? []
+  return subFolder === undefined ? order.length : order.indexOf(subFolder)
+}
+
+/** How a violation names `subFolder` of `folder`, or the folder's own files. */
+const subFolderNameOf = (folder: string, subFolder: string | undefined): string =>
+  subFolder === undefined ? `${folder}/'s own files do` : `${folder}/${subFolder}/ does`
 
 /** The index of `folder`, a top-level folder of `src/`. */
 const indexOf = (folder: string): string => `${folder}/index.ts`
@@ -172,12 +197,12 @@ const violationsOfImport = (file: string, imported: Import, target: string): rea
   if (folder === undefined || targetFolder === undefined) return [`${imports}: not in a folder`]
   if (targetFolder === folder) {
     if (target === indexOf(folder)) return [`${imports}: its own folder's index`]
-    const domainFolder = domainFolderOf(file)
-    const targetDomainFolder = domainFolderOf(target)
-    return domainFolder !== undefined &&
-      targetDomainFolder !== undefined &&
-      DOMAIN_ORDER.indexOf(targetDomainFolder) > DOMAIN_ORDER.indexOf(domainFolder)
-      ? [`${imports}: domain/${targetDomainFolder}/ does not come before domain/${domainFolder}/`]
+    const subFolder = subFolderOf(file)
+    const targetSubFolder = subFolderOf(target)
+    return subFolderPlaceOf(folder, targetSubFolder) > subFolderPlaceOf(folder, subFolder)
+      ? [
+          `${imports}: ${subFolderNameOf(folder, targetSubFolder)} not come before ${folder}/${subFolder ?? ''}/`,
+        ]
       : []
   }
   return [
@@ -242,20 +267,47 @@ const foldersOf = (directory: string): readonly string[] =>
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
 
+/** Each of `folders` beside its `subFolders`, both sorted, the folders with none left out. */
+const sortedSubFolders = (
+  subFoldersByFolder: Readonly<Record<string, readonly string[]>>
+): readonly (readonly [string, readonly string[]])[] =>
+  Object.entries(subFoldersByFolder)
+    .filter(([, subFolders]) => subFolders.length > 0)
+    .map(([folder, subFolders]) => [folder, [...new Set(subFolders)].toSorted()] as const)
+    .toSorted(([first], [second]) => first.localeCompare(second))
+
 describe('the folder order', () => {
-  it('should name every top-level folder of src/ but testing/, and every sub-folder of domain/', () => {
+  it('should name every top-level folder of src/ but testing/, and every sub-folder that holds a file', () => {
     // Arrange
     const folders = foldersOf(srcDirectory)
-    const domainFolders = foldersOf(posix.join(srcDirectory, DOMAIN))
+    const subFolders = Object.groupBy(
+      globSync('**/*.ts', { cwd: srcDirectory }).filter(
+        (file) => folderOf(file) !== TESTING && subFolderOf(file) !== undefined
+      ),
+      (file) => folderOf(file) ?? ''
+    )
 
     // Act
-    const named = { folders: [...Object.keys(FOLDER_ORDER), TESTING], domainFolders: DOMAIN_ORDER }
+    const named = {
+      folders: [...Object.keys(FOLDER_ORDER), TESTING],
+      subFolders: SUB_FOLDER_ORDER,
+    }
 
     // Assert
     expect({
       folders: [...named.folders].toSorted(),
-      domainFolders: [...named.domainFolders].toSorted(),
-    }).toEqual({ folders: [...folders].toSorted(), domainFolders: [...domainFolders].toSorted() })
+      subFolders: sortedSubFolders(named.subFolders),
+    }).toEqual({
+      folders: [...folders].toSorted(),
+      subFolders: sortedSubFolders(
+        Object.fromEntries(
+          Object.entries(subFolders).map(([folder, files = []]) => [
+            folder,
+            files.flatMap((file) => subFolderOf(file) ?? []),
+          ])
+        )
+      ),
+    })
   })
 
   it('should find one index.ts in each ordered folder', () => {
@@ -315,6 +367,30 @@ describe('violationsOf', () => {
       source: "import * as ImportPlan from '../plan/import-plan.ts'\n",
       violations: [
         'domain/records/incoming-record.ts imports ../plan/import-plan.ts: domain/plan/ does not come before domain/records/',
+      ],
+    },
+    {
+      name: 'planning a batch, from reading its files',
+      file: 'planning/read-files/read-picked-files.ts',
+      source: "import { planImport } from '../plan-batch/plan-import.ts'\n",
+      violations: [
+        'planning/read-files/read-picked-files.ts imports ../plan-batch/plan-import.ts: planning/plan-batch/ does not come before planning/read-files/',
+      ],
+    },
+    {
+      name: 'suggesting a plan, from matching its records',
+      file: 'planning/plan-batch/match/matcher.ts',
+      source: "import { suggestPlan } from '../suggest-plan.ts'\n",
+      violations: [
+        'planning/plan-batch/match/matcher.ts imports ../suggest-plan.ts: planning/plan-batch/ does not come before planning/plan-batch/match/',
+      ],
+    },
+    {
+      name: "a folder's own file, from its sub-folder",
+      file: 'review/resolve/resolve-plan.ts',
+      source: "import type { Review } from '../review.ts'\n",
+      violations: [
+        "review/resolve/resolve-plan.ts imports ../review.ts: review/'s own files do not come before review/resolve/",
       ],
     },
     {
@@ -452,6 +528,17 @@ describe('violationsOf', () => {
       name: 'an earlier sub-folder of domain/',
       file: 'domain/plan/import-plan.ts',
       source: "import * as RecordKey from '../records/record-key.ts'\n",
+    },
+    {
+      name: 'matching records, from planning a batch',
+      file: 'planning/plan-batch/plan-import.ts',
+      source: "import type { Matcher } from './match/matcher.ts'\n",
+    },
+    {
+      name: "each of a folder's sub-folders, from its own file",
+      file: 'planning/planning-machine.ts',
+      source:
+        "import { readPickedFiles } from './read-files/read-picked-files.ts'\nimport { planImport } from './plan-batch/plan-import.ts'\n",
     },
     {
       name: "the review's step function, from the run with no reviewer",
