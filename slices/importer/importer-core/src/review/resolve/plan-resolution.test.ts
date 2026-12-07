@@ -27,7 +27,7 @@ describe('PlanResolution.makeLandedRecord', () => {
     const resolved = IncomingRecord.resourceOf(tyra.record)
 
     // Act
-    const { landedChoice } = PlanResolution.makeLandedRecord(tyra, Option.some('p-1'), resolved)
+    const { landedChoice } = PlanResolution.makeLandedRecord(tyra, resolved)
 
     // Assert
     expect(landedChoice).toEqual({
@@ -48,11 +48,7 @@ describe('PlanResolution.makeLandedRecord', () => {
     const resolved = IncomingRecord.resourceOf(prescription.record)
 
     // Act
-    const { landedChoice } = PlanResolution.makeLandedRecord(
-      prescription,
-      Option.some(prescription.idIfSavedAsNew),
-      resolved
-    )
+    const { landedChoice } = PlanResolution.makeLandedRecord(prescription, resolved)
 
     // Assert
     expect(landedChoice).toEqual({
@@ -74,11 +70,7 @@ describe('PlanResolution.makeLandedRecord', () => {
     // Act
     const landedChoices = [notAdded, undecided].map(
       (entry) =>
-        PlanResolution.makeLandedRecord(
-          entry,
-          Option.none(),
-          IncomingRecord.resourceOf(entry.record)
-        ).landedChoice
+        PlanResolution.makeLandedRecord(entry, IncomingRecord.resourceOf(entry.record)).landedChoice
     )
 
     // Assert
@@ -98,6 +90,32 @@ describe('PlanResolution.contributionIfMerged', () => {
 
     // Assert
     expect(contributesTo).toEqual([Option.some('p-1'), Option.none(), Option.some('pr-1')])
+  })
+})
+
+describe('PlanResolution.idIfAdded', () => {
+  it('should give the existing record’s id for a merge, the id if saved as new for a record saved as new, and none for one not added', () => {
+    // Arrange — Tyra merges, the prescription is saved as new, Dr. Brown merges, and Tyra again, not added
+    const { entries } = samplePlan()
+    const [tyra, prescription] = entries
+    if (tyra === undefined || prescription === undefined)
+      throw new Error('The sample plan has three records')
+    const notAdded = PlanEntry.withChoice(tyra, RecordChoice.DontAdd())
+
+    // Act
+    const ids = [...entries, notAdded].map((entry) =>
+      PlanResolution.idIfAdded(
+        PlanResolution.makeLandedRecord(entry, IncomingRecord.resourceOf(entry.record))
+      )
+    )
+
+    // Assert
+    expect(ids).toEqual([
+      Option.some('p-1'),
+      Option.some(prescription.idIfSavedAsNew),
+      Option.some('pr-1'),
+      Option.none(),
+    ])
   })
 })
 
@@ -121,11 +139,7 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
 
     // Act
     const resolved = entries.map((entry) => {
-      const facts = PlanResolution.makeLandedRecord(
-        entry,
-        Option.some('x'),
-        IncomingRecord.resourceOf(entry.record)
-      )
+      const facts = PlanResolution.makeLandedRecord(entry, IncomingRecord.resourceOf(entry.record))
       return [
         PlanResolution.makeResolvedRecord(facts, Option.none()).label,
         PlanResolution.makeUnneededRecord(facts),
@@ -148,11 +162,7 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
     if (tyra === undefined || drBrown === undefined)
       throw new Error('The sample plan has three records')
     const factsOf = (entry: PlanEntry.Type): PlanResolution.LandedRecord =>
-      PlanResolution.makeLandedRecord(
-        entry,
-        Option.some('x'),
-        IncomingRecord.resourceOf(entry.record)
-      )
+      PlanResolution.makeLandedRecord(entry, IncomingRecord.resourceOf(entry.record))
     const written = Option.some(stored({ ...tyraWire('tyra'), id: 'p-1' }))
 
     // Act
@@ -179,5 +189,5 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
 /** Each record of the sample plan landed, its resource as decoded. */
 const sampleLandedRecords = (): readonly PlanResolution.LandedRecord[] =>
   samplePlan().entries.map((entry) =>
-    PlanResolution.makeLandedRecord(entry, Option.none(), IncomingRecord.resourceOf(entry.record))
+    PlanResolution.makeLandedRecord(entry, IncomingRecord.resourceOf(entry.record))
   )

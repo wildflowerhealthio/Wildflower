@@ -71,15 +71,14 @@ type LandedChoice = Data.TaggedEnum<{
 const { MergedIntoExisting, SavedAsNew, NotAdded, $is } = Data.taggedEnum<LandedChoice>()
 
 /**
- * A record of the plan once its references have landed: its entry and the
- * id it is written under or links to. Beside them, what the entry's
- * resource as reviewed (its edit, else the record's resource) gives once
- * its references are resolved: that resolved resource's references, and
- * what the entry's choice makes of it.
+ * A record of the plan once its references have landed: its entry, and
+ * what the entry's resource as reviewed (its edit, else the record's
+ * resource) gives once its references are resolved: that resolved
+ * resource's references, and what the entry's choice makes of it. The id
+ * it is written under or links to is read off that ({@link idIfAdded}).
  */
 interface LandedRecord {
   readonly entry: PlanEntry.Type
-  readonly id: Option.Option<string>
   /** Every reference of the resolved resource. */
   readonly references: readonly ResourceReferences.ReferenceAt[]
   readonly landedChoice: LandedChoice
@@ -109,17 +108,26 @@ const landedChoiceOf = (entry: PlanEntry.Type, resolvedResource: FhirResource): 
     Option.getOrElse(() => NotAdded())
   )
 
-/** The record of `entry` landed: `id` its id, `resolvedResource` its resource as reviewed with its references resolved. */
-const makeLandedRecord = (
-  entry: PlanEntry.Type,
-  id: Option.Option<string>,
-  resolvedResource: FhirResource
-): LandedRecord => ({
+/** The record of `entry` landed: `resolvedResource` is its resource as reviewed with its references resolved. */
+const makeLandedRecord = (entry: PlanEntry.Type, resolvedResource: FhirResource): LandedRecord => ({
   entry,
-  id,
   references: ResourceReferences.collect(resolvedResource),
   landedChoice: landedChoiceOf(entry, resolvedResource),
 })
+
+/**
+ * The id `landed`'s record is written under or links to, by what its choice
+ * made of its resource: the existing record's when it is merged into one,
+ * the new record's when it is saved as new. `None` when it is not added.
+ */
+const idIfAdded = ({ landedChoice }: LandedRecord): Option.Option<string> =>
+  Match.value(landedChoice).pipe(
+    Match.tagsExhaustive({
+      MergedIntoExisting: ({ contribution }) => Option.some(contribution.existing.id),
+      SavedAsNew: ({ newRecord }) => Option.some(newRecord.id),
+      NotAdded: () => Option.none(),
+    })
+  )
 
 /** What `landed`'s record contributes to the existing record it merges into; `None` when its choice is not a merge. */
 const contributionIfMerged = ({ landedChoice }: LandedRecord): Option.Option<Contribution.Type> =>
@@ -153,22 +161,23 @@ const makeResolvedRecord = (
 ): ResolvedRecord => ({
   entry: landed.entry,
   label: labelOf(landed, written),
-  id: landed.id,
+  id: idIfAdded(landed),
   resolvedReferences: landed.references,
   written,
 })
 
 /** The record of `entry` resolved as unneeded: its choice would write something, but nothing written names it, so nothing is written for it. */
-const makeUnneededRecord = ({ entry, id, references }: LandedRecord): ResolvedRecord => ({
-  entry,
+const makeUnneededRecord = (landed: LandedRecord): ResolvedRecord => ({
+  entry: landed.entry,
   label: 'Unneeded',
-  id,
-  resolvedReferences: references,
+  id: idIfAdded(landed),
+  resolvedReferences: landed.references,
   written: Option.none(),
 })
 
 export {
   contributionIfMerged,
+  idIfAdded,
   isSavedAsNew,
   LabelSchema,
   labels,

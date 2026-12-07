@@ -28,11 +28,7 @@ const resolutionOf = (
 ): PlanResolution.Type =>
   entries.map((entry, index) =>
     PlanResolution.makeResolvedRecord(
-      PlanResolution.makeLandedRecord(
-        entry,
-        Option.none(),
-        IncomingRecord.resourceOf(entry.record)
-      ),
+      PlanResolution.makeLandedRecord(entry, IncomingRecord.resourceOf(entry.record)),
       Option.fromNullable(writes[index])
     )
   )

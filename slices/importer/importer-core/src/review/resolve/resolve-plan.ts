@@ -21,6 +21,11 @@ import * as ResolutionMemo from './resolution-memo.ts'
  * choice: the server record's for merge into existing, its id if saved as
  * new for save as new (`PlanEntry.idIfSavedAsNew`). `None` for don't add,
  * and for no choice.
+ *
+ * @remarks
+ * Read off the entry, since the reference table needs every record's id
+ * before any record lands ({@link idsOf}). Once a record has landed, the
+ * same id is read off what its choice made (`PlanResolution.idIfAdded`).
  */
 const idOf = (entry: PlanEntry.Type): Option.Option<string> =>
   Option.flatMap(PlanEntry.effectiveChoice(entry), (choice) =>
@@ -62,9 +67,8 @@ const reachableEntriesOf = (
   )
 
 /**
- * `entry`'s record landed: its id ({@link idOf}), and its resource as
- * reviewed resolved by the reference table
- * (`PlanResolution.makeLandedRecord`). It is the one the memo holds under
+ * `entry`'s record landed: its resource as reviewed resolved by the
+ * reference table (`PlanResolution.makeLandedRecord`). It is the one the memo holds under
  * `entry` and the entries of the records that resource can reach, the same
  * object while none of them changes.
  */
@@ -73,12 +77,7 @@ const landedRecordOf = (lookups: Lookups, entry: PlanEntry.Type): PlanResolution
   return WeakTupleMap.getOrInsertComputed(
     lookups.memo.landedRecordsFound,
     [entry, ...reachableEntriesOf(lookups, reviewed)],
-    () =>
-      PlanResolution.makeLandedRecord(
-        entry,
-        idOf(entry),
-        ReferenceTable.resolve(lookups.table, reviewed)
-      )
+    () => PlanResolution.makeLandedRecord(entry, ReferenceTable.resolve(lookups.table, reviewed))
   )
 }
 
@@ -145,15 +144,15 @@ const literalReferencesWritten = (
  */
 const isLeftOut = (
   namedByDecodedWrites: HashSet.HashSet<string>,
-  { entry, id }: PlanResolution.LandedRecord
+  landed: PlanResolution.LandedRecord
 ): boolean =>
-  IncomingRecord.isPlaceholder(entry.record) &&
+  IncomingRecord.isPlaceholder(landed.entry.record) &&
   Option.exists(
-    id,
+    PlanResolution.idIfAdded(landed),
     (recordId) =>
       !HashSet.has(
         namedByDecodedWrites,
-        IncomingRecord.literalReferenceUnder(entry.record, recordId)
+        IncomingRecord.literalReferenceUnder(landed.entry.record, recordId)
       )
   )
 
