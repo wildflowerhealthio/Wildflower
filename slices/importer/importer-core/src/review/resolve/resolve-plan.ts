@@ -103,15 +103,16 @@ const writeOfMergeSequence = (
  * ({@link writeOfMergeSequence}). An existing record nothing is written
  * for is absent.
  *
- * @param records - The records, in merge order: decoded records before
- *   placeholders, each in plan order. Each brings its resolved resource
- *   (`PlanResolution.contributionIfMerged`).
+ * @param records - The records, in any order: they contribute in merge
+ *   order (`IncomingRecord.inMergeOrder`). Each brings its resolved
+ *   resource (`PlanResolution.contributionIfMerged`).
  */
 const existingWritesOf = (
   lookups: Lookups,
   records: readonly PlanResolution.LandedRecord[]
 ): ExistingWrites.Type => {
-  const contributions = Arr.filterMap(records, PlanResolution.contributionIfMerged)
+  const recordsInMergeOrder = IncomingRecord.inMergeOrder(records, ({ entry }) => entry.record)
+  const contributions = Arr.filterMap(recordsInMergeOrder, PlanResolution.contributionIfMerged)
   const mergeSequencesByExistingRecord =
     MergeSequencesByExistingRecord.fromContributions(contributions)
   return ExistingWrites.fromMergeSequences(mergeSequencesByExistingRecord, (mergeSequence) =>
@@ -239,25 +240,26 @@ const writtenResourceOf = (
  * 2. The plan's choices say where a reference to each record lands
  *    (`landReferences`).
  * 3. Each record as reviewed, its edit or its resource, has its references
- *    resolved by that table ({@link landedRecordOf}), and the records are
- *    split once into the decoded records and the placeholders.
+ *    resolved by that table ({@link landedRecordOf}).
  * 4. The decoded records' writes are made alone: what is written for each
  *    server record they merge into ({@link existingWritesOf}). A
  *    placeholder is left out unless one of those writes names it
- *    ({@link isLeftOut}).
- * 5. The writes are made again, of the decoded records and then the
- *    placeholders not left out, as merge order puts decoded records first
- *    ({@link existingWritesOf}). The write of a server record no such
- *    placeholder merges into is the one step 4 made, read from the memo.
+ *    ({@link isLeftOut}). No merge a decoded record makes waits on a
+ *    placeholder (`IncomingRecord.mergeOrder`), so these writes can be
+ *    read before any placeholder is counted in.
+ * 5. The writes are made again, of every record not left out
+ *    ({@link existingWritesOf}). The write of a server record no
+ *    placeholder among them merges into is the one step 4 made, read from
+ *    the memo.
  * 6. Each record is resolved, in plan order ({@link writtenResourceOf},
  *    {@link leftOutRecordOf}).
  *
  * What is written for a record:
  * - save as new: the resolved resource under its id;
  * - merge into existing: the server record with the taken fields of every
- *   record that merges into it laid over it in merge order (decoded records
- *   before placeholders, each in plan order), later winning, an edit
- *   replacing its content whole, every identifier they carry added, and each
+ *   record that merges into it laid over it in merge order
+ *   (`IncomingRecord.mergeOrder`), later winning, an edit replacing its
+ *   content whole, every identifier they carry added, and each
  *   of its unlinked references linked where the table lands it on a literal;
  *   nothing when none of them takes a field, edits it or adds an identifier
  *   and no reference gains its link (`ExistingWrites.writeOfOneExisting`);
@@ -288,17 +290,12 @@ const resolvePlanThrough = (
     ),
   }
   const landedRecords = plan.entries.map((entry) => landedRecordOf(lookups, entry))
-  const [decoded, placeholders] = Arr.partition(landedRecords, ({ entry }) =>
-    IncomingRecord.isPlaceholder(entry.record)
-  )
-
+  const decoded = landedRecords.filter(({ entry }) => !IncomingRecord.isPlaceholder(entry.record))
   const decodedWrites = existingWritesOf(lookups, decoded)
   const namedByDecodedWrites = literalReferencesWritten(decoded, decodedWrites)
-  const includedPlaceholders = placeholders.filter(
-    (placeholder) => !isLeftOut(namedByDecodedWrites, placeholder)
-  )
 
-  const existingWrites = existingWritesOf(lookups, [...decoded, ...includedPlaceholders])
+  const notLeftOut = landedRecords.filter((record) => !isLeftOut(namedByDecodedWrites, record))
+  const existingWrites = existingWritesOf(lookups, notLeftOut)
   return landedRecords.map((record) =>
     isLeftOut(namedByDecodedWrites, record)
       ? leftOutRecordOf(lookups, record)
