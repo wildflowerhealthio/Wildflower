@@ -60,6 +60,36 @@ const label = (concept: Labelled): Option.Option<string> =>
     )
   )
 
+/** The fields {@link labelOrCode} reads: a label's, and each coding's `code`. */
+interface LabelledOrCoded {
+  readonly text?: string | null | undefined
+  readonly coding?:
+    | readonly {
+        readonly display?: string | null | undefined
+        readonly code?: string | null | undefined
+      }[]
+    | undefined
+}
+
+/**
+ * What to show for the concept when something must be shown: its
+ * {@link label}, else the first coding's `code` that is not blank; `None`
+ * when it has neither.
+ *
+ * @remarks
+ * A code is the code system's own key, not words for a reader, so it is the
+ * last resort: any coding's `display` is shown before any coding's `code`.
+ */
+const labelOrCode = (concept: LabelledOrCoded): Option.Option<string> =>
+  pipe(
+    label(concept),
+    Option.orElse(() =>
+      Arr.findFirst(concept.coding ?? [], (coding) =>
+        pipe(Option.fromNullable(coding.code), Option.filter(Predicate.not(FhirString.isBlank)))
+      )
+    )
+  )
+
 /** A decoded `CodeableConcept` — the type {@link CodeableConceptSchema} produces. */
 type Type = typeof CodeableConceptStruct.Type
 
@@ -102,5 +132,5 @@ const onlyCodingIn = (concept: Type, system: string): Option.Option<Coding.Type>
   return inSystem.length === 1 ? Arr.head(inSystem) : Option.none()
 }
 
-export { CodeableConceptSchema as Schema, label, make, onlyCodingIn }
+export { CodeableConceptSchema as Schema, label, labelOrCode, make, onlyCodingIn }
 export type { Type }

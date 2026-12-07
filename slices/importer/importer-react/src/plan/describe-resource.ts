@@ -1,10 +1,10 @@
 import { DateTime, Match, Option } from 'effect'
 
 import {
-  type CodeableConcept,
+  CodeableConcept,
   HumanName,
   type Period,
-  type Quantity,
+  Quantity,
 } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 
@@ -23,31 +23,19 @@ import { type FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
  * @packageDocumentation
  */
 
-/**
- * A CodeableConcept's user-facing text: its `text`, else the first coding
- * with a `display` or a `code`, its `display` before its `code`; empty for
- * none.
- */
-const codeableText = (concept: CodeableConcept.Type | null): string => {
-  if (concept === null) return ''
-  const text = (concept.text ?? '').trim()
-  if (text.length > 0) return text
-  for (const coding of concept.coding) {
-    const display = (coding.display ?? '').trim()
-    if (display.length > 0) return display
-    const code = (coding.code ?? '').trim()
-    if (code.length > 0) return code
-  }
-  return ''
-}
+/** A CodeableConcept as a summary shows it (`CodeableConcept.labelOrCode`); empty for none. */
+const codeableText = (concept: CodeableConcept.Type | null): string =>
+  Option.fromNullable(concept).pipe(
+    Option.flatMap(CodeableConcept.labelOrCode),
+    Option.getOrElse(() => '')
+  )
 
-/** A Quantity's display: `value unit`, or just one of them, or empty. */
-const quantityText = (quantity: Quantity.Type | null): string => {
-  if (quantity === null) return ''
-  const value = quantity.value === null ? '' : String(quantity.value)
-  const unit = (quantity.unit ?? quantity.code ?? '').trim()
-  return [value, unit].filter((part) => part.length > 0).join(' ')
-}
+/** A Quantity as a summary shows it (`Quantity.text`); empty for none. */
+const quantityText = (quantity: Quantity.Type | null): string =>
+  Option.fromNullable(quantity).pipe(
+    Option.flatMap(Quantity.text),
+    Option.getOrElse(() => '')
+  )
 
 /** Join reviewer-facing parts with a middle dot, dropping empties. */
 const joinSummary = (parts: readonly string[]): string =>

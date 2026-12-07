@@ -1,4 +1,4 @@
-import { Schema } from 'effect'
+import { Array as Arr, Option, pipe, Predicate, Schema } from 'effect'
 
 import {
   OrNullAsOptional,
@@ -58,5 +58,29 @@ const fromSimpleQuantity = (
 
 type Type = typeof QuantityStruct.Type
 
-export { QuantitySchema as Schema, fromSimpleQuantity }
+/**
+ * The quantity as a reader sees it: its `comparator` and `value`, then its
+ * `unit`, else its `code`, as in "5.4 mmol/L" and "<5 mg"; `None` when it
+ * has neither a value nor a unit.
+ *
+ * @remarks
+ * `unit` is the unit as the source wrote it; `code` is its computable form,
+ * shown only when there is no `unit`. The comparator is part of the value:
+ * "<5" is not 5.
+ */
+const text = (quantity: Type): Option.Option<string> => {
+  const amount = Option.map(
+    Option.fromNullable(quantity.value),
+    (value) => `${quantity.comparator ?? ''}${value}`
+  )
+  const unit = pipe(
+    Option.fromNullable(quantity.unit ?? quantity.code),
+    Option.map((written) => written.trim()),
+    Option.filter(Predicate.not(FhirString.isBlank))
+  )
+  const parts = Arr.getSomes([amount, unit])
+  return Arr.isNonEmptyReadonlyArray(parts) ? Option.some(parts.join(' ')) : Option.none()
+}
+
+export { QuantitySchema as Schema, fromSimpleQuantity, text }
 export type { Type }

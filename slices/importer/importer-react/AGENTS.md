@@ -586,7 +586,9 @@ The importer has no HTTP wire union to derive, so there is no separate
   - `describe-resource.ts` — a resource's one-line summary per type, read
     off the decoded resource's summary fields (`summaryIfDescribed`, `None`
     for a type with no summary or one whose summary fields say nothing).
-    It encodes nothing to the wire form.
+    It encodes nothing to the wire form. A CodeableConcept and a Quantity
+    are shown as fhir-r4 gives them (`CodeableConcept.labelOrCode`,
+    `Quantity.text`).
   - `import-complete-notice.tsx` — a section labelled by its heading,
     **Import complete**, then a success `Notice` of what was created,
     updated and linked, with **Import more files** as its action.
