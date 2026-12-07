@@ -55,6 +55,7 @@ const renderRow = (
 ): {
   readonly makeChoice: ReturnType<typeof vi.fn<ImportActions['makeChoice']>>
   readonly resetChoices: ReturnType<typeof vi.fn<ImportActions['resetChoices']>>
+  readonly openRecord: ReturnType<typeof vi.fn<PlanRecordRowProps['openRecord']>>
   readonly props: PlanRecordRowProps
   readonly renderAgain: (props: PlanRecordRowProps) => void
 } => {
@@ -69,18 +70,20 @@ const renderRow = (
   )
   const makeChoice = vi.fn<ImportActions['makeChoice']>()
   const resetChoices = vi.fn<ImportActions['resetChoices']>()
+  const openRecord = vi.fn<PlanRecordRowProps['openRecord']>()
   const props: PlanRecordRowProps = {
     row,
     reasonLine: PlanSections.reasonLineOf('People', row),
     makeChoice,
     resetChoices,
     openPicker: vi.fn(),
+    openRecord,
   }
   const { rerender } = render(<PlanRecordRow {...props} />)
   const renderAgain = (againProps: PlanRecordRowProps): void => {
     rerender(<PlanRecordRow {...againProps} />)
   }
-  return { makeChoice, resetChoices, props, renderAgain }
+  return { makeChoice, resetChoices, openRecord, props, renderAgain }
 }
 
 /** The row's choice. */
@@ -94,8 +97,8 @@ const optionLabels = (): readonly (string | null)[] =>
 afterEach(cleanup)
 
 describe('PlanRecordRow', () => {
-  it('offers a new record its two choices and a link to use an existing record, selects its suggestion, and has no chip or Reset', () => {
-    renderRow(
+  it('offers a new record its two choices and a link to use an existing record, selects its suggestion, has no chip or Reset, and opens its record’s sheet from its text', async () => {
+    const { openRecord } = renderRow(
       entryOf(
         Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch()),
         false
@@ -106,8 +109,13 @@ describe('PlanRecordRow', () => {
     expect(choice().value).toBe('save-as-new')
     expect(screen.queryByText('Changed')).toBeNull()
     expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Tyra Banks1990-01-02 · femalea.har · New · no match',
       'Use existing…',
     ])
+
+    await userEvent.click(screen.getByRole('button', { name: /^Tyra Banks/u }))
+
+    expect(openRecord.mock.calls).toEqual([[tyra.key]])
   })
 
   it('selects an identifier match’s update, and chooses another option', async () => {
