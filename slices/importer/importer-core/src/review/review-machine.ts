@@ -189,11 +189,13 @@ const applyImportAsked = ({
   readonly state: State
   readonly event: Data.TaggedEnum.Value<Event, 'ImportAsked'>
 }): Outcome =>
-  Option.match(writeToSendOf(state.review), {
-    onNone: () => Machine.Outcome.Unchanged(),
-    onSome: ({ resources }) =>
-      Machine.Outcome.Finished({ handedOn: { review: state.review, resources } }),
-  })
+  pipe(
+    writeToSendOf(state.review),
+    Option.map(({ resources }) =>
+      Machine.Outcome.Finished({ handedOn: { review: state.review, resources } })
+    ),
+    Option.getOrElse(() => Machine.Outcome.Unchanged())
+  )
 
 /**
  * `state` after `event`.

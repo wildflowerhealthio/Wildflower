@@ -63,10 +63,11 @@ const withLinksLanded = (
   resource: FhirResourceWithId
 ): FhirResourceWithId =>
   ResourceReferences.mapReferences(resource, (heldReference) =>
-    Option.match(linkFor(table, heldReference), {
-      onNone: () => heldReference,
-      onSome: (link) => ({ ...heldReference, reference: link }),
-    })
+    pipe(
+      linkFor(table, heldReference),
+      Option.map((link) => ({ ...heldReference, reference: link })),
+      Option.getOrElse(() => heldReference)
+    )
   )
 
 /**

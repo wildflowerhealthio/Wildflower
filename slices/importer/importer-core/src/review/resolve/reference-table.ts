@@ -142,10 +142,8 @@ const withProvisionalLiteralsLanded = <TResource extends FhirResource>(
       Option.flatMap((provisionalLiteral) =>
         HashMap.get(table.byProvisionalLiteral, provisionalLiteral)
       ),
-      Option.match({
-        onNone: () => heldReference,
-        onSome: (target) => provisionalLiteralLanded(heldReference, target),
-      })
+      Option.map((target) => provisionalLiteralLanded(heldReference, target)),
+      Option.getOrElse(() => heldReference)
     )
   )
 
@@ -185,10 +183,8 @@ const withSourceLanded = <TResource extends FhirResource>(
     Option.flatMap((source) => HashMap.get(table.byProvisionalLiteral, source)),
     Option.flatMap(literalReferenceIfLiteral),
     Option.filter(MetaSource.isReference),
-    Option.match({
-      onNone: () => resource,
-      onSome: (landed) => MetaSource.stamp(resource, landed),
-    })
+    Option.map((landed) => MetaSource.stamp(resource, landed)),
+    Option.getOrElse(() => resource)
   )
 
 /**
