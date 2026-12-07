@@ -4,9 +4,12 @@
  *
  * @remarks
  * The import is the one place that knows the phases and more than one
- * machine. It holds what is between and beyond the machines: the picks,
- * the settings, starting over, the read again beside a review, and the
- * failures of the last read again and the last write.
+ * machine. It holds what is between and beyond the machines: the
+ * settings, starting over, the read again beside a review, and the
+ * failures of the last read again and the last write. It holds no list
+ * of picks: they ride in `FilesPicked` and in the Planning machine's
+ * `ReadFiles`, and once read, each format's copies hold the picks it
+ * claimed (`FormatCopies`' `files`).
  *
  * @packageDocumentation
  */
