@@ -11,7 +11,7 @@ import { type ReactNode, useCallback, useState } from 'react'
 
 import type { ImportActions } from '../use-import-machine.ts'
 import { ExistingPicker } from './existing-picker.tsx'
-import * as ExistingRecordQuery from './existing-record-query.ts'
+import * as PickableType from './pickable-type.ts'
 
 /** What {@link useExistingRecordPicking} gives a list. */
 interface ExistingRecordPicking {
@@ -55,7 +55,7 @@ const useExistingRecordPicking = (
   if (Option.isSome(pickingFor) && Option.isNone(pickingForEntry)) setPickingFor(Option.none())
   const picker = pickingForEntry.pipe(
     Option.flatMap((entry) =>
-      Option.map(ExistingRecordQuery.personTypeOf(entry.record), (resourceType) => (
+      Option.map(PickableType.ofRecord(entry.record), (resourceType) => (
         <ExistingPicker
           key="existing-picker"
           now={now}

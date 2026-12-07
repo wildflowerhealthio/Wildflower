@@ -6,7 +6,7 @@ import { type JSX, memo, useRef } from 'react'
 import { flushSync } from 'react-dom'
 
 import type { ImportActions } from '../use-import-machine.ts'
-import * as ExistingRecordQuery from './existing-record-query.ts'
+import * as PickableType from './pickable-type.ts'
 import * as PlanSections from './plan-sections.ts'
 import {
   CHANGED_CHIP,
@@ -61,7 +61,7 @@ const UnmemoisedPlanRecordRow = ({
   const rowRef = useRef<HTMLDivElement>(null)
   const { entry } = row
   const { key } = entry.record
-  const personType = ExistingRecordQuery.personTypeOf(entry.record)
+  const pickableType = PickableType.ofRecord(entry.record)
   const handleReset = (): void => {
     // The Reset link takes itself away: commit the reset now, then focus the
     // row's choice, so focus is not left on nothing.
@@ -97,7 +97,7 @@ const UnmemoisedPlanRecordRow = ({
         choiceLabel={onImportLabel(row.title)}
         onReset={isChanged ? handleReset : undefined}
         action={Option.getOrUndefined(
-          Option.map(personType, () => ({
+          Option.map(pickableType, () => ({
             label:
               row.possibleMerges.length === 0
                 ? USE_EXISTING_LINK_LABEL

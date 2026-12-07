@@ -28,6 +28,7 @@ import { useCallback, useMemo, useState } from 'react'
 
 import { SERVER_RESOURCES_QUERY_KEY } from '../queries/keys.ts'
 import * as ExistingRecordQuery from './existing-record-query.ts'
+import type * as PickableType from './pickable-type.ts'
 import { existingRecordTitleOf } from './row-text.ts'
 
 /** How a list of server records is read: so many to a page, so many pages at most before it is said to be cut off. */
@@ -115,7 +116,7 @@ const NONE_FOUND: Effect.Effect<SearchPages<FhirResourceWithId>> = Effect.succee
 /** The stored people of `resourceType` carrying `identifier` as a value of any system, or none for no identifier. */
 const searchByIdentifierValue = (
   paging: ListPaging,
-  resourceType: ExistingRecordQuery.PersonResourceType,
+  resourceType: PickableType.Type,
   identifier: Option.Option<string>
 ): Effect.Effect<SearchPages<FhirResourceWithId>, ReadFailure, FhirR4ResourcesHttpApiClient> =>
   Option.match(identifier, {
@@ -138,7 +139,7 @@ const searchByIdentifierValue = (
 const readPageOf = (
   paging: ListPaging,
   now: DateTime.DateTime,
-  resourceType: ExistingRecordQuery.PersonResourceType,
+  resourceType: PickableType.Type,
   query: ExistingRecordQuery.Type,
   pageToken: Option.Option<string>
 ): Effect.Effect<ReadPage, ReadFailure, FhirR4ResourcesHttpApiClient> => {
@@ -153,12 +154,12 @@ const readPageOf = (
         searchPagesOfType('Patient', { ...paging, where: { birthdate: [birthdate] } }),
         searchByIdentifierValue(paging, 'Patient', identifier),
       ]).pipe(Effect.map((found) => wholeSearch(unionOf(found)))),
-    NameOrIdentifier: ({ resourceType: personType, words, identifier }) => {
-      const where: ListedWhere<ExistingRecordQuery.PersonResourceType> = {
+    NameOrIdentifier: ({ resourceType: pickableType, words, identifier }) => {
+      const where: ListedWhere<PickableType.Type> = {
         name: StringSearchParam.anyOf(words),
       }
       return Effect.all([
-        searchPagesOfType(personType, { ...paging, where }).pipe(
+        searchPagesOfType(pickableType, { ...paging, where }).pipe(
           Effect.map(({ matches, truncated }) => ({
             matches: matches.filter((resource) =>
               ExistingRecordQuery.holdsEveryWord(words, existingRecordTitleOf(now, resource))
@@ -166,7 +167,7 @@ const readPageOf = (
             truncated,
           }))
         ),
-        searchByIdentifierValue(paging, personType, identifier),
+        searchByIdentifierValue(paging, pickableType, identifier),
       ]).pipe(Effect.map((found) => wholeSearch(unionOf(found))))
     },
   })
@@ -224,7 +225,7 @@ interface ExistingRecordSearchField {
 const useExistingRecordSearch = (
   paging: ListPaging,
   now: DateTime.DateTime,
-  resourceType: ExistingRecordQuery.PersonResourceType
+  resourceType: PickableType.Type
 ): ExistingRecordSearchField => {
   const runAuthed = useRunAuthed()
   const [text, setText] = useState('')

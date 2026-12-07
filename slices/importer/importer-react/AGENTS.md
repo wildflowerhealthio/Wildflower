@@ -540,8 +540,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     `Complete`, `MorePages` with a stable way to read the next page,
     `CutOff`) and whether they are the last search's (`isUpdating`).
   - `existing-record-query.ts` — the `ExistingRecordQuery` namespace, pure:
-    what the text asks for, by the person type searched
-    (`PersonResourceType`: Patient or Practitioner; `of`): blank text every record
+    what the text asks for, by the pickable type searched
+    (`PickableType.Type`; `of`): blank text every record
     (`Everything`); for a Patient, text typed as a date (`1990`, `1990-01`,
     `1990-01-02`) those born on it, within the year or month for a partial
     one, and for a bare year those carrying it as an identifier's value too
@@ -550,8 +550,14 @@ The importer has no HTTP wire union to derive, so there is no separate
     word (a `name` search for any of the words, each found kept only when
     its title holds them all) and, for one word, those carrying it as an
     identifier's value of any system (`NameOrIdentifier`). Also
-    `holdsEveryWord` (case and accents aside) and `personTypeOf`, a record's
-    type when it is a person the picker searches for.
+    `holdsEveryWord` (case and accents aside).
+  - `pickable-type.ts` — the `PickableType` namespace: the one list of the
+    resource types the existing-record picker can be opened for, a Patient
+    and a Practitioner, and `ofRecord`, a record's type when it is one. A
+    row and a card ask it whether to link into the picker, the list asks
+    it before showing the picker, the picker and its search are typed by
+    it, and the picker's text by type (`SEARCH_PLACEHOLDERS`,
+    `GRADED_ON_LINES`) is keyed by it.
   - `reason-tag.ts` — a row's tag, the suggestion's whatever the reviewer
     chose since: "Identifier match · same as existing", "Identifier match ·
     N field(s) differ" (`suggestedDifferences`), or, with no field differing
@@ -917,7 +923,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   and an option's merge filling that possible merge's gaps;
   `plan/existing-record-query.test.ts` pins what text asks for by type
   (and, as a property, exactly the words typed whatever the spacing), the
-  words a text holds and the person types; `plan/existing-picker.test.tsx`
+  words a text holds; `plan/pickable-type.test.ts` pins the pickable
+  types; `plan/existing-picker.test.tsx`
   renders the picker searching, with no server record, with a failed
   search, paging as its end comes into view until a short page limit cuts
   it off (three reads), saying a search was cut off though nothing it read
