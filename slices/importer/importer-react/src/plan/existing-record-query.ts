@@ -1,7 +1,10 @@
 /**
  * Existing record query: what the text typed into the existing-record
- * picker's search field asks the server for, by the type of the people
- * searched.
+ * picker's search field asks the server for, by the type searched, and the
+ * one list of the types it has a query for. A row or card asks it whether
+ * to link into the picker, the picker and its search are typed by it, and
+ * the picker's text by type is keyed by it, so the compiler asks each of
+ * them about a type added here.
  *
  * @packageDocumentation
  */
@@ -11,17 +14,24 @@ import { IncomingRecord } from '@wildflowerhealthio/importer-core/domain'
 import { Array as Arr, Data, Option, Schema } from 'effect'
 
 /**
- * A type of the people the existing-record picker searches, by name,
- * birth date and identifier: a record of any other type is someone's, and
- * the picker cannot yet show whose.
+ * The types an existing-record query can be made for: those {@link of} has
+ * a rule for, a Patient and a Practitioner, found by name, birth date and
+ * identifier. A record of any other type is someone's, and the picker
+ * cannot yet show whose.
  */
-type PersonResourceType = Extract<SearchableResourceType, 'Patient' | 'Practitioner'>
+const QUERIABLE_RESOURCE_TYPES = [
+  'Patient',
+  'Practitioner',
+] as const satisfies readonly SearchableResourceType[]
+
+/** A resource type an existing-record query can be made for. */
+type QueriableResourceType = (typeof QUERIABLE_RESOURCE_TYPES)[number]
 
 /**
  * What one search field's text asks for: every server record of the type
  * (`Everything`, for no text); the Patients born on a date, and, for a
  * bare year, those carrying it as an identifier too (`BornOn`); the
- * people whose name holds every word, and those carrying the text as an
+ * records whose name holds every word, and those carrying the text as an
  * identifier when it is one word (`NameOrIdentifier`).
  */
 type Type = Data.TaggedEnum<{
@@ -34,7 +44,7 @@ type Type = Data.TaggedEnum<{
     readonly identifier: Option.Option<string>
   }
   NameOrIdentifier: {
-    readonly resourceType: PersonResourceType
+    readonly resourceType: QueriableResourceType
     readonly words: Arr.NonEmptyReadonlyArray<string>
     /** The text as an identifier value, when it is one word. */
     readonly identifier: Option.Option<string>
@@ -49,16 +59,18 @@ const DATE_TEXT = /^\d{4}(?:-\d{2}(?:-\d{2})?)?$/u
 /** A bare year, which may as well be an identifier's value. */
 const YEAR_TEXT = /^\d{4}$/u
 
-/** Whether `resourceType` is a {@link PersonResourceType}. */
-const isPersonResourceType = (resourceType: string): resourceType is PersonResourceType =>
-  resourceType === 'Patient' || resourceType === 'Practitioner'
+/** Whether `resourceType` is a {@link QueriableResourceType}. */
+const isQueriableResourceType = Schema.is(Schema.Literal(...QUERIABLE_RESOURCE_TYPES))
 
 /**
- * The type of `record` when it is a person the existing-record picker
- * searches for: a Patient or a Practitioner; `None` for any other.
+ * The type of `record` when an existing-record query can be made for it,
+ * which is when the existing-record picker can be opened for it; `None`
+ * for a record of any other type.
  */
-const personTypeOf = (record: IncomingRecord.Type): Option.Option<PersonResourceType> =>
-  Option.liftPredicate(IncomingRecord.resourceTypeOf(record), isPersonResourceType)
+const queriableResourceTypeOf = (
+  record: IncomingRecord.Type
+): Option.Option<QueriableResourceType> =>
+  Option.liftPredicate(IncomingRecord.resourceTypeOf(record), isQueriableResourceType)
 
 /** `text` as a date search value, when it is typed as a date and is one. */
 const birthdateIfDate = (text: string): Option.Option<DateSearchParam.Type> =>
@@ -76,7 +88,7 @@ const birthdateIfDate = (text: string): Option.Option<DateSearchParam.Type> =>
  * each of its words, and, when it is one word, also for those carrying it
  * as an identifier's value.
  */
-const of = (resourceType: PersonResourceType, text: string): Type => {
+const of = (resourceType: QueriableResourceType, text: string): Type => {
   const trimmed = text.trim()
   const words = trimmed.split(/\s+/u).filter((word) => word !== '')
   if (!Arr.isNonEmptyReadonlyArray(words)) return Everything()
@@ -117,5 +129,14 @@ const holdsEveryWord = (words: readonly string[], text: string): boolean => {
   return words.every((word) => foldedText.includes(folded(word)))
 }
 
-export { BornOn, Everything, holdsEveryWord, match, NameOrIdentifier, of, personTypeOf, wordsOf }
-export type { PersonResourceType, Type }
+export {
+  BornOn,
+  Everything,
+  holdsEveryWord,
+  match,
+  NameOrIdentifier,
+  of,
+  queriableResourceTypeOf,
+  wordsOf,
+}
+export type { QueriableResourceType, Type }
