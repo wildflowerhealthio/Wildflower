@@ -295,10 +295,10 @@ describe('violationsOf', () => {
     },
     {
       name: 'a later folder, by its index',
-      file: 'merging/contributions.ts',
+      file: 'merging/merge-sequences-by-existing-record.ts',
       source: "import type { PlanResolution } from '../review/index.ts'\n",
       violations: [
-        'merging/contributions.ts imports ../review/index.ts: review/ does not come before merging/',
+        'merging/merge-sequences-by-existing-record.ts imports ../review/index.ts: review/ does not come before merging/',
       ],
     },
     {

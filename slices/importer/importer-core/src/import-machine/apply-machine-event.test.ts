@@ -42,6 +42,7 @@ import {
   lifeLabsZoneChanged,
   PICKS,
   plannedBatchOf,
+  reviewAt,
   planningEvent,
   planningFailed,
   planningWaitingOn,
@@ -667,7 +668,7 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
     expect(
       failedAgain.map((state) => ({
         summary: summaryOf(state),
-        samePlannedBatch: plannedBatchOf(state) === plannedBatchOf(before),
+        sameReview: reviewAt(state) === reviewAt(before),
         settings: state.settings,
       }))
     ).toEqual(
@@ -686,7 +687,7 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
           lastReadAgainFailure: Option.some(held),
           lastWriteFailure: Option.some(WriteFailure.Unanswered()),
         },
-        samePlannedBatch: true,
+        sameReview: true,
         settings: SETTINGS_WITH_VANCOUVER,
       }))
     )
@@ -840,7 +841,7 @@ describe('ImportMachine: the Review machine and the Writing machine: importing',
     expect({
       sideEffects: asked.sideEffects,
       phase: asked.destination.phase._tag,
-      samePlannedBatch: plannedBatchOf(asked.destination) === plannedBatch,
+      sameReview: reviewAt(asked.destination) === reviewAt(before),
       done: finished.destination.phase,
       doneGives: finished.sideEffects,
     }).toEqual({
@@ -852,8 +853,8 @@ describe('ImportMachine: the Review machine and the Writing machine: importing',
         }),
       ],
       phase: 'Writing',
-      samePlannedBatch: true,
-      done: Phase.Done({ plannedBatch }),
+      sameReview: true,
+      done: Phase.Done({ review: reviewAt(before) }),
       doneGives: [],
     })
   })
@@ -900,10 +901,10 @@ describe('ImportMachine: the planned batch', () => {
       ...read,
       plan: ImportPlan.choose(plan, [keyOf(prescription)], RecordChoice.DontAdd()),
     })
-    expect(plannedBatchOf(chosen)).not.toBe(plannedBatchOf(before))
+    expect(reviewAt(chosen)).not.toBe(reviewAt(before))
   })
 
-  it('should give the same planned batch across events that change neither the plan nor its read', () => {
+  it('should give the same review across events that change neither the plan nor its read, a failed write among them', () => {
     // Arrange
     const before = reviewing()
     const importing = writing(before)
@@ -924,7 +925,7 @@ describe('ImportMachine: the planned batch', () => {
     // Assert
     expect(
       [importing, unanswered, askedAgain, failedAgain, changed].map(
-        (state) => plannedBatchOf(state) === plannedBatchOf(before)
+        (state) => reviewAt(state) === reviewAt(before)
       )
     ).toEqual([true, true, true, true, true])
   })

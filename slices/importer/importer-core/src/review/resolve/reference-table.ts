@@ -1,7 +1,8 @@
 /**
  * A reference table: where a reference to each record of an import lands,
- * by every spelling the import's copies name a record by, and the pass that
- * resolves a resource by it.
+ * by everything the import's copies name a record by (a logical reference, a
+ * provisional literal, a source URL), and the pass that resolves a resource
+ * by it.
  *
  * @packageDocumentation
  */
@@ -24,7 +25,7 @@ import { Array as Arr, Data, HashMap, Match, Option, pipe } from 'effect'
  *
  * @remarks
  * A stub names the record by `resourceType` and, when it has one, its
- * `keyIdentifier`, when a reference spelled it by its provisional literal. A record
+ * `keyIdentifier`, when a reference named it by its provisional literal. A record
  * with no key identifier is named by its type and display alone: nothing is
  * written under its provisional literal, so the literal is never kept.
  * A reference with no target in the table is left as it is.
@@ -41,7 +42,7 @@ type Target = Data.TaggedEnum<{
 const { Literal, Stub } = Data.taggedEnum<Target>()
 
 /**
- * Each record's target by the spellings a reference names it by: a logical
+ * Each record's target by what a reference names it by: a logical
  * reference (by `LogicalReference.key`), the literal Place wrote
  * it under, and, through `fhir-r4-adoption`'s literal reference map, the literal
  * targets of logical references and of the URLs a source served records at.
@@ -62,12 +63,12 @@ const displayIfStub = (target: Target): Option.Option<string> =>
 
 /**
  * The table of the targets of `logicalReferences`, of `provisionalLiterals` and of
- * `sourceUrls`, each spelling beside the target a reference spelling it
+ * `sourceUrls`, each beside the target a reference naming a record by it
  * lands on.
  *
  * @remarks
  * A source URL with a stub target is left out: an `Attachment.url` or a
- * reference spelling it keeps the source's URL.
+ * reference holding it keeps the source's URL.
  */
 const make = ({
   logicalReferences,
@@ -141,10 +142,8 @@ const withProvisionalLiteralsLanded = <TResource extends FhirResource>(
       Option.flatMap((provisionalLiteral) =>
         HashMap.get(table.byProvisionalLiteral, provisionalLiteral)
       ),
-      Option.match({
-        onNone: () => heldReference,
-        onSome: (target) => provisionalLiteralLanded(heldReference, target),
-      })
+      Option.map((target) => provisionalLiteralLanded(heldReference, target)),
+      Option.getOrElse(() => heldReference)
     )
   )
 
@@ -184,10 +183,8 @@ const withSourceLanded = <TResource extends FhirResource>(
     Option.flatMap((source) => HashMap.get(table.byProvisionalLiteral, source)),
     Option.flatMap(literalReferenceIfLiteral),
     Option.filter(MetaSource.isReference),
-    Option.match({
-      onNone: () => resource,
-      onSome: (landed) => MetaSource.stamp(resource, landed),
-    })
+    Option.map((landed) => MetaSource.stamp(resource, landed)),
+    Option.getOrElse(() => resource)
   )
 
 /**
@@ -205,7 +202,7 @@ const literalReferenceFor = (
  * `resource` with its references resolved by `table`: each by a record's
  * provisional literal landed where the record's target says; each logical one to
  * a stub given its display; each logical one with a literal target made
- * literal, and every `Attachment.url` or literal spelling a source URL with
+ * literal, and every `Attachment.url` or literal that is a source URL with
  * a literal target pointed at it (`resolveReferences`, the pass a file set
  * is adopted by); its `meta.source` landed with its source file; every other
  * reference as it is.

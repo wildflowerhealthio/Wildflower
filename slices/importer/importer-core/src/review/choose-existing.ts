@@ -16,8 +16,8 @@ import { possibleMergeIntoPicked } from './possible-merges.ts'
  *
  * @remarks
  * The differences are those of the possible merge into `existing`
- * (`possibleMergeIntoPicked`): the records ahead of this one in merge order
- * contribute to `existing` first.
+ * (`possibleMergeIntoPicked`): what has accumulated into `existing` when
+ * the record's turn comes is applied to it first.
  *
  * @returns `None` when `plan` holds no entry for a record under `key`.
  */

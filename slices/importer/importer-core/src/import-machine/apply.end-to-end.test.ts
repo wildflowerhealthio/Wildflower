@@ -95,7 +95,7 @@ const handle = (
 
 /** The plan under review at `state`'s phase, while it reviews. */
 const reviewedPlanOf = ({ phase }: State): Option.Option<ImportPlan.Type> =>
-  phase._tag === 'Reviewing' ? Option.some(phase.review.plannedBatch.plan) : Option.none()
+  phase._tag === 'Reviewing' ? Option.some(phase.reviewing.review.plan) : Option.none()
 
 /** A new import's machine under the default settings, each side effect run by `handleWith`. */
 const machineOf = (
