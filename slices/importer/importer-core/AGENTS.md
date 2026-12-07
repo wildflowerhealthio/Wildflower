@@ -563,11 +563,13 @@ Merge vocabulary:
   record, never the literal. An existing record nothing contributes to is
   absent.
   **`withContribution(mergeSequencesByExistingRecord, contribution)`** adds
-  one after those already there. They grow only this way, from
-  **`empty`**. The walk in merge order adds each entry's as it goes, made
-  from `PlanEntry.reviewedResourceOf(entry)`. Resolve makes each record's
-  contribution once, from its resource with its references resolved, and
-  adds its records' in merge order.
+  one after those already there, from **`empty`**. The walk in merge order
+  adds each entry's as it goes, made from
+  `PlanEntry.reviewedResourceOf(entry)`.
+  **`fromContributions(contributions)`** makes the whole of contributions
+  in merge order. Resolve makes each record's contribution once, from its
+  resource with its references resolved, and makes its records' merge
+  sequences with it.
   **`applyTo(mergeSequencesByExistingRecord, existing)`** is `existing`
   with the contributions to it applied
   (`MergeSequence.existingWithContributionsApplied`), itself when there
@@ -575,7 +577,7 @@ Merge vocabulary:
   resource. Then the result is built on the first contribution's
   `existing`.
   **`toValues(mergeSequencesByExistingRecord)`** is every existing record's
-  merge sequence. Resolve reads them through it.
+  merge sequence.
 - `walk-in-merge-order.ts` — the walk in merge order
   (`IncomingRecord.inMergeOrder`) of values that each hold a plan's
   `record`. A step of the walk (`WalkStep`) takes the contributions
@@ -1141,8 +1143,10 @@ own. `landReferences` is a step of resolving.
   it or adds an identifier it lacks, and no reference gains its link. A
   display alone writes nothing. It holds no memo: resolving asks the
   resolution memo for each existing record's write.
-  **`fromIterable(entries)`** makes a `Type` of each existing record
-  beside its write. **`writtenResourceFor(writes, existing)`** reads one's
+  **`fromMergeSequences(mergeSequencesByExistingRecord, writeOf)`** makes
+  a `Type` of what `writeOf` gives of each existing record's merge
+  sequence, under that existing record. One `writeOf` gives `None` for is
+  absent. **`writtenResourceFor(writes, existing)`** reads one's
   written resource, and **`toValues(writes)`** every write.
 - **`PlanResolution`** (`plan-resolution.ts`) — **`Type`**, the resolved records, one
   **`ResolvedRecord`** per plan entry, in plan order: its `entry`, its
