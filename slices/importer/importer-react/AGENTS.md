@@ -390,12 +390,13 @@ The importer has no HTTP wire union to derive, so there is no separate
     settings. A record several sets bring is under the set it is listed
     under (`IncomingRecord.Type`'s `listedUnder`). A `Row` is the record's plan entry, its
     label (`RowLabel`, never `Open`, since a record decided automatically
-    always has a choice), its suggestion's reason narrowed to a
-    `DecidedReason`, the differences of the merge its suggestion makes
+    always has a choice), the differences of the merge its suggestion makes
     (`suggestedDifferences`, from the review's possible merges), its title and
     detail (`row-text.ts`, every record of the plan titled once per review),
     how many records reference it, and its possible merges, each with the title
-    its option names it by. A row is a `Data` value of only what its row
+    its option names it by. Its entry is a `DecidedEntry` (`reason-tag.ts`),
+    one suggested for a `DecidedReason`, so the reason is read off the entry
+    and held nowhere else. A row is a `Data` value of only what its row
     shows, not the record's resolution: two rows are `Equal.equals` when each
     part is (the entry and the differences the same objects, the text the
     same, the possible merges equal), so a choice that resolves a record
@@ -427,7 +428,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`use-existing-record-picking.tsx`): each row gets the one stable
     `openPicker`, and the group shows the picker itself, after its rows.
     `NeedsADecision` does the same for its cards. So a row and a card take
-    neither the picker nor the plan it reads.
+    neither the picker nor the plan it reads. A list hands the hook the
+    entries of its own records, shown or not, and its heading.
   - `plan-record-row.tsx` and `decision-card.tsx` are `React.memo` over
     `propsAreEffectTsEqual` (react-kitchen-sink): a row or card renders again only
     when a prop changes in value (`Equal.equals`). The row is a `Data`
@@ -516,9 +518,13 @@ The importer has no HTTP wire union to derive, so there is no separate
     row or card holds which record the picker is open for and renders the
     picker itself, after its rows or cards, so the picker stays until its
     dialog closes though a pick folds the row away or sorts it below its
-    group's shown page. When a read again drops the record the picker is
-    open for, the list holds none from that render on, so a later read
-    that brings the record back does not open it. The lists it shows are
+    group's shown page. The link that opened it is then gone from the page,
+    so focus goes to the list's heading, which is focusable from script.
+    The picker is open only for one of the list's own records: when a read
+    again drops the record, or moves it to the other list, the list holds
+    none from that render on, so a later read that brings the record back
+    does not open it. `NeedsADecision` asks the hook before it shows
+    nothing, so this holds while no record needs a decision. The lists it shows are
     computed once per search and selection,
     not per keystroke. A third
     group, "Other imported records", picking which would merge two incoming
@@ -586,9 +592,11 @@ The importer has no HTTP wire union to derive, so there is no separate
   - `describe-resource.ts` — a resource's one-line summary per type, read
     off the decoded resource's summary fields (`summaryIfDescribed`, `None`
     for a type with no summary or one whose summary fields say nothing).
-    It encodes nothing to the wire form. A CodeableConcept and a Quantity
-    are shown as fhir-r4 gives them (`CodeableConcept.labelOrCode`,
-    `Quantity.text`).
+    A summary field left `null` by the decode, or `undefined` by a resource
+    no decode made, says nothing. A CodeableConcept and a Quantity are
+    shown as fhir-r4 gives them (`CodeableConcept.labelOrCode`,
+    `Quantity.text`), the same two rules `field-value-text.ts` reads them
+    by, so a value reads the same in a title and in a difference.
   - `import-complete-notice.tsx` — a section labelled by its heading,
     **Import complete**, then a success `Notice` of what was created,
     updated and linked, with **Import more files** as its action.
@@ -946,7 +954,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   again with the same review and actions, renders no card again.
   `plan/decided-automatically.test.tsx` pins, over the batch
   `plan/generated-batch.test-helpers.ts` builds, which rows and cards one
-  step renders again, case by case as `plan-record-row.tsx` lists them, and
+  step renders again, one test per case this file lists under
+  `plan-record-row.tsx` above, and
   that every card and no row renders again when the write is sent and when
   a write that failed settles back at its review.
   `plan/decided-automatically.warm-and-cold.test.tsx` holds, over random
@@ -958,7 +967,11 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   the picker does not open again for a row a pick folded away once it is
   unfolded, nor for a row a pick sorted below its group's shown page once
   "Show more" shows it, nor for a record a read again dropped while it was
-  open once a later read again brings it back. They build
+  open once a later read again brings it back, nor for a card whose record
+  stopped needing a decision once it needs one again; that it closes when
+  a read again moves its record from its group to the cards; and that
+  focus goes back to the link that opened it, or to the group's heading
+  when a pick folded that link's row away. They build
   records and plans with `plan/plan.test-helpers.ts`. These tests, and
   `plan/reviewed-plan.test.tsx`'s, count renders with
   `plan/render-counts.test-helpers.ts`: the file mocks `react` with

@@ -1,5 +1,5 @@
 /**
- * The stored people of one type the existing-record picker lists, read as
+ * The stored records of one type the existing-record picker lists, read as
  * the reviewer types a search.
  *
  * @packageDocumentation
@@ -112,7 +112,7 @@ const NONE_FOUND: Effect.Effect<SearchPages<FhirResourceWithId>> = Effect.succee
   truncated: false,
 })
 
-/** The stored people of `resourceType` carrying `identifier` as a value of any system, or none for no identifier. */
+/** The stored records of `resourceType` carrying `identifier` as a value of any system, or none for no identifier. */
 const searchByIdentifierValue = (
   paging: ListPaging,
   resourceType: ExistingRecordQuery.QueriableResourceType,
@@ -131,7 +131,7 @@ const searchByIdentifierValue = (
  * What `query` reads: with no text, its page `pageToken` of every stored
  * record of the type (`searchPageOfType`), else the server's search read
  * whole: the Patients born on a date, and for a bare year those carrying it
- * as an identifier; the people whose name holds every word (a `name` search
+ * as an identifier; the records whose name holds every word (a `name` search
  * for any of the words, each found kept only when its title holds them all),
  * and for one word those carrying it as an identifier.
  */
@@ -207,7 +207,7 @@ interface ExistingRecordSearchField {
 }
 
 /**
- * The stored people of `resourceType` the search field's text finds, the
+ * The stored records of `resourceType` the search field's text finds, the
  * text searched for once typing pauses for {@link SEARCH_DELAY_MS}, read
  * `paging`'s page size to a page.
  *
