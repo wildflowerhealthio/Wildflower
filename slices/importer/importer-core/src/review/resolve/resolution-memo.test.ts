@@ -402,11 +402,17 @@ const isSameObjects = (left: readonly unknown[], right: readonly unknown[]): boo
   left.length === right.length && left.every((part, index) => part === right[index])
 
 describe('resolvePlanThrough, a plan resolved after each reviewer step', () => {
+  // Up to 12 steps: the longest sequence fast-check makes at its default
+  // size, whatever higher maximum is asked for. With 8, a memo that leaves
+  // attachments' URLs out of what a resource can reach passed two seeds of
+  // three; with 12, none. 40 runs take 1.3 s alone and 2 to 3 s beside the
+  // package's other tests, which run in the CPU-bound group
+  // (`cpuBoundTest`).
   it('should resolve each plan as a new memo resolves it, and keep as the same object every record resolved from the same objects', () => {
     fc.assert(
       fc.property(
         generatedImportArbitrary,
-        fc.array(planStepArbitrary, { minLength: 1, maxLength: 40 }),
+        fc.array(planStepArbitrary, { minLength: 1, maxLength: 12 }),
         (generated, steps) => {
           // Arrange
           const plans = Arr.scan(steps, generatedPlanOf(generated), afterPlanStep)
@@ -439,7 +445,7 @@ describe('resolvePlanThrough, a plan resolved after each reviewer step', () => {
           expect(changedIdentity.map(({ entry }) => entry.record.title)).toEqual([])
         }
       ),
-      { numRuns: numRunsFor({ base: 20, minimum: 10 }) }
+      { numRuns: numRunsFor({ base: 40, minimum: 10 }) }
     )
   })
 
