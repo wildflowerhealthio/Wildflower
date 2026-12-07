@@ -71,9 +71,5 @@ const applyTo = (
     Option.getOrElse(() => existing)
   )
 
-/** Every merge sequence `mergeSequencesByExistingRecord` holds, one per existing record. */
-const toValues = (mergeSequencesByExistingRecord: Type): readonly MergeSequence.Type[] =>
-  TextKeyedMap.toValues(mergeSequencesByExistingRecord)
-
-export { applyTo, empty, fromContributions, toValues, withContribution }
+export { applyTo, empty, fromContributions, withContribution }
 export type { Type }

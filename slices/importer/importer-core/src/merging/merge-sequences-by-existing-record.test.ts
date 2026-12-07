@@ -1,4 +1,5 @@
 import { type FhirResource, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
+import { TextKeyedMap } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -61,11 +62,16 @@ const takingGender = Option.some(
 const genderOf = (resource: FhirResource): unknown =>
   resource.resourceType === 'Patient' ? resource.gender : null
 
+/** Every merge sequence `mergeSequencesByExistingRecord` holds, one per existing record. */
+const mergeSequencesOf = (
+  mergeSequencesByExistingRecord: MergeSequencesByExistingRecord.Type
+): readonly MergeSequence.Type[] => TextKeyedMap.toValues(mergeSequencesByExistingRecord)
+
 /** Every merge sequence `mergeSequencesByExistingRecord` holds, ordered by its existing record's id. */
 const sequencesByExistingId = (
   mergeSequencesByExistingRecord: MergeSequencesByExistingRecord.Type
 ): readonly MergeSequence.Type[] =>
-  MergeSequencesByExistingRecord.toValues(mergeSequencesByExistingRecord).toSorted((a, b) =>
+  mergeSequencesOf(mergeSequencesByExistingRecord).toSorted((a, b) =>
     MergeSequence.existingOf(a).id.localeCompare(MergeSequence.existingOf(b).id)
   )
 
@@ -84,8 +90,8 @@ describe('MergeSequencesByExistingRecord.withContribution, a plan’s entries on
 
     // Assert
     expect({
-      contributedTo: MergeSequencesByExistingRecord.toValues(mergeSequencesByExistingRecord).map(
-        (mergeSequence) => literalReferenceOf(MergeSequence.existingOf(mergeSequence))
+      contributedTo: mergeSequencesOf(mergeSequencesByExistingRecord).map((mergeSequence) =>
+        literalReferenceOf(MergeSequence.existingOf(mergeSequence))
       ),
       gender: genderOf(
         MergeSequencesByExistingRecord.applyTo(mergeSequencesByExistingRecord, storedTyra)
@@ -99,6 +105,40 @@ describe('MergeSequencesByExistingRecord.withContribution, a plan’s entries on
       gender: 'female',
       untouched: 'p-2',
     })
+  })
+
+  it('should hold the contributions to each existing record as one merge sequence, in the order added', () => {
+    // Arrange
+    const otherTyra = stored({ ...tyraWire('tyra'), id: 'p-2' })
+    const intoOtherTyra = Option.some(
+      RecordChoice.MergeIntoExistingRecord({ existing: otherTyra, fieldsTaken: HashSet.empty() })
+    )
+    const mergeSequencesByExistingRecord = contributionsOf([
+      entrySuggesting(tyraStating('tyra', 'male'), takingGender),
+      entrySuggesting(tyraStating('tyra-other', 'other'), intoOtherTyra),
+      entrySuggesting(tyraStating('tyra-again', 'female'), takingGender),
+    ])
+
+    // Act
+    const toEach = mergeSequencesOf(mergeSequencesByExistingRecord)
+
+    // Assert
+    expect(
+      toEach
+        .map((mergeSequence) =>
+          mergeSequence.map(({ existing, incomingResource }) => ({
+            existing: existing.id,
+            gender: genderOf(incomingResource),
+          }))
+        )
+        .toSorted(([a], [b]) => a.existing.localeCompare(b.existing))
+    ).toEqual([
+      [
+        { existing: 'p-1', gender: 'male' },
+        { existing: 'p-1', gender: 'female' },
+      ],
+      [{ existing: 'p-2', gender: 'other' }],
+    ])
   })
 })
 
@@ -158,14 +198,12 @@ describe('MergeSequencesByExistingRecord.withContribution', () => {
       afterFirst: genderOf(MergeSequencesByExistingRecord.applyTo(afterFirst, storedTyra)),
       unchanged: afterNotMerging === afterFirst,
       afterSecond: genderOf(MergeSequencesByExistingRecord.applyTo(afterSecond, storedTyra)),
-      sameAsBuiltWhole: MergeSequencesByExistingRecord.toValues(afterSecond),
+      sameAsBuiltWhole: mergeSequencesOf(afterSecond),
     }).toEqual({
       afterFirst: 'male',
       unchanged: true,
       afterSecond: 'female',
-      sameAsBuiltWhole: MergeSequencesByExistingRecord.toValues(
-        contributionsOf([first, notMerging, second])
-      ),
+      sameAsBuiltWhole: mergeSequencesOf(contributionsOf([first, notMerging, second])),
     })
   })
 })
@@ -206,42 +244,6 @@ describe('MergeSequencesByExistingRecord.fromContributions', () => {
     const madeWhole = MergeSequencesByExistingRecord.fromContributions([])
 
     // Assert
-    expect(MergeSequencesByExistingRecord.toValues(madeWhole)).toEqual([])
-  })
-})
-
-describe('MergeSequencesByExistingRecord.toValues', () => {
-  it('should give the contributions to each existing record as one list, in merge order', () => {
-    // Arrange
-    const otherTyra = stored({ ...tyraWire('tyra'), id: 'p-2' })
-    const intoOtherTyra = Option.some(
-      RecordChoice.MergeIntoExistingRecord({ existing: otherTyra, fieldsTaken: HashSet.empty() })
-    )
-    const mergeSequencesByExistingRecord = contributionsOf([
-      entrySuggesting(tyraStating('tyra', 'male'), takingGender),
-      entrySuggesting(tyraStating('tyra-other', 'other'), intoOtherTyra),
-      entrySuggesting(tyraStating('tyra-again', 'female'), takingGender),
-    ])
-
-    // Act
-    const toEach = MergeSequencesByExistingRecord.toValues(mergeSequencesByExistingRecord)
-
-    // Assert
-    expect(
-      toEach
-        .map((mergeSequence) =>
-          mergeSequence.map(({ existing, incomingResource }) => ({
-            existing: existing.id,
-            gender: genderOf(incomingResource),
-          }))
-        )
-        .toSorted(([a], [b]) => a.existing.localeCompare(b.existing))
-    ).toEqual([
-      [
-        { existing: 'p-1', gender: 'male' },
-        { existing: 'p-1', gender: 'female' },
-      ],
-      [{ existing: 'p-2', gender: 'other' }],
-    ])
+    expect(mergeSequencesOf(madeWhole)).toEqual([])
   })
 })

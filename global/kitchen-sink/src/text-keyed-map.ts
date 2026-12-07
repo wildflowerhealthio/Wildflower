@@ -41,24 +41,6 @@ const empty = <K, V>(textOf: (key: K) => string): Type<K, V> => ({
   valuesByText: HashMap.empty(),
 })
 
-/**
- * The map of `entries`, each a key beside its value, whose keys are told
- * apart by `textOf`. Of two entries under one key, the later one's value is
- * held.
- */
-const fromIterable = <K, V>({
-  textOf,
-  entries,
-}: {
-  readonly textOf: (key: K) => string
-  readonly entries: Iterable<readonly [K, V]>
-}): Type<K, V> => ({
-  textOf,
-  valuesByText: HashMap.fromIterable(
-    Arr.map(Arr.fromIterable(entries), ([key, value]) => [textOf(key), value] as const)
-  ),
-})
-
 /** The value `map` holds under `key`; `None` when it holds none. */
 const get = <K, V>({ textOf, valuesByText }: Type<K, V>, key: K): Option.Option<V> =>
   HashMap.get(valuesByText, textOf(key))
@@ -135,15 +117,5 @@ const appendAt = <K, V>(
 const listAt = <K, V>(map: Type<K, Arr.NonEmptyReadonlyArray<V>>, key: K): readonly V[] =>
   Option.getOrElse(get(map, key), () => [])
 
-export {
-  appendAt,
-  empty,
-  filterMap,
-  fromGroupedEntries,
-  fromIterable,
-  get,
-  listAt,
-  modifyAt,
-  toValues,
-}
+export { appendAt, empty, filterMap, fromGroupedEntries, get, listAt, modifyAt, toValues }
 export type { Type }

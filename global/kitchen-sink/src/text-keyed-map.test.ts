@@ -12,16 +12,20 @@ import { TextKeyedMap } from './index.ts'
 /** A URL's text: its `href`. */
 const hrefOf = ({ href }: URL): string => href
 
+/** The map of `entries`, each a URL beside its value, set one after another from an empty map. */
+const mapOf = <V>(entries: readonly (readonly [URL, V])[]): TextKeyedMap.Type<URL, V> =>
+  entries.reduce(
+    (map, [url, value]) => TextKeyedMap.modifyAt(map, url, () => Option.some(value)),
+    TextKeyedMap.empty<URL, V>(hrefOf)
+  )
+
 describe('TextKeyedMap', () => {
   it('should hold a value under every key of the same text', () => {
     // Arrange
-    const map = TextKeyedMap.fromIterable({
-      textOf: hrefOf,
-      entries: [
-        [new URL('https://a.example/x'), 'x'],
-        [new URL('https://a.example/y'), 'y'],
-      ],
-    })
+    const map = mapOf([
+      [new URL('https://a.example/x'), 'x'],
+      [new URL('https://a.example/y'), 'y'],
+    ])
 
     // Act
     const read = [
@@ -32,20 +36,6 @@ describe('TextKeyedMap', () => {
 
     // Assert
     expect(read).toEqual([Option.some('x'), Option.some('y'), Option.none()])
-  })
-
-  it('should hold the later value of two entries under one key', () => {
-    // Arrange / Act
-    const map = TextKeyedMap.fromIterable({
-      textOf: hrefOf,
-      entries: [
-        [new URL('https://a.example/x'), 'first'],
-        [new URL('https://a.example/x'), 'second'],
-      ],
-    })
-
-    // Assert
-    expect(TextKeyedMap.toValues(map)).toEqual(['second'])
   })
 
   it('should hold nothing when empty', () => {
@@ -80,7 +70,7 @@ describe('TextKeyedMap', () => {
   it('should leave the map it was given unchanged', () => {
     // Arrange
     const x = new URL('https://a.example/x')
-    const map = TextKeyedMap.fromIterable({ textOf: hrefOf, entries: [[x, 1]] })
+    const map = mapOf([[x, 1]])
 
     // Act
     TextKeyedMap.modifyAt(map, x, () => Option.some(2))
@@ -95,13 +85,10 @@ describe('TextKeyedMap.filterMap', () => {
     // Arrange
     const x = new URL('https://a.example/x')
     const y = new URL('https://a.example/y')
-    const map = TextKeyedMap.fromIterable({
-      textOf: hrefOf,
-      entries: [
-        [x, 1],
-        [y, 2],
-      ],
-    })
+    const map = mapOf([
+      [x, 1],
+      [y, 2],
+    ])
 
     // Act
     const evensDoubled = TextKeyedMap.filterMap(map, (value) =>
