@@ -13,7 +13,7 @@ import {
   ResourceReferences,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { MetaSource } from '@wildflowerhealthio/importer-fundamentals'
-import { TextKeyedMap } from '@wildflowerhealthio/kitchen-sink'
+import { dedupeInOrderBy, TextKeyedMap } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Function, Option } from 'effect'
 
 import { type ImportPlan, IncomingRecord, type RecordKey } from '../../domain/index.ts'
@@ -140,11 +140,14 @@ const reachableFrom = (
     [...referenceLiterals, ...ResourceAttachments.collectUrls(resource)],
     (text) => Option.fromNullable(URL.parse(text))
   )
-  return Arr.dedupe([
-    ...recordKeysUnderEach(byProvisionalLiteral, possibleProvisionalLiterals),
-    ...recordKeysUnderEach(byIdentifier, referenceIdentifiers),
-    ...recordKeysUnderEach(bySourceUrl, possibleSourceUrls),
-  ])
+  return dedupeInOrderBy(
+    [
+      ...recordKeysUnderEach(byProvisionalLiteral, possibleProvisionalLiterals),
+      ...recordKeysUnderEach(byIdentifier, referenceIdentifiers),
+      ...recordKeysUnderEach(bySourceUrl, possibleSourceUrls),
+    ],
+    Function.identity
+  )
 }
 
 export { fromPlan, reachableFrom }
