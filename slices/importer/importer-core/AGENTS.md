@@ -502,8 +502,8 @@ Not a step, and not exported from the package. Suggest (`planning/`) and
 Resolve, keeping choices and the possible merges (`review/`) use it through
 its index, which exports `Contribution`, `MergeSequencesByExistingRecord`,
 `MergeSequence`, `decideEntriesInMergeOrder` and
-`contributionsAheadOfEach`. `decideEntriesInMergeOrder` walks the plan for
-`suggestPlan` and `keepChoices`, and `contributionsAheadOfEach` for the
+`accumulatedIntoExistingOfEach`. `decideEntriesInMergeOrder` walks the plan for
+`suggestPlan` and `keepChoices`, and `accumulatedIntoExistingOfEach` for the
 plan's possible merges. It imports `domain/` alone.
 
 Merge vocabulary:
@@ -591,10 +591,10 @@ Merge vocabulary:
   decided during the walk. `decideEntry` is handed the contributions ahead
   and a value holding its `record`, and gives the record's plan entry, its
   choice decided. `suggestPlan` passes matched records and `keepChoices`
-  plan entries. **`contributionsAheadOfEach(entries)`** is for a plan
+  plan entries. **`accumulatedIntoExistingOfEach(entries)`** is for a plan
   already decided. It gives each entry beside the contributions ahead of
-  its record, an **`EntryWithContributionsAhead`** `{ entry,
-  contributionsAhead }`. `contributionsAhead` is what the walk had
+  its record, an **`EntryWithAccumulatedMergeSequences`** `{ entry,
+  accumulatedIntoExisting }`. `accumulatedIntoExisting` is what the walk had
   accumulated when it reached the entry, so the entry's own contribution
   is never among them. The plan's possible merges read it.
 
@@ -869,7 +869,7 @@ Suggest:
 
 - **`suggestRecord(facts)`** (`suggest-record.ts`) reads as the rule list.
   Its **`SuggestionFacts`** are the matched record, whether it is
-  referenced, the contributions ahead of it (`contributionsAhead`) and the
+  referenced, the contributions ahead of it (`accumulatedIntoExisting`) and the
   differences memo. Several server copies leave the record undecided
   (`SeveralIdentifierMatches`). One server copy is merged into
   (`OneIdentifierMatch`), taking the fields whose difference fills a gap
@@ -1017,7 +1017,7 @@ Beside it:
   contributions ahead, a plan entry and an `ExistingRecord`. The package
   does not export it; `keepChoices` calls it too.
   **`possibleMergesOf(plan)`** pairs each entry with the contributions
-  ahead of its record (`contributionsAheadOfEach`). It maps each entry's
+  ahead of its record (`accumulatedIntoExistingOfEach`). It maps each entry's
   existing records (`PlanEntry.existingRecordsOf`) through
   `possibleMergeOf`. They are **`PossibleMerges`**, by record key, in the
   order of the entry's existing records. An entry with none is absent. The

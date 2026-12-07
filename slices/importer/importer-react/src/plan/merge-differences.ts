@@ -26,8 +26,8 @@ const differingFieldsOf = (possibleMerges: readonly PossibleMerge[]): readonly s
 
 /**
  * How many of `differences` a merge taking `fieldsTaken` takes. A field
- * taken that is not one of `differences` counts for nothing: a merge ahead
- * of it can make that field agree.
+ * taken that is not one of `differences` counts for nothing: a merge before
+ * it in merge order can make that field agree.
  */
 const takenAmong = (
   differences: readonly Difference.Type[],
