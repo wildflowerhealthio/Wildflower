@@ -22,6 +22,7 @@ import {
   countingMinter,
   incomingRecordOf,
   planOfEntries,
+  probableMatch,
   reviewedPlanOf,
   storedOf,
   tyraWire,
@@ -31,7 +32,8 @@ import { RecordSheet } from './record-sheet.tsx'
 /**
  * Covers a record's sheet: what it shows of a record suggested new and of
  * an identifier match, the choice each option makes, the option its
- * suggestion chose, the update checkbox's three states, the link into the
+ * suggestion chose, the existing record named whether or not it is used,
+ * the update checkbox's three states, the link into the
  * existing-record picker for a type an existing-record query can be made
  * for and none for a type with no query, the Details, and how it closes.
  */
@@ -353,7 +355,12 @@ describe('RecordSheet', () => {
             name: 'Use this existing record',
             checked: true,
             disabled: false,
-            description: ['Suggested', 'Identifier match · 2 fields differ', 'Linked to it.'],
+            description: [
+              'Suggested',
+              'Identifier match · 2 fields differ',
+              'Linked to it.',
+              'Tyra Banks · existing record',
+            ],
           },
         ],
         update: {
@@ -387,22 +394,94 @@ describe('RecordSheet', () => {
   it('uses the existing record again, filling its gaps, once another option was chosen', async () => {
     const { choicesMade } = renderSheet(asRead(), 'Tyra')
     await userEvent.click(option('Save as a new record'))
-    const existingWhileNew = within(sheet()).queryByText('Tyra Banks · existing record')
 
     await userEvent.click(option('Use this existing record'))
 
     expect({
-      existingWhileNew,
       fieldsTaken: choicesMade.map((choice) =>
         RecordChoice.is('MergeIntoExistingRecord')(choice) ? [...choice.fieldsTaken] : null
       ),
       isChanged: within(sheet()).queryByText('Changed') !== null,
       description: descriptionOf(option('Use this existing record')),
     }).toEqual({
-      existingWhileNew: null,
       fieldsTaken: [null, ['gender']],
       isChanged: false,
-      description: ['Suggested', 'Identifier match · 1 field differs', 'Linked to it.'],
+      description: [
+        'Suggested',
+        'Identifier match · 1 field differs',
+        'Linked to it.',
+        'Tyra Banks · existing record',
+      ],
+    })
+  })
+
+  it('names the existing record of a record suggested new while it is saved as new, with no Change link until it is used', async () => {
+    // Arrange — Tyra, matched by name and not referenced, so suggested new
+    renderSheet(
+      reviewedPlanOf(
+        planOfEntries([
+          PlanEntry.make(
+            MatchedRecord.make(countingMinter(), {
+              record: tyra,
+              candidates: [probableMatch(storedTyra)],
+              serverRecordUnderDerivedId: Option.none(),
+            }),
+            Suggestion.make(
+              Option.some(RecordChoice.SaveAsNewRecord()),
+              Suggestion.NameMatchNotReferenced()
+            )
+          ),
+        ])
+      ),
+      'Tyra'
+    )
+    const useExistingShown = (): unknown => ({
+      options: optionsShown().slice(0, 2),
+      buttons: within(sheet())
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label') ?? button.textContent),
+    })
+    const whileNew = useExistingShown()
+
+    // Act
+    await userEvent.click(option('Use this existing record'))
+
+    // Assert
+    expect({ whileNew, onceUsed: useExistingShown() }).toEqual({
+      whileNew: {
+        options: [
+          {
+            name: 'Use this existing record',
+            checked: false,
+            disabled: false,
+            description: ['Linked to it.', 'Tyra Banks · existing record'],
+          },
+          {
+            name: 'Save as a new record',
+            checked: true,
+            disabled: false,
+            description: ['Suggested', 'New · not referenced', 'Written as a new record.'],
+          },
+        ],
+        buttons: ['Close'],
+      },
+      onceUsed: {
+        options: [
+          {
+            name: 'Use this existing record',
+            checked: true,
+            disabled: false,
+            description: ['Linked to it.', 'Tyra Banks · existing record'],
+          },
+          {
+            name: 'Save as a new record',
+            checked: false,
+            disabled: false,
+            description: ['Suggested', 'New · not referenced', 'Written as a new record.'],
+          },
+        ],
+        buttons: ['Close', 'Change'],
+      },
     })
   })
 
@@ -449,6 +528,7 @@ describe('RecordSheet', () => {
           'Suggested',
           '1 possible match · referenced by 1 record · same name, birthDate',
           '1 record will reference it instead.',
+          'U2 Other · existing record',
         ],
       },
       {

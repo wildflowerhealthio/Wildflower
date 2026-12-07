@@ -312,8 +312,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     suggestion merges into, else the first of its possible merges, and it
     carries the Suggested chip only while that record is the suggestion's;
     choosing it merges into that record taking the
-    fields that fill a gap (`RecordChoice.mergeFillingGaps`). Once chosen
-    it names that record ("Tyra Banks · existing record"), with, for a
+    fields that fill a gap (`RecordChoice.mergeFillingGaps`). Chosen or
+    not, it names that record ("Tyra Banks · existing record"), which
+    describes its radio after what choosing it does. Once chosen it has, for a
     queriable type, a **Change** link into the existing-record picker, and,
     when the import differs from it, the card tray's update checkbox
     (`differences-tray.tsx`' `UpdateWithImportCheckbox`). While the record
@@ -1049,7 +1050,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   checkbox partly checked, then taking every field, then none, the picker
   opened over the sheet from Change and from the button of a record with no
   existing record, neither offered for a type with no existing-record
-  query, the existing record the suggestion merges into used over one
+  query, the existing record named while another option is chosen, with
+  Change only once it is used, the existing record the suggestion merges into used over one
   listed ahead of it, and no Suggested chip on another, the Details' reference, and the sheet closing on its × and on
   Escape. `plan/use-record-sheet.test.tsx`, under StrictMode, renders the
   import plan page and pins that a row's text opens its record's sheet, a

@@ -3,7 +3,7 @@ import { type PossibleMerge } from '@wildflowerhealthio/importer-core/review'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { Chip, LinkButton } from '@wildflowerhealthio/react-tundraish'
 import { Array as Arr, type DateTime, Option } from 'effect'
-import { Fragment, type JSX, type ReactNode, useId } from 'react'
+import { type JSX, type ReactNode, useId } from 'react'
 
 import type { ImportActions } from '../use-import-machine.ts'
 import { UpdateWithImportCheckbox } from './differences-tray.tsx'
@@ -64,6 +64,7 @@ const ChoiceOption = ({
   checked,
   disabled = false,
   suggestionReason,
+  describingChildDomId,
   onSelect,
   children,
 }: {
@@ -78,6 +79,8 @@ const ChoiceOption = ({
   readonly disabled?: boolean
   /** Why the suggestion chose this option; `None` when it chose another, or none. */
   readonly suggestionReason: Option.Option<string>
+  /** The DOM id of the one of `children` that describes the radio too, after its consequence. */
+  readonly describingChildDomId?: string
   readonly onSelect?: () => void
   readonly children?: ReactNode
 }): JSX.Element => {
@@ -101,10 +104,14 @@ const ChoiceOption = ({
           checked={checked}
           disabled={disabled}
           aria-labelledby={labelDomId}
-          aria-describedby={Option.match(suggestionReason, {
-            onNone: () => consequenceDomId,
-            onSome: () => `${suggestedDomId} ${suggestionDomId} ${consequenceDomId}`,
-          })}
+          aria-describedby={[
+            ...Option.match(suggestionReason, {
+              onNone: () => [],
+              onSome: () => [suggestedDomId, suggestionDomId],
+            }),
+            consequenceDomId,
+            ...Arr.fromNullable(describingChildDomId),
+          ].join(' ')}
           onChange={onSelect}
         />
         <span className={styles['on-import-choice__text']}>
@@ -160,9 +167,10 @@ const ChoiceOption = ({
  * suggestion merges into, else the first of its possible merges. It
  * carries the Suggested chip only while that record is the suggestion's.
  * Choosing it merges into that record, taking the fields
- * that fill a gap (`RecordChoice.mergeFillingGaps`). Once chosen it names
- * that record, links to the existing-record picker to change it, for such
- * a type, and, when the import differs from it, offers to
+ * that fill a gap (`RecordChoice.mergeFillingGaps`). Chosen or not, it
+ * names that record, which describes its radio after its consequence.
+ * Once chosen it links to the existing-record picker to change it, for
+ * such a type, and, when the import differs from it, offers to
  * update it with the import's details. While the record has no existing
  * record, its radio is disabled and a button opens the picker: nothing is
  * chosen until a record is picked there.
@@ -182,6 +190,7 @@ const OnImportChoice = ({
   openPicker,
 }: OnImportChoiceProps): JSX.Element => {
   const radioName = useId()
+  const existingLabelDomId = useId()
   const { key } = entry.record
   const choice = PlanEntry.effectiveChoice(entry)
   const isChosen = (tag: ChoiceTag): boolean => Option.exists(choice, RecordChoice.is(tag))
@@ -229,33 +238,33 @@ const OnImportChoice = ({
                 suggestionReason={Option.liftPredicate(suggestionReason, () =>
                   Option.contains(suggestedMerge, possibleMerge)
                 )}
+                describingChildDomId={existingLabelDomId}
                 onSelect={() => {
                   handleChoose(RecordChoice.mergeFillingGaps(existing, differences))
                 }}
               >
+                <span className={styles['on-import-choice__existing']}>
+                  <span
+                    id={existingLabelDomId}
+                    className={styles['on-import-choice__existing-label']}
+                  >
+                    {existingRecordLabel(existingRecordTitleOf(now, existing))}
+                  </span>
+                  {isQueriable && Option.isSome(fieldsTaken) ? (
+                    <LinkButton onClick={handleOpenPicker}>{CHANGE_EXISTING_LABEL}</LinkButton>
+                  ) : null}
+                </span>
                 {fieldsTaken.pipe(
+                  Option.filter(() => differences.length > 0),
                   Option.map((fieldsTakenNow) => (
-                    <Fragment key="chosen">
-                      <span className={styles['on-import-choice__existing']}>
-                        <span className={styles['on-import-choice__existing-label']}>
-                          {existingRecordLabel(existingRecordTitleOf(now, existing))}
-                        </span>
-                        {isQueriable ? (
-                          <LinkButton onClick={handleOpenPicker}>
-                            {CHANGE_EXISTING_LABEL}
-                          </LinkButton>
-                        ) : null}
-                      </span>
-                      {differences.length === 0 ? null : (
-                        <UpdateWithImportCheckbox
-                          possibleMerge={possibleMerge}
-                          fieldsTaken={fieldsTakenNow}
-                          onChoose={handleChoose}
-                        />
-                      )}
-                    </Fragment>
+                    <UpdateWithImportCheckbox
+                      key="update"
+                      possibleMerge={possibleMerge}
+                      fieldsTaken={fieldsTakenNow}
+                      onChoose={handleChoose}
+                    />
                   )),
-                  Option.getOrUndefined
+                  Option.getOrNull
                 )}
               </ChoiceOption>
             )
