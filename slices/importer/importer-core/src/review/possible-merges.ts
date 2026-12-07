@@ -1,7 +1,8 @@
 /**
  * Possible merges: the existing records an entry of the plan could merge
- * into, and what merging into each would change, with the contributions
- * ahead of the entry's record applied. The incoming side is the entry's
+ * into, and what merging into each would change, with what has accumulated
+ * into it when the entry's record's turn comes applied
+ * (`EntryWithAccumulatedMergeSequences`). The incoming side is the entry's
  * resource as reviewed: the reviewer's edit, else the record's resource.
  *
  * @packageDocumentation
@@ -17,7 +18,7 @@ import {
   PlanEntry,
   type RecordKey,
 } from '../domain/index.ts'
-import { Contributions, contributionsAheadOfEach } from '../merging/index.ts'
+import { MergeSequencesByExistingRecord, accumulatedIntoExistingOfEach } from '../merging/index.ts'
 
 /**
  * An existing record an entry of the plan could merge into, how the plan
@@ -36,7 +37,7 @@ interface PossibleMerge {
   /** The existing record as the server holds it: what a choice names. */
   readonly existing: FhirResourceWithId
   readonly knownBy: ExistingRecord.KnownBy
-  /** `existing` with the contributions ahead of the entry's record in merge order applied. */
+  /** `existing` with what has accumulated into it when the entry's record's turn comes applied. */
   readonly existingWithContributionsApplied: FhirResourceWithId
   /** The differences of the entry's resource as reviewed from `existingWithContributionsApplied`. */
   readonly differences: readonly Difference.Type[]
@@ -44,19 +45,20 @@ interface PossibleMerge {
 
 /**
  * The possible merge of `entry` into `existingRecord`.
- * `contributionsAhead` are the contributions ahead of `entry`'s record in
- * merge order. They are applied to the existing record first
- * (`Contributions.withContributionsApplied`). The differences are read from
+ * `accumulatedIntoExisting` is what has accumulated into existing when
+ * `entry`'s record's turn comes. The merge sequence it holds for the
+ * existing record is applied to it first
+ * (`MergeSequencesByExistingRecord.applyTo`). The differences are read from
  * `differencesMemo` (`DifferencesMemo.differencesOf`).
  */
 const possibleMergeOf = (
   differencesMemo: DifferencesMemo.Type,
-  contributionsAhead: Contributions.Type,
+  accumulatedIntoExisting: MergeSequencesByExistingRecord.Type,
   entry: PlanEntry.Type,
   { resource: existing, knownBy }: ExistingRecord.Type
 ): PossibleMerge => {
-  const existingWithContributionsApplied = Contributions.withContributionsApplied(
-    contributionsAhead,
+  const existingWithContributionsApplied = MergeSequencesByExistingRecord.applyTo(
+    accumulatedIntoExisting,
     existing
   )
   return {
@@ -77,20 +79,24 @@ type PossibleMerges = HashMap.HashMap<RecordKey.Type, readonly PossibleMerge[]>
 /**
  * The possible merges of every entry of `plan` that has an existing record
  * it could merge into (`PlanEntry.existingRecordsOf`). There is one for
- * each such existing record, in that order. Each has the contributions
- * ahead of the entry's record applied (`contributionsAheadOfEach`). An
- * entry with no existing record is absent.
+ * each such existing record, in that order. Each has what has accumulated
+ * into it when the entry's record's turn comes applied
+ * (`accumulatedIntoExistingOfEach`). An entry with no existing record is
+ * absent.
  */
 const possibleMergesOf = (plan: ImportPlan.Type): PossibleMerges =>
   HashMap.fromIterable(
-    Arr.filterMap(contributionsAheadOfEach(plan.entries), ({ entry, contributionsAhead }) => {
-      const possibleMerges = PlanEntry.existingRecordsOf(entry).map((existingRecord) =>
-        possibleMergeOf(plan.differencesMemo, contributionsAhead, entry, existingRecord)
-      )
-      return Arr.isNonEmptyReadonlyArray(possibleMerges)
-        ? Option.some([entry.record.key, possibleMerges] as const)
-        : Option.none()
-    })
+    Arr.filterMap(
+      accumulatedIntoExistingOfEach(plan.entries),
+      ({ entry, accumulatedIntoExisting }) => {
+        const possibleMerges = PlanEntry.existingRecordsOf(entry).map((existingRecord) =>
+          possibleMergeOf(plan.differencesMemo, accumulatedIntoExisting, entry, existingRecord)
+        )
+        return Arr.isNonEmptyReadonlyArray(possibleMerges)
+          ? Option.some([entry.record.key, possibleMerges] as const)
+          : Option.none()
+      }
+    )
   )
 
 /** The possible merges of a record with no existing record: one list, so every such record's are the same value. */
@@ -139,11 +145,12 @@ const possibleMergeInto = (
  *   for a record under `key`.
  *
  * @remarks
- * Each record ahead of it in merge order (`IncomingRecord.mergeOrder`, then
- * plan order) contributes to `picked` by its entry's effective choice: the
- * reviewer's, else the suggestion's. It brings its entry's reviewed resource
- * (`contributionsAheadOfEach`). The record itself and the records after it
- * never contribute. References compare by what they name, by the
+ * `picked` has what has accumulated into it when the record's turn comes
+ * applied (`accumulatedIntoExistingOfEach`): each record before it in merge
+ * order (`IncomingRecord.mergeOrder`) contributes to `picked` by its
+ * entry's effective choice, the reviewer's, else the suggestion's, bringing
+ * its entry's reviewed resource. The record itself and the records after
+ * it never contribute. References compare by what they name, by the
  * differences memo the plan holds, as `suggestPlan` compares them.
  */
 const possibleMergeIntoPicked = (
@@ -152,11 +159,11 @@ const possibleMergeIntoPicked = (
   picked: FhirResourceWithId
 ): Option.Option<PossibleMerge> =>
   Option.map(
-    Arr.findFirst(contributionsAheadOfEach(plan.entries), ({ entry }) =>
+    Arr.findFirst(accumulatedIntoExistingOfEach(plan.entries), ({ entry }) =>
       Equal.equals(entry.record.key, key)
     ),
-    ({ entry, contributionsAhead }) =>
-      possibleMergeOf(plan.differencesMemo, contributionsAhead, entry, {
+    ({ entry, accumulatedIntoExisting }) =>
+      possibleMergeOf(plan.differencesMemo, accumulatedIntoExisting, entry, {
         resource: picked,
         knownBy: ExistingRecord.ChosenByReviewer(),
       })

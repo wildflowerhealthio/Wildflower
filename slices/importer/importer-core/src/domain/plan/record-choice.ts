@@ -31,7 +31,13 @@ type Type = Data.TaggedEnum<{
   DontAdd: Record<never, never>
 }>
 
-const { MergeIntoExistingRecord, SaveAsNewRecord, DontAdd, $is: is } = Data.taggedEnum<Type>()
+const {
+  MergeIntoExistingRecord,
+  SaveAsNewRecord,
+  DontAdd,
+  $is: is,
+  $match: match,
+} = Data.taggedEnum<Type>()
 
 /**
  * Merge into `existing`, taking the field of every one of `differences`,
@@ -75,6 +81,7 @@ export {
   DontAdd,
   equivalence,
   is,
+  match,
   MergeIntoExistingRecord,
   mergeFillingGaps,
   mergeTakingEveryField,

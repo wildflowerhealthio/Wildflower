@@ -10,9 +10,10 @@ import {
   type FhirResourceWithId,
   ResourceReferences,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Option, Schema } from 'effect'
+import { Data, Match, Option, pipe, Schema } from 'effect'
 
 import { PlanEntry, RecordChoice } from '../../domain/index.ts'
+import { Contribution } from '../../merging/index.ts'
 
 /**
  * How the plan counts a resolved record: its choice's label
@@ -51,52 +52,132 @@ interface ResolvedRecord {
 type Type = readonly ResolvedRecord[]
 
 /**
- * A record of the plan once its references have landed: its entry, the id
- * it is written under or links to, and the entry's resource as reviewed (its
- * edit, else the record's resource) with its references resolved.
+ * What a landed record's choice makes of its resolved resource.
+ *
+ * - `MergedIntoExisting`: what the record contributes to the existing
+ *   record it merges into, bringing the resolved resource
+ *   (`Contribution.fromMerge`).
+ * - `SavedAsNew`: the resolved resource under the entry's id if saved as
+ *   new (`PlanEntry.idIfSavedAsNew`).
+ * - `NotAdded`: nothing, for don't add and for no choice.
+ */
+type LandedChoice = Data.TaggedEnum<{
+  MergedIntoExisting: { readonly contribution: Contribution.Type }
+  SavedAsNew: { readonly newRecord: FhirResourceWithId }
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  NotAdded: Record<never, never>
+}>
+
+const { MergedIntoExisting, SavedAsNew, NotAdded, $is, $match } = Data.taggedEnum<LandedChoice>()
+
+/**
+ * A record of the plan once its references have landed: its entry, and
+ * what the entry's resource as reviewed (its edit, else the record's
+ * resource) gives once its references are resolved: that resolved
+ * resource's references, and what the entry's choice makes of it. The id
+ * it is written under or links to is read off that ({@link idIfAdded}).
  */
 interface LandedRecord {
   readonly entry: PlanEntry.Type
-  readonly id: Option.Option<string>
-  readonly resolved: FhirResource
+  /** Every reference of the resolved resource. */
+  readonly references: readonly ResourceReferences.ReferenceAt[]
+  readonly landedChoice: LandedChoice
 }
 
 /**
- * How an entry whose choice writes or links its record is counted, `written`
- * written for it: a record that merges into a server record is `Update` when
- * something is written for that server record (a taken field, an edit, an
- * identifier or a link it gains) and `LinkToExisting` when nothing is; any
- * other by its choice (`PlanEntry.labelOf`).
+ * What `entry`'s effective choice makes of `resolvedResource`, its resource
+ * with its references resolved. No choice makes nothing of it, as don't add
+ * does.
  */
-const labelOf = (entry: PlanEntry.Type, written: Option.Option<FhirResourceWithId>): Label => {
-  if (
-    !Option.exists(PlanEntry.effectiveChoice(entry), RecordChoice.is('MergeIntoExistingRecord'))
-  ) {
-    return PlanEntry.labelOf(entry)
-  }
-  return Option.isSome(written) ? 'Update' : 'LinkToExisting'
-}
+const landedChoiceOf = (entry: PlanEntry.Type, resolvedResource: FhirResource): LandedChoice =>
+  pipe(
+    PlanEntry.effectiveChoice(entry),
+    Option.map(
+      RecordChoice.match({
+        MergeIntoExistingRecord: (merge) =>
+          MergedIntoExisting({
+            contribution: Contribution.fromMerge(entry, merge, resolvedResource),
+          }),
+        SaveAsNewRecord: () =>
+          SavedAsNew({ newRecord: { ...resolvedResource, id: entry.idIfSavedAsNew } }),
+        DontAdd: () => NotAdded(),
+      })
+    ),
+    Option.getOrElse(() => NotAdded())
+  )
 
-/** The record of `entry` resolved, labelled by what happens to it ({@link labelOf}), `written` written for it. */
-const makeRecord = (
-  { entry, id, resolved }: LandedRecord,
+/** The record of `entry` landed: `resolvedResource` is its resource as reviewed with its references resolved. */
+const makeLandedRecord = (entry: PlanEntry.Type, resolvedResource: FhirResource): LandedRecord => ({
+  entry,
+  references: ResourceReferences.collect(resolvedResource),
+  landedChoice: landedChoiceOf(entry, resolvedResource),
+})
+
+/**
+ * The id `landed`'s record is written under or links to, by what its choice
+ * made of its resource: the existing record's when it is merged into one,
+ * the new record's when it is saved as new. `None` when it is not added.
+ */
+const idIfAdded = ({ landedChoice }: LandedRecord): Option.Option<string> =>
+  $match(landedChoice, {
+    MergedIntoExisting: ({ contribution }) => Option.some(contribution.existing.id),
+    SavedAsNew: ({ newRecord }) => Option.some(newRecord.id),
+    NotAdded: () => Option.none(),
+  })
+
+/** What `landed`'s record contributes to the existing record it merges into; `None` when its choice is not a merge. */
+const contributionIfMerged = ({ landedChoice }: LandedRecord): Option.Option<Contribution.Type> =>
+  $is('MergedIntoExisting')(landedChoice) ? Option.some(landedChoice.contribution) : Option.none()
+
+/** Whether `landed`'s record is saved as new. */
+const isSavedAsNew = ({ landedChoice }: LandedRecord): boolean => $is('SavedAsNew')(landedChoice)
+
+/**
+ * How `landed`'s record is counted, `written` written for it. A record that
+ * merges into a server record is `Update` when something is written for
+ * that server record (a taken field, an edit, an identifier or a link it
+ * gains) and `LinkToExisting` when nothing is. Any other is counted by its
+ * entry's choice (`PlanEntry.labelOf`).
+ */
+const labelOf = (
+  { entry, landedChoice }: LandedRecord,
+  written: Option.Option<FhirResourceWithId>
+): Label =>
+  Match.value({ isMerged: $is('MergedIntoExisting')(landedChoice), written }).pipe(
+    Match.when({ isMerged: true, written: Option.isSome }, (): Label => 'Update'),
+    Match.when({ isMerged: true, written: Option.isNone }, (): Label => 'LinkToExisting'),
+    Match.orElse(() => PlanEntry.labelOf(entry))
+  )
+
+/** `landed`'s record resolved, labelled by what happens to it ({@link labelOf}), `written` written for it. */
+const makeResolvedRecord = (
+  landed: LandedRecord,
   written: Option.Option<FhirResourceWithId>
 ): ResolvedRecord => ({
-  entry,
-  label: labelOf(entry, written),
-  id,
-  resolvedReferences: ResourceReferences.collect(resolved),
+  entry: landed.entry,
+  label: labelOf(landed, written),
+  id: idIfAdded(landed),
+  resolvedReferences: landed.references,
   written,
 })
 
 /** The record of `entry` resolved as unneeded: its choice would write something, but nothing written names it, so nothing is written for it. */
-const makeUnneededRecord = ({ entry, id, resolved }: LandedRecord): ResolvedRecord => ({
-  entry,
+const makeUnneededRecord = (landed: LandedRecord): ResolvedRecord => ({
+  entry: landed.entry,
   label: 'Unneeded',
-  id,
-  resolvedReferences: ResourceReferences.collect(resolved),
+  id: idIfAdded(landed),
+  resolvedReferences: landed.references,
   written: Option.none(),
 })
 
-export { LabelSchema, labels, makeRecord, makeUnneededRecord }
-export type { Label, LandedRecord, ResolvedRecord, Type }
+export {
+  contributionIfMerged,
+  idIfAdded,
+  isSavedAsNew,
+  LabelSchema,
+  labels,
+  makeLandedRecord,
+  makeResolvedRecord,
+  makeUnneededRecord,
+}
+export type { Label, LandedChoice, LandedRecord, ResolvedRecord, Type }

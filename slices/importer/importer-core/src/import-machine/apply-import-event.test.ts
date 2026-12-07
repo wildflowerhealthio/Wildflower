@@ -18,7 +18,7 @@ import {
   keyOf,
   lifeLabsZoneChanged,
   PICKS,
-  plannedBatchOf,
+  reviewAt,
   readAgainPlannedAs,
   reviewing,
   SETTLED,
@@ -135,7 +135,7 @@ describe('ImportMachine: settings changed and a read again asked', () => {
     expect({
       summary: summaryOf(changed.destination),
       sideEffects: changed.sideEffects,
-      samePlannedBatch: plannedBatchOf(changed.destination) === plannedBatchOf(before),
+      sameReview: reviewAt(changed.destination) === reviewAt(before),
     }).toEqual({
       summary: {
         ...SETTLED,
@@ -151,7 +151,7 @@ describe('ImportMachine: settings changed and a read again asked', () => {
           }),
         }),
       ],
-      samePlannedBatch: true,
+      sameReview: true,
     })
   })
 
