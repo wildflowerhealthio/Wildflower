@@ -61,8 +61,8 @@ const reboundExistingOf = (
 
 /**
  * `choice` as it is kept on `entry`, an entry of the plan read again.
- * `accumulatedIntoExisting` is what has accumulated into existing when the
- * entry's record's turn comes. A merge goes into its server record as the
+ * `mergeSequencesBeforeEntry` is what has accumulated into existing when
+ * the entry's record's turn comes. A merge goes into its server record as the
  * plan read again found it ({@link reboundExistingOf}). Of its fields
  * taken, it keeps only those that differ from that record with what has
  * accumulated into it applied (`possibleMergeOf`). Save as new and don't
@@ -70,7 +70,7 @@ const reboundExistingOf = (
  */
 const keptChoiceOf = (
   differencesMemo: DifferencesMemo.Type,
-  accumulatedIntoExisting: MergeSequencesByExistingRecord.Type,
+  mergeSequencesBeforeEntry: MergeSequencesByExistingRecord.Type,
   entry: PlanEntry.Type,
   choice: RecordChoice.Type
 ): RecordChoice.Type =>
@@ -79,7 +79,7 @@ const keptChoiceOf = (
       const rebound = reboundExistingOf(entry, existing)
       const { differences } = possibleMergeOf(
         differencesMemo,
-        accumulatedIntoExisting,
+        mergeSequencesBeforeEntry,
         entry,
         rebound
       )
@@ -155,13 +155,13 @@ const keepChoices = ({
   const reviewerChoices = reviewerChoicesOf(from)
   /** `entry` with the reviewer's choice for its record kept, when they made one. */
   const keepNext = (
-    accumulatedIntoExisting: MergeSequencesByExistingRecord.Type,
+    mergeSequencesBeforeEntry: MergeSequencesByExistingRecord.Type,
     entry: PlanEntry.Type
   ): PlanEntry.Type =>
     pipe(
       HashMap.get(reviewerChoices, entry.record.key),
       Option.map((choice) =>
-        keptChoiceOf(onto.differencesMemo, accumulatedIntoExisting, entry, choice)
+        keptChoiceOf(onto.differencesMemo, mergeSequencesBeforeEntry, entry, choice)
       ),
       Option.map((keptChoice) => PlanEntry.withChoice(entry, keptChoice)),
       Option.getOrElse(() => entry)
