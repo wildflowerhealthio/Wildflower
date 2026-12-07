@@ -16,8 +16,8 @@ import { Array as Arr, Equal, Option } from 'effect'
 import { type JSX, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import type { ImportActions } from '../use-import-machine.ts'
 import { generatedBatchOf } from './generated-batch.test-helpers.ts'
+import { importActionsOf, PlanContexts } from './plan-contexts.test-helpers.tsx'
 import {
   countingMinter,
   incomingRecordOf,
@@ -95,33 +95,35 @@ const renderSheet = (initial: Review, title: string): RenderedSheet => {
   const onClosed = vi.fn<() => void>()
   const Sheet = (): JSX.Element => {
     const [review, setReview] = useState(initial)
-    const [actions] = useState((): Pick<ImportActions, 'makeChoice' | 'pickExistingRecord'> => ({
-      makeChoice: (keys, choice) => {
-        choicesMade.push(choice)
-        setReview((current) =>
-          afterEvent(current, ReviewMachine.Event.ChoiceMade({ keys: [...keys], choice }))
-        )
-      },
-      pickExistingRecord: (pickedFor, existing) => {
-        setReview((current) =>
-          afterEvent(
-            current,
-            ReviewMachine.Event.ExistingRecordPicked({ key: pickedFor, existing })
+    const [actions] = useState(() =>
+      importActionsOf({
+        makeChoice: (keys, choice) => {
+          choicesMade.push(choice)
+          setReview((current) =>
+            afterEvent(current, ReviewMachine.Event.ChoiceMade({ keys: [...keys], choice }))
           )
-        )
-      },
-    }))
+        },
+        pickExistingRecord: (pickedFor, existing) => {
+          setReview((current) =>
+            afterEvent(
+              current,
+              ReviewMachine.Event.ExistingRecordPicked({ key: pickedFor, existing })
+            )
+          )
+        },
+      })
+    )
     return (
-      <RecordSheet
-        review={review}
-        resolved={Option.getOrThrow(
-          Arr.findFirst(review.resolution, ({ entry }) => Equal.equals(entry.record.key, key))
-        )}
-        importInFlight={false}
-        makeChoice={actions.makeChoice}
-        pickExistingRecord={actions.pickExistingRecord}
-        onClosed={onClosed}
-      />
+      <PlanContexts actions={actions}>
+        <RecordSheet
+          review={review}
+          resolved={Option.getOrThrow(
+            Arr.findFirst(review.resolution, ({ entry }) => Equal.equals(entry.record.key, key))
+          )}
+          importInFlight={false}
+          onClosed={onClosed}
+        />
+      </PlanContexts>
     )
   }
   render(

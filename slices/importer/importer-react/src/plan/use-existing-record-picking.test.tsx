@@ -1,4 +1,3 @@
-// oxlint-disable import/max-dependencies -- the test renders the two lists of the plan page over the import's own values, each importer-core sub-path its own module
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
@@ -8,14 +7,13 @@ import { RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import { defaultFormatSettings } from '@wildflowerhealthio/importer-core/formats'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
-import { type JSX, StrictMode, useState } from 'react'
+import { createRef, type JSX, StrictMode, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import type { ImportActions } from '../use-import-machine.ts'
 import { DecidedAutomatically } from './decided-automatically.tsx'
 import { generatedBatchOf } from './generated-batch.test-helpers.ts'
 import { NeedsADecision } from './needs-a-decision.tsx'
-import { NO_RECORD_SHEET } from './plan.test-helpers.ts'
+import { importActionsOf, PlanContexts } from './plan-contexts.test-helpers.tsx'
 
 /**
  * Covers the existing-record picker a list holds and shows for its rows:
@@ -78,44 +76,37 @@ const renderPage = (initial: Review): ((step: (review: Review) => Review) => voi
   const Page = (): JSX.Element => {
     const [review, setReview] = useState(initial)
     stepFromOutside = setReview
-    const [actions] = useState((): ImportActions => ({
-      pickFiles: vi.fn(),
-      changeSettings: vi.fn(),
-      askToReadAgain: vi.fn(),
-      askToImport: vi.fn(),
-      startOver: vi.fn(),
-      makeChoice: (keys, choice) => {
-        setReview((current) =>
-          afterEvent(current, ReviewMachine.Event.ChoiceMade({ keys: [...keys], choice }))
-        )
-      },
-      resetChoices: (keys) => {
-        setReview((current) =>
-          afterEvent(current, ReviewMachine.Event.ChoicesReset({ keys: [...keys] }))
-        )
-      },
-      pickExistingRecord: (key, existing) => {
-        setReview((current) =>
-          afterEvent(current, ReviewMachine.Event.ExistingRecordPicked({ key, existing }))
-        )
-      },
-    }))
+    const [actions] = useState(() =>
+      importActionsOf({
+        makeChoice: (keys, choice) => {
+          setReview((current) =>
+            afterEvent(current, ReviewMachine.Event.ChoiceMade({ keys: [...keys], choice }))
+          )
+        },
+        resetChoices: (keys) => {
+          setReview((current) =>
+            afterEvent(current, ReviewMachine.Event.ChoicesReset({ keys: [...keys] }))
+          )
+        },
+        pickExistingRecord: (key, existing) => {
+          setReview((current) =>
+            afterEvent(current, ReviewMachine.Event.ExistingRecordPicked({ key, existing }))
+          )
+        },
+      })
+    )
     return (
-      <div>
-        <NeedsADecision
-          review={review}
-          importInFlight={false}
-          makeChoice={actions.makeChoice}
-          pickExistingRecord={actions.pickExistingRecord}
-        />
-        <DecidedAutomatically
-          review={review}
-          importInFlight={false}
-          settings={defaultFormatSettings}
-          actions={actions}
-          {...NO_RECORD_SHEET}
-        />
-      </div>
+      <PlanContexts actions={actions}>
+        <div>
+          <NeedsADecision review={review} importInFlight={false} />
+          <DecidedAutomatically
+            review={review}
+            importInFlight={false}
+            settings={defaultFormatSettings}
+            headingRef={createRef()}
+          />
+        </div>
+      </PlanContexts>
     )
   }
   render(

@@ -13,9 +13,9 @@ import { Option } from 'effect'
 import { type JSX, StrictMode, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import type { ImportActions } from '../use-import-machine.ts'
 import { generatedBatchOf } from './generated-batch.test-helpers.ts'
 import { ImportPlanPage } from './import-plan-page.tsx'
+import { importActionsOf, PlanContexts } from './plan-contexts.test-helpers.tsx'
 
 /**
  * Covers the record sheet the import plan page holds and shows for its
@@ -88,38 +88,36 @@ const renderPage = (initial: Review): ((step: (review: Review) => Review) => voi
   const Page = (): JSX.Element => {
     const [review, setReview] = useState(initial)
     stepFromOutside = setReview
-    const [actions] = useState((): ImportActions => ({
-      pickFiles: vi.fn(),
-      changeSettings: vi.fn(),
-      askToReadAgain: vi.fn(),
-      askToImport: vi.fn(),
-      startOver: vi.fn(),
-      makeChoice: (keys, choice) => {
-        setReview((current) =>
-          afterEvent(current, ReviewMachine.Event.ChoiceMade({ keys: [...keys], choice }))
-        )
-      },
-      resetChoices: (keys) => {
-        setReview((current) =>
-          afterEvent(current, ReviewMachine.Event.ChoicesReset({ keys: [...keys] }))
-        )
-      },
-      pickExistingRecord: (key, existing) => {
-        setReview((current) =>
-          afterEvent(current, ReviewMachine.Event.ExistingRecordPicked({ key, existing }))
-        )
-      },
-    }))
+    const [actions] = useState(() =>
+      importActionsOf({
+        makeChoice: (keys, choice) => {
+          setReview((current) =>
+            afterEvent(current, ReviewMachine.Event.ChoiceMade({ keys: [...keys], choice }))
+          )
+        },
+        resetChoices: (keys) => {
+          setReview((current) =>
+            afterEvent(current, ReviewMachine.Event.ChoicesReset({ keys: [...keys] }))
+          )
+        },
+        pickExistingRecord: (key, existing) => {
+          setReview((current) =>
+            afterEvent(current, ReviewMachine.Event.ExistingRecordPicked({ key, existing }))
+          )
+        },
+      })
+    )
     return (
-      <ImportPlanPage
-        review={review}
-        writeFailure={Option.none()}
-        importInFlight={false}
-        settings={defaultFormatSettings}
-        settingsStatus={SettingsStatus.Applied()}
-        choicesNotKept={0}
-        actions={actions}
-      />
+      <PlanContexts actions={actions}>
+        <ImportPlanPage
+          review={review}
+          writeFailure={Option.none()}
+          importInFlight={false}
+          settings={defaultFormatSettings}
+          settingsStatus={SettingsStatus.Applied()}
+          choicesNotKept={0}
+        />
+      </PlanContexts>
     )
   }
   render(

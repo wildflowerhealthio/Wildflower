@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import {
   Difference,
@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import type { ImportActions } from '../use-import-machine.ts'
 import { DecisionCard, type DecisionCardProps } from './decision-card.tsx'
+import { renderInPlanContexts } from './plan-contexts.test-helpers.tsx'
 import {
   countingMinter,
   incomingRecordOf,
@@ -70,8 +71,9 @@ const renderCard = (
 
 /**
  * The card of `entry`, referenced by `referrers` records, alone in its
- * plan. It gives the `makeChoice` it was handed, its props, and a function
- * that renders it again with `props`.
+ * plan, rendered under the page's contexts. It gives the `makeChoice` those
+ * hold, its props, and a function that renders it again with `props` under
+ * the same contexts.
  */
 const renderEntry = (
   entry: PlanEntry.Type,
@@ -90,10 +92,11 @@ const renderEntry = (
     possibleMerges: possibleMergesOfRecord(possibleMergesOf(plan), entry.record.key),
     domId: 'import-plan-record-0',
     importInFlight: false,
-    makeChoice,
     openPicker: vi.fn(),
   }
-  const { rerender } = render(<DecisionCard {...props} />)
+  const { rerender } = renderInPlanContexts(<DecisionCard {...props} />, {
+    actions: { makeChoice },
+  })
   const renderAgain = (againProps: DecisionCardProps): void => {
     rerender(<DecisionCard {...againProps} />)
   }
@@ -240,10 +243,10 @@ describe('DecisionCard', () => {
     const { props, renderAgain } = renderCard(Option.none())
     const before = rendersOf(DecisionCard)
 
-    // Act — its parent renders it again with the same props, then with a new makeChoice
+    // Act — its parent renders it again with the same props, then with a new openPicker
     renderAgain({ ...props })
     const afterSameProps = rendersOf(DecisionCard)
-    renderAgain({ ...props, makeChoice: vi.fn() })
+    renderAgain({ ...props, openPicker: vi.fn() })
 
     // Assert
     expect([afterSameProps - before, rendersOf(DecisionCard) - afterSameProps]).toEqual([0, 1])
