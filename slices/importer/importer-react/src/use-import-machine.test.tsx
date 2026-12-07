@@ -7,7 +7,7 @@ import type * as ImporterCoreImportMachine from '@wildflowerhealthio/importer-co
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { DateTime, Option } from 'effect'
-import { type JSX, type ReactNode, StrictMode } from 'react'
+import { Component, type JSX, type ReactNode, StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vite-plus/test'
 
 import { SERVER_RESOURCES_QUERY_KEY, SOURCE_FILES_QUERY_KEY } from './queries/keys.ts'
@@ -26,11 +26,12 @@ import { type ImportActions, useImportMachine } from './use-import-machine.ts'
  * again at Reviewing with the review as it was, and takes a write back to
  * Reviewing as `Unanswered`. A write, answered or not, invalidates the
  * source-file list and the server records.
- * A delivery that fails is logged. The hook is rendered under StrictMode,
- * as the screen is in development.
+ * A delivery that dies is logged, and the hook's render throws what it
+ * died of to the nearest error boundary. The hook is rendered under
+ * StrictMode, as the screen is in development.
  */
 
-/** Whether the import's apply throws, for the test of a failed delivery. */
+/** Whether the import's apply throws, for the test of a delivery that dies. */
 const applyThrows = vi.hoisted(() => ({ on: false }))
 
 vi.mock('@wildflowerhealthio/importer-core/import-machine', async (importOriginal) => {
@@ -90,6 +91,26 @@ const strictWithQueryClient = ({ children }: { readonly children: ReactNode }): 
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   </StrictMode>
 )
+
+/** An error boundary that hands what it catches to `onCatch` and then shows nothing. */
+class CatchingBoundary extends Component<
+  { readonly onCatch: (error: unknown) => void; readonly children: ReactNode },
+  { readonly hasCaught: boolean }
+> {
+  override state = { hasCaught: false }
+
+  static getDerivedStateFromError(): { readonly hasCaught: boolean } {
+    return { hasCaught: true }
+  }
+
+  override componentDidCatch(error: unknown): void {
+    this.props.onCatch(error)
+  }
+
+  override render(): ReactNode {
+    return this.state.hasCaught ? null : this.props.children
+  }
+}
 
 /** The error every effect given to {@link rejectingRunner} is rejected with. */
 const RUNNER_DOWN = new Error('The runner is down')
@@ -399,24 +420,34 @@ describe('useImportMachine', () => {
     ])
   })
 
-  it('should log a delivery the import could not take', async () => {
-    // Arrange — the default logger writes to the console
+  it('should log a delivery that dies and throw what it died of to the nearest error boundary', async () => {
+    // Arrange — the default logger writes to the console, and React reports what a boundary catches there
     const log = vi.spyOn(console, 'log').mockImplementation(() => {})
-    const { result } = renderHook(useImportMachine, { wrapper: strictWithQueryClient })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const caught: unknown[] = []
+    /** The hook's providers inside an error boundary that holds what it catches. */
+    const strictCatching = ({ children }: { readonly children: ReactNode }): JSX.Element => (
+      <CatchingBoundary onCatch={(error) => caught.push(error)}>
+        {strictWithQueryClient({ children })}
+      </CatchingBoundary>
+    )
+    const { result } = renderHook(useImportMachine, { wrapper: strictCatching })
     applyThrows.on = true
 
     // Act
     act(() => {
       result.current.actions.startOver()
     })
+    await waitFor(() => {
+      expect(caught.length).toBeGreaterThan(0)
+    })
 
     // Assert
-    await waitFor(() => {
-      expect(
-        log.mock.calls.some((args) =>
-          args.some((arg) => String(arg).includes('The import could not take the event'))
-        )
-      ).toBe(true)
-    })
+    expect({
+      caught: caught.map((error) => (error instanceof Error ? error.message : error)),
+      isLogged: log.mock.calls.some((args) =>
+        args.some((arg) => String(arg).includes('The import could not take the event'))
+      ),
+    }).toEqual({ caught: ['The apply broke'], isLogged: true })
   })
 })

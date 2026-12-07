@@ -29,7 +29,7 @@ import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
 import { positionedTextExtractorPdfjs } from '@wildflowerhealthio/positioned-text-web'
 import { useSubscribable } from '@wildflowerhealthio/react-kitchen-sink'
-import { Array as Arr, Cause, Context, Effect } from 'effect'
+import { Array as Arr, Cause, Context, Effect, Option } from 'effect'
 import { useMemo, useState } from 'react'
 
 import { SERVER_RESOURCES_QUERY_KEY, SOURCE_FILES_QUERY_KEY } from './queries/keys.ts'
@@ -180,10 +180,13 @@ const handleSideEffectThroughAuthedRunner = (
 /**
  * The screen's actions over `machine`. Each delivers its event with
  * `services` provided, so the side effects the event gives, and those
- * their answers give, run with them. A delivery that fails is logged.
+ * their answers give, run with them. A delivery that dies is logged, and
+ * `onDeliveryDied` is called with its cause. A delivery that was only
+ * interrupted is logged and no more.
  */
 const actionsOf = (
   machine: Machine.Type<ImportMachine.State, ImportMachine.Event, SideEffectServices>,
+  onDeliveryDied: (cause: Cause.Cause<never>) => void,
   services: Context.Tag.Service<SideEffectServices>
 ): ImportActions => {
   const deliver = (event: ImportMachine.Event): void => {
@@ -191,7 +194,13 @@ const actionsOf = (
       machine.deliver(event).pipe(
         Effect.provideService(SideEffectServices, services),
         Effect.tapErrorCause((cause) =>
-          Effect.logError('The import could not take the event', cause)
+          Effect.logError('The import could not take the event', cause).pipe(
+            Effect.andThen(
+              Effect.sync(() => {
+                if (!Cause.isInterruptedOnly(cause)) onDeliveryDied(cause)
+              })
+            )
+          )
         )
       )
     )
@@ -240,8 +249,15 @@ const actionsOf = (
  * event is applied: the event is applied after the action returns, never
  * inside it. The machine applies its events one at a time, so two actions
  * in one tick compose, each seeing what the one before left. What each
- * event does at each phase is `ImportMachine.apply`'s. A delivery that
- * fails, such as an apply that throws, is logged with `Effect.logError`.
+ * event does at each phase is `ImportMachine.apply`'s.
+ *
+ * A delivery that dies is logged with `Effect.logError`, and the hook
+ * throws what it died of on its next render (`Cause.squash`), so the
+ * nearest error boundary shows it. A delivery dies when an apply throws,
+ * as resolving a plan does on a defect (the Review machine resolves in its
+ * apply), or when a side effect's handler dies. The machine's state stays
+ * where the last apply left it, which can be a state that waits on an
+ * answer that will not come, so the screen does not go on showing it.
  *
  * The machine gives each side effect once, to its handler
  * ({@link handleSideEffectThroughAuthedRunner}). Each action provides the
@@ -291,11 +307,19 @@ const useImportMachine = (): {
       })
     )
   )
+  const [causeOfDiedDelivery, setCauseOfDiedDelivery] = useState<Option.Option<Cause.Cause<never>>>(
+    Option.none()
+  )
   const state = useSubscribable(machine.state)
   const actions = useMemo(
-    () => actionsOf(machine, { runAuthed, queryClient }),
+    () =>
+      actionsOf(machine, (cause) => setCauseOfDiedDelivery(Option.some(cause)), {
+        runAuthed,
+        queryClient,
+      }),
     [machine, runAuthed, queryClient]
   )
+  if (Option.isSome(causeOfDiedDelivery)) throw Cause.squash(causeOfDiedDelivery.value)
 
   return { state, actions }
 }
