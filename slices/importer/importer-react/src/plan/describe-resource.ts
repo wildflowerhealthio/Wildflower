@@ -1,4 +1,4 @@
-import { DateTime, Match, Option } from 'effect'
+import { Array as Arr, DateTime, Match, Option, pipe } from 'effect'
 
 import {
   CodeableConcept,
@@ -15,23 +15,33 @@ import { type FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
  *
  * @remarks
  * It reads the few fields a summary shows straight off the decoded
- * resource, which fhir-r4 has already checked and typed: a field the
- * decode left absent is `null`, and every part a summary joins is trimmed,
- * so an absent or blank part says nothing. There is no summary when
- * nothing is left.
+ * resource, which fhir-r4 has already checked and typed. A decode leaves an
+ * absent field `null`; a resource built in code and never decoded may leave
+ * one `undefined`. Either says nothing, as a blank part does, since every
+ * part a summary joins is trimmed. There is no summary when nothing is
+ * left.
  *
  * @packageDocumentation
  */
 
+/** A summary field as its type says it is, or left out by a resource no decode made. */
+type Absent<A> = A | null | undefined
+
+/** `text`; empty when it is absent. */
+const textOrEmpty = (text: Absent<string>): string => text ?? ''
+
+/** `list`; empty when it is absent. */
+const listOrEmpty = <A>(list: Absent<readonly A[]>): readonly A[] => list ?? []
+
 /** A CodeableConcept as a summary shows it (`CodeableConcept.labelOrCode`); empty for none. */
-const codeableText = (concept: CodeableConcept.Type | null): string =>
+const codeableText = (concept: Absent<CodeableConcept.Type>): string =>
   Option.fromNullable(concept).pipe(
     Option.flatMap(CodeableConcept.labelOrCode),
     Option.getOrElse(() => '')
   )
 
 /** A Quantity as a summary shows it (`Quantity.text`); empty for none. */
-const quantityText = (quantity: Quantity.Type | null): string =>
+const quantityText = (quantity: Absent<Quantity.Type>): string =>
   Option.fromNullable(quantity).pipe(
     Option.flatMap(Quantity.text),
     Option.getOrElse(() => '')
@@ -48,18 +58,41 @@ const joinSummary = (parts: readonly string[]): string =>
 const nonEmpty = (text: string): Option.Option<string> =>
   Option.liftPredicate(text, (summary) => summary.length > 0)
 
+/** An instant as ISO text; `None` when it is absent. */
+const instantText = (instant: Absent<DateTime.Utc>): Option.Option<string> =>
+  Option.map(Option.fromNullable(instant), DateTime.formatIso)
+
 /** A DiagnosticReport's `effective[x]` as text: the instant, or the period's start and end. */
 const effectiveText = (
-  effectiveDateTime: DateTime.Utc | null,
-  effectivePeriod: typeof Period.Schema.Type | null
-): string => {
-  if (effectiveDateTime !== null) return DateTime.formatIso(effectiveDateTime)
-  if (effectivePeriod === null) return ''
-  return [effectivePeriod.start, effectivePeriod.end]
-    .map((instant) => (instant === null ? '' : DateTime.formatIso(instant)))
-    .filter((part) => part.length > 0)
-    .join(' – ')
-}
+  effectiveDateTime: Absent<DateTime.Utc>,
+  effectivePeriod: Absent<typeof Period.Schema.Type>
+): string =>
+  pipe(
+    instantText(effectiveDateTime),
+    Option.orElse(() =>
+      Option.map(Option.fromNullable(effectivePeriod), ({ start, end }) =>
+        Arr.getSomes([instantText(start), instantText(end)]).join(' – ')
+      )
+    ),
+    Option.getOrElse(() => '')
+  )
+
+/** How many results a DiagnosticReport lists, as "1 result" or "3 results"; empty for none. */
+const resultCountText = (results: number): string =>
+  Match.value(results).pipe(
+    Match.when(0, () => ''),
+    Match.when(1, () => '1 result'),
+    Match.orElse(() => `${results} results`)
+  )
+
+/** A prescription's or a dispense's summary: its medication and its status. */
+const medicationSummary = ({
+  medicationCodeableConcept,
+  status,
+}: {
+  readonly medicationCodeableConcept: Absent<CodeableConcept.Type>
+  readonly status: Absent<string>
+}): string => joinSummary([codeableText(medicationCodeableConcept), textOrEmpty(status)])
 
 /**
  * `resource`'s one-line summary; `None` for a type with no summary, or one
@@ -69,30 +102,31 @@ const summaryIfDescribed = (resource: FhirResource): Option.Option<string> =>
   Match.value(resource).pipe(
     Match.discriminators('resourceType')({
       Patient: ({ name, birthDate }) =>
-        joinSummary([HumanName.displayName(name) ?? '', birthDate ?? '']),
-      MedicationRequest: ({ medicationCodeableConcept, status }) =>
-        joinSummary([codeableText(medicationCodeableConcept), status]),
-      MedicationDispense: ({ medicationCodeableConcept, status }) =>
-        joinSummary([codeableText(medicationCodeableConcept), status]),
+        joinSummary([
+          textOrEmpty(HumanName.displayName(listOrEmpty(name))),
+          textOrEmpty(birthDate),
+        ]),
+      MedicationRequest: medicationSummary,
+      MedicationDispense: medicationSummary,
       Observation: ({ code, valueQuantity, valueCodeableConcept, valueString }) =>
         joinSummary([
           codeableText(code),
-          [
-            quantityText(valueQuantity),
-            codeableText(valueCodeableConcept),
-            (valueString ?? '').trim(),
-          ].find((part) => part.length > 0) ?? '',
+          textOrEmpty(
+            [
+              quantityText(valueQuantity),
+              codeableText(valueCodeableConcept),
+              textOrEmpty(valueString).trim(),
+            ].find((part) => part.length > 0)
+          ),
         ]),
       DiagnosticReport: ({ code, effectiveDateTime, effectivePeriod, result, status }) =>
         joinSummary([
           codeableText(code),
           effectiveText(effectiveDateTime, effectivePeriod),
-          result.length === 0
-            ? ''
-            : `${result.length} ${result.length === 1 ? 'result' : 'results'}`,
-          status,
+          resultCountText(listOrEmpty(result).length),
+          textOrEmpty(status),
         ]),
-      Practitioner: ({ name }) => HumanName.displayName(name) ?? '',
+      Practitioner: ({ name }) => textOrEmpty(HumanName.displayName(listOrEmpty(name))),
     }),
     Match.option,
     Option.flatMap(nonEmpty)
