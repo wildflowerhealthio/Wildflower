@@ -15,7 +15,7 @@ import {
   IncomingRecord,
   PlacedResource,
 } from '../domain/index.ts'
-import { Contributions } from '../merging/index.ts'
+import { Contribution, MergeSequencesByExistingRecord } from '../merging/index.ts'
 import {
   candidate,
   copyOf,
@@ -38,8 +38,8 @@ import {
 
 /**
  * Covers an entry's possible merge into a record it could merge into, with
- * the contributions ahead of it in merge order, by their effective choices,
- * applied: for one pair, and for every entry's existing records at once
+ * what has accumulated into that record when the entry's record's turn
+ * comes applied: for one pair, and for every entry's existing records at once
  * against the same possible merges built with no walk in merge order. Also
  * the lookups over the possible merges.
  */
@@ -292,19 +292,23 @@ const reviewedPlanArbitrary: fc.Arbitrary<ImportPlan.Type> = fc
     }, suggested)
   })
 
-/** `contributions` with what `entry`'s record contributes, bringing the entry's resource as reviewed. */
+/** `mergeSequencesByExistingRecord` with what `entry`'s record contributes, bringing the entry's resource as reviewed. */
 const withContributionOfReviewed = (
-  contributions: Contributions.Type,
+  mergeSequencesByExistingRecord: MergeSequencesByExistingRecord.Type,
   entry: PlanEntry.Type
-): Contributions.Type =>
-  Contributions.withContributionOf(contributions, entry, PlanEntry.reviewedResourceOf(entry))
+): MergeSequencesByExistingRecord.Type =>
+  Option.match(Contribution.fromEntryIfMerge(entry, PlanEntry.reviewedResourceOf(entry)), {
+    onNone: () => mergeSequencesByExistingRecord,
+    onSome: (contribution) =>
+      MergeSequencesByExistingRecord.withContribution(mergeSequencesByExistingRecord, contribution),
+  })
 
 /**
  * The possible merge of `entry` into `existingRecord` built with no walk in
- * merge order: the entries ahead of it in merge order taken from the plan sorted
+ * merge order: the entries before it in merge order taken from the plan sorted
  * whole (`IncomingRecord.inMergeOrder`, `Arr.takeWhile`), their
  * contributions added one after another as reviewed
- * (`Contributions.withContributionOf`), and the comparable references made of
+ * (`MergeSequencesByExistingRecord.withContribution`), and the comparable references made of
  * the entries again.
  */
 const possibleMergeBuiltWhole = (
@@ -312,13 +316,13 @@ const possibleMergeBuiltWhole = (
   entry: PlanEntry.Type,
   { resource: existing, knownBy }: ExistingRecord.Type
 ): PossibleMerge => {
-  const ahead = Arr.takeWhile(
+  const entriesBefore = Arr.takeWhile(
     IncomingRecord.inMergeOrder(plan.entries, ({ record }) => record),
     ({ record }) => !Equal.equals(record.key, entry.record.key)
   )
   const incoming = PlanEntry.reviewedResourceOf(entry)
-  const existingWithContributionsApplied = Contributions.withContributionsApplied(
-    Arr.reduce(ahead, Contributions.empty, withContributionOfReviewed),
+  const existingWithContributionsApplied = MergeSequencesByExistingRecord.applyTo(
+    Arr.reduce(entriesBefore, MergeSequencesByExistingRecord.empty, withContributionOfReviewed),
     existing
   )
   return {
@@ -334,7 +338,7 @@ const possibleMergeBuiltWhole = (
 }
 
 describe('possibleMergesOf', () => {
-  it('should give every entry and existing record its possible merge with the contributions ahead of it in merge order applied, and nothing for an entry with no existing record', () => {
+  it('should give every entry and existing record its possible merge with what has accumulated into the existing record at its turn applied, and nothing for an entry with no existing record', () => {
     fc.assert(
       fc.property(reviewedPlanArbitrary, (plan) => {
         const possibleMerges = possibleMergesOf(plan)
@@ -354,8 +358,8 @@ describe('possibleMergesOf', () => {
     )
   })
 
-  it('should give an entry whose contributions ahead a choice leaves as they were the same possible merge, the same objects, after that choice', () => {
-    // Arrange — `first` merges into another stored Tyra, so `second` has a contribution ahead going elsewhere
+  it('should give an entry the same possible merge, the same objects, after a choice that leaves what has accumulated into existing at its turn as it was', () => {
+    // Arrange — `first` merges into another stored Tyra, so what has accumulated at `second`’s turn goes to another record
     const otherStored = stored({ ...tyraWire('other'), id: 'p-9' })
     const firstKey = PlacedResource.recordKeyOf(first)
     const secondKey = PlacedResource.recordKeyOf(second)

@@ -2,11 +2,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, renderHook, type RenderHookResult, waitFor } from '@testing-library/react'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
-import { type PlannedBatch, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
+import { RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import type * as ImporterCoreImportMachine from '@wildflowerhealthio/importer-core/import-machine'
+import type { Review } from '@wildflowerhealthio/importer-core/review'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { DateTime, Option } from 'effect'
-import { type JSX, type ReactNode, StrictMode } from 'react'
+import { Component, type JSX, type ReactNode, StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vite-plus/test'
 
 import { SERVER_RESOURCES_QUERY_KEY, SOURCE_FILES_QUERY_KEY } from './queries/keys.ts'
@@ -25,11 +26,12 @@ import { type ImportActions, useImportMachine } from './use-import-machine.ts'
  * again at Reviewing with the review as it was, and takes a write back to
  * Reviewing as `Unanswered`. A write, answered or not, invalidates the
  * source-file list and the server records.
- * A delivery that fails is logged. The hook is rendered under StrictMode,
- * as the screen is in development.
+ * A delivery that dies is logged, and the hook's render throws what it
+ * died of to the nearest error boundary. The hook is rendered under
+ * StrictMode, as the screen is in development.
  */
 
-/** Whether the import's apply throws, for the test of a failed delivery. */
+/** Whether the import's apply throws, for the test of a delivery that dies. */
 const applyThrows = vi.hoisted(() => ({ on: false }))
 
 vi.mock('@wildflowerhealthio/importer-core/import-machine', async (importOriginal) => {
@@ -90,6 +92,26 @@ const strictWithQueryClient = ({ children }: { readonly children: ReactNode }): 
   </StrictMode>
 )
 
+/** An error boundary that hands what it catches to `onCatch` and then shows nothing. */
+class CatchingBoundary extends Component<
+  { readonly onCatch: (error: unknown) => void; readonly children: ReactNode },
+  { readonly hasCaught: boolean }
+> {
+  override state = { hasCaught: false }
+
+  static getDerivedStateFromError(): { readonly hasCaught: boolean } {
+    return { hasCaught: true }
+  }
+
+  override componentDidCatch(error: unknown): void {
+    this.props.onCatch(error)
+  }
+
+  override render(): ReactNode {
+    return this.state.hasCaught ? null : this.props.children
+  }
+}
+
 /** The error every effect given to {@link rejectingRunner} is rejected with. */
 const RUNNER_DOWN = new Error('The runner is down')
 
@@ -132,19 +154,19 @@ describe('useImportMachine', () => {
       },
       { wrapper: strictWithQueryClient }
     )
-    /** The planned batch under review, or `None` at any other phase or while it is read again. */
-    const settledBatch = (): Option.Option<PlannedBatch> => {
+    /** The review the Reviewing phase holds, or `None` at any other phase or while the batch is read again. */
+    const settledReview = (): Option.Option<Review> => {
       const { phase } = result.current.state
       return phase._tag === 'Reviewing' && Option.isNone(phase.readAgain)
-        ? Option.some(phase.review.plannedBatch)
+        ? Option.some(phase.reviewing.review)
         : Option.none()
     }
-    /** Wait until a planned batch other than `before` is under review, no read again under way. */
-    const settledOtherThan = async (before: Option.Option<PlannedBatch>): Promise<void> => {
+    /** Wait until the phase holds a review other than `before`, no read again under way. */
+    const settledOtherThan = async (before: Option.Option<Review>): Promise<void> => {
       await waitFor(() => {
         expect(
           Option.exists(
-            settledBatch(),
+            settledReview(),
             (settled) => !Option.exists(before, (earlier) => earlier === settled)
           )
         ).toBe(true)
@@ -154,16 +176,16 @@ describe('useImportMachine', () => {
       result.current.actions.pickFiles(harPicks())
     })
     await settledOtherThan(Option.none())
-    const [firstEntry] = Option.getOrThrow(settledBatch()).plan.entries
+    const [firstEntry] = Option.getOrThrow(settledReview()).plan.entries
     if (firstEntry === undefined) throw new Error('The plan has an entry')
 
     // Act — each lands before the next
-    const beforeChoice = settledBatch()
+    const beforeChoice = settledReview()
     act(() => {
       result.current.actions.makeChoice([firstEntry.record.key], RecordChoice.DontAdd())
     })
     await settledOtherThan(beforeChoice)
-    const beforeSettings = settledBatch()
+    const beforeSettings = settledReview()
     act(() => {
       result.current.actions.changeSettings('lifelabs-pdf', {
         ...result.current.state.settings['lifelabs-pdf'],
@@ -171,7 +193,7 @@ describe('useImportMachine', () => {
       })
     })
     await settledOtherThan(beforeSettings)
-    const beforeReadAgain = settledBatch()
+    const beforeReadAgain = settledReview()
     act(() => {
       result.current.actions.askToReadAgain()
     })
@@ -340,12 +362,12 @@ describe('useImportMachine', () => {
     const { phase: after } = result.current.state
     expect({
       phase: after._tag,
-      plannedBatch:
+      sameReview:
         before._tag === 'Reviewing' &&
         after._tag === 'Reviewing' &&
-        after.review.plannedBatch === before.review.plannedBatch,
-      choicesNotKept: after._tag === 'Reviewing' ? after.review.choicesNotKept : null,
-    }).toEqual({ phase: 'Reviewing', plannedBatch: true, choicesNotKept: [] })
+        after.reviewing.review === before.reviewing.review,
+      choicesNotKept: after._tag === 'Reviewing' ? after.reviewing.choicesNotKept : null,
+    }).toEqual({ phase: 'Reviewing', sameReview: true, choicesNotKept: [] })
   })
 
   it('should take the write back to Reviewing as Unanswered and invalidate the queries when the runner rejects it', async () => {
@@ -398,24 +420,34 @@ describe('useImportMachine', () => {
     ])
   })
 
-  it('should log a delivery the import could not take', async () => {
-    // Arrange — the default logger writes to the console
+  it('should log a delivery that dies and throw what it died of to the nearest error boundary', async () => {
+    // Arrange — the default logger writes to the console, and React reports what a boundary catches there
     const log = vi.spyOn(console, 'log').mockImplementation(() => {})
-    const { result } = renderHook(useImportMachine, { wrapper: strictWithQueryClient })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const caught: unknown[] = []
+    /** The hook's providers inside an error boundary that holds what it catches. */
+    const strictCatching = ({ children }: { readonly children: ReactNode }): JSX.Element => (
+      <CatchingBoundary onCatch={(error) => caught.push(error)}>
+        {strictWithQueryClient({ children })}
+      </CatchingBoundary>
+    )
+    const { result } = renderHook(useImportMachine, { wrapper: strictCatching })
     applyThrows.on = true
 
     // Act
     act(() => {
       result.current.actions.startOver()
     })
+    await waitFor(() => {
+      expect(caught.length).toBeGreaterThan(0)
+    })
 
     // Assert
-    await waitFor(() => {
-      expect(
-        log.mock.calls.some((args) =>
-          args.some((arg) => String(arg).includes('The import could not take the event'))
-        )
-      ).toBe(true)
-    })
+    expect({
+      caught: caught.map((error) => (error instanceof Error ? error.message : error)),
+      isLogged: log.mock.calls.some((args) =>
+        args.some((arg) => String(arg).includes('The import could not take the event'))
+      ),
+    }).toEqual({ caught: ['The apply broke'], isLogged: true })
   })
 })

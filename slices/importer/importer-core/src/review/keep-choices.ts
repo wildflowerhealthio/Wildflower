@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, HashMap, HashSet, Match, Option } from 'effect'
+import { Array as Arr, HashMap, HashSet, Match, Option, pipe } from 'effect'
 
 import {
   type DifferencesMemo,
@@ -15,7 +15,7 @@ import {
   RecordChoice,
   type RecordKey,
 } from '../domain/index.ts'
-import { type Contributions, decideInMergeOrder } from '../merging/index.ts'
+import { type MergeSequencesByExistingRecord, decideEntriesInMergeOrder } from '../merging/index.ts'
 import { possibleMergeOf } from './possible-merges.ts'
 
 /**
@@ -60,23 +60,29 @@ const reboundExistingOf = (
   )
 
 /**
- * `choice` as it is kept on `entry`, an entry of the plan read again,
- * handed the contributions ahead of its record. A merge goes into its
- * server record as the plan read again found it ({@link reboundExistingOf}).
- * Of its fields taken, it keeps only those that differ from that record
- * with the contributions ahead applied (`possibleMergeOf`). Save as new and
- * don't add are kept as they are.
+ * `choice` as it is kept on `entry`, an entry of the plan read again.
+ * `mergeSequencesBeforeEntry` is what has accumulated into existing when
+ * the entry's record's turn comes. A merge goes into its server record as the
+ * plan read again found it ({@link reboundExistingOf}). Of its fields
+ * taken, it keeps only those that differ from that record with what has
+ * accumulated into it applied (`possibleMergeOf`). Save as new and don't
+ * add are kept as they are.
  */
 const keptChoiceOf = (
   differencesMemo: DifferencesMemo.Type,
-  contributionsAhead: Contributions.Type,
+  mergeSequencesBeforeEntry: MergeSequencesByExistingRecord.Type,
   entry: PlanEntry.Type,
   choice: RecordChoice.Type
 ): RecordChoice.Type =>
   Match.value(choice).pipe(
     Match.tag('MergeIntoExistingRecord', ({ existing, fieldsTaken }) => {
       const rebound = reboundExistingOf(entry, existing)
-      const { differences } = possibleMergeOf(differencesMemo, contributionsAhead, entry, rebound)
+      const { differences } = possibleMergeOf(
+        differencesMemo,
+        mergeSequencesBeforeEntry,
+        entry,
+        rebound
+      )
       return RecordChoice.MergeIntoExistingRecord({
         existing: rebound.resource,
         fieldsTaken: HashSet.intersection(
@@ -129,12 +135,12 @@ const keysNoLongerInPlanOf = (
  * server record in the plan returned. So a field that is the same in both
  * never turns a link into an update.
  *
- * A record's differences depend on the contributions ahead of it in merge
- * order (`possibleMergeOf`). So the choices are kept in merge order
- * (`decideInMergeOrder`). When an entry's choice is kept, every entry ahead
- * of it holds its final choice, and the entries after it do not count. Every
- * kept merge's fields taken are a subset of its differences in the plan
- * returned.
+ * A record's differences depend on what has accumulated into existing when
+ * its turn comes (`possibleMergeOf`). So the choices are kept in merge order
+ * (`decideEntriesInMergeOrder`). When an entry's choice is kept, every entry
+ * before it in merge order holds its final choice, and the entries after it
+ * do not count. Every kept merge's fields taken are a subset of its
+ * differences in the plan returned.
  *
  * A reviewer's edit (`PlanEntry.edit`) is not kept: `onto`'s entries
  * have their own.
@@ -149,19 +155,19 @@ const keepChoices = ({
   const reviewerChoices = reviewerChoicesOf(from)
   /** `entry` with the reviewer's choice for its record kept, when they made one. */
   const keepNext = (
-    contributionsAhead: Contributions.Type,
+    mergeSequencesBeforeEntry: MergeSequencesByExistingRecord.Type,
     entry: PlanEntry.Type
   ): PlanEntry.Type =>
-    Option.match(HashMap.get(reviewerChoices, entry.record.key), {
-      onNone: () => entry,
-      onSome: (choice) =>
-        PlanEntry.withChoice(
-          entry,
-          keptChoiceOf(onto.differencesMemo, contributionsAhead, entry, choice)
-        ),
-    })
+    pipe(
+      HashMap.get(reviewerChoices, entry.record.key),
+      Option.map((choice) =>
+        keptChoiceOf(onto.differencesMemo, mergeSequencesBeforeEntry, entry, choice)
+      ),
+      Option.map((keptChoice) => PlanEntry.withChoice(entry, keptChoice)),
+      Option.getOrElse(() => entry)
+    )
   return {
-    plan: ImportPlan.withEntries(onto, decideInMergeOrder(onto.entries, keepNext)),
+    plan: ImportPlan.withEntries(onto, decideEntriesInMergeOrder(onto.entries, keepNext)),
     keysNoLongerInPlan: keysNoLongerInPlanOf(from, onto),
   }
 }

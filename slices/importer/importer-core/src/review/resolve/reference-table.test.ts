@@ -7,7 +7,7 @@ import { detached, SOURCE, tyraWire } from '../../testing/import-plan.test-helpe
 import * as ReferenceTable from './reference-table.ts'
 
 /**
- * Covers applying a reference table to one resource: each spelling of a
+ * Covers applying a reference table to one resource: each way of naming a
  * record landed on its target, a stub's display, and what a stub leaves.
  */
 
@@ -37,7 +37,7 @@ const sourceFile = detached({
 })
 
 describe('ReferenceTable.resolve', () => {
-  it('should land each spelling of a record with a literal target on its literal', () => {
+  it('should land each way of naming a record with a literal target on its literal', () => {
     // Arrange
     const table = ReferenceTable.make({
       logicalReferences: [],

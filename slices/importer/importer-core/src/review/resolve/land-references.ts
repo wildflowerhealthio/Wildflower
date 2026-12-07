@@ -150,7 +150,7 @@ const externalTargetsOf = (
  * - the literal Place wrote it under (its provisional literal), as a
  *   format's hooks and `meta.source` name it;
  * - the URL a source served it at, which an `Attachment.url` or a literal
- *   spells, for a record a source served (a `Binary`); a record not added
+ *   holds, for a record a source served (a `Binary`); a record not added
  *   keeps the source's URL.
  *
  * An external reference (the plan's matched external references) lands

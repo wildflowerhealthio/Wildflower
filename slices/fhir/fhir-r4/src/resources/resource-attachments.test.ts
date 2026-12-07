@@ -56,3 +56,12 @@ describe('ResourceAttachments.mapUrls', () => {
     expect(ResourceAttachments.mapUrls(document, (url) => url)).toBe(document)
   })
 })
+
+describe('ResourceAttachments.collectUrls', () => {
+  it("gives the url of every attachment that has one, in the walk's order, and no other url", () => {
+    expect(ResourceAttachments.collectUrls(document)).toEqual([
+      'Binary/doc-1',
+      'https://source.example/scan.png',
+    ])
+  })
+})

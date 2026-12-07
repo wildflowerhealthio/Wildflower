@@ -4,93 +4,80 @@
  *
  * @packageDocumentation
  */
-import { type FhirResourceWithId, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, type DateTime, HashMap, HashSet, Match, Option, pipe } from 'effect'
+import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import { Array as Arr, type DateTime, HashMap, HashSet, Match, Option } from 'effect'
 
-import {
-  type ImportPlan,
-  PlanEntry,
-  RecordChoice,
-  IncomingRecord,
-  type RecordKey,
-} from '../../domain/index.ts'
-import { Contributions } from '../../merging/index.ts'
+import { type ImportPlan, PlanEntry, IncomingRecord, type RecordKey } from '../../domain/index.ts'
+import { MergeSequencesByExistingRecord } from '../../merging/index.ts'
 import * as ExistingWrites from './existing-writes.ts'
 import { landReferences } from './land-references.ts'
 import * as PlanResolution from './plan-resolution.ts'
-import * as ReferenceTable from './reference-table.ts'
+import * as ResolutionMemo from './resolution-memo.ts'
 
 /**
- * The id each record of `plan` that is written or linked is written under or
- * links to: the server record's for merge into existing, its id if saved as
- * new for save as new (`PlanEntry.idIfSavedAsNew`).
+ * The id `entry`'s record is written under or links to, by its effective
+ * choice: the server record's for merge into existing, its id if saved as
+ * new for save as new (`PlanEntry.idIfSavedAsNew`). `None` for don't add,
+ * and for no choice.
+ *
+ * @remarks
+ * Read off the entry, since the reference table needs every record's id
+ * before any record lands ({@link idsOf}). Once a record has landed, the
+ * same id is read off what its choice made (`PlanResolution.idIfAdded`).
  */
-const idsOf = (plan: ImportPlan.Type): HashMap.HashMap<RecordKey.Type, string> =>
-  HashMap.fromIterable(
-    Arr.filterMap(plan.entries, (entry) =>
-      Option.flatMap(PlanEntry.effectiveChoice(entry), (choice) =>
-        Match.value(choice).pipe(
-          Match.tagsExhaustive({
-            MergeIntoExistingRecord: ({ existing }) => Option.some(existing.id),
-            SaveAsNewRecord: () => Option.some(entry.idIfSavedAsNew),
-            DontAdd: () => Option.none(),
-          }),
-          Option.map((id) => [entry.record.key, id] as const)
-        )
-      )
+const idOf = (entry: PlanEntry.Type): Option.Option<string> =>
+  Option.flatMap(PlanEntry.effectiveChoice(entry), (choice) =>
+    Match.value(choice).pipe(
+      Match.tagsExhaustive({
+        MergeIntoExistingRecord: ({ existing }) => Option.some(existing.id),
+        SaveAsNewRecord: () => Option.some(entry.idIfSavedAsNew),
+        DontAdd: () => Option.none(),
+      })
     )
   )
 
-/** `contributions` with what a landed record contributes, bringing its resolved resource. */
-const withContributionOfLanded = (
-  contributions: Contributions.Type,
-  { entry, resolved }: PlanResolution.LandedRecord
-): Contributions.Type => Contributions.withContributionOf(contributions, entry, resolved)
-
-/**
- * What `records` contribute to the server records they merge into, each
- * bringing its resolved resource. The records are put in merge order
- * (`IncomingRecord.inMergeOrder`), and their contributions are added one
- * after another ({@link withContributionOfLanded}).
- */
-const contributionsOf = (records: readonly PlanResolution.LandedRecord[]): Contributions.Type =>
-  Arr.reduce(
-    IncomingRecord.inMergeOrder(records, ({ entry }) => entry.record),
-    Contributions.empty,
-    withContributionOfLanded
-  )
-
-/** What is written for `record` when it is saved as new: its resolved resource under its id. */
-const newRecordWriteOf = ({
-  entry,
-  id,
-  resolved,
-}: PlanResolution.LandedRecord): Option.Option<FhirResourceWithId> =>
-  pipe(
-    PlanEntry.effectiveChoice(entry),
-    Option.filter(RecordChoice.is('SaveAsNewRecord')),
-    Option.flatMap(() => id),
-    Option.map((writtenId) => ({ ...resolved, id: writtenId }))
+/** The id of each record of `plan` that is written or linked ({@link idOf}), by its key. */
+const idsOf = (plan: ImportPlan.Type): HashMap.HashMap<RecordKey.Type, string> =>
+  HashMap.fromIterable(
+    Arr.filterMap(plan.entries, (entry) =>
+      Option.map(idOf(entry), (id) => [entry.record.key, id] as const)
+    )
   )
 
 /**
- * Every resource `records` write between them, beside `existingWrites`,
- * what is written for each server record they merge into: each record saved
- * as new ({@link newRecordWriteOf}), and each of `existingWrites`.
+ * What is written for each existing record `records` merge into, with the
+ * contribution of each of them that merges into it applied
+ * (`ResolutionMemo.writeOfMergeSequence`). An existing record nothing is
+ * written for is absent.
+ *
+ * @param records - The records, in any order: they contribute in merge
+ *   order (`IncomingRecord.inMergeOrder`). Each brings its resolved
+ *   resource (`PlanResolution.contributionIfMerged`).
  */
-const resourcesWritten = (
+const existingWritesOf = (
+  memoForPlan: ResolutionMemo.ForPlan,
+  records: readonly PlanResolution.LandedRecord[]
+): ExistingWrites.Type => {
+  const recordsInMergeOrder = IncomingRecord.inMergeOrder(records, ({ entry }) => entry.record)
+  const contributions = Arr.filterMap(recordsInMergeOrder, PlanResolution.contributionIfMerged)
+  const mergeSequencesByExistingRecord =
+    MergeSequencesByExistingRecord.fromContributions(contributions)
+  return ExistingWrites.fromMergeSequences(mergeSequencesByExistingRecord, (mergeSequence) =>
+    ResolutionMemo.writeOfMergeSequence(memoForPlan, mergeSequence)
+  )
+}
+
+/** The literal references held by what `records` write when saved as new, and by `existingWrites`. */
+const literalReferencesWritten = (
   records: readonly PlanResolution.LandedRecord[],
   existingWrites: ExistingWrites.Type
-): readonly FhirResourceWithId[] => [
-  ...Arr.getSomes(records.map(newRecordWriteOf)),
-  ...HashMap.values(existingWrites),
-]
-
-/** The literal references `resources` hold, at any depth. */
-const literalReferencesIn = (resources: readonly FhirResourceWithId[]): HashSet.HashSet<string> =>
+): HashSet.HashSet<string> =>
   HashSet.fromIterable(
-    resources.flatMap((resource) =>
-      Arr.filterMap(ResourceReferences.collect(resource), ({ reference: heldReference }) =>
+    [
+      ...records.filter(PlanResolution.isSavedAsNew),
+      ...ExistingWrites.toValues(existingWrites),
+    ].flatMap(({ references }) =>
+      Arr.filterMap(references, ({ reference: heldReference }) =>
         Option.fromNullable(heldReference.reference)
       )
     )
@@ -99,66 +86,86 @@ const literalReferencesIn = (resources: readonly FhirResourceWithId[]): HashSet.
 /**
  * Whether `record` is left out: a placeholder
  * (`IncomingRecord.isPlaceholder`), written or linked under an id, that no
- * decoded record's write names by literal reference among `named`. Nothing
- * is written for it and its merge is not made.
+ * decoded record's write names by literal reference among `namedByDecodedWrites`. Nothing
+ * is written for it and its merge is not made. A decoded record is never
+ * left out.
  */
 const isLeftOut = (
-  named: HashSet.HashSet<string>,
-  { entry, id }: PlanResolution.LandedRecord
+  namedByDecodedWrites: HashSet.HashSet<string>,
+  landed: PlanResolution.LandedRecord
 ): boolean =>
-  IncomingRecord.isPlaceholder(entry.record) &&
+  IncomingRecord.isPlaceholder(landed.entry.record) &&
   Option.exists(
-    id,
-    (written) => !HashSet.has(named, IncomingRecord.literalReferenceUnder(entry.record, written))
-  )
-
-/**
- * `record` resolved when it is left out ({@link isLeftOut}), nothing written
- * for it: `Unneeded` when its choice, made alone, writes something (it is
- * saved as new, or it merges into a server record and has a field, an edit,
- * an identifier or a link to add to it), else labelled by its choice.
- */
-const leftOutRecordOf = (
-  table: ReferenceTable.Type,
-  record: PlanResolution.LandedRecord
-): PlanResolution.ResolvedRecord =>
-  Arr.isNonEmptyReadonlyArray(
-    resourcesWritten([record], ExistingWrites.writesOf(table, contributionsOf([record])))
-  )
-    ? PlanResolution.makeUnneededRecord(record)
-    : PlanResolution.makeRecord(record, Option.none())
-
-/**
- * What is written for `record`, by its effective choice: save as new writes
- * its resolved resource under its id ({@link newRecordWriteOf}); merge into
- * existing writes what `existingWrites` holds for the server record it
- * merges into, the one write every record merging into it shares; don't
- * add, or no choice, writes nothing.
- */
-const writtenOf = (
-  existingWrites: ExistingWrites.Type,
-  record: PlanResolution.LandedRecord
-): Option.Option<FhirResourceWithId> =>
-  Option.flatMap(
-    PlanEntry.effectiveChoice(record.entry),
-    (choice): Option.Option<FhirResourceWithId> =>
-      Match.value(choice).pipe(
-        Match.tagsExhaustive({
-          SaveAsNewRecord: () => newRecordWriteOf(record),
-          MergeIntoExistingRecord: ({ existing }) =>
-            ExistingWrites.writeFor(existingWrites, existing),
-          DontAdd: () => Option.none(),
-        })
+    PlanResolution.idIfAdded(landed),
+    (recordId) =>
+      !HashSet.has(
+        namedByDecodedWrites,
+        IncomingRecord.literalReferenceUnder(landed.entry.record, recordId)
       )
   )
 
 /**
- * `plan` resolved at `now`.
+ * Whether `record`'s choice, made alone, writes something: it is saved as
+ * new, or it merges into a server record and has a field, an edit, an
+ * identifier or a link to add to it (`ResolutionMemo.writeOfMergeSequence`
+ * of the merge sequence that is its contribution alone).
+ */
+const writesSomethingAlone = (
+  memoForPlan: ResolutionMemo.ForPlan,
+  record: PlanResolution.LandedRecord
+): boolean =>
+  Match.value(record.landedChoice).pipe(
+    Match.tagsExhaustive({
+      SavedAsNew: () => true,
+      MergedIntoExisting: ({ contribution }) =>
+        Option.isSome(ResolutionMemo.writeOfMergeSequence(memoForPlan, Arr.of(contribution))),
+      NotAdded: () => false,
+    })
+  )
+
+/**
+ * `record` resolved when it is left out ({@link isLeftOut}), nothing written
+ * for it: `Unneeded` when its choice, made alone, writes something
+ * ({@link writesSomethingAlone}), else labelled by its choice. Either is
+ * the one the memo holds (`ResolutionMemo.unneededRecordOf`,
+ * `resolvedRecordOf`).
+ */
+const leftOutRecordOf = (
+  memoForPlan: ResolutionMemo.ForPlan,
+  record: PlanResolution.LandedRecord
+): PlanResolution.ResolvedRecord =>
+  writesSomethingAlone(memoForPlan, record)
+    ? ResolutionMemo.unneededRecordOf(memoForPlan, record)
+    : ResolutionMemo.resolvedRecordOf(memoForPlan, record, Option.none())
+
+/**
+ * What is written for `record`, by what its choice makes of its resolved
+ * resource (`PlanResolution.LandedChoice`): saved as new, that resource
+ * under its id; merged into existing, what `existingWrites` holds for the
+ * server record it merges into, the one write every record merging into it
+ * shares; not added, nothing.
+ */
+const writtenResourceOf = (
+  existingWrites: ExistingWrites.Type,
+  record: PlanResolution.LandedRecord
+): Option.Option<FhirResourceWithId> =>
+  Match.value(record.landedChoice).pipe(
+    Match.tagsExhaustive({
+      SavedAsNew: ({ newRecord }) => Option.some(newRecord),
+      MergedIntoExisting: ({ contribution }) =>
+        ExistingWrites.writtenResourceFor(existingWrites, contribution.existing),
+      NotAdded: () => Option.none(),
+    })
+  )
+
+/**
+ * `plan` resolved through `memo`, at the instant `memo` was made at.
  *
- * @param now - The instant the name a stub shows a person by is the one they
- *   go by at (`landReferences`)
+ * @param memo - The resolution memo of the plan `plan` is with other
+ *   choices (`ResolutionMemo.of`)
  * @param plan - The plan, the reviewer's choices made
- * @returns The resolution, a pure function of `now` and `plan`. A record
+ * @returns The resolution, a pure function of the memo's instant and
+ *   `plan`: the same as resolving `plan` through a new memo. A record
  *   saved as new is written under the id the plan holds for it
  *   (`PlanEntry.idIfSavedAsNew`). So resolving one plan at one instant
  *   always gives the same resolution.
@@ -169,64 +176,75 @@ const writtenOf = (
  * 2. The plan's choices say where a reference to each record lands
  *    (`landReferences`).
  * 3. Each record as reviewed, its edit or its resource, has its references
- *    resolved by that table, and the records are split once into the
- *    decoded records and the placeholders.
- * 4. The decoded records' writes are made: what is written for each server
- *    record they contribute to (`ExistingWrites.writesOf`). A placeholder is
- *    left out unless one of those writes names it ({@link isLeftOut}).
- * 5. Each server record the remaining records merge into is written once:
- *    as the decoded records' writes have it when no placeholder that is
- *    not left out merges into it, else with those placeholders'
- *    contributions applied after the decoded records'
- *    (`ExistingWrites.writesWithContributionsAfter`), as merge order puts
- *    decoded records first.
- * 6. Each record is resolved, in plan order ({@link writtenOf},
+ *    resolved by that table (`ResolutionMemo.landedRecordOf`).
+ * 4. The decoded records' writes are made alone: what is written for each
+ *    server record they merge into ({@link existingWritesOf}). A
+ *    placeholder is left out unless one of those writes names it
+ *    ({@link isLeftOut}). No merge a decoded record makes waits on a
+ *    placeholder (`IncomingRecord.mergeOrder`), so these writes can be
+ *    read before any placeholder is counted in.
+ * 5. The writes are made again, of every record not left out
+ *    ({@link existingWritesOf}). The write of a server record no
+ *    placeholder among them merges into is the one step 4 made, read from
+ *    the memo.
+ * 6. Each record is resolved, in plan order ({@link writtenResourceOf},
  *    {@link leftOutRecordOf}).
  *
  * What is written for a record:
  * - save as new: the resolved resource under its id;
  * - merge into existing: the server record with the taken fields of every
- *   record that merges into it laid over it in merge order (decoded records
- *   before placeholders, each in plan order), later winning, an edit
- *   replacing its content whole, every identifier they carry added, and each
+ *   record that merges into it laid over it in merge order
+ *   (`IncomingRecord.mergeOrder`), later winning, an edit replacing its
+ *   content whole, every identifier they carry added, and each
  *   of its unlinked references linked where the table lands it on a literal;
  *   nothing when none of them takes a field, edits it or adds an identifier
- *   and no reference gains its link (`ExistingWrites.writesOf`);
+ *   and no reference gains its link (`ExistingWrites.writeOfOneExisting`);
  * - don't add, and no choice: nothing.
  *
  * A record that is left out has nothing written and its merge is not made.
  * It is unneeded (`PlanResolution.makeUnneededRecord`) when its choice
  * would have written something, else labelled by its choice.
+ *
+ * What the memo gives back: a record's landed record, the write of an
+ * existing record, a resolved record and an unneeded record are each read
+ * through the memo for this plan (`ResolutionMemo.ForPlan`), and each is
+ * the object the memo holds under what it is found from
+ * (`ResolutionMemo.Type`). So a record whose entry, the entries of the
+ * records its resource can reach, and what is written for it are the
+ * objects they were at an earlier resolving through `memo` is resolved as
+ * the same object, when it is left out as unneeded at both or at neither.
  */
-const resolvePlan = (now: DateTime.DateTime, plan: ImportPlan.Type): PlanResolution.Type => {
-  const ids = idsOf(plan)
-  const table = landReferences(now, plan, ids)
-  const landed = plan.entries.map((entry): PlanResolution.LandedRecord => ({
-    entry,
-    id: HashMap.get(ids, entry.record.key),
-    resolved: ReferenceTable.resolve(table, PlanEntry.reviewedResourceOf(entry)),
-  }))
-  const [decoded, placeholders] = Arr.partition(landed, ({ entry }) =>
-    IncomingRecord.isPlaceholder(entry.record)
+const resolvePlanThrough = (
+  memo: ResolutionMemo.Type,
+  plan: ImportPlan.Type
+): PlanResolution.Type => {
+  const table = landReferences(memo.resolvesAt, plan, idsOf(plan))
+  const memoForPlan = ResolutionMemo.forPlan(memo, plan, table)
+  const landedRecords = plan.entries.map((entry) =>
+    ResolutionMemo.landedRecordOf(memoForPlan, entry)
   )
-  const decodedContributions = contributionsOf(decoded)
-  const decodedExistingWrites = ExistingWrites.writesOf(table, decodedContributions)
-  const namedByDecodedWrites = literalReferencesIn(resourcesWritten(decoded, decodedExistingWrites))
-  const [includedPlaceholders, leftOut] = Arr.partition(placeholders, (placeholder) =>
-    isLeftOut(namedByDecodedWrites, placeholder)
-  )
-  const existingWrites = ExistingWrites.writesWithContributionsAfter(
-    table,
-    decodedContributions,
-    decodedExistingWrites,
-    contributionsOf(includedPlaceholders)
-  )
-  const leftOutKeys = HashSet.fromIterable(leftOut.map(({ entry }) => entry.record.key))
-  return landed.map((record) =>
-    HashSet.has(leftOutKeys, record.entry.record.key)
-      ? leftOutRecordOf(table, record)
-      : PlanResolution.makeRecord(record, writtenOf(existingWrites, record))
+  const decoded = landedRecords.filter(({ entry }) => !IncomingRecord.isPlaceholder(entry.record))
+  const decodedWrites = existingWritesOf(memoForPlan, decoded)
+  const namedByDecodedWrites = literalReferencesWritten(decoded, decodedWrites)
+
+  const notLeftOut = landedRecords.filter((record) => !isLeftOut(namedByDecodedWrites, record))
+  const existingWrites = existingWritesOf(memoForPlan, notLeftOut)
+  return landedRecords.map((record) =>
+    isLeftOut(namedByDecodedWrites, record)
+      ? leftOutRecordOf(memoForPlan, record)
+      : ResolutionMemo.resolvedRecordOf(
+          memoForPlan,
+          record,
+          writtenResourceOf(existingWrites, record)
+        )
   )
 }
 
-export { resolvePlan }
+/**
+ * `plan` resolved at `now`, through a memo of its own
+ * ({@link resolvePlanThrough}): for a caller that resolves a plan once.
+ */
+const resolvePlan = (now: DateTime.DateTime, plan: ImportPlan.Type): PlanResolution.Type =>
+  resolvePlanThrough(ResolutionMemo.of(now, plan), plan)
+
+export { resolvePlan, resolvePlanThrough }

@@ -4,15 +4,17 @@
  *
  * @remarks
  * The reviewer's choices change the batch's plan. Resolve runs inside this
- * machine (`reviewOf`). When Import is asked and the write is ready, the
- * machine hands on the planned batch and the resources its write sends. It
- * gives no side effect.
+ * machine: its state is the review of the batch (`reviewOf`), made again
+ * after each choice through the review's resolution memo
+ * (`reviewWithPlan`). When Import is asked and the write is ready, the
+ * machine hands on the review and the resources its write sends. It gives
+ * no side effect.
  *
  * @packageDocumentation
  */
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
-import { Data, Option } from 'effect'
+import { Data, Option, pipe } from 'effect'
 
 import {
   ImportPlan,
@@ -22,7 +24,7 @@ import {
 } from '../domain/index.ts'
 import { chooseExisting } from './choose-existing.ts'
 import { keepChoices } from './keep-choices.ts'
-import { reviewOf, writeToSendOf } from './review.ts'
+import { type Review, reviewOf, reviewWithPlan, writeToSendOf } from './review.ts'
 
 /**
  * What the reviewer did.
@@ -46,30 +48,36 @@ const Event = Data.taggedEnum<Event>()
 /**
  * The Review machine's state.
  *
- * - `plannedBatch`: the batch under review. Its plan holds the reviewer's
- *   choices.
+ * - `review`: the review of the batch under review. Its plan holds the
+ *   reviewer's choices.
  * - `choicesNotKept`: the keys of the records whose choice the last read
  *   again could not keep.
  */
 interface State {
-  readonly plannedBatch: PlannedBatch
+  readonly review: Review
   readonly choicesNotKept: readonly RecordKey.Type[]
 }
 
-/** What the Review machine hands on when Import is asked: the planned batch, and the resources its write sends. */
+/** What the Review machine hands on when Import is asked: the review, and the resources its write sends. */
 interface ReadyToWrite {
-  readonly plannedBatch: PlannedBatch
+  readonly review: Review
   readonly resources: readonly FhirResourceWithId[]
 }
 
 /** What the Review machine's apply gives the import: it is unchanged, continues, or hands on the batch ready to write. */
 type Outcome = Machine.Outcome<State, never, ReadyToWrite, never>
 
-/** The Review machine started reviewing `plannedBatch`, with no choices not kept. */
+/** The Review machine started reviewing `plannedBatch`, as read: its review (`reviewOf`), with no choices not kept. */
 const startReviewing = (plannedBatch: PlannedBatch): State => ({
-  plannedBatch,
+  review: reviewOf(plannedBatch),
   choicesNotKept: [],
 })
+
+/**
+ * The Review machine back at `review`, with no choices not kept: a write
+ * that failed goes back to the review it was handed on from, as it was.
+ */
+const resumeReviewing = (review: Review): State => ({ review, choicesNotKept: [] })
 
 /**
  * A read again started beside the review: the choices not kept cleared.
@@ -95,6 +103,8 @@ const applyReadAgainStarted = ({ state }: { readonly state: State }): State => (
  *   made while the read again ran is kept too.
  * - A choice for a record the new plan holds no entry for is not kept. Its
  *   key is among the choices not kept.
+ * - The review is the new batch's (`reviewOf`), with a new resolution
+ *   memo, as its plan has a new differences memo.
  */
 const applyReadAgainFinished = ({
   state,
@@ -104,75 +114,74 @@ const applyReadAgainFinished = ({
   readonly plannedBatch: PlannedBatch
 }): State => {
   const { plan, keysNoLongerInPlan } = keepChoices({
-    from: state.plannedBatch.plan,
+    from: state.review.plan,
     onto: plannedBatch.plan,
   })
-  return { plannedBatch: { ...plannedBatch, plan }, choicesNotKept: keysNoLongerInPlan }
+  return { review: reviewOf({ ...plannedBatch, plan }), choicesNotKept: keysNoLongerInPlan }
 }
 
-/** A choice was made: the plan with it, the choices not kept cleared. */
+/**
+ * The reviewer changed the plan to `plan`: the review continues with the
+ * review of the same batch with `plan`, made through the same resolution
+ * memo (`reviewWithPlan`), and the choices not kept cleared.
+ *
+ * @remarks
+ * No event of its own: each event of the reviewer's that changes the plan
+ * ends here, with the plan it gives.
+ */
+const applyPlanChanged = ({
+  state,
+  plan,
+}: {
+  readonly state: State
+  readonly plan: ImportPlan.Type
+}): Outcome =>
+  Machine.Outcome.Continues({
+    destination: { review: reviewWithPlan(state.review, plan), choicesNotKept: [] },
+    sideEffects: [],
+  })
+
+/** A choice was made: the plan with it (`ImportPlan.choose`, {@link applyPlanChanged}). */
 const applyChoiceMade = ({
   state,
-  event,
+  event: { keys, choice },
 }: {
   readonly state: State
   readonly event: Data.TaggedEnum.Value<Event, 'ChoiceMade'>
-}): Outcome =>
-  Machine.Outcome.Continues({
-    destination: {
-      plannedBatch: {
-        ...state.plannedBatch,
-        plan: ImportPlan.choose(state.plannedBatch.plan, event.keys, event.choice),
-      },
-      choicesNotKept: [],
-    },
-    sideEffects: [],
-  })
+}): Outcome => applyPlanChanged({ state, plan: ImportPlan.choose(state.review.plan, keys, choice) })
 
-/** Choices were reset: the plan with the reset, the choices not kept cleared. */
+/** Choices were reset: the plan with the reset (`ImportPlan.reset`, {@link applyPlanChanged}). */
 const applyChoicesReset = ({
   state,
-  event,
+  event: { keys },
 }: {
   readonly state: State
   readonly event: Data.TaggedEnum.Value<Event, 'ChoicesReset'>
-}): Outcome =>
-  Machine.Outcome.Continues({
-    destination: {
-      plannedBatch: {
-        ...state.plannedBatch,
-        plan: ImportPlan.reset(state.plannedBatch.plan, event.keys),
-      },
-      choicesNotKept: [],
-    },
-    sideEffects: [],
-  })
+}): Outcome => applyPlanChanged({ state, plan: ImportPlan.reset(state.review.plan, keys) })
 
 /**
  * An existing record was picked: the plan with the record merged into it
- * (`chooseExisting`), the choices not kept cleared. Nothing changes when
- * the plan holds no entry for the record.
+ * (`chooseExisting`, {@link applyPlanChanged}). Nothing changes when the
+ * plan holds no entry for the record.
  */
 const applyExistingRecordPicked = ({
   state,
-  event,
+  event: { key, existing },
 }: {
   readonly state: State
   readonly event: Data.TaggedEnum.Value<Event, 'ExistingRecordPicked'>
 }): Outcome =>
-  Option.match(chooseExisting(state.plannedBatch.plan, event.key, event.existing), {
-    onNone: () => Machine.Outcome.Unchanged(),
-    onSome: (plan) =>
-      Machine.Outcome.Continues({
-        destination: { plannedBatch: { ...state.plannedBatch, plan }, choicesNotKept: [] },
-        sideEffects: [],
-      }),
-  })
+  pipe(
+    chooseExisting(state.review.plan, key, existing),
+    Option.map((plan) => applyPlanChanged({ state, plan })),
+    Option.getOrElse(() => Machine.Outcome.Unchanged())
+  )
 
 /**
- * Import was asked: hand on the batch and its write's resources when the
- * write is ready and writes something. Else nothing changes. This is the
- * one place the import resolves a plan (`reviewOf`).
+ * Import was asked: hand on the review and its write's resources when the
+ * write is ready and writes something (`writeToSendOf`). Else nothing
+ * changes. The write is the one the review holds: nothing is resolved
+ * again.
  */
 const applyImportAsked = ({
   state,
@@ -180,11 +189,13 @@ const applyImportAsked = ({
   readonly state: State
   readonly event: Data.TaggedEnum.Value<Event, 'ImportAsked'>
 }): Outcome =>
-  Option.match(writeToSendOf(reviewOf(state.plannedBatch)), {
-    onNone: () => Machine.Outcome.Unchanged(),
-    onSome: ({ resources }) =>
-      Machine.Outcome.Finished({ handedOn: { plannedBatch: state.plannedBatch, resources } }),
-  })
+  pipe(
+    writeToSendOf(state.review),
+    Option.map(({ resources }) =>
+      Machine.Outcome.Finished({ handedOn: { review: state.review, resources } })
+    ),
+    Option.getOrElse(() => Machine.Outcome.Unchanged())
+  )
 
 /**
  * `state` after `event`.
@@ -204,5 +215,12 @@ const apply = ({ state, event }: { readonly state: State; readonly event: Event 
   })
 // oxlint-enable no-shadow
 
-export { apply, applyReadAgainFinished, applyReadAgainStarted, Event, startReviewing }
+export {
+  apply,
+  applyReadAgainFinished,
+  applyReadAgainStarted,
+  Event,
+  resumeReviewing,
+  startReviewing,
+}
 export type { ReadyToWrite, State }

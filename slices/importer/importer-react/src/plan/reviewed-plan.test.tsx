@@ -2,13 +2,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
-import {
-  PlanEntry,
-  type PlannedBatch,
-  RecordChoice,
-} from '@wildflowerhealthio/importer-core/domain'
-import type * as ImporterCoreReview from '@wildflowerhealthio/importer-core/review'
-import { Array as Arr, DateTime, Option } from 'effect'
+import { PlanEntry, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
+import type { Review } from '@wildflowerhealthio/importer-core/review'
+import { Array as Arr, DateTime, Match, Option } from 'effect'
 import { type JSX, StrictMode } from 'react'
 import type * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -22,27 +18,12 @@ import { ReviewedPlan } from './reviewed-plan.tsx'
 
 /**
  * Covers `ReviewedPlan`, under `useImportMachine`, as the screen renders it.
- * It is where the page resolves a plan. A settings change at Reviewing,
- * and the moves from Reviewing to Writing to Done, resolve nothing again.
- * A choice, which gives a new planned batch, resolves it. At Writing, the
- * settings are never shown as read again. Neither a settings change at
- * Reviewing nor an import asked renders a row of the plan, or any other
- * memoised component, again.
+ * The page shows the review the phase holds. A settings change at
+ * Reviewing, and the moves from Reviewing to Writing to Done, keep the same
+ * review. A choice gives a new one. At Writing, the settings are never
+ * shown as read again. Neither a settings change at Reviewing nor an import
+ * asked renders a row of the plan, or any other memoised component, again.
  */
-
-/** The planned batches the page has called `reviewOf` with, in order. */
-const resolves = vi.hoisted((): { plannedBatches: PlannedBatch[] } => ({ plannedBatches: [] }))
-
-vi.mock('@wildflowerhealthio/importer-core/review', async (importOriginal) => {
-  const actual = await importOriginal<typeof ImporterCoreReview>()
-  return {
-    ...actual,
-    reviewOf: (plannedBatch: PlannedBatch): ImporterCoreReview.Review => {
-      resolves.plannedBatches.push(plannedBatch)
-      return actual.reviewOf(plannedBatch)
-    },
-  }
-})
 
 vi.mock('react', async (importOriginal) => {
   const { withCountedMemo } = await import('./render-counts.test-helpers.ts')
@@ -67,7 +48,6 @@ class RealmSafeTextEncoder extends AmbientTextEncoder {
 
 beforeEach(() => {
   clearRecorded()
-  resolves.plannedBatches = []
   currentRunAuthed = routingServer({})
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   vi.stubGlobal('TextEncoder', RealmSafeTextEncoder)
@@ -117,6 +97,14 @@ const renderPage = (pages: ImportOnScreen[]): (() => void) => {
 const lastOf = (pages: readonly ImportOnScreen[]): ImportOnScreen =>
   Option.getOrThrowWith(Arr.last(pages), () => new Error('The page has not rendered'))
 
+/** The review the last answer of `useImportMachine` holds; `None` at a phase that holds none. */
+const reviewIn = (pages: readonly ImportOnScreen[]): Option.Option<Review> =>
+  Match.value(lastOf(pages).state.phase).pipe(
+    Match.tag('Reviewing', ({ reviewing }) => Option.some(reviewing.review)),
+    Match.tag('Writing', 'Done', ({ review }) => Option.some(review)),
+    Match.orElse(() => Option.none())
+  )
+
 /** The page under review after reading the recognized HAR. It gives a function that renders the page again. */
 const reviewingPage = async (pages: ImportOnScreen[]): Promise<() => void> => {
   const renderAgain = renderPage(pages)
@@ -132,11 +120,11 @@ const reviewingPage = async (pages: ImportOnScreen[]): Promise<() => void> => {
 }
 
 describe('ReviewedPlan', () => {
-  it('should not resolve the plan again for a settings change at Reviewing', async () => {
+  it('should keep the review for a settings change at Reviewing', async () => {
     // Arrange
     const pages: ImportOnScreen[] = []
     const renderAgain = await reviewingPage(pages)
-    const before = resolves.plannedBatches.length
+    const before = reviewIn(pages)
 
     // Act — the read again the settings change starts never lands
     currentRunAuthed = () => new Promise<never>(() => {})
@@ -153,10 +141,10 @@ describe('ReviewedPlan', () => {
       const { phase } = lastOf(pages).state
       expect(phase._tag === 'Reviewing' && Option.isSome(phase.readAgain)).toBe(true)
     })
-    expect(resolves.plannedBatches.length - before).toBe(0)
+    expect(Option.getOrNull(reviewIn(pages))).toBe(Option.getOrNull(before))
   })
 
-  it('should not resolve the plan again from Reviewing to Writing to Done', async () => {
+  it('should keep the review from Reviewing to Writing to Done', async () => {
     // Arrange — the server holds the transaction until released
     let release = (): void => {}
     const held = new Promise<void>((resolve) => {
@@ -165,7 +153,7 @@ describe('ReviewedPlan', () => {
     currentRunAuthed = routingServer({ transactionsHeldUntil: held })
     const pages: ImportOnScreen[] = []
     await reviewingPage(pages)
-    const before = resolves.plannedBatches.length
+    const before = reviewIn(pages)
 
     // Act
     act(() => {
@@ -174,23 +162,26 @@ describe('ReviewedPlan', () => {
     await waitFor(() => {
       expect(lastOf(pages).state.phase._tag).toBe('Writing')
     })
+    const atWriting = reviewIn(pages)
     release()
     await waitFor(() => {
       expect(lastOf(pages).state.phase._tag).toBe('Done')
     })
 
     // Assert
-    expect(resolves.plannedBatches.length - before).toBe(0)
+    expect(
+      [atWriting, reviewIn(pages)].map(
+        (review) => Option.isSome(before) && Option.getOrNull(review) === before.value
+      )
+    ).toEqual([true, true])
   })
 
-  it('should resolve the planned batch a choice gives: the one under review, with the choice made', async () => {
+  it('should show the review a choice gives: a new one, with the choice made', async () => {
     // Arrange
     const pages: ImportOnScreen[] = []
     await reviewingPage(pages)
-    const before = resolves.plannedBatches.length
-    const { phase } = lastOf(pages).state
-    if (phase._tag !== 'Reviewing') throw new Error('The page reviews a planned batch')
-    const keys = phase.review.plannedBatch.plan.entries.map(({ record }) => record.key)
+    const before = Option.getOrThrow(reviewIn(pages))
+    const keys = before.plan.entries.map(({ record }) => record.key)
 
     // Act
     act(() => {
@@ -199,18 +190,16 @@ describe('ReviewedPlan', () => {
 
     // Assert
     await waitFor(() => {
-      expect(resolves.plannedBatches.length).toBeGreaterThan(before)
+      expect(Option.getOrNull(reviewIn(pages))).not.toBe(before)
     })
-    const { phase: phaseAfterChoice } = lastOf(pages).state
-    if (phaseAfterChoice._tag !== 'Reviewing') throw new Error('The page reviews a planned batch')
-    const underReview = phaseAfterChoice.review.plannedBatch
+    const underReview = Option.getOrThrow(reviewIn(pages))
     expect({
-      isLastResolvedUnderReview: Option.exists(
-        Arr.last(resolves.plannedBatches),
-        (resolved) => resolved === underReview
-      ),
       labels: underReview.plan.entries.map(PlanEntry.labelOf),
-    }).toEqual({ isLastResolvedUnderReview: true, labels: keys.map(() => 'DontAdd') })
+      resolutionLabels: underReview.resolution.map(({ label }) => label),
+    }).toEqual({
+      labels: keys.map(() => 'DontAdd'),
+      resolutionLabels: keys.map(() => 'DontAdd'),
+    })
   })
 
   it('should never show the settings as read again at Writing, the settings changed while writing included, which it says were not applied', async () => {

@@ -49,7 +49,14 @@ file routes (the tree is generated into the git-ignored `src/routeTree.gen.ts`):
   `ImporterWalkthroughAnchor`) and the root's Show walkthrough again link.
   It shows on a first visit, and again when that link opens the Import tab
   with `?walkthrough=show`. The link sits in a footer under the tabs, as the
-  app has no settings or menu. `anonymize/route.tsx` mounts
+  app has no settings or menu. The screen sits in a
+  `CrashReportingBoundary` (`telemetry-react`) of its own, tagged
+  `{ page: 'import' }`, with the walkthrough outside it. The screen throws
+  what a delivery to its import's machine died of, which includes a defect
+  in resolving a plan. That throw then shows the error view in the tab
+  panel, under the page's `h1`, and is reported, where the router's own
+  error component would catch it first and report nothing.
+  `anonymize/route.tsx` mounts
   `AnonymizerScreen`, beside `-server-source.tsx`, the `serverSource` adapter
   only it uses.
 
@@ -302,6 +309,9 @@ workspace `source` condition at bundle time.
   one transaction, `meta.source` on every written resource, a refused
   transaction keeping the plan, cancel — are
   [`importer-react`'s `importer-screen.test.tsx`](../../slices/importer/importer-react/src/importer-screen.test.tsx).
+- `routes/import/-route.test.tsx` — that a screen which throws shows the
+  error view as an `h2` under the page's `h1`, and that the error is
+  reported (`Sentry.captureException`).
 - `app-root.test.tsx` — that `AppRoot` mounts the shared shell as the Importer
   (the landing `h1` is `APP_DESCRIPTIONS.importer.name`). The chrome gate itself
   — every branch, the latch, the `ConnectMenu` wiring, the launch-failure

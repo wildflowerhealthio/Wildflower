@@ -34,7 +34,7 @@ walkthrough itself is the host's.
 [slices/AGENTS.md](../../../slices/AGENTS.md): it depends on its sources, never the reverse.
 It depends on `importer-core` (the importer registry, `matchAgainstServer`,
 the import and its machines, `ImportMachine`, `ReviewMachine`,
-`PlanningMachine.Environment`, `PlannedBatch`, `reviewOf`, `Review`,
+`PlanningMachine.Environment`, `Review` (and `reviewOf`, for its tests),
 `SettingsStatus` and `settingsStatusOf`, the match's `MatchFailure`, the
 write's
 `WriteFailure`, and the import
@@ -140,8 +140,15 @@ The importer has no HTTP wire union to derive, so there is no separate
     An action returns before its event is applied: the
     event is applied after the action returns, never inside it. The
     machine applies its events one at a time, so two actions in one tick
-    compose, each seeing what the one before left. A delivery that fails,
-    such as an apply that throws, is logged with `Effect.logError`.
+    compose, each seeing what the one before left. A delivery that dies
+    is logged with `Effect.logError`, and the hook throws what it died of
+    on its next render (`Cause.squash`), so the nearest error boundary
+    shows it. An app that mounts the screen puts a crash-reporting
+    boundary around it, as `importer-web`'s Import tab does, so it is
+    reported too. A delivery dies when an apply throws, as resolving a plan
+    does on a defect, or when a side effect's handler dies. The machine's
+    state then stays where the last apply left it, which can be a state
+    that waits on an answer that will not come.
   - **Side effects.** The machine's handler
     (`handleSideEffectThroughAuthedRunner`) requires `SideEffectServices`,
     a `Context.Tag` holding the authed runner and the query client. Each
@@ -183,26 +190,22 @@ The importer has no HTTP wire union to derive, so there is no separate
     ending at Failed, a rejected read again leaving the review as it was,
     a rejected write back at Reviewing as `Unanswered`, the queries
     invalidated after a write either way, and a delivery whose apply
-    throws logged.
+    throws logged and thrown once to the nearest error boundary.
 - **`src/plan/`** — the import plan page.
-  - `reviewed-plan.tsx` — `ReviewedPlan`, the planned batch on screen.
+  - `reviewed-plan.tsx` — `ReviewedPlan`, the review on screen.
     The screen renders it for the `Reviewing`, `Writing` and `Done`
     phases, at the same place, so it stays mounted from Reviewing to
     Writing to Done. It takes that phase, the settings as set and the
-    actions. It reads the phase's planned batch with one total function
-    (`plannedBatchOf`): Reviewing's `review.plannedBatch`, and Writing's
-    and Done's `plannedBatch`. It builds the `Review` from it with
-    importer-core's `reviewOf`, under `useMemo` keyed on the planned
-    batch. The state holds the same planned batch until a choice or a read
-    again gives a new one. So the page resolves a plan once per planned
-    batch: a settings change, a write failure or the move to Writing keeps
-    the same review. The `Review` holds the batch as read, the settings it
+    actions. Each phase's case reads the `Review` the phase holds:
+    Reviewing's `reviewing.review`, and Writing's and Done's `review`. The import's machine makes the review, so the page resolves
+    nothing: a settings change, a write failure or the move to Writing
+    keeps the same review. The `Review` holds the batch as read, the settings it
     was read under, `readAt`, the `plan`, its `resolution`, `totals` and
     `write`, and its `possibleMerges`. The components read these off it
     and derive none of them. It renders the `ImportPlanPage` at Reviewing
     and Writing, and the `ImportCompleteNotice` at Done. At Reviewing the
     page's `writeFailure` is the phase's `lastWriteFailure` and its
-    `choicesNotKept` the count of its review's `choicesNotKept`.
+    `choicesNotKept` the count of the Review machine's `choicesNotKept`.
     `settingsStatusOf({ asSet, readUnder, isReadingAgain,
     lastReadAgainFailure })` gives the page's `SettingsStatus`:
     `ReadingAgain`, `Applied` or `NotApplied { formats, readAgainFailure }`.
@@ -210,8 +213,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     never at Writing. `lastReadAgainFailure` is the phase's, at Reviewing
     and at Writing. It is derived, never held. Its tests render it under
     `useImportMachine`. They pin that a settings change at Reviewing and
-    the moves to Writing and Done resolve nothing again, that a choice
-    resolves the planned batch it gives, the one then under review, that the settings are never shown as read again
+    the moves to Writing and Done keep the same review, that a choice
+    shows a new review with the choice made, that the settings are never shown as read again
     at Writing, and that settings changed while a write is sent are said
     not applied, with no failure of a read again, at Writing and back at
     Reviewing when the write fails, and that neither a settings change at
@@ -228,8 +231,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     plan value: every choice makes a new plan and reads them again. A
     possible merge is a `PossibleMerge`: the stored resource a choice names
     (`existing`), how the plan knows of it (`knownBy`, an
-    `ExistingRecord.KnownBy`), that record with the contributions ahead
-    applied (`existingWithContributionsApplied`), and the `differences` of
+    `ExistingRecord.KnownBy`), that record with what has accumulated into
+    it applied (`existingWithContributionsApplied`), and the `differences` of
     the entry's resource as reviewed from it. The page holds the entry, so
     whatever reads a possible merge's values is also handed that resource
     (`PlanEntry.reviewedResourceOf`) by the component that holds the entry.
@@ -638,14 +641,10 @@ The importer has no HTTP wire union to derive, so there is no separate
   reading what is stored under the ids the import would write); do not add a
   write to the read path (e.g. an "auto-upload on pick") that would collapse
   the opt-in seam.
-- **The page resolves a plan only through importer-core's `reviewOf`,
-  under a memo keyed on the planned batch.** `reviewOf` is a pure function
-  of the planned batch, but resolving takes time in proportion to the
-  plan. `ReviewedPlan` calls it under `useMemo`, keyed on the planned
-  batch, so the page resolves once per planned batch. The Review machine
-  resolves once more, at Import, to see whether the write is ready. Both resolve the
-  same plan at the same `readAt`, so the write sends exactly the
-  resolution on screen.
+- **The page resolves no plan.** The Review machine resolves the plan as
+  it makes each review, and the phase holds the review from Reviewing to
+  Done. The page shows that review, and Import sends the write it holds,
+  so the write sends exactly the resolution on screen.
 - **The write lands whole or not at all, and a failed write keeps the
   plan.** The plan is one `transaction` bundle, which the server lands every
   entry of or none (`fhir-r4-rust`'s `batch_bundle_at_base.rs` pins HFS doing

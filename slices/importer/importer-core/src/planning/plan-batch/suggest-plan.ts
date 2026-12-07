@@ -12,19 +12,23 @@ import {
   PlanEntry,
   RecordReferences,
 } from '../../domain/index.ts'
-import { type Contributions, decideInMergeOrder } from '../../merging/index.ts'
+import {
+  type MergeSequencesByExistingRecord,
+  decideEntriesInMergeOrder,
+} from '../../merging/index.ts'
 import type * as MatchedRecords from './match/matched-records.ts'
 import { suggestRecord } from './suggest-record.ts'
 
 /**
  * The plan's entry for `matchedRecord`: the matched record and its
  * suggestion, with nothing chosen and nothing edited. Its differences are
- * measured with `contributionsAhead`, the contributions ahead of it, applied.
+ * measured with `accumulatedIntoExisting` applied: what has accumulated
+ * into existing when its record's turn comes.
  */
 const suggestedEntryOf = (
   recordReferences: RecordReferences.Type,
   differencesMemo: DifferencesMemo.Type,
-  contributionsAhead: Contributions.Type,
+  accumulatedIntoExisting: MergeSequencesByExistingRecord.Type,
   matchedRecord: MatchedRecord.Type
 ): PlanEntry.Type =>
   PlanEntry.make(
@@ -32,7 +36,7 @@ const suggestedEntryOf = (
     suggestRecord({
       matchedRecord,
       isReferenced: RecordReferences.isReferenced(recordReferences, matchedRecord.record.key),
-      contributionsAhead,
+      mergeSequencesSoFar: accumulatedIntoExisting,
       differencesMemo,
     })
   )
@@ -53,12 +57,11 @@ const suggestedEntryOf = (
  *   (`groupPlacedResources`)
  *
  * @remarks
- * Records are suggested in merge order (`decideInMergeOrder`:
- * `IncomingRecord.mergeOrder`, then plan order): decoded records first,
- * placeholders after. Several records can be suggested to merge into one
- * server record. Each of them has its differences measured against that
- * record with the contributions ahead of it applied
- * (`Contributions.withContributionsApplied`). So two suggestions never take
+ * Records are suggested in merge order (`decideEntriesInMergeOrder`,
+ * `IncomingRecord.mergeOrder`). Several records can be suggested to merge
+ * into one server record. Each of them has its differences measured
+ * against that record with what has accumulated into it applied
+ * (`MergeSequencesByExistingRecord.applyTo`). So two suggestions never take
  * one field twice, and a decoded record never leaves a field to a
  * placeholder the write may drop. References compare by what they name
  * (`ComparableReferences`), not by their literal. The plan holds the memo
@@ -70,14 +73,14 @@ const suggestPlan = (
   recordReferences: RecordReferences.Type
 ): ImportPlan.Type => {
   const differencesMemo = DifferencesMemo.of(matchedRecords.records)
-  /** The entry made for the next record in merge order, suggested with the contributions ahead of it. */
+  /** The entry made for the next record in merge order, suggested with what has accumulated into existing. */
   const suggestNext = (
-    contributionsAhead: Contributions.Type,
+    accumulatedIntoExisting: MergeSequencesByExistingRecord.Type,
     matchedRecord: MatchedRecord.Type
   ): PlanEntry.Type =>
-    suggestedEntryOf(recordReferences, differencesMemo, contributionsAhead, matchedRecord)
+    suggestedEntryOf(recordReferences, differencesMemo, accumulatedIntoExisting, matchedRecord)
   return ImportPlan.make({
-    entries: decideInMergeOrder(matchedRecords.records, suggestNext),
+    entries: decideEntriesInMergeOrder(matchedRecords.records, suggestNext),
     recordReferences,
     differencesMemo,
     matchedExternalReferences: matchedRecords.externalReferences,
