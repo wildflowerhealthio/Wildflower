@@ -65,6 +65,18 @@ describe('propsAreEffectTsEqual', () => {
     expect(answers).toEqual([false, false])
   })
 
+  it('holds numbers equal as React.memo does: NaN is NaN, and 0 is not -0', () => {
+    // Act
+    const answers = [
+      propsAreEffectTsEqual({ count: Number.NaN }, { count: Number.NaN }),
+      propsAreEffectTsEqual({ count: 0 }, { count: -0 }),
+      propsAreEffectTsEqual({ count: 2 }, { count: 2 }),
+    ]
+
+    // Assert
+    expect(answers).toEqual([true, false, true])
+  })
+
   it('leaves a memoised component alone when its parent renders it again with equal Data props', () => {
     // Arrange
     let renders = 0
