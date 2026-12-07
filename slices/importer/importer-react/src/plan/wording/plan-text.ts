@@ -850,6 +850,68 @@ const settingsNotAppliedMessage = (
 /** The action that reads the files again under the settings that were not applied. */
 const TRY_AGAIN_LABEL = 'Try again'
 
+/** The chip on a record the reviewer edited, on its row and in its sheet. */
+const EDITED_CHIP = 'Edited'
+
+/** The sheet's link into the editor of a record's JSON, while the record is not edited. */
+const EDIT_JSON_LABEL = 'Edit JSON'
+
+/** The sheet's link into the editor of a record's JSON, once the record is edited. */
+const CHANGE_EDIT_LABEL = 'Change edit'
+
+/** The sheet's link that takes a record's edit away, back to the record as decoded. */
+const REMOVE_EDIT_LABEL = 'Remove edit'
+
+/** The title of the editor's dialog. */
+const EDIT_TITLE = 'Edit'
+
+/** Said under the record's title in the editor: what keeping an edit does, and what an edit cannot change. */
+const EDIT_LINE =
+  'Written as is, in place of the decoded record. Its resourceType and id cannot be changed.'
+
+/** The name of the editor's text field. */
+const RECORD_JSON_LABEL = 'Record JSON'
+
+/** The editor's action that keeps the edit. */
+const KEEP_EDIT_LABEL = 'Keep edit'
+
+/** The editor's action that goes back to the text, from the warning that a shortened value was edited. */
+const GO_BACK_LABEL = 'Go back'
+
+/** The editor's action that keeps the edit though a shortened value was edited. */
+const KEEP_ANYWAY_LABEL = 'Keep anyway'
+
+/**
+ * What stands in the editor's text for a string value too long to show:
+ * "[10,000 bytes]". Left as it is, the value is kept whole.
+ */
+const shortenedValuePlaceholder = (length: number): string =>
+  `[${length.toLocaleString('en-US')} bytes]`
+
+/** Said of an edit that changes `field`, which an edit cannot: "id cannot be changed: it is pat-1, and the edit says pat-2." */
+const fieldCannotBeChangedMessage = (
+  field: 'resourceType' | 'id',
+  from: string | null,
+  to: string | null
+): string =>
+  `${field} cannot be changed: ${from === null ? 'the record has none' : `it is ${from}`}, and the edit ${to === null ? 'has none' : `says ${to}`}.`
+
+/**
+ * Said of an edit that changes the text standing in for values too long to
+ * show, by the path of each: "1 shortened value (content.0.attachment.data)
+ * was edited: what is typed there replaces the whole value."
+ */
+const shortenedValuesEditedMessage = (paths: readonly string[]): string =>
+  `${countOf(paths.length, 'shortened value')} (${paths.join(', ')}) ${paths.length === 1 ? 'was' : 'were'} edited: what is typed there replaces the whole value.`
+
+/**
+ * Said, above the write bar, of the reviewer's edits a read again did not
+ * keep: "2 edits were not kept: the files were read again under the new
+ * settings."
+ */
+const editsNotKeptLine = (edits: number): string =>
+  `${countOf(edits, 'edit')} ${edits === 1 ? 'was' : 'were'} not kept: the files were read again under the new settings.`
+
 /**
  * Said, above the write bar, of the reviewer's choices a read again could
  * not keep: "2 choices were not kept: their records changed under the new
@@ -889,6 +951,20 @@ export {
   chooseExistingHeading,
   CHOOSE_OTHER_FILES_LABEL,
   choicesNotKeptLine,
+  EDITED_CHIP,
+  EDIT_JSON_LABEL,
+  CHANGE_EDIT_LABEL,
+  REMOVE_EDIT_LABEL,
+  EDIT_TITLE,
+  EDIT_LINE,
+  RECORD_JSON_LABEL,
+  KEEP_EDIT_LABEL,
+  GO_BACK_LABEL,
+  KEEP_ANYWAY_LABEL,
+  shortenedValuePlaceholder,
+  fieldCannotBeChangedMessage,
+  shortenedValuesEditedMessage,
+  editsNotKeptLine,
   COMPLETE_HEADING,
   completeLine,
   CountLabel,
