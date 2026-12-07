@@ -36,7 +36,7 @@ const suggestedEntryOf = (
     suggestRecord({
       matchedRecord,
       isReferenced: RecordReferences.isReferenced(recordReferences, matchedRecord.record.key),
-      accumulatedIntoExisting,
+      mergeSequencesSoFar: accumulatedIntoExisting,
       differencesMemo,
     })
   )

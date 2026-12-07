@@ -25,7 +25,7 @@ interface SuggestionFacts {
   /** Whether another incoming record references it. */
   readonly isReferenced: boolean
   /** What has accumulated into existing when this record's turn comes. */
-  readonly accumulatedIntoExisting: MergeSequencesByExistingRecord.Type
+  readonly mergeSequencesSoFar: MergeSequencesByExistingRecord.Type
   /** How the references of the import and the server records compare, and the differences found with references compared that way. */
   readonly differencesMemo: DifferencesMemo.Type
 }
@@ -42,7 +42,7 @@ const differencesFor = (
   DifferencesMemo.differencesOf(
     facts.differencesMemo,
     IncomingRecord.resourceOf(facts.matchedRecord.record),
-    MergeSequencesByExistingRecord.applyTo(facts.accumulatedIntoExisting, existing)
+    MergeSequencesByExistingRecord.applyTo(facts.mergeSequencesSoFar, existing)
   )
 
 /** Merge into `existing`, the server record that is the record, taking only the fields that fill a gap. */

@@ -44,7 +44,7 @@ const factsFor = (
       serverRecordUnderDerivedId,
     }),
     isReferenced: false,
-    accumulatedIntoExisting: MergeSequencesByExistingRecord.empty,
+    mergeSequencesSoFar: MergeSequencesByExistingRecord.empty,
     differencesMemo: DifferencesMemo.of([]),
     ...overrides,
   }
@@ -281,7 +281,7 @@ describe('suggestRecord', () => {
   it('should leave the fields an earlier record takes out of the gaps it fills', () => {
     // Arrange
     const earlier = detached(tyraWire('tyra-copy', { gender: 'female' }))
-    const accumulatedIntoExisting = MergeSequencesByExistingRecord.withContribution(
+    const mergeSequencesSoFar = MergeSequencesByExistingRecord.withContribution(
       MergeSequencesByExistingRecord.empty,
       {
         existing: storedTyra,
@@ -293,7 +293,7 @@ describe('suggestRecord', () => {
 
     // Act
     const suggestion = suggestRecord(
-      factsFor(tyra, [candidate(storedTyra, 'certain', 'identifier')], { accumulatedIntoExisting })
+      factsFor(tyra, [candidate(storedTyra, 'certain', 'identifier')], { mergeSequencesSoFar })
     )
 
     // Assert
