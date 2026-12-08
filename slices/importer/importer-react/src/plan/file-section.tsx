@@ -1,11 +1,10 @@
-import type { FileSetOrigin, ImportPlan, RecordKey } from '@wildflowerhealthio/importer-core/domain'
+import type { FileSetOrigin, ImportPlan } from '@wildflowerhealthio/importer-core/domain'
 import type { FormatKind, FormatSettings } from '@wildflowerhealthio/importer-core/formats'
 import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import type { DateTime } from 'effect'
 import { type JSX, useId } from 'react'
 
 import { formatRegistry } from '../registry.ts'
-import type { ImportActions } from '../use-import-machine.ts'
 import { FileSettings } from './file-settings.tsx'
 import type * as PlanSections from './plan-sections.ts'
 import { RecordGroup } from './record-group.tsx'
@@ -28,10 +27,6 @@ interface FileSectionProps {
   readonly now: DateTime.DateTime
   /** The plan under review, which the existing-record picker shows a merge's differences in. */
   readonly plan: ImportPlan.Type
-  /** The import's actions. */
-  readonly actions: ImportActions
-  /** Opens the sheet of the record under a key: the same function on every render. */
-  readonly openRecord: (key: RecordKey.Type) => void
 }
 
 /**
@@ -49,8 +44,6 @@ const FileSection = ({
   settings,
   now,
   plan,
-  actions,
-  openRecord,
 }: FileSectionProps): JSX.Element => {
   const headingDomId = useId()
   const filesDomId = useId()
@@ -71,10 +64,6 @@ const FileSection = ({
           sectionTag="FileSet"
           now={now}
           plan={plan}
-          makeChoice={actions.makeChoice}
-          resetChoices={actions.resetChoices}
-          pickExistingRecord={actions.pickExistingRecord}
-          openRecord={openRecord}
         />
       ))}
       {notes.length === 0 ? null : (
@@ -86,12 +75,7 @@ const FileSection = ({
           ))}
         </ul>
       )}
-      <FileSettings
-        format={format}
-        settings={settings}
-        formatFileSets={formatFileSets}
-        changeSettings={actions.changeSettings}
-      />
+      <FileSettings format={format} settings={settings} formatFileSets={formatFileSets} />
     </section>
   )
 }

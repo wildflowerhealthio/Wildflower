@@ -6,13 +6,13 @@ import { LinkButton } from '@wildflowerhealthio/react-tundraish'
 import type { Option } from 'effect'
 import { type JSX, useRef } from 'react'
 
-import type { ImportActions } from '../use-import-machine.ts'
 import { DecidedAutomatically } from './decided-automatically.tsx'
+import { useImportActions } from './import-actions-context.ts'
 import { ImportBar } from './import-bar.tsx'
 import { NeedsADecision } from './needs-a-decision.tsx'
 import { CANCEL_IMPORT_LABEL } from './plan-text.ts'
+import { RecordSheetHost } from './record-sheet-host.tsx'
 import { SummaryCard } from './summary-card.tsx'
-import { useRecordSheet } from './use-record-sheet.tsx'
 import styles from './import-plan-page.module.css'
 
 /** What {@link ImportPlanPage} shows and does. */
@@ -28,8 +28,6 @@ interface ImportPlanPageProps {
   readonly settingsStatus: SettingsStatus
   /** How many of the reviewer's choices the last read again could not keep. */
   readonly choicesNotKept: number
-  /** The import's actions. */
-  readonly actions: ImportActions
 }
 
 /**
@@ -41,9 +39,9 @@ interface ImportPlanPageProps {
  * settings the plan under review stays and Import waits; settings that were
  * not applied, and choices a read again could not keep, are said above the
  * import bar. A row of the records decided automatically opens its record's
- * sheet, which the page holds and shows after its sections
- * (`useRecordSheet`); when the sheet closes and the row that opened it is
- * no longer shown, the Decided automatically heading takes focus.
+ * sheet, which the {@link RecordSheetHost} around them holds and shows;
+ * when the sheet closes and the row that opened it is no longer shown, the
+ * Decided automatically heading takes focus.
  */
 const ImportPlanPage = ({
   review,
@@ -52,48 +50,37 @@ const ImportPlanPage = ({
   settings,
   settingsStatus,
   choicesNotKept,
-  actions,
 }: ImportPlanPageProps): JSX.Element => {
+  const { startOver } = useImportActions()
   const decidedAutomaticallyHeadingRef = useRef<HTMLHeadingElement>(null)
-  const { openRecord, sheet } = useRecordSheet(
-    actions.makeChoice,
-    actions.pickExistingRecord,
-    decidedAutomaticallyHeadingRef,
-    importInFlight,
-    review
-  )
   return (
     <section aria-label="Import plan" className={styles['import-plan-page']}>
       <SummaryCard totals={review.totals} batchCopies={review.batchCopies} />
-      <NeedsADecision
-        review={review}
-        importInFlight={importInFlight}
-        makeChoice={actions.makeChoice}
-        pickExistingRecord={actions.pickExistingRecord}
-      />
+      <NeedsADecision review={review} importInFlight={importInFlight} />
       <ImportBar
         review={review}
         writeFailure={writeFailure}
         importInFlight={importInFlight}
         settingsStatus={settingsStatus}
         choicesNotKept={choicesNotKept}
-        askToReadAgain={actions.askToReadAgain}
-        askToImport={actions.askToImport}
       />
-      <DecidedAutomatically
+      <RecordSheetHost
         review={review}
         importInFlight={importInFlight}
-        settings={settings}
-        actions={actions}
-        headingRef={decidedAutomaticallyHeadingRef}
-        openRecord={openRecord}
-      />
+        fallbackFocus={decidedAutomaticallyHeadingRef}
+      >
+        <DecidedAutomatically
+          review={review}
+          importInFlight={importInFlight}
+          settings={settings}
+          headingRef={decidedAutomaticallyHeadingRef}
+        />
+      </RecordSheetHost>
       {importInFlight ? null : (
-        <LinkButton className={styles['import-plan-page__cancel']} onClick={actions.startOver}>
+        <LinkButton className={styles['import-plan-page__cancel']} onClick={startOver}>
           {CANCEL_IMPORT_LABEL}
         </LinkButton>
       )}
-      {sheet}
     </section>
   )
 }
