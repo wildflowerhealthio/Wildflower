@@ -5,14 +5,17 @@ import type { JSX } from 'react'
 import type * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import { manualInspectionRecordCardDomId } from '../manual-inspection-record-card-ids.ts'
 import { renderInPlanContexts } from '../plan-contexts.test-helpers.tsx'
 import {
   batchCopiesOf,
   incomingRecordOf,
   needingDecision,
+  newObservationOf,
   planOfEntries,
   probableMatch,
   READ_AT,
+  reviewedPlanOf,
   storedOf,
   tyraWire,
 } from '../plan.test-helpers.ts'
@@ -67,5 +70,20 @@ describe('ManualInspectionRecords', () => {
       cardsShown: 1,
       rendersAgain: 0,
     })
+  })
+
+  it('lists a card for each record that needs a decision, under the DOM id of its place in the plan', () => {
+    const tyra = needingDecision(incomingRecordOf(tyraWire(), 'Tyra'), [
+      probableMatch(storedOf({ ...tyraWire(), id: 's-1' })),
+    ])
+    const review = reviewedPlanOf(planOfEntries([newObservationOf(0), tyra]))
+
+    renderInPlanContexts(<ManualInspectionRecords review={review} importInFlight={false} />)
+
+    expect(
+      [0, 1].map(
+        (index) => document.getElementById(manualInspectionRecordCardDomId(index)) !== null
+      )
+    ).toEqual([false, true])
   })
 })
