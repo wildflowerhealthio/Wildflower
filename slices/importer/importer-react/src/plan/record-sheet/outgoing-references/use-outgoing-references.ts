@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
-import { ResourceType } from '@wildflowerhealthio/fhir-r4/resources'
+import { LiteralReference } from '@wildflowerhealthio/fhir-r4/resources'
 import type { PlanResolution } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Option } from 'effect'
 import { useMemo } from 'react'
@@ -36,16 +36,17 @@ interface OutgoingReference {
 
 /**
  * The type a `reference` that names no record of the import names: its own
- * `type`, else the R4 resource type its literal reference spells,
- * `<Type>/<id>`. `None` when it states neither: a literal that is a URL of
- * no resource, a `urn:`, a fragment.
+ * `type`, else the R4 resource type its literal reference names
+ * (`LiteralReference.parse`: relative, absolute or versioned). `None` when
+ * it states neither: a literal that is a URL of no resource, a `urn:`, a
+ * fragment.
  */
 const typeStatedBy = (reference: ReferenceType): Option.Option<string> =>
   Option.fromNullable(reference.type).pipe(
     Option.orElse(() =>
       Option.fromNullable(reference.reference).pipe(
-        Option.flatMap((literal) => Option.fromNullable(literal.split('/').at(-2))),
-        Option.filter(ResourceType.is)
+        Option.flatMap(LiteralReference.parse),
+        Option.map(({ resourceType }) => resourceType)
       )
     )
   )

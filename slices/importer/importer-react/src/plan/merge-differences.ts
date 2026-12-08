@@ -92,15 +92,16 @@ interface ChosenMerge {
 }
 
 /**
- * The merge `choice` makes into one of `possibleMerges` that differs from
- * the record on at least one field; `None` when it is no merge, merges into
- * none of them, or into one that differs on nothing.
+ * The merge `choice` makes into the one of `possibleMerges` it chose
+ * ({@link possibleMergeChosenBy}), when that one differs from the record
+ * on at least one field; `None` when it is no merge, merges into none of
+ * them, or into one that differs on nothing.
  */
 const chosenMergeWithDifferencesOf = (
   possibleMerges: readonly PossibleMerge[],
   choice: Option.Option<RecordChoice.Type>
 ): Option.Option<ChosenMerge> =>
-  Arr.findFirst(possibleMerges, (possibleMerge) =>
+  Option.flatMap(possibleMergeChosenBy(possibleMerges, choice), (possibleMerge) =>
     Option.all({
       fieldsTaken: fieldsTakenInto(choice, possibleMerge.existing),
       differences: Option.liftPredicate(possibleMerge.differences, Arr.isNonEmptyReadonlyArray),
