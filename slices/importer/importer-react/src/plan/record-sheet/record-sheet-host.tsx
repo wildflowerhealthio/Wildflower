@@ -5,12 +5,12 @@
  *
  * @packageDocumentation
  */
-import type { RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
-import { Array as Arr, Equal, Option } from 'effect'
-import { type JSX, type ReactNode, type RefObject, useCallback, useRef, useState } from 'react'
+import { Option } from 'effect'
+import type { JSX, ReactNode, RefObject } from 'react'
 
 import { OpenRecordActionContext } from '../open-record-action-context.ts'
+import { useRecordDialog } from '../use-record-dialog.ts'
 import type { ReferencedRecords } from '../wording/row-text.ts'
 import { RecordSheet } from './record-sheet.tsx'
 
@@ -44,16 +44,13 @@ interface RecordSheetHostProps {
  * sorts it off its group's shown page. The `Dialog` is modal, so where it
  * sits among `children`'s siblings does not show.
  *
- * When the dialog closes, the `Dialog` puts focus back on the row that
- * opened it. When that row is gone from the page, focus goes to
- * `fallbackFocus` instead of being left on nothing.
+ * Which record it is open for, and where focus goes when it closes, are a
+ * record dialog's (`useRecordDialog`): when the row that opened it is gone,
+ * focus goes to `fallbackFocus`; when the plan no longer holds the record,
+ * a read again having dropped it, it is open for none.
  *
  * A reference followed in the sheet shows the record it names in the same
- * sheet, so what opened the sheet stays the row focus goes back to.
- *
- * When the plan no longer holds the record the sheet is open for, because
- * a read again dropped it, the sheet is open for none from that render on,
- * so a later read that brings the record back does not open it.
+ * sheet (`showRecordInSheet`), so what opened the sheet stays the row focus goes back to.
  */
 const RecordSheetHost = ({
   review,
@@ -62,23 +59,16 @@ const RecordSheetHost = ({
   fallbackFocus,
   children,
 }: RecordSheetHostProps): JSX.Element => {
-  const [openFor, setOpenFor] = useState<Option.Option<RecordKey.Type>>(Option.none())
-  const opener = useRef<Element | null>(null)
-  const openRecord = useCallback((key: RecordKey.Type): void => {
-    opener.current = document.activeElement
-    setOpenFor(Option.some(key))
-  }, [])
-  const showRecord = useCallback((key: RecordKey.Type): void => {
-    setOpenFor(Option.some(key))
-  }, [])
-  const openForResolved = Option.flatMap(openFor, (key) =>
-    Arr.findFirst(review.resolution, ({ entry }) => Equal.equals(entry.record.key, key))
-  )
-  if (Option.isSome(openFor) && Option.isNone(openForResolved)) setOpenFor(Option.none())
+  const {
+    openFor: recordSheetResolved,
+    open: openRecordSheet,
+    show: showRecordInSheet,
+    close: closeRecordSheet,
+  } = useRecordDialog(fallbackFocus, ({ entry }) => entry.record.key, review.resolution)
   return (
     <>
-      <OpenRecordActionContext value={openRecord}>{children}</OpenRecordActionContext>
-      {openForResolved.pipe(
+      <OpenRecordActionContext value={openRecordSheet}>{children}</OpenRecordActionContext>
+      {recordSheetResolved.pipe(
         Option.map((resolved) => (
           <RecordSheet
             key="record-sheet"
@@ -86,12 +76,8 @@ const RecordSheetHost = ({
             referencedRecords={referencedRecords}
             resolved={resolved}
             importInFlight={importInFlight}
-            showRecord={showRecord}
-            onClosed={() => {
-              setOpenFor(Option.none())
-              if (opener.current?.isConnected !== true) fallbackFocus.current?.focus()
-              opener.current = null
-            }}
+            showRecord={showRecordInSheet}
+            onClosed={closeRecordSheet}
           />
         )),
         Option.getOrNull
