@@ -34,7 +34,6 @@ import {
 import { type Review, reviewOf } from '@wildflowerhealthio/importer-core/review'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, DateTime, Option, Schema } from 'effect'
-import { createRef } from 'react'
 
 /**
  * The placed resources each record these builders made was made of, which a
@@ -202,22 +201,11 @@ const reviewedPlanOf = (plan: ImportPlan.Type): Review =>
     plan,
   })
 
-/**
- * What a test hands the Decided automatically section when it opens no
- * record's sheet: a heading ref nothing reads, and an `openRecord` that does
- * nothing, each the same on every render.
- */
-const NO_RECORD_SHEET = {
-  headingRef: createRef<HTMLHeadingElement>(),
-  openRecord: (): void => {},
-} as const
-
 export {
   batchCopiesOf,
   countingMinter,
   incomingRecordOf,
   needingDecision,
-  NO_RECORD_SHEET,
   planOfEntries,
   probableMatch,
   recordOfPlacedResources,

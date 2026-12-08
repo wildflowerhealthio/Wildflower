@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render } from '@testing-library/react'
+import { act, cleanup, fireEvent } from '@testing-library/react'
 import { RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import { defaultFormatSettings } from '@wildflowerhealthio/importer-core/formats'
 import {
@@ -9,14 +9,13 @@ import {
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, Option } from 'effect'
 import * as fc from 'fast-check'
-import type { JSX } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import { createRef, type JSX } from 'react'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import type { ImportActions } from '../use-import-machine.ts'
 import { DecidedAutomatically } from './decided-automatically.tsx'
 import { generatedBatchOf } from './generated-batch.test-helpers.ts'
 import { NeedsADecision } from './needs-a-decision.tsx'
-import { NO_RECORD_SHEET } from './plan.test-helpers.ts'
+import { renderInPlanContexts } from './plan-contexts.test-helpers.tsx'
 
 /**
  * Covers that no row or card the page leaves alone after a step shows
@@ -27,33 +26,15 @@ import { NO_RECORD_SHEET } from './plan.test-helpers.ts'
 
 afterEach(cleanup)
 
-/** Actions that do nothing: the property delivers steps to the Review machine itself. */
-const actions: ImportActions = {
-  pickFiles: vi.fn(),
-  makeChoice: vi.fn(),
-  pickExistingRecord: vi.fn(),
-  resetChoices: vi.fn(),
-  changeSettings: vi.fn(),
-  askToReadAgain: vi.fn(),
-  askToImport: vi.fn(),
-  startOver: vi.fn(),
-}
-
 /** The two lists of the plan page for `review`. */
 const pageOf = (review: Review): JSX.Element => (
   <div>
-    <NeedsADecision
-      review={review}
-      importInFlight={false}
-      makeChoice={actions.makeChoice}
-      pickExistingRecord={actions.pickExistingRecord}
-    />
+    <NeedsADecision review={review} importInFlight={false} />
     <DecidedAutomatically
       review={review}
       importInFlight={false}
       settings={defaultFormatSettings}
-      actions={actions}
-      {...NO_RECORD_SHEET}
+      headingRef={createRef()}
     />
   </div>
 )
@@ -184,7 +165,7 @@ const coldHtmlOf = (review: Review): string => {
     readAt: review.readAt,
     plan: review.plan,
   }).review
-  const { container, unmount } = render(pageOf(cold))
+  const { container, unmount } = renderInPlanContexts(pageOf(cold))
   unfoldEvery(container)
   const html = shownHtmlOf(container)
   unmount()
@@ -196,7 +177,7 @@ describe('the plan page through a sequence of steps', () => {
     fc.assert(
       fc.property(fc.array(stepArbitrary, { maxLength: 8 }), (steps) => {
         let review = ReviewMachine.startReviewing(generatedBatchOf(PRESCRIPTIONS)).review
-        const warm = render(pageOf(review))
+        const warm = renderInPlanContexts(pageOf(review))
         try {
           for (const step of steps) {
             review = afterStep(review, step)

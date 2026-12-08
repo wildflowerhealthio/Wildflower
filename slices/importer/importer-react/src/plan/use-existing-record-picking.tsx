@@ -9,9 +9,9 @@ import type { ImportPlan, PlanEntry, RecordKey } from '@wildflowerhealthio/impor
 import { Array as Arr, type DateTime, Equal, Option } from 'effect'
 import { type ReactNode, type RefObject, useCallback, useRef, useState } from 'react'
 
-import type { ImportActions } from '../use-import-machine.ts'
 import { ExistingPicker } from './existing-picker.tsx'
 import * as ExistingRecordQuery from './existing-record-query.ts'
+import { useImportActions } from './import-actions-context.ts'
 
 /** What {@link useExistingRecordPicking} gives a list. */
 interface ExistingRecordPicking {
@@ -30,7 +30,7 @@ interface ExistingRecordPicking {
  * (`entries`). The list renders it, not the record's row or card, so it
  * stays until its dialog closes, by a pick or not, though the pick folds
  * the row away or sorts it off the shown page. Picking a record merges the
- * record into it (`pickExistingRecord`).
+ * record into it (the import's `pickExistingRecord`, `useImportActions`).
  *
  * When the dialog closes, the `Dialog` puts focus back on the link that
  * opened it. When that link is gone from the page, because the pick folded
@@ -43,19 +43,18 @@ interface ExistingRecordPicking {
  * does not open it. This holds for a list that shows nothing while it has
  * no records, as long as it still calls this hook.
  *
- * @param pickExistingRecord - The import's action
  * @param heading - The list's heading, focusable from script (`tabIndex={-1}`)
  * @param now - The instant a person's name in use is judged at
  * @param plan - The plan under review, which the picker shows a merge's differences in
  * @param entries - The entries of the list's own records, shown or not
  */
 const useExistingRecordPicking = (
-  pickExistingRecord: ImportActions['pickExistingRecord'],
   heading: RefObject<HTMLElement | null>,
   now: DateTime.DateTime,
   plan: ImportPlan.Type,
   entries: readonly PlanEntry.Type[]
 ): ExistingRecordPicking => {
+  const { pickExistingRecord } = useImportActions()
   const [pickingFor, setPickingFor] = useState<Option.Option<RecordKey.Type>>(Option.none())
   const opener = useRef<Element | null>(null)
   const openPicker = useCallback((key: RecordKey.Type): void => {

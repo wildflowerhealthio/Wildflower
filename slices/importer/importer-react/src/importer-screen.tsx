@@ -2,6 +2,7 @@ import { GateCard, Notice } from '@wildflowerhealthio/react-tundraish'
 import { Match } from 'effect'
 import type { JSX } from 'react'
 
+import { ImportActionsContext } from './plan/import-actions-context.ts'
 import { CHOOSE_OTHER_FILES_LABEL, READ_FAILED_MESSAGE, READING_MESSAGE } from './plan/plan-text.ts'
 import { ReviewedPlan } from './plan/reviewed-plan.tsx'
 import { formatRegistry } from './registry.ts'
@@ -34,7 +35,10 @@ const registeredDetectors = Object.values(formatRegistry)
  * @remarks
  * It shows the import's phase: the picker at Picking; the reading gate at
  * Planning; the read-failed notice at Failed; the planned batch at
- * Reviewing, Writing and Done.
+ * Reviewing, Writing and Done, under the import's actions
+ * (`ImportActionsContext`), which it provides as `useImportMachine` returns
+ * them: one object while the authed runner and the query client stay the
+ * same, so a render of the screen gives a memoised row or card nothing new.
  */
 const ImporterScreen = (): JSX.Element => {
   const { state, actions } = useImportMachine()
@@ -52,7 +56,9 @@ const ImporterScreen = (): JSX.Element => {
       </Notice>
     )),
     Match.tag('Reviewing', 'Writing', 'Done', (phase) => (
-      <ReviewedPlan settings={state.settings} phase={phase} actions={actions} />
+      <ImportActionsContext value={actions}>
+        <ReviewedPlan settings={state.settings} phase={phase} />
+      </ImportActionsContext>
     )),
     Match.exhaustive
   )

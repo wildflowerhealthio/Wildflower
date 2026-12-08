@@ -1,4 +1,3 @@
-// oxlint-disable import/max-dependencies -- the sheet composes its sections over the review's values, each section a file of its own
 import {
   IncomingRecord,
   PlanEntry,
@@ -13,7 +12,6 @@ import { Chip, Dialog } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
 import { type JSX, useRef } from 'react'
 
-import type { ImportActions } from '../use-import-machine.ts'
 import { OnImportChoice } from './on-import-choice.tsx'
 import * as PlanSections from './plan-sections.ts'
 import { CHANGED_CHIP, ON_IMPORT_HEADING } from './plan-text.ts'
@@ -33,8 +31,6 @@ interface RecordSheetProps {
   readonly resolved: PlanResolution.ResolvedRecord
   /** Whether the write is in flight: no choice can be made until it settles. */
   readonly importInFlight: boolean
-  readonly makeChoice: ImportActions['makeChoice']
-  readonly pickExistingRecord: ImportActions['pickExistingRecord']
   /**
    * The sheet has closed, by Escape, its × or its backdrop, and focus is
    * back on what opened it when that is still on the page: the opener
@@ -61,17 +57,13 @@ const RecordSheet = ({
   review,
   resolved,
   importInFlight,
-  makeChoice,
-  pickExistingRecord,
   onClosed,
 }: RecordSheetProps): JSX.Element => {
   const titleRef = useRef<HTMLHeadingElement>(null)
   const { entry, label, id } = resolved
   const { record } = entry
   const { readAt: now, plan } = review
-  const { openPicker, picker } = useExistingRecordPicking(pickExistingRecord, titleRef, now, plan, [
-    entry,
-  ])
+  const { openPicker, picker } = useExistingRecordPicking(titleRef, now, plan, [entry])
   const title = rowTitleOf(now, entry)
   const referrers = RecordReferences.referrersOf(plan.recordReferences, record.key).length
   const possibleMerges = possibleMergesOfRecord(review.possibleMerges, record.key)
@@ -106,7 +98,6 @@ const RecordSheet = ({
                 referrers,
               })}
               importInFlight={importInFlight}
-              makeChoice={makeChoice}
               openPicker={openPicker}
             />
           </RecordSheetSection>

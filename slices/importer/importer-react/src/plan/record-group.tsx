@@ -1,14 +1,10 @@
-import {
-  type ImportPlan,
-  RecordChoice,
-  type RecordKey,
-} from '@wildflowerhealthio/importer-core/domain'
+import { type ImportPlan, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import { Menu, type MenuItem } from '@wildflowerhealthio/react-tundraish'
 import type { DateTime } from 'effect'
 import { type JSX, useRef, useState } from 'react'
 
-import type { ImportActions } from '../use-import-machine.ts'
 import { recordKeyText } from './decision-card-ids.ts'
+import { useImportActions } from './import-actions-context.ts'
 import { PlanRecordRow } from './plan-record-row.tsx'
 import * as PlanSections from './plan-sections.ts'
 import {
@@ -35,11 +31,6 @@ interface RecordGroupProps {
   readonly now: DateTime.DateTime
   /** The plan under review, which the existing-record picker shows a merge's differences in. */
   readonly plan: ImportPlan.Type
-  readonly makeChoice: ImportActions['makeChoice']
-  readonly resetChoices: ImportActions['resetChoices']
-  readonly pickExistingRecord: ImportActions['pickExistingRecord']
-  /** Opens the sheet of the record under a key: the same function on every render. */
-  readonly openRecord: (key: RecordKey.Type) => void
 }
 
 /**
@@ -55,26 +46,17 @@ interface RecordGroupProps {
  * component's own state, so they survive a choice: the group is keyed by
  * its type within its section. Its rows, "Show more" and the fold line are
  * one keyed list, so a row keeps its element, and its select its focus,
- * when a choice moves it between the folded and the listed rows. Each
- * row is handed the import's own actions and `openRecord` as they are, so
- * a row whose props are unchanged is not rendered again with its group. The group holds
+ * when a choice moves it between the folded and the listed rows. A row
+ * reads the import's actions and `openRecord` from context, so a row whose
+ * props are unchanged is not rendered again with its group. The group holds
  * which of its records the existing-record picker is open for, and shows
  * the picker after its rows (`useExistingRecordPicking`); its heading takes
  * focus when the picker closes and the row that opened it is no longer shown.
  */
-const RecordGroup = ({
-  group,
-  sectionTag,
-  now,
-  plan,
-  makeChoice,
-  resetChoices,
-  pickExistingRecord,
-  openRecord,
-}: RecordGroupProps): JSX.Element => {
+const RecordGroup = ({ group, sectionTag, now, plan }: RecordGroupProps): JSX.Element => {
+  const { makeChoice, resetChoices } = useImportActions()
   const headingRef = useRef<HTMLHeadingElement>(null)
   const { openPicker, picker } = useExistingRecordPicking(
-    pickExistingRecord,
     headingRef,
     now,
     plan,
@@ -120,10 +102,7 @@ const RecordGroup = ({
       <PlanRecordRow
         row={row}
         reasonLine={PlanSections.reasonLineOf(sectionTag, row)}
-        makeChoice={makeChoice}
-        resetChoices={resetChoices}
         openPicker={openPicker}
-        openRecord={openRecord}
       />
     </li>
   )
