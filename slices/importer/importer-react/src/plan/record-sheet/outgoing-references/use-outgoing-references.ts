@@ -70,7 +70,7 @@ const outgoingReferenceOf = (
       display,
       state: record.pipe(
         Option.map(({ label }) => REFERENCED_RECORD_STATES[label]),
-        Option.orElse(() => Option.liftPredicate(DISPLAY_ONLY_STATE, () => isDisplayOnly))
+        Option.orElse(() => (isDisplayOnly ? Option.some(DISPLAY_ONLY_STATE) : Option.none()))
       ),
       record,
     })

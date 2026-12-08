@@ -10,6 +10,8 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
 import { ManualInspectionRecords } from '../manual-inspection-records/manual-inspection-records.tsx'
 import { renderInPlanContexts } from '../plan-contexts.test-helpers.tsx'
+import { referencedRecordsOf } from '../wording/row-text.ts'
+import type * as RowChoiceSelectModule from './automatic-choice-record-row/row-choice-select/row-choice-select.tsx'
 import { AutomaticChoiceRecords } from './automatic-choice-records.tsx'
 
 /**
@@ -32,16 +34,28 @@ vi.mock('@wildflowerhealthio/react-tundraish', async (importOriginal) => {
   }
   return {
     ...actual,
-    RecordRow: (props: Parameters<typeof actual.RecordRow>[0]): JSX.Element => {
-      counted(props.choiceLabel)
-      return <actual.RecordRow {...props} />
-    },
     RadioCardGroup: (props: Parameters<typeof actual.RadioCardGroup>[0]): JSX.Element => {
       counted(props['aria-label'] ?? '')
       return <actual.RadioCardGroup {...props} />
     },
   }
 })
+
+vi.mock(
+  './automatic-choice-record-row/row-choice-select/row-choice-select.tsx',
+  async (importOriginal) => {
+    const actual = await importOriginal<typeof RowChoiceSelectModule>()
+    const { onImportLabel } = await import('../wording/plan-text.ts')
+    return {
+      ...actual,
+      RowChoiceSelect: (props: Parameters<typeof actual.RowChoiceSelect>[0]): JSX.Element => {
+        const label = onImportLabel(props.row.title)
+        renders.set(label, (renders.get(label) ?? 0) + 1)
+        return <actual.RowChoiceSelect {...props} />
+      },
+    }
+  }
+)
 
 afterEach(() => {
   cleanup()
@@ -54,6 +68,7 @@ const pageOf = (review: Review, importInFlight = false): JSX.Element => (
     <ManualInspectionRecords review={review} importInFlight={importInFlight} />
     <AutomaticChoiceRecords
       review={review}
+      referencedRecords={referencedRecordsOf(review.readAt, review.resolution)}
       importInFlight={importInFlight}
       settings={defaultFormatSettings}
       headingRef={createRef()}

@@ -1,0 +1,532 @@
+import { FhirResourceSchema, type FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  type ImportPlan,
+  Difference,
+  FileSetOrigin,
+  type PlacedResource,
+  IncomingRecord,
+  PlanEntry,
+  RecordChoice,
+  MatchedRecord,
+  Suggestion,
+} from '@wildflowerhealthio/importer-core/domain'
+import { type FormatKind, formatKinds } from '@wildflowerhealthio/importer-core/formats'
+import { FormatDecode, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
+import { Array as Arr, Option, ParseResult, Schema } from 'effect'
+import fc from 'fast-check'
+import { describe, expect, it } from 'vite-plus/test'
+
+import { recordKeyText } from '../manual-inspection-record-card-ids.ts'
+import {
+  automaticChoiceSectionsOf,
+  batchCopiesOf,
+  countingMinter,
+  planOfEntries,
+  recordOfPlacedResources,
+  reviewedPlanOf,
+  storedOf,
+} from '../plan.test-helpers.ts'
+import * as AutomaticChoiceRecordRows from './automatic-choice-record-row/automatic-choice-record-rows.ts'
+import * as AutomaticChoiceSections from './automatic-choice-sections.ts'
+import * as ResourceTypeRows from './resource-type-group/resource-type-rows.ts'
+
+/** The types the arbitrary plans' records are of: the two people types and two others. */
+const RESOURCE_TYPES = ['Patient', 'Practitioner', 'Observation', 'MedicationRequest'] as const
+
+type ResourceTypeOfRecord = (typeof RESOURCE_TYPES)[number]
+
+/** A record's wire of `resourceType`, told apart by `title`, without an id. */
+const wireOf = (resourceType: ResourceTypeOfRecord, title: string): object =>
+  ({
+    Patient: { resourceType, name: [{ family: title }] },
+    Practitioner: { resourceType, name: [{ family: title }] },
+    Observation: { resourceType, status: 'final', code: { text: title } },
+    MedicationRequest: {
+      resourceType,
+      status: 'active',
+      intent: 'order',
+      subject: { display: 'Tyra Banks' },
+      medicationCodeableConcept: { text: title },
+    },
+  })[resourceType]
+
+/**
+ * What one arbitrary record is: its type, its file, another file that brings
+ * a copy of it first, whether its last copy is a placeholder, its suggestion's
+ * reason, and the reviewer's choice.
+ */
+interface RecordShape {
+  readonly resourceType: ResourceTypeOfRecord
+  readonly fileName: string
+  readonly alsoIn: Option.Option<string>
+  readonly isPlaceholder: boolean
+  readonly reason: Suggestion.Reason['_tag']
+  /** Whether the import gives the record a field its existing record lacks. */
+  readonly differs: boolean
+  readonly chosen: 'None' | 'SaveAsNewRecord' | 'DontAdd' | 'MergeIntoExisting'
+}
+
+const arbitraryShape: fc.Arbitrary<RecordShape> = fc.record({
+  resourceType: fc.constantFrom(...RESOURCE_TYPES),
+  fileName: fc.constantFrom('a.har', 'b.har', 'c.har'),
+  alsoIn: fc
+    .option(fc.constantFrom('a.har', 'b.har', 'c.har'), { nil: undefined })
+    .map(Option.fromNullable),
+  isPlaceholder: fc.boolean(),
+  reason: fc.constantFrom(
+    'SeveralIdentifierMatches',
+    'OneIdentifierMatch',
+    'NoMatch',
+    'NameMatchReferenced',
+    'NameMatchNotReferenced'
+  ),
+  differs: fc.boolean(),
+  chosen: fc.constantFrom('None', 'SaveAsNewRecord', 'DontAdd', 'MergeIntoExisting'),
+})
+
+/**
+ * The record of the wire `fields` under the provisional id `provisionalId`: a decoded
+ * copy from `alsoIn` first, when given, then a copy from `fileName`,
+ * a placeholder when `isPlaceholder`.
+ */
+const recordOf = (
+  fields: object,
+  provisionalId: string,
+  { fileName, alsoIn, isPlaceholder }: Pick<RecordShape, 'fileName' | 'alsoIn' | 'isPlaceholder'>
+): IncomingRecord.Type => {
+  const resource: PlacedResource.Type['resource'] = {
+    ...Schema.decodeUnknownSync(FhirResourceSchema)({ id: provisionalId, ...fields }),
+    id: null,
+  }
+  const copyFrom = (file: string, isPlaceholderCopy: boolean): PlacedResource.Type => ({
+    origin: {
+      format: 'har',
+      pickedFiles: [{ id: `0:${file}`, fileName: file, bytes: new Uint8Array() }],
+    },
+    importerAssignedKey: provisionalId,
+    title: `${resource.resourceType}/${provisionalId}`,
+    isPlaceholder: isPlaceholderCopy,
+    resource,
+    sourceUrl: Option.none(),
+    provisionalId: { _tag: 'Minted', id: provisionalId },
+  })
+  return recordOfPlacedResources([
+    ...Option.toArray(Option.map(alsoIn, (file) => copyFrom(file, false))),
+    copyFrom(fileName, isPlaceholder),
+  ])
+}
+
+/**
+ * The record of `shape`, the `index`th of its plan: one server record of
+ * its type it could merge into (two for several identifier matches), the
+ * suggestion its reason makes, and the reviewer's choice.
+ */
+const entryOf = (shape: RecordShape, index: number): PlanEntry.Type => {
+  const title = `record-${index}`
+  const existing: FhirResourceWithId = storedOf({
+    ...wireOf(shape.resourceType, title),
+    id: `s-${index}`,
+  })
+  const other: FhirResourceWithId = storedOf({
+    ...wireOf(shape.resourceType, title),
+    id: `t-${index}`,
+  })
+  const record = recordOf(
+    { ...wireOf(shape.resourceType, title), ...(shape.differs ? { language: 'en' } : {}) },
+    `stage-${index}`,
+    shape
+  )
+  const found = (resource: FhirResourceWithId) =>
+    ({ resource, grade: 'certain', by: 'identifier' }) as const
+  const linkExisting = RecordChoice.mergeTakingNoField(existing)
+  const { candidates, suggestion } = {
+    SeveralIdentifierMatches: {
+      candidates: [found(existing), found(other)],
+      suggestion: Suggestion.make(Option.none(), Suggestion.SeveralIdentifierMatches()),
+    },
+    OneIdentifierMatch: {
+      candidates: [found(existing)],
+      suggestion: Suggestion.make(
+        Option.some(
+          RecordChoice.mergeFillingGaps(
+            existing,
+            shape.differs ? [Difference.FillsGap({ field: 'language' })] : []
+          )
+        ),
+        Suggestion.OneIdentifierMatch()
+      ),
+    },
+    NoMatch: {
+      candidates: [],
+      suggestion: Suggestion.make(
+        Option.some(RecordChoice.SaveAsNewRecord()),
+        Suggestion.NoMatch()
+      ),
+    },
+    NameMatchReferenced: {
+      candidates: [found(existing)],
+      suggestion: Suggestion.make(Option.some(linkExisting), Suggestion.NameMatchReferenced()),
+    },
+    NameMatchNotReferenced: {
+      candidates: [found(existing)],
+      suggestion: Suggestion.make(
+        Option.some(RecordChoice.SaveAsNewRecord()),
+        Suggestion.NameMatchNotReferenced()
+      ),
+    },
+  }[shape.reason]
+  const entry = PlanEntry.make(
+    MatchedRecord.make(countingMinter(), {
+      record: record,
+      candidates: candidates,
+      serverRecordUnderDerivedId: Option.none(),
+    }),
+    suggestion
+  )
+  const chosen = {
+    None: Option.none(),
+    SaveAsNewRecord: Option.some(RecordChoice.SaveAsNewRecord()),
+    DontAdd: Option.some(RecordChoice.DontAdd()),
+    MergeIntoExisting: Option.some(linkExisting),
+  }[shape.chosen]
+  return Option.match(chosen, {
+    onNone: () => entry,
+    onSome: (choice) => PlanEntry.withChoice(entry, choice),
+  })
+}
+
+/** The plan of `shapes`, in order. */
+const planOf = (shapes: readonly RecordShape[]): ImportPlan.Type =>
+  planOfEntries(shapes.map(entryOf))
+
+/** The key of a row's record as text. */
+const keyTextOf = (row: AutomaticChoiceRecordRows.Row): string =>
+  recordKeyText(row.entry.record.key)
+
+const arbitraryPlan = fc.array(arbitraryShape, { maxLength: 24 }).map(planOf)
+
+describe('automaticChoiceSectionsOf', () => {
+  it('lists every record that needs no decision in exactly one group, and none that needs one', () => {
+    fc.assert(
+      fc.property(arbitraryPlan, (plan) => {
+        const rows = AutomaticChoiceSections.rowsByResourceTypeOf(
+          automaticChoiceSectionsOf(reviewedPlanOf(plan))
+        ).flatMap(ResourceTypeRows.everyRowOf)
+        expect(rows.map(keyTextOf).toSorted()).toEqual(
+          plan.entries
+            .filter((entry) => !PlanEntry.needsDecision(entry))
+            .map(({ record }) => recordKeyText(record.key))
+            .toSorted()
+        )
+      }),
+      { numRuns: numRunsFor({ base: 50 }) }
+    )
+  })
+
+  it('holds exactly the Patients and Practitioners among the people, and each file set’s other records in its one section', () => {
+    fc.assert(
+      fc.property(arbitraryPlan, (plan) => {
+        const { people, fileSets } = automaticChoiceSectionsOf(reviewedPlanOf(plan))
+        expect(people.map(({ resourceType }) => resourceType)).toEqual(
+          ['Patient', 'Practitioner'].filter((type) =>
+            plan.entries.some(
+              (entry) =>
+                !PlanEntry.needsDecision(entry) &&
+                IncomingRecord.resourceTypeOf(entry.record) === type
+            )
+          )
+        )
+        for (const fileSet of fileSets) {
+          for (const row of fileSet.rowsByResourceType.flatMap(ResourceTypeRows.everyRowOf)) {
+            expect(['Patient', 'Practitioner']).not.toContain(
+              IncomingRecord.resourceTypeOf(row.entry.record)
+            )
+            expect(FileSetOrigin.equivalence(row.entry.record.listedUnder, fileSet.origin)).toBe(
+              true
+            )
+          }
+        }
+        const origins = fileSets.map(({ origin }) => origin)
+        expect(Arr.dedupeWith(origins, FileSetOrigin.equivalence)).toEqual(origins)
+      }),
+      { numRuns: numRunsFor({ base: 50 }) }
+    )
+  })
+
+  it('lists changed rows first, and folds exactly the unchanged identifier matches with nothing to merge', () => {
+    fc.assert(
+      fc.property(fc.array(arbitraryShape, { maxLength: 24 }), (shapes) => {
+        const plan = planOf(shapes)
+        const resourceTypeRows = AutomaticChoiceSections.rowsByResourceTypeOf(
+          automaticChoiceSectionsOf(reviewedPlanOf(plan))
+        )
+        for (const { listed } of resourceTypeRows) {
+          const changed = listed.map(AutomaticChoiceRecordRows.isChanged)
+          expect(changed).toEqual(changed.toSorted((left, right) => Number(right) - Number(left)))
+        }
+        const shapeOf = (row: AutomaticChoiceRecordRows.Row): RecordShape | undefined =>
+          shapes[Number(keyTextOf(row).split('stage-')[1])]
+        const isFoldedShape = (shape: RecordShape | undefined): boolean =>
+          shape?.reason === 'OneIdentifierMatch' &&
+          !shape.differs &&
+          (shape.chosen === 'None' || shape.chosen === 'MergeIntoExisting')
+        expect(
+          resourceTypeRows
+            .flatMap(({ folded }) => folded)
+            .map(shapeOf)
+            .every(isFoldedShape)
+        ).toBe(true)
+        expect(
+          resourceTypeRows
+            .flatMap(({ listed }) => listed)
+            .map(shapeOf)
+            .some(isFoldedShape)
+        ).toBe(false)
+      }),
+      { numRuns: numRunsFor({ base: 50 }) }
+    )
+  })
+
+  it('lists a group’s changed rows first, each part by label, updated, new, not added, then linked, and in plan order among equals', () => {
+    // Arrange
+    const shape = (
+      reason: Suggestion.Reason['_tag'],
+      chosen: RecordShape['chosen'],
+      differs = false
+    ): RecordShape => ({
+      resourceType: 'Observation',
+      fileName: 'a.har',
+      alsoIn: Option.none(),
+      isPlaceholder: false,
+      reason,
+      differs,
+      chosen,
+    })
+    const plan = planOf([
+      shape('OneIdentifierMatch', 'None', true),
+      shape('NoMatch', 'None'),
+      shape('NameMatchNotReferenced', 'None'),
+      shape('NoMatch', 'DontAdd'),
+      shape('NoMatch', 'None'),
+      shape('OneIdentifierMatch', 'MergeIntoExisting', true),
+    ])
+
+    // Act
+    const [observationRows] = AutomaticChoiceSections.rowsByResourceTypeOf(
+      automaticChoiceSectionsOf(reviewedPlanOf(plan))
+    )
+
+    // Assert — the changed rows first, not added before linked; then the
+    // update before the new records
+    expect(
+      observationRows?.listed.map((row) => [
+        Number(keyTextOf(row).split('stage-')[1]),
+        row.label,
+        AutomaticChoiceRecordRows.isChanged(row),
+      ])
+    ).toEqual([
+      [3, 'DontAdd', true],
+      [5, 'LinkToExisting', true],
+      [0, 'Update', false],
+      [1, 'Create', false],
+      [2, 'Create', false],
+      [4, 'Create', false],
+    ])
+  })
+})
+
+describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
+  /** A picked file of `fileName` at batch position `position`. */
+  const pickedFile = (position: number, fileName: string): PickedFile.Type => ({
+    id: `${position}:${fileName}`,
+    fileName,
+    bytes: new Uint8Array(),
+  })
+
+  /** An Observation of `file`, read by `format`, the plan's suggestion for it a decision or a new record. */
+  const observationOf = (
+    format: FormatKind,
+    file: PickedFile.Type,
+    reason: 'NameMatchReferenced' | 'NoMatch'
+  ): PlanEntry.Type => {
+    const copy: PlacedResource.Type = {
+      origin: FileSetOrigin.fromPickedFiles(format, [file]),
+      importerAssignedKey: `${file.id}/observation`,
+      title: `Observation of ${file.fileName}`,
+      isPlaceholder: false,
+      resource: {
+        ...Schema.decodeUnknownSync(FhirResourceSchema)({
+          ...wireOf('Observation', file.fileName),
+          id: 'stage',
+        }),
+        id: null,
+      },
+      sourceUrl: Option.none(),
+      provisionalId: { _tag: 'Minted', id: `stage-${file.id}` },
+    }
+    return PlanEntry.make(
+      MatchedRecord.unmatched(recordOfPlacedResources([copy])),
+      reason === 'NoMatch'
+        ? Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
+        : Suggestion.make(Option.none(), Suggestion.NameMatchReferenced())
+    )
+  }
+
+  const withRow = pickedFile(0, 'with-row.har')
+  const withNotes = pickedFile(1, 'with-notes.har')
+  const withNothing = pickedFile(2, 'with-nothing.har')
+  const report = pickedFile(3, 'report.pdf')
+  const unreadableReport = pickedFile(4, 'unreadable.pdf')
+  const unreadableHar = pickedFile(5, 'unreadable.har')
+
+  /**
+   * A HAR with a row, one whose only record needs a decision but whose
+   * decode noted something, one whose only record needs a decision, one
+   * unreadable; a LifeLabs report whose only record needs a decision, and
+   * one unreadable.
+   */
+  const review = (): AutomaticChoiceSections.ReviewedPlan => {
+    const plan = planOfEntries([
+      observationOf('har', withRow, 'NoMatch'),
+      observationOf('har', withNotes, 'NameMatchReferenced'),
+      observationOf('har', withNothing, 'NameMatchReferenced'),
+      observationOf('lifelabs-pdf', report, 'NameMatchReferenced'),
+    ])
+    const reviewed = reviewedPlanOf(plan)
+    const [har, lifeLabs] = batchCopiesOf(plan).formats
+    if (har === undefined || lifeLabs === undefined) throw new Error('Two formats are read')
+    const unreadable = (format: FormatKind, file: PickedFile.Type): FormatDecode.UnreadableFile =>
+      FormatDecode.makeUnreadableFile(
+        format,
+        file,
+        new ParseResult.ParseError({
+          issue: new ParseResult.Type(Schema.Unknown.ast, file.fileName, 'rejected'),
+        })
+      )
+    return {
+      ...reviewed,
+      batchCopies: {
+        formats: [
+          {
+            ...har,
+            files: [...har.files, unreadableHar],
+            notes: [
+              {
+                origin: FileSetOrigin.fromPickedFiles('har', [withNotes]),
+                notes: ['Matched no importer: https://example.test/a'],
+              },
+            ],
+            unreadableFiles: [unreadable('har', unreadableHar)],
+          },
+          {
+            ...lifeLabs,
+            files: [unreadableReport, ...lifeLabs.files],
+            unreadableFiles: [unreadable('lifelabs-pdf', unreadableReport)],
+          },
+        ],
+        unrecognizedFiles: [],
+      },
+    }
+  }
+
+  it('gives a file set a section when it has a row, when its decode noted something, or when its format has settings, unreadable files of such a format included, in the order of their files', () => {
+    // Arrange / Act
+    const { people, fileSets } = automaticChoiceSectionsOf(review())
+
+    // Assert
+    expect(people).toEqual([])
+    expect(
+      fileSets.map((fileSet) => ({
+        files: fileSet.origin.pickedFiles.map(({ fileName }) => fileName),
+        format: fileSet.format,
+        resourceTypes: fileSet.rowsByResourceType.map(({ resourceType }) => resourceType),
+        notes: fileSet.notes,
+        formatFileSets: fileSet.formatFileSets,
+      }))
+    ).toEqual([
+      {
+        files: ['with-row.har'],
+        format: 'har',
+        resourceTypes: ['Observation'],
+        notes: [],
+        formatFileSets: 3,
+      },
+      {
+        files: ['with-notes.har'],
+        format: 'har',
+        resourceTypes: [],
+        notes: ['Matched no importer: https://example.test/a'],
+        formatFileSets: 3,
+      },
+      {
+        files: ['unreadable.pdf'],
+        format: 'lifelabs-pdf',
+        resourceTypes: [],
+        notes: [],
+        formatFileSets: 2,
+      },
+      {
+        files: ['report.pdf'],
+        format: 'lifelabs-pdf',
+        resourceTypes: [],
+        notes: [],
+        formatFileSets: 2,
+      },
+    ])
+  })
+
+  it('says only a format with a settings picker has settings', () => {
+    expect(
+      formatKinds.map((format) => [format, AutomaticChoiceSections.hasSettings(format)])
+    ).toEqual([
+      ['har', false],
+      ['lifelabs-pdf', true],
+      ['dicom', true],
+    ])
+  })
+})
+
+describe('ResourceTypeRows.listedPageOf', () => {
+  /** The rows of `count` new Observations. */
+  const observationRowsOf = (count: number): ResourceTypeRows.Type =>
+    Option.getOrThrow(
+      Arr.head(
+        AutomaticChoiceSections.rowsByResourceTypeOf(
+          automaticChoiceSectionsOf(
+            reviewedPlanOf(
+              planOf(
+                Arr.makeBy(count, () => ({
+                  resourceType: 'Observation',
+                  fileName: 'a.har',
+                  alsoIn: Option.none(),
+                  isPlaceholder: false,
+                  reason: 'NoMatch',
+                  differs: false,
+                  chosen: 'None',
+                }))
+              )
+            )
+          )
+        )
+      )
+    )
+
+  it('shows the first page, then twenty more on each Show more, then none', () => {
+    // Arrange
+    const observationRows = observationRowsOf(30)
+
+    // Act
+    const pages = [6, 26, 46].map((shownCount) =>
+      ResourceTypeRows.listedPageOf(observationRows, shownCount)
+    )
+
+    // Assert
+    expect(pages.map(({ shownRows, moreCount }) => [shownRows.length, moreCount])).toEqual([
+      [6, 20],
+      [26, 4],
+      [30, 0],
+    ])
+    expect(pages[0]?.shownRows).toEqual(observationRows.listed.slice(0, 6))
+  })
+})

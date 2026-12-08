@@ -2,8 +2,8 @@ import { PlanEntry } from '@wildflowerhealthio/importer-core/domain'
 import { Chip } from '@wildflowerhealthio/react-tundraish'
 import type { JSX, Ref } from 'react'
 
-import * as RecordText from '../record-text.ts'
 import { CHANGED_CHIP } from '../wording/plan-text.ts'
+import * as RecordText from '../wording/record-text.ts'
 import styles from './record-sheet-heading.module.css'
 
 /** What {@link RecordSheetHeading} shows. */

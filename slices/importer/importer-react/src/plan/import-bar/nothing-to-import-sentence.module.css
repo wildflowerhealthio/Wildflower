@@ -1,0 +1,14 @@
+.nothing-to-import-sentence {
+  margin: 0;
+  font-size: var(--font-size-3);
+  line-height: var(--line-height-4);
+  color: var(--color-neutral-2);
+  text-wrap: pretty;
+}
+
+@media (min-width: 768px) {
+  .nothing-to-import-sentence {
+    flex: 1;
+    min-width: 0;
+  }
+}

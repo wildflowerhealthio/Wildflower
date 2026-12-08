@@ -2,8 +2,8 @@ import type { RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import type { PlanResolution, Review } from '@wildflowerhealthio/importer-core/review'
 import type { JSX } from 'react'
 
-import { RecordSheetSection } from '../../record-sheet-section.tsx'
 import { ON_IMPORT_HEADING } from '../../wording/plan-text.ts'
+import { RecordSheetSection } from '../record-sheet-section.tsx'
 import { RecordChoiceRadioGroup } from './record-choice-radio-group.tsx'
 import { useRecordChoiceFacts } from './use-record-choice-facts.ts'
 
@@ -18,7 +18,7 @@ interface RecordChoiceSectionProps {
   /** Whether the write is in flight: no choice can be made until it settles. */
   readonly importInFlight: boolean
   /** Called with the record's own key: opens the existing-record picker the sheet shows. */
-  readonly openPicker: (key: RecordKey.Type) => void
+  readonly openExistingRecordPicker: (key: RecordKey.Type) => void
 }
 
 /**
@@ -30,7 +30,7 @@ const RecordChoiceSection = ({
   resolved,
   title,
   importInFlight,
-  openPicker,
+  openExistingRecordPicker,
 }: RecordChoiceSectionProps): JSX.Element => {
   const recordChoiceFacts = useRecordChoiceFacts(review, resolved)
   return (
@@ -41,7 +41,7 @@ const RecordChoiceSection = ({
         title={title}
         {...recordChoiceFacts}
         importInFlight={importInFlight}
-        openPicker={openPicker}
+        openExistingRecordPicker={openExistingRecordPicker}
       />
     </RecordSheetSection>
   )

@@ -17,7 +17,7 @@ import {
   ImportPlan,
   MatchedExternalReference,
   PlanEntry,
-  type RecordChoice,
+  RecordChoice,
   MatchedRecord,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
@@ -34,6 +34,11 @@ import {
 import { type Review, reviewOf } from '@wildflowerhealthio/importer-core/review'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, DateTime, Option, Schema } from 'effect'
+
+import type * as AutomaticChoiceRecordRows from './automatic-choice-records/automatic-choice-record-row/automatic-choice-record-rows.ts'
+import * as AutomaticChoiceSections from './automatic-choice-records/automatic-choice-sections.ts'
+import * as ResourceTypeRows from './automatic-choice-records/resource-type-group/resource-type-rows.ts'
+import { referencedRecordsOf } from './wording/row-text.ts'
 
 /**
  * The placed resources each record these builders made was made of, which a
@@ -201,11 +206,78 @@ const reviewedPlanOf = (plan: ImportPlan.Type): Review =>
     plan,
   })
 
+/** The sections of `review`'s automatic-choice records, each record titled as the plan page titles it (`referencedRecordsOf`). */
+const automaticChoiceSectionsOf = (
+  review: AutomaticChoiceSections.ReviewedPlan
+): AutomaticChoiceSections.Sections =>
+  AutomaticChoiceSections.sectionsFromReview(
+    review,
+    referencedRecordsOf(review.readAt, review.resolution)
+  )
+
+/** The wire of the `index`th Observation. */
+const observationWire = (index: number): object => ({
+  resourceType: 'Observation',
+  status: 'final',
+  code: { text: `Observation ${index}` },
+})
+
+/** The `index`th new Observation, suggested to be saved as new. */
+const newObservationOf = (index: number): PlanEntry.Type =>
+  PlanEntry.make(
+    MatchedRecord.unmatched(incomingRecordOf(observationWire(index), `Observation/new-${index}`)),
+    Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
+  )
+
+/** The `index`th Observation, the same as the stored one carrying its identifier, suggested to link to it, so folded. */
+const storedObservationOf = (index: number): PlanEntry.Type => {
+  const stored = storedOf({ ...observationWire(index), id: `s-${index}` })
+  return PlanEntry.make(
+    MatchedRecord.make(countingMinter(), {
+      record: incomingRecordOf(observationWire(index), `Observation/same-${index}`),
+      candidates: [{ resource: stored, grade: 'certain', by: 'identifier' }],
+      serverRecordUnderDerivedId: Option.none(),
+    }),
+    Suggestion.make(
+      Option.some(RecordChoice.mergeTakingNoField(stored)),
+      Suggestion.OneIdentifierMatch()
+    )
+  )
+}
+
+/** A plan of `listedCount` new Observations, then `foldedCount` the same as stored ones. */
+const observationPlanOf = (listedCount: number, foldedCount: number): ImportPlan.Type =>
+  planOfEntries([
+    ...Arr.makeBy(listedCount, newObservationOf),
+    ...Arr.makeBy(foldedCount, (index) => storedObservationOf(listedCount + index)),
+  ])
+
+/** The Observation rows of `plan`, a plan of Observations alone. */
+const observationRowsOf = (plan: ImportPlan.Type): ResourceTypeRows.Type =>
+  Option.getOrThrow(
+    Arr.head(
+      AutomaticChoiceSections.rowsByResourceTypeOf(automaticChoiceSectionsOf(reviewedPlanOf(plan)))
+    )
+  )
+
+/** Every automatic-choice row of `review`, section by section, listed then folded. */
+const automaticChoiceRowsOf = (
+  review: AutomaticChoiceSections.ReviewedPlan
+): readonly AutomaticChoiceRecordRows.Row[] =>
+  AutomaticChoiceSections.rowsByResourceTypeOf(automaticChoiceSectionsOf(review)).flatMap(
+    ResourceTypeRows.everyRowOf
+  )
+
 export {
+  automaticChoiceRowsOf,
+  automaticChoiceSectionsOf,
   batchCopiesOf,
   countingMinter,
   incomingRecordOf,
   needingDecision,
+  newObservationOf,
+  observationPlanOf,
+  observationRowsOf,
   planOfEntries,
   probableMatch,
   recordOfPlacedResources,

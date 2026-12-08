@@ -14,6 +14,7 @@ export {
   possibleMergeIntoPicked,
   possibleMergesOf,
   possibleMergesOfRecord,
+  suggestedDifferencesOf,
 } from './possible-merges.ts'
 export type { PossibleMerge, PossibleMerges } from './possible-merges.ts'
 export { reviewOf, type Review } from './review.ts'

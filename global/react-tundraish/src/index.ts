@@ -55,12 +55,6 @@ export {
   type RadioCardProps,
 } from './radio-card.tsx'
 export { RadioGroup, type RadioGroupProps, type RadioOption } from './radio-group.tsx'
-export {
-  RecordRow,
-  type RecordRowChoice,
-  type RecordRowProps,
-  type RecordRowTone,
-} from './record-row.tsx'
 export { RouteTabs, type RouteTabLabel, type RouteTabsProps } from './route-tabs.tsx'
 export {
   SegmentedToggle,

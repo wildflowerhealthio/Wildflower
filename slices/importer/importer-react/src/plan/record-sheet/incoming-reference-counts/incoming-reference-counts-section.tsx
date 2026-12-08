@@ -1,8 +1,8 @@
 import { Option } from 'effect'
 import type { JSX } from 'react'
 
-import { RecordSheetSection } from '../../record-sheet-section.tsx'
 import { REFERENCED_BY_HEADING, referencedByField } from '../../wording/plan-text.ts'
+import { RecordSheetSection } from '../record-sheet-section.tsx'
 import type { Referrer } from '../use-referrers.ts'
 import { useIncomingReferenceCounts } from './use-incoming-reference-counts.ts'
 import styles from './incoming-reference-counts-section.module.css'

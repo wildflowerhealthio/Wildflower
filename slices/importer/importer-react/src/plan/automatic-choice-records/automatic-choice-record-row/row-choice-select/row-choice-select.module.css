@@ -1,0 +1,73 @@
+/*
+ * A row's choice: a native select at full width with a chevron over its
+ * end. The tone sets `color`; the select and its chevron both read it.
+ */
+.row-choice-select {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  --row-choice-select-background: var(--color-raised);
+  --row-choice-select-border: var(--element-color-border);
+}
+
+.row-choice-select--accent {
+  color: var(--app-accent-text);
+}
+
+.row-choice-select--success {
+  color: var(--color-success-foreground);
+}
+
+.row-choice-select--neutral {
+  color: var(--color-neutral-2);
+}
+
+.row-choice-select--muted {
+  color: var(--color-neutral-4);
+}
+
+.row-choice-select--warning {
+  color: var(--color-warning-foreground);
+  --row-choice-select-background: var(--color-warning-background);
+  --row-choice-select-border: var(--color-warning-border);
+}
+
+.row-choice-select__select {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-3) var(--space-11) var(--space-3) var(--space-5);
+  overflow: hidden;
+  border: 1.5px solid var(--row-choice-select-border);
+  border-radius: var(--input-border-radius);
+  background: var(--row-choice-select-background);
+  color: inherit;
+  font: inherit;
+  /* 16px keeps iOS from zooming in when the select takes focus. */
+  font-size: var(--font-size-4);
+  font-weight: var(--font-weight-2);
+  line-height: var(--line-height-3);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  appearance: none;
+  cursor: pointer;
+}
+
+.row-choice-select__select:focus-visible {
+  outline: 2px solid var(--color-accent-4);
+  outline-offset: 1px;
+}
+
+.row-choice-select__chevron {
+  position: absolute;
+  top: 50%;
+  right: var(--space-4);
+  transform: translateY(-50%);
+  fill: currentColor;
+  pointer-events: none;
+}
+
+@media (min-width: 768px) {
+  .row-choice-select__select {
+    min-height: 36px;
+  }
+}

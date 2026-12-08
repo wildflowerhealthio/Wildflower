@@ -1,0 +1,380 @@
+// oxlint-disable import/max-dependencies -- the test renders the plan page's two lists, which hold the picker, beside the hook alone
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, cleanup, render, renderHook, screen, within } from '@testing-library/react'
+import { userEvent } from '@testing-library/user-event'
+import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
+import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
+import {
+  IncomingRecord,
+  type PlanEntry,
+  RecordChoice,
+} from '@wildflowerhealthio/importer-core/domain'
+import { defaultFormatSettings } from '@wildflowerhealthio/importer-core/formats'
+import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
+import { Option } from 'effect'
+import { createRef, type JSX, type ReactNode, StrictMode, useState } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+
+import { AutomaticChoiceRecords } from '../automatic-choice-records/automatic-choice-records.tsx'
+import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
+import { ManualInspectionRecords } from '../manual-inspection-records/manual-inspection-records.tsx'
+import { importActionsOf, PlanContexts } from '../plan-contexts.test-helpers.tsx'
+import { useReferencedRecords } from '../use-referenced-records.ts'
+import { useExistingRecordPicking } from './use-existing-record-picking.ts'
+
+/**
+ * Covers the existing-record picker a list holds and shows for its rows:
+ * once a pick closes it, it does not open again when the row the pick
+ * folded away or sorted below its group's shown page comes back, and once a
+ * read again drops its record, it does not open again when a later one
+ * brings the record back, nor when a read again moves its record to the
+ * other list and back; and where focus goes when it closes. Rendered under
+ * StrictMode, as in development. And the picker's props the hook gives a
+ * list: none while it is closed or open for a record it cannot be.
+ */
+
+/** The titles of the weight observations that reference the three name-matched Patients: without them, none needs a decision. */
+const WEIGHTS = ['Weight 0', 'Weight 1', 'Weight 2']
+
+vi.mock('@wildflowerhealthio/fhir-r4-react', async (importOriginal) => {
+  const actual = await importOriginal<typeof FhirR4React>()
+  return { ...actual, useRunAuthed: (): RunSmart => () => new Promise<never>(() => {}) }
+})
+
+const originalShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal')
+const originalClose = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'close')
+
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = function showModal(): void {
+    this.setAttribute('open', '')
+  }
+  HTMLDialogElement.prototype.close = function closeDialog(): void {
+    this.removeAttribute('open')
+    this.dispatchEvent(new Event('close'))
+  }
+})
+
+afterEach(() => {
+  cleanup()
+  for (const [key, descriptor] of [
+    ['showModal', originalShowModal],
+    ['close', originalClose],
+  ] as const) {
+    if (descriptor === undefined) Reflect.deleteProperty(HTMLDialogElement.prototype, key)
+    else Object.defineProperty(HTMLDialogElement.prototype, key, descriptor)
+  }
+})
+
+/** `review` after `event`, as the Review machine gives it. */
+const afterEvent = (review: Review, event: ReviewMachine.Event): Review => {
+  const outcome = ReviewMachine.apply({ state: { review, choicesNotKept: [] }, event })
+  return outcome._tag === 'Continues' ? outcome.destination.review : review
+}
+
+/** `review` after a read again lands as the generated batch with the copies titled one of `leftOut` dropped. */
+const afterReadAgain = (review: Review, leftOut: readonly string[]): Review =>
+  ReviewMachine.applyReadAgainFinished({
+    state: { review, choicesNotKept: [] },
+    plannedBatch: generatedBatchOf(6, '', leftOut),
+  }).review
+
+/** The two lists of the plan page, under StrictMode as in development, over a review they hold, whose actions step it, and a way to step it from outside. */
+const renderPage = (initial: Review): ((step: (review: Review) => Review) => void) => {
+  let stepFromOutside: (step: (review: Review) => Review) => void = () => {}
+  const Page = (): JSX.Element => {
+    const [review, setReview] = useState(initial)
+    stepFromOutside = setReview
+    const [actions] = useState(() =>
+      importActionsOf({
+        makeChoice: (keys, choice) => {
+          setReview((current) =>
+            afterEvent(current, ReviewMachine.Event.ChoiceMade({ keys: [...keys], choice }))
+          )
+        },
+        resetChoices: (keys) => {
+          setReview((current) =>
+            afterEvent(current, ReviewMachine.Event.ChoicesReset({ keys: [...keys] }))
+          )
+        },
+        pickExistingRecord: (key, existing) => {
+          setReview((current) =>
+            afterEvent(current, ReviewMachine.Event.ExistingRecordPicked({ key, existing }))
+          )
+        },
+      })
+    )
+    const referencedRecords = useReferencedRecords(review)
+    return (
+      <PlanContexts actions={actions}>
+        <div>
+          <ManualInspectionRecords review={review} importInFlight={false} />
+          <AutomaticChoiceRecords
+            review={review}
+            referencedRecords={referencedRecords}
+            importInFlight={false}
+            settings={defaultFormatSettings}
+            headingRef={createRef()}
+          />
+        </div>
+      </PlanContexts>
+    )
+  }
+  render(
+    <StrictMode>
+      <QueryClientProvider client={new QueryClient()}>
+        <Page />
+      </QueryClientProvider>
+    </StrictMode>
+  )
+  return (step) => {
+    act(() => {
+      stepFromOutside(step)
+    })
+  }
+}
+
+/** The row whose select is named "On import: `title`". */
+const rowOf = (title: string): HTMLElement =>
+  Option.getOrThrow(
+    Option.fromNullable(screen.getByLabelText(`On import: ${title}`).closest<HTMLElement>('li'))
+  )
+
+describe('the existing-record picker a list holds', () => {
+  it('does not open again when the row a pick folded away is unfolded', async () => {
+    // Arrange — Dr Ames, the same as his stored record, set to Don't add, so he is listed
+    const asRead = ReviewMachine.startReviewing(generatedBatchOf(6)).review
+    const ames = Option.getOrThrow(
+      Option.fromNullable(asRead.plan.entries.find(({ record }) => record.title === 'Dr Ames'))
+    ).record.key
+    renderPage(
+      afterEvent(
+        asRead,
+        ReviewMachine.Event.ChoiceMade({ keys: [ames], choice: RecordChoice.DontAdd() })
+      )
+    )
+    await userEvent.click(
+      within(rowOf('Ann Ames')).getByRole('button', { name: 'Choose another existing record…' })
+    )
+    const dialog = screen.getByRole('dialog')
+    const [firstRecord] = within(dialog).getAllByRole('radio')
+    if (firstRecord === undefined) throw new Error('The picker lists his stored record')
+    await userEvent.click(firstRecord)
+
+    // Act — the pick links him again, which folds his row away; then the fold is opened
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use this record' }))
+    await userEvent.click(screen.getByRole('button', { name: /same as existing/u }))
+
+    // Assert
+    expect({
+      isListedAgain: screen.queryByLabelText('On import: Ann Ames') !== null,
+      dialogs: screen.queryAllByRole('dialog').length,
+    }).toEqual({ isListedAgain: true, dialogs: 0 })
+  })
+
+  it('puts focus on its group’s heading when a pick folded away the row that opened it', async () => {
+    // Arrange — Dr Ames set to Don't add, his stored record selected in the picker
+    const asRead = ReviewMachine.startReviewing(generatedBatchOf(6)).review
+    const ames = Option.getOrThrow(
+      Option.fromNullable(asRead.plan.entries.find(({ record }) => record.title === 'Dr Ames'))
+    ).record.key
+    renderPage(
+      afterEvent(
+        asRead,
+        ReviewMachine.Event.ChoiceMade({ keys: [ames], choice: RecordChoice.DontAdd() })
+      )
+    )
+    await userEvent.click(
+      within(rowOf('Ann Ames')).getByRole('button', { name: 'Choose another existing record…' })
+    )
+    const dialog = screen.getByRole('dialog')
+    const [firstRecord] = within(dialog).getAllByRole('radio')
+    if (firstRecord === undefined) throw new Error('The picker lists his stored record')
+    await userEvent.click(firstRecord)
+
+    // Act — the pick folds his row, and the link that opened the picker, away
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use this record' }))
+
+    // Assert
+    expect({
+      isRowShown: screen.queryByLabelText('On import: Ann Ames') !== null,
+      focused: document.activeElement?.tagName,
+      isFocusOnPractitioners: (document.activeElement?.textContent ?? '').includes('Practitioner'),
+    }).toEqual({ isRowShown: false, focused: 'H4', isFocusOnPractitioners: true })
+  })
+
+  it('puts focus back on the link that opened it when it closes with the row still shown', async () => {
+    // Arrange — the picker open for Dr Bell
+    renderPage(ReviewMachine.startReviewing(generatedBatchOf(6)).review)
+    const link = within(rowOf('Bo Bell')).getByRole('button', { name: 'Use existing…' })
+    await userEvent.click(link)
+
+    // Act
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }))
+
+    // Assert
+    expect({
+      dialogs: screen.queryAllByRole('dialog').length,
+      isFocusOnLink: document.activeElement === link,
+    }).toEqual({ dialogs: 0, isFocusOnLink: true })
+  })
+
+  it('does not open again for a card whose record stopped needing a decision, once a later read again makes it need one', async () => {
+    // Arrange — the picker open for the first Patient that needs a decision
+    const stepPage = renderPage(ReviewMachine.startReviewing(generatedBatchOf(6)).review)
+    const [cardLink] = within(
+      screen.getByRole('region', { name: 'Needs a decision' })
+    ).getAllByRole('button', { name: 'Choose another existing record…' })
+    if (cardLink === undefined) throw new Error('A Patient needs a decision')
+    await userEvent.click(cardLink)
+    const openBefore = screen.queryAllByRole('dialog').length
+
+    // Act — a read again without the observations leaves no record needing a
+    // decision, the Patients still in the plan; the next brings the observations back
+    stepPage((review) => afterReadAgain(review, WEIGHTS))
+    const cardsWhileNoneNeeded = screen.queryAllByRole('region', {
+      name: 'Needs a decision',
+    }).length
+    const openWhileNoneNeeded = screen.queryAllByRole('dialog').length
+    stepPage((review) => afterReadAgain(review, []))
+
+    // Assert
+    expect({
+      openBefore,
+      cardsWhileNoneNeeded,
+      openWhileNoneNeeded,
+      cardsAfter: screen.queryAllByRole('region', { name: 'Needs a decision' }).length,
+      openAfter: screen.queryAllByRole('dialog').length,
+    }).toEqual({
+      openBefore: 1,
+      cardsWhileNoneNeeded: 0,
+      openWhileNoneNeeded: 0,
+      cardsAfter: 1,
+      openAfter: 0,
+    })
+  })
+
+  it('closes when a read again moves its record from its group to the cards', async () => {
+    // Arrange — no observation read, so the name-matched Patients are rows; the picker open for the first
+    const stepPage = renderPage(
+      ReviewMachine.startReviewing(generatedBatchOf(6, '', WEIGHTS)).review
+    )
+    await userEvent.click(within(rowOf('U0 Other')).getByRole('button', { name: /existing/u }))
+    const openBefore = screen.queryAllByRole('dialog').length
+
+    // Act — a read again brings the observations, so the Patient needs a decision and leaves its group
+    stepPage((review) => afterReadAgain(review, []))
+
+    // Assert
+    expect({
+      openBefore,
+      isStillARow: screen.queryByLabelText('On import: U0 Other') !== null,
+      openAfter: screen.queryAllByRole('dialog').length,
+    }).toEqual({ openBefore: 1, isStillARow: false, openAfter: 0 })
+  })
+
+  it('does not open again for a record a read again dropped while it was open, once a later one brings it back', async () => {
+    // Arrange — the picker open for Dr Bell
+    const stepPage = renderPage(ReviewMachine.startReviewing(generatedBatchOf(6)).review)
+    await userEvent.click(within(rowOf('Bo Bell')).getByRole('button', { name: 'Use existing…' }))
+    const openBefore = screen.queryAllByRole('dialog').length
+
+    // Act — a read again drops him, and the next brings him back
+    stepPage((review) => afterReadAgain(review, ['Dr Bell']))
+    const openWhileDropped = screen.queryAllByRole('dialog').length
+    stepPage((review) => afterReadAgain(review, []))
+
+    // Assert
+    expect({
+      openBefore,
+      openWhileDropped,
+      isListedAgain: screen.queryByLabelText('On import: Bo Bell') !== null,
+      openAfter: screen.queryAllByRole('dialog').length,
+    }).toEqual({ openBefore: 1, openWhileDropped: 0, isListedAgain: true, openAfter: 0 })
+  })
+
+  it('does not open again when the row a pick moved below its group’s shown page is shown by Show more', async () => {
+    // Arrange — seven more Practitioners and Dr Cole set to Don't add, so eight
+    // changed rows lead the group and Dr Cole, first in plan order, is on its first page
+    const asRead = ReviewMachine.startReviewing(generatedBatchOf(6, '', [], 7)).review
+    const notAdded = asRead.plan.entries
+      .filter(({ record }) => record.title === 'Dr Cole' || record.title.startsWith('Dr Other'))
+      .map(({ record }) => record.key)
+    renderPage(
+      afterEvent(
+        asRead,
+        ReviewMachine.Event.ChoiceMade({ keys: notAdded, choice: RecordChoice.DontAdd() })
+      )
+    )
+    await userEvent.click(
+      within(rowOf('Cole Cole')).getByRole('button', { name: 'Choose another existing record…' })
+    )
+    const dialog = screen.getByRole('dialog')
+    const [storedCole] = within(dialog).getAllByRole('radio')
+    if (storedCole === undefined) throw new Error('The picker lists his stored record')
+    await userEvent.click(storedCole)
+
+    // Act — picking his stored record is his suggestion again, so he is no
+    // longer changed and sorts after the seven changed rows, off the first
+    // page; then the group shows more
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use this record' }))
+    const isOnFirstPageAfterPick = screen.queryByLabelText('On import: Cole Cole') !== null
+    await userEvent.click(screen.getByRole('button', { name: /^Show \d+ more$/u }))
+
+    // Assert
+    expect({
+      isOnFirstPageAfterPick,
+      isShownAgain: screen.queryByLabelText('On import: Cole Cole') !== null,
+      dialogs: screen.queryAllByRole('dialog').length,
+    }).toEqual({ isOnFirstPageAfterPick: false, isShownAgain: true, dialogs: 0 })
+  })
+})
+
+describe('useExistingRecordPicking, the picker it gives', () => {
+  it('gives the picker for the record it is opened for, which picks for that record, and none while closed or for a record of a type no server query is made for', () => {
+    // Arrange — a Patient and an Observation of the generated batch, the list's records
+    const { plan, readAt } = ReviewMachine.startReviewing(generatedBatchOf(6)).review
+    const entryOfType = (resourceType: string): PlanEntry.Type =>
+      Option.getOrThrow(
+        Option.fromNullable(
+          plan.entries.find(({ record }) => IncomingRecord.resourceTypeOf(record) === resourceType)
+        )
+      )
+    const patient = entryOfType('Patient')
+    const observation = entryOfType('Observation')
+    const pickExistingRecord = vi.fn()
+    const actions = importActionsOf({ pickExistingRecord })
+    const { result } = renderHook(
+      () => useExistingRecordPicking(createRef(), readAt, plan, [patient, observation]),
+      {
+        wrapper: ({ children }: { readonly children: ReactNode }) => (
+          <PlanContexts actions={actions}>{children}</PlanContexts>
+        ),
+      }
+    )
+    const whenClosed = result.current.existingRecordPicker
+
+    // Act
+    act(() => {
+      result.current.openExistingRecordPicker(observation.record.key)
+    })
+    const forObservation = result.current.existingRecordPicker
+    act(() => {
+      result.current.openExistingRecordPicker(patient.record.key)
+    })
+    const forPatient = Option.getOrThrow(result.current.existingRecordPicker)
+    forPatient.onPick({ ...IncomingRecord.resourceOf(patient.record), id: 's-1' })
+
+    // Assert
+    expect({
+      whenClosed: Option.isSome(whenClosed),
+      forObservation: Option.isSome(forObservation),
+      forPatient: { entry: forPatient.entry, resourceType: forPatient.resourceType },
+      picked: pickExistingRecord.mock.calls.map(([key]) => key),
+    }).toEqual({
+      whenClosed: false,
+      forObservation: false,
+      forPatient: { entry: patient, resourceType: 'Patient' },
+      picked: [patient.record.key],
+    })
+  })
+})

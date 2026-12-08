@@ -15,8 +15,8 @@ import {
 import { Array as Arr, HashSet, Option } from 'effect'
 import { useMemo } from 'react'
 
-import * as FieldValueText from '../../field-value-text.ts'
 import * as MergeDifferences from '../../merge-differences.ts'
+import * as FieldValueText from '../../wording/field-value-text.ts'
 
 /** One field **Changed fields** lists: its two values, and what taking it does. */
 interface ChangedField {

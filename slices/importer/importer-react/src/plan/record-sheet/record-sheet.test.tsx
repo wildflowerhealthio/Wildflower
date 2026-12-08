@@ -27,6 +27,7 @@ import {
   storedOf,
   tyraWire,
 } from '../plan.test-helpers.ts'
+import { useReferencedRecords } from '../use-referenced-records.ts'
 import { RecordSheet } from './record-sheet.tsx'
 
 /**
@@ -118,10 +119,12 @@ const renderSheet = (initial: Review, title: string): RenderedSheet => {
         },
       })
     )
+    const referencedRecords = useReferencedRecords(review)
     return (
       <PlanContexts actions={actions}>
         <RecordSheet
           review={review}
+          referencedRecords={referencedRecords}
           resolved={Option.getOrThrow(
             Arr.findFirst(review.resolution, ({ entry }) => Equal.equals(entry.record.key, key))
           )}

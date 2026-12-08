@@ -30,6 +30,10 @@ import {
 } from './plan/wording/plan-text.ts'
 import type * as Registry from './registry.ts'
 import { dicomFile } from './screen-fixtures.ts'
+
+/** The label of the option a row's choice selects. */
+const selectedLabelOf = (select: HTMLSelectElement): string | null | undefined =>
+  select.selectedOptions[0]?.textContent
 import { clearRecorded, routingServer } from './screen-server.test-helpers.ts'
 
 /**
@@ -152,9 +156,11 @@ describe('ImporterScreen, a settings change that changes a record’s key', () =
     // Assert — the Patient's choice is gone and said, the Observation's kept
     expect(screen.getByText(choicesNotKeptLine(1))).toBeDefined()
     expect(
-      screen.getByRole<HTMLSelectElement>('combobox', { name: onImportLabel('Zone Patient') }).value
-    ).toBe('save-as-new')
-    expect(observation.value).toBe('dont-add')
+      selectedLabelOf(
+        screen.getByRole<HTMLSelectElement>('combobox', { name: onImportLabel('Zone Patient') })
+      )
+    ).toBe(SAVE_AS_NEW_LABEL)
+    expect(selectedLabelOf(observation)).toBe(DONT_ADD_LABEL)
 
     // Act
     await userEvent.selectOptions(observation, SAVE_AS_NEW_LABEL)

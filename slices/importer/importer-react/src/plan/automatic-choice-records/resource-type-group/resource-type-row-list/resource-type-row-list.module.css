@@ -1,0 +1,66 @@
+/*
+ * One resource type's rows in one card: the listed rows, "Show more", then
+ * the fold line over the rows it folds.
+ */
+.resource-type-row-list {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+  background: var(--card-color-background);
+  border: 1px solid var(--card-color-border);
+  border-radius: var(--radius-4);
+  box-shadow: var(--card-box-shadow);
+}
+
+/* A divider between items, none at the card's edges. */
+.resource-type-row-list__item + .resource-type-row-list__item {
+  border-top: 1px solid var(--color-divider);
+}
+
+.resource-type-row-list__more,
+.resource-type-row-list__fold {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  width: 100%;
+  padding: var(--space-5) var(--space-6);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--font-size-3);
+  text-align: start;
+  justify-content: flex-start;
+  cursor: pointer;
+}
+
+.resource-type-row-list__more {
+  color: var(--app-accent-text);
+  font-weight: var(--font-weight-2);
+}
+
+.resource-type-row-list__fold {
+  background: var(--color-sunken);
+}
+
+.resource-type-row-list__more:focus-visible,
+.resource-type-row-list__fold:focus-visible {
+  outline: 2px solid var(--color-accent-4);
+  outline-offset: -2px;
+}
+
+.resource-type-row-list__more:disabled,
+.resource-type-row-list__fold:disabled {
+  cursor: default;
+}
+
+.resource-type-row-list__fold-line {
+  flex: 1;
+  color: var(--color-neutral-3);
+}
+
+.resource-type-row-list__fold-action {
+  font-weight: var(--font-weight-2);
+  color: var(--app-accent-text);
+}

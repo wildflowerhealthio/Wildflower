@@ -10,7 +10,7 @@
  *   return withCountedMemo(await importOriginal<typeof React>())
  * })
  * ...
- * const before = rendersOf(DecisionCard)
+ * const before = rendersOf(ManualInspectionRecordCard)
  * ```
  *
  * @packageDocumentation

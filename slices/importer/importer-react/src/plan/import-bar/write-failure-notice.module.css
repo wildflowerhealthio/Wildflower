@@ -1,0 +1,5 @@
+/* The write failure's refusals, under its message. */
+.write-failure-notice__refusals {
+  margin: 0;
+  padding-left: var(--space-7);
+}
