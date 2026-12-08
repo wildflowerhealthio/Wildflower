@@ -783,7 +783,7 @@ describe('RecordSheet referrers', () => {
     })
   })
 
-  it('lists the first three records that reference a record not added, each with what it keeps in each field, counts the rest, and warns of none for a record that is no Patient', () => {
+  it('shows the referrers it lists, each with what it keeps in each field, how many more there are, and no warning while it has none', () => {
     const review = asRead()
     const referrerOf = (
       titled: string,
@@ -797,11 +797,12 @@ describe('RecordSheet referrers', () => {
     render(
       <ReferencingRecords
         title="Bo Bell"
-        referrers={[
+        withoutLinkedPatient={Option.none()}
+        listed={[
           referrerOf('Rx 1', 'requester', 'performer'),
-          ...['Rx 2', 'Rx 3', 'Rx 4', 'Rx 5'].map((titled) => referrerOf(titled, 'requester')),
+          ...['Rx 2', 'Rx 3'].map((titled) => referrerOf(titled, 'requester')),
         ]}
-        withoutLinkedPatient={0}
+        more={Option.some(2)}
       />
     )
 

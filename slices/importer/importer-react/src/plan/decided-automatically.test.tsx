@@ -123,7 +123,7 @@ describe('the plan page after one step', () => {
     ])
   })
 
-  it('renders a row that merges into the same server record after the one chosen for', () => {
+  it('renders the rows whose possible merges change with the one chosen for, and none whose references name another record', () => {
     // Arrange
     const before = reviewAsRead()
 
@@ -131,14 +131,13 @@ describe('the plan page after one step', () => {
     const names = renderedAgain(before, withChoice(before, 'Dr Cole', RecordChoice.DontAdd()))
 
     // Assert
-    // Dr Dunn's prescription names the server record both merge into, which
-    // its detail titles by the first record written under it: Dr Cole, until
-    // Dr Cole is not added.
+    // Dr Dunn merges into the server record Dr Cole merges into, so its row
+    // renders again. Dr Dunn's prescription names Dr Dunn, whatever server
+    // record both merge into, so its row does not.
     expect(names).toEqual([
       'On import: Cole Cole',
       'On import: Dee Dunn',
       'On import: Drug 2 · active',
-      'On import: Drug 3 · active',
     ])
   })
 

@@ -44,7 +44,6 @@ const referencesMadeIn = (
   title: string
 ): readonly SheetReferences.ReferenceMade[] =>
   SheetReferences.referencesMadeBy(
-    SheetReferences.namedRecordKeysOf(review.plan.recordReferences),
     referencedRecordsOf(READ_AT, review.resolution),
     resolvedOf(review, title)
   )
@@ -52,20 +51,19 @@ const referencesMadeIn = (
 /** The referrers of `review`'s record titled `title`, as its sheet reads them: each one's title, type and fields. */
 const referrersIn = (review: Review, title: string): readonly unknown[] =>
   SheetReferences.referrersOf(
-    SheetReferences.namedRecordKeysOf(review.plan.recordReferences),
     referencedRecordsOf(READ_AT, review.resolution),
     review,
     keyOf(review, title)
   ).map(({ record, fields }) => ({ title: record.title, type: record.resourceType, fields }))
 
-/** `references` as they read: field, type, display, whether display only, and the title and label of the record named. */
+/** `references` as they read: field, type, display, state, and the title and label of the record named. */
 const shownOf = (references: readonly SheetReferences.ReferenceMade[]): readonly unknown[] =>
-  references.map(({ path, field, referencedType, display, isDisplayOnly, record }) => ({
+  references.map(({ path, field, referencedType, display, state, record }) => ({
     path,
     field,
     referencedType: Option.getOrNull(referencedType),
     display,
-    isDisplayOnly,
+    state: Option.getOrNull(state),
     record: Option.getOrNull(Option.map(record, ({ title, label }) => ({ title, label }))),
   }))
 
@@ -136,7 +134,7 @@ describe('SheetReferences.referencesMadeBy', () => {
         field: 'subject',
         referencedType: 'Patient',
         display: 'Tyra Banks',
-        isDisplayOnly: false,
+        state: 'Use existing, updated',
         record: { title: 'Tyra Banks', label: 'Update' },
       },
       {
@@ -144,7 +142,7 @@ describe('SheetReferences.referencesMadeBy', () => {
         field: 'requester',
         referencedType: 'Practitioner',
         display: 'Bo Bell',
-        isDisplayOnly: false,
+        state: 'Save as a new record',
         record: { title: 'Bo Bell', label: 'Create' },
       },
     ])
@@ -188,7 +186,7 @@ describe('SheetReferences.referencesMadeBy', () => {
         field: 'performer',
         referencedType: 'Practitioner',
         display: 'Practitioner/elsewhere',
-        isDisplayOnly: false,
+        state: null,
         record: null,
       },
       {
@@ -196,7 +194,7 @@ describe('SheetReferences.referencesMadeBy', () => {
         field: 'performer',
         referencedType: 'Organization',
         display: 'A clinic',
-        isDisplayOnly: true,
+        state: 'Display only',
         record: null,
       },
       {
@@ -204,7 +202,7 @@ describe('SheetReferences.referencesMadeBy', () => {
         field: 'performer',
         referencedType: null,
         display: 'https://files.example/scans/report',
-        isDisplayOnly: false,
+        state: null,
         record: null,
       },
       {
@@ -212,7 +210,7 @@ describe('SheetReferences.referencesMadeBy', () => {
         field: 'subject',
         referencedType: null,
         display: 'Somebody',
-        isDisplayOnly: true,
+        state: 'Display only',
         record: null,
       },
     ])

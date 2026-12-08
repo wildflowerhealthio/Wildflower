@@ -19,12 +19,17 @@ const entryOf = (fields: object, title: string): PlanEntry.Type =>
     Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
   )
 
-/** The record of `entry` resolved as `label` under `id`, holding the references of the wire `resolvedFields`. */
+/**
+ * The record of `entry` resolved as `label` under `id`, holding the
+ * references of the wire `resolvedFields`, each naming the record of the
+ * entry `namedEntries` holds under its path.
+ */
 const resolvedOf = (
   entry: PlanEntry.Type,
   label: PlanResolution.Label,
   id: Option.Option<string>,
-  resolvedFields: object = {}
+  resolvedFields: object = {},
+  namedEntries: Readonly<Record<string, PlanEntry.Type>> = {}
 ): PlanResolution.ResolvedRecord => ({
   entry,
   label,
@@ -36,7 +41,13 @@ const resolvedOf = (
       code: { text: 'Resolved' },
       ...resolvedFields,
     })
-  ),
+  ).map((resolvedReference) => ({
+    ...resolvedReference,
+    namedRecordKey: Option.map(
+      Option.fromNullable(namedEntries[resolvedReference.path]),
+      ({ record }) => record.key
+    ),
+  })),
   written: Option.none(),
 })
 
@@ -173,7 +184,8 @@ describe('RowText.detailOf', () => {
           { reference: 'Practitioner/elsewhere' },
         ],
         basedOn: [{ reference: 'ServiceRequest/stage-id' }],
-      }
+      },
+      { subject: tyra.entry, 'performer[0]': brown.entry, 'basedOn[0]': order.entry }
     )
     const unreferenced = resolvedOf(
       entryOf(

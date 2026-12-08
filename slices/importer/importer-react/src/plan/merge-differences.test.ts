@@ -101,6 +101,55 @@ describe('MergeDifferences.possibleMergeChosenBy', () => {
   })
 })
 
+/** A stored Tyra stating all `tyra` states. */
+const alike = storedOf({
+  ...tyraWire({
+    identifier: [{ system: 'https://a.example/Patient', value: 'pat-7' }],
+    gender: 'female',
+    telecom: [{ system: 'phone', value: '555-0199' }],
+  }),
+  id: 's-4',
+})
+
+describe('MergeDifferences.chosenMergeWithDifferencesOf', () => {
+  it('is the possible merge the choice merges into, its fields taken and its differences, and none for one that differs on nothing, a merge into another record or any other choice', () => {
+    const plan = planOf(needingDecision(tyra, [probableMatch(withPhone), probableMatch(alike)]))
+    const possibleMerges = possibleMergesOfRecord(possibleMergesOf(plan), tyra.key)
+    const chosenBy = (choice: Option.Option<RecordChoice.Type>): unknown =>
+      Option.getOrNull(
+        Option.map(
+          MergeDifferences.chosenMergeWithDifferencesOf(possibleMerges, choice),
+          ({ possibleMerge, fieldsTaken, differences }) => ({
+            existing: possibleMerge.existing.id,
+            fieldsTaken: [...fieldsTaken],
+            differences: differences.map(({ field }) => field),
+          })
+        )
+      )
+
+    expect([
+      chosenBy(
+        Option.some(
+          RecordChoice.MergeIntoExistingRecord({
+            existing: withPhone,
+            fieldsTaken: HashSet.make('gender'),
+          })
+        )
+      ),
+      chosenBy(Option.some(RecordChoice.mergeTakingNoField(alike))),
+      chosenBy(Option.some(RecordChoice.mergeTakingNoField(bare))),
+      chosenBy(Option.some(RecordChoice.SaveAsNewRecord())),
+      chosenBy(Option.none()),
+    ]).toEqual([
+      { existing: 's-1', fieldsTaken: ['gender'], differences: ['gender', 'telecom'] },
+      null,
+      null,
+      null,
+      null,
+    ])
+  })
+})
+
 describe('MergeDifferences.mergeTogglingField', () => {
   it('takes a field that was not taken and leaves one that was, keeping every other field', () => {
     const plan = planOf(needingDecision(tyra, [probableMatch(withPhone)]))

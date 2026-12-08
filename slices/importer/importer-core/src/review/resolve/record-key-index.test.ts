@@ -7,6 +7,7 @@ import {
   detached,
   drBrown,
   NAMES,
+  OTHER_SOURCE,
   prescriptionWire,
   SOURCE,
   tyraA as tyra,
@@ -17,8 +18,9 @@ import { BINARY_URL } from './generated-import.test-helpers.ts'
 import * as RecordKeyIndex from './record-key-index.ts'
 
 /**
- * Covers which records of a plan a resource can reach: one test per thing
- * a resource can name a record by, and what names none.
+ * Covers which records of a plan a resource can reach, and which record
+ * each of its references names: one test per thing a resource can name a
+ * record by, and what names none.
  */
 
 const keyOf = PlacedResource.recordKeyOf
@@ -57,6 +59,9 @@ const sourceFile = copyOf(
 
 const SOURCE_FILE_LITERAL = 'DocumentReference/source-file-id'
 const TYRA_LITERAL = PlacedResource.provisionalLiteralOf(tyra)
+
+/** An identifier two records carry beside the ones they are keyed by. */
+const SHARED = { system: OTHER_SOURCE, value: 'shared' }
 
 /** The index of a plan of Tyra, the Practitioner keyed like her, Dr. Brown, the Binary and the source file. */
 const index = RecordKeyIndex.fromPlan(
@@ -175,5 +180,115 @@ describe('RecordKeyIndex.reachableFrom', () => {
 
     // Assert
     expect(reached).toEqual([keyOf(tyra), keyOf(practitionerKeyedLikeTyra), keyOf(binary)])
+  })
+})
+
+/** Two Patients keyed apart that both carry one more identifier, which the plan names neither by. */
+const twinsSharing = [
+  copyOf(
+    detached(tyraWire('ann', { identifier: [{ system: SOURCE, value: 'ann' }, SHARED] })),
+    'ann'
+  ),
+  copyOf(
+    detached(tyraWire('bea', { identifier: [{ system: SOURCE, value: 'bea' }, SHARED] })),
+    'bea'
+  ),
+]
+
+/** The key of the record each reference of a resource of the wire `fields` names in `recordKeyIndex`, by its path. */
+const namedBy = (
+  fields: object,
+  recordKeyIndex: RecordKeyIndex.Type = index
+): Readonly<Record<string, RecordKey.Type>> =>
+  Object.fromEntries(RecordKeyIndex.namedRecordKeysIn(recordKeyIndex, detached(fields)))
+
+describe('RecordKeyIndex.namedRecordKeysIn', () => {
+  it('should name the record written under a provisional literal, and none its key identifier names', () => {
+    // Act
+    const named = namedBy(prescriptionNaming({ subject: { reference: TYRA_LITERAL } }))
+
+    // Assert
+    expect(named).toEqual({ subject: keyOf(tyra) })
+  })
+
+  it('should name the record read from a source URL, however the URL is spelt', () => {
+    // Act
+    const named = namedBy(
+      prescriptionNaming({
+        supportingInformation: [
+          { reference: BINARY_URL },
+          { reference: 'HTTPS://SOURCE.example:443/fhir/Binary/b-1' },
+        ],
+      })
+    )
+
+    // Assert
+    expect(named).toEqual({
+      'supportingInformation[0]': keyOf(binary),
+      'supportingInformation[1]': keyOf(binary),
+    })
+  })
+
+  it('should name by a logical reference the one record of its type the plan names by it', () => {
+    // Act
+    const named = namedBy(
+      documentHolding(
+        {},
+        {
+          subject: { type: 'Patient', identifier: { system: SOURCE, value: 'tyra' } },
+          author: [{ type: 'Practitioner', identifier: { system: SOURCE, value: 'tyra' } }],
+        }
+      )
+    )
+
+    // Assert
+    expect(named).toEqual({ subject: keyOf(tyra), 'author[0]': keyOf(practitionerKeyedLikeTyra) })
+  })
+
+  it('should name nothing by an identifier no record of its type carries, or that the plan names no record by', () => {
+    // Arrange
+    const twinsIndex = RecordKeyIndex.fromPlan(planOf(twinsSharing))
+
+    // Act
+    const named = [
+      namedBy(
+        prescriptionNaming({
+          subject: { type: 'Group', identifier: { system: SOURCE, value: 'tyra' } },
+        })
+      ),
+      namedBy(prescriptionNaming({ subject: { type: 'Patient', identifier: SHARED } }), twinsIndex),
+    ]
+
+    // Assert
+    expect(named).toEqual([{}, {}])
+  })
+
+  it('should name by a literal before an identifier the reference also states', () => {
+    // Act
+    const named = namedBy(
+      documentHolding(
+        {},
+        {
+          author: [
+            {
+              reference: SOURCE_FILE_LITERAL,
+              type: 'Practitioner',
+              identifier: { system: SOURCE, value: 'tyra' },
+            },
+          ],
+        }
+      )
+    )
+
+    // Assert
+    expect(named).toEqual({ 'author[0]': keyOf(sourceFile) })
+  })
+
+  it('should name nothing by a literal no record is written under or read from', () => {
+    // Act
+    const named = namedBy(prescriptionNaming({ subject: { reference: 'Patient/elsewhere' } }))
+
+    // Assert
+    expect(named).toEqual({})
   })
 })
