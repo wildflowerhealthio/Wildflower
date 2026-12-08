@@ -127,8 +127,9 @@ const namedRecordOf = (
  * What `resolvedReference` shows: the title of the record of the import it
  * names ({@link namedRecordOf}), display only when it is not added; else
  * its own `display`, display only when it names nothing by literal or
- * identifier; else its literal reference. `None` when it has nothing to
- * show.
+ * identifier; else its literal reference; else its identifier's value, as
+ * a reference to an identifier several records of the import carry keeps
+ * it. `None` when it has nothing to show.
  */
 const referenceDisplayOf = (
   referencedRecords: ReferencedRecords,
@@ -151,6 +152,12 @@ const referenceDisplayOf = (
         display: literal,
         isDisplayOnly: false,
       }))
+    ),
+    Option.orElse(() =>
+      Option.map(
+        Option.fromNullable(reference.identifier?.value),
+        (identifierValue): ReferenceDisplay => ({ display: identifierValue, isDisplayOnly: false })
+      )
     )
   )
 }
