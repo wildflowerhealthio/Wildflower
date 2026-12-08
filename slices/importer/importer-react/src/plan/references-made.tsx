@@ -1,5 +1,5 @@
 import type { RecordKey } from '@wildflowerhealthio/importer-core/domain'
-import { Option } from 'effect'
+import { type Array as Arr, Option } from 'effect'
 import type { JSX } from 'react'
 
 import {
@@ -14,8 +14,8 @@ import styles from './references-made.module.css'
 
 /** What {@link ReferencesMade} shows and does. */
 interface ReferencesMadeProps {
-  /** The references the record makes: at least one. */
-  readonly references: readonly SheetReferences.ReferenceMade[]
+  /** The references the record makes. */
+  readonly references: Arr.NonEmptyReadonlyArray<SheetReferences.ReferenceMade>
   /** Called with the key of the record of the import a reference names: shows that record in the sheet. */
   readonly showRecord: (key: RecordKey.Type) => void
 }

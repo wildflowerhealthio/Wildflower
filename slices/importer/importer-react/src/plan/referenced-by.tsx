@@ -1,3 +1,4 @@
+import type { Array as Arr } from 'effect'
 import type { JSX } from 'react'
 
 import { REFERENCED_BY_HEADING, referencedByField } from './plan-text.ts'
@@ -7,8 +8,8 @@ import styles from './referenced-by.module.css'
 
 /** What {@link ReferencedBy} shows. */
 interface ReferencedByProps {
-  /** How many records reference the record, by their type and field: at least one. */
-  readonly counts: readonly SheetReferences.ReferrerCount[]
+  /** How many records reference the record, by their type and field. */
+  readonly counts: Arr.NonEmptyReadonlyArray<SheetReferences.ReferrerCount>
 }
 
 /**

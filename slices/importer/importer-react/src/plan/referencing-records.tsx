@@ -1,3 +1,4 @@
+import type { Array as Arr } from 'effect'
 import type { JSX } from 'react'
 
 import { recordKeyText } from './decision-card-ids.ts'
@@ -18,8 +19,8 @@ const LISTED = 3
 interface ReferencingRecordsProps {
   /** The title of the record not added, which its referrers show it by. */
   readonly title: string
-  /** The records that reference it, each with the fields it does so in: at least one. */
-  readonly referrers: readonly SheetReferences.Referrer[]
+  /** The records that reference it, each with the fields it does so in. */
+  readonly referrers: Arr.NonEmptyReadonlyArray<SheetReferences.Referrer>
   /** How many records are left with a subject that is no linked Patient record; none for a record that is no Patient. */
   readonly withoutLinkedPatient: number
 }
