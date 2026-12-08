@@ -157,33 +157,31 @@ When asked "what is this for", answer with a rename table (old → new → why),
 
 ## 8. Comments and documentation
 
-- **A comment is TSDoc that is useful on hover, or an explanation of why.** "Try to pare them down to either informative tsdoc that's useful on hover or explanation of the why of the code. Remove anything that can be found by reading the module." (PR #23) "This whole file has outlandishly too many comments. Delete everything that isn't genuinely surprising from reading the code." (PR #104) Paragraphs of architecture in a file become an `Explanation.md` plus quick-reference comments (PR #208). "The variable names in this file are unclear, try to move the understanding from the comments into the variable names." (PR #128) A comment that explains a swallow or a default is a signal to fix the code instead.
-- **Docs speak in the present tense about the current state.** No comparisons to the past, no "removed X and why" tables, no changelog narration in a doc comment (PRs #160, #258, #818). Delete docs about code that no longer exists (PRs #122, #208, #316, #356). "Ignore the PR description, verify that the code and comments are correct." (PR #429) Reconcile every touched doc comment against the diff before pushing. See [Review Standards §9](../Agents/Review%20Standards%20Reference.md#9-docs-speak-in-the-present-tense-about-the-current-state).
-- **Entities, oddities and jargon each get their one line.** "This and methods like it need a doc comment explaining the entity's role in an auth flow." (PR #19) Structs with cryptic fields get brief doc comments (PR #149). The deliberate oddity is explained where it sits: why the transmitted field is snake_case, why `-0` is excluded, why a sniffer cannot use the shared schema (PRs #10, #15, #131); caveats the maintainer chooses to accept are documented, not fixed (PRs #410, #476). Domain terms go in a definitions doc: a `Jargon Explanation.md` for Challenge, Grant, issuer, audience (PR #19); a `Capability Statement.md` listing known gaps in FHIR conformance (PR #15); a `Packages Explanation.md` note when a crate's naming diverges (PR #146).
-- **Define a term once, then use it bare.** The definition sits on the field or type that holds the value; prose elsewhere uses the word without re-explaining it (PR #1585).
-- **Lint clean.** `vp run lint:docs` and `vp run lint:comments` are clean before pushing; escape braces in comments (PRs #43, #113, #122).
+- **A comment is hover-useful TSDoc or a why.** "Delete everything that isn't genuinely surprising from reading the code." Move understanding into names; architecture goes in an Explanation doc. A comment that excuses a swallow or a default means the code should change (#23, #104, #128, #208).
+- **Docs describe the current state,** in the present tense, with no history or "removed X and why"; delete docs for code that is gone. See [Review Standards §9](../Agents/Review%20Standards%20Reference.md#9-docs-speak-in-the-present-tense-about-the-current-state) (#818).
+- **Entities, oddities and jargon each get one line.** An entity's doc comment says its role; an oddity is explained where it sits; domain terms go in a Jargon Explanation doc and accepted gaps in a named doc (#15, #19).
+- **Define a term once, then use it bare.** The definition sits on the field or type that holds the value (#1585).
+- **Lint clean:** `vp run lint:docs` and `vp run lint:comments` (#43).
 
 ## 9. Tests
 
-The testing docs say how; this is what the reviewer expects to see.
-
-- **Property-based first.** Round trips, codecs, parsers, sniffers and concurrent capture are property tests over `Arbitrary.make(Schema)` or proptest (PRs #15, #27, #70, #149, #381). "Make this actually property based." An arbitrary that efficiently guarantees compliant values beats filtering (PR #28). Explicit filtered cases show the limits of a lossy conversion (PR #381).
-- **Whole-value assertions.** Compare the entire decoded object, claims set or JSON body in one `assert_eq!`/`toEqual`, passing dynamic fields through from the actual, so a diff names every wrong field and nothing goes unpinned (PR #149). Expectation helpers match `{ _tag: 'Right' }` so the whole object is logged on failure (PR #28).
-- **Tests must be able to fail.** No self-referential drift guards, no stubbing the subject, no negative assertions that pass when the code grows an extra hop: "anchor the absence to a presence" (PR #149). See [Review Standards §4](../Agents/Review%20Standards%20Reference.md#4-tests-must-be-able-to-fail).
-- **Deterministic over sleeps.** Named timeouts and quiet periods; allow for uncertainty in timing-dependent values (PR #149); use the kitchen-sink logging layer to assert on logs rather than silencing them (PRs #28, #78).
-- **Real stores on an in-memory database.** Rust DB tests run against `open_in_memory_pool`; a DI requirement that only needs an answer gets an always-allowed fake, since a whole fake database "feels overdone" (PRs #149, #333). Test doubles live behind `#[cfg(test)]`; shared test helpers in a `test_support` module or a `/test` export (PRs #78, #241).
-- **Cover the security branches and the happy path end to end.** Wrong verifier, expired code, double redemption, pending/slow_down/single-use (PR #149).
-- **Don't over-test UI.** "Add some tests for all these. Don't worry about exhaustively covering ui behaviour though." (PR #11) Manual testing is acceptable when the behaviour lives in a native handler, but automated is "most preferred" (PRs #239, #429), and a manual test plan is written down.
-- **Tests import from the index under test** and live beside the code (PRs #28, #266).
+- **Property-based first.** Round trips, codecs and parsers run over `Arbitrary.make(Schema)` or proptest, with arbitraries that generate valid values rather than filter (#15, #28).
+- **Whole-value assertions.** One `toEqual` or `assert_eq!` on the whole value, dynamic fields passed through from the actual; expectation helpers match `{ _tag: 'Right' }` (#28, #149).
+- **Tests must be able to fail.** "Anchor the absence to a presence." See [Review Standards §4](../Agents/Review%20Standards%20Reference.md#4-tests-must-be-able-to-fail) (#149).
+- **Deterministic over sleeps.** Named timeouts and quiet periods; assert on logs through the kitchen-sink logging layer (#28, #149).
+- **Real stores on an in-memory database.** `open_in_memory_pool`; an always-allowed fake for a dependency that only answers; doubles behind `#[cfg(test)]`; shared helpers in `test_support` or a `/test` export (#149, #333).
+- **Cover the security branches** and the happy path end to end (#149).
+- **Don't over-test UI.** Where behaviour lives in a native handler, a written manual test plan is acceptable (#11, #429).
+- **Tests import from the index under test** and live beside the code (#28).
 
 ## 10. Working with the maintainer
 
-- **Discuss the plan first; mirror existing structure.** Pre-read neighbouring packages, propose the shape, then build. "Verify that plan with me." (PR #676) When a concept needs a noun, propose it before coding around it (PR #1001). Ask when guessing: three investigative actions without converging, two plausible interpretations, a workaround for something that looks accidental all mean stop and ask.
-- **Answer every comment, and apply it across the whole PR.** "Reply here with your plans. Don't dismiss this comment." (PR #19) Questions in review are genuine ("Help me understand", "genuine question, I may be off here"); answer them with evidence from the code, and say when the reviewer is right that something is unneeded (PR #713). "Apply this principle across this project." "Audit the whole PR for date code that should use effect." A fix to one instance of a pattern is expected everywhere the pattern occurs (PRs #19, #29, #607). Review comments carry an analysis and then emoji-tagged action options (🎉 / 🚀 / 😕 / 😄, one action each); the `/answer` command reads them (PR #33).
-- **Small PRs, pushed sooner.** One concern each: a fundamentals change and a source-specific change are two PRs (PR #797); risky refactors land "in an independent rollback friendly commit" (PR #112); suggestions are "isolated into individually readable commits" (PR #191). Run the tests that cover the change, `vp check` the touched paths, push, and let CI catch the rest.
-- **Deferred work becomes a ticket, not a comment.** "Create a GitHub issue about this, I agree, but not right now." (PR #15) Caveats worth retaining go to a named doc (§8), not a TODO.
-- **Rebase onto main and resolve conflicts carefully**; don't revert others' recent changes in the process (PRs #65, #201, #733).
-- **Draft vs ready, assignment, and the review loop** are in [AGENTS.md](../../AGENTS.md#pull-requests-drafts-and-assignment).
+- **Discuss the plan first; mirror existing structure.** Pre-read the neighbours, propose the shape, and propose any new noun before coding around it. Stop and ask after three investigative actions that don't converge, or when two readings are plausible (#676, #1001).
+- **Answer every comment and apply it across the PR.** Questions are genuine: answer with evidence, and say when she is right that something is unneeded. A fix to one instance is expected everywhere the pattern occurs (#19, #713).
+- **Small PRs, pushed sooner.** One concern each; risky refactors in their own commit. Run the tests that cover the change, `vp check` the touched paths, and push (#112, #797).
+- **Deferred work becomes a ticket,** not a comment or a TODO (#15).
+- **Rebase onto main carefully,** without reverting others' recent changes (#201).
+- **Drafts, assignment and the review loop** are in [AGENTS.md](../../AGENTS.md#pull-requests-drafts-and-assignment).
 
 ## See Also
 
