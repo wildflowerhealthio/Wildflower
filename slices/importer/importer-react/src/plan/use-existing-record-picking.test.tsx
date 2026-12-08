@@ -15,7 +15,7 @@ import { Option } from 'effect'
 import { createRef, type JSX, type ReactNode, StrictMode, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { ChosenRecords } from './chosen-records/chosen-records.tsx'
+import { AutoChosenRecords } from './auto-chosen-records/auto-chosen-records.tsx'
 import { generatedBatchOf } from './generated-batch.test-helpers.ts'
 import { OpenRecords } from './open-records/open-records.tsx'
 import { importActionsOf, PlanContexts } from './plan-contexts.test-helpers.tsx'
@@ -106,7 +106,7 @@ const renderPage = (initial: Review): ((step: (review: Review) => Review) => voi
       <PlanContexts actions={actions}>
         <div>
           <OpenRecords review={review} importInFlight={false} />
-          <ChosenRecords
+          <AutoChosenRecords
             review={review}
             importInFlight={false}
             settings={defaultFormatSettings}

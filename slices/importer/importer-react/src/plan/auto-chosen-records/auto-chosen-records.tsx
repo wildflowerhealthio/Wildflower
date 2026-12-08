@@ -12,10 +12,10 @@ import {
   DECIDED_AUTOMATICALLY_KICKER,
   decidedAutomaticallyLine,
 } from '../wording/plan-text.ts'
-import styles from './chosen-records.module.css'
+import styles from './auto-chosen-records.module.css'
 
-/** What {@link ChosenRecords} shows and does. */
-interface ChosenRecordsProps {
+/** What {@link AutoChosenRecords} shows and does. */
+interface AutoChosenRecordsProps {
   readonly review: Review
   /** Whether the write is in flight: nothing can be changed until it settles. */
   readonly importInFlight: boolean
@@ -33,36 +33,38 @@ interface ChosenRecordsProps {
  * in flight one `<fieldset disabled>` disables every control in it, the
  * settings among them.
  */
-const ChosenRecords = ({
+const AutoChosenRecords = ({
   review,
   importInFlight,
   settings,
   headingRef,
-}: ChosenRecordsProps): JSX.Element | null => {
+}: AutoChosenRecordsProps): JSX.Element | null => {
   const sections = useMemo(() => PlanSections.sectionsOf(review), [review])
   const headingDomId = useId()
   if (sections.length === 0) return null
   const records = PlanSections.recordCountOf(sections)
   return (
-    <section aria-labelledby={headingDomId} className={styles['chosen-records']}>
-      <div className={styles['chosen-records__heading']}>
-        <span className={styles['chosen-records__kicker']}>{DECIDED_AUTOMATICALLY_KICKER}</span>
+    <section aria-labelledby={headingDomId} className={styles['auto-chosen-records']}>
+      <div className={styles['auto-chosen-records__heading']}>
+        <span className={styles['auto-chosen-records__kicker']}>
+          {DECIDED_AUTOMATICALLY_KICKER}
+        </span>
         <h2
           ref={headingRef}
           id={headingDomId}
           tabIndex={-1}
-          className={styles['chosen-records__title']}
+          className={styles['auto-chosen-records__title']}
         >
           {DECIDED_AUTOMATICALLY_HEADING}
         </h2>
         {records === 0 ? null : (
-          <p className={styles['chosen-records__line']}>{decidedAutomaticallyLine(records)}</p>
+          <p className={styles['auto-chosen-records__line']}>{decidedAutomaticallyLine(records)}</p>
         )}
       </div>
       <fieldset
         disabled={importInFlight}
         aria-labelledby={headingDomId}
-        className={styles['chosen-records__sections']}
+        className={styles['auto-chosen-records__sections']}
       >
         {sections.map((section) =>
           Match.value(section).pipe(
@@ -90,5 +92,5 @@ const ChosenRecords = ({
   )
 }
 
-export { ChosenRecords }
-export type { ChosenRecordsProps }
+export { AutoChosenRecords }
+export type { AutoChosenRecordsProps }

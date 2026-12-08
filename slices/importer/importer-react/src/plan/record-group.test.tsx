@@ -10,7 +10,7 @@ import { Array as Arr, Option } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import type { ImportActions } from '../use-import-machine.ts'
-import { ResourceTypeGroup } from './chosen-records/resource-type-group/resource-type-group.tsx'
+import { ResourceTypeGroup } from './auto-chosen-records/resource-type-group/resource-type-group.tsx'
 import { recordKeyText } from './decision-card-ids.ts'
 import { renderInPlanContexts } from './plan-contexts.test-helpers.tsx'
 import * as PlanSections from './plan-sections.ts'

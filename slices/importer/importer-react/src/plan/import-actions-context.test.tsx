@@ -8,7 +8,7 @@ import type * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import type { ImportActions } from '../use-import-machine.ts'
-import { ChosenRecords } from './chosen-records/chosen-records.tsx'
+import { AutoChosenRecords } from './auto-chosen-records/auto-chosen-records.tsx'
 import { DecisionCard } from './decision-card.tsx'
 import { generatedBatchOf } from './generated-batch.test-helpers.ts'
 import { useImportActions } from './import-actions-context.ts'
@@ -40,7 +40,7 @@ const review: Review = ReviewMachine.startReviewing(generatedBatchOf(6)).review
 const listsUnder = (actions: ImportActions): JSX.Element => (
   <PlanContexts actions={actions}>
     <OpenRecords review={review} importInFlight={false} />
-    <ChosenRecords
+    <AutoChosenRecords
       review={review}
       importInFlight={false}
       settings={defaultFormatSettings}

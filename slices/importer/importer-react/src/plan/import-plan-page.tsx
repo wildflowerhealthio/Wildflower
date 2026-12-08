@@ -6,7 +6,7 @@ import { LinkButton } from '@wildflowerhealthio/react-tundraish'
 import type { Option } from 'effect'
 import { type JSX, useRef } from 'react'
 
-import { ChosenRecords } from './chosen-records/chosen-records.tsx'
+import { AutoChosenRecords } from './auto-chosen-records/auto-chosen-records.tsx'
 import { useImportActions } from './import-actions-context.ts'
 import { ImportBar } from './import-bar.tsx'
 import { OpenRecords } from './open-records/open-records.tsx'
@@ -69,7 +69,7 @@ const ImportPlanPage = ({
         importInFlight={importInFlight}
         fallbackFocus={decidedAutomaticallyHeadingRef}
       >
-        <ChosenRecords
+        <AutoChosenRecords
           review={review}
           importInFlight={importInFlight}
           settings={settings}

@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
 import { OpenRecords } from '../open-records/open-records.tsx'
 import { renderInPlanContexts } from '../plan-contexts.test-helpers.tsx'
-import { ChosenRecords } from './chosen-records.tsx'
+import { AutoChosenRecords } from './auto-chosen-records.tsx'
 
 /**
  * Covers that no row or card the page leaves alone after a step shows
@@ -30,7 +30,7 @@ afterEach(cleanup)
 const pageOf = (review: Review): JSX.Element => (
   <div>
     <OpenRecords review={review} importInFlight={false} />
-    <ChosenRecords
+    <AutoChosenRecords
       review={review}
       importInFlight={false}
       settings={defaultFormatSettings}

@@ -198,7 +198,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     throws logged and thrown once to the nearest error boundary.
 - **`src/plan/`** — the import plan page. Its files sit in a folder per part
   of the page, each named for what it holds: `open-records/` (the records
-  with no choice yet, as cards), `chosen-records/` (the records with a
+  with no choice yet, as cards), `auto-chosen-records/` (the records with a
   choice, as rows, with `resource-type-group/`), `record-sheet/` (one folder
   per section of the sheet), and `wording/` (the words shared across them).
   Logic more than one folder reads sits in the nearest folder over them, so
@@ -503,7 +503,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     contents`), so the sentence scrolls with the page and only the action's
     box sticks; the warning line and Go to record sit inside the action, so
     they stick with the button it disables.
-  - `chosen-records/chosen-records.tsx` — `ChosenRecords`, the **Decided automatically** section,
+  - `auto-chosen-records/auto-chosen-records.tsx` — `AutoChosenRecords`, the **Decided automatically** section,
     only when it has a section: a divider, the kicker "Optional",
     the heading, "N records. Matched by identifier, or with no similar
     existing record. Change any; changes are listed first." when it lists a
@@ -579,7 +579,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     groups page with "Show 20 more" where the style guide prefers infinite
     scroll: the design and the maintainer chose it for these groups
     (2026-11-27).
-  - `chosen-records/resource-type-group/resource-type-group.tsx` — `ResourceTypeGroup`, one type's rows, no landmark of its own:
+  - `auto-chosen-records/resource-type-group/resource-type-group.tsx` — `ResourceTypeGroup`, one type's rows, no landmark of its own:
     "MedicationRequest · 9" (every row, folded ones included), its status line ("2 new · 7 linked"), in a
     file set's section a `Menu` "Set every MedicationRequest" (Create all N,
     Reset to suggested, Don't add any, the last destructive), the listed
@@ -1139,13 +1139,13 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   again by their parent under the same actions, render no row or card
   again, and every one under new actions, and that `useImportActions` and
   `useOpenRecordAction` throw outside their providers.
-  `plan/chosen-records/chosen-records.test.tsx` pins, over the batch
+  `plan/auto-chosen-records/auto-chosen-records.test.tsx` pins, over the batch
   `plan/generated-batch.test-helpers.ts` builds, which rows and cards one
   step renders again, one test per case this file lists under
   `plan-record-row.tsx` above, and
   that every card and no row renders again when the write is sent and when
   a write that failed settles back at its review.
-  `plan/chosen-records/chosen-records.warm-and-cold.test.tsx` holds, over random
+  `plan/auto-chosen-records/auto-chosen-records.warm-and-cold.test.tsx` holds, over random
   steps (choices, merges taking fields, existing records picked, resets,
   reads again under renamed records), that the two lists rendered through
   every step show what they show rendered once from a review of the same

@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
 import { OpenRecords } from '../open-records/open-records.tsx'
 import { renderInPlanContexts } from '../plan-contexts.test-helpers.tsx'
-import { ChosenRecords } from './chosen-records.tsx'
+import { AutoChosenRecords } from './auto-chosen-records.tsx'
 
 /**
  * Covers which rows and cards the plan page renders again after one step:
@@ -52,7 +52,7 @@ afterEach(() => {
 const pageOf = (review: Review, importInFlight = false): JSX.Element => (
   <div>
     <OpenRecords review={review} importInFlight={importInFlight} />
-    <ChosenRecords
+    <AutoChosenRecords
       review={review}
       importInFlight={importInFlight}
       settings={defaultFormatSettings}
