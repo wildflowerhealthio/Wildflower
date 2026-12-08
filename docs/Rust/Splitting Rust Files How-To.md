@@ -82,7 +82,16 @@ every helper is "used" by some section and the glob import never warns — so yo
 need no `#![allow(dead_code)]` (which the alternative `tests/common/mod.rs`-per-
 binary layout would force, since each binary would see only part of `common`).
 
-## 5. Update any doc that pins a moved path
+## 5. Expect dead-code warnings when you privatize
+
+`dead_code` only fires on items not reachable from the crate root, so turning
+`pub mod` into a private `mod` behind re-exports surfaces functions and variants
+that were dead all along. They are findings, not regressions. An inherent
+`impl` can also live in another module than its type, with its own visibility
+(`impl Client { pub(in crate::db) fn … }`), which splits a domain type from its
+persistence within one crate.
+
+## 6. Update any doc that pins a moved path
 
 A `.md` doc or doc comment that names a test by its old path
 (`…/integration.rs::test` → `…/integration/smoke.rs::test`) is now a dead
@@ -94,5 +103,3 @@ reference. Grep for the old path and fix it in the same commit.
   — the source-guard capability pattern whose tests these splits must preserve.
 - [Documentation How-To](../Documentation/How-To.md) — doc kind, naming, and
   placement rules.
-- Agent Strategies § Rust — privatizing modules as a dead-code detector, and
-  splitting a domain type from its persistence within one crate.
