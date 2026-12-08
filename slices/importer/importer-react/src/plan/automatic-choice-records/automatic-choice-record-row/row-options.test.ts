@@ -14,8 +14,8 @@ import {
 import { Array as Arr, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as PlanSections from '../../plan-sections.ts'
 import {
+  automaticChoiceSectionsOf,
   countingMinter,
   incomingRecordOf,
   planOfEntries,
@@ -23,6 +23,8 @@ import {
   reviewedPlanOf,
   storedOf,
 } from '../../plan.test-helpers.ts'
+import * as AutomaticChoiceRecordsContent from '../automatic-choice-records-content.ts'
+import type * as AutomaticChoiceRecordRows from './automatic-choice-record-rows.ts'
 import { rowOptionsOf, selectedValueOf } from './row-options.ts'
 
 /** Tyra as `a.har` brings her, giving her a gender and a phone number. */
@@ -68,11 +70,11 @@ const tyraEntryWithChosen = (chosen: Option.Option<RecordChoice.Type>): PlanEntr
 }
 
 /** The row of `entry`, alone in its plan. */
-const rowOf = (entry: PlanEntry.Type): PlanSections.Row =>
+const rowOf = (entry: PlanEntry.Type): AutomaticChoiceRecordRows.Row =>
   Option.getOrThrow(
     Arr.head(
-      PlanSections.sectionsOf(reviewedPlanOf(planOfEntries([entry]))).flatMap(({ groups }) =>
-        groups.flatMap(PlanSections.rowsOfGroup)
+      automaticChoiceSectionsOf(reviewedPlanOf(planOfEntries([entry]))).flatMap(({ groups }) =>
+        groups.flatMap(AutomaticChoiceRecordsContent.rowsOfGroup)
       )
     )
   )

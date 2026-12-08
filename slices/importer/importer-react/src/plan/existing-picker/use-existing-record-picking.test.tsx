@@ -19,6 +19,7 @@ import { AutomaticChoiceRecords } from '../automatic-choice-records/automatic-ch
 import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
 import { ManualInspectionRecords } from '../manual-inspection-records/manual-inspection-records.tsx'
 import { importActionsOf, PlanContexts } from '../plan-contexts.test-helpers.tsx'
+import { useReferencedRecords } from '../use-referenced-records.ts'
 import { useExistingRecordPicking } from './use-existing-record-picking.ts'
 
 /**
@@ -102,12 +103,14 @@ const renderPage = (initial: Review): ((step: (review: Review) => Review) => voi
         },
       })
     )
+    const referencedRecords = useReferencedRecords(review)
     return (
       <PlanContexts actions={actions}>
         <div>
           <ManualInspectionRecords review={review} importInFlight={false} />
           <AutomaticChoiceRecords
             review={review}
+            referencedRecords={referencedRecords}
             importInFlight={false}
             settings={defaultFormatSettings}
             headingRef={createRef()}

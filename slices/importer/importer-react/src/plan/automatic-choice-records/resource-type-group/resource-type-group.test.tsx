@@ -12,8 +12,8 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import type { ImportActions } from '../../../use-import-machine.ts'
 import { recordKeyText } from '../../manual-inspection-record-card-ids.ts'
 import { renderInPlanContexts } from '../../plan-contexts.test-helpers.tsx'
-import * as PlanSections from '../../plan-sections.ts'
 import {
+  automaticChoiceSectionsOf,
   countingMinter,
   incomingRecordOf,
   planOfEntries,
@@ -74,7 +74,7 @@ describe('ResourceTypeGroup', () => {
       ...Arr.makeBy(2, (index) => storedObservation(8 + index)),
     ])
     const group = Option.getOrThrow(
-      Arr.head(PlanSections.sectionsOf(reviewedPlanOf(plan)).flatMap(({ groups }) => groups))
+      Arr.head(automaticChoiceSectionsOf(reviewedPlanOf(plan)).flatMap(({ groups }) => groups))
     )
     const makeChoice = vi.fn<ImportActions['makeChoice']>()
     const resetChoices = vi.fn<ImportActions['resetChoices']>()

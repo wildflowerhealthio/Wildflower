@@ -17,16 +17,19 @@ import { Array as Arr, Option, ParseResult, Schema } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { recordKeyText } from './manual-inspection-record-card-ids.ts'
-import * as PlanSections from './plan-sections.ts'
+import { recordKeyText } from '../manual-inspection-record-card-ids.ts'
 import {
+  automaticChoiceSectionsOf,
   batchCopiesOf,
   countingMinter,
   planOfEntries,
   recordOfPlacedResources,
   reviewedPlanOf,
   storedOf,
-} from './plan.test-helpers.ts'
+} from '../plan.test-helpers.ts'
+import * as AutomaticChoiceRecordRows from './automatic-choice-record-row/automatic-choice-record-rows.ts'
+import * as AutomaticChoiceRecordsContent from './automatic-choice-records-content.ts'
+import * as ResourceTypeGroupContent from './resource-type-group/resource-type-group-content.ts'
 
 /** The types the arbitrary plans' records are of: the two people types and two others. */
 const RESOURCE_TYPES = ['Patient', 'Practitioner', 'Observation', 'MedicationRequest'] as const
@@ -198,20 +201,22 @@ const planOf = (shapes: readonly RecordShape[]): ImportPlan.Type =>
   planOfEntries(shapes.map(entryOf))
 
 /** Every group of `sections`. */
-const groupsIn = (sections: readonly PlanSections.Section[]): readonly PlanSections.Group[] =>
-  sections.flatMap(({ groups }) => groups)
+const groupsIn = (
+  sections: readonly AutomaticChoiceRecordsContent.Section[]
+): readonly AutomaticChoiceRecordsContent.Group[] => sections.flatMap(({ groups }) => groups)
 
 /** The key of a row's record as text. */
-const keyTextOf = (row: PlanSections.Row): string => recordKeyText(row.entry.record.key)
+const keyTextOf = (row: AutomaticChoiceRecordRows.Row): string =>
+  recordKeyText(row.entry.record.key)
 
 const arbitraryPlan = fc.array(arbitraryShape, { maxLength: 24 }).map(planOf)
 
-describe('PlanSections.sectionsOf', () => {
+describe('automaticChoiceSectionsOf', () => {
   it('lists every record that needs no decision in exactly one group, and none that needs one', () => {
     fc.assert(
       fc.property(arbitraryPlan, (plan) => {
-        const rows = groupsIn(PlanSections.sectionsOf(reviewedPlanOf(plan))).flatMap(
-          PlanSections.rowsOfGroup
+        const rows = groupsIn(automaticChoiceSectionsOf(reviewedPlanOf(plan))).flatMap(
+          AutomaticChoiceRecordsContent.rowsOfGroup
         )
         expect(rows.map(keyTextOf).toSorted()).toEqual(
           plan.entries
@@ -227,7 +232,7 @@ describe('PlanSections.sectionsOf', () => {
   it('holds exactly the Patients and Practitioners in the people’s section, first, and one section per file set after it', () => {
     fc.assert(
       fc.property(arbitraryPlan, (plan) => {
-        const sections = PlanSections.sectionsOf(reviewedPlanOf(plan))
+        const sections = automaticChoiceSectionsOf(reviewedPlanOf(plan))
         const [people, fileSets] = Arr.partition(sections, ({ _tag }) => _tag === 'FileSet')
         expect(sections.slice(0, people.length)).toEqual(people)
         expect(
@@ -243,7 +248,7 @@ describe('PlanSections.sectionsOf', () => {
         )
         for (const section of fileSets) {
           if (section._tag !== 'FileSet') continue
-          for (const row of section.groups.flatMap(PlanSections.rowsOfGroup)) {
+          for (const row of section.groups.flatMap(AutomaticChoiceRecordsContent.rowsOfGroup)) {
             expect(['Patient', 'Practitioner']).not.toContain(
               IncomingRecord.resourceTypeOf(row.entry.record)
             )
@@ -265,12 +270,12 @@ describe('PlanSections.sectionsOf', () => {
     fc.assert(
       fc.property(fc.array(arbitraryShape, { maxLength: 24 }), (shapes) => {
         const plan = planOf(shapes)
-        const groups = groupsIn(PlanSections.sectionsOf(reviewedPlanOf(plan)))
+        const groups = groupsIn(automaticChoiceSectionsOf(reviewedPlanOf(plan)))
         for (const { listed } of groups) {
-          const changed = listed.map(PlanSections.isChanged)
+          const changed = listed.map(AutomaticChoiceRecordRows.isChanged)
           expect(changed).toEqual(changed.toSorted((left, right) => Number(right) - Number(left)))
         }
-        const shapeOf = (row: PlanSections.Row): RecordShape | undefined =>
+        const shapeOf = (row: AutomaticChoiceRecordRows.Row): RecordShape | undefined =>
           shapes[Number(keyTextOf(row).split('stage-')[1])]
         const isFoldedShape = (shape: RecordShape | undefined): boolean =>
           shape?.reason === 'OneIdentifierMatch' &&
@@ -318,7 +323,7 @@ describe('PlanSections.sectionsOf', () => {
     ])
 
     // Act
-    const [group] = groupsIn(PlanSections.sectionsOf(reviewedPlanOf(plan)))
+    const [group] = groupsIn(automaticChoiceSectionsOf(reviewedPlanOf(plan)))
 
     // Assert — the changed rows first, not added before linked; then the
     // update before the new records
@@ -326,7 +331,7 @@ describe('PlanSections.sectionsOf', () => {
       group?.listed.map((row) => [
         Number(keyTextOf(row).split('stage-')[1]),
         row.label,
-        PlanSections.isChanged(row),
+        AutomaticChoiceRecordRows.isChanged(row),
       ])
     ).toEqual([
       [3, 'DontAdd', true],
@@ -339,7 +344,7 @@ describe('PlanSections.sectionsOf', () => {
   })
 })
 
-describe('PlanSections.sectionsOf, a file set’s notes and settings', () => {
+describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
   /** A picked file of `fileName` at batch position `position`. */
   const pickedFile = (position: number, fileName: string): PickedFile.Type => ({
     id: `${position}:${fileName}`,
@@ -389,7 +394,7 @@ describe('PlanSections.sectionsOf, a file set’s notes and settings', () => {
    * unreadable; a LifeLabs report whose only record needs a decision, and
    * one unreadable.
    */
-  const review = (): PlanSections.ReviewedPlan => {
+  const review = (): AutomaticChoiceRecordsContent.ReviewedPlan => {
     const plan = planOfEntries([
       observationOf('har', withRow, 'NoMatch'),
       observationOf('har', withNotes, 'NameMatchReferenced'),
@@ -435,7 +440,7 @@ describe('PlanSections.sectionsOf, a file set’s notes and settings', () => {
 
   it('gives a file set a section when it has a row, when its decode noted something, or when its format has settings, unreadable files of such a format included, in the order of their files', () => {
     // Arrange / Act
-    const sections = PlanSections.sectionsOf(review())
+    const sections = automaticChoiceSectionsOf(review())
 
     // Assert
     expect(
@@ -477,7 +482,9 @@ describe('PlanSections.sectionsOf, a file set’s notes and settings', () => {
   })
 
   it('says only a format with a settings picker has settings', () => {
-    expect(formatKinds.map((format) => [format, PlanSections.hasSettings(format)])).toEqual([
+    expect(
+      formatKinds.map((format) => [format, AutomaticChoiceRecordsContent.hasSettings(format)])
+    ).toEqual([
       ['har', false],
       ['lifelabs-pdf', true],
       ['dicom', true],
@@ -485,13 +492,13 @@ describe('PlanSections.sectionsOf, a file set’s notes and settings', () => {
   })
 })
 
-describe('PlanSections.listedPageOf', () => {
+describe('ResourceTypeGroupContent.listedPageOf', () => {
   /** A group of `count` new Observations. */
-  const groupOf = (count: number): PlanSections.Group =>
+  const groupOf = (count: number): AutomaticChoiceRecordsContent.Group =>
     Option.getOrThrow(
       Arr.head(
         groupsIn(
-          PlanSections.sectionsOf(
+          automaticChoiceSectionsOf(
             reviewedPlanOf(
               planOf(
                 Arr.makeBy(count, () => ({
@@ -515,7 +522,7 @@ describe('PlanSections.listedPageOf', () => {
     const group = groupOf(30)
 
     // Act
-    const pages = [6, 26, 46].map((shown) => PlanSections.listedPageOf(group, shown))
+    const pages = [6, 26, 46].map((shown) => ResourceTypeGroupContent.listedPageOf(group, shown))
 
     // Assert
     expect(pages.map(({ rows, more }) => [rows.length, more])).toEqual([

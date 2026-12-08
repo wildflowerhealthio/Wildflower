@@ -35,6 +35,9 @@ import { type Review, reviewOf } from '@wildflowerhealthio/importer-core/review'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, DateTime, Option, Schema } from 'effect'
 
+import * as AutomaticChoiceRecordsContent from './automatic-choice-records/automatic-choice-records-content.ts'
+import { referencedRecordsOf } from './wording/row-text.ts'
+
 /**
  * The placed resources each record these builders made was made of, which a
  * record does not hold.
@@ -201,7 +204,17 @@ const reviewedPlanOf = (plan: ImportPlan.Type): Review =>
     plan,
   })
 
+/** The sections of `review`'s automatic-choice records, each record titled as the plan page titles it (`referencedRecordsOf`). */
+const automaticChoiceSectionsOf = (
+  review: AutomaticChoiceRecordsContent.ReviewedPlan
+): readonly AutomaticChoiceRecordsContent.Section[] =>
+  AutomaticChoiceRecordsContent.sectionsOf(
+    review,
+    referencedRecordsOf(review.readAt, review.resolution)
+  )
+
 export {
+  automaticChoiceSectionsOf,
   batchCopiesOf,
   countingMinter,
   incomingRecordOf,

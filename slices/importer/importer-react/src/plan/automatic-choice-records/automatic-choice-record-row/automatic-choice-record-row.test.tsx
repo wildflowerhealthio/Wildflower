@@ -14,8 +14,8 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import type { ImportActions } from '../../../use-import-machine.ts'
 import { renderInPlanContexts } from '../../plan-contexts.test-helpers.tsx'
-import * as PlanSections from '../../plan-sections.ts'
 import {
+  automaticChoiceSectionsOf,
   countingMinter,
   incomingRecordOf,
   planOfEntries,
@@ -24,6 +24,8 @@ import {
   storedOf,
 } from '../../plan.test-helpers.ts'
 import { rendersOf } from '../../render-counts.test-helpers.ts'
+import * as AutomaticChoiceRecordsContent from '../automatic-choice-records-content.ts'
+import * as ResourceTypeGroupContent from '../resource-type-group/resource-type-group-content.ts'
 import {
   AutomaticChoiceRecordRow,
   type AutomaticChoiceRecordRowProps,
@@ -69,8 +71,8 @@ const renderRow = (
   const reviewed = reviewedPlanOf(plan)
   const row = Option.getOrThrow(
     Arr.head(
-      PlanSections.sectionsOf(reviewed).flatMap(({ groups }) =>
-        groups.flatMap(PlanSections.rowsOfGroup)
+      automaticChoiceSectionsOf(reviewed).flatMap(({ groups }) =>
+        groups.flatMap(AutomaticChoiceRecordsContent.rowsOfGroup)
       )
     )
   )
@@ -79,7 +81,7 @@ const renderRow = (
   const openRecord = vi.fn<(key: RecordKey.Type) => void>()
   const props: AutomaticChoiceRecordRowProps = {
     row,
-    reasonLine: PlanSections.reasonLineOf('People', row),
+    reasonLine: ResourceTypeGroupContent.reasonLineOf('People', row),
     openPicker: vi.fn(),
   }
   const { rerender } = renderInPlanContexts(<AutomaticChoiceRecordRow {...props} />, {
