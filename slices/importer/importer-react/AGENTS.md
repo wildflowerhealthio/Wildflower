@@ -307,16 +307,17 @@ The importer has no HTTP wire union to derive, so there is no separate
       `rowTitleOf`, with a Changed `Chip` once the reviewer changed its
       choice, over the file set it is listed under in mono), then **On
       import**, **Changed fields**, **Referencing records**, **Referenced
-      by**, **References** and its Details (`record-sheet-details.tsx` in
-      `plan/`, a
+      by**, **References** and its Details
+      (`details/written-reference-details.tsx`, `WrittenReferenceDetails`, a
       `<details>` holding the literal reference the record is written under
       or links to, the resolved record's `id`, in mono on the sunken
       surface, or that it is not written). It knows no section's rules: each
       section decides what it shows, and whether it shows, in its own
       folder.
     - `use-record-sheet.ts` — `useRecordSheet`, the sheet's logic, data
-      only: the title's ref and text, the literal its Details show, the
-      references its sections read (`useSheetReferences`), the
+      only: the title's ref and text, the literal its Details show, every
+      record of the resolution titled once (`referencedRecordsOf`) and the
+      record's referrers (`useReferrers`), which three sections read, the
       existing-record picker its choice opens (`useExistingRecordPicking`
       over its one record, as `picking`, props the sheet renders after its
       own dialog so the picker opens over the sheet), and the handler a
@@ -325,32 +326,34 @@ The importer has no HTTP wire union to derive, so there is no separate
       that record's title: the row followed is gone. When the picker closes,
       focus goes back to what opened it, or to the record's title when that
       is gone.
-    - `use-sheet-references.ts` — `useSheetReferences`, what three sections
-      read, worked out once per sheet: every record of the resolution titled
-      once (`referencedRecordsOf`) and the record's referrers
-      (`sheet-references.ts`). `SheetReferences.referrersOf` is the records
-      the plan counts as referencing a record (`RecordReferences.referrersOf`,
-      the referrers the cards and rows count, which hold a logical reference
-      to it), each once, with the top-level fields it does so in, read off
+    - `use-referrers.ts` — `useReferrers`, a record's referrers, read once
+      per sheet for the sections that show them. `referrersOf`, beside it, is
+      the records the plan counts as referencing a record
+      (`RecordReferences.referrersOf`, the referrers the cards and rows
+      count, which hold a logical reference to it), each once, with the top-level fields it does so in, read off
       each referrer's resolved references (`PlanResolution.ResolvedReference`'s
       `namedRecordKey`, which importer-core reads off the record's resource
       as reviewed, before its references are resolved, by the plan's own
       naming).
     - `record-sheet-host.tsx` — `RecordSheetHost` (above).
     - One folder per section, each the same three parts: the section's
-      reading, a pure function exported for its test, beside a
-      `use-<section>.ts` hook that holds it in a `useMemo` and returns data
-      only; and the component, which calls its hook and shows nothing, no
-      wrapper, while the reading is `None`. Every section sits under a
-      `RecordSheetSection` (`record-sheet-section.tsx` in `plan/`, a region
-      named by its small heading).
-    - `on-import/` — **On import**, always shown: `onImportOf` reads how
-      many records reference the record, its possible merges, and why its
-      suggestion was made (`ReasonTag.suggestionReasonOf`); `OnImport`
-      hands them to `OnImportChoice`.
-    - `on-import/on-import-choice.tsx` — `OnImportChoice`, a record's choice in its
-      sheet: one radio group named "On import", a card of stacked options,
-      the chosen one tinted. Each option's radio is named by its label and
+      reading, a pure function exported for its test, beside a hook that
+      holds it in a `useMemo` and returns data only, both named for the data
+      they give (`changedFieldsOf`, `useChangedFields`, a `ChangedFields`);
+      and the component, named for the kind of thing it is
+      (`ChangedFieldsSection`), which calls its hook on a line of its own and
+      shows nothing, no wrapper, while the reading is `None`. Every section
+      sits under a `RecordSheetSection` (`record-sheet-section.tsx` in
+      `plan/`, a region named by its small heading).
+    - `record-choice/` — **On import**, the record's `RecordChoice`, always
+      shown: `recordChoiceFactsOf` reads the `RecordChoiceFacts`, how many
+      records reference the record, its possible merges, and why its
+      suggestion was made (`ReasonTag.suggestionReasonOf`);
+      `RecordChoiceSection` hands them to `RecordChoiceRadioGroup`.
+    - `record-choice/record-choice-radio-group.tsx` —
+      `RecordChoiceRadioGroup`, a record's choice in its sheet: one radio
+      group named "On import", a card of stacked options, the chosen one
+      tinted. Each option's radio is named by its label and
       described by what choosing it does: **Use this existing record** ("22
       records will reference it instead.", "Linked to it." when nothing
       references the record), **Save as a new record** ("22 records will
@@ -388,7 +391,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       its two values as `field-value-text.ts` words them, as JSON where the
       two would read alike, whether it is shown in mono, taken, or taken over
       a value the existing record holds, and the choice that toggles it
-      (`mergeTogglingField`). `ChangedFields` shows them as one card of
+      (`mergeTogglingField`). `ChangedFieldsSection` shows them as one card of
       fields: the field's name in mono and a **Take** checkbox named "Take
       birthDate", over its value in the existing record ("Existing") and in
       the import ("Imported"), side by side where there is room, "Not
@@ -400,20 +403,23 @@ The importer has no HTTP wire union to derive, so there is no separate
       fields from the import." in the success colour, "No fields taken from
       the import." muted. While the write is in flight one `<fieldset
       disabled>` disables every checkbox.
-    - `referencing-records/` — **Referencing records**, while the record is
-      not added and records reference it (`referencingRecordsOf`, a
-      `ReferencingRecordsSection`): the first three referrers, each its title
+    - `stubbed-referrers/` — **Referencing records**, while the record is
+      not added and records reference it, so each reference to it becomes a
+      stub (`stubbedReferrersOf`, the `StubbedReferrers`;
+      `StubbedReferrersSection`): the first three referrers, each its title
       over what it keeps in each field that references it
       (`subject.display “Tyra Banks”, no reference`), then "And N more.",
       counting records. Over them, for a Patient, while one references it as
       its subject, a warning note: "22 records will have a subject with no
       linked Patient record.".
-    - `referenced-by/` — **Referenced by**, while records reference the
-      record (`referencedByOf`): one line per type and field that references
-      it, `MedicationRequest.subject` in mono, with how many records do, in
-      the order each first comes.
-    - `references-made/` — **References**, while the record makes a
-      reference with something to show (`referencesMadeOf`): one card of
+    - `incoming-reference-counts/` — **Referenced by**, while records
+      reference the record (`incomingReferenceCountsOf`, each an
+      `IncomingReferenceCount`; `IncomingReferenceCountsSection`): one line
+      per type and field that references it, `MedicationRequest.subject` in
+      mono, with how many records do, in the order each first comes.
+    - `outgoing-references/` — **References**, while the record makes a
+      reference with something to show (`outgoingReferencesOf`, each an
+      `OutgoingReference`; `OutgoingReferencesSection`): one card of
       rows, one per reference, each with its path, its top-level field, the
       type it names (its `type`, else the R4 type its literal states, when it
       names no record of the import), and what it shows. `subject → Patient`
@@ -1169,30 +1175,33 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   and the references a record makes, one followed to the record it names
   with focus on its title, and a reference that names no record of the
   import as a plain row. Each section's folder holds its reading's test:
-  `on-import/use-on-import.test.ts` pins the referrer count, possible
-  merges and suggestion reason On import reads;
+  `record-choice/use-record-choice-facts.test.ts` pins the referrer count,
+  possible merges and suggestion reason On import reads;
   `changed-fields/use-changed-fields.test.ts` each changed field's values,
   whether it is taken or overwritten and the choice that toggles it, and
   none for a record that merges into none;
-  `referencing-records/use-referencing-records.test.ts` the referrers
-  listed, how many more, the Patient warning counting subject referrers
-  only, none of either for a record that is no Patient, and no section
-  while the record is added or nothing references it, with
-  `referencing-records.test.tsx` rendering three listed records, one
-  keeping two fields, with "And 2 more." and no warning, and nothing for
-  a record that is added; `referenced-by/use-referenced-by.test.ts` the
+  `stubbed-referrers/use-stubbed-referrers.test.ts` the referrers listed,
+  how many more, the Patient warning counting subject referrers only, none
+  of either for a record that is no Patient, and no section while the
+  record is added or nothing references it, with
+  `stubbed-referrers-section.test.tsx` rendering three listed records, one
+  keeping two fields, with "And 2 more." and no warning, and nothing for a
+  record that is added;
+  `incoming-reference-counts/use-incoming-reference-counts.test.ts` the
   counts by type and field in the order each first comes, and none for a
-  record nothing references; and `references-made/use-references-made.test.ts`
-  the references a record makes, to a record of the import and to none (a
-  literal that spells no R4 type stating none), each with its state
-  whatever the named record's choice, a reference by an identifier two
-  records carry read as the plan names it, and none for a record that
-  makes no reference. `record-sheet/sheet-references.test.ts` pins the
-  referrers the plan counts with their fields, a referrer listed once
-  whatever fields and however many references name the record, and no
-  referrer for a record that carries an identifier the plan names another
-  record by. `record-sheet/record-sheet.test-helpers.ts` holds the reviews
-  of records that reference each other these share.
+  record nothing references; and
+  `outgoing-references/use-outgoing-references.test.ts` the references a
+  record makes, to a record of the import and to none (a literal that
+  spells no R4 type stating none), each with its state whatever the named
+  record's choice, a reference by an identifier two records carry read as
+  the plan names it, and none for a record that makes no reference.
+  `record-sheet/use-referrers.test.ts` pins the referrers the plan counts
+  with their fields, a referrer listed once whatever fields and however
+  many references name the record, and no referrer for a record that
+  carries an identifier the plan names another record by, and that
+  `useReferrers` gives the same list again while nothing it reads changes.
+  `record-sheet/record-sheet.test-helpers.ts` holds the reviews of records
+  that reference each other these share.
   `plan/record-sheet/record-sheet-host.test.tsx`, under StrictMode, renders the
   import plan page and pins that a row's text opens its record's sheet, a
   choice made there is the row's, focus goes back to the row, or to the
