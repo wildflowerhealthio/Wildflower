@@ -1,5 +1,5 @@
 /**
- * Use references made: what a record's sheet shows under **References**,
+ * Use outgoing references: what a record's sheet shows under **References**,
  * the references its record makes, off the review's resolution.
  *
  * @packageDocumentation
@@ -18,7 +18,7 @@ import * as RowText from '../../wording/row-text.ts'
  * type it names when it says one, what it shows, and the record of the
  * import it names, when it names one.
  */
-interface ReferenceMade {
+interface OutgoingReference {
   /** Its path in the record's resource, which no other reference of the record shares. */
   readonly path: string
   /** The top-level field holding it. */
@@ -51,15 +51,15 @@ const typeStatedBy = (reference: ReferenceType): Option.Option<string> =>
   )
 
 /** One reference `resolvedReference` as **References** lists it; `None` when it has nothing to show (`RowText.referenceDisplayOf`). */
-const referenceMadeOf = (
+const outgoingReferenceOf = (
   referencedRecords: RowText.ReferencedRecords,
   resolvedReference: PlanResolution.ResolvedReference
-): Option.Option<ReferenceMade> => {
+): Option.Option<OutgoingReference> => {
   const { path, reference } = resolvedReference
   const record = RowText.namedRecordOf(referencedRecords, resolvedReference)
   return Option.map(
     RowText.referenceDisplayOf(referencedRecords, resolvedReference),
-    ({ display, isDisplayOnly }): ReferenceMade => ({
+    ({ display, isDisplayOnly }): OutgoingReference => ({
       path,
       field: RowText.topLevelFieldOf(path),
       referencedType: Option.orElse(
@@ -83,23 +83,23 @@ const referenceMadeOf = (
  * import it names (`RowText.namedRecordOf`). `None`, and no section, when
  * it makes none with something to show.
  */
-const referencesMadeOf = (
+const outgoingReferencesOf = (
   referencedRecords: RowText.ReferencedRecords,
   resolved: PlanResolution.ResolvedRecord
-): Option.Option<Arr.NonEmptyReadonlyArray<ReferenceMade>> => {
-  const references: readonly ReferenceMade[] = Arr.filterMap(
+): Option.Option<Arr.NonEmptyReadonlyArray<OutgoingReference>> => {
+  const references: readonly OutgoingReference[] = Arr.filterMap(
     resolved.resolvedReferences,
-    (resolvedReference) => referenceMadeOf(referencedRecords, resolvedReference)
+    (resolvedReference) => outgoingReferenceOf(referencedRecords, resolvedReference)
   )
   return Option.liftPredicate(references, Arr.isNonEmptyReadonlyArray)
 }
 
-/** {@link referencesMadeOf}, read again only when the titles or the record change. */
-const useReferencesMade = (
+/** {@link outgoingReferencesOf}, read again only when the titles or the record change. */
+const useOutgoingReferences = (
   referencedRecords: RowText.ReferencedRecords,
   resolved: PlanResolution.ResolvedRecord
-): Option.Option<Arr.NonEmptyReadonlyArray<ReferenceMade>> =>
-  useMemo(() => referencesMadeOf(referencedRecords, resolved), [referencedRecords, resolved])
+): Option.Option<Arr.NonEmptyReadonlyArray<OutgoingReference>> =>
+  useMemo(() => outgoingReferencesOf(referencedRecords, resolved), [referencedRecords, resolved])
 
-export { referencesMadeOf, useReferencesMade }
-export type { ReferenceMade }
+export { outgoingReferencesOf, useOutgoingReferences }
+export type { OutgoingReference }

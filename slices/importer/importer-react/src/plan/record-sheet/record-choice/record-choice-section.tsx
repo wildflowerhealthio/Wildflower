@@ -4,11 +4,11 @@ import type { JSX } from 'react'
 
 import { RecordSheetSection } from '../../record-sheet-section.tsx'
 import { ON_IMPORT_HEADING } from '../../wording/plan-text.ts'
-import { OnImportChoice } from './on-import-choice.tsx'
-import { useOnImport } from './use-on-import.ts'
+import { RecordChoiceRadioGroup } from './record-choice-radio-group.tsx'
+import { useRecordChoiceFacts } from './use-record-choice-facts.ts'
 
-/** What {@link OnImport} shows and does. */
-interface OnImportProps {
+/** What {@link RecordChoiceSection} shows and does. */
+interface RecordChoiceSectionProps {
   /** The review the record is read off. */
   readonly review: Review
   /** The record the sheet is open for, as `review` resolves it. */
@@ -21,22 +21,25 @@ interface OnImportProps {
   readonly openPicker: (key: RecordKey.Type) => void
 }
 
-/** The **On import** of a record's sheet: its choice (`OnImportChoice`), read off the review (`onImportOf`). */
-const OnImport = ({
+/**
+ * The **On import** of a record's sheet: its choice
+ * (`RecordChoiceRadioGroup`), read off the review (`recordChoiceFactsOf`).
+ */
+const RecordChoiceSection = ({
   review,
   resolved,
   title,
   importInFlight,
   openPicker,
-}: OnImportProps): JSX.Element => {
-  const onImport = useOnImport(review, resolved)
+}: RecordChoiceSectionProps): JSX.Element => {
+  const recordChoiceFacts = useRecordChoiceFacts(review, resolved)
   return (
     <RecordSheetSection heading={ON_IMPORT_HEADING}>
-      <OnImportChoice
+      <RecordChoiceRadioGroup
         now={review.readAt}
         entry={resolved.entry}
         title={title}
-        {...onImport}
+        {...recordChoiceFacts}
         importInFlight={importInFlight}
         openPicker={openPicker}
       />
@@ -44,5 +47,5 @@ const OnImport = ({
   )
 }
 
-export { OnImport }
-export type { OnImportProps }
+export { RecordChoiceSection }
+export type { RecordChoiceSectionProps }

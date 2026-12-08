@@ -5,13 +5,13 @@ import { Option } from 'effect'
 import type { JSX } from 'react'
 
 import { ExistingPicker } from '../existing-picker.tsx'
-import { RecordSheetDetails } from '../record-sheet-details.tsx'
-import { ChangedFields } from './changed-fields/changed-fields.tsx'
-import { OnImport } from './on-import/on-import.tsx'
+import { ChangedFieldsSection } from './changed-fields/changed-fields-section.tsx'
+import { WrittenReferenceDetails } from './details/written-reference-details.tsx'
+import { IncomingReferenceCountsSection } from './incoming-reference-counts/incoming-reference-counts-section.tsx'
+import { OutgoingReferencesSection } from './outgoing-references/outgoing-references-section.tsx'
+import { RecordChoiceSection } from './record-choice/record-choice-section.tsx'
 import { RecordSheetHeading } from './record-sheet-heading.tsx'
-import { ReferencedBy } from './referenced-by/referenced-by.tsx'
-import { ReferencesMade } from './references-made/references-made.tsx'
-import { ReferencingRecords } from './referencing-records/referencing-records.tsx'
+import { StubbedReferrersSection } from './stubbed-referrers/stubbed-referrers-section.tsx'
 import { useRecordSheet } from './use-record-sheet.ts'
 import styles from './record-sheet.module.css'
 
@@ -37,9 +37,10 @@ interface RecordSheetProps {
  * The record sheet: everything about one record of the plan and its
  * choice, in a `Dialog` titled by the record's FHIR resource type. Top to
  * bottom: its heading (`RecordSheetHeading`); **On import**, its choice
- * (`OnImport`); **Changed fields**, **Referencing records**, **Referenced
- * by** and **References**; and its Details (`RecordSheetDetails`). Each
- * section reads what it shows, and whether it shows, in a hook of its own.
+ * (`RecordChoiceSection`); **Changed fields**, **Referencing records**,
+ * **Referenced by** and **References**; and its Details
+ * (`WrittenReferenceDetails`). Each section reads what it shows, and whether
+ * it shows, in a hook of its own.
  *
  * @remarks
  * The sheet's hook (`useRecordSheet`) works out once the references the
@@ -68,22 +69,26 @@ const RecordSheet = ({
       <Dialog open onClose={onClosed} title={IncomingRecord.resourceTypeOf(resolved.entry.record)}>
         <div className={styles['record-sheet']}>
           <RecordSheetHeading ref={titleRef} title={title} entry={resolved.entry} />
-          <OnImport
+          <RecordChoiceSection
             review={review}
             resolved={resolved}
             title={title}
             importInFlight={importInFlight}
             openPicker={openPicker}
           />
-          <ChangedFields review={review} resolved={resolved} importInFlight={importInFlight} />
-          <ReferencingRecords resolved={resolved} referrers={referrers} title={title} />
-          <ReferencedBy referrers={referrers} />
-          <ReferencesMade
+          <ChangedFieldsSection
+            review={review}
+            resolved={resolved}
+            importInFlight={importInFlight}
+          />
+          <StubbedReferrersSection resolved={resolved} referrers={referrers} title={title} />
+          <IncomingReferenceCountsSection referrers={referrers} />
+          <OutgoingReferencesSection
             referencedRecords={referencedRecords}
             resolved={resolved}
             showRecord={handleShowRecord}
           />
-          <RecordSheetDetails literalReference={literalReference} />
+          <WrittenReferenceDetails literalReference={literalReference} />
         </div>
       </Dialog>
       {picking.pipe(

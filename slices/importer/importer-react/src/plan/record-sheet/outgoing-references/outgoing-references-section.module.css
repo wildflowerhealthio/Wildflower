@@ -4,7 +4,7 @@
  * does with the record it names at the end. A row that opens that record
  * is a button, with a chevron.
  */
-.references-made {
+.outgoing-references-section {
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -16,11 +16,11 @@
   background: var(--card-color-background);
 }
 
-.references-made__reference + .references-made__reference {
+.outgoing-references-section__reference + .outgoing-references-section__reference {
   border-top: 1px solid var(--color-divider);
 }
 
-.references-made__row {
+.outgoing-references-section__row {
   display: flex;
   align-items: center;
   gap: var(--space-5);
@@ -35,20 +35,20 @@
   text-align: left;
 }
 
-button.references-made__row {
+button.outgoing-references-section__row {
   cursor: pointer;
 }
 
-button.references-made__row:hover {
+button.outgoing-references-section__row:hover {
   background: var(--color-raised);
 }
 
-button.references-made__row:focus-visible {
+button.outgoing-references-section__row:focus-visible {
   outline: 2px solid var(--color-accent-4);
   outline-offset: -2px;
 }
 
-.references-made__text {
+.outgoing-references-section__text {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -56,27 +56,27 @@ button.references-made__row:focus-visible {
   min-width: 0;
 }
 
-.references-made__field {
+.outgoing-references-section__field {
   font-family: var(--font-mono);
   font-size: var(--font-size-2);
   color: var(--color-neutral-5);
   overflow-wrap: anywhere;
 }
 
-.references-made__display {
+.outgoing-references-section__display {
   font-size: var(--font-size-4);
   font-weight: var(--font-weight-2);
   overflow-wrap: anywhere;
 }
 
-.references-made__state {
+.outgoing-references-section__state {
   font-size: var(--font-size-2);
   font-weight: var(--font-weight-2);
   color: var(--color-neutral-4);
   text-align: right;
 }
 
-.references-made__chevron {
+.outgoing-references-section__chevron {
   flex: none;
   fill: var(--color-neutral-5);
 }

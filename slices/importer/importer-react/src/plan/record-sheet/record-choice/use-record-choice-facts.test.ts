@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 
 import { asRead, resolvedOf } from '../record-sheet.test-helpers.ts'
-import { onImportOf } from './use-on-import.ts'
+import { recordChoiceFactsOf } from './use-record-choice-facts.ts'
 
 /**
  * Covers what **On import** reads of a record beside its entry: how many
@@ -9,11 +9,11 @@ import { onImportOf } from './use-on-import.ts'
  * why it is suggested what it is.
  */
 
-describe('onImportOf', () => {
+describe('recordChoiceFactsOf', () => {
   it('reads how many records reference the record, the existing records it could merge into, and why it is suggested what it is', () => {
     const review = asRead()
     const shownOf = (title: string): unknown => {
-      const { referrers, possibleMerges, suggestionReason } = onImportOf(
+      const { referrers, possibleMerges, suggestionReason } = recordChoiceFactsOf(
         review,
         resolvedOf(review, title)
       )

@@ -3,7 +3,7 @@ import { RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { asRead, referrerOf, resolvedOf, reviewOfReferenced } from '../record-sheet.test-helpers.ts'
-import { ReferencingRecords } from './referencing-records.tsx'
+import { StubbedReferrersSection } from './stubbed-referrers-section.tsx'
 
 /**
  * Covers how **Referencing records** shows what it reads: each referrer
@@ -15,7 +15,7 @@ afterEach(() => {
   cleanup()
 })
 
-describe('ReferencingRecords', () => {
+describe('StubbedReferrersSection', () => {
   it('shows the referrers it lists, each with what it keeps in each field, how many more there are, and no warning while it has none', () => {
     const bell = reviewOfReferenced(
       'Practitioner',
@@ -27,7 +27,7 @@ describe('ReferencingRecords', () => {
     const others = asRead()
 
     render(
-      <ReferencingRecords
+      <StubbedReferrersSection
         resolved={resolvedOf(bell, 'Bo Bell')}
         referrers={[
           referrerOf(others, 'Rx 1', 'requester', 'performer'),
@@ -57,7 +57,7 @@ describe('ReferencingRecords', () => {
   it('shows nothing for a record that is added', () => {
     const others = asRead()
     const { container } = render(
-      <ReferencingRecords
+      <StubbedReferrersSection
         resolved={resolvedOf(others, 'Dr Bell')}
         referrers={[referrerOf(others, 'Rx 1', 'requester')]}
         title="Bo Bell"

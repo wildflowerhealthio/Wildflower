@@ -1,5 +1,5 @@
 /**
- * Use referenced by: what a record's sheet shows under **Referenced by**,
+ * Use incoming reference counts: what a record's sheet shows under **Referenced by**,
  * how many records reference its record in each field of each type.
  *
  * @packageDocumentation
@@ -11,7 +11,7 @@ import { useMemo } from 'react'
 import type * as SheetReferences from '../sheet-references.ts'
 
 /** How many records reference a record in one field of one type. */
-interface ReferrerCount {
+interface IncomingReferenceCount {
   readonly resourceType: string
   readonly field: string
   readonly records: number
@@ -22,10 +22,10 @@ interface ReferrerCount {
  * record by their type and each field they do so in, in the order each
  * first comes. `None`, and no section, while nothing references it.
  */
-const referencedByOf = (
+const incomingReferenceCountsOf = (
   referrers: readonly SheetReferences.Referrer[]
-): Option.Option<Arr.NonEmptyReadonlyArray<ReferrerCount>> => {
-  const counts: readonly ReferrerCount[] = groupInOrder(
+): Option.Option<Arr.NonEmptyReadonlyArray<IncomingReferenceCount>> => {
+  const counts: readonly IncomingReferenceCount[] = groupInOrder(
     referrers.flatMap(({ record, fields }) =>
       fields.map((field) => Data.struct({ resourceType: record.resourceType, field }))
     ),
@@ -34,10 +34,10 @@ const referencedByOf = (
   return Option.liftPredicate(counts, Arr.isNonEmptyReadonlyArray)
 }
 
-/** {@link referencedByOf}, read again only when the referrers change. */
-const useReferencedBy = (
+/** {@link incomingReferenceCountsOf}, read again only when the referrers change. */
+const useIncomingReferenceCounts = (
   referrers: readonly SheetReferences.Referrer[]
-): Option.Option<Arr.NonEmptyReadonlyArray<ReferrerCount>> =>
-  useMemo(() => referencedByOf(referrers), [referrers])
+): Option.Option<Arr.NonEmptyReadonlyArray<IncomingReferenceCount>> =>
+  useMemo(() => incomingReferenceCountsOf(referrers), [referrers])
 
-export { referencedByOf, useReferencedBy }
+export { incomingReferenceCountsOf, useIncomingReferenceCounts }

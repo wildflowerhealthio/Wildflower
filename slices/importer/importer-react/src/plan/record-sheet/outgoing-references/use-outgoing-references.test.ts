@@ -24,7 +24,7 @@ import {
   reviewOfReferenced,
   reviewOfSharedIdentifier,
 } from '../record-sheet.test-helpers.ts'
-import { referencesMadeOf } from './use-references-made.ts'
+import { outgoingReferencesOf } from './use-outgoing-references.ts'
 
 /**
  * Covers what **References** reads of a record: each reference it makes
@@ -37,7 +37,10 @@ import { referencesMadeOf } from './use-references-made.ts'
 const referencesShownOf = (review: Review, title: string): readonly unknown[] | null =>
   Option.getOrNull(
     Option.map(
-      referencesMadeOf(referencedRecordsOf(READ_AT, review.resolution), resolvedOf(review, title)),
+      outgoingReferencesOf(
+        referencedRecordsOf(READ_AT, review.resolution),
+        resolvedOf(review, title)
+      ),
       (references) =>
         references.map(({ path, field, referencedType, display, state, record }) => ({
           path,
@@ -52,7 +55,7 @@ const referencesShownOf = (review: Review, title: string): readonly unknown[] | 
     )
   )
 
-describe('referencesMadeOf', () => {
+describe('outgoingReferencesOf', () => {
   it('lists each reference to a record of the import by its field, that record’s type, title and label', () => {
     expect(referencesShownOf(asRead(), 'Rx 1')).toEqual([
       {

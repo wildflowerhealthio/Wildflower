@@ -11,11 +11,11 @@ import {
   referencingRecordLine,
 } from '../../wording/plan-text.ts'
 import type * as SheetReferences from '../sheet-references.ts'
-import { useReferencingRecords } from './use-referencing-records.ts'
-import styles from './referencing-records.module.css'
+import { useStubbedReferrers } from './use-stubbed-referrers.ts'
+import styles from './stubbed-referrers-section.module.css'
 
-/** What {@link ReferencingRecords} shows. */
-interface ReferencingRecordsProps {
+/** What {@link StubbedReferrersSection} shows. */
+interface StubbedReferrersSectionProps {
   /** The record the sheet is open for, as the review resolves it. */
   readonly resolved: PlanResolution.ResolvedRecord
   /** The records that reference it, with the fields they do so in (`useSheetReferences`). */
@@ -31,30 +31,33 @@ interface ReferencingRecordsProps {
  * are. Over them, for a Patient, a warning of how many records are left
  * with a subject that is no linked Patient record. Nothing unless the
  * record's choice is not to add it and something references it
- * (`referencingRecordsOf`).
+ * (`stubbedReferrersOf`).
  */
-const ReferencingRecords = ({
+const StubbedReferrersSection = ({
   resolved,
   referrers,
   title,
-}: ReferencingRecordsProps): JSX.Element | null =>
-  useReferencingRecords(resolved, referrers).pipe(
+}: StubbedReferrersSectionProps): JSX.Element | null =>
+  useStubbedReferrers(resolved, referrers).pipe(
     Option.map(({ withoutLinkedPatient, listed, more }) => (
-      <RecordSheetSection key="referencing-records" heading={REFERENCING_RECORDS_HEADING}>
+      <RecordSheetSection key="stubbed-referrers" heading={REFERENCING_RECORDS_HEADING}>
         {withoutLinkedPatient.pipe(
           Option.map((records) => (
-            <p key="warning" role="note" className={styles['referencing-records__warning']}>
+            <p key="warning" role="note" className={styles['stubbed-referrers-section__warning']}>
               {noLinkedPatientWarning(records)}
             </p>
           )),
           Option.getOrNull
         )}
-        <ul className={styles['referencing-records']}>
+        <ul className={styles['stubbed-referrers-section']}>
           {listed.map(({ record, fields }) => (
-            <li key={recordKeyText(record.key)} className={styles['referencing-records__record']}>
-              <span className={styles['referencing-records__title']}>{record.title}</span>
+            <li
+              key={recordKeyText(record.key)}
+              className={styles['stubbed-referrers-section__record']}
+            >
+              <span className={styles['stubbed-referrers-section__title']}>{record.title}</span>
               {fields.map((field) => (
-                <span key={field} className={styles['referencing-records__kept']}>
+                <span key={field} className={styles['stubbed-referrers-section__kept']}>
                   {referencingRecordLine({ field, title })}
                 </span>
               ))}
@@ -63,7 +66,7 @@ const ReferencingRecords = ({
         </ul>
         {more.pipe(
           Option.map((records) => (
-            <span key="more" className={styles['referencing-records__more']}>
+            <span key="more" className={styles['stubbed-referrers-section__more']}>
               {andMoreLine(records)}
             </span>
           )),
@@ -74,5 +77,5 @@ const ReferencingRecords = ({
     Option.getOrNull
   )
 
-export { ReferencingRecords }
-export type { ReferencingRecordsProps }
+export { StubbedReferrersSection }
+export type { StubbedReferrersSectionProps }

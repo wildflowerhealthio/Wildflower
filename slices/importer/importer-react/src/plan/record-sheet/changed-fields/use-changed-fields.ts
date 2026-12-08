@@ -36,7 +36,7 @@ interface ChangedField {
 }
 
 /** What **Changed fields** shows: how many fields the merge takes of how many differ, and each field. */
-interface ChangedFieldsSection {
+interface ChangedFields {
   readonly takenShare: MergeDifferences.TakenShare
   readonly fields: Arr.NonEmptyReadonlyArray<ChangedField>
 }
@@ -51,7 +51,7 @@ interface ChangedFieldsSection {
 const changedFieldsOf = (
   review: Pick<Review, 'readAt' | 'possibleMerges'>,
   resolved: PlanResolution.ResolvedRecord
-): Option.Option<ChangedFieldsSection> => {
+): Option.Option<ChangedFields> => {
   const { entry } = resolved
   const incoming = PlanEntry.reviewedResourceOf(entry)
   return Option.map(
@@ -59,7 +59,7 @@ const changedFieldsOf = (
       possibleMergesOfRecord(review.possibleMerges, entry.record.key),
       PlanEntry.effectiveChoice(entry)
     ),
-    ({ possibleMerge, fieldsTaken, differences }): ChangedFieldsSection => ({
+    ({ possibleMerge, fieldsTaken, differences }): ChangedFields => ({
       takenShare: MergeDifferences.takenShareOf(differences, fieldsTaken),
       fields: Arr.map(differences, (difference): ChangedField => {
         const { field } = difference
@@ -86,7 +86,7 @@ const changedFieldsOf = (
 const useChangedFields = (
   review: Review,
   resolved: PlanResolution.ResolvedRecord
-): Option.Option<ChangedFieldsSection> =>
+): Option.Option<ChangedFields> =>
   useMemo(() => changedFieldsOf(review, resolved), [review, resolved])
 
 export { changedFieldsOf, useChangedFields }

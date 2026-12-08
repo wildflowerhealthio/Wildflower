@@ -16,10 +16,10 @@ import {
   takeFieldLabel,
 } from '../../wording/plan-text.ts'
 import { type ChangedField, useChangedFields } from './use-changed-fields.ts'
-import styles from './changed-fields.module.css'
+import styles from './changed-fields-section.module.css'
 
-/** What {@link ChangedFields} shows and does. */
-interface ChangedFieldsProps {
+/** What {@link ChangedFieldsSection} shows and does. */
+interface ChangedFieldsSectionProps {
   /** The review the record is read off. */
   readonly review: Review
   /** The record the sheet is open for, as `review` resolves it: the record whose merge the fields are taken into. */
@@ -41,11 +41,11 @@ const ChangedFieldItem = ({
   readonly changedField: ChangedField
   readonly onToggle: () => void
 }): JSX.Element => {
-  const valueClassName = isMonospaced ? styles['changed-fields__value--mono'] : null
+  const valueClassName = isMonospaced ? styles['changed-fields-section__value--mono'] : null
   return (
-    <li className={styles['changed-fields__field']}>
-      <div className={styles['changed-fields__heading']}>
-        <span className={styles['changed-fields__name']}>{field}</span>
+    <li className={styles['changed-fields-section__field']}>
+      <div className={styles['changed-fields-section__heading']}>
+        <span className={styles['changed-fields-section__name']}>{field}</span>
         <Checkbox
           checked={isTaken}
           label={TAKE_LABEL}
@@ -53,28 +53,32 @@ const ChangedFieldItem = ({
           onChange={onToggle}
         />
       </div>
-      <div className={styles['changed-fields__values']}>
-        <span className={styles['changed-fields__side']}>
-          <span className={styles['changed-fields__side-label']}>{EXISTING_VALUE_LABEL}</span>
+      <div className={styles['changed-fields-section__values']}>
+        <span className={styles['changed-fields-section__side']}>
+          <span className={styles['changed-fields-section__side-label']}>
+            {EXISTING_VALUE_LABEL}
+          </span>
           <span
             className={cn(
-              styles['changed-fields__value'],
+              styles['changed-fields-section__value'],
               valueClassName,
-              isOverwritten ? styles['changed-fields__value--overwritten'] : null
+              isOverwritten ? styles['changed-fields-section__value--overwritten'] : null
             )}
           >
             <FieldValue text={existing} />
           </span>
         </span>
-        <span className={styles['changed-fields__side']}>
-          <span className={styles['changed-fields__side-label']}>{IMPORTED_VALUE_LABEL}</span>
+        <span className={styles['changed-fields-section__side']}>
+          <span className={styles['changed-fields-section__side-label']}>
+            {IMPORTED_VALUE_LABEL}
+          </span>
           <span
             className={cn(
-              styles['changed-fields__value'],
+              styles['changed-fields-section__value'],
               valueClassName,
               isTaken
-                ? styles['changed-fields__value--taken']
-                : styles['changed-fields__value--left']
+                ? styles['changed-fields-section__value--taken']
+                : styles['changed-fields-section__value--left']
             )}
           >
             <FieldValue text={incoming} />
@@ -96,25 +100,25 @@ const ChangedFieldItem = ({
  * Taking a field makes the record's choice the merge with that one field
  * toggled (`toggled`), by the import's `makeChoice` (`useImportActions`).
  */
-const ChangedFields = ({
+const ChangedFieldsSection = ({
   review,
   resolved,
   importInFlight,
-}: ChangedFieldsProps): JSX.Element | null => {
+}: ChangedFieldsSectionProps): JSX.Element | null => {
   const { makeChoice } = useImportActions()
   return useChangedFields(review, resolved).pipe(
     Option.map(({ takenShare, fields }) => (
       <RecordSheetSection key="changed-fields" heading={CHANGED_FIELDS_HEADING}>
         <p
           className={cn(
-            styles['changed-fields__headline'],
-            takenShare.share === 'None' ? styles['changed-fields__headline--none'] : null
+            styles['changed-fields-section__headline'],
+            takenShare.share === 'None' ? styles['changed-fields-section__headline--none'] : null
           )}
         >
           {changedFieldsHeadline(takenShare)}
         </p>
-        <fieldset disabled={importInFlight} className={styles['changed-fields']}>
-          <ul className={styles['changed-fields__fields']}>
+        <fieldset disabled={importInFlight} className={styles['changed-fields-section']}>
+          <ul className={styles['changed-fields-section__fields']}>
             {fields.map((changedField) => (
               <ChangedFieldItem
                 key={changedField.field}
@@ -132,5 +136,5 @@ const ChangedFields = ({
   )
 }
 
-export { ChangedFields }
-export type { ChangedFieldsProps }
+export { ChangedFieldsSection }
+export type { ChangedFieldsSectionProps }

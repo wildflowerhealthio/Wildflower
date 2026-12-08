@@ -3,14 +3,14 @@
  * between them, each its name and its Take checkbox over its two values,
  * side by side where there is room.
  */
-.changed-fields {
+.changed-fields-section {
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-.changed-fields__headline {
+.changed-fields-section__headline {
   margin: 0;
   font-size: var(--font-size-4);
   font-weight: var(--font-weight-2);
@@ -19,11 +19,11 @@
   text-wrap: pretty;
 }
 
-.changed-fields__headline--none {
+.changed-fields-section__headline--none {
   color: var(--color-neutral-3);
 }
 
-.changed-fields__fields {
+.changed-fields-section__fields {
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -35,25 +35,25 @@
   background: var(--card-color-background);
 }
 
-.changed-fields__field {
+.changed-fields-section__field {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
   padding: var(--space-5) var(--space-6);
 }
 
-.changed-fields__field + .changed-fields__field {
+.changed-fields-section__field + .changed-fields-section__field {
   border-top: 1px solid var(--color-divider);
 }
 
-.changed-fields__heading {
+.changed-fields-section__heading {
   display: flex;
   align-items: center;
   gap: var(--space-4);
   min-height: 24px;
 }
 
-.changed-fields__name {
+.changed-fields-section__name {
   flex: 1;
   min-width: 0;
   font-family: var(--font-mono);
@@ -62,43 +62,43 @@
   overflow-wrap: anywhere;
 }
 
-.changed-fields__values {
+.changed-fields-section__values {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: var(--space-4) var(--space-7);
 }
 
-.changed-fields__side {
+.changed-fields-section__side {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
 }
 
-.changed-fields__side-label {
+.changed-fields-section__side-label {
   font-size: var(--font-size-2);
   color: var(--color-neutral-5);
 }
 
-.changed-fields__value {
+.changed-fields-section__value {
   font-size: var(--font-size-3);
   color: var(--color-neutral-3);
   overflow-wrap: anywhere;
 }
 
-.changed-fields__value--mono {
+.changed-fields-section__value--mono {
   font-family: var(--font-mono);
 }
 
-.changed-fields__value--overwritten {
+.changed-fields-section__value--overwritten {
   text-decoration: line-through;
 }
 
-.changed-fields__value--taken {
+.changed-fields-section__value--taken {
   font-weight: var(--font-weight-3);
   color: var(--color-success-foreground);
 }
 
-.changed-fields__value--left {
+.changed-fields-section__value--left {
   color: var(--color-neutral-5);
 }

@@ -12,7 +12,7 @@ import {
   reviewOfReferenced,
 } from '../record-sheet.test-helpers.ts'
 import type * as SheetReferences from '../sheet-references.ts'
-import { referencingRecordsOf } from './use-referencing-records.ts'
+import { stubbedReferrersOf } from './use-stubbed-referrers.ts'
 
 /**
  * Covers what **Referencing records** reads of a record not added: which
@@ -29,7 +29,7 @@ const shownOf = (
 ): unknown =>
   Option.getOrNull(
     Option.map(
-      referencingRecordsOf(resolvedOf(review, title), referrers),
+      stubbedReferrersOf(resolvedOf(review, title), referrers),
       ({ withoutLinkedPatient, listed, more }) => ({
         withoutLinkedPatient: Option.getOrNull(withoutLinkedPatient),
         listed: listed.map(({ record }) => record.title),
@@ -38,7 +38,7 @@ const shownOf = (
     )
   )
 
-describe('referencingRecordsOf', () => {
+describe('stubbedReferrersOf', () => {
   it('lists the first three referrers of a Patient not added, counts the rest, and warns of each subject left with no linked Patient record', () => {
     const review = reviewOfReferenced('Patient', tyraWire(), 'Tyra', RecordChoice.DontAdd(), 5)
 

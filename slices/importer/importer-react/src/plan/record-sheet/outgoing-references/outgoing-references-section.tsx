@@ -6,11 +6,11 @@ import type { JSX } from 'react'
 import { RecordSheetSection } from '../../record-sheet-section.tsx'
 import { referenceFieldLabel, REFERENCES_HEADING } from '../../wording/plan-text.ts'
 import type { ReferencedRecords } from '../../wording/row-text.ts'
-import { type ReferenceMade, useReferencesMade } from './use-references-made.ts'
-import styles from './references-made.module.css'
+import { type OutgoingReference, useOutgoingReferences } from './use-outgoing-references.ts'
+import styles from './outgoing-references-section.module.css'
 
-/** What {@link ReferencesMade} shows and does. */
-interface ReferencesMadeProps {
+/** What {@link OutgoingReferencesSection} shows and does. */
+interface OutgoingReferencesSectionProps {
   /** Every record of the review's resolution, titled once (`useSheetReferences`). */
   readonly referencedRecords: ReferencedRecords
   /** The record the sheet is open for, as the review resolves it. */
@@ -23,18 +23,18 @@ interface ReferencesMadeProps {
 const ReferenceText = ({
   reference: { field, referencedType, display, state },
 }: {
-  readonly reference: ReferenceMade
+  readonly reference: OutgoingReference
 }): JSX.Element => (
   <>
-    <span className={styles['references-made__text']}>
-      <span className={styles['references-made__field']}>
+    <span className={styles['outgoing-references-section__text']}>
+      <span className={styles['outgoing-references-section__field']}>
         {referenceFieldLabel({ field, referencedType })}
       </span>
-      <span className={styles['references-made__display']}>{display}</span>
+      <span className={styles['outgoing-references-section__display']}>{display}</span>
     </span>
     {state.pipe(
       Option.map((shownState) => (
-        <span key="state" className={styles['references-made__state']}>
+        <span key="state" className={styles['outgoing-references-section__state']}>
           {shownState}
         </span>
       )),
@@ -49,25 +49,25 @@ const ReferenceText = ({
  * to a record of the import is a button that shows that record in the
  * sheet, saying what the import does with it; any other is a plain row,
  * which says so when it keeps its display alone. Nothing while the record
- * makes no reference with something to show (`referencesMadeOf`).
+ * makes no reference with something to show (`outgoingReferencesOf`).
  */
-const ReferencesMade = ({
+const OutgoingReferencesSection = ({
   referencedRecords,
   resolved,
   showRecord,
-}: ReferencesMadeProps): JSX.Element | null =>
-  useReferencesMade(referencedRecords, resolved).pipe(
+}: OutgoingReferencesSectionProps): JSX.Element | null =>
+  useOutgoingReferences(referencedRecords, resolved).pipe(
     Option.map((references) => (
-      <RecordSheetSection key="references-made" heading={REFERENCES_HEADING}>
-        <ul className={styles['references-made']}>
+      <RecordSheetSection key="outgoing-references" heading={REFERENCES_HEADING}>
+        <ul className={styles['outgoing-references-section']}>
           {references.map((reference) => (
-            <li key={reference.path} className={styles['references-made__reference']}>
+            <li key={reference.path} className={styles['outgoing-references-section__reference']}>
               {reference.record.pipe(
                 Option.map(({ key }) => (
                   <button
                     key="record"
                     type="button"
-                    className={styles['references-made__row']}
+                    className={styles['outgoing-references-section__row']}
                     onClick={() => {
                       showRecord(key)
                     }}
@@ -75,7 +75,7 @@ const ReferencesMade = ({
                     <ReferenceText reference={reference} />
                     <svg
                       aria-hidden="true"
-                      className={styles['references-made__chevron']}
+                      className={styles['outgoing-references-section__chevron']}
                       viewBox="0 0 24 24"
                       width="18"
                       height="18"
@@ -85,7 +85,7 @@ const ReferencesMade = ({
                   </button>
                 )),
                 Option.getOrElse(() => (
-                  <div className={styles['references-made__row']}>
+                  <div className={styles['outgoing-references-section__row']}>
                     <ReferenceText reference={reference} />
                   </div>
                 ))
@@ -98,5 +98,5 @@ const ReferencesMade = ({
     Option.getOrNull
   )
 
-export { ReferencesMade }
-export type { ReferencesMadeProps }
+export { OutgoingReferencesSection }
+export type { OutgoingReferencesSectionProps }

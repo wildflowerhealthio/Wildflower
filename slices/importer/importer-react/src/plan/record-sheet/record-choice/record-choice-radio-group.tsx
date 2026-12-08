@@ -23,10 +23,10 @@ import {
   existingRecordConsequence,
 } from '../../wording/plan-text.ts'
 import { existingRecordTitleOf } from '../../wording/row-text.ts'
-import styles from './on-import-choice.module.css'
+import styles from './record-choice-radio-group.module.css'
 
-/** What {@link OnImportChoice} shows and does. */
-interface OnImportChoiceProps {
+/** What {@link RecordChoiceRadioGroup} shows and does. */
+interface RecordChoiceRadioGroupProps {
   /** The instant a person's name in use is judged at. */
   readonly now: DateTime.DateTime
   /** The entry of the record chosen for. */
@@ -89,11 +89,11 @@ const ChoiceOption = ({
   return (
     <div
       className={cn(
-        styles['on-import-choice__option'],
-        checked && styles['on-import-choice__option--chosen']
+        styles['record-choice-radio-group__option'],
+        checked && styles['record-choice-radio-group__option--chosen']
       )}
     >
-      <label className={styles['on-import-choice__choice']}>
+      <label className={styles['record-choice-radio-group__choice']}>
         <input
           type="radio"
           className="radio-3"
@@ -112,9 +112,9 @@ const ChoiceOption = ({
           ].join(' ')}
           onChange={onSelect}
         />
-        <span className={styles['on-import-choice__text']}>
-          <span className={styles['on-import-choice__heading']}>
-            <span id={labelDomId} className={styles['on-import-choice__label']}>
+        <span className={styles['record-choice-radio-group__text']}>
+          <span className={styles['record-choice-radio-group__heading']}>
+            <span id={labelDomId} className={styles['record-choice-radio-group__label']}>
               {label}
             </span>
             {suggestionReason.pipe(
@@ -131,20 +131,20 @@ const ChoiceOption = ({
               <span
                 key="reason"
                 id={suggestionDomId}
-                className={styles['on-import-choice__reason']}
+                className={styles['record-choice-radio-group__reason']}
               >
                 {reason}
               </span>
             )),
             Option.getOrNull
           )}
-          <span id={consequenceDomId} className={styles['on-import-choice__consequence']}>
+          <span id={consequenceDomId} className={styles['record-choice-radio-group__consequence']}>
             {consequence}
           </span>
         </span>
       </label>
       {children === undefined ? null : (
-        <div className={styles['on-import-choice__more']}>{children}</div>
+        <div className={styles['record-choice-radio-group__more']}>{children}</div>
       )}
     </div>
   )
@@ -176,7 +176,7 @@ const ChoiceOption = ({
  * For a type no existing-record query can be made for, the choice shows
  * the one existing record and cannot change it; the row's select can.
  */
-const OnImportChoice = ({
+const RecordChoiceRadioGroup = ({
   now,
   entry,
   title,
@@ -185,7 +185,7 @@ const OnImportChoice = ({
   suggestionReason,
   importInFlight,
   openPicker,
-}: OnImportChoiceProps): JSX.Element => {
+}: RecordChoiceRadioGroupProps): JSX.Element => {
   const { makeChoice } = useImportActions()
   const radioName = useId()
   const existingLabelDomId = useId()
@@ -212,11 +212,11 @@ const OnImportChoice = ({
     openPicker(key)
   }
   return (
-    <fieldset disabled={importInFlight} className={styles['on-import-choice']}>
+    <fieldset disabled={importInFlight} className={styles['record-choice-radio-group']}>
       <div
         role="radiogroup"
         aria-label={ON_IMPORT_HEADING}
-        className={styles['on-import-choice__options']}
+        className={styles['record-choice-radio-group__options']}
       >
         {existingToUse.pipe(
           Option.map((possibleMerge) => {
@@ -238,10 +238,10 @@ const OnImportChoice = ({
                   handleChoose(RecordChoice.mergeFillingGaps(existing, differences))
                 }}
               >
-                <span className={styles['on-import-choice__existing']}>
+                <span className={styles['record-choice-radio-group__existing']}>
                   <span
                     id={existingLabelDomId}
-                    className={styles['on-import-choice__existing-label']}
+                    className={styles['record-choice-radio-group__existing-label']}
                   >
                     {existingRecordLabel(existingRecordTitleOf(now, existing))}
                   </span>
@@ -312,5 +312,5 @@ const OnImportChoice = ({
   )
 }
 
-export { OnImportChoice }
-export type { OnImportChoiceProps }
+export { RecordChoiceRadioGroup }
+export type { RecordChoiceRadioGroupProps }

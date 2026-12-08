@@ -9,7 +9,7 @@ import {
   referrersIn,
   reviewOfReferenced,
 } from '../record-sheet.test-helpers.ts'
-import { referencedByOf } from './use-referenced-by.ts'
+import { incomingReferenceCountsOf } from './use-incoming-reference-counts.ts'
 
 /**
  * Covers what **Referenced by** reads of a record's referrers: how many
@@ -17,13 +17,13 @@ import { referencedByOf } from './use-referenced-by.ts'
  * each first comes, and none while nothing references it.
  */
 
-describe('referencedByOf', () => {
+describe('incomingReferenceCountsOf', () => {
   it('counts the referrers by their type and each field they reference in, in the order each first comes', () => {
     const review = asRead()
 
     expect(
       Option.getOrNull(
-        referencedByOf([
+        incomingReferenceCountsOf([
           referrerOf(review, 'Rx 1', 'subject'),
           referrerOf(review, 'Weight 0', 'subject'),
           referrerOf(review, 'Rx 2', 'subject', 'requester'),
@@ -46,8 +46,8 @@ describe('referencedByOf', () => {
     )
 
     expect({
-      referenced: Option.getOrNull(referencedByOf(referrersIn(review, 'Tyra'))),
-      unreferenced: referencedByOf(referrersIn(review, 'Weight 0')),
+      referenced: Option.getOrNull(incomingReferenceCountsOf(referrersIn(review, 'Tyra'))),
+      unreferenced: incomingReferenceCountsOf(referrersIn(review, 'Weight 0')),
     }).toEqual({
       referenced: [{ resourceType: 'Observation', field: 'subject', records: 2 }],
       unreferenced: Option.none(),

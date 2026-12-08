@@ -1,5 +1,5 @@
 /**
- * Use referencing records: what a record's sheet shows under
+ * Use stubbed referrers: what a record's sheet shows under
  * **Referencing records** while its record is not added, the records that
  * reference it.
  *
@@ -16,7 +16,7 @@ import type * as SheetReferences from '../sheet-references.ts'
 const LISTED = 3
 
 /** What **Referencing records** shows while the record is not added. */
-interface ReferencingRecordsSection {
+interface StubbedReferrers {
   /** How many referrers are left with a subject that is no linked Patient record; `None` for a record that is no Patient, or when none are. */
   readonly withoutLinkedPatient: Option.Option<number>
   /** The first referrers, at most {@link LISTED}. */
@@ -34,16 +34,16 @@ const subjectReferrersIn = (referrers: readonly SheetReferences.Referrer[]): num
  * reference `resolved`'s record. `None`, and no section, unless the
  * record's choice is not to add it and something references it.
  */
-const referencingRecordsOf = (
+const stubbedReferrersOf = (
   resolved: PlanResolution.ResolvedRecord,
   referrers: readonly SheetReferences.Referrer[]
-): Option.Option<ReferencingRecordsSection> => {
+): Option.Option<StubbedReferrers> => {
   const { entry } = resolved
   return Option.liftPredicate(referrers, Arr.isNonEmptyReadonlyArray).pipe(
     Option.filter(() =>
       Option.exists(PlanEntry.effectiveChoice(entry), RecordChoice.is('DontAdd'))
     ),
-    Option.map((nonEmptyReferrers): ReferencingRecordsSection => ({
+    Option.map((nonEmptyReferrers): StubbedReferrers => ({
       withoutLinkedPatient: Option.liftPredicate(
         subjectReferrersIn(nonEmptyReferrers),
         (subjectReferrers) =>
@@ -55,11 +55,11 @@ const referencingRecordsOf = (
   )
 }
 
-/** {@link referencingRecordsOf}, read again only when the record or its referrers change. */
-const useReferencingRecords = (
+/** {@link stubbedReferrersOf}, read again only when the record or its referrers change. */
+const useStubbedReferrers = (
   resolved: PlanResolution.ResolvedRecord,
   referrers: readonly SheetReferences.Referrer[]
-): Option.Option<ReferencingRecordsSection> =>
-  useMemo(() => referencingRecordsOf(resolved, referrers), [resolved, referrers])
+): Option.Option<StubbedReferrers> =>
+  useMemo(() => stubbedReferrersOf(resolved, referrers), [resolved, referrers])
 
-export { referencingRecordsOf, useReferencingRecords }
+export { stubbedReferrersOf, useStubbedReferrers }

@@ -1,5 +1,5 @@
 /* How many records reference a record, in its sheet: one line per field, its count at the end. */
-.referenced-by {
+.incoming-reference-counts-section {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -8,13 +8,13 @@
   list-style: none;
 }
 
-.referenced-by__line {
+.incoming-reference-counts-section__line {
   display: flex;
   align-items: baseline;
   gap: var(--space-4);
 }
 
-.referenced-by__field {
+.incoming-reference-counts-section__field {
   flex: 1;
   min-width: 0;
   font-family: var(--font-mono);
@@ -22,7 +22,7 @@
   overflow-wrap: anywhere;
 }
 
-.referenced-by__count {
+.incoming-reference-counts-section__count {
   font-size: var(--font-size-3);
   font-variant-numeric: tabular-nums;
   color: var(--color-neutral-3);

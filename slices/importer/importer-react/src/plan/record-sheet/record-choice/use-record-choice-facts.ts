@@ -1,7 +1,7 @@
 /**
- * Use on import: what a record's sheet shows under **On import** beside
- * the record's entry: how many records reference it, the existing records
- * it could merge into, and why it is suggested what it is.
+ * Use record choice facts: what a record's sheet shows under **On import**
+ * beside the record's entry: how many records reference it, the existing
+ * records it could merge into, and why it is suggested what it is.
  *
  * @packageDocumentation
  */
@@ -18,7 +18,7 @@ import * as PlanSections from '../../plan-sections.ts'
 import * as ReasonTag from '../../reason-tag.ts'
 
 /** What **On import** shows of the record's choice, beside its entry. */
-interface OnImportSection {
+interface RecordChoiceFacts {
   /** How many records reference it (`RecordReferences.referrersOf`). */
   readonly referrers: number
   readonly possibleMerges: readonly PossibleMerge[]
@@ -26,10 +26,10 @@ interface OnImportSection {
 }
 
 /** What **On import** shows of `resolved`'s record, read off `review`; it always shows. */
-const onImportOf = (
+const recordChoiceFactsOf = (
   review: Pick<Review, 'plan' | 'possibleMerges'>,
   resolved: PlanResolution.ResolvedRecord
-): OnImportSection => {
+): RecordChoiceFacts => {
   const { entry, label } = resolved
   const { key } = entry.record
   const referrers = RecordReferences.referrersOf(review.plan.recordReferences, key).length
@@ -47,8 +47,10 @@ const onImportOf = (
   }
 }
 
-/** {@link onImportOf}, read again only when the review or the record change. */
-const useOnImport = (review: Review, resolved: PlanResolution.ResolvedRecord): OnImportSection =>
-  useMemo(() => onImportOf(review, resolved), [review, resolved])
+/** {@link recordChoiceFactsOf}, read again only when the review or the record change. */
+const useRecordChoiceFacts = (
+  review: Review,
+  resolved: PlanResolution.ResolvedRecord
+): RecordChoiceFacts => useMemo(() => recordChoiceFactsOf(review, resolved), [review, resolved])
 
-export { onImportOf, useOnImport }
+export { recordChoiceFactsOf, useRecordChoiceFacts }
