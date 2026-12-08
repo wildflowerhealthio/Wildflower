@@ -160,4 +160,3 @@ Option 2 generalizes to any Effect Layer that must read a Tag-bound value at con
 
 - [Effect Patterns Reference](./Patterns%20Reference.md) — Tag/Layer wiring used inside the handler implementations
 - [slices/AGENTS.md](../../slices/AGENTS.md) — Slice layering rules
-- [Learnings Inbox](../Agents/Learnings%20Inbox.md) — Where these patterns were originally captured before promotion to this doc
