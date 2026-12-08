@@ -20,6 +20,8 @@ build on these packages.
 - A PebbleKit JS `vite.config.ts` imports `pebble-pkjs` by path, not by package
   name: Vite loads a config's package imports with Node, which reads the
   unbuilt package's `default` export and fails.
+- The SDK's waf build puts `.`, `include` and `src` on the include path, not
+  `src/c`: a file in `src/c/windows/` reaches `src/c/x.h` as `"../x.h"`.
 - The PebbleKit JS typings clash with Node's and the DOM's, so they stay out of
   any program but an app's ES5 one.
 
