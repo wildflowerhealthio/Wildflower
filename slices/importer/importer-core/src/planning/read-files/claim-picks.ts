@@ -112,11 +112,4 @@ const unrecognizedFileOf = (pick: PickedFile.Type): UnrecognizedFile => ({
   files: [pick],
 })
 
-export {
-  claimedEntries,
-  claimPicks,
-  type ClaimedPicks,
-  identifyPick,
-  type ReadRegistry,
-  unrecognizedFileOf,
-}
+export { claimedEntries, claimPicks, type ClaimedPicks, type ReadRegistry, unrecognizedFileOf }
