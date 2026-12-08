@@ -37,7 +37,7 @@ import {
   filesWereReadAgain,
   folded,
   foldOf,
-  IMPORT_ASKED,
+  WRITE_ASKED,
   keyOf,
   lifeLabsZoneChanged,
   PICKS,
@@ -329,9 +329,9 @@ describe('ImportMachine: an answer to a side effect no longer waited on', () => 
 
   it('should change nothing at Picking: a write’s answer once the import has started over', () => {
     // Arrange
-    const importing = writing(reviewing())
-    const write = writeOf(importing)
-    const startedOver = apply({ state: importing, event: Event.StartedOver() }).destination
+    const whileWriting = writing(reviewing())
+    const write = writeOf(whileWriting)
+    const startedOver = apply({ state: whileWriting, event: Event.StartedOver() }).destination
 
     // Act
     const answered = folded(startedOver, [
@@ -713,13 +713,13 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
   })
 
   it('should say no read again’s failure of settings changed while a write is sent after one failed: nothing was read under them', () => {
-    // Arrange — a read again under Vancouver failed, and Import was asked
+    // Arrange — a read again under Vancouver failed, and a write was asked
     const readAgainAsked = apply({ state: reviewing(), event: lifeLabsZoneChanged() }).destination
     const readFilesAgain = waitingOn(readAgainAsked, 'ReadFilesAgain')
-    const importing = writing(planningFailed(readAgainAsked))
+    const whileWriting = writing(planningFailed(readAgainAsked))
 
     // Act
-    const changedWhileWriting = afterEvents(importing, [
+    const changedWhileWriting = afterEvents(whileWriting, [
       lifeLabsZoneChanged(DateTime.zoneUnsafeMakeNamed('America/Halifax')),
     ])
     const afterWriteFailed = writeFailed(changedWhileWriting, WriteFailure.Unanswered())
@@ -752,8 +752,8 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
     const failedAgain = planningFailed(readAgainAsked)
 
     // Act
-    const importing = writing(failedAgain)
-    const afterWriteFailed = writeFailed(importing, WriteFailure.Unanswered())
+    const whileWriting = writing(failedAgain)
+    const afterWriteFailed = writeFailed(whileWriting, WriteFailure.Unanswered())
 
     // Assert
     const notApplied = Option.some(
@@ -762,7 +762,7 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
         readAgainFailure: Option.some(ReadAgainFailure.ReadingFilesFailed()),
       })
     )
-    expect([importing, afterWriteFailed].map(summaryOf)).toEqual([
+    expect([whileWriting, afterWriteFailed].map(summaryOf)).toEqual([
       {
         ...SETTLED,
         phase: 'Writing',
@@ -780,7 +780,7 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
   })
 })
 
-describe('ImportMachine: the Review machine and the Writing machine: importing', () => {
+describe('ImportMachine: the Review machine and the Writing machine: writing', () => {
   it('should not write while the files are read again, nor a write that is blocked or writes nothing', () => {
     // Arrange
     const readingAgain = apply({ state: reviewing(), event: lifeLabsZoneChanged() }).destination
@@ -794,7 +794,7 @@ describe('ImportMachine: the Review machine and the Writing machine: importing',
     const before = [readingAgain, blocked, nothingToWrite]
 
     // Act
-    const asked = before.map((state) => apply({ state, event: IMPORT_ASKED }))
+    const asked = before.map((state) => apply({ state, event: WRITE_ASKED }))
 
     // Assert
     expect(
@@ -822,14 +822,14 @@ describe('ImportMachine: the Review machine and the Writing machine: importing',
     })
   })
 
-  it('should give a WriteResources with the ready write’s resources when Import is asked, and be done once every entry is accepted', () => {
+  it('should give a WriteResources with the ready write’s resources when a write is asked, and be done once every entry is accepted', () => {
     // Arrange
     const before = reviewing()
     const plannedBatch = plannedBatchOf(before)
     const { write } = reviewOf(plannedBatch)
 
     // Act
-    const asked = apply({ state: before, event: IMPORT_ASKED })
+    const asked = apply({ state: before, event: WRITE_ASKED })
     const finished = apply({
       state: asked.destination,
       event: writingEvent(
@@ -861,12 +861,12 @@ describe('ImportMachine: the Review machine and the Writing machine: importing',
 
   it('should go back to reviewing with the write’s failure, kept through a later choice and a read again', () => {
     // Arrange
-    const importing = writing(reviewing())
+    const whileWriting = writing(reviewing())
     const refused = refusal(outcomeOf('400 Bad Request', false))
 
     // Act
-    const afterRefusal = writeFailed(importing, refused)
-    const afterUnanswered = writeFailed(importing, WriteFailure.Unanswered())
+    const afterRefusal = writeFailed(whileWriting, refused)
+    const afterUnanswered = writeFailed(whileWriting, WriteFailure.Unanswered())
     const afterChoiceAndReadAgain = afterEvents(afterRefusal, [
       DONT_ADD_PRESCRIPTION,
       lifeLabsZoneChanged(),
@@ -907,10 +907,10 @@ describe('ImportMachine: the planned batch', () => {
   it('should give the same review across events that change neither the plan nor its read, a failed write among them', () => {
     // Arrange
     const before = reviewing()
-    const importing = writing(before)
+    const whileWriting = writing(before)
 
     // Act
-    const unanswered = writeFailed(importing, WriteFailure.Unanswered())
+    const unanswered = writeFailed(whileWriting, WriteFailure.Unanswered())
     const askedAgain = apply({ state: unanswered, event: Event.ReadAgainAsked() }).destination
     const failedAgain = apply({
       state: askedAgain,
@@ -924,7 +924,7 @@ describe('ImportMachine: the planned batch', () => {
 
     // Assert
     expect(
-      [importing, unanswered, askedAgain, failedAgain, changed].map(
+      [whileWriting, unanswered, askedAgain, failedAgain, changed].map(
         (state) => reviewAt(state) === reviewAt(before)
       )
     ).toEqual([true, true, true, true, true])

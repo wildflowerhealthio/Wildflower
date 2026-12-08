@@ -42,7 +42,7 @@ interface ManualInspectionRecordCardProps {
   /** The card's DOM id, which the import bar scrolls to. */
   readonly domId: string
   /** Whether the write is in flight: every control is disabled until it settles. */
-  readonly importInFlight: boolean
+  readonly writeInFlight: boolean
   /** Called with the card's own record's key: opens the existing-record picker its list shows. */
   readonly openExistingRecordPicker: (key: RecordKey.Type) => void
 }
@@ -78,7 +78,7 @@ const UnmemoisedManualInspectionRecordCard = ({
   referrers,
   possibleMerges,
   domId,
-  importInFlight,
+  writeInFlight,
   openExistingRecordPicker,
 }: ManualInspectionRecordCardProps): JSX.Element => {
   const { makeChoice } = useImportActions()
@@ -128,7 +128,7 @@ const UnmemoisedManualInspectionRecordCard = ({
         </p>
       </div>
       <fieldset
-        disabled={importInFlight}
+        disabled={writeInFlight}
         className={styles['manual-inspection-record-card__options']}
       >
         <RadioCardGroup aria-label={selectRecordTitle({ resourceType, title, fileTitle })}>

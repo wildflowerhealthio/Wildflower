@@ -26,7 +26,7 @@ interface ImportPlanPageProps {
   /** Why the last write did not end in an import, when one was sent. */
   readonly writeFailure: Option.Option<WriteFailure.Type>
   /** Whether the write is in flight: there is no way to leave the page until it settles. */
-  readonly importInFlight: boolean
+  readonly writeInFlight: boolean
   /** Every format's settings as the reviewer last set them. */
   readonly settings: FormatSettings
   /** Whether the plan shown was read under `settings`: Import waits while it is read again. */
@@ -51,7 +51,7 @@ interface ImportPlanPageProps {
 const ImportPlanPage = ({
   review,
   writeFailure,
-  importInFlight,
+  writeInFlight,
   settings,
   settingsStatus,
   choicesNotKept,
@@ -62,29 +62,29 @@ const ImportPlanPage = ({
   return (
     <section aria-label="Import plan" className={styles['import-plan-page']}>
       <SummaryCard totals={review.totals} batchCopies={review.batchCopies} />
-      <ManualInspectionRecords review={review} importInFlight={importInFlight} />
+      <ManualInspectionRecords review={review} writeInFlight={writeInFlight} />
       {writeFailure.pipe(
         Option.map((failure) => <WriteFailureNotice key="write-failure" failure={failure} />),
         Option.getOrNull
       )}
       <SettingsNotAppliedNotice settingsStatus={settingsStatus} />
       <ChoicesNotKeptLine choicesNotKept={choicesNotKept} />
-      <ImportBar review={review} importInFlight={importInFlight} settingsStatus={settingsStatus} />
+      <ImportBar review={review} writeInFlight={writeInFlight} settingsStatus={settingsStatus} />
       <RecordSheetHost
         review={review}
         referencedRecords={referencedRecords}
-        importInFlight={importInFlight}
+        writeInFlight={writeInFlight}
         fallbackFocus={automaticChoiceRecordsHeadingRef}
       >
         <AutomaticChoiceRecords
           review={review}
           referencedRecords={referencedRecords}
-          importInFlight={importInFlight}
+          writeInFlight={writeInFlight}
           settings={settings}
           headingRef={automaticChoiceRecordsHeadingRef}
         />
       </RecordSheetHost>
-      {importInFlight ? null : (
+      {writeInFlight ? null : (
         <LinkButton className={styles['import-plan-page__cancel']} onClick={startOver}>
           {CANCEL_IMPORT_LABEL}
         </LinkButton>

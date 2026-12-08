@@ -121,7 +121,7 @@ const choiceIn = (plan: ImportPlan.Type, key: RecordKey.Type): Option.Option<Rec
   Option.flatMap(ImportPlan.get(plan, key), ({ chosen }) => chosen)
 
 describe('ImportMachine in a Machine, with the real handlers', () => {
-  it('should read, match and review the picks delivered, then write the plan and be done when Import is asked', async () => {
+  it('should read, match and review the picks delivered, then write the plan and be done when a write is asked', async () => {
     // Arrange
     const server = emptyServer()
 
@@ -131,7 +131,7 @@ describe('ImportMachine in a Machine, with the real handlers', () => {
         const machine = yield* machineOf(handle)
         yield* machine.deliver(Event.FilesPicked({ picks: REPORT_PICKS }))
         const atReview = yield* machine.state.get
-        yield* machine.deliver(Event.ReviewMachine({ event: ReviewMachine.Event.ImportAsked() }))
+        yield* machine.deliver(Event.ReviewMachine({ event: ReviewMachine.Event.WriteAsked() }))
         return { reviewed: atReview, done: yield* machine.state.get }
       }).pipe(Effect.provide(server.layer))
     )

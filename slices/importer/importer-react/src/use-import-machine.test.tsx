@@ -199,7 +199,7 @@ describe('useImportMachine', () => {
     })
     await settledOtherThan(beforeReadAgain)
     act(() => {
-      result.current.actions.askToImport()
+      result.current.actions.askToWrite()
     })
     await waitFor(() => {
       expect(result.current.state.phase._tag).toBe('Done')
@@ -209,7 +209,7 @@ describe('useImportMachine', () => {
     expect(actionsSeen.size).toBe(1)
   })
 
-  it('should send one transaction for one import asked, a new runAuthed while it is in flight included', async () => {
+  it('should send one transaction for one write asked, a new runAuthed while it is in flight included', async () => {
     // Arrange — the server holds the transaction until released
     let release = (): void => {}
     const held = new Promise<void>((resolve) => {
@@ -221,7 +221,7 @@ describe('useImportMachine', () => {
 
     // Act — the same server, behind a runner of a new identity
     act(() => {
-      result.current.actions.askToImport()
+      result.current.actions.askToWrite()
     })
     currentRunAuthed = (effect, options) => heldServer(effect, options)
     rerender()
@@ -247,7 +247,7 @@ describe('useImportMachine', () => {
 
     // Act
     act(() => {
-      result.current.actions.askToImport()
+      result.current.actions.askToWrite()
     })
     await waitFor(() => {
       expect(result.current.state.phase._tag).toBe('Done')
@@ -267,7 +267,7 @@ describe('useImportMachine', () => {
 
     // Act
     act(() => {
-      result.current.actions.askToImport()
+      result.current.actions.askToWrite()
     })
     await waitFor(() => {
       expect(result.current.state.phase._tag).toBe('Done')
@@ -379,7 +379,7 @@ describe('useImportMachine', () => {
 
     // Act
     act(() => {
-      result.current.actions.askToImport()
+      result.current.actions.askToWrite()
     })
 
     // Assert
@@ -407,7 +407,7 @@ describe('useImportMachine', () => {
 
     // Act
     act(() => {
-      result.current.actions.askToImport()
+      result.current.actions.askToWrite()
     })
     await waitFor(() => {
       expect(result.current.state.phase._tag).toBe('Done')

@@ -12,7 +12,7 @@ import styles from './import-bar.module.css'
 interface ImportBarProps {
   readonly review: Review
   /** Whether the write is in flight. */
-  readonly importInFlight: boolean
+  readonly writeInFlight: boolean
   /** Whether the plan shown was read under the reviewer's settings: while it is read again Import waits. */
   readonly settingsStatus: SettingsStatus
 }
@@ -23,7 +23,7 @@ interface ImportBarProps {
  * nothing would be written, a sentence saying so (`NothingToImportSentence`);
  * else what the write does and Import (`ReadyToImportAction`).
  */
-const ImportBar = ({ review, importInFlight, settingsStatus }: ImportBarProps): JSX.Element => (
+const ImportBar = ({ review, writeInFlight, settingsStatus }: ImportBarProps): JSX.Element => (
   <div className={styles['import-bar']}>
     {Match.value(review.write).pipe(
       Match.tag('Blocked', ({ undecided }) => (
@@ -35,13 +35,13 @@ const ImportBar = ({ review, importInFlight, settingsStatus }: ImportBarProps): 
         />
       )),
       Match.tag('Ready', (ready) =>
-        ImportWrite.isNothingToImport(ready) ? (
+        ImportWrite.isNothingToWrite(ready) ? (
           <NothingToImportSentence overall={review.totals.overall} />
         ) : (
           <ReadyToImportAction
             overall={review.totals.overall}
             isReadingAgain={settingsStatus._tag === 'ReadingAgain'}
-            importInFlight={importInFlight}
+            writeInFlight={writeInFlight}
           />
         )
       ),

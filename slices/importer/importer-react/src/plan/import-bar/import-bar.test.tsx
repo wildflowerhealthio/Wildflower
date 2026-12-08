@@ -62,12 +62,12 @@ const ready = reviewedPlanOf(planOfEntries([newObservation]))
 const renderBar = (
   review: Review,
   {
-    importInFlight = false,
+    writeInFlight = false,
     settingsStatus = SettingsStatus.Applied(),
-  }: { readonly importInFlight?: boolean; readonly settingsStatus?: SettingsStatus } = {}
+  }: { readonly writeInFlight?: boolean; readonly settingsStatus?: SettingsStatus } = {}
 ): void => {
   renderInPlanContexts(
-    <ImportBar review={review} importInFlight={importInFlight} settingsStatus={settingsStatus} />
+    <ImportBar review={review} writeInFlight={writeInFlight} settingsStatus={settingsStatus} />
   )
 }
 
@@ -110,7 +110,7 @@ describe('ImportBar', () => {
     const cases = [
       {},
       { settingsStatus: SettingsStatus.ReadingAgain() },
-      { importInFlight: true },
+      { writeInFlight: true },
     ].map((over) => {
       renderBar(ready, over)
       const shown = {

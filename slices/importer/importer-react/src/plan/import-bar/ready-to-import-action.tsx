@@ -12,7 +12,7 @@ interface ReadyToImportActionProps {
   /** Whether the files are read again under changed settings: Import waits. */
   readonly isReadingAgain: boolean
   /** Whether the write is in flight: Import waits. */
-  readonly importInFlight: boolean
+  readonly writeInFlight: boolean
 }
 
 /**
@@ -24,7 +24,7 @@ interface ReadyToImportActionProps {
 const ReadyToImportAction = ({
   overall,
   isReadingAgain,
-  importInFlight,
+  writeInFlight,
 }: ReadyToImportActionProps): JSX.Element => {
   const sentenceId = useId()
   return (
@@ -35,7 +35,7 @@ const ReadyToImportAction = ({
       <div className={styles['ready-to-import-action__controls']}>
         <ImportButton
           label={importButtonLabel(overall)}
-          disabled={importInFlight || isReadingAgain}
+          disabled={writeInFlight || isReadingAgain}
           sentenceId={sentenceId}
         />
       </div>

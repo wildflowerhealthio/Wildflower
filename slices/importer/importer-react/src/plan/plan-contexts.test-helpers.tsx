@@ -35,7 +35,7 @@ const importActionsOf = (given: Partial<ImportActions> = {}): ImportActions => (
   resetChoices: unexpected('resetChoices'),
   changeSettings: unexpected('changeSettings'),
   askToReadAgain: unexpected('askToReadAgain'),
-  askToImport: unexpected('askToImport'),
+  askToWrite: unexpected('askToWrite'),
   startOver: unexpected('startOver'),
   ...given,
 })

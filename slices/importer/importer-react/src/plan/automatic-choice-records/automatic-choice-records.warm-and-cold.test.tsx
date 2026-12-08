@@ -30,11 +30,11 @@ afterEach(cleanup)
 /** The two lists of the plan page for `review`. */
 const pageOf = (review: Review): JSX.Element => (
   <div>
-    <ManualInspectionRecords review={review} importInFlight={false} />
+    <ManualInspectionRecords review={review} writeInFlight={false} />
     <AutomaticChoiceRecords
       review={review}
       referencedRecords={referencedRecordsOf(review.readAt, review.resolution)}
-      importInFlight={false}
+      writeInFlight={false}
       settings={defaultFormatSettings}
       headingRef={createRef()}
     />

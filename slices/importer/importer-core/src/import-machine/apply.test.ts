@@ -10,7 +10,7 @@ import {
   failed,
   folded,
   foldOf,
-  IMPORT_ASKED,
+  WRITE_ASKED,
   keyOf,
   PICKS,
   reviewEvent,
@@ -33,14 +33,14 @@ describe('ImportMachine: an event for a phase the import is not at', () => {
     } = WritingMachine.startWritingResources([storedTyra])
     const events = [
       DONT_ADD_PRESCRIPTION,
-      IMPORT_ASKED,
+      WRITE_ASKED,
       writingEvent(WritingMachine.Event.ResourcesWereWritten({ answers: write })),
     ]
-    const importing = writing(reviewing())
+    const whileWriting = writing(reviewing())
     const finished = apply({
-      state: importing,
+      state: whileWriting,
       event: writingEvent(
-        WritingMachine.Event.ResourcesWereWritten({ answers: writeOf(importing) })
+        WritingMachine.Event.ResourcesWereWritten({ answers: writeOf(whileWriting) })
       ),
     }).destination
     const states = [foldOf([Event.FilesPicked({ picks: PICKS })]), failed(), finished]
@@ -63,28 +63,28 @@ describe('ImportMachine: an event for a phase the import is not at', () => {
   it('should give back the same state for a write’s answer while reviewing, and for a read again asked while writing', () => {
     // Arrange
     const reviewed = reviewing()
-    const importing = writing(reviewing())
-    const write = writeOf(importing)
+    const whileWriting = writing(reviewing())
+    const write = writeOf(whileWriting)
 
     // Act
     const atReview = folded(reviewed, [
       writingEvent(WritingMachine.Event.ResourcesWereWritten({ answers: write })),
     ])
-    const atWrite = folded(importing, [Event.ReadAgainAsked()])
+    const atWrite = folded(whileWriting, [Event.ReadAgainAsked()])
 
     // Assert
     expect({
       atReview: atReview.destination === reviewed && atReview.sideEffects.length === 0,
-      atWrite: atWrite.destination === importing && atWrite.sideEffects.length === 0,
+      atWrite: atWrite.destination === whileWriting && atWrite.sideEffects.length === 0,
     }).toEqual({ atReview: true, atWrite: true })
   })
 
   it('should take no choice, reset or existing record picked while writing', () => {
     // Arrange
-    const importing = writing(reviewing())
+    const whileWriting = writing(reviewing())
 
     // Act
-    const after = folded(importing, [
+    const after = folded(whileWriting, [
       DONT_ADD_PRESCRIPTION,
       reviewEvent(ReviewMachine.Event.ChoicesReset({ keys: [keyOf(tyraA)] })),
       reviewEvent(
@@ -93,7 +93,10 @@ describe('ImportMachine: an event for a phase the import is not at', () => {
     ])
 
     // Assert
-    expect({ phase: importing.phase._tag, unchanged: after.destination === importing }).toEqual({
+    expect({
+      phase: whileWriting.phase._tag,
+      unchanged: after.destination === whileWriting,
+    }).toEqual({
       phase: 'Writing',
       unchanged: true,
     })

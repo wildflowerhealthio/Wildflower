@@ -14,14 +14,14 @@ interface ImportButtonProps {
 
 /** The import bar's Import button: asks to write the plan. */
 const ImportButton = ({ label, disabled, sentenceId }: ImportButtonProps): JSX.Element => {
-  const { askToImport } = useImportActions()
+  const { askToWrite } = useImportActions()
   return (
     <button
       type="button"
       className={`button-2 filled ${styles['import-button']}`}
       disabled={disabled}
       aria-describedby={sentenceId}
-      onClick={askToImport}
+      onClick={askToWrite}
     >
       {label}
     </button>
