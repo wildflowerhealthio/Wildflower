@@ -28,7 +28,6 @@ import {
   tyraWire,
 } from '../plan.test-helpers.ts'
 import { RecordSheet } from './record-sheet.tsx'
-import { ReferencingRecords } from './referencing-records/referencing-records.tsx'
 
 /**
  * Covers a record's sheet: what it shows of a record suggested new and of
@@ -780,44 +779,6 @@ describe('RecordSheet referrers', () => {
     }).toEqual({
       warning: '1 record will have a subject with no linked Patient record.',
       referencingRecords: ['Weight 0subject.display “U0 Other”, no reference'],
-    })
-  })
-
-  it('shows the referrers it lists, each with what it keeps in each field, how many more there are, and no warning while it has none', () => {
-    const review = asRead()
-    const referrerOf = (
-      titled: string,
-      ...fields: Arr.NonEmptyArray<string>
-    ): { readonly record: never; readonly fields: Arr.NonEmptyArray<string> } => ({
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only the title is shown
-      record: { key: keyOf(review, titled), title: titled } as never,
-      fields,
-    })
-
-    render(
-      <ReferencingRecords
-        title="Bo Bell"
-        withoutLinkedPatient={Option.none()}
-        listed={[
-          referrerOf('Rx 1', 'requester', 'performer'),
-          ...['Rx 2', 'Rx 3'].map((titled) => referrerOf(titled, 'requester')),
-        ]}
-        more={Option.some(2)}
-      />
-    )
-
-    expect({
-      listed: screen.getAllByRole('listitem').map((item) => item.textContent),
-      more: screen.getByText(/^And /u).textContent,
-      warning: screen.queryByRole('note'),
-    }).toEqual({
-      listed: [
-        'Rx 1requester.display “Bo Bell”, no referenceperformer.display “Bo Bell”, no reference',
-        'Rx 2requester.display “Bo Bell”, no reference',
-        'Rx 3requester.display “Bo Bell”, no reference',
-      ],
-      more: 'And 2 more.',
-      warning: null,
     })
   })
 })

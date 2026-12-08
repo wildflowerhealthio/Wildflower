@@ -1,0 +1,179 @@
+/**
+ * Record sheet test helpers: reviews whose records reference each other,
+ * and the records and referrers a sheet's sections are read for.
+ *
+ * @packageDocumentation
+ */
+import {
+  MatchedRecord,
+  PlanEntry,
+  RecordChoice,
+  type RecordKey,
+  Suggestion,
+} from '@wildflowerhealthio/importer-core/domain'
+import {
+  type PlanResolution,
+  type Review,
+  ReviewMachine,
+} from '@wildflowerhealthio/importer-core/review'
+import { Array as Arr, Option } from 'effect'
+
+import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
+import {
+  countingMinter,
+  incomingRecordOf,
+  planOfEntries,
+  READ_AT,
+  reviewedPlanOf,
+} from '../plan.test-helpers.ts'
+import { referencedRecordsOf } from '../wording/row-text.ts'
+import * as SheetReferences from './sheet-references.ts'
+
+/** The identifier system the test records are keyed by. */
+const SYSTEM = 'https://a.example/id'
+
+/** The generated batch as read: eight prescriptions for Tyra, and three Patients each referenced by a weight. */
+const asRead = (): Review => ReviewMachine.startReviewing(generatedBatchOf(8)).review
+
+/** The record of `review` whose copies are titled `title`, resolved. */
+const resolvedOf = (review: Review, title: string): PlanResolution.ResolvedRecord =>
+  Option.getOrThrow(Arr.findFirst(review.resolution, ({ entry }) => entry.record.title === title))
+
+/** The key of the record of `review` whose copies are titled `title`. */
+const keyOf = (review: Review, title: string): RecordKey.Type =>
+  resolvedOf(review, title).entry.record.key
+
+/** The referrers of `review`'s record titled `title`, as its sheet reads them (`SheetReferences.referrersOf`). */
+const referrersIn = (review: Review, title: string): readonly SheetReferences.Referrer[] =>
+  SheetReferences.referrersOf(
+    referencedRecordsOf(READ_AT, review.resolution),
+    review,
+    keyOf(review, title)
+  )
+
+/** The record of `review` titled `titled` as a referrer, referencing in `fields`. */
+const referrerOf = (
+  review: Review,
+  titled: string,
+  ...fields: Arr.NonEmptyArray<string>
+): SheetReferences.Referrer => ({
+  record: {
+    key: keyOf(review, titled),
+    resourceType: resolvedOf(review, titled).entry.record.resource.resourceType,
+    title: titled,
+    label: 'Create',
+  },
+  fields,
+})
+
+/** A weight observation titled `title`, its subject `subject`, saved as new. */
+const weightOf = (title: string, subject: object): PlanEntry.Type =>
+  PlanEntry.make(
+    MatchedRecord.make(countingMinter(), {
+      record: incomingRecordOf(
+        { resourceType: 'Observation', status: 'final', code: { text: title }, subject },
+        title
+      ),
+      candidates: [],
+      serverRecordUnderDerivedId: Option.none(),
+    }),
+    Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
+  )
+
+/**
+ * The review of a `resourceType` of the wire `fields` titled `title`, its
+ * choice `choice`, and `weights` weights, none or more, naming it as their
+ * subject by its identifier.
+ */
+const reviewOfReferenced = (
+  resourceType: string,
+  fields: object,
+  title: string,
+  choice: RecordChoice.Type,
+  weights: number
+): Review => {
+  const byIdentifier = { type: resourceType, identifier: { system: SYSTEM, value: 'referenced' } }
+  return reviewedPlanOf(
+    planOfEntries([
+      PlanEntry.make(
+        MatchedRecord.make(countingMinter(), {
+          record: incomingRecordOf(
+            { ...fields, resourceType, identifier: [{ system: SYSTEM, value: 'referenced' }] },
+            title
+          ),
+          candidates: [],
+          serverRecordUnderDerivedId: Option.none(),
+        }),
+        Suggestion.make(Option.some(choice), Suggestion.NoMatch())
+      ),
+      ...Array.from({ length: weights }, (_, index) =>
+        weightOf(`Weight ${String(index)}`, byIdentifier)
+      ),
+    ])
+  )
+}
+
+/**
+ * Two Patients and a weight, each saved as new: Ann, keyed by `ann`, also
+ * carries `bea`, the identifier Bea is keyed by. The weight names its
+ * subject and both of its performers by `bea`.
+ */
+const reviewOfSharedIdentifier = (): Review => {
+  const minter = countingMinter()
+  const byBea = { type: 'Patient', identifier: { system: SYSTEM, value: 'bea' } }
+  return reviewedPlanOf(
+    planOfEntries(
+      [
+        incomingRecordOf(
+          {
+            resourceType: 'Patient',
+            identifier: [
+              { system: SYSTEM, value: 'ann' },
+              { system: SYSTEM, value: 'bea' },
+            ],
+            name: [{ family: 'Ames', given: ['Ann'] }],
+          },
+          'Ann'
+        ),
+        incomingRecordOf(
+          {
+            resourceType: 'Patient',
+            identifier: [{ system: SYSTEM, value: 'bea' }],
+            name: [{ family: 'Bell', given: ['Bea'] }],
+          },
+          'Bea'
+        ),
+        incomingRecordOf(
+          {
+            resourceType: 'Observation',
+            status: 'final',
+            code: { text: 'Weight' },
+            subject: byBea,
+            performer: [byBea, byBea],
+          },
+          'Weight'
+        ),
+      ].map((record) =>
+        PlanEntry.make(
+          MatchedRecord.make(minter, {
+            record,
+            candidates: [],
+            serverRecordUnderDerivedId: Option.none(),
+          }),
+          Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
+        )
+      )
+    )
+  )
+}
+
+export {
+  asRead,
+  keyOf,
+  referrerOf,
+  referrersIn,
+  resolvedOf,
+  reviewOfReferenced,
+  reviewOfSharedIdentifier,
+  SYSTEM,
+}
