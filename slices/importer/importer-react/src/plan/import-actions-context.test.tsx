@@ -13,7 +13,7 @@ import { DecisionCard } from './decision-card.tsx'
 import { generatedBatchOf } from './generated-batch.test-helpers.ts'
 import { useImportActions } from './import-actions-context.ts'
 import { NeedsADecision } from './needs-a-decision.tsx'
-import { useOpenRecord } from './open-record-context.ts'
+import { useOpenRecordAction } from './open-record-action-context.ts'
 import { importActionsOf, PlanContexts } from './plan-contexts.test-helpers.tsx'
 import { PlanRecordRow } from './plan-record-row.tsx'
 import { rendersOf } from './render-counts.test-helpers.ts'
@@ -76,14 +76,14 @@ describe('ImportActionsContext', () => {
     })
   })
 
-  it('throws from useImportActions and useOpenRecord outside their providers', () => {
+  it('throws from useImportActions and useOpenRecordAction outside their providers', () => {
     // Arrange — React reports the error it rethrows
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
     try {
       // Act and assert
       expect(() => renderHook(useImportActions)).toThrow(NoContextException)
-      expect(() => renderHook(useOpenRecord)).toThrow(NoContextException)
+      expect(() => renderHook(useOpenRecordAction)).toThrow(NoContextException)
     } finally {
       consoleError.mockRestore()
     }

@@ -14,7 +14,7 @@ import { RecordSheet } from './record-sheet.tsx'
 
 /** What {@link useRecordSheet} gives the page. */
 interface RecordSheetOpening {
-  /** Open the sheet for the record under `key`: the same function on every render, which the page provides to its rows (`OpenRecordContext`). */
+  /** Open the sheet for the record under `key`: the same function on every render, which the page provides to its rows (`OpenRecordActionContext`). */
   readonly openRecord: (key: RecordKey.Type) => void
   /** The sheet while it is open for a record of the plan, else `null`. The page renders it once, after its sections. */
   readonly sheet: ReactNode

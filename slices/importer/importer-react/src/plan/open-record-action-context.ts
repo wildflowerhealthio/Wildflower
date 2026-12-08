@@ -9,13 +9,14 @@ import { createContext } from 'react'
  * function, the same on every render, so a memoised row that reads it is not
  * rendered again by a render of the page. `null` outside the page.
  */
-const OpenRecordContext = createContext<((key: RecordKey.Type) => void) | null>(null)
-OpenRecordContext.displayName = 'OpenRecordContext'
+const OpenRecordActionContext = createContext<((key: RecordKey.Type) => void) | null>(null)
+OpenRecordActionContext.displayName = 'OpenRecordActionContext'
 
 /**
  * Opens the sheet of the record under a key, for a row of the records
  * decided automatically. Throws when no import plan page is above it.
  */
-const useOpenRecord = (): ((key: RecordKey.Type) => void) => useContextOrThrow(OpenRecordContext)
+const useOpenRecordAction = (): ((key: RecordKey.Type) => void) =>
+  useContextOrThrow(OpenRecordActionContext)
 
-export { OpenRecordContext, useOpenRecord }
+export { OpenRecordActionContext, useOpenRecordAction }

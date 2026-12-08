@@ -11,7 +11,7 @@ import { DecidedAutomatically } from './decided-automatically.tsx'
 import { useImportActions } from './import-actions-context.ts'
 import { ImportBar } from './import-bar.tsx'
 import { NeedsADecision } from './needs-a-decision.tsx'
-import { OpenRecordContext } from './open-record-context.ts'
+import { OpenRecordActionContext } from './open-record-action-context.ts'
 import { CANCEL_IMPORT_LABEL } from './plan-text.ts'
 import { SummaryCard } from './summary-card.tsx'
 import { useRecordSheet } from './use-record-sheet.tsx'
@@ -47,8 +47,8 @@ interface ImportPlanPageProps {
  *
  * @remarks
  * It provides the sheet's `openRecord` to the records decided automatically
- * as it is (`OpenRecordContext`), the same function on every render, so a
- * row reads it with `useOpenRecord`.
+ * as it is (`OpenRecordActionContext`), the same function on every render, so a
+ * row reads it with `useOpenRecordAction`.
  */
 const ImportPlanPage = ({
   review,
@@ -76,14 +76,14 @@ const ImportPlanPage = ({
         settingsStatus={settingsStatus}
         choicesNotKept={choicesNotKept}
       />
-      <OpenRecordContext value={openRecord}>
+      <OpenRecordActionContext value={openRecord}>
         <DecidedAutomatically
           review={review}
           importInFlight={importInFlight}
           settings={settings}
           headingRef={decidedAutomaticallyHeadingRef}
         />
-      </OpenRecordContext>
+      </OpenRecordActionContext>
       {importInFlight ? null : (
         <LinkButton className={styles['import-plan-page__cancel']} onClick={startOver}>
           {CANCEL_IMPORT_LABEL}

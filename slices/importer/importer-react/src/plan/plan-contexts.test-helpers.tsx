@@ -4,7 +4,7 @@
 /**
  * The import plan page's two contexts, for a test that renders one of its
  * components without the page: the import's actions (`ImportActionsContext`)
- * and the page's `openRecord` (`OpenRecordContext`).
+ * and the page's `openRecord` (`OpenRecordActionContext`).
  *
  * @packageDocumentation
  */
@@ -14,7 +14,7 @@ import type { JSX, ReactNode } from 'react'
 
 import type { ImportActions } from '../use-import-machine.ts'
 import { ImportActionsContext } from './import-actions-context.ts'
-import { OpenRecordContext } from './open-record-context.ts'
+import { OpenRecordActionContext } from './open-record-action-context.ts'
 
 /** A function the test does not expect called, named `name`: calling it throws, which fails the test. */
 const unexpected = (name: string) => (): never => {
@@ -56,7 +56,7 @@ const PlanContexts = ({
   children,
 }: PlanContextsProps): JSX.Element => (
   <ImportActionsContext value={actions}>
-    <OpenRecordContext value={openRecord}>{children}</OpenRecordContext>
+    <OpenRecordActionContext value={openRecord}>{children}</OpenRecordActionContext>
   </ImportActionsContext>
 )
 

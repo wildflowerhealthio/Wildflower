@@ -263,8 +263,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     decided automatically the settings. It holds the record sheet
     (`use-record-sheet.tsx`): it provides the one stable `openRecord` to
     the records decided automatically as it is
-    (`open-record-context.ts`, `OpenRecordContext`), which each row reads
-    with `useOpenRecord()`, gives them the ref of their heading, and shows
+    (`open-record-action-context.ts`, `OpenRecordActionContext`), which each row reads
+    with `useOpenRecordAction()`, gives them the ref of their heading, and shows
     the sheet itself, after its sections.
   - `use-record-sheet.tsx` — `useRecordSheet`, the page's record sheet:
     which record of the plan it is open for, any record, a stable
@@ -1040,7 +1040,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   `plan/import-actions-context.test.tsx` pins that the two lists, rendered
   again by their parent under the same actions, render no row or card
   again, and every one under new actions, and that `useImportActions` and
-  `useOpenRecord` throw outside their providers.
+  `useOpenRecordAction` throw outside their providers.
   `plan/decided-automatically.test.tsx` pins, over the batch
   `plan/generated-batch.test-helpers.ts` builds, which rows and cards one
   step renders again, one test per case this file lists under

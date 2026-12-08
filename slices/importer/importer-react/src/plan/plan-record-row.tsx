@@ -7,7 +7,7 @@ import { flushSync } from 'react-dom'
 
 import * as ExistingRecordQuery from './existing-record-query.ts'
 import { useImportActions } from './import-actions-context.ts'
-import { useOpenRecord } from './open-record-context.ts'
+import { useOpenRecordAction } from './open-record-action-context.ts'
 import * as PlanSections from './plan-sections.ts'
 import {
   CHANGED_CHIP,
@@ -45,7 +45,7 @@ interface PlanRecordRowProps {
  * one of its props changes in value (`propsAreEffectTsEqual`). Its row is a `Data`
  * value of what it shows, and its group's `openPicker` is the same function
  * on every render. It reads the import's actions (`useImportActions`) and
- * the page's `openRecord` (`useOpenRecord`) from context, each the same on
+ * the page's `openRecord` (`useOpenRecordAction`) from context, each the same on
  * every render, and calls them, as `openPicker`, with its record's key.
  * So after a choice it renders again only when what it shows changed.
  */
@@ -55,7 +55,7 @@ const UnmemoisedPlanRecordRow = ({
   openPicker,
 }: PlanRecordRowProps): JSX.Element => {
   const { makeChoice, resetChoices } = useImportActions()
-  const openRecord = useOpenRecord()
+  const openRecord = useOpenRecordAction()
   const options = rowOptionsOf(row)
   const isChanged = PlanSections.isChanged(row)
   const rowRef = useRef<HTMLDivElement>(null)
