@@ -134,26 +134,26 @@ When asked "what is this for", answer with a rename table (old → new → why),
 
 ### Structure
 
-- **CSS modules with BEM, built on tundraish.** Per-component modules; block is the component file in kebab-case, `block__element`, `block--modifier`, read as `styles['tab-bar__tab']`; the existing CSS variables and shared classes; "Do as much styling as you can with tundra and react-tundraish" (PRs #22, #30, #160, #199, #454, #686). Shared elements (fields, loaders, error pages, avatars) belong in `react-tundraish`, not a slice (PRs #41, #48, #304, #746). A page padding variable, not per-page padding (PR #199). Breakpoints switch together (PR #1252). Dark and light mode use the app palette everywhere (PR #238).
-- **Components speak the domain.** A consent form "needs to become a folder of several things with components that speak the domain" (PR #304). Lift repeated JSX into a component (PR #22); lift page wrapping into the route component when every page uses it (PR #112). Page logic lives in a page hook declared beside the page, "so that it and the UI can be examined independently" (PR #1270); pure logic goes further down, into core.
-- **The router owns navigational state.** Tabs are child routes, not a query param (PR #1252); links are `<Link>`s and switching is handled by the router (PR #1118); file-based routing where the app has it (PRs #1140, #1270); a value tied to the route is read from the router or passed as a prop, not stuffed in a React context (PR #1270). Every page that needs a patient has the patient in its URL (PR #1277).
-- **Minimise wrappers and refs.** "Is every single div/span needed?" (PR #8) A hook that renders nothing must not render an empty div (PR #888). A body component is a fragment so the container's styles apply (PR #126). State over refs, unless something genuinely must be a ref (PR #128); updater-function `setState` when the next state depends on the previous (PR #783).
-- **Root props pass through.** A shared component's props extend its outermost element's props, `Omit`ting the ones it sets itself, and it spreads the rest onto that element before its own attributes; a caller's `className` joins its own through `cn`. A caller puts an `id`, `aria-*`, `data-*` or `ref` on the component rather than wrapping it (PR #1390).
+- **CSS modules with BEM, built on tundraish.** The block is the component file in kebab-case, read as `styles['tab-bar__tab']` and `block--modifier`; use the existing variables and shared classes. Shared elements live in `react-tundraish`; one page padding variable; dark and light mode use the app palette (#160, #199, #304).
+- **Components speak the domain.** Repeated JSX becomes a component. Page logic lives in a page hook beside the page, "so that it and the UI can be examined independently"; pure logic goes further down, into core (#304, #1270).
+- **The router owns navigational state.** Tabs are child routes; links are `<Link>`s; a route's values come from the router or props, not a context; a page that needs a patient has it in its URL (#1252, #1270, #1277).
+- **Minimise wrappers and refs.** "Is every single div/span needed?" No empty divs; a body component is a fragment; state over refs; updater-function `setState` when the next state depends on the last (#8, #128).
+- **Root props pass through.** A shared component's props extend its outermost element's, minus those it sets, spread before its own attributes, with `className` joined through `cn`. Callers put `id`, `aria-*`, `data-*` or `ref` on the component rather than wrapping it (#1390).
 
 ### Behaviour
 
-- **Mutations are honest.** Optimistic updates roll back on error, errors render in a banner, sibling writers are disabled while a request is in flight (PR #258). Don't clobber a user's dirty field on an unrelated revision bump: "If the state on server hasn't changed for a field, don't replace it, is a general rule." (PR #191)
-- **Errors and notes go above the buttons, full width.** "I never want to see a message below the buttons." (PR #1095) "Please use the full width above that button to display any error or info." (PRs #1162, #1270) Each fact has one wording in one place; an action's reason never restates a status shown nearby.
-- **Do both, not a mode.** Show a button for folders _and_ a button for files; always render the multipicker; "Rather than a mode, I think we should always have a great multipicker." (PR #712) Infinite scroll, not "Show more", matching the other apps (PR #712).
-- **First paint is real.** Prefetch so the page has data on first render, "hiding the web app nature of these pages" (PR #121); redirect in a way that avoids a flash rather than rendering a transient page (PR #304). Banners and content sit inside the safe-area padding (PR #888).
-- **Status is served, not polled.** Manual refresh until a live stream exists; health comes from the server's `/health`, not a separate status slice (PRs #980, #1000, #1004).
+- **Mutations are honest.** Optimistic updates roll back, errors show in a banner, sibling writers are disabled in flight; a field unchanged on the server is never replaced under the user (#191, #258).
+- **Messages go above the buttons.** "I never want to see a message below the buttons." Full width; each fact has one wording in one place (#1095).
+- **Do both, not a mode.** "Rather than a mode, I think we should always have a great multipicker." Infinite scroll, as in the other apps (#712).
+- **First paint is real.** Prefetch so the page renders with data; redirect without a flash; content sits inside the safe area (#121, #888).
+- **Status is served, not polled.** Health comes from the server's `/health`; refresh is manual until a live stream exists (#1000).
 
 ### Copy and product sense
 
-- **Think like the product owner.** "Maybe just 'Delete from my device' with a 'this doesn't necessarily remove information this app has stored', idk, think about it as a product owner." (PR #318) Settings get a reassuring explainer under them ("Some apps need to access your health data over the internet to work."). Describe a FHIR server, not a device, in user-facing language about data sources (PR #506).
-- **Labels are literal and consistent.** "Apps" on the home button and "app launcher" in settings (PR #1270); "Wildflower Medications", "OHIF Imaging Viewer" (PR #1281); Title Case for titles, `Authorize a Device` (PR #125); names with ids, not ids alone, because "Client IDs are random and opaque" (PR #1140).
-- **Say how long data lasts, not where it lives.** "Keep until this tab closes or refreshes", not "Keep this chat in memory" (PR #1533).
-- **Borrow familiar interaction design.** iOS home-screen rearrange for reordering (PR #318); a tabs-style picker when switching forms (PR #318); a closed eye for anonymise and an open eye for dismiss (PR #632).
+- **Think like the product owner.** Settings carry a reassuring line of explanation; data sources are FHIR servers, not devices (#318, #506).
+- **Labels are literal and consistent.** Title Case for titles; names beside ids, because "Client IDs are random and opaque" (#1140, #1270).
+- **Say how long data lasts, not where it lives:** "Keep until this tab closes or refreshes" (#1533).
+- **Borrow familiar interaction design:** iOS home-screen rearranging, a tabs-style picker, a closed eye to anonymise (#318, #632).
 
 ## 8. Comments and documentation
 
