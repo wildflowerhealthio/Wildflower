@@ -1,0 +1,55 @@
+/*
+ * The line naming the first record with no choice, Go to record and the
+ * disabled Import, in one box that sticks below the status bar below 768px;
+ * from 768px they sit in a row in the import bar's box.
+ */
+.undecided-record-action {
+  position: sticky;
+  top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-7);
+  border: 1px solid var(--card-color-border);
+  border-radius: var(--radius-4);
+  background: var(--color-background);
+  box-shadow: var(--card-box-shadow);
+}
+
+.undecided-record-action__line {
+  margin: 0;
+  font-size: var(--font-size-3);
+  font-weight: var(--font-weight-2);
+  line-height: var(--line-height-4);
+  color: var(--color-warning-foreground);
+  text-wrap: pretty;
+}
+
+.undecided-record-action__go-to-record {
+  align-self: flex-start;
+}
+
+@media (min-width: 768px) {
+  .undecided-record-action {
+    position: static;
+    flex: 1;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-5) var(--space-8);
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .undecided-record-action__line {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .undecided-record-action__go-to-record {
+    align-self: center;
+    flex: none;
+  }
+}

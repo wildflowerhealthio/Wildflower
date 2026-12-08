@@ -6,7 +6,7 @@ import { Array as Arr, type DateTime, Option } from 'effect'
 import { type JSX, type ReactNode, useId } from 'react'
 
 import { UpdateWithImportCheckbox } from '../../differences-tray.tsx'
-import * as ExistingRecordQuery from '../../existing-record-query.ts'
+import * as ExistingRecordQuery from '../../existing-picker/existing-record-query.ts'
 import { useImportActions } from '../../import-actions-context.ts'
 import * as MergeDifferences from '../../merge-differences.ts'
 import {
@@ -42,7 +42,7 @@ interface RecordChoiceRadioGroupProps {
   /** Whether the write is in flight: no choice can be made until it settles. */
   readonly importInFlight: boolean
   /** Called with the record's own key: opens the existing-record picker the sheet shows. */
-  readonly openPicker: (key: RecordKey.Type) => void
+  readonly openExistingRecordPicker: (key: RecordKey.Type) => void
 }
 
 /** A record choice's tag: which of the three options it is. */
@@ -184,7 +184,7 @@ const RecordChoiceRadioGroup = ({
   possibleMerges,
   suggestionReason,
   importInFlight,
-  openPicker,
+  openExistingRecordPicker,
 }: RecordChoiceRadioGroupProps): JSX.Element => {
   const { makeChoice } = useImportActions()
   const radioName = useId()
@@ -209,7 +209,7 @@ const RecordChoiceRadioGroup = ({
     makeChoice([key], chosen)
   }
   const handleOpenPicker = (): void => {
-    openPicker(key)
+    openExistingRecordPicker(key)
   }
   return (
     <fieldset disabled={importInFlight} className={styles['record-choice-radio-group']}>
