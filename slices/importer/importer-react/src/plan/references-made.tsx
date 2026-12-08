@@ -2,12 +2,7 @@ import type { RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import { type Array as Arr, Option } from 'effect'
 import type { JSX } from 'react'
 
-import {
-  DISPLAY_ONLY_STATE,
-  REFERENCED_RECORD_STATES,
-  referenceFieldLabel,
-  REFERENCES_HEADING,
-} from './plan-text.ts'
+import { referenceFieldLabel, REFERENCES_HEADING } from './plan-text.ts'
 import type * as SheetReferences from './record-sheet-references.ts'
 import { RecordSheetSection } from './record-sheet-section.tsx'
 import styles from './references-made.module.css'
@@ -20,18 +15,28 @@ interface ReferencesMadeProps {
   readonly showRecord: (key: RecordKey.Type) => void
 }
 
-/** A reference's field and the type it names, over what it shows. */
+/** A reference's field and the type it names, over what it shows, then what the import does with it. */
 const ReferenceText = ({
-  reference: { field, referencedType, display },
+  reference: { field, referencedType, display, state },
 }: {
   readonly reference: SheetReferences.ReferenceMade
 }): JSX.Element => (
-  <span className={styles['references-made__text']}>
-    <span className={styles['references-made__field']}>
-      {referenceFieldLabel({ field, referencedType })}
+  <>
+    <span className={styles['references-made__text']}>
+      <span className={styles['references-made__field']}>
+        {referenceFieldLabel({ field, referencedType })}
+      </span>
+      <span className={styles['references-made__display']}>{display}</span>
     </span>
-    <span className={styles['references-made__display']}>{display}</span>
-  </span>
+    {state.pipe(
+      Option.map((shownState) => (
+        <span key="state" className={styles['references-made__state']}>
+          {shownState}
+        </span>
+      )),
+      Option.getOrNull
+    )}
+  </>
 )
 
 /**
@@ -47,7 +52,7 @@ const ReferencesMade = ({ references, showRecord }: ReferencesMadeProps): JSX.El
       {references.map((reference) => (
         <li key={reference.path} className={styles['references-made__reference']}>
           {reference.record.pipe(
-            Option.map(({ key, label }) => (
+            Option.map(({ key }) => (
               <button
                 key="record"
                 type="button"
@@ -57,9 +62,6 @@ const ReferencesMade = ({ references, showRecord }: ReferencesMadeProps): JSX.El
                 }}
               >
                 <ReferenceText reference={reference} />
-                <span className={styles['references-made__state']}>
-                  {REFERENCED_RECORD_STATES[label]}
-                </span>
                 <svg
                   aria-hidden="true"
                   className={styles['references-made__chevron']}
@@ -74,9 +76,6 @@ const ReferencesMade = ({ references, showRecord }: ReferencesMadeProps): JSX.El
             Option.getOrElse(() => (
               <div className={styles['references-made__row']}>
                 <ReferenceText reference={reference} />
-                {reference.isDisplayOnly ? (
-                  <span className={styles['references-made__state']}>{DISPLAY_ONLY_STATE}</span>
-                ) : null}
               </div>
             ))
           )}

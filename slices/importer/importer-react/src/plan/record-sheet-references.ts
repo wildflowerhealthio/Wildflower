@@ -11,6 +11,7 @@ import type { PlanResolution, Review } from '@wildflowerhealthio/importer-core/r
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Data, Equal, HashMap, identity, Option } from 'effect'
 
+import { DISPLAY_ONLY_STATE, REFERENCED_RECORD_STATES } from './plan-text.ts'
 import * as RowText from './row-text.ts'
 
 /**
@@ -25,8 +26,12 @@ interface ReferenceMade {
   readonly field: string
   readonly referencedType: Option.Option<string>
   readonly display: string
-  /** Whether it keeps its display alone: the record it names is not added, or it names none. */
-  readonly isDisplayOnly: boolean
+  /**
+   * What the import does with what it names: the label of the record of
+   * the import it names (`REFERENCED_RECORD_STATES`); "Display only" when it
+   * names none and keeps its display alone; `None` otherwise.
+   */
+  readonly state: Option.Option<string>
   readonly record: Option.Option<RowText.ReferencedRecord>
 }
 
@@ -69,7 +74,10 @@ const referencesMadeBy = (
           () => typeStatedBy(reference)
         ),
         display,
-        isDisplayOnly,
+        state: record.pipe(
+          Option.map(({ label }) => REFERENCED_RECORD_STATES[label]),
+          Option.orElse(() => Option.liftPredicate(DISPLAY_ONLY_STATE, () => isDisplayOnly))
+        ),
         record,
       })
     )

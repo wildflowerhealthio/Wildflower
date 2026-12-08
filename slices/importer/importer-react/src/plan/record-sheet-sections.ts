@@ -59,10 +59,13 @@ interface ChangedFieldsSection {
 }
 
 /** What **Referencing records** shows while the record is not added. */
-interface ReferencingRecords {
-  readonly referrers: Arr.NonEmptyReadonlyArray<SheetReferences.Referrer>
-  /** How many referrers are left with a subject that is no linked Patient record; none for a record that is no Patient. */
-  readonly withoutLinkedPatient: number
+interface ReferencingRecordsSection {
+  /** How many referrers are left with a subject that is no linked Patient record; `None` for a record that is no Patient, or when none are. */
+  readonly withoutLinkedPatient: Option.Option<number>
+  /** The first referrers, at most {@link LISTED}. */
+  readonly listed: Arr.NonEmptyReadonlyArray<SheetReferences.Referrer>
+  /** How many referrers there are beyond those listed; `None` when there are none. */
+  readonly more: Option.Option<number>
 }
 
 /**
@@ -76,7 +79,7 @@ interface Type {
   /** **Changed fields**: shown while the record's choice merges into a possible merge that differs on something. */
   readonly changedFields: Option.Option<ChangedFieldsSection>
   /** **Referencing records**: shown while the record is not added and something references it. */
-  readonly referencingRecords: Option.Option<ReferencingRecords>
+  readonly referencingRecords: Option.Option<ReferencingRecordsSection>
   /** **Referenced by**: shown while something references the record. */
   readonly referencedBy: Option.Option<Arr.NonEmptyReadonlyArray<SheetReferences.ReferrerCount>>
   /** **References**: shown while the record makes a reference with something to show. */
@@ -114,14 +117,22 @@ const changedFieldsOf = (
   }),
 })
 
-/** How many of `referrers` are left with no linked Patient record when `record`, a Patient, is not added; none for any other record. */
-const withoutLinkedPatientOf = (
+/** How many referrers **Referencing records** lists before it counts the rest. */
+const LISTED = 3
+
+/** What **Referencing records** shows of `referrers`, the records that reference `record`. */
+const referencingRecordsOf = (
   record: IncomingRecord.Type,
-  referrers: readonly SheetReferences.Referrer[]
-): number =>
-  IncomingRecord.resourceTypeOf(record) === 'Patient'
-    ? SheetReferences.subjectReferrersIn(referrers)
-    : 0
+  referrers: Arr.NonEmptyReadonlyArray<SheetReferences.Referrer>
+): ReferencingRecordsSection => ({
+  withoutLinkedPatient: Option.liftPredicate(
+    SheetReferences.subjectReferrersIn(referrers),
+    (subjectReferrers) =>
+      IncomingRecord.resourceTypeOf(record) === 'Patient' && subjectReferrers > 0
+  ),
+  listed: Arr.headNonEmpty(Arr.chunksOf(referrers, LISTED)),
+  more: Option.liftPredicate(referrers.length - LISTED, (more) => more > 0),
+})
 
 /** The sections of `resolved`'s sheet, read off `review`, every record titled by `referencedRecords`. */
 const of = (
@@ -131,7 +142,10 @@ const of = (
 ): Type => {
   const { entry, label, id } = resolved
   const { record } = entry
-  const referrers = RecordReferences.referrersOf(review.plan.recordReferences, record.key).length
+  const referrerCount = RecordReferences.referrersOf(
+    review.plan.recordReferences,
+    record.key
+  ).length
   const possibleMerges = possibleMergesOfRecord(review.possibleMerges, record.key)
   const choice = PlanEntry.effectiveChoice(entry)
   const referringRecords = Option.liftPredicate(
@@ -141,14 +155,14 @@ const of = (
   return {
     title: rowTitleOf(review.readAt, entry),
     onImport: {
-      referrers,
+      referrers: referrerCount,
       possibleMerges,
       suggestionReason: ReasonTag.suggestionReasonOf({
         entry,
         possibleMerges,
         suggestedDifferences: PlanSections.suggestedDifferencesOf(review.possibleMerges, entry),
         label,
-        referrers,
+        referrers: referrerCount,
       }),
     },
     changedFields: Option.map(
@@ -158,10 +172,7 @@ const of = (
     ),
     referencingRecords: referringRecords.pipe(
       Option.filter(() => Option.exists(choice, RecordChoice.is('DontAdd'))),
-      Option.map((referrersOfNotAdded): ReferencingRecords => ({
-        referrers: referrersOfNotAdded,
-        withoutLinkedPatient: withoutLinkedPatientOf(record, referrersOfNotAdded),
-      }))
+      Option.map((referrers) => referencingRecordsOf(record, referrers))
     ),
     referencedBy: referringRecords.pipe(
       Option.map(SheetReferences.countsByFieldOf),
@@ -178,4 +189,4 @@ const of = (
 }
 
 export { of }
-export type { ChangedField, ChangedFieldsSection, OnImport, ReferencingRecords, Type }
+export type { ChangedField, ChangedFieldsSection, ReferencingRecordsSection, Type }

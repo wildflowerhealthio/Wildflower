@@ -92,12 +92,11 @@ const RecordSheet = ({
             Option.getOrNull
           )}
           {sections.referencingRecords.pipe(
-            Option.map(({ referrers, withoutLinkedPatient }) => (
+            Option.map((referencingRecords) => (
               <ReferencingRecords
                 key="referencing-records"
                 title={sections.title}
-                referrers={referrers}
-                withoutLinkedPatient={withoutLinkedPatient}
+                {...referencingRecords}
               />
             )),
             Option.getOrNull
