@@ -2,9 +2,9 @@ import type { ImportPlan } from '@wildflowerhealthio/importer-core/domain'
 import type { DateTime } from 'effect'
 import { type JSX, useId } from 'react'
 
+import { ResourceTypeGroup } from './automatic-choice-records/resource-type-group/resource-type-group.tsx'
 import type * as PlanSections from './plan-sections.ts'
-import { PEOPLE_HEADING, PEOPLE_LINE } from './plan-text.ts'
-import { RecordGroup } from './record-group.tsx'
+import { PEOPLE_HEADING, PEOPLE_LINE } from './wording/plan-text.ts'
 import styles from './people-section.module.css'
 
 /** What {@link PeopleSection} shows and does. */
@@ -32,7 +32,7 @@ const PeopleSection = ({ groups, now, plan }: PeopleSectionProps): JSX.Element =
         <p className={styles['people-section__line']}>{PEOPLE_LINE}</p>
       </div>
       {groups.map((group) => (
-        <RecordGroup
+        <ResourceTypeGroup
           key={group.resourceType}
           group={group}
           sectionTag="People"

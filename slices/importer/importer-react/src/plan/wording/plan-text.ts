@@ -1,0 +1,1003 @@
+/**
+ * Every sentence, label and plural the import plan page shows, held apart
+ * from the components so the page, its tests and the host app's end-to-end
+ * assertions all name the same text.
+ *
+ * @packageDocumentation
+ */
+import type { DicomSettings } from '@wildflowerhealthio/dicom-importer-core'
+import { HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
+import type { BatchEntryOutcome, MatchGrade } from '@wildflowerhealthio/fhir-r4/clients'
+import { type ExistingRecord } from '@wildflowerhealthio/importer-core/domain'
+import { ReadAgainFailure } from '@wildflowerhealthio/importer-core/import-machine'
+import { type PlanResolution, PlanTotals } from '@wildflowerhealthio/importer-core/review'
+import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
+import type { LifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
+import { Array as Arr, Data, Match, Option } from 'effect'
+
+import type * as ExistingRecordQuery from '../existing-record-query.ts'
+
+/** The kicker over the summary card's title: the plan is not written yet. */
+const IMPORT_PLAN_KICKER = 'Import plan · not imported yet'
+
+/** The heading once the plan is written. */
+const COMPLETE_HEADING = 'Import complete'
+
+/** Said while the picked files are read and the existing records searched. */
+const READING_MESSAGE = 'Reading the files and searching for existing records…'
+
+/** Said when the files could not be read and planned against the existing records. */
+const READ_FAILED_MESSAGE =
+  'These files could not be planned against the existing records. Nothing was imported.'
+
+/** The action that drops the files read and goes back to choosing. */
+const CHOOSE_OTHER_FILES_LABEL = 'Choose other files'
+
+/** The action that drops the plan and goes back to choosing files. */
+const CANCEL_IMPORT_LABEL = 'Cancel import'
+
+/** The action after an import that goes back to choosing files. */
+const IMPORT_MORE_FILES_LABEL = 'Import more files'
+
+/** The line of a picked file no format recognised. */
+const NOT_RECOGNISED_LINE = 'Not a recognised format'
+
+/** The line of a picked file its format could not read. */
+const UNREADABLE_LINE = 'Could not be read'
+
+/** The import bar's sentence when every record is the same as an existing one. */
+const NOTHING_TO_IMPORT_SENTENCE =
+  'Nothing to import. Every record is the same as an existing record.'
+
+/** The import bar's sentence when no record could be read from the picked files. */
+const NO_RECORDS_READ_SENTENCE = 'No records could be read from these files.'
+
+/** Said when the transaction was refused, so nothing was written. */
+const REFUSED_MESSAGE = 'No records were written. The import plan is kept.'
+
+/** Said when no answer came back, so the transaction may have been written. */
+const UNANSWERED_MESSAGE =
+  'No answer came back, so it is not known whether the records were written. The import plan is kept.'
+
+/** What a write failure says: refused, or unanswered. */
+const writeFailureMessage = (failure: WriteFailure.Type): string =>
+  WriteFailure.match(failure, {
+    Refused: () => REFUSED_MESSAGE,
+    Unanswered: () => UNANSWERED_MESSAGE,
+  })
+
+/** The summary card's count labels, in the order the card shows them. */
+const CountLabel = {
+  Create: 'Create',
+  Update: 'Update',
+  LinkToExisting: 'Link to existing',
+  NeedsDecision: 'Needs a decision',
+} as const
+
+/** `count` beside `noun`, singular for one, else `nouns` (`noun` + "s" by default). */
+const countOf = (count: number, noun: string, nouns = `${noun}s`): string =>
+  `${count} ${count === 1 ? noun : nouns}`
+
+/** The summary card's title: "47 records from 3 files". */
+const summaryTitle = (records: number, files: number): string =>
+  `${countOf(records, 'record')} from ${countOf(files, 'file')}`
+
+/** Under the Needs a decision count: how many records still have no choice. */
+const openLine = (open: number): string => `${open} open`
+
+/**
+ * What `counts` says of each label: "12 new", "2 updated", "55 linked", then
+ * what is not added, not needed and open, each part only when it counts a
+ * record.
+ */
+const labelPartsOf = (counts: PlanTotals.Counts): readonly string[] => {
+  const { Create, Update, LinkToExisting, DontAdd, Unneeded, Open } = counts.byLabel
+  const parts: readonly (readonly [number, string])[] = [
+    [Create, 'new'],
+    [Update, 'updated'],
+    [LinkToExisting, 'linked'],
+    [DontAdd, 'not added'],
+    [Unneeded, 'not needed'],
+    [Open, 'open'],
+  ]
+  return parts.filter(([count]) => count > 0).map(([count, word]) => `${count} ${word}`)
+}
+
+/**
+ * One file set's status line: "69 records · 12 new · 2 updated · 55 linked",
+ * then what is not added, not needed and open, each part only when it counts
+ * a record.
+ */
+const fileSetLine = (counts: PlanTotals.Counts): string =>
+  [countOf(PlanTotals.recordsOf(counts), 'record'), ...labelPartsOf(counts)].join(' · ')
+
+/** What a write creates, updates and links: "47 new, 2 updated, 65 linked". */
+const writtenCounts = (counts: PlanTotals.Counts): string =>
+  `${counts.byLabel.Create} new, ${counts.byLabel.Update} updated, ${counts.byLabel.LinkToExisting} linked`
+
+/** The Import button's label: "Import · 47 new, 2 updated, 65 linked". */
+const importButtonLabel = (counts: PlanTotals.Counts): string => `Import · ${writtenCounts(counts)}`
+
+/**
+ * The import bar's sentence for a plan ready to write: how many records are
+ * not added, when any is, then that the write is one transaction.
+ */
+const readySentence = (counts: PlanTotals.Counts): string =>
+  `${counts.byLabel.DontAdd === 0 ? '' : `${countOf(counts.byLabel.DontAdd, 'record')} not added. `}Written as one transaction: all records or none.`
+
+/** "a" or "an" before `word`, by its first letter. */
+const articleFor = (word: string): string => (/^[AEIOU]/iu.test(word) ? 'an' : 'a')
+
+/** What names a record a reviewer is to select something for, as a sentence names it. */
+interface RecordToSelect {
+  readonly resourceType: string
+  /** The record's title in a sentence. */
+  readonly title: string
+  /** The title of the file set it is listed under. */
+  readonly fileTitle: string
+}
+
+/**
+ * The words before the file's title in a Needs a decision card's title:
+ * "Select a Patient record for Tyra Banks from".
+ */
+const selectRecordLead = ({ resourceType, title }: Omit<RecordToSelect, 'fileTitle'>): string =>
+  `Select ${articleFor(resourceType)} ${resourceType} record for ${title} from`
+
+/** A Needs a decision card's title: "Select a Patient record for Tyra Banks from a.har". */
+const selectRecordTitle = (record: RecordToSelect): string =>
+  `${selectRecordLead(record)} ${record.fileTitle}`
+
+/**
+ * The import bar's line while a record has no choice: "Select a Patient
+ * record for Tyra Banks from a.har.", the title of its card as a sentence.
+ */
+const undecidedRecordLine = (record: RecordToSelect): string => `${selectRecordTitle(record)}.`
+
+/** The import bar's action that scrolls to the first record with no choice. */
+const GO_TO_RECORD_LABEL = 'Go to record'
+
+/** The line under the Needs a decision heading: why these records are asked about. */
+const NEEDS_A_DECISION_LINE =
+  'These records were matched on their contents rather than an identifier, or had an identifier that matched more than one existing record.'
+
+/**
+ * Why a record needs a decision, as its card's meta line counts it: several
+ * existing records carry its identifier (`IdentifierMatches`), or existing
+ * records match it by name and other records reference it (`NameMatches`,
+ * with the identity fields the incoming record states that no match
+ * differs on).
+ */
+type DecisionMatches = Data.TaggedEnum<{
+  IdentifierMatches: { readonly count: number }
+  NameMatches: { readonly count: number; readonly sameFields: readonly string[] }
+}>
+
+const DecisionMatches = Data.taggedEnum<DecisionMatches>()
+
+/**
+ * A Needs a decision card's meta line: "Not selected · 2 possible matches ·
+ * referenced by 22 records · same name, birthDate". "Not selected" only
+ * while nothing is chosen; "N identifier matches" for a record several
+ * existing records carry the identifier of, "N possible matches" and the
+ * fields they agree on, when any, for a name match; the referrers only when
+ * a record references it.
+ */
+const decisionMetaLine = ({
+  isOpen,
+  matches,
+  referrers,
+}: {
+  /** Whether nothing is chosen for the record. */
+  readonly isOpen: boolean
+  readonly matches: DecisionMatches
+  readonly referrers: number
+}): string =>
+  [
+    isOpen ? 'Not selected' : null,
+    ...DecisionMatches.$match(matches, {
+      IdentifierMatches: ({ count }) => [
+        countOf(count, 'identifier match', 'identifier matches'),
+        referredText(referrers),
+      ],
+      NameMatches: ({ count, sameFields }) => [
+        countOf(count, 'possible match', 'possible matches'),
+        referredText(referrers),
+        sameFields.length === 0 ? null : `same ${sameFields.join(', ')}`,
+      ],
+    }),
+  ]
+    .filter((part) => part !== null)
+    .join(' · ')
+
+/** "referenced by 22 records"; `null` when no record references it. */
+const referredText = (referrers: number): string | null =>
+  referrers === 0 ? null : `referenced by ${countOf(referrers, 'record')}`
+
+/** The kicker of the incoming record's option, before its file's title. */
+const IMPORTED_KICKER = 'Imported'
+
+/** When an existing record was last updated: "updated 2026-06-02". */
+const updatedOnText = (date: string): string => `updated ${date}`
+
+/**
+ * The parts of an existing record's option's kicker, shown joined by " · "
+ * and never broken inside one: "Existing", "updated 2026-06-02", "probable
+ * match", the date only when the record says when it was last updated, the
+ * grade only when a search matched it.
+ */
+const existingKicker = ({
+  updatedOn,
+  knownBy,
+}: {
+  /** The date it was last updated, `YYYY-MM-DD`. */
+  readonly updatedOn: Option.Option<string>
+  readonly knownBy: ExistingRecord.KnownBy
+}): readonly string[] => [
+  'Existing',
+  ...Option.toArray(Option.map(updatedOn, updatedOnText)),
+  ...Match.value(knownBy).pipe(
+    Match.tag('MatchedBySearch', ({ grade }) => [`${grade} match`]),
+    Match.tag('FoundUnderDerivedId', 'ChosenByReviewer', (): readonly string[] => []),
+    Match.exhaustive
+  ),
+]
+
+/** Between the parts of an option's kicker: no break before the dot, so it ends a line rather than starting one. */
+const KICKER_SEPARATOR = '\u00A0· '
+
+/** The radio label of the incoming record's option. */
+const SAVE_AS_NEW_LABEL = 'Save as a new record'
+
+/** The radio label of an existing record's option. */
+const USE_EXISTING_LABEL = 'Use this existing record'
+
+/** The radio label of the line that leaves the record out. */
+const DONT_ADD_LABEL = "Don't add"
+
+/** An option's value for a field it has no value for. */
+const NOT_RECORDED = 'Not recorded'
+
+/** Before an identifier a merge adds to an existing record. */
+const ADDS_IDENTIFIER_LEAD = 'Adds identifier'
+
+/** The heading over an existing record's differences while its option is not selected. */
+const DIFFERENCES_HEADING = 'Differences'
+
+/** Between a field and the value the import gives a field the existing record has no value for. */
+const GAINS_WORD = 'gains'
+
+/**
+ * Said under the incoming record's option once it is selected: "22 records
+ * will reference the new record."; `None` when no record references it.
+ */
+const saveAsNewOutcome = (referrers: number): Option.Option<string> =>
+  referrers === 0
+    ? Option.none()
+    : Option.some(`${countOf(referrers, 'record')} will reference the new record.`)
+
+/** ", with 1 field updated" when a field is taken; nothing when none is. */
+const fieldsUpdatedClause = (fieldsUpdated: number): string =>
+  fieldsUpdated === 0 ? '' : `, with ${countOf(fieldsUpdated, 'field')} updated`
+
+/**
+ * Said under an existing record's option once it is selected: "22 records
+ * will reference this record instead, with 1 field updated.", the clause
+ * only when a field is taken; when no record references it, "This record
+ * will have 1 field updated.", and `None` when no field is taken either.
+ */
+const existingRecordOutcome = ({
+  referrers,
+  fieldsUpdated,
+}: {
+  readonly referrers: number
+  readonly fieldsUpdated: number
+}): Option.Option<string> => {
+  if (referrers > 0) {
+    return Option.some(
+      `${countOf(referrers, 'record')} will reference this record instead${fieldsUpdatedClause(fieldsUpdated)}.`
+    )
+  }
+  return fieldsUpdated === 0
+    ? Option.none()
+    : Option.some(`This record will have ${countOf(fieldsUpdated, 'field')} updated.`)
+}
+
+/**
+ * Said beside Don't add once it is selected: "22 records keep the display
+ * “Tyra Banks” with no reference"; `None` when no record references it.
+ */
+const dontAddOutcome = ({
+  referrers,
+  title,
+}: {
+  readonly referrers: number
+  /** The record's title in a sentence, which its referrers show it by. */
+  readonly title: string
+}): Option.Option<string> =>
+  referrers === 0
+    ? Option.none()
+    : Option.some(
+        `${countOf(referrers, 'record')} ${referrers === 1 ? 'keeps' : 'keep'} the display “${title}” with no reference`
+      )
+
+/**
+ * The checkbox that takes the import's fields into an existing record:
+ * "Update with import details", then " · 1 of 2" when more than one field
+ * differs.
+ *
+ * @remarks
+ * With one differing field the checkbox's own state says all a count
+ * would ("1 of 1" or "0 of 1"), so, as in the design's prototype, the count
+ * is shown only when there is more than one.
+ */
+const updateWithImportLabel = ({
+  taken,
+  differing,
+}: {
+  readonly taken: number
+  readonly differing: number
+}): string => `Update with import details${differing > 1 ? ` · ${taken} of ${differing}` : ''}`
+
+/** The kicker over Decided automatically: nothing in it needs the reviewer. */
+const DECIDED_AUTOMATICALLY_KICKER = 'Optional'
+
+/** The heading of the records that need no decision. */
+const DECIDED_AUTOMATICALLY_HEADING = 'Decided automatically'
+
+/**
+ * The line under the Decided automatically heading: "47 records. Matched by
+ * identifier, or with no similar existing record. Change any; changes are
+ * listed first."
+ */
+const decidedAutomaticallyLine = (records: number): string =>
+  `${countOf(records, 'record')}. Matched by identifier, or with no similar existing record. Change any; changes are listed first.`
+
+/** The heading of the people the other records reference. */
+const PEOPLE_HEADING = 'Patient and Practitioner'
+
+/** The line under the people's heading. */
+const PEOPLE_LINE = 'Other records reference these.'
+
+/** A group's heading: its records' type and how many there are, "MedicationRequest · 9". */
+const recordGroupHeading = (resourceType: string, records: number): string =>
+  `${resourceType} · ${records}`
+
+/** A group's status line: "2 new · 7 linked", each part only when it counts a record. */
+const recordGroupLine = (counts: PlanTotals.Counts): string => labelPartsOf(counts).join(' · ')
+
+/** The name of a group's menu: "Set every MedicationRequest". */
+const setEveryLabel = (resourceType: string): string => `Set every ${resourceType}`
+
+/** The group menu's item that saves every record of the group as a new one: "Create all 9". */
+const createAllLabel = (records: number): string => `Create all ${records}`
+
+/** The group menu's item that clears the reviewer's choice for every record of the group. */
+const RESET_TO_SUGGESTED_LABEL = 'Reset to suggested'
+
+/** The group menu's item that adds none of the group's records. */
+const DONT_ADD_ANY_LABEL = "Don't add any"
+
+/** The action under a group's rows that lists `more` more: "Show 20 more". */
+const showMoreLabel = (more: number): string => `Show ${more} more`
+
+/** The line of a group's rows folded away: "12 same as existing". */
+const sameAsExistingLine = (records: number): string => `${records} same as existing`
+
+/** The action that unfolds the rows the same as existing ones. */
+const SHOW_LABEL = 'Show'
+
+/** The action that folds them away again. */
+const HIDE_LABEL = 'Hide'
+
+/** The chip of a row whose choice the reviewer changed from its suggestion. */
+const CHANGED_CHIP = 'Changed'
+
+/**
+ * What `RecordRow` fills its choice with while nothing is chosen; never shown
+ * on a row, since a record decided automatically always has a choice.
+ */
+const SELECT_PLACEHOLDER = 'Select…'
+
+/**
+ * A row's option that merges into an existing record: "Use Tyra Banks",
+ * then ", updated" when the merge writes something to it.
+ */
+const useRecordLabel = ({
+  title,
+  updates,
+}: {
+  /** The existing record's title in a sentence. */
+  readonly title: string
+  readonly updates: boolean
+}): string => `Use ${title}${updates ? ', updated' : ''}`
+
+/** The name of a row's choice: "On import: Tyra Banks". */
+const onImportLabel = (title: string): string => `On import: ${title}`
+
+/**
+ * The tag of a record one existing record carries the identifier of:
+ * "Identifier match · same as existing", else "Identifier match · 2 fields
+ * differ".
+ */
+const identifierMatchTag = (differing: number): string =>
+  `Identifier match · ${differing === 0 ? 'same as existing' : `${countOf(differing, 'field')} ${differing === 1 ? 'differs' : 'differ'}`}`
+
+/**
+ * The tag of a record one existing record carries the identifier of that
+ * differs from it on no field, though merging into it still writes to it: an
+ * identifier or a link it gains.
+ */
+const IDENTIFIER_MATCH_ADDS_TAG = 'Identifier match · adds an identifier or a link'
+
+/** The tag of a record no existing record matches. */
+const NO_MATCH_TAG = 'New · no match'
+
+/** The tag of a record existing records match by name that no other record references. */
+const NOT_REFERENCED_TAG = 'New · not referenced'
+
+/**
+ * Said of a placeholder that nothing written references,
+ * so it is not written whatever its choice.
+ */
+const UNNEEDED_LINE = 'Not written: no record written references it'
+
+/**
+ * A row's last line: its tag, then, for a record that is not needed,
+ * {@link UNNEEDED_LINE}.
+ */
+const recordReasonLine = ({
+  tag,
+  isUnneeded,
+}: {
+  readonly tag: string
+  readonly isUnneeded: boolean
+}): string => [tag, isUnneeded ? UNNEEDED_LINE : null].filter((part) => part !== null).join(' · ')
+
+/**
+ * A person's row's last line: "a.har · New · no match · referenced by 22
+ * records", the referrers only when a record references it, then, for a
+ * person that is not needed, {@link UNNEEDED_LINE}.
+ */
+const personReasonLine = ({
+  fileTitle,
+  tag,
+  referrers,
+  isUnneeded,
+}: {
+  /** The title of the file set it is listed under. */
+  readonly fileTitle: string
+  readonly tag: string
+  readonly referrers: number
+  readonly isUnneeded: boolean
+}): string =>
+  [fileTitle, tag, referredText(referrers), isUnneeded ? UNNEEDED_LINE : null]
+    .filter((part) => part !== null)
+    .join(' · ')
+
+/** A Patient's detail: "1990-01-02 · female", "No birthDate" when it states none. */
+const patientDetail = ({
+  birthDate,
+  gender,
+}: {
+  readonly birthDate: Option.Option<string>
+  readonly gender: Option.Option<string>
+}): string =>
+  [Option.getOrElse(birthDate, () => 'No birthDate'), ...Option.toArray(gender)].join(' · ')
+
+/** A Practitioner's detail when it carries no identifier. */
+const NO_IDENTIFIER = 'No identifier'
+
+/** Said of a reference that keeps its display alone: the record it names is not added, or it names none. */
+const DISPLAY_ONLY = 'display only'
+
+/**
+ * A reference's part of a row's detail: "subject: Tyra Banks", then " (display
+ * only)" when the record it names is not added, so the reference keeps its
+ * display alone.
+ */
+const referencePart = ({
+  field,
+  display,
+  isDisplayOnly,
+}: {
+  /** The top-level field holding it. */
+  readonly field: string
+  readonly display: string
+  readonly isDisplayOnly: boolean
+}): string => `${field}: ${display}${isDisplayOnly ? ` (${DISPLAY_ONLY})` : ''}`
+
+/** A row's detail when its record holds no reference with anything to show. */
+const NO_REFERENCES = 'No references'
+
+/** A record's detail: its references' parts, "subject: Tyra Banks · requester: Dr. Brown". */
+const referencesDetail = (parts: readonly string[]): string =>
+  parts.length === 0 ? NO_REFERENCES : parts.join(' · ')
+
+/** A row's link that opens the existing-record picker, for a person with no existing record. */
+const USE_EXISTING_LINK_LABEL = 'Use existing…'
+
+/**
+ * The link that opens the existing-record picker, for a person with an
+ * existing record: a row's, and a card's under its options.
+ */
+const CHOOSE_ANOTHER_EXISTING_LABEL = 'Choose another existing record…'
+
+/** The heading over a record's choice in its sheet, which names the choice's radio group. */
+const ON_IMPORT_HEADING = 'On import'
+
+/** The chip on the option of a record's sheet that its suggestion chose. */
+const SUGGESTED_CHIP = 'Suggested'
+
+/**
+ * Said under "Use this existing record" in a record's sheet: "22 records
+ * will reference it instead."; "Linked to it." when no record references
+ * the record; "Select an existing record." while there is none to use.
+ */
+const existingRecordConsequence = ({
+  hasExisting,
+  referrers,
+}: {
+  /** Whether there is an existing record the option would use. */
+  readonly hasExisting: boolean
+  readonly referrers: number
+}): string =>
+  Match.value({ hasExisting, isReferenced: referrers > 0 }).pipe(
+    Match.when({ hasExisting: false }, () => 'Select an existing record.'),
+    Match.when(
+      { isReferenced: true },
+      () => `${countOf(referrers, 'record')} will reference it instead.`
+    ),
+    Match.orElse(() => 'Linked to it.')
+  )
+
+/**
+ * Said under "Save as a new record" in a record's sheet: "22 records will
+ * reference the new record."; "Written as a new record." when no record
+ * references it.
+ */
+const saveAsNewConsequence = (referrers: number): string =>
+  Option.getOrElse(saveAsNewOutcome(referrers), () => 'Written as a new record.')
+
+/**
+ * Said under "Don't add" in a record's sheet: "Not written. 22 records keep
+ * the display “Tyra Banks” with no reference."; "Not written." when no
+ * record references it.
+ */
+const dontAddConsequence = (referred: {
+  readonly referrers: number
+  /** The record's title in a sentence, which its referrers show it by. */
+  readonly title: string
+}): string =>
+  [
+    'Not written.',
+    ...Option.toArray(dontAddOutcome(referred)).map((outcome) => `${outcome}.`),
+  ].join(' ')
+
+/** The existing record a record's sheet says its choice uses: "Tyra Banks · existing record". */
+const existingRecordLabel = (title: string): string => `${title} · existing record`
+
+/** The link of a record's sheet that opens the existing-record picker to use another existing record. */
+const CHANGE_EXISTING_LABEL = 'Change'
+
+/** The button of a record's sheet that opens the existing-record picker while the record has no existing record. */
+const CHOOSE_AN_EXISTING_LABEL = 'Choose an existing record…'
+
+/** The summary of a record's sheet's Details. */
+const DETAILS_LABEL = 'Details'
+
+/** What a record's sheet's Details say for a record that is not added: nothing is written under a reference. */
+const NO_REFERENCE_LINE = 'Not written, so it has no reference'
+
+/** The heading of a record's sheet over the fields its merge differs on. */
+const CHANGED_FIELDS_HEADING = 'Changed fields'
+
+/**
+ * Over a record's changed fields in its sheet, how many the merge takes:
+ * "Takes 1 of 2 fields from the import.", "Takes 1 field from the import."
+ * when one differs, and "No fields taken from the import." when it takes
+ * none.
+ */
+const changedFieldsHeadline = ({
+  taken,
+  differing,
+}: {
+  readonly taken: number
+  readonly differing: number
+}): string =>
+  Match.value({ taken, differing }).pipe(
+    Match.when({ taken: 0 }, () => 'No fields taken from the import.'),
+    Match.when({ differing: 1 }, () => 'Takes 1 field from the import.'),
+    Match.orElse(() => `Takes ${taken} of ${differing} fields from the import.`)
+  )
+
+/** The label of a changed field's checkbox in a record's sheet. */
+const TAKE_LABEL = 'Take'
+
+/** The name of a changed field's checkbox: "Take birthDate". */
+const takeFieldLabel = (field: string): string => `${TAKE_LABEL} ${field}`
+
+/** Over a changed field's value in the existing record. */
+const EXISTING_VALUE_LABEL = 'Existing'
+
+/** Over a changed field's value in the import. */
+const IMPORTED_VALUE_LABEL = 'Imported'
+
+/** The heading of a record's sheet over the records that reference a record not added. */
+const REFERENCING_RECORDS_HEADING = 'Referencing records'
+
+/**
+ * In a Patient's sheet, while it is not added: "22 records will have a
+ * subject with no linked Patient record."
+ */
+const noLinkedPatientWarning = (records: number): string =>
+  `${countOf(records, 'record')} will have a subject with no linked Patient record.`
+
+/**
+ * What a record that references a record not added keeps of it:
+ * "subject.display “Tyra Banks”, no reference value"; "subject: no display or
+ * reference value" when its reference keeps no display.
+ */
+const referencingRecordLine = ({
+  field,
+  display,
+}: {
+  /** The top-level field holding the reference. */
+  readonly field: string
+  /** The display the reference keeps once resolved; `None` when it keeps none. */
+  readonly display: Option.Option<string>
+}): string =>
+  Option.match(display, {
+    onSome: (kept) => `${field}.display “${kept}”, no reference value`,
+    onNone: () => `${field}: no display or reference value`,
+  })
+
+/** Under the first referencing records, how many more there are: "And 19 more." */
+const andMoreLine = (more: number): string => `And ${more} more.`
+
+/** The heading of a record's sheet over how many records reference it, by field. */
+const REFERENCED_BY_HEADING = 'Referenced by'
+
+/** A field that references a record, by the type of the record holding it: "MedicationRequest.subject". */
+const referencedByField = ({
+  resourceType,
+  field,
+}: {
+  readonly resourceType: string
+  /** The top-level field holding the reference. */
+  readonly field: string
+}): string => `${resourceType}.${field}`
+
+/** The heading of a record's sheet over the references it makes. */
+const REFERENCES_HEADING = 'References'
+
+/** A reference a record makes, by its field and the type it names: "subject → Patient"; the field alone when it says no type. */
+const referenceFieldLabel = ({
+  field,
+  referencedType,
+}: {
+  /** The top-level field holding the reference. */
+  readonly field: string
+  readonly referencedType: Option.Option<string>
+}): string => [field, ...Option.toArray(referencedType)].join(' → ')
+
+/**
+ * What a record's sheet says the import does with a record it references,
+ * by how the plan counts that record.
+ */
+const REFERENCED_RECORD_STATES: Readonly<Record<PlanResolution.Label, string>> = {
+  Create: SAVE_AS_NEW_LABEL,
+  Update: 'Use existing, updated',
+  LinkToExisting: 'Use existing',
+  DontAdd: DONT_ADD_LABEL,
+  Unneeded: 'Not needed',
+  Open: SELECT_PLACEHOLDER,
+}
+
+/** What a record's sheet says of a reference that keeps its display alone. */
+const DISPLAY_ONLY_STATE = 'Display only'
+
+/** The existing-record picker's dialog title. */
+const EXISTING_RECORDS_TITLE = 'Existing records'
+
+/** The existing-record picker's heading: "Choose an existing Patient record". */
+const chooseExistingHeading = (resourceType: string): string =>
+  `Choose an existing ${resourceType} record`
+
+/** Under the picker's heading, the record it chooses for: "For Tyra Banks from a.har". */
+const chooseExistingForLine = ({
+  title,
+  fileTitle,
+}: Omit<RecordToSelect, 'resourceType'>): string => `For ${title} from ${fileTitle}`
+
+/** The picker's search field's label. */
+const SEARCH_LABEL = 'Search'
+
+/**
+ * The picker's search field's placeholder, what a search of the type
+ * looks at: a Patient's name, birthDate or identifier, a Practitioner's name
+ * or identifier.
+ */
+const SEARCH_PLACEHOLDERS: Readonly<Record<ExistingRecordQuery.QueriableResourceType, string>> = {
+  Patient: 'Name, birthDate or identifier',
+  Practitioner: 'Name or identifier',
+}
+
+/** The picker's group of the existing records the plan already knows of for the record. */
+const SIMILAR_RECORDS_HEADING = 'Similar records'
+
+/** The picker's group of the other server records of the type. */
+const OTHER_EXISTING_RECORDS_HEADING = 'Other existing records'
+
+/** A match grade as the picker's badge says it: "Certain", "Probable", "Possible". */
+const GRADE_LABELS: Readonly<Record<MatchGrade.Type, string>> = {
+  certain: 'Certain',
+  probable: 'Probable',
+  possible: 'Possible',
+  'certainly-not': 'Certainly not',
+}
+
+/** Under the picker's records, what a grade is read off, by the record's type. */
+const GRADED_ON_LINES: Readonly<Record<ExistingRecordQuery.QueriableResourceType, string>> = {
+  Patient: 'Graded on name, birthDate and identifier.',
+  Practitioner: 'Graded on name and identifier.',
+}
+
+/** Said when a search finds no record: "No records match “Tyra”.". */
+const noRecordsMatch = (text: string): string => `No records match “${text.trim()}”.`
+
+/** Said when the server holds no record of the type: "There are no existing Patient records.". */
+const noExistingRecords = (resourceType: string): string =>
+  `There are no existing ${resourceType} records.`
+
+/** Said while the picker's records are read. */
+const SEARCHING_EXISTING_MESSAGE = 'Searching the existing records…'
+
+/** Said when the picker's records could not be read. */
+const EXISTING_SEARCH_FAILED_MESSAGE = 'The existing records could not be searched.'
+
+/** Said under a list the page limit cut off: "Only the first 500 records found are listed.". */
+const existingRecordsCutOffLine = (listed: number): string =>
+  `Only the first ${countOf(listed, 'record')} found are listed.`
+
+/** Said in the picker when merging into the record selected would change no field. */
+const NO_FIELDS_DIFFER = 'No fields differ'
+
+/** The picker's button that leaves the entry's choice as it was. */
+const CANCEL_LABEL = 'Cancel'
+
+/** The picker's button that merges the record into the existing record selected. */
+const USE_THIS_RECORD_LABEL = 'Use this record'
+
+/** The picker's button while no existing record is selected, disabled. */
+const CHOOSE_A_RECORD_LABEL = 'Choose a record'
+
+/** The summary of a file's settings, which opens them. */
+const SETTINGS_LABEL = 'Settings'
+
+/** What a DICOM image's settings say: its equipment's time zone, "America/Toronto". */
+const dicomSettingsLine = ({ timeZone }: DicomSettings): string => timeZone.id
+
+/**
+ * What a LifeLabs report's settings say: its printed clock's time zone and
+ * the province of the health card it prints, "America/Toronto · Ontario
+ * health card".
+ */
+const lifeLabsSettingsLine = ({ timeZone, healthCardProvince }: LifeLabsPdfSettings): string =>
+  `${timeZone.id} · ${HealthCardProvince.names[healthCardProvince]} health card`
+
+/**
+ * The muted line beside Settings: what the settings say, then, when the
+ * format brings several file sets, that they are one format's, "America/Toronto
+ * · for every DICOM image in this import".
+ */
+const settingsSummaryLine = ({
+  statement,
+  formatTitle,
+  formatFileSets,
+}: {
+  /** What the settings say (`dicomSettingsLine`, `lifeLabsSettingsLine`). */
+  readonly statement: string
+  /** The format's display title, as each of its sections is headed. */
+  readonly formatTitle: string
+  /** How many file sets of the format the import holds. */
+  readonly formatFileSets: number
+}): string =>
+  formatFileSets > 1 ? `${statement} · for every ${formatTitle} in this import` : statement
+
+/** Said while the files are read again under changed settings: why Import waits. */
+const READING_AGAIN_MESSAGE = 'Reading the files again under the new settings…'
+
+/** What every settings-not-applied message ends with: which plan is shown, and what Import writes. */
+const PLAN_READ_BEFORE_SENTENCE =
+  'The import plan shown was read under the settings before, and Import writes that plan.'
+
+/**
+ * Said, above the import bar, when the settings of the formats titled
+ * `formatTitles` were not applied. It opens with why, then says which plan
+ * is shown ({@link PLAN_READ_BEFORE_SENTENCE}).
+ *
+ * - The files could not be read again (`ReadingFilesFailed`): "The files
+ *   could not be read again under the new DICOM image settings."
+ * - They were read again, and the batch could not be planned against the
+ *   server (`PlanningBatchFailed`): "The files were read again under the
+ *   new DICOM image settings, but their records could not be matched
+ *   against the server."
+ * - No read again failed under the settings as set: "The new DICOM image
+ *   settings were not applied."
+ */
+const settingsNotAppliedMessage = (
+  formatTitles: readonly string[],
+  readAgainFailure: Option.Option<ReadAgainFailure>
+): string => {
+  const titles = formatTitles.join(' and ')
+  const why = Option.match(readAgainFailure, {
+    onNone: () => `The new ${titles} settings were not applied.`,
+    onSome: ReadAgainFailure.$match({
+      ReadingFilesFailed: () =>
+        `The files could not be read again under the new ${titles} settings.`,
+      PlanningBatchFailed: () =>
+        `The files were read again under the new ${titles} settings, but their records could not be matched against the server.`,
+    }),
+  })
+  return `${why} ${PLAN_READ_BEFORE_SENTENCE}`
+}
+
+/** The action that reads the files again under the settings that were not applied. */
+const TRY_AGAIN_LABEL = 'Try again'
+
+/**
+ * Said, above the import bar, of the reviewer's choices a read again could
+ * not keep: "2 choices were not kept: their records changed under the new
+ * settings."
+ */
+const choicesNotKeptLine = (choices: number): string =>
+  choices === 1
+    ? '1 choice was not kept: its record changed under the new settings.'
+    : `${choices} choices were not kept: their records changed under the new settings.`
+
+/** The line under the complete heading: "47 new, 2 updated, 65 linked." */
+const completeLine = (counts: PlanTotals.Counts): string => `${writtenCounts(counts)}.`
+
+/**
+ * What was said when the transaction was refused: each distinct issue
+ * message, in the order the outcomes give them, or an outcome's status when
+ * it carries no message.
+ */
+const refusalMessagesOf = (outcomes: readonly BatchEntryOutcome[]): readonly string[] =>
+  Arr.dedupe(
+    outcomes.flatMap(({ issues, status }) => {
+      const messages = issues.map(({ text }) => text).filter((text) => text !== '')
+      return messages.length === 0 ? [status] : messages
+    })
+  )
+
+export {
+  ADDS_IDENTIFIER_LEAD,
+  CANCEL_IMPORT_LABEL,
+  CANCEL_LABEL,
+  CHANGE_EXISTING_LABEL,
+  CHANGED_CHIP,
+  CHOOSE_A_RECORD_LABEL,
+  CHOOSE_AN_EXISTING_LABEL,
+  CHOOSE_ANOTHER_EXISTING_LABEL,
+  chooseExistingForLine,
+  chooseExistingHeading,
+  CHOOSE_OTHER_FILES_LABEL,
+  choicesNotKeptLine,
+  COMPLETE_HEADING,
+  completeLine,
+  CountLabel,
+  createAllLabel,
+  DECIDED_AUTOMATICALLY_HEADING,
+  DECIDED_AUTOMATICALLY_KICKER,
+  decidedAutomaticallyLine,
+  DecisionMatches,
+  decisionMetaLine,
+  DETAILS_LABEL,
+  DIFFERENCES_HEADING,
+  DONT_ADD_ANY_LABEL,
+  DONT_ADD_LABEL,
+  dicomSettingsLine,
+  dontAddConsequence,
+  dontAddOutcome,
+  EXISTING_RECORDS_TITLE,
+  EXISTING_SEARCH_FAILED_MESSAGE,
+  existingKicker,
+  existingRecordConsequence,
+  existingRecordLabel,
+  existingRecordsCutOffLine,
+  fileSetLine,
+  GAINS_WORD,
+  GO_TO_RECORD_LABEL,
+  GRADED_ON_LINES,
+  GRADE_LABELS,
+  HIDE_LABEL,
+  IDENTIFIER_MATCH_ADDS_TAG,
+  identifierMatchTag,
+  IMPORT_MORE_FILES_LABEL,
+  IMPORT_PLAN_KICKER,
+  importButtonLabel,
+  IMPORTED_KICKER,
+  KICKER_SEPARATOR,
+  lifeLabsSettingsLine,
+  NEEDS_A_DECISION_LINE,
+  NO_FIELDS_DIFFER,
+  NO_IDENTIFIER,
+  NO_MATCH_TAG,
+  NO_RECORDS_READ_SENTENCE,
+  NO_REFERENCE_LINE,
+  noExistingRecords,
+  noRecordsMatch,
+  NOT_RECOGNISED_LINE,
+  NOT_RECORDED,
+  NOT_REFERENCED_TAG,
+  NOTHING_TO_IMPORT_SENTENCE,
+  ON_IMPORT_HEADING,
+  onImportLabel,
+  openLine,
+  OTHER_EXISTING_RECORDS_HEADING,
+  patientDetail,
+  PEOPLE_HEADING,
+  PEOPLE_LINE,
+  personReasonLine,
+  READ_FAILED_MESSAGE,
+  READING_MESSAGE,
+  readySentence,
+  recordGroupHeading,
+  recordGroupLine,
+  recordReasonLine,
+  referencePart,
+  referencesDetail,
+  REFUSED_MESSAGE,
+  READING_AGAIN_MESSAGE,
+  refusalMessagesOf,
+  RESET_TO_SUGGESTED_LABEL,
+  sameAsExistingLine,
+  SAVE_AS_NEW_LABEL,
+  saveAsNewConsequence,
+  saveAsNewOutcome,
+  SEARCH_LABEL,
+  SEARCHING_EXISTING_MESSAGE,
+  SEARCH_PLACEHOLDERS,
+  SELECT_PLACEHOLDER,
+  selectRecordLead,
+  selectRecordTitle,
+  setEveryLabel,
+  SETTINGS_LABEL,
+  settingsNotAppliedMessage,
+  settingsSummaryLine,
+  SHOW_LABEL,
+  showMoreLabel,
+  SIMILAR_RECORDS_HEADING,
+  SUGGESTED_CHIP,
+  summaryTitle,
+  TRY_AGAIN_LABEL,
+  undecidedRecordLine,
+  UNREADABLE_LINE,
+  updatedOnText,
+  updateWithImportLabel,
+  USE_EXISTING_LABEL,
+  USE_EXISTING_LINK_LABEL,
+  USE_THIS_RECORD_LABEL,
+  useRecordLabel,
+  existingRecordOutcome,
+  writeFailureMessage,
+  CHANGED_FIELDS_HEADING,
+  changedFieldsHeadline,
+  TAKE_LABEL,
+  takeFieldLabel,
+  EXISTING_VALUE_LABEL,
+  IMPORTED_VALUE_LABEL,
+  REFERENCING_RECORDS_HEADING,
+  noLinkedPatientWarning,
+  referencingRecordLine,
+  andMoreLine,
+  REFERENCED_BY_HEADING,
+  referencedByField,
+  REFERENCES_HEADING,
+  referenceFieldLabel,
+  REFERENCED_RECORD_STATES,
+  DISPLAY_ONLY_STATE,
+}
+export type { RecordToSelect }
