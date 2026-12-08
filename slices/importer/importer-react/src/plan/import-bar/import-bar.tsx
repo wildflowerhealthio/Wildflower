@@ -1,35 +1,17 @@
 import { prefersReducedMotion } from '@wildflowerhealthio/react-kitchen-sink'
 import { LinkButton, Notice } from '@wildflowerhealthio/react-tundraish'
-import { type Data, type DateTime, Match, Option } from 'effect'
+import { Match, Option } from 'effect'
 import { type JSX, useId } from 'react'
 
-import {
-  ImportPlan,
-  IncomingRecord,
-  type RecordKey,
-} from '@wildflowerhealthio/importer-core/domain'
+import type { ImportPlan, RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import { type SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
-import { ImportWrite, PlanTotals, type Review } from '@wildflowerhealthio/importer-core/review'
+import { type Review } from '@wildflowerhealthio/importer-core/review'
 import { type WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 
-import { formatRegistry } from '../../registry.ts'
 import { useImportActions } from '../import-actions-context.ts'
 import { manualInspectionRecordCardDomIdOf } from '../manual-inspection-record-card-ids.ts'
-import {
-  GO_TO_RECORD_LABEL,
-  importButtonLabel,
-  NO_RECORDS_READ_SENTENCE,
-  NOTHING_TO_IMPORT_SENTENCE,
-  readySentence,
-  refusalMessagesOf,
-  READING_AGAIN_MESSAGE,
-  settingsNotAppliedMessage,
-  TRY_AGAIN_LABEL,
-  choicesNotKeptLine,
-  undecidedRecordLine,
-  writeFailureMessage,
-} from '../wording/plan-text.ts'
-import * as RecordText from '../wording/record-text.ts'
+import { GO_TO_RECORD_LABEL, TRY_AGAIN_LABEL } from '../wording/plan-text.ts'
+import * as ImportBarContent from './import-bar-content.ts'
 import styles from './import-bar.module.css'
 
 /** What {@link ImportBar} shows and does. */
@@ -47,20 +29,6 @@ interface ImportBarProps {
   /** How many of the reviewer's choices the last read again could not keep, said above it. */
   readonly choicesNotKept: number
 }
-
-/** The line naming the record under `key`, the first that has no choice. */
-const undecidedLineOf = (
-  plan: ImportPlan.Type,
-  readAt: DateTime.DateTime,
-  key: RecordKey.Type
-): Option.Option<string> =>
-  Option.map(ImportPlan.get(plan, key), ({ record }) =>
-    undecidedRecordLine({
-      resourceType: IncomingRecord.resourceTypeOf(record),
-      title: RecordText.titleOf(readAt, record),
-      fileTitle: RecordText.fileTitleOf(record),
-    })
-  )
 
 /**
  * "Go to record": scrolls the card of the record under `recordKey` into
@@ -95,31 +63,27 @@ const GoToRecordButton = ({
   )
 }
 
-/** `settingsStatus` when settings were not applied to the plan shown: their formats, and why the last read again failed. */
-const notAppliedOf = (
-  settingsStatus: SettingsStatus
-): Option.Option<Data.TaggedEnum.Value<SettingsStatus, 'NotApplied'>> =>
-  settingsStatus._tag === 'NotApplied' ? Option.some(settingsStatus) : Option.none()
-
 /** Why the last write did not end in an import, above the bar, with each distinct refusal. */
-const WriteFailureNotice = ({ failure }: { readonly failure: WriteFailure.Type }): JSX.Element => {
-  const issues = Match.value(failure).pipe(
-    Match.tag('Refused', ({ outcomes }) => (
-      <ul className={styles['import-bar__issues']}>
-        {refusalMessagesOf(outcomes).map((message) => (
-          <li key={message}>{message}</li>
-        ))}
-      </ul>
-    )),
-    Match.tag('Unanswered', () => undefined),
-    Match.exhaustive
-  )
-  return (
-    <Notice tone="danger" details={issues}>
-      {writeFailureMessage(failure)}
-    </Notice>
-  )
-}
+const WriteFailureNotice = ({
+  message,
+  refusals,
+}: ImportBarContent.WriteFailureNotice): JSX.Element => (
+  <Notice
+    tone="danger"
+    details={refusals.pipe(
+      Option.map((messages) => (
+        <ul key="refusals" className={styles['import-bar__issues']}>
+          {messages.map((refusal) => (
+            <li key={refusal}>{refusal}</li>
+          ))}
+        </ul>
+      )),
+      Option.getOrUndefined
+    )}
+  >
+    {message}
+  </Notice>
+)
 
 /** The Import button, described by the bar's sentence: it asks to import (`useImportActions`). */
 const ImportButton = ({
@@ -159,6 +123,8 @@ const ImportButton = ({
  * how many choices the last read again could not keep.
  *
  * @remarks
+ * What each part says is read in one place (`ImportBarContent.of`).
+ *
  * Below 768px the bar's own box goes (`display: contents`), so the sentence
  * scrolls with the page above it and only the action's box sticks; the
  * warning line sits inside the action, so it stays with the button it
@@ -172,14 +138,18 @@ const ImportBar = ({
   choicesNotKept,
 }: ImportBarProps): JSX.Element => {
   const { askToReadAgain } = useImportActions()
-  const isReadingAgain = settingsStatus._tag === 'ReadingAgain'
   const sentenceId = useId()
-  const { overall } = review.totals
-  const label = importButtonLabel(overall)
-  const content = Match.value(review.write).pipe(
-    Match.tag('Blocked', ({ undecided }) => (
+  const content = ImportBarContent.of({
+    review,
+    writeFailure,
+    importInFlight,
+    settingsStatus,
+    choicesNotKept,
+  })
+  const bar = Match.value(content.bar).pipe(
+    Match.tag('Blocked', ({ undecidedLine, recordKey, importLabel }) => (
       <div className={`${styles['import-bar__action']} ${styles['import-bar__action--blocked']}`}>
-        {undecidedLineOf(review.plan, review.readAt, undecided[0]).pipe(
+        {undecidedLine.pipe(
           Option.map((line) => (
             <p
               key="undecided"
@@ -192,59 +162,54 @@ const ImportBar = ({
           )),
           Option.getOrNull
         )}
-        <GoToRecordButton plan={review.plan} recordKey={undecided[0]} />
-        <ImportButton label={label} disabled sentenceId={sentenceId} />
+        <GoToRecordButton plan={review.plan} recordKey={recordKey} />
+        <ImportButton label={importLabel} disabled sentenceId={sentenceId} />
       </div>
     )),
-    Match.tag('Ready', (ready) =>
-      ImportWrite.isNothingToImport(ready) ? (
-        <p role="status" className={styles['import-bar__sentence']}>
-          {PlanTotals.recordsOf(overall) === 0
-            ? NO_RECORDS_READ_SENTENCE
-            : NOTHING_TO_IMPORT_SENTENCE}
+    Match.tag('NothingToImport', ({ sentence }) => (
+      <p role="status" className={styles['import-bar__sentence']}>
+        {sentence}
+      </p>
+    )),
+    Match.tag('Ready', ({ sentence, importLabel, isImportDisabled }) => (
+      <>
+        <p id={sentenceId} role="status" className={styles['import-bar__sentence']}>
+          {sentence}
         </p>
-      ) : (
-        <>
-          <p id={sentenceId} role="status" className={styles['import-bar__sentence']}>
-            {isReadingAgain ? READING_AGAIN_MESSAGE : readySentence(overall)}
-          </p>
-          <div className={styles['import-bar__action']}>
-            <ImportButton
-              label={label}
-              disabled={importInFlight || isReadingAgain}
-              sentenceId={sentenceId}
-            />
-          </div>
-        </>
-      )
-    ),
+        <div className={styles['import-bar__action']}>
+          <ImportButton label={importLabel} disabled={isImportDisabled} sentenceId={sentenceId} />
+        </div>
+      </>
+    )),
     Match.exhaustive
   )
   return (
     <>
-      {writeFailure.pipe(
-        Option.map((failure) => <WriteFailureNotice key="failure" failure={failure} />),
+      {content.writeFailure.pipe(
+        Option.map((notice) => <WriteFailureNotice key="failure" {...notice} />),
         Option.getOrNull
       )}
-      {notAppliedOf(settingsStatus).pipe(
-        Option.map(({ formats, readAgainFailure }) => (
+      {content.settingsNotApplied.pipe(
+        Option.map((message) => (
           <Notice
             key="settings-not-applied"
             tone="danger"
             action={{ label: TRY_AGAIN_LABEL, onClick: askToReadAgain }}
           >
-            {settingsNotAppliedMessage(
-              formats.map((format) => formatRegistry[format].display.title),
-              readAgainFailure
-            )}
+            {message}
           </Notice>
         )),
         Option.getOrNull
       )}
-      {choicesNotKept === 0 ? null : (
-        <p className={styles['import-bar__not-kept']}>{choicesNotKeptLine(choicesNotKept)}</p>
+      {content.choicesNotKept.pipe(
+        Option.map((line) => (
+          <p key="not-kept" className={styles['import-bar__not-kept']}>
+            {line}
+          </p>
+        )),
+        Option.getOrNull
       )}
-      <div className={styles['import-bar']}>{content}</div>
+      <div className={styles['import-bar']}>{bar}</div>
     </>
   )
 }
