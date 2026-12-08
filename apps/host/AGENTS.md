@@ -72,6 +72,24 @@ stores, and the packages beside it that only the host uses. The app itself is
   package-local router in `router.ts`, never exported, for its own type checks
   and tests.
 
+## Traps
+
+- **A new crate that links `tauri` joins all three Tauri lists in
+  `scripts/checks/rust.sh`** (`non_tauri` excludes, `tauri`, `tauri_names`), or
+  the GTK-less pre-commit step compiles it and dies in `gdk-sys`. Keep testable
+  logic in a Tauri-free sibling crate.
+- **`cfg(mobile)` / `cfg(desktop)` exist only in a crate whose `build.rs` runs
+  `tauri-build`.** Elsewhere they are never set and the code silently never
+  compiles; gate on `any(target_os = "ios", target_os = "android")`.
+- **`#[tauri::command]` can't sit at a crate root** ("`__cmd__<name>` is defined
+  multiple times"): define commands in a submodule and `pub use` them.
+- **`bundle.resources` paths must exist on every compile**, `cargo check`
+  included: `tauri-build` resolves them in `build.rs`, so name tracked paths only.
+- **A Tauri iOS plugin's `load(webview:)` runs after its commands can.**
+  Registration a command depends on goes in its `init_plugin_…` entry point.
+- **`tauri-plugin-notification` 2.5 needs `tauri` 2.12.** The lock holds 2.4.0;
+  updating the plugin alone moves the whole Tauri stack.
+
 ## References
 
 - [apps/AGENTS.md](../AGENTS.md) — the rules every app follows

@@ -795,6 +795,10 @@ changing how servers run or what the host notifies about them.
   server it runs is `wildflower-server-rust`, Tauri-free too.
   `servers-tauri` depends on `tauri-unit-runner-rust` and is in the Tauri
   partition.
+- **`ReqwestRelayClient`'s tests fail behind an HTTPS proxy.** They resolve
+  `relay.test` to loopback, but reqwest honours `HTTPS_PROXY`; in a cloud
+  session run them as
+  `env -u HTTPS_PROXY -u https_proxy cargo test -p wildflowerhealthio-servers`.
 
 ## References
 
