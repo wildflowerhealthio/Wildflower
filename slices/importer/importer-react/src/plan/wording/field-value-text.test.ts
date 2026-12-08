@@ -3,8 +3,8 @@ import { DateTime, Option } from 'effect'
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
+import { storedOf, tyraWire } from '../plan.test-helpers.ts'
 import * as FieldValueText from './field-value-text.ts'
-import { storedOf, tyraWire } from './plan.test-helpers.ts'
 
 const NOW = DateTime.unsafeMake('2026-11-27T12:00:00Z')
 

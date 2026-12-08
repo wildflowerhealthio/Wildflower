@@ -25,18 +25,9 @@ import {
 import { Array as Arr, type DateTime, Match, Option } from 'effect'
 import { type JSX, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-import { DifferenceList } from './differences-tray.tsx'
-import * as ExistingRecordQuery from './existing-record-query.ts'
-import * as MergeDifferences from './merge-differences.ts'
-import * as RecordText from './record-text.ts'
-import { RowDetailText } from './row-detail-text.tsx'
-import {
-  type ExistingRecordSearch,
-  LIST_PAGING,
-  ListEnd,
-  type ListPaging,
-  useExistingRecordSearch,
-} from './use-existing-record-search.ts'
+import { DifferenceList } from '../differences-tray.tsx'
+import * as MergeDifferences from '../merge-differences.ts'
+import { RowDetailText } from '../row-detail-text.tsx'
 import {
   ADDS_IDENTIFIER_LEAD,
   CANCEL_LABEL,
@@ -59,13 +50,22 @@ import {
   SIMILAR_RECORDS_HEADING,
   updatedOnText,
   USE_THIS_RECORD_LABEL,
-} from './wording/plan-text.ts'
+} from '../wording/plan-text.ts'
+import * as RecordText from '../wording/record-text.ts'
 import {
   existingDetailOf,
   existingRecordTitleOf,
   RowDetail,
   rowTitleOf,
-} from './wording/row-text.ts'
+} from '../wording/row-text.ts'
+import * as ExistingRecordQuery from './existing-record-query.ts'
+import {
+  type ExistingRecordSearch,
+  LIST_PAGING,
+  ListEnd,
+  type ListPaging,
+  useExistingRecordSearch,
+} from './use-existing-record-search.ts'
 import styles from './existing-picker.module.css'
 
 /** What {@link ExistingPicker} picks for and does. */

@@ -26,9 +26,9 @@ import { useDebouncedCallback } from '@wildflowerhealthio/react-kitchen-sink'
 import { Data, type DateTime, Effect, Option } from 'effect'
 import { useCallback, useMemo, useState } from 'react'
 
-import { SERVER_RESOURCES_QUERY_KEY } from '../queries/keys.ts'
+import { SERVER_RESOURCES_QUERY_KEY } from '../../queries/keys.ts'
+import { existingRecordTitleOf } from '../wording/row-text.ts'
 import * as ExistingRecordQuery from './existing-record-query.ts'
-import { existingRecordTitleOf } from './wording/row-text.ts'
 
 /** How a list of server records is read: so many to a page, so many pages at most before it is said to be cut off. */
 interface ListPaging {

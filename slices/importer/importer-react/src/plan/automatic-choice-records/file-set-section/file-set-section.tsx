@@ -4,14 +4,14 @@ import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import type { DateTime } from 'effect'
 import { type JSX, useId } from 'react'
 
-import { formatRegistry } from '../registry.ts'
-import { ResourceTypeGroup } from './automatic-choice-records/resource-type-group/resource-type-group.tsx'
+import { formatRegistry } from '../../../registry.ts'
+import type * as PlanSections from '../../plan-sections.ts'
+import { ResourceTypeGroup } from '../resource-type-group/resource-type-group.tsx'
 import { FileSettings } from './file-settings.tsx'
-import type * as PlanSections from './plan-sections.ts'
-import styles from './file-section.module.css'
+import styles from './file-set-section.module.css'
 
-/** What {@link FileSection} shows and does. */
-interface FileSectionProps {
+/** What {@link FileSetSection} shows and does. */
+interface FileSetSectionProps {
   /** The file set it is of. */
   readonly origin: FileSetOrigin.Type
   /** The registered format that read it. */
@@ -35,7 +35,7 @@ interface FileSectionProps {
  * people, then what its decode noted, one line each, and its format's
  * Settings.
  */
-const FileSection = ({
+const FileSetSection = ({
   origin,
   format,
   groups,
@@ -44,16 +44,19 @@ const FileSection = ({
   settings,
   now,
   plan,
-}: FileSectionProps): JSX.Element => {
+}: FileSetSectionProps): JSX.Element => {
   const headingDomId = useId()
   const filesDomId = useId()
   return (
-    <section aria-labelledby={`${headingDomId} ${filesDomId}`} className={styles['file-section']}>
-      <div className={styles['file-section__heading']}>
-        <h3 id={headingDomId} className={styles['file-section__title']}>
+    <section
+      aria-labelledby={`${headingDomId} ${filesDomId}`}
+      className={styles['file-set-section']}
+    >
+      <div className={styles['file-set-section__heading']}>
+        <h3 id={headingDomId} className={styles['file-set-section__title']}>
           {formatRegistry[format].display.title}
         </h3>
-        <span id={filesDomId} className={styles['file-section__files']}>
+        <span id={filesDomId} className={styles['file-set-section__files']}>
           {FormatDecode.titleOf(origin.pickedFiles)}
         </span>
       </div>
@@ -67,7 +70,7 @@ const FileSection = ({
         />
       ))}
       {notes.length === 0 ? null : (
-        <ul className={styles['file-section__notes']}>
+        <ul className={styles['file-set-section__notes']}>
           {notes.map((note, index) => (
             // A decode may note one thing twice, and a note never moves, so its place keys it.
             // oxlint-disable-next-line react/no-array-index-key -- see above
@@ -80,5 +83,5 @@ const FileSection = ({
   )
 }
 
-export { FileSection }
-export type { FileSectionProps }
+export { FileSetSection }
+export type { FileSetSectionProps }

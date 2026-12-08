@@ -12,9 +12,8 @@ import { DateTime, Option } from 'effect'
 import type * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import type { ImportActions } from '../use-import-machine.ts'
-import { DecisionCard, type DecisionCardProps } from './decision-card.tsx'
-import { renderInPlanContexts } from './plan-contexts.test-helpers.tsx'
+import type { ImportActions } from '../../../use-import-machine.ts'
+import { renderInPlanContexts } from '../../plan-contexts.test-helpers.tsx'
 import {
   countingMinter,
   incomingRecordOf,
@@ -23,11 +22,15 @@ import {
   tyraWire,
   probableMatch,
   storedOf,
-} from './plan.test-helpers.ts'
-import { rendersOf } from './render-counts.test-helpers.ts'
+} from '../../plan.test-helpers.ts'
+import { rendersOf } from '../../render-counts.test-helpers.ts'
+import {
+  ManualInspectionRecordCard,
+  type ManualInspectionRecordCardProps,
+} from './manual-inspection-record-card.tsx'
 
 vi.mock('react', async (importOriginal) => {
-  const { withCountedMemo } = await import('./render-counts.test-helpers.ts')
+  const { withCountedMemo } = await import('../../render-counts.test-helpers.ts')
   return withCountedMemo(await importOriginal<typeof React>())
 })
 
@@ -58,8 +61,8 @@ const renderCard = (
   choice: Option.Option<RecordChoice.Type>
 ): {
   readonly makeChoice: ReturnType<typeof vi.fn<ImportActions['makeChoice']>>
-  readonly props: DecisionCardProps
-  readonly renderAgain: (props: DecisionCardProps) => void
+  readonly props: ManualInspectionRecordCardProps
+  readonly renderAgain: (props: ManualInspectionRecordCardProps) => void
 } => {
   const suggested = needingDecision(tyra, [probableMatch(withPhone), probableMatch(bare)])
   const entry = Option.match(choice, {
@@ -80,12 +83,12 @@ const renderEntry = (
   referrers: number
 ): {
   readonly makeChoice: ReturnType<typeof vi.fn<ImportActions['makeChoice']>>
-  readonly props: DecisionCardProps
-  readonly renderAgain: (props: DecisionCardProps) => void
+  readonly props: ManualInspectionRecordCardProps
+  readonly renderAgain: (props: ManualInspectionRecordCardProps) => void
 } => {
   const plan = planOfEntries([entry])
   const makeChoice = vi.fn<ImportActions['makeChoice']>()
-  const props: DecisionCardProps = {
+  const props: ManualInspectionRecordCardProps = {
     entry,
     now: NOW,
     referrers,
@@ -94,11 +97,11 @@ const renderEntry = (
     importInFlight: false,
     openPicker: vi.fn(),
   }
-  const { rerender } = renderInPlanContexts(<DecisionCard {...props} />, {
+  const { rerender } = renderInPlanContexts(<ManualInspectionRecordCard {...props} />, {
     actions: { makeChoice },
   })
-  const renderAgain = (againProps: DecisionCardProps): void => {
-    rerender(<DecisionCard {...againProps} />)
+  const renderAgain = (againProps: ManualInspectionRecordCardProps): void => {
+    rerender(<ManualInspectionRecordCard {...againProps} />)
   }
   return { makeChoice, props, renderAgain }
 }
@@ -114,7 +117,7 @@ afterEach(() => {
   cleanup()
 })
 
-describe('DecisionCard', () => {
+describe('ManualInspectionRecordCard', () => {
   it('says nothing is selected, and shows each option with the fields the options differ on', () => {
     // Act
     renderCard(Option.none())
@@ -241,14 +244,17 @@ describe('DecisionCard', () => {
   it('is not rendered again with its parent while its props are unchanged, and is once one changes', () => {
     // Arrange
     const { props, renderAgain } = renderCard(Option.none())
-    const before = rendersOf(DecisionCard)
+    const before = rendersOf(ManualInspectionRecordCard)
 
     // Act — its parent renders it again with the same props, then with a new openPicker
     renderAgain({ ...props })
-    const afterSameProps = rendersOf(DecisionCard)
+    const afterSameProps = rendersOf(ManualInspectionRecordCard)
     renderAgain({ ...props, openPicker: vi.fn() })
 
     // Assert
-    expect([afterSameProps - before, rendersOf(DecisionCard) - afterSameProps]).toEqual([0, 1])
+    expect([
+      afterSameProps - before,
+      rendersOf(ManualInspectionRecordCard) - afterSameProps,
+    ]).toEqual([0, 1])
   })
 })

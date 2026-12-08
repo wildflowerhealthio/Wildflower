@@ -2,9 +2,9 @@ import type { ImportPlan } from '@wildflowerhealthio/importer-core/domain'
 import type { DateTime } from 'effect'
 import { type JSX, useId } from 'react'
 
-import { ResourceTypeGroup } from './automatic-choice-records/resource-type-group/resource-type-group.tsx'
-import type * as PlanSections from './plan-sections.ts'
-import { PEOPLE_HEADING, PEOPLE_LINE } from './wording/plan-text.ts'
+import type * as PlanSections from '../../plan-sections.ts'
+import { PEOPLE_HEADING, PEOPLE_LINE } from '../../wording/plan-text.ts'
+import { ResourceTypeGroup } from '../resource-type-group/resource-type-group.tsx'
 import styles from './people-section.module.css'
 
 /** What {@link PeopleSection} shows and does. */

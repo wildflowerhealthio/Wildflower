@@ -12,10 +12,9 @@ import { Array as Arr, Option } from 'effect'
 import type * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import type { ImportActions } from '../use-import-machine.ts'
-import { renderInPlanContexts } from './plan-contexts.test-helpers.tsx'
-import { PlanRecordRow, type PlanRecordRowProps } from './plan-record-row.tsx'
-import * as PlanSections from './plan-sections.ts'
+import type { ImportActions } from '../../../use-import-machine.ts'
+import { renderInPlanContexts } from '../../plan-contexts.test-helpers.tsx'
+import * as PlanSections from '../../plan-sections.ts'
 import {
   countingMinter,
   incomingRecordOf,
@@ -23,11 +22,15 @@ import {
   tyraWire,
   reviewedPlanOf,
   storedOf,
-} from './plan.test-helpers.ts'
-import { rendersOf } from './render-counts.test-helpers.ts'
+} from '../../plan.test-helpers.ts'
+import { rendersOf } from '../../render-counts.test-helpers.ts'
+import {
+  AutomaticChoiceRecordRow,
+  type AutomaticChoiceRecordRowProps,
+} from './automatic-choice-record-row.tsx'
 
 vi.mock('react', async (importOriginal) => {
-  const { withCountedMemo } = await import('./render-counts.test-helpers.ts')
+  const { withCountedMemo } = await import('../../render-counts.test-helpers.ts')
   return withCountedMemo(await importOriginal<typeof React>())
 })
 
@@ -59,8 +62,8 @@ const renderRow = (
   readonly makeChoice: ReturnType<typeof vi.fn<ImportActions['makeChoice']>>
   readonly resetChoices: ReturnType<typeof vi.fn<ImportActions['resetChoices']>>
   readonly openRecord: ReturnType<typeof vi.fn<(key: RecordKey.Type) => void>>
-  readonly props: PlanRecordRowProps
-  readonly renderAgain: (props: PlanRecordRowProps) => void
+  readonly props: AutomaticChoiceRecordRowProps
+  readonly renderAgain: (props: AutomaticChoiceRecordRowProps) => void
 } => {
   const plan = planOfEntries([entry])
   const reviewed = reviewedPlanOf(plan)
@@ -74,17 +77,17 @@ const renderRow = (
   const makeChoice = vi.fn<ImportActions['makeChoice']>()
   const resetChoices = vi.fn<ImportActions['resetChoices']>()
   const openRecord = vi.fn<(key: RecordKey.Type) => void>()
-  const props: PlanRecordRowProps = {
+  const props: AutomaticChoiceRecordRowProps = {
     row,
     reasonLine: PlanSections.reasonLineOf('People', row),
     openPicker: vi.fn(),
   }
-  const { rerender } = renderInPlanContexts(<PlanRecordRow {...props} />, {
+  const { rerender } = renderInPlanContexts(<AutomaticChoiceRecordRow {...props} />, {
     actions: { makeChoice, resetChoices },
     openRecord,
   })
-  const renderAgain = (againProps: PlanRecordRowProps): void => {
-    rerender(<PlanRecordRow {...againProps} />)
+  const renderAgain = (againProps: AutomaticChoiceRecordRowProps): void => {
+    rerender(<AutomaticChoiceRecordRow {...againProps} />)
   }
   return { makeChoice, resetChoices, openRecord, props, renderAgain }
 }
@@ -99,7 +102,7 @@ const optionLabels = (): readonly (string | null)[] =>
 
 afterEach(cleanup)
 
-describe('PlanRecordRow', () => {
+describe('AutomaticChoiceRecordRow', () => {
   it('offers a new record its two choices and a link to use an existing record, selects its suggestion, has no chip or Reset, and opens its record’s sheet from its text', async () => {
     const { openRecord } = renderRow(
       entryOf(
@@ -171,14 +174,16 @@ describe('PlanRecordRow', () => {
         false
       )
     )
-    const before = rendersOf(PlanRecordRow)
+    const before = rendersOf(AutomaticChoiceRecordRow)
 
     // Act — its parent renders it again with the same props, then with a new openPicker
     renderAgain({ ...props })
-    const afterSameProps = rendersOf(PlanRecordRow)
+    const afterSameProps = rendersOf(AutomaticChoiceRecordRow)
     renderAgain({ ...props, openPicker: vi.fn() })
 
     // Assert
-    expect([afterSameProps - before, rendersOf(PlanRecordRow) - afterSameProps]).toEqual([0, 1])
+    expect([afterSameProps - before, rendersOf(AutomaticChoiceRecordRow) - afterSameProps]).toEqual(
+      [0, 1]
+    )
   })
 })

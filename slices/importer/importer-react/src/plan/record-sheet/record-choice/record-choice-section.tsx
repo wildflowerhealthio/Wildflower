@@ -2,8 +2,8 @@ import type { RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import type { PlanResolution, Review } from '@wildflowerhealthio/importer-core/review'
 import type { JSX } from 'react'
 
-import { RecordSheetSection } from '../../record-sheet-section.tsx'
 import { ON_IMPORT_HEADING } from '../../wording/plan-text.ts'
+import { RecordSheetSection } from '../record-sheet-section.tsx'
 import { RecordChoiceRadioGroup } from './record-choice-radio-group.tsx'
 import { useRecordChoiceFacts } from './use-record-choice-facts.ts'
 

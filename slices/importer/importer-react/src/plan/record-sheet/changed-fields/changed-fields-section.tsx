@@ -6,7 +6,6 @@ import type { JSX } from 'react'
 
 import { FieldValue } from '../../field-value.tsx'
 import { useImportActions } from '../../import-actions-context.ts'
-import { RecordSheetSection } from '../../record-sheet-section.tsx'
 import {
   CHANGED_FIELDS_HEADING,
   changedFieldsHeadline,
@@ -15,6 +14,7 @@ import {
   TAKE_LABEL,
   takeFieldLabel,
 } from '../../wording/plan-text.ts'
+import { RecordSheetSection } from '../record-sheet-section.tsx'
 import { type ChangedField, useChangedFields } from './use-changed-fields.ts'
 import styles from './changed-fields-section.module.css'
 

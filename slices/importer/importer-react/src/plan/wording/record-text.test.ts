@@ -1,7 +1,7 @@
 import { DateTime } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { incomingRecordOf, storedOf, tyraWire } from './plan.test-helpers.ts'
+import { incomingRecordOf, storedOf, tyraWire } from '../plan.test-helpers.ts'
 import * as RecordText from './record-text.ts'
 
 const NOW = DateTime.unsafeMake('2026-11-27T12:00:00Z')

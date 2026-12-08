@@ -3,9 +3,9 @@ import type { PlanResolution } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
 import type { JSX } from 'react'
 
-import { RecordSheetSection } from '../../record-sheet-section.tsx'
 import { referenceFieldLabel, REFERENCES_HEADING } from '../../wording/plan-text.ts'
 import type { ReferencedRecords } from '../../wording/row-text.ts'
+import { RecordSheetSection } from '../record-sheet-section.tsx'
 import { type OutgoingReference, useOutgoingReferences } from './use-outgoing-references.ts'
 import styles from './outgoing-references-section.module.css'
 

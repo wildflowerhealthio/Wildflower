@@ -5,22 +5,22 @@ import { Option } from 'effect'
 import { type JSX, memo, useRef } from 'react'
 import { flushSync } from 'react-dom'
 
-import * as ExistingRecordQuery from './existing-record-query.ts'
-import { useImportActions } from './import-actions-context.ts'
-import { useOpenRecordAction } from './open-record-action-context.ts'
-import * as PlanSections from './plan-sections.ts'
-import { RowDetailText } from './row-detail-text.tsx'
-import { type RowOptionValue, rowOptionsOf, selectedValueOf } from './row-options.ts'
+import * as ExistingRecordQuery from '../../existing-picker/existing-record-query.ts'
+import { useImportActions } from '../../import-actions-context.ts'
+import { useOpenRecordAction } from '../../open-record-action-context.ts'
+import * as PlanSections from '../../plan-sections.ts'
+import { RowDetailText } from '../../row-detail-text.tsx'
 import {
   CHANGED_CHIP,
   CHOOSE_ANOTHER_EXISTING_LABEL,
   onImportLabel,
   SELECT_PLACEHOLDER,
   USE_EXISTING_LINK_LABEL,
-} from './wording/plan-text.ts'
+} from '../../wording/plan-text.ts'
+import { type RowOptionValue, rowOptionsOf, selectedValueOf } from './row-options.ts'
 
-/** What {@link PlanRecordRow} shows and does. */
-interface PlanRecordRowProps {
+/** What {@link AutomaticChoiceRecordRow} shows and does. */
+interface AutomaticChoiceRecordRowProps {
   readonly row: PlanSections.Row
   /** The row's last line: its reason tag, and what its section adds to it. */
   readonly reasonLine: string
@@ -41,7 +41,7 @@ interface PlanRecordRowProps {
  * the picker; the picker puts focus back on the link when it closes.
  *
  * @remarks
- * Exported memoised ({@link PlanRecordRow}): it renders again only when
+ * Exported memoised ({@link AutomaticChoiceRecordRow}): it renders again only when
  * one of its props changes in value (`propsAreEffectTsEqual`). Its row is a `Data`
  * value of what it shows, and its group's `openPicker` is the same function
  * on every render. It reads the import's actions (`useImportActions`) and
@@ -49,11 +49,11 @@ interface PlanRecordRowProps {
  * every render, and calls them, as `openPicker`, with its record's key.
  * So after a choice it renders again only when what it shows changed.
  */
-const UnmemoisedPlanRecordRow = ({
+const UnmemoisedAutomaticChoiceRecordRow = ({
   row,
   reasonLine,
   openPicker,
-}: PlanRecordRowProps): JSX.Element => {
+}: AutomaticChoiceRecordRowProps): JSX.Element => {
   const { makeChoice, resetChoices } = useImportActions()
   const openRecord = useOpenRecordAction()
   const options = rowOptionsOf(row)
@@ -114,8 +114,8 @@ const UnmemoisedPlanRecordRow = ({
   )
 }
 
-/** {@link UnmemoisedPlanRecordRow}, memoised over props compared by value (`propsAreEffectTsEqual`). */
-const PlanRecordRow = memo(UnmemoisedPlanRecordRow, propsAreEffectTsEqual)
+/** {@link UnmemoisedAutomaticChoiceRecordRow}, memoised over props compared by value (`propsAreEffectTsEqual`). */
+const AutomaticChoiceRecordRow = memo(UnmemoisedAutomaticChoiceRecordRow, propsAreEffectTsEqual)
 
-export { PlanRecordRow }
-export type { PlanRecordRowProps }
+export { AutomaticChoiceRecordRow }
+export type { AutomaticChoiceRecordRowProps }

@@ -12,13 +12,16 @@ import { Array as Arr, Equal, Match, Option } from 'effect'
  * The index is the entry's for as long as the plan is up: a choice makes a
  * new plan of the same entries in the same order.
  */
-const decisionCardDomId = (index: number): string => `import-plan-record-${index}`
+const manualInspectionRecordCardDomId = (index: number): string => `import-plan-record-${index}`
 
 /** The DOM id of the card of the record of `plan` under `key`; `None` when the plan holds no entry for it. */
-const decisionCardDomIdOf = (plan: ImportPlan.Type, key: RecordKey.Type): Option.Option<string> =>
+const manualInspectionRecordCardDomIdOf = (
+  plan: ImportPlan.Type,
+  key: RecordKey.Type
+): Option.Option<string> =>
   Option.map(
     Arr.findFirstIndex(plan.entries, (entry) => Equal.equals(entry.record.key, key)),
-    decisionCardDomId
+    manualInspectionRecordCardDomId
   )
 
 /** `key` as text, one text per key: its kind, then what it keys by. */
@@ -31,4 +34,4 @@ const recordKeyText = (key: RecordKey.Type): string =>
     })
   )
 
-export { decisionCardDomId, decisionCardDomIdOf, recordKeyText }
+export { manualInspectionRecordCardDomId, manualInspectionRecordCardDomIdOf, recordKeyText }

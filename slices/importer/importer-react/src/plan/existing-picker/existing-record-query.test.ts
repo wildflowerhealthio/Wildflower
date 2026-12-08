@@ -4,8 +4,8 @@ import { Option, Schema } from 'effect'
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
+import { incomingRecordOf, tyraWire } from '../plan.test-helpers.ts'
 import * as ExistingRecordQuery from './existing-record-query.ts'
-import { incomingRecordOf, tyraWire } from './plan.test-helpers.ts'
 
 const birthdateOf = Schema.decodeSync(DateSearchParam.Schema)
 

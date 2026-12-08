@@ -8,10 +8,10 @@ import { type JSX, useRef } from 'react'
 
 import { AutomaticChoiceRecords } from './automatic-choice-records/automatic-choice-records.tsx'
 import { useImportActions } from './import-actions-context.ts'
-import { ImportBar } from './import-bar.tsx'
+import { ImportBar } from './import-bar/import-bar.tsx'
 import { ManualInspectionRecords } from './manual-inspection-records/manual-inspection-records.tsx'
 import { RecordSheetHost } from './record-sheet/record-sheet-host.tsx'
-import { SummaryCard } from './summary-card.tsx'
+import { SummaryCard } from './summary-card/summary-card.tsx'
 import { CANCEL_IMPORT_LABEL } from './wording/plan-text.ts'
 import styles from './import-plan-page.module.css'
 

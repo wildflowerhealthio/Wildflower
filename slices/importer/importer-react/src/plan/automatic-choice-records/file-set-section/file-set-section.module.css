@@ -1,25 +1,25 @@
 /* One file set: the format over the files' names, a group per type of its records decided automatically, its notes and its Settings. */
-.file-section {
+.file-set-section {
   display: flex;
   flex-direction: column;
   gap: var(--space-7);
 }
 
-.file-section__heading {
+.file-set-section__heading {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
 }
 
-.file-section__title {
+.file-set-section__title {
   margin: 0;
   font-size: var(--font-size-4);
   font-weight: var(--font-weight-3);
   line-height: var(--line-height-3);
 }
 
-.file-section__files {
+.file-set-section__files {
   overflow: hidden;
   font-family: var(--font-mono);
   font-size: var(--font-size-2);
@@ -29,7 +29,7 @@
 }
 
 /* What the set's decode noted: information, one plain line each. */
-.file-section__notes {
+.file-set-section__notes {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);

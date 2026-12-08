@@ -14,7 +14,7 @@ import {
 import { Array as Arr, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as PlanSections from './plan-sections.ts'
+import * as PlanSections from '../../plan-sections.ts'
 import {
   countingMinter,
   incomingRecordOf,
@@ -22,7 +22,7 @@ import {
   tyraWire,
   reviewedPlanOf,
   storedOf,
-} from './plan.test-helpers.ts'
+} from '../../plan.test-helpers.ts'
 import { rowOptionsOf, selectedValueOf } from './row-options.ts'
 
 /** Tyra as `a.har` brings her, giving her a gender and a phone number. */

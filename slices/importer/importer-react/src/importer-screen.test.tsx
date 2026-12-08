@@ -379,7 +379,9 @@ describe('ImporterScreen', () => {
     )
 
     // Assert — the stored Patient is a probable match, already selected
-    const card = await findDecisionCard('Select a Patient record for Tyra Banks from b.har')
+    const card = await findManualInspectionRecordCard(
+      'Select a Patient record for Tyra Banks from b.har'
+    )
     expect(
       within(card).getByText('1 possible match · referenced by 2 records · same name, birthDate')
     ).toBeDefined()
@@ -427,7 +429,9 @@ describe('ImporterScreen', () => {
       )
 
       // Assert
-      const card = await findDecisionCard('Select a Patient record for Tyra Banks from a.har')
+      const card = await findManualInspectionRecordCard(
+        'Select a Patient record for Tyra Banks from a.har'
+      )
       expect(
         within(card).getByText(
           'Not selected · 2 possible matches · referenced by 2 records · same name, birthDate'
@@ -457,7 +461,9 @@ describe('ImporterScreen', () => {
         screen.getByLabelText('Import file'),
         harOf(tyraBanksHar(SERVER_A), 'a.har')
       )
-      const card = await findDecisionCard('Select a Patient record for Tyra Banks from a.har')
+      const card = await findManualInspectionRecordCard(
+        'Select a Patient record for Tyra Banks from a.har'
+      )
 
       // Act
       await userEvent.click(
@@ -492,7 +498,9 @@ describe('ImporterScreen', () => {
         screen.getByLabelText('Import file'),
         harOf(tyraBanksHar(SERVER_A), 'a.har')
       )
-      const card = await findDecisionCard('Select a Patient record for Tyra Banks from a.har')
+      const card = await findManualInspectionRecordCard(
+        'Select a Patient record for Tyra Banks from a.har'
+      )
 
       // Act
       await userEvent.click(within(card).getByRole('radio', { name: SAVE_AS_NEW_LABEL }))
@@ -518,7 +526,9 @@ describe('ImporterScreen', () => {
         screen.getByLabelText('Import file'),
         harOf(tyraBanksHar(SERVER_A), 'a.har')
       )
-      const card = await findDecisionCard('Select a Patient record for Tyra Banks from a.har')
+      const card = await findManualInspectionRecordCard(
+        'Select a Patient record for Tyra Banks from a.har'
+      )
 
       // Act
       await userEvent.click(within(card).getByRole('radio', { name: DONT_ADD_LABEL }))
@@ -565,7 +575,9 @@ describe('ImporterScreen', () => {
         'a.har'
       )
     )
-    const card = await findDecisionCard('Select a Patient record for Tyra Banks from a.har')
+    const card = await findManualInspectionRecordCard(
+      'Select a Patient record for Tyra Banks from a.har'
+    )
 
     // Assert — the gap is filled and the overwrite is not: partly checked
     const update = (): HTMLInputElement =>
@@ -618,7 +630,9 @@ describe('ImporterScreen', () => {
       screen.getByLabelText('Import file'),
       harOf(tyraBanksHar(SERVER_A, { gender: 'female' }), 'a.har')
     )
-    const card = await findDecisionCard('Select a Patient record for Tyra Banks from a.har')
+    const card = await findManualInspectionRecordCard(
+      'Select a Patient record for Tyra Banks from a.har'
+    )
 
     // Act
     await userEvent.click(importButton())
@@ -664,7 +678,9 @@ describe('ImporterScreen', () => {
       screen.getByLabelText('Import file'),
       harOf(tyraBanksHar(SERVER_A), 'a.har')
     )
-    const card = await findDecisionCard('Select a Patient record for Tyra Banks from a.har')
+    const card = await findManualInspectionRecordCard(
+      'Select a Patient record for Tyra Banks from a.har'
+    )
     await userEvent.click(importButton())
     await screen.findByRole('alert')
 
@@ -1406,7 +1422,9 @@ describe('ImporterScreen', () => {
         screen.getByLabelText('Import file'),
         harOf(tyraBanksHar(SERVER_A), 'a.har')
       )
-      const card = await findDecisionCard('Select a Patient record for Tyra Banks from a.har')
+      const card = await findManualInspectionRecordCard(
+        'Select a Patient record for Tyra Banks from a.har'
+      )
 
       // Act
       await userEvent.click(
@@ -2185,7 +2203,7 @@ const chooseFromGroupMenu = async (
 }
 
 /** The Needs a decision card titled `title`, once the plan is up. */
-const findDecisionCard = (title: string): Promise<HTMLElement> =>
+const findManualInspectionRecordCard = (title: string): Promise<HTMLElement> =>
   screen.findByRole('region', { name: title })
 
 /** Just enough of a written resource to read its `subject`. */

@@ -13,10 +13,8 @@ import { Array as Arr, Option } from 'effect'
 import type { JSX, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { clearRecorded, reads, routingServer } from '../screen-server.test-helpers.ts'
-import { ExistingPicker } from './existing-picker.tsx'
-import { incomingRecordOf, planOfEntries, tyraWire, READ_AT } from './plan.test-helpers.ts'
-import type { ListPaging } from './use-existing-record-search.ts'
+import { clearRecorded, reads, routingServer } from '../../screen-server.test-helpers.ts'
+import { incomingRecordOf, planOfEntries, tyraWire, READ_AT } from '../plan.test-helpers.ts'
 import {
   CHOOSE_A_RECORD_LABEL,
   EXISTING_SEARCH_FAILED_MESSAGE,
@@ -26,7 +24,9 @@ import {
   SEARCH_LABEL,
   SEARCHING_EXISTING_MESSAGE,
   USE_THIS_RECORD_LABEL,
-} from './wording/plan-text.ts'
+} from '../wording/plan-text.ts'
+import { ExistingPicker } from './existing-picker.tsx'
+import type { ListPaging } from './use-existing-record-search.ts'
 
 vi.mock('@wildflowerhealthio/fhir-r4-react', async (importOriginal) => {
   const actual = await importOriginal<typeof FhirR4React>()

@@ -6,7 +6,7 @@ import { Array as Arr, type DateTime, Option } from 'effect'
 import { type JSX, type ReactNode, useId } from 'react'
 
 import { UpdateWithImportCheckbox } from '../../differences-tray.tsx'
-import * as ExistingRecordQuery from '../../existing-record-query.ts'
+import * as ExistingRecordQuery from '../../existing-picker/existing-record-query.ts'
 import { useImportActions } from '../../import-actions-context.ts'
 import * as MergeDifferences from '../../merge-differences.ts'
 import {

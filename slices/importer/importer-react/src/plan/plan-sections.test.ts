@@ -17,7 +17,7 @@ import { Array as Arr, Option, ParseResult, Schema } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { recordKeyText } from './decision-card-ids.ts'
+import { recordKeyText } from './manual-inspection-record-card-ids.ts'
 import * as PlanSections from './plan-sections.ts'
 import {
   batchCopiesOf,

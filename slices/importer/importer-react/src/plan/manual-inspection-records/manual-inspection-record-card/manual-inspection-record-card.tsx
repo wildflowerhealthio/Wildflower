@@ -12,14 +12,12 @@ import { LinkButton, RadioCard, RadioCardGroup } from '@wildflowerhealthio/react
 import { type DateTime, type HashSet, Option } from 'effect'
 import { type JSX, memo, type ReactNode, useId } from 'react'
 
-import { DifferencesTray } from './differences-tray.tsx'
-import * as ExistingRecordQuery from './existing-record-query.ts'
-import * as FieldValueText from './field-value-text.ts'
-import { FieldValue } from './field-value.tsx'
-import { useImportActions } from './import-actions-context.ts'
-import * as MergeDifferences from './merge-differences.ts'
-import * as ReasonTag from './reason-tag.ts'
-import * as RecordText from './record-text.ts'
+import { DifferencesTray } from '../../differences-tray.tsx'
+import * as ExistingRecordQuery from '../../existing-picker/existing-record-query.ts'
+import { FieldValue } from '../../field-value.tsx'
+import { useImportActions } from '../../import-actions-context.ts'
+import * as MergeDifferences from '../../merge-differences.ts'
+import * as FieldValueText from '../../wording/field-value-text.ts'
 import {
   ADDS_IDENTIFIER_LEAD,
   CHOOSE_ANOTHER_EXISTING_LABEL,
@@ -35,11 +33,13 @@ import {
   selectRecordTitle,
   USE_EXISTING_LABEL,
   existingRecordOutcome,
-} from './wording/plan-text.ts'
-import styles from './decision-card.module.css'
+} from '../../wording/plan-text.ts'
+import * as ReasonTag from '../../wording/reason-tag.ts'
+import * as RecordText from '../../wording/record-text.ts'
+import styles from './manual-inspection-record-card.module.css'
 
-/** What {@link DecisionCard} shows and does. */
-interface DecisionCardProps {
+/** What {@link ManualInspectionRecordCard} shows and does. */
+interface ManualInspectionRecordCardProps {
   /** The entry of the record that needs a decision. */
   readonly entry: PlanEntry.Type
   /** The instant a person's name in use is judged at. */
@@ -118,7 +118,7 @@ const existingRowsOf = (
 
 /** An inline file title or identifier, on the sunken surface. */
 const Code = ({ children }: { readonly children: ReactNode }): JSX.Element => (
-  <code className={styles['decision-card__code']}>{children}</code>
+  <code className={styles['manual-inspection-record-card__code']}>{children}</code>
 )
 
 /**
@@ -126,13 +126,13 @@ const Code = ({ children }: { readonly children: ReactNode }): JSX.Element => (
  * breaks only between parts.
  */
 const Kicker = ({ parts }: { readonly parts: readonly ReactNode[] }): JSX.Element => (
-  <span className={styles['decision-card__kicker']}>
+  <span className={styles['manual-inspection-record-card__kicker']}>
     {parts.map((part, index) => (
       // The parts are fixed for the option, in a fixed order.
       // oxlint-disable-next-line react/no-array-index-key
       <span key={index}>
         {index === 0 ? null : KICKER_SEPARATOR}
-        <span className={styles['decision-card__kicker-part']}>{part}</span>
+        <span className={styles['manual-inspection-record-card__kicker-part']}>{part}</span>
       </span>
     ))}
   </span>
@@ -151,21 +151,25 @@ const OptionBody = ({
   readonly notes: ReactNode
 }): JSX.Element => (
   <>
-    <div className={styles['decision-card__option-heading']}>
+    <div className={styles['manual-inspection-record-card__option-heading']}>
       <Kicker parts={kicker} />
-      <span className={styles['decision-card__option-title']}>{title}</span>
+      <span className={styles['manual-inspection-record-card__option-title']}>{title}</span>
     </div>
     {rows.length === 0 ? null : (
-      <dl className={styles['decision-card__fields']}>
+      <dl className={styles['manual-inspection-record-card__fields']}>
         {rows.map(({ field, text, differs }) => (
-          <div key={field} className={styles['decision-card__field']}>
-            <dt className={styles['decision-card__field-name']}>{field}</dt>
+          <div key={field} className={styles['manual-inspection-record-card__field']}>
+            <dt className={styles['manual-inspection-record-card__field-name']}>{field}</dt>
             <dd
               className={cn(
-                styles['decision-card__field-value'],
-                Option.isNone(text) && styles['decision-card__field-value--not-recorded'],
-                differs && Option.isSome(text) && styles['decision-card__field-value--differs'],
-                FieldValueText.isMonospaced(field) && styles['decision-card__field-value--mono']
+                styles['manual-inspection-record-card__field-value'],
+                Option.isNone(text) &&
+                  styles['manual-inspection-record-card__field-value--not-recorded'],
+                differs &&
+                  Option.isSome(text) &&
+                  styles['manual-inspection-record-card__field-value--differs'],
+                FieldValueText.isMonospaced(field) &&
+                  styles['manual-inspection-record-card__field-value--mono']
               )}
             >
               <FieldValue text={text} />
@@ -238,7 +242,7 @@ const ExistingOption = ({
         rows={existingRowsOf(now, fields, incoming, possibleMerge)}
         notes={MergeDifferences.identifiersAddedBy(incoming, possibleMerge).map(
           ({ system, value }) => (
-            <p key={`${system}|${value}`} className={styles['decision-card__note']}>
+            <p key={`${system}|${value}`} className={styles['manual-inspection-record-card__note']}>
               {ADDS_IDENTIFIER_LEAD} <Code>{value}</Code>
             </p>
           )
@@ -266,14 +270,14 @@ const ExistingOption = ({
  * control is disabled (one `<fieldset disabled>`). Using an existing record takes the fields that fill a gap
  * in it and none that overwrite one.
  *
- * Exported memoised ({@link DecisionCard}): it renders again only when
+ * Exported memoised ({@link ManualInspectionRecordCard}): it renders again only when
  * one of its props changes in value (`propsAreEffectTsEqual`). Its possible
  * merges are a `Data` list, equal while each is, and its list's
  * `openPicker` is the same function on every render. It reads the import's
  * actions from context (`useImportActions`), the same on every render, and
  * calls them, as `openPicker`, with its record's key.
  */
-const UnmemoisedDecisionCard = ({
+const UnmemoisedManualInspectionRecordCard = ({
   entry,
   now,
   referrers,
@@ -281,7 +285,7 @@ const UnmemoisedDecisionCard = ({
   domId,
   importInFlight,
   openPicker,
-}: DecisionCardProps): JSX.Element => {
+}: ManualInspectionRecordCardProps): JSX.Element => {
   const { makeChoice } = useImportActions()
   const radioName = useId()
   const titleDomId = useId()
@@ -314,16 +318,19 @@ const UnmemoisedDecisionCard = ({
     <section
       id={domId}
       aria-labelledby={titleDomId}
-      className={cn(styles['decision-card'], isOpen && styles['decision-card--open'])}
+      className={cn(
+        styles['manual-inspection-record-card'],
+        isOpen && styles['manual-inspection-record-card--open']
+      )}
     >
-      <div className={styles['decision-card__heading']}>
-        <h3 id={titleDomId} className={styles['decision-card__title']}>
+      <div className={styles['manual-inspection-record-card__heading']}>
+        <h3 id={titleDomId} className={styles['manual-inspection-record-card__title']}>
           {selectRecordLead({ resourceType, title })} <Code>{fileTitle}</Code>
         </h3>
         <p
           className={cn(
-            styles['decision-card__meta'],
-            isOpen && styles['decision-card__meta--open']
+            styles['manual-inspection-record-card__meta'],
+            isOpen && styles['manual-inspection-record-card__meta--open']
           )}
         >
           {decisionMetaLine({
@@ -333,7 +340,10 @@ const UnmemoisedDecisionCard = ({
           })}
         </p>
       </div>
-      <fieldset disabled={importInFlight} className={styles['decision-card__options']}>
+      <fieldset
+        disabled={importInFlight}
+        className={styles['manual-inspection-record-card__options']}
+      >
         <RadioCardGroup aria-label={selectRecordTitle({ resourceType, title, fileTitle })}>
           <RadioCard
             name={radioName}
@@ -366,7 +376,7 @@ const UnmemoisedDecisionCard = ({
               onChoose={handleChoose}
             />
           ))}
-          <label className={cn('radio-row', styles['decision-card__dont-add'])}>
+          <label className={cn('radio-row', styles['manual-inspection-record-card__dont-add'])}>
             <input
               type="radio"
               className="radio-3"
@@ -379,7 +389,10 @@ const UnmemoisedDecisionCard = ({
             {dontAddOutcome({ referrers, title }).pipe(
               Option.filter(() => isDontAdd),
               Option.map((outcome) => (
-                <span key="outcome" className={styles['decision-card__dont-add-outcome']}>
+                <span
+                  key="outcome"
+                  className={styles['manual-inspection-record-card__dont-add-outcome']}
+                >
                   · {outcome}
                 </span>
               )),
@@ -391,7 +404,7 @@ const UnmemoisedDecisionCard = ({
           Option.map(() => (
             <LinkButton
               key="pick-existing"
-              className={styles['decision-card__pick-existing']}
+              className={styles['manual-inspection-record-card__pick-existing']}
               onClick={handlePickExisting}
             >
               {CHOOSE_ANOTHER_EXISTING_LABEL}
@@ -404,8 +417,8 @@ const UnmemoisedDecisionCard = ({
   )
 }
 
-/** {@link UnmemoisedDecisionCard}, memoised over props compared by value (`propsAreEffectTsEqual`). */
-const DecisionCard = memo(UnmemoisedDecisionCard, propsAreEffectTsEqual)
+/** {@link UnmemoisedManualInspectionRecordCard}, memoised over props compared by value (`propsAreEffectTsEqual`). */
+const ManualInspectionRecordCard = memo(UnmemoisedManualInspectionRecordCard, propsAreEffectTsEqual)
 
-export { DecisionCard }
-export type { DecisionCardProps }
+export { ManualInspectionRecordCard }
+export type { ManualInspectionRecordCardProps }

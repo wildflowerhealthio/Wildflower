@@ -4,14 +4,14 @@ import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import { Match } from 'effect'
 import { type JSX, type RefObject, useId, useMemo } from 'react'
 
-import { FileSection } from '../file-section.tsx'
-import { PeopleSection } from '../people-section.tsx'
 import * as PlanSections from '../plan-sections.ts'
 import {
   DECIDED_AUTOMATICALLY_HEADING,
   DECIDED_AUTOMATICALLY_KICKER,
   decidedAutomaticallyLine,
 } from '../wording/plan-text.ts'
+import { FileSetSection } from './file-set-section/file-set-section.tsx'
+import { PeopleSection } from './people-section/people-section.tsx'
 import styles from './automatic-choice-records.module.css'
 
 /** What {@link AutomaticChoiceRecords} shows and does. */
@@ -74,7 +74,7 @@ const AutomaticChoiceRecords = ({
               <PeopleSection key="people" groups={groups} now={review.readAt} plan={review.plan} />
             )),
             Match.tag('FileSet', ({ origin, format, groups, notes, formatFileSets }) => (
-              <FileSection
+              <FileSetSection
                 key={FormatDecode.makeId(origin.format, origin.pickedFiles)}
                 origin={origin}
                 format={format}

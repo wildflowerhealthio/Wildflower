@@ -3,12 +3,11 @@ import { Menu, type MenuItem } from '@wildflowerhealthio/react-tundraish'
 import { type DateTime, Option } from 'effect'
 import { type JSX, useRef, useState } from 'react'
 
-import { recordKeyText } from '../../decision-card-ids.ts'
-import { ExistingPicker } from '../../existing-picker.tsx'
+import { ExistingPicker } from '../../existing-picker/existing-picker.tsx'
+import { useExistingRecordPicking } from '../../existing-picker/use-existing-record-picking.ts'
 import { useImportActions } from '../../import-actions-context.ts'
-import { PlanRecordRow } from '../../plan-record-row.tsx'
+import { recordKeyText } from '../../manual-inspection-record-card-ids.ts'
 import * as PlanSections from '../../plan-sections.ts'
-import { useExistingRecordPicking } from '../../use-existing-record-picking.ts'
 import {
   createAllLabel,
   DONT_ADD_ANY_LABEL,
@@ -21,6 +20,7 @@ import {
   SHOW_LABEL,
   showMoreLabel,
 } from '../../wording/plan-text.ts'
+import { AutomaticChoiceRecordRow } from '../automatic-choice-record-row/automatic-choice-record-row.tsx'
 import styles from './resource-type-group.module.css'
 
 /** What {@link ResourceTypeGroup} shows and does. */
@@ -105,7 +105,7 @@ const ResourceTypeGroup = ({
   }
   const rowItem = (row: PlanSections.Row): JSX.Element => (
     <li key={recordKeyText(row.entry.record.key)} className={styles['resource-type-group__item']}>
-      <PlanRecordRow
+      <AutomaticChoiceRecordRow
         row={row}
         reasonLine={PlanSections.reasonLineOf(sectionTag, row)}
         openPicker={openPicker}

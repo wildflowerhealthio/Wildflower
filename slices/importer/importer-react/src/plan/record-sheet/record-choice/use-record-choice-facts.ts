@@ -15,7 +15,7 @@ import {
 import { useMemo } from 'react'
 
 import * as PlanSections from '../../plan-sections.ts'
-import * as ReasonTag from '../../reason-tag.ts'
+import * as ReasonTag from '../../wording/reason-tag.ts'
 
 /** What **On import** shows of the record's choice, beside its entry. */
 interface RecordChoiceFacts {

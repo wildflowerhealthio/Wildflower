@@ -14,8 +14,8 @@ import { Option } from 'effect'
 import { type RefObject, useMemo, useRef } from 'react'
 import { flushSync } from 'react-dom'
 
-import type { ExistingPickerProps } from '../existing-picker.tsx'
-import { useExistingRecordPicking } from '../use-existing-record-picking.ts'
+import type { ExistingPickerProps } from '../existing-picker/existing-picker.tsx'
+import { useExistingRecordPicking } from '../existing-picker/use-existing-record-picking.ts'
 import { type ReferencedRecords, referencedRecordsOf, rowTitleOf } from '../wording/row-text.ts'
 import { type Referrer, useReferrers } from './use-referrers.ts'
 

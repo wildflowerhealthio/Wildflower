@@ -2,14 +2,14 @@ import type { PlanResolution } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
 import type { JSX } from 'react'
 
-import { recordKeyText } from '../../decision-card-ids.ts'
-import { RecordSheetSection } from '../../record-sheet-section.tsx'
+import { recordKeyText } from '../../manual-inspection-record-card-ids.ts'
 import {
   andMoreLine,
   noLinkedPatientWarning,
   REFERENCING_RECORDS_HEADING,
   referencingRecordLine,
 } from '../../wording/plan-text.ts'
+import { RecordSheetSection } from '../record-sheet-section.tsx'
 import type { Referrer } from '../use-referrers.ts'
 import { useStubbedReferrers } from './use-stubbed-referrers.ts'
 import styles from './stubbed-referrers-section.module.css'

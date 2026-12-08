@@ -9,9 +9,10 @@ import {
 import { type FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 
 /**
- * The one-line summary of one FHIR resource, which a plan record row reads
- * when its record is not a person ({@link summaryIfDescribed}). Pure — the
- * summaries are asserted per resource type in this module's test.
+ * The one-line summary of one FHIR resource, which an automatic-choice
+ * record row reads when its record is not a person
+ * ({@link summaryIfDescribed}). Pure — the summaries are asserted per
+ * resource type in this module's test.
  *
  * @remarks
  * It reads the few fields a summary shows straight off the decoded

@@ -9,11 +9,10 @@ import {
 import { Array as Arr, Option } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import type { ImportActions } from '../use-import-machine.ts'
-import { ResourceTypeGroup } from './automatic-choice-records/resource-type-group/resource-type-group.tsx'
-import { recordKeyText } from './decision-card-ids.ts'
-import { renderInPlanContexts } from './plan-contexts.test-helpers.tsx'
-import * as PlanSections from './plan-sections.ts'
+import type { ImportActions } from '../../../use-import-machine.ts'
+import { recordKeyText } from '../../manual-inspection-record-card-ids.ts'
+import { renderInPlanContexts } from '../../plan-contexts.test-helpers.tsx'
+import * as PlanSections from '../../plan-sections.ts'
 import {
   countingMinter,
   incomingRecordOf,
@@ -21,8 +20,13 @@ import {
   READ_AT,
   reviewedPlanOf,
   storedOf,
-} from './plan.test-helpers.ts'
-import { DONT_ADD_ANY_LABEL, RESET_TO_SUGGESTED_LABEL, setEveryLabel } from './wording/plan-text.ts'
+} from '../../plan.test-helpers.ts'
+import {
+  DONT_ADD_ANY_LABEL,
+  RESET_TO_SUGGESTED_LABEL,
+  setEveryLabel,
+} from '../../wording/plan-text.ts'
+import { ResourceTypeGroup } from './resource-type-group.tsx'
 
 /** The wire of the `index`th Observation. */
 const observationWire = (index: number): object => ({

@@ -12,10 +12,9 @@ import { type SettingsStatus } from '@wildflowerhealthio/importer-core/import-ma
 import { ImportWrite, PlanTotals, type Review } from '@wildflowerhealthio/importer-core/review'
 import { type WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 
-import { formatRegistry } from '../registry.ts'
-import { decisionCardDomIdOf } from './decision-card-ids.ts'
-import { useImportActions } from './import-actions-context.ts'
-import * as RecordText from './record-text.ts'
+import { formatRegistry } from '../../registry.ts'
+import { useImportActions } from '../import-actions-context.ts'
+import { manualInspectionRecordCardDomIdOf } from '../manual-inspection-record-card-ids.ts'
 import {
   GO_TO_RECORD_LABEL,
   importButtonLabel,
@@ -29,7 +28,8 @@ import {
   choicesNotKeptLine,
   undecidedRecordLine,
   writeFailureMessage,
-} from './wording/plan-text.ts'
+} from '../wording/plan-text.ts'
+import * as RecordText from '../wording/record-text.ts'
 import styles from './import-bar.module.css'
 
 /** What {@link ImportBar} shows and does. */
@@ -75,8 +75,9 @@ const GoToRecordButton = ({
   readonly recordKey: RecordKey.Type
 }): JSX.Element => {
   const handleClick = (): void => {
-    const card = Option.flatMapNullable(decisionCardDomIdOf(plan, recordKey), (domId) =>
-      document.getElementById(domId)
+    const card = Option.flatMapNullable(
+      manualInspectionRecordCardDomIdOf(plan, recordKey),
+      (domId) => document.getElementById(domId)
     )
     if (Option.isNone(card)) return
     card.value.scrollIntoView({

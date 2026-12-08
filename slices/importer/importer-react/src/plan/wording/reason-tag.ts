@@ -15,8 +15,7 @@ import {
 import { type PlanResolution, type PossibleMerge } from '@wildflowerhealthio/importer-core/review'
 import { Match } from 'effect'
 
-import * as MergeDifferences from './merge-differences.ts'
-import * as RecordText from './record-text.ts'
+import * as MergeDifferences from '../merge-differences.ts'
 import {
   DecisionMatches,
   decisionMetaLine,
@@ -24,7 +23,8 @@ import {
   identifierMatchTag,
   NO_MATCH_TAG,
   NOT_REFERENCED_TAG,
-} from './wording/plan-text.ts'
+} from './plan-text.ts'
+import * as RecordText from './record-text.ts'
 
 /**
  * The reason of a record decided automatically: any suggestion's reason but

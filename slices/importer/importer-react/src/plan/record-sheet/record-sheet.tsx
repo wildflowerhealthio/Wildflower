@@ -4,7 +4,7 @@ import { Dialog } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
 import type { JSX } from 'react'
 
-import { ExistingPicker } from '../existing-picker.tsx'
+import { ExistingPicker } from '../existing-picker/existing-picker.tsx'
 import { ChangedFieldsSection } from './changed-fields/changed-fields-section.tsx'
 import { WrittenReferenceDetails } from './details/written-reference-details.tsx'
 import { IncomingReferenceCountsSection } from './incoming-reference-counts/incoming-reference-counts-section.tsx'

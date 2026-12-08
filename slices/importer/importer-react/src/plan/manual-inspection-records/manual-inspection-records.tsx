@@ -3,11 +3,14 @@ import { possibleMergesOfRecord, type Review } from '@wildflowerhealthio/importe
 import { Option } from 'effect'
 import { type JSX, useRef } from 'react'
 
-import { decisionCardDomId, recordKeyText } from '../decision-card-ids.ts'
-import { DecisionCard } from '../decision-card.tsx'
-import { ExistingPicker } from '../existing-picker.tsx'
-import { useExistingRecordPicking } from '../use-existing-record-picking.ts'
+import { ExistingPicker } from '../existing-picker/existing-picker.tsx'
+import { useExistingRecordPicking } from '../existing-picker/use-existing-record-picking.ts'
+import {
+  manualInspectionRecordCardDomId,
+  recordKeyText,
+} from '../manual-inspection-record-card-ids.ts'
 import { CountLabel, NEEDS_A_DECISION_LINE } from '../wording/plan-text.ts'
+import { ManualInspectionRecordCard } from './manual-inspection-record-card/manual-inspection-record-card.tsx'
 import styles from './manual-inspection-records.module.css'
 
 /** What {@link ManualInspectionRecords} shows and does. */
@@ -53,13 +56,13 @@ const ManualInspectionRecords = ({
       {entries.map(({ entry, index }) => {
         const { key } = entry.record
         return (
-          <DecisionCard
+          <ManualInspectionRecordCard
             key={recordKeyText(key)}
             entry={entry}
             now={review.readAt}
             referrers={RecordReferences.referrersOf(review.plan.recordReferences, key).length}
             possibleMerges={possibleMergesOfRecord(review.possibleMerges, key)}
-            domId={decisionCardDomId(index)}
+            domId={manualInspectionRecordCardDomId(index)}
             importInFlight={importInFlight}
             openPicker={openPicker}
           />

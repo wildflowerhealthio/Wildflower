@@ -15,10 +15,10 @@ import { Option } from 'effect'
 import { createRef, type JSX, type ReactNode, StrictMode, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { AutomaticChoiceRecords } from './automatic-choice-records/automatic-choice-records.tsx'
-import { generatedBatchOf } from './generated-batch.test-helpers.ts'
-import { ManualInspectionRecords } from './manual-inspection-records/manual-inspection-records.tsx'
-import { importActionsOf, PlanContexts } from './plan-contexts.test-helpers.tsx'
+import { AutomaticChoiceRecords } from '../automatic-choice-records/automatic-choice-records.tsx'
+import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
+import { ManualInspectionRecords } from '../manual-inspection-records/manual-inspection-records.tsx'
+import { importActionsOf, PlanContexts } from '../plan-contexts.test-helpers.tsx'
 import { useExistingRecordPicking } from './use-existing-record-picking.ts'
 
 /**
