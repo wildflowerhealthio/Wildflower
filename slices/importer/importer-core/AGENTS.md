@@ -911,8 +911,8 @@ and Resolve. It imports `domain/` and `merging/`.
 
 Exports `ReviewMachine`, `reviewOf`, `Review`, `PlanResolution`,
 `PlanTotals`, `ImportWrite`, `PossibleMerge`, `PossibleMerges`,
-`possibleMergesOf`, `possibleMergesOfRecord`, `possibleMergeInto` and
-`possibleMergeIntoPicked`. The page builds the reviewer's events with
+`possibleMergesOf`, `possibleMergesOfRecord`, `possibleMergeInto`,
+`possibleMergeIntoPicked` and `suggestedDifferencesOf`. The page builds the reviewer's events with
 `ReviewMachine`. `resolvePlan` is exported for `import-with-suggestions/`.
 `chooseExisting`, `keepChoices`, `reviewWithPlan`, `writeToSendOf`,
 `countTotals`, `ResolutionMemo`, `resolvePlanThrough`, `ReferenceTable`,
@@ -1046,7 +1046,12 @@ Beside it:
   every review: never stale, only new. Comparing costs one `Equal.equals`
   per part of each possible merge a row or card holds.
   **`possibleMergeInto(possibleMerges, key, existing)`** finds the one into a server record the plan lists for
-  the record. **`possibleMergeIntoPicked(plan, key, picked)`** makes the
+  the record. **`suggestedDifferencesOf(possibleMerges, entry)`** gives the
+  differences of the merge the entry's suggestion makes, the page's rows
+  and record sheet read: none when the suggestion is no merge, or a merge
+  into an existing record the entry has no possible merge into, and the
+  same empty list for each, so a value holding it compares equal by
+  reference. **`possibleMergeIntoPicked(plan, key, picked)`** makes the
   one into a server record the reviewer picks, which need not be one the
   plan lists. It is known by `ChosenByReviewer`, which is what the record
   becomes once picked. It reads what has accumulated into existing at that
@@ -1056,7 +1061,9 @@ Beside it:
   `possibleMergesOf` gives every pair what building it with no walk in
   merge order gives. That oracle takes the entries before it from the plan
   sorted whole and adds their contributions one after another. They pin
-  that the single-pair form gives `None` for a record not in the plan, and
+  that the single-pair form gives `None` for a record not in the plan,
+  that `suggestedDifferencesOf` gives the suggested merge's differences and
+  one shared empty list for entries suggested no merge, and
   the differences from a server record the reviewer chose that no search
   found, which is `ChosenByReviewer`. They pin that after one entry's
   choice, an entry it leaves the same accumulated into existing gets the
