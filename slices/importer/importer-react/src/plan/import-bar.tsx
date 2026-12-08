@@ -13,8 +13,8 @@ import { ImportWrite, PlanTotals, type Review } from '@wildflowerhealthio/import
 import { type WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 
 import { formatRegistry } from '../registry.ts'
-import type { ImportActions } from '../use-import-machine.ts'
 import { decisionCardDomIdOf } from './decision-card-ids.ts'
+import { useImportActions } from './import-actions-context.ts'
 import {
   GO_TO_RECORD_LABEL,
   importButtonLabel,
@@ -46,8 +46,6 @@ interface ImportBarProps {
   readonly settingsStatus: SettingsStatus
   /** How many of the reviewer's choices the last read again could not keep, said above it. */
   readonly choicesNotKept: number
-  readonly askToReadAgain: ImportActions['askToReadAgain']
-  readonly askToImport: ImportActions['askToImport']
 }
 
 /** The line naming the record under `key`, the first that has no choice. */
@@ -122,28 +120,29 @@ const WriteFailureNotice = ({ failure }: { readonly failure: WriteFailure.Type }
   )
 }
 
-/** The Import button, described by the bar's sentence. */
+/** The Import button, described by the bar's sentence: it asks to import (`useImportActions`). */
 const ImportButton = ({
   label,
   disabled,
   sentenceId,
-  askToImport,
 }: {
   readonly label: string
   readonly disabled: boolean
   readonly sentenceId: string
-  readonly askToImport: ImportActions['askToImport']
-}): JSX.Element => (
-  <button
-    type="button"
-    className={`button-2 filled ${styles['import-bar__button']}`}
-    disabled={disabled}
-    aria-describedby={sentenceId}
-    onClick={askToImport}
-  >
-    {label}
-  </button>
-)
+}): JSX.Element => {
+  const { askToImport } = useImportActions()
+  return (
+    <button
+      type="button"
+      className={`button-2 filled ${styles['import-bar__button']}`}
+      disabled={disabled}
+      aria-describedby={sentenceId}
+      onClick={askToImport}
+    >
+      {label}
+    </button>
+  )
+}
 
 /**
  * The bar that writes the plan, stuck to the top of the page as it scrolls:
@@ -170,9 +169,8 @@ const ImportBar = ({
   importInFlight,
   settingsStatus,
   choicesNotKept,
-  askToReadAgain,
-  askToImport,
 }: ImportBarProps): JSX.Element => {
+  const { askToReadAgain } = useImportActions()
   const isReadingAgain = settingsStatus._tag === 'ReadingAgain'
   const sentenceId = useId()
   const { overall } = review.totals
@@ -194,7 +192,7 @@ const ImportBar = ({
           Option.getOrNull
         )}
         <GoToRecordButton plan={review.plan} recordKey={undecided[0]} />
-        <ImportButton label={label} disabled sentenceId={sentenceId} askToImport={askToImport} />
+        <ImportButton label={label} disabled sentenceId={sentenceId} />
       </div>
     )),
     Match.tag('Ready', (ready) =>
@@ -214,7 +212,6 @@ const ImportBar = ({
               label={label}
               disabled={importInFlight || isReadingAgain}
               sentenceId={sentenceId}
-              askToImport={askToImport}
             />
           </div>
         </>
