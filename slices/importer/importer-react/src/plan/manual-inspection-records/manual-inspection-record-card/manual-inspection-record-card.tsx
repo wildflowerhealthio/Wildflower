@@ -1,5 +1,5 @@
-// oxlint-disable import/max-dependencies -- the card shows a record's choice over the plan's values and the review's possible merges, each importer-core sub-path its own module
-import { type FhirResource, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
+// oxlint-disable import/max-dependencies -- the card shows a record's choice over the plan's values and the review's possible merges, each importer-core sub-path its own module, and each of its options is its own part
+import { literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   IncomingRecord,
   PlanEntry,
@@ -8,34 +8,25 @@ import {
 } from '@wildflowerhealthio/importer-core/domain'
 import { type PossibleMerge } from '@wildflowerhealthio/importer-core/review'
 import { cn, propsAreEffectTsEqual } from '@wildflowerhealthio/react-kitchen-sink'
-import { LinkButton, RadioCard, RadioCardGroup } from '@wildflowerhealthio/react-tundraish'
-import { type DateTime, type HashSet, Option } from 'effect'
-import { type JSX, memo, type ReactNode, useId } from 'react'
+import { LinkButton, RadioCardGroup } from '@wildflowerhealthio/react-tundraish'
+import { type DateTime, Option } from 'effect'
+import { type JSX, memo, useId } from 'react'
 
-import { DifferencesTray } from '../../differences-tray.tsx'
 import * as ExistingRecordQuery from '../../existing-picker/existing-record-query.ts'
-import { FieldValue } from '../../field-value.tsx'
 import { useImportActions } from '../../import-actions-context.ts'
 import * as MergeDifferences from '../../merge-differences.ts'
-import * as FieldValueText from '../../wording/field-value-text.ts'
 import {
-  ADDS_IDENTIFIER_LEAD,
   CHOOSE_ANOTHER_EXISTING_LABEL,
   decisionMetaLine,
-  DONT_ADD_LABEL,
-  dontAddOutcome,
-  existingKicker,
-  IMPORTED_KICKER,
-  KICKER_SEPARATOR,
-  SAVE_AS_NEW_LABEL,
-  saveAsNewOutcome,
   selectRecordLead,
   selectRecordTitle,
-  USE_EXISTING_LABEL,
-  existingRecordOutcome,
 } from '../../wording/plan-text.ts'
 import * as ReasonTag from '../../wording/reason-tag.ts'
 import * as RecordText from '../../wording/record-text.ts'
+import { Code } from './code.tsx'
+import { DontAddOption } from './dont-add-option.tsx'
+import { ExistingOption } from './existing-option.tsx'
+import { SaveAsNewOption } from './save-as-new-option.tsx'
 import styles from './manual-inspection-record-card.module.css'
 
 /** What {@link ManualInspectionRecordCard} shows and does. */
@@ -54,202 +45,6 @@ interface ManualInspectionRecordCardProps {
   readonly importInFlight: boolean
   /** Called with the card's own record's key: opens the existing-record picker its list shows. */
   readonly openExistingRecordPicker: (key: RecordKey.Type) => void
-}
-
-/** One field an option shows: its value in that option's resource, and whether it is one of that option's differences. */
-interface FieldRow {
-  readonly field: string
-  /** The value as text; `None` when the resource has no value for it. */
-  readonly text: Option.Option<FieldValueText.FieldText>
-  readonly differs: boolean
-}
-
-/**
- * The incoming record's row for each of `fields`: its value as text, or as
- * JSON where it reads alike with a possible merge's value it differs from.
- */
-const importedRowsOf = (
-  now: DateTime.DateTime,
-  fields: readonly string[],
-  incoming: FhirResource,
-  possibleMerges: readonly PossibleMerge[]
-): readonly FieldRow[] =>
-  fields.map((field) => ({
-    field,
-    text: possibleMerges.some(
-      (possibleMerge) =>
-        MergeDifferences.differsOn(possibleMerge, field) &&
-        FieldValueText.readAlike(
-          now,
-          field,
-          possibleMerge.existingWithContributionsApplied,
-          incoming
-        )
-    )
-      ? FieldValueText.jsonOf(incoming, field)
-      : FieldValueText.textOf(now, incoming, field),
-    differs: false,
-  }))
-
-/**
- * An existing record's row for each of `fields`: its value with what has
- * accumulated into it when the incoming record's turn comes applied. A field that is one
- * of its differences is marked, and its value is shown so it reads apart
- * from `incoming`'s (`FieldValueText.differenceTextsOf`).
- */
-const existingRowsOf = (
-  now: DateTime.DateTime,
-  fields: readonly string[],
-  incoming: FhirResource,
-  possibleMerge: PossibleMerge
-): readonly FieldRow[] =>
-  fields.map((field) => {
-    const { existingWithContributionsApplied } = possibleMerge
-    const differs = MergeDifferences.differsOn(possibleMerge, field)
-    return {
-      field,
-      text: differs
-        ? FieldValueText.differenceTextsOf(now, field, existingWithContributionsApplied, incoming)
-            .existing
-        : FieldValueText.textOf(now, existingWithContributionsApplied, field),
-      differs,
-    }
-  })
-
-/** An inline file title or identifier, on the sunken surface. */
-const Code = ({ children }: { readonly children: ReactNode }): JSX.Element => (
-  <code className={styles['manual-inspection-record-card__code']}>{children}</code>
-)
-
-/**
- * An option's kicker: its parts joined by " · ", each kept whole, so a line
- * breaks only between parts.
- */
-const Kicker = ({ parts }: { readonly parts: readonly ReactNode[] }): JSX.Element => (
-  <span className={styles['manual-inspection-record-card__kicker']}>
-    {parts.map((part, index) => (
-      // The parts are fixed for the option, in a fixed order.
-      // oxlint-disable-next-line react/no-array-index-key
-      <span key={index}>
-        {index === 0 ? null : KICKER_SEPARATOR}
-        <span className={styles['manual-inspection-record-card__kicker-part']}>{part}</span>
-      </span>
-    ))}
-  </span>
-)
-
-/** An option's body: its kicker, its title, one row per field the options differ on, and any notes. */
-const OptionBody = ({
-  kicker,
-  title,
-  rows,
-  notes,
-}: {
-  readonly kicker: readonly ReactNode[]
-  readonly title: string
-  readonly rows: readonly FieldRow[]
-  readonly notes: ReactNode
-}): JSX.Element => (
-  <>
-    <div className={styles['manual-inspection-record-card__option-heading']}>
-      <Kicker parts={kicker} />
-      <span className={styles['manual-inspection-record-card__option-title']}>{title}</span>
-    </div>
-    {rows.length === 0 ? null : (
-      <dl className={styles['manual-inspection-record-card__fields']}>
-        {rows.map(({ field, text, differs }) => (
-          <div key={field} className={styles['manual-inspection-record-card__field']}>
-            <dt className={styles['manual-inspection-record-card__field-name']}>{field}</dt>
-            <dd
-              className={cn(
-                styles['manual-inspection-record-card__field-value'],
-                Option.isNone(text) &&
-                  styles['manual-inspection-record-card__field-value--not-recorded'],
-                differs &&
-                  Option.isSome(text) &&
-                  styles['manual-inspection-record-card__field-value--differs'],
-                FieldValueText.isMonospaced(field) &&
-                  styles['manual-inspection-record-card__field-value--mono']
-              )}
-            >
-              <FieldValue text={text} />
-            </dd>
-          </div>
-        ))}
-      </dl>
-    )}
-    {notes}
-  </>
-)
-
-/** The option of one existing record: use it, its differences in its tray. */
-const ExistingOption = ({
-  name,
-  now,
-  incoming,
-  possibleMerge,
-  fields,
-  fieldsTaken,
-  referrers,
-  onChoose,
-}: {
-  readonly name: string
-  readonly now: DateTime.DateTime
-  /** The incoming record's resource as reviewed (`PlanEntry.reviewedResourceOf`). */
-  readonly incoming: FhirResource
-  readonly possibleMerge: PossibleMerge
-  readonly fields: readonly string[]
-  /** The fields the chosen merge into it takes, while it is selected; `None` while it is not. */
-  readonly fieldsTaken: Option.Option<HashSet.HashSet<string>>
-  readonly referrers: number
-  readonly onChoose: (choice: RecordChoice.Type) => void
-}): JSX.Element => {
-  const { existing, knownBy, existingWithContributionsApplied, differences } = possibleMerge
-  const taken = Option.map(fieldsTaken, (fieldsTakenNow) =>
-    MergeDifferences.takenAmong(differences, fieldsTakenNow)
-  )
-  const handleSelect = (): void => {
-    onChoose(RecordChoice.mergeFillingGaps(existing, differences))
-  }
-  return (
-    <RadioCard
-      name={name}
-      value={literalReferenceOf(existing)}
-      checked={Option.isSome(fieldsTaken)}
-      onSelect={handleSelect}
-      label={USE_EXISTING_LABEL}
-      outcome={Option.getOrUndefined(
-        Option.flatMap(taken, (fieldsUpdated) =>
-          existingRecordOutcome({ referrers, fieldsUpdated })
-        )
-      )}
-      tray={
-        differences.length === 0 ? undefined : (
-          <DifferencesTray
-            now={now}
-            incoming={incoming}
-            possibleMerge={possibleMerge}
-            fieldsTaken={fieldsTaken}
-            onChoose={onChoose}
-          />
-        )
-      }
-      trayTone={Option.exists(taken, (count) => count > 0) ? 'success' : 'neutral'}
-    >
-      <OptionBody
-        kicker={existingKicker({ updatedOn: RecordText.updatedOnOf(existing), knownBy })}
-        title={RecordText.titleOfResource(now, existingWithContributionsApplied)}
-        rows={existingRowsOf(now, fields, incoming, possibleMerge)}
-        notes={MergeDifferences.identifiersAddedBy(incoming, possibleMerge).map(
-          ({ system, value }) => (
-            <p key={`${system}|${value}`} className={styles['manual-inspection-record-card__note']}>
-              {ADDS_IDENTIFIER_LEAD} <Code>{value}</Code>
-            </p>
-          )
-        )}
-      />
-    </RadioCard>
-  )
 }
 
 /**
@@ -299,16 +94,8 @@ const UnmemoisedManualInspectionRecordCard = ({
   const fields = MergeDifferences.differingFieldsOf(possibleMerges).filter(
     (field) => field !== 'name'
   )
-  const isSaveAsNew = Option.exists(choice, RecordChoice.is('SaveAsNewRecord'))
-  const isDontAdd = Option.exists(choice, RecordChoice.is('DontAdd'))
   const handleChoose = (chosen: RecordChoice.Type): void => {
     makeChoice([record.key], chosen)
-  }
-  const handleSaveAsNew = (): void => {
-    handleChoose(RecordChoice.SaveAsNewRecord())
-  }
-  const handleDontAdd = (): void => {
-    handleChoose(RecordChoice.DontAdd())
   }
   const handlePickExisting = (): void => {
     openExistingRecordPicker(record.key)
@@ -345,24 +132,18 @@ const UnmemoisedManualInspectionRecordCard = ({
         className={styles['manual-inspection-record-card__options']}
       >
         <RadioCardGroup aria-label={selectRecordTitle({ resourceType, title, fileTitle })}>
-          <RadioCard
+          <SaveAsNewOption
             name={radioName}
-            value="save-as-new"
-            checked={isSaveAsNew}
-            onSelect={handleSaveAsNew}
-            label={SAVE_AS_NEW_LABEL}
-            variant="dashed"
-            outcome={Option.getOrUndefined(
-              Option.filter(saveAsNewOutcome(referrers), () => isSaveAsNew)
-            )}
-          >
-            <OptionBody
-              kicker={[IMPORTED_KICKER, <Code key="file">{fileTitle}</Code>]}
-              title={title}
-              rows={importedRowsOf(now, fields, incoming, possibleMerges)}
-              notes={null}
-            />
-          </RadioCard>
+            now={now}
+            incoming={incoming}
+            title={title}
+            fileTitle={fileTitle}
+            fields={fields}
+            possibleMerges={possibleMerges}
+            referrers={referrers}
+            checked={Option.exists(choice, RecordChoice.is('SaveAsNewRecord'))}
+            onChoose={handleChoose}
+          />
           {possibleMerges.map((possibleMerge) => (
             <ExistingOption
               key={literalReferenceOf(possibleMerge.existing)}
@@ -376,29 +157,13 @@ const UnmemoisedManualInspectionRecordCard = ({
               onChoose={handleChoose}
             />
           ))}
-          <label className={cn('radio-row', styles['manual-inspection-record-card__dont-add'])}>
-            <input
-              type="radio"
-              className="radio-3"
-              name={radioName}
-              value="dont-add"
-              checked={isDontAdd}
-              onChange={handleDontAdd}
-            />
-            <span>{DONT_ADD_LABEL}</span>
-            {dontAddOutcome({ referrers, title }).pipe(
-              Option.filter(() => isDontAdd),
-              Option.map((outcome) => (
-                <span
-                  key="outcome"
-                  className={styles['manual-inspection-record-card__dont-add-outcome']}
-                >
-                  · {outcome}
-                </span>
-              )),
-              Option.getOrNull
-            )}
-          </label>
+          <DontAddOption
+            name={radioName}
+            title={title}
+            referrers={referrers}
+            checked={Option.exists(choice, RecordChoice.is('DontAdd'))}
+            onChoose={handleChoose}
+          />
         </RadioCardGroup>
         {queriableType.pipe(
           Option.map(() => (

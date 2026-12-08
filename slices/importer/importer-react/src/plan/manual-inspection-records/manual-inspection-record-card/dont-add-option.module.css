@@ -1,0 +1,24 @@
+/* Don't add: a full-width radio line in the same group, under the options. */
+.dont-add-option {
+  flex-wrap: wrap;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-1);
+  font-size: var(--font-size-3);
+  font-weight: var(--font-weight-2);
+  line-height: var(--line-height-4);
+}
+
+.dont-add-option > input {
+  margin: 0;
+}
+
+.dont-add-option__outcome {
+  font-weight: var(--font-weight-1);
+  color: var(--color-neutral-4);
+}
+
+@media (min-width: 768px) {
+  .dont-add-option {
+    min-height: 0;
+  }
+}

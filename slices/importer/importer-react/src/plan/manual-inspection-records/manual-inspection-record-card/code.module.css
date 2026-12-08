@@ -1,0 +1,12 @@
+/* An inline file title or identifier, on the sunken surface. */
+.code {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-1);
+  background: var(--color-sunken);
+  color: var(--color-neutral-1);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-3);
+  font-weight: var(--font-weight-2);
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
