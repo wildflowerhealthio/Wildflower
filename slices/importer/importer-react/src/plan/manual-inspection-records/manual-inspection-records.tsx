@@ -8,10 +8,10 @@ import { DecisionCard } from '../decision-card.tsx'
 import { ExistingPicker } from '../existing-picker.tsx'
 import { useExistingRecordPicking } from '../use-existing-record-picking.ts'
 import { CountLabel, NEEDS_A_DECISION_LINE } from '../wording/plan-text.ts'
-import styles from './open-records.module.css'
+import styles from './manual-inspection-records.module.css'
 
-/** What {@link OpenRecords} shows and does. */
-interface OpenRecordsProps {
+/** What {@link ManualInspectionRecords} shows and does. */
+interface ManualInspectionRecordsProps {
   readonly review: Review
   /** Whether the write is in flight: no choice can be made until it settles. */
   readonly importInFlight: boolean
@@ -27,7 +27,10 @@ interface OpenRecordsProps {
  * which it asks before it shows nothing, so a record that stops needing a
  * decision closes its picker for good.
  */
-const OpenRecords = ({ review, importInFlight }: OpenRecordsProps): JSX.Element | null => {
+const ManualInspectionRecords = ({
+  review,
+  importInFlight,
+}: ManualInspectionRecordsProps): JSX.Element | null => {
   const headingRef = useRef<HTMLHeadingElement>(null)
   const entries = review.plan.entries.flatMap((entry, index) =>
     PlanEntry.needsDecision(entry) ? [{ entry, index }] : []
@@ -40,12 +43,12 @@ const OpenRecords = ({ review, importInFlight }: OpenRecordsProps): JSX.Element 
   )
   if (entries.length === 0) return null
   return (
-    <section aria-label={CountLabel.NeedsDecision} className={styles['open-records']}>
-      <div className={styles['open-records__heading']}>
-        <h2 ref={headingRef} tabIndex={-1} className={styles['open-records__title']}>
+    <section aria-label={CountLabel.NeedsDecision} className={styles['manual-inspection-records']}>
+      <div className={styles['manual-inspection-records__heading']}>
+        <h2 ref={headingRef} tabIndex={-1} className={styles['manual-inspection-records__title']}>
           {CountLabel.NeedsDecision}
         </h2>
-        <p className={styles['open-records__line']}>{NEEDS_A_DECISION_LINE}</p>
+        <p className={styles['manual-inspection-records__line']}>{NEEDS_A_DECISION_LINE}</p>
       </div>
       {entries.map(({ entry, index }) => {
         const { key } = entry.record
@@ -70,5 +73,5 @@ const OpenRecords = ({ review, importInFlight }: OpenRecordsProps): JSX.Element 
   )
 }
 
-export { OpenRecords }
-export type { OpenRecordsProps }
+export { ManualInspectionRecords }
+export type { ManualInspectionRecordsProps }

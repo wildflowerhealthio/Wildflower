@@ -197,9 +197,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     invalidated after a write either way, and a delivery whose apply
     throws logged and thrown once to the nearest error boundary.
 - **`src/plan/`** — the import plan page. Its files sit in a folder per part
-  of the page, each named for what it holds: `open-records/` (the records
-  with no choice yet, as cards), `auto-chosen-records/` (the records with a
-  choice, as rows, with `resource-type-group/`), `record-sheet/` (one folder
+  of the page, each named for what it holds: `manual-inspection-records/` (the records a
+  person inspects, as cards: those with no choice, or a choice that needs
+  their eyes), `automatic-choice-records/` (the records the importer chose
+  for, as rows, with `resource-type-group/`), `record-sheet/` (one folder
   per section of the sheet), and `wording/` (the words shared across them).
   Logic more than one folder reads sits in the nearest folder over them, so
   `merge-differences.ts` and `use-existing-record-picking.ts` sit in `plan/`.
@@ -429,7 +430,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     warning-coloured with "N open" while any record has no choice; two
     columns below 768px, four from it), one line per file set, and one red
     line per unreadable or unrecognised file.
-  - `open-records/open-records.tsx` — `OpenRecords`, the **Needs a decision** section, only when a
+  - `manual-inspection-records/manual-inspection-records.tsx` — `ManualInspectionRecords`, the **Needs a decision** section, only when a
     record needs one (`PlanEntry.needsDecision`, read off its
     suggestion, so a decided record stays listed): the heading, why these
     records are asked about, and one `DecisionCard` per record in plan
@@ -503,7 +504,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     contents`), so the sentence scrolls with the page and only the action's
     box sticks; the warning line and Go to record sit inside the action, so
     they stick with the button it disables.
-  - `auto-chosen-records/auto-chosen-records.tsx` — `AutoChosenRecords`, the **Decided automatically** section,
+  - `automatic-choice-records/automatic-choice-records.tsx` — `AutomaticChoiceRecords`, the **Decided automatically** section,
     only when it has a section: a divider, the kicker "Optional",
     the heading, "N records. Matched by identifier, or with no similar
     existing record. Change any; changes are listed first." when it lists a
@@ -579,7 +580,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     groups page with "Show 20 more" where the style guide prefers infinite
     scroll: the design and the maintainer chose it for these groups
     (2026-11-27).
-  - `auto-chosen-records/resource-type-group/resource-type-group.tsx` — `ResourceTypeGroup`, one type's rows, no landmark of its own:
+  - `automatic-choice-records/resource-type-group/resource-type-group.tsx` — `ResourceTypeGroup`, one type's rows, no landmark of its own:
     "MedicationRequest · 9" (every row, folded ones included), its status line ("2 new · 7 linked"), in a
     file set's section a `Menu` "Set every MedicationRequest" (Create all N,
     Reset to suggested, Don't add any, the last destructive), the listed
@@ -595,7 +596,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     `openPicker`, and the group shows the picker itself, after its rows,
     from what the hook gives while it is open (`picking`, the picker's
     props, never markup).
-    `OpenRecords` does the same for its cards. So a row and a card take
+    `ManualInspectionRecords` does the same for its cards. So a row and a card take
     neither the picker nor the plan it reads. A list hands the hook the
     entries of its own records, shown or not, and its heading.
   - `plan-record-row.tsx` and `decision-card.tsx` are `React.memo` over
@@ -694,7 +695,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     The picker is open only for one of the list's own records: when a read
     again drops the record, or moves it to the other list, the list holds
     none from that render on, so a later read that brings the record back
-    does not open it. `OpenRecords` asks the hook before it shows
+    does not open it. `ManualInspectionRecords` asks the hook before it shows
     nothing, so this holds while no record needs a decision. The lists it shows are
     computed once per search and selection,
     not per keystroke. A third
@@ -1139,13 +1140,13 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   again by their parent under the same actions, render no row or card
   again, and every one under new actions, and that `useImportActions` and
   `useOpenRecordAction` throw outside their providers.
-  `plan/auto-chosen-records/auto-chosen-records.test.tsx` pins, over the batch
+  `plan/automatic-choice-records/automatic-choice-records.test.tsx` pins, over the batch
   `plan/generated-batch.test-helpers.ts` builds, which rows and cards one
   step renders again, one test per case this file lists under
   `plan-record-row.tsx` above, and
   that every card and no row renders again when the write is sent and when
   a write that failed settles back at its review.
-  `plan/auto-chosen-records/auto-chosen-records.warm-and-cold.test.tsx` holds, over random
+  `plan/automatic-choice-records/automatic-choice-records.warm-and-cold.test.tsx` holds, over random
   steps (choices, merges taking fields, existing records picked, resets,
   reads again under renamed records), that the two lists rendered through
   every step show what they show rendered once from a review of the same

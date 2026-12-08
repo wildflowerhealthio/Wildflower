@@ -13,9 +13,9 @@ import { createRef, type JSX } from 'react'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
-import { OpenRecords } from '../open-records/open-records.tsx'
+import { ManualInspectionRecords } from '../manual-inspection-records/manual-inspection-records.tsx'
 import { renderInPlanContexts } from '../plan-contexts.test-helpers.tsx'
-import { AutoChosenRecords } from './auto-chosen-records.tsx'
+import { AutomaticChoiceRecords } from './automatic-choice-records.tsx'
 
 /**
  * Covers that no row or card the page leaves alone after a step shows
@@ -29,8 +29,8 @@ afterEach(cleanup)
 /** The two lists of the plan page for `review`. */
 const pageOf = (review: Review): JSX.Element => (
   <div>
-    <OpenRecords review={review} importInFlight={false} />
-    <AutoChosenRecords
+    <ManualInspectionRecords review={review} importInFlight={false} />
+    <AutomaticChoiceRecords
       review={review}
       importInFlight={false}
       settings={defaultFormatSettings}

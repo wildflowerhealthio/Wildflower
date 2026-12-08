@@ -8,12 +8,12 @@ import type * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import type { ImportActions } from '../use-import-machine.ts'
-import { AutoChosenRecords } from './auto-chosen-records/auto-chosen-records.tsx'
+import { AutomaticChoiceRecords } from './automatic-choice-records/automatic-choice-records.tsx'
 import { DecisionCard } from './decision-card.tsx'
 import { generatedBatchOf } from './generated-batch.test-helpers.ts'
 import { useImportActions } from './import-actions-context.ts'
+import { ManualInspectionRecords } from './manual-inspection-records/manual-inspection-records.tsx'
 import { useOpenRecordAction } from './open-record-action-context.ts'
-import { OpenRecords } from './open-records/open-records.tsx'
 import { importActionsOf, PlanContexts } from './plan-contexts.test-helpers.tsx'
 import { PlanRecordRow } from './plan-record-row.tsx'
 import { rendersOf } from './render-counts.test-helpers.ts'
@@ -39,8 +39,8 @@ const review: Review = ReviewMachine.startReviewing(generatedBatchOf(6)).review
 /** The two lists of the plan page under `actions`, as the screen renders them, each time a new element with the same props. */
 const listsUnder = (actions: ImportActions): JSX.Element => (
   <PlanContexts actions={actions}>
-    <OpenRecords review={review} importInFlight={false} />
-    <AutoChosenRecords
+    <ManualInspectionRecords review={review} importInFlight={false} />
+    <AutomaticChoiceRecords
       review={review}
       importInFlight={false}
       settings={defaultFormatSettings}

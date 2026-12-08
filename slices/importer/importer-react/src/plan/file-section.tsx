@@ -5,7 +5,7 @@ import type { DateTime } from 'effect'
 import { type JSX, useId } from 'react'
 
 import { formatRegistry } from '../registry.ts'
-import { ResourceTypeGroup } from './auto-chosen-records/resource-type-group/resource-type-group.tsx'
+import { ResourceTypeGroup } from './automatic-choice-records/resource-type-group/resource-type-group.tsx'
 import { FileSettings } from './file-settings.tsx'
 import type * as PlanSections from './plan-sections.ts'
 import styles from './file-section.module.css'

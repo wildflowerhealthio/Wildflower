@@ -2,7 +2,7 @@
  * The records that need no decision: a divider over the kicker, the heading
  * and its line, then the people and each file set's section.
  */
-.auto-chosen-records {
+.automatic-choice-records {
   display: flex;
   flex-direction: column;
   gap: var(--space-9);
@@ -10,20 +10,20 @@
   border-top: 1px solid var(--color-divider);
 }
 
-.auto-chosen-records__heading {
+.automatic-choice-records__heading {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 }
 
-.auto-chosen-records__kicker {
+.automatic-choice-records__kicker {
   font-size: var(--font-size-2);
   font-weight: var(--font-weight-2);
   letter-spacing: var(--letter-spacing-4);
   color: var(--color-neutral-4);
 }
 
-.auto-chosen-records__title {
+.automatic-choice-records__title {
   margin: 0;
   font-size: var(--font-size-5);
   font-weight: var(--font-weight-3);
@@ -31,7 +31,7 @@
   line-height: var(--line-height-3);
 }
 
-.auto-chosen-records__line {
+.automatic-choice-records__line {
   margin: 0;
   font-size: var(--font-size-3);
   line-height: var(--line-height-4);
@@ -39,7 +39,7 @@
 }
 
 /* A fieldset only to disable every control at once: no box of its own. */
-.auto-chosen-records__sections {
+.automatic-choice-records__sections {
   display: flex;
   flex-direction: column;
   gap: var(--space-12);

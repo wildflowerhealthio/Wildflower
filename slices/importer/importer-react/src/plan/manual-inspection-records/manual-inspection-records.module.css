@@ -1,17 +1,17 @@
 /* The Needs a decision section: its heading and line, then one card per record. */
-.open-records {
+.manual-inspection-records {
   display: flex;
   flex-direction: column;
   gap: var(--space-7);
 }
 
-.open-records__heading {
+.manual-inspection-records__heading {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 }
 
-.open-records__title {
+.manual-inspection-records__title {
   margin: 0;
   font-size: var(--font-size-5);
   font-weight: var(--font-weight-3);
@@ -19,7 +19,7 @@
   line-height: var(--line-height-3);
 }
 
-.open-records__line {
+.manual-inspection-records__line {
   margin: 0;
   font-size: var(--font-size-3);
   line-height: var(--line-height-4);
