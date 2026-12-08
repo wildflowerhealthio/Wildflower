@@ -8,7 +8,6 @@ import { flushSync } from 'react-dom'
 import * as ExistingRecordQuery from '../../existing-picker/existing-record-query.ts'
 import { useImportActions } from '../../import-actions-context.ts'
 import { useOpenRecordAction } from '../../open-record-action-context.ts'
-import * as PlanSections from '../../plan-sections.ts'
 import { RowDetailText } from '../../row-detail-text.tsx'
 import {
   CHANGED_CHIP,
@@ -17,11 +16,12 @@ import {
   SELECT_PLACEHOLDER,
   USE_EXISTING_LINK_LABEL,
 } from '../../wording/plan-text.ts'
+import * as AutomaticChoiceRecordRows from './automatic-choice-record-rows.ts'
 import { type RowOptionValue, rowOptionsOf, selectedValueOf } from './row-options.ts'
 
 /** What {@link AutomaticChoiceRecordRow} shows and does. */
 interface AutomaticChoiceRecordRowProps {
-  readonly row: PlanSections.Row
+  readonly row: AutomaticChoiceRecordRows.Row
   /** The row's last line: its reason tag, and what its section adds to it. */
   readonly reasonLine: string
   /** Called with the row's own record's key: opens the existing-record picker its group shows. */
@@ -57,7 +57,7 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
   const { makeChoice, resetChoices } = useImportActions()
   const openRecord = useOpenRecordAction()
   const options = rowOptionsOf(row)
-  const isChanged = PlanSections.isChanged(row)
+  const isChanged = AutomaticChoiceRecordRows.isChanged(row)
   const rowRef = useRef<HTMLDivElement>(null)
   const { entry } = row
   const { key } = entry.record

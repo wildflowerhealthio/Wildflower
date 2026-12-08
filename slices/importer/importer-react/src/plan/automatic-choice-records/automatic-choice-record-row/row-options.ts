@@ -12,8 +12,8 @@ import type { RecordRowTone } from '@wildflowerhealthio/react-tundraish'
 import { Array as Arr, Match, Option } from 'effect'
 
 import * as MergeDifferences from '../../merge-differences.ts'
-import type * as PlanSections from '../../plan-sections.ts'
 import { DONT_ADD_LABEL, SAVE_AS_NEW_LABEL, useRecordLabel } from '../../wording/plan-text.ts'
+import type * as AutomaticChoiceRecordRows from './automatic-choice-record-rows.ts'
 
 /** An option's value in the row's `<select>`: an existing record by its place among the possible merges, or a choice of no existing record. */
 type RowOptionValue = `existing-${number}` | 'save-as-new' | 'dont-add'
@@ -87,7 +87,7 @@ const updates = (choice: RecordChoice.Type, possibleMerge: PossibleMerge): boole
  * The tones are the choice's: save as new is `accent`, a merge that updates
  * `success`, a merge that only links `neutral`, don't add `muted`.
  */
-const rowOptionsOf = (row: PlanSections.Row): readonly RowOption[] => {
+const rowOptionsOf = (row: AutomaticChoiceRecordRows.Row): readonly RowOption[] => {
   const ownMerge = effectiveMergeOf(row.entry)
   return [
     ...row.possibleMerges.map(({ possibleMerge, title }, index): RowOption => {

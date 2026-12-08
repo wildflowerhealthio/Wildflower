@@ -5,7 +5,7 @@ import type { DateTime } from 'effect'
 import { type JSX, useId } from 'react'
 
 import { formatRegistry } from '../../../registry.ts'
-import type * as PlanSections from '../../plan-sections.ts'
+import type * as AutomaticChoiceRecordsContent from '../automatic-choice-records-content.ts'
 import { ResourceTypeGroup } from '../resource-type-group/resource-type-group.tsx'
 import { FileSettings } from './file-settings.tsx'
 import styles from './file-set-section.module.css'
@@ -16,7 +16,7 @@ interface FileSetSectionProps {
   readonly origin: FileSetOrigin.Type
   /** The registered format that read it. */
   readonly format: FormatKind
-  readonly groups: readonly PlanSections.Group[]
+  readonly groups: readonly AutomaticChoiceRecordsContent.Group[]
   /** What the set's decode noted. */
   readonly notes: readonly string[]
   /** How many file sets of its format the import holds. */

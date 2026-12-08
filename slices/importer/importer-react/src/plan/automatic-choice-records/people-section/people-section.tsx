@@ -2,14 +2,14 @@ import type { ImportPlan } from '@wildflowerhealthio/importer-core/domain'
 import type { DateTime } from 'effect'
 import { type JSX, useId } from 'react'
 
-import type * as PlanSections from '../../plan-sections.ts'
 import { PEOPLE_HEADING, PEOPLE_LINE } from '../../wording/plan-text.ts'
+import type * as AutomaticChoiceRecordsContent from '../automatic-choice-records-content.ts'
 import { ResourceTypeGroup } from '../resource-type-group/resource-type-group.tsx'
 import styles from './people-section.module.css'
 
 /** What {@link PeopleSection} shows and does. */
 interface PeopleSectionProps {
-  readonly groups: readonly PlanSections.Group[]
+  readonly groups: readonly AutomaticChoiceRecordsContent.Group[]
   /** The instant a person's name in use is judged at. */
   readonly now: DateTime.DateTime
   /** The plan under review, which the existing-record picker shows a merge's differences in. */

@@ -11,7 +11,7 @@ import styles from './outgoing-references-section.module.css'
 
 /** What {@link OutgoingReferencesSection} shows and does. */
 interface OutgoingReferencesSectionProps {
-  /** Every record of the review's resolution, titled once (`useRecordSheet`). */
+  /** Every record of the review's resolution, titled once (`useReferencedRecords`). */
   readonly referencedRecords: ReferencedRecords
   /** The record the sheet is open for, as the review resolves it. */
   readonly resolved: PlanResolution.ResolvedRecord

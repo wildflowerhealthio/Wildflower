@@ -5,16 +5,16 @@ import type { JSX } from 'react'
 
 import { ExistingPicker } from '../../existing-picker/existing-picker.tsx'
 import { recordKeyText } from '../../manual-inspection-record-card-ids.ts'
-import type * as PlanSections from '../../plan-sections.ts'
 import { AutomaticChoiceRecordRow } from '../automatic-choice-record-row/automatic-choice-record-row.tsx'
+import type * as AutomaticChoiceRecordsContent from '../automatic-choice-records-content.ts'
 import { useResourceTypeGroup } from './use-resource-type-group.ts'
 import styles from './resource-type-group.module.css'
 
 /** What {@link ResourceTypeGroup} shows and does. */
 interface ResourceTypeGroupProps {
-  readonly group: PlanSections.Group
+  readonly group: AutomaticChoiceRecordsContent.Group
   /** Which section it is in: a file set's groups offer to set every record of the group at once. */
-  readonly sectionTag: PlanSections.Section['_tag']
+  readonly sectionTag: AutomaticChoiceRecordsContent.Section['_tag']
   /** The instant a person's name in use is judged at. */
   readonly now: DateTime.DateTime
   /** The plan under review, which the existing-record picker shows a merge's differences in. */
@@ -25,7 +25,7 @@ interface ResourceTypeGroupProps {
  * The rows of one FHIR resource type in a section: its heading, counting
  * every row, its status line, and, in a file set's section, a menu that
  * sets every record of the group, folded ones included; then the listed
- * rows, the first {@link PlanSections.FIRST_PAGE_SIZE} and more on "Show
+ * rows, the first `ResourceTypeGroupContent.FIRST_PAGE_SIZE` and more on "Show
  * more", then a line that shows and hides the rows the same as existing
  * ones, folded under it.
  *

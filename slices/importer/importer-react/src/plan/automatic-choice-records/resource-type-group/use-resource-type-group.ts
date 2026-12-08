@@ -16,8 +16,8 @@ import { type RefObject, useMemo, useRef, useState } from 'react'
 import type { ExistingPickerProps } from '../../existing-picker/existing-picker.tsx'
 import { useExistingRecordPicking } from '../../existing-picker/use-existing-record-picking.ts'
 import { useImportActions } from '../../import-actions-context.ts'
-import * as PlanSections from '../../plan-sections.ts'
 import { DONT_ADD_ANY_LABEL, RESET_TO_SUGGESTED_LABEL } from '../../wording/plan-text.ts'
+import type * as AutomaticChoiceRecordsContent from '../automatic-choice-records-content.ts'
 import * as ResourceTypeGroupContent from './resource-type-group-content.ts'
 
 /** A file set's group's menu: its label and its items, each setting every record of the group. */
@@ -59,8 +59,8 @@ interface ResourceTypeGroup {
 const useResourceTypeGroup = (
   now: DateTime.DateTime,
   plan: ImportPlan.Type,
-  sectionTag: PlanSections.Section['_tag'],
-  group: PlanSections.Group
+  sectionTag: AutomaticChoiceRecordsContent.Section['_tag'],
+  group: AutomaticChoiceRecordsContent.Group
 ): ResourceTypeGroup => {
   const { makeChoice, resetChoices } = useImportActions()
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -68,15 +68,15 @@ const useResourceTypeGroup = (
     headingRef,
     now,
     plan,
-    PlanSections.entriesOf(group)
+    ResourceTypeGroupContent.entriesOf(group)
   )
-  const [shown, setShown] = useState(PlanSections.FIRST_PAGE_SIZE)
+  const [shown, setShown] = useState(ResourceTypeGroupContent.FIRST_PAGE_SIZE)
   const [isUnfolded, setUnfolded] = useState(false)
   const content = useMemo(
     () => ResourceTypeGroupContent.of({ group, sectionTag, shown, isUnfolded }),
     [group, sectionTag, shown, isUnfolded]
   )
-  const keys = PlanSections.keysOf(group)
+  const keys = ResourceTypeGroupContent.keysOf(group)
   const menu = Option.map(content.menu, ({ label, createAll }): GroupMenu => ({
     label,
     items: [
@@ -111,7 +111,7 @@ const useResourceTypeGroup = (
     openPicker,
     picking,
     handleShowMore: () => {
-      setShown((previous) => previous + PlanSections.PAGE_SIZE)
+      setShown((previous) => previous + ResourceTypeGroupContent.PAGE_SIZE)
     },
     handleToggleFold: () => {
       setUnfolded((previous) => !previous)
