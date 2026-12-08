@@ -379,11 +379,8 @@ const ExistingPicker = ({
   const [selected, setSelected] = useState<Option.Option<FhirResourceWithId>>(Option.none())
   const searchDomId = useId()
   const radioName = useId()
-  const { text, changeText, searchedText, query, search } = useExistingRecordSearch(
-    paging,
-    now,
-    resourceType
-  )
+  const { searchText, changeSearchText, searchedText, searchQuery, serverSearch } =
+    useExistingRecordSearch(paging, now, resourceType)
 
   useLayoutEffect(() => {
     // After the dialog's own layout effect has shown it, which focuses its
@@ -393,14 +390,14 @@ const ExistingPicker = ({
 
   const known = useMemo(() => PlanEntry.existingRecordsOf(entry), [entry])
   const similar = useMemo((): readonly ListedRecord[] => {
-    const words = ExistingRecordQuery.wordsOf(query)
+    const words = ExistingRecordQuery.wordsOf(searchQuery)
     return known
       .map(listedOf)
       .filter(({ resource }) =>
         ExistingRecordQuery.holdsEveryWord(words, searchedTextOf(now, resource))
       )
-  }, [known, query, now])
-  const found = search._tag === 'Found' ? search.resources : null
+  }, [known, searchQuery, now])
+  const found = serverSearch._tag === 'Found' ? serverSearch.resources : null
   const others = useMemo(
     (): readonly ListedRecord[] =>
       (found ?? [])
@@ -423,7 +420,9 @@ const ExistingPicker = ({
   )
   const listsNone = similar.length === 0 && others.length === 0
   const isReadToEnd =
-    search._tag === 'Found' && !search.isUpdating && search.listEnd._tag === 'Complete'
+    serverSearch._tag === 'Found' &&
+    !serverSearch.isUpdating &&
+    serverSearch.listEnd._tag === 'Complete'
 
   const handleSelect = (resource: FhirResourceWithId): void => {
     setSelected(Option.some(resource))
@@ -457,8 +456,8 @@ const ExistingPicker = ({
         type="search"
         label={SEARCH_LABEL}
         placeholder={SEARCH_PLACEHOLDERS[resourceType]}
-        value={text}
-        onChange={changeText}
+        value={searchText}
+        onChange={changeSearchText}
       />
       <div className={styles['existing-picker__list']}>
         <RecordGroup
@@ -477,18 +476,18 @@ const ExistingPicker = ({
           selected={selectedListed}
           onSelect={handleSelect}
         />
-        {search._tag === 'Found' ? (
-          <ListEndLine listEnd={search.listEnd} limit={paging.pageSize * paging.pageLimit} />
+        {serverSearch._tag === 'Found' ? (
+          <ListEndLine listEnd={serverSearch.listEnd} limit={paging.pageSize * paging.pageLimit} />
         ) : null}
         <p role="status" className={styles['existing-picker__status']}>
-          {statusTextOf(search, listsNone)}
+          {statusTextOf(serverSearch, listsNone)}
         </p>
-        {search._tag === 'Failed' ? (
+        {serverSearch._tag === 'Failed' ? (
           <Notice tone="danger">{EXISTING_SEARCH_FAILED_MESSAGE}</Notice>
         ) : null}
         {isReadToEnd && listsNone ? (
           <p className={styles['existing-picker__line']}>
-            {query._tag === 'Everything'
+            {searchQuery._tag === 'Everything'
               ? noExistingRecords(resourceType)
               : noRecordsMatch(searchedText)}
           </p>

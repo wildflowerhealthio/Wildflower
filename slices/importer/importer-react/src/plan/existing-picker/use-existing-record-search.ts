@@ -197,13 +197,14 @@ const listEndOf = ({
 /** What {@link useExistingRecordSearch} gives the picker: the field's text, its change, and what it finds. */
 interface ExistingRecordSearchField {
   /** The search field's text as typed. */
-  readonly text: string
-  readonly changeText: (next: string) => void
+  readonly searchText: string
+  readonly changeSearchText: (next: string) => void
   /** The text last searched for, once typing paused. */
   readonly searchedText: string
   /** What it asks for (`ExistingRecordQuery.fromSearchText`). */
-  readonly query: ExistingRecordQuery.Type
-  readonly search: ExistingRecordSearch
+  readonly searchQuery: ExistingRecordQuery.Type
+  /** What the server search found, or that it is still searching or failed. */
+  readonly serverSearch: ExistingRecordSearch
 }
 
 /**
@@ -227,10 +228,10 @@ const useExistingRecordSearch = (
   resourceType: ExistingRecordQuery.QueriableResourceType
 ): ExistingRecordSearchField => {
   const runAuthed = useRunAuthed()
-  const [text, setText] = useState('')
+  const [searchText, setSearchText] = useState('')
   const [searchedText, setSearchedText] = useState('')
-  const search = useDebouncedCallback(setSearchedText, SEARCH_DELAY_MS)
-  const query = useMemo(
+  const debouncedSearch = useDebouncedCallback(setSearchedText, SEARCH_DELAY_MS)
+  const searchQuery = useMemo(
     () => ExistingRecordQuery.fromSearchText(resourceType, searchedText),
     [resourceType, searchedText]
   )
@@ -246,7 +247,7 @@ const useExistingRecordSearch = (
     ] as const,
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }): Promise<ReadPage> =>
-      runAuthed(readPageOf(paging, now, resourceType, query, Option.fromNullable(pageParam))),
+      runAuthed(readPageOf(paging, now, resourceType, searchQuery, Option.fromNullable(pageParam))),
     getNextPageParam: (lastPage, read): string | null =>
       read.length >= paging.pageLimit ? null : Option.getOrNull(lastPage.nextPageToken),
     placeholderData: keepPreviousData,
@@ -275,18 +276,24 @@ const useExistingRecordSearch = (
     [data, hasNextPage, isFetchingNextPage, readNextPage]
   )
 
-  const handleTextChange = (next: string): void => {
-    setText(next)
-    search.call(next)
+  const handleSearchTextChange = (next: string): void => {
+    setSearchText(next)
+    debouncedSearch.call(next)
   }
 
-  const searchNow = (): ExistingRecordSearch => {
+  const serverSearchNow = (): ExistingRecordSearch => {
     if (isError) return ExistingRecordSearch.Failed()
     if (data === undefined) return ExistingRecordSearch.Searching()
     return ExistingRecordSearch.Found({ resources, listEnd, isUpdating: isPlaceholderData })
   }
 
-  return { text, changeText: handleTextChange, searchedText, query, search: searchNow() }
+  return {
+    searchText,
+    changeSearchText: handleSearchTextChange,
+    searchedText,
+    searchQuery,
+    serverSearch: serverSearchNow(),
+  }
 }
 
 export { ExistingRecordSearch, LIST_PAGING, ListEnd, useExistingRecordSearch }
