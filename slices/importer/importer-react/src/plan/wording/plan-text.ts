@@ -633,16 +633,24 @@ const REFERENCING_RECORDS_HEADING = 'Referencing records'
 const noLinkedPatientWarning = (records: number): string =>
   `${countOf(records, 'record')} will have a subject with no linked Patient record.`
 
-/** What a record that references a record not added keeps of it: "subject.display “Tyra Banks”, no reference". */
+/**
+ * What a record that references a record not added keeps of it:
+ * "subject.display “Tyra Banks”, no reference value"; "subject: no display or
+ * reference value" when its reference keeps no display.
+ */
 const referencingRecordLine = ({
   field,
-  title,
+  display,
 }: {
   /** The top-level field holding the reference. */
   readonly field: string
-  /** The title of the record not added, which the reference shows it by. */
-  readonly title: string
-}): string => `${field}.display “${title}”, no reference`
+  /** The display the reference keeps once resolved; `None` when it keeps none. */
+  readonly display: Option.Option<string>
+}): string =>
+  Option.match(display, {
+    onSome: (kept) => `${field}.display “${kept}”, no reference value`,
+    onNone: () => `${field}: no display or reference value`,
+  })
 
 /** Under the first referencing records, how many more there are: "And 19 more." */
 const andMoreLine = (more: number): string => `And ${more} more.`

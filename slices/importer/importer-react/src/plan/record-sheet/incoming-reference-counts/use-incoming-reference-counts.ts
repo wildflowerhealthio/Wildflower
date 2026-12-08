@@ -27,7 +27,7 @@ const incomingReferenceCountsOf = (
 ): Option.Option<Arr.NonEmptyReadonlyArray<IncomingReferenceCount>> => {
   const counts: readonly IncomingReferenceCount[] = groupInOrder(
     referrers.flatMap(({ record, fields }) =>
-      fields.map((field) => Data.struct({ resourceType: record.resourceType, field }))
+      fields.map(({ field }) => Data.struct({ resourceType: record.resourceType, field }))
     ),
     identity
   ).map(({ key, items }) => ({ ...key, records: items.length }))

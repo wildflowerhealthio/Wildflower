@@ -20,14 +20,12 @@ interface StubbedReferrersSectionProps {
   readonly resolved: PlanResolution.ResolvedRecord
   /** The records that reference it, with the fields they do so in (`useReferrers`). */
   readonly referrers: readonly Referrer[]
-  /** The title of the record not added, which its referrers show it by. */
-  readonly title: string
 }
 
 /**
  * The **Referencing records** of a record's sheet, while the record is not
- * added: the first records that reference it, each with what it keeps of
- * it in each field that references it, then how many more records there
+ * added: the first records that reference it, each with the display its
+ * reference keeps in each field that references it, then how many more records there
  * are. Over them, for a Patient, a warning of how many records are left
  * with a subject that is no linked Patient record. Nothing unless the
  * record's choice is not to add it and something references it
@@ -36,7 +34,6 @@ interface StubbedReferrersSectionProps {
 const StubbedReferrersSection = ({
   resolved,
   referrers,
-  title,
 }: StubbedReferrersSectionProps): JSX.Element | null => {
   const stubbedReferrers = useStubbedReferrers(resolved, referrers)
   return stubbedReferrers.pipe(
@@ -57,9 +54,9 @@ const StubbedReferrersSection = ({
               className={styles['stubbed-referrers-section__record']}
             >
               <span className={styles['stubbed-referrers-section__title']}>{record.title}</span>
-              {fields.map((field) => (
+              {fields.map(({ field, display }) => (
                 <span key={field} className={styles['stubbed-referrers-section__kept']}>
-                  {referencingRecordLine({ field, title })}
+                  {referencingRecordLine({ field, display })}
                 </span>
               ))}
             </li>

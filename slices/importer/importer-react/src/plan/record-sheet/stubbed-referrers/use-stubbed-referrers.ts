@@ -27,7 +27,7 @@ interface StubbedReferrers {
 
 /** How many of `referrers` reference the record as their `subject`. */
 const subjectReferrersIn = (referrers: readonly Referrer[]): number =>
-  referrers.filter(({ fields }) => Arr.contains(fields, 'subject')).length
+  referrers.filter(({ fields }) => Arr.some(fields, ({ field }) => field === 'subject')).length
 
 /**
  * What **Referencing records** shows of `referrers`, the records that

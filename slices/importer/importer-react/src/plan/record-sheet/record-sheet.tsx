@@ -81,7 +81,7 @@ const RecordSheet = ({
             resolved={resolved}
             importInFlight={importInFlight}
           />
-          <StubbedReferrersSection resolved={resolved} referrers={referrers} title={title} />
+          <StubbedReferrersSection resolved={resolved} referrers={referrers} />
           <IncomingReferenceCountsSection referrers={referrers} />
           <OutgoingReferencesSection
             referencedRecords={referencedRecords}
