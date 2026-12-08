@@ -40,15 +40,17 @@ const stubbedReferrersOf = (
 ): Option.Option<StubbedReferrers> => {
   const { entry } = resolved
   const isNotAdded = Option.exists(PlanEntry.effectiveChoice(entry), RecordChoice.is('DontAdd'))
-  if (!isNotAdded || !Arr.isNonEmptyReadonlyArray(referrers)) return Option.none()
+  const leavesReferrersStubbed = isNotAdded && Arr.isNonEmptyReadonlyArray(referrers)
   const subjectReferrers = subjectReferrersIn(referrers)
   const isPatient = IncomingRecord.resourceTypeOf(entry.record) === 'Patient'
-  return Option.some({
-    withoutLinkedPatient:
-      isPatient && subjectReferrers > 0 ? Option.some(subjectReferrers) : Option.none(),
-    listed: Arr.headNonEmpty(Arr.chunksOf(referrers, LISTED)),
-    more: Option.liftPredicate(referrers.length - LISTED, (more) => more > 0),
-  })
+  return leavesReferrersStubbed
+    ? Option.some({
+        withoutLinkedPatient:
+          isPatient && subjectReferrers > 0 ? Option.some(subjectReferrers) : Option.none(),
+        listed: Arr.headNonEmpty(Arr.chunksOf(referrers, LISTED)),
+        more: Option.liftPredicate(referrers.length - LISTED, (more) => more > 0),
+      })
+    : Option.none()
 }
 
 /** {@link stubbedReferrersOf}, read again only when the record or its referrers change. */
