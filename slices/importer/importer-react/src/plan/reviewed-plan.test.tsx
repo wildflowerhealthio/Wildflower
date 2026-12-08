@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- the test renders the review under the import's own machine and its actions, against a stub server, and counts the memoised renders
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
@@ -12,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { RECOGNIZED_HAR } from '../screen-fixtures.ts'
 import { clearRecorded, routingServer } from '../screen-server.test-helpers.ts'
 import { useImportMachine } from '../use-import-machine.ts'
+import { ImportActionsContext } from './import-actions-context.ts'
 import { READING_AGAIN_MESSAGE, settingsNotAppliedMessage } from './plan-text.ts'
 import { rendersOfEveryMemoised } from './render-counts.test-helpers.ts'
 import { ReviewedPlan } from './reviewed-plan.tsx'
@@ -63,8 +65,8 @@ afterEach(() => {
 type ImportOnScreen = ReturnType<typeof useImportMachine>
 
 /**
- * `useImportMachine` with `ReviewedPlan` under it, rendered as the screen
- * renders it, under StrictMode. `pages` gets the hook's answer on every
+ * `useImportMachine` with `ReviewedPlan` under it, under the hook's actions,
+ * rendered as the screen renders it, under StrictMode. `pages` gets the hook's answer on every
  * render. It gives a function that renders it again.
  */
 const renderPage = (pages: ImportOnScreen[]): (() => void) => {
@@ -75,7 +77,9 @@ const renderPage = (pages: ImportOnScreen[]): (() => void) => {
     return (
       <div>
         {phase._tag === 'Reviewing' || phase._tag === 'Writing' || phase._tag === 'Done' ? (
-          <ReviewedPlan settings={settings} phase={phase} actions={page.actions} />
+          <ImportActionsContext value={page.actions}>
+            <ReviewedPlan settings={settings} phase={phase} />
+          </ImportActionsContext>
         ) : null}
       </div>
     )

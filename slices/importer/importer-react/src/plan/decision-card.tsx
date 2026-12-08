@@ -12,11 +12,11 @@ import { LinkButton, RadioCard, RadioCardGroup } from '@wildflowerhealthio/react
 import { type DateTime, type HashSet, Option } from 'effect'
 import { type JSX, memo, type ReactNode, useId } from 'react'
 
-import type { ImportActions } from '../use-import-machine.ts'
 import { DifferencesTray } from './differences-tray.tsx'
 import * as ExistingRecordQuery from './existing-record-query.ts'
 import * as FieldValueText from './field-value-text.ts'
 import { FieldValue } from './field-value.tsx'
+import { useImportActions } from './import-actions-context.ts'
 import * as MergeDifferences from './merge-differences.ts'
 import {
   ADDS_IDENTIFIER_LEAD,
@@ -52,8 +52,6 @@ interface DecisionCardProps {
   readonly domId: string
   /** Whether the write is in flight: every control is disabled until it settles. */
   readonly importInFlight: boolean
-  /** Called with the card's own record's key. */
-  readonly makeChoice: ImportActions['makeChoice']
   /** Called with the card's own record's key: opens the existing-record picker its list shows. */
   readonly openPicker: (key: RecordKey.Type) => void
 }
@@ -270,9 +268,10 @@ const ExistingOption = ({
  *
  * Exported memoised ({@link DecisionCard}): it renders again only when
  * one of its props changes in value (`propsAreEffectTsEqual`). Its possible
- * merges are a `Data` list, equal while each is, and its list hands it the
- * import's own actions, the same functions on every render, which it calls
- * with its record's key.
+ * merges are a `Data` list, equal while each is, and its list's
+ * `openPicker` is the same function on every render. It reads the import's
+ * actions from context (`useImportActions`), the same on every render, and
+ * calls them, as `openPicker`, with its record's key.
  */
 const UnmemoisedDecisionCard = ({
   entry,
@@ -281,9 +280,9 @@ const UnmemoisedDecisionCard = ({
   possibleMerges,
   domId,
   importInFlight,
-  makeChoice,
   openPicker,
 }: DecisionCardProps): JSX.Element => {
+  const { makeChoice } = useImportActions()
   const radioName = useId()
   const titleDomId = useId()
   const { record } = entry

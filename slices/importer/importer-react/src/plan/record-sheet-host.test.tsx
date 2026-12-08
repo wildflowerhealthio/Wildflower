@@ -13,14 +13,14 @@ import { Option } from 'effect'
 import { type JSX, StrictMode, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import type { ImportActions } from '../use-import-machine.ts'
 import { generatedBatchOf } from './generated-batch.test-helpers.ts'
 import { ImportPlanPage } from './import-plan-page.tsx'
+import { importActionsOf, PlanContexts } from './plan-contexts.test-helpers.tsx'
 
 /**
- * Covers the record sheet the import plan page holds and shows for its
- * rows: a row opens its record's sheet, a choice made in the sheet is the
- * row's, the sheet does not open again for a record a read again dropped
+ * Covers the record sheet the import plan page's `RecordSheetHost` holds
+ * and shows for its rows: a row opens its record's sheet, a choice made in
+ * the sheet is the row's, the sheet does not open again for a record a read again dropped
  * once a later one brings it back, where focus goes when it closes, and
  * that opening and closing it renders no row again. Rendered under
  * StrictMode, as in development.
@@ -88,38 +88,36 @@ const renderPage = (initial: Review): ((step: (review: Review) => Review) => voi
   const Page = (): JSX.Element => {
     const [review, setReview] = useState(initial)
     stepFromOutside = setReview
-    const [actions] = useState((): ImportActions => ({
-      pickFiles: vi.fn(),
-      changeSettings: vi.fn(),
-      askToReadAgain: vi.fn(),
-      askToImport: vi.fn(),
-      startOver: vi.fn(),
-      makeChoice: (keys, choice) => {
-        setReview((current) =>
-          afterEvent(current, ReviewMachine.Event.ChoiceMade({ keys: [...keys], choice }))
-        )
-      },
-      resetChoices: (keys) => {
-        setReview((current) =>
-          afterEvent(current, ReviewMachine.Event.ChoicesReset({ keys: [...keys] }))
-        )
-      },
-      pickExistingRecord: (key, existing) => {
-        setReview((current) =>
-          afterEvent(current, ReviewMachine.Event.ExistingRecordPicked({ key, existing }))
-        )
-      },
-    }))
+    const [actions] = useState(() =>
+      importActionsOf({
+        makeChoice: (keys, choice) => {
+          setReview((current) =>
+            afterEvent(current, ReviewMachine.Event.ChoiceMade({ keys: [...keys], choice }))
+          )
+        },
+        resetChoices: (keys) => {
+          setReview((current) =>
+            afterEvent(current, ReviewMachine.Event.ChoicesReset({ keys: [...keys] }))
+          )
+        },
+        pickExistingRecord: (key, existing) => {
+          setReview((current) =>
+            afterEvent(current, ReviewMachine.Event.ExistingRecordPicked({ key, existing }))
+          )
+        },
+      })
+    )
     return (
-      <ImportPlanPage
-        review={review}
-        writeFailure={Option.none()}
-        importInFlight={false}
-        settings={defaultFormatSettings}
-        settingsStatus={SettingsStatus.Applied()}
-        choicesNotKept={0}
-        actions={actions}
-      />
+      <PlanContexts actions={actions}>
+        <ImportPlanPage
+          review={review}
+          writeFailure={Option.none()}
+          importInFlight={false}
+          settings={defaultFormatSettings}
+          settingsStatus={SettingsStatus.Applied()}
+          choicesNotKept={0}
+        />
+      </PlanContexts>
     )
   }
   render(
@@ -151,7 +149,7 @@ const closeSheet = async (): Promise<void> => {
   await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }))
 }
 
-describe('the record sheet the import plan page holds', () => {
+describe('the record sheet the import plan page’s RecordSheetHost holds', () => {
   it('opens for the row clicked, makes its choice the row’s, and puts focus back on the row when it closes', async () => {
     // Arrange
     renderPage(ReviewMachine.startReviewing(generatedBatchOf(6)).review)

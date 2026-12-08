@@ -1,17 +1,16 @@
-import { act, cleanup, render } from '@testing-library/react'
+import { act, cleanup } from '@testing-library/react'
 import { PlanEntry, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import { defaultFormatSettings } from '@wildflowerhealthio/importer-core/formats'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import type * as ReactTundraish from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
-import type { JSX } from 'react'
+import { createRef, type JSX } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import type { ImportActions } from '../use-import-machine.ts'
 import { DecidedAutomatically } from './decided-automatically.tsx'
 import { generatedBatchOf } from './generated-batch.test-helpers.ts'
 import { NeedsADecision } from './needs-a-decision.tsx'
-import { NO_RECORD_SHEET } from './plan.test-helpers.ts'
+import { renderInPlanContexts } from './plan-contexts.test-helpers.tsx'
 
 /**
  * Covers which rows and cards the plan page renders again after one step:
@@ -49,33 +48,15 @@ afterEach(() => {
   renders.clear()
 })
 
-/** Actions that do nothing: the tests deliver steps to the Review machine themselves. */
-const actions: ImportActions = {
-  pickFiles: vi.fn(),
-  makeChoice: vi.fn(),
-  pickExistingRecord: vi.fn(),
-  resetChoices: vi.fn(),
-  changeSettings: vi.fn(),
-  askToReadAgain: vi.fn(),
-  askToImport: vi.fn(),
-  startOver: vi.fn(),
-}
-
 /** The two lists of the plan page for `review`, the write in flight when `importInFlight`. */
 const pageOf = (review: Review, importInFlight = false): JSX.Element => (
   <div>
-    <NeedsADecision
-      review={review}
-      importInFlight={importInFlight}
-      makeChoice={actions.makeChoice}
-      pickExistingRecord={actions.pickExistingRecord}
-    />
+    <NeedsADecision review={review} importInFlight={importInFlight} />
     <DecidedAutomatically
       review={review}
       importInFlight={importInFlight}
       settings={defaultFormatSettings}
-      actions={actions}
-      {...NO_RECORD_SHEET}
+      headingRef={createRef()}
     />
   </div>
 )
@@ -106,7 +87,7 @@ const renderedAgain = (
   after: Review,
   { importingBefore = false, importingAfter = false } = {}
 ): readonly string[] => {
-  const { rerender } = render(pageOf(before, importingBefore))
+  const { rerender } = renderInPlanContexts(pageOf(before, importingBefore))
   renders.clear()
   act(() => {
     rerender(pageOf(after, importingAfter))

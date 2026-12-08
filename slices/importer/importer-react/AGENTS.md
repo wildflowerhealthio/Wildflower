@@ -105,7 +105,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   `GateCard`, the loader card, with one reading message. Failed is a
   danger `Notice` with **Choose other files** as its action. Reviewing,
   Writing and Done are one `ReviewedPlan`, at the same place for all
-  three. Every message
+  three, under the import's actions (`ImportActionsContext`). Every message
   of the flow that is a notice is react-tundraish's `Notice`, so it looks
   and announces as an `ErrorBanner` does.
   It reads everything from router context (no props).
@@ -127,16 +127,22 @@ The importer has no HTTP wire union to derive, so there is no separate
     deliver the import's own: `pickFiles(picks)` `FilesPicked`,
     `changeSettings(format, formatSettings)` `SettingsChanged`,
     `askToReadAgain()` (the not-applied notice's Try again)
-    `ReadAgainAsked` and `startOver()` `StartedOver`. The plan page's
-    components take the actions under these names. A component that calls
-    actions or hands them to a row or card takes those actions by name,
-    typed `ImportActions['makeChoice']` and so on: `RecordGroup`,
-    `NeedsADecision`, `ImportBar`, `FileSettings` and
-    `ImportCompleteNotice`. The components above those (`ReviewedPlan`,
-    `ImportPlanPage`, `DecidedAutomatically`, `PeopleSection`,
-    `FileSection`) take `actions` whole and hand them on; `ImportPlanPage`
-    also calls `startOver` for Cancel import. `SourcePicker`, outside the
-    page, takes `pickFiles` as its `onPick`.
+    `ReadAgainAsked` and `startOver()` `StartedOver`. The screen provides
+    the actions object to the review on screen as it is
+    (`plan/import-actions-context.ts`, `ImportActionsContext`), and every
+    component of the review that calls an action reads it there with
+    `useImportActions()`, which throws outside the screen's review: a row,
+    a card, a group's menu, the existing-record picker's pick, the record
+    sheet's choice, the import bar, a file's Settings, the page's Cancel
+    import and the complete notice's Import more files. What changes with a
+    choice or a phase stays a prop: the review, the plan, the rows, groups
+    and entries, the possible merges, the settings, their status, the
+    choices not kept, the write's failure and `importInFlight`. Rows and cards are memoised over props equal in value, and a
+    context whose value changed with a choice would render every row and
+    card that reads it again; the actions object is the same from render to
+    render, so reading it renders none again. `SourcePicker`, before the
+    review, takes `pickFiles` as its `onPick`, and the read-failed notice
+    calls `startOver`.
     An action returns before its event is applied: the
     event is applied after the action returns, never inside it. The
     machine applies its events one at a time, so two actions in one tick
@@ -177,10 +183,9 @@ The importer has no HTTP wire union to derive, so there is no separate
   - The hook returns `{ state, actions }`: the state itself
     (`ImportMachine.State`: its `phase` and `settings`, every format's as
     last set), and the actions, one object while the authed runner and
-    the query client stay the same from render to render, so a render
-    that hands them on gives a memoised row or card no changed prop. A
-    choice still renders every row and card again, since it gives a new
-    plan. It builds no review. Its tests, under
+    the query client stay the same from render to render, so the context
+    that holds them gives a memoised row or card nothing new. A choice
+    still renders every row and card again, since it gives a new plan. It builds no review. Its tests, under
     StrictMode, pin one actions object through a choice, a settings
     change, a read again and an import, one transaction
     for one Import asked (a new runner while the write is held), the
@@ -195,8 +200,9 @@ The importer has no HTTP wire union to derive, so there is no separate
   - `reviewed-plan.tsx` — `ReviewedPlan`, the review on screen.
     The screen renders it for the `Reviewing`, `Writing` and `Done`
     phases, at the same place, so it stays mounted from Reviewing to
-    Writing to Done. It takes that phase, the settings as set and the
-    actions. Each phase's case reads the `Review` the phase holds:
+    Writing to Done. It takes that phase and the settings as set; the
+    components under it read the actions from the screen's context. Each
+    phase's case reads the `Review` the phase holds:
     Reviewing's `reviewing.review`, and Writing's and Done's `review`. The import's machine makes the review, so the page resolves
     nothing: a settings change, a write failure or the move to Writing
     keeps the same review. The `Review` holds the batch as read, the settings it
@@ -252,23 +258,24 @@ The importer has no HTTP wire union to derive, so there is no separate
     at most 720px wide holding the summary, the records that need a
     decision, the import bar, the records decided automatically with each
     file's notes and Settings, and a centred **Cancel import**, which is
-    gone while the write is in flight (`startOver`). It hands the import
-    bar the settings status, the choices not kept, `askToReadAgain` and
-    `askToImport`. It hands the records that need a decision `makeChoice`
-    and `pickExistingRecord`. It hands the records decided automatically
-    the settings and the actions. It holds the record sheet
-    (`use-record-sheet.tsx`): it hands the records decided automatically
-    the one stable `openRecord`, which goes down to each row by name, and
-    the ref of their heading, and shows the sheet itself, after its
-    sections.
-  - `use-record-sheet.tsx` — `useRecordSheet`, the page's record sheet:
-    which record of the plan it is open for, any record, a stable
-    `openRecord(key)`, and the sheet. The page renders the sheet, not the
-    record's row, so the sheet stays until its dialog closes though a
+    gone while the write is in flight (`startOver`). It gives the import
+    bar the settings status and the choices not kept, and the records
+    decided automatically the settings. It puts the record sheet's host
+    (`record-sheet-host.tsx`) around the records decided automatically and
+    gives the host and them the ref of their heading.
+  - `record-sheet-host.tsx` — `RecordSheetHost`, the page's record sheet:
+    which record of the plan it is open for, any record, the one stable
+    action that opens it, which it provides to its children as it is
+    (`open-record-action-context.ts`, `OpenRecordActionContext`) and each
+    row reads with `useOpenRecordAction()`, and the sheet, which it shows
+    after its children. Opening or closing the sheet renders the host, not
+    the page, so its children are not rendered again. The host renders the
+    sheet, not the record's row, so the sheet stays until its dialog closes though a
     choice made in it folds the row away or sorts it off its group's shown
     page. The `Dialog` puts focus back on the row's button when it closes;
     when that row is gone from the page, focus goes to the Decided
-    automatically heading, which is focusable from script. When a read
+    automatically heading (the host's `fallbackFocus`), which is focusable
+    from script. When a read
     again drops the record, the sheet is open for none from that render on,
     so a later read that brings the record back does not open it. A read
     again that keeps the record leaves it open, and a choice made in it
@@ -491,22 +498,22 @@ The importer has no HTTP wire union to derive, so there is no separate
     focus, when a choice moves it between the folded and the listed rows.
     How many rows are shown and whether the fold is open are its own state,
     kept across a choice since the group is keyed by its type within its
-    section. It hands each row `makeChoice` and `resetChoices` as they are,
-    and holds which of its records the existing-record picker is open for
+    section. It and its rows read the import's actions from context, and it
+    holds which of its records the existing-record picker is open for
     (`use-existing-record-picking.tsx`): each row gets the one stable
     `openPicker`, and the group shows the picker itself, after its rows.
     `NeedsADecision` does the same for its cards. So a row and a card take
-    neither the picker nor the plan it reads. It hands each row the page's
-    `openRecord` as it is. A list hands the hook the
+    neither the picker nor the plan it reads. A list hands the hook the
     entries of its own records, shown or not, and its heading.
   - `plan-record-row.tsx` and `decision-card.tsx` are `React.memo` over
     `propsAreEffectTsEqual` (react-kitchen-sink): a row or card renders again only
     when a prop changes in value (`Equal.equals`). The row is a `Data`
     value, a card's possible merges a `Data` list (importer-core;
     `possibleMergesOfRecord` answers a record with none with the same
-    empty list each time), the
-    actions, `openPicker` and `openRecord` the same functions on every
-    render, so opening or closing the record sheet renders no row again. So after
+    empty list each time), and `openPicker` the same function on every
+    render. The actions and `openRecord` they read from context are the
+    same on every render too, so opening or closing the record sheet renders
+    no row again. So after
     a choice a row renders again only when what it shows changed: the
     record chosen for; a record whose detail names a record whose title or
     "not added" changes; a record whose label, and so its last line,
@@ -519,7 +526,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     again on every step: never stale, only new.
   - `plan-record-row.tsx` — one row: react-tundraish's `RecordRow` with the
     row's title, detail and last line as one button that opens the record's
-    sheet (`openRecord`), a Changed `Chip` and Reset (the hook's `resetChoices`) only when
+    sheet (`openRecord`), a Changed `Chip` and Reset (the import's `resetChoices`) only when
     the reviewer changed its choice (`PlanEntry.isChanged`; Reset takes
     itself away, so it commits the reset and moves focus to the row's
     select), its detail
@@ -1031,7 +1038,11 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   of. Both pin that a row or card is not rendered again when its parent
   renders it with the same props, and is rendered again once a prop
   changes. `plan/needs-a-decision.test.tsx` pins that the list, rendered
-  again with the same review and actions, renders no card again.
+  again with the same review under the same actions, renders no card again.
+  `plan/import-actions-context.test.tsx` pins that the two lists, rendered
+  again by their parent under the same actions, render no row or card
+  again, and every one under new actions, and that `useImportActions` and
+  `useOpenRecordAction` throw outside their providers.
   `plan/decided-automatically.test.tsx` pins, over the batch
   `plan/generated-batch.test-helpers.ts` builds, which rows and cards one
   step renders again, one test per case this file lists under
@@ -1053,7 +1064,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   query, the existing record named while another option is chosen, with
   Change only once it is used, the existing record the suggestion merges into used over one
   listed ahead of it, and no Suggested chip on another, the Details' reference, and the sheet closing on its × and on
-  Escape. `plan/use-record-sheet.test.tsx`, under StrictMode, renders the
+  Escape. `plan/record-sheet-host.test.tsx`, under StrictMode, renders the
   import plan page and pins that a row's text opens its record's sheet, a
   choice made there is the row's, focus goes back to the row, or to the
   Decided automatically heading when the choice folded the row away, the
@@ -1069,7 +1080,12 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   a read again moves its record from its group to the cards; and that
   focus goes back to the link that opened it, or to the group's heading
   when a pick folded that link's row away. They build
-  records and plans with `plan/plan.test-helpers.ts`. These tests, and
+  records and plans with `plan/plan.test-helpers.ts`. A test that renders a
+  component of the page without the screen or the page renders it under
+  the page's two contexts with `plan/plan-contexts.test-helpers.tsx`:
+  `renderInPlanContexts`, or `PlanContexts` over actions a test holds,
+  where `importActionsOf` makes the actions a test gives and every other
+  one a function that fails the test when called. These tests, and
   `plan/reviewed-plan.test.tsx`'s, count renders with
   `plan/render-counts.test-helpers.ts`: the file mocks `react` with
   `withCountedMemo`, whose `memo` counts each render of the function
