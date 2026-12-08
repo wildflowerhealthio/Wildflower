@@ -91,6 +91,11 @@ The [Style Guide](./docs/Style/Style%20Guide%20Reference.md) is the full stateme
 
 `vp fmt` runs Oxfmt with project defaults. Run before committing.
 
+- **Format and check from the repo root**, scoping by path (`vp fmt slices/x`). From a package directory `vp` reads that package's `vite.config.ts`, which has no `fmt` rules, so oxfmt falls back to its defaults and rewrites correct files into the wrong style. (`vp test` from a package directory is fine.)
+- **Prefer `vp fmt` to `vp check --fix`**, which has dropped a member from a multi-line union type; diff any `--fix` run.
+- **A generated single-line data file** (a compact JSON catalog) goes in the root `vite.config.ts`'s `fmt.ignorePatterns`, or formatting explodes it into thousands of lines.
+- **Plain `.js` files are type-linted too**, even a browser asset a Rust crate `include_str!`s: type parameters with JSDoc (`@param {string} x`), and load the script as `type="module"` rather than an IIFE so its helpers can sit at top level.
+
 ### Naming Conventions
 
 - **PascalCase**: Types, interfaces, classes, React components, Effect Tags
@@ -144,6 +149,11 @@ Each top-level directory has its own `AGENTS.md` covering scope and rules:
 - [global/AGENTS.md](./global/AGENTS.md) — Project-agnostic utilities; no Wildflower-specific assumptions
 - [slices/AGENTS.md](./slices/AGENTS.md) — Slice layering: `-core` is pure, platform adapters depend on `-core`
 
+Two `vp pack` traps hold in any package:
+
+- A package may import its own subpath (`import { x } from 'self-name/sub'`): with `platform: 'neutral'` and `exports: false` the pack keeps it external and Node's self-reference resolves it. Ignore the "Could not resolve" warning rather than switching to a relative `../dist` path.
+- A `tsconfig.json` `include`/`files`/`references` entry with a `..` path into a sibling package widens the program, and `vp pack`'s tsgo dts then writes stray `.d.ts` into the sibling's `dist`.
+
 ## Effect-TS Patterns
 
 See [Effect Patterns Reference](./docs/Effect/Patterns%20Reference.md) for repository pattern, generators, error wrappers, and Layer composition.
@@ -156,6 +166,8 @@ See [Effect Patterns Reference](./docs/Effect/Patterns%20Reference.md) for repos
 2. Use workspace references for internal dependencies
 3. Keep dependencies minimal
 4. Avoid version conflicts across packages
+
+Never hand-merge a `pnpm-lock.yaml` conflict: take either side (`git checkout --ours pnpm-lock.yaml`), run `vp install` from the root, then `git add` it again.
 
 Dependency versions are governed by the pnpm **catalog** in `pnpm-workspace.yaml` (`catalogMode: prefer`) plus the `overrides:` block in the same file. Prefer `catalog:` references so a version is pinned in one place. See [Version Override Explanation](./docs/Dependencies/Version%20Override%20Explanation.md) for when to add or remove an override.
 
