@@ -17,13 +17,8 @@ import {
   storedOf,
   tyraWire,
 } from '../plan.test-helpers.ts'
-import {
-  NOT_RECOGNISED_LINE,
-  openLine,
-  summaryTitle,
-  UNREADABLE_LINE,
-} from '../wording/plan-text.ts'
-import * as SummaryCardContent from './summary-card-content.ts'
+import { NOT_RECOGNISED_LINE, UNREADABLE_LINE } from '../wording/plan-text.ts'
+import * as SummaryFiles from './summary-files.ts'
 
 /**
  * Covers what the summary card reads: its title over the files picked, its
@@ -59,8 +54,8 @@ const unreadableHar = (file: PickedFile.Type): FormatDecode.UnreadableFile =>
     })
   )
 
-describe('SummaryCardContent.of', () => {
-  it('counts a record with no choice as open, and lists the file set and the files nothing was read from', () => {
+describe('SummaryFiles', () => {
+  it('lists the file set, then the files nothing was read from, and counts every picked file', () => {
     const tyra = needingDecision(incomingRecordOf(tyraWire(), 'Tyra'), [
       probableMatch(storedOf({ ...tyraWire(), id: 's-1' })),
     ])
@@ -75,28 +70,18 @@ describe('SummaryCardContent.of', () => {
       unrecognizedFiles: [{ id: 'n', title: 'notes.txt', files: [pickedFile('notes.txt')] }],
     }
 
-    const content = SummaryCardContent.of(review.totals, batchCopies)
+    const fileLines = SummaryFiles.fileLinesFromBatch(review.totals, batchCopies)
 
     expect({
-      title: content.title,
-      counts: [content.create, content.update, content.linkToExisting, content.needsDecision],
-      open: content.open,
-      files: content.files.map(({ title, line, failed }) => ({ title, failed, line })),
+      pickedFileCount: SummaryFiles.pickedFileCountOf(review.totals, batchCopies),
+      fileLines: fileLines.map(({ title, line, failed }) => ({ title, failed, line })),
     }).toEqual({
-      title: summaryTitle(2, 3),
-      counts: [1, 0, 0, 1],
-      open: Option.some(openLine(1)),
-      files: [
-        { title: 'a.har', failed: false, line: content.files[0]?.line },
+      pickedFileCount: 3,
+      fileLines: [
+        { title: 'a.har', failed: false, line: fileLines[0]?.line },
         { title: 'broken.har', failed: true, line: UNREADABLE_LINE },
         { title: 'notes.txt', failed: true, line: NOT_RECOGNISED_LINE },
       ],
     })
-  })
-
-  it('says nothing open once every record has a choice', () => {
-    const review = reviewedPlanOf(planOfEntries([newObservation]))
-
-    expect(SummaryCardContent.of(review.totals, review.batchCopies).open).toEqual(Option.none())
   })
 })

@@ -9,17 +9,19 @@ import * as ExistingRecordQuery from './existing-record-query.ts'
 
 const birthdateOf = Schema.decodeSync(DateSearchParam.Schema)
 
-describe('ExistingRecordQuery.of', () => {
+describe('ExistingRecordQuery.fromSearchText', () => {
   it('asks for every record for blank text, whatever the type', () => {
     expect([
-      ExistingRecordQuery.of('Patient', ''),
-      ExistingRecordQuery.of('Practitioner', ' \t '),
+      ExistingRecordQuery.fromSearchText('Patient', ''),
+      ExistingRecordQuery.fromSearchText('Practitioner', ' \t '),
     ]).toEqual([ExistingRecordQuery.Everything(), ExistingRecordQuery.Everything()])
   })
 
   it('asks for the Patients born on text typed as a date, at its precision, and by identifier too for a bare year', () => {
     expect(
-      ['1990', '1990-01', ' 1990-01-02 '].map((text) => ExistingRecordQuery.of('Patient', text))
+      ['1990', '1990-01', ' 1990-01-02 '].map((text) =>
+        ExistingRecordQuery.fromSearchText('Patient', text)
+      )
     ).toEqual([
       ExistingRecordQuery.BornOn({
         birthdate: birthdateOf('1990'),
@@ -41,10 +43,10 @@ describe('ExistingRecordQuery.of', () => {
 
   it('asks for people by every word of a name, and by identifier for one word', () => {
     expect([
-      ExistingRecordQuery.of('Patient', ' Tyra  Banks '),
-      ExistingRecordQuery.of('Patient', 'tb-42'),
-      ExistingRecordQuery.of('Practitioner', '1990-01-02'),
-      ExistingRecordQuery.of('Patient', '1990-13-45'),
+      ExistingRecordQuery.fromSearchText('Patient', ' Tyra  Banks '),
+      ExistingRecordQuery.fromSearchText('Patient', 'tb-42'),
+      ExistingRecordQuery.fromSearchText('Practitioner', '1990-01-02'),
+      ExistingRecordQuery.fromSearchText('Patient', '1990-13-45'),
     ]).toEqual([
       ExistingRecordQuery.NameOrIdentifier({
         resourceType: 'Patient',
@@ -78,7 +80,9 @@ describe('ExistingRecordQuery.of', () => {
         fc.stringMatching(/^[ \t]{1,3}$/u),
         (words, gap) => {
           expect(
-            ExistingRecordQuery.wordsOf(ExistingRecordQuery.of('Practitioner', words.join(gap)))
+            ExistingRecordQuery.wordsOf(
+              ExistingRecordQuery.fromSearchText('Practitioner', words.join(gap))
+            )
           ).toEqual(words)
         }
       ),

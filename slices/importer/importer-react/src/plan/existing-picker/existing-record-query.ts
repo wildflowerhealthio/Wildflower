@@ -88,7 +88,7 @@ const birthdateIfDate = (text: string): Option.Option<DateSearchParam.Type> =>
  * each of its words, and, when it is one word, also for those carrying it
  * as an identifier's value.
  */
-const of = (resourceType: QueriableResourceType, text: string): Type => {
+const fromSearchText = (resourceType: QueriableResourceType, text: string): Type => {
   const trimmed = text.trim()
   const words = trimmed.split(/\s+/u).filter((word) => word !== '')
   if (!Arr.isNonEmptyReadonlyArray(words)) return Everything()
@@ -132,10 +132,10 @@ const holdsEveryWord = (words: readonly string[], text: string): boolean => {
 export {
   BornOn,
   Everything,
+  fromSearchText,
   holdsEveryWord,
   match,
   NameOrIdentifier,
-  of,
   queriableResourceTypeOf,
   wordsOf,
 }

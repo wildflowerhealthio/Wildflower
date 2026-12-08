@@ -201,7 +201,7 @@ interface ExistingRecordSearchField {
   readonly changeText: (next: string) => void
   /** The text last searched for, once typing paused. */
   readonly searchedText: string
-  /** What it asks for (`ExistingRecordQuery.of`). */
+  /** What it asks for (`ExistingRecordQuery.fromSearchText`). */
   readonly query: ExistingRecordQuery.Type
   readonly search: ExistingRecordSearch
 }
@@ -231,7 +231,7 @@ const useExistingRecordSearch = (
   const [searchedText, setSearchedText] = useState('')
   const search = useDebouncedCallback(setSearchedText, SEARCH_DELAY_MS)
   const query = useMemo(
-    () => ExistingRecordQuery.of(resourceType, searchedText),
+    () => ExistingRecordQuery.fromSearchText(resourceType, searchedText),
     [resourceType, searchedText]
   )
 

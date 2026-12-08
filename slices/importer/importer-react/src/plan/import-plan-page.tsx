@@ -4,12 +4,15 @@ import type { SettingsStatus } from '@wildflowerhealthio/importer-core/import-ma
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import type { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import { LinkButton } from '@wildflowerhealthio/react-tundraish'
-import type { Option } from 'effect'
+import { Option } from 'effect'
 import { type JSX, useRef } from 'react'
 
 import { AutomaticChoiceRecords } from './automatic-choice-records/automatic-choice-records.tsx'
 import { useImportActions } from './import-actions-context.ts'
+import { ChoicesNotKeptLine } from './import-bar/choices-not-kept-line.tsx'
 import { ImportBar } from './import-bar/import-bar.tsx'
+import { SettingsNotAppliedNotice } from './import-bar/settings-not-applied-notice.tsx'
+import { WriteFailureNotice } from './import-bar/write-failure-notice.tsx'
 import { ManualInspectionRecords } from './manual-inspection-records/manual-inspection-records.tsx'
 import { RecordSheetHost } from './record-sheet/record-sheet-host.tsx'
 import { SummaryCard } from './summary-card/summary-card.tsx'
@@ -60,13 +63,13 @@ const ImportPlanPage = ({
     <section aria-label="Import plan" className={styles['import-plan-page']}>
       <SummaryCard totals={review.totals} batchCopies={review.batchCopies} />
       <ManualInspectionRecords review={review} importInFlight={importInFlight} />
-      <ImportBar
-        review={review}
-        writeFailure={writeFailure}
-        importInFlight={importInFlight}
-        settingsStatus={settingsStatus}
-        choicesNotKept={choicesNotKept}
-      />
+      {writeFailure.pipe(
+        Option.map((failure) => <WriteFailureNotice key="write-failure" failure={failure} />),
+        Option.getOrNull
+      )}
+      <SettingsNotAppliedNotice settingsStatus={settingsStatus} />
+      <ChoicesNotKeptLine choicesNotKept={choicesNotKept} />
+      <ImportBar review={review} importInFlight={importInFlight} settingsStatus={settingsStatus} />
       <RecordSheetHost
         review={review}
         referencedRecords={referencedRecords}
