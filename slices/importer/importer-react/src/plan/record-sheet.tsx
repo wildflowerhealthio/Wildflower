@@ -135,24 +135,18 @@ const RecordSheet = ({
               openPicker={openPicker}
             />
           </RecordSheetSection>
-          {MergeDifferences.possibleMergeChosenBy(possibleMerges, choice).pipe(
-            Option.filter(({ differences }) => differences.length > 0),
-            Option.flatMap((possibleMerge) =>
-              Option.map(
-                MergeDifferences.fieldsTakenInto(choice, possibleMerge.existing),
-                (fieldsTaken) => (
-                  <ChangedFields
-                    key="changed-fields"
-                    now={now}
-                    incoming={PlanEntry.reviewedResourceOf(entry)}
-                    possibleMerge={possibleMerge}
-                    fieldsTaken={fieldsTaken}
-                    recordKey={record.key}
-                    importInFlight={importInFlight}
-                  />
-                )
-              )
-            ),
+          {MergeDifferences.chosenMergeWithDifferencesOf(possibleMerges, choice).pipe(
+            Option.map(({ possibleMerge, fieldsTaken }) => (
+              <ChangedFields
+                key="changed-fields"
+                now={now}
+                incoming={PlanEntry.reviewedResourceOf(entry)}
+                possibleMerge={possibleMerge}
+                fieldsTaken={fieldsTaken}
+                recordKey={record.key}
+                importInFlight={importInFlight}
+              />
+            )),
             Option.getOrNull
           )}
           {referringRecords.length > 0 && Option.exists(choice, RecordChoice.is('DontAdd')) ? (

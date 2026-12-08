@@ -84,6 +84,28 @@ const possibleMergeChosenBy = (
 ): Option.Option<PossibleMerge> =>
   Arr.findFirst(possibleMerges, ({ existing }) => Option.isSome(fieldsTakenInto(choice, existing)))
 
+/** A merge a record's choice makes into one of its possible merges, and the fields it takes. */
+interface ChosenMerge {
+  readonly possibleMerge: PossibleMerge
+  readonly fieldsTaken: HashSet.HashSet<string>
+}
+
+/**
+ * The merge `choice` makes into one of `possibleMerges` that differs from
+ * the record on at least one field; `None` when it is no merge, merges into
+ * none of them, or into one that differs on nothing.
+ */
+const chosenMergeWithDifferencesOf = (
+  possibleMerges: readonly PossibleMerge[],
+  choice: Option.Option<RecordChoice.Type>
+): Option.Option<ChosenMerge> =>
+  Arr.findFirst(possibleMerges, (possibleMerge) =>
+    Option.map(fieldsTakenInto(choice, possibleMerge.existing), (fieldsTaken) => ({
+      possibleMerge,
+      fieldsTaken,
+    }))
+  ).pipe(Option.filter(({ possibleMerge }) => possibleMerge.differences.length > 0))
+
 /**
  * The merge into `possibleMerge`'s existing record that takes `fieldsTaken`
  * with `field` taken when it was not, and not taken when it was. Every
@@ -128,6 +150,7 @@ const sameIdentityFieldsOf = (
 }
 
 export {
+  chosenMergeWithDifferencesOf,
   differingFieldsOf,
   differsOn,
   fieldsTakenInto,
@@ -138,4 +161,4 @@ export {
   takenAmong,
   takenShareOf,
 }
-export type { TakenShare }
+export type { ChosenMerge, TakenShare }
