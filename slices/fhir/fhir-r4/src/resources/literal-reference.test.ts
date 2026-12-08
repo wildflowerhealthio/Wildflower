@@ -1,3 +1,4 @@
+import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -27,7 +28,8 @@ describe('LiteralReference.parse', () => {
             Option.some({ resourceType, id, version: Option.fromNullable(version) })
           )
         }
-      )
+      ),
+      { numRuns: numRunsFor({ base: 100 }) }
     )
   })
 
