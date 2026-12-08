@@ -9,7 +9,7 @@ import styles from './people-section.module.css'
 
 /** What {@link PeopleSection} shows and does. */
 interface PeopleSectionProps {
-  /** Its rows by resource type, each shown as a group. */
+  /** Its rows by resource type, each shown as a group; empty when no Patient or Practitioner needs no decision. */
   readonly rowsByResourceType: readonly ResourceTypeRows.Type[]
   /** The instant a person's name in use is judged at. */
   readonly now: DateTime.DateTime
@@ -20,10 +20,15 @@ interface PeopleSectionProps {
 /**
  * The Patients and Practitioners decided automatically, whichever file
  * brought them: the heading, the line saying other records reference them,
- * and one group per type.
+ * and one group per type. Nothing when there are none.
  */
-const PeopleSection = ({ rowsByResourceType, now, plan }: PeopleSectionProps): JSX.Element => {
+const PeopleSection = ({
+  rowsByResourceType,
+  now,
+  plan,
+}: PeopleSectionProps): JSX.Element | null => {
   const headingDomId = useId()
+  if (rowsByResourceType.length === 0) return null
   return (
     <section aria-labelledby={headingDomId} className={styles['people-section']}>
       <div className={styles['people-section__heading']}>

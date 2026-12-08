@@ -209,7 +209,7 @@ const reviewedPlanOf = (plan: ImportPlan.Type): Review =>
 /** The sections of `review`'s automatic-choice records, each record titled as the plan page titles it (`referencedRecordsOf`). */
 const automaticChoiceSectionsOf = (
   review: AutomaticChoiceSections.ReviewedPlan
-): readonly AutomaticChoiceSections.Section[] =>
+): AutomaticChoiceSections.Sections =>
   AutomaticChoiceSections.sectionsFromReview(
     review,
     referencedRecordsOf(review.readAt, review.resolution)
@@ -256,9 +256,7 @@ const observationPlanOf = (listedCount: number, foldedCount: number): ImportPlan
 const observationRowsOf = (plan: ImportPlan.Type): ResourceTypeRows.Type =>
   Option.getOrThrow(
     Arr.head(
-      automaticChoiceSectionsOf(reviewedPlanOf(plan)).flatMap(
-        ({ rowsByResourceType }) => rowsByResourceType
-      )
+      AutomaticChoiceSections.rowsByResourceTypeOf(automaticChoiceSectionsOf(reviewedPlanOf(plan)))
     )
   )
 
@@ -266,8 +264,8 @@ const observationRowsOf = (plan: ImportPlan.Type): ResourceTypeRows.Type =>
 const automaticChoiceRowsOf = (
   review: AutomaticChoiceSections.ReviewedPlan
 ): readonly AutomaticChoiceRecordRows.Row[] =>
-  automaticChoiceSectionsOf(review).flatMap(({ rowsByResourceType }) =>
-    rowsByResourceType.flatMap(ResourceTypeRows.everyRowOf)
+  AutomaticChoiceSections.rowsByResourceTypeOf(automaticChoiceSectionsOf(review)).flatMap(
+    ResourceTypeRows.everyRowOf
   )
 
 export {

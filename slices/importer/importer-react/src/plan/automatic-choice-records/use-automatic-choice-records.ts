@@ -12,8 +12,8 @@ import * as AutomaticChoiceSections from './automatic-choice-sections.ts'
 
 /** What {@link useAutomaticChoiceRecords} gives the automatic-choice records. */
 interface AutomaticChoiceRecords {
-  /** The people's section, then one per file set (`AutomaticChoiceSections.sectionsFromReview`); none when there is no record to list and no file set to show. */
-  readonly sections: readonly AutomaticChoiceSections.Section[]
+  /** The people, then one section per file set (`AutomaticChoiceSections.sectionsFromReview`). */
+  readonly sections: AutomaticChoiceSections.Sections
   /** How many records the sections hold. */
   readonly recordCount: number
 }

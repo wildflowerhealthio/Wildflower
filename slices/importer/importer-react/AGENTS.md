@@ -553,11 +553,13 @@ The importer has no HTTP wire union to derive, so there is no separate
     flight, so every select, menu, Reset, Show more, fold line and settings
     field is disabled. Each section is a region named by its visible heading
     (`aria-labelledby`); a file set's by the format and the files' title.
-    `people-section/people-section.tsx` is the Patients and
+    The page passes each section its data and the section decides what it
+    shows. `people-section/people-section.tsx` is the Patients and
     Practitioners, wherever they come from ("Patient and Practitioner",
-    "Other records reference these.", a group per type, no menu);
+    "Other records reference these.", a group per type, no menu), and
+    nothing when there are none;
     `file-set-section/file-set-section.tsx` (`FileSetSection`) is one file
-    set, under the format's
+    set (`fileSet`), under the format's
     `display.title` from the registry and the set's title in mono: a group
     per type of its other records, then what its decode noted, one plain
     line each (information, not a `Notice`), then its format's Settings.
@@ -586,11 +588,13 @@ The importer has no HTTP wire union to derive, so there is no separate
     once (`sectionsFromReview`; `use-automatic-choice-records.ts` holds them, with how many
     records they hold, in a `useMemo`), every record
     that does not need a decision in exactly one resource type's rows, so a card's record
-    is never also a row. A `Section` is `People`, when a Patient or
-    Practitioner needs no decision, or a `FileSet` (by its origin and
-    format, its notes, and how many file sets its format brings), each
-    holding its `rowsByResourceType` in the order the types first come (people:
-    Patient, then Practitioner, `PEOPLE_TYPES`). The file sets are the batch's as read,
+    is never also a row. `Sections` holds the `people`, the Patients and
+    Practitioners that need no decision by resource type (Patient, then
+    Practitioner, `PEOPLE_TYPES`; empty when there are none), and the
+    `fileSets`, each a `FileSet` (by its origin and format, its notes, and
+    how many file sets its format brings) holding its `rowsByResourceType`
+    in the order the types first come. `isEmpty` is whether there are
+    neither, and `rowsByResourceTypeOf` every section's rows in order. The file sets are the batch's as read,
     format by format in registry order, each format's in the order of their
     first picked files among those it claimed (so a section keeps its place
     when a format is read again): each set Place finished and,

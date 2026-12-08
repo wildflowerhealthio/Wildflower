@@ -2,7 +2,8 @@
  * Automatic-choice sections: the records of an import plan whose choice the
  * suggestion made, in the sections their part of the page lists them in:
  * the people first, then one section per file set, each section's rows by
- * FHIR resource type, with what the set's decode noted.
+ * FHIR resource type, with what the set's decode noted. Each section's
+ * component decides what it shows of its data, if anything.
  *
  * @packageDocumentation
  */
@@ -11,7 +12,7 @@ import { type FormatKind } from '@wildflowerhealthio/importer-core/formats'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Data, HashMap, Number as Num, Option, Order } from 'effect'
+import { Array as Arr, HashMap, Number as Num, Option, Order } from 'effect'
 
 import { formatRegistry } from '../../registry.ts'
 import type { ReferencedRecords } from '../wording/row-text.ts'
@@ -21,26 +22,30 @@ import * as ResourceTypeRows from './resource-type-group/resource-type-rows.ts'
 type Row = AutomaticChoiceRecordRows.Row
 
 /**
- * A section of Decided automatically: the `People` (Patient and
- * Practitioner, whichever file set brought them), or one file set
- * (`FileSet`, by its `origin`): the other records it brought, by resource
- * type, and what its decode noted.
+ * One file set's section of Decided automatically, by its `origin`: the
+ * records it brought other than the people, by resource type, and what its
+ * decode noted.
  */
-type Section = Data.TaggedEnum<{
-  People: { readonly rowsByResourceType: readonly ResourceTypeRows.Type[] }
-  FileSet: {
-    readonly origin: FileSetOrigin.Type
-    /** The registered format that read it: `origin`'s. */
-    readonly format: FormatKind
-    readonly rowsByResourceType: readonly ResourceTypeRows.Type[]
-    /** What its decode noted, in the order noted. */
-    readonly notes: readonly string[]
-    /** How many file sets of its format the import holds, its own included: its format's settings are each one's. */
-    readonly formatFileSets: number
-  }
-}>
+interface FileSet {
+  readonly origin: FileSetOrigin.Type
+  /** The registered format that read it: `origin`'s. */
+  readonly format: FormatKind
+  readonly rowsByResourceType: readonly ResourceTypeRows.Type[]
+  /** What its decode noted, in the order noted. */
+  readonly notes: readonly string[]
+  /** How many file sets of its format the import holds, its own included: its format's settings are each one's. */
+  readonly formatFileSets: number
+}
 
-const Section = Data.taggedEnum<Section>()
+/**
+ * The sections of Decided automatically: the `people` (Patient and
+ * Practitioner, whichever file set brought them) by resource type, empty
+ * when there are none, then one section per file set.
+ */
+interface Sections {
+  readonly people: readonly ResourceTypeRows.Type[]
+  readonly fileSets: readonly FileSet[]
+}
 
 /**
  * What the sections are read from: a review's files as read, its plan
@@ -90,7 +95,7 @@ const fileSetsOfFormat = (
 }
 
 /** `rows` by resource type, in the order the types first come (`ResourceTypeRows.fromRows`). */
-const rowsByResourceTypeOf = (rows: readonly Row[]): readonly ResourceTypeRows.Type[] =>
+const groupByResourceType = (rows: readonly Row[]): readonly ResourceTypeRows.Type[] =>
   groupInOrder(rows, AutomaticChoiceRecordRows.resourceTypeOf).map(({ key, items }) =>
     ResourceTypeRows.fromRows(key, items)
   )
@@ -102,10 +107,9 @@ const rowsByResourceTypeOf = (rows: readonly Row[]): readonly ResourceTypeRows.T
  * one section's rows of its resource type.
  *
  * @remarks
- * The people come first, by resource type in the order of
- * `AutomaticChoiceRecordRows.PEOPLE_TYPES`, wherever they come from, and
- * only when there is one. Then one
- * section per file set as the files were read: format by format in registry
+ * The people are by resource type in the order of
+ * `AutomaticChoiceRecordRows.PEOPLE_TYPES`, wherever they come from. There
+ * is one section per file set as the files were read: format by format in registry
  * order, each format's sets in the order of their first picked files
  * ({@link fileSetsOfFormat}), so a section keeps its place when a format is
  * read again. A set's records are by resource type in the order the types
@@ -117,7 +121,7 @@ const rowsByResourceTypeOf = (rows: readonly Row[]): readonly ResourceTypeRows.T
 const sectionsFromReview = (
   review: ReviewedPlan,
   referencedRecords: ReferencedRecords
-): readonly Section[] => {
+): Sections => {
   const [others, people] = Arr.partition(
     review.resolution
       .filter(AutomaticChoiceRecordRows.isDecidedRecord)
@@ -127,7 +131,7 @@ const sectionsFromReview = (
     AutomaticChoiceRecordRows.isPerson
   )
   const peopleByResourceType = Arr.sort(
-    rowsByResourceTypeOf(people),
+    groupByResourceType(people),
     Order.mapInput(Order.number, ({ resourceType }: ResourceTypeRows.Type) =>
       AutomaticChoiceRecordRows.PEOPLE_TYPES.indexOf(resourceType)
     )
@@ -140,7 +144,7 @@ const sectionsFromReview = (
       notes.map(({ origin, notes: noted }) => [idOfOrigin(origin), noted] as const)
     )
   )
-  const fileSetSections = review.batchCopies.formats.flatMap((formatCopies) => {
+  const fileSets = review.batchCopies.formats.flatMap((formatCopies) => {
     const origins = fileSetsOfFormat(formatCopies)
     return Arr.filterMap(origins, (origin) => {
       const id = idOfOrigin(origin)
@@ -151,33 +155,32 @@ const sectionsFromReview = (
       const hasSomethingToShow =
         rows.length > 0 || notes.length > 0 || hasSettings(formatCopies.format)
       return hasSomethingToShow
-        ? Option.some(
-            Section.FileSet({
-              origin,
-              format: formatCopies.format,
-              rowsByResourceType: rowsByResourceTypeOf(rows),
-              notes,
-              formatFileSets: origins.length,
-            })
-          )
+        ? Option.some({
+            origin,
+            format: formatCopies.format,
+            rowsByResourceType: groupByResourceType(rows),
+            notes,
+            formatFileSets: origins.length,
+          })
         : Option.none()
     })
   })
-  return [
-    ...(peopleByResourceType.length === 0
-      ? []
-      : [Section.People({ rowsByResourceType: peopleByResourceType })]),
-    ...fileSetSections,
-  ]
+  return { people: peopleByResourceType, fileSets }
 }
 
-/** How many records `sections` hold. */
-const recordCountOf = (sections: readonly Section[]): number =>
-  Num.sumAll(
-    sections.flatMap(({ rowsByResourceType }) =>
-      rowsByResourceType.map(ResourceTypeRows.recordCountOf)
-    )
-  )
+/** Every section's rows of each resource type: the people's, then each file set's. */
+const rowsByResourceTypeOf = ({ people, fileSets }: Sections): readonly ResourceTypeRows.Type[] => [
+  ...people,
+  ...fileSets.flatMap(({ rowsByResourceType }) => rowsByResourceType),
+]
 
-export { hasSettings, recordCountOf, Section, sectionsFromReview }
-export type { ReviewedPlan }
+/** Whether `sections` show nothing: no people and no file set. */
+const isEmpty = ({ people, fileSets }: Sections): boolean =>
+  people.length === 0 && fileSets.length === 0
+
+/** How many records `sections` hold. */
+const recordCountOf = (sections: Sections): number =>
+  Num.sumAll(rowsByResourceTypeOf(sections).map(ResourceTypeRows.recordCountOf))
+
+export { hasSettings, isEmpty, recordCountOf, rowsByResourceTypeOf, sectionsFromReview }
+export type { FileSet, ReviewedPlan, Sections }

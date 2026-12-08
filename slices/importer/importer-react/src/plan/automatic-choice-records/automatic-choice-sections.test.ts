@@ -200,12 +200,6 @@ const entryOf = (shape: RecordShape, index: number): PlanEntry.Type => {
 const planOf = (shapes: readonly RecordShape[]): ImportPlan.Type =>
   planOfEntries(shapes.map(entryOf))
 
-/** Every section's rows of each resource type, in order. */
-const rowsByResourceTypeIn = (
-  sections: readonly AutomaticChoiceSections.Section[]
-): readonly ResourceTypeRows.Type[] =>
-  sections.flatMap(({ rowsByResourceType }) => rowsByResourceType)
-
 /** The key of a row's record as text. */
 const keyTextOf = (row: AutomaticChoiceRecordRows.Row): string =>
   recordKeyText(row.entry.record.key)
@@ -216,9 +210,9 @@ describe('automaticChoiceSectionsOf', () => {
   it('lists every record that needs no decision in exactly one group, and none that needs one', () => {
     fc.assert(
       fc.property(arbitraryPlan, (plan) => {
-        const rows = rowsByResourceTypeIn(automaticChoiceSectionsOf(reviewedPlanOf(plan))).flatMap(
-          ResourceTypeRows.everyRowOf
-        )
+        const rows = AutomaticChoiceSections.rowsByResourceTypeOf(
+          automaticChoiceSectionsOf(reviewedPlanOf(plan))
+        ).flatMap(ResourceTypeRows.everyRowOf)
         expect(rows.map(keyTextOf).toSorted()).toEqual(
           plan.entries
             .filter((entry) => !PlanEntry.needsDecision(entry))
@@ -230,17 +224,11 @@ describe('automaticChoiceSectionsOf', () => {
     )
   })
 
-  it('holds exactly the Patients and Practitioners in the people’s section, first, and one section per file set after it', () => {
+  it('holds exactly the Patients and Practitioners among the people, and each file set’s other records in its one section', () => {
     fc.assert(
       fc.property(arbitraryPlan, (plan) => {
-        const sections = automaticChoiceSectionsOf(reviewedPlanOf(plan))
-        const [people, fileSets] = Arr.partition(sections, ({ _tag }) => _tag === 'FileSet')
-        expect(sections.slice(0, people.length)).toEqual(people)
-        expect(
-          people.flatMap(({ rowsByResourceType }) =>
-            rowsByResourceType.map(({ resourceType }) => resourceType)
-          )
-        ).toEqual(
+        const { people, fileSets } = automaticChoiceSectionsOf(reviewedPlanOf(plan))
+        expect(people.map(({ resourceType }) => resourceType)).toEqual(
           ['Patient', 'Practitioner'].filter((type) =>
             plan.entries.some(
               (entry) =>
@@ -249,20 +237,17 @@ describe('automaticChoiceSectionsOf', () => {
             )
           )
         )
-        for (const section of fileSets) {
-          if (section._tag !== 'FileSet') continue
-          for (const row of section.rowsByResourceType.flatMap(ResourceTypeRows.everyRowOf)) {
+        for (const fileSet of fileSets) {
+          for (const row of fileSet.rowsByResourceType.flatMap(ResourceTypeRows.everyRowOf)) {
             expect(['Patient', 'Practitioner']).not.toContain(
               IncomingRecord.resourceTypeOf(row.entry.record)
             )
-            expect(FileSetOrigin.equivalence(row.entry.record.listedUnder, section.origin)).toBe(
+            expect(FileSetOrigin.equivalence(row.entry.record.listedUnder, fileSet.origin)).toBe(
               true
             )
           }
         }
-        const origins = fileSets.flatMap((section) =>
-          section._tag === 'FileSet' ? [section.origin] : []
-        )
+        const origins = fileSets.map(({ origin }) => origin)
         expect(Arr.dedupeWith(origins, FileSetOrigin.equivalence)).toEqual(origins)
       }),
       { numRuns: numRunsFor({ base: 50 }) }
@@ -273,7 +258,7 @@ describe('automaticChoiceSectionsOf', () => {
     fc.assert(
       fc.property(fc.array(arbitraryShape, { maxLength: 24 }), (shapes) => {
         const plan = planOf(shapes)
-        const resourceTypeRows = rowsByResourceTypeIn(
+        const resourceTypeRows = AutomaticChoiceSections.rowsByResourceTypeOf(
           automaticChoiceSectionsOf(reviewedPlanOf(plan))
         )
         for (const { listed } of resourceTypeRows) {
@@ -328,7 +313,9 @@ describe('automaticChoiceSectionsOf', () => {
     ])
 
     // Act
-    const [observationRows] = rowsByResourceTypeIn(automaticChoiceSectionsOf(reviewedPlanOf(plan)))
+    const [observationRows] = AutomaticChoiceSections.rowsByResourceTypeOf(
+      automaticChoiceSectionsOf(reviewedPlanOf(plan))
+    )
 
     // Assert — the changed rows first, not added before linked; then the
     // update before the new records
@@ -445,21 +432,18 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
 
   it('gives a file set a section when it has a row, when its decode noted something, or when its format has settings, unreadable files of such a format included, in the order of their files', () => {
     // Arrange / Act
-    const sections = automaticChoiceSectionsOf(review())
+    const { people, fileSets } = automaticChoiceSectionsOf(review())
 
     // Assert
+    expect(people).toEqual([])
     expect(
-      sections.map((section) =>
-        section._tag === 'FileSet'
-          ? {
-              files: section.origin.pickedFiles.map(({ fileName }) => fileName),
-              format: section.format,
-              resourceTypes: section.rowsByResourceType.map(({ resourceType }) => resourceType),
-              notes: section.notes,
-              formatFileSets: section.formatFileSets,
-            }
-          : section._tag
-      )
+      fileSets.map((fileSet) => ({
+        files: fileSet.origin.pickedFiles.map(({ fileName }) => fileName),
+        format: fileSet.format,
+        resourceTypes: fileSet.rowsByResourceType.map(({ resourceType }) => resourceType),
+        notes: fileSet.notes,
+        formatFileSets: fileSet.formatFileSets,
+      }))
     ).toEqual([
       {
         files: ['with-row.har'],
@@ -508,7 +492,7 @@ describe('ResourceTypeRows.listedPageOf', () => {
   const observationRowsOf = (count: number): ResourceTypeRows.Type =>
     Option.getOrThrow(
       Arr.head(
-        rowsByResourceTypeIn(
+        AutomaticChoiceSections.rowsByResourceTypeOf(
           automaticChoiceSectionsOf(
             reviewedPlanOf(
               planOf(

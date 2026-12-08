@@ -1,28 +1,20 @@
-import type { FileSetOrigin, ImportPlan } from '@wildflowerhealthio/importer-core/domain'
-import type { FormatKind, FormatSettings } from '@wildflowerhealthio/importer-core/formats'
+import type { ImportPlan } from '@wildflowerhealthio/importer-core/domain'
+import type { FormatSettings } from '@wildflowerhealthio/importer-core/formats'
 import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import type { DateTime } from 'effect'
 import { type JSX, useId } from 'react'
 
 import { formatRegistry } from '../../../registry.ts'
+import type * as AutomaticChoiceSections from '../automatic-choice-sections.ts'
 import { ResourceTypeGroup } from '../resource-type-group/resource-type-group.tsx'
-import type * as ResourceTypeRows from '../resource-type-group/resource-type-rows.ts'
 import { FileSettings } from './file-settings.tsx'
 import { SetEveryRecordMenu } from './set-every-record-menu.tsx'
 import styles from './file-set-section.module.css'
 
 /** What {@link FileSetSection} shows and does. */
 interface FileSetSectionProps {
-  /** The file set it is of. */
-  readonly origin: FileSetOrigin.Type
-  /** The registered format that read it. */
-  readonly format: FormatKind
-  /** Its rows by resource type, each shown as a group. */
-  readonly rowsByResourceType: readonly ResourceTypeRows.Type[]
-  /** What the set's decode noted. */
-  readonly notes: readonly string[]
-  /** How many file sets of its format the import holds. */
-  readonly formatFileSets: number
+  /** The file set it is of: its origin and format, its rows by resource type, its notes, and how many file sets its format brings. */
+  readonly fileSet: AutomaticChoiceSections.FileSet
   /** Every format's settings as the reviewer last set them. */
   readonly settings: FormatSettings
   /** The instant a person's name in use is judged at. */
@@ -38,16 +30,8 @@ interface FileSetSectionProps {
  * group at once (`SetEveryRecordMenu`), then what its decode noted, one line
  * each, and its format's Settings.
  */
-const FileSetSection = ({
-  origin,
-  format,
-  rowsByResourceType,
-  notes,
-  formatFileSets,
-  settings,
-  now,
-  plan,
-}: FileSetSectionProps): JSX.Element => {
+const FileSetSection = ({ fileSet, settings, now, plan }: FileSetSectionProps): JSX.Element => {
+  const { origin, format, rowsByResourceType, notes, formatFileSets } = fileSet
   const headingDomId = useId()
   const filesDomId = useId()
   return (

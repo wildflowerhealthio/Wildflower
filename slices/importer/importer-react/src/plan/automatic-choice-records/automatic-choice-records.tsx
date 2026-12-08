@@ -1,7 +1,6 @@
 import type { FormatSettings } from '@wildflowerhealthio/importer-core/formats'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
-import { Match } from 'effect'
 import { type JSX, type RefObject, useId } from 'react'
 
 import {
@@ -10,6 +9,7 @@ import {
   decidedAutomaticallyLine,
 } from '../wording/plan-text.ts'
 import type { ReferencedRecords } from '../wording/row-text.ts'
+import * as AutomaticChoiceSections from './automatic-choice-sections.ts'
 import { FileSetSection } from './file-set-section/file-set-section.tsx'
 import { PeopleSection } from './people-section/people-section.tsx'
 import { useAutomaticChoiceRecords } from './use-automatic-choice-records.ts'
@@ -45,7 +45,7 @@ const AutomaticChoiceRecords = ({
 }: AutomaticChoiceRecordsProps): JSX.Element | null => {
   const { sections, recordCount } = useAutomaticChoiceRecords(review, referencedRecords)
   const headingDomId = useId()
-  if (sections.length === 0) return null
+  if (AutomaticChoiceSections.isEmpty(sections)) return null
   return (
     <section aria-labelledby={headingDomId} className={styles['automatic-choice-records']}>
       <div className={styles['automatic-choice-records__heading']}>
@@ -71,35 +71,20 @@ const AutomaticChoiceRecords = ({
         aria-labelledby={headingDomId}
         className={styles['automatic-choice-records__sections']}
       >
-        {sections.map((section) =>
-          Match.value(section).pipe(
-            Match.tag('People', ({ rowsByResourceType }) => (
-              <PeopleSection
-                key="people"
-                rowsByResourceType={rowsByResourceType}
-                now={review.readAt}
-                plan={review.plan}
-              />
-            )),
-            Match.tag(
-              'FileSet',
-              ({ origin, format, rowsByResourceType, notes, formatFileSets }) => (
-                <FileSetSection
-                  key={FormatDecode.makeId(origin.format, origin.pickedFiles)}
-                  origin={origin}
-                  format={format}
-                  rowsByResourceType={rowsByResourceType}
-                  notes={notes}
-                  formatFileSets={formatFileSets}
-                  settings={settings}
-                  now={review.readAt}
-                  plan={review.plan}
-                />
-              )
-            ),
-            Match.exhaustive
-          )
-        )}
+        <PeopleSection
+          rowsByResourceType={sections.people}
+          now={review.readAt}
+          plan={review.plan}
+        />
+        {sections.fileSets.map((fileSet) => (
+          <FileSetSection
+            key={FormatDecode.makeId(fileSet.origin.format, fileSet.origin.pickedFiles)}
+            fileSet={fileSet}
+            settings={settings}
+            now={review.readAt}
+            plan={review.plan}
+          />
+        ))}
       </fieldset>
     </section>
   )
