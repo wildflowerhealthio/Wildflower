@@ -260,20 +260,22 @@ The importer has no HTTP wire union to derive, so there is no separate
     file's notes and Settings, and a centred **Cancel import**, which is
     gone while the write is in flight (`startOver`). It gives the import
     bar the settings status and the choices not kept, and the records
-    decided automatically the settings. It holds the record sheet
-    (`use-record-sheet.tsx`): it provides the one stable `openRecord` to
-    the records decided automatically as it is
-    (`open-record-action-context.ts`, `OpenRecordActionContext`), which each row reads
-    with `useOpenRecordAction()`, gives them the ref of their heading, and shows
-    the sheet itself, after its sections.
-  - `use-record-sheet.tsx` — `useRecordSheet`, the page's record sheet:
-    which record of the plan it is open for, any record, a stable
-    `openRecord(key)`, and the sheet. The page renders the sheet, not the
-    record's row, so the sheet stays until its dialog closes though a
+    decided automatically the settings. It puts the record sheet's host
+    (`record-sheet-host.tsx`) around the records decided automatically and
+    gives the host and them the ref of their heading.
+  - `record-sheet-host.tsx` — `RecordSheetHost`, the page's record sheet:
+    which record of the plan it is open for, any record, the one stable
+    action that opens it, which it provides to its children as it is
+    (`open-record-action-context.ts`, `OpenRecordActionContext`) and each
+    row reads with `useOpenRecordAction()`, and the sheet, which it shows
+    after its children. Opening or closing the sheet renders the host, not
+    the page, so its children are not rendered again. The host renders the
+    sheet, not the record's row, so the sheet stays until its dialog closes though a
     choice made in it folds the row away or sorts it off its group's shown
     page. The `Dialog` puts focus back on the row's button when it closes;
     when that row is gone from the page, focus goes to the Decided
-    automatically heading, which is focusable from script. When a read
+    automatically heading (the host's `fallbackFocus`), which is focusable
+    from script. When a read
     again drops the record, the sheet is open for none from that render on,
     so a later read that brings the record back does not open it. A read
     again that keeps the record leaves it open, and a choice made in it
@@ -1062,7 +1064,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   query, the existing record named while another option is chosen, with
   Change only once it is used, the existing record the suggestion merges into used over one
   listed ahead of it, and no Suggested chip on another, the Details' reference, and the sheet closing on its × and on
-  Escape. `plan/use-record-sheet.test.tsx`, under StrictMode, renders the
+  Escape. `plan/record-sheet-host.test.tsx`, under StrictMode, renders the
   import plan page and pins that a row's text opens its record's sheet, a
   choice made there is the row's, focus goes back to the row, or to the
   Decided automatically heading when the choice folded the row away, the

@@ -4,7 +4,7 @@
 /**
  * The import plan page's two contexts, for a test that renders one of its
  * components without the page: the import's actions (`ImportActionsContext`)
- * and the page's `openRecord` (`OpenRecordActionContext`).
+ * and the `RecordSheetHost`'s `openRecord` (`OpenRecordActionContext`).
  *
  * @packageDocumentation
  */
@@ -21,7 +21,7 @@ const unexpected = (name: string) => (): never => {
   throw new Error(`${name} was called, which the test does not expect`)
 }
 
-/** The page's `openRecord` for a test that opens no record's sheet. */
+/** The `RecordSheetHost`'s `openRecord` for a test that opens no record's sheet. */
 const unexpectedOpenRecord = unexpected('openRecord')
 
 /**
@@ -44,7 +44,7 @@ const importActionsOf = (given: Partial<ImportActions> = {}): ImportActions => (
 interface PlanContextsProps {
   /** The import's actions, provided as they are: the same object on every render keeps a memoised row or card from rendering again. */
   readonly actions: ImportActions
-  /** The page's `openRecord`, provided as it is; one that fails the test when called if none is given. */
+  /** The `RecordSheetHost`'s `openRecord`, provided as it is; one that fails the test when called if none is given. */
   readonly openRecord?: (key: RecordKey.Type) => void
   readonly children: ReactNode
 }

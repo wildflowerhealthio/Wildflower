@@ -18,9 +18,9 @@ import { ImportPlanPage } from './import-plan-page.tsx'
 import { importActionsOf, PlanContexts } from './plan-contexts.test-helpers.tsx'
 
 /**
- * Covers the record sheet the import plan page holds and shows for its
- * rows: a row opens its record's sheet, a choice made in the sheet is the
- * row's, the sheet does not open again for a record a read again dropped
+ * Covers the record sheet the import plan page's `RecordSheetHost` holds
+ * and shows for its rows: a row opens its record's sheet, a choice made in
+ * the sheet is the row's, the sheet does not open again for a record a read again dropped
  * once a later one brings it back, where focus goes when it closes, and
  * that opening and closing it renders no row again. Rendered under
  * StrictMode, as in development.
@@ -149,7 +149,7 @@ const closeSheet = async (): Promise<void> => {
   await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }))
 }
 
-describe('the record sheet the import plan page holds', () => {
+describe('the record sheet the import plan page’s RecordSheetHost holds', () => {
   it('opens for the row clicked, makes its choice the row’s, and puts focus back on the row when it closes', async () => {
     // Arrange
     renderPage(ReviewMachine.startReviewing(generatedBatchOf(6)).review)
