@@ -403,10 +403,10 @@ it('...', async () => {
 
 ### Running tests for a specific package
 
-Drive tests through `vp` (never invoke `pnpm`/`npm`/`npx`/`vitest` directly — Vite+ owns the toolchain). `vp test` runs the suite across all packages via the root `vite.config.ts` `test.projects` wiring. To target a single package, pass its config explicitly:
+Drive tests through `vp` (never invoke `pnpm`/`npm`/`npx`/`vitest` directly — Vite+ owns the toolchain). `vp test` runs the suite across all packages via the root `vite.config.ts` `test.projects` wiring. To target a single package, run from its directory (`--config <pkg>/vite.config.ts` from the root resolves the package's relative `test.include` against the root and finds no tests):
 
 ```bash
-vp test --config apps/launcher/request-log/request-log-core-js/vite.config.ts --reporter=verbose
+cd apps/launcher/request-log/request-log-core-js && vp test --reporter=verbose
 ```
 
 Each package has its own **`vite.config.ts`** (there is no `vitest.config.ts` / `vitest.unit.config.ts`). These per-package configs are wired into the root `vite.config.ts` via Vitest's `test.projects` mode. Check the package directory for its `vite.config.ts` (its `test.include`/`test.exclude` govern which files run).
