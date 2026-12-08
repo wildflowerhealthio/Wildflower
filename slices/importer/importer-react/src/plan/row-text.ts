@@ -5,12 +5,11 @@
  * @packageDocumentation
  */
 import { MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
-import { HumanName, type ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
+import { HumanName } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResource,
   type FhirResourceWithId,
   literalReferenceOf,
-  LogicalReference,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { IncomingRecord, PlanEntry, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import { type PlanResolution } from '@wildflowerhealthio/importer-core/review'
@@ -69,66 +68,25 @@ interface ReferencedRecord {
   readonly label: PlanResolution.Label
 }
 
-/**
- * Every record of a resolved plan, titled once ({@link rowTitleOf}), by its
- * key and by everything a resolved reference can name it by: a literal
- * reference (`<Type>/<id>` where it is written or linked, then each copy's
- * provisional literal, which a reference to a record with no choice yet keeps),
- * and each logical reference by a qualified identifier it carries.
- */
-interface ReferencedRecords {
-  readonly byKey: HashMap.HashMap<RecordKey.Type, ReferencedRecord>
-  readonly byLiteral: HashMap.HashMap<string, ReferencedRecord>
-  readonly byLogicalReference: HashMap.HashMap<LogicalReference.Key, ReferencedRecord>
-}
-
-/** `entries` as a map, the first entry under a key kept. */
-const firstKept = <K, V>(entries: readonly (readonly [K, V])[]): HashMap.HashMap<K, V> =>
-  HashMap.fromIterable(entries.toReversed())
+/** Every record of a resolved plan by its key, titled once ({@link rowTitleOf}). */
+type ReferencedRecords = HashMap.HashMap<RecordKey.Type, ReferencedRecord>
 
 /** The records of `resolution`, each titled once at `now` ({@link ReferencedRecords}). */
 const referencedRecordsOf = (
   now: DateTime.DateTime,
   resolution: PlanResolution.Type
-): ReferencedRecords => {
-  const records = resolution.map((resolved) => ({
-    resolved,
-    referenced: {
-      key: resolved.entry.record.key,
-      resourceType: IncomingRecord.resourceTypeOf(resolved.entry.record),
-      title: rowTitleOf(now, resolved.entry),
-      label: resolved.label,
-    } satisfies ReferencedRecord,
-  }))
-  return {
-    byKey: HashMap.fromIterable(records.map(({ referenced }) => [referenced.key, referenced])),
-    byLiteral: firstKept([
-      ...records.flatMap(({ resolved, referenced }) =>
-        Option.toArray(resolved.id).map(
-          (id) =>
-            [IncomingRecord.literalReferenceUnder(resolved.entry.record, id), referenced] as const
-        )
-      ),
-      ...records.flatMap(({ resolved, referenced }) =>
-        resolved.entry.record.provisionalLiterals.map(
-          (provisionalLiteral) => [provisionalLiteral, referenced] as const
-        )
-      ),
-    ]),
-    byLogicalReference: firstKept(
-      records.flatMap(({ resolved, referenced }) => {
-        const resource = IncomingRecord.resourceOf(resolved.entry.record)
-        return MatchQuery.qualifiedIdentifiersOf(resource).map(
-          (identifier) =>
-            [
-              LogicalReference.key(LogicalReference.make(resource.resourceType, identifier)),
-              referenced,
-            ] as const
-        )
-      })
-    ),
-  }
-}
+): ReferencedRecords =>
+  HashMap.fromIterable(
+    resolution.map(({ entry, label }) => [
+      entry.record.key,
+      {
+        key: entry.record.key,
+        resourceType: IncomingRecord.resourceTypeOf(entry.record),
+        title: rowTitleOf(now, entry),
+        label,
+      } satisfies ReferencedRecord,
+    ])
+  )
 
 /**
  * The title of the record under `key` ({@link rowTitleOf}), as
@@ -138,7 +96,7 @@ const referencedRecordsOf = (
  *   record of the resolution it was built from.
  */
 const titleOf = (referencedRecords: ReferencedRecords, key: RecordKey.Type): string =>
-  HashMap.get(referencedRecords.byKey, key).pipe(
+  HashMap.get(referencedRecords, key).pipe(
     Option.map(({ title }) => title),
     Option.getOrThrowWith(() => new Error('Every record of the resolution is titled'))
   )
@@ -158,39 +116,26 @@ const displayOfRecord = (referenced: ReferencedRecord): ReferenceDisplay => ({
   isDisplayOnly: referenced.label === 'DontAdd',
 })
 
-/**
- * The record of the import `reference` names, by literal or by identifier,
- * whatever its choice; `None` when it names none of them.
- *
- * @remarks
- * Several records can merge into one existing record, or carry one
- * identifier: a reference names the first of them in plan order.
- */
-const recordNamedBy = (
+/** The record of the import `resolvedReference` names (`PlanResolution.ResolvedReference`), whatever its choice. */
+const namedRecordOf = (
   referencedRecords: ReferencedRecords,
-  reference: ReferenceType
+  { namedRecordKey }: PlanResolution.ResolvedReference
 ): Option.Option<ReferencedRecord> =>
-  Option.fromNullable(reference.reference).pipe(
-    Option.flatMap((literal) => HashMap.get(referencedRecords.byLiteral, literal)),
-    Option.orElse(() =>
-      Option.flatMap(LogicalReference.tryFromReference(reference), (logicalReference) =>
-        HashMap.get(referencedRecords.byLogicalReference, LogicalReference.key(logicalReference))
-      )
-    )
-  )
+  Option.flatMap(namedRecordKey, (key) => HashMap.get(referencedRecords, key))
 
 /**
- * What a resolved `reference` shows: the title of the record of the import
- * it names ({@link recordNamedBy}), display only when
- * it is not added; else its own `display`, display only when it names
- * nothing by literal or identifier; else its literal reference. `None` when
- * it has nothing to show.
+ * What `resolvedReference` shows: the title of the record of the import it
+ * names ({@link namedRecordOf}), display only when it is not added; else
+ * its own `display`, display only when it names nothing by literal or
+ * identifier; else its literal reference. `None` when it has nothing to
+ * show.
  */
 const referenceDisplayOf = (
   referencedRecords: ReferencedRecords,
-  reference: ReferenceType
-): Option.Option<ReferenceDisplay> =>
-  recordNamedBy(referencedRecords, reference).pipe(
+  resolvedReference: PlanResolution.ResolvedReference
+): Option.Option<ReferenceDisplay> => {
+  const { reference } = resolvedReference
+  return namedRecordOf(referencedRecords, resolvedReference).pipe(
     Option.map(displayOfRecord),
     Option.orElse(() =>
       Option.fromNullable(reference.display).pipe(
@@ -208,6 +153,7 @@ const referenceDisplayOf = (
       }))
     )
   )
+}
 
 /**
  * The detail under a row's title, read off its record as reviewed: a
@@ -240,9 +186,9 @@ const detailOf = (
     Match.orElse(() =>
       RowDetail.Text({
         text: referencesDetail(
-          Arr.filterMap(resolved.resolvedReferences, ({ path, reference }) =>
-            Option.map(referenceDisplayOf(referencedRecords, reference), (shown) =>
-              referencePart({ field: topLevelFieldOf(path), ...shown })
+          Arr.filterMap(resolved.resolvedReferences, (resolvedReference) =>
+            Option.map(referenceDisplayOf(referencedRecords, resolvedReference), (shown) =>
+              referencePart({ field: topLevelFieldOf(resolvedReference.path), ...shown })
             )
           )
         ),
@@ -276,9 +222,9 @@ const existingDetailOf = (now: DateTime.DateTime, existing: FhirResourceWithId):
 
 export {
   detailOf,
-  displayOfRecord,
   existingDetailOf,
   existingRecordTitleOf,
+  namedRecordOf,
   referenceDisplayOf,
   RowDetail,
   referencedRecordsOf,
