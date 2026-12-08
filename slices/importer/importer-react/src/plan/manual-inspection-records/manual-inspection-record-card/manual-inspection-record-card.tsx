@@ -53,7 +53,7 @@ interface ManualInspectionRecordCardProps {
   /** Whether the write is in flight: every control is disabled until it settles. */
   readonly importInFlight: boolean
   /** Called with the card's own record's key: opens the existing-record picker its list shows. */
-  readonly openPicker: (key: RecordKey.Type) => void
+  readonly openExistingRecordPicker: (key: RecordKey.Type) => void
 }
 
 /** One field an option shows: its value in that option's resource, and whether it is one of that option's differences. */
@@ -273,9 +273,9 @@ const ExistingOption = ({
  * Exported memoised ({@link ManualInspectionRecordCard}): it renders again only when
  * one of its props changes in value (`propsAreEffectTsEqual`). Its possible
  * merges are a `Data` list, equal while each is, and its list's
- * `openPicker` is the same function on every render. It reads the import's
+ * `openExistingRecordPicker` is the same function on every render. It reads the import's
  * actions from context (`useImportActions`), the same on every render, and
- * calls them, as `openPicker`, with its record's key.
+ * calls them, as `openExistingRecordPicker`, with its record's key.
  */
 const UnmemoisedManualInspectionRecordCard = ({
   entry,
@@ -284,7 +284,7 @@ const UnmemoisedManualInspectionRecordCard = ({
   possibleMerges,
   domId,
   importInFlight,
-  openPicker,
+  openExistingRecordPicker,
 }: ManualInspectionRecordCardProps): JSX.Element => {
   const { makeChoice } = useImportActions()
   const radioName = useId()
@@ -311,7 +311,7 @@ const UnmemoisedManualInspectionRecordCard = ({
     handleChoose(RecordChoice.DontAdd())
   }
   const handlePickExisting = (): void => {
-    openPicker(record.key)
+    openExistingRecordPicker(record.key)
   }
   const queriableType = ExistingRecordQuery.queriableResourceTypeOf(record)
   return (

@@ -23,7 +23,7 @@ import styles from './automatic-choice-record-row.module.css'
 interface AutomaticChoiceRecordRowProps {
   readonly row: AutomaticChoiceRecordRows.Row
   /** Called with the row's own record's key: opens the existing-record picker its group shows. */
-  readonly openPicker: (key: RecordKey.Type) => void
+  readonly openExistingRecordPicker: (key: RecordKey.Type) => void
 }
 
 /**
@@ -43,15 +43,15 @@ interface AutomaticChoiceRecordRowProps {
  * @remarks
  * Exported memoised ({@link AutomaticChoiceRecordRow}): it renders again only when
  * one of its props changes in value (`propsAreEffectTsEqual`). Its row is a `Data`
- * value of what it shows, and its group's `openPicker` is the same function
+ * value of what it shows, and its group's `openExistingRecordPicker` is the same function
  * on every render. It reads the import's actions (`useImportActions`) and
  * the page's `openRecord` (`useOpenRecordAction`) from context, each the same on
- * every render, and calls them, as `openPicker`, with its record's key.
+ * every render, and calls them, as `openExistingRecordPicker`, with its record's key.
  * So after a choice it renders again only when what it shows changed.
  */
 const UnmemoisedAutomaticChoiceRecordRow = ({
   row,
-  openPicker,
+  openExistingRecordPicker,
 }: AutomaticChoiceRecordRowProps): JSX.Element => {
   const { resetChoices } = useImportActions()
   const openRecord = useOpenRecordAction()
@@ -68,7 +68,7 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
     rowRef.current?.querySelector('select')?.focus()
   }
   const handlePickExisting = (): void => {
-    openPicker(key)
+    openExistingRecordPicker(key)
   }
   const handleOpen = (): void => {
     openRecord(key)

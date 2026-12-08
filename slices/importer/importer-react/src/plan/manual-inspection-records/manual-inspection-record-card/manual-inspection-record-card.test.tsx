@@ -95,7 +95,7 @@ const renderEntry = (
     possibleMerges: possibleMergesOfRecord(possibleMergesOf(plan), entry.record.key),
     domId: 'import-plan-record-0',
     importInFlight: false,
-    openPicker: vi.fn(),
+    openExistingRecordPicker: vi.fn(),
   }
   const { rerender } = renderInPlanContexts(<ManualInspectionRecordCard {...props} />, {
     actions: { makeChoice },
@@ -246,10 +246,10 @@ describe('ManualInspectionRecordCard', () => {
     const { props, renderAgain } = renderCard(Option.none())
     const before = rendersOf(ManualInspectionRecordCard)
 
-    // Act — its parent renders it again with the same props, then with a new openPicker
+    // Act — its parent renders it again with the same props, then with a new openExistingRecordPicker
     renderAgain({ ...props })
     const afterSameProps = rendersOf(ManualInspectionRecordCard)
-    renderAgain({ ...props, openPicker: vi.fn() })
+    renderAgain({ ...props, openExistingRecordPicker: vi.fn() })
 
     // Assert
     expect([

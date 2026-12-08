@@ -16,13 +16,13 @@ import * as ExistingRecordQuery from './existing-record-query.ts'
 /** What {@link useExistingRecordPicking} gives a list. */
 interface ExistingRecordPicking {
   /** Open the picker for the record under `key`: the same function on every render. */
-  readonly openPicker: (key: RecordKey.Type) => void
+  readonly openExistingRecordPicker: (key: RecordKey.Type) => void
   /**
    * What the picker shows and does while it is open for one of the list's
    * records (`ExistingPicker`'s props); `None` while it is closed. The list
    * renders it once, after its rows or cards.
    */
-  readonly picking: Option.Option<ExistingPickerProps>
+  readonly existingRecordPicker: Option.Option<ExistingPickerProps>
 }
 
 /**
@@ -62,7 +62,7 @@ const useExistingRecordPicking = (
   const { pickExistingRecord } = useImportActions()
   const [pickingFor, setPickingFor] = useState<Option.Option<RecordKey.Type>>(Option.none())
   const opener = useRef<Element | null>(null)
-  const openPicker = useCallback((key: RecordKey.Type): void => {
+  const openExistingRecordPicker = useCallback((key: RecordKey.Type): void => {
     opener.current = document.activeElement
     setPickingFor(Option.some(key))
   }, [])
@@ -70,7 +70,7 @@ const useExistingRecordPicking = (
     Arr.findFirst(entries, (entry) => Equal.equals(entry.record.key, key))
   )
   if (Option.isSome(pickingFor) && Option.isNone(pickingForEntry)) setPickingFor(Option.none())
-  const picking = pickingForEntry.pipe(
+  const existingRecordPicker = pickingForEntry.pipe(
     Option.flatMap((entry) =>
       Option.map(
         ExistingRecordQuery.queriableResourceTypeOf(entry.record),
@@ -91,7 +91,7 @@ const useExistingRecordPicking = (
       )
     )
   )
-  return { openPicker, picking }
+  return { openExistingRecordPicker, existingRecordPicker }
 }
 
 export { useExistingRecordPicking }

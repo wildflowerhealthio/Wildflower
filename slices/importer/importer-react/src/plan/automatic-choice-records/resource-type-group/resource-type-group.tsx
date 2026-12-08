@@ -32,7 +32,7 @@ interface ResourceTypeGroupProps {
  */
 const ResourceTypeGroup = ({ rows, menu, now, plan }: ResourceTypeGroupProps): JSX.Element => {
   const headingRef = useRef<HTMLHeadingElement>(null)
-  const { openPicker, picking } = useExistingRecordPicking(
+  const { openExistingRecordPicker, existingRecordPicker } = useExistingRecordPicking(
     headingRef,
     now,
     plan,
@@ -51,8 +51,8 @@ const ResourceTypeGroup = ({ rows, menu, now, plan }: ResourceTypeGroupProps): J
         </span>
         {menu}
       </div>
-      <ResourceTypeRowList rows={rows} openPicker={openPicker} />
-      {picking.pipe(
+      <ResourceTypeRowList rows={rows} openExistingRecordPicker={openExistingRecordPicker} />
+      {existingRecordPicker.pipe(
         Option.map((pickerProps) => <ExistingPicker key="existing-picker" {...pickerProps} />),
         Option.getOrNull
       )}

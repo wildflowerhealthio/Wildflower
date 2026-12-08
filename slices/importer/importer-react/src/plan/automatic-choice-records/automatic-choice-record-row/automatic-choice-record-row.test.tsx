@@ -73,7 +73,7 @@ const renderRow = (
   const openRecord = vi.fn<(key: RecordKey.Type) => void>()
   const props: AutomaticChoiceRecordRowProps = {
     row,
-    openPicker: vi.fn(),
+    openExistingRecordPicker: vi.fn(),
   }
   const { rerender } = renderInPlanContexts(<AutomaticChoiceRecordRow {...props} />, {
     actions: { makeChoice, resetChoices },
@@ -172,10 +172,10 @@ describe('AutomaticChoiceRecordRow', () => {
     )
     const before = rendersOf(AutomaticChoiceRecordRow)
 
-    // Act — its parent renders it again with the same props, then with a new openPicker
+    // Act — its parent renders it again with the same props, then with a new openExistingRecordPicker
     renderAgain({ ...props })
     const afterSameProps = rendersOf(AutomaticChoiceRecordRow)
-    renderAgain({ ...props, openPicker: vi.fn() })
+    renderAgain({ ...props, openExistingRecordPicker: vi.fn() })
 
     // Assert
     expect([afterSameProps - before, rendersOf(AutomaticChoiceRecordRow) - afterSameProps]).toEqual(

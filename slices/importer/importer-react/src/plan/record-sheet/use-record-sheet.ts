@@ -30,9 +30,9 @@ interface RecordSheet {
   /** The literal the record is written under or links to, which its Details show; `None` when it is not added. */
   readonly literalReference: Option.Option<string>
   /** Open the existing-record picker for the record under `key` (`useExistingRecordPicking`). */
-  readonly openPicker: (key: RecordKey.Type) => void
+  readonly openExistingRecordPicker: (key: RecordKey.Type) => void
   /** What the picker shows and does while it is open; `None` while it is closed. */
-  readonly picking: Option.Option<ExistingPickerProps>
+  readonly existingRecordPicker: Option.Option<ExistingPickerProps>
   /** Show the record under `key` in the sheet, in place of this one, and focus its title. */
   readonly handleShowRecord: (key: RecordKey.Type) => void
 }
@@ -63,7 +63,12 @@ const useRecordSheet = (
   const titleRef = useRef<HTMLHeadingElement>(null)
   const { entry, id } = resolved
   const { readAt, plan } = review
-  const { openPicker, picking } = useExistingRecordPicking(titleRef, readAt, plan, [entry])
+  const { openExistingRecordPicker, existingRecordPicker } = useExistingRecordPicking(
+    titleRef,
+    readAt,
+    plan,
+    [entry]
+  )
   const referrers = useReferrers(review, referencedRecords, resolved)
   const handleShowRecord = (key: RecordKey.Type): void => {
     flushSync(() => {
@@ -78,8 +83,8 @@ const useRecordSheet = (
     literalReference: Option.map(id, (idIfAdded) =>
       IncomingRecord.literalReferenceUnder(entry.record, idIfAdded)
     ),
-    openPicker,
-    picking,
+    openExistingRecordPicker,
+    existingRecordPicker,
     handleShowRecord,
   }
 }

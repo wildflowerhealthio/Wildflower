@@ -351,17 +351,17 @@ describe('useExistingRecordPicking, the picker it gives', () => {
         ),
       }
     )
-    const whenClosed = result.current.picking
+    const whenClosed = result.current.existingRecordPicker
 
     // Act
     act(() => {
-      result.current.openPicker(observation.record.key)
+      result.current.openExistingRecordPicker(observation.record.key)
     })
-    const forObservation = result.current.picking
+    const forObservation = result.current.existingRecordPicker
     act(() => {
-      result.current.openPicker(patient.record.key)
+      result.current.openExistingRecordPicker(patient.record.key)
     })
-    const forPatient = Option.getOrThrow(result.current.picking)
+    const forPatient = Option.getOrThrow(result.current.existingRecordPicker)
     forPatient.onPick({ ...IncomingRecord.resourceOf(patient.record), id: 's-1' })
 
     // Assert

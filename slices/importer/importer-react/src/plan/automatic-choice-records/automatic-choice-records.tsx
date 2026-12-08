@@ -43,7 +43,7 @@ const AutomaticChoiceRecords = ({
   settings,
   headingRef,
 }: AutomaticChoiceRecordsProps): JSX.Element | null => {
-  const { sections, recordCount: records } = useAutomaticChoiceRecords(review, referencedRecords)
+  const { sections, recordCount } = useAutomaticChoiceRecords(review, referencedRecords)
   const headingDomId = useId()
   if (sections.length === 0) return null
   return (
@@ -60,9 +60,9 @@ const AutomaticChoiceRecords = ({
         >
           {DECIDED_AUTOMATICALLY_HEADING}
         </h2>
-        {records === 0 ? null : (
+        {recordCount === 0 ? null : (
           <p className={styles['automatic-choice-records__line']}>
-            {decidedAutomaticallyLine(records)}
+            {decidedAutomaticallyLine(recordCount)}
           </p>
         )}
       </div>

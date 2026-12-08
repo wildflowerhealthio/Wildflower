@@ -17,7 +17,7 @@ import styles from './resource-type-row-list.module.css'
 interface ResourceTypeRowListProps {
   readonly rows: ResourceTypeRows.Type
   /** Opens the existing-record picker its group shows, for the record under `key`: the same function on every render. */
-  readonly openPicker: (key: RecordKey.Type) => void
+  readonly openExistingRecordPicker: (key: RecordKey.Type) => void
 }
 
 /**
@@ -33,7 +33,10 @@ interface ResourceTypeRowListProps {
  * list, so a row keeps its element, and its select its focus, when a choice
  * moves it between the folded and the listed rows.
  */
-const ResourceTypeRowList = ({ rows, openPicker }: ResourceTypeRowListProps): JSX.Element => {
+const ResourceTypeRowList = ({
+  rows,
+  openExistingRecordPicker,
+}: ResourceTypeRowListProps): JSX.Element => {
   const [shownCount, setShownCount] = useState(ResourceTypeRows.FIRST_PAGE_SIZE)
   const [isUnfolded, setUnfolded] = useState(false)
   const { shownRows, moreCount } = ResourceTypeRows.listedPageOf(rows, shownCount)
@@ -48,7 +51,7 @@ const ResourceTypeRowList = ({ rows, openPicker }: ResourceTypeRowListProps): JS
       key={recordKeyText(row.entry.record.key)}
       className={styles['resource-type-row-list__item']}
     >
-      <AutomaticChoiceRecordRow row={row} openPicker={openPicker} />
+      <AutomaticChoiceRecordRow row={row} openExistingRecordPicker={openExistingRecordPicker} />
     </li>
   )
   const showMoreItem = (

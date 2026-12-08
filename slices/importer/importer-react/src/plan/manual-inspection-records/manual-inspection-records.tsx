@@ -36,7 +36,7 @@ const ManualInspectionRecords = ({
 }: ManualInspectionRecordsProps): JSX.Element | null => {
   const headingRef = useRef<HTMLHeadingElement>(null)
   const entriesNeedingDecision = review.plan.entries.filter(PlanEntry.needsDecision)
-  const { openPicker, picking } = useExistingRecordPicking(
+  const { openExistingRecordPicker, existingRecordPicker } = useExistingRecordPicking(
     headingRef,
     review.readAt,
     review.plan,
@@ -63,11 +63,11 @@ const ManualInspectionRecords = ({
             possibleMerges={possibleMergesOfRecord(review.possibleMerges, entry.record.key)}
             domId={manualInspectionRecordCardDomId(index)}
             importInFlight={importInFlight}
-            openPicker={openPicker}
+            openExistingRecordPicker={openExistingRecordPicker}
           />
         ) : null
       )}
-      {picking.pipe(
+      {existingRecordPicker.pipe(
         Option.map((pickerProps) => <ExistingPicker key="existing-picker" {...pickerProps} />),
         Option.getOrNull
       )}
