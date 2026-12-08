@@ -109,26 +109,26 @@ When asked "what is this for", answer with a rename table (old → new → why),
 
 ### TypeScript
 
-- **Pipelines of named steps.** A handler body reads as a series of comprehensible function calls; "every one of these possibly erroring test steps should be their own function with a good name" (PR #19). Early returns become named effect functions. Mixing `Effect.gen` inside a `pipe` "feels awkward": pick one (PRs #19, #82). Too much nesting means "make use of pipe()" (PR #125).
-- **`Match` for mutually exclusive cases.** Double ternaries, switch chains, status branching and final returns use `Match.value`/`Match.type` (PRs #19, #41, #318, #607, #631, #654, #676, #1016, #1270). An exhaustive match "fails if a new kind is added" (PR #1175). Many ternaries on one flag means "split into larger cases" (PR #1296).
-- **Effect's data modules over hand-rolled loops.** `Array.groupBy`, `Array.partitionMap`, `Array.filterMap`, `Array.dedupe`, `Array.findFirst`, `Order`, `Option.getOrder` with no sentinels (PRs #515, #641, #712). "This file is rich with things that might be clearer if you used Effect's Array module." Prefer a `Stream<Either>` to a tower of pipes (PR #396).
-- **Each line reads without hovering for types.** A result with parts is unpacked at the call under role names, `const { destination: planningDestination, sideEffects: planningSideEffects } = …`, not held as `started` or `result`; no `event.event` reads; where a value is `never`, or a type is why the line is correct, annotate it at the site (PR #1583). When one case is marked, sweep the PR for the family.
-- **Pipes over nested `Option.match`.** Where one branch gives back what was there, `pipe(option, Option.map(f), Option.getOrElse(() => same))`; two short `Option.map` steps over one map holding a nested call (PR #1585). A chain of try-this-else-that probes becomes one `Match.tagsExhaustive` on the tagged value.
-- **A map owns its key conversion.** A string-keyed map whose callers each convert keys and default missing reads becomes a type made with the key's `textOf` that returns an empty list for a missing key (`TextKeyedMap`, PR #1585).
-- **Options in JSX**: `opt.pipe(Option.map((v) => <p key="…">{v}</p>), Option.getOrNull)`; never `Option.isSome` ternaries or `Option.match` with inline components (PR #888). "This is hard to read, rewrite it with optionals." Inside an existing pipe use `Option.filter`/`Option.map` rather than re-wrapping (PR #1033).
-- **Errors are values that surface.** Promise error handling becomes "one big effect" (PR #631). A fetch that returns empty on failure becomes an Effect whose failure the UI shows (PR #682). Fault-tolerant fan-out logs each failure with `Effect.logError` rather than letting one block the rest (PR #74). Logs have levels: `Effect.logDebug`/`logWarning`/`logError`, with `console.*` only through a leveled bridge (PRs #68, #125). A log on a known-unlikely branch beats silence (PR #48).
-- **Layers compose; providers don't pre-provide.** Merge layers before providing; don't bake a runtime into a client object: a layer that provides the client is what gets shared (PRs #26, #42, #48). A `Layer` is for a long-lived service; a one-off seed is "a function returning an effect that I can call after the store is available" (PR #19). Hooks take a layer, not a runtime, when the pattern repeats (PR #29).
-- **Navigation is a thrown redirect**, not a rendered component (PRs #304, #1277). `replace: true` only where the page should vanish from history, such as an index route redirecting to its default child (PR #49).
+- **Pipelines of named steps.** "Every one of these possibly erroring test steps should be their own function with a good name." Use `Effect.gen` or `pipe`, not one inside the other; deep nesting becomes a pipe (#19, #82).
+- **Each line reads without hovering for types.** Unpack a result with parts under role names, `const { destination: planningDestination } = …`, not `started` or `result`; no `event.event`; annotate a `never`, or any type the line's correctness depends on, at the site. When one case is marked, fix the family across the PR (#1583).
+- **`Match` for exclusive cases.** Double ternaries, switch chains and try-this-else-that probes become `Match.value`, `Match.type` or `Match.tagsExhaustive`, which fail when a case is added (#607, #1175, #1585).
+- **Pipes over nested `Option.match`.** Where one branch gives back what was there, `pipe(option, Option.map(f), Option.getOrElse(() => same))`; two short `Option.map` steps over one holding a nested call (#1585).
+- **Effect's data modules over loops.** `Array.groupBy`, `partitionMap`, `filterMap`, `dedupe`, `Order` with no sentinels; a `Stream<Either>` over a tower of pipes (#396, #712).
+- **A map owns its key conversion.** A map whose callers each convert keys and default missing reads becomes a `TextKeyedMap`, made with the key's `textOf` (#1585).
+- **Options in JSX** render as `opt.pipe(Option.map((v) => <p key="…">{v}</p>), Option.getOrNull)`, never an `Option.isSome` ternary or `Option.match` with inline components (#888).
+- **Errors are values that surface.** Promise handling becomes one effect; a failure the user should see reaches the UI; fan-out logs each failure with `Effect.logError` and carries on; logs have levels, `console.*` only through a leveled bridge (#74, #631, #682).
+- **Layers compose.** Merge layers before providing; share the layer, not a runtime baked into a client; a one-off seed is a function returning an effect; hooks take a layer (#19, #42).
+- **Navigation is a thrown redirect**, with `replace: true` only where the page should vanish from history (#49, #1277).
 
 ### Rust
 
-- **Iterators over premature collection.** "Just return an Iter? avoid premature collection of sequences that will be consumed later." (PR #149) `any` over `collect` + `contains`.
-- **Struct-update syntax**, not `let mut x = Default::default(); x.a = …` (PR #146). Destructure at the top of a function so moves are explicit (PR #146).
-- **Visibility is the minimum.** `pub(crate)` unless something outside needs it; "How are these used, do they need to be pub? Examine this across the board." (PRs #149, #181) `#[must_use]` on functions whose result matters (PR #177).
-- **Modules export under their own name.** `pub mod sql_builder`, read as `response_templates::internal_error`, rather than flat re-exports: "It's much clearer to read `response_templates::internal_error` and know its about generating a template." (PRs #149, #181)
-- **Borrow where you can.** "Could the state be passed by ref?" "Do I need to clone the handle?" "Does the extensions in arc require the arc?" (PR #149) Ask these before adding `Arc` or `clone`.
-- **`RETURNING` over read-back**; one query over read-modify-write (PRs #177, #355).
-- **Async discipline.** Blocking work in `spawn_blocking`; stream large bodies; read just the head when that is all that is needed (PRs #228, #921). Bounded timers and disposal on anything that waits (PR #429).
+- **Iterators over premature collection;** `any`, not `collect` plus `contains` (#149).
+- **Struct-update syntax, and destructure at the top** so moves are explicit (#146).
+- **Minimum visibility.** `pub(crate)` unless something outside needs it; `#[must_use]` where the result matters (#149, #177).
+- **Modules export under their own name:** `response_templates::internal_error`, not flat re-exports (#181).
+- **Borrow before `Arc` or `clone`** (#149).
+- **`RETURNING` over read-back,** and one query over read-modify-write (#355).
+- **Async discipline.** Blocking work in `spawn_blocking`; stream large bodies; read only the head when that is enough; bounded timers and disposal on anything that waits (#228, #429).
 
 ## 7. React, UI and product
 
