@@ -37,8 +37,9 @@ const StubbedReferrersSection = ({
   resolved,
   referrers,
   title,
-}: StubbedReferrersSectionProps): JSX.Element | null =>
-  useStubbedReferrers(resolved, referrers).pipe(
+}: StubbedReferrersSectionProps): JSX.Element | null => {
+  const stubbedReferrers = useStubbedReferrers(resolved, referrers)
+  return stubbedReferrers.pipe(
     Option.map(({ withoutLinkedPatient, listed, more }) => (
       <RecordSheetSection key="stubbed-referrers" heading={REFERENCING_RECORDS_HEADING}>
         {withoutLinkedPatient.pipe(
@@ -76,6 +77,7 @@ const StubbedReferrersSection = ({
     )),
     Option.getOrNull
   )
+}
 
 export { StubbedReferrersSection }
 export type { StubbedReferrersSectionProps }

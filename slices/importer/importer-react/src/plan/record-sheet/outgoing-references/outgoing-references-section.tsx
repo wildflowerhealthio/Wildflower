@@ -55,8 +55,9 @@ const OutgoingReferencesSection = ({
   referencedRecords,
   resolved,
   showRecord,
-}: OutgoingReferencesSectionProps): JSX.Element | null =>
-  useOutgoingReferences(referencedRecords, resolved).pipe(
+}: OutgoingReferencesSectionProps): JSX.Element | null => {
+  const outgoingReferences = useOutgoingReferences(referencedRecords, resolved)
+  return outgoingReferences.pipe(
     Option.map((references) => (
       <RecordSheetSection key="outgoing-references" heading={REFERENCES_HEADING}>
         <ul className={styles['outgoing-references-section']}>
@@ -97,6 +98,7 @@ const OutgoingReferencesSection = ({
     )),
     Option.getOrNull
   )
+}
 
 export { OutgoingReferencesSection }
 export type { OutgoingReferencesSectionProps }

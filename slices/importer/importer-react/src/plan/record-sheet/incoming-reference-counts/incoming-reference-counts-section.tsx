@@ -20,8 +20,9 @@ interface IncomingReferenceCountsSectionProps {
  */
 const IncomingReferenceCountsSection = ({
   referrers,
-}: IncomingReferenceCountsSectionProps): JSX.Element | null =>
-  useIncomingReferenceCounts(referrers).pipe(
+}: IncomingReferenceCountsSectionProps): JSX.Element | null => {
+  const incomingReferenceCounts = useIncomingReferenceCounts(referrers)
+  return incomingReferenceCounts.pipe(
     Option.map((counts) => (
       <RecordSheetSection key="incoming-reference-counts" heading={REFERENCED_BY_HEADING}>
         <ul className={styles['incoming-reference-counts-section']}>
@@ -43,6 +44,7 @@ const IncomingReferenceCountsSection = ({
     )),
     Option.getOrNull
   )
+}
 
 export { IncomingReferenceCountsSection }
 export type { IncomingReferenceCountsSectionProps }

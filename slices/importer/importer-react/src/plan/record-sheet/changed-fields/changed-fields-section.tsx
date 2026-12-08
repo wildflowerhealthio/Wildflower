@@ -106,7 +106,8 @@ const ChangedFieldsSection = ({
   importInFlight,
 }: ChangedFieldsSectionProps): JSX.Element | null => {
   const { makeChoice } = useImportActions()
-  return useChangedFields(review, resolved).pipe(
+  const changedFields = useChangedFields(review, resolved)
+  return changedFields.pipe(
     Option.map(({ takenShare, fields }) => (
       <RecordSheetSection key="changed-fields" heading={CHANGED_FIELDS_HEADING}>
         <p
