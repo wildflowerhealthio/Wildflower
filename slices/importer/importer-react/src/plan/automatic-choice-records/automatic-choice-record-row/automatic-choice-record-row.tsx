@@ -81,36 +81,34 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
     openRecord(key)
   }
   return (
-    <>
-      <RecordRow
-        ref={rowRef}
-        title={row.title}
-        badge={isChanged ? <Chip>{CHANGED_CHIP}</Chip> : null}
-        detail={<RowDetailText detail={row.detail} />}
-        reason={reasonLine}
-        choices={options}
-        choice={Option.getOrNull(
-          selectedValueOf(
-            entry,
-            row.possibleMerges.map(({ possibleMerge }) => possibleMerge)
-          )
-        )}
-        placeholder={SELECT_PLACEHOLDER}
-        onChoose={handleChoose}
-        onOpen={handleOpen}
-        choiceLabel={onImportLabel(row.title)}
-        onReset={isChanged ? handleReset : undefined}
-        action={Option.getOrUndefined(
-          Option.map(queriableType, () => ({
-            label:
-              row.possibleMerges.length === 0
-                ? USE_EXISTING_LINK_LABEL
-                : CHOOSE_ANOTHER_EXISTING_LABEL,
-            onClick: handlePickExisting,
-          }))
-        )}
-      />
-    </>
+    <RecordRow
+      ref={rowRef}
+      title={row.title}
+      badge={isChanged ? <Chip>{CHANGED_CHIP}</Chip> : null}
+      detail={<RowDetailText detail={row.detail} />}
+      reason={reasonLine}
+      choices={options}
+      choice={Option.getOrNull(
+        selectedValueOf(
+          entry,
+          row.possibleMerges.map(({ possibleMerge }) => possibleMerge)
+        )
+      )}
+      placeholder={SELECT_PLACEHOLDER}
+      onChoose={handleChoose}
+      onOpen={handleOpen}
+      choiceLabel={onImportLabel(row.title)}
+      onReset={isChanged ? handleReset : undefined}
+      action={Option.getOrUndefined(
+        Option.map(queriableType, () => ({
+          label:
+            row.possibleMerges.length === 0
+              ? USE_EXISTING_LINK_LABEL
+              : CHOOSE_ANOTHER_EXISTING_LABEL,
+          onClick: handlePickExisting,
+        }))
+      )}
+    />
   )
 }
 
