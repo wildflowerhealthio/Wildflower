@@ -3,13 +3,14 @@ import type { DateTime } from 'effect'
 import { type JSX, useId } from 'react'
 
 import { PEOPLE_HEADING, PEOPLE_LINE } from '../../wording/plan-text.ts'
-import type * as AutomaticChoiceRecordsContent from '../automatic-choice-records-content.ts'
 import { ResourceTypeGroup } from '../resource-type-group/resource-type-group.tsx'
+import type * as ResourceTypeRows from '../resource-type-group/resource-type-rows.ts'
 import styles from './people-section.module.css'
 
 /** What {@link PeopleSection} shows and does. */
 interface PeopleSectionProps {
-  readonly groups: readonly AutomaticChoiceRecordsContent.Group[]
+  /** Its rows by resource type, each shown as a group. */
+  readonly rowsByResourceType: readonly ResourceTypeRows.Type[]
   /** The instant a person's name in use is judged at. */
   readonly now: DateTime.DateTime
   /** The plan under review, which the existing-record picker shows a merge's differences in. */
@@ -21,7 +22,7 @@ interface PeopleSectionProps {
  * brought them: the heading, the line saying other records reference them,
  * and one group per type.
  */
-const PeopleSection = ({ groups, now, plan }: PeopleSectionProps): JSX.Element => {
+const PeopleSection = ({ rowsByResourceType, now, plan }: PeopleSectionProps): JSX.Element => {
   const headingDomId = useId()
   return (
     <section aria-labelledby={headingDomId} className={styles['people-section']}>
@@ -31,14 +32,8 @@ const PeopleSection = ({ groups, now, plan }: PeopleSectionProps): JSX.Element =
         </h3>
         <p className={styles['people-section__line']}>{PEOPLE_LINE}</p>
       </div>
-      {groups.map((group) => (
-        <ResourceTypeGroup
-          key={group.resourceType}
-          group={group}
-          sectionTag="People"
-          now={now}
-          plan={plan}
-        />
+      {rowsByResourceType.map((rows) => (
+        <ResourceTypeGroup key={rows.resourceType} rows={rows} now={now} plan={plan} />
       ))}
     </section>
   )

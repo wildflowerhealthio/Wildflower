@@ -19,7 +19,9 @@ import {
 } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Data, Option } from 'effect'
 
+import { personReasonLine, recordReasonLine } from '../../wording/plan-text.ts'
 import * as ReasonTag from '../../wording/reason-tag.ts'
+import * as RecordText from '../../wording/record-text.ts'
 import * as RowText from '../../wording/row-text.ts'
 
 /**
@@ -49,6 +51,8 @@ interface Row {
   /** The name the row lists the record under (`RowText.rowTitleOf`). */
   readonly title: string
   readonly detail: RowText.RowDetail
+  /** Its last line: its reason tag, and, for a person, its file and how many records reference it ({@link reasonLineOf}). */
+  readonly reasonLine: string
   /** How many records of the import reference it. */
   readonly referrers: number
   /** The existing records it could merge into, each with the title its option names it by. */
@@ -65,16 +69,41 @@ interface RowPossibleMerge {
 }
 
 /** The plan entry of the record a row shows. */
-const entryOf = (row: Row): PlanEntry.Type => row.entry
+const entryOf = (row: Pick<Row, 'entry'>): PlanEntry.Type => row.entry
 
 /** Why the record a row shows was suggested what it was: its entry's suggestion's reason. */
-const reasonOf = (row: Row): ReasonTag.DecidedReason => row.entry.suggestion.reason
+const reasonOf = (row: Pick<Row, 'entry'>): ReasonTag.DecidedReason => row.entry.suggestion.reason
 
 /** Whether the reviewer chose something other than the row's suggestion (`PlanEntry.isChanged`). */
-const isChanged = (row: Row): boolean => PlanEntry.isChanged(entryOf(row))
+const isChanged = (row: Pick<Row, 'entry'>): boolean => PlanEntry.isChanged(entryOf(row))
 
 /** The resource type of the record a row shows. */
-const resourceTypeOf = (row: Row): string => IncomingRecord.resourceTypeOf(entryOf(row).record)
+const resourceTypeOf = (row: Pick<Row, 'entry'>): string =>
+  IncomingRecord.resourceTypeOf(entryOf(row).record)
+
+/** The types of the people, in the order the people's section lists them. */
+const PEOPLE_TYPES: readonly string[] = ['Patient', 'Practitioner']
+
+/** Whether a row shows a Patient or a Practitioner: the people's section lists it. */
+const isPerson = (row: Pick<Row, 'entry'>): boolean => PEOPLE_TYPES.includes(resourceTypeOf(row))
+
+/**
+ * A row's last line: its reason tag (`ReasonTag.reasonTagOf`), for a person
+ * also its file and how many records reference it, then whether it is not
+ * needed.
+ */
+const reasonLineOf = (row: Omit<Row, 'reasonLine'>): string => {
+  const tag = ReasonTag.reasonTagOf(reasonOf(row), row.suggestedDifferences, row.label)
+  const isUnneeded = row.label === 'Unneeded'
+  return isPerson(row)
+    ? personReasonLine({
+        fileTitle: RecordText.fileTitleOf(row.entry.record),
+        tag,
+        referrers: row.referrers,
+        isUnneeded,
+      })
+    : recordReasonLine({ tag, isUnneeded })
+}
 
 /** What the rows are read from: a review's plan, resolution and possible merges, and when it was read. */
 type ReviewedRecords = Pick<Review, 'plan' | 'resolution' | 'possibleMerges' | 'readAt'>
@@ -103,8 +132,8 @@ const rowsOf = (
     const { key } = resolved.entry.record
     return Option.map(
       Option.liftPredicate(resolved.entry, ReasonTag.isDecidedEntry),
-      (entry): Row =>
-        Data.struct({
+      (entry): Row => {
+        const shown = {
           entry,
           label: rowLabelOf(resolved.label),
           suggestedDifferences: suggestedDifferencesOf(review.possibleMerges, entry),
@@ -119,9 +148,11 @@ const rowsOf = (
               })
             )
           ),
-        })
+        }
+        return Data.struct({ ...shown, reasonLine: reasonLineOf(shown) })
+      }
     )
   })
 
-export { entryOf, isChanged, reasonOf, resourceTypeOf, rowsOf }
+export { entryOf, isChanged, isPerson, PEOPLE_TYPES, reasonOf, resourceTypeOf, rowsOf }
 export type { Row, RowLabel }

@@ -23,8 +23,6 @@ import { type RowOptionValue, rowOptionsOf, selectedValueOf } from './row-option
 /** What {@link AutomaticChoiceRecordRow} shows and does. */
 interface AutomaticChoiceRecordRowProps {
   readonly row: AutomaticChoiceRecordRows.Row
-  /** The row's last line: its reason tag, and what its section adds to it. */
-  readonly reasonLine: string
   /** Called with the row's own record's key: opens the existing-record picker its group shows. */
   readonly openPicker: (key: RecordKey.Type) => void
 }
@@ -52,7 +50,6 @@ interface AutomaticChoiceRecordRowProps {
  */
 const UnmemoisedAutomaticChoiceRecordRow = ({
   row,
-  reasonLine,
   openPicker,
 }: AutomaticChoiceRecordRowProps): JSX.Element => {
   const { makeChoice, resetChoices } = useImportActions()
@@ -87,7 +84,7 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
       title={row.title}
       badge={isChanged ? <Chip>{CHANGED_CHIP}</Chip> : null}
       detail={<RowDetailText detail={row.detail} />}
-      reason={reasonLine}
+      reason={row.reasonLine}
       choices={options}
       choice={Option.getOrNull(
         selectedValueOf(

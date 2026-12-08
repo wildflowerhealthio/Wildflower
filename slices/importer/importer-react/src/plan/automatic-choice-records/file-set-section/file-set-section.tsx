@@ -5,9 +5,10 @@ import type { DateTime } from 'effect'
 import { type JSX, useId } from 'react'
 
 import { formatRegistry } from '../../../registry.ts'
-import type * as AutomaticChoiceRecordsContent from '../automatic-choice-records-content.ts'
 import { ResourceTypeGroup } from '../resource-type-group/resource-type-group.tsx'
+import type * as ResourceTypeRows from '../resource-type-group/resource-type-rows.ts'
 import { FileSettings } from './file-settings.tsx'
+import { SetEveryRecordMenu } from './set-every-record-menu.tsx'
 import styles from './file-set-section.module.css'
 
 /** What {@link FileSetSection} shows and does. */
@@ -16,7 +17,8 @@ interface FileSetSectionProps {
   readonly origin: FileSetOrigin.Type
   /** The registered format that read it. */
   readonly format: FormatKind
-  readonly groups: readonly AutomaticChoiceRecordsContent.Group[]
+  /** Its rows by resource type, each shown as a group. */
+  readonly rowsByResourceType: readonly ResourceTypeRows.Type[]
   /** What the set's decode noted. */
   readonly notes: readonly string[]
   /** How many file sets of its format the import holds. */
@@ -30,15 +32,16 @@ interface FileSetSectionProps {
 }
 
 /**
- * One file set: the format's name over the files' names, one group per type
- * of the records it brought that were decided automatically, other than its
- * people, then what its decode noted, one line each, and its format's
- * Settings.
+ * One file set: the format's name over the files' names, one resource type
+ * group per type of the records it brought that were decided automatically,
+ * other than its people, each with a menu that sets every record of the
+ * group at once (`SetEveryRecordMenu`), then what its decode noted, one line
+ * each, and its format's Settings.
  */
 const FileSetSection = ({
   origin,
   format,
-  groups,
+  rowsByResourceType,
   notes,
   formatFileSets,
   settings,
@@ -60,11 +63,11 @@ const FileSetSection = ({
           {FormatDecode.titleOf(origin.pickedFiles)}
         </span>
       </div>
-      {groups.map((group) => (
+      {rowsByResourceType.map((rows) => (
         <ResourceTypeGroup
-          key={group.resourceType}
-          group={group}
-          sectionTag="FileSet"
+          key={rows.resourceType}
+          rows={rows}
+          menu={<SetEveryRecordMenu rows={rows} />}
           now={now}
           plan={plan}
         />

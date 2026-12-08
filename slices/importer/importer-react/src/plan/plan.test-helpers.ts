@@ -35,7 +35,9 @@ import { type Review, reviewOf } from '@wildflowerhealthio/importer-core/review'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, DateTime, Option, Schema } from 'effect'
 
-import * as AutomaticChoiceRecordsContent from './automatic-choice-records/automatic-choice-records-content.ts'
+import type * as AutomaticChoiceRecordRows from './automatic-choice-records/automatic-choice-record-row/automatic-choice-record-rows.ts'
+import * as AutomaticChoiceSections from './automatic-choice-records/automatic-choice-sections.ts'
+import * as ResourceTypeRows from './automatic-choice-records/resource-type-group/resource-type-rows.ts'
 import { referencedRecordsOf } from './wording/row-text.ts'
 
 /**
@@ -206,14 +208,23 @@ const reviewedPlanOf = (plan: ImportPlan.Type): Review =>
 
 /** The sections of `review`'s automatic-choice records, each record titled as the plan page titles it (`referencedRecordsOf`). */
 const automaticChoiceSectionsOf = (
-  review: AutomaticChoiceRecordsContent.ReviewedPlan
-): readonly AutomaticChoiceRecordsContent.Section[] =>
-  AutomaticChoiceRecordsContent.sectionsOf(
+  review: AutomaticChoiceSections.ReviewedPlan
+): readonly AutomaticChoiceSections.Section[] =>
+  AutomaticChoiceSections.sectionsFromReview(
     review,
     referencedRecordsOf(review.readAt, review.resolution)
   )
 
+/** Every automatic-choice row of `review`, section by section, listed then folded. */
+const automaticChoiceRowsOf = (
+  review: AutomaticChoiceSections.ReviewedPlan
+): readonly AutomaticChoiceRecordRows.Row[] =>
+  automaticChoiceSectionsOf(review).flatMap(({ rowsByResourceType }) =>
+    rowsByResourceType.flatMap(ResourceTypeRows.everyRowOf)
+  )
+
 export {
+  automaticChoiceRowsOf,
   automaticChoiceSectionsOf,
   batchCopiesOf,
   countingMinter,

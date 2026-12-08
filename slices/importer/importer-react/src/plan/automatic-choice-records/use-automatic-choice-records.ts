@@ -8,12 +8,12 @@ import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { useMemo } from 'react'
 
 import type { ReferencedRecords } from '../wording/row-text.ts'
-import * as AutomaticChoiceRecordsContent from './automatic-choice-records-content.ts'
+import * as AutomaticChoiceSections from './automatic-choice-sections.ts'
 
 /** What {@link useAutomaticChoiceRecords} gives the automatic-choice records. */
 interface AutomaticChoiceRecords {
-  /** The people's section, then one per file set (`AutomaticChoiceRecordsContent.sectionsOf`); none when there is no record to list and no file set to show. */
-  readonly sections: readonly AutomaticChoiceRecordsContent.Section[]
+  /** The people's section, then one per file set (`AutomaticChoiceSections.sectionsFromReview`); none when there is no record to list and no file set to show. */
+  readonly sections: readonly AutomaticChoiceSections.Section[]
   /** How many records the sections hold. */
   readonly recordCount: number
 }
@@ -24,8 +24,8 @@ const useAutomaticChoiceRecords = (
   referencedRecords: ReferencedRecords
 ): AutomaticChoiceRecords =>
   useMemo(() => {
-    const sections = AutomaticChoiceRecordsContent.sectionsOf(review, referencedRecords)
-    return { sections, recordCount: AutomaticChoiceRecordsContent.recordCountOf(sections) }
+    const sections = AutomaticChoiceSections.sectionsFromReview(review, referencedRecords)
+    return { sections, recordCount: AutomaticChoiceSections.recordCountOf(sections) }
   }, [review, referencedRecords])
 
 export { useAutomaticChoiceRecords }

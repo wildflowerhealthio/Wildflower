@@ -26,6 +26,7 @@ import {
   RESET_TO_SUGGESTED_LABEL,
   setEveryLabel,
 } from '../../wording/plan-text.ts'
+import { SetEveryRecordMenu } from '../file-set-section/set-every-record-menu.tsx'
 import { ResourceTypeGroup } from './resource-type-group.tsx'
 
 /** The wire of the `index`th Observation. */
@@ -73,16 +74,25 @@ describe('ResourceTypeGroup', () => {
       ...Arr.makeBy(8, newObservation),
       ...Arr.makeBy(2, (index) => storedObservation(8 + index)),
     ])
-    const group = Option.getOrThrow(
-      Arr.head(automaticChoiceSectionsOf(reviewedPlanOf(plan)).flatMap(({ groups }) => groups))
+    const observationRows = Option.getOrThrow(
+      Arr.head(
+        automaticChoiceSectionsOf(reviewedPlanOf(plan)).flatMap(
+          ({ rowsByResourceType }) => rowsByResourceType
+        )
+      )
     )
     const makeChoice = vi.fn<ImportActions['makeChoice']>()
     const resetChoices = vi.fn<ImportActions['resetChoices']>()
     renderInPlanContexts(
-      <ResourceTypeGroup group={group} sectionTag="FileSet" now={READ_AT} plan={plan} />,
+      <ResourceTypeGroup
+        rows={observationRows}
+        menu={<SetEveryRecordMenu rows={observationRows} />}
+        now={READ_AT}
+        plan={plan}
+      />,
       { actions: { makeChoice, resetChoices } }
     )
-    expect([screen.getAllByRole('combobox').length, group.folded.length]).toEqual([6, 2])
+    expect([screen.getAllByRole('combobox').length, observationRows.folded.length]).toEqual([6, 2])
 
     // Act
     await chooseFromMenu(DONT_ADD_ANY_LABEL)

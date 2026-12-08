@@ -73,22 +73,30 @@ const AutomaticChoiceRecords = ({
       >
         {sections.map((section) =>
           Match.value(section).pipe(
-            Match.tag('People', ({ groups }) => (
-              <PeopleSection key="people" groups={groups} now={review.readAt} plan={review.plan} />
-            )),
-            Match.tag('FileSet', ({ origin, format, groups, notes, formatFileSets }) => (
-              <FileSetSection
-                key={FormatDecode.makeId(origin.format, origin.pickedFiles)}
-                origin={origin}
-                format={format}
-                groups={groups}
-                notes={notes}
-                formatFileSets={formatFileSets}
-                settings={settings}
+            Match.tag('People', ({ rowsByResourceType }) => (
+              <PeopleSection
+                key="people"
+                rowsByResourceType={rowsByResourceType}
                 now={review.readAt}
                 plan={review.plan}
               />
             )),
+            Match.tag(
+              'FileSet',
+              ({ origin, format, rowsByResourceType, notes, formatFileSets }) => (
+                <FileSetSection
+                  key={FormatDecode.makeId(origin.format, origin.pickedFiles)}
+                  origin={origin}
+                  format={format}
+                  rowsByResourceType={rowsByResourceType}
+                  notes={notes}
+                  formatFileSets={formatFileSets}
+                  settings={settings}
+                  now={review.readAt}
+                  plan={review.plan}
+                />
+              )
+            ),
             Match.exhaustive
           )
         )}

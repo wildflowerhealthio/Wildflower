@@ -15,7 +15,7 @@ import { Array as Arr, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
-  automaticChoiceSectionsOf,
+  automaticChoiceRowsOf,
   countingMinter,
   incomingRecordOf,
   planOfEntries,
@@ -23,7 +23,6 @@ import {
   reviewedPlanOf,
   storedOf,
 } from '../../plan.test-helpers.ts'
-import * as AutomaticChoiceRecordsContent from '../automatic-choice-records-content.ts'
 import type * as AutomaticChoiceRecordRows from './automatic-choice-record-rows.ts'
 import { rowOptionsOf, selectedValueOf } from './row-options.ts'
 
@@ -71,13 +70,7 @@ const tyraEntryWithChosen = (chosen: Option.Option<RecordChoice.Type>): PlanEntr
 
 /** The row of `entry`, alone in its plan. */
 const rowOf = (entry: PlanEntry.Type): AutomaticChoiceRecordRows.Row =>
-  Option.getOrThrow(
-    Arr.head(
-      automaticChoiceSectionsOf(reviewedPlanOf(planOfEntries([entry]))).flatMap(({ groups }) =>
-        groups.flatMap(AutomaticChoiceRecordsContent.rowsOfGroup)
-      )
-    )
-  )
+  Option.getOrThrow(Arr.head(automaticChoiceRowsOf(reviewedPlanOf(planOfEntries([entry])))))
 
 /** The possible merges of `entry`, alone in its plan. */
 const possibleMergesAloneInPlan = (entry: PlanEntry.Type): readonly PossibleMerge[] =>
