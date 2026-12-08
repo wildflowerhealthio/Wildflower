@@ -105,7 +105,7 @@ const fromSearchText = (resourceType: QueriableResourceType, text: string): Type
         NameOrIdentifier({
           resourceType,
           words,
-          identifier: Option.liftPredicate(trimmed, () => words.length === 1),
+          identifier: words.length === 1 ? Option.some(trimmed) : Option.none(),
         }),
     }
   )

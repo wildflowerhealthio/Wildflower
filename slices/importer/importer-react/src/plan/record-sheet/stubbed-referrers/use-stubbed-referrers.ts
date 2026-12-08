@@ -39,20 +39,16 @@ const stubbedReferrersOf = (
   referrers: readonly Referrer[]
 ): Option.Option<StubbedReferrers> => {
   const { entry } = resolved
-  return Option.liftPredicate(referrers, Arr.isNonEmptyReadonlyArray).pipe(
-    Option.filter(() =>
-      Option.exists(PlanEntry.effectiveChoice(entry), RecordChoice.is('DontAdd'))
-    ),
-    Option.map((nonEmptyReferrers): StubbedReferrers => ({
-      withoutLinkedPatient: Option.liftPredicate(
-        subjectReferrersIn(nonEmptyReferrers),
-        (subjectReferrers) =>
-          IncomingRecord.resourceTypeOf(entry.record) === 'Patient' && subjectReferrers > 0
-      ),
-      listed: Arr.headNonEmpty(Arr.chunksOf(nonEmptyReferrers, LISTED)),
-      more: Option.liftPredicate(nonEmptyReferrers.length - LISTED, (more) => more > 0),
-    }))
-  )
+  const isNotAdded = Option.exists(PlanEntry.effectiveChoice(entry), RecordChoice.is('DontAdd'))
+  if (!isNotAdded || !Arr.isNonEmptyReadonlyArray(referrers)) return Option.none()
+  const subjectReferrers = subjectReferrersIn(referrers)
+  const isPatient = IncomingRecord.resourceTypeOf(entry.record) === 'Patient'
+  return Option.some({
+    withoutLinkedPatient:
+      isPatient && subjectReferrers > 0 ? Option.some(subjectReferrers) : Option.none(),
+    listed: Arr.headNonEmpty(Arr.chunksOf(referrers, LISTED)),
+    more: Option.liftPredicate(referrers.length - LISTED, (more) => more > 0),
+  })
 }
 
 /** {@link stubbedReferrersOf}, read again only when the record or its referrers change. */
