@@ -85,8 +85,8 @@ utoipa-axum = "0.3"
 [workspace.lints.rust]
 unsafe_code = "forbid"
 
-# A panic in library code names the invariant it relies on: `expect("…")`
-# rather than a bare `unwrap()`. `clippy.toml` allows `unwrap()` in tests.
+# Library code returns `Result` or `Option` and lets the caller choose to
+# panic; `clippy.toml` allows `unwrap()` in tests.
 [workspace.lints.clippy]
 unwrap_used = "warn"
 

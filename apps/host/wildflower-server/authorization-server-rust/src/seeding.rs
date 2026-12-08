@@ -572,10 +572,9 @@ pub fn seed_dev_app_clients(pool: DieselPool) -> anyhow::Result<()> {
             // same file the apps dev seed and each `vite.config.ts` read — so it
             // is never a literal duplicated here, and the path is the route that
             // client's launch actually lands on (redirect matching is exact-URL).
-            redirect_uris: vec![
-                Url::parse(&format!("http://localhost:{port}{redirect_path}"))
-                    .expect("a localhost port and path make a URL"),
-            ],
+            redirect_uris: vec![Url::parse(&format!(
+                "http://localhost:{port}{redirect_path}"
+            ))?],
             allowed_scopes: scopes.iter().map(|s| (*s).to_string()).collect(),
             allowed_grant_types: vec![
                 AllowedGrantType::AuthorizationCode,
