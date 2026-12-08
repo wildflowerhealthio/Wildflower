@@ -44,6 +44,11 @@ The `DCLogic` class specifies **behavior, not just looks**. When a reference des
 
 The extracted templates reference the repo's **real** CSS custom properties (`--color-raised`, `--space-*`, and the rest of the Tundra token set). That means styles translate almost 1:1 into the codebase's token-driven CSS modules — reuse the same custom properties rather than lifting hard-coded values out of the inlined helmet stylesheet.
 
+A value the snapshot reports for a ramp step may be a semantic alias the app
+re-pins (an 18px card radius is `--card-border-radius`). Grep
+`global/react-tundraish/src/colors-custom.css` for the alias and bind that,
+not the ramp step.
+
 ## See Also
 
 - [Documentation How-To](../Documentation/How-To.md) — naming and placing any docs this work produces

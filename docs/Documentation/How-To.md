@@ -41,6 +41,8 @@ If a doc does two of these, split it and link the halves.
 
 **Skip** when the code is self-explanatory, an existing doc covers it, or the info is only relevant now (use a comment or commit message).
 
+**Lint traps:** markdownlint's emphasis style (MD049) is set by the first marker in a file, so match the file's existing `_x_` or `*x*`, or every later one is flagged. Renaming a path inside a table misaligns it (MD060); run `vp fmt` on the file before `vp run lint:docs`.
+
 **Doc comments** are separate from `.md` docs — every exported symbol should have a TSDoc comment regardless of whether a `.md` doc exists. See the [Doc Comments Reference](./Doc%20Comments%20Reference.md) for conventions.
 
 ## For AI Agents
