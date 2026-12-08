@@ -1,16 +1,12 @@
-import { PlanEntry, RecordReferences } from '@wildflowerhealthio/importer-core/domain'
-import { possibleMergesOfRecord, type Review } from '@wildflowerhealthio/importer-core/review'
+import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
 import { type JSX, useRef } from 'react'
 
 import { ExistingPicker } from '../existing-picker/existing-picker.tsx'
 import { useExistingRecordPicking } from '../existing-picker/use-existing-record-picking.ts'
-import {
-  manualInspectionRecordCardDomId,
-  recordKeyText,
-} from '../manual-inspection-record-card-ids.ts'
 import { CountLabel, NEEDS_A_DECISION_LINE } from '../wording/plan-text.ts'
 import { ManualInspectionRecordCard } from './manual-inspection-record-card/manual-inspection-record-card.tsx'
+import * as ManualInspectionRecordsContent from './manual-inspection-records-content.ts'
 import styles from './manual-inspection-records.module.css'
 
 /** What {@link ManualInspectionRecords} shows and does. */
@@ -23,8 +19,7 @@ interface ManualInspectionRecordsProps {
 /**
  * The records that need a decision, one card each in plan order, under the
  * heading and why they are asked about; nothing when no record needs one.
- * A record stays listed once it is decided. Each card's DOM id is the
- * index of the record's entry in the plan, which the import bar finds it by.
+ * A record stays listed once it is decided (`ManualInspectionRecordsContent.of`).
  * The list holds which of its records the existing-record picker is open
  * for, and shows the picker after its cards (`useExistingRecordPicking`),
  * which it asks before it shows nothing, so a record that stops needing a
@@ -35,16 +30,14 @@ const ManualInspectionRecords = ({
   importInFlight,
 }: ManualInspectionRecordsProps): JSX.Element | null => {
   const headingRef = useRef<HTMLHeadingElement>(null)
-  const entries = review.plan.entries.flatMap((entry, index) =>
-    PlanEntry.needsDecision(entry) ? [{ entry, index }] : []
-  )
+  const cards = ManualInspectionRecordsContent.of(review)
   const { openPicker, picking } = useExistingRecordPicking(
     headingRef,
     review.readAt,
     review.plan,
-    entries.map(({ entry }) => entry)
+    cards.map(({ entry }) => entry)
   )
-  if (entries.length === 0) return null
+  if (cards.length === 0) return null
   return (
     <section aria-label={CountLabel.NeedsDecision} className={styles['manual-inspection-records']}>
       <div className={styles['manual-inspection-records__heading']}>
@@ -53,21 +46,15 @@ const ManualInspectionRecords = ({
         </h2>
         <p className={styles['manual-inspection-records__line']}>{NEEDS_A_DECISION_LINE}</p>
       </div>
-      {entries.map(({ entry, index }) => {
-        const { key } = entry.record
-        return (
-          <ManualInspectionRecordCard
-            key={recordKeyText(key)}
-            entry={entry}
-            now={review.readAt}
-            referrers={RecordReferences.referrersOf(review.plan.recordReferences, key).length}
-            possibleMerges={possibleMergesOfRecord(review.possibleMerges, key)}
-            domId={manualInspectionRecordCardDomId(index)}
-            importInFlight={importInFlight}
-            openPicker={openPicker}
-          />
-        )
-      })}
+      {cards.map(({ reactKey, ...card }) => (
+        <ManualInspectionRecordCard
+          key={reactKey}
+          {...card}
+          now={review.readAt}
+          importInFlight={importInFlight}
+          openPicker={openPicker}
+        />
+      ))}
       {picking.pipe(
         Option.map((pickerProps) => <ExistingPicker key="existing-picker" {...pickerProps} />),
         Option.getOrNull
