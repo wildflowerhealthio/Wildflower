@@ -56,6 +56,5 @@ export {
   plannedBatchOf,
   READ_AT,
   SETTINGS_WITH_VANCOUVER,
-  settingsWithZone,
   VANCOUVER,
 }

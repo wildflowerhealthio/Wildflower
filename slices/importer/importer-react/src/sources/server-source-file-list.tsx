@@ -584,11 +584,4 @@ const renderJsonPreview = (bytes: Uint8Array): JsonRender => {
 /** MiB with one decimal, for the "too large" notice. */
 const formatBytesMib = (bytes: number): string => `${(bytes / (1024 * 1024)).toFixed(1)} MiB`
 
-export {
-  JSON_PREVIEW_SIZE_LIMIT,
-  SERVER_READ_ERROR,
-  ServerSourceFileList,
-  type ServerSourceFileListProps,
-  UNDATED_LABEL,
-  UNTITLED_LABEL,
-}
+export { ServerSourceFileList, type ServerSourceFileListProps, UNDATED_LABEL }

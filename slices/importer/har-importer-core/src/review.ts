@@ -97,5 +97,5 @@ const preview = <TParsed>(
   })
 }
 
-export { preview, resourceKey }
+export { preview }
 export type { PreviewedOutcome, PreviewedResource, PreviewedResponse }

@@ -156,9 +156,6 @@ const RECOGNIZED_HAR: string = recognizedHar(
   { subject: { reference: 'Patient/pat-7' } }
 )
 
-/** The recognized HAR with a bare Patient and Observations that name no subject. */
-const NO_SUBJECT_HAR: string = recognizedHar(SERVER_A, {}, {})
-
 /** What every capture of Tyra Banks says of her. */
 const TYRA_BANKS = { name: [{ family: 'Banks', given: ['Tyra'] }], birthDate: '1990-01-02' }
 
@@ -179,19 +176,6 @@ const tyraBanksHar = (server: CapturedServer, patient: object = {}): string =>
  * an identifier — and Observations whose `subject` is that Patient.
  */
 const NAMED_PATIENT_HAR: string = tyraBanksHar(SERVER_A)
-
-/** The recognized HAR with a named, dated Patient and Observations that name no subject. */
-const NAMED_NO_SUBJECT_HAR: string = recognizedHar(SERVER_A, TYRA_BANKS, {})
-
-/**
- * {@link NAMED_PATIENT_HAR} with Observations that carry no `id`, as a FHIR
- * server may send a searchset's entries: each detaches keyless, and Place
- * stores it under an id minted for it.
- */
-const ID_LESS_OBSERVATIONS_HAR: string = recognizedHar(SERVER_A, TYRA_BANKS, {
-  id: undefined,
-  subject: { reference: 'Patient/pat-7' },
-})
 
 /** One source file already on the server: its minted id and the wire it is served as. */
 interface StoredSourceFile {
@@ -231,10 +215,7 @@ const storedSourceFile = async (
 
 export {
   dicomFile,
-  ID_LESS_OBSERVATIONS_HAR,
-  NAMED_NO_SUBJECT_HAR,
   NAMED_PATIENT_HAR,
-  NO_SUBJECT_HAR,
   RECOGNIZED_HAR,
   SERVER_A,
   SERVER_B,
