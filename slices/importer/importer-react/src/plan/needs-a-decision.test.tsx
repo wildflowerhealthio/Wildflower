@@ -6,7 +6,7 @@ import type * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { DecisionCard } from './decision-card.tsx'
-import { NeedsADecision } from './needs-a-decision.tsx'
+import { ManualInspectionRecords } from './manual-inspection-records/manual-inspection-records.tsx'
 import { renderInPlanContexts } from './plan-contexts.test-helpers.tsx'
 import {
   batchCopiesOf,
@@ -21,7 +21,7 @@ import {
 import { rendersOf } from './render-counts.test-helpers.ts'
 
 /**
- * Covers `NeedsADecision` handing its cards nothing new when nothing
+ * Covers `ManualInspectionRecords` handing its cards nothing new when nothing
  * changed: rendered again with the same review, under the same actions, it
  * renders no card again.
  */
@@ -33,7 +33,7 @@ vi.mock('react', async (importOriginal) => {
 
 afterEach(cleanup)
 
-describe('NeedsADecision', () => {
+describe('ManualInspectionRecords', () => {
   it('renders no card again when it is rendered again with the same review and actions', () => {
     // Arrange — Tyra needs a decision between two stored Tyras
     const tyra = incomingRecordOf(tyraWire({ gender: 'female' }), 'Patient/pat-7')
@@ -50,7 +50,9 @@ describe('NeedsADecision', () => {
       plan,
     })
     /** The list as its parent renders it, each time a new element with the same props. */
-    const list = (): JSX.Element => <NeedsADecision review={review} importInFlight={false} />
+    const list = (): JSX.Element => (
+      <ManualInspectionRecords review={review} importInFlight={false} />
+    )
     const { rerender } = renderInPlanContexts(list())
     const before = rendersOf(DecisionCard)
 

@@ -14,9 +14,9 @@ import { RECOGNIZED_HAR } from '../screen-fixtures.ts'
 import { clearRecorded, routingServer } from '../screen-server.test-helpers.ts'
 import { useImportMachine } from '../use-import-machine.ts'
 import { ImportActionsContext } from './import-actions-context.ts'
-import { READING_AGAIN_MESSAGE, settingsNotAppliedMessage } from './plan-text.ts'
 import { rendersOfEveryMemoised } from './render-counts.test-helpers.ts'
 import { ReviewedPlan } from './reviewed-plan.tsx'
+import { READING_AGAIN_MESSAGE, settingsNotAppliedMessage } from './wording/plan-text.ts'
 
 /**
  * Covers `ReviewedPlan`, under `useImportMachine`, as the screen renders it.

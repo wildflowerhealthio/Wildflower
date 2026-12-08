@@ -13,7 +13,7 @@ import { Array as Arr, Match, Option } from 'effect'
 
 import * as MergeDifferences from './merge-differences.ts'
 import type * as PlanSections from './plan-sections.ts'
-import { DONT_ADD_LABEL, SAVE_AS_NEW_LABEL, useRecordLabel } from './plan-text.ts'
+import { DONT_ADD_LABEL, SAVE_AS_NEW_LABEL, useRecordLabel } from './wording/plan-text.ts'
 
 /** An option's value in the row's `<select>`: an existing record by its place among the possible merges, or a choice of no existing record. */
 type RowOptionValue = `existing-${number}` | 'save-as-new' | 'dont-add'
