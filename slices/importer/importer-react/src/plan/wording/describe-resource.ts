@@ -1,0 +1,136 @@
+import { Array as Arr, DateTime, Match, Option, pipe } from 'effect'
+
+import {
+  CodeableConcept,
+  HumanName,
+  type Period,
+  Quantity,
+} from '@wildflowerhealthio/fhir-r4/data-types'
+import { type FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
+
+/**
+ * The one-line summary of one FHIR resource, which an automatic-choice
+ * record row reads when its record is not a person
+ * ({@link summaryIfDescribed}). Pure — the summaries are asserted per
+ * resource type in this module's test.
+ *
+ * @remarks
+ * It reads the few fields a summary shows straight off the decoded
+ * resource, which fhir-r4 has already checked and typed. A decode leaves an
+ * absent field `null`; a resource built in code and never decoded may leave
+ * one `undefined`. Either says nothing, as a blank part does, since every
+ * part a summary joins is trimmed. There is no summary when nothing is
+ * left.
+ *
+ * @packageDocumentation
+ */
+
+/** A summary field, or `null` as a decode leaves an absent one, or `undefined` as a resource no decode made may (named as Effect names `Schema.NullishOr`). */
+type NullishOr<A> = A | null | undefined
+
+/** `text`; empty when it is absent. */
+const textOrEmpty = (text: NullishOr<string>): string => text ?? ''
+
+/** `list`; empty when it is absent. */
+const listOrEmpty = <A>(list: NullishOr<readonly A[]>): readonly A[] => list ?? []
+
+/** A CodeableConcept as a summary shows it (`CodeableConcept.labelOrCode`); empty for none. */
+const codeableText = (concept: NullishOr<CodeableConcept.Type>): string =>
+  Option.fromNullable(concept).pipe(
+    Option.flatMap(CodeableConcept.labelOrCode),
+    Option.getOrElse(() => '')
+  )
+
+/** A Quantity as a summary shows it (`Quantity.text`); empty for none. */
+const quantityText = (quantity: NullishOr<Quantity.Type>): string =>
+  Option.fromNullable(quantity).pipe(
+    Option.flatMap(Quantity.text),
+    Option.getOrElse(() => '')
+  )
+
+/** Join reviewer-facing parts with a middle dot, dropping empties. */
+const joinSummary = (parts: readonly string[]): string =>
+  parts
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0)
+    .join(' · ')
+
+/** `text`; `None` when it is empty. */
+const nonEmpty = (text: string): Option.Option<string> =>
+  Option.liftPredicate(text, (summary) => summary.length > 0)
+
+/** An instant as ISO text; `None` when it is absent. */
+const instantText = (instant: NullishOr<DateTime.Utc>): Option.Option<string> =>
+  Option.map(Option.fromNullable(instant), DateTime.formatIso)
+
+/** A DiagnosticReport's `effective[x]` as text: the instant, or the period's start and end. */
+const effectiveText = (
+  effectiveDateTime: NullishOr<DateTime.Utc>,
+  effectivePeriod: NullishOr<typeof Period.Schema.Type>
+): string =>
+  pipe(
+    instantText(effectiveDateTime),
+    Option.orElse(() =>
+      Option.map(Option.fromNullable(effectivePeriod), ({ start, end }) =>
+        Arr.getSomes([instantText(start), instantText(end)]).join(' – ')
+      )
+    ),
+    Option.getOrElse(() => '')
+  )
+
+/** How many results a DiagnosticReport lists, as "1 result" or "3 results"; empty for none. */
+const resultCountText = (results: number): string =>
+  Match.value(results).pipe(
+    Match.when(0, () => ''),
+    Match.when(1, () => '1 result'),
+    Match.orElse(() => `${results} results`)
+  )
+
+/** A prescription's or a dispense's summary: its medication and its status. */
+const medicationSummary = ({
+  medicationCodeableConcept,
+  status,
+}: {
+  readonly medicationCodeableConcept: NullishOr<CodeableConcept.Type>
+  readonly status: NullishOr<string>
+}): string => joinSummary([codeableText(medicationCodeableConcept), textOrEmpty(status)])
+
+/**
+ * `resource`'s one-line summary; `None` for a type with no summary, or one
+ * whose summary fields say nothing.
+ */
+const summaryIfDescribed = (resource: FhirResource): Option.Option<string> =>
+  Match.value(resource).pipe(
+    Match.discriminators('resourceType')({
+      Patient: ({ name, birthDate }) =>
+        joinSummary([
+          textOrEmpty(HumanName.displayName(listOrEmpty(name))),
+          textOrEmpty(birthDate),
+        ]),
+      MedicationRequest: medicationSummary,
+      MedicationDispense: medicationSummary,
+      Observation: ({ code, valueQuantity, valueCodeableConcept, valueString }) =>
+        joinSummary([
+          codeableText(code),
+          textOrEmpty(
+            [
+              quantityText(valueQuantity),
+              codeableText(valueCodeableConcept),
+              textOrEmpty(valueString).trim(),
+            ].find((part) => part.length > 0)
+          ),
+        ]),
+      DiagnosticReport: ({ code, effectiveDateTime, effectivePeriod, result, status }) =>
+        joinSummary([
+          codeableText(code),
+          effectiveText(effectiveDateTime, effectivePeriod),
+          resultCountText(listOrEmpty(result).length),
+          textOrEmpty(status),
+        ]),
+      Practitioner: ({ name }) => textOrEmpty(HumanName.displayName(listOrEmpty(name))),
+    }),
+    Match.option,
+    Option.flatMap(nonEmpty)
+  )
+
+export { summaryIfDescribed }

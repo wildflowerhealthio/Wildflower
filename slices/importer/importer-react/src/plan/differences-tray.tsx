@@ -6,9 +6,9 @@ import { Checkbox } from '@wildflowerhealthio/react-tundraish'
 import { type DateTime, type HashSet, Match, Option } from 'effect'
 import type { JSX } from 'react'
 
-import * as FieldValueText from './field-value-text.ts'
 import { FieldValue } from './field-value.tsx'
 import * as MergeDifferences from './merge-differences.ts'
+import * as FieldValueText from './wording/field-value-text.ts'
 import { DIFFERENCES_HEADING, GAINS_WORD, updateWithImportLabel } from './wording/plan-text.ts'
 import styles from './differences-tray.module.css'
 

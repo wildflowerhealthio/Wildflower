@@ -1,0 +1,13 @@
+/* Full width and tall enough to tap below 768px; its own width from there. */
+.import-button {
+  flex: 1 1 auto;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+@media (min-width: 768px) {
+  .import-button {
+    flex: none;
+    min-height: 0;
+  }
+}

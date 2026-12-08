@@ -197,14 +197,30 @@ The importer has no HTTP wire union to derive, so there is no separate
     invalidated after a write either way, and a delivery whose apply
     throws logged and thrown once to the nearest error boundary.
 - **`src/plan/`** — the import plan page. Its files sit in a folder per part
-  of the page, each named for what it holds: `manual-inspection-records/` (the records a
-  person inspects, as cards: those with no choice, or a choice that needs
-  their eyes), `automatic-choice-records/` (the records the importer chose
-  for, as rows, with `resource-type-group/`), `record-sheet/` (one folder
-  per section of the sheet), and `wording/` (the words shared across them).
-  Logic more than one folder reads sits in the nearest folder over them, so
-  `merge-differences.ts` and `use-existing-record-picking.ts` sit in `plan/`.
-  A part keeps its reading pure and its hook data only: no hook returns JSX.
+  of the page, each named for what it holds: `summary-card/`,
+  `manual-inspection-records/` (the records a person inspects, as cards: those with no choice, or a choice that needs their eyes, one
+  `manual-inspection-record-card/` each), `import-bar/`, `automatic-choice-records/` (the records the importer chose
+  for, as rows: `people-section/`, `file-set-section/`,
+  `resource-type-group/` and `automatic-choice-record-row/`), `record-sheet/`
+  (one folder per section of the sheet, `details/` among them),
+  `existing-picker/` (the existing-record picker, its search, its query and
+  the hook three parts open it with) and `wording/` (the words shared across
+  them). Logic or a component more than one folder reads sits in the nearest
+  folder over them, so `merge-differences.ts`, `manual-inspection-record-card-ids.ts`,
+  `use-referenced-records.ts`, `differences-tray.tsx`, `field-value.tsx`
+  and `row-detail-text.tsx` sit in `plan/`. A big part splits into small
+  components, each owning its piece, and a small component keeps its UI
+  logic (its state, handlers and labels) inline. A hook sits beside a
+  component only for page-sized logic or model thinking, and returns data
+  only: no hook returns JSX. A model rule a part reads (grouping, ordering,
+  paging) sits in a pure `.ts` module beside it, named for what it holds,
+  exported for its test.
+  - `use-referenced-records.ts` — `useReferencedRecords`, every record of
+    the review's resolution titled once (`wording/row-text.ts`'
+    `referencedRecordsOf`). The page works it out once per review and hands
+    it, as a prop, to the automatic-choice records, whose rows read their titles
+    and details off it, and to the record sheet, whose References and
+    referrers do.
   - `reviewed-plan.tsx` — `ReviewedPlan`, the review on screen.
     The screen renders it for the `Reviewing`, `Writing` and `Done`
     phases, at the same place, so it stays mounted from Reviewing to
@@ -301,7 +317,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     - `record-sheet.tsx` — `RecordSheet`: everything about one record and
       its choice, in react-tundraish's `Dialog`, which is a bottom sheet at
       every width, titled by the record's FHIR resource type. It takes the
-      review and the record as the review resolves it
+      review, the records the page titled once (`useReferencedRecords`) and
+      the record as the review resolves it
       (`PlanResolution.ResolvedRecord`) and lays out, in one column, its
       heading (`record-sheet-heading.tsx`, the record's title, the row's,
       `rowTitleOf`, with a Changed `Chip` once the reviewer changed its
@@ -315,11 +332,11 @@ The importer has no HTTP wire union to derive, so there is no separate
       section decides what it shows, and whether it shows, in its own
       folder.
     - `use-record-sheet.ts` — `useRecordSheet`, the sheet's logic, data
-      only: the title's ref and text, the literal its Details show, every
-      record of the resolution titled once (`referencedRecordsOf`) and the
+      only: the title's ref and text, the literal its Details show, the
       record's referrers (`useReferrers`), which three sections read, the
       existing-record picker its choice opens (`useExistingRecordPicking`
-      over its one record, as `picking`, props the sheet renders after its
+      over its one record: `openExistingRecordPicker`, and
+      `existingRecordPicker`, props the sheet renders after its
       own dialog so the picker opens over the sheet), and the handler a
       reference follows. Following a reference shows the record it names in
       the same sheet (`showRecord`), committed at once so focus can go to
@@ -327,10 +344,11 @@ The importer has no HTTP wire union to derive, so there is no separate
       focus goes back to what opened it, or to the record's title when that
       is gone.
     - `use-referrers.ts` — `useReferrers`, a record's referrers, read once
-      per sheet for the sections that show them. `referrersOf`, beside it, is
-      the records of the resolution holding a reference that names a
-      record, in plan order, each once, a record never its own referrer:
-      read off each referrer's resolved references
+      per sheet, over the records the page titled once
+      (`useReferencedRecords`), for the sections that show them. `referrersOf`,
+      beside it, is the records of the resolution holding a reference that
+      names a record, in plan order, each once, a record never its own
+      referrer: read off each referrer's resolved references
       (`PlanResolution.ResolvedReference`'s `namedRecordKey`, which
       importer-core reads off the record's resource as reviewed, before its
       references are resolved, by the plan's own naming), so a reference by
@@ -347,8 +365,8 @@ The importer has no HTTP wire union to derive, so there is no separate
       and the component, named for the kind of thing it is
       (`ChangedFieldsSection`), which calls its hook on a line of its own and
       shows nothing, no wrapper, while the reading is `None`. Every section
-      sits under a `RecordSheetSection` (`record-sheet-section.tsx` in
-      `plan/`, a region named by its small heading).
+      sits under a `RecordSheetSection` (`record-sheet-section.tsx`, a
+      region named by its small heading).
     - `record-choice/` — **On import**, the record's `RecordChoice`, always
       shown: `recordChoiceFactsOf` reads the `RecordChoiceFacts`, how many
       records reference the record, its possible merges, and why its
@@ -435,22 +453,25 @@ The importer has no HTTP wire union to derive, so there is no separate
       it has one: what the import does with the record it names ("Save as a
       new record", "Use existing", "Use existing, updated", "Don't add", "Not
       needed", "Select…" while it has no choice), or "Display only".
-  - `summary-card.tsx` — the kicker, "N records from M files" (M counts every
-    picked file, those nothing was read from included), the four counts
+  - `summary-card/summary-card.tsx` — `SummaryCard`, over the totals and
+    the batch: the kicker, "N records from M files" (M counts every
+    picked file, those nothing was read from included; `summary-files.ts`'
+    `pickedFileCountOf`), the four counts
     (Create, Update, Link to existing, Needs a decision, the last
     warning-coloured with "N open" while any record has no choice; two
     columns below 768px, four from it), one line per file set, and one red
-    line per unreadable or unrecognised file.
+    line per unreadable or unrecognised file (`fileLinesFromBatch`).
   - `manual-inspection-records/manual-inspection-records.tsx` — `ManualInspectionRecords`, the **Needs a decision** section, only when a
     record needs one (`PlanEntry.needsDecision`, read off its
     suggestion, so a decided record stays listed): the heading, why these
-    records are asked about, and one `DecisionCard` per record in plan
-    order, each given how many records reference it
-    (`RecordReferences.referrersOf`), its possible merges, its DOM id (its index
-    in the plan's entries, which a choice never changes;
-    `decision-card-ids.ts`, which also gives its React key, its record key
+    records are asked about, and one `ManualInspectionRecordCard` per record in plan
+    order, rendered inline, each given how many records reference
+    it (`RecordReferences.referrersOf`), its possible merges, its DOM id (its
+    index in the plan's entries, which a choice never changes;
+    `manual-inspection-record-card-ids.ts`, which also gives its React key, its record key
     as text) and whether the write is in flight.
-  - `decision-card.tsx` — one record that needs a decision: "Select a
+  - `manual-inspection-records/manual-inspection-record-card/manual-inspection-record-card.tsx` — `ManualInspectionRecordCard`,
+    one record that needs a decision: "Select a
     Patient record for Tyra Banks from `b.har`", a meta line ("Not
     selected" while nothing is chosen; "N identifier matches" for a record
     several existing records carry the identifier of, else "N possible
@@ -488,19 +509,25 @@ The importer has no HTTP wire union to derive, so there is no separate
     none is, partly checked otherwise. A click
     takes none when every one is taken (a link), else every one. It is the
     parent of the per-field list #1469 adds.
-  - `import-bar.tsx` — the sticky bar: the sentence and the Import button
-    ("Import · 47 new, 2 updated, 65 linked", described by the sentence), or
-    a warning line naming the first record with no choice, **Go to record**
-    (which scrolls that record's card into view, smoothly unless the reader
-    asked for reduced motion, and focuses its first radio) and the button
-    disabled, or, when nothing would be written, a sentence alone (one for a
-    plan whose records are all the same as existing ones, one for files no
-    record could be read from). While the files are read again under changed
-    settings the ready sentence is "Reading the files again under the new
-    settings…" and the button is disabled. Above it, full width: why the last
-    write did not end in an import, in a danger `Notice` listing each
-    distinct refusal; settings not applied to the plan shown, by format,
-    once, in a danger `Notice` with **Try again**
+  - `import-bar/import-bar.tsx` — `ImportBar`, the sticky bar, over the
+    review, whether the write is in flight and the settings' status; it
+    matches the review's write and renders one of three parts.
+    `ReadyToImportAction` is the sentence and the Import button (`ImportButton`,
+    "Import · 47 new, 2 updated, 65 linked", described by the sentence).
+    `UndecidedRecordAction` is a warning line naming the first record with
+    no choice, **Go to record** (which scrolls that record's card into view,
+    smoothly unless the reader asked for reduced motion, and focuses its
+    first radio) and the button disabled. `NothingToImportSentence`, when
+    nothing would be written, is a sentence alone (one for a plan whose
+    records are all the same as existing ones, one for files no record could
+    be read from). While the files are read again under changed settings the
+    ready sentence is "Reading the files again under the new settings…" and
+    the button is disabled. Above it, full width, the page renders three
+    lines, each in its own file in `import-bar/` and each only when it has
+    something to say. `WriteFailureNotice` is why the last write did not end
+    in an import, in a danger `Notice` listing each distinct refusal.
+    `SettingsNotAppliedNotice` is settings not applied to the plan shown, by
+    format, once, in a danger `Notice` with **Try again**
     (`settingsNotAppliedMessage`). The notice opens with why: "The files
     could not be read again under the new DICOM image settings." when the
     last read again failed in its read; "The files were read again under
@@ -509,7 +536,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     settings were not applied." when none failed under the settings as
     set. It ends "The import plan
     shown was read under the settings before, and Import writes that
-    plan."; and the choices the last
+    plan.". `ChoicesNotKeptLine` is the choices the last
     read again could not keep, as a plain muted line ("2 choices were not
     kept: their records changed under the new settings."). Below 768px the bar's own box goes (`display:
     contents`), so the sentence scrolls with the page and only the action's
@@ -520,22 +547,26 @@ The importer has no HTTP wire union to derive, so there is no separate
     the heading, "N records. Matched by identifier, or with no similar
     existing record. Change any; changes are listed first." when it lists a
     record, then its
-    sections (`plan-sections.ts`, computed once per review), all in one
+    sections (`useAutomaticChoiceRecords`, computed once per review over the
+    records the page titled once), all in one
     `<fieldset disabled>`, named by the heading, while the write is in
     flight, so every select, menu, Reset, Show more, fold line and settings
     field is disabled. Each section is a region named by its visible heading
     (`aria-labelledby`); a file set's by the format and the files' title.
-    `people-section.tsx` is the Patients and
+    The page passes each section its data and the section decides what it
+    shows. `people-section/people-section.tsx` is the Patients and
     Practitioners, wherever they come from ("Patient and Practitioner",
-    "Other records reference these.", a group per type, no menu);
-    `file-section.tsx` is one file set, under the format's
+    "Other records reference these.", a group per type, no menu), and
+    nothing when there are none;
+    `file-set-section/file-set-section.tsx` (`FileSetSection`) is one file
+    set (`fileSet`), under the format's
     `display.title` from the registry and the set's title in mono: a group
     per type of its other records, then what its decode noted, one plain
     line each (information, not a `Notice`), then its format's Settings.
     A section is keyed by its set's id (`FormatDecode.makeId`), which a
     read again under other settings keeps, so it and its groups' paging,
     folds and open Settings survive one.
-  - `file-settings.tsx` — a file's Settings, at the end of its section, for
+  - `file-set-section/file-settings.tsx` — a file's Settings, at the end of its section, for
     a format with a settings picker in the registry: a `<details>`, its
     marker hidden, whose summary reads "Settings" in the accent and, muted,
     what the settings say (the registry's `settingsLineOf`: a DICOM image's
@@ -551,14 +582,19 @@ The importer has no HTTP wire union to derive, so there is no separate
     `TimeZoneField`'s own rule, which takes a zone set from outside and
     leaves its own report echoing back alone. The panel is a card whose gap
     spaces the picker's fields (`file-settings.module.css`).
-  - `plan-sections.ts` — the `PlanSections` namespace, pure: the sections of
-    Decided automatically read off a review (`sectionsOf`), every record
-    that does not need a decision in exactly one group, so a card's record
-    is never also a row. A `Section` is `People`, when a Patient or
-    Practitioner needs no decision, or a `FileSet` (by its origin and
-    format, its notes, and how many file sets its format brings), each
-    holding `Group`s by type in the order the types first come (people:
-    Patient, then Practitioner). The file sets are the batch's as read,
+  - `automatic-choice-records/automatic-choice-sections.ts` — the
+    `AutomaticChoiceSections` namespace, pure: the sections of the
+    automatic-choice records read off a review and the records the page titled
+    once (`sectionsFromReview`; `use-automatic-choice-records.ts` holds them, with how many
+    records they hold, in a `useMemo`), every record
+    that does not need a decision in exactly one resource type's rows, so a card's record
+    is never also a row. `Sections` holds the `people`, the Patients and
+    Practitioners that need no decision by resource type (Patient, then
+    Practitioner, `PEOPLE_TYPES`; empty when there are none), and the
+    `fileSets`, each a `FileSet` (by its origin and format, its notes, and
+    how many file sets its format brings) holding its `rowsByResourceType`
+    in the order the types first come. `isEmpty` is whether there are
+    neither, and `rowsByResourceTypeOf` every section's rows in order. The file sets are the batch's as read,
     format by format in registry order, each format's in the order of their
     first picked files among those it claimed (so a section keeps its place
     when a format is read again): each set Place finished and,
@@ -566,56 +602,69 @@ The importer has no HTTP wire union to derive, so there is no separate
     as a set of its own, since a setting may be why and its settings are
     where that is put right. A set has a section when it has a row, notes or
     settings. A record several sets bring is under the set it is listed
-    under (`IncomingRecord.Type`'s `listedUnder`). A `Row` is the record's plan entry, its
+    under (`IncomingRecord.Type`'s `listedUnder`). Its rows come from
+    `automatic-choice-record-row/automatic-choice-record-rows.ts`, the
+    `AutomaticChoiceRecordRows` namespace: a `Row` is the record's plan entry, its
     label (`RowLabel`, never `Open`, since a record decided automatically
     always has a choice), the differences of the merge its suggestion makes
-    (`suggestedDifferences`, from the review's possible merges), its title and
-    detail (`wording/row-text.ts`, every record of the plan titled once per review),
-    how many records reference it, and its possible merges, each with the title
-    its option names it by. Its entry is a `DecidedEntry` (`reason-tag.ts`),
+    (`suggestedDifferences`, importer-core's `suggestedDifferencesOf` over
+    the review's possible merges), its title and detail (`wording/row-text.ts`,
+    over the records the page titled once),
+    how many records reference it, its possible merges, each with the title
+    its option names it by, and its reason line (`reasonLineOf`): its
+    reason tag, for a Patient or Practitioner (`isPerson`) also its file and
+    how many records reference it, then whether it is not needed. A row is
+    made by `rowFromResolved`, for each record of the resolution that is
+    decided (`isDecidedRecord`). Its entry is a `DecidedEntry` (`wording/reason-tag.ts`),
     one suggested for a `DecidedReason`, so the reason is read off the entry
     and held nowhere else. A row is a `Data` value of only what its row
     shows, not the record's resolution: two rows are `Equal.equals` when each
     part is (the entry and the differences the same objects, the text the
     same, the possible merges equal), so a choice that resolves a record
     again but changes nothing its row shows gives an equal row. The sections
-    are found again for each review, in time proportional to the plan. A
-    group's `listed` rows run changed first, then by label (Update, Create, Don't add and not needed, Link to existing), plan
-    order among equals (`rowOrder`); its `folded` rows are those the same as
-    existing (`isSameAsExisting`: one identifier match, no differences from
-    the record it merges into, linked, not changed). It also gives a group's
-    keys (its menu acts on every record, folded ones included), and holds
-    its counts by label; it gives a page of its listed rows
-    (`listedPageOf`: the first `FIRST_PAGE_SIZE`, 6, then `PAGE_SIZE`, 20,
-    more per "Show more") and a row's last line (`reasonLineOf`). Long
+    are found again for each review, in time proportional to the plan.
+    `resource-type-group/resource-type-rows.ts`, the `ResourceTypeRows`
+    namespace, is one type's rows (`fromRows`): its `listed` rows run
+    changed first, then by label (Update, Create, Don't add and not needed,
+    Link to existing), plan order among equals (`rowOrder`); its `folded`
+    rows are those the same as existing (`isSameAsExisting`: one identifier
+    match, no differences from the record it merges into, linked, not
+    changed); and it holds its counts by label. It gives the rows' keys (a
+    file set's menu acts on every record, folded ones included) and a page
+    of the listed rows (`listedPageOf`: the first `FIRST_PAGE_SIZE`, 6,
+    then `PAGE_SIZE`, 20, more per "Show more"). Long
     groups page with "Show 20 more" where the style guide prefers infinite
     scroll: the design and the maintainer chose it for these groups
     (2026-11-27).
   - `automatic-choice-records/resource-type-group/resource-type-group.tsx` — `ResourceTypeGroup`, one type's rows, no landmark of its own:
-    "MedicationRequest · 9" (every row, folded ones included), its status line ("2 new · 7 linked"), in a
-    file set's section a `Menu` "Set every MedicationRequest" (Create all N,
-    Reset to suggested, Don't add any, the last destructive), the listed
-    rows a page at a time, "Show N more", then "N same as existing ·
-    Show/Hide" over the folded rows. The rows, "Show N more" and the fold
-    line are one keyed list, so a row keeps its element, and its select its
-    focus, when a choice moves it between the folded and the listed rows.
-    How many rows are shown and whether the fold is open are its own state,
-    kept across a choice since the group is keyed by its type within its
-    section. It and its rows read the import's actions from context, and it
-    holds which of its records the existing-record picker is open for
-    (`use-existing-record-picking.ts`): each row gets the one stable
-    `openPicker`, and the group shows the picker itself, after its rows,
-    from what the hook gives while it is open (`picking`, the picker's
-    props, never markup).
+    "MedicationRequest · 9" (every row, folded ones included), its status
+    line ("2 new · 7 linked"), the `menu` its section passes in, if any,
+    then its `ResourceTypeRowList`. A file set's section passes
+    `file-set-section/set-every-record-menu.tsx`'s `SetEveryRecordMenu`, a
+    `Menu` "Set every MedicationRequest" (Create all N, Reset to suggested,
+    Don't add any, the last destructive); the people's section passes none.
+    The group holds which of its records the existing-record picker is open
+    for (`existing-picker/use-existing-record-picking.ts`): each row gets
+    the one stable `openExistingRecordPicker`, and the group shows the
+    picker itself, after its rows, from what the hook gives while it is open
+    (`existingRecordPicker`, the picker's props, never markup).
+  - `resource-type-group/resource-type-row-list/resource-type-row-list.tsx`
+    — `ResourceTypeRowList`, the listed rows a page at a time, "Show N
+    more", then "N same as existing · Show/Hide" over the folded rows. The
+    rows, "Show N more" and the fold line are one keyed list, so a row
+    keeps its element, and its select its focus, when a choice moves it
+    between the folded and the listed rows. How many rows are shown and
+    whether the fold is open are its own state, kept across a choice since
+    the group is keyed by its type within its section.
     `ManualInspectionRecords` does the same for its cards. So a row and a card take
     neither the picker nor the plan it reads. A list hands the hook the
     entries of its own records, shown or not, and its heading.
-  - `plan-record-row.tsx` and `decision-card.tsx` are `React.memo` over
+  - `automatic-choice-record-row.tsx` and `manual-inspection-record-card.tsx` are `React.memo` over
     `propsAreEffectTsEqual` (react-kitchen-sink): a row or card renders again only
     when a prop changes in value (`Equal.equals`). The row is a `Data`
     value, a card's possible merges a `Data` list (importer-core;
     `possibleMergesOfRecord` answers a record with none with the same
-    empty list each time), and `openPicker` the same function on every
+    empty list each time), and `openExistingRecordPicker` the same function on every
     render. The actions and `openRecord` they read from context are the
     same on every render too, so opening or closing the record sheet renders
     no row again. So after
@@ -629,25 +678,28 @@ The importer has no HTTP wire union to derive, so there is no separate
     records ahead of it in merge order contribute to has new possible
     merges on every review (importer-core), so its row or card renders
     again on every step: never stale, only new.
-  - `plan-record-row.tsx` — one row: react-tundraish's `RecordRow` with the
+  - `automatic-choice-records/automatic-choice-record-row/automatic-choice-record-row.tsx` —
+    `AutomaticChoiceRecordRow`, one row, its own markup: the
     row's title, detail and last line as one button that opens the record's
     sheet (`openRecord`), a Changed `Chip` and Reset (the import's `resetChoices`) only when
     the reviewer changed its choice (`PlanEntry.isChanged`; Reset takes
     itself away, so it commits the reset and moves focus to the row's
-    select), its detail
-    and its last line, and a select named "On import: {title}" of
-    `row-options.ts`' options: one "Use {title}" per existing record
+    select), and its choice: `row-choice-select/row-choice-select.tsx`'s
+    `RowChoiceSelect`, a native select named "On import: {title}" of
+    `row-choices.ts`' choices (`choicesOf`), each one's value its place in
+    the list: one "Use {title}" per existing record
     (choosing it merges taking the fields that fill a gap,
     `RecordChoice.mergeFillingGaps` over its current differences; ", updated"
     and the success tone exactly when the merge the option stands for, the
     record's own when it merges into that record, else the one picking it
     makes, takes at least one of that possible merge's current differences, the
     neutral tone otherwise), then Save
-    as a new record (accent) and Don't add (muted). The selected option is
-    the entry's choice: a merge selects its existing record's option
-    whatever fields it takes. The select holds choices only. A Patient's or
+    as a new record (accent) and Don't add (muted). The selected choice is
+    the entry's (`selectedIndexOf`): a merge selects its existing record's
+    choice whatever fields it takes. While none is, "Select…" fills the
+    select in the warning tone. The select holds choices only. A Patient's or
     a Practitioner's row also carries a link into the existing-record
-    picker, `RecordRow`'s `action` under its select, which asks its group to
+    picker, under its select, which asks its group to
     open the picker for its record: "Use existing…" while the
     record has no existing record, else "Choose another existing record…".
     It is a link rather than an option because arrowing through a closed
@@ -655,7 +707,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     option that opened the picker would open it under a keyboard reader.
     The picker puts focus back on the link when it closes; the link keeps
     its element when the row moves among the changed rows.
-  - `existing-picker.tsx` — the **existing-record picker**: point an
+  - `existing-picker/existing-picker.tsx` — the **existing-record picker**: point an
     incoming Patient or Practitioner at an existing record the matcher did
     not offer. It opens for a record of a type an existing-record query can
     be made for (`ExistingRecordQuery.queriableResourceTypeOf`), from its
@@ -712,7 +764,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     not per keystroke. A third
     group, "Other imported records", picking which would merge two incoming
     records, is #1470 and not built.
-  - `use-existing-record-search.ts` — `useExistingRecordSearch`, the
+  - `existing-picker/use-existing-record-search.ts` — `useExistingRecordSearch`, the
     picker's records: the search field's text, searched once typing pauses
     300ms (`useDebouncedCallback`), through TanStack Query and
     `useRunAuthed`, keyed under `SERVER_RESOURCES_QUERY_KEY` so a write
@@ -728,8 +780,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     `Failed` or `Found` with its records, where its list ends (`ListEnd`:
     `Complete`, `MorePages` with a stable way to read the next page,
     `CutOff`) and whether they are the last search's (`isUpdating`).
-  - `existing-record-query.ts` — the `ExistingRecordQuery` namespace, pure:
-    what the text asks for, by the type searched (`of`), and the one list
+  - `existing-picker/existing-record-query.ts` — the `ExistingRecordQuery` namespace, pure:
+    what the text asks for, by the type searched (`fromSearchText`), and the one list
     of the types it has a query for (`QueriableResourceType`: a Patient and a
     Practitioner): blank text every record
     (`Everything`); for a Patient, text typed as a date (`1990`, `1990-01`,
@@ -746,7 +798,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     before showing the picker, the picker and its search are typed by
     `QueriableResourceType`, and the picker's text by type (`SEARCH_PLACEHOLDERS`,
     `GRADED_ON_LINES`) is keyed by it.
-  - `reason-tag.ts` — why a record is suggested what it is: what a card's
+  - `wording/reason-tag.ts` — why a record is suggested what it is: what a card's
     meta line counts (`decisionMatchesOf`), either kind of record's reason in
     one line, as its sheet says it (`suggestionReasonOf`), and a row's tag,
     the suggestion's whatever the reviewer
@@ -761,7 +813,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   - `row-detail-text.tsx` — `RowDetailText`, a row's or an existing
     record's detail as shown: its text, or an identifier's value in mono.
   - `wording/row-text.ts` — a row's title (a person's name, else the resource's
-    one-line summary, `describe-resource.ts`' `summaryIfDescribed`, else
+    one-line summary, `wording/describe-resource.ts`' `summaryIfDescribed`, else
     the plan's title for it), an existing record's title in an option (the
     same, else its literal reference), an existing record's detail in
     the existing-record picker (`existingDetailOf`, read off the stored
@@ -779,7 +831,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     names none of them by, still shows. `referencedRecordsOf` holds
     every record of the resolution by its key, each with its type, its
     title and how the plan counts it, which a record's sheet also reads.
-  - `describe-resource.ts` — a resource's one-line summary per type, read
+  - `wording/describe-resource.ts` — a resource's one-line summary per type, read
     off the decoded resource's summary fields (`summaryIfDescribed`, `None`
     for a type with no summary or one whose summary fields say nothing).
     A summary field left `null` by the decode, or `undefined` by a resource
@@ -791,12 +843,12 @@ The importer has no HTTP wire union to derive, so there is no separate
     **Import complete**, then a success `Notice` of what was created,
     updated and linked, with **Import more files** as its action.
   - `wording/plan-text.ts` — every sentence, label and plural the page shows.
-    `record-text.ts` — how a record or resource is named in a sentence:
+    `wording/record-text.ts` — how a record or resource is named in a sentence:
     `titleOf` (a record: a Patient's or Practitioner's name, else the plan's
     title for it), `titleOfResource` (a stored resource: a person's name,
     else its literal reference), `updatedOnOf` (when a stored resource was
     last updated), `fileTitleOf` (the file set it is listed under) and `statedIdentityFieldsOf` (name, birthDate, gender for a
-    Patient; name for a Practitioner). `field-value-text.ts` — a top-level
+    Patient; name for a Practitioner). `wording/field-value-text.ts` — a top-level
     field's value as text: each name as shown, an address as its lines,
     each contact point as its system and value, each with its `use`;
     identifiers as their values (in mono); `extension` as how many; the
@@ -1099,9 +1151,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   zone change says the choice it could not keep above the import bar, keeps
   the other, and stops saying so at the next choice.
 - `plan/wording/plan-text.test.ts` pins the page's sentences as whole values (both write failures' and a file's settings' among them), and as a property that a file set's line
-  leaves out exactly its zero parts and its parts sum to its records; `plan/record-text.test.ts` pins a record's
+  leaves out exactly its zero parts and its parts sum to its records; `plan/wording/record-text.test.ts` pins a record's
   and a stored resource's title in a sentence and the identity fields it
-  states; `plan/field-value-text.test.ts` pins each field's text, and as
+  states; `plan/wording/field-value-text.test.ts` pins each field's text, and as
   properties that a scalar reads as itself and a value of no common shape as
   compact JSON cut short at 80 characters, and the two sides of a difference
   that would read alike shown as JSON;
@@ -1111,43 +1163,60 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   share, a field taken that no longer differs counting for nothing, the
   identifiers a merge adds, the possible merge a choice merges into, and a
   field taken or left keeping the rest); the lookups that find them are importer-core's
-  and tested there; `plan/plan-sections.test.ts`
+  and tested there, `suggestedDifferencesOf` among them;
+  `plan/automatic-choice-records/automatic-choice-sections.test.ts`
   pins as properties over arbitrary plans (records two file sets bring,
   placeholder copies, records not needed, identifier matches whose suggestion
   fills gaps) that every record that needs no decision is in exactly one
   group and none that needs one is, that the people's section holds
   exactly the Patients and Practitioners and each file set's section its
-  own records, and that changed rows come first and the fold holds exactly the unchanged identifier matches with nothing to merge, and as examples the order by label and the pages, and a file set
+  own records, and that changed rows come first and the fold holds exactly the unchanged identifier matches with nothing to merge, and as examples the order by label, and a file set
   with a row, with notes alone, or of a format with settings (an unreadable
   file of one included) getting a section, in the order of its files, and
-  one with none of them not; `plan/reason-tag.test.ts` and
+  one with none of them not; `plan/wording/reason-tag.test.ts` and
   `plan/wording/row-text.test.ts` pin the tags, titles and details whole (a
   reference to a record with no choice yet titled by that record);
-  `plan/row-options.test.ts` pins the option each choice selects, ", updated"
-  exactly when the merge an option stands for takes a current difference,
-  and an option's merge filling that possible merge's gaps;
-  `plan/existing-record-query.test.ts` pins what text asks for by type
+  `plan/automatic-choice-records/automatic-choice-record-row/row-choice-select/row-choices.test.ts` pins the choice each effective choice selects, ", updated"
+  exactly when the merge a choice stands for takes a current difference,
+  and a choice's merge filling that possible merge's gaps, and
+  `row-choice-select.test.tsx` renders the select picking a choice and its
+  placeholder while none is the record's;
+  `automatic-choice-record-row/automatic-choice-record-rows.test.ts` pins a
+  person's reason line naming its file and another record's not;
+  `plan/existing-picker/existing-record-query.test.ts` pins what text asks for by type
   (and, as a property, exactly the words typed whatever the spacing), the
   words a text holds and the types a query can be made for;
-  `plan/existing-picker.test.tsx`
+  `plan/existing-picker/existing-picker.test.tsx`
   renders the picker searching, with no server record, with a failed
   search, paging as its end comes into view until a short page limit cuts
   it off (three reads), saying a search was cut off though nothing it read
   holds every word, and keeping
   the last search's records and selection while the next is read, the
   selection dropped once it lands without it;
-  `plan/record-group.test.tsx` sets every record of a group from its menu,
-  the rows not shown and those folded included;
-  `plan/plan-record-row.test.tsx` renders a row suggested new, whose text
+  `plan/automatic-choice-records/resource-type-group/resource-type-group.test.tsx`
+  renders a group's heading, counting its folded rows, its status line,
+  and the menu its section passes, if any;
+  `resource-type-row-list/resource-type-row-list.test.tsx` its first page,
+  "Show N more" and the fold line, the folded rows only while it is open;
+  `plan/automatic-choice-records/file-set-section/set-every-record-menu.test.tsx`
+  sets every record of a group from its menu, the rows not shown and those
+  folded included;
+  `plan/import-bar/import-bar.test.tsx` renders what the bar and the
+  lines above it say for each state, `plan/summary-card/summary-card.test.tsx`
+  the summary's title and open count and `summary-files.test.ts` its file
+  lines and picked-file count, and
+  `plan/manual-inspection-records/manual-inspection-records.test.tsx` a card per
+  record that needs a decision, under its DOM id;
+  `plan/automatic-choice-records/automatic-choice-record-row/automatic-choice-record-row.test.tsx` renders a row suggested new, whose text
   opens its record's sheet, an
   identifier match's update, each with its choices only and its link into
   the existing-record picker, and a changed row reset;
-  `plan/decision-card.test.tsx` renders a
+  `plan/manual-inspection-records/manual-inspection-record-card/manual-inspection-record-card.test.tsx` renders a
   card not selected, with an existing record selected, with Don't add
   selected, and for a record several existing records carry the identifier
   of. Both pin that a row or card is not rendered again when its parent
   renders it with the same props, and is rendered again once a prop
-  changes. `plan/needs-a-decision.test.tsx` pins that the list, rendered
+  changes. `plan/manual-inspection-records/manual-inspection-records.test.tsx` pins that the list, rendered
   again with the same review under the same actions, renders no card again.
   `plan/import-actions-context.test.tsx` pins that the two lists, rendered
   again by their parent under the same actions, render no row or card
@@ -1156,7 +1225,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   `plan/automatic-choice-records/automatic-choice-records.test.tsx` pins, over the batch
   `plan/generated-batch.test-helpers.ts` builds, which rows and cards one
   step renders again, one test per case this file lists under
-  `plan-record-row.tsx` above, and
+  `automatic-choice-record-row.tsx` above, and
   that every card and no row renders again when the write is sent and when
   a write that failed settles back at its review.
   `plan/automatic-choice-records/automatic-choice-records.warm-and-cold.test.tsx` holds, over random
@@ -1221,7 +1290,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   back, renders no row again when it opens or closes, and follows a
   reference without rendering a row again, focus back on the row that
   opened it once closed.
-  `plan/use-existing-record-picking.test.tsx`, under StrictMode, pins that
+  `plan/existing-picker/use-existing-record-picking.test.tsx`, under StrictMode, pins that
   the picker does not open again for a row a pick folded away once it is
   unfolded, nor for a row a pick sorted below its group's shown page once
   "Show more" shows it, nor for a record a read again dropped while it was
@@ -1230,10 +1299,12 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   a read again moves its record from its group to the cards; and that
   focus goes back to the link that opened it, or to the group's heading
   when a pick folded that link's row away. It pins too the hook's
-  `picking`: none while closed or for a record of a type no server query
+  `existingRecordPicker`: none while closed or for a record of a type no server query
   is made for, else the picker's props for the record, whose pick is that
   record's. They build
-  records and plans with `plan/plan.test-helpers.ts`. A test that renders a
+  records and plans with `plan/plan.test-helpers.ts`, whose
+  `automaticChoiceSectionsOf` reads a review's automatic-choice sections with every
+  record titled as the page titles it. A test that renders a
   component of the page without the screen or the page renders it under
   the page's two contexts with `plan/plan-contexts.test-helpers.tsx`:
   `renderInPlanContexts`, or `PlanContexts` over actions a test holds,
@@ -1243,7 +1314,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   `plan/render-counts.test-helpers.ts`: the file mocks `react` with
   `withCountedMemo`, whose `memo` counts each render of the function
   component it wraps, and reads a component's count with
-  `rendersOf(DecisionCard)`, or every memoised component's together with
+  `rendersOf(ManualInspectionRecordCard)`, or every memoised component's together with
   `rendersOfEveryMemoised()`.
 
 ## References

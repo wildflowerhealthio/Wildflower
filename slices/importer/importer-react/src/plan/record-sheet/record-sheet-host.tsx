@@ -11,12 +11,15 @@ import { Array as Arr, Equal, Option } from 'effect'
 import { type JSX, type ReactNode, type RefObject, useCallback, useRef, useState } from 'react'
 
 import { OpenRecordActionContext } from '../open-record-action-context.ts'
+import type { ReferencedRecords } from '../wording/row-text.ts'
 import { RecordSheet } from './record-sheet.tsx'
 
 /** What {@link RecordSheetHost} opens the sheet over, and for whom. */
 interface RecordSheetHostProps {
   /** The review under way, whose plan's records the sheet opens for. */
   readonly review: Review
+  /** Every record of the review's resolution, titled once (`useReferencedRecords`). */
+  readonly referencedRecords: ReferencedRecords
   /** Whether the write is in flight. */
   readonly importInFlight: boolean
   /** Where focus goes when the sheet closes and the row that opened it is gone: a heading of the page, focusable from script (`tabIndex={-1}`). */
@@ -54,6 +57,7 @@ interface RecordSheetHostProps {
  */
 const RecordSheetHost = ({
   review,
+  referencedRecords,
   importInFlight,
   fallbackFocus,
   children,
@@ -79,6 +83,7 @@ const RecordSheetHost = ({
           <RecordSheet
             key="record-sheet"
             review={review}
+            referencedRecords={referencedRecords}
             resolved={resolved}
             importInFlight={importInFlight}
             showRecord={showRecord}

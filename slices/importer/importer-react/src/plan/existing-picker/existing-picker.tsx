@@ -1,0 +1,535 @@
+// oxlint-disable import/max-dependencies -- the picker searches the server over the plan's values and the review's possible merges, each importer-core sub-path its own module
+import { type MatchGrade, MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
+import {
+  type FhirResource,
+  type FhirResourceWithId,
+  literalReferenceOf,
+  sameStoredResource,
+} from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  type ExistingRecord,
+  type ImportPlan,
+  PlanEntry,
+} from '@wildflowerhealthio/importer-core/domain'
+import {
+  type PossibleMerge,
+  possibleMergeIntoPicked,
+} from '@wildflowerhealthio/importer-core/review'
+import {
+  Dialog,
+  Notice,
+  type StatusTone,
+  StatusBadge,
+  TextField,
+} from '@wildflowerhealthio/react-tundraish'
+import { Array as Arr, type DateTime, Match, Option } from 'effect'
+import { type JSX, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+
+import { DifferenceList } from '../differences-tray.tsx'
+import * as MergeDifferences from '../merge-differences.ts'
+import { RowDetailText } from '../row-detail-text.tsx'
+import {
+  ADDS_IDENTIFIER_LEAD,
+  CANCEL_LABEL,
+  CHOOSE_A_RECORD_LABEL,
+  chooseExistingForLine,
+  chooseExistingHeading,
+  DIFFERENCES_HEADING,
+  EXISTING_RECORDS_TITLE,
+  EXISTING_SEARCH_FAILED_MESSAGE,
+  existingRecordsCutOffLine,
+  GRADE_LABELS,
+  GRADED_ON_LINES,
+  NO_FIELDS_DIFFER,
+  noExistingRecords,
+  noRecordsMatch,
+  OTHER_EXISTING_RECORDS_HEADING,
+  SEARCH_LABEL,
+  SEARCHING_EXISTING_MESSAGE,
+  SEARCH_PLACEHOLDERS,
+  SIMILAR_RECORDS_HEADING,
+  updatedOnText,
+  USE_THIS_RECORD_LABEL,
+} from '../wording/plan-text.ts'
+import * as RecordText from '../wording/record-text.ts'
+import {
+  existingDetailOf,
+  existingRecordTitleOf,
+  RowDetail,
+  rowTitleOf,
+} from '../wording/row-text.ts'
+import * as ExistingRecordQuery from './existing-record-query.ts'
+import {
+  type ExistingRecordSearch,
+  LIST_PAGING,
+  ListEnd,
+  type ListPaging,
+  useExistingRecordSearch,
+} from './use-existing-record-search.ts'
+import styles from './existing-picker.module.css'
+
+/** What {@link ExistingPicker} picks for and does. */
+interface ExistingPickerProps {
+  /**
+   * How the server records are read, so many to a page, so many pages at
+   * most: the picker's own (`LIST_PAGING`) unless a test reads fewer.
+   */
+  readonly paging?: ListPaging
+  /** The instant a person's name in use is judged at. */
+  readonly now: DateTime.DateTime
+  /** The plan under review, in which a merge's differences are measured. */
+  readonly plan: ImportPlan.Type
+  /** The entry an existing record is picked for, one of `plan`'s. */
+  readonly entry: PlanEntry.Type
+  /** Its type, one an existing-record query can be made for. */
+  readonly resourceType: ExistingRecordQuery.QueriableResourceType
+  /** Merge the record into `existing`, the record picked. */
+  readonly onPick: (existing: FhirResourceWithId) => void
+  /**
+   * The dialog has closed, by a pick, Cancel, Escape or its ×, and focus is
+   * back on what opened it when that is still on the page: the opener
+   * unmounts the picker.
+   */
+  readonly onClosed: () => void
+}
+
+/**
+ * A grade's badge tone, none of them one `StatusBadge` announces as a
+ * success or a warning: a grade says how alike two records are, not that
+ * something went well. `certainly-not` is in the grade's value set, so the
+ * table holds it, though the matcher never gives it.
+ */
+const GRADE_TONES: Readonly<Record<MatchGrade.Type, StatusTone>> = {
+  certain: 'info',
+  probable: 'info',
+  possible: 'neutral',
+  'certainly-not': 'neutral',
+}
+
+/** One existing record as the picker lists it: the stored resource, and its grade when a search matched it. */
+interface ListedRecord {
+  readonly resource: FhirResourceWithId
+  readonly grade: Option.Option<MatchGrade.Type>
+}
+
+/** `existing` as the picker lists it, graded when a search matched it. */
+const listedOf = ({ resource, knownBy }: ExistingRecord.Type): ListedRecord => ({
+  resource,
+  grade: Match.value(knownBy).pipe(
+    Match.tag('MatchedBySearch', ({ grade }) => Option.some(grade)),
+    Match.orElse(() => Option.none())
+  ),
+})
+
+/** The values of the qualified identifiers `resource` carries. */
+const identifierValuesOf = (resource: FhirResourceWithId): readonly string[] =>
+  MatchQuery.qualifiedIdentifiersOf(resource).map(({ value }) => value)
+
+/** The text a listed record is searched in: its title, its detail and its identifiers' values. */
+const searchedTextOf = (now: DateTime.DateTime, resource: FhirResourceWithId): string =>
+  [
+    existingRecordTitleOf(now, resource),
+    RowDetail.$match(existingDetailOf(now, resource), {
+      Text: ({ text }) => text,
+      Identifier: ({ value }) => value,
+    }),
+    ...identifierValuesOf(resource),
+  ].join(' ')
+
+/** One existing record's radio: its title, its grade, its detail, its identifiers and when it was updated. */
+const RecordOption = ({
+  now,
+  name,
+  listed,
+  checked,
+  onSelect,
+}: {
+  readonly now: DateTime.DateTime
+  readonly name: string
+  readonly listed: ListedRecord
+  readonly checked: boolean
+  readonly onSelect: () => void
+}): JSX.Element => {
+  const identifiers = identifierValuesOf(listed.resource)
+  return (
+    <label className={styles['existing-picker__record']}>
+      <input
+        type="radio"
+        className="radio-3"
+        name={name}
+        value={literalReferenceOf(listed.resource)}
+        checked={checked}
+        onChange={onSelect}
+      />
+      <span className={styles['existing-picker__record-text']}>
+        <span className={styles['existing-picker__record-title']}>
+          {existingRecordTitleOf(now, listed.resource)}
+          {listed.grade.pipe(
+            Option.map((grade) => (
+              <StatusBadge key="grade" tone={GRADE_TONES[grade]}>
+                {GRADE_LABELS[grade]}
+              </StatusBadge>
+            )),
+            Option.getOrNull
+          )}
+        </span>
+        <span className={styles['existing-picker__record-detail']}>
+          <RowDetailText detail={existingDetailOf(now, listed.resource)} />
+        </span>
+        {identifiers.length === 0 ? null : (
+          <span className={styles['existing-picker__record-identifiers']}>
+            {identifiers.map((value) => (
+              <span key={value} className={styles['existing-picker__identifier']}>
+                {value}
+              </span>
+            ))}
+          </span>
+        )}
+        {RecordText.updatedOnOf(listed.resource).pipe(
+          Option.map((date) => (
+            <span key="updated" className={styles['existing-picker__record-updated']}>
+              {updatedOnText(date)}
+            </span>
+          )),
+          Option.getOrNull
+        )}
+      </span>
+    </label>
+  )
+}
+
+/** A group of records under its heading, one radio each; nothing for no records. */
+const RecordGroup = ({
+  heading,
+  records,
+  now,
+  name,
+  selected,
+  onSelect,
+}: {
+  readonly heading: string
+  readonly records: readonly ListedRecord[]
+  readonly now: DateTime.DateTime
+  readonly name: string
+  readonly selected: Option.Option<FhirResourceWithId>
+  readonly onSelect: (resource: FhirResourceWithId) => void
+}): JSX.Element | null => {
+  const headingDomId = useId()
+  if (records.length === 0) return null
+  return (
+    <section className={styles['existing-picker__group']} aria-labelledby={headingDomId}>
+      <h3 id={headingDomId} className={styles['existing-picker__subheading']}>
+        {heading}
+      </h3>
+      <div
+        role="radiogroup"
+        aria-labelledby={headingDomId}
+        className={styles['existing-picker__records']}
+      >
+        {records.map((listed) => (
+          <RecordOption
+            key={literalReferenceOf(listed.resource)}
+            now={now}
+            name={name}
+            listed={listed}
+            checked={Option.exists(selected, (resource) =>
+              sameStoredResource(resource, listed.resource)
+            )}
+            onSelect={() => {
+              onSelect(listed.resource)
+            }}
+          />
+        ))}
+      </div>
+    </section>
+  )
+}
+
+/**
+ * The end of a list read a page at a time: an element that reads the next
+ * page as it scrolls into view, while there is one to read.
+ */
+const NextPageSentinel = ({
+  readNextPage,
+  isReading,
+}: {
+  readonly readNextPage: () => void
+  readonly isReading: boolean
+}): JSX.Element => {
+  const sentinelRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const node = sentinelRef.current
+    if (node === null || isReading) return undefined
+    // Observed again once each page lands, so a sentinel still in view then
+    // reads the next one: a filter that lists none of a page keeps reading.
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) readNextPage()
+    })
+    observer.observe(node)
+    return () => {
+      observer.disconnect()
+    }
+  }, [readNextPage, isReading])
+  return <div ref={sentinelRef} aria-hidden="true" />
+}
+
+/**
+ * Where a list of existing records ends: nothing at its last record, the
+ * element that reads the next page while there is one, or that the page
+ * limit cut it off at `limit` records.
+ */
+const ListEndLine = ({
+  listEnd,
+  limit,
+}: {
+  readonly listEnd: ListEnd
+  readonly limit: number
+}): JSX.Element | null =>
+  ListEnd.$match(listEnd, {
+    Complete: () => null,
+    MorePages: ({ readNextPage, isReading }) => (
+      <NextPageSentinel readNextPage={readNextPage} isReading={isReading} />
+    ),
+    CutOff: () => (
+      <p className={styles['existing-picker__line']}>{existingRecordsCutOffLine(limit)}</p>
+    ),
+  })
+
+/**
+ * What merging into the existing record selected would change, measured in
+ * the plan, as a card's tray shows it. It lists each field the import
+ * differs on, or "No fields differ" when none does. Then it lists each
+ * identifier the merge adds.
+ */
+const SelectedDifferences = ({
+  now,
+  incoming,
+  possibleMerge,
+}: {
+  readonly now: DateTime.DateTime
+  /** The incoming record's resource as reviewed (`PlanEntry.reviewedResourceOf`). */
+  readonly incoming: FhirResource
+  readonly possibleMerge: PossibleMerge
+}): JSX.Element => {
+  const headingDomId = useId()
+  return (
+    <section aria-labelledby={headingDomId} className={styles['existing-picker__differences']}>
+      <h3 id={headingDomId} className={styles['existing-picker__subheading']}>
+        {DIFFERENCES_HEADING}
+      </h3>
+      {possibleMerge.differences.length === 0 ? (
+        <p className={styles['existing-picker__line']}>{NO_FIELDS_DIFFER}</p>
+      ) : (
+        <DifferenceList now={now} incoming={incoming} possibleMerge={possibleMerge} />
+      )}
+      {MergeDifferences.identifiersAddedBy(incoming, possibleMerge).map(({ system, value }) => (
+        <p key={`${system}|${value}`} className={styles['existing-picker__line']}>
+          {ADDS_IDENTIFIER_LEAD}{' '}
+          <span className={styles['existing-picker__identifier']}>{value}</span>
+        </p>
+      ))}
+    </section>
+  )
+}
+
+/**
+ * What the status line says: that the records are being read, while
+ * nothing is read yet, while a new search is read under the last one's
+ * records, or while more pages are read for a list that lists none yet;
+ * else nothing.
+ */
+const statusTextOf = (search: ExistingRecordSearch, listsNone: boolean): string =>
+  Match.value(search).pipe(
+    Match.tag('Searching', () => SEARCHING_EXISTING_MESSAGE),
+    Match.tag('Failed', () => ''),
+    Match.tag('Found', ({ isUpdating, listEnd }) =>
+      isUpdating || (listsNone && listEnd._tag === 'MorePages') ? SEARCHING_EXISTING_MESSAGE : ''
+    ),
+    Match.exhaustive
+  )
+
+/**
+ * Pick an existing record for one incoming record, in a `Dialog`: a search
+ * field, the records the plan already knows of for it under Similar records
+ * (each search match with its grade), then the other server records of its
+ * type the search finds under Other existing records, one radio each, what
+ * merging into the record selected would change, and Use this record,
+ * disabled while none is selected.
+ *
+ * @remarks
+ * The search field has focus once the dialog opens; the `Dialog` puts focus
+ * back on what opened it once it closes. Picking a record calls `onPick`,
+ * then closes the dialog; Cancel, Escape and the × close it with the
+ * entry's choice as it was. While a search is read the last one's records
+ * stay listed, the selection with them; a record the search no longer lists
+ * once it lands is not selected. "No records match" is said only once the
+ * list is read to its end. One status line, always there, says while the
+ * records are read.
+ */
+const ExistingPicker = ({
+  paging = LIST_PAGING,
+  now,
+  plan,
+  entry,
+  resourceType,
+  onPick,
+  onClosed,
+}: ExistingPickerProps): JSX.Element => {
+  const [open, setOpen] = useState(true)
+  const [selected, setSelected] = useState<Option.Option<FhirResourceWithId>>(Option.none())
+  const searchDomId = useId()
+  const radioName = useId()
+  const { searchText, changeSearchText, searchedText, searchQuery, serverSearch } =
+    useExistingRecordSearch(paging, now, resourceType)
+
+  useLayoutEffect(() => {
+    // After the dialog's own layout effect has shown it, which focuses its
+    // first control (the ×): the search field is where a reviewer starts.
+    document.getElementById(searchDomId)?.focus()
+  }, [searchDomId])
+
+  const known = useMemo(() => PlanEntry.existingRecordsOf(entry), [entry])
+  const similar = useMemo((): readonly ListedRecord[] => {
+    const words = ExistingRecordQuery.wordsOf(searchQuery)
+    return known
+      .map(listedOf)
+      .filter(({ resource }) =>
+        ExistingRecordQuery.holdsEveryWord(words, searchedTextOf(now, resource))
+      )
+  }, [known, searchQuery, now])
+  const found = serverSearch._tag === 'Found' ? serverSearch.resources : null
+  const others = useMemo(
+    (): readonly ListedRecord[] =>
+      (found ?? [])
+        .filter(
+          (resource) => !known.some((existing) => sameStoredResource(existing.resource, resource))
+        )
+        .map((resource) => ({ resource, grade: Option.none() })),
+    [found, known]
+  )
+  const selectedListed = Option.filter(selected, (resource) =>
+    [...similar, ...others].some((listed) => sameStoredResource(listed.resource, resource))
+  )
+  const selectedResource = Option.getOrNull(selectedListed)
+  const selectedPossibleMerge = useMemo(
+    () =>
+      Option.flatMap(Option.fromNullable(selectedResource), (picked) =>
+        possibleMergeIntoPicked(plan, entry.record.key, picked)
+      ),
+    [plan, entry, selectedResource]
+  )
+  const listsNone = similar.length === 0 && others.length === 0
+  const isReadToEnd =
+    serverSearch._tag === 'Found' &&
+    !serverSearch.isUpdating &&
+    serverSearch.listEnd._tag === 'Complete'
+
+  const handleSelect = (resource: FhirResourceWithId): void => {
+    setSelected(Option.some(resource))
+  }
+  const handleUse = (): void => {
+    if (Option.isSome(selectedListed)) onPick(selectedListed.value)
+    setOpen(false)
+  }
+  const handleCancel = (): void => {
+    setOpen(false)
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClosed}
+      title={EXISTING_RECORDS_TITLE}
+      className={styles['existing-picker']}
+    >
+      <div className={styles['existing-picker__heading']}>
+        <p className={styles['existing-picker__title']}>{chooseExistingHeading(resourceType)}</p>
+        <p className={styles['existing-picker__for']}>
+          {chooseExistingForLine({
+            title: rowTitleOf(now, entry),
+            fileTitle: RecordText.fileTitleOf(entry.record),
+          })}
+        </p>
+      </div>
+      <TextField
+        id={searchDomId}
+        type="search"
+        label={SEARCH_LABEL}
+        placeholder={SEARCH_PLACEHOLDERS[resourceType]}
+        value={searchText}
+        onChange={changeSearchText}
+      />
+      <div className={styles['existing-picker__list']}>
+        <RecordGroup
+          heading={SIMILAR_RECORDS_HEADING}
+          records={similar}
+          now={now}
+          name={radioName}
+          selected={selectedListed}
+          onSelect={handleSelect}
+        />
+        <RecordGroup
+          heading={OTHER_EXISTING_RECORDS_HEADING}
+          records={others}
+          now={now}
+          name={radioName}
+          selected={selectedListed}
+          onSelect={handleSelect}
+        />
+        {serverSearch._tag === 'Found' ? (
+          <ListEndLine listEnd={serverSearch.listEnd} limit={paging.pageSize * paging.pageLimit} />
+        ) : null}
+        <p role="status" className={styles['existing-picker__status']}>
+          {statusTextOf(serverSearch, listsNone)}
+        </p>
+        {serverSearch._tag === 'Failed' ? (
+          <Notice tone="danger">{EXISTING_SEARCH_FAILED_MESSAGE}</Notice>
+        ) : null}
+        {isReadToEnd && listsNone ? (
+          <p className={styles['existing-picker__line']}>
+            {searchQuery._tag === 'Everything'
+              ? noExistingRecords(resourceType)
+              : noRecordsMatch(searchedText)}
+          </p>
+        ) : null}
+      </div>
+      <div className={styles['existing-picker__footer']}>
+        {selectedPossibleMerge.pipe(
+          Option.map((possibleMerge) => (
+            <SelectedDifferences
+              key="differences"
+              now={now}
+              incoming={PlanEntry.reviewedResourceOf(entry)}
+              possibleMerge={possibleMerge}
+            />
+          )),
+          Option.getOrNull
+        )}
+        {Arr.findFirst(similar, ({ grade }) => Option.isSome(grade)).pipe(
+          Option.map(() => (
+            <p key="graded-on" className={styles['existing-picker__footnote']}>
+              {GRADED_ON_LINES[resourceType]}
+            </p>
+          )),
+          Option.getOrNull
+        )}
+        <div className={styles['existing-picker__buttons']}>
+          <button type="button" className="button-3 outline" onClick={handleCancel}>
+            {CANCEL_LABEL}
+          </button>
+          <button
+            type="button"
+            className="button-3 filled"
+            disabled={Option.isNone(selectedListed)}
+            onClick={handleUse}
+          >
+            {Option.isSome(selectedListed) ? USE_THIS_RECORD_LABEL : CHOOSE_A_RECORD_LABEL}
+          </button>
+        </div>
+      </div>
+    </Dialog>
+  )
+}
+
+export { ExistingPicker }
+export type { ExistingPickerProps }

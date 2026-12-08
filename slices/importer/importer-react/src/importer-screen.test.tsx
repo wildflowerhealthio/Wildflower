@@ -82,6 +82,10 @@ import {
   writes,
 } from './screen-server.test-helpers.ts'
 
+/** The label of the option a row's choice selects. */
+const selectedLabelOf = (select: HTMLSelectElement): string | null | undefined =>
+  select.selectedOptions[0]?.textContent
+
 /**
  * The whole import flow, driven end to end over the real screen → `useImportMachine`
  * → FHIR client → `HttpClient` path with a recording stub server. Only the
@@ -379,7 +383,9 @@ describe('ImporterScreen', () => {
     )
 
     // Assert — the stored Patient is a probable match, already selected
-    const card = await findDecisionCard('Select a Patient record for Tyra Banks from b.har')
+    const card = await findManualInspectionRecordCard(
+      'Select a Patient record for Tyra Banks from b.har'
+    )
     expect(
       within(card).getByText('1 possible match · referenced by 2 records · same name, birthDate')
     ).toBeDefined()
@@ -427,7 +433,9 @@ describe('ImporterScreen', () => {
       )
 
       // Assert
-      const card = await findDecisionCard('Select a Patient record for Tyra Banks from a.har')
+      const card = await findManualInspectionRecordCard(
+        'Select a Patient record for Tyra Banks from a.har'
+      )
       expect(
         within(card).getByText(
           'Not selected · 2 possible matches · referenced by 2 records · same name, birthDate'
@@ -457,7 +465,9 @@ describe('ImporterScreen', () => {
         screen.getByLabelText('Import file'),
         harOf(tyraBanksHar(SERVER_A), 'a.har')
       )
-      const card = await findDecisionCard('Select a Patient record for Tyra Banks from a.har')
+      const card = await findManualInspectionRecordCard(
+        'Select a Patient record for Tyra Banks from a.har'
+      )
 
       // Act
       await userEvent.click(
@@ -492,7 +502,9 @@ describe('ImporterScreen', () => {
         screen.getByLabelText('Import file'),
         harOf(tyraBanksHar(SERVER_A), 'a.har')
       )
-      const card = await findDecisionCard('Select a Patient record for Tyra Banks from a.har')
+      const card = await findManualInspectionRecordCard(
+        'Select a Patient record for Tyra Banks from a.har'
+      )
 
       // Act
       await userEvent.click(within(card).getByRole('radio', { name: SAVE_AS_NEW_LABEL }))
@@ -518,7 +530,9 @@ describe('ImporterScreen', () => {
         screen.getByLabelText('Import file'),
         harOf(tyraBanksHar(SERVER_A), 'a.har')
       )
-      const card = await findDecisionCard('Select a Patient record for Tyra Banks from a.har')
+      const card = await findManualInspectionRecordCard(
+        'Select a Patient record for Tyra Banks from a.har'
+      )
 
       // Act
       await userEvent.click(within(card).getByRole('radio', { name: DONT_ADD_LABEL }))
@@ -565,7 +579,9 @@ describe('ImporterScreen', () => {
         'a.har'
       )
     )
-    const card = await findDecisionCard('Select a Patient record for Tyra Banks from a.har')
+    const card = await findManualInspectionRecordCard(
+      'Select a Patient record for Tyra Banks from a.har'
+    )
 
     // Assert — the gap is filled and the overwrite is not: partly checked
     const update = (): HTMLInputElement =>
@@ -618,7 +634,9 @@ describe('ImporterScreen', () => {
       screen.getByLabelText('Import file'),
       harOf(tyraBanksHar(SERVER_A, { gender: 'female' }), 'a.har')
     )
-    const card = await findDecisionCard('Select a Patient record for Tyra Banks from a.har')
+    const card = await findManualInspectionRecordCard(
+      'Select a Patient record for Tyra Banks from a.har'
+    )
 
     // Act
     await userEvent.click(importButton())
@@ -664,7 +682,9 @@ describe('ImporterScreen', () => {
       screen.getByLabelText('Import file'),
       harOf(tyraBanksHar(SERVER_A), 'a.har')
     )
-    const card = await findDecisionCard('Select a Patient record for Tyra Banks from a.har')
+    const card = await findManualInspectionRecordCard(
+      'Select a Patient record for Tyra Banks from a.har'
+    )
     await userEvent.click(importButton())
     await screen.findByRole('alert')
 
@@ -885,7 +905,7 @@ describe('ImporterScreen', () => {
       // Assert
       expect(rowTextOf(tyra)[0]).toBe('Tyra Banks')
       expect(within(rowOf(tyra)).queryByRole('button', { name: 'Reset' })).toBeNull()
-      expect(tyra.value).toBe('save-as-new')
+      expect(selectedLabelOf(tyra)).toBe(SAVE_AS_NEW_LABEL)
       expect(fileLinesIn(summary)).toEqual([['a.har', '4 records · 4 new']])
       expect(
         within(observations)
@@ -915,10 +935,8 @@ describe('ImporterScreen', () => {
         ['portal-session.har', '4 records · 2 linked · 2 not added'],
       ])
       expect(
-        within(observations)
-          .getAllByRole<HTMLSelectElement>('combobox')
-          .map((choice) => choice.value)
-      ).toEqual(['dont-add', 'dont-add'])
+        within(observations).getAllByRole<HTMLSelectElement>('combobox').map(selectedLabelOf)
+      ).toEqual([DONT_ADD_LABEL, DONT_ADD_LABEL])
       expect(within(observations).getAllByText(CHANGED_CHIP)).toHaveLength(2)
       expect(
         within(observations).queryByRole('button', { name: /^\d+ same as existing/u })
@@ -972,7 +990,7 @@ describe('ImporterScreen', () => {
       await userEvent.click(within(rowOf(second)).getByRole('button', { name: 'Reset' }))
 
       // Assert
-      expect(second.value).toBe('existing-0')
+      expect(second.selectedIndex).toBe(0)
       expect(document.activeElement).toBe(second)
     })
 
@@ -1117,7 +1135,7 @@ describe('ImporterScreen', () => {
 
       // Assert — the sheet is hers, and the row and the counts follow its choice
       expect(sheetHeadings).toEqual(['Patient', 'Tyra Banks', 'On import', 'Referenced by'])
-      expect(tyra.value).toBe('dont-add')
+      expect(selectedLabelOf(tyra)).toBe(DONT_ADD_LABEL)
       expect(rowTextOf(tyra)[0]).toBe(`Tyra Banks${CHANGED_CHIP}`)
       expect(fileLinesIn(screen.getByRole('region', { name: 'Summary', hidden: true }))).toEqual([
         ['a.har', '4 records · 3 new · 1 not added'],
@@ -1251,7 +1269,7 @@ describe('ImporterScreen', () => {
 
       // Assert — the picker lists her among every existing Patient, the row's choice unchanged
       const picker = pickerDialog()
-      expect(tyra.value).toBe('save-as-new')
+      expect(selectedLabelOf(tyra)).toBe(SAVE_AS_NEW_LABEL)
       expect(document.activeElement).toBe(within(picker).getByLabelText(SEARCH_LABEL))
       expect(
         within(picker).getByText('Choose an existing Patient record').nextSibling?.textContent
@@ -1406,7 +1424,9 @@ describe('ImporterScreen', () => {
         screen.getByLabelText('Import file'),
         harOf(tyraBanksHar(SERVER_A), 'a.har')
       )
-      const card = await findDecisionCard('Select a Patient record for Tyra Banks from a.har')
+      const card = await findManualInspectionRecordCard(
+        'Select a Patient record for Tyra Banks from a.har'
+      )
 
       // Act
       await userEvent.click(
@@ -1465,7 +1485,7 @@ describe('ImporterScreen', () => {
       // Assert
       expect(screen.queryByRole('dialog')).toBeNull()
       expect(document.activeElement).toBe(pickerLink(tyra, USE_EXISTING_LINK_LABEL))
-      expect(tyra.value).toBe('save-as-new')
+      expect(selectedLabelOf(tyra)).toBe(SAVE_AS_NEW_LABEL)
       expect(rowTextOf(tyra)[0]).toBe('Tyra Banks')
 
       // Act — open it again and press Escape
@@ -1477,7 +1497,7 @@ describe('ImporterScreen', () => {
       // Assert
       expect(screen.queryByRole('dialog')).toBeNull()
       expect(document.activeElement).toBe(pickerLink(tyra, USE_EXISTING_LINK_LABEL))
-      expect(tyra.value).toBe('save-as-new')
+      expect(selectedLabelOf(tyra)).toBe(SAVE_AS_NEW_LABEL)
     })
 
     it('says no record matches a search that finds none, and says so when a search fails', async () => {
@@ -1661,7 +1681,7 @@ describe('ImporterScreen', () => {
       await userEvent.click(within(rowOf(tyra)).getByRole('button', { name: 'Reset' }))
 
       // Assert
-      expect(tyra.value).toBe('save-as-new')
+      expect(selectedLabelOf(tyra)).toBe(SAVE_AS_NEW_LABEL)
       expect(rowTextOf(tyra)[0]).toBe('Tyra Banks')
       expect([...tyra.options].map((option) => option.textContent)).toEqual([
         SAVE_AS_NEW_LABEL,
@@ -1714,7 +1734,10 @@ describe('ImporterScreen', () => {
       expect(document.activeElement).toBe(zoneInput)
       expect(zoneInput.value).toBe(CHATHAM)
       expect(await findRowChoice('Tyra Banks')).toBe(tyra)
-      expect([rowTextOf(tyra)[0], tyra.value]).toEqual([`Tyra Banks${CHANGED_CHIP}`, 'dont-add'])
+      expect([rowTextOf(tyra)[0], selectedLabelOf(tyra)]).toEqual([
+        `Tyra Banks${CHANGED_CHIP}`,
+        DONT_ADD_LABEL,
+      ])
       expect(importButton().disabled).toBe(false)
 
       // Act
@@ -1759,7 +1782,10 @@ describe('ImporterScreen', () => {
       })
 
       // Assert
-      expect([rowTextOf(tyra)[0], tyra.value]).toEqual([`Tyra Banks${CHANGED_CHIP}`, 'dont-add'])
+      expect([rowTextOf(tyra)[0], selectedLabelOf(tyra)]).toEqual([
+        `Tyra Banks${CHANGED_CHIP}`,
+        DONT_ADD_LABEL,
+      ])
     })
 
     it('drops a field a merge took once it no longer differs from the existing record, and keeps the time zone for the next files', async () => {
@@ -2185,7 +2211,7 @@ const chooseFromGroupMenu = async (
 }
 
 /** The Needs a decision card titled `title`, once the plan is up. */
-const findDecisionCard = (title: string): Promise<HTMLElement> =>
+const findManualInspectionRecordCard = (title: string): Promise<HTMLElement> =>
   screen.findByRole('region', { name: title })
 
 /** Just enough of a written resource to read its `subject`. */

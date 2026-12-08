@@ -1,10 +1,12 @@
+// oxlint-disable import/max-dependencies -- the sheet lays out its heading, its six sections and the picker, each a file of its own
 import { IncomingRecord, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import type { PlanResolution, Review } from '@wildflowerhealthio/importer-core/review'
 import { Dialog } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
 import type { JSX } from 'react'
 
-import { ExistingPicker } from '../existing-picker.tsx'
+import { ExistingPicker } from '../existing-picker/existing-picker.tsx'
+import type { ReferencedRecords } from '../wording/row-text.ts'
 import { ChangedFieldsSection } from './changed-fields/changed-fields-section.tsx'
 import { WrittenReferenceDetails } from './details/written-reference-details.tsx'
 import { IncomingReferenceCountsSection } from './incoming-reference-counts/incoming-reference-counts-section.tsx'
@@ -19,6 +21,8 @@ import styles from './record-sheet.module.css'
 interface RecordSheetProps {
   /** The review the record is read off. */
   readonly review: Review
+  /** Every record of the review's resolution, titled once (`useReferencedRecords`). */
+  readonly referencedRecords: ReferencedRecords
   /** The record the sheet is open for, as `review` resolves it. */
   readonly resolved: PlanResolution.ResolvedRecord
   /** Whether the write is in flight: no choice can be made until it settles. */
@@ -43,55 +47,60 @@ interface RecordSheetProps {
  * it shows, in a hook of its own.
  *
  * @remarks
- * The sheet's hook (`useRecordSheet`) works out once the references the
- * sections read, and the existing-record picker its choice opens; the sheet
+ * The page titles every record once (`useReferencedRecords`); the sheet's
+ * hook (`useRecordSheet`) works out the record's referrers, which the
+ * sections read, and the existing-record picker its choice opens. The sheet
  * shows the picker after its own dialog, so it opens over the sheet.
  */
 const RecordSheet = ({
   review,
+  referencedRecords,
   resolved,
   importInFlight,
   showRecord,
   onClosed,
 }: RecordSheetProps): JSX.Element => {
   const {
-    titleRef,
-    title,
-    referencedRecords,
-    referrers,
-    literalReference,
-    openPicker,
-    picking,
-    handleShowRecord,
-  } = useRecordSheet(showRecord, review, resolved)
+    titleRef: recordSheetTitleRef,
+    title: recordSheetTitle,
+    referrers: recordReferrers,
+    literalReference: recordLiteralReference,
+    openExistingRecordPicker,
+    existingRecordPicker,
+    handleShowRecord: handleShowReferencedRecord,
+  } = useRecordSheet(showRecord, review, referencedRecords, resolved)
   return (
     <>
       <Dialog open onClose={onClosed} title={IncomingRecord.resourceTypeOf(resolved.entry.record)}>
         <div className={styles['record-sheet']}>
-          <RecordSheetHeading ref={titleRef} title={title} entry={resolved.entry} />
+          <RecordSheetHeading
+            ref={recordSheetTitleRef}
+            title={recordSheetTitle}
+            entry={resolved.entry}
+          />
           <RecordChoiceSection
             review={review}
             resolved={resolved}
-            title={title}
+            title={recordSheetTitle}
             importInFlight={importInFlight}
-            openPicker={openPicker}
+            openExistingRecordPicker={openExistingRecordPicker}
           />
           <ChangedFieldsSection
             review={review}
             resolved={resolved}
             importInFlight={importInFlight}
           />
-          <StubbedReferrersSection resolved={resolved} referrers={referrers} />
-          <IncomingReferenceCountsSection referrers={referrers} />
+          <StubbedReferrersSection resolved={resolved} referrers={recordReferrers} />
+          <IncomingReferenceCountsSection referrers={recordReferrers} />
           <OutgoingReferencesSection
             referencedRecords={referencedRecords}
             resolved={resolved}
-            showRecord={handleShowRecord}
+            showRecord={handleShowReferencedRecord}
           />
-          <WrittenReferenceDetails literalReference={literalReference} />
+          <WrittenReferenceDetails literalReference={recordLiteralReference} />
         </div>
       </Dialog>
-      {picking.pipe(
+      {existingRecordPicker.pipe(
         Option.map((pickerProps) => <ExistingPicker key="existing-picker" {...pickerProps} />),
         Option.getOrNull
       )}
