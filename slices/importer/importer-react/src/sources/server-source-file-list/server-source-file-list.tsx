@@ -7,14 +7,14 @@ import { DateTime, Match } from 'effect'
 import { useEffect, useMemo, useRef, useState, type JSX } from 'react'
 
 import { DicomFilePreview } from '@wildflowerhealthio/dicom-importer-react'
-import { SOURCE_FILES_QUERY_KEY } from '../queries/keys.ts'
+import { SOURCE_FILES_QUERY_KEY } from '../../queries/keys.ts'
 import {
   type SourceFileRow,
   fetchSourceFile,
   useSourceFilesQuery,
-} from '../queries/source-files.ts'
-import { formatRegistry } from '../registry.ts'
-import { ImporterWalkthroughAnchor } from '../walkthrough-anchors.ts'
+} from '../../queries/source-files.ts'
+import { formatRegistry } from '../../registry.ts'
+import { ImporterWalkthroughAnchor } from '../../walkthrough-anchors.ts'
 import styles from './server-source-file-list.module.css'
 
 /**
@@ -25,7 +25,7 @@ import styles from './server-source-file-list.module.css'
  * **Use selected as source** button.
  *
  * @remarks
- * Extracted from {@link SourcePicker} so a host outside this slice — the
+ * Extracted from {@link ImportFilePicker} so a host outside this slice — the
  * anonymizer shell's `serverSource` slot — can offer the same server picks
  * without importing the whole picker. Reads only: the list is a search, a
  * preview is a `DocumentReference` GET plus a bytes render, a "use" is the
@@ -108,11 +108,11 @@ const SourceFileRowItem = ({
   const title = row.title ?? UNTITLED_LABEL
   return (
     <li className={styles.sourceFileRow}>
-      <div className={styles.archiveMeta}>
+      <div className={styles['server-source-file-list__meta']}>
         <input
           type={isSingle ? 'radio' : 'checkbox'}
           {...(isSingle ? { name: SINGLE_PICK_GROUP } : {})}
-          className={styles.archiveSelect}
+          className={styles['server-source-file-list__select']}
           checked={isSelected}
           disabled={isCapped}
           aria-label={`Select ${title}`}
@@ -120,18 +120,20 @@ const SourceFileRowItem = ({
             onToggle(row)
           }}
         />
-        <span className={styles.archiveTitle}>{title}</span>
+        <span className={styles['server-source-file-list__title']}>{title}</span>
         {row.related !== null && (
-          <span className={styles.archiveRelated}>source of {row.related}</span>
+          <span className={styles['server-source-file-list__related']}>
+            source of {row.related}
+          </span>
         )}
-        <span className={styles.archiveDate}>
+        <span className={styles['server-source-file-list__date']}>
           {row.lastUpdated === null ? UNDATED_LABEL : DateTime.formatIsoDate(row.lastUpdated)}
         </span>
       </div>
-      <div className={styles.archiveActions}>
+      <div className={styles['server-source-file-list__actions']}>
         <button
           type="button"
-          className={styles.actionButton}
+          className={styles['server-source-file-list__action']}
           aria-label={`Preview ${title}`}
           onClick={() => {
             onPreview(row)
@@ -169,20 +171,22 @@ const SourceFileListContent = ({
 }: SourceFileListContentProps): JSX.Element =>
   Match.value({ isError, isPending, empty: rows.length === 0 }).pipe(
     Match.when({ isError: true }, () => (
-      <p role="alert" className={styles.error}>
+      <p role="alert" className={styles['server-source-file-list__error']}>
         The uploaded source files could not be loaded.
       </p>
     )),
     Match.when({ isPending: true }, () => (
-      <p role="status" className={styles.empty}>
+      <p role="status" className={styles['server-source-file-list__status']}>
         Loading uploaded source files…
       </p>
     )),
     Match.when({ empty: true }, () => (
-      <p className={styles.empty}>No source files have been uploaded to the FHIR server.</p>
+      <p className={styles['server-source-file-list__status']}>
+        No source files have been uploaded to the FHIR server.
+      </p>
     )),
     Match.orElse(() => (
-      <ul className={styles.archiveList}>
+      <ul className={styles['server-source-file-list__rows']}>
         {rows.map((row) => (
           <SourceFileRowItem
             key={row.id}
@@ -264,15 +268,15 @@ const ServerSourceFileList = ({ onPick, maxPicks }: ServerSourceFileListProps): 
   }
 
   return (
-    <div className={styles.server}>
+    <div className={styles['server-source-file-list']}>
       <h3
-        className={styles.serverHeading}
+        className={styles['server-source-file-list__heading']}
         {...walkthroughAnchor(ImporterWalkthroughAnchor.serverSourceFiles)}
       >
         Uploaded source files on the FHIR server
       </h3>
       {error !== null && (
-        <p role="alert" className={styles.error}>
+        <p role="alert" className={styles['server-source-file-list__error']}>
           {error}
         </p>
       )}
@@ -291,7 +295,7 @@ const ServerSourceFileList = ({ onPick, maxPicks }: ServerSourceFileListProps): 
       {rows.length > 0 && (
         <button
           type="button"
-          className={`${styles.actionButton} ${styles.pickAction} ${styles.pickSelected}`}
+          className={`${styles['server-source-file-list__action']} ${styles['server-source-file-list__use']} ${styles['server-source-file-list__use-placement']}`}
           disabled={selected.size === 0}
           onClick={() => {
             void pickAsSource(rows.filter((row) => selected.has(row.id)))
@@ -301,7 +305,7 @@ const ServerSourceFileList = ({ onPick, maxPicks }: ServerSourceFileListProps): 
         </button>
       )}
       {isFetchingNextPage && (
-        <p role="status" className={styles.empty}>
+        <p role="status" className={styles['server-source-file-list__status']}>
           Loading more…
         </p>
       )}
@@ -367,7 +371,7 @@ const PreviewBody = ({
   }
   if (query.isError) {
     return (
-      <p role="alert" className={styles.error}>
+      <p role="alert" className={styles['server-source-file-list__error']}>
         {SERVER_READ_ERROR}
       </p>
     )
@@ -451,7 +455,7 @@ const PreviewContents = ({
         </a>
         <button
           type="button"
-          className={styles.actionButton}
+          className={styles['server-source-file-list__action']}
           onClick={() => {
             onClose()
           }}

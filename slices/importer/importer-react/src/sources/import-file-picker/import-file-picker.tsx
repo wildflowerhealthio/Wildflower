@@ -11,10 +11,10 @@ import {
 
 import type { PickedFile, FormatDetector } from '@wildflowerhealthio/importer-fundamentals'
 import { walkthroughAnchor } from '@wildflowerhealthio/walkthrough-core'
-import { ImporterWalkthroughAnchor } from '../walkthrough-anchors.ts'
+import { ImporterWalkthroughAnchor } from '../../walkthrough-anchors.ts'
+import { ServerSourceFileList } from '../server-source-file-list/server-source-file-list.tsx'
 import { acceptLocalFile, type ReadableFile, type RejectedFile } from './local-file.ts'
-import { ServerSourceFileList } from './server-source-file-list.tsx'
-import styles from './source-picker.module.css'
+import styles from './import-file-picker.module.css'
 
 /**
  * The one control that turns any of four sources into named bytes: a file
@@ -63,8 +63,8 @@ const useDirectoryInput = (): RefObject<HTMLInputElement | null> => {
   return ref
 }
 
-/** Props for {@link SourcePicker}. */
-interface SourcePickerProps {
+/** Props for {@link ImportFilePicker}. */
+interface ImportFilePickerProps {
   /**
    * The registered formats' detectors, in registry priority order.
    * Each dropped or chosen file is identified against them at the picker;
@@ -118,7 +118,7 @@ const pickerError = (rejected: readonly RejectedFile[], acceptedCount: number): 
  * The picker: a drop-and-pick zone, the file input it opens, a rejection
  * notice, and the server source file list.
  */
-const SourcePicker = ({ detectors, onPick }: SourcePickerProps): JSX.Element => {
+const ImportFilePicker = ({ detectors, onPick }: ImportFilePickerProps): JSX.Element => {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const folderInputRef = useDirectoryInput()
   const [error, setError] = useState<string | null>(null)
@@ -173,10 +173,14 @@ const SourcePicker = ({ detectors, onPick }: SourcePickerProps): JSX.Element => 
   }
 
   return (
-    <section aria-label="File source" className={styles.picker}>
+    <section aria-label="File source" className={styles['import-file-picker']}>
       <button
         type="button"
-        className={dragActive ? `${styles.zone} ${styles.zoneActive}` : styles.zone}
+        className={
+          dragActive
+            ? `${styles['import-file-picker__drop-zone']} ${styles['import-file-picker__drop-zone--active']}`
+            : styles['import-file-picker__drop-zone']
+        }
         onClick={openPicker}
         onDrop={onDrop}
         onDragOver={onDragOver}
@@ -190,15 +194,15 @@ const SourcePicker = ({ detectors, onPick }: SourcePickerProps): JSX.Element => 
         type="file"
         aria-label="Import file"
         multiple
-        className={styles.fileInput}
+        className={styles['import-file-picker__file-input']}
         onChange={onFileInputChange}
       />
-      <button type="button" className={styles.folderButton} onClick={openPicker}>
+      <button type="button" className={styles['import-file-picker__choose']} onClick={openPicker}>
         Choose files
       </button>
       <button
         type="button"
-        className={styles.folderButton}
+        className={styles['import-file-picker__choose']}
         onClick={openFolderPicker}
         {...walkthroughAnchor(ImporterWalkthroughAnchor.chooseFolder)}
       >
@@ -209,11 +213,11 @@ const SourcePicker = ({ detectors, onPick }: SourcePickerProps): JSX.Element => 
         type="file"
         aria-label="Import folder"
         multiple
-        className={styles.fileInput}
+        className={styles['import-file-picker__file-input']}
         onChange={onFileInputChange}
       />
       {error !== null && (
-        <p role="alert" className={styles.error}>
+        <p role="alert" className={styles['import-file-picker__rejection']}>
           {error}
         </p>
       )}
@@ -227,4 +231,4 @@ const SourcePicker = ({ detectors, onPick }: SourcePickerProps): JSX.Element => 
   )
 }
 
-export { SourcePicker, type SourcePickerProps }
+export { ImportFilePicker, type ImportFilePickerProps }

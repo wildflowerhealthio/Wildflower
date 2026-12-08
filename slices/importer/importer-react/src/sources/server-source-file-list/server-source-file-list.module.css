@@ -1,25 +1,25 @@
-.server {
+.server-source-file-list {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 }
 
-.serverHeading {
+.server-source-file-list__heading {
   margin: 0;
   font-size: var(--font-size-2);
 }
 
-.error {
+.server-source-file-list__error {
   margin: 0;
   color: var(--color-neutral-2);
 }
 
-.empty {
+.server-source-file-list__status {
   margin: 0;
   color: var(--color-neutral-4);
 }
 
-.archiveList {
+.server-source-file-list__rows {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -33,7 +33,7 @@
  * actions — no longer a single clickable button. The metadata block flexes
  * to fill; the action group sits at the end.
  */
-.archiveRow {
+.server-source-file-list__row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -44,21 +44,21 @@
   background: transparent;
 }
 
-.archiveMeta {
+.server-source-file-list__meta {
   display: flex;
   align-items: baseline;
   min-width: 0;
   gap: var(--space-2);
 }
 
-.archiveTitle {
+.server-source-file-list__title {
   font-weight: var(--font-weight-3);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.archiveRelated {
+.server-source-file-list__related {
   color: var(--color-neutral-4);
   font-size: var(--font-size-1);
   overflow: hidden;
@@ -66,19 +66,19 @@
   white-space: nowrap;
 }
 
-.archiveDate {
+.server-source-file-list__date {
   color: var(--color-neutral-4);
   font-family: var(--font-mono);
   font-size: var(--font-size-1);
 }
 
-.archiveActions {
+.server-source-file-list__actions {
   display: flex;
   gap: var(--space-2);
   flex-shrink: 0;
 }
 
-.actionButton {
+.server-source-file-list__action {
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-divider);
   border-radius: var(--radius-2);
@@ -88,22 +88,22 @@
   cursor: pointer;
 }
 
-.actionButton:hover,
-.actionButton:focus-visible {
+.server-source-file-list__action:hover,
+.server-source-file-list__action:focus-visible {
   border-color: var(--color-neutral-9);
 }
 
-.pickAction {
+.server-source-file-list__use {
   background: var(--color-neutral-11, transparent);
   border-color: var(--color-neutral-11);
 }
 
 /* The per-row selection control, beside the row's name. */
-.archiveSelect {
+.server-source-file-list__select {
   margin-inline-end: var(--space-2);
 }
 
 /* The one pick action, under the list. */
-.pickSelected {
+.server-source-file-list__use-placement {
   align-self: flex-start;
 }
