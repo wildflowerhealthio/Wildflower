@@ -1,24 +1,31 @@
 /**
- * The record sheet's logic: what its sections show, read off the review,
- * the existing-record picker its choice opens, and the handler that shows
- * another record of the import in its place.
+ * The record sheet's logic: its title, the references its sections read
+ * (`useSheetReferences`), the existing-record picker its choice opens, the
+ * literal its Details show, and the handler that shows another record of
+ * the import in its place. Each section reads what it shows in a hook of
+ * its own.
  *
  * @packageDocumentation
  */
-import type { RecordKey } from '@wildflowerhealthio/importer-core/domain'
+import { IncomingRecord, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import type { PlanResolution, Review } from '@wildflowerhealthio/importer-core/review'
-import type { Option } from 'effect'
-import { type RefObject, useMemo } from 'react'
+import { Option } from 'effect'
+import { type RefObject, useRef } from 'react'
 import { flushSync } from 'react-dom'
 
 import type { ExistingPickerProps } from '../existing-picker.tsx'
 import { useExistingRecordPicking } from '../use-existing-record-picking.ts'
-import { referencedRecordsOf } from '../wording/row-text.ts'
-import * as RecordSheetSections from './record-sheet-sections.ts'
+import { rowTitleOf } from '../wording/row-text.ts'
+import { type SheetReferencesRead, useSheetReferences } from './use-sheet-references.ts'
 
 /** What {@link useRecordSheet} gives the sheet. */
-interface RecordSheet {
-  readonly sections: RecordSheetSections.Type
+interface RecordSheet extends SheetReferencesRead {
+  /** The sheet's title element, focusable from script (`tabIndex={-1}`). */
+  readonly titleRef: RefObject<HTMLHeadingElement | null>
+  /** The record's title (`rowTitleOf`), which its heading and sections name it by. */
+  readonly title: string
+  /** The literal the record is written under or links to, which its Details show; `None` when it is not added. */
+  readonly literalReference: Option.Option<string>
   /** Open the existing-record picker for the record under `key` (`useExistingRecordPicking`). */
   readonly openPicker: (key: RecordKey.Type) => void
   /** What the picker shows and does while it is open; `None` while it is closed. */
@@ -28,51 +35,48 @@ interface RecordSheet {
 }
 
 /**
- * The sheet's sections for `resolved` (`RecordSheetSections.of`), its
- * existing-record picker, and the handler a reference to another record of
- * the import follows.
+ * The record sheet's logic for `resolved`'s record.
  *
  * @remarks
- * Every record is titled once per resolution (`referencedRecordsOf`), and
- * the sections are read again when the review or the record changes.
- *
  * Following a reference shows the other record in the same sheet
  * (`showRecord`). The row followed is gone once it is shown, so it is shown
- * at once and focus goes to its title (`title`), not left on nothing.
+ * at once and focus goes to its title (`titleRef`), not left on nothing.
  *
  * The picker is over this one record (`useExistingRecordPicking`). When it
  * closes and what opened it is gone, focus goes to the title too.
  *
- * @param title - The sheet's title, focusable from script (`tabIndex={-1}`)
  * @param showRecord - Show the record under a key in the sheet
  * @param review - The review the record is read off
  * @param resolved - The record the sheet is open for, as `review` resolves it
  */
 const useRecordSheet = (
-  title: RefObject<HTMLElement | null>,
   showRecord: (key: RecordKey.Type) => void,
   review: Review,
   resolved: PlanResolution.ResolvedRecord
 ): RecordSheet => {
-  const { readAt, resolution } = review
-  const { openPicker, picking } = useExistingRecordPicking(title, readAt, review.plan, [
-    resolved.entry,
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  const { entry, id } = resolved
+  const { openPicker, picking } = useExistingRecordPicking(titleRef, review.readAt, review.plan, [
+    entry,
   ])
-  const referencedRecords = useMemo(
-    () => referencedRecordsOf(readAt, resolution),
-    [readAt, resolution]
-  )
-  const sections = useMemo(
-    () => RecordSheetSections.of(review, referencedRecords, resolved),
-    [review, referencedRecords, resolved]
-  )
+  const sheetReferences = useSheetReferences(review, resolved)
   const handleShowRecord = (key: RecordKey.Type): void => {
     flushSync(() => {
       showRecord(key)
     })
-    title.current?.focus()
+    titleRef.current?.focus()
   }
-  return { sections, openPicker, picking, handleShowRecord }
+  return {
+    ...sheetReferences,
+    titleRef,
+    title: rowTitleOf(review.readAt, entry),
+    literalReference: Option.map(id, (idIfAdded) =>
+      IncomingRecord.literalReferenceUnder(entry.record, idIfAdded)
+    ),
+    openPicker,
+    picking,
+    handleShowRecord,
+  }
 }
 
 export { useRecordSheet }

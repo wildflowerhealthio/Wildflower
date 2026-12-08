@@ -162,4 +162,4 @@ export {
   takenAmong,
   takenShareOf,
 }
-export type { ChosenMerge, TakenShare }
+export type { TakenShare }

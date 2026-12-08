@@ -1,16 +1,13 @@
-// oxlint-disable import/max-dependencies -- the sheet composes its sections over the review's values, each section a file of its own
 import { IncomingRecord, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import type { PlanResolution, Review } from '@wildflowerhealthio/importer-core/review'
 import { Dialog } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
-import { type JSX, useRef } from 'react'
+import type { JSX } from 'react'
 
 import { ExistingPicker } from '../existing-picker.tsx'
 import { RecordSheetDetails } from '../record-sheet-details.tsx'
-import { RecordSheetSection } from '../record-sheet-section.tsx'
-import { ON_IMPORT_HEADING } from '../wording/plan-text.ts'
 import { ChangedFields } from './changed-fields/changed-fields.tsx'
-import { OnImportChoice } from './on-import/on-import-choice.tsx'
+import { OnImport } from './on-import/on-import.tsx'
 import { RecordSheetHeading } from './record-sheet-heading.tsx'
 import { ReferencedBy } from './referenced-by/referenced-by.tsx'
 import { ReferencesMade } from './references-made/references-made.tsx'
@@ -40,14 +37,14 @@ interface RecordSheetProps {
  * The record sheet: everything about one record of the plan and its
  * choice, in a `Dialog` titled by the record's FHIR resource type. Top to
  * bottom: its heading (`RecordSheetHeading`); **On import**, its choice
- * (`OnImportChoice`); **Changed fields**, **Referencing records**,
- * **Referenced by** and **References**, each while it has something to
- * show (`RecordSheetSections`); and its Details (`RecordSheetDetails`).
+ * (`OnImport`); **Changed fields**, **Referencing records**, **Referenced
+ * by** and **References**; and its Details (`RecordSheetDetails`). Each
+ * section reads what it shows, and whether it shows, in a hook of its own.
  *
  * @remarks
- * What each section shows, and the existing-record picker its choice
- * opens, are read in the sheet's hook (`useRecordSheet`). The sheet shows
- * the picker after its own dialog, so the picker opens over the sheet.
+ * The sheet's hook (`useRecordSheet`) works out once the references the
+ * sections read, and the existing-record picker its choice opens; the sheet
+ * shows the picker after its own dialog, so it opens over the sheet.
  */
 const RecordSheet = ({
   review,
@@ -56,66 +53,37 @@ const RecordSheet = ({
   showRecord,
   onClosed,
 }: RecordSheetProps): JSX.Element => {
-  const titleRef = useRef<HTMLHeadingElement>(null)
-  const { entry } = resolved
-  const { readAt: now } = review
-  const { sections, openPicker, picking, handleShowRecord } = useRecordSheet(
+  const {
     titleRef,
-    showRecord,
-    review,
-    resolved
-  )
+    title,
+    referencedRecords,
+    referrers,
+    literalReference,
+    openPicker,
+    picking,
+    handleShowRecord,
+  } = useRecordSheet(showRecord, review, resolved)
   return (
     <>
-      <Dialog open onClose={onClosed} title={IncomingRecord.resourceTypeOf(entry.record)}>
+      <Dialog open onClose={onClosed} title={IncomingRecord.resourceTypeOf(resolved.entry.record)}>
         <div className={styles['record-sheet']}>
-          <RecordSheetHeading ref={titleRef} title={sections.title} entry={entry} />
-          <RecordSheetSection heading={ON_IMPORT_HEADING}>
-            <OnImportChoice
-              now={now}
-              entry={entry}
-              title={sections.title}
-              {...sections.onImport}
-              importInFlight={importInFlight}
-              openPicker={openPicker}
-            />
-          </RecordSheetSection>
-          {sections.changedFields.pipe(
-            Option.map((changedFields) => (
-              <ChangedFields
-                key="changed-fields"
-                {...changedFields}
-                recordKey={entry.record.key}
-                importInFlight={importInFlight}
-              />
-            )),
-            Option.getOrNull
-          )}
-          {sections.referencingRecords.pipe(
-            Option.map((referencingRecords) => (
-              <ReferencingRecords
-                key="referencing-records"
-                title={sections.title}
-                {...referencingRecords}
-              />
-            )),
-            Option.getOrNull
-          )}
-          {sections.referencedBy.pipe(
-            Option.map((counts) => <ReferencedBy key="referenced-by" counts={counts} />),
-            Option.getOrNull
-          )}
-          {sections.referencesMade.pipe(
-            Option.map((references) => (
-              <ReferencesMade
-                key="references-made"
-                references={references}
-                showRecord={handleShowRecord}
-              />
-            )),
-            Option.getOrNull
-          )}
-          <RecordSheetDetails literalReference={sections.literalReference} />
+          <RecordSheetHeading ref={titleRef} title={title} entry={resolved.entry} />
+          <OnImport
+            review={review}
+            resolved={resolved}
+            title={title}
+            importInFlight={importInFlight}
+            openPicker={openPicker}
+          />
+          <ChangedFields review={review} resolved={resolved} importInFlight={importInFlight} />
+          <ReferencingRecords resolved={resolved} referrers={referrers} title={title} />
+          <ReferencedBy referrers={referrers} />
+          <ReferencesMade
+            referencedRecords={referencedRecords}
+            resolved={resolved}
+            showRecord={handleShowRecord}
+          />
+          <RecordSheetDetails literalReference={literalReference} />
         </div>
       </Dialog>
       {picking.pipe(

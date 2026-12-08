@@ -1,6 +1,7 @@
-import type { RecordKey } from '@wildflowerhealthio/importer-core/domain'
+import type { PlanResolution, Review } from '@wildflowerhealthio/importer-core/review'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { Checkbox } from '@wildflowerhealthio/react-tundraish'
+import { Option } from 'effect'
 import type { JSX } from 'react'
 
 import { FieldValue } from '../../field-value.tsx'
@@ -14,13 +15,15 @@ import {
   TAKE_LABEL,
   takeFieldLabel,
 } from '../../wording/plan-text.ts'
-import type * as RecordSheetSections from '../record-sheet-sections.ts'
+import { type ChangedField, useChangedFields } from './use-changed-fields.ts'
 import styles from './changed-fields.module.css'
 
 /** What {@link ChangedFields} shows and does. */
-interface ChangedFieldsProps extends RecordSheetSections.ChangedFieldsSection {
-  /** The key of the record whose merge the fields are taken into. */
-  readonly recordKey: RecordKey.Type
+interface ChangedFieldsProps {
+  /** The review the record is read off. */
+  readonly review: Review
+  /** The record the sheet is open for, as `review` resolves it: the record whose merge the fields are taken into. */
+  readonly resolved: PlanResolution.ResolvedRecord
   /** Whether the write is in flight: no field can be taken until it settles. */
   readonly importInFlight: boolean
 }
@@ -31,11 +34,11 @@ interface ChangedFieldsProps extends RecordSheetSections.ChangedFieldsSection {
  * value reads as the one written, and an existing value it overwrites is
  * struck through.
  */
-const ChangedField = ({
+const ChangedFieldItem = ({
   changedField: { field, existing, incoming, isMonospaced, isTaken, isOverwritten },
   onToggle,
 }: {
-  readonly changedField: RecordSheetSections.ChangedField
+  readonly changedField: ChangedField
   readonly onToggle: () => void
 }): JSX.Element => {
   const valueClassName = isMonospaced ? styles['changed-fields__value--mono'] : null
@@ -86,43 +89,46 @@ const ChangedField = ({
  * The **Changed fields** of a record's sheet: every field the import
  * differs on from the existing record its choice merges into, each with its
  * two values and a checkbox that takes it, under a line saying how many are
- * taken (`RecordSheetSections.ChangedFieldsSection`).
+ * taken. Nothing unless its choice merges into an existing record that
+ * differs on something (`changedFieldsOf`).
  *
  * @remarks
  * Taking a field makes the record's choice the merge with that one field
  * toggled (`toggled`), by the import's `makeChoice` (`useImportActions`).
  */
 const ChangedFields = ({
-  takenShare,
-  fields,
-  recordKey,
+  review,
+  resolved,
   importInFlight,
-}: ChangedFieldsProps): JSX.Element => {
+}: ChangedFieldsProps): JSX.Element | null => {
   const { makeChoice } = useImportActions()
-  return (
-    <RecordSheetSection heading={CHANGED_FIELDS_HEADING}>
-      <p
-        className={cn(
-          styles['changed-fields__headline'],
-          takenShare.share === 'None' ? styles['changed-fields__headline--none'] : null
-        )}
-      >
-        {changedFieldsHeadline(takenShare)}
-      </p>
-      <fieldset disabled={importInFlight} className={styles['changed-fields']}>
-        <ul className={styles['changed-fields__fields']}>
-          {fields.map((changedField) => (
-            <ChangedField
-              key={changedField.field}
-              changedField={changedField}
-              onToggle={() => {
-                makeChoice([recordKey], changedField.toggled)
-              }}
-            />
-          ))}
-        </ul>
-      </fieldset>
-    </RecordSheetSection>
+  return useChangedFields(review, resolved).pipe(
+    Option.map(({ takenShare, fields }) => (
+      <RecordSheetSection key="changed-fields" heading={CHANGED_FIELDS_HEADING}>
+        <p
+          className={cn(
+            styles['changed-fields__headline'],
+            takenShare.share === 'None' ? styles['changed-fields__headline--none'] : null
+          )}
+        >
+          {changedFieldsHeadline(takenShare)}
+        </p>
+        <fieldset disabled={importInFlight} className={styles['changed-fields']}>
+          <ul className={styles['changed-fields__fields']}>
+            {fields.map((changedField) => (
+              <ChangedFieldItem
+                key={changedField.field}
+                changedField={changedField}
+                onToggle={() => {
+                  makeChoice([resolved.entry.record.key], changedField.toggled)
+                }}
+              />
+            ))}
+          </ul>
+        </fieldset>
+      </RecordSheetSection>
+    )),
+    Option.getOrNull
   )
 }
 
