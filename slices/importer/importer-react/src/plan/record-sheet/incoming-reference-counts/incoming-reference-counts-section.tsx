@@ -3,14 +3,14 @@ import type { JSX } from 'react'
 
 import { RecordSheetSection } from '../../record-sheet-section.tsx'
 import { REFERENCED_BY_HEADING, referencedByField } from '../../wording/plan-text.ts'
-import type * as SheetReferences from '../sheet-references.ts'
+import type { Referrer } from '../use-referrers.ts'
 import { useIncomingReferenceCounts } from './use-incoming-reference-counts.ts'
 import styles from './incoming-reference-counts-section.module.css'
 
 /** What {@link IncomingReferenceCountsSection} shows. */
 interface IncomingReferenceCountsSectionProps {
-  /** The records that reference the record, with the fields they do so in (`useSheetReferences`). */
-  readonly referrers: readonly SheetReferences.Referrer[]
+  /** The records that reference the record, with the fields they do so in (`useReferrers`). */
+  readonly referrers: readonly Referrer[]
 }
 
 /**

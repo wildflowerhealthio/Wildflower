@@ -1,13 +1,14 @@
 /**
- * Sheet references: the records that reference a record, with the fields
- * they do so in, off the review's resolution, which more than one of its
- * sheet's sections reads.
+ * Use referrers: the records that reference a record, with the fields they
+ * do so in, off the review's resolution, which more than one section of the
+ * record's sheet reads.
  *
  * @packageDocumentation
  */
 import { type RecordKey, RecordReferences } from '@wildflowerhealthio/importer-core/domain'
 import type { PlanResolution, Review } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Equal, HashMap, Option } from 'effect'
+import { useMemo } from 'react'
 
 import * as RowText from '../wording/row-text.ts'
 
@@ -44,8 +45,8 @@ const fieldsNamingIn = (
  * holds such a reference, once the reviewer edits it out, is left out.
  */
 const referrersOf = (
-  referencedRecords: RowText.ReferencedRecords,
   { plan, resolution }: Pick<Review, 'plan' | 'resolution'>,
+  referencedRecords: RowText.ReferencedRecords,
   key: RecordKey.Type
 ): readonly Referrer[] => {
   const resolvedByKey = HashMap.fromIterable(
@@ -62,5 +63,21 @@ const referrersOf = (
   )
 }
 
-export { referrersOf }
+/**
+ * The records that reference `resolved`'s record ({@link referrersOf}), read
+ * again only when the review, the titles or the record change.
+ */
+const useReferrers = (
+  review: Review,
+  referencedRecords: RowText.ReferencedRecords,
+  resolved: PlanResolution.ResolvedRecord
+): readonly Referrer[] => {
+  const { key } = resolved.entry.record
+  return useMemo(
+    () => referrersOf(review, referencedRecords, key),
+    [review, referencedRecords, key]
+  )
+}
+
+export { referrersOf, useReferrers }
 export type { Referrer }

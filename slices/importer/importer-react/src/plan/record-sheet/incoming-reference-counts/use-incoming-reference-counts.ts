@@ -8,7 +8,7 @@ import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Data, identity, Option } from 'effect'
 import { useMemo } from 'react'
 
-import type * as SheetReferences from '../sheet-references.ts'
+import type { Referrer } from '../use-referrers.ts'
 
 /** How many records reference a record in one field of one type. */
 interface IncomingReferenceCount {
@@ -23,7 +23,7 @@ interface IncomingReferenceCount {
  * first comes. `None`, and no section, while nothing references it.
  */
 const incomingReferenceCountsOf = (
-  referrers: readonly SheetReferences.Referrer[]
+  referrers: readonly Referrer[]
 ): Option.Option<Arr.NonEmptyReadonlyArray<IncomingReferenceCount>> => {
   const counts: readonly IncomingReferenceCount[] = groupInOrder(
     referrers.flatMap(({ record, fields }) =>
@@ -36,7 +36,7 @@ const incomingReferenceCountsOf = (
 
 /** {@link incomingReferenceCountsOf}, read again only when the referrers change. */
 const useIncomingReferenceCounts = (
-  referrers: readonly SheetReferences.Referrer[]
+  referrers: readonly Referrer[]
 ): Option.Option<Arr.NonEmptyReadonlyArray<IncomingReferenceCount>> =>
   useMemo(() => incomingReferenceCountsOf(referrers), [referrers])
 

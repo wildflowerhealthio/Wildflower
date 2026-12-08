@@ -10,7 +10,7 @@ import type { PlanResolution } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Option } from 'effect'
 import { useMemo } from 'react'
 
-import type * as SheetReferences from '../sheet-references.ts'
+import type { Referrer } from '../use-referrers.ts'
 
 /** How many referrers **Referencing records** lists before it counts the rest. */
 const LISTED = 3
@@ -20,13 +20,13 @@ interface StubbedReferrers {
   /** How many referrers are left with a subject that is no linked Patient record; `None` for a record that is no Patient, or when none are. */
   readonly withoutLinkedPatient: Option.Option<number>
   /** The first referrers, at most {@link LISTED}. */
-  readonly listed: Arr.NonEmptyReadonlyArray<SheetReferences.Referrer>
+  readonly listed: Arr.NonEmptyReadonlyArray<Referrer>
   /** How many referrers there are beyond those listed; `None` when there are none. */
   readonly more: Option.Option<number>
 }
 
 /** How many of `referrers` reference the record as their `subject`. */
-const subjectReferrersIn = (referrers: readonly SheetReferences.Referrer[]): number =>
+const subjectReferrersIn = (referrers: readonly Referrer[]): number =>
   referrers.filter(({ fields }) => Arr.contains(fields, 'subject')).length
 
 /**
@@ -36,7 +36,7 @@ const subjectReferrersIn = (referrers: readonly SheetReferences.Referrer[]): num
  */
 const stubbedReferrersOf = (
   resolved: PlanResolution.ResolvedRecord,
-  referrers: readonly SheetReferences.Referrer[]
+  referrers: readonly Referrer[]
 ): Option.Option<StubbedReferrers> => {
   const { entry } = resolved
   return Option.liftPredicate(referrers, Arr.isNonEmptyReadonlyArray).pipe(
@@ -58,7 +58,7 @@ const stubbedReferrersOf = (
 /** {@link stubbedReferrersOf}, read again only when the record or its referrers change. */
 const useStubbedReferrers = (
   resolved: PlanResolution.ResolvedRecord,
-  referrers: readonly SheetReferences.Referrer[]
+  referrers: readonly Referrer[]
 ): Option.Option<StubbedReferrers> =>
   useMemo(() => stubbedReferrersOf(resolved, referrers), [resolved, referrers])
 

@@ -1,6 +1,7 @@
 /**
- * The record sheet's logic: its title, the references its sections read
- * (`useSheetReferences`), the existing-record picker its choice opens, the
+ * The record sheet's logic: its title, every record of the resolution
+ * titled once and the records that reference this one (`useReferrers`),
+ * which its sections read, the existing-record picker its choice opens, the
  * literal its Details show, and the handler that shows another record of
  * the import in its place. Each section reads what it shows in a hook of
  * its own.
@@ -10,16 +11,20 @@
 import { IncomingRecord, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import type { PlanResolution, Review } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
-import { type RefObject, useRef } from 'react'
+import { type RefObject, useMemo, useRef } from 'react'
 import { flushSync } from 'react-dom'
 
 import type { ExistingPickerProps } from '../existing-picker.tsx'
 import { useExistingRecordPicking } from '../use-existing-record-picking.ts'
-import { rowTitleOf } from '../wording/row-text.ts'
-import { type SheetReferencesRead, useSheetReferences } from './use-sheet-references.ts'
+import { type ReferencedRecords, referencedRecordsOf, rowTitleOf } from '../wording/row-text.ts'
+import { type Referrer, useReferrers } from './use-referrers.ts'
 
 /** What {@link useRecordSheet} gives the sheet. */
-interface RecordSheet extends SheetReferencesRead {
+interface RecordSheet {
+  /** Every record of the review's resolution, titled once (`referencedRecordsOf`). */
+  readonly referencedRecords: ReferencedRecords
+  /** The records that reference this one, with the fields they do so in (`useReferrers`). */
+  readonly referrers: readonly Referrer[]
   /** The sheet's title element, focusable from script (`tabIndex={-1}`). */
   readonly titleRef: RefObject<HTMLHeadingElement | null>
   /** The record's title (`rowTitleOf`), which its heading and sections name it by. */
@@ -56,10 +61,13 @@ const useRecordSheet = (
 ): RecordSheet => {
   const titleRef = useRef<HTMLHeadingElement>(null)
   const { entry, id } = resolved
-  const { openPicker, picking } = useExistingRecordPicking(titleRef, review.readAt, review.plan, [
-    entry,
-  ])
-  const sheetReferences = useSheetReferences(review, resolved)
+  const { readAt, plan, resolution } = review
+  const { openPicker, picking } = useExistingRecordPicking(titleRef, readAt, plan, [entry])
+  const referencedRecords = useMemo(
+    () => referencedRecordsOf(readAt, resolution),
+    [readAt, resolution]
+  )
+  const referrers = useReferrers(review, referencedRecords, resolved)
   const handleShowRecord = (key: RecordKey.Type): void => {
     flushSync(() => {
       showRecord(key)
@@ -67,9 +75,10 @@ const useRecordSheet = (
     titleRef.current?.focus()
   }
   return {
-    ...sheetReferences,
+    referencedRecords,
+    referrers,
     titleRef,
-    title: rowTitleOf(review.readAt, entry),
+    title: rowTitleOf(readAt, entry),
     literalReference: Option.map(id, (idIfAdded) =>
       IncomingRecord.literalReferenceUnder(entry.record, idIfAdded)
     ),

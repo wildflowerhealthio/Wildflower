@@ -10,7 +10,7 @@ import {
   REFERENCING_RECORDS_HEADING,
   referencingRecordLine,
 } from '../../wording/plan-text.ts'
-import type * as SheetReferences from '../sheet-references.ts'
+import type { Referrer } from '../use-referrers.ts'
 import { useStubbedReferrers } from './use-stubbed-referrers.ts'
 import styles from './stubbed-referrers-section.module.css'
 
@@ -18,8 +18,8 @@ import styles from './stubbed-referrers-section.module.css'
 interface StubbedReferrersSectionProps {
   /** The record the sheet is open for, as the review resolves it. */
   readonly resolved: PlanResolution.ResolvedRecord
-  /** The records that reference it, with the fields they do so in (`useSheetReferences`). */
-  readonly referrers: readonly SheetReferences.Referrer[]
+  /** The records that reference it, with the fields they do so in (`useReferrers`). */
+  readonly referrers: readonly Referrer[]
   /** The title of the record not added, which its referrers show it by. */
   readonly title: string
 }
