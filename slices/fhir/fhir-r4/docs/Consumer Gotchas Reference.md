@@ -49,6 +49,10 @@ A consumer that needs the local time of day (a workout's start as the lifter saw
 
 A complex-typed choice slot (`performedPeriod`, `performedRange`, `effectivePeriod`) is typed `any` on the decoded resource even though its runtime value is the decoded datatype, so `start` there is a `DateTime.Utc` the compiler does not know about. Read it through `Schema.decodeUnknownOption(Schema.typeSchema(Period.Schema))` to get the typed shape back, as `procedure.test.ts` does.
 
+## `valueCode` never encodes
+
+fhir-r4 leaves the `code` datatype unregistered, so a non-null `valueCode` (on an `Extension` or any `value[x]`) typechecks and then fails `Schema.encode` with `fhir-r4 datatype "code" is intentionally unregistered`. Write a `valueString`, or a `valueCodeableConcept` when the system matters.
+
 ## See Also
 
 - [Client Capabilities Reference](./Client%20Capabilities%20Reference.md) — where the client narrows or postpones the FHIR R4 spec
