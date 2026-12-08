@@ -1,11 +1,13 @@
 import { PlanEntry, RecordReferences } from '@wildflowerhealthio/importer-core/domain'
 import { possibleMergesOfRecord, type Review } from '@wildflowerhealthio/importer-core/review'
+import { Option } from 'effect'
 import { type JSX, useRef } from 'react'
 
 import { decisionCardDomId, recordKeyText } from './decision-card-ids.ts'
 import { DecisionCard } from './decision-card.tsx'
+import { ExistingPicker } from './existing-picker.tsx'
 import { CountLabel, NEEDS_A_DECISION_LINE } from './plan-text.ts'
-import { useExistingRecordPicking } from './use-existing-record-picking.tsx'
+import { useExistingRecordPicking } from './use-existing-record-picking.ts'
 import styles from './needs-a-decision.module.css'
 
 /** What {@link NeedsADecision} shows and does. */
@@ -30,7 +32,7 @@ const NeedsADecision = ({ review, importInFlight }: NeedsADecisionProps): JSX.El
   const entries = review.plan.entries.flatMap((entry, index) =>
     PlanEntry.needsDecision(entry) ? [{ entry, index }] : []
   )
-  const { openPicker, picker } = useExistingRecordPicking(
+  const { openPicker, picking } = useExistingRecordPicking(
     headingRef,
     review.readAt,
     review.plan,
@@ -60,7 +62,10 @@ const NeedsADecision = ({ review, importInFlight }: NeedsADecisionProps): JSX.El
           />
         )
       })}
-      {picker}
+      {picking.pipe(
+        Option.map((pickerProps) => <ExistingPicker key="existing-picker" {...pickerProps} />),
+        Option.getOrNull
+      )}
     </section>
   )
 }

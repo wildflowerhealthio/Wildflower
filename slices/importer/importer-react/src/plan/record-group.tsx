@@ -1,9 +1,10 @@
 import { type ImportPlan, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import { Menu, type MenuItem } from '@wildflowerhealthio/react-tundraish'
-import type { DateTime } from 'effect'
+import { type DateTime, Option } from 'effect'
 import { type JSX, useRef, useState } from 'react'
 
 import { recordKeyText } from './decision-card-ids.ts'
+import { ExistingPicker } from './existing-picker.tsx'
 import { useImportActions } from './import-actions-context.ts'
 import { PlanRecordRow } from './plan-record-row.tsx'
 import * as PlanSections from './plan-sections.ts'
@@ -19,7 +20,7 @@ import {
   SHOW_LABEL,
   showMoreLabel,
 } from './plan-text.ts'
-import { useExistingRecordPicking } from './use-existing-record-picking.tsx'
+import { useExistingRecordPicking } from './use-existing-record-picking.ts'
 import styles from './record-group.module.css'
 
 /** What {@link RecordGroup} shows and does. */
@@ -56,7 +57,7 @@ interface RecordGroupProps {
 const RecordGroup = ({ group, sectionTag, now, plan }: RecordGroupProps): JSX.Element => {
   const { makeChoice, resetChoices } = useImportActions()
   const headingRef = useRef<HTMLHeadingElement>(null)
-  const { openPicker, picker } = useExistingRecordPicking(
+  const { openPicker, picking } = useExistingRecordPicking(
     headingRef,
     now,
     plan,
@@ -151,7 +152,10 @@ const RecordGroup = ({ group, sectionTag, now, plan }: RecordGroupProps): JSX.El
           ...(isUnfolded ? group.folded.map(rowItem) : []),
         ]}
       </ul>
-      {picker}
+      {picking.pipe(
+        Option.map((pickerProps) => <ExistingPicker key="existing-picker" {...pickerProps} />),
+        Option.getOrNull
+      )}
     </div>
   )
 }

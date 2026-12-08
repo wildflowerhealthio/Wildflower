@@ -6,6 +6,7 @@ import { Option } from 'effect'
 import { type JSX, useRef } from 'react'
 
 import { ChangedFields } from './changed-fields.tsx'
+import { ExistingPicker } from './existing-picker.tsx'
 import { OnImportChoice } from './on-import-choice.tsx'
 import { ON_IMPORT_HEADING } from './plan-text.ts'
 import { RecordSheetDetails } from './record-sheet-details.tsx'
@@ -14,7 +15,6 @@ import { RecordSheetSection } from './record-sheet-section.tsx'
 import { ReferencedBy } from './referenced-by.tsx'
 import { ReferencesMade } from './references-made.tsx'
 import { ReferencingRecords } from './referencing-records.tsx'
-import { useExistingRecordPicking } from './use-existing-record-picking.tsx'
 import { useRecordSheet } from './use-record-sheet.ts'
 import styles from './record-sheet.module.css'
 
@@ -45,11 +45,9 @@ interface RecordSheetProps {
  * show (`RecordSheetSections`); and its Details (`RecordSheetDetails`).
  *
  * @remarks
- * What each section shows is read in the sheet's hook (`useRecordSheet`).
- * The sheet holds the existing-record picker its choice opens
- * (`useExistingRecordPicking`, over this one record) and shows it after the
- * sheet's own dialog, so the picker opens over the sheet. When the picker
- * closes and what opened it is gone, focus goes to the record's title.
+ * What each section shows, and the existing-record picker its choice
+ * opens, are read in the sheet's hook (`useRecordSheet`). The sheet shows
+ * the picker after its own dialog, so the picker opens over the sheet.
  */
 const RecordSheet = ({
   review,
@@ -61,8 +59,12 @@ const RecordSheet = ({
   const titleRef = useRef<HTMLHeadingElement>(null)
   const { entry } = resolved
   const { readAt: now } = review
-  const { openPicker, picker } = useExistingRecordPicking(titleRef, now, review.plan, [entry])
-  const { sections, handleShowRecord } = useRecordSheet(titleRef, showRecord, review, resolved)
+  const { sections, openPicker, picking, handleShowRecord } = useRecordSheet(
+    titleRef,
+    showRecord,
+    review,
+    resolved
+  )
   return (
     <>
       <Dialog open onClose={onClosed} title={IncomingRecord.resourceTypeOf(entry.record)}>
@@ -120,7 +122,10 @@ const RecordSheet = ({
           <RecordSheetDetails literalReference={sections.literalReference} />
         </div>
       </Dialog>
-      {picker}
+      {picking.pipe(
+        Option.map((pickerProps) => <ExistingPicker key="existing-picker" {...pickerProps} />),
+        Option.getOrNull
+      )}
     </>
   )
 }

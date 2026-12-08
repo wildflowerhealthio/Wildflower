@@ -7,9 +7,9 @@
  */
 import type { ImportPlan, PlanEntry, RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import { Array as Arr, type DateTime, Equal, Option } from 'effect'
-import { type ReactNode, type RefObject, useCallback, useRef, useState } from 'react'
+import { type RefObject, useCallback, useRef, useState } from 'react'
 
-import { ExistingPicker } from './existing-picker.tsx'
+import type { ExistingPickerProps } from './existing-picker.tsx'
 import * as ExistingRecordQuery from './existing-record-query.ts'
 import { useImportActions } from './import-actions-context.ts'
 
@@ -17,13 +17,18 @@ import { useImportActions } from './import-actions-context.ts'
 interface ExistingRecordPicking {
   /** Open the picker for the record under `key`: the same function on every render. */
   readonly openPicker: (key: RecordKey.Type) => void
-  /** The picker while it is open for one of the list's records, else `null`. The list renders it once, after its rows or cards. */
-  readonly picker: ReactNode
+  /**
+   * What the picker shows and does while it is open for one of the list's
+   * records (`ExistingPicker`'s props); `None` while it is closed. The list
+   * renders it once, after its rows or cards.
+   */
+  readonly picking: Option.Option<ExistingPickerProps>
 }
 
 /**
  * The existing-record picker of a list of rows or cards: which record it is
- * open for, a stable way to open it, and the picker itself.
+ * open for, a stable way to open it, and the picker's props while it is
+ * open.
  *
  * @remarks
  * The picker is open for at most one record, one of the list's own
@@ -65,29 +70,28 @@ const useExistingRecordPicking = (
     Arr.findFirst(entries, (entry) => Equal.equals(entry.record.key, key))
   )
   if (Option.isSome(pickingFor) && Option.isNone(pickingForEntry)) setPickingFor(Option.none())
-  const picker = pickingForEntry.pipe(
+  const picking = pickingForEntry.pipe(
     Option.flatMap((entry) =>
-      Option.map(ExistingRecordQuery.queriableResourceTypeOf(entry.record), (resourceType) => (
-        <ExistingPicker
-          key="existing-picker"
-          now={now}
-          plan={plan}
-          entry={entry}
-          resourceType={resourceType}
-          onPick={(existing) => {
+      Option.map(
+        ExistingRecordQuery.queriableResourceTypeOf(entry.record),
+        (resourceType): ExistingPickerProps => ({
+          now,
+          plan,
+          entry,
+          resourceType,
+          onPick: (existing) => {
             pickExistingRecord(entry.record.key, existing)
-          }}
-          onClosed={() => {
+          },
+          onClosed: () => {
             setPickingFor(Option.none())
             if (opener.current?.isConnected !== true) heading.current?.focus()
             opener.current = null
-          }}
-        />
-      ))
-    ),
-    Option.getOrNull
+          },
+        })
+      )
+    )
   )
-  return { openPicker, picker }
+  return { openPicker, picking }
 }
 
 export { useExistingRecordPicking }
