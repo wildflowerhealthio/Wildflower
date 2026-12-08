@@ -78,7 +78,7 @@ describe('outgoingReferencesOf', () => {
   })
 
   it('lists a reference that names no record of the import by what it shows, with the R4 type it states when it states one, and leaves out one with nothing to show', () => {
-    // Arrange — a display alone, a literal to a record outside the import, a typed display, a URL of no resource, and an empty reference
+    // Arrange — a display alone, a literal to a record outside the import, a typed display, a URL of no resource, a versioned literal, and an empty reference
     const weight = incomingRecordOf(
       {
         resourceType: 'Observation',
@@ -89,6 +89,7 @@ describe('outgoingReferencesOf', () => {
           { reference: 'Practitioner/elsewhere' },
           { type: 'Organization', display: 'A clinic' },
           { reference: 'https://files.example/scans/report' },
+          { reference: 'Practitioner/elsewhere/_history/3' },
         ],
         encounter: {},
       },
@@ -129,6 +130,14 @@ describe('outgoingReferencesOf', () => {
         field: 'performer',
         referencedType: null,
         display: 'https://files.example/scans/report',
+        state: null,
+        record: null,
+      },
+      {
+        path: 'performer[3]',
+        field: 'performer',
+        referencedType: 'Practitioner',
+        display: 'Practitioner/elsewhere/_history/3',
         state: null,
         record: null,
       },

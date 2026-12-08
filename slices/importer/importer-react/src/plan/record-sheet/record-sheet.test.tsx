@@ -762,7 +762,7 @@ describe('RecordSheet referrers', () => {
   })
 
   it('shows no referrers for a record nothing references', () => {
-    renderSheet(asRead(), 'Dr Bell')
+    renderSheet(asRead(), 'Rx 1')
 
     expect(section('Referenced by')).toBeNull()
   })
@@ -778,7 +778,7 @@ describe('RecordSheet referrers', () => {
       referencingRecords: itemsOf('Referencing records'),
     }).toEqual({
       warning: '1 record will have a subject with no linked Patient record.',
-      referencingRecords: ['Weight 0subject.display “U0 Other”, no reference'],
+      referencingRecords: ['Weight 0subject.display “U0 Other”, no reference value'],
     })
   })
 })

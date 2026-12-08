@@ -1,3 +1,4 @@
+import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { FhirResourceSchema, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   PlanEntry,
@@ -6,7 +7,7 @@ import {
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type PlanResolution } from '@wildflowerhealthio/importer-core/review'
-import { Option, Schema } from 'effect'
+import { HashMap, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { incomingRecordOf, tyraWire, READ_AT, storedOf } from '../plan.test-helpers.ts'
@@ -133,6 +134,34 @@ describe('RowText.existingRecordTitleOf', () => {
         })
       ),
     ]).toEqual(['Tyra Banks', 'Weight', 'DocumentReference/d-1'])
+  })
+})
+
+describe('RowText.referenceDisplayOf', () => {
+  it('shows the identifier value of a reference that names no record of the import and keeps no display or literal', () => {
+    // Arrange — as a reference to an identifier two records of the import carry, which the plan names neither by
+    const byIdentifier: PlanResolution.ResolvedReference = {
+      path: 'requester',
+      reference: {
+        ...IdentifierAndReference.emptyReference,
+        type: 'Practitioner',
+        identifier: {
+          id: null,
+          extension: [],
+          assigner: null,
+          period: null,
+          system: new URL('https://a.example/id'),
+          type: null,
+          use: null,
+          value: 'shared',
+        },
+      },
+      namedRecordKey: Option.none(),
+    }
+
+    expect(RowText.referenceDisplayOf(HashMap.empty(), byIdentifier)).toEqual(
+      Option.some({ display: 'shared', isDisplayOnly: false })
+    )
   })
 })
 

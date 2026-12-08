@@ -47,7 +47,7 @@ const keyOf = (review: Review, title: string): RecordKey.Type =>
 const referrersIn = (review: Review, title: string): readonly Referrer[] =>
   referrersOf(review, referencedRecordsOf(READ_AT, review.resolution), keyOf(review, title))
 
-/** The record of `review` titled `titled` as a referrer, referencing in `fields`. */
+/** The record of `review` titled `titled` as a referrer, referencing in `fields`, each reference keeping no display. */
 const referrerOf = (
   review: Review,
   titled: string,
@@ -59,7 +59,7 @@ const referrerOf = (
     title: titled,
     label: 'Create',
   },
-  fields,
+  fields: Arr.map(fields, (field) => ({ field, display: Option.none() })),
 })
 
 /** A weight observation titled `title`, its subject `subject`, saved as new. */

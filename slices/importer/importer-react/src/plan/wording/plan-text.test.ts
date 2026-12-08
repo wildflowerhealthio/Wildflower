@@ -656,11 +656,13 @@ describe('a record’s sheet on the records that reference it', () => {
 
   it('says what a referencing record keeps of a record not added, how many more there are, and the field that references a record', () => {
     expect([
-      referencingRecordLine({ field: 'subject', title: 'Tyra Banks' }),
+      referencingRecordLine({ field: 'subject', display: Option.some('Tyra Banks') }),
+      referencingRecordLine({ field: 'subject', display: Option.none() }),
       andMoreLine(19),
       referencedByField({ resourceType: 'MedicationRequest', field: 'subject' }),
     ]).toEqual([
-      'subject.display “Tyra Banks”, no reference',
+      'subject.display “Tyra Banks”, no reference value',
+      'subject: no display or reference value',
       'And 19 more.',
       'MedicationRequest.subject',
     ])
