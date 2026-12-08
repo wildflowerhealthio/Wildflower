@@ -15,6 +15,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
 import { ManualInspectionRecords } from '../manual-inspection-records/manual-inspection-records.tsx'
 import { renderInPlanContexts } from '../plan-contexts.test-helpers.tsx'
+import { referencedRecordsOf } from '../wording/row-text.ts'
 import { AutomaticChoiceRecords } from './automatic-choice-records.tsx'
 
 /**
@@ -32,6 +33,7 @@ const pageOf = (review: Review): JSX.Element => (
     <ManualInspectionRecords review={review} importInFlight={false} />
     <AutomaticChoiceRecords
       review={review}
+      referencedRecords={referencedRecordsOf(review.readAt, review.resolution)}
       importInFlight={false}
       settings={defaultFormatSettings}
       headingRef={createRef()}

@@ -1,0 +1,97 @@
+/*
+ * An automatic-choice record row: three lines of text, a button that opens
+ * the record's sheet, then Reset for a changed row, then the choice, with
+ * the picker link under it. Narrow (the default), the choice wraps under the text at full width,
+ * indented to the text and tall enough to tap; from 768px it sits at the
+ * row's end, its action aligned to its end.
+ */
+
+.automatic-choice-record-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-5);
+  padding-inline-end: var(--space-6);
+  padding-bottom: var(--space-5);
+}
+
+.automatic-choice-record-row__text {
+  display: flex;
+  cursor: pointer;
+  flex: 1 1 220px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-5) 0 var(--space-5) var(--space-6);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+.automatic-choice-record-row__text:focus-visible {
+  outline: 2px solid var(--color-accent-4);
+  outline-offset: -2px;
+  border-radius: var(--radius-2);
+}
+
+.automatic-choice-record-row__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  font-size: var(--font-size-4);
+  font-weight: var(--font-weight-2);
+  line-height: var(--line-height-3);
+}
+
+.automatic-choice-record-row__detail {
+  font-size: var(--font-size-3);
+  line-height: var(--line-height-4);
+  color: var(--color-neutral-3);
+  overflow-wrap: anywhere;
+}
+
+.automatic-choice-record-row__reason {
+  font-size: var(--font-size-2);
+  line-height: var(--line-height-4);
+  color: var(--color-neutral-5);
+}
+
+/* Centred on the row, over LinkButton's own top alignment. */
+.automatic-choice-record-row > .automatic-choice-record-row__reset {
+  align-self: center;
+}
+
+/* The choice and the picker link under it, one column. */
+.automatic-choice-record-row__end {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  margin-inline-start: var(--space-6);
+}
+
+.automatic-choice-record-row__end > .automatic-choice-record-row__pick-existing {
+  align-self: flex-start;
+}
+
+@media (min-width: 768px) {
+  .automatic-choice-record-row {
+    padding-bottom: 0;
+  }
+
+  .automatic-choice-record-row__end {
+    flex: 0 1 auto;
+    max-width: 260px;
+    margin-inline-start: 0;
+  }
+
+  .automatic-choice-record-row__end > .automatic-choice-record-row__pick-existing {
+    align-self: flex-end;
+  }
+}

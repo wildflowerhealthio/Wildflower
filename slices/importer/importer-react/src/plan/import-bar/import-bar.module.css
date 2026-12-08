@@ -1,0 +1,29 @@
+/*
+ * The import bar. Below 768px the bar's own box goes (`display: contents`),
+ * so a sentence sits above in the page's flow and only the part holding the
+ * full-width button sticks (`ReadyToImportAction`, `UndecidedRecordAction`).
+ * From 768px the bar is one stuck box with the sentence and the button side
+ * by side.
+ *
+ * It sticks below the status bar, read through `--safe-area-inset-top` as
+ * the page header reads it.
+ */
+.import-bar {
+  display: contents;
+}
+
+@media (min-width: 768px) {
+  .import-bar {
+    position: sticky;
+    top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: var(--space-5) var(--space-8);
+    padding: var(--space-6) var(--space-7);
+    border: 1px solid var(--card-color-border);
+    border-radius: var(--radius-4);
+    background: var(--color-background);
+    box-shadow: var(--card-box-shadow);
+  }
+}

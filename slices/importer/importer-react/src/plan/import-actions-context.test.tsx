@@ -8,15 +8,16 @@ import type * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import type { ImportActions } from '../use-import-machine.ts'
+import { AutomaticChoiceRecordRow } from './automatic-choice-records/automatic-choice-record-row/automatic-choice-record-row.tsx'
 import { AutomaticChoiceRecords } from './automatic-choice-records/automatic-choice-records.tsx'
-import { DecisionCard } from './decision-card.tsx'
 import { generatedBatchOf } from './generated-batch.test-helpers.ts'
 import { useImportActions } from './import-actions-context.ts'
+import { ManualInspectionRecordCard } from './manual-inspection-records/manual-inspection-record-card/manual-inspection-record-card.tsx'
 import { ManualInspectionRecords } from './manual-inspection-records/manual-inspection-records.tsx'
 import { useOpenRecordAction } from './open-record-action-context.ts'
 import { importActionsOf, PlanContexts } from './plan-contexts.test-helpers.tsx'
-import { PlanRecordRow } from './plan-record-row.tsx'
 import { rendersOf } from './render-counts.test-helpers.ts'
+import { referencedRecordsOf } from './wording/row-text.ts'
 
 /**
  * Covers why the import's actions reach the rows and cards through a
@@ -36,12 +37,16 @@ afterEach(cleanup)
 /** The review of the generated batch of six prescriptions, as read. */
 const review: Review = ReviewMachine.startReviewing(generatedBatchOf(6)).review
 
+/** Every record of {@link review}'s resolution, titled once, as the plan page titles them. */
+const referencedRecords = referencedRecordsOf(review.readAt, review.resolution)
+
 /** The two lists of the plan page under `actions`, as the screen renders them, each time a new element with the same props. */
 const listsUnder = (actions: ImportActions): JSX.Element => (
   <PlanContexts actions={actions}>
     <ManualInspectionRecords review={review} importInFlight={false} />
     <AutomaticChoiceRecords
       review={review}
+      referencedRecords={referencedRecords}
       importInFlight={false}
       settings={defaultFormatSettings}
       headingRef={createRef()}
@@ -50,7 +55,8 @@ const listsUnder = (actions: ImportActions): JSX.Element => (
 )
 
 /** How many times every row and every card has rendered so far, together. */
-const rowAndCardRenders = (): number => rendersOf(PlanRecordRow) + rendersOf(DecisionCard)
+const rowAndCardRenders = (): number =>
+  rendersOf(AutomaticChoiceRecordRow) + rendersOf(ManualInspectionRecordCard)
 
 describe('ImportActionsContext', () => {
   it('renders no row or card again when its parent renders it again with the same actions, and every one with new actions', () => {

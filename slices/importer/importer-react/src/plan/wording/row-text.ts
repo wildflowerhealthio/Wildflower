@@ -15,8 +15,8 @@ import { IncomingRecord, PlanEntry, type RecordKey } from '@wildflowerhealthio/i
 import { type PlanResolution } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Data, type DateTime, HashMap, Match, Option } from 'effect'
 
-import { summaryIfDescribed } from '../describe-resource.ts'
-import * as FieldValueText from '../field-value-text.ts'
+import { summaryIfDescribed } from './describe-resource.ts'
+import * as FieldValueText from './field-value-text.ts'
 import { NO_IDENTIFIER, patientDetail, referencePart, referencesDetail } from './plan-text.ts'
 
 /**

@@ -411,7 +411,7 @@ The plan page shows the review. Its summary reads the totals. Its cards and rows
 
 After a choice, a row or a card renders again only when what it shows changes:
 
-- A row is a value of what it shows (`PlanSections.Row`). A possible merge is a value too.
+- A row is a value of what it shows (`AutomaticChoiceRecordRows.Row`). A possible merge is a value too.
 - Rows and cards compare their props by value (`propsAreEffectTsEqual`).
 - A record the choice leaves alone resolves to the same objects. So its row is equal, and it is left alone.
 - A record whose possible merges are new on every review has a row or card that renders again on every choice.
