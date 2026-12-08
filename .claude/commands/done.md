@@ -31,7 +31,7 @@ Task wrap-up checklist — run health checks, surface next steps, and execute be
 
    **Discovered during**: [task or branch name]
    **Learning**: [the actionable insight]
-   **Suggested destination**: Strategies | [path to a specific reference doc] | unsure
+   **Suggested destination**: [path to the AGENTS.md or doc for its area] | unsure
    ```
 
 ## Guidelines

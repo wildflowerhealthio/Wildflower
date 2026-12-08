@@ -87,8 +87,6 @@ stores, and the packages beside it that only the host uses. The app itself is
   included: `tauri-build` resolves them in `build.rs`, so name tracked paths only.
 - **A Tauri iOS plugin's `load(webview:)` runs after its commands can.**
   Registration a command depends on goes in its `init_plugin_…` entry point.
-- **`tauri-plugin-notification` 2.5 needs `tauri` 2.12.** The lock holds 2.4.0;
-  updating the plugin alone moves the whole Tauri stack.
 
 ## References
 

@@ -110,10 +110,8 @@ All docs follow the [four-kinds convention](./docs/Documentation/Explanation.md)
 
 ## Agent Knowledge
 
-- Read [Agent Strategies](./docs/Agents/Strategies.md) at session start — curated lessons on context management, handoff docs, and large refactors
 - Skim recent entries in the [Learnings Inbox](./docs/Agents/Learnings%20Inbox.md)
 - When you discover something non-obvious, append it to the Learnings Inbox
-- SHOULD NOT edit Strategies.md directly — learnings go through the inbox
 - Mid-session "docs relevant to this path" nudges come from a PostToolUse hook — heed them; the mechanism is described in the [Doc Reminders Explanation](./docs/Agents/Doc%20Reminders%20Explanation.md)
 
 ## Key References

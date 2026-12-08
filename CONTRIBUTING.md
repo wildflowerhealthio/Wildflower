@@ -92,7 +92,6 @@ The [Style Guide](./docs/Style/Style%20Guide%20Reference.md) is the full stateme
 `vp fmt` runs Oxfmt with project defaults. Run before committing.
 
 - **Format and check from the repo root**, scoping by path (`vp fmt slices/x`). From a package directory `vp` reads that package's `vite.config.ts`, which has no `fmt` rules, so oxfmt falls back to its defaults and rewrites correct files into the wrong style. (`vp test` from a package directory is fine.)
-- **Prefer `vp fmt` to `vp check --fix`**, which has dropped a member from a multi-line union type; diff any `--fix` run.
 - **A generated single-line data file** (a compact JSON catalog) goes in the root `vite.config.ts`'s `fmt.ignorePatterns`, or formatting explodes it into thousands of lines.
 - **Plain `.js` files are type-linted too**, even a browser asset a Rust crate `include_str!`s: type parameters with JSDoc (`@param {string} x`), and load the script as `type="module"` rather than an IIFE so its helpers can sit at top level.
 
@@ -171,6 +170,10 @@ Never hand-merge a `pnpm-lock.yaml` conflict: take either side (`git checkout --
 
 Dependency versions are governed by the pnpm **catalog** in `pnpm-workspace.yaml` (`catalogMode: prefer`) plus the `overrides:` block in the same file. Prefer `catalog:` references so a version is pinned in one place. See [Version Override Explanation](./docs/Dependencies/Version%20Override%20Explanation.md) for when to add or remove an override.
 
+### Bumping Dependencies
+
+A semver patch can still break, so read the upstream diff. A green Dependabot lockfile is not evidence either way: move lockstep pins together (the helios crates), regenerate the lock (`vp install`, `cargo update -p`), build, and probe the types. A typings file that imports a module missing from the tarball resolves to `any` with no error.
+
 ### Peer Dependencies
 
 For shared libraries (React, etc.), use peer dependencies:
@@ -192,7 +195,14 @@ For shared libraries (React, etc.), use peer dependencies:
 5. Open a pull request
 6. Address review feedback
 
+### Rebasing and review threads
+
+- After a predecessor landed as a squash merge, replay only the later commits: `git rebase --onto origin/main <dropped-commit> <branch>`.
+- Replying to a review comment is REST (`POST /repos/{o}/{r}/pulls/{n}/comments/{id}/replies`); resolving its thread is GraphQL only (`resolveReviewThread`, thread ids from `pullRequest.reviewThreads` joined on `comments.nodes[0].databaseId`).
+
 ### Parallel agents sharing one checkout
+
+Run `git worktree list` before a checkout or rebase: the branch may be checked out in another worktree, so work there with `git -C <path>`.
 
 Run parallel agents in **separate worktrees** — one branch each, one index each — via `.devcontainer/wf-worktree.sh new <branch> [<base>]` (see [Parallel Worktrees](./CLAUDE.md#parallel-worktrees-devcontainer) in CLAUDE.md). Isolated indexes make the hazard below impossible.
 

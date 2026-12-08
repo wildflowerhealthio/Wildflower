@@ -10,6 +10,8 @@ Vitest across all packages. Property-based testing is the default approach.
 
 `vp run test:all` runs the full Vitest pass; `vp run ready` includes it. For iterative work, `vp run test:changed` runs what CI runs for the branch — the same project selection and `fast-check` run scale, described below — in one local `vp test run`, over the commits since `origin/main` plus uncommitted and untracked work.
 
+In a cloud session, a workspace-wide `vp run test:changed` can exhaust the container's memory (exit 137, restarted worker). Run the affected packages' suites one at a time from their own directories instead.
+
 ### Test shards in CI
 
 CI runs only the Vitest projects a pull request can affect, split over a few parallel runners, the **shards**. `ci.yml`'s `Detect changes` job plans them with [`scripts/ci/test-shards.ts`](../../scripts/ci/test-shards.ts), which asks Vitest for the projects the root `vite.config.ts` defines, with each project's test files, and selects among them by what the pull request changed.

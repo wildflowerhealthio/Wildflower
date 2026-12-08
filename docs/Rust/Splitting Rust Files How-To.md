@@ -86,10 +86,7 @@ binary layout would force, since each binary would see only part of `common`).
 
 `dead_code` only fires on items not reachable from the crate root, so turning
 `pub mod` into a private `mod` behind re-exports surfaces functions and variants
-that were dead all along. They are findings, not regressions. An inherent
-`impl` can also live in another module than its type, with its own visibility
-(`impl Client { pub(in crate::db) fn … }`), which splits a domain type from its
-persistence within one crate.
+that were dead all along. They are findings, not regressions.
 
 ## 6. Update any doc that pins a moved path
 

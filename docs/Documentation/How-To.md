@@ -31,7 +31,7 @@ If a doc does two of these, split it and link the halves.
 
 **Explanations:** Context and rationale. Trade-offs and alternatives. Link to How-Tos for steps, References for specifics.
 
-**All docs:** Link to related docs liberally. Prefer linking over duplicating — duplicated content drifts. Assume the reader is competent; omit anything obvious from context. Shorter docs get read and maintained.
+**All docs:** Link to related docs liberally. Prefer linking over duplicating — duplicated content drifts. Assume the reader is competent; omit anything obvious from context. Shorter docs get read and maintained. Document where a pattern breaks, not just how it works: "drop the annotation, _unless_ the const has circular inference" is what the next reader needs.
 
 ## Maintain Docs
 
