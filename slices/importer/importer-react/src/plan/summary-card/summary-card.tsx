@@ -1,18 +1,11 @@
-import { type BatchCopies } from '@wildflowerhealthio/importer-core/domain'
-import { PlanTotals } from '@wildflowerhealthio/importer-core/review'
-import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
-import { Number as Num } from 'effect'
+import type { BatchCopies } from '@wildflowerhealthio/importer-core/domain'
+import type { PlanTotals } from '@wildflowerhealthio/importer-core/review'
+import { cn } from '@wildflowerhealthio/react-kitchen-sink'
+import { Option } from 'effect'
 import type { JSX } from 'react'
 
-import {
-  CountLabel,
-  fileSetLine,
-  IMPORT_PLAN_KICKER,
-  NOT_RECOGNISED_LINE,
-  openLine,
-  summaryTitle,
-  UNREADABLE_LINE,
-} from '../wording/plan-text.ts'
+import { CountLabel, IMPORT_PLAN_KICKER } from '../wording/plan-text.ts'
+import * as SummaryCardContent from './summary-card-content.ts'
 import styles from './summary-card.module.css'
 
 /** What {@link SummaryCard} shows. */
@@ -22,17 +15,6 @@ interface SummaryCardProps {
   /** The picked files as read, for the files no record came from. */
   readonly batchCopies: BatchCopies
 }
-
-/**
- * How many files were picked: those of every file set a record came from,
- * every file that could not be read, and every file no format recognised.
- */
-const pickedFilesIn = (totals: PlanTotals.Type, batchCopies: BatchCopies): number =>
-  Num.sumAll([
-    ...totals.fileSets.map(({ origin }) => origin.pickedFiles.length),
-    ...batchCopies.formats.map(({ unreadableFiles }) => unreadableFiles.length),
-    batchCopies.unrecognizedFiles.length,
-  ])
 
 /** One of the card's four counts: its label and its number, shown number first. */
 const Count = ({
@@ -53,18 +35,8 @@ const FileLine = ({
   title,
   line,
   failed,
-}: {
-  readonly title: string
-  readonly line: string
-  readonly failed: boolean
-}): JSX.Element => (
-  <li
-    className={
-      failed
-        ? `${styles['summary-card__file']} ${styles['summary-card__file--failed']}`
-        : styles['summary-card__file']
-    }
-  >
+}: Omit<SummaryCardContent.FileLine, 'key'>): JSX.Element => (
+  <li className={cn(styles['summary-card__file'], failed && styles['summary-card__file--failed'])}>
     <span className={styles['summary-card__file-title']}>{title}</span>
     <span className={styles['summary-card__file-line']}>{line}</span>
   </li>
@@ -76,49 +48,38 @@ const FileLine = ({
  * and one line per file set, then one per picked file nothing was read from.
  */
 const SummaryCard = ({ totals, batchCopies }: SummaryCardProps): JSX.Element => {
-  const { overall } = totals
-  const open = overall.byLabel.Open
-  const files = pickedFilesIn(totals, batchCopies)
+  const content = SummaryCardContent.of(totals, batchCopies)
   return (
     <section aria-label="Summary" className={styles['summary-card']}>
       <div className={styles['summary-card__heading']}>
         <span className={styles['summary-card__kicker']}>{IMPORT_PLAN_KICKER}</span>
-        <h2 className={styles['summary-card__title']}>
-          {summaryTitle(PlanTotals.recordsOf(overall), files)}
-        </h2>
+        <h2 className={styles['summary-card__title']}>{content.title}</h2>
       </div>
       <dl className={styles['summary-card__counts']}>
-        <Count label={CountLabel.Create} count={overall.byLabel.Create} />
-        <Count label={CountLabel.Update} count={overall.byLabel.Update} />
-        <Count label={CountLabel.LinkToExisting} count={overall.byLabel.LinkToExisting} />
+        <Count label={CountLabel.Create} count={content.create} />
+        <Count label={CountLabel.Update} count={content.update} />
+        <Count label={CountLabel.LinkToExisting} count={content.linkToExisting} />
         <div
-          className={
-            open === 0
-              ? styles['summary-card__count']
-              : `${styles['summary-card__count']} ${styles['summary-card__count--open']}`
-          }
+          className={cn(
+            styles['summary-card__count'],
+            Option.isSome(content.open) && styles['summary-card__count--open']
+          )}
         >
           <dt className={styles['summary-card__label']}>{CountLabel.NeedsDecision}</dt>
-          <dd className={styles['summary-card__number']}>{overall.needsDecision}</dd>
-          {open === 0 ? null : <dd className={styles['summary-card__open']}>{openLine(open)}</dd>}
+          <dd className={styles['summary-card__number']}>{content.needsDecision}</dd>
+          {content.open.pipe(
+            Option.map((line) => (
+              <dd key="open" className={styles['summary-card__open']}>
+                {line}
+              </dd>
+            )),
+            Option.getOrNull
+          )}
         </div>
       </dl>
       <ul className={styles['summary-card__files']}>
-        {totals.fileSets.map(({ origin, counts }) => (
-          <FileLine
-            key={FormatDecode.makeId(origin.format, origin.pickedFiles)}
-            title={FormatDecode.titleOf(origin.pickedFiles)}
-            line={fileSetLine(counts)}
-            failed={false}
-          />
-        ))}
-        {batchCopies.formats.flatMap(({ unreadableFiles }) =>
-          unreadableFiles.map((file) => (
-            <FileLine key={file.id} title={file.title} line={UNREADABLE_LINE} failed />
-          ))
-        )}
-        {batchCopies.unrecognizedFiles.map((file) => (
-          <FileLine key={file.id} title={file.title} line={NOT_RECOGNISED_LINE} failed />
+        {content.files.map(({ key, ...file }) => (
+          <FileLine key={key} {...file} />
         ))}
       </ul>
     </section>
