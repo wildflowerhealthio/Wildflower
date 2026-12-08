@@ -1,4 +1,4 @@
-.nothing-to-import-sentence {
+.nothing-to-write-sentence {
   margin: 0;
   font-size: var(--font-size-3);
   line-height: var(--line-height-4);
@@ -7,7 +7,7 @@
 }
 
 @media (min-width: 768px) {
-  .nothing-to-import-sentence {
+  .nothing-to-write-sentence {
     flex: 1;
     min-width: 0;
   }

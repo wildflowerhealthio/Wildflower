@@ -13,7 +13,7 @@ interface WriteFailureNoticeProps {
 }
 
 /**
- * Why the last write did not end in an import, above the import bar: its
+ * Why the last write did not end in an import, above the write bar: its
  * message, and, when the server refused it, each distinct refusal under it.
  */
 const WriteFailureNotice = ({ failure }: WriteFailureNoticeProps): JSX.Element => {

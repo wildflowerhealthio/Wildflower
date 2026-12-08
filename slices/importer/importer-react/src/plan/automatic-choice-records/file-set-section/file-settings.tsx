@@ -34,7 +34,7 @@ interface FormatSettingsSlot<K extends FormatKind> {
  * change through the import's `changeSettings` (`useImportActions`).
  * Nothing for a format with no settings. The summary says the settings as
  * the reviewer set them; whether the plan shown was read under them is said
- * once, above the import bar.
+ * once, above the write bar.
  *
  * @remarks
  * Whether the details are open is the element's own state, so it survives

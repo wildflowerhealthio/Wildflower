@@ -9,15 +9,15 @@ import { type JSX, useRef } from 'react'
 
 import { AutomaticChoiceRecords } from './automatic-choice-records/automatic-choice-records.tsx'
 import { useImportActions } from './import-actions-context.ts'
-import { ChoicesNotKeptLine } from './import-bar/choices-not-kept-line.tsx'
-import { ImportBar } from './import-bar/import-bar.tsx'
-import { SettingsNotAppliedNotice } from './import-bar/settings-not-applied-notice.tsx'
-import { WriteFailureNotice } from './import-bar/write-failure-notice.tsx'
 import { ManualInspectionRecords } from './manual-inspection-records/manual-inspection-records.tsx'
 import { RecordSheetHost } from './record-sheet/record-sheet-host.tsx'
 import { SummaryCard } from './summary-card/summary-card.tsx'
 import { useReferencedRecords } from './use-referenced-records.ts'
 import { CANCEL_IMPORT_LABEL } from './wording/plan-text.ts'
+import { ChoicesNotKeptLine } from './write-bar/choices-not-kept-line.tsx'
+import { SettingsNotAppliedNotice } from './write-bar/settings-not-applied-notice.tsx'
+import { WriteBar } from './write-bar/write-bar.tsx'
+import { WriteFailureNotice } from './write-bar/write-failure-notice.tsx'
 import styles from './import-plan-page.module.css'
 
 /** What {@link ImportPlanPage} shows and does. */
@@ -37,13 +37,13 @@ interface ImportPlanPageProps {
 
 /**
  * The import plan under review: the summary, the records that need a
- * decision, the import bar, the records decided automatically with each
+ * decision, the write bar, the records decided automatically with each
  * file's Settings, and a way to cancel, in one column. While the
  * write is in flight there is no Cancel import, since the write lands
  * whatever the page shows. While the files are read again under changed
  * settings the plan under review stays and Import waits; settings that were
  * not applied, and choices a read again could not keep, are said above the
- * import bar. A row of the records decided automatically opens its record's
+ * write bar. A row of the records decided automatically opens its record's
  * sheet, which the {@link RecordSheetHost} around them holds and shows;
  * when the sheet closes and the row that opened it is no longer shown, the
  * Decided automatically heading takes focus.
@@ -69,7 +69,7 @@ const ImportPlanPage = ({
       )}
       <SettingsNotAppliedNotice settingsStatus={settingsStatus} />
       <ChoicesNotKeptLine choicesNotKept={choicesNotKept} />
-      <ImportBar review={review} writeInFlight={writeInFlight} settingsStatus={settingsStatus} />
+      <WriteBar review={review} writeInFlight={writeInFlight} settingsStatus={settingsStatus} />
       <RecordSheetHost
         review={review}
         referencedRecords={referencedRecords}

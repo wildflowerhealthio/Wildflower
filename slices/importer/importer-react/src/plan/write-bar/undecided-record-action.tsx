@@ -10,9 +10,9 @@ import { type DateTime, Option } from 'effect'
 import { type JSX, useId } from 'react'
 
 import { manualInspectionRecordCardDomIdOf } from '../manual-inspection-record-card-ids.ts'
-import { GO_TO_RECORD_LABEL, importButtonLabel, undecidedRecordLine } from '../wording/plan-text.ts'
+import { GO_TO_RECORD_LABEL, writeButtonLabel, undecidedRecordLine } from '../wording/plan-text.ts'
 import * as RecordText from '../wording/record-text.ts'
-import { ImportButton } from './import-button.tsx'
+import { WriteButton } from './write-button.tsx'
 import styles from './undecided-record-action.module.css'
 
 /** What {@link UndecidedRecordAction} shows and does. */
@@ -28,7 +28,7 @@ interface UndecidedRecordActionProps {
 }
 
 /**
- * The import bar while a record has no choice: the line naming it, "Select
+ * The write bar while a record has no choice: the line naming it, "Select
  * a Patient record for Tyra Banks from a.har.", when the plan holds it; Go
  * to record, which scrolls its card into view, smoothly unless the reader
  * asked for reduced motion, and focuses its first radio without a second
@@ -84,7 +84,7 @@ const UndecidedRecordAction = ({
       >
         {GO_TO_RECORD_LABEL}
       </LinkButton>
-      <ImportButton label={importButtonLabel(overall)} disabled sentenceId={sentenceId} />
+      <WriteButton label={writeButtonLabel(overall)} disabled sentenceId={sentenceId} />
     </div>
   )
 }

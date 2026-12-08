@@ -25,7 +25,7 @@ import {
 import {
   choicesNotKeptLine,
   GO_TO_RECORD_LABEL,
-  importButtonLabel,
+  writeButtonLabel,
   NO_RECORDS_READ_SENTENCE,
   READING_AGAIN_MESSAGE,
   readySentence,
@@ -34,12 +34,12 @@ import {
   writeFailureMessage,
 } from '../wording/plan-text.ts'
 import { ChoicesNotKeptLine } from './choices-not-kept-line.tsx'
-import { ImportBar } from './import-bar.tsx'
 import { SettingsNotAppliedNotice } from './settings-not-applied-notice.tsx'
+import { WriteBar } from './write-bar.tsx'
 import { WriteFailureNotice } from './write-failure-notice.tsx'
 
 /**
- * Covers what the import bar shows: the line naming the first record with
+ * Covers what the write bar shows: the line naming the first record with
  * no choice, the sentence and button of a plan ready to write, waiting
  * while the files are read again or the write is in flight, nothing to
  * import, and the lines above it, each only when it has something to say.
@@ -67,19 +67,19 @@ const renderBar = (
   }: { readonly writeInFlight?: boolean; readonly settingsStatus?: SettingsStatus } = {}
 ): void => {
   renderInPlanContexts(
-    <ImportBar review={review} writeInFlight={writeInFlight} settingsStatus={settingsStatus} />
+    <WriteBar review={review} writeInFlight={writeInFlight} settingsStatus={settingsStatus} />
   )
 }
 
 /** The Import button. */
-const importButton = (review: Review): HTMLButtonElement =>
+const writeButton = (review: Review): HTMLButtonElement =>
   screen.getByRole<HTMLButtonElement>('button', {
-    name: importButtonLabel(review.totals.overall),
+    name: writeButtonLabel(review.totals.overall),
   })
 
 afterEach(cleanup)
 
-describe('ImportBar', () => {
+describe('WriteBar', () => {
   it('names the first record with no choice while one has none, with Go to record and Import disabled', () => {
     const review = reviewedPlanOf(
       planOfEntries([
@@ -94,7 +94,7 @@ describe('ImportBar', () => {
     expect({
       line: screen.getByRole('status').textContent,
       goToRecord: screen.getByRole('button', { name: GO_TO_RECORD_LABEL }) !== null,
-      importDisabled: importButton(review).disabled,
+      writeDisabled: writeButton(review).disabled,
     }).toEqual({
       line: undecidedRecordLine({
         resourceType: 'Patient',
@@ -102,7 +102,7 @@ describe('ImportBar', () => {
         fileTitle: 'a.har',
       }),
       goToRecord: true,
-      importDisabled: true,
+      writeDisabled: true,
     })
   })
 
@@ -115,16 +115,16 @@ describe('ImportBar', () => {
       renderBar(ready, over)
       const shown = {
         sentence: screen.getByRole('status').textContent,
-        importDisabled: importButton(ready).disabled,
+        writeDisabled: writeButton(ready).disabled,
       }
       cleanup()
       return shown
     })
 
     expect(cases).toEqual([
-      { sentence: readySentence(ready.totals.overall), importDisabled: false },
-      { sentence: READING_AGAIN_MESSAGE, importDisabled: true },
-      { sentence: readySentence(ready.totals.overall), importDisabled: true },
+      { sentence: readySentence(ready.totals.overall), writeDisabled: false },
+      { sentence: READING_AGAIN_MESSAGE, writeDisabled: true },
+      { sentence: readySentence(ready.totals.overall), writeDisabled: true },
     ])
   })
 
@@ -138,7 +138,7 @@ describe('ImportBar', () => {
   })
 })
 
-describe('the lines above the import bar', () => {
+describe('the lines above the write bar', () => {
   it('say why the write failed, the settings not applied and the choices not kept, only when there are', () => {
     const failure = WriteFailure.Unanswered()
     const readAgainFailure = Option.some(ReadAgainFailure.ReadingFilesFailed())

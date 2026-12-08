@@ -1,9 +1,9 @@
 /*
- * The sentence and Import, straight in the import bar. Below 768px the
+ * The sentence and Import, straight in the write bar. Below 768px the
  * sentence sits in the page's flow and the controls, holding Import, stick
  * below the status bar; from 768px both sit in the bar's one box.
  */
-.ready-to-import-action__sentence {
+.ready-to-write-action__sentence {
   margin: 0;
   font-size: var(--font-size-3);
   line-height: var(--line-height-4);
@@ -11,7 +11,7 @@
   text-wrap: pretty;
 }
 
-.ready-to-import-action__controls {
+.ready-to-write-action__controls {
   border-radius: var(--radius-4);
   /* Close to the sentence above it, which the page's section gap sets apart. */
   margin-top: calc(-1 * var(--space-7));
@@ -26,12 +26,12 @@
 }
 
 @media (min-width: 768px) {
-  .ready-to-import-action__sentence {
+  .ready-to-write-action__sentence {
     flex: 1;
     min-width: 0;
   }
 
-  .ready-to-import-action__controls {
+  .ready-to-write-action__controls {
     margin-top: 0;
     position: static;
     flex: none;

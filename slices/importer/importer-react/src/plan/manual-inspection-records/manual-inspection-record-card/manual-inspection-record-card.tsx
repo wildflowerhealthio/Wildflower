@@ -39,7 +39,7 @@ interface ManualInspectionRecordCardProps {
   readonly referrers: number
   /** The existing records it could merge into, with what merging into each would change. */
   readonly possibleMerges: readonly PossibleMerge[]
-  /** The card's DOM id, which the import bar scrolls to. */
+  /** The card's DOM id, which the write bar scrolls to. */
   readonly domId: string
   /** Whether the write is in flight: every control is disabled until it settles. */
   readonly writeInFlight: boolean

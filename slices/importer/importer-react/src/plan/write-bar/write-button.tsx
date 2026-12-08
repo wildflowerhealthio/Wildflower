@@ -1,10 +1,10 @@
 import type { JSX } from 'react'
 
 import { useImportActions } from '../import-actions-context.ts'
-import styles from './import-button.module.css'
+import styles from './write-button.module.css'
 
-/** What {@link ImportButton} shows and does. */
-interface ImportButtonProps {
+/** What {@link WriteButton} shows and does. */
+interface WriteButtonProps {
   /** "Import · 47 new, 2 updated, 65 linked". */
   readonly label: string
   readonly disabled: boolean
@@ -12,13 +12,13 @@ interface ImportButtonProps {
   readonly sentenceId: string
 }
 
-/** The import bar's Import button: asks to write the plan. */
-const ImportButton = ({ label, disabled, sentenceId }: ImportButtonProps): JSX.Element => {
+/** The write bar's Import button: asks to write the plan. */
+const WriteButton = ({ label, disabled, sentenceId }: WriteButtonProps): JSX.Element => {
   const { askToWrite } = useImportActions()
   return (
     <button
       type="button"
-      className={`button-2 filled ${styles['import-button']}`}
+      className={`button-2 filled ${styles['write-button']}`}
       disabled={disabled}
       aria-describedby={sentenceId}
       onClick={askToWrite}
@@ -28,5 +28,5 @@ const ImportButton = ({ label, disabled, sentenceId }: ImportButtonProps): JSX.E
   )
 }
 
-export { ImportButton }
-export type { ImportButtonProps }
+export { WriteButton }
+export type { WriteButtonProps }
