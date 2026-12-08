@@ -1,0 +1,52 @@
+/*
+ * The records that reference a record not added, in its sheet: a warning
+ * note, then one card of records, a divider between them, each its title
+ * over what it keeps.
+ */
+.stubbed-referrers-section {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--card-color-border);
+  border-radius: var(--radius-4);
+  background: var(--card-color-background);
+}
+
+.stubbed-referrers-section__warning {
+  margin: 0;
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-3);
+  background: var(--color-warning-background);
+  font-size: var(--font-size-3);
+  font-weight: var(--font-weight-2);
+  color: var(--color-warning-foreground);
+  text-wrap: pretty;
+}
+
+.stubbed-referrers-section__record {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-5) var(--space-6);
+}
+
+.stubbed-referrers-section__record + .stubbed-referrers-section__record {
+  border-top: 1px solid var(--color-divider);
+}
+
+.stubbed-referrers-section__title {
+  font-size: var(--font-size-3);
+  font-weight: var(--font-weight-2);
+  overflow-wrap: anywhere;
+}
+
+.stubbed-referrers-section__kept,
+.stubbed-referrers-section__more {
+  font-size: var(--font-size-2);
+  color: var(--color-neutral-5);
+  overflow-wrap: anywhere;
+}

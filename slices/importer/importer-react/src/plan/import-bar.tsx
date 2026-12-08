@@ -15,6 +15,7 @@ import { type WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import { formatRegistry } from '../registry.ts'
 import { decisionCardDomIdOf } from './decision-card-ids.ts'
 import { useImportActions } from './import-actions-context.ts'
+import * as RecordText from './record-text.ts'
 import {
   GO_TO_RECORD_LABEL,
   importButtonLabel,
@@ -28,8 +29,7 @@ import {
   choicesNotKeptLine,
   undecidedRecordLine,
   writeFailureMessage,
-} from './plan-text.ts'
-import * as RecordText from './record-text.ts'
+} from './wording/plan-text.ts'
 import styles from './import-bar.module.css'
 
 /** What {@link ImportBar} shows and does. */

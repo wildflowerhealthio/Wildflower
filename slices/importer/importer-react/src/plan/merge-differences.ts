@@ -75,6 +75,55 @@ const fieldsTakenInto = (
   )
 
 /**
+ * The one of `possibleMerges` that `choice` merges into; `None` when it
+ * merges into none of them, or is no merge.
+ */
+const possibleMergeChosenBy = (
+  possibleMerges: readonly PossibleMerge[],
+  choice: Option.Option<RecordChoice.Type>
+): Option.Option<PossibleMerge> =>
+  Arr.findFirst(possibleMerges, ({ existing }) => Option.isSome(fieldsTakenInto(choice, existing)))
+
+/** A merge a record's choice makes into one of its possible merges, the fields it takes, and what that possible merge differs on: at least one field. */
+interface ChosenMerge {
+  readonly possibleMerge: PossibleMerge
+  readonly fieldsTaken: HashSet.HashSet<string>
+  readonly differences: Arr.NonEmptyReadonlyArray<Difference.Type>
+}
+
+/**
+ * The merge `choice` makes into the one of `possibleMerges` it chose
+ * ({@link possibleMergeChosenBy}), when that one differs from the record
+ * on at least one field; `None` when it is no merge, merges into none of
+ * them, or into one that differs on nothing.
+ */
+const chosenMergeWithDifferencesOf = (
+  possibleMerges: readonly PossibleMerge[],
+  choice: Option.Option<RecordChoice.Type>
+): Option.Option<ChosenMerge> =>
+  Option.flatMap(possibleMergeChosenBy(possibleMerges, choice), (possibleMerge) =>
+    Option.all({
+      fieldsTaken: fieldsTakenInto(choice, possibleMerge.existing),
+      differences: Option.liftPredicate(possibleMerge.differences, Arr.isNonEmptyReadonlyArray),
+    }).pipe(Option.map((chosen): ChosenMerge => ({ possibleMerge, ...chosen })))
+  )
+
+/**
+ * The merge into `possibleMerge`'s existing record that takes `fieldsTaken`
+ * with `field` taken when it was not, and not taken when it was. Every
+ * other field stays as it is.
+ */
+const mergeTogglingField = (
+  { existing }: PossibleMerge,
+  fieldsTaken: HashSet.HashSet<string>,
+  field: string
+): RecordChoice.Type =>
+  RecordChoice.MergeIntoExistingRecord({
+    existing,
+    fieldsTaken: HashSet.toggle(fieldsTaken, field),
+  })
+
+/**
  * The qualified identifiers merging `incoming`, the incoming record's
  * resource as reviewed, into `possibleMerge` adds to it: those `incoming`
  * carries that the existing record lacks (`IdentifierUnion.missingFrom`).
@@ -103,10 +152,13 @@ const sameIdentityFieldsOf = (
 }
 
 export {
+  chosenMergeWithDifferencesOf,
   differingFieldsOf,
   differsOn,
   fieldsTakenInto,
   identifiersAddedBy,
+  mergeTogglingField,
+  possibleMergeChosenBy,
   sameIdentityFieldsOf,
   takenAmong,
   takenShareOf,

@@ -10,10 +10,11 @@ import {
   type FhirResourceWithId,
   ResourceReferences,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Data, Match, Option, pipe, Schema } from 'effect'
+import { Data, HashMap, Match, Option, pipe, Schema } from 'effect'
 
-import { PlanEntry, RecordChoice } from '../../domain/index.ts'
+import { PlanEntry, RecordChoice, type RecordKey } from '../../domain/index.ts'
 import { Contribution } from '../../merging/index.ts'
+import type * as RecordKeyIndex from './record-key-index.ts'
 
 /**
  * How the plan counts a resolved record: its choice's label
@@ -30,6 +31,16 @@ type Label = typeof LabelSchema.Type
 const labels: readonly Label[] = LabelSchema.literals
 
 /**
+ * One reference of a record's resource as reviewed, once resolved, at its
+ * path, beside the key of the record of the import it names as the record
+ * holds it, before it is resolved (`RecordKeyIndex.namedRecordKeysIn`);
+ * `None` when it names none.
+ */
+interface ResolvedReference extends ResourceReferences.ReferenceAt {
+  readonly namedRecordKey: Option.Option<RecordKey.Type>
+}
+
+/**
  * One record of the plan resolved, beside its `entry`.
  *
  * @remarks
@@ -42,8 +53,8 @@ interface ResolvedRecord {
   readonly entry: PlanEntry.Type
   readonly label: Label
   readonly id: Option.Option<string>
-  /** Every reference of the entry's resource as reviewed (its edit, else its record's resource), once resolved. */
-  readonly resolvedReferences: readonly ResourceReferences.ReferenceAt[]
+  /** Every reference of the entry's resource as reviewed (its edit, else its record's resource), once resolved, in the order it holds them. */
+  readonly resolvedReferences: readonly ResolvedReference[]
   /** What is written for it; `None` when nothing is. */
   readonly written: Option.Option<FhirResourceWithId>
 }
@@ -79,8 +90,8 @@ const { MergedIntoExisting, SavedAsNew, NotAdded, $is, $match } = Data.taggedEnu
  */
 interface LandedRecord {
   readonly entry: PlanEntry.Type
-  /** Every reference of the resolved resource. */
-  readonly references: readonly ResourceReferences.ReferenceAt[]
+  /** Every reference of the resolved resource, beside the record of the import it names. */
+  readonly references: readonly ResolvedReference[]
   readonly landedChoice: LandedChoice
 }
 
@@ -106,10 +117,23 @@ const landedChoiceOf = (entry: PlanEntry.Type, resolvedResource: FhirResource): 
     Option.getOrElse(() => NotAdded())
   )
 
-/** The record of `entry` landed: `resolvedResource` is its resource as reviewed with its references resolved. */
-const makeLandedRecord = (entry: PlanEntry.Type, resolvedResource: FhirResource): LandedRecord => ({
+/**
+ * The record of `entry` landed: `resolvedResource` is its resource as
+ * reviewed with its references resolved, and `namedRecordKeys` the record
+ * each reference of its resource as reviewed names, by its path.
+ */
+const makeLandedRecord = (
+  entry: PlanEntry.Type,
+  namedRecordKeys: RecordKeyIndex.NamedRecordKeys,
+  resolvedResource: FhirResource
+): LandedRecord => ({
   entry,
-  references: ResourceReferences.collect(resolvedResource),
+  references: ResourceReferences.collect(resolvedResource).map(
+    (resolvedReference): ResolvedReference => ({
+      ...resolvedReference,
+      namedRecordKey: HashMap.get(namedRecordKeys, resolvedReference.path),
+    })
+  ),
   landedChoice: landedChoiceOf(entry, resolvedResource),
 })
 
@@ -180,4 +204,4 @@ export {
   makeResolvedRecord,
   makeUnneededRecord,
 }
-export type { Label, LandedChoice, LandedRecord, ResolvedRecord, Type }
+export type { Label, LandedChoice, LandedRecord, ResolvedRecord, ResolvedReference, Type }
