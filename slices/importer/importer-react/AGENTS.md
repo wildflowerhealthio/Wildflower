@@ -328,13 +328,17 @@ The importer has no HTTP wire union to derive, so there is no separate
       is gone.
     - `use-referrers.ts` — `useReferrers`, a record's referrers, read once
       per sheet for the sections that show them. `referrersOf`, beside it, is
-      the records the plan counts as referencing a record
-      (`RecordReferences.referrersOf`, the referrers the cards and rows
-      count, which hold a logical reference to it), each once, with the top-level fields it does so in, read off
-      each referrer's resolved references (`PlanResolution.ResolvedReference`'s
-      `namedRecordKey`, which importer-core reads off the record's resource
-      as reviewed, before its references are resolved, by the plan's own
-      naming).
+      the records of the resolution holding a reference that names a
+      record, in plan order, each once, a record never its own referrer:
+      read off each referrer's resolved references
+      (`PlanResolution.ResolvedReference`'s `namedRecordKey`, which
+      importer-core reads off the record's resource as reviewed, before its
+      references are resolved, by the plan's own naming), so a reference by
+      provisional literal or source URL counts as one by identifier does.
+      Each referrer carries the top-level fields it does so in
+      (`ReferencingField`), each with the `display` its reference there
+      holds once resolved. The cards' and the On import count still read
+      the plan's `RecordReferences.referrersOf`, logical references only.
     - `record-sheet-host.tsx` — `RecordSheetHost` (above).
     - One folder per section, each the same three parts: the section's
       reading, a pure function exported for its test, beside a hook that
@@ -407,8 +411,9 @@ The importer has no HTTP wire union to derive, so there is no separate
       not added and records reference it, so each reference to it becomes a
       stub (`stubbedReferrersOf`, the `StubbedReferrers`;
       `StubbedReferrersSection`): the first three referrers, each its title
-      over what it keeps in each field that references it
-      (`subject.display “Tyra Banks”, no reference`), then "And N more.",
+      over the display its stub keeps in each field that references it
+      (`subject.display “Tyra Banks”, no reference value`; `subject: no display or
+      reference value` when it keeps none), then "And N more.",
       counting records. Over them, for a Patient, while one references it as
       its subject, a warning note: "22 records will have a subject with no
       linked Patient record.".
@@ -421,8 +426,8 @@ The importer has no HTTP wire union to derive, so there is no separate
       reference with something to show (`outgoingReferencesOf`, each an
       `OutgoingReference`; `OutgoingReferencesSection`): one card of
       rows, one per reference, each with its path, its top-level field, the
-      type it names (its `type`, else the R4 type its literal states, when it
-      names no record of the import), and what it shows. `subject → Patient`
+      type it names (its `type`, else the R4 type its literal states,
+      versioned or not, when it names no record of the import), and what it shows. `subject → Patient`
       in mono (the field alone when the reference says no type) over what it
       shows. A reference to a record of the import is a button, with a
       chevron, that shows that record in the sheet, a record that needs a
@@ -769,7 +774,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`PlanResolution.ResolvedReference`'s `namedRecordKey`, the plan's own
     naming, `namedRecordOf`), whatever its choice, with " (display only)"
     for a record not added or a reference that names nothing, else the
-    reference's own display, else its literal. `referencedRecordsOf` holds
+    reference's own display, else its literal, else its identifier's value,
+    so a reference to an identifier several records carry, which the plan
+    names none of them by, still shows. `referencedRecordsOf` holds
     every record of the resolution by its key, each with its type, its
     title and how the plan counts it, which a record's sheet also reads.
   - `describe-resource.ts` — a resource's one-line summary per type, read
@@ -1184,19 +1191,22 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   how many more, the Patient warning counting subject referrers only, none
   of either for a record that is no Patient, and no section while the
   record is added or nothing references it, with
-  `stubbed-referrers-section.test.tsx` rendering three listed records, one
-  keeping two fields, with "And 2 more." and no warning, and nothing for a
-  record that is added;
+  `stubbed-referrers-section.test.tsx` rendering three listed records,
+  each with the display its stub keeps, with "And 2 more." and no warning,
+  "no display" for a stub that keeps none, and nothing for a record that
+  is added;
   `incoming-reference-counts/use-incoming-reference-counts.test.ts` the
   counts by type and field in the order each first comes, and none for a
   record nothing references; and
   `outgoing-references/use-outgoing-references.test.ts` the references a
   record makes, to a record of the import and to none (a literal that
-  spells no R4 type stating none), each with its state whatever the named
+  spells no R4 type stating none, a versioned literal its type), each with its state whatever the named
   record's choice, a reference by an identifier two records carry read as
   the plan names it, and none for a record that makes no reference.
-  `record-sheet/use-referrers.test.ts` pins the referrers the plan counts
-  with their fields, a referrer listed once whatever fields and however
+  `record-sheet/use-referrers.test.ts` pins the referrers with their
+  fields, a referrer by provisional literal the plan counts none by, the
+  display each field keeps (a person's name, none for a record keyed by
+  identifier), a referrer listed once whatever fields and however
   many references name the record, and no referrer for a record that
   carries an identifier the plan names another record by, and that
   `useReferrers` gives the same list again while nothing it reads changes.
