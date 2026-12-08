@@ -11,7 +11,7 @@ import {
   resolvedOf,
   reviewOfReferenced,
 } from '../record-sheet.test-helpers.ts'
-import type * as SheetReferences from '../sheet-references.ts'
+import type { Referrer } from '../use-referrers.ts'
 import { stubbedReferrersOf } from './use-stubbed-referrers.ts'
 
 /**
@@ -25,7 +25,7 @@ import { stubbedReferrersOf } from './use-stubbed-referrers.ts'
 const shownOf = (
   review: Review,
   title: string,
-  referrers: readonly SheetReferences.Referrer[] = referrersIn(review, title)
+  referrers: readonly Referrer[] = referrersIn(review, title)
 ): unknown =>
   Option.getOrNull(
     Option.map(

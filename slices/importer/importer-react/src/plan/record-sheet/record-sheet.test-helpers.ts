@@ -27,7 +27,7 @@ import {
   reviewedPlanOf,
 } from '../plan.test-helpers.ts'
 import { referencedRecordsOf } from '../wording/row-text.ts'
-import * as SheetReferences from './sheet-references.ts'
+import { type Referrer, referrersOf } from './use-referrers.ts'
 
 /** The identifier system the test records are keyed by. */
 const SYSTEM = 'https://a.example/id'
@@ -43,20 +43,16 @@ const resolvedOf = (review: Review, title: string): PlanResolution.ResolvedRecor
 const keyOf = (review: Review, title: string): RecordKey.Type =>
   resolvedOf(review, title).entry.record.key
 
-/** The referrers of `review`'s record titled `title`, as its sheet reads them (`SheetReferences.referrersOf`). */
-const referrersIn = (review: Review, title: string): readonly SheetReferences.Referrer[] =>
-  SheetReferences.referrersOf(
-    referencedRecordsOf(READ_AT, review.resolution),
-    review,
-    keyOf(review, title)
-  )
+/** The referrers of `review`'s record titled `title`, as its sheet reads them (`referrersOf`). */
+const referrersIn = (review: Review, title: string): readonly Referrer[] =>
+  referrersOf(review, referencedRecordsOf(READ_AT, review.resolution), keyOf(review, title))
 
 /** The record of `review` titled `titled` as a referrer, referencing in `fields`. */
 const referrerOf = (
   review: Review,
   titled: string,
   ...fields: Arr.NonEmptyArray<string>
-): SheetReferences.Referrer => ({
+): Referrer => ({
   record: {
     key: keyOf(review, titled),
     resourceType: resolvedOf(review, titled).entry.record.resource.resourceType,
