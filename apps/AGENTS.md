@@ -8,6 +8,10 @@ Apps compose slice packages. They handle runtime wiring, routing, user interacti
 - Always go through core interfaces and APIs — don't reach into a slice's internals from an app
 - Use `slices/<name>/<name>-{web,node}` adapters when you need a platform-specific implementation; never re-implement an adapter in an app
 
+## Traps
+
+- **Import JSON by name.** `import config from './x.json'` bundles the whole file; `import { field } from './x.json'` lets rolldown drop the rest — it matters for a config that ships in a public page.
+
 ## Product folders
 
 An app that has packages built only for it lives with them in one folder per
@@ -116,11 +120,18 @@ Two are off the pattern: Plots' is `/health-viewer/` and Strength's
 1. Move the folders (an app folder whose name the product folder takes moves
    aside first), then delete each moved package's `node_modules` and run
    `vp install`: install does not rewrite the relative symlinks a moved
-   `node_modules` still holds.
+   `node_modules` still holds. When a package's depth changes, don't rename
+   its `pnpm-lock.yaml` importer key by hand (its `link:` values are relative);
+   restore the lockfile and let `vp install` re-resolve.
 2. Rename the packages, then every import, `vp run -F` filter and path:
    `pnpm-workspace.yaml` (`apps/<product>/*`), the root `vite.config.ts`
    test projects, `.github/workflows/*`, `scripts/ci/pages-sites.ts`,
-   and every relative path inside a package that moved deeper.
+   and every relative path inside a package that moved deeper. A link that
+   still resolves may now name another file (`../AGENTS.md` from a moved
+   AGENTS.md), and a root built from `'..'` segments fails only at runtime, so
+   map each relative path through the move. A `sed -i` over a file list that
+   includes the `CLAUDE.md` symlinks turns them into files; skip mode `120000`
+   in `git ls-files -s`.
 3. The slice's AGENTS.md becomes the folder's umbrella `apps/<product>/AGENTS.md`,
    with a `CLAUDE.md` symlink beside it; `slices/AGENTS.md` notes that the
    product is not a slice.

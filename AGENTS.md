@@ -18,7 +18,6 @@ Guardrails, traps and links, loaded into every run; keep it short. How to mainta
 - [Review Standards](./docs/Agents/Review%20Standards%20Reference.md) — **MUST read before opening a PR**.
 - [Testing](./docs/Testing/Testing%20Reference.md) before writing tests; the `/javascript-testing-expert` command enforces its standards.
 - [Doc Comments](./docs/Documentation/Doc%20Comments%20Reference.md) before writing doc comments.
-- [Agent Strategies](./docs/Agents/Strategies.md) before a large refactor or a handoff.
 
 ### Agents SHOULD write code that reads the way the maintainer reviews it
 
@@ -50,7 +49,7 @@ In the devcontainer, create worktrees with the helper, **never `git worktree add
 ## Documentation and learnings
 
 - Docs follow the [four-kinds convention](./docs/Documentation/Explanation.md); update nearby docs that describe changed behaviour ([Documentation How-To](./docs/Documentation/How-To.md)). Docs describe the current state only.
-- Append non-obvious discoveries to the [Learnings Inbox](./docs/Agents/Learnings%20Inbox.md); don't edit Strategies.md directly.
+- Append non-obvious discoveries to the [Learnings Inbox](./docs/Agents/Learnings%20Inbox.md).
 - Heed the PostToolUse hook's "docs relevant to this path" nudges ([Doc Reminders Explanation](./docs/Agents/Doc%20Reminders%20Explanation.md)).
 - Topic docs live under `docs/<Area>/`; start from [Effect Patterns](./docs/Effect/Patterns%20Reference.md), [CONTRIBUTING.md](./CONTRIBUTING.md), [Relay](./docs/Relay/Explanation.md), [Threat Model](./docs/Security/Threat%20Model%20Explanation.md) and [Bridge](./docs/Messaging/Bridge%20Explanation.md).
 

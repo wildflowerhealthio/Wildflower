@@ -91,6 +91,10 @@ The [Style Guide](./docs/Style/Style%20Guide%20Reference.md) is the full stateme
 
 `vp fmt` runs Oxfmt with project defaults. Run before committing.
 
+- **Format and check from the repo root**, scoping by path (`vp fmt slices/x`). From a package directory `vp` reads that package's `vite.config.ts`, which has no `fmt` rules, so oxfmt falls back to its defaults and rewrites correct files into the wrong style. (`vp test` from a package directory is fine.)
+- **A generated single-line data file** (a compact JSON catalog) goes in the root `vite.config.ts`'s `fmt.ignorePatterns`, or formatting explodes it into thousands of lines.
+- **Plain `.js` files are type-linted too**, even a browser asset a Rust crate `include_str!`s: type parameters with JSDoc (`@param {string} x`), and load the script as `type="module"` rather than an IIFE so its helpers can sit at top level.
+
 ### Naming Conventions
 
 - **PascalCase**: Types, interfaces, classes, React components, Effect Tags
@@ -144,6 +148,11 @@ Each top-level directory has its own `AGENTS.md` covering scope and rules:
 - [global/AGENTS.md](./global/AGENTS.md) — Project-agnostic utilities; no Wildflower-specific assumptions
 - [slices/AGENTS.md](./slices/AGENTS.md) — Slice layering: `-core` is pure, platform adapters depend on `-core`
 
+Two `vp pack` traps hold in any package:
+
+- A package may import its own subpath (`import { x } from 'self-name/sub'`): with `platform: 'neutral'` and `exports: false` the pack keeps it external and Node's self-reference resolves it. Ignore the "Could not resolve" warning rather than switching to a relative `../dist` path.
+- A `tsconfig.json` `include`/`files`/`references` entry with a `..` path into a sibling package widens the program, and `vp pack`'s tsgo dts then writes stray `.d.ts` into the sibling's `dist`.
+
 ## Effect-TS Patterns
 
 See [Effect Patterns Reference](./docs/Effect/Patterns%20Reference.md) for repository pattern, generators, error wrappers, and Layer composition.
@@ -157,7 +166,13 @@ See [Effect Patterns Reference](./docs/Effect/Patterns%20Reference.md) for repos
 3. Keep dependencies minimal
 4. Avoid version conflicts across packages
 
+Never hand-merge a `pnpm-lock.yaml` conflict: take either side (`git checkout --ours pnpm-lock.yaml`), run `vp install` from the root, then `git add` it again.
+
 Dependency versions are governed by the pnpm **catalog** in `pnpm-workspace.yaml` (`catalogMode: prefer`) plus the `overrides:` block in the same file. Prefer `catalog:` references so a version is pinned in one place. See [Version Override Explanation](./docs/Dependencies/Version%20Override%20Explanation.md) for when to add or remove an override.
+
+### Bumping Dependencies
+
+A semver patch can still break, so read the upstream diff. A green Dependabot lockfile is not evidence either way: move lockstep pins together (the helios crates), regenerate the lock (`vp install`, `cargo update -p`), build, and probe the types. A typings file that imports a module missing from the tarball resolves to `any` with no error.
 
 ### Peer Dependencies
 
@@ -180,7 +195,14 @@ For shared libraries (React, etc.), use peer dependencies:
 5. Open a pull request
 6. Address review feedback
 
+### Rebasing and review threads
+
+- After a predecessor landed as a squash merge, replay only the later commits: `git rebase --onto origin/main <dropped-commit> <branch>`.
+- Replying to a review comment is REST (`POST /repos/{o}/{r}/pulls/{n}/comments/{id}/replies`); resolving its thread is GraphQL only (`resolveReviewThread`, thread ids from `pullRequest.reviewThreads` joined on `comments.nodes[0].databaseId`).
+
 ### Parallel agents sharing one checkout
+
+Run `git worktree list` before a checkout or rebase: the branch may be checked out in another worktree, so work there with `git -C <path>`.
 
 Run parallel agents in **separate worktrees** — one branch each, one index each — via `.devcontainer/wf-worktree.sh new <branch> [<base>]` (see [Parallel Worktrees](./CLAUDE.md#parallel-worktrees-devcontainer) in CLAUDE.md). Isolated indexes make the hazard below impossible.
 

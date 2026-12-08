@@ -72,6 +72,22 @@ Schema.declare(/* … */).annotations({
 
 Fix it on the combinator, not per call-site. Rule of thumb: any new `Schema.declare` that can appear inside a property-tested schema ships with `arbitrary` + `equivalence`. See [Property Testing Reference](../Testing/Property%20Testing%20Reference.md) for how these feed `Arbitrary.make` and schema-equality assertions.
 
+### Encoding re-runs the Type side
+
+- A transform whose `from` is `Schema.typeSchema(S)` re-encodes on the way out, so an `OrNullAsOptional` field's `null` comes back as an absent key. When the encode must be the identity, use `Schema.declare((u): u is T => Schema.is(Schema.typeSchema(S))(u))` as the `from`.
+- Encoding through a `Schema.filter` first decodes the value against the Type side. A `Schema.declare` whose decode maps any input to `null` (fhir-r4's unregistered-datatype stub) then nulls a filled slot silently; compose it onto `Schema.Null` for a strict Type side.
+- `Schema.omit` / `Schema.pick` rebuild a plain struct and drop every refinement, so re-apply them (fhir-r4's `withMandatoryId` does).
+
+### Schema values at runtime
+
+- `.Type` and `.Encoded` on a `Schema.Class` are `undefined` at runtime. Assert on them at the type level: `expectTypeOf<(typeof C)['Type']['field']>()`.
+- A `Schema.Class` instance rebuilt with `Object.create` + `Object.assign` passes `instanceof` but fails `Schema.encode`. Round-trip through the encoded form instead. A recursive walker over decoded values must pass built-ins (`URL`, `Date`) through untouched, or they lose their prototypes.
+- `Schema.suspend` defers evaluation, not module loading. Under Vite SSR (so Vitest) an import cycle still hands a module `undefined` exports, and a call at class-definition time throws. Break the cycle; it is often transitive, so read the stack bottom-up.
+
+## Streams: `Stream.paginateEffect`'s state is not an `Option`
+
+The callback returns `[page, Option<nextState>]`, the `Option` being the stop signal. A state that is itself an `Option` (a cursor, `None` for the first page) needs `Option<Option<…>>`; returning a bare `Option` breaks inference and stops after one page. Keep the state as `string | null` (or a struct) and convert at the edges, as `fhir-r4`'s `search-pages.ts` does.
+
 ## Value equality: `Equal.equals` needs the class to implement `Equal`
 
 `Equal.equals(a, b)` never type-errors on a class that doesn't implement `Equal.Equal` — it falls back to reference equality, so two structurally identical instances compare `false`. A membership check like `draft.unknown.some(Equal.equals(scope))` then type-checks, reads as idiomatic, and always returns `false` (parsed instances are never reference-equal) — turning a toggle into an append-duplicates bug.
@@ -119,6 +135,10 @@ Two traps sit in one schema:
 1. **Annotate each union member, not the union.** Piping `HttpApiSchema.withEncoding({ kind: 'UrlParams', … })` onto a `Schema.Union(...)` payload wrapper makes the **server** (`HttpApiBuilder`) decode form-urlencoded correctly, but the **client** (`HttpApiClient`) resolves payload encodings _per union member_ — the wrapper-level annotation is silently ignored and requests go out as `application/json`. TS↔TS this is invisible (the lenient Effect server accepts JSON), but a strict RFC 6749 server (e.g. authorization-server-rust, `serde_urlencoded` only) rejects it with `400 invalid_request`. Fix: pipe `withEncoding` onto **each member**, leave the union bare. Pin it with a capturing-`HttpClient` test that asserts the request body's content type and raw text (`authorization-core/src/http-api-definition/oauth.test.ts`) — write that test _before_ the fix to confirm the diagnosis.
 2. **Don't hoist the annotation into a shared const.** `withEncoding` is generic over the schema it's applied to; a hoisted `const enc = HttpApiSchema.withEncoding({...})` pins those type parameters to `unknown`, which leaks `R = unknown` into the whole `HttpApi`'s requirements channel and surfaces as baffling `Layer<…, never, unknown> is not assignable to Layer<…, never, never>` errors in distant wiring. Write the `.pipe(HttpApiSchema.withEncoding({...}))` call out at each use site.
 
+### `HttpClient.mapRequest` runs the wrapped client's rewrite first
+
+`HttpClient.mapRequest(client, f)` hands `f` the request the wrapped client already rewrote, so the outermost wrapper's rewrite runs last. A wrapper that skips absolute URLs must therefore sit inside the one that prepends the origin; `launcher-web`'s `app-query-runtime.ts` orders them so.
+
 ## Tracing: spans only emit if the running fiber carries the tracer
 
 `Effect.withSpan` produces an OTel span only when the _running fiber_ has the tracer in its FiberRef (set by `@effect/opentelemetry`'s `OtelEffectTracer.layerGlobal`). Code that runs inside a `forkScoped`/`forkDaemon` fiber — e.g. an inbound-dispatch fiber or step-timers — inherits FiberRefs as a **snapshot taken at fork time**, so span calls there are silent no-ops unless the tracer was already in context when the fork happened.
@@ -127,4 +147,5 @@ Fix: provide the telemetry layer to the effect that builds/forks those fibers, a
 
 ## See Also
 
-- [Learnings Inbox](../Agents/Learnings%20Inbox.md) — Project-specific Effect/HttpApi gotchas discovered during recent work
+- [HttpApi Composition How-To](./HttpApi%20Composition%20How-To.md) — composing `HttpApi` groups across packages
+- [Property Testing Reference](../Testing/Property%20Testing%20Reference.md) — how `arbitrary` annotations feed `Arbitrary.make`

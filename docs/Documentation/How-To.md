@@ -31,7 +31,7 @@ If a doc does two of these, split it and link the halves.
 
 **Explanations:** Context and rationale. Trade-offs and alternatives. Link to How-Tos for steps, References for specifics.
 
-**All docs:** Link to related docs liberally. Prefer linking over duplicating — duplicated content drifts. Assume the reader is competent; omit anything obvious from context. Shorter docs get read and maintained.
+**All docs:** Link to related docs liberally. Prefer linking over duplicating — duplicated content drifts. Assume the reader is competent; omit anything obvious from context. Shorter docs get read and maintained. Document where a pattern breaks, not just how it works: "drop the annotation, _unless_ the const has circular inference" is what the next reader needs.
 
 ## Maintain Docs
 
@@ -40,6 +40,8 @@ If a doc does two of these, split it and link the halves.
 **Create** when you build something non-obvious (Explanation), establish a repeatable workflow (How-To), create a new API/schema surface (Reference), or want to onboard someone hands-on (Tutorial).
 
 **Skip** when the code is self-explanatory, an existing doc covers it, or the info is only relevant now (use a comment or commit message).
+
+**Lint traps:** markdownlint's emphasis style (MD049) is set by the first marker in a file, so match the file's existing `_x_` or `*x*`, or every later one is flagged. Renaming a path inside a table misaligns it (MD060); run `vp fmt` on the file before `vp run lint:docs`.
 
 **Doc comments** are separate from `.md` docs — every exported symbol should have a TSDoc comment regardless of whether a `.md` doc exists. See the [Doc Comments Reference](./Doc%20Comments%20Reference.md) for conventions.
 

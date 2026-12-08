@@ -129,6 +129,14 @@ exists only while ≥1 connection to it is open, so the resident connection keep
 it alive for the pool's lifetime. Both openers apply `busy_timeout = 5000` (and
 `foreign_keys = ON`) via a `PragmaCustomizer`.
 
+Shared-cache mode locks per table and reports a conflict as `SQLITE_LOCKED` at
+once, so `busy_timeout` never applies: two connections writing the same table
+together fail. That bites a test with background writes (a `multi_thread`
+runtime, `spawn_blocking`, startup sweeps overlapping the test's own queries),
+and a failing background write is often only logged, so the test times out far
+from the cause. Give such a test a file-backed pool, where overlapping access
+waits as it does in the app.
+
 For an on-disk pool test, prefer a `tempfile::tempdir()` path over `:memory:` so
 the cross-connection round-trip actually exercises one shared file. To read a
 pragma back in a test, query the table-valued pragma function with a

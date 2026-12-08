@@ -74,7 +74,7 @@ describe('pack-before-check-reminder hook', () => {
     ['vp run pack'],
     ['vp build'],
     // The bare subcommand, as used by global/kitchen-sink/README.md and the
-    // `vp pack` references in vite.config.ts / docs/Agents/Strategies.md.
+    // `vp pack` references in vite.config.ts / CONTRIBUTING.md.
     ['vp pack'],
     ['vp run -r build'],
     ['vp run -F @wildflowerhealthio/kitchen-sink build'],

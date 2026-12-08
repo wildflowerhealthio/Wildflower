@@ -15,6 +15,10 @@ const dom = new JSDOM('<!doctype html><html><body></body></html>')
 import { renderHook, act } from '@testing-library/react'
 ```
 
+## Section-Local Suspense Queries
+
+For one section of a route to fail on its own, wrap it in `QueryErrorResetBoundary` → TanStack Router `CatchBoundary` → `Suspense`, and have Retry call both resets: `CatchBoundary`'s reset alone remounts a `useSuspenseQuery` that rethrows its cached error (`TrustedAppsSection` does this). In jsdom a section that suspended and resolved commits on the next `act`, so its `refetchOnMount` fetch fires during whatever the test does next and can consume a `mockImplementationOnce` meant for later; `findBy…` its content and wait for the query's `fetchStatus` to be `idle` first.
+
 ## Console Mocking
 
 Suppress console noise in tests:

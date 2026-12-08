@@ -10,6 +10,8 @@ Vitest across all packages. Property-based testing is the default approach.
 
 `vp run test:all` runs the full Vitest pass; `vp run ready` includes it. For iterative work, `vp run test:changed` runs what CI runs for the branch — the same project selection and `fast-check` run scale, described below — in one local `vp test run`, over the commits since `origin/main` plus uncommitted and untracked work.
 
+In a cloud session, a workspace-wide `vp run test:changed` can exhaust the container's memory (exit 137, restarted worker). Run the affected packages' suites one at a time from their own directories instead.
+
 ### Test shards in CI
 
 CI runs only the Vitest projects a pull request can affect, split over a few parallel runners, the **shards**. `ci.yml`'s `Detect changes` job plans them with [`scripts/ci/test-shards.ts`](../../scripts/ci/test-shards.ts), which asks Vitest for the projects the root `vite.config.ts` defines, with each project's test files, and selects among them by what the pull request changed.
@@ -46,6 +48,7 @@ The graph sees only manifest dependencies and literal relative `import`/`require
 - **MECE structure**: Tests should be Mutually Exclusive and Completely Exhaustive.
 - **Concise and high-value**: A single powerful property test beats ten trivial example tests.
 - **Colocate tests**: Place `*.test.ts` files next to the source files they test.
+- **Shared helpers by reach**: a helper an unrelated project could reuse goes in `kitchen-sink/test`; one that knows Wildflower types goes in its package's `./test-helpers` export.
 
 ## Tests Must Be Able to Fail
 
@@ -133,4 +136,5 @@ The same bite hits a whole freshly bootstrapped container, where nothing is buil
 
 ## Runtime Gotchas
 
+- **A `*.css?raw` (or `?inline`) import is `''` under Vitest.** Vite's CSS plugin answers it with an empty string in the SSR pipeline, so a test parsing it asserts over nothing. Read the file with `readFileSync` (needs `"types": ["node"]` in a React package), as `react-tundraish`'s `colors-custom.test.ts` does.
 - **Node 26's global `localStorage` shadows jsdom's.** Node 26 exposes `localStorage`/`sessionStorage` as globals but inert (they read back `undefined` without `--localstorage-file`). Vitest's jsdom environment skips keys already on `globalThis`, so it never installs jsdom's working `localStorage`, and `window.localStorage.clear()` throws `TypeError: Cannot read properties of undefined`. This passes on Node 22/24 and fails only under Node 26 (surfacing in CI, not older local runs). The fix — launching workers with `--no-experimental-webstorage` — lives in `vite.config.base.ts`'s `test.execArgv`. Every jsdom package must opt in by spreading `...base.test`: `test: { ...base.test, environment: 'jsdom', ... }`. Vitest 4 removed `poolOptions.execArgv`, and top-level `test.execArgv` is ignored on the root projects config, so a per-package spread is the only path that works — a new jsdom package that forgets `...base.test` reintroduces the failure.
