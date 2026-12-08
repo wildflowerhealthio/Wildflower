@@ -12,6 +12,26 @@ request has passed. With an approving review, that is enough to merge. Turning
 on auto-merge merges a pull request as soon as both hold. Nothing lands on
 `main` with a failing TypeScript, Rust, Pebble, Markdown, API Sync, Actions Lint, Shell Lint or Android check.
 
+## The gates
+
+What each area runs, and how to run it locally. `vp run ready` covers the TypeScript side.
+
+- **TS format/lint/typecheck/test** — `vp check` in one job, and `vp test` split over a few parallel jobs, running only the Vitest projects of packages the PR can affect (plus `scripts`), grouped by top-level area (`global`, `scripts`, `slices`, each `apps/<folder>`) and planned by `scripts/ci/test-shards.ts`: [Testing Reference](../Testing/Testing%20Reference.md#test-shards-in-ci). Its `vp run pack` outputs are cached, and `ts-cache-warm.yml` warms that cache on `main`: [TypeScript CI Build Cache Explanation](../TypeScript/CI%20Build%20Cache%20Explanation.md). The enforced lint/format rules are oxlint+oxfmt, configured in `vite.config.ts` under the `lint:`/`fmt:` keys — **not** `eslint.config.mjs`, which runs only the informational TSDoc check (`lint:comments`, `continue-on-error`). Editing eslint config never fixes a lint failure.
+- **Package graph rules** — `scripts/package-graph.test.ts` (part of `vp test`) reads every `package.json` and `Cargo.toml` and fails on a `-core` depending on an adapter, anything outside `apps/<name>/` depending on a package inside it, or a dependency cycle; `vp run lint:deps` (knip) keeps the TS manifests honest. See the [Package Graph Rules Explanation](../Dependencies/Package%20Graph%20Rules%20Explanation.md).
+- **Rust fmt + clippy (`-D warnings`) + nextest** — `./scripts/checks/rust.sh` is the canonical Rust check; both the git hooks and CI call it. `ci-rust.yml` runs fmt + clippy over the full workspace (incl. the Tauri crates) in one job, and nextest over parallel jobs, one per crate group, only for the groups the PR can affect, planned by `scripts/ci/rust-shards.ts`. It self-skips when `cargo` is absent, so a frontend-only change stays green locally while CI still gates it on PRs.
+- **cargo-deny** (licenses/advisories, `deny.toml`) gates new Rust deps.
+- **Rust build cache** — each cargo job names its build environment with a
+  `cache-shared-key`, and `rust-cache-warm.yml` warms the shared entry on `main`
+  (a PR run can only restore its base branch's cache); `ci-android.yml` warms
+  its own two on `main` the same way. Keys and constraints:
+  [CI Build Cache Explanation](../Rust/CI%20Build%20Cache%20Explanation.md).
+- **Pebble apps** (`ci-pebble.yml`) — for `apps/watch-lifts/watch-lifts-watchapp` and `apps/fhir-sync-pebble/fhir-sync-pebble-watchapp`, two parallel jobs: **Lint + Test** runs `fmt:c:check` with a pinned clang-format and the host-side C tests; **Build** runs `pebble build` for both apps, uploading each `.pbw` as an artifact. The SDK install is cached: [Pebble CI Build Cache Explanation](../Pebble/CI%20Build%20Cache%20Explanation.md).
+- **Android** (`ci-android.yml`) — `check`: `cargo check` of the host app for `aarch64-linux-android` and a Gradle compile of the app's and plugins' Kotlin, on PRs that touch any crate the host app depends on, `Cargo.lock` or the root `Cargo.toml`. `bundle`: the host app's release `.aab`, unsigned, through the same `.github/actions/build-android-bundle` action the release uses, failing if it carries no native symbol table; on PRs that change the Gradle build files, R8 rules, Tauri config, toolchain or the build's actions, on pushes to `main` that change those or the dependency graph, and on dispatch for any branch: [Android Release Signing Explanation](../Rust/Android%20Release%20Signing%20Explanation.md#how-a-release-reaches-google-play).
+- **markdownlint-cli2** on all `.md` — run locally via `vp run lint:docs`.
+- **actionlint** (`lint-actions.yml`) on `.github/` — workflow and action wiring, plus shellcheck (warnings and up) over `run:` scripts; settings in `.github/actionlint.yaml`.
+- **shellcheck** (`lint-shell.yml`, warnings and up) on every tracked `*.sh` and `.vite-hooks/`, pinned via `shellcheck-py` — run locally with `shellcheck --severity=warning -x <file>`.
+- **OpenAPI Rust↔TS drift** (`api-sync.yml`) — a committed snapshot per slice. Regenerate a stale one with `UPDATE_OPENAPI=1 cargo test -p wildflowerhealthio-<slice> openapi_spec_snapshot_is_up_to_date`; the TS half is `vp test openapi-drift`.
+
 ## Why one check and not one per job
 
 The areas' checks are path-gated. A docs-only pull request shouldn't wait on a
