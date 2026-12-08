@@ -23,7 +23,7 @@ flowchart LR
     planning -- "hands on the planned batch" --> reviewing
     planning -- "fails" --> failed
     reviewing -- "a read again" --> reviewing
-    reviewing -- "Import asked" --> writing
+    reviewing -- "Write asked" --> writing
     writing -- "every entry written" --> done
     writing -- "a write failure" --> reviewing
     failed -- "start over" --> picking
@@ -33,7 +33,7 @@ flowchart LR
 - **Picking**: the person chooses files.
 - **Planning**: the Planning machine reads the files, then plans them against the server. It hands on a planned batch, and the import moves to Reviewing. If it fails, the import moves to Failed.
 - **Failed**: the files could not be planned. Nothing is held but the settings.
-- **Reviewing**: the Review machine waits on the reviewer's choices. Beside it, a read again may be under way. When Import is asked and the write is ready, the import moves to Writing.
+- **Reviewing**: the Review machine waits on the reviewer's choices. Beside it, a read again may be under way. When a write is asked and it is ready, the import moves to Writing.
 - **Writing**: the Writing machine sends the review's write and waits on the server's answer. The import keeps the review. If every entry is written, the import moves to Done. If the write fails, the import goes back to Reviewing, at the same review, with the failure.
 - **Done**: the review's write is written. The import keeps the review.
 
@@ -239,7 +239,7 @@ flowchart TB
     planned -- "startReviewing" --> resolve
     theReview -- "shown" --> reviewer
     reviewer -- "ChoiceMade, ChoicesReset, ExistingRecordPicked:<br/>the plan with the choice" --> resolve
-    reviewer -- "ImportAsked, the review's write Ready<br/>and not empty" --> handedOn
+    reviewer -- "WriteAsked, the review's write Ready<br/>and not empty" --> handedOn
     handedOn --> write
     write -- "one transaction" --> server
     write -- "every entry written" --> done
@@ -251,7 +251,7 @@ The reviewer's events:
 - `ChoiceMade`: a choice made for the records under some keys (`ImportPlan.choose`).
 - `ChoicesReset`: the records under some keys back to their suggestions (`ImportPlan.reset`).
 - `ExistingRecordPicked`: a server record picked for one record to merge into (`chooseExisting`). The merge takes the fields that fill a gap in the picked record, with what has accumulated into it applied. It changes nothing when the plan holds no entry for the record.
-- `ImportAsked`: Import asked.
+- `WriteAsked`: Write asked.
 
 The first three each give a plan. The machine continues with the review of the same batch with that plan (`reviewWithPlan`), and clears the choices not kept.
 
@@ -261,7 +261,7 @@ In an import with a reviewer, Resolve runs only in the Review machine. It runs:
 - on each choice, reset or existing record picked, on the plan with that choice (`reviewWithPlan`);
 - when a read again lands, on the planned batch read again (`applyReadAgainFinished`, `reviewOf`).
 
-`ImportAsked` resolves nothing. When the review's write is `Ready` and writes something (`writeToSendOf`), the machine hands on the review and the write's resources. Otherwise nothing changes. Import asked while a read again is under way changes nothing either: the import does not pass it to the machine.
+`WriteAsked` resolves nothing. When the review's write is `Ready` and writes something (`writeToSendOf`), the machine hands on the review and the write's resources. Otherwise nothing changes. Write asked while a read again is under way changes nothing either: the import does not pass it to the machine.
 
 ### Resolve
 
@@ -395,7 +395,7 @@ Whether the plan shown was read under the settings as set is derived, never held
 `importer-react` holds the import in a kitchen-sink `Machine` over `ImportMachine`. `useImportMachine` gives `{ state, actions }`.
 
 - `state` is the import's state: every format's settings, beside one phase.
-- `actions` deliver events, one action per event (`ImportActions`). The import's own are `pickFiles`, `changeSettings`, `askToReadAgain` and `startOver`. The reviewer's are `makeChoice`, `resetChoices`, `pickExistingRecord` and `askToImport`, delivered to the Review machine.
+- `actions` deliver events, one action per event (`ImportActions`). The import's own are `pickFiles`, `changeSettings`, `askToReadAgain` and `startOver`. The reviewer's are `makeChoice`, `resetChoices`, `pickExistingRecord` and `askToWrite`, delivered to the Review machine.
 - Each side effect runs through `ImportMachine.handleSideEffect`, and its answer goes back in as an event. When the run itself is rejected, the side effect is answered as failed (`ImportMachine.failedAnswerTo`).
 - The hook makes one machine for as long as the screen is mounted. The actions are one object while the authed runner and the query client stay the same.
 - After a write, however it ended, the source-file list and the server records the page queried are invalidated.
@@ -407,7 +407,7 @@ Whether the plan shown was read under the settings as set is derived, never held
 - **Failed**: a notice that the files could not be planned, with Choose other files.
 - **Reviewing**, **Writing** and **Done**: the review (`ReviewedPlan`), at one place, so it stays mounted from Reviewing to Done. At Reviewing and Writing it is the plan page (`ImportPlanPage`). At Done it is the totals written, with Import more files.
 
-The plan page shows the review. Its summary reads the totals. Its cards and rows read the plan entries, their resolved records and their possible merges. Its import bar reads the write. `ReviewedPlan` takes the phase, which holds the review, so the page resolves nothing.
+The plan page shows the review. Its summary reads the totals. Its cards and rows read the plan entries, their resolved records and their possible merges. Its write bar reads the write. `ReviewedPlan` takes the phase, which holds the review, so the page resolves nothing.
 
 After a choice, a row or a card renders again only when what it shows changes:
 
