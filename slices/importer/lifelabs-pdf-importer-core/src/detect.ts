@@ -29,4 +29,4 @@ const startsWithPdfMagic = (bytes: Uint8Array): boolean => {
 const detectLifeLabsPdf = (fileBytes: Uint8Array, fileName: string): boolean =>
   startsWithPdfMagic(fileBytes) || fileName.toLowerCase().endsWith('.pdf')
 
-export { detectLifeLabsPdf, PDF_MAGIC, startsWithPdfMagic }
+export { detectLifeLabsPdf }
