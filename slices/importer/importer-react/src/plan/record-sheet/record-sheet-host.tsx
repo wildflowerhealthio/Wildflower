@@ -10,7 +10,7 @@ import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Equal, Option } from 'effect'
 import { type JSX, type ReactNode, type RefObject, useCallback, useRef, useState } from 'react'
 
-import { OpenRecordActionContext } from './open-record-action-context.ts'
+import { OpenRecordActionContext } from '../open-record-action-context.ts'
 import { RecordSheet } from './record-sheet.tsx'
 
 /** What {@link RecordSheetHost} opens the sheet over, and for whom. */

@@ -57,7 +57,7 @@ import {
   USE_EXISTING_LINK_LABEL,
   USE_THIS_RECORD_LABEL,
   useRecordLabel,
-} from './plan/plan-text.ts'
+} from './plan/wording/plan-text.ts'
 import { formatRegistry } from './registry.ts'
 import {
   type CapturedServer,

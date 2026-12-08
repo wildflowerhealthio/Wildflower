@@ -1,15 +1,15 @@
 import { Option } from 'effect'
 import type { JSX } from 'react'
 
-import { recordKeyText } from './decision-card-ids.ts'
+import { recordKeyText } from '../../decision-card-ids.ts'
+import { RecordSheetSection } from '../../record-sheet-section.tsx'
 import {
   andMoreLine,
   noLinkedPatientWarning,
   REFERENCING_RECORDS_HEADING,
   referencingRecordLine,
-} from './plan-text.ts'
-import { RecordSheetSection } from './record-sheet-section.tsx'
-import type * as RecordSheetSections from './record-sheet-sections.ts'
+} from '../../wording/plan-text.ts'
+import type * as RecordSheetSections from '../record-sheet-sections.ts'
 import styles from './referencing-records.module.css'
 
 /** What {@link ReferencingRecords} shows. */

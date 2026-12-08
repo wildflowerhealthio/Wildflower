@@ -20,12 +20,12 @@ import {
 } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, type DateTime, HashSet, Option } from 'effect'
 
-import * as FieldValueText from './field-value-text.ts'
-import * as MergeDifferences from './merge-differences.ts'
-import * as PlanSections from './plan-sections.ts'
-import * as ReasonTag from './reason-tag.ts'
-import * as SheetReferences from './record-sheet-references.ts'
-import { type ReferencedRecords, rowTitleOf } from './row-text.ts'
+import * as FieldValueText from '../field-value-text.ts'
+import * as MergeDifferences from '../merge-differences.ts'
+import * as PlanSections from '../plan-sections.ts'
+import * as ReasonTag from '../reason-tag.ts'
+import { type ReferencedRecords, rowTitleOf } from '../wording/row-text.ts'
+import * as SheetReferences from './sheet-references.ts'
 
 /** What **On import** shows of the record's choice, beside its entry. */
 interface OnImport {

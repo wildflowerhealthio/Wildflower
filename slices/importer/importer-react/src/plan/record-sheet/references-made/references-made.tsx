@@ -2,9 +2,9 @@ import type { RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import { type Array as Arr, Option } from 'effect'
 import type { JSX } from 'react'
 
-import { referenceFieldLabel, REFERENCES_HEADING } from './plan-text.ts'
-import type * as SheetReferences from './record-sheet-references.ts'
-import { RecordSheetSection } from './record-sheet-section.tsx'
+import { RecordSheetSection } from '../../record-sheet-section.tsx'
+import { referenceFieldLabel, REFERENCES_HEADING } from '../../wording/plan-text.ts'
+import type * as SheetReferences from '../sheet-references.ts'
 import styles from './references-made.module.css'
 
 /** What {@link ReferencesMade} shows and does. */

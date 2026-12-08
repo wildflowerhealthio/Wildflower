@@ -3,11 +3,12 @@ import { Menu, type MenuItem } from '@wildflowerhealthio/react-tundraish'
 import { type DateTime, Option } from 'effect'
 import { type JSX, useRef, useState } from 'react'
 
-import { recordKeyText } from './decision-card-ids.ts'
-import { ExistingPicker } from './existing-picker.tsx'
-import { useImportActions } from './import-actions-context.ts'
-import { PlanRecordRow } from './plan-record-row.tsx'
-import * as PlanSections from './plan-sections.ts'
+import { recordKeyText } from '../../decision-card-ids.ts'
+import { ExistingPicker } from '../../existing-picker.tsx'
+import { useImportActions } from '../../import-actions-context.ts'
+import { PlanRecordRow } from '../../plan-record-row.tsx'
+import * as PlanSections from '../../plan-sections.ts'
+import { useExistingRecordPicking } from '../../use-existing-record-picking.ts'
 import {
   createAllLabel,
   DONT_ADD_ANY_LABEL,
@@ -19,12 +20,11 @@ import {
   setEveryLabel,
   SHOW_LABEL,
   showMoreLabel,
-} from './plan-text.ts'
-import { useExistingRecordPicking } from './use-existing-record-picking.ts'
-import styles from './record-group.module.css'
+} from '../../wording/plan-text.ts'
+import styles from './resource-type-group.module.css'
 
-/** What {@link RecordGroup} shows and does. */
-interface RecordGroupProps {
+/** What {@link ResourceTypeGroup} shows and does. */
+interface ResourceTypeGroupProps {
   readonly group: PlanSections.Group
   /** Which section it is in: a file set's groups offer to set every record of the group at once. */
   readonly sectionTag: PlanSections.Section['_tag']
@@ -54,7 +54,12 @@ interface RecordGroupProps {
  * the picker after its rows (`useExistingRecordPicking`); its heading takes
  * focus when the picker closes and the row that opened it is no longer shown.
  */
-const RecordGroup = ({ group, sectionTag, now, plan }: RecordGroupProps): JSX.Element => {
+const ResourceTypeGroup = ({
+  group,
+  sectionTag,
+  now,
+  plan,
+}: ResourceTypeGroupProps): JSX.Element => {
   const { makeChoice, resetChoices } = useImportActions()
   const headingRef = useRef<HTMLHeadingElement>(null)
   const { openPicker, picking } = useExistingRecordPicking(
@@ -99,7 +104,7 @@ const RecordGroup = ({ group, sectionTag, now, plan }: RecordGroupProps): JSX.El
     setUnfolded((previous) => !previous)
   }
   const rowItem = (row: PlanSections.Row): JSX.Element => (
-    <li key={recordKeyText(row.entry.record.key)} className={styles['record-group__item']}>
+    <li key={recordKeyText(row.entry.record.key)} className={styles['resource-type-group__item']}>
       <PlanRecordRow
         row={row}
         reasonLine={PlanSections.reasonLineOf(sectionTag, row)}
@@ -108,43 +113,49 @@ const RecordGroup = ({ group, sectionTag, now, plan }: RecordGroupProps): JSX.El
     </li>
   )
   const showMoreItem = (
-    <li key="show-more" className={styles['record-group__item']}>
-      <button type="button" className={styles['record-group__more']} onClick={handleShowMore}>
+    <li key="show-more" className={styles['resource-type-group__item']}>
+      <button
+        type="button"
+        className={styles['resource-type-group__more']}
+        onClick={handleShowMore}
+      >
         {showMoreLabel(page.more)}
       </button>
     </li>
   )
   const foldItem = (
-    <li key="fold" className={styles['record-group__item']}>
+    <li key="fold" className={styles['resource-type-group__item']}>
       <button
         type="button"
-        className={styles['record-group__fold']}
+        className={styles['resource-type-group__fold']}
         aria-expanded={isUnfolded}
         onClick={handleToggleFold}
       >
-        <span className={styles['record-group__fold-line']}>
+        <span className={styles['resource-type-group__fold-line']}>
           {sameAsExistingLine(group.folded.length)}
         </span>
-        <span className={styles['record-group__fold-action']}>
+        <span className={styles['resource-type-group__fold-action']}>
           {isUnfolded ? HIDE_LABEL : SHOW_LABEL}
         </span>
       </button>
     </li>
   )
   return (
-    <div className={styles['record-group']}>
-      <div className={styles['record-group__heading']}>
-        <span className={styles['record-group__titles']}>
-          <h4 ref={headingRef} tabIndex={-1} className={styles['record-group__title']}>
+    <div className={styles['resource-type-group']}>
+      <div className={styles['resource-type-group__heading']}>
+        <span className={styles['resource-type-group__titles']}>
+          <h4 ref={headingRef} tabIndex={-1} className={styles['resource-type-group__title']}>
             {heading}
           </h4>
-          <span className={styles['record-group__line']}>{recordGroupLine(group.counts)}</span>
+          <span className={styles['resource-type-group__line']}>
+            {recordGroupLine(group.counts)}
+          </span>
         </span>
         {sectionTag === 'FileSet' ? (
           <Menu label={setEveryLabel(group.resourceType)} items={menuItems} />
         ) : null}
       </div>
-      <ul className={styles['record-group__rows']}>
+      <ul className={styles['resource-type-group__rows']}>
         {[
           ...page.rows.map(rowItem),
           ...(page.more === 0 ? [] : [showMoreItem]),
@@ -160,5 +171,5 @@ const RecordGroup = ({ group, sectionTag, now, plan }: RecordGroupProps): JSX.El
   )
 }
 
-export { RecordGroup }
-export type { RecordGroupProps }
+export { ResourceTypeGroup }
+export type { ResourceTypeGroupProps }

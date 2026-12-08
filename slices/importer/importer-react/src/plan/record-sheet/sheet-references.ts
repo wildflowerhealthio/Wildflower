@@ -11,8 +11,8 @@ import type { PlanResolution, Review } from '@wildflowerhealthio/importer-core/r
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Data, Equal, HashMap, identity, Option } from 'effect'
 
-import { DISPLAY_ONLY_STATE, REFERENCED_RECORD_STATES } from './plan-text.ts'
-import * as RowText from './row-text.ts'
+import { DISPLAY_ONLY_STATE, REFERENCED_RECORD_STATES } from '../wording/plan-text.ts'
+import * as RowText from '../wording/row-text.ts'
 
 /**
  * One reference a record makes, as its sheet lists it: where it sits, the

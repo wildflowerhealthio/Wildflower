@@ -12,7 +12,7 @@ import {
   openLine,
   summaryTitle,
   UNREADABLE_LINE,
-} from './plan-text.ts'
+} from './wording/plan-text.ts'
 import styles from './summary-card.module.css'
 
 /** What {@link SummaryCard} shows. */

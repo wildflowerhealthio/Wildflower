@@ -10,16 +10,16 @@ import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/re
 import { Array as Arr, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { generatedBatchOf } from './generated-batch.test-helpers.ts'
+import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
 import {
   countingMinter,
   incomingRecordOf,
   planOfEntries,
   READ_AT,
   reviewedPlanOf,
-} from './plan.test-helpers.ts'
-import * as SheetReferences from './record-sheet-references.ts'
-import { referencedRecordsOf } from './row-text.ts'
+} from '../plan.test-helpers.ts'
+import { referencedRecordsOf } from '../wording/row-text.ts'
+import * as SheetReferences from './sheet-references.ts'
 
 /**
  * Covers what a record's sheet reads of the references between records: the

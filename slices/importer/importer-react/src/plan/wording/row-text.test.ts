@@ -9,7 +9,7 @@ import { type PlanResolution } from '@wildflowerhealthio/importer-core/review'
 import { Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { incomingRecordOf, tyraWire, READ_AT, storedOf } from './plan.test-helpers.ts'
+import { incomingRecordOf, tyraWire, READ_AT, storedOf } from '../plan.test-helpers.ts'
 import * as RowText from './row-text.ts'
 
 /** `fields` as a record `a.har` brings, suggested to be saved as new. */

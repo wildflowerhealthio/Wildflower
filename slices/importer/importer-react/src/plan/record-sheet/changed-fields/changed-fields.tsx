@@ -3,8 +3,9 @@ import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { Checkbox } from '@wildflowerhealthio/react-tundraish'
 import type { JSX } from 'react'
 
-import { FieldValue } from './field-value.tsx'
-import { useImportActions } from './import-actions-context.ts'
+import { FieldValue } from '../../field-value.tsx'
+import { useImportActions } from '../../import-actions-context.ts'
+import { RecordSheetSection } from '../../record-sheet-section.tsx'
 import {
   CHANGED_FIELDS_HEADING,
   changedFieldsHeadline,
@@ -12,9 +13,8 @@ import {
   IMPORTED_VALUE_LABEL,
   TAKE_LABEL,
   takeFieldLabel,
-} from './plan-text.ts'
-import { RecordSheetSection } from './record-sheet-section.tsx'
-import type * as RecordSheetSections from './record-sheet-sections.ts'
+} from '../../wording/plan-text.ts'
+import type * as RecordSheetSections from '../record-sheet-sections.ts'
 import styles from './changed-fields.module.css'
 
 /** What {@link ChangedFields} shows and does. */

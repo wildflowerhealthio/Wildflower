@@ -12,10 +12,10 @@ import * as fc from 'fast-check'
 import { createRef, type JSX } from 'react'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { DecidedAutomatically } from './decided-automatically.tsx'
-import { generatedBatchOf } from './generated-batch.test-helpers.ts'
-import { NeedsADecision } from './needs-a-decision.tsx'
-import { renderInPlanContexts } from './plan-contexts.test-helpers.tsx'
+import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
+import { OpenRecords } from '../open-records/open-records.tsx'
+import { renderInPlanContexts } from '../plan-contexts.test-helpers.tsx'
+import { ChosenRecords } from './chosen-records.tsx'
 
 /**
  * Covers that no row or card the page leaves alone after a step shows
@@ -29,8 +29,8 @@ afterEach(cleanup)
 /** The two lists of the plan page for `review`. */
 const pageOf = (review: Review): JSX.Element => (
   <div>
-    <NeedsADecision review={review} importInFlight={false} />
-    <DecidedAutomatically
+    <OpenRecords review={review} importInFlight={false} />
+    <ChosenRecords
       review={review}
       importInFlight={false}
       settings={defaultFormatSettings}

@@ -5,9 +5,9 @@ import type { DateTime } from 'effect'
 import { type JSX, useId } from 'react'
 
 import { formatRegistry } from '../registry.ts'
+import { ResourceTypeGroup } from './chosen-records/resource-type-group/resource-type-group.tsx'
 import { FileSettings } from './file-settings.tsx'
 import type * as PlanSections from './plan-sections.ts'
-import { RecordGroup } from './record-group.tsx'
 import styles from './file-section.module.css'
 
 /** What {@link FileSection} shows and does. */
@@ -58,7 +58,7 @@ const FileSection = ({
         </span>
       </div>
       {groups.map((group) => (
-        <RecordGroup
+        <ResourceTypeGroup
           key={group.resourceType}
           group={group}
           sectionTag="FileSet"

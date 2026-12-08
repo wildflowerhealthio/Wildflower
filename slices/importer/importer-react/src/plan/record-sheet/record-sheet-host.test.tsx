@@ -13,9 +13,9 @@ import { Option } from 'effect'
 import { type JSX, StrictMode, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { generatedBatchOf } from './generated-batch.test-helpers.ts'
-import { ImportPlanPage } from './import-plan-page.tsx'
-import { importActionsOf, PlanContexts } from './plan-contexts.test-helpers.tsx'
+import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
+import { ImportPlanPage } from '../import-plan-page.tsx'
+import { importActionsOf, PlanContexts } from '../plan-contexts.test-helpers.tsx'
 
 /**
  * Covers the record sheet the import plan page's `RecordSheetHost` holds

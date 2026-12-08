@@ -8,7 +8,6 @@ import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Equal, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { DONT_ADD_LABEL, SAVE_AS_NEW_LABEL } from './plan-text.ts'
 import {
   countingMinter,
   incomingRecordOf,
@@ -17,9 +16,10 @@ import {
   reviewedPlanOf,
   storedOf,
   tyraWire,
-} from './plan.test-helpers.ts'
+} from '../plan.test-helpers.ts'
+import { DONT_ADD_LABEL, SAVE_AS_NEW_LABEL } from '../wording/plan-text.ts'
+import { referencedRecordsOf } from '../wording/row-text.ts'
 import * as RecordSheetSections from './record-sheet-sections.ts'
-import { referencedRecordsOf } from './row-text.ts'
 
 /**
  * Covers what a record's sheet reads for its sections that show what they

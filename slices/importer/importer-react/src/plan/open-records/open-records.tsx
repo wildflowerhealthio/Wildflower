@@ -3,15 +3,15 @@ import { possibleMergesOfRecord, type Review } from '@wildflowerhealthio/importe
 import { Option } from 'effect'
 import { type JSX, useRef } from 'react'
 
-import { decisionCardDomId, recordKeyText } from './decision-card-ids.ts'
-import { DecisionCard } from './decision-card.tsx'
-import { ExistingPicker } from './existing-picker.tsx'
-import { CountLabel, NEEDS_A_DECISION_LINE } from './plan-text.ts'
-import { useExistingRecordPicking } from './use-existing-record-picking.ts'
-import styles from './needs-a-decision.module.css'
+import { decisionCardDomId, recordKeyText } from '../decision-card-ids.ts'
+import { DecisionCard } from '../decision-card.tsx'
+import { ExistingPicker } from '../existing-picker.tsx'
+import { useExistingRecordPicking } from '../use-existing-record-picking.ts'
+import { CountLabel, NEEDS_A_DECISION_LINE } from '../wording/plan-text.ts'
+import styles from './open-records.module.css'
 
-/** What {@link NeedsADecision} shows and does. */
-interface NeedsADecisionProps {
+/** What {@link OpenRecords} shows and does. */
+interface OpenRecordsProps {
   readonly review: Review
   /** Whether the write is in flight: no choice can be made until it settles. */
   readonly importInFlight: boolean
@@ -27,7 +27,7 @@ interface NeedsADecisionProps {
  * which it asks before it shows nothing, so a record that stops needing a
  * decision closes its picker for good.
  */
-const NeedsADecision = ({ review, importInFlight }: NeedsADecisionProps): JSX.Element | null => {
+const OpenRecords = ({ review, importInFlight }: OpenRecordsProps): JSX.Element | null => {
   const headingRef = useRef<HTMLHeadingElement>(null)
   const entries = review.plan.entries.flatMap((entry, index) =>
     PlanEntry.needsDecision(entry) ? [{ entry, index }] : []
@@ -40,12 +40,12 @@ const NeedsADecision = ({ review, importInFlight }: NeedsADecisionProps): JSX.El
   )
   if (entries.length === 0) return null
   return (
-    <section aria-label={CountLabel.NeedsDecision} className={styles['needs-a-decision']}>
-      <div className={styles['needs-a-decision__heading']}>
-        <h2 ref={headingRef} tabIndex={-1} className={styles['needs-a-decision__title']}>
+    <section aria-label={CountLabel.NeedsDecision} className={styles['open-records']}>
+      <div className={styles['open-records__heading']}>
+        <h2 ref={headingRef} tabIndex={-1} className={styles['open-records__title']}>
           {CountLabel.NeedsDecision}
         </h2>
-        <p className={styles['needs-a-decision__line']}>{NEEDS_A_DECISION_LINE}</p>
+        <p className={styles['open-records__line']}>{NEEDS_A_DECISION_LINE}</p>
       </div>
       {entries.map(({ entry, index }) => {
         const { key } = entry.record
@@ -70,5 +70,5 @@ const NeedsADecision = ({ review, importInFlight }: NeedsADecisionProps): JSX.El
   )
 }
 
-export { NeedsADecision }
-export type { NeedsADecisionProps }
+export { OpenRecords }
+export type { OpenRecordsProps }

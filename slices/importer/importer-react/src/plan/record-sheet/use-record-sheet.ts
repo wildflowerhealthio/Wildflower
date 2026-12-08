@@ -11,10 +11,10 @@ import type { Option } from 'effect'
 import { type RefObject, useMemo } from 'react'
 import { flushSync } from 'react-dom'
 
-import type { ExistingPickerProps } from './existing-picker.tsx'
+import type { ExistingPickerProps } from '../existing-picker.tsx'
+import { useExistingRecordPicking } from '../use-existing-record-picking.ts'
+import { referencedRecordsOf } from '../wording/row-text.ts'
 import * as RecordSheetSections from './record-sheet-sections.ts'
-import { referencedRecordsOf } from './row-text.ts'
-import { useExistingRecordPicking } from './use-existing-record-picking.ts'
 
 /** What {@link useRecordSheet} gives the sheet. */
 interface RecordSheet {

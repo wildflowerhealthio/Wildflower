@@ -5,10 +5,10 @@ import { Chip, LinkButton } from '@wildflowerhealthio/react-tundraish'
 import { Array as Arr, type DateTime, Option } from 'effect'
 import { type JSX, type ReactNode, useId } from 'react'
 
-import { UpdateWithImportCheckbox } from './differences-tray.tsx'
-import * as ExistingRecordQuery from './existing-record-query.ts'
-import { useImportActions } from './import-actions-context.ts'
-import * as MergeDifferences from './merge-differences.ts'
+import { UpdateWithImportCheckbox } from '../../differences-tray.tsx'
+import * as ExistingRecordQuery from '../../existing-record-query.ts'
+import { useImportActions } from '../../import-actions-context.ts'
+import * as MergeDifferences from '../../merge-differences.ts'
 import {
   CHANGE_EXISTING_LABEL,
   CHOOSE_AN_EXISTING_LABEL,
@@ -21,8 +21,8 @@ import {
   SUGGESTED_CHIP,
   USE_EXISTING_LABEL,
   existingRecordConsequence,
-} from './plan-text.ts'
-import { existingRecordTitleOf } from './row-text.ts'
+} from '../../wording/plan-text.ts'
+import { existingRecordTitleOf } from '../../wording/row-text.ts'
 import styles from './on-import-choice.module.css'
 
 /** What {@link OnImportChoice} shows and does. */

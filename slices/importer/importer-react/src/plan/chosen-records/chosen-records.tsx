@@ -4,18 +4,18 @@ import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import { Match } from 'effect'
 import { type JSX, type RefObject, useId, useMemo } from 'react'
 
-import { FileSection } from './file-section.tsx'
-import { PeopleSection } from './people-section.tsx'
-import * as PlanSections from './plan-sections.ts'
+import { FileSection } from '../file-section.tsx'
+import { PeopleSection } from '../people-section.tsx'
+import * as PlanSections from '../plan-sections.ts'
 import {
   DECIDED_AUTOMATICALLY_HEADING,
   DECIDED_AUTOMATICALLY_KICKER,
   decidedAutomaticallyLine,
-} from './plan-text.ts'
-import styles from './decided-automatically.module.css'
+} from '../wording/plan-text.ts'
+import styles from './chosen-records.module.css'
 
-/** What {@link DecidedAutomatically} shows and does. */
-interface DecidedAutomaticallyProps {
+/** What {@link ChosenRecords} shows and does. */
+interface ChosenRecordsProps {
   readonly review: Review
   /** Whether the write is in flight: nothing can be changed until it settles. */
   readonly importInFlight: boolean
@@ -33,40 +33,36 @@ interface DecidedAutomaticallyProps {
  * in flight one `<fieldset disabled>` disables every control in it, the
  * settings among them.
  */
-const DecidedAutomatically = ({
+const ChosenRecords = ({
   review,
   importInFlight,
   settings,
   headingRef,
-}: DecidedAutomaticallyProps): JSX.Element | null => {
+}: ChosenRecordsProps): JSX.Element | null => {
   const sections = useMemo(() => PlanSections.sectionsOf(review), [review])
   const headingDomId = useId()
   if (sections.length === 0) return null
   const records = PlanSections.recordCountOf(sections)
   return (
-    <section aria-labelledby={headingDomId} className={styles['decided-automatically']}>
-      <div className={styles['decided-automatically__heading']}>
-        <span className={styles['decided-automatically__kicker']}>
-          {DECIDED_AUTOMATICALLY_KICKER}
-        </span>
+    <section aria-labelledby={headingDomId} className={styles['chosen-records']}>
+      <div className={styles['chosen-records__heading']}>
+        <span className={styles['chosen-records__kicker']}>{DECIDED_AUTOMATICALLY_KICKER}</span>
         <h2
           ref={headingRef}
           id={headingDomId}
           tabIndex={-1}
-          className={styles['decided-automatically__title']}
+          className={styles['chosen-records__title']}
         >
           {DECIDED_AUTOMATICALLY_HEADING}
         </h2>
         {records === 0 ? null : (
-          <p className={styles['decided-automatically__line']}>
-            {decidedAutomaticallyLine(records)}
-          </p>
+          <p className={styles['chosen-records__line']}>{decidedAutomaticallyLine(records)}</p>
         )}
       </div>
       <fieldset
         disabled={importInFlight}
         aria-labelledby={headingDomId}
-        className={styles['decided-automatically__sections']}
+        className={styles['chosen-records__sections']}
       >
         {sections.map((section) =>
           Match.value(section).pipe(
@@ -94,5 +90,5 @@ const DecidedAutomatically = ({
   )
 }
 
-export { DecidedAutomatically }
-export type { DecidedAutomaticallyProps }
+export { ChosenRecords }
+export type { ChosenRecordsProps }

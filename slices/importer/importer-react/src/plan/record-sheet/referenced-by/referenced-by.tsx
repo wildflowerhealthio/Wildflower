@@ -1,9 +1,9 @@
 import type { Array as Arr } from 'effect'
 import type { JSX } from 'react'
 
-import { REFERENCED_BY_HEADING, referencedByField } from './plan-text.ts'
-import type * as SheetReferences from './record-sheet-references.ts'
-import { RecordSheetSection } from './record-sheet-section.tsx'
+import { RecordSheetSection } from '../../record-sheet-section.tsx'
+import { REFERENCED_BY_HEADING, referencedByField } from '../../wording/plan-text.ts'
+import type * as SheetReferences from '../sheet-references.ts'
 import styles from './referenced-by.module.css'
 
 /** What {@link ReferencedBy} shows. */

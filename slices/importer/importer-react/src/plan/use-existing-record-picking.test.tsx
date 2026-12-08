@@ -15,9 +15,9 @@ import { Option } from 'effect'
 import { createRef, type JSX, type ReactNode, StrictMode, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { DecidedAutomatically } from './decided-automatically.tsx'
+import { ChosenRecords } from './chosen-records/chosen-records.tsx'
 import { generatedBatchOf } from './generated-batch.test-helpers.ts'
-import { NeedsADecision } from './needs-a-decision.tsx'
+import { OpenRecords } from './open-records/open-records.tsx'
 import { importActionsOf, PlanContexts } from './plan-contexts.test-helpers.tsx'
 import { useExistingRecordPicking } from './use-existing-record-picking.ts'
 
@@ -105,8 +105,8 @@ const renderPage = (initial: Review): ((step: (review: Review) => Review) => voi
     return (
       <PlanContexts actions={actions}>
         <div>
-          <NeedsADecision review={review} importInFlight={false} />
-          <DecidedAutomatically
+          <OpenRecords review={review} importInFlight={false} />
+          <ChosenRecords
             review={review}
             importInFlight={false}
             settings={defaultFormatSettings}

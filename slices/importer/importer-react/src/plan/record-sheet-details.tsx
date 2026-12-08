@@ -1,7 +1,7 @@
 import { Option } from 'effect'
 import type { JSX } from 'react'
 
-import { DETAILS_LABEL, NO_REFERENCE_LINE } from './plan-text.ts'
+import { DETAILS_LABEL, NO_REFERENCE_LINE } from './wording/plan-text.ts'
 import styles from './record-sheet-details.module.css'
 
 /** What {@link RecordSheetDetails} shows. */

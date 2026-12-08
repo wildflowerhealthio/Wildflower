@@ -3,8 +3,12 @@ import { Match } from 'effect'
 import type { JSX } from 'react'
 
 import { ImportActionsContext } from './plan/import-actions-context.ts'
-import { CHOOSE_OTHER_FILES_LABEL, READ_FAILED_MESSAGE, READING_MESSAGE } from './plan/plan-text.ts'
 import { ReviewedPlan } from './plan/reviewed-plan.tsx'
+import {
+  CHOOSE_OTHER_FILES_LABEL,
+  READ_FAILED_MESSAGE,
+  READING_MESSAGE,
+} from './plan/wording/plan-text.ts'
 import { formatRegistry } from './registry.ts'
 import { SourcePicker } from './sources/source-picker.tsx'
 import { useImportMachine } from './use-import-machine.ts'

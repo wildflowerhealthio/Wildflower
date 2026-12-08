@@ -16,8 +16,8 @@ import { Array as Arr, Equal, HashSet, Option } from 'effect'
 import { type JSX, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { generatedBatchOf } from './generated-batch.test-helpers.ts'
-import { importActionsOf, PlanContexts } from './plan-contexts.test-helpers.tsx'
+import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
+import { importActionsOf, PlanContexts } from '../plan-contexts.test-helpers.tsx'
 import {
   countingMinter,
   incomingRecordOf,
@@ -26,9 +26,9 @@ import {
   reviewedPlanOf,
   storedOf,
   tyraWire,
-} from './plan.test-helpers.ts'
+} from '../plan.test-helpers.ts'
 import { RecordSheet } from './record-sheet.tsx'
-import { ReferencingRecords } from './referencing-records.tsx'
+import { ReferencingRecords } from './referencing-records/referencing-records.tsx'
 
 /**
  * Covers a record's sheet: what it shows of a record suggested new and of
