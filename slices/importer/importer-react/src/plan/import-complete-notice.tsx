@@ -2,7 +2,7 @@ import type { PlanTotals } from '@wildflowerhealthio/importer-core/review'
 import { Notice } from '@wildflowerhealthio/react-tundraish'
 import { type JSX, useId } from 'react'
 
-import type { ImportActions } from '../use-import-machine.ts'
+import { useImportActions } from './import-actions-context.ts'
 import { COMPLETE_HEADING, completeLine, IMPORT_MORE_FILES_LABEL } from './plan-text.ts'
 import styles from './import-complete-notice.module.css'
 
@@ -10,15 +10,15 @@ import styles from './import-complete-notice.module.css'
 interface ImportCompleteNoticeProps {
   /** The totals of the plan that was written. */
   readonly totals: PlanTotals.Type
-  readonly startOver: ImportActions['startOver']
 }
 
 /**
  * Said once the plan is written: the page's heading, then a success notice
  * of how many records were created, updated and linked, with a way to import
- * more files.
+ * more files, which starts over (`useImportActions`).
  */
-const ImportCompleteNotice = ({ totals, startOver }: ImportCompleteNoticeProps): JSX.Element => {
+const ImportCompleteNotice = ({ totals }: ImportCompleteNoticeProps): JSX.Element => {
+  const { startOver } = useImportActions()
   const headingId = useId()
   return (
     <section aria-labelledby={headingId} className={styles['import-complete-notice']}>

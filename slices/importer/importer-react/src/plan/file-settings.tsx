@@ -2,7 +2,7 @@ import type { FormatKind, FormatSettings } from '@wildflowerhealthio/importer-co
 import type { JSX } from 'react'
 
 import { type FormatSettingsPicker, formatRegistry } from '../registry.ts'
-import type { ImportActions } from '../use-import-machine.ts'
+import { useImportActions } from './import-actions-context.ts'
 import { SETTINGS_LABEL, settingsSummaryLine } from './plan-text.ts'
 import styles from './file-settings.module.css'
 
@@ -14,7 +14,6 @@ interface FileSettingsProps<K extends FormatKind> {
   readonly settings: FormatSettings
   /** How many file sets of the format the import holds: the settings are each one's. */
   readonly formatFileSets: number
-  readonly changeSettings: ImportActions['changeSettings']
 }
 
 /**
@@ -32,9 +31,10 @@ interface FormatSettingsSlot<K extends FormatKind> {
  * reads "Settings" and what they say on one line, which says too that they
  * are every file's of the format when the format brings several file sets;
  * its panel holds the format's registered settings picker, which applies a
- * change through `changeSettings`. Nothing for a format with no settings.
- * The summary says the settings as the reviewer set them; whether the plan
- * shown was read under them is said once, above the import bar.
+ * change through the import's `changeSettings` (`useImportActions`).
+ * Nothing for a format with no settings. The summary says the settings as
+ * the reviewer set them; whether the plan shown was read under them is said
+ * once, above the import bar.
  *
  * @remarks
  * Whether the details are open is the element's own state, so it survives
@@ -44,8 +44,8 @@ const FileSettings = <K extends FormatKind>({
   format,
   settings,
   formatFileSets,
-  changeSettings,
 }: FileSettingsProps<K>): JSX.Element | null => {
+  const { changeSettings } = useImportActions()
   const formatSettings = settings[format]
   const slot: FormatSettingsSlot<K> = formatRegistry[format]
   const { SettingsPicker: Picker, settingsLineOf } = slot

@@ -1,13 +1,13 @@
-import { cleanup, render } from '@testing-library/react'
+import { cleanup } from '@testing-library/react'
 import { defaultFormatSettings } from '@wildflowerhealthio/importer-core/formats'
 import { reviewOf } from '@wildflowerhealthio/importer-core/review'
 import type { JSX } from 'react'
 import type * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import type { ImportActions } from '../use-import-machine.ts'
 import { DecisionCard } from './decision-card.tsx'
 import { NeedsADecision } from './needs-a-decision.tsx'
+import { renderInPlanContexts } from './plan-contexts.test-helpers.tsx'
 import {
   batchCopiesOf,
   incomingRecordOf,
@@ -21,9 +21,9 @@ import {
 import { rendersOf } from './render-counts.test-helpers.ts'
 
 /**
- * Covers `NeedsADecision` handing its cards the import's actions as they
- * are: rendered again with the same review and actions, it renders no card
- * again.
+ * Covers `NeedsADecision` handing its cards nothing new when nothing
+ * changed: rendered again with the same review, under the same actions, it
+ * renders no card again.
  */
 
 vi.mock('react', async (importOriginal) => {
@@ -49,18 +49,9 @@ describe('NeedsADecision', () => {
       readAt: READ_AT,
       plan,
     })
-    const makeChoice = vi.fn<ImportActions['makeChoice']>()
-    const pickExistingRecord = vi.fn<ImportActions['pickExistingRecord']>()
     /** The list as its parent renders it, each time a new element with the same props. */
-    const list = (): JSX.Element => (
-      <NeedsADecision
-        review={review}
-        importInFlight={false}
-        makeChoice={makeChoice}
-        pickExistingRecord={pickExistingRecord}
-      />
-    )
-    const { rerender } = render(list())
+    const list = (): JSX.Element => <NeedsADecision review={review} importInFlight={false} />
+    const { rerender } = renderInPlanContexts(list())
     const before = rendersOf(DecisionCard)
 
     // Act

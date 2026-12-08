@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import {
   PlanEntry,
@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import type { ImportActions } from '../use-import-machine.ts'
 import { recordKeyText } from './decision-card-ids.ts'
+import { renderInPlanContexts } from './plan-contexts.test-helpers.tsx'
 import * as PlanSections from './plan-sections.ts'
 import { DONT_ADD_ANY_LABEL, RESET_TO_SUGGESTED_LABEL, setEveryLabel } from './plan-text.ts'
 import {
@@ -73,17 +74,9 @@ describe('RecordGroup', () => {
     )
     const makeChoice = vi.fn<ImportActions['makeChoice']>()
     const resetChoices = vi.fn<ImportActions['resetChoices']>()
-    render(
-      <RecordGroup
-        group={group}
-        sectionTag="FileSet"
-        now={READ_AT}
-        plan={plan}
-        makeChoice={makeChoice}
-        resetChoices={resetChoices}
-        pickExistingRecord={vi.fn()}
-        openRecord={vi.fn()}
-      />
+    renderInPlanContexts(
+      <RecordGroup group={group} sectionTag="FileSet" now={READ_AT} plan={plan} />,
+      { actions: { makeChoice, resetChoices } }
     )
     expect([screen.getAllByRole('combobox').length, group.folded.length]).toEqual([6, 2])
 

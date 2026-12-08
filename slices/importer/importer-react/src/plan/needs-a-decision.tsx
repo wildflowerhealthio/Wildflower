@@ -2,7 +2,6 @@ import { PlanEntry, RecordReferences } from '@wildflowerhealthio/importer-core/d
 import { possibleMergesOfRecord, type Review } from '@wildflowerhealthio/importer-core/review'
 import { type JSX, useRef } from 'react'
 
-import type { ImportActions } from '../use-import-machine.ts'
 import { decisionCardDomId, recordKeyText } from './decision-card-ids.ts'
 import { DecisionCard } from './decision-card.tsx'
 import { CountLabel, NEEDS_A_DECISION_LINE } from './plan-text.ts'
@@ -14,8 +13,6 @@ interface NeedsADecisionProps {
   readonly review: Review
   /** Whether the write is in flight: no choice can be made until it settles. */
   readonly importInFlight: boolean
-  readonly makeChoice: ImportActions['makeChoice']
-  readonly pickExistingRecord: ImportActions['pickExistingRecord']
 }
 
 /**
@@ -28,18 +25,12 @@ interface NeedsADecisionProps {
  * which it asks before it shows nothing, so a record that stops needing a
  * decision closes its picker for good.
  */
-const NeedsADecision = ({
-  review,
-  importInFlight,
-  makeChoice,
-  pickExistingRecord,
-}: NeedsADecisionProps): JSX.Element | null => {
+const NeedsADecision = ({ review, importInFlight }: NeedsADecisionProps): JSX.Element | null => {
   const headingRef = useRef<HTMLHeadingElement>(null)
   const entries = review.plan.entries.flatMap((entry, index) =>
     PlanEntry.needsDecision(entry) ? [{ entry, index }] : []
   )
   const { openPicker, picker } = useExistingRecordPicking(
-    pickExistingRecord,
     headingRef,
     review.readAt,
     review.plan,
@@ -65,7 +56,6 @@ const NeedsADecision = ({
             possibleMerges={possibleMergesOfRecord(review.possibleMerges, key)}
             domId={decisionCardDomId(index)}
             importInFlight={importInFlight}
-            makeChoice={makeChoice}
             openPicker={openPicker}
           />
         )

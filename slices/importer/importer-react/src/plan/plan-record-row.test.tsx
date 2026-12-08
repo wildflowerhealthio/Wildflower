@@ -1,9 +1,10 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import {
   Difference,
   PlanEntry,
   RecordChoice,
+  type RecordKey,
   MatchedRecord,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
@@ -12,6 +13,7 @@ import type * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import type { ImportActions } from '../use-import-machine.ts'
+import { renderInPlanContexts } from './plan-contexts.test-helpers.tsx'
 import { PlanRecordRow, type PlanRecordRowProps } from './plan-record-row.tsx'
 import * as PlanSections from './plan-sections.ts'
 import {
@@ -47,15 +49,16 @@ const entryOf = (suggestion: Suggestion.Type, isFound: boolean): PlanEntry.Type 
   )
 
 /**
- * The row of `entry`, alone in its plan, rendered. It gives the actions it
- * was handed, its props, and a function that renders it again with `props`.
+ * The row of `entry`, alone in its plan, rendered under the page's contexts.
+ * It gives the actions and `openRecord` those hold, its props, and a function
+ * that renders it again with `props` under the same contexts.
  */
 const renderRow = (
   entry: PlanEntry.Type
 ): {
   readonly makeChoice: ReturnType<typeof vi.fn<ImportActions['makeChoice']>>
   readonly resetChoices: ReturnType<typeof vi.fn<ImportActions['resetChoices']>>
-  readonly openRecord: ReturnType<typeof vi.fn<PlanRecordRowProps['openRecord']>>
+  readonly openRecord: ReturnType<typeof vi.fn<(key: RecordKey.Type) => void>>
   readonly props: PlanRecordRowProps
   readonly renderAgain: (props: PlanRecordRowProps) => void
 } => {
@@ -70,16 +73,16 @@ const renderRow = (
   )
   const makeChoice = vi.fn<ImportActions['makeChoice']>()
   const resetChoices = vi.fn<ImportActions['resetChoices']>()
-  const openRecord = vi.fn<PlanRecordRowProps['openRecord']>()
+  const openRecord = vi.fn<(key: RecordKey.Type) => void>()
   const props: PlanRecordRowProps = {
     row,
     reasonLine: PlanSections.reasonLineOf('People', row),
-    makeChoice,
-    resetChoices,
     openPicker: vi.fn(),
-    openRecord,
   }
-  const { rerender } = render(<PlanRecordRow {...props} />)
+  const { rerender } = renderInPlanContexts(<PlanRecordRow {...props} />, {
+    actions: { makeChoice, resetChoices },
+    openRecord,
+  })
   const renderAgain = (againProps: PlanRecordRowProps): void => {
     rerender(<PlanRecordRow {...againProps} />)
   }
@@ -170,10 +173,10 @@ describe('PlanRecordRow', () => {
     )
     const before = rendersOf(PlanRecordRow)
 
-    // Act — its parent renders it again with the same props, then with a new makeChoice
+    // Act — its parent renders it again with the same props, then with a new openPicker
     renderAgain({ ...props })
     const afterSameProps = rendersOf(PlanRecordRow)
-    renderAgain({ ...props, makeChoice: vi.fn() })
+    renderAgain({ ...props, openPicker: vi.fn() })
 
     // Assert
     expect([afterSameProps - before, rendersOf(PlanRecordRow) - afterSameProps]).toEqual([0, 1])
