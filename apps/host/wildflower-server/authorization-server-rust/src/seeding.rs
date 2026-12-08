@@ -573,7 +573,8 @@ pub fn seed_dev_app_clients(pool: DieselPool) -> anyhow::Result<()> {
             // is never a literal duplicated here, and the path is the route that
             // client's launch actually lands on (redirect matching is exact-URL).
             redirect_uris: vec![
-                Url::parse(&format!("http://localhost:{port}{redirect_path}")).unwrap(),
+                Url::parse(&format!("http://localhost:{port}{redirect_path}"))
+                    .expect("a localhost port and path make a URL"),
             ],
             allowed_scopes: scopes.iter().map(|s| (*s).to_string()).collect(),
             allowed_grant_types: vec![
