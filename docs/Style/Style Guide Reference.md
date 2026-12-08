@@ -1,20 +1,16 @@
 # Style Guide Reference
 
-How code, designs and PRs in this repository are expected to look, distilled from the maintainer's review comments across the project's pull requests. Quotes are hers. PR numbers point at the thread where the rule was set so the surrounding diff can be read when the rule alone is not enough.
+How code, designs and PRs in this repository are expected to look, distilled from the maintainer's reviews. Each rule is a bold statement, what to do, and an example where one helps. Quotes are hers, kept where the wording itself is the test. A PR number points at the thread that set the rule.
 
-[Review Standards](../Agents/Review%20Standards%20Reference.md) is the pre-push checklist of defects that get caught on nearly every PR. This document is broader: it says what "good" looks like at every altitude, from where a package lives down to how a boolean is named. Where a rule is already in Review Standards it is linked, not restated. Read this before designing a change, and check a diff against it before pushing.
-
-The rules alternate between **structure** (where things live, how layers talk) and **lines** (how a given function, type or name reads). Both matter to the maintainer in roughly equal measure; a PR that is architecturally right but reads badly gets the same "changes requested" as one that is tidy but misplaced.
+[Review Standards](../Agents/Review%20Standards%20Reference.md) is the pre-push checklist of defects; this guide says what "good" looks like at every altitude, and links rules already there rather than restating them. Read it before designing a change, and check a diff against it before pushing. Structure and line-level reading count equally: a well-placed PR that reads badly gets the same "changes requested" as a tidy one in the wrong place.
 
 ## 1. The reviewer's lens
 
-The maintainer reads a PR by reading its names first, then asking what each new concept is for. Most review rounds are some version of three questions:
+The maintainer reads names first, then asks what each new concept is for:
 
-- **"What is this, really?"** Vague nouns (`Unit`, `Init`, `Context`, `Core`, `Signal`, `Lease`, `Filing`) get stopped until they can be stated plainly. "The concept of the 'Unit' is confusing, please try and tell me what it really is, maybe there's a better name." (PR #676)
-- **"Does this already exist?"** Before any new type, store, helper, runner or constant: is there a FHIR type, an Effect module, an existing store, a kitchen-sink helper or an off-the-shelf crate that already says it? "This seems to be inventing a lot of concepts that already exist." (PR #712)
-- **"Can this be simpler?"** "Seems good, but I want to hunt for simplicity." (PR #1219) Every mode, flag, wrapper and indirection must justify itself. "Is all this indirection and state justified?" (PR #48)
-
-Write with those three questions in mind and most review rounds disappear.
+- **"What is this, really?"** Vague nouns (`Unit`, `Init`, `Context`, `Core`, `Signal`, `Lease`) are stopped until they can be stated plainly (#676).
+- **"Does this already exist?"** Before any new type, store, helper or constant, look for a FHIR type, Effect module, existing store, kitchen-sink helper or crate that already says it (#712).
+- **"Can this be simpler?"** Every mode, flag, wrapper and indirection must justify itself (#1219).
 
 ## 2. System design
 
