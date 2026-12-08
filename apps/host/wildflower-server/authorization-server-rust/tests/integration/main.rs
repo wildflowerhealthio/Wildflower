@@ -2,6 +2,9 @@
 //! router over a fresh in-memory database and holds the server to one area of
 //! its behaviour on the wire. `common` holds the fixtures they share.
 
+// Helpers outside a `#[test]` fn, like the tests, unwrap their fixtures.
+#![allow(clippy::unwrap_used)]
+
 mod approval_scopes;
 mod authorization_start_limit;
 mod bearer_only;

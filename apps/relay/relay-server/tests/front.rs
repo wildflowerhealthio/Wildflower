@@ -4,6 +4,9 @@
 //! streams to the test in place of a device. The relay's own site is served
 //! with a self-signed certificate in place of the ACME one.
 
+// Helpers outside a `#[test]` fn, like the tests, unwrap their fixtures.
+#![allow(clippy::unwrap_used)]
+
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;

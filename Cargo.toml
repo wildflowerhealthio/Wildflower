@@ -85,6 +85,11 @@ utoipa-axum = "0.3"
 [workspace.lints.rust]
 unsafe_code = "forbid"
 
+# Library code returns `Result` or `Option` and lets the caller choose to
+# panic; `clippy.toml` allows `unwrap()` in tests.
+[workspace.lints.clippy]
+unwrap_used = "warn"
+
 # Our fork of `tauri-plugin-background-service` 1.0.1 with these fixes: Android
 # starts the foreground service with no native core (#886); iOS stops a
 # running service gracefully, with `PlatformExpiration`, before suspending the
