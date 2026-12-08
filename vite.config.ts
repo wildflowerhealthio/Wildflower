@@ -246,6 +246,8 @@ export default defineConfig({
       '@typescript-eslint/no-unsafe-type-assertion': 'error',
       '@typescript-eslint/consistent-type-imports': 'error',
       '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/ban-ts-comment': 'error',
+      'no-console': 'error',
       '@typescript-eslint/no-unsafe-assignment': 'error',
       '@typescript-eslint/explicit-function-return-type': [
         'error',
@@ -270,7 +272,6 @@ export default defineConfig({
       'import/group-exports': 'warn',
       'react/jsx-curly-brace-presence': ['error', { propElementValues: 'always' }],
       'react/jsx-filename-extension': ['error', { extensions: ['.jsx', '.tsx'] }],
-      'no-console': 'warn',
       'no-nested-ternary': 'warn',
     },
     overrides: [
