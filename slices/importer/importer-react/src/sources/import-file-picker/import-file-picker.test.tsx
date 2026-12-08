@@ -30,8 +30,8 @@ import type { JSX, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { SOURCE_FILES_CATEGORY_TOKEN } from '../../queries/source-files.ts'
+import { REJECTION_MESSAGE } from '../sources-text.ts'
 import { ImportFilePicker } from './import-file-picker.tsx'
-import { REJECTION_MESSAGE } from './local-file.ts'
 
 /**
  * A minimal HAR detector stub — extension `.har` or JSON-object shape.

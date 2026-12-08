@@ -115,7 +115,10 @@ describe('sourceFilesInfiniteQueryOptions', () => {
         ])
       )
     )
-    expect(data.pages[0]?.sourceFiles.map((row) => row.lastUpdated)).toEqual([uploadedAt, null])
+    expect(data.pages[0]?.sourceFiles.map((row) => row.lastUpdated)).toEqual([
+      Option.some(uploadedAt),
+      Option.none(),
+    ])
   })
 
   it('should page by the bundle next link verbatim and stop when there is none', async () => {
