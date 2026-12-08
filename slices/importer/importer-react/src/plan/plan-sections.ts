@@ -12,7 +12,6 @@ import {
   type FormatCopies,
   IncomingRecord,
   PlanEntry,
-  RecordChoice,
   type RecordKey,
   RecordReferences,
 } from '@wildflowerhealthio/importer-core/domain'
@@ -21,10 +20,9 @@ import {
   type PlanResolution,
   PlanTotals,
   type PossibleMerge,
-  possibleMergeInto,
-  type PossibleMerges,
   possibleMergesOfRecord,
   type Review,
+  suggestedDifferencesOf,
 } from '@wildflowerhealthio/importer-core/review'
 import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
@@ -174,25 +172,6 @@ const groupOf = (resourceType: string, rows: readonly Row[]): Group => {
 
 /** The resource type of the record a row shows. */
 const resourceTypeOf = (row: Row): string => IncomingRecord.resourceTypeOf(entryOf(row).record)
-
-/**
- * No differences, one shared list: a row's `suggestedDifferences` is a plain
- * array, which comparing rows (`Equal.equals`) compares by reference, so
- * every row with none holds this one.
- */
-const NO_DIFFERENCES: readonly Difference.Type[] = []
-
-/** The differences of the merge `entry`'s suggestion makes, given the plan's choices; none when it merges into none. */
-const suggestedDifferencesOf = (
-  possibleMerges: PossibleMerges,
-  entry: PlanEntry.Type
-): readonly Difference.Type[] =>
-  entry.suggestion.choice.pipe(
-    Option.filter(RecordChoice.is('MergeIntoExistingRecord')),
-    Option.flatMap(({ existing }) => possibleMergeInto(possibleMerges, entry.record.key, existing)),
-    Option.map(({ differences }) => differences),
-    Option.getOrElse(() => NO_DIFFERENCES)
-  )
 
 /**
  * What the sections are read from: a review's files as read, its plan
@@ -407,6 +386,5 @@ export {
   rowsOfGroup,
   Section,
   sectionsOf,
-  suggestedDifferencesOf,
 }
 export type { Group, ListedPage, ReviewedPlan, Row, RowPossibleMerge, RowLabel }

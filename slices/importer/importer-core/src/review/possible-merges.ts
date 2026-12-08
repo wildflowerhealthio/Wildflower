@@ -16,6 +16,7 @@ import {
   ExistingRecord,
   type ImportPlan,
   PlanEntry,
+  RecordChoice,
   type RecordKey,
 } from '../domain/index.ts'
 import { MergeSequencesByExistingRecord, accumulatedIntoExistingOfEach } from '../merging/index.ts'
@@ -148,6 +149,32 @@ const possibleMergeInto = (
   )
 
 /**
+ * No differences, one shared list: a caller that compares by reference sees
+ * every entry with none as unchanged.
+ */
+const NO_DIFFERENCES: readonly Difference.Type[] = []
+
+/**
+ * The differences of the merge `entry`'s suggestion makes ({@link
+ * possibleMergeInto}); none when it suggests no merge, or a merge into an
+ * existing record it has no possible merge into.
+ *
+ * @remarks
+ * An entry with none gets the same empty list on every call, so a value
+ * holding it compares equal by reference.
+ */
+const suggestedDifferencesOf = (
+  possibleMerges: PossibleMerges,
+  entry: PlanEntry.Type
+): readonly Difference.Type[] =>
+  entry.suggestion.choice.pipe(
+    Option.filter(RecordChoice.is('MergeIntoExistingRecord')),
+    Option.flatMap(({ existing }) => possibleMergeInto(possibleMerges, entry.record.key, existing)),
+    Option.map(({ differences }) => differences),
+    Option.getOrElse(() => NO_DIFFERENCES)
+  )
+
+/**
  * The possible merge of the entry of `plan` for the record under `key` into
  * `picked`, a server record the reviewer picks, made on its own. Call it
  * for a record the reviewer picks, which need not be one the plan lists
@@ -191,5 +218,6 @@ export {
   possibleMergeOf,
   possibleMergesOf,
   possibleMergesOfRecord,
+  suggestedDifferencesOf,
 }
 export type { PossibleMerge, PossibleMerges }

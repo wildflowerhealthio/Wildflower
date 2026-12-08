@@ -11,10 +11,10 @@ import {
   type PossibleMerge,
   possibleMergesOfRecord,
   type Review,
+  suggestedDifferencesOf,
 } from '@wildflowerhealthio/importer-core/review'
 import { useMemo } from 'react'
 
-import * as PlanSections from '../../plan-sections.ts'
 import * as ReasonTag from '../../wording/reason-tag.ts'
 
 /** What **On import** shows of the record's choice, beside its entry. */
@@ -40,7 +40,7 @@ const recordChoiceFactsOf = (
     suggestionReason: ReasonTag.suggestionReasonOf({
       entry,
       possibleMerges,
-      suggestedDifferences: PlanSections.suggestedDifferencesOf(review.possibleMerges, entry),
+      suggestedDifferences: suggestedDifferencesOf(review.possibleMerges, entry),
       label,
       referrers,
     }),
