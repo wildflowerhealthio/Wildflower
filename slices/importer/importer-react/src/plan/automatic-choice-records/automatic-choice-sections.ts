@@ -57,8 +57,7 @@ const idOfOrigin = ({ format, pickedFiles }: FileSetOrigin.Type): string =>
   FormatDecode.makeId(format, pickedFiles)
 
 /** The file set a row's record is listed under, by its id. */
-const fileSetIdOf = (row: Row): string =>
-  idOfOrigin(AutomaticChoiceRecordRows.entryOf(row).record.listedUnder)
+const fileSetIdOf = (row: Row): string => idOfOrigin(row.entry.record.listedUnder)
 
 /** Whether `format` has settings a reviewer can change: a settings picker in the registry. */
 const hasSettings = (format: FormatKind): boolean =>
@@ -120,7 +119,11 @@ const sectionsFromReview = (
   referencedRecords: ReferencedRecords
 ): readonly Section[] => {
   const [others, people] = Arr.partition(
-    AutomaticChoiceRecordRows.rowsOf(review, referencedRecords),
+    review.resolution
+      .filter(AutomaticChoiceRecordRows.isDecidedRecord)
+      .map((decided) =>
+        AutomaticChoiceRecordRows.rowFromResolved(review, referencedRecords, decided)
+      ),
     AutomaticChoiceRecordRows.isPerson
   )
   const peopleByResourceType = Arr.sort(

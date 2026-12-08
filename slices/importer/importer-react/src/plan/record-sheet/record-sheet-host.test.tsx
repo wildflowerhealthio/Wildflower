@@ -1,4 +1,4 @@
-// oxlint-disable import/max-dependencies -- the test renders the import plan page over the import's own values, each importer-core sub-path its own module, and counts the rows RecordRow renders
+// oxlint-disable import/max-dependencies -- the test renders the import plan page over the import's own values, each importer-core sub-path its own module, and counts the rows it renders by their choice
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
@@ -12,7 +12,7 @@ import { Option } from 'effect'
 import { type JSX, StrictMode, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import type * as RecordRowModule from '../automatic-choice-records/automatic-choice-record-row/record-row/record-row.tsx'
+import type * as RowChoiceSelectModule from '../automatic-choice-records/automatic-choice-record-row/row-choice-select/row-choice-select.tsx'
 import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
 import { ImportPlanPage } from '../import-plan-page.tsx'
 import { importActionsOf, PlanContexts } from '../plan-contexts.test-helpers.tsx'
@@ -31,14 +31,15 @@ import { importActionsOf, PlanContexts } from '../plan-contexts.test-helpers.tsx
 const rowsRendered = vi.hoisted(() => new Set<string>())
 
 vi.mock(
-  '../automatic-choice-records/automatic-choice-record-row/record-row/record-row.tsx',
+  '../automatic-choice-records/automatic-choice-record-row/row-choice-select/row-choice-select.tsx',
   async (importOriginal) => {
-    const actual = await importOriginal<typeof RecordRowModule>()
+    const actual = await importOriginal<typeof RowChoiceSelectModule>()
+    const { onImportLabel } = await import('../wording/plan-text.ts')
     return {
       ...actual,
-      RecordRow: (props: Parameters<typeof actual.RecordRow>[0]): JSX.Element => {
-        rowsRendered.add(props.choiceLabel)
-        return <actual.RecordRow {...props} />
+      RowChoiceSelect: (props: Parameters<typeof actual.RowChoiceSelect>[0]): JSX.Element => {
+        rowsRendered.add(onImportLabel(props.row.title))
+        return <actual.RowChoiceSelect {...props} />
       },
     }
   }
@@ -163,7 +164,7 @@ describe('the record sheet the import plan page’s RecordSheetHost holds', () =
     const dialog = screen.getByRole('dialog')
     const sheetTitle = within(dialog).getByRole('heading', { level: 3 }).textContent
     await userEvent.click(within(dialog).getByRole('radio', { name: "Don't add" }))
-    const choiceWhileOpen = choiceOf('Bo Bell').value
+    const choiceWhileOpen = choiceOf('Bo Bell').selectedOptions[0]?.textContent
     await closeSheet()
 
     // Assert
@@ -174,7 +175,7 @@ describe('the record sheet the import plan page’s RecordSheetHost holds', () =
       isFocusOnRow: document.activeElement === rowTextOf('Bo Bell'),
     }).toEqual({
       sheetTitle: 'Bo Bell',
-      choiceWhileOpen: 'dont-add',
+      choiceWhileOpen: "Don't add",
       dialogs: 0,
       isFocusOnRow: true,
     })

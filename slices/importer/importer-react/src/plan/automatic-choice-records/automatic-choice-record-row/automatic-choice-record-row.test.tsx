@@ -89,6 +89,9 @@ const renderRow = (
 const choice = (): HTMLSelectElement =>
   screen.getByRole<HTMLSelectElement>('combobox', { name: 'On import: Tyra Banks' })
 
+/** The label of the option the row's choice selects. */
+const selectedLabel = (): string | null | undefined => choice().selectedOptions[0]?.textContent
+
 /** The labels of the row's options. */
 const optionLabels = (): readonly (string | null)[] =>
   [...choice().options].map((option) => option.textContent)
@@ -105,7 +108,7 @@ describe('AutomaticChoiceRecordRow', () => {
     )
 
     expect(optionLabels()).toEqual(['Save as a new record', "Don't add"])
-    expect(choice().value).toBe('save-as-new')
+    expect(selectedLabel()).toBe('Save as a new record')
     expect(screen.queryByText('Changed')).toBeNull()
     expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
       'Tyra Banks1990-01-02 · femalea.har · New · no match',
@@ -132,7 +135,7 @@ describe('AutomaticChoiceRecordRow', () => {
 
     expect(optionLabels()).toEqual(['Use Tyra Banks, updated', 'Save as a new record', "Don't add"])
     expect(screen.getByRole('button', { name: 'Choose another existing record…' })).toBeDefined()
-    expect(choice().value).toBe('existing-0')
+    expect(selectedLabel()).toBe('Use Tyra Banks, updated')
     expect(screen.getByText('a.har · Identifier match · 1 field differs')).toBeDefined()
 
     await userEvent.selectOptions(choice(), "Don't add")
@@ -151,7 +154,7 @@ describe('AutomaticChoiceRecordRow', () => {
       )
     )
 
-    expect(choice().value).toBe('dont-add')
+    expect(selectedLabel()).toBe("Don't add")
     expect(screen.getByText('Changed')).toBeDefined()
 
     await userEvent.click(screen.getByRole('button', { name: 'Reset' }))

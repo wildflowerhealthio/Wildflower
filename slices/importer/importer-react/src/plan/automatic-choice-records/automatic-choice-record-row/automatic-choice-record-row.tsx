@@ -1,6 +1,6 @@
 import type { RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import { propsAreEffectTsEqual } from '@wildflowerhealthio/react-kitchen-sink'
-import { Chip } from '@wildflowerhealthio/react-tundraish'
+import { Chip, LinkButton } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
 import { type JSX, memo, useRef } from 'react'
 import { flushSync } from 'react-dom'
@@ -12,13 +12,12 @@ import { RowDetailText } from '../../row-detail-text.tsx'
 import {
   CHANGED_CHIP,
   CHOOSE_ANOTHER_EXISTING_LABEL,
-  onImportLabel,
-  SELECT_PLACEHOLDER,
+  RESET_LABEL,
   USE_EXISTING_LINK_LABEL,
 } from '../../wording/plan-text.ts'
 import * as AutomaticChoiceRecordRows from './automatic-choice-record-rows.ts'
-import { RecordRow } from './record-row/record-row.tsx'
-import { type RowOptionValue, rowOptionsOf, selectedValueOf } from './row-options.ts'
+import { RowChoiceSelect } from './row-choice-select/row-choice-select.tsx'
+import styles from './automatic-choice-record-row.module.css'
 
 /** What {@link AutomaticChoiceRecordRow} shows and does. */
 interface AutomaticChoiceRecordRowProps {
@@ -30,14 +29,16 @@ interface AutomaticChoiceRecordRowProps {
 /**
  * One record decided automatically: its title, with a Changed chip once the
  * reviewer changed its choice, its detail and its reason line, which
- * together are a button that opens the record's sheet, and its choice:
- * use one of its existing records, save it as a new record, or don't add it.
- * Reset is offered only for a changed row; it takes itself away, so once the
- * row is back to its suggestion, focus moves to the row's choice. A Patient's
- * or a Practitioner's row also links to the existing-record picker: "Use
- * existing…" while it has no existing record, else "Choose another existing
- * record…". Its group holds which record the picker is open for and shows
- * the picker; the picker puts focus back on the link when it closes.
+ * together are a button that opens the record's sheet, and its choice
+ * (`RowChoiceSelect`): use one of its existing records, save it as a new
+ * record, or don't add it. Reset is offered only for a changed row; it takes
+ * itself away, so once the row is back to its suggestion, focus moves to the
+ * row's choice. A Patient's or a Practitioner's row also links, under its
+ * choice, to the existing-record picker: "Use existing…" while it has no
+ * existing record, else "Choose another existing record…". Its group holds
+ * which record the picker is open for and shows the picker; the picker puts
+ * focus back on the link when it closes. Below 768px the choice drops under
+ * the text at full width.
  *
  * @remarks
  * Exported memoised ({@link AutomaticChoiceRecordRow}): it renders again only when
@@ -52,14 +53,12 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
   row,
   openPicker,
 }: AutomaticChoiceRecordRowProps): JSX.Element => {
-  const { makeChoice, resetChoices } = useImportActions()
+  const { resetChoices } = useImportActions()
   const openRecord = useOpenRecordAction()
-  const options = rowOptionsOf(row)
   const isChanged = AutomaticChoiceRecordRows.isChanged(row)
   const rowRef = useRef<HTMLDivElement>(null)
-  const { entry } = row
-  const { key } = entry.record
-  const queriableType = ExistingRecordQuery.queriableResourceTypeOf(entry.record)
+  const { key } = row.entry.record
+  const queriableType = ExistingRecordQuery.queriableResourceTypeOf(row.entry.record)
   const handleReset = (): void => {
     // The Reset link takes itself away: commit the reset now, then focus the
     // row's choice, so focus is not left on nothing.
@@ -68,10 +67,6 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
     })
     rowRef.current?.querySelector('select')?.focus()
   }
-  const handleChoose = (value: RowOptionValue): void => {
-    const picked = options.find((option) => option.value === value)
-    if (picked !== undefined) makeChoice([key], picked.choice)
-  }
   const handlePickExisting = (): void => {
     openPicker(key)
   }
@@ -79,34 +74,44 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
     openRecord(key)
   }
   return (
-    <RecordRow
-      ref={rowRef}
-      title={row.title}
-      badge={isChanged ? <Chip>{CHANGED_CHIP}</Chip> : null}
-      detail={<RowDetailText detail={row.detail} />}
-      reason={row.reasonLine}
-      choices={options}
-      choice={Option.getOrNull(
-        selectedValueOf(
-          entry,
-          row.possibleMerges.map(({ possibleMerge }) => possibleMerge)
-        )
-      )}
-      placeholder={SELECT_PLACEHOLDER}
-      onChoose={handleChoose}
-      onOpen={handleOpen}
-      choiceLabel={onImportLabel(row.title)}
-      onReset={isChanged ? handleReset : undefined}
-      action={Option.getOrUndefined(
-        Option.map(queriableType, () => ({
-          label:
-            row.possibleMerges.length === 0
-              ? USE_EXISTING_LINK_LABEL
-              : CHOOSE_ANOTHER_EXISTING_LABEL,
-          onClick: handlePickExisting,
-        }))
-      )}
-    />
+    <div ref={rowRef} className={styles['automatic-choice-record-row']}>
+      <button
+        type="button"
+        className={styles['automatic-choice-record-row__text']}
+        onClick={handleOpen}
+      >
+        <span className={styles['automatic-choice-record-row__title']}>
+          <span>{row.title}</span>
+          {isChanged ? <Chip>{CHANGED_CHIP}</Chip> : null}
+        </span>
+        <span className={styles['automatic-choice-record-row__detail']}>
+          <RowDetailText detail={row.detail} />
+        </span>
+        <span className={styles['automatic-choice-record-row__reason']}>{row.reasonLine}</span>
+      </button>
+      {isChanged ? (
+        <LinkButton className={styles['automatic-choice-record-row__reset']} onClick={handleReset}>
+          {RESET_LABEL}
+        </LinkButton>
+      ) : null}
+      <span className={styles['automatic-choice-record-row__end']}>
+        <RowChoiceSelect row={row} />
+        {queriableType.pipe(
+          Option.map(() => (
+            <LinkButton
+              key="pick-existing"
+              className={styles['automatic-choice-record-row__pick-existing']}
+              onClick={handlePickExisting}
+            >
+              {row.possibleMerges.length === 0
+                ? USE_EXISTING_LINK_LABEL
+                : CHOOSE_ANOTHER_EXISTING_LABEL}
+            </LinkButton>
+          )),
+          Option.getOrNull
+        )}
+      </span>
+    </div>
   )
 }
 

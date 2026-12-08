@@ -11,7 +11,7 @@ import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
 import { ManualInspectionRecords } from '../manual-inspection-records/manual-inspection-records.tsx'
 import { renderInPlanContexts } from '../plan-contexts.test-helpers.tsx'
 import { referencedRecordsOf } from '../wording/row-text.ts'
-import type * as RecordRowModule from './automatic-choice-record-row/record-row/record-row.tsx'
+import type * as RowChoiceSelectModule from './automatic-choice-record-row/row-choice-select/row-choice-select.tsx'
 import { AutomaticChoiceRecords } from './automatic-choice-records.tsx'
 
 /**
@@ -41,16 +41,21 @@ vi.mock('@wildflowerhealthio/react-tundraish', async (importOriginal) => {
   }
 })
 
-vi.mock('./automatic-choice-record-row/record-row/record-row.tsx', async (importOriginal) => {
-  const actual = await importOriginal<typeof RecordRowModule>()
-  return {
-    ...actual,
-    RecordRow: (props: Parameters<typeof actual.RecordRow>[0]): JSX.Element => {
-      renders.set(props.choiceLabel, (renders.get(props.choiceLabel) ?? 0) + 1)
-      return <actual.RecordRow {...props} />
-    },
+vi.mock(
+  './automatic-choice-record-row/row-choice-select/row-choice-select.tsx',
+  async (importOriginal) => {
+    const actual = await importOriginal<typeof RowChoiceSelectModule>()
+    const { onImportLabel } = await import('../wording/plan-text.ts')
+    return {
+      ...actual,
+      RowChoiceSelect: (props: Parameters<typeof actual.RowChoiceSelect>[0]): JSX.Element => {
+        const label = onImportLabel(props.row.title)
+        renders.set(label, (renders.get(label) ?? 0) + 1)
+        return <actual.RowChoiceSelect {...props} />
+      },
+    }
   }
-})
+)
 
 afterEach(() => {
   cleanup()

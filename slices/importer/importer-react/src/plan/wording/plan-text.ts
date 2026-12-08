@@ -393,9 +393,13 @@ const HIDE_LABEL = 'Hide'
 /** The chip of a row whose choice the reviewer changed from its suggestion. */
 const CHANGED_CHIP = 'Changed'
 
+/** The link before a changed row's choice that puts it back to its suggestion. */
+const RESET_LABEL = 'Reset'
+
 /**
- * What `RecordRow` fills its choice with while nothing is chosen; never shown
- * on a row, since a record decided automatically always has a choice.
+ * What a row's choice (`RowChoiceSelect`) is filled with while nothing is
+ * chosen; never shown on a row, since a record decided automatically always
+ * has a choice.
  */
 const SELECT_PLACEHOLDER = 'Select…'
 
@@ -952,6 +956,7 @@ export {
   REFUSED_MESSAGE,
   READING_AGAIN_MESSAGE,
   refusalMessagesOf,
+  RESET_LABEL,
   RESET_TO_SUGGESTED_LABEL,
   sameAsExistingLine,
   SAVE_AS_NEW_LABEL,

@@ -1,4 +1,4 @@
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   Difference,
   PlanEntry,
@@ -22,9 +22,9 @@ import {
   tyraWire,
   reviewedPlanOf,
   storedOf,
-} from '../../plan.test-helpers.ts'
-import type * as AutomaticChoiceRecordRows from './automatic-choice-record-rows.ts'
-import { rowOptionsOf, selectedValueOf } from './row-options.ts'
+} from '../../../plan.test-helpers.ts'
+import type * as AutomaticChoiceRecordRows from '../automatic-choice-record-rows.ts'
+import * as RowChoices from './row-choices.ts'
 
 /** Tyra as `a.har` brings her, giving her a gender and a phone number. */
 const tyra = incomingRecordOf(
@@ -76,46 +76,50 @@ const rowOf = (entry: PlanEntry.Type): AutomaticChoiceRecordRows.Row =>
 const possibleMergesAloneInPlan = (entry: PlanEntry.Type): readonly PossibleMerge[] =>
   possibleMergesOfRecord(possibleMergesOf(planOfEntries([entry])), tyra.key)
 
-describe('selectedValueOf', () => {
-  it('selects the option of every effective choice, and none for a merge into no possible merge', () => {
-    const choices: readonly Option.Option<RecordChoice.Type>[] = [
+describe('RowChoices.selectedIndexOf', () => {
+  it('finds the choice of every effective choice, and none for a merge into no possible merge', () => {
+    const effectiveChoices: readonly Option.Option<RecordChoice.Type>[] = [
       Option.none(),
       Option.some(RecordChoice.mergeTakingEveryField(withPhone, [])),
       Option.some(RecordChoice.SaveAsNewRecord()),
       Option.some(RecordChoice.DontAdd()),
     ]
+    const mergeCount = possibleMergesAloneInPlan(tyraEntryWithChosen(Option.none())).length
     expect(
-      choices.map((chosen) => {
+      effectiveChoices.map((chosen) => {
         const entry = tyraEntryWithChosen(chosen)
-        return selectedValueOf(entry, possibleMergesAloneInPlan(entry))
+        return RowChoices.selectedIndexOf(entry, RowChoices.choicesOf(rowOf(entry)))
       })
     ).toEqual([
-      Option.some('existing-1'),
-      Option.some('existing-0'),
-      Option.some('save-as-new'),
-      Option.some('dont-add'),
+      Option.some(1),
+      Option.some(0),
+      Option.some(mergeCount),
+      Option.some(mergeCount + 1),
     ])
     const toElsewhere = tyraEntryWithChosen(Option.some(RecordChoice.mergeTakingNoField(elsewhere)))
-    expect(
-      selectedValueOf(toElsewhere, possibleMergesAloneInPlan(toElsewhere).slice(0, 2))
-    ).toEqual(Option.none())
+    const choicesWithoutElsewhere = RowChoices.choicesOf(rowOf(toElsewhere)).filter(
+      ({ choice }) =>
+        !(
+          RecordChoice.is('MergeIntoExistingRecord')(choice) &&
+          sameStoredResource(choice.existing, elsewhere)
+        )
+    )
+    expect(RowChoices.selectedIndexOf(toElsewhere, choicesWithoutElsewhere)).toEqual(Option.none())
   })
 })
 
-describe('rowOptionsOf', () => {
-  /** Each option's value, label, tone, and whether picking it makes `choice`. */
-  const optionsOf = (
+describe('RowChoices.choicesOf', () => {
+  /** Each choice's label, tone, and whether picking it makes the merge filling `existing`'s gaps. */
+  const choicesReadOf = (
     entry: PlanEntry.Type,
     existing: FhirResourceWithId
   ): readonly {
-    readonly value: string
     readonly label: string
     readonly tone: string
     readonly fillsGaps: boolean
   }[] => {
     const differences = possibleMergesAloneInPlan(entry)[0]?.differences ?? []
-    return rowOptionsOf(rowOf(entry)).map(({ value, label, tone, choice }) => ({
-      value,
+    return RowChoices.choicesOf(rowOf(entry)).map(({ label, tone, choice }) => ({
       label,
       tone,
       fillsGaps: RecordChoice.equivalence(
@@ -125,15 +129,15 @@ describe('rowOptionsOf', () => {
     }))
   }
 
-  it('says updated of an option exactly when the merge it stands for takes a current difference', () => {
+  it('says updated of a choice exactly when the merge it stands for takes a current difference', () => {
     // The suggestion links to `same`; picking `withPhone` would fill its gender gap
-    expect(optionsOf(tyraEntryWithChosen(Option.none()), withPhone).slice(0, 2)).toEqual([
-      { value: 'existing-0', label: 'Use Tyra Banks, updated', tone: 'success', fillsGaps: true },
-      { value: 'existing-1', label: 'Use Tyra Banks', tone: 'neutral', fillsGaps: false },
+    expect(choicesReadOf(tyraEntryWithChosen(Option.none()), withPhone).slice(0, 2)).toEqual([
+      { label: 'Use Tyra Banks, updated', tone: 'success', fillsGaps: true },
+      { label: 'Use Tyra Banks', tone: 'neutral', fillsGaps: false },
     ])
-    // Merged into `withPhone` taking no field: its option says so though a field would fill a gap
+    // Merged into `withPhone` taking no field: its choice says so though a field would fill a gap
     expect(
-      optionsOf(
+      choicesReadOf(
         tyraEntryWithChosen(Option.some(RecordChoice.mergeTakingNoField(withPhone))),
         withPhone
       )
@@ -142,7 +146,7 @@ describe('rowOptionsOf', () => {
     ).toEqual([['Use Tyra Banks', 'neutral']])
     // Merged into `withPhone` taking only the overwrite: still a current difference taken
     expect(
-      optionsOf(
+      choicesReadOf(
         tyraEntryWithChosen(
           Option.some(
             RecordChoice.mergeTakingEveryField(withPhone, [
@@ -159,12 +163,12 @@ describe('rowOptionsOf', () => {
 
   it('offers save as new, then don’t add, after the existing records', () => {
     expect(
-      rowOptionsOf(rowOf(tyraEntryWithChosen(Option.none())))
+      RowChoices.choicesOf(rowOf(tyraEntryWithChosen(Option.none())))
         .slice(2)
-        .map(({ value, label, tone, choice }) => [value, label, tone, choice._tag])
+        .map(({ label, tone, choice }) => [label, tone, choice._tag])
     ).toEqual([
-      ['save-as-new', 'Save as a new record', 'accent', 'SaveAsNewRecord'],
-      ['dont-add', "Don't add", 'muted', 'DontAdd'],
+      ['Save as a new record', 'accent', 'SaveAsNewRecord'],
+      ["Don't add", 'muted', 'DontAdd'],
     ])
   })
 })

@@ -17,7 +17,7 @@ import {
   type Review,
   suggestedDifferencesOf,
 } from '@wildflowerhealthio/importer-core/review'
-import { Array as Arr, Data, Option } from 'effect'
+import { Data } from 'effect'
 
 import { personReasonLine, recordReasonLine } from '../../wording/plan-text.ts'
 import * as ReasonTag from '../../wording/reason-tag.ts'
@@ -68,18 +68,15 @@ interface RowPossibleMerge {
   readonly title: string
 }
 
-/** The plan entry of the record a row shows. */
-const entryOf = (row: Pick<Row, 'entry'>): PlanEntry.Type => row.entry
-
 /** Why the record a row shows was suggested what it was: its entry's suggestion's reason. */
 const reasonOf = (row: Pick<Row, 'entry'>): ReasonTag.DecidedReason => row.entry.suggestion.reason
 
 /** Whether the reviewer chose something other than the row's suggestion (`PlanEntry.isChanged`). */
-const isChanged = (row: Pick<Row, 'entry'>): boolean => PlanEntry.isChanged(entryOf(row))
+const isChanged = (row: Pick<Row, 'entry'>): boolean => PlanEntry.isChanged(row.entry)
 
 /** The resource type of the record a row shows. */
 const resourceTypeOf = (row: Pick<Row, 'entry'>): string =>
-  IncomingRecord.resourceTypeOf(entryOf(row).record)
+  IncomingRecord.resourceTypeOf(row.entry.record)
 
 /** The types of the people, in the order the people's section lists them. */
 const PEOPLE_TYPES: readonly string[] = ['Patient', 'Practitioner']
@@ -119,40 +116,51 @@ const rowLabelOf = (label: PlanResolution.Label): RowLabel => {
   return label
 }
 
-/**
- * Every record of `review` that needs no decision, as its row, in plan
- * order: each record titled as `referencedRecords` titles it, each existing
- * record titled once.
- */
-const rowsOf = (
-  review: ReviewedRecords,
-  referencedRecords: RowText.ReferencedRecords
-): readonly Row[] =>
-  Arr.filterMap(review.resolution, (resolved) => {
-    const { key } = resolved.entry.record
-    return Option.map(
-      Option.liftPredicate(resolved.entry, ReasonTag.isDecidedEntry),
-      (entry): Row => {
-        const shown = {
-          entry,
-          label: rowLabelOf(resolved.label),
-          suggestedDifferences: suggestedDifferencesOf(review.possibleMerges, entry),
-          title: RowText.titleOf(referencedRecords, key),
-          detail: RowText.detailOf(review.readAt, referencedRecords, resolved),
-          referrers: RecordReferences.referrersOf(review.plan.recordReferences, key).length,
-          possibleMerges: Data.array(
-            possibleMergesOfRecord(review.possibleMerges, key).map((possibleMerge) =>
-              Data.struct({
-                possibleMerge,
-                title: RowText.existingRecordTitleOf(review.readAt, possibleMerge.existing),
-              })
-            )
-          ),
-        }
-        return Data.struct({ ...shown, reasonLine: reasonLineOf(shown) })
-      }
-    )
-  })
+/** A record of the resolution decided automatically: its entry is suggested for a reason a row shows. */
+type DecidedRecord = PlanResolution.ResolvedRecord & { readonly entry: ReasonTag.DecidedEntry }
 
-export { entryOf, isChanged, isPerson, PEOPLE_TYPES, reasonOf, resourceTypeOf, rowsOf }
-export type { Row, RowLabel }
+/** Whether `resolved` was decided automatically, so it has a row (`ReasonTag.isDecidedEntry`). */
+const isDecidedRecord = (resolved: PlanResolution.ResolvedRecord): resolved is DecidedRecord =>
+  ReasonTag.isDecidedEntry(resolved.entry)
+
+/**
+ * The row of `decided`, a record of `review` decided automatically, titled
+ * as `referencedRecords` titles it, each existing record it could merge
+ * into titled once.
+ */
+const rowFromResolved = (
+  review: ReviewedRecords,
+  referencedRecords: RowText.ReferencedRecords,
+  decided: DecidedRecord
+): Row => {
+  const { entry } = decided
+  const { key } = entry.record
+  const shown = {
+    entry,
+    label: rowLabelOf(decided.label),
+    suggestedDifferences: suggestedDifferencesOf(review.possibleMerges, entry),
+    title: RowText.titleOf(referencedRecords, key),
+    detail: RowText.detailOf(review.readAt, referencedRecords, decided),
+    referrers: RecordReferences.referrersOf(review.plan.recordReferences, key).length,
+    possibleMerges: Data.array(
+      possibleMergesOfRecord(review.possibleMerges, key).map((possibleMerge) =>
+        Data.struct({
+          possibleMerge,
+          title: RowText.existingRecordTitleOf(review.readAt, possibleMerge.existing),
+        })
+      )
+    ),
+  }
+  return Data.struct({ ...shown, reasonLine: reasonLineOf(shown) })
+}
+
+export {
+  isChanged,
+  isDecidedRecord,
+  isPerson,
+  PEOPLE_TYPES,
+  reasonOf,
+  resourceTypeOf,
+  rowFromResolved,
+}
+export type { DecidedRecord, ReviewedRecords, Row, RowLabel }
