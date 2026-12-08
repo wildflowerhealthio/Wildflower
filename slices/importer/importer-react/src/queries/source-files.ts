@@ -85,30 +85,29 @@ interface SourceFileRow {
    * and the fetch's decoder.
    */
   readonly format: FormatKind
-  /** The source file's title — its original file name — or `null` when it carries none. */
-  readonly title: string | null
+  /** The source file's title — its original file name — when it carries one. */
+  readonly title: Option.Option<string>
   /**
-   * When the stored resource was last written, or `null` when it states no
-   * instant.
+   * When the stored resource was last written, when it states an instant.
    *
    * @remarks
    * The server's own `meta.lastUpdated`, not anything the source file carries: an
    * source file states what the file *is*, and the instant it reached the device is
    * the server's to know.
    */
-  readonly lastUpdated: DateTime.Utc | null
+  readonly lastUpdated: Option.Option<DateTime.Utc>
   /**
-   * The resource this source file is one source of — `context.related` — or
-   * `null` when it names none.
+   * The resource this source file is one source of — `context.related` — when
+   * it names one.
    *
    * @remarks
    * What lets the list show a study's files as one study rather than N loose
    * rows. Only a group format writes it: a DICOM study's source files all name the
    * `ImagingStudy` they were read into, which is the only thing on the stored
    * resource that separates two studies of one patient (their `subject` is the
-   * same `Patient`). A format whose files stand alone leaves it `null`.
+   * same `Patient`). A format whose files stand alone names none.
    */
-  readonly related: string | null
+  readonly related: Option.Option<string>
 }
 
 /** One page of source-file rows, plus the cursor for the next page. */
@@ -166,9 +165,9 @@ const rowsOf = (resources: readonly DocumentReference.Type[]): readonly SourceFi
     return Option.some({
       id: resource.id,
       format,
-      title: attachment?.title ?? null,
-      lastUpdated: resource.meta?.lastUpdated ?? null,
-      related: resource.context?.related[0]?.reference ?? null,
+      title: Option.fromNullable(attachment?.title),
+      lastUpdated: Option.fromNullable(resource.meta?.lastUpdated),
+      related: Option.fromNullable(resource.context?.related[0]?.reference),
     })
   })
 
