@@ -27,7 +27,7 @@ import {
   READING_AGAIN_MESSAGE,
   SAVE_AS_NEW_LABEL,
   SETTINGS_LABEL,
-} from './plan/plan-text.ts'
+} from './plan/wording/plan-text.ts'
 import type * as Registry from './registry.ts'
 import { dicomFile } from './screen-fixtures.ts'
 import { clearRecorded, routingServer } from './screen-server.test-helpers.ts'

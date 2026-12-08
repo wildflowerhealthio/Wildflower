@@ -1080,10 +1080,14 @@ reviewer call `resolvePlan`, which resolves once through a memo of its
 own. `landReferences` is a step of resolving.
 
 - **`RecordKeyIndex`** (`record-key-index.ts`) — the keys of a plan's
-  records by everything a resource can name one by, and which records a
-  resource can reach. **`Type`** holds the keys by provisional literal, by
-  identifier and by source URL, each a kitchen-sink `TextKeyedMap` of
-  lists. A caller hands one an index key (a literal, an identifier, a
+  records by everything a resource can name one by, which records a
+  resource can reach, and which record each of its references names.
+  **`Type`** holds the keys by provisional literal (the record Place
+  wrote under it, then those its key identifier names), by identifier and
+  by source URL, each a kitchen-sink
+  `TextKeyedMap` of lists, and the key of the record each logical
+  reference names (`byLogicalReference`, the plan's record references'
+  `named`). A caller hands one an index key (a literal, an identifier, a
   `URL`) and never the text it is held under, and an index key that names
   no record gives no keys. **`fromPlan(plan)`** makes one.
 
@@ -1095,6 +1099,17 @@ own. `landReferences` is a step of resolving.
   can its `meta.source`. A resource can reach more records than it names
   (`RecordReferences.Type`'s `named`).
 
+  **`namedRecordKeysIn(recordKeyIndex, resource)`** is the key of the
+  record of the import each reference of `resource` names, by the
+  reference's path (**`NamedRecordKeys`**), read off the reference as the
+  record holds it, before it is resolved. By its literal, a reference
+  names the record written under that provisional literal, else the record
+  read from that source URL; else, by its logical reference, the one
+  record the plan names by it, so where several records carry one
+  identifier the plan's naming decides. It follows where resolving lands a
+  reference (`landReferences`). A reference that names none of them is
+  absent.
+
 - **`ResolutionMemo`** (`resolution-memo.ts`) — what resolving a plan
   found for each record, held by the objects it was found from. A review
   holds it. **`of(resolvesAt, plan)`** makes one, nothing found yet. It
@@ -1103,10 +1118,13 @@ own. `landReferences` is a step of resolving.
   plan resolved through the memo is `plan` with other choices or edits, so
   its records and instant are the memo's.
 
-  **`Type`** holds five kitchen-sink `WeakTupleMap`s, each named for what
+  **`Type`** holds six kitchen-sink `WeakTupleMap`s, each named for what
   it holds:
   - `reachableRecordKeysFound`: by a resource, the keys of the records it
     can reach (**`reachableRecordKeysOf(memo, resource)`**).
+  - `namedRecordKeysFound`: by a resource, the key of the record each of
+    its references names, by its path (`namedRecordKeysOf`, read by
+    `landedRecordOf`).
   - `landedRecordsFound`: by an entry, then the entries of the records its
     resource as reviewed can reach, the record landed
     (`PlanResolution.LandedRecord`).
@@ -1196,7 +1214,10 @@ own. `landReferences` is a step of resolving.
   **`ResolvedRecord`** per plan entry, in plan order: its `entry`, its
   `label`, the `id` its record is written under or links to (`None` when
   not added or undecided), its `resolvedReferences` (every reference of the
-  entry's resource as reviewed, once resolved) and what is `written` for it
+  entry's resource as reviewed, once resolved, each a
+  **`ResolvedReference`**: its path and reference beside the key of the
+  record of the import it names as the record holds it,
+  `namedRecordKey`, from `RecordKeyIndex.namedRecordKeysIn`) and what is `written` for it
   (records merging into one server record share its one write). Totals and the
   write map over that list; nothing joins it by key. Its **`Label`**
   (**`LabelSchema`**, whose literals are **`labels`**) is
@@ -1216,8 +1237,10 @@ own. `landReferences` is a step of resolving.
   **`LandedChoice`**: `MergedIntoExisting { contribution }`, what the
   record contributes; `SavedAsNew { newRecord }`, the resolved resource
   under its id if saved as new; or `NotAdded`, for don't add and for no
-  choice. **`makeLandedRecord(entry, resolvedResource)`** makes one, by
-  one exhaustive match on the entry's effective choice.
+  choice. **`makeLandedRecord(entry, namedRecordKeys, resolvedResource)`**
+  makes one, by one exhaustive match on the entry's effective choice, each
+  reference of the resolved resource beside the record `namedRecordKeys`
+  holds under its path.
   **`contributionIfMerged(landed)`** and **`isSavedAsNew(landed)`** read
   its landed choice, and **`idIfAdded(landed)`** reads off it the id the
   record is written under or links to: the existing record's, the new
@@ -1555,7 +1578,19 @@ a provisional literal, the records its record's key identifier names, a
 source URL however it is spelt, a qualified identifier whatever type the
 reference states, an attachment's URL and `meta.source`. It pins that an
 identifier with no system and a resource naming no record of the plan
-reach nothing, and that a record reached several ways is given once.
+reach nothing, and that a record reached several ways is given once. It
+pins which record each reference names (`namedRecordKeysIn`): the record
+written under a provisional literal and none its key identifier names,
+the record read from a source URL however it is spelt, by a logical
+reference the one record of its type the plan names, a literal before an
+identifier the reference also states, and nothing by an identifier no
+record of its type carries, one the plan names no record by, or a literal
+no record is under. `review/resolve/resolve-plan.test.ts` pins each
+resolved reference carrying the key of the record it names, and none for
+one that names none, read off the record as reviewed: an edit's reference
+outside the import names none, and a reference to a record merged into an
+existing one names that record though it resolves to the existing one's
+literal.
 
 A property over reviewer steps
 (`review/resolve/generated-import.test-helpers.ts`) pins each plan

@@ -1,6 +1,6 @@
 import type { JSX } from 'react'
 
-import { RowDetail } from './row-text.ts'
+import { RowDetail } from './wording/row-text.ts'
 import styles from './row-detail-text.module.css'
 
 /** A row's or an existing record's detail: its text, or an identifier's value in mono. */

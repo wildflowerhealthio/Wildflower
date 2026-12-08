@@ -2,7 +2,7 @@ import { Option } from 'effect'
 import type { JSX } from 'react'
 
 import type * as FieldValueText from './field-value-text.ts'
-import { NOT_RECORDED } from './plan-text.ts'
+import { NOT_RECORDED } from './wording/plan-text.ts'
 
 /**
  * A field's value as shown (`FieldValueText.FieldText`), the whole of it in

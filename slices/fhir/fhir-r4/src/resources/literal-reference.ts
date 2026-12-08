@@ -1,0 +1,52 @@
+/**
+ * A literal reference: what a FHIR `Reference.reference` names when it is a
+ * URL to a resource, read by R4's own grammar for one: an optional base, an
+ * R4 resource type, a logical id, and an optional version
+ * (https://hl7.org/fhir/R4/references.html#literal).
+ *
+ * @packageDocumentation
+ */
+import { Option } from 'effect'
+
+import * as ResourceType from './resource-type.ts'
+
+/** The resource a literal reference names: its type, its logical id, and the version it pins, when it pins one. */
+interface Type {
+  readonly resourceType: ResourceType.Type
+  readonly id: string
+  readonly version: Option.Option<string>
+}
+
+/**
+ * R4's literal-reference grammar: an optional `http(s)` base ending in `/`,
+ * a resource-type token, `/`, a logical id, and an optional
+ * `/_history/<version>`. An id and a version are each 1 to 64 of
+ * `A-Z a-z 0-9 - .`.
+ */
+const LITERAL_REFERENCE =
+  /^(?:https?:\/\/(?:[A-Za-z0-9\-\\.:%$]*\/)+)?([A-Za-z]+)\/([A-Za-z0-9\-.]{1,64})(?:\/_history\/([A-Za-z0-9\-.]{1,64}))?$/u
+
+/**
+ * The resource `literal` names, read by R4's grammar: relative
+ * (`Patient/123`), absolute (`https://fhir.example/r4/Patient/123`) or
+ * versioned (`Patient/123/_history/2`). `None` for any other literal: a
+ * `#fragment`, a `urn:`, a search URL, a URL of no resource, an id past 64
+ * characters, or a type token R4 does not define.
+ */
+const parse = (literal: string): Option.Option<Type> =>
+  Option.fromNullable(LITERAL_REFERENCE.exec(literal)).pipe(
+    Option.flatMap(([, token, id, version]) =>
+      Option.liftPredicate(token, ResourceType.is).pipe(
+        Option.flatMap((resourceType) =>
+          Option.map(Option.fromNullable(id), (logicalId) => ({
+            resourceType,
+            id: logicalId,
+            version: Option.fromNullable(version),
+          }))
+        )
+      )
+    )
+  )
+
+export { parse }
+export type { Type }

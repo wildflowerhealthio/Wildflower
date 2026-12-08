@@ -80,6 +80,106 @@ describe('MergeDifferences.fieldsTakenInto', () => {
   })
 })
 
+describe('MergeDifferences.possibleMergeChosenBy', () => {
+  it('is the possible merge the choice merges into, and none for a merge into another record or any other choice', () => {
+    const plan = planOf(needingDecision(tyra, [probableMatch(picked), probableMatch(withPhone)]))
+    const possibleMerges = possibleMergesOfRecord(possibleMergesOf(plan), tyra.key)
+    const existingChosenBy = (choice: Option.Option<RecordChoice.Type>): string | null =>
+      Option.getOrNull(
+        Option.map(
+          MergeDifferences.possibleMergeChosenBy(possibleMerges, choice),
+          ({ existing }) => existing.id
+        )
+      )
+
+    expect([
+      existingChosenBy(Option.some(RecordChoice.mergeTakingNoField(withPhone))),
+      existingChosenBy(Option.some(RecordChoice.mergeTakingNoField(bare))),
+      existingChosenBy(Option.some(RecordChoice.SaveAsNewRecord())),
+      existingChosenBy(Option.none()),
+    ]).toEqual(['s-1', null, null, null])
+  })
+})
+
+/** A stored Tyra stating all `tyra` states. */
+const alike = storedOf({
+  ...tyraWire({
+    identifier: [{ system: 'https://a.example/Patient', value: 'pat-7' }],
+    gender: 'female',
+    telecom: [{ system: 'phone', value: '555-0199' }],
+  }),
+  id: 's-4',
+})
+
+describe('MergeDifferences.chosenMergeWithDifferencesOf', () => {
+  it('is the possible merge the choice merges into, its fields taken and its differences, and none for one that differs on nothing, a merge into another record or any other choice', () => {
+    const plan = planOf(needingDecision(tyra, [probableMatch(withPhone), probableMatch(alike)]))
+    const possibleMerges = possibleMergesOfRecord(possibleMergesOf(plan), tyra.key)
+    const chosenBy = (choice: Option.Option<RecordChoice.Type>): unknown =>
+      Option.getOrNull(
+        Option.map(
+          MergeDifferences.chosenMergeWithDifferencesOf(possibleMerges, choice),
+          ({ possibleMerge, fieldsTaken, differences }) => ({
+            existing: possibleMerge.existing.id,
+            fieldsTaken: [...fieldsTaken],
+            differences: differences.map(({ field }) => field),
+          })
+        )
+      )
+
+    expect([
+      chosenBy(
+        Option.some(
+          RecordChoice.MergeIntoExistingRecord({
+            existing: withPhone,
+            fieldsTaken: HashSet.make('gender'),
+          })
+        )
+      ),
+      chosenBy(Option.some(RecordChoice.mergeTakingNoField(alike))),
+      chosenBy(Option.some(RecordChoice.mergeTakingNoField(bare))),
+      chosenBy(Option.some(RecordChoice.SaveAsNewRecord())),
+      chosenBy(Option.none()),
+    ]).toEqual([
+      { existing: 's-1', fieldsTaken: ['gender'], differences: ['gender', 'telecom'] },
+      null,
+      null,
+      null,
+      null,
+    ])
+  })
+})
+
+describe('MergeDifferences.mergeTogglingField', () => {
+  it('takes a field that was not taken and leaves one that was, keeping every other field', () => {
+    const plan = planOf(needingDecision(tyra, [probableMatch(withPhone)]))
+    const [possibleMerge] = possibleMergesOfRecord(possibleMergesOf(plan), tyra.key)
+    if (possibleMerge === undefined) throw new Error('Tyra has a possible merge')
+
+    /** What `choice` merges into and the fields it takes, in order. */
+    const mergeShown = (choice: RecordChoice.Type): unknown =>
+      RecordChoice.is('MergeIntoExistingRecord')(choice)
+        ? { existing: choice.existing.id, fieldsTaken: [...choice.fieldsTaken].toSorted() }
+        : null
+
+    expect([
+      mergeShown(
+        MergeDifferences.mergeTogglingField(possibleMerge, HashSet.make('gender'), 'telecom')
+      ),
+      mergeShown(
+        MergeDifferences.mergeTogglingField(
+          possibleMerge,
+          HashSet.make('gender', 'telecom'),
+          'gender'
+        )
+      ),
+    ]).toEqual([
+      { existing: 's-1', fieldsTaken: ['gender', 'telecom'] },
+      { existing: 's-1', fieldsTaken: ['telecom'] },
+    ])
+  })
+})
+
 describe('MergeDifferences.takenAmong', () => {
   it('counts the differences whose field is taken', () => {
     const differences = [

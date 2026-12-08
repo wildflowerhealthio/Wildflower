@@ -9,15 +9,15 @@ import * as ExistingRecordQuery from './existing-record-query.ts'
 import { useImportActions } from './import-actions-context.ts'
 import { useOpenRecordAction } from './open-record-action-context.ts'
 import * as PlanSections from './plan-sections.ts'
+import { RowDetailText } from './row-detail-text.tsx'
+import { type RowOptionValue, rowOptionsOf, selectedValueOf } from './row-options.ts'
 import {
   CHANGED_CHIP,
   CHOOSE_ANOTHER_EXISTING_LABEL,
   onImportLabel,
   SELECT_PLACEHOLDER,
   USE_EXISTING_LINK_LABEL,
-} from './plan-text.ts'
-import { RowDetailText } from './row-detail-text.tsx'
-import { type RowOptionValue, rowOptionsOf, selectedValueOf } from './row-options.ts'
+} from './wording/plan-text.ts'
 
 /** What {@link PlanRecordRow} shows and does. */
 interface PlanRecordRowProps {

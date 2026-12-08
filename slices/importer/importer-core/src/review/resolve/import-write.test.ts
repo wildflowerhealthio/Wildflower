@@ -1,5 +1,5 @@
 import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
-import { Option } from 'effect'
+import { HashMap, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { type PlanEntry, Suggestion, IncomingRecord, PlacedResource } from '../../domain/index.ts'
@@ -28,7 +28,11 @@ const resolutionOf = (
 ): PlanResolution.Type =>
   entries.map((entry, index) =>
     PlanResolution.makeResolvedRecord(
-      PlanResolution.makeLandedRecord(entry, IncomingRecord.resourceOf(entry.record)),
+      PlanResolution.makeLandedRecord(
+        entry,
+        HashMap.empty(),
+        IncomingRecord.resourceOf(entry.record)
+      ),
       Option.fromNullable(writes[index])
     )
   )

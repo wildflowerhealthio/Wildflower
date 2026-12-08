@@ -31,10 +31,10 @@ import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Data, HashMap, Number as Num, Option, Order } from 'effect'
 
 import { formatRegistry } from '../registry.ts'
-import { personReasonLine, recordReasonLine } from './plan-text.ts'
 import * as ReasonTag from './reason-tag.ts'
 import * as RecordText from './record-text.ts'
-import * as RowText from './row-text.ts'
+import { personReasonLine, recordReasonLine } from './wording/plan-text.ts'
+import * as RowText from './wording/row-text.ts'
 
 /**
  * One record decided automatically, as its row shows it.

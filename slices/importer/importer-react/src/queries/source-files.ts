@@ -226,7 +226,10 @@ const sourceFilesInfiniteQueryOptions = (
 const useSourceFilesQuery = (): UseInfiniteQueryResult<
   InfiniteData<SourceFilePage, SourceFilePageParam>,
   Error
-> => useInfiniteQuery(sourceFilesInfiniteQueryOptions(useRunSmart()))
+> => {
+  const runSmart = useRunSmart()
+  return useInfiniteQuery(sourceFilesInfiniteQueryOptions(runSmart))
+}
 
 /**
  * Fetches one source file whole and reads it back as named bytes.

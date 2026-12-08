@@ -1,0 +1,40 @@
+/*
+ * The head of a record's sheet: its title, with a Changed chip beside it,
+ * over the file it is listed under.
+ */
+.record-sheet-heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.record-sheet-heading__titles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.record-sheet-heading__title {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--font-size-6);
+  font-weight: var(--font-weight-3);
+  letter-spacing: var(--letter-spacing-2);
+  line-height: var(--line-height-3);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.record-sheet-heading__title:focus-visible {
+  outline: 2px solid var(--color-accent-4);
+  outline-offset: 2px;
+  border-radius: var(--radius-2);
+}
+
+.record-sheet-heading__file {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-2);
+  color: var(--color-neutral-4);
+  overflow-wrap: anywhere;
+}

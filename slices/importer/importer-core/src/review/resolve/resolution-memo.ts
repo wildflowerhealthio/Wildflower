@@ -50,6 +50,10 @@ interface Type {
     readonly [FhirResource],
     readonly RecordKey.Type[]
   >
+  readonly namedRecordKeysFound: WeakTupleMap.Type<
+    readonly [FhirResource],
+    RecordKeyIndex.NamedRecordKeys
+  >
   readonly landedRecordsFound: WeakTupleMap.Type<
     readonly [PlanEntry.Type, ...PlanEntry.Type[]],
     PlanResolution.LandedRecord
@@ -80,6 +84,7 @@ const of = (resolvesAt: DateTime.DateTime, plan: ImportPlan.Type): Type => ({
   resolvesAt,
   recordKeyIndex: RecordKeyIndex.fromPlan(plan),
   reachableRecordKeysFound: WeakTupleMap.make(),
+  namedRecordKeysFound: WeakTupleMap.make(),
   landedRecordsFound: WeakTupleMap.make(),
   existingWritesFound: WeakTupleMap.make(),
   resolvedRecordsFound: WeakTupleMap.make(),
@@ -94,6 +99,16 @@ const of = (resolvesAt: DateTime.DateTime, plan: ImportPlan.Type): Type => ({
 const reachableRecordKeysOf = (memo: Type, resource: FhirResource): readonly RecordKey.Type[] =>
   WeakTupleMap.getOrInsertComputed(memo.reachableRecordKeysFound, [resource], () =>
     RecordKeyIndex.reachableFrom(memo.recordKeyIndex, resource)
+  )
+
+/**
+ * The key of the record each reference of `resource` names, by its path
+ * (`RecordKeyIndex.namedRecordKeysIn`): the ones `memo` holds for it.
+ * When it holds none, they are found and held there.
+ */
+const namedRecordKeysOf = (memo: Type, resource: FhirResource): RecordKeyIndex.NamedRecordKeys =>
+  WeakTupleMap.getOrInsertComputed(memo.namedRecordKeysFound, [resource], () =>
+    RecordKeyIndex.namedRecordKeysIn(memo.recordKeyIndex, resource)
   )
 
 /**
@@ -140,10 +155,11 @@ const reachableEntriesOf = (
   Arr.filterMap(reachableRecordKeysOf(memo, resource), (key) => HashMap.get(entriesByKey, key))
 
 /**
- * `entry`'s record landed: its resource as reviewed resolved by the plan's
- * reference table (`PlanResolution.makeLandedRecord`). It is the one the
- * memo holds for it (`landedRecordsFound`), the same object while what it
- * is held by stays the same.
+ * `entry`'s record landed (`PlanResolution.makeLandedRecord`): its
+ * resource as reviewed resolved by the plan's reference table, each
+ * reference beside the record it names ({@link namedRecordKeysOf}). It is
+ * the one the memo holds for it (`landedRecordsFound`), the same object
+ * while what it is held by stays the same.
  */
 const landedRecordOf = (
   memoForPlan: ForPlan,
@@ -154,7 +170,11 @@ const landedRecordOf = (
     memoForPlan.memo.landedRecordsFound,
     [entry, ...reachableEntriesOf(memoForPlan, reviewed)],
     () =>
-      PlanResolution.makeLandedRecord(entry, ReferenceTable.resolve(memoForPlan.table, reviewed))
+      PlanResolution.makeLandedRecord(
+        entry,
+        namedRecordKeysOf(memoForPlan.memo, reviewed),
+        ReferenceTable.resolve(memoForPlan.table, reviewed)
+      )
   )
 }
 

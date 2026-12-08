@@ -25,6 +25,6 @@
  * @packageDocumentation
  */
 export { ImporterScreen } from './importer-screen.tsx'
-export { COMPLETE_HEADING, IMPORT_PLAN_KICKER } from './plan/plan-text.ts'
+export { COMPLETE_HEADING, IMPORT_PLAN_KICKER } from './plan/wording/plan-text.ts'
 export { ServerSourceFileList } from './sources/server-source-file-list.tsx'
 export { ImporterWalkthroughAnchor } from './walkthrough-anchors.ts'
