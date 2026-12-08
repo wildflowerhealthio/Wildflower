@@ -1,19 +1,25 @@
+// oxlint-disable import/max-dependencies -- the test renders the plan page's two lists, which hold the picker, beside the hook alone
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, renderHook, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
-import { RecordChoice } from '@wildflowerhealthio/importer-core/domain'
+import {
+  IncomingRecord,
+  type PlanEntry,
+  RecordChoice,
+} from '@wildflowerhealthio/importer-core/domain'
 import { defaultFormatSettings } from '@wildflowerhealthio/importer-core/formats'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
-import { createRef, type JSX, StrictMode, useState } from 'react'
+import { createRef, type JSX, type ReactNode, StrictMode, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { DecidedAutomatically } from './decided-automatically.tsx'
+import { AutomaticChoiceRecords } from './automatic-choice-records/automatic-choice-records.tsx'
 import { generatedBatchOf } from './generated-batch.test-helpers.ts'
-import { NeedsADecision } from './needs-a-decision.tsx'
+import { ManualInspectionRecords } from './manual-inspection-records/manual-inspection-records.tsx'
 import { importActionsOf, PlanContexts } from './plan-contexts.test-helpers.tsx'
+import { useExistingRecordPicking } from './use-existing-record-picking.ts'
 
 /**
  * Covers the existing-record picker a list holds and shows for its rows:
@@ -22,7 +28,8 @@ import { importActionsOf, PlanContexts } from './plan-contexts.test-helpers.tsx'
  * read again drops its record, it does not open again when a later one
  * brings the record back, nor when a read again moves its record to the
  * other list and back; and where focus goes when it closes. Rendered under
- * StrictMode, as in development.
+ * StrictMode, as in development. And the picker's props the hook gives a
+ * list: none while it is closed or open for a record it cannot be.
  */
 
 /** The titles of the weight observations that reference the three name-matched Patients: without them, none needs a decision. */
@@ -98,8 +105,8 @@ const renderPage = (initial: Review): ((step: (review: Review) => Review) => voi
     return (
       <PlanContexts actions={actions}>
         <div>
-          <NeedsADecision review={review} importInFlight={false} />
-          <DecidedAutomatically
+          <ManualInspectionRecords review={review} importInFlight={false} />
+          <AutomaticChoiceRecords
             review={review}
             importInFlight={false}
             settings={defaultFormatSettings}
@@ -316,5 +323,55 @@ describe('the existing-record picker a list holds', () => {
       isShownAgain: screen.queryByLabelText('On import: Cole Cole') !== null,
       dialogs: screen.queryAllByRole('dialog').length,
     }).toEqual({ isOnFirstPageAfterPick: false, isShownAgain: true, dialogs: 0 })
+  })
+})
+
+describe('useExistingRecordPicking, the picker it gives', () => {
+  it('gives the picker for the record it is opened for, which picks for that record, and none while closed or for a record of a type no server query is made for', () => {
+    // Arrange — a Patient and an Observation of the generated batch, the list's records
+    const { plan, readAt } = ReviewMachine.startReviewing(generatedBatchOf(6)).review
+    const entryOfType = (resourceType: string): PlanEntry.Type =>
+      Option.getOrThrow(
+        Option.fromNullable(
+          plan.entries.find(({ record }) => IncomingRecord.resourceTypeOf(record) === resourceType)
+        )
+      )
+    const patient = entryOfType('Patient')
+    const observation = entryOfType('Observation')
+    const pickExistingRecord = vi.fn()
+    const actions = importActionsOf({ pickExistingRecord })
+    const { result } = renderHook(
+      () => useExistingRecordPicking(createRef(), readAt, plan, [patient, observation]),
+      {
+        wrapper: ({ children }: { readonly children: ReactNode }) => (
+          <PlanContexts actions={actions}>{children}</PlanContexts>
+        ),
+      }
+    )
+    const whenClosed = result.current.picking
+
+    // Act
+    act(() => {
+      result.current.openPicker(observation.record.key)
+    })
+    const forObservation = result.current.picking
+    act(() => {
+      result.current.openPicker(patient.record.key)
+    })
+    const forPatient = Option.getOrThrow(result.current.picking)
+    forPatient.onPick({ ...IncomingRecord.resourceOf(patient.record), id: 's-1' })
+
+    // Assert
+    expect({
+      whenClosed: Option.isSome(whenClosed),
+      forObservation: Option.isSome(forObservation),
+      forPatient: { entry: forPatient.entry, resourceType: forPatient.resourceType },
+      picked: pickExistingRecord.mock.calls.map(([key]) => key),
+    }).toEqual({
+      whenClosed: false,
+      forObservation: false,
+      forPatient: { entry: patient, resourceType: 'Patient' },
+      picked: [patient.record.key],
+    })
   })
 })

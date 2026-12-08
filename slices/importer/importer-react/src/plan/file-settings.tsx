@@ -3,7 +3,7 @@ import type { JSX } from 'react'
 
 import { type FormatSettingsPicker, formatRegistry } from '../registry.ts'
 import { useImportActions } from './import-actions-context.ts'
-import { SETTINGS_LABEL, settingsSummaryLine } from './plan-text.ts'
+import { SETTINGS_LABEL, settingsSummaryLine } from './wording/plan-text.ts'
 import styles from './file-settings.module.css'
 
 /** What {@link FileSettings} shows and does. */

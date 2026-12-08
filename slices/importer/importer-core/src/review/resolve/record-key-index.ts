@@ -1,20 +1,21 @@
 /**
  * A record key index: the keys of a plan's records under everything a
  * resource can name a record by (a provisional literal, an identifier, a
- * source URL), and the rule read from it: which records a resource can
- * reach.
+ * source URL), and the two rules read from it: which records a resource can
+ * reach, and which record each of its references names.
  *
  * @packageDocumentation
  */
-import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
+import { IdentifierAndReference, type ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResource,
+  LogicalReference,
   ResourceAttachments,
   ResourceReferences,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { MetaSource } from '@wildflowerhealthio/importer-fundamentals'
 import { dedupeInOrderBy, TextKeyedMap } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Function, Option } from 'effect'
+import { Array as Arr, Function, HashMap, Option } from 'effect'
 
 import { type ImportPlan, IncomingRecord, type RecordKey } from '../../domain/index.ts'
 
@@ -46,12 +47,16 @@ const recordKeysUnderEach = <IndexKey>(
  * its key identifier names. A reference that lands on the record's stub
  * is looked up again by that identifier, under the reference's own type.
  * An identifier gives the keys of the records it names, whatever their
- * type.
+ * type. A logical reference gives the key of the one record the plan says
+ * it names (`RecordReferences.Type`'s `named`).
  */
 interface Type {
+  /** Under each provisional literal, the key of the record Place wrote under it, then the keys of the records its key identifier names. */
   readonly byProvisionalLiteral: RecordKeysBy<string>
   readonly byIdentifier: RecordKeysBy<IdentifierAndReference.QualifiedIdentifierType>
   readonly bySourceUrl: RecordKeysBy<URL>
+  /** The key of the record each logical reference names, by `LogicalReference.key`. */
+  readonly byLogicalReference: HashMap.HashMap<LogicalReference.Key, RecordKey.Type>
 }
 
 /**
@@ -106,6 +111,11 @@ const fromPlan = (plan: ImportPlan.Type): Type => {
         )
       ),
     }),
+    byLogicalReference: HashMap.fromIterable(
+      plan.recordReferences.named.map(
+        ({ logicalReference, key }) => [LogicalReference.key(logicalReference), key] as const
+      )
+    ),
   }
 }
 
@@ -158,5 +168,58 @@ const reachableFrom = (
   )
 }
 
-export { fromPlan, reachableFrom }
-export type { Type }
+/**
+ * The key of the record `literal` names: the record written under it, as
+ * a provisional literal, else the record read from it, as a source URL.
+ */
+const recordKeyUnderLiteral = (
+  { byProvisionalLiteral, bySourceUrl }: Type,
+  literal: string
+): Option.Option<RecordKey.Type> =>
+  Arr.head(TextKeyedMap.listAt(byProvisionalLiteral, literal)).pipe(
+    Option.orElse(() =>
+      Option.fromNullable(URL.parse(literal)).pipe(
+        Option.flatMap((sourceUrl) => Arr.head(TextKeyedMap.listAt(bySourceUrl, sourceUrl)))
+      )
+    )
+  )
+
+/**
+ * The key of the record of the import `heldReference` names, as a record
+ * holds it before it is resolved: by its literal
+ * ({@link recordKeyUnderLiteral}), else by its logical reference, the
+ * record the plan says it names. `None` when it names none of them.
+ *
+ * @remarks
+ * It follows where resolving lands a reference (`landReferences`), so the
+ * record a reference names is the one it is resolved to. Several records
+ * can carry one identifier: the plan names at most one of them by it.
+ */
+const recordKeyNamedBy = (
+  recordKeyIndex: Type,
+  heldReference: ReferenceType
+): Option.Option<RecordKey.Type> =>
+  Option.fromNullable(heldReference.reference).pipe(
+    Option.flatMap((literal) => recordKeyUnderLiteral(recordKeyIndex, literal)),
+    Option.orElse(() =>
+      LogicalReference.tryFromReference(heldReference).pipe(
+        Option.flatMap((unlinkedReference) =>
+          HashMap.get(recordKeyIndex.byLogicalReference, LogicalReference.key(unlinkedReference))
+        )
+      )
+    )
+  )
+
+/** The key of the record of the import named by each reference of a resource that names one, by the reference's path. */
+type NamedRecordKeys = HashMap.HashMap<string, RecordKey.Type>
+
+/** The key of the record each reference of `resource` names ({@link recordKeyNamedBy}), by its path. */
+const namedRecordKeysIn = (recordKeyIndex: Type, resource: FhirResource): NamedRecordKeys =>
+  HashMap.fromIterable(
+    Arr.filterMap(ResourceReferences.collect(resource), ({ path, reference }) =>
+      Option.map(recordKeyNamedBy(recordKeyIndex, reference), (key) => [path, key] as const)
+    )
+  )
+
+export { fromPlan, namedRecordKeysIn, reachableFrom }
+export type { NamedRecordKeys, Type }

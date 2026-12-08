@@ -18,6 +18,8 @@ import * as FieldValueText from './field-value-text.ts'
 import { FieldValue } from './field-value.tsx'
 import { useImportActions } from './import-actions-context.ts'
 import * as MergeDifferences from './merge-differences.ts'
+import * as ReasonTag from './reason-tag.ts'
+import * as RecordText from './record-text.ts'
 import {
   ADDS_IDENTIFIER_LEAD,
   CHOOSE_ANOTHER_EXISTING_LABEL,
@@ -33,9 +35,7 @@ import {
   selectRecordTitle,
   USE_EXISTING_LABEL,
   existingRecordOutcome,
-} from './plan-text.ts'
-import * as ReasonTag from './reason-tag.ts'
-import * as RecordText from './record-text.ts'
+} from './wording/plan-text.ts'
 import styles from './decision-card.module.css'
 
 /** What {@link DecisionCard} shows and does. */

@@ -76,7 +76,7 @@ reimplements none.
 `src/registry.ts` is `importer-core`'s closed `format → FileImporter` registry
 with the React part a format contributes — its `SettingsPicker` and
 `settingsLineOf`, what its settings say on one line (worded in
-`plan/plan-text.ts`), for a format that has settings — attached to each entry by `withComponents`, a
+`plan/wording/plan-text.ts`), for a format that has settings — attached to each entry by `withComponents`, a
 **spread**, not a subclass: a
 `FileImporter` is a plain record with no prototype, so the spread is total and
 a field added to it cannot be silently dropped on the way through. The importer
@@ -196,7 +196,15 @@ The importer has no HTTP wire union to derive, so there is no separate
     a rejected write back at Reviewing as `Unanswered`, the queries
     invalidated after a write either way, and a delivery whose apply
     throws logged and thrown once to the nearest error boundary.
-- **`src/plan/`** — the import plan page.
+- **`src/plan/`** — the import plan page. Its files sit in a folder per part
+  of the page, each named for what it holds: `manual-inspection-records/` (the records a
+  person inspects, as cards: those with no choice, or a choice that needs
+  their eyes), `automatic-choice-records/` (the records the importer chose
+  for, as rows, with `resource-type-group/`), `record-sheet/` (one folder
+  per section of the sheet), and `wording/` (the words shared across them).
+  Logic more than one folder reads sits in the nearest folder over them, so
+  `merge-differences.ts` and `use-existing-record-picking.ts` sit in `plan/`.
+  A part keeps its reading pure and its hook data only: no hook returns JSX.
   - `reviewed-plan.tsx` — `ReviewedPlan`, the review on screen.
     The screen renders it for the `Reviewing`, `Writing` and `Done`
     phases, at the same place, so it stays mounted from Reviewing to
@@ -252,8 +260,13 @@ The importer has no HTTP wire union to derive, so there is no separate
     merges whether one differs on a field, the fields they differ on, the
     identity fields none differs on, the fields a choice takes into one, how
     much of its differences a merge takes (`takenShareOf`: `Every`, `Some`
-    or `None`, over its current differences only), and the identifiers a
-    merge into one adds (`IdentifierUnion.missingFrom`).
+    or `None`, over its current differences only), the identifiers a
+    merge into one adds (`IdentifierUnion.missingFrom`), the one of a
+    record's possible merges its choice merges into
+    (`possibleMergeChosenBy`), that merge with the fields it takes and
+    what it differs on, when it differs on something
+    (`chosenMergeWithDifferencesOf`), and the merge that
+    takes one more field or one fewer (`mergeTogglingField`).
   - `import-plan-page.tsx` — the Reviewing / Writing view: one column
     at most 720px wide holding the summary, the records that need a
     decision, the import bar, the records decided automatically with each
@@ -261,9 +274,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     gone while the write is in flight (`startOver`). It gives the import
     bar the settings status and the choices not kept, and the records
     decided automatically the settings. It puts the record sheet's host
-    (`record-sheet-host.tsx`) around the records decided automatically and
+    (`record-sheet/record-sheet-host.tsx`) around the records decided automatically and
     gives the host and them the ref of their heading.
-  - `record-sheet-host.tsx` — `RecordSheetHost`, the page's record sheet:
+  - `record-sheet/record-sheet-host.tsx` — `RecordSheetHost`, the page's record sheet:
     which record of the plan it is open for, any record, the one stable
     action that opens it, which it provides to its children as it is
     (`open-record-action-context.ts`, `OpenRecordActionContext`) and each
@@ -280,65 +293,155 @@ The importer has no HTTP wire union to derive, so there is no separate
     so a later read that brings the record back does not open it. A read
     again that keeps the record leaves it open, and a choice made in it
     while one runs is taken as any other is. While the write is in flight
-    no row can open it, since the rows sit in a disabled fieldset.
-  - `record-sheet.tsx` — the **record sheet**: everything about one record
-    and its choice, in react-tundraish's `Dialog`, which is a bottom sheet
-    at every width, titled by the record's FHIR resource type. It takes the
-    review and the record as the review resolves it
-    (`PlanResolution.ResolvedRecord`). Its body is one column of sections,
-    each a component in a file of its own: the record's title (the row's,
-    `rowTitleOf`) with a Changed `Chip` once the reviewer changed its
-    choice, over the file set it is listed under in mono; **On import**
-    (`on-import-choice.tsx`), under a `RecordSheetSection`
-    (`record-sheet-section.tsx`, a region named by its small heading); and
-    its Details (`record-sheet-details.tsx`), a `<details>` holding the
-    literal reference the record is written under or links to (the
-    resolved record's `id`), in mono on the sunken surface, or that it is
-    not written. The sheet holds the existing-record picker its choice
-    opens (`useExistingRecordPicking` over its one record) and shows it
-    after its own dialog, so the picker opens over the sheet; focus goes
-    back to what opened the picker, or to the record's title when that is
-    gone.
-  - `on-import-choice.tsx` — `OnImportChoice`, a record's choice in its
-    sheet: one radio group named "On import", a card of stacked options,
-    the chosen one tinted. Each option's radio is named by its label and
-    described by what choosing it does: **Use this existing record** ("22
-    records will reference it instead.", "Linked to it." when nothing
-    references the record), **Save as a new record** ("22 records will
-    reference the new record.", "Written as a new record.") and **Don't
-    add** ("Not written. 22 records keep the display “Tyra Banks” with no
-    reference.", "Not written."). The option the record's suggestion chose
-    carries a Suggested `Chip` and why it was suggested
-    (`ReasonTag.suggestionReasonOf`: a row's reason tag, or what a card's
-    meta line counts for a record that needs a decision). Use this existing
-    record is offered when the record has an existing record, or is of a
-    type an existing-record query can be made for
-    (`ExistingRecordQuery.queriableResourceTypeOf`, the only thing that
-    decides whether the sheet links into the picker). The existing record
-    it uses is the one the record's choice merges into, else the one its
-    suggestion merges into, else the first of its possible merges, and it
-    carries the Suggested chip only while that record is the suggestion's;
-    choosing it merges into that record taking the
-    fields that fill a gap (`RecordChoice.mergeFillingGaps`). Chosen or
-    not, it names that record ("Tyra Banks · existing record"), which
-    describes its radio after what choosing it does. Once chosen it has, for a
-    queriable type, a **Change** link into the existing-record picker, and,
-    when the import differs from it, the card tray's update checkbox
-    (`differences-tray.tsx`' `UpdateWithImportCheckbox`). While the record
-    has no existing record, the option's radio is disabled, it says "Select
-    an existing record.", and a **Choose an existing record…** button opens
-    the picker: nothing is chosen until a record is picked there, so
-    arrowing through the radios never opens it. For a type no
-    existing-record query can be made for, the sheet shows the one existing
-    record and cannot change it; the row's select can. While the write is
-    in flight one `<fieldset disabled>` disables every control in it.
+    no row can open it, since the rows sit in a disabled fieldset. It also
+    hands the sheet a stable `showRecord(key)`, which shows another record
+    in the same sheet and leaves what opened the sheet as it was, so focus
+    still goes back to that row when the sheet closes.
+  - `record-sheet/` — the **record sheet**, one folder.
+    - `record-sheet.tsx` — `RecordSheet`: everything about one record and
+      its choice, in react-tundraish's `Dialog`, which is a bottom sheet at
+      every width, titled by the record's FHIR resource type. It takes the
+      review and the record as the review resolves it
+      (`PlanResolution.ResolvedRecord`) and lays out, in one column, its
+      heading (`record-sheet-heading.tsx`, the record's title, the row's,
+      `rowTitleOf`, with a Changed `Chip` once the reviewer changed its
+      choice, over the file set it is listed under in mono), then **On
+      import**, **Changed fields**, **Referencing records**, **Referenced
+      by**, **References** and its Details
+      (`details/written-reference-details.tsx`, `WrittenReferenceDetails`, a
+      `<details>` holding the literal reference the record is written under
+      or links to, the resolved record's `id`, in mono on the sunken
+      surface, or that it is not written). It knows no section's rules: each
+      section decides what it shows, and whether it shows, in its own
+      folder.
+    - `use-record-sheet.ts` — `useRecordSheet`, the sheet's logic, data
+      only: the title's ref and text, the literal its Details show, every
+      record of the resolution titled once (`referencedRecordsOf`) and the
+      record's referrers (`useReferrers`), which three sections read, the
+      existing-record picker its choice opens (`useExistingRecordPicking`
+      over its one record, as `picking`, props the sheet renders after its
+      own dialog so the picker opens over the sheet), and the handler a
+      reference follows. Following a reference shows the record it names in
+      the same sheet (`showRecord`), committed at once so focus can go to
+      that record's title: the row followed is gone. When the picker closes,
+      focus goes back to what opened it, or to the record's title when that
+      is gone.
+    - `use-referrers.ts` — `useReferrers`, a record's referrers, read once
+      per sheet for the sections that show them. `referrersOf`, beside it, is
+      the records of the resolution holding a reference that names a
+      record, in plan order, each once, a record never its own referrer:
+      read off each referrer's resolved references
+      (`PlanResolution.ResolvedReference`'s `namedRecordKey`, which
+      importer-core reads off the record's resource as reviewed, before its
+      references are resolved, by the plan's own naming), so a reference by
+      provisional literal or source URL counts as one by identifier does.
+      Each referrer carries the top-level fields it does so in
+      (`ReferencingField`), each with the `display` its reference there
+      holds once resolved. The cards' and the On import count still read
+      the plan's `RecordReferences.referrersOf`, logical references only.
+    - `record-sheet-host.tsx` — `RecordSheetHost` (above).
+    - One folder per section, each the same three parts: the section's
+      reading, a pure function exported for its test, beside a hook that
+      holds it in a `useMemo` and returns data only, both named for the data
+      they give (`changedFieldsOf`, `useChangedFields`, a `ChangedFields`);
+      and the component, named for the kind of thing it is
+      (`ChangedFieldsSection`), which calls its hook on a line of its own and
+      shows nothing, no wrapper, while the reading is `None`. Every section
+      sits under a `RecordSheetSection` (`record-sheet-section.tsx` in
+      `plan/`, a region named by its small heading).
+    - `record-choice/` — **On import**, the record's `RecordChoice`, always
+      shown: `recordChoiceFactsOf` reads the `RecordChoiceFacts`, how many
+      records reference the record, its possible merges, and why its
+      suggestion was made (`ReasonTag.suggestionReasonOf`);
+      `RecordChoiceSection` hands them to `RecordChoiceRadioGroup`.
+    - `record-choice/record-choice-radio-group.tsx` —
+      `RecordChoiceRadioGroup`, a record's choice in its sheet: one radio
+      group named "On import", a card of stacked options, the chosen one
+      tinted. Each option's radio is named by its label and
+      described by what choosing it does: **Use this existing record** ("22
+      records will reference it instead.", "Linked to it." when nothing
+      references the record), **Save as a new record** ("22 records will
+      reference the new record.", "Written as a new record.") and **Don't
+      add** ("Not written. 22 records keep the display “Tyra Banks” with no
+      reference.", "Not written."). The option the record's suggestion chose
+      carries a Suggested `Chip` and why it was suggested
+      (`ReasonTag.suggestionReasonOf`: a row's reason tag, or what a card's
+      meta line counts for a record that needs a decision). Use this existing
+      record is offered when the record has an existing record, or is of a
+      type an existing-record query can be made for
+      (`ExistingRecordQuery.queriableResourceTypeOf`, the only thing that
+      decides whether the sheet links into the picker). The existing record
+      it uses is the one the record's choice merges into, else the one its
+      suggestion merges into, else the first of its possible merges, and it
+      carries the Suggested chip only while that record is the suggestion's;
+      choosing it merges into that record taking the
+      fields that fill a gap (`RecordChoice.mergeFillingGaps`). Chosen or
+      not, it names that record ("Tyra Banks · existing record"), which
+      describes its radio after what choosing it does. Once chosen it has, for a
+      queriable type, a **Change** link into the existing-record picker, and,
+      when the import differs from it, the card tray's update checkbox
+      (`differences-tray.tsx`' `UpdateWithImportCheckbox`). While the record
+      has no existing record, the option's radio is disabled, it says "Select
+      an existing record.", and a **Choose an existing record…** button opens
+      the picker: nothing is chosen until a record is picked there, so
+      arrowing through the radios never opens it. For a type no
+      existing-record query can be made for, the sheet shows the one existing
+      record and cannot change it; the row's select can. While the write is
+      in flight one `<fieldset disabled>` disables every control in it.
+    - `changed-fields/` — **Changed fields**, while the record's choice
+      merges into an existing record the import differs from
+      (`changedFieldsOf`, over `MergeDifferences.chosenMergeWithDifferencesOf`):
+      the taken share (`takenShareOf`) and each field, a `ChangedField`, with
+      its two values as `field-value-text.ts` words them, as JSON where the
+      two would read alike, whether it is shown in mono, taken, or taken over
+      a value the existing record holds, and the choice that toggles it
+      (`mergeTogglingField`). `ChangedFieldsSection` shows them as one card of
+      fields: the field's name in mono and a **Take** checkbox named "Take
+      birthDate", over its value in the existing record ("Existing") and in
+      the import ("Imported"), side by side where there is room, "Not
+      recorded" for none. Once a field is taken the import's value is bold
+      in the success colour and an existing value it overwrites is struck
+      through; left, the import's value is muted. A checkbox makes the
+      field's `toggled` choice the record's (the import's `makeChoice`,
+      `useImportActions`). Over the card, how many are taken: "Takes 1 of 2
+      fields from the import." in the success colour, "No fields taken from
+      the import." muted. While the write is in flight one `<fieldset
+      disabled>` disables every checkbox.
+    - `stubbed-referrers/` — **Referencing records**, while the record is
+      not added and records reference it, so each reference to it becomes a
+      stub (`stubbedReferrersOf`, the `StubbedReferrers`;
+      `StubbedReferrersSection`): the first three referrers, each its title
+      over the display its stub keeps in each field that references it
+      (`subject.display “Tyra Banks”, no reference value`; `subject: no display or
+      reference value` when it keeps none), then "And N more.",
+      counting records. Over them, for a Patient, while one references it as
+      its subject, a warning note: "22 records will have a subject with no
+      linked Patient record.".
+    - `incoming-reference-counts/` — **Referenced by**, while records
+      reference the record (`incomingReferenceCountsOf`, each an
+      `IncomingReferenceCount`; `IncomingReferenceCountsSection`): one line
+      per type and field that references it, `MedicationRequest.subject` in
+      mono, with how many records do, in the order each first comes.
+    - `outgoing-references/` — **References**, while the record makes a
+      reference with something to show (`outgoingReferencesOf`, each an
+      `OutgoingReference`; `OutgoingReferencesSection`): one card of
+      rows, one per reference, each with its path, its top-level field, the
+      type it names (its `type`, else the R4 type its literal states,
+      versioned or not, when it names no record of the import), and what it shows. `subject → Patient`
+      in mono (the field alone when the reference says no type) over what it
+      shows. A reference to a record of the import is a button, with a
+      chevron, that shows that record in the sheet, a record that needs a
+      decision included; any other is a plain row. Each says its state when
+      it has one: what the import does with the record it names ("Save as a
+      new record", "Use existing", "Use existing, updated", "Don't add", "Not
+      needed", "Select…" while it has no choice), or "Display only".
   - `summary-card.tsx` — the kicker, "N records from M files" (M counts every
     picked file, those nothing was read from included), the four counts
     (Create, Update, Link to existing, Needs a decision, the last
     warning-coloured with "N open" while any record has no choice; two
     columns below 768px, four from it), one line per file set, and one red
     line per unreadable or unrecognised file.
-  - `needs-a-decision.tsx` — the **Needs a decision** section, only when a
+  - `manual-inspection-records/manual-inspection-records.tsx` — `ManualInspectionRecords`, the **Needs a decision** section, only when a
     record needs one (`PlanEntry.needsDecision`, read off its
     suggestion, so a decided record stays listed): the heading, why these
     records are asked about, and one `DecisionCard` per record in plan
@@ -412,7 +515,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     contents`), so the sentence scrolls with the page and only the action's
     box sticks; the warning line and Go to record sit inside the action, so
     they stick with the button it disables.
-  - `decided-automatically.tsx` — the **Decided automatically** section,
+  - `automatic-choice-records/automatic-choice-records.tsx` — `AutomaticChoiceRecords`, the **Decided automatically** section,
     only when it has a section: a divider, the kicker "Optional",
     the heading, "N records. Matched by identifier, or with no similar
     existing record. Change any; changes are listed first." when it lists a
@@ -467,7 +570,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     label (`RowLabel`, never `Open`, since a record decided automatically
     always has a choice), the differences of the merge its suggestion makes
     (`suggestedDifferences`, from the review's possible merges), its title and
-    detail (`row-text.ts`, every record of the plan titled once per review),
+    detail (`wording/row-text.ts`, every record of the plan titled once per review),
     how many records reference it, and its possible merges, each with the title
     its option names it by. Its entry is a `DecidedEntry` (`reason-tag.ts`),
     one suggested for a `DecidedReason`, so the reason is read off the entry
@@ -488,7 +591,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     groups page with "Show 20 more" where the style guide prefers infinite
     scroll: the design and the maintainer chose it for these groups
     (2026-11-27).
-  - `record-group.tsx` — one type's rows, no landmark of its own:
+  - `automatic-choice-records/resource-type-group/resource-type-group.tsx` — `ResourceTypeGroup`, one type's rows, no landmark of its own:
     "MedicationRequest · 9" (every row, folded ones included), its status line ("2 new · 7 linked"), in a
     file set's section a `Menu` "Set every MedicationRequest" (Create all N,
     Reset to suggested, Don't add any, the last destructive), the listed
@@ -500,9 +603,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     kept across a choice since the group is keyed by its type within its
     section. It and its rows read the import's actions from context, and it
     holds which of its records the existing-record picker is open for
-    (`use-existing-record-picking.tsx`): each row gets the one stable
-    `openPicker`, and the group shows the picker itself, after its rows.
-    `NeedsADecision` does the same for its cards. So a row and a card take
+    (`use-existing-record-picking.ts`): each row gets the one stable
+    `openPicker`, and the group shows the picker itself, after its rows,
+    from what the hook gives while it is open (`picking`, the picker's
+    props, never markup).
+    `ManualInspectionRecords` does the same for its cards. So a row and a card take
     neither the picker nor the plan it reads. A list hands the hook the
     entries of its own records, shown or not, and its heading.
   - `plan-record-row.tsx` and `decision-card.tsx` are `React.memo` over
@@ -601,7 +706,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     The picker is open only for one of the list's own records: when a read
     again drops the record, or moves it to the other list, the list holds
     none from that render on, so a later read that brings the record back
-    does not open it. `NeedsADecision` asks the hook before it shows
+    does not open it. `ManualInspectionRecords` asks the hook before it shows
     nothing, so this holds while no record needs a decision. The lists it shows are
     computed once per search and selection,
     not per keystroke. A third
@@ -655,7 +760,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     referrers; a record that is `Unneeded` adds that it is not written.
   - `row-detail-text.tsx` — `RowDetailText`, a row's or an existing
     record's detail as shown: its text, or an identifier's value in mono.
-  - `row-text.ts` — a row's title (a person's name, else the resource's
+  - `wording/row-text.ts` — a row's title (a person's name, else the resource's
     one-line summary, `describe-resource.ts`' `summaryIfDescribed`, else
     the plan's title for it), an existing record's title in an option (the
     same, else its literal reference), an existing record's detail in
@@ -665,14 +770,15 @@ The importer has no HTTP wire union to derive, so there is no separate
     Patient's birthDate and gender ("No birthDate"), a Practitioner's key
     identifier in mono ("No identifier"), any other record's resolved
     references as `field: display` ("No references" for none), the display
-    being the title of the record of the import a reference names by
-    literal (where it is written or linked, or a provisional literal a reference
-    to a record with no choice yet keeps) or by identifier, whatever its
-    choice, with " (display only)" for a record not added or a reference
-    that names nothing, else the reference's own display, else its literal.
-    Several incoming records can merge into one server record: a reference
-    that lands on it is titled by the first of them in plan order
-    (`referencedRecordsOf`).
+    being the title of the record of the import a reference names
+    (`PlanResolution.ResolvedReference`'s `namedRecordKey`, the plan's own
+    naming, `namedRecordOf`), whatever its choice, with " (display only)"
+    for a record not added or a reference that names nothing, else the
+    reference's own display, else its literal, else its identifier's value,
+    so a reference to an identifier several records carry, which the plan
+    names none of them by, still shows. `referencedRecordsOf` holds
+    every record of the resolution by its key, each with its type, its
+    title and how the plan counts it, which a record's sheet also reads.
   - `describe-resource.ts` — a resource's one-line summary per type, read
     off the decoded resource's summary fields (`summaryIfDescribed`, `None`
     for a type with no summary or one whose summary fields say nothing).
@@ -684,7 +790,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   - `import-complete-notice.tsx` — a section labelled by its heading,
     **Import complete**, then a success `Notice` of what was created,
     updated and linked, with **Import more files** as its action.
-  - `plan-text.ts` — every sentence, label and plural the page shows.
+  - `wording/plan-text.ts` — every sentence, label and plural the page shows.
     `record-text.ts` — how a record or resource is named in a sentence:
     `titleOf` (a record: a Patient's or Practitioner's name, else the plan's
     title for it), `titleOfResource` (a stored resource: a person's name,
@@ -933,7 +1039,10 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   Reset; every select and menu disabled while a held transaction is in
   flight), the record sheet (a row's text opening its record's sheet,
   Don't add chosen there the row's choice and the counts', and focus back
-  on the row), the existing-record picker (a Patient with no birth date, which
+  on the row; an identifier match's overwritten field taken in its changed
+  fields, the row then its update, an Observation's reference followed to
+  its subject's sheet with focus on that title and back on the
+  Observation's row once closed, and the field taken written), the existing-record picker (a Patient with no birth date, which
   no search matches, merged into a server Patient picked from every
   existing Patient through the row's link, its select listing choices
   only, focus in the search field and back on the link, the same element
@@ -989,7 +1098,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   jsdom test can read changes a key with a setting), and pins that a time
   zone change says the choice it could not keep above the import bar, keeps
   the other, and stops saying so at the next choice.
-- `plan/plan-text.test.ts` pins the page's sentences as whole values (both write failures' and a file's settings' among them), and as a property that a file set's line
+- `plan/wording/plan-text.test.ts` pins the page's sentences as whole values (both write failures' and a file's settings' among them), and as a property that a file set's line
   leaves out exactly its zero parts and its parts sum to its records; `plan/record-text.test.ts` pins a record's
   and a stored resource's title in a sentence and the identity fields it
   states; `plan/field-value-text.test.ts` pins each field's text, and as
@@ -1000,7 +1109,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   possible merges (the fields they differ on, whether one differs on a
   field, the identity fields none differs on, the fields taken and their
   share, a field taken that no longer differs counting for nothing, the
-  identifiers a merge adds); the lookups that find them are importer-core's
+  identifiers a merge adds, the possible merge a choice merges into, and a
+  field taken or left keeping the rest); the lookups that find them are importer-core's
   and tested there; `plan/plan-sections.test.ts`
   pins as properties over arbitrary plans (records two file sets bring,
   placeholder copies, records not needed, identifier matches whose suggestion
@@ -1011,7 +1121,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   with a row, with notes alone, or of a format with settings (an unreadable
   file of one included) getting a section, in the order of its files, and
   one with none of them not; `plan/reason-tag.test.ts` and
-  `plan/row-text.test.ts` pin the tags, titles and details whole (a
+  `plan/wording/row-text.test.ts` pin the tags, titles and details whole (a
   reference to a record with no choice yet titled by that record);
   `plan/row-options.test.ts` pins the option each choice selects, ", updated"
   exactly when the merge an option stands for takes a current difference,
@@ -1043,18 +1153,18 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   again by their parent under the same actions, render no row or card
   again, and every one under new actions, and that `useImportActions` and
   `useOpenRecordAction` throw outside their providers.
-  `plan/decided-automatically.test.tsx` pins, over the batch
+  `plan/automatic-choice-records/automatic-choice-records.test.tsx` pins, over the batch
   `plan/generated-batch.test-helpers.ts` builds, which rows and cards one
   step renders again, one test per case this file lists under
   `plan-record-row.tsx` above, and
   that every card and no row renders again when the write is sent and when
   a write that failed settles back at its review.
-  `plan/decided-automatically.warm-and-cold.test.tsx` holds, over random
+  `plan/automatic-choice-records/automatic-choice-records.warm-and-cold.test.tsx` holds, over random
   steps (choices, merges taking fields, existing records picked, resets,
   reads again under renamed records), that the two lists rendered through
   every step show what they show rendered once from a review of the same
   plan through a new memo, every fold open.
-  `plan/record-sheet.test.tsx` renders the sheet of a record suggested
+  `plan/record-sheet/record-sheet.test.tsx` renders the sheet of a record suggested
   new, of an identifier match and of a record that needs a decision, each
   option with what describes it, the Suggested chip and its reason, each
   option's choice made by a click and by the arrow keys, the update
@@ -1064,13 +1174,53 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   query, the existing record named while another option is chosen, with
   Change only once it is used, the existing record the suggestion merges into used over one
   listed ahead of it, and no Suggested chip on another, the Details' reference, and the sheet closing on its × and on
-  Escape. `plan/record-sheet-host.test.tsx`, under StrictMode, renders the
+  Escape; then the changed fields with their two values, one field taken
+  and another left with the rest of the merge kept, none taken, and no
+  changed fields for a merge the import does not differ from or a record
+  that merges into none; how many records reference a record by type and
+  field; the records that reference a Patient not added, with the warning;
+  and the references a record makes, one followed to the record it names
+  with focus on its title, and a reference that names no record of the
+  import as a plain row. Each section's folder holds its reading's test:
+  `record-choice/use-record-choice-facts.test.ts` pins the referrer count,
+  possible merges and suggestion reason On import reads;
+  `changed-fields/use-changed-fields.test.ts` each changed field's values,
+  whether it is taken or overwritten and the choice that toggles it, and
+  none for a record that merges into none;
+  `stubbed-referrers/use-stubbed-referrers.test.ts` the referrers listed,
+  how many more, the Patient warning counting subject referrers only, none
+  of either for a record that is no Patient, and no section while the
+  record is added or nothing references it, with
+  `stubbed-referrers-section.test.tsx` rendering three listed records,
+  each with the display its stub keeps, with "And 2 more." and no warning,
+  "no display" for a stub that keeps none, and nothing for a record that
+  is added;
+  `incoming-reference-counts/use-incoming-reference-counts.test.ts` the
+  counts by type and field in the order each first comes, and none for a
+  record nothing references; and
+  `outgoing-references/use-outgoing-references.test.ts` the references a
+  record makes, to a record of the import and to none (a literal that
+  spells no R4 type stating none, a versioned literal its type), each with its state whatever the named
+  record's choice, a reference by an identifier two records carry read as
+  the plan names it, and none for a record that makes no reference.
+  `record-sheet/use-referrers.test.ts` pins the referrers with their
+  fields, a referrer by provisional literal the plan counts none by, the
+  display each field keeps (a person's name, none for a record keyed by
+  identifier), a referrer listed once whatever fields and however
+  many references name the record, and no referrer for a record that
+  carries an identifier the plan names another record by, and that
+  `useReferrers` gives the same list again while nothing it reads changes.
+  `record-sheet/record-sheet.test-helpers.ts` holds the reviews of records
+  that reference each other these share.
+  `plan/record-sheet/record-sheet-host.test.tsx`, under StrictMode, renders the
   import plan page and pins that a row's text opens its record's sheet, a
   choice made there is the row's, focus goes back to the row, or to the
   Decided automatically heading when the choice folded the row away, the
   sheet stays open through a read again that keeps its record, does not
   open again for a record a read again dropped once a later one brings it
-  back, and renders no row again when it opens or closes.
+  back, renders no row again when it opens or closes, and follows a
+  reference without rendering a row again, focus back on the row that
+  opened it once closed.
   `plan/use-existing-record-picking.test.tsx`, under StrictMode, pins that
   the picker does not open again for a row a pick folded away once it is
   unfolded, nor for a row a pick sorted below its group's shown page once
@@ -1079,7 +1229,10 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   stopped needing a decision once it needs one again; that it closes when
   a read again moves its record from its group to the cards; and that
   focus goes back to the link that opened it, or to the group's heading
-  when a pick folded that link's row away. They build
+  when a pick folded that link's row away. It pins too the hook's
+  `picking`: none while closed or for a record of a type no server query
+  is made for, else the picker's props for the record, whose pick is that
+  record's. They build
   records and plans with `plan/plan.test-helpers.ts`. A test that renders a
   component of the page without the screen or the page renders it under
   the page's two contexts with `plan/plan-contexts.test-helpers.tsx`:

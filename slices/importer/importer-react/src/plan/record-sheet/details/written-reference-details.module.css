@@ -1,0 +1,27 @@
+/* A record's Details: a summary line, and a sunken panel holding its literal reference. */
+.written-reference-details__summary {
+  cursor: pointer;
+  font-size: var(--font-size-3);
+  font-weight: var(--font-weight-2);
+  color: var(--color-neutral-3);
+}
+
+.written-reference-details__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding: var(--space-5);
+  background: var(--color-sunken);
+  border-radius: var(--radius-2);
+  font-size: var(--font-size-2);
+}
+
+.written-reference-details__reference {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.written-reference-details__line {
+  color: var(--color-neutral-3);
+}

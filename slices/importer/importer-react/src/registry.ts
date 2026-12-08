@@ -9,7 +9,7 @@ import { type SettingsPickerProps } from '@wildflowerhealthio/importer-fundament
 import { LifeLabsPdfSettingsPicker } from '@wildflowerhealthio/lifelabs-pdf-importer-react'
 import type { JSX } from 'react'
 
-import { dicomSettingsLine, lifeLabsSettingsLine } from './plan/plan-text.ts'
+import { dicomSettingsLine, lifeLabsSettingsLine } from './plan/wording/plan-text.ts'
 
 /**
  * The shell's view of the closed format registry: each entry is the format's

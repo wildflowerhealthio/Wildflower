@@ -213,6 +213,65 @@ describe('resolvePlan, the id each record is written under', () => {
   })
 })
 
+describe('resolvePlan, the record each reference names', () => {
+  it('should give each resolved reference the key of the record of the import it names as the record holds it, and none to one that names none', () => {
+    // Arrange — the prescription names Tyra and the placeholder Dr. Brown by identifier, and a performer outside the import
+    const prescriptionWithPerformer = copyOf(
+      detached({
+        ...prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' }),
+        performer: { reference: 'Practitioner/elsewhere' },
+      }),
+      'rx-1',
+      'a.har'
+    )
+    const plan = planOf([tyra, prescriptionWithPerformer, drBrown])
+
+    // Act
+    const resolved = resolvedOf(resolutionOf(plan), prescriptionWithPerformer)
+
+    // Assert
+    expect(
+      resolved.resolvedReferences.map(({ path, namedRecordKey }) => ({ path, namedRecordKey }))
+    ).toEqual([
+      { path: 'subject', namedRecordKey: Option.some(PlacedResource.recordKeyOf(tyra)) },
+      { path: 'requester', namedRecordKey: Option.some(PlacedResource.recordKeyOf(drBrown)) },
+      { path: 'performer', namedRecordKey: Option.none() },
+    ])
+  })
+
+  it('should name the record a reference of the record as reviewed names, though it resolves to the existing record that record merges into', () => {
+    // Arrange — Tyra merges into the stored Tyra, and the edit points the requester outside the import
+    const edit = detached({
+      ...prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' }),
+      requester: { reference: 'Practitioner/elsewhere' },
+    })
+    const plan = ImportPlan.setEdit(
+      planWith([tyra, prescription, drBrown], [[tyra, useStoredTyra()]]),
+      PlacedResource.recordKeyOf(prescription),
+      Option.some(edit)
+    )
+
+    // Act
+    const resolved = resolvedOf(resolutionOf(plan), prescription)
+
+    // Assert
+    expect(
+      resolved.resolvedReferences.map(({ path, reference, namedRecordKey }) => ({
+        path,
+        literal: reference.reference,
+        namedRecordKey,
+      }))
+    ).toEqual([
+      {
+        path: 'subject',
+        literal: literalReferenceOf(storedTyra),
+        namedRecordKey: Option.some(PlacedResource.recordKeyOf(tyra)),
+      },
+      { path: 'requester', literal: 'Practitioner/elsewhere', namedRecordKey: Option.none() },
+    ])
+  })
+})
+
 describe('resolvePlan, what each choice writes', () => {
   it('should write a record with every qualified identifier its decoded copies carry, the record copy’s first', () => {
     // Arrange

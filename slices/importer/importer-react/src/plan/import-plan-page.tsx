@@ -6,13 +6,13 @@ import { LinkButton } from '@wildflowerhealthio/react-tundraish'
 import type { Option } from 'effect'
 import { type JSX, useRef } from 'react'
 
-import { DecidedAutomatically } from './decided-automatically.tsx'
+import { AutomaticChoiceRecords } from './automatic-choice-records/automatic-choice-records.tsx'
 import { useImportActions } from './import-actions-context.ts'
 import { ImportBar } from './import-bar.tsx'
-import { NeedsADecision } from './needs-a-decision.tsx'
-import { CANCEL_IMPORT_LABEL } from './plan-text.ts'
-import { RecordSheetHost } from './record-sheet-host.tsx'
+import { ManualInspectionRecords } from './manual-inspection-records/manual-inspection-records.tsx'
+import { RecordSheetHost } from './record-sheet/record-sheet-host.tsx'
 import { SummaryCard } from './summary-card.tsx'
+import { CANCEL_IMPORT_LABEL } from './wording/plan-text.ts'
 import styles from './import-plan-page.module.css'
 
 /** What {@link ImportPlanPage} shows and does. */
@@ -56,7 +56,7 @@ const ImportPlanPage = ({
   return (
     <section aria-label="Import plan" className={styles['import-plan-page']}>
       <SummaryCard totals={review.totals} batchCopies={review.batchCopies} />
-      <NeedsADecision review={review} importInFlight={importInFlight} />
+      <ManualInspectionRecords review={review} importInFlight={importInFlight} />
       <ImportBar
         review={review}
         writeFailure={writeFailure}
@@ -69,7 +69,7 @@ const ImportPlanPage = ({
         importInFlight={importInFlight}
         fallbackFocus={decidedAutomaticallyHeadingRef}
       >
-        <DecidedAutomatically
+        <AutomaticChoiceRecords
           review={review}
           importInFlight={importInFlight}
           settings={settings}

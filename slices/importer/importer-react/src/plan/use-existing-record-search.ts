@@ -28,7 +28,7 @@ import { useCallback, useMemo, useState } from 'react'
 
 import { SERVER_RESOURCES_QUERY_KEY } from '../queries/keys.ts'
 import * as ExistingRecordQuery from './existing-record-query.ts'
-import { existingRecordTitleOf } from './row-text.ts'
+import { existingRecordTitleOf } from './wording/row-text.ts'
 
 /** How a list of server records is read: so many to a page, so many pages at most before it is said to be cut off. */
 interface ListPaging {

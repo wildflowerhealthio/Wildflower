@@ -3,7 +3,7 @@ import { Notice } from '@wildflowerhealthio/react-tundraish'
 import { type JSX, useId } from 'react'
 
 import { useImportActions } from './import-actions-context.ts'
-import { COMPLETE_HEADING, completeLine, IMPORT_MORE_FILES_LABEL } from './plan-text.ts'
+import { COMPLETE_HEADING, completeLine, IMPORT_MORE_FILES_LABEL } from './wording/plan-text.ts'
 import styles from './import-complete-notice.module.css'
 
 /** What {@link ImportCompleteNotice} shows and does. */

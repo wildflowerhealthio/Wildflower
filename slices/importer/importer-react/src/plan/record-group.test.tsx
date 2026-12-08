@@ -10,10 +10,10 @@ import { Array as Arr, Option } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import type { ImportActions } from '../use-import-machine.ts'
+import { ResourceTypeGroup } from './automatic-choice-records/resource-type-group/resource-type-group.tsx'
 import { recordKeyText } from './decision-card-ids.ts'
 import { renderInPlanContexts } from './plan-contexts.test-helpers.tsx'
 import * as PlanSections from './plan-sections.ts'
-import { DONT_ADD_ANY_LABEL, RESET_TO_SUGGESTED_LABEL, setEveryLabel } from './plan-text.ts'
 import {
   countingMinter,
   incomingRecordOf,
@@ -22,7 +22,7 @@ import {
   reviewedPlanOf,
   storedOf,
 } from './plan.test-helpers.ts'
-import { RecordGroup } from './record-group.tsx'
+import { DONT_ADD_ANY_LABEL, RESET_TO_SUGGESTED_LABEL, setEveryLabel } from './wording/plan-text.ts'
 
 /** The wire of the `index`th Observation. */
 const observationWire = (index: number): object => ({
@@ -62,7 +62,7 @@ const chooseFromMenu = async (item: string): Promise<void> => {
 
 afterEach(cleanup)
 
-describe('RecordGroup', () => {
+describe('ResourceTypeGroup', () => {
   it('sets every record of the group from its menu, the rows not shown and those folded included', async () => {
     // Arrange — eight new Observations, six of them shown, and two the same as stored ones
     const plan = planOfEntries([
@@ -75,7 +75,7 @@ describe('RecordGroup', () => {
     const makeChoice = vi.fn<ImportActions['makeChoice']>()
     const resetChoices = vi.fn<ImportActions['resetChoices']>()
     renderInPlanContexts(
-      <RecordGroup group={group} sectionTag="FileSet" now={READ_AT} plan={plan} />,
+      <ResourceTypeGroup group={group} sectionTag="FileSet" now={READ_AT} plan={plan} />,
       { actions: { makeChoice, resetChoices } }
     )
     expect([screen.getAllByRole('combobox').length, group.folded.length]).toEqual([6, 2])
