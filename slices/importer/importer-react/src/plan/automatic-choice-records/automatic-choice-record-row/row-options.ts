@@ -8,12 +8,12 @@
 import { sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { PlanEntry, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import { type PossibleMerge } from '@wildflowerhealthio/importer-core/review'
-import type { RecordRowTone } from '@wildflowerhealthio/react-tundraish'
 import { Array as Arr, Match, Option } from 'effect'
 
 import * as MergeDifferences from '../../merge-differences.ts'
 import { DONT_ADD_LABEL, SAVE_AS_NEW_LABEL, useRecordLabel } from '../../wording/plan-text.ts'
 import type * as AutomaticChoiceRecordRows from './automatic-choice-record-rows.ts'
+import type { RecordRowTone } from './record-row/record-row.tsx'
 
 /** An option's value in the row's `<select>`: an existing record by its place among the possible merges, or a choice of no existing record. */
 type RowOptionValue = `existing-${number}` | 'save-as-new' | 'dont-add'

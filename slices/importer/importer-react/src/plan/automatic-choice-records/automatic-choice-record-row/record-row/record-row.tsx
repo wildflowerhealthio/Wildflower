@@ -1,7 +1,7 @@
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import type { ChangeEvent, ComponentProps, JSX, ReactNode } from 'react'
 
-import { LinkButton } from './link-button.tsx'
+import { LinkButton } from '@wildflowerhealthio/react-tundraish'
 import styles from './record-row.module.css'
 
 /**

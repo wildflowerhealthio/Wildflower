@@ -1,4 +1,4 @@
-// oxlint-disable import/max-dependencies -- the test renders the import plan page over the import's own values, each importer-core sub-path its own module, and counts the rows react-tundraish renders
+// oxlint-disable import/max-dependencies -- the test renders the import plan page over the import's own values, each importer-core sub-path its own module, and counts the rows RecordRow renders
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
@@ -8,11 +8,11 @@ import { RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import { defaultFormatSettings } from '@wildflowerhealthio/importer-core/formats'
 import { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
-import type * as ReactTundraish from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
 import { type JSX, StrictMode, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import type * as RecordRowModule from '../automatic-choice-records/automatic-choice-record-row/record-row/record-row.tsx'
 import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
 import { ImportPlanPage } from '../import-plan-page.tsx'
 import { importActionsOf, PlanContexts } from '../plan-contexts.test-helpers.tsx'
@@ -30,16 +30,19 @@ import { importActionsOf, PlanContexts } from '../plan-contexts.test-helpers.tsx
 /** The rows rendered since last cleared, each by its select's name. */
 const rowsRendered = vi.hoisted(() => new Set<string>())
 
-vi.mock('@wildflowerhealthio/react-tundraish', async (importOriginal) => {
-  const actual = await importOriginal<typeof ReactTundraish>()
-  return {
-    ...actual,
-    RecordRow: (props: Parameters<typeof actual.RecordRow>[0]): JSX.Element => {
-      rowsRendered.add(props.choiceLabel)
-      return <actual.RecordRow {...props} />
-    },
+vi.mock(
+  '../automatic-choice-records/automatic-choice-record-row/record-row/record-row.tsx',
+  async (importOriginal) => {
+    const actual = await importOriginal<typeof RecordRowModule>()
+    return {
+      ...actual,
+      RecordRow: (props: Parameters<typeof actual.RecordRow>[0]): JSX.Element => {
+        rowsRendered.add(props.choiceLabel)
+        return <actual.RecordRow {...props} />
+      },
+    }
   }
-})
+)
 
 vi.mock('@wildflowerhealthio/fhir-r4-react', async (importOriginal) => {
   const actual = await importOriginal<typeof FhirR4React>()

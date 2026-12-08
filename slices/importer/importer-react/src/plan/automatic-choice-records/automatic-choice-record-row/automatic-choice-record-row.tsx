@@ -1,6 +1,6 @@
 import type { RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import { propsAreEffectTsEqual } from '@wildflowerhealthio/react-kitchen-sink'
-import { Chip, RecordRow } from '@wildflowerhealthio/react-tundraish'
+import { Chip } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
 import { type JSX, memo, useRef } from 'react'
 import { flushSync } from 'react-dom'
@@ -17,6 +17,7 @@ import {
   USE_EXISTING_LINK_LABEL,
 } from '../../wording/plan-text.ts'
 import * as AutomaticChoiceRecordRows from './automatic-choice-record-rows.ts'
+import { RecordRow } from './record-row/record-row.tsx'
 import { type RowOptionValue, rowOptionsOf, selectedValueOf } from './row-options.ts'
 
 /** What {@link AutomaticChoiceRecordRow} shows and does. */
