@@ -4,7 +4,9 @@
  *
  * @packageDocumentation
  */
+import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import {
+  Difference,
   IncomingRecord,
   PlanEntry,
   RecordChoice,
@@ -16,8 +18,9 @@ import {
   possibleMergesOfRecord,
   type Review,
 } from '@wildflowerhealthio/importer-core/review'
-import { Array as Arr, Option } from 'effect'
+import { Array as Arr, type DateTime, HashSet, Option } from 'effect'
 
+import * as FieldValueText from './field-value-text.ts'
 import * as MergeDifferences from './merge-differences.ts'
 import * as PlanSections from './plan-sections.ts'
 import * as ReasonTag from './reason-tag.ts'
@@ -30,6 +33,29 @@ interface OnImport {
   readonly referrers: number
   readonly possibleMerges: readonly PossibleMerge[]
   readonly suggestionReason: string
+}
+
+/** One field **Changed fields** lists: its two values, and what taking it does. */
+interface ChangedField {
+  readonly field: string
+  /** Its value in the existing record (`FieldValueText.differenceTextsOf`). */
+  readonly existing: Option.Option<FieldValueText.FieldText>
+  /** Its value in the import (`FieldValueText.differenceTextsOf`). */
+  readonly incoming: Option.Option<FieldValueText.FieldText>
+  /** Whether its values are shown in mono (`FieldValueText.isMonospaced`). */
+  readonly isMonospaced: boolean
+  /** Whether the merge takes it. */
+  readonly isTaken: boolean
+  /** Whether the merge takes it over a value the existing record holds (`Difference` `Overwrites`). */
+  readonly isOverwritten: boolean
+  /** The record's choice with the field taken when it is not, and not when it is (`MergeDifferences.mergeTogglingField`). */
+  readonly toggled: RecordChoice.Type
+}
+
+/** What **Changed fields** shows: how many fields the merge takes of how many differ, and each field. */
+interface ChangedFieldsSection {
+  readonly takenShare: MergeDifferences.TakenShare
+  readonly fields: Arr.NonEmptyReadonlyArray<ChangedField>
 }
 
 /** What **Referencing records** shows while the record is not added. */
@@ -48,7 +74,7 @@ interface Type {
   readonly title: string
   readonly onImport: OnImport
   /** **Changed fields**: shown while the record's choice merges into a possible merge that differs on something. */
-  readonly changedFields: Option.Option<MergeDifferences.ChosenMerge>
+  readonly changedFields: Option.Option<ChangedFieldsSection>
   /** **Referencing records**: shown while the record is not added and something references it. */
   readonly referencingRecords: Option.Option<ReferencingRecords>
   /** **Referenced by**: shown while something references the record. */
@@ -58,6 +84,35 @@ interface Type {
   /** The literal the record is written under or links to (Details); `None` when it is not added. */
   readonly literalReference: Option.Option<string>
 }
+
+/**
+ * What **Changed fields** shows of `chosenMerge`, `incoming` the record's
+ * resource as reviewed, its values read at `now`.
+ */
+const changedFieldsOf = (
+  now: DateTime.DateTime,
+  incoming: FhirResource,
+  { possibleMerge, fieldsTaken, differences }: MergeDifferences.ChosenMerge
+): ChangedFieldsSection => ({
+  takenShare: MergeDifferences.takenShareOf(differences, fieldsTaken),
+  fields: Arr.map(differences, (difference): ChangedField => {
+    const { field } = difference
+    const isTaken = HashSet.has(fieldsTaken, field)
+    return {
+      field,
+      ...FieldValueText.differenceTextsOf(
+        now,
+        field,
+        possibleMerge.existingWithContributionsApplied,
+        incoming
+      ),
+      isMonospaced: FieldValueText.isMonospaced(field),
+      isTaken,
+      isOverwritten: isTaken && Difference.is('Overwrites')(difference),
+      toggled: MergeDifferences.mergeTogglingField(possibleMerge, fieldsTaken, field),
+    }
+  }),
+})
 
 /** How many of `referrers` are left with no linked Patient record when `record`, a Patient, is not added; none for any other record. */
 const withoutLinkedPatientOf = (
@@ -96,7 +151,11 @@ const of = (
         referrers,
       }),
     },
-    changedFields: MergeDifferences.chosenMergeWithDifferencesOf(possibleMerges, choice),
+    changedFields: Option.map(
+      MergeDifferences.chosenMergeWithDifferencesOf(possibleMerges, choice),
+      (chosenMerge) =>
+        changedFieldsOf(review.readAt, PlanEntry.reviewedResourceOf(entry), chosenMerge)
+    ),
     referencingRecords: referringRecords.pipe(
       Option.filter(() => Option.exists(choice, RecordChoice.is('DontAdd'))),
       Option.map((referrersOfNotAdded): ReferencingRecords => ({
@@ -119,4 +178,4 @@ const of = (
 }
 
 export { of }
-export type { OnImport, ReferencingRecords, Type }
+export type { ChangedField, ChangedFieldsSection, OnImport, ReferencingRecords, Type }

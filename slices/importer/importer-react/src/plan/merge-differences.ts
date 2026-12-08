@@ -84,10 +84,11 @@ const possibleMergeChosenBy = (
 ): Option.Option<PossibleMerge> =>
   Arr.findFirst(possibleMerges, ({ existing }) => Option.isSome(fieldsTakenInto(choice, existing)))
 
-/** A merge a record's choice makes into one of its possible merges, and the fields it takes. */
+/** A merge a record's choice makes into one of its possible merges, the fields it takes, and what that possible merge differs on: at least one field. */
 interface ChosenMerge {
   readonly possibleMerge: PossibleMerge
   readonly fieldsTaken: HashSet.HashSet<string>
+  readonly differences: Arr.NonEmptyReadonlyArray<Difference.Type>
 }
 
 /**
@@ -100,11 +101,11 @@ const chosenMergeWithDifferencesOf = (
   choice: Option.Option<RecordChoice.Type>
 ): Option.Option<ChosenMerge> =>
   Arr.findFirst(possibleMerges, (possibleMerge) =>
-    Option.map(fieldsTakenInto(choice, possibleMerge.existing), (fieldsTaken) => ({
-      possibleMerge,
-      fieldsTaken,
-    }))
-  ).pipe(Option.filter(({ possibleMerge }) => possibleMerge.differences.length > 0))
+    Option.all({
+      fieldsTaken: fieldsTakenInto(choice, possibleMerge.existing),
+      differences: Option.liftPredicate(possibleMerge.differences, Arr.isNonEmptyReadonlyArray),
+    }).pipe(Option.map((chosen): ChosenMerge => ({ possibleMerge, ...chosen })))
+  )
 
 /**
  * The merge into `possibleMerge`'s existing record that takes `fieldsTaken`

@@ -1,5 +1,5 @@
 // oxlint-disable import/max-dependencies -- the sheet composes its sections over the review's values, each section a file of its own
-import { IncomingRecord, PlanEntry, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
+import { IncomingRecord, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import type { PlanResolution, Review } from '@wildflowerhealthio/importer-core/review'
 import { Dialog } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
@@ -81,13 +81,10 @@ const RecordSheet = ({
             />
           </RecordSheetSection>
           {sections.changedFields.pipe(
-            Option.map(({ possibleMerge, fieldsTaken }) => (
+            Option.map((changedFields) => (
               <ChangedFields
                 key="changed-fields"
-                now={now}
-                incoming={PlanEntry.reviewedResourceOf(entry)}
-                possibleMerge={possibleMerge}
-                fieldsTaken={fieldsTaken}
+                {...changedFields}
                 recordKey={entry.record.key}
                 importInFlight={importInFlight}
               />
