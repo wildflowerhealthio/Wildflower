@@ -78,7 +78,11 @@ const renderPage = (pages: ImportOnScreen[]): (() => void) => {
       <div>
         {phase._tag === 'Reviewing' || phase._tag === 'Writing' || phase._tag === 'Done' ? (
           <ImportActionsContext value={page.actions}>
-            <ReviewedPlan settings={settings} phase={phase} />
+            <ReviewedPlan
+              settings={settings}
+              phase={phase}
+              onImportMoreFiles={page.actions.startOver}
+            />
           </ImportActionsContext>
         ) : null}
       </div>
