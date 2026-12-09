@@ -30,6 +30,7 @@ import {
 } from './plan/wording/plan-text.ts'
 import type * as Registry from './registry.ts'
 import { dicomFile } from './screen-fixtures.ts'
+import { continueLabel } from './sources/sources-text.ts'
 
 /** The label of the option a row's choice selects. */
 const selectedLabelOf = (select: HTMLSelectElement): string | null | undefined =>
@@ -134,6 +135,7 @@ describe('ImporterScreen, a settings change that changes a record’s key', () =
     currentRunAuthed = routingServer({})
     render(<ImporterScreen />, { wrapper: withQueryClient })
     await userEvent.upload(screen.getByLabelText('Import file'), dicomFile('I1.dcm', {}))
+    await userEvent.click(await screen.findByRole('button', { name: continueLabel(1) }))
     const patient = await screen.findByRole<HTMLSelectElement>('combobox', {
       name: onImportLabel('Zone Patient'),
     })

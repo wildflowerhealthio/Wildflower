@@ -1,7 +1,7 @@
 // oxlint-disable import/max-dependencies
 import { HttpClient, HttpClientResponse, type HttpClientRequest } from '@effect/platform'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import {
   DICOM_SOURCE_FILE_CODE,
@@ -20,18 +20,27 @@ import {
   HAR_ARCHIVE_CODE,
   WEB_TRACE_CODE_SYSTEM,
 } from '@wildflowerhealthio/har-importer-core/source-file'
-import type { FormatDetector } from '@wildflowerhealthio/importer-fundamentals'
+import type { FormatDetector, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import {
   LIFELABS_PDF_SOURCE_FILE_CODE,
   LIFELABS_SYSTEM,
 } from '@wildflowerhealthio/lifelabs-pdf-importer-core/source-file'
 import { DateTime, Effect, Layer, Option, Schema } from 'effect'
-import type { JSX, ReactNode } from 'react'
+import { type JSX, type ReactNode, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { SOURCE_FILES_CATEGORY_TOKEN } from '../../queries/source-files.ts'
-import { REJECTION_MESSAGE } from '../sources-text.ts'
-import { ImportFilePicker } from './import-file-picker.tsx'
+import {
+  continueLabel,
+  NOT_RECOGNISED_LINE,
+  NOTHING_TO_CONTINUE_LABEL,
+  READ_FAILED_MESSAGE,
+  READING_LABEL,
+  removeFileLabel,
+  SERVER_READ_ERROR,
+} from '../sources-text.ts'
+import * as StagedBatch from '../staged-batch.ts'
+import { ImportFilePicker, type ReadStatus } from './import-file-picker.tsx'
 
 /**
  * A minimal HAR detector stub — extension `.har` or JSON-object shape.
@@ -52,10 +61,11 @@ const testDetectors: readonly FormatDetector.Type[] = [harDetector]
  * `fhir-r4-react/smart` so the search's URL and its `Authorization` header can
  * both be asserted.
  *
- * The load-bearing observation is convergence: a file dropped, a file chosen, and
- * a server source file selected all reach `onPick` with the same HAR text — the
- * local two identically, the server one under a `server` source that names the
- * stored source file.
+ * The picker is driven as the screen drives it, holding its staged batch
+ * above it ({@link StagingPicker}). The load-bearing observation is
+ * convergence: a file dropped, a file chosen, and a server source file ticked
+ * are staged into one batch, and Continue sends them together with the same
+ * HAR text.
  */
 
 vi.mock('@wildflowerhealthio/fhir-r4-react', async (importOriginal) => {
@@ -133,47 +143,35 @@ const captureIntersectionObservers = (): readonly { readonly trigger: () => void
 }
 
 describe('ImportFilePicker', () => {
-  it('should reach the same HAR text from a dropped file, a chosen file, and a server source file', async () => {
+  it('should send a dropped file, a chosen file, and a ticked server source file as one batch of the same HAR text', async () => {
     // Arrange — one source file on the server, carrying the same HAR the local file does
     serveArchives({
       pages: [{ sourceFiles: [{ id: 'archive-1', fileName: 'portal-session.har' }] }],
       harTextById: { 'archive-1': VALID_HAR },
     })
-    const picks: Array<{ fileName: string; bytes: Uint8Array }> = []
-    render(
-      <ImportFilePicker detectors={testDetectors} onPick={(chosen) => picks.push(...chosen)} />,
-      {
-        wrapper: withQueryClient,
-      }
-    )
-    await waitFor(() => {
-      expect(screen.getByRole('checkbox', { name: 'Select portal-session.har' })).toBeDefined()
-    })
+    const sent = renderPicker()
+    await screen.findByRole('checkbox', { name: 'Select portal-session.har' })
 
-    // Act 1 — chosen through the OS picker
-    await userEvent.upload(screen.getByLabelText('Import file'), harFile('portal-session.har'))
-    // Act 2 — dropped on the zone via a synthesized DataTransfer
-    fireEvent.drop(zone(), { dataTransfer: dataTransferOf(harFile('portal-session.har')) })
-    await waitFor(() => {
-      expect(picks).toHaveLength(2)
-    })
-    // Act 3 — selected from the server list and picked as the batch's source
+    // Act — chosen through the OS picker, dropped on the zone, then ticked on the server
+    await userEvent.upload(screen.getByLabelText('Import file'), harFile('chosen.har'))
+    fireEvent.drop(zone(), { dataTransfer: dataTransferOf(harFile('dropped.har')) })
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select portal-session.har' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Use selected as source' }))
-    await waitFor(() => {
-      expect(picks).toHaveLength(3)
-    })
+    await userEvent.click(await screen.findByRole('button', { name: continueLabel(3) }))
 
-    // Assert — every path carried the same HAR bytes; the two local picks are identical
+    // Assert — one batch: the files from this device in the order staged, then
+    // the server's, named by what the fetch read back off the source file
+    await waitFor(() => {
+      expect(sent).toHaveLength(1)
+    })
     const decode = (bytes: Uint8Array): string => new TextDecoder().decode(bytes)
-    expect(picks.map((pick) => decode(pick.bytes))).toEqual([VALID_HAR, VALID_HAR, VALID_HAR])
-    expect(picks[0]?.fileName).toBe('portal-session.har')
-    expect(picks[1]?.fileName).toBe('portal-session.har')
-    // The server pick is titled by what the fetch read back off the source file.
-    expect(picks[2]?.fileName).toBe('archive-1.har')
+    expect(sent[0]?.map(({ fileName, bytes }) => [fileName, decode(bytes)])).toEqual([
+      ['chosen.har', VALID_HAR],
+      ['dropped.har', VALID_HAR],
+      ['archive-1.har', VALID_HAR],
+    ])
   })
 
-  it('should list server source files by title and date, and read the selected one over an authed search', async () => {
+  it('should list server source files by title and date, and fetch the ticked one over an authed search', async () => {
     // Arrange
     const uploadedAt = '2026-08-13'
     serveArchives({
@@ -182,13 +180,7 @@ describe('ImportFilePicker', () => {
       ],
       harTextById: { 'archive-1': VALID_HAR },
     })
-    let picked: { bytes: Uint8Array } | undefined
-    render(
-      <ImportFilePicker detectors={testDetectors} onPick={(chosen) => (picked = chosen[0])} />,
-      {
-        wrapper: withQueryClient,
-      }
-    )
+    const sent = renderPicker()
 
     // Assert — the row shows the title and the upload date
     await waitFor(() => {
@@ -205,15 +197,15 @@ describe('ImportFilePicker', () => {
     expect(paramsOf(0)['_count']).toBe(String(RESOURCE_PAGE_SIZE))
     expect(sentRequests[0]?.headers['authorization']).toBe(`Bearer ${ACCESS_TOKEN}`)
 
-    // Act — select the row and pick it
+    // Act — tick the row and continue
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select portal-session.har' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Use selected as source' }))
+    await userEvent.click(screen.getByRole('button', { name: continueLabel(1) }))
 
-    // Assert — the chosen source file is fetched and returned as bytes
+    // Assert — the ticked source file is fetched and sent as bytes
     await waitFor(() => {
-      expect(picked !== undefined).toBe(true)
+      expect(sent).toHaveLength(1)
     })
-    expect(new TextDecoder().decode(picked?.bytes ?? new Uint8Array())).toBe(VALID_HAR)
+    expect(new TextDecoder().decode(sent[0]?.[0]?.bytes ?? new Uint8Array())).toBe(VALID_HAR)
     // The fetch was a second, authed request
     expect(sentRequests[1]?.headers['authorization']).toBe(`Bearer ${ACCESS_TOKEN}`)
   })
@@ -228,9 +220,7 @@ describe('ImportFilePicker', () => {
       ],
       harTextById: {},
     })
-    render(<ImportFilePicker detectors={testDetectors} onPick={() => undefined} />, {
-      wrapper: withQueryClient,
-    })
+    renderPicker()
     await waitFor(() => {
       expect(screen.getByRole('checkbox', { name: 'Select first.har' })).toBeDefined()
     })
@@ -254,9 +244,7 @@ describe('ImportFilePicker', () => {
   it('should expose the drop zone as a labeled button and the file input as a named control', () => {
     // Arrange
     serveArchives({ pages: [{ sourceFiles: [] }], harTextById: {} })
-    render(<ImportFilePicker detectors={testDetectors} onPick={() => undefined} />, {
-      wrapper: withQueryClient,
-    })
+    renderPicker()
 
     // Assert — a real button (so keyboard-activatable) with an accessible name,
     // inside a labeled region, and a named file input drop is an enhancement over
@@ -267,68 +255,53 @@ describe('ImportFilePicker', () => {
     expect(screen.getByLabelText('Import file')).toBeDefined()
   })
 
-  it('should reject a dropped file that is not a HAR at the picker, without calling onPick', async () => {
+  it('should stage files over two picks, a file chosen twice as two files, and send them in the order staged', async () => {
     // Arrange
     serveArchives({ pages: [{ sourceFiles: [] }], harTextById: {} })
-    const picks: unknown[] = []
-    render(
-      <ImportFilePicker detectors={testDetectors} onPick={(chosen) => picks.push(...chosen)} />,
-      {
-        wrapper: withQueryClient,
-      }
-    )
+    const sent = renderPicker()
 
-    // Act — a text file, not a HAR
-    fireEvent.drop(zone(), {
-      dataTransfer: dataTransferOf(new File(['not a har'], 'notes.txt', { type: 'text/plain' })),
-    })
-
-    // Assert — the failure lands here, next to the control, and nothing is picked.
-    // `exact: false`: the notice now leads with REJECTION_MESSAGE and appends the
-    // parser's own detail line, so the lead is a substring rather than the whole.
-    await waitFor(() => {
-      expect(screen.getByText(REJECTION_MESSAGE, { exact: false })).toBeDefined()
-    })
-    expect(screen.getByRole('alert')).toBeDefined()
-    expect(picks).toHaveLength(0)
-  })
-
-  it('should pick several chosen files at once as one batch', async () => {
-    // Arrange
-    serveArchives({ pages: [{ sourceFiles: [] }], harTextById: {} })
-    const calls: string[][] = []
-    render(
-      <ImportFilePicker
-        detectors={testDetectors}
-        onPick={(chosen) => calls.push(chosen.map((one) => one.fileName))}
-      />,
-      { wrapper: withQueryClient }
-    )
-
-    // Act — two HAR files chosen in one dialog
+    // Act — two files in one dialog, then the first of them again in a second
     await userEvent.upload(screen.getByLabelText('Import file'), [
       harFile('one.har'),
       harFile('two.har'),
     ])
+    await userEvent.upload(screen.getByLabelText('Import file'), harFile('one.har'))
+    await userEvent.click(await screen.findByRole('button', { name: continueLabel(3) }))
 
-    // Assert — a single onPick carrying both files, in order
+    // Assert — one batch of all three, in order
+    expect(stagedNames()).toEqual(['one.har', 'two.har', 'one.har'])
     await waitFor(() => {
-      expect(calls).toHaveLength(1)
+      expect(sent).toHaveLength(1)
     })
-    expect(calls[0]).toEqual(['one.har', 'two.har'])
+    expect(sent[0]?.map(({ fileName }) => fileName)).toEqual(['one.har', 'two.har', 'one.har'])
   })
 
-  it('should pick a whole folder as one batch, through a directory input', async () => {
+  it('should take away only the file whose Remove is pressed', async () => {
+    // Arrange
+    serveArchives({ pages: [{ sourceFiles: [] }], harTextById: {} })
+    const sent = renderPicker()
+    await userEvent.upload(screen.getByLabelText('Import file'), [
+      harFile('one.har'),
+      harFile('two.har'),
+    ])
+    await screen.findByRole('button', { name: continueLabel(2) })
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: removeFileLabel('one.har') }))
+    await userEvent.click(screen.getByRole('button', { name: continueLabel(1) }))
+
+    // Assert
+    expect(stagedNames()).toEqual(['two.har'])
+    await waitFor(() => {
+      expect(sent).toHaveLength(1)
+    })
+    expect(sent[0]?.map(({ fileName }) => fileName)).toEqual(['two.har'])
+  })
+
+  it('should stage a whole folder through a directory input', async () => {
     // Arrange — a study arrives as a directory, not as files chosen by hand
     serveArchives({ pages: [{ sourceFiles: [] }], harTextById: {} })
-    const calls: string[][] = []
-    render(
-      <ImportFilePicker
-        detectors={testDetectors}
-        onPick={(chosen) => calls.push(chosen.map((one) => one.fileName))}
-      />,
-      { wrapper: withQueryClient }
-    )
+    renderPicker()
 
     // The input the folder button opens is a directory input from its first
     // paint — a file input would silently pick one file at a time.
@@ -338,14 +311,13 @@ describe('ImportFilePicker', () => {
     // Act
     await userEvent.upload(folderInput, [harFile('one.har'), harFile('two.har')])
 
-    // Assert — one batch, exactly as a multi-file pick produces
-    await waitFor(() => {
-      expect(calls).toHaveLength(1)
-    })
-    expect(calls[0]).toEqual(['one.har', 'two.har'])
+    // Assert — staged as a multi-file pick is
+    await screen.findByRole('button', { name: continueLabel(2) })
+    expect(stagedNames()).toEqual(['one.har', 'two.har'])
   })
 
-  it('should hand a caller every server row it selected as one pick', async () => {
+  it('should send every server row ticked in the one batch', async () => {
+    // Arrange
     serveArchives({
       pages: [
         {
@@ -357,42 +329,30 @@ describe('ImportFilePicker', () => {
       ],
       harTextById: { 'archive-1': VALID_HAR, 'archive-2': VALID_HAR },
     })
-    const calls: string[][] = []
-    render(
-      <ImportFilePicker
-        detectors={testDetectors}
-        onPick={(chosen) => calls.push(chosen.map((one) => one.fileName))}
-      />,
-      { wrapper: withQueryClient }
-    )
-    await waitFor(() => {
-      expect(screen.getByRole('checkbox', { name: 'Select first.har' })).toBeDefined()
-    })
+    const sent = renderPicker()
+    await screen.findByRole('checkbox', { name: 'Select first.har' })
 
+    // Act
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select first.har' }))
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select second.har' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Use selected as source' }))
+    await userEvent.click(screen.getByRole('button', { name: continueLabel(2) }))
 
-    // One pick carrying both rows — what lets a re-picked study decode as one.
+    // Assert — one batch carrying both rows, what lets a re-picked study decode
+    // as one. The names are the fetched source files' own: the list's rows are
+    // titled by the search result, the batch by what the fetch read back.
     await waitFor(() => {
-      expect(calls).toHaveLength(1)
+      expect(sent).toHaveLength(1)
     })
-    // The names are the fetched source files' own — the list's rows are titled by
-    // the search result, the pick by what the fetch read back.
-    expect(calls[0]).toEqual(['archive-1.har', 'archive-2.har'])
+    expect(sent[0]?.map(({ fileName }) => fileName).toSorted()).toEqual([
+      'archive-1.har',
+      'archive-2.har',
+    ])
   })
 
-  it('should pick the valid files in a mixed drop and name the ones that were not HARs', async () => {
+  it('should list a file no format recognises as not recognised, leave it out of Continue’s count, and never send it', async () => {
     // Arrange
     serveArchives({ pages: [{ sourceFiles: [] }], harTextById: {} })
-    const picks: string[] = []
-    render(
-      <ImportFilePicker
-        detectors={testDetectors}
-        onPick={(chosen) => picks.push(...chosen.map((one) => one.fileName))}
-      />,
-      { wrapper: withQueryClient }
-    )
+    const sent = renderPicker()
 
     // Act — one real HAR and one text file, dropped together
     fireEvent.drop(zone(), {
@@ -401,12 +361,88 @@ describe('ImportFilePicker', () => {
         new File(['not a har'], 'notes.txt', { type: 'text/plain' })
       ),
     })
+    await userEvent.click(await screen.findByRole('button', { name: continueLabel(1) }))
 
-    // Assert — the valid file is picked; the rejected one is named in the notice
+    // Assert — both are listed, the text file said to be not recognised; only
+    // the HAR is sent
+    expect(stagedNames()).toEqual(['good.har', 'notes.txt'])
+    expect(within(stagedRow('notes.txt')).getByText(NOT_RECOGNISED_LINE)).toBeDefined()
+    expect(within(stagedRow('good.har')).queryByText(NOT_RECOGNISED_LINE)).toBeNull()
     await waitFor(() => {
-      expect(picks).toEqual(['good.har'])
+      expect(sent).toHaveLength(1)
     })
-    expect(screen.getByRole('alert').textContent).toMatch(/notes\.txt/)
+    expect(sent[0]?.map(({ fileName }) => fileName)).toEqual(['good.har'])
+  })
+
+  it('should disable Continue while it would send nothing', async () => {
+    // Arrange
+    serveArchives({ pages: [{ sourceFiles: [] }], harTextById: {} })
+    renderPicker()
+    const nothingYet = screen.getByRole('button', { name: NOTHING_TO_CONTINUE_LABEL })
+
+    // Act — a file no format recognises is all that is staged
+    fireEvent.drop(zone(), {
+      dataTransfer: dataTransferOf(new File(['not a har'], 'notes.txt', { type: 'text/plain' })),
+    })
+    await screen.findByText('notes.txt')
+
+    // Assert
+    expect(nothingYet).toHaveProperty('disabled', true)
+    expect(screen.getByRole('button', { name: NOTHING_TO_CONTINUE_LABEL })).toHaveProperty(
+      'disabled',
+      true
+    )
+  })
+
+  it('should show Continue busy while the batch is read, then keep the batch and say so when the read fails', async () => {
+    // Arrange
+    serveArchives({ pages: [{ sourceFiles: [] }], harTextById: {} })
+    const { rerender } = renderPickerAt('NotAsked')
+    await userEvent.upload(screen.getByLabelText('Import file'), harFile('one.har'))
+    await screen.findByRole('button', { name: continueLabel(1) })
+
+    // Act — the batch is being read
+    rerender(<StagingPicker readStatus="Reading" onContinue={() => undefined} />)
+
+    // Assert — Continue is busy and disabled
+    const reading = screen.getByRole('button', { name: READING_LABEL })
+    expect(reading.getAttribute('aria-busy')).toBe('true')
+    expect(reading).toHaveProperty('disabled', true)
+
+    // Act — the read failed
+    rerender(<StagingPicker readStatus="Failed" onContinue={() => undefined} />)
+
+    // Assert — the failure is said, the batch is still there, and Continue sends it again
+    expect(screen.getByRole('alert').textContent).toContain(READ_FAILED_MESSAGE)
+    expect(stagedNames()).toEqual(['one.har'])
+    const again = screen.getByRole('button', { name: continueLabel(1) })
+    expect(again.getAttribute('aria-busy')).toBe('false')
+    expect(again).toHaveProperty('disabled', false)
+  })
+
+  it('should keep the batch, send nothing, and say so where the list does when a ticked source file cannot be fetched', async () => {
+    // Arrange
+    serveArchives({
+      pages: [{ sourceFiles: [{ id: 'archive-1', fileName: 'portal-session.har' }] }],
+      harTextById: {},
+      unreadableIds: ['archive-1'],
+    })
+    const sent = renderPicker()
+    await userEvent.click(
+      await screen.findByRole('checkbox', { name: 'Select portal-session.har' })
+    )
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: continueLabel(1) }))
+
+    // Assert
+    expect((await screen.findByRole('alert')).textContent).toBe(SERVER_READ_ERROR)
+    expect(screen.getByRole('checkbox', { name: 'Select portal-session.har' })).toHaveProperty(
+      'checked',
+      true
+    )
+    expect(screen.getByRole('button', { name: continueLabel(1) })).toHaveProperty('disabled', false)
+    expect(sent).toHaveLength(0)
   })
 })
 
@@ -417,6 +453,57 @@ const base64 = Schema.encodeSync(Schema.StringFromBase64)
 
 /** A real HAR `File`, for the OS-picker (`upload`) and drop paths. */
 const harFile = (name: string): File => new File([VALID_HAR], name, { type: 'application/json' })
+
+/**
+ * The picker as the screen holds it: the staged batch in state above it, at
+ * `readStatus`, sending Continue's batch to `onContinue`.
+ */
+const StagingPicker = ({
+  readStatus,
+  onContinue,
+}: {
+  readonly readStatus: ReadStatus
+  readonly onContinue: (picks: readonly PickedFile.NamedBytes[]) => void
+}): JSX.Element => {
+  const [batch, setBatch] = useState(StagedBatch.empty)
+  return (
+    <ImportFilePicker
+      detectors={testDetectors}
+      batch={batch}
+      onBatchChange={setBatch}
+      readStatus={readStatus}
+      onContinue={onContinue}
+    />
+  )
+}
+
+/** Renders the picker at `readStatus`, sending Continue's batches nowhere. */
+const renderPickerAt = (readStatus: ReadStatus): ReturnType<typeof render> =>
+  render(<StagingPicker readStatus={readStatus} onContinue={() => undefined} />, {
+    wrapper: withQueryClient,
+  })
+
+/** Renders the picker before any read, and gives every batch Continue sends, in order. */
+const renderPicker = (): (readonly PickedFile.NamedBytes[])[] => {
+  const sent: (readonly PickedFile.NamedBytes[])[] = []
+  render(<StagingPicker readStatus="NotAsked" onContinue={(picks) => sent.push(picks)} />, {
+    wrapper: withQueryClient,
+  })
+  return sent
+}
+
+/** The names of the files staged from this device, in the order listed. */
+const stagedNames = (): readonly string[] =>
+  screen
+    .queryAllByRole('button', { name: /^Remove / })
+    .map((remove) => remove.getAttribute('aria-label')?.replace(/^Remove /, '') ?? '')
+
+/** The staged row of the file named `fileName`. */
+const stagedRow = (fileName: string): HTMLElement => {
+  const row = screen.getByRole('button', { name: removeFileLabel(fileName) }).closest('li')
+  if (row === null) throw new Error(`no staged row for ${fileName}`)
+  return row
+}
 
 /** The drop-and-pick zone button. */
 const zone = (): HTMLElement =>
@@ -506,12 +593,15 @@ interface ArchivePageSpec {
 /**
  * Serves the source file search and the per-id fetch off one stateless routing rule:
  * a request with a `category` param is a search (answered by page, keyed by
- * `_cursor` → page index), anything else is a GetById (answered by id). The
+ * `_cursor` → page index), anything else is a GetById (answered by id, or
+ * refused for an id in `unreadableIds`). The
  * runner carries the bearer token so the wire can be asserted.
  */
 const serveArchives = (config: {
   readonly pages: readonly ArchivePageSpec[]
   readonly harTextById: Readonly<Record<string, string>>
+  /** The ids whose GetById the server answers with a 500. */
+  readonly unreadableIds?: readonly string[]
 }): void => {
   const pageIndexOf = (token: string | undefined): number =>
     token === undefined ? 0 : Number(token.replace('cursor-', '')) - 1
@@ -529,6 +619,11 @@ const serveArchives = (config: {
         )
       }
       const id = idFromUrl(request.url)
+      if (config.unreadableIds?.includes(id) === true) {
+        return Effect.succeed(
+          HttpClientResponse.fromWeb(request, new Response('unavailable', { status: 500 }))
+        )
+      }
       const wire = sourceFileWire({ id, fileName: `${id}.har`, harText: config.harTextById[id] })
       return Effect.succeed(HttpClientResponse.fromWeb(request, jsonResponse(wire)))
     })

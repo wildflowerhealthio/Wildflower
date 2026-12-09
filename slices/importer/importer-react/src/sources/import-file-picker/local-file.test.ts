@@ -1,15 +1,16 @@
-import { Effect, Either, Option } from 'effect'
+import { Effect } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import type { PickedFile, FormatDetector } from '@wildflowerhealthio/importer-fundamentals'
-import { REJECTION_MESSAGE, rejectedFilesNotice } from '../sources-text.ts'
-import { acceptLocalFile, type ReadableFile, rejectionNoticeFromPick } from './local-file.ts'
+import type { FormatDetector } from '@wildflowerhealthio/importer-fundamentals'
+import type * as StagedBatch from '../staged-batch.ts'
+import { identifyLocalFile, type ReadableFile } from './local-file.ts'
 
 /**
- * `acceptLocalFile` is the gate every local pick passes: reads the bytes,
- * asks each registered detector in turn, rejects when none claims. The gate is
- * syntactic — the full parse runs in `decode`, so no format's decoder runs at
- * pick time.
+ * `identifyLocalFile` is how every local file is staged: it reads the bytes
+ * and asks each registered detector in turn, staging the file as recognised
+ * by the first that claims it, or as not recognised when none does. The check
+ * is syntactic — the full parse runs in `decode`, so no format's decoder runs
+ * at staging time.
  */
 
 const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text)
@@ -46,99 +47,71 @@ const pdfDetector: FormatDetector.Type = {
 
 const detectors: readonly FormatDetector.Type[] = [pdfDetector, harDetector]
 
-const runAccept = (file: ReadableFile): Promise<Either.Either<PickedFile.NamedBytes, string>> =>
-  Effect.runPromise(Effect.either(acceptLocalFile(detectors, file)))
+const identify = (file: ReadableFile): Promise<StagedBatch.LocalFileToStage> =>
+  Effect.runPromise(identifyLocalFile(detectors, file))
 
-describe('acceptLocalFile', () => {
+/** The recognised file `staged` is, or a failure naming what it is instead. */
+const recognised = (
+  staged: StagedBatch.LocalFileToStage
+): Extract<StagedBatch.LocalFileToStage, { _tag: 'Recognised' }> => {
+  if (staged._tag !== 'Recognised')
+    throw new Error(`expected a recognised file, got ${staged._tag}`)
+  return staged
+}
+
+describe('identifyLocalFile', () => {
   /** Byte-array equality that survives jsdom's cross-realm `Uint8Array`. */
   const sameBytes = (actual: Uint8Array, expected: Uint8Array): void => {
     expect(actual.length).toBe(expected.length)
     for (let i = 0; i < expected.length; i += 1) expect(actual[i]).toBe(expected[i])
   }
 
-  it('accepts a HAR file whose bytes look like JSON, carrying its name and bytes onto the pick', async () => {
+  it('should stage a HAR file whose bytes look like JSON as recognised, with its name and bytes', async () => {
+    // Arrange
     const bytes = bytesOf('{"log":{"version":"1.2"}}')
 
-    const result = await runAccept(fileOf('portal-session.har', bytes))
+    // Act
+    const staged = recognised(await identify(fileOf('portal-session.har', bytes)))
 
-    if (Either.isLeft(result)) throw new Error('expected an accepted pick')
-    expect(result.right.fileName).toBe('portal-session.har')
-    sameBytes(result.right.bytes, bytes)
+    // Assert
+    expect(staged.format).toBe('har')
+    expect(staged.file.fileName).toBe('portal-session.har')
+    sameBytes(staged.file.bytes, bytes)
   })
 
-  it('accepts a PDF file identified by magic bytes even without a .pdf extension', async () => {
+  it('should recognise a PDF file by its magic bytes even without a .pdf extension', async () => {
+    // Arrange
     const bytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37])
 
-    const result = await runAccept(fileOf('unknown', bytes))
-
-    if (Either.isLeft(result)) throw new Error('expected an accepted pick')
-    expect(result.right.fileName).toBe('unknown')
-    sameBytes(result.right.bytes, bytes)
-  })
-
-  it('rejects a file no detector claims with the registered message', async () => {
-    const result = await runAccept(fileOf('notes.txt', bytesOf('this is not a HAR or a PDF')))
-
-    if (Either.isRight(result)) throw new Error('expected a rejection')
-    expect(result.left).toBe(REJECTION_MESSAGE)
-  })
-
-  it('picks the first detector that claims the file, in registry order', async () => {
-    // A file the two detectors both would claim by name — a .pdf named .har — is
-    // an edge case that never appears; verify the ordering with a byte-shape overlap.
-    // JSON-shaped bytes with a `.har` name go to HAR (extension wins after PDF magic).
-    const jsonHar = fileOf('capture.har', bytesOf('{"log":{}}'))
-    const result = await runAccept(jsonHar)
-    if (Either.isLeft(result)) throw new Error('expected an accepted pick')
-    // Both detectors would claim; the picker itself does not tag with the format
-    // — that is the batch read's job — so we just assert the file was accepted.
-    expect(result.right.fileName).toBe('capture.har')
-  })
-})
-
-const rejected = (name: string): { readonly name: string; readonly message: string } => ({
-  name,
-  message: `${name} was not recognized`,
-})
-
-describe('rejectionNoticeFromPick', () => {
-  it('should say nothing when nothing was rejected', () => {
-    // Arrange
-    const none: readonly ReturnType<typeof rejected>[] = []
-
     // Act
-    const notice = rejectionNoticeFromPick(none, 3)
+    const staged = recognised(await identify(fileOf('unknown', bytes)))
 
     // Assert
-    expect(notice).toEqual(Option.none())
+    expect(staged.format).toBe('lifelabs-pdf')
+    expect(staged.file.fileName).toBe('unknown')
+    sameBytes(staged.file.bytes, bytes)
   })
 
-  it("should keep a lone rejected file's own message when nothing was accepted", () => {
+  it('should stage a file no detector claims as not recognised, by its name alone', async () => {
     // Arrange
-    const lone = [rejected('notes.txt')]
+    const notes = fileOf('notes.txt', bytesOf('this is not a HAR or a PDF'))
 
     // Act
-    const notice = rejectionNoticeFromPick(lone, 0)
+    const staged = await identify(notes)
 
     // Assert
-    expect(notice).toEqual(Option.some('notes.txt was not recognized'))
+    expect(staged).toEqual({ _tag: 'Unrecognised', fileName: 'notes.txt' })
   })
 
-  it('should name the rejected files in a mix, or when several were rejected', () => {
-    // Arrange
-    const one = [rejected('notes.txt')]
-    const two = [rejected('notes.txt'), rejected('photo.png')]
+  it('should recognise a file by the first detector that claims it, in registry order', async () => {
+    // Arrange — JSON-shaped bytes named `.pdf`: the PDF detector, first, claims
+    // it by name before the HAR detector would by its bytes
+    const jsonNamedPdf = fileOf('capture.pdf', bytesOf('{"log":{}}'))
 
     // Act
-    const notices = [rejectionNoticeFromPick(one, 2), rejectionNoticeFromPick(two, 0)]
+    const staged = recognised(await identify(jsonNamedPdf))
 
     // Assert
-    expect(notices).toEqual([
-      Option.some(rejectedFilesNotice(['notes.txt'])),
-      Option.some(rejectedFilesNotice(['notes.txt', 'photo.png'])),
-    ])
-    expect(rejectedFilesNotice(['notes.txt', 'photo.png'])).toBe(
-      '2 files were not recognized: notes.txt, photo.png'
-    )
+    expect(staged.format).toBe('lifelabs-pdf')
   })
 })
