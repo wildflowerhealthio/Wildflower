@@ -862,6 +862,9 @@ const CHANGE_EDIT_LABEL = 'Change edit'
 /** The sheet's link that takes a record's edit away, back to the record as decoded. */
 const REMOVE_EDIT_LABEL = 'Remove edit'
 
+/** Asked before an edit is taken away, by Remove edit, under that title. */
+const REMOVE_EDIT_QUESTION = 'Remove your edit? What you typed is lost.'
+
 /** The title of the editor's dialog. */
 const EDIT_TITLE = 'Edit JSON'
 
@@ -1005,6 +1008,7 @@ export {
   EDIT_JSON_LABEL,
   CHANGE_EDIT_LABEL,
   REMOVE_EDIT_LABEL,
+  REMOVE_EDIT_QUESTION,
   EDIT_TITLE,
   MERGE_EDIT_CONSEQUENCE,
   NEW_RECORD_EDIT_CONSEQUENCE,

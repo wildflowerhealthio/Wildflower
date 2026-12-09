@@ -3,8 +3,8 @@ import { LinkButton } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
 import { type JSX, type RefObject, useRef } from 'react'
 
-import { useImportActions } from '../../import-actions-context.ts'
-import { CHANGE_EDIT_LABEL, EDIT_JSON_LABEL, REMOVE_EDIT_LABEL } from '../../wording/plan-text.ts'
+import { CHANGE_EDIT_LABEL, EDIT_JSON_LABEL } from '../../wording/plan-text.ts'
+import { RemoveEditButton } from './remove-edit-button.tsx'
 import styles from './record-edit-links.module.css'
 
 /** What {@link RecordEditLinks} shows and does. */
@@ -28,11 +28,11 @@ interface RecordEditLinksProps {
 /**
  * The way into a record's JSON editor, in its sheet: a link, **Edit JSON**,
  * which reads **Change edit** once the record is edited, beside **Remove
- * edit**, which takes the edit away (the import's `setRecordEdit`,
- * `useImportActions`). Remove edit takes itself away once the removal is
- * applied, so it moves focus to the link beside it, which stays. While the
- * files are read again, Edit JSON and Change edit are disabled, and focus
- * goes to the sheet's title instead.
+ * edit**, which asks first and takes the edit away (`RemoveEditButton`).
+ * Remove edit takes itself away once the removal is applied, so focus
+ * moves to the link beside it, which stays. While the files are read
+ * again, Edit JSON and Change edit are disabled, and focus goes to the
+ * sheet's title instead.
  */
 const RecordEditLinks = ({
   entry,
@@ -41,20 +41,22 @@ const RecordEditLinks = ({
   openResourceEditor,
   titleRef,
 }: RecordEditLinksProps): JSX.Element => {
-  const { setRecordEdit } = useImportActions()
   const editLinkRef = useRef<HTMLButtonElement>(null)
   const isEdited = Option.isSome(entry.edit)
-  const handleRemoveEdit = (): void => {
-    setRecordEdit(entry.record.key, Option.none())
-    const focusTarget = isReadingAgain ? titleRef : editLinkRef
-    focusTarget.current?.focus()
-  }
   return (
     <fieldset disabled={writeInFlight} className={styles['record-edit-links']}>
       <LinkButton ref={editLinkRef} onClick={openResourceEditor} disabled={isReadingAgain}>
         {isEdited ? CHANGE_EDIT_LABEL : EDIT_JSON_LABEL}
       </LinkButton>
-      {isEdited ? <LinkButton onClick={handleRemoveEdit}>{REMOVE_EDIT_LABEL}</LinkButton> : null}
+      {isEdited ? (
+        <RemoveEditButton
+          recordKey={entry.record.key}
+          onRemoved={() => {
+            const focusTarget = isReadingAgain ? titleRef : editLinkRef
+            focusTarget.current?.focus()
+          }}
+        />
+      ) : null}
     </fieldset>
   )
 }
