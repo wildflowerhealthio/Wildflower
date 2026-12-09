@@ -58,6 +58,7 @@ import {
   TRY_AGAIN_LABEL,
   READING_AGAIN_MESSAGE,
   RESET_TO_SUGGESTED_LABEL,
+  routineNotesLine,
   sameAsExistingLine,
   SAVE_AS_NEW_LABEL,
   SEARCH_LABEL,
@@ -2101,7 +2102,7 @@ describe('ImporterScreen', () => {
       expect(writtenStudies().map(({ started }) => started)).toEqual([STARTED_AT_NOON_IN_CHATHAM])
     })
 
-    it('shows a study’s decode notes in its section, before its Settings, and no Settings for a capture', async () => {
+    it('folds a study’s routine notes at the end of its section, after its Settings, and shows no Settings for a capture', async () => {
       // Arrange
       currentRunAuthed = routingServer({})
       render(<ImporterScreen />, { wrapper: withQueryClient })
@@ -2112,25 +2113,72 @@ describe('ImporterScreen', () => {
         dicomFile('I1.dcm', { SeriesInstanceUID: 'S1', SeriesNumber: 1, SOPInstanceUID: 'I1' }),
         dicomFile('I2.dcm', { SeriesInstanceUID: 'S1', SeriesNumber: 1, SOPInstanceUID: 'I2' }),
       ])
+      const study = await screen.findByRole('region', { name: 'DICOM image I1.dcm, I2.dcm' })
+      const fold = within(study).getByRole('button', { name: new RegExp(routineNotesLine(2), 'u') })
+      const folded = within(study).queryByText('I1.dcm: series 1, instance I1.')
+      await userEvent.click(fold)
+      const notes = within(study).getByText('I1.dcm: series 1, instance I1.').closest('ul')
 
       // Assert
-      const study = await screen.findByRole('region', { name: 'DICOM image I1.dcm, I2.dcm' })
-      const notes = within(study).getByText('I1.dcm: series 1, instance I1.').closest('ul')
-      expect([...(notes?.children ?? [])].map((note) => note.textContent)).toEqual([
-        'I1.dcm: series 1, instance I1.',
-        'I2.dcm: series 1, instance I2.',
-      ])
-      expect(
-        notes?.compareDocumentPosition(within(study).getByText(SETTINGS_LABEL)) ===
-          Node.DOCUMENT_POSITION_FOLLOWING
-      ).toBe(true)
+      expect({
+        folded,
+        unfolded: [...(notes?.children ?? [])].map((note) => note.textContent),
+        afterSettings:
+          within(study).getByText(SETTINGS_LABEL).compareDocumentPosition(fold) ===
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      }).toEqual({
+        folded: null,
+        unfolded: ['I1.dcm: series 1, instance I1.', 'I2.dcm: series 1, instance I2.'],
+        afterSettings: true,
+      })
       const capture = screen.getByRole('region', { name: 'HAR archive a.har' })
       expect(within(capture).queryByText(SETTINGS_LABEL)).toBeNull()
+    })
+  })
+
+  describe('Action-required notes', () => {
+    it('says a note that two studies key one ImagingStudy as a warning above the write bar, named for each file, not in its section, and leaves Import enabled', async () => {
+      // Arrange — one StudyInstanceUID under two PatientIDs: two file sets keying one ImagingStudy
+      currentRunAuthed = routingServer({})
+      render(<ImporterScreen />, { wrapper: withQueryClient })
+
+      // Act
+      await readFiles([
+        dicomFile('P1.dcm', { ...STUDY_AT_NOON, PatientID: 'P001', SOPInstanceUID: 'I1' }),
+        dicomFile('P2.dcm', { ...STUDY_AT_NOON, PatientID: 'P002', SOPInstanceUID: 'I2' }),
+      ])
+      const firstStudy = await screen.findByRole('region', { name: 'DICOM image P1.dcm' })
+
+      // Assert
+      const warnings = screen
+        .getAllByRole('status')
+        .filter((status) => status.querySelector('.sr-only')?.textContent === 'Warning: ')
+      expect({
+        warnings: warnings.map((warning) => warning.querySelector('p')?.textContent),
+        aboveWriteBar: warnings.map(
+          (warning) =>
+            warning.compareDocumentPosition(writeButton()) === Node.DOCUMENT_POSITION_FOLLOWING
+        ),
+        inSection: within(firstStudy).queryByText(SHARED_STUDY_NOTE_TEXT, { exact: false }),
+        importDisabled: writeButton().disabled,
+      }).toEqual({
+        warnings: [
+          `Warning: DICOM image P1.dcm${SHARED_STUDY_NOTE_TEXT}`,
+          `Warning: DICOM image P2.dcm${SHARED_STUDY_NOTE_TEXT}`,
+        ],
+        aboveWriteBar: [true, true],
+        inSection: null,
+        importDisabled: false,
+      })
     })
   })
 })
 
 // Helpers
+
+/** What the DICOM decode notes on each of two file sets that state one StudyInstanceUID under different patients. */
+const SHARED_STUDY_NOTE_TEXT =
+  "Other files in this pick state the same StudyInstanceUID under a different PatientID or issuer — they are read apart but key one ImagingStudy, so whichever is imported last replaces the other's series and patient. Import only one of them."
 
 /** The study's tags a DICOM file of the canonical study states: begun on 2 January 2026 at noon by its equipment's clock. */
 const STUDY_AT_NOON = {
