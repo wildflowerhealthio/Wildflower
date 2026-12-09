@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { useState, type JSX } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -160,6 +160,32 @@ describe('Dialog', () => {
 
     // Assert
     expect(onCancel).toHaveBeenCalledTimes(1)
+  })
+
+  it('takes neither the close nor the cancel of a dialog nested in it', () => {
+    // Arrange
+    const outer = { onClose: vi.fn(), onCancel: vi.fn() }
+    const inner = { onClose: vi.fn(), onCancel: vi.fn() }
+    render(
+      <Dialog open={true} title="Outer" {...outer}>
+        <Dialog open={true} title="Inner" {...inner}>
+          Body
+        </Dialog>
+      </Dialog>
+    )
+    const innerDialog = screen.getByRole('dialog', { name: 'Inner' })
+
+    // Act
+    fireEvent(innerDialog, new Event('cancel', { bubbles: false, cancelable: true }))
+    act(() => {
+      fireEvent.click(within(innerDialog).getByRole('button', { name: 'Close' }))
+    })
+
+    // Assert
+    expect({
+      outer: [outer.onClose.mock.calls.length, outer.onCancel.mock.calls.length],
+      inner: [inner.onClose.mock.calls.length, inner.onCancel.mock.calls.length],
+    }).toEqual({ outer: [0, 0], inner: [1, 1] })
   })
 
   it('names the × close button "Close" for assistive tech', () => {

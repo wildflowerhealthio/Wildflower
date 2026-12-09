@@ -627,6 +627,9 @@ const EXISTING_VALUE_LABEL = 'Existing'
 /** Over a changed field's value in the import. */
 const IMPORTED_VALUE_LABEL = 'Imported'
 
+/** Over the existing record's value of a field the reviewer's edit removes. */
+const REMOVED_VALUE_LABEL = 'Removed'
+
 /** The heading of a record's sheet over the records that reference a record not added. */
 const REFERENCING_RECORDS_HEADING = 'Referencing records'
 
@@ -862,24 +865,32 @@ const CHANGE_EDIT_LABEL = 'Change edit'
 /** The sheet's link that takes a record's edit away, back to the record as decoded. */
 const REMOVE_EDIT_LABEL = 'Remove edit'
 
+/** The title of the confirm asked before an edit is taken away by Remove edit. */
+const REMOVE_EDIT_QUESTION = 'Remove your edit?'
+
+/** Said under {@link REMOVE_EDIT_QUESTION}: what removing the edit loses. */
+const REMOVE_EDIT_LOSS_LINE = 'What you typed will be lost.'
+
+/** Said at the top of an edited merge's changed fields, in place of the fields taken: the edit, not the ticks, decides. */
+const EDIT_DECIDES_LINE = "Your edit decides this record's content."
+
 /** The title of the editor's dialog. */
 const EDIT_TITLE = 'Edit JSON'
 
 /**
  * Said under the record's title in the editor of a record that merges into
- * an existing record: what keeping an edit does, what an edit cannot
- * change, and that the existing record's identifiers come back whatever
- * the edit says.
+ * an existing record: what keeping an edit does, and what an edit cannot
+ * change.
  */
 const MERGE_EDIT_CONSEQUENCE =
-  "Written as is over the existing record. Its resourceType and id can't be changed. Its identifiers are kept."
+  "Written as is over the existing record. Its resourceType, id and identifiers can't be changed."
 
 /**
  * Said under the record's title in the editor of a record saved as new:
  * what keeping an edit does, and what an edit cannot change.
  */
 const NEW_RECORD_EDIT_CONSEQUENCE =
-  "Saved as is, in place of the record read from the file. Its resourceType can't be changed."
+  "Saved as is, in place of the record read from the file. Its resourceType and identifiers can't be changed."
 
 /**
  * Said under the record's title in the editor of a record not added, or
@@ -887,7 +898,7 @@ const NEW_RECORD_EDIT_CONSEQUENCE =
  * merged, and what an edit cannot change.
  */
 const NOT_ADDED_EDIT_CONSEQUENCE =
-  "Used in place of the record read from the file if you save or merge it. Its resourceType can't be changed."
+  "Used in place of the record read from the file if you save or merge it. Its resourceType and identifiers can't be changed."
 
 /** What keeping an edit does to the record, said under its title in its editor, by its effective choice (`PlanEntry.effectiveChoice`). */
 const editConsequenceOf = (choice: Option.Option<RecordChoice.Type>): string =>
@@ -935,6 +946,12 @@ const fieldCannotBeChangedMessage = (
   from === null
     ? `This record has no ${field} until it's written. Take the ${field} out of the edit.`
     : `The ${field} can't be changed from ${from}. The edit has ${to ?? 'none'}.`
+
+/**
+ * Said of an edit that changes the record's identifiers, which the import
+ * keeps to itself: it matches records by them.
+ */
+const IDENTIFIERS_CHANGED_MESSAGE = "The identifiers can't be changed. Put them back as they were."
 
 /**
  * Said of an edit that is JSON but not a record FHIR allows: the field it
@@ -1005,6 +1022,9 @@ export {
   EDIT_JSON_LABEL,
   CHANGE_EDIT_LABEL,
   REMOVE_EDIT_LABEL,
+  REMOVE_EDIT_QUESTION,
+  REMOVE_EDIT_LOSS_LINE,
+  EDIT_DECIDES_LINE,
   EDIT_TITLE,
   MERGE_EDIT_CONSEQUENCE,
   NEW_RECORD_EDIT_CONSEQUENCE,
@@ -1015,6 +1035,7 @@ export {
   KEEP_ANYWAY_LABEL,
   shortenedValuePlaceholder,
   fieldCannotBeChangedMessage,
+  IDENTIFIERS_CHANGED_MESSAGE,
   editNotValidMessage,
   shortenedValuesEditedMessage,
   editConsequenceOf,
@@ -1124,6 +1145,7 @@ export {
   takeFieldLabel,
   EXISTING_VALUE_LABEL,
   IMPORTED_VALUE_LABEL,
+  REMOVED_VALUE_LABEL,
   REFERENCING_RECORDS_HEADING,
   noLinkedPatientWarning,
   referencingRecordLine,

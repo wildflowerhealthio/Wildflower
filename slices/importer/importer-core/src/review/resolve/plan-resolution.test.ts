@@ -2,6 +2,7 @@ import { HashMap, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { IncomingRecord, PlanEntry, RecordChoice, Suggestion } from '../../domain/index.ts'
+import { Contribution } from '../../merging/index.ts'
 import {
   entryOf,
   samplePlan,
@@ -32,12 +33,11 @@ describe('PlanResolution.makeLandedRecord', () => {
     // Assert
     expect(landedChoice).toEqual({
       _tag: 'MergedIntoExisting',
-      contribution: {
+      contribution: Contribution.TakenFields({
         existing: storedTyra,
         incomingResource: resolved,
         fieldsTaken: HashSet.make('gender'),
-        isEdit: false,
-      },
+      }),
     })
   })
 

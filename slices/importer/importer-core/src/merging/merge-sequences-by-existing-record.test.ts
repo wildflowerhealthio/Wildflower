@@ -126,9 +126,9 @@ describe('MergeSequencesByExistingRecord.withContribution, a plan’s entries on
     expect(
       toEach
         .map((mergeSequence) =>
-          mergeSequence.map(({ existing, incomingResource }) => ({
-            existing: existing.id,
-            gender: genderOf(incomingResource),
+          mergeSequence.map((contribution) => ({
+            existing: contribution.existing.id,
+            gender: genderOf(Contribution.resourceOf(contribution)),
           }))
         )
         .toSorted(([a], [b]) => a.existing.localeCompare(b.existing))

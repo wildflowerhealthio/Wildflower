@@ -25,7 +25,7 @@ import {
   type RecordKey,
 } from '../domain/index.ts'
 import {
-  type Contribution,
+  Contribution,
   MergeSequence,
   MergeSequencesByExistingRecord,
   accumulatedIntoExistingOfEach,
@@ -244,12 +244,13 @@ const mergedResourceOf = (
     () => new Error('A merge into an existing record the entry has no possible merge into')
   )
   return MergeSequence.existingWithContributionsApplied(
-    Arr.of({
-      existing: existingWithContributionsApplied,
-      incomingResource: IncomingRecord.resourceOf(entry.record),
-      fieldsTaken: merge.fieldsTaken,
-      isEdit: false,
-    })
+    Arr.of(
+      Contribution.TakenFields({
+        existing: existingWithContributionsApplied,
+        incomingResource: IncomingRecord.resourceOf(entry.record),
+        fieldsTaken: merge.fieldsTaken,
+      })
+    )
   )
 }
 
