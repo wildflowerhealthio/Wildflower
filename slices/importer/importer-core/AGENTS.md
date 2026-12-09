@@ -920,21 +920,23 @@ Exports `ReviewMachine`, `reviewOf`, `Review`, `PlanResolution`,
 
 #### `ReviewMachine` (`review-machine.ts`)
 
-Its state is `{ review, choicesNotKept }`. `review` is the `Review` of
-the batch under review, whose plan holds the reviewer's choices.
-`choicesNotKept` are the keys of the records whose choice the last read
-again could not keep. It has no side effect and no handler, and never
+Its state is `{ review, choicesNotKept, editsNotKept }`. `review` is the
+`Review` of the batch under review, whose plan holds the reviewer's
+choices and edits. `choicesNotKept` are the keys of the records whose
+choice the last read again could not keep, and `editsNotKept` the keys of
+the records whose edit it did not keep: a read again keeps no edit. It has no side effect and no handler, and never
 fails. Its start is **`startReviewing(plannedBatch)`**, which reviews the
 batch as read (`reviewOf`). **`resumeReviewing(review)`** is the machine
 back at a review it handed on, as it was: a write that fails goes back to
 it without resolving anything. A read again is the import's, and no
 event of the reviewer's, so the import tells the review of it through two
 applies that give the state, not an outcome:
-**`applyReadAgainStarted({ state })`**, which clears the choices not
-kept, and **`applyReadAgainFinished({ state, plannedBatch })`**, which
+**`applyReadAgainStarted({ state })`**, which clears the choices and
+edits not kept, and **`applyReadAgainFinished({ state, plannedBatch })`**, which
 reviews the planned batch read again (`reviewOf`, with a new resolution
 memo) with the reviewer's choices kept on its plan (`keepChoices`). A
-choice made while the read again ran is kept too.
+choice made while the read again ran is kept too. No edit is kept: the
+key of each record edited is among the edits not kept.
 
 Its events:
 
@@ -942,9 +944,14 @@ Its events:
   the choice or the reset.
 - `ExistingRecordPicked { key, existing }`: the plan `chooseExisting`
   gives. Nothing changes when the plan holds no record under the key.
-- Each of the three ends in `applyPlanChanged({ state, plan })`, private
+- `RecordEdited { key, edit }`: the plan with the record under the key
+  edited to `edit`, a resource that replaces the record's as decoded, or
+  with its edit removed by `None` (`ImportPlan.setEdit`). Nothing changes
+  when the plan holds no record under the key.
+- Each of the four ends in `applyPlanChanged({ state, plan })`, private
   to the file: the review of the same batch with the plan, through the
-  same resolution memo (`reviewWithPlan`), the choices not kept cleared.
+  same resolution memo (`reviewWithPlan`), the choices and edits not kept
+  cleared.
 - `WriteAsked`: hand on the review and its write's resources, when the
   write is ready and writes something (`writeToSendOf`). Else nothing
   changes. The write is the one the review holds: nothing is resolved
@@ -964,7 +971,7 @@ Beside it:
 - **`keepChoices({ from, onto })`** (`keep-choices.ts`) — the reviewer's
   choices on `from` kept on `onto`, a plan of the same batch read again
   under other settings. It gives **`KeptChoices`** `{ plan,
-  keysNoLongerInPlan }`. Only a reviewer's choice (`PlanEntry.chosen`)
+  keysNoLongerInPlan, keysOfEditsNotKept }`. Only a reviewer's choice (`PlanEntry.chosen`)
   is kept, by record key. A record the reviewer made no choice for in
   `from` has `onto`'s suggestion, and so does a record only `onto` has. A
   choice for a record only `from` has has nowhere to go: its key is in `keysNoLongerInPlan`, in
@@ -982,7 +989,9 @@ Beside it:
   kept in merge order: `keepNext` decides each entry (`decideEntriesInMergeOrder`). Each
   record's differences are then those of the plan returned, whose ids if
   saved as new and differences memo are `onto`'s. A reviewer's edit is not
-  kept. Its tests pin four properties. A plan whose merges take only their
+  kept, since it was made over the record as `from` read it: the key of
+  each record edited in `from` is in `keysOfEditsNotKept`, in `from`'s
+  order. Its tests pin four properties. A plan whose merges take only their
   differences, kept on itself, is unchanged. Every kept merge takes only
   fields that differ. Only choices are kept, and the keys no longer in the
   plan are named. An entry stays changed or unchanged when its suggestion
@@ -1562,7 +1571,9 @@ starts, its apply event by event, and its handlers over a fake registry
 `writing-machine.test.ts` runs the Writing machine's handler against an in-memory
 server. Each pins a failure, a defect or an interruption raised inside
 the run logged and answered as failed, and `failedAnswerTo`. `review-machine.test.ts` pins
-the Review machine's starts and apply event by event. It pins a record a
+the Review machine's starts and apply event by event, an edit put on the
+plan and removed, and a read again keeping no edit and giving the keys of
+the records edited. It pins a record a
 choice does not touch kept as the same object, so a review after a choice
 shares its memo. It pins Import handing on the resources of the write the
 review holds, and a review resumed as it was.
