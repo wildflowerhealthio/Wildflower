@@ -6,7 +6,7 @@ import {
   type Period,
   Quantity,
 } from '@wildflowerhealthio/fhir-r4/data-types'
-import { type FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
+import { type FhirResource, MedicationChoice } from '@wildflowerhealthio/fhir-r4/resources'
 
 /**
  * The one-line summary of one FHIR resource, which an automatic-choice
@@ -86,14 +86,17 @@ const resultCountText = (results: number): string =>
     Match.orElse(() => `${results} results`)
   )
 
-/** A prescription's or a dispense's summary: its medication and its status. */
-const medicationSummary = ({
-  medicationCodeableConcept,
-  status,
-}: {
-  readonly medicationCodeableConcept: NullishOr<CodeableConcept.Type>
-  readonly status: NullishOr<string>
-}): string => joinSummary([codeableText(medicationCodeableConcept), textOrEmpty(status)])
+/**
+ * A prescription's or a dispense's summary: its medication, however the
+ * resource names it (`MedicationChoice.labelOrCode`), and its status.
+ */
+const medicationSummary = (
+  resource: MedicationChoice.Stated & { readonly status: NullishOr<string> }
+): string =>
+  joinSummary([
+    Option.getOrElse(MedicationChoice.labelOrCode(resource), () => ''),
+    textOrEmpty(resource.status),
+  ])
 
 /**
  * `resource`'s one-line summary; `None` for a type with no summary, or one
