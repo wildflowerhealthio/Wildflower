@@ -121,11 +121,21 @@ function decodeKeyedByZone(): DecodeFunction.Type<
 beforeEach(() => {
   clearRecorded()
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  // jsdom has no `IntersectionObserver`; the end of the server source file
+  // list builds one. Quiet: the list never pages.
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe(): void {}
+      disconnect(): void {}
+    }
+  )
 })
 
 afterEach(() => {
   cleanup()
   queryClient.clear()
+  vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
 

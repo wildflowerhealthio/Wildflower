@@ -1088,7 +1088,8 @@ The importer has no HTTP wire union to derive, so there is no separate
   - `server-source-file-list/` — the uploaded source files on the FHIR
     server. `server-source-file-rows.tsx`'s `ServerSourceFileRows` is the
     heading, what a failed fetch of the selection says (`fetchFailed`), one
-    flat list of rows paged by a bottom sentinel, each with a selection
+    flat list of rows, the next page loading as the list's end scrolls into
+    view, each with a selection
     control and an explicit **Preview**; it holds no selection
     (`selection`, `onSelectionChange`, `maxPicks`), but a toggle hands the
     caller the selection with the row in its listed place, since only the

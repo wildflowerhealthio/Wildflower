@@ -169,17 +169,6 @@ const arrangePages = (pageCount: number): void => {
   fetchMock.mockResolvedValueOnce(lastPage)
 }
 
-/** A quiet IntersectionObserver: the sentinel mounts but never fires. */
-const stubQuietIntersectionObserver = (): void => {
-  vi.stubGlobal(
-    'IntersectionObserver',
-    class {
-      observe(): void {}
-      disconnect(): void {}
-    }
-  )
-}
-
 /** Wait for the first page to land: the tabs replace the loading line. */
 const awaitFirstPage = async (): Promise<void> => {
   expect(await screen.findByRole('navigation', { name: 'Medication views' })).toBeDefined()
@@ -193,8 +182,9 @@ const currentRoute = (): string => window.location.pathname.slice(BASEPATH.lengt
 
 /**
  * Register, for each test of the calling file, the browser APIs the page
- * needs that jsdom lacks (`RouteTabs`'s, from `react-tundraish/test-helpers`),
- * and afterwards unmount, put them back, and reset every fake to its default:
+ * needs that jsdom lacks (`RouteTabs`'s, from `react-tundraish/test-helpers`,
+ * and a quiet `IntersectionObserver`: the end of the Medications list is
+ * observed but never enters the view), and afterwards unmount, put them back, and reset every fake to its default:
  * the catalog unresolved. Call it once at the top level of a file that renders
  * the app.
  */
@@ -202,6 +192,13 @@ const setUpEachAppTest = (): void => {
   beforeEach(() => {
     // Unresolved by default: interaction tests opt into a resolved catalog.
     catalogMock.mockReturnValue(new Promise(() => {}))
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        observe(): void {}
+        disconnect(): void {}
+      }
+    )
     // `RouteTabs`'s browser APIs, put back as the test finishes.
     return stubRouteTabsBrowserApis()
   })
@@ -241,6 +238,5 @@ export {
   readyHandshake,
   setUpEachAppTest,
   smartModuleFake,
-  stubQuietIntersectionObserver,
   tabLink,
 }

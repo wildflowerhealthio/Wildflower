@@ -21,14 +21,23 @@ const BASEPATH = '/importer/'
 
 /**
  * Stub the browser APIs the page reads that jsdom lacks: `window.scrollTo`,
- * which the router resets the scroll with on each navigation, and those
- * `RouteTabs` reads (`react-tundraish/test-helpers`).
+ * which the router resets the scroll with on each navigation, a quiet
+ * `IntersectionObserver`, which the end of the server source file list builds
+ * and which never reports it in view, and those `RouteTabs` reads
+ * (`react-tundraish/test-helpers`).
  *
  * @returns Put them back, and every other stubbed global: a `beforeEach`
  *   returns it, so it runs as the test finishes.
  */
 const stubPageBrowserApis = (): (() => void) => {
   vi.stubGlobal('scrollTo', () => {})
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe(): void {}
+      disconnect(): void {}
+    }
+  )
   const restoreRouteTabsBrowserApis = stubRouteTabsBrowserApis()
   return () => {
     vi.unstubAllGlobals()

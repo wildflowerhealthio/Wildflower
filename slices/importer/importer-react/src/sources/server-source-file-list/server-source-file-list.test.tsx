@@ -53,7 +53,7 @@ import * as SourceFileSelection from './source-file-selection.ts'
  *     their names and bytes, in the server's order, and a fetch that fails
  *     keeps the selection;
  *   - `maxPicks={1}` renders radios, so one selection replaces another;
- *   - the bottom sentinel fetches the next page when it scrolls into view;
+ *   - the end of the list fetches the next page when it scrolls into view;
  *   - the rows alone, `ServerSourceFileRows`, hold no selection of their own.
  *
  * jsdom does not implement `<dialog>`, so the two methods `Dialog` calls
@@ -63,7 +63,7 @@ import * as SourceFileSelection from './source-file-selection.ts'
  * plumbing calls it, so we install a synthetic implementation that hands
  * back a marker string. Nothing here asserts the URL loads. jsdom has no
  * `IntersectionObserver` either — every test but the paging one installs a
- * quiet stub, so the sentinel mounts and never fires.
+ * quiet stub, so the end of the list is observed but never enters the view.
  */
 
 // The list's one runner is the page's SMART runtime: only `useRunSmart` is
@@ -369,9 +369,9 @@ describe('ServerSourceFileList', () => {
     )
   })
 
-  it('should fetch the next page when the bottom sentinel scrolls into view', async () => {
+  it('should fetch the next page when the end of the list scrolls into view', async () => {
     // Arrange: capture a `trigger` for every IntersectionObserver so the test
-    // can simulate the sentinel entering the viewport.
+    // can simulate the end of the list entering the viewport.
     const observers: { readonly trigger: () => void }[] = []
     class MockIntersectionObserver {
       readonly #notify: () => void
@@ -396,7 +396,7 @@ describe('ServerSourceFileList', () => {
     render(<ServerSourceFileList onPick={() => undefined} />, { wrapper: withQueryClient })
     await screen.findByText('one.har')
 
-    // Act — the sentinel mounted because a next page exists; fire it.
+    // Act — the first page lists a next one; the end of the list enters the view.
     await waitFor(() => {
       expect(observers.length).toBeGreaterThan(0)
     })
@@ -706,7 +706,7 @@ const idOf = (resource: unknown): string | undefined => {
   return typeof value === 'string' ? value : undefined
 }
 
-/** A quiet IntersectionObserver — the sentinel mounts but never fires. */
+/** A quiet IntersectionObserver — the end of the list is observed but never enters the view. */
 const stubQuietIntersectionObserver = (): void => {
   vi.stubGlobal(
     'IntersectionObserver',

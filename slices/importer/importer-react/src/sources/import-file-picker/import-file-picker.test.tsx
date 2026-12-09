@@ -93,8 +93,8 @@ let queryClient: QueryClient
 beforeEach(() => {
   sentRequests = []
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  // jsdom has no `IntersectionObserver`; the server list's bottom sentinel
-  // builds one. Quiet by default, so only the paging test pages.
+  // jsdom has no `IntersectionObserver`; the end of the server list, which
+  // loads the next page as it scrolls into view, builds one. Quiet by default, so only the paging test pages.
   vi.stubGlobal(
     'IntersectionObserver',
     class {
@@ -113,7 +113,7 @@ afterEach(() => {
 
 /**
  * Replace the quiet stub with one that hands each observer's callback back,
- * so a test can simulate the sentinel entering the viewport.
+ * so a test can simulate the end of the list entering the viewport.
  */
 const captureIntersectionObservers = (): readonly { readonly trigger: () => void }[] => {
   const observers: { readonly trigger: () => void }[] = []
@@ -215,7 +215,7 @@ describe('ImportFilePicker', () => {
       expect(screen.getByRole('checkbox', { name: 'Select first.har' })).toBeDefined()
     })
 
-    // Act — the bottom sentinel scrolls into view
+    // Act — the end of the list scrolls into view
     await waitFor(() => {
       expect(observers.length).toBeGreaterThan(0)
     })

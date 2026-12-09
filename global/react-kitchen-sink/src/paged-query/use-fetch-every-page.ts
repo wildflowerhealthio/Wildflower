@@ -13,7 +13,8 @@ interface FetchEveryPageOptions {
 
 /**
  * Keep requesting a paged read's next page until its last one lands, so the
- * whole read loads with no scroll sentinel or "more" button driving it.
+ * whole read loads with no list end scrolling into view or "more" button
+ * driving it.
  *
  * @param pagedQuery - The read to drain, e.g. a `useInfiniteQuery` result.
  * @param options - {@link FetchEveryPageOptions}; left out, it drains at once.

@@ -19,7 +19,6 @@ import {
   patientPageMock,
   readyHandshake,
   setUpEachAppTest,
-  stubQuietIntersectionObserver,
   tabLink,
 } from './test-utils/app-fakes.ts'
 import { renderApp } from './test-utils/render-app.ts'
@@ -336,7 +335,6 @@ describe('App', () => {
 
   it('should render the chunk bar only from four pages, locked once every page has arrived', async () => {
     // Arrange
-    stubQuietIntersectionObserver()
     arrangePages(5)
     renderApp()
     await awaitFirstPage()

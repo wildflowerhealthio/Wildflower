@@ -11,7 +11,6 @@ import {
   pageTo,
   readyHandshake,
   setUpEachAppTest,
-  stubQuietIntersectionObserver,
   tabLink,
 } from '../../../test-utils/app-fakes.ts'
 import { renderApp } from '../../../test-utils/render-app.ts'
@@ -59,7 +58,6 @@ describe('Calendar tab', () => {
 
   it('should not auto-fetch; its banner offers loading them all', async () => {
     // Arrange
-    stubQuietIntersectionObserver()
     arrangePages(3)
     renderApp()
     await awaitFirstPage()
@@ -86,7 +84,6 @@ describe('Calendar tab', () => {
 
   it('should surface a failed later page and recover on retry', async () => {
     // Arrange: page 1 points on, page 2 fails, the retry of page 2 finishes the list.
-    stubQuietIntersectionObserver()
     handshakeMock.mockReturnValue(readyHandshake)
     fetchMock
       .mockResolvedValueOnce(pageTo(2))

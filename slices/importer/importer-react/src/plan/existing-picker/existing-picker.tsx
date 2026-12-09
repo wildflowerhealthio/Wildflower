@@ -16,6 +16,7 @@ import {
   type PossibleMerge,
   possibleMergeIntoPicked,
 } from '@wildflowerhealthio/importer-core/review'
+import { useElementEntersViewListener } from '@wildflowerhealthio/react-kitchen-sink'
 import {
   Dialog,
   Notice,
@@ -24,7 +25,7 @@ import {
   TextField,
 } from '@wildflowerhealthio/react-tundraish'
 import { Array as Arr, type DateTime, Match, Option } from 'effect'
-import { type JSX, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type JSX, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import type { ChoiceChangeOutcome } from '../../use-import-machine.ts'
 import { DifferenceList } from '../differences-tray.tsx'
@@ -251,28 +252,21 @@ const RecordGroup = ({
  * The end of a list read a page at a time: an element that reads the next
  * page as it scrolls into view, while there is one to read.
  */
-const NextPageSentinel = ({
+const NextPageListEnd = ({
   readNextPage,
   isReading,
 }: {
   readonly readNextPage: () => void
   readonly isReading: boolean
 }): JSX.Element => {
-  const sentinelRef = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const node = sentinelRef.current
-    if (node === null || isReading) return undefined
-    // Observed again once each page lands, so a sentinel still in view then
-    // reads the next one: a filter that lists none of a page keeps reading.
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) readNextPage()
-    })
-    observer.observe(node)
-    return () => {
-      observer.disconnect()
-    }
-  }, [readNextPage, isReading])
-  return <div ref={sentinelRef} aria-hidden="true" />
+  const listEndIntersectionTargetRef = useRef<HTMLDivElement | null>(null)
+  // A new callback once each page lands, so a list end still in view then
+  // reads the next one: a filter that lists none of a page keeps reading.
+  const handleListEndEntersView = useCallback((): void => {
+    if (!isReading) readNextPage()
+  }, [isReading, readNextPage])
+  useElementEntersViewListener(listEndIntersectionTargetRef, handleListEndEntersView)
+  return <div ref={listEndIntersectionTargetRef} aria-hidden="true" />
 }
 
 /**
@@ -290,7 +284,7 @@ const ListEndLine = ({
   ListEnd.$match(listEnd, {
     Complete: () => null,
     MorePages: ({ readNextPage, isReading }) => (
-      <NextPageSentinel readNextPage={readNextPage} isReading={isReading} />
+      <NextPageListEnd readNextPage={readNextPage} isReading={isReading} />
     ),
     CutOff: () => (
       <p className={styles['existing-picker__line']}>{existingRecordsCutOffLine(limit)}</p>

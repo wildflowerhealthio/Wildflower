@@ -1,6 +1,7 @@
+import { useElementEntersViewListener } from '@wildflowerhealthio/react-kitchen-sink'
 import { walkthroughAnchor } from '@wildflowerhealthio/walkthrough-core'
 import { Array as Arr, DateTime, Option } from 'effect'
-import { type JSX, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { type JSX, type ReactNode, useCallback, useMemo, useRef, useState } from 'react'
 
 import { type SourceFileRow, useSourceFilesQuery } from '../../queries/source-files.ts'
 import { formatRegistry } from '../../registry.ts'
@@ -197,15 +198,12 @@ const SourceFileRows = ({
 
 /**
  * The uploaded source files' heading, what a failed fetch of the selection
- * says, the rows, what the caller puts after them once there are any, and a
- * sentinel at their end that pages the rest in as it scrolls into view.
+ * says, the rows, what the caller puts after them once there are any, and the
+ * end of the list, which loads the next page as it scrolls into view.
  *
  * @remarks
  * A toggle hands the caller the selection with the row in its listed place,
  * since only the rows know the order the server lists them in.
- *
- * The sentinel's observer is only built while there is a next page, so a
- * list read to its end never touches `IntersectionObserver`.
  */
 const ServerSourceFileRows = ({
   selection,
@@ -221,20 +219,11 @@ const ServerSourceFileRows = ({
     (): readonly SourceFileRow[] => data?.pages.flatMap((page) => page.sourceFiles) ?? [],
     [data]
   )
-  const sentinel = useRef<HTMLDivElement | null>(null)
-  useEffect(() => {
-    const node = sentinel.current
-    if (node === null || !hasNextPage) return undefined
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting) && !isFetchingNextPage) {
-        void fetchNextPage()
-      }
-    })
-    observer.observe(node)
-    return () => {
-      observer.disconnect()
-    }
+  const listEndIntersectionTargetRef = useRef<HTMLDivElement | null>(null)
+  const handleListEndEntersView = useCallback((): void => {
+    if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
   }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+  useElementEntersViewListener(listEndIntersectionTargetRef, handleListEndEntersView)
   const handleToggle = (row: SourceFileRow): void => {
     onSelectionChange(SourceFileSelection.toggled(maxPicks, rows, selection, row))
   }
@@ -272,7 +261,7 @@ const ServerSourceFileRows = ({
           {LOADING_MORE}
         </p>
       ) : null}
-      {hasNextPage ? <div ref={sentinel} aria-hidden="true" /> : null}
+      <div ref={listEndIntersectionTargetRef} aria-hidden="true" />
       <SourceFilePreviewDialog previewing={previewing} onClose={handleClosePreview} />
     </>
   )

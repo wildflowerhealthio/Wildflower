@@ -148,6 +148,15 @@ beforeEach(() => {
   clearRecorded()
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   vi.stubGlobal('TextEncoder', RealmSafeTextEncoder)
+  // jsdom has no `IntersectionObserver`; the end of the server source file
+  // list builds one. Quiet: the list never pages.
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe(): void {}
+      disconnect(): void {}
+    }
+  )
   scrollIntoView = vi.fn()
   Element.prototype.scrollIntoView = scrollIntoView
 })
