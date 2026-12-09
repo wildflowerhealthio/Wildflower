@@ -223,6 +223,7 @@
           "extension": [],
           "url": "http://schemas.carebook.com/v1/fhir/medicationdispense/extension/medicationrecord-processor",
           "valueReference": {
+            "display": "Rexall (store 4821)",
             "extension": [],
             "identifier": {
               "extension": [],
@@ -365,6 +366,7 @@
           "extension": [],
           "url": "http://schemas.carebook.com/v1/fhir/medicationdispense/extension/medicationrecord-processor",
           "valueReference": {
+            "display": "Rexall (store 4821)",
             "extension": [],
             "identifier": {
               "extension": [],
@@ -507,6 +509,7 @@
           "extension": [],
           "url": "http://schemas.carebook.com/v1/fhir/medicationdispense/extension/medicationrecord-processor",
           "valueReference": {
+            "display": "Rexall (store 4821)",
             "extension": [],
             "identifier": {
               "extension": [],
@@ -723,6 +726,7 @@
           "extension": [],
           "url": "http://schemas.carebook.com/v1/fhir/medicationrequest/extension/medicationrecord-processor",
           "valueReference": {
+            "display": "Rexall (store 4821)",
             "extension": [],
             "identifier": {
               "extension": [],
@@ -955,6 +959,7 @@
           "extension": [],
           "url": "http://schemas.carebook.com/v1/fhir/medicationrequest/extension/medicationrecord-processor",
           "valueReference": {
+            "display": "Rexall (store 4821)",
             "extension": [],
             "identifier": {
               "extension": [],
@@ -1187,6 +1192,7 @@
           "extension": [],
           "url": "http://schemas.carebook.com/v1/fhir/medicationrequest/extension/medicationrecord-processor",
           "valueReference": {
+            "display": "Rexall (store 4821)",
             "extension": [],
             "identifier": {
               "extension": [],
