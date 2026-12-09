@@ -7,6 +7,7 @@ import * as CarePlan from './care-plan.ts'
 import * as Condition from './condition.ts'
 import * as DiagnosticReport from './diagnostic-report.ts'
 import * as DocumentReference from './document-reference.ts'
+import * as Endpoint from './endpoint.ts'
 import * as Goal from './goal.ts'
 import * as ImagingStudy from './imaging-study.ts'
 import * as Immunization from './immunization.ts'
@@ -33,6 +34,7 @@ const FhirResourcesApi: HttpApi.HttpApi<
   | typeof Condition.httpApiGroup
   | typeof DiagnosticReport.httpApiGroup
   | typeof DocumentReference.httpApiGroup
+  | typeof Endpoint.httpApiGroup
   | typeof Goal.httpApiGroup
   | typeof ImagingStudy.httpApiGroup
   | typeof Immunization.httpApiGroup
@@ -58,6 +60,7 @@ const FhirResourcesApi: HttpApi.HttpApi<
   .add(Condition.httpApiGroup)
   .add(DiagnosticReport.httpApiGroup)
   .add(DocumentReference.httpApiGroup)
+  .add(Endpoint.httpApiGroup)
   .add(Goal.httpApiGroup)
   .add(ImagingStudy.httpApiGroup)
   .add(Immunization.httpApiGroup)
@@ -84,6 +87,7 @@ export {
   Condition,
   DiagnosticReport,
   DocumentReference,
+  Endpoint,
   Goal,
   ImagingStudy,
   Immunization,
