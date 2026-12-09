@@ -1015,7 +1015,7 @@ describe('RecordSheet edit', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
     const seeded = editorJson()
     const line = within(editor()).queryByText(
-      "Written as is over the existing record. Its resourceType and id can't be changed. Its identifiers are kept."
+      "Written as is over the existing record. Its resourceType, id and identifiers can't be changed."
     )
 
     await userEvent.click(within(editor()).getByRole('button', { name: 'Keep edit' }))
@@ -1058,7 +1058,7 @@ describe('RecordSheet edit', () => {
 
     expect(
       within(editor()).queryByText(
-        "Saved as is, in place of the record read from the file. Its resourceType can't be changed."
+        "Saved as is, in place of the record read from the file. Its resourceType and identifiers can't be changed."
       )
     ).not.toBeNull()
   })
