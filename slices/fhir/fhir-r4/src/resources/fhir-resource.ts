@@ -5,6 +5,7 @@ import * as AllergyIntolerance from './allergy-intolerance/allergy-intolerance.t
 import * as Binary from './binary/binary.ts'
 import * as CarePlan from './care-plan/care-plan.ts'
 import * as Condition from './condition/condition.ts'
+import * as Consent from './consent/consent.ts'
 import * as DiagnosticReport from './diagnostic-report/diagnostic-report.ts'
 import * as DocumentReference from './document-reference/document-reference.ts'
 import * as Endpoint from './endpoint/endpoint.ts'
@@ -43,6 +44,7 @@ const FhirResourceSchema = Schema.Union(
   Binary.Schema,
   CarePlan.Schema,
   Condition.Schema,
+  Consent.Schema,
   DiagnosticReport.Schema,
   DocumentReference.Schema,
   Endpoint.Schema,
