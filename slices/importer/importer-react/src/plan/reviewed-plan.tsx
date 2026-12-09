@@ -82,3 +82,4 @@ const ReviewedPlan = ({ settings, phase }: ReviewedPlanProps): JSX.Element =>
   )
 
 export { ReviewedPlan }
+export type { PhaseHoldingReview }

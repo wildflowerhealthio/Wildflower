@@ -42,7 +42,7 @@ import { formatRegistry } from './registry.ts'
 /**
  * How a choice action ended: `Changed` once its change is delivered, or
  * `Cancelled` when the reviewer cancelled the confirm the page asked first
- * (`ChoiceChangeConfirmHost`). A control the change takes away moves focus
+ * (`ImportActionsProvider`). A control the change takes away moves focus
  * on `Changed`; every other caller ignores it.
  */
 type ChoiceChangeOutcome = 'Changed' | 'Cancelled'

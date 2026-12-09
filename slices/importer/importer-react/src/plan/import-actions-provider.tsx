@@ -1,6 +1,6 @@
 /**
- * Choice change confirm host: the import's choice actions for every
- * control under it, each asking the reviewer first when its change removes
+ * Import actions provider: the import's actions for the review on screen,
+ * its choice actions asking the reviewer first when a change removes
  * edits, and the one confirm they ask with.
  *
  * @packageDocumentation
@@ -12,13 +12,10 @@ import { Array as Arr, Option } from 'effect'
 import { type JSX, type ReactNode, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 
-import type { ChoiceChangeOutcome, ImportActions } from '../../use-import-machine.ts'
-import { ImportActionsContext, useImportActions } from '../import-actions-context.ts'
-import {
-  type ChoiceChangeConfirmWording,
-  choiceChangeConfirmWording,
-} from '../wording/plan-text.ts'
+import type { ChoiceChangeOutcome, ImportActions } from '../use-import-machine.ts'
 import { ChoiceChangeConfirmDialog } from './choice-change-confirm-dialog.tsx'
+import { ImportActionsContext } from './import-actions-context.ts'
+import { type ChoiceChangeConfirmWording, choiceChangeConfirmWording } from './wording/plan-text.ts'
 
 /** A choice change waiting on the reviewer's answer: what the confirm says, and what each answer does. */
 interface AskedChoiceChange {
@@ -29,18 +26,21 @@ interface AskedChoiceChange {
   readonly cancel: () => void
 }
 
-/** What {@link ChoiceChangeConfirmHost} asks about, and for whom. */
-interface ChoiceChangeConfirmHostProps {
-  /** The plan under review, whose edits a change may remove. */
+/** What {@link ImportActionsProvider} provides, and over which plan. */
+interface ImportActionsProviderProps {
+  /** The screen's actions (`useImportMachine`), which deliver each event as it is asked. */
+  readonly actions: ImportActions
+  /** The plan under review, whose edits a choice change may remove. */
   readonly plan: ImportPlan.Type
-  /** The controls that change choices, which read the actions with `useImportActions`. */
+  /** The review on screen, whose components read the actions with `useImportActions`. */
   readonly children: ReactNode
 }
 
 /**
  * Provides the import's actions to `children` (`ImportActionsContext`),
  * the choice actions among them asking first, and shows the confirm they
- * ask with after `children`.
+ * ask with after `children`. `ImporterScreen` provides it around the
+ * review on screen.
  *
  * @remarks
  * An edit is made over where it starts, so a choice change that moves that
@@ -52,15 +52,18 @@ interface ChoiceChangeConfirmHostProps {
  * (`choiceChangeConfirmWording`), and is made only on the reviewer's yes: the
  * confirm closes first, so the page is no longer inert and the caller can
  * move focus once the action resolves `Changed`. Cancel changes nothing,
- * and the action resolves `Cancelled`. Every other action is the screen's
- * own.
+ * and the action resolves `Cancelled`.
  *
  * The actions are one object while the screen's are: each reads the plan
  * as it is when called, so a memoised row or card is not rendered again by
- * a new plan, nor by the confirm opening or closing.
+ * a new plan, nor by the confirm opening or closing. Every other action is
+ * `actions`' own.
  */
-const ChoiceChangeConfirmHost = ({ plan, children }: ChoiceChangeConfirmHostProps): JSX.Element => {
-  const actions = useImportActions()
+const ImportActionsProvider = ({
+  actions,
+  plan,
+  children,
+}: ImportActionsProviderProps): JSX.Element => {
   const [asked, setAsked] = useState<Option.Option<AskedChoiceChange>>(Option.none())
   const planRef = useRef(plan)
   useLayoutEffect(() => {
@@ -146,4 +149,4 @@ const ChoiceChangeConfirmHost = ({ plan, children }: ChoiceChangeConfirmHostProp
   )
 }
 
-export { ChoiceChangeConfirmHost }
+export { ImportActionsProvider }

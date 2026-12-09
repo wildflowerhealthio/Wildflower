@@ -364,7 +364,7 @@ const statusTextOf = (search: ExistingRecordSearch, listsNone: boolean): string 
  * and closes the dialog once that resolves `Changed`; Cancel, Escape and
  * the × close it with the
  * entry's choice as it was. A pick that removes the record's edit asks
- * first (`ChoiceChangeConfirmHost`), and Cancel there leaves the picker
+ * first (`ImportActionsProvider`), and Cancel there leaves the picker
  * open. While a search is read the last one's records
  * stay listed, the selection with them; a record the search no longer lists
  * once it lands is not selected. "No records match" is said only once the

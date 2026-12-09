@@ -5,10 +5,11 @@ import type { ImportActions } from '../use-import-machine.ts'
 
 /**
  * Holds the import's {@link ImportActions} for the review on screen
- * (`ReviewedPlan`), which `ImporterScreen` provides. Its value is the one
- * actions object `useImportMachine` returns, the same while the authed
- * runner and the query client are, so a memoised row or card that reads it
- * is not rendered again by a render of the screen. `null` outside the
+ * (`ReviewedPlan`), which `ImportActionsProvider` provides: the actions
+ * `useImportMachine` returns, the choice actions asking first when a
+ * change removes edits. Its value is one object while the authed runner
+ * and the query client are the same, so a memoised row or card that reads
+ * it is not rendered again by a render of the screen. `null` outside the
  * screen's review.
  */
 const ImportActionsContext = createContext<ImportActions | null>(null)

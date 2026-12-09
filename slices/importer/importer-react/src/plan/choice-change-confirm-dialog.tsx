@@ -2,7 +2,7 @@ import { ConfirmDialog } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
 import type { JSX } from 'react'
 
-import type { ChoiceChangeConfirmWording } from '../wording/plan-text.ts'
+import type { ChoiceChangeConfirmWording } from './wording/plan-text.ts'
 
 /** What {@link ChoiceChangeConfirmDialog} shows and does. */
 interface ChoiceChangeConfirmDialogProps {
@@ -16,7 +16,7 @@ interface ChoiceChangeConfirmDialogProps {
 
 /**
  * The confirm before a choice change that removes edits
- * (`ChoiceChangeConfirmHost`): its title, its line and its action, then
+ * (`ImportActionsProvider`): its title, its line and its action, then
  * Cancel. Closed while nothing is asked.
  */
 const ChoiceChangeConfirmDialog = ({

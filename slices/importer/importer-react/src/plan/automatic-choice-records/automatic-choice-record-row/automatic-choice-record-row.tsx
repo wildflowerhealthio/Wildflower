@@ -34,7 +34,7 @@ interface AutomaticChoiceRecordRowProps {
  * its existing records, save it as a new record, or don't add it. Reset is
  * offered only for a changed row; it takes itself away, so once the row is
  * back to its suggestion, focus moves to the row's choice. A reset that
- * removes the record's edit asks first (`ChoiceChangeConfirmHost`). A Patient's or a
+ * removes the record's edit asks first (`ImportActionsProvider`). A Patient's or a
  * Practitioner's row also links, under its choice, to the existing-record
  * picker: "Use existing…" while it has no existing record, else "Choose
  * another existing record…". Its group holds which record the picker is
