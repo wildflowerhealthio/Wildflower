@@ -582,7 +582,8 @@ The importer has no HTTP wire union to derive, so there is no separate
       (`shortened-values-edited-warning-banner.tsx`); else an
       `ErrorBanner`. The editor holds one `Option<EditRefusal>`.
   - `summary-card/summary-card.tsx` — `SummaryCard`, over the totals and
-    the batch: the kicker, "N records from M files" (M counts every
+    the batch: the kicker ("Import plan · not imported yet", "Import plan ·
+    importing…" while the write is in flight), "N records from M files" (M counts every
     picked file, those nothing was read from included; `summary-files.ts`'
     `pickedFileCountOf`), the four counts
     (Create, Update, Link to existing, Needs a decision, the last
@@ -647,7 +648,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     review, whether the write is in flight and the settings' status; it
     matches the review's write and renders one of three parts.
     `ReadyToWriteAction` is the sentence and the Import button (`WriteButton`,
-    "Import · 47 new, 2 updated, 65 linked", described by the sentence).
+    "Import · 47 new, 2 updated, 65 linked", described by the sentence),
+    which is busy while the write is in flight (`aria-busy`, react-tundraish's
+    `InlineSpinner`, **Importing…**).
     `UndecidedRecordAction` is a warning line naming the first record with
     no choice, **Go to record** (which scrolls that record's card into view,
     smoothly unless the reader asked for reduced motion, and focuses its
@@ -676,9 +679,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     `EditsNotKeptLine` the edits it did not keep, as another ("1 edit was
     not kept: the files were read again under the new settings."): a read
     again keeps no edit. Below 768px the bar's own box goes (`display:
-    contents`), so the sentence scrolls with the page and only the action's
-    box sticks; the warning line and Go to record sit inside the action, so
-    they stick with the button it disables.
+    contents`), so the sentence, or the warning line and Go to record, scroll
+    with the page and only `WriteButton`'s box, holding the button, sticks.
   - `automatic-choice-records/automatic-choice-records.tsx` — `AutomaticChoiceRecords`, the **Decided automatically** section,
     only when it has a section: a divider, the kicker "Optional",
     the heading, "N records. Matched by identifier, or with no similar
@@ -1085,7 +1087,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     ticked source files (`fetchSourceFiles`, in the order the selection
     holds them) and calls `onContinue` with the
     recognised files from this device, then those, as one batch. It is busy
-    (`aria-busy`, a spinner, **Reading…**) while it fetches and while
+    (`aria-busy`, react-tundraish's `InlineSpinner`, **Reading…**) while it fetches and while
     `readStatus` is `Reading`, and disabled while the batch would send
     nothing. A fetch that fails keeps the batch, and the rows say so under
     their heading. A folder is the same batch path: a DICOM study arrives
@@ -1393,7 +1395,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   capture), the red lines of an unreadable and an unrecognised file with no record read
   from either, Continue busy while a read is in flight, a failed search
   and a runner that rejects the read each keeping the batch to send
-  again, no way to leave while a held transaction is in flight, Cancel
+  again, Import busy, the plan saying it is importing and no way to leave
+  while a held transaction is in flight, Cancel
   import coming back to the batch, Import more files coming back to an
   empty one, and a batch of
   several files with a DICOM study among them. It
