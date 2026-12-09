@@ -82,7 +82,7 @@ const writeButton = (review: Review): HTMLButtonElement =>
 afterEach(cleanup)
 
 describe('WriteBar', () => {
-  it('names the first record with no choice while one has none, with Go to record and Import disabled', () => {
+  it('names the first record with no choice while one has none, with Go to record and Import disabled and described by it', () => {
     const review = reviewedPlanOf(
       planOfEntries([
         needingDecision(incomingRecordOf(tyraWire(), 'Tyra'), [
@@ -93,10 +93,12 @@ describe('WriteBar', () => {
 
     renderBar(review)
 
+    const line = screen.getByRole('status')
     expect({
-      line: screen.getByRole('status').textContent,
+      line: line.textContent,
       goToRecord: screen.getByRole('button', { name: GO_TO_RECORD_LABEL }) !== null,
       writeDisabled: writeButton(review).disabled,
+      describedByLine: writeButton(review).getAttribute('aria-describedby') === line.id,
     }).toEqual({
       line: undecidedRecordLine({
         resourceType: 'Patient',
@@ -105,6 +107,7 @@ describe('WriteBar', () => {
       }),
       goToRecord: true,
       writeDisabled: true,
+      describedByLine: true,
     })
   })
 

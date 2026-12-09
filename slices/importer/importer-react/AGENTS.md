@@ -645,17 +645,19 @@ The importer has no HTTP wire union to derive, so there is no separate
     takes none when every one is taken (a link), else every one. It is the
     parent of the per-field list #1469 adds.
   - `write-bar/write-bar.tsx` — `WriteBar`, the sticky bar, over the
-    review, whether the write is in flight and the settings' status; it
-    matches the review's write and renders one of three parts.
-    `ReadyToWriteAction` is the sentence and the Import button (`WriteButton`,
-    "Import · 47 new, 2 updated, 65 linked", described by the sentence),
-    which is busy while the write is in flight (`aria-busy`, react-tundraish's
-    `InlineSpinner`, **Importing…**).
-    `UndecidedRecordAction` is a warning line naming the first record with
-    no choice, **Go to record** (which scrolls that record's card into view,
-    smoothly unless the reader asked for reduced motion, and focuses its
-    first radio) and the button disabled. `NothingToWriteSentence`, when
-    nothing would be written, is a sentence alone (one for a plan whose
+    review, whether the write is in flight and the settings' status. One
+    exhaustive match over the review's write gives its sentence and whether
+    there is an Import and if it waits; the bar renders the sentence, then
+    the Import button (`WriteButton`, "Import · 47 new, 2 updated, 65
+    linked") once, described by the sentence through the id the bar makes,
+    busy while the write is in flight (`aria-busy`, react-tundraish's
+    `InlineSpinner`, **Importing…**). `ReadyToWriteSentence` is what the
+    write does, before an Import that waits only while the files are read
+    again. `UndecidedRecordLine` is a warning sentence naming the first
+    record with no choice and **Go to record** (which scrolls that record's
+    card into view, smoothly unless the reader asked for reduced motion, and
+    focuses its first radio), before a waiting Import. `NothingToWriteSentence`, when
+    nothing would be written, is a sentence alone, with no Import (one for a plan whose
     records are all the same as existing ones, one for files no record could
     be read from). While the files are read again under changed settings the
     ready sentence is "Reading the files again under the new settings…" and
@@ -679,8 +681,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     `EditsNotKeptLine` the edits it did not keep, as another ("1 edit was
     not kept: the files were read again under the new settings."): a read
     again keeps no edit. Below 768px the bar's own box goes (`display:
-    contents`), so the sentence, or the warning line and Go to record, scroll
-    with the page and only `WriteButton`'s box, holding the button, sticks.
+    contents`), so the sentence, or the warning sentence and Go to record,
+    scroll with the page and only Import's own card (`write-bar__import`)
+    sticks.
   - `automatic-choice-records/automatic-choice-records.tsx` — `AutomaticChoiceRecords`, the **Decided automatically** section,
     only when it has a section: a divider, the kicker "Optional",
     the heading, "N records. Matched by identifier, or with no similar
