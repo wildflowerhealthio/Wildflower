@@ -70,19 +70,22 @@ const ImportActionsProvider = ({
     planRef.current = plan
   }, [plan])
   const confirmingActions = useMemo((): ImportActions => {
-    /** Make `change` of `recordCount` records, at once when the plan it gives (`changed`) keeps every edit, else on the reviewer's yes. */
-    const changeConfirmingEditRemoval = ({
+    /** Make the change of `recordCount` records (`makeChange`), at once when the plan it gives (`planAfterChange`) keeps every edit, else on the reviewer's yes. */
+    const askBeforeRemovingEdits = ({
       recordCount,
-      changed,
-      change,
+      planAfterChange,
+      makeChange,
     }: {
       readonly recordCount: number
-      readonly changed: (plan: ImportPlan.Type) => ImportPlan.Type
-      readonly change: () => Promise<ChoiceChangeOutcome>
+      readonly planAfterChange: (plan: ImportPlan.Type) => ImportPlan.Type
+      readonly makeChange: () => Promise<ChoiceChangeOutcome>
     }): Promise<ChoiceChangeOutcome> => {
       const before = planRef.current
-      const editsRemoved = ImportPlan.keysWithEditRemoved({ before, after: changed(before) })
-      if (editsRemoved.length === 0) return change()
+      const editsRemoved = ImportPlan.keysWithEditRemoved({
+        before,
+        after: planAfterChange(before),
+      })
+      if (editsRemoved.length === 0) return makeChange()
       return new Promise((resolve) => {
         setAsked(
           Option.some({
@@ -91,7 +94,7 @@ const ImportActionsProvider = ({
               editsRemoved.length
             ),
             confirm: () => {
-              void change().then(resolve)
+              void makeChange().then(resolve)
             },
             cancel: () => {
               resolve('Cancelled')
@@ -104,26 +107,26 @@ const ImportActionsProvider = ({
       ...actions,
       makeChoice: (keys, choice) => {
         const recordKeys = Arr.fromIterable(keys)
-        return changeConfirmingEditRemoval({
+        return askBeforeRemovingEdits({
           recordCount: recordKeys.length,
-          changed: (before) => ImportPlan.choose(before, recordKeys, choice),
-          change: () => actions.makeChoice(recordKeys, choice),
+          planAfterChange: (before) => ImportPlan.choose(before, recordKeys, choice),
+          makeChange: () => actions.makeChoice(recordKeys, choice),
         })
       },
       resetChoices: (keys) => {
         const recordKeys = Arr.fromIterable(keys)
-        return changeConfirmingEditRemoval({
+        return askBeforeRemovingEdits({
           recordCount: recordKeys.length,
-          changed: (before) => ImportPlan.reset(before, recordKeys),
-          change: () => actions.resetChoices(recordKeys),
+          planAfterChange: (before) => ImportPlan.reset(before, recordKeys),
+          makeChange: () => actions.resetChoices(recordKeys),
         })
       },
       pickExistingRecord: (key, existing: FhirResourceWithId) =>
-        changeConfirmingEditRemoval({
+        askBeforeRemovingEdits({
           recordCount: 1,
-          changed: (before) =>
+          planAfterChange: (before) =>
             Option.getOrElse(chooseExisting(before, key, existing), () => before),
-          change: () => actions.pickExistingRecord(key, existing),
+          makeChange: () => actions.pickExistingRecord(key, existing),
         }),
     }
   }, [actions])
