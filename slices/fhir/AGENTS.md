@@ -15,6 +15,7 @@ The wire schemas cover these resources:
 - Goal
 - ImagingStudy
 - Immunization
+- List
 - Location
 - MedicationAdministration
 - MedicationDispense
