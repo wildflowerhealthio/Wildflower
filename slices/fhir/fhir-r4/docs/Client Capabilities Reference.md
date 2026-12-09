@@ -162,7 +162,7 @@ Per FHIR R4 § Practitioner.search, the standard parameters include `_id`, `_las
 
 Per FHIR R4 § Organization.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `name`, `phonetic`, `active`, `type`, `address` and its parts (`address-city`, `address-state`, `address-postalcode`, `address-country`, `address-use`), `partof`, `endpoint`. The `HttpApi` description declares: `_count`, `_cursor`, `_id`, `identifier`, `name`, `address`. `name` is a FHIR `string` parameter matched against the organization's `name` and each `alias`, and `address` against any part of any of its addresses, each passed through as written (a literal value is escaped with `StringSearchParam.escape` first). `identifier` is a `token`, passed through as written, so a pharmacy or lab is looked up by its store or licence number in the `system|value` form.
 
-Notably absent: `active`, `type`, `partof`, `endpoint`, `phonetic` and the `address-*` parts. Every parameter is single-valued.
+Notably absent: `active`, `type`, `partof`, `endpoint`, `phonetic` and the `address-*` parts.
 
 ## Organization choice / required / backbone modeling
 
@@ -192,7 +192,7 @@ Only **batch** semantics are exercised by this client's helpers today:
 
 Two shape narrowings on this client:
 
-- **The endpoint's entry `resource` type is `Schema.Any`, not the FHIR union.** Modeling `Bundle{entry.resource}` as `FhirResourceSchema` (the discriminated union of the eight domain resources) exploded the inferred client type past TS's serialize limit ("inferred type … exceeds the maximum length" on `FhirR4ResourcesHttpApiClient`). Every in-slice caller inspects a response by `entry.response.status` and decodes any returned `entry.resource` through `FhirResourceSchema` separately when it needs the typed shape, so the loose entry-body type never reaches a caller as truth.
+- **The endpoint's entry `resource` type is `Schema.Any`, not the FHIR union.** Modeling `Bundle{entry.resource}` as `FhirResourceSchema` (the discriminated union of every domain resource) exploded the inferred client type past TS's serialize limit ("inferred type … exceeds the maximum length" on `FhirR4ResourcesHttpApiClient`). Every in-slice caller inspects a response by `entry.response.status` and decodes any returned `entry.resource` through `FhirResourceSchema` separately when it needs the typed shape, so the loose entry-body type never reaches a caller as truth.
 - **Transaction semantics (atomic all-or-nothing) is not implemented.** The `Bundle.Submit` endpoint accepts a `transaction`-typed bundle at the type level, but no client helper builds one; a caller that wanted transaction semantics would raise both `entry.request` and the response-parsing side (a `500` on the whole bundle fails the transaction as a unit). Batch is enough for the importer's needs today (the reviewed set is preview-confirmed, so per-entry failure is the observability the user wants).
 
 The server (HFS) supports both batch and transaction bundles at `POST /` per its capability statement — the client-side narrowing is the only asymmetry.
