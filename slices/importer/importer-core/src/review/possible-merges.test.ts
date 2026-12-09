@@ -27,8 +27,9 @@ import {
   stored,
   tyraWire,
 } from '../testing/import-plan.test-helpers.ts'
-import { planOf } from '../testing/resolve-plan.test-helpers.ts'
+import { planOf, resolutionOf, resolvedOf } from '../testing/resolve-plan.test-helpers.ts'
 import {
+  editStartOf,
   type PossibleMerge,
   possibleMergeInto,
   possibleMergeIntoPicked,
@@ -680,6 +681,132 @@ describe('suggestedDifferencesOf', () => {
       ],
       prescriptionDifferences: [[], []],
       isOneSharedList: true,
+    })
+  })
+})
+
+/** Tyra stored with a phone number the import does not carry, and no gender. */
+const storedTyraWithPhone = stored({
+  ...tyraWire('tyra', { telecom: [{ system: 'phone', value: '555-0100' }] }),
+  id: 'p-1',
+})
+
+/** Tyra from `a.har`, stating her gender, found by identifier as `storedTyraWithPhone`. */
+const tyraWithGender = copyOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra')
+
+/** The plan of `tyraWithGender` alone, found by identifier as `storedTyraWithPhone`. */
+const planOfTyraWithGender = (): ImportPlan.Type =>
+  planOf(
+    [tyraWithGender],
+    serverHolding([
+      [
+        PlacedResource.recordKeyOf(tyraWithGender),
+        [candidate(storedTyraWithPhone, 'certain', 'identifier')],
+      ],
+    ])
+  )
+
+/** The entry of `copy`'s record in `plan`. */
+const entryOf = (plan: ImportPlan.Type, copy: PlacedResource.Type): PlanEntry.Type =>
+  Option.getOrThrow(ImportPlan.get(plan, PlacedResource.recordKeyOf(copy)))
+
+describe('editStartOf', () => {
+  it('should start an edit of a merge from what the merge writes: the existing record with the fields taken, under its id', () => {
+    // Arrange
+    const plan = ImportPlan.choose(
+      planOfTyraWithGender(),
+      [PlacedResource.recordKeyOf(tyraWithGender)],
+      RecordChoice.MergeIntoExistingRecord({
+        existing: storedTyraWithPhone,
+        fieldsTaken: HashSet.make('gender'),
+      })
+    )
+
+    // Act
+    const start = editStartOf(possibleMergesOf(plan), entryOf(plan, tyraWithGender))
+
+    // Assert
+    expect(start).toEqual(
+      stored({
+        ...tyraWire('tyra', {
+          gender: 'female',
+          telecom: [{ system: 'phone', value: '555-0100' }],
+        }),
+        id: 'p-1',
+      })
+    )
+  })
+
+  it('should start an edit of the later of two records into one existing record from it with the earlier one’s contribution applied', () => {
+    // Arrange
+    const plan = ImportPlan.choose(
+      twoRecordsIntoOne(),
+      [PlacedResource.recordKeyOf(first)],
+      RecordChoice.MergeIntoExistingRecord({
+        existing: sharedStored,
+        fieldsTaken: HashSet.make('gender'),
+      })
+    )
+
+    // Act
+    const start = editStartOf(possibleMergesOf(plan), entryOf(plan, second))
+
+    // Assert
+    expect(start).toEqual({ ...sharedStored, gender: 'female' })
+  })
+
+  it('should start an edit of a record saved as new from its resource, which has no id', () => {
+    // Arrange
+    const plan = planOf([tyraWithGender])
+
+    // Act
+    const start = editStartOf(possibleMergesOf(plan), entryOf(plan, tyraWithGender))
+
+    // Assert
+    expect(start).toEqual(IncomingRecord.resourceOf(entryOf(plan, tyraWithGender).record))
+  })
+
+  it('should start an edit of an edited record from its edit', () => {
+    // Arrange
+    const edit = stored({ ...tyraWire('tyra', { gender: 'other' }), id: 'p-1' })
+    const plan = ImportPlan.setEdit(
+      planOfTyraWithGender(),
+      PlacedResource.recordKeyOf(tyraWithGender),
+      Option.some(edit)
+    )
+
+    // Act
+    const start = editStartOf(possibleMergesOf(plan), entryOf(plan, tyraWithGender))
+
+    // Assert
+    expect(start).toBe(edit)
+  })
+
+  it('should keep a field only the existing record holds when an edit of a merge, made from where it starts, is written', () => {
+    // Arrange
+    const startWire = {
+      ...tyraWire('tyra', {
+        gender: 'female',
+        telecom: [{ system: 'phone', value: '555-0100' }],
+      }),
+      id: 'p-1',
+    }
+    const editWire = { ...startWire, birthDate: '1990-01-03' }
+    const plan = planOfTyraWithGender()
+    const start = editStartOf(possibleMergesOf(plan), entryOf(plan, tyraWithGender))
+    const edited = ImportPlan.setEdit(
+      plan,
+      PlacedResource.recordKeyOf(tyraWithGender),
+      Option.some(stored(editWire))
+    )
+
+    // Act
+    const { written } = resolvedOf(resolutionOf(edited), tyraWithGender)
+
+    // Assert
+    expect({ start, written }).toEqual({
+      start: stored(startWire),
+      written: Option.some(stored(editWire)),
     })
   })
 })

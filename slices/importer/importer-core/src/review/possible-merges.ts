@@ -7,19 +7,29 @@
  *
  * @packageDocumentation
  */
-import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Data, Equal, HashMap, Option } from 'effect'
+import {
+  type FhirResource,
+  type FhirResourceWithId,
+  sameStoredResource,
+} from '@wildflowerhealthio/fhir-r4/resources'
+import { Array as Arr, Data, Equal, HashMap, Option, pipe } from 'effect'
 
 import {
   type Difference,
   DifferencesMemo,
   ExistingRecord,
   type ImportPlan,
+  IncomingRecord,
   PlanEntry,
   RecordChoice,
   type RecordKey,
 } from '../domain/index.ts'
-import { MergeSequencesByExistingRecord, accumulatedIntoExistingOfEach } from '../merging/index.ts'
+import {
+  type Contribution,
+  MergeSequence,
+  MergeSequencesByExistingRecord,
+  accumulatedIntoExistingOfEach,
+} from '../merging/index.ts'
 
 /**
  * An existing record an entry of the plan could merge into, how the plan
@@ -212,7 +222,64 @@ const possibleMergeIntoPicked = (
       })
   )
 
+/**
+ * What `merge`, `entry`'s choice, writes before any edit: the existing
+ * record with what has accumulated into it applied (its possible merge's
+ * `existingWithContributionsApplied`), then the fields `merge` takes from
+ * the record's resource laid over it and the record's identifiers added
+ * (`MergeSequence.existingWithContributionsApplied`), under the existing
+ * record's id.
+ *
+ * @throws When `entry` has no possible merge into `merge`'s existing
+ *   record. Every existing record a choice names is among the entry's
+ *   (`PlanEntry.existingRecordsOf`), so that is a defect.
+ */
+const mergedResourceOf = (
+  possibleMerges: PossibleMerges,
+  entry: PlanEntry.Type,
+  merge: Contribution.MergeChoice
+): FhirResourceWithId => {
+  const { existingWithContributionsApplied } = Option.getOrThrowWith(
+    possibleMergeInto(possibleMerges, entry.record.key, merge.existing),
+    () => new Error('A merge into an existing record the entry has no possible merge into')
+  )
+  return MergeSequence.existingWithContributionsApplied(
+    Arr.of({
+      existing: existingWithContributionsApplied,
+      incomingResource: IncomingRecord.resourceOf(entry.record),
+      fieldsTaken: merge.fieldsTaken,
+      isEdit: false,
+    })
+  )
+}
+
+/**
+ * The resource an edit of `entry` starts from: its edit, when it has one;
+ * else, when its effective choice merges it into an existing record, what
+ * that merge writes ({@link mergedResourceOf}), under the existing
+ * record's id; else its record's resource, which has no id until it is
+ * written.
+ *
+ * @remarks
+ * An edit replaces the content of what its record writes whole
+ * (`MergeSequence`), so an edit of a merge starts from the merge's result,
+ * and keeps every field only the existing record holds. Records after it
+ * in merge order still lay their taken fields over the edit.
+ */
+const editStartOf = (possibleMerges: PossibleMerges, entry: PlanEntry.Type): FhirResource =>
+  Option.getOrElse(entry.edit, () =>
+    pipe(
+      PlanEntry.effectiveChoice(entry),
+      Option.filter(RecordChoice.is('MergeIntoExistingRecord')),
+      Option.match({
+        onNone: (): FhirResource => IncomingRecord.resourceOf(entry.record),
+        onSome: (merge) => mergedResourceOf(possibleMerges, entry, merge),
+      })
+    )
+  )
+
 export {
+  editStartOf,
   possibleMergeInto,
   possibleMergeIntoPicked,
   possibleMergeOf,

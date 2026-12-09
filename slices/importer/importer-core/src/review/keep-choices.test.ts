@@ -336,6 +336,44 @@ describe('keepChoices', () => {
     })
   })
 
+  it('should keep no edit, and name the key of each record edited, in the plan read again or not, in the order of the plan they were made on', () => {
+    // Arrange — Tyra and her prescription both edited; the plan read again holds only Tyra
+    const tyraEdited = Option.some(detached(tyraWire('tyra', { gender: 'other' })))
+    const prescriptionEdited = Option.some(
+      detached({
+        ...prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' }),
+        status: 'stopped',
+      })
+    )
+    const from = ImportPlan.setEdit(
+      ImportPlan.setEdit(
+        planOfCopies([first, prescription]),
+        PlacedResource.recordKeyOf(prescription),
+        prescriptionEdited
+      ),
+      PlacedResource.recordKeyOf(first),
+      tyraEdited
+    )
+
+    // Act
+    const { plan: withChoicesKept, keysOfEditsNotKept } = keepChoices({
+      from,
+      onto: planOfCopies([first, second]),
+    })
+
+    // Assert
+    expect({
+      edits: withChoicesKept.entries.map(({ edit }) => edit),
+      keysOfEditsNotKept,
+    }).toEqual({
+      edits: [Option.none(), Option.none()],
+      keysOfEditsNotKept: [
+        PlacedResource.recordKeyOf(first),
+        PlacedResource.recordKeyOf(prescription),
+      ],
+    })
+  })
+
   it('should name a choice whose record’s key changed when read again, as a setting that changes its identifier does', () => {
     // Arrange — Tyra read again under another identifier: another record
     const tyraUnderOtherKey = copyOf(

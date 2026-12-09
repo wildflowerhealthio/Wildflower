@@ -5,6 +5,8 @@ import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
 import {
   Difference,
+  ImportPlan,
+  IncomingRecord,
   MatchedRecord,
   PlanEntry,
   RecordChoice,
@@ -40,7 +42,8 @@ import { RecordSheet } from './record-sheet.tsx'
  * then its other sections: the changed fields and the field each checkbox
  * takes, the records that reference a record not added, how many records
  * reference a record by field, and the references a record makes, a
- * reference to a record of the import showing that record.
+ * reference to a record of the import showing that record; then its JSON
+ * editor: an edit kept, changed and removed, and an edit refused.
  */
 
 vi.mock('@wildflowerhealthio/fhir-r4-react', async (importOriginal) => {
@@ -74,7 +77,10 @@ afterEach(() => {
 
 /** `review` after `event`, as the Review machine gives it. */
 const afterEvent = (review: Review, event: ReviewMachine.Event): Review => {
-  const outcome = ReviewMachine.apply({ state: { review, choicesNotKept: [] }, event })
+  const outcome = ReviewMachine.apply({
+    state: { review, choicesNotKept: [], editsNotKept: [] },
+    event,
+  })
   return outcome._tag === 'Continues' ? outcome.destination.review : review
 }
 
@@ -87,16 +93,20 @@ const keyOf = (review: Review, title: string): RecordKey.Type =>
 interface RenderedSheet {
   /** Each choice made in it, in order. */
   readonly choicesMade: readonly RecordChoice.Type[]
+  /** Each edit kept or removed in it, in order. */
+  readonly editsMade: readonly PlanEntry.Type['edit'][]
   readonly onClosed: ReturnType<typeof vi.fn<() => void>>
 }
 
 /**
  * The sheet of the record of `initial` titled `title`, over a review it
- * holds, which the choices made in it step as the Review machine does.
+ * holds, which the choices made in it step as the Review machine does,
+ * while the files are read again when `isReadingAgain`.
  */
-const renderSheet = (initial: Review, title: string): RenderedSheet => {
+const renderSheet = (initial: Review, title: string, isReadingAgain = false): RenderedSheet => {
   const initialKey = keyOf(initial, title)
   const choicesMade: RecordChoice.Type[] = []
+  const editsMade: PlanEntry.Type['edit'][] = []
   const onClosed = vi.fn<() => void>()
   const Sheet = (): JSX.Element => {
     const [review, setReview] = useState(initial)
@@ -117,6 +127,12 @@ const renderSheet = (initial: Review, title: string): RenderedSheet => {
             )
           )
         },
+        setRecordEdit: (editedKey, edit) => {
+          editsMade.push(edit)
+          setReview((current) =>
+            afterEvent(current, ReviewMachine.Event.RecordEditSet({ key: editedKey, edit }))
+          )
+        },
       })
     )
     const referencedRecords = useReferencedRecords(review)
@@ -129,6 +145,7 @@ const renderSheet = (initial: Review, title: string): RenderedSheet => {
             Arr.findFirst(review.resolution, ({ entry }) => Equal.equals(entry.record.key, key))
           )}
           writeInFlight={false}
+          isReadingAgain={isReadingAgain}
           switchActiveRecord={setKey}
           onClosed={onClosed}
         />
@@ -140,7 +157,7 @@ const renderSheet = (initial: Review, title: string): RenderedSheet => {
       <Sheet />
     </QueryClientProvider>
   )
-  return { choicesMade, onClosed }
+  return { choicesMade, editsMade, onClosed }
 }
 
 /** The sheet's dialog. */
@@ -474,7 +491,7 @@ describe('RecordSheet', () => {
             description: ['Suggested', 'New · not referenced', 'Written as a new record.'],
           },
         ],
-        buttons: ['Close'],
+        buttons: ['Close', 'Edit JSON'],
       },
       onceUsed: {
         options: [
@@ -491,7 +508,7 @@ describe('RecordSheet', () => {
             description: ['Suggested', 'New · not referenced', 'Written as a new record.'],
           },
         ],
-        buttons: ['Close', 'Change'],
+        buttons: ['Close', 'Change', 'Edit JSON'],
       },
     })
   })
@@ -606,7 +623,7 @@ describe('RecordSheet', () => {
     }).toEqual({
       options: ['Use this existing record', 'Save as a new record', "Don't add"],
       chosen: true,
-      buttons: ['Close'],
+      buttons: ['Close', 'Edit JSON'],
     })
   })
 
@@ -847,6 +864,214 @@ describe('RecordSheet references', () => {
     }).toEqual({
       references: ['performer → PractitionerPractitioner/elsewhere', 'subjectSomebodyDisplay only'],
       buttons: 0,
+    })
+  })
+})
+
+describe('RecordSheet edit', () => {
+  /** The editor's dialog, open over the sheet. */
+  const editor = (): HTMLElement => screen.getByRole('dialog', { name: 'Edit JSON' })
+
+  /** The editor's text field. */
+  const editorText = (): HTMLTextAreaElement =>
+    within(editor()).getByLabelText<HTMLTextAreaElement>('Record JSON')
+
+  /** Replace the editor's text with `text`, pasted. */
+  const replaceEditorTextWith = async (text: string): Promise<void> => {
+    await userEvent.clear(editorText())
+    await userEvent.click(editorText())
+    await userEvent.paste(text)
+  }
+
+  /** The sheet's chips and its links into the editor, as they read. */
+  const editShown = (): unknown => ({
+    chips: ['Changed', 'Edited'].filter((chip) => within(sheet()).queryByText(chip) !== null),
+    links: ['Edit JSON', 'Change edit', 'Remove edit'].filter(
+      (name) => within(sheet()).queryByRole('button', { name }) !== null
+    ),
+  })
+
+  it('opens the editor over the sheet on the record as it is written, keeps an edit, and says the record is edited', async () => {
+    const { editsMade } = renderSheet(asRead(), 'Dr Bell')
+    const before = editShown()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+    const seeded = editorText().value
+    await replaceEditorTextWith(seeded.replace('"Bell"', '"Belle"'))
+    await userEvent.click(within(editor()).getByRole('button', { name: 'Keep edit' }))
+
+    expect({
+      before,
+      seededWith: [seeded.includes('"resourceType": "Practitioner"'), seeded.includes('"Bell"')],
+      edits: editsMade.map(Option.map((edit) => JSON.stringify(edit).includes('"Belle"'))),
+      title: within(sheet()).getByRole('heading', { level: 3 }).textContent,
+      after: editShown(),
+      focusOn: document.activeElement?.textContent,
+    }).toEqual({
+      before: { chips: [], links: ['Edit JSON'] },
+      seededWith: [true, true],
+      edits: [Option.some(true)],
+      title: 'Bo Belle',
+      after: { chips: ['Edited'], links: ['Change edit', 'Remove edit'] },
+      focusOn: 'Change edit',
+    })
+  })
+
+  it('changes an edit from where it stands, and removes it, with focus on the link left', async () => {
+    const { editsMade } = renderSheet(asRead(), 'Dr Bell')
+    await userEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+    await replaceEditorTextWith(editorText().value.replace('"Bell"', '"Belle"'))
+    await userEvent.click(within(editor()).getByRole('button', { name: 'Keep edit' }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Change edit' }))
+    const seededAgain = editorText().value.includes('"Belle"')
+    await userEvent.click(within(editor()).getByRole('button', { name: 'Cancel' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Remove edit' }))
+
+    expect({
+      seededAgain,
+      edits: editsMade.map(Option.isSome),
+      title: within(sheet()).getByRole('heading', { level: 3 }).textContent,
+      shown: editShown(),
+      focusOn: document.activeElement?.textContent,
+    }).toEqual({
+      seededAgain: true,
+      edits: [true, false],
+      title: 'Bo Bell',
+      shown: { chips: [], links: ['Edit JSON'] },
+      focusOn: 'Edit JSON',
+    })
+  })
+
+  it('keeps the editor open on text that is not JSON, saying why, and edits nothing', async () => {
+    const { editsMade } = renderSheet(asRead(), 'Dr Bell')
+    await userEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+
+    await replaceEditorTextWith('{ not json')
+    await userEvent.click(within(editor()).getByRole('button', { name: 'Keep edit' }))
+
+    expect({
+      alerts: within(editor()).getAllByRole('alert').length,
+      edits: editsMade.length,
+    }).toEqual({ alerts: 1, edits: 0 })
+  })
+
+  it('keeps nothing when the text is kept as it was', async () => {
+    const { editsMade } = renderSheet(asRead(), 'Dr Bell')
+    await userEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+
+    await userEvent.click(within(editor()).getByRole('button', { name: 'Keep edit' }))
+
+    expect({ edits: editsMade.length, shown: editShown() }).toEqual({
+      edits: 0,
+      shown: { chips: [], links: ['Edit JSON'] },
+    })
+  })
+
+  /** A stored Tyra with a phone number the import does not carry, another birth date and no gender. */
+  const storedTyraWithPhone = storedOf({
+    ...tyraWire({ birthDate: '1991-03-04', telecom: [{ system: 'phone', value: '555-0100' }] }),
+    id: 's-1',
+  })
+
+  /** The review of Tyra alone, found by identifier as {@link storedTyraWithPhone}, which her suggestion merges her into, taking her gender. */
+  const reviewOfTyraIntoStoredWithPhone = (): Review =>
+    reviewOfMatch(
+      tyra,
+      storedTyraWithPhone,
+      Suggestion.make(
+        Option.some(
+          RecordChoice.mergeFillingGaps(storedTyraWithPhone, [
+            Difference.FillsGap({ field: 'gender' }),
+          ])
+        ),
+        Suggestion.OneIdentifierMatch()
+      )
+    )
+
+  /** The editor's text, parsed. */
+  const editorJson = (): unknown => JSON.parse(editorText().value)
+
+  it('opens the editor of a merge on what the merge writes, under the existing record’s id, and keeps nothing when it is kept as it was', async () => {
+    const { editsMade } = renderSheet(reviewOfTyraIntoStoredWithPhone(), 'Tyra')
+    await userEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+    const seeded = editorJson()
+    const line = within(editor()).queryByText(
+      "Written as is over the existing record. Its resourceType and id can't be changed. Its identifiers are kept."
+    )
+
+    await userEvent.click(within(editor()).getByRole('button', { name: 'Keep edit' }))
+
+    expect({ seeded, hasLine: line !== null, edits: editsMade.length }).toEqual({
+      seeded: {
+        ...tyraWire({
+          birthDate: '1991-03-04',
+          gender: 'female',
+          telecom: [{ system: 'phone', value: '555-0100' }],
+        }),
+        id: 's-1',
+      },
+      hasLine: true,
+      edits: 0,
+    })
+  })
+
+  it('keeps an edit of a merge with every field only the existing record holds, and its id', async () => {
+    const { editsMade } = renderSheet(reviewOfTyraIntoStoredWithPhone(), 'Tyra')
+    await userEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+
+    await replaceEditorTextWith(editorText().value.replace('"1991-03-04"', '"1990-01-02"'))
+    await userEvent.click(within(editor()).getByRole('button', { name: 'Keep edit' }))
+
+    expect(editsMade).toEqual([
+      Option.some(
+        storedOf({
+          ...tyraWire({ gender: 'female', telecom: [{ system: 'phone', value: '555-0100' }] }),
+          id: 's-1',
+        })
+      ),
+    ])
+  })
+
+  it('says what an edit of a record saved as new is written over', async () => {
+    renderSheet(asRead(), 'Dr Bell')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+
+    expect(
+      within(editor()).queryByText(
+        "Saved as is, in place of the record read from the file. Its resourceType can't be changed."
+      )
+    ).not.toBeNull()
+  })
+
+  it('disables Edit JSON while the files are read again', () => {
+    renderSheet(asRead(), 'Dr Bell', true)
+
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Edit JSON' }).disabled).toBe(true)
+  })
+
+  it('disables Change edit while the files are read again, and leaves Remove edit, which moves focus to the title', async () => {
+    const review = asRead()
+    const key = keyOf(review, 'Dr Bell')
+    const { record } = Option.getOrThrow(ImportPlan.get(review.plan, key))
+    const edited = afterEvent(
+      review,
+      ReviewMachine.Event.RecordEditSet({
+        key,
+        edit: Option.some(IncomingRecord.resourceOf(record)),
+      })
+    )
+
+    renderSheet(edited, 'Dr Bell', true)
+    const disabled = ['Change edit', 'Remove edit'].map(
+      (name) => screen.getByRole<HTMLButtonElement>('button', { name }).disabled
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Remove edit' }))
+
+    expect({ disabled, focusOn: document.activeElement?.tagName }).toEqual({
+      disabled: [true, false],
+      focusOn: 'H3',
     })
   })
 })

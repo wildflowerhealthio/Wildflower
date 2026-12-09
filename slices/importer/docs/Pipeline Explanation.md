@@ -104,6 +104,7 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 - A **merge sequence** is the contributions to one existing record, in merge order (`MergeSequence`). A later contribution's taken fields win over an earlier one's. An edit replaces the existing record's content whole.
 - Records merge one at a time, in merge order. What has **accumulated into existing** when a record's turn comes is, for each existing record, the merge sequence of the records that merged into it first (`accumulatedIntoExisting`). The record's own contribution is in none of them.
 - A **possible merge** is an existing record an entry could merge into, how the plan knows of it, that record with what has accumulated into it applied, and the differences of the entry's resource as reviewed from it (`PossibleMerge`).
+- An edit **starts** from what its record writes (`editStartOf`): for a merge, the existing record with what has accumulated into it and the record's taken fields applied, under the existing record's id; for any other choice, the record's resource, which has no id. So an edit of a merge keeps every field only the existing record holds. An edit that decodes to where it started keeps nothing.
 - A reviewer's choice is **kept** across a read again when its record is still in the plan. A choice whose record is gone is not kept.
 - A **batch as read** is the batch's copies, the settings it was read under, and when its files were first read (`BatchAsRead`). A **planned batch** is a batch as read and its plan (`PlannedBatch`).
 - The **plan's resolution** is one resolved record per plan entry: its label, its id, its references once resolved, and what is written for it (`PlanResolution`). The **totals** count the resolved records by label, overall and per file set (`PlanTotals`).
@@ -216,7 +217,7 @@ A record suggested for `SeveralIdentifierMatches` or `NameMatchReferenced` is li
 
 ## Review
 
-The Review machine holds the review of the batch under review, and the keys of the records whose choice the last read again could not keep (`{ review, choicesNotKept }`). The import holds that state in its Reviewing phase, as `reviewing`. The machine waits on the reviewer. It gives no side effect and never fails.
+The Review machine holds the review of the batch under review, the keys of the records whose choice the last read again could not keep, and the keys of the records whose edit it did not keep (`{ review, choicesNotKept, editsNotKept }`). The import holds that state in its Reviewing phase, as `reviewing`. The machine waits on the reviewer. It gives no side effect and never fails.
 
 ```mermaid
 flowchart TB
@@ -238,7 +239,7 @@ flowchart TB
 
     planned -- "startReviewing" --> resolve
     theReview -- "shown" --> reviewer
-    reviewer -- "ChoiceMade, ChoicesReset, ExistingRecordPicked:<br/>the plan with the choice" --> resolve
+    reviewer -- "ChoiceMade, ChoicesReset, ExistingRecordPicked, RecordEditSet:<br/>the plan with the choice or the edit" --> resolve
     reviewer -- "WriteAsked, the review's write Ready<br/>and not empty" --> handedOn
     handedOn --> write
     write -- "one transaction" --> server
@@ -251,9 +252,10 @@ The reviewer's events:
 - `ChoiceMade`: a choice made for the records under some keys (`ImportPlan.choose`).
 - `ChoicesReset`: the records under some keys back to their suggestions (`ImportPlan.reset`).
 - `ExistingRecordPicked`: a server record picked for one record to merge into (`chooseExisting`). The merge takes the fields that fill a gap in the picked record, with what has accumulated into it applied. It changes nothing when the plan holds no entry for the record.
+- `RecordEditSet`: one record edited to the reviewer's own resource, or its edit removed (`ImportPlan.setEdit`). It changes nothing when the plan holds no entry for the record.
 - `WriteAsked`: Write asked.
 
-The first three each give a plan. The machine continues with the review of the same batch with that plan (`reviewWithPlan`), and clears the choices not kept.
+The first four each give a plan. The machine continues with the review of the same batch with that plan (`reviewWithPlan`), and clears the choices and edits not kept.
 
 In an import with a reviewer, Resolve runs only in the Review machine. It runs:
 
@@ -370,14 +372,14 @@ flowchart TB
     readAgain -- "fails" --> failedReadAgain
 ```
 
-- When a read again starts, the choices not kept and the last read again's failure are cleared.
+- When a read again starts, the choices and edits not kept and the last read again's failure are cleared.
 - When the read again hands on its planned batch, the Review machine reviews it, with a new resolution memo, as its plan has a new differences memo. The reviewer's choices are kept on its plan by record key (`keepChoices`). A choice made while the read again ran is kept too.
 - When the read again fails, the review stays as it was. The import holds the side effect that failed.
 - A later settings change overtakes a read again under way.
 
 Keeping choices has four rules:
 
-- Only a reviewer's choice is kept, never a suggestion. A reviewer's edit is not kept.
+- Only a reviewer's choice is kept, never a suggestion. A reviewer's edit is not kept: it was made over the record as read under the settings before. The key of each record edited is among the edits not kept, and the page says how many there are.
 - Save as new and don't add are kept as they are.
 - A kept merge goes into its server record as the new plan found it. Of its fields taken, it keeps only those that still differ.
 - A choice whose record is no longer in the plan is not kept. Its key is among the choices not kept, and the page says how many there are. A setting that changes a record's key makes it another record.
@@ -453,7 +455,6 @@ The contract a format implements, and the placing of one file set, are in `impor
 - **Minted ids are drawn again on every read.** A read again of its format gives a resource with no key identifier a new provisional id. A record that only sits under its derived provisional id counts as an identifier match (#1467).
 - **A file picked twice is read twice** (#1555).
 - **A merge takes fields three ways only**: those that fill a gap, every differing field, or none. Choosing field by field is #1469.
-- **The reviewer cannot edit a record.** The plan can hold an edit and Resolve writes it, but no event sets one (#1464).
 - **Two incoming records that are the same thing cannot be merged.** A reference several of them match names none, stays as it is, and the server is not asked about it (#1470).
 - **The server is read at Match and not checked again at Write.** A server that changes during the review is not noticed.
 
