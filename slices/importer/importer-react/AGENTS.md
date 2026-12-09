@@ -5,12 +5,11 @@ flow from choosing files to writing their import plan, plus the React half of
 the closed format registry. One surface a host app mounts, reading the authed
 runner out of router context:
 
-- **`ImporterScreen`** — choose one or more files (local files dropped or
-  chosen, or source files already on the FHIR server), read them into an
-  **import plan** against the existing records, review the plan on the
-  import plan page, and write it as one transaction. Every source picks a
-  **batch**: several local files, several folder entries, several server
-  rows.
+- **`ImporterScreen`** — gather a **staged batch** at Choose files (files
+  from this device dropped or chosen over as many drops and dialogs as the
+  reviewer likes, and source files already on the FHIR server ticked), read
+  it into an **import plan** against the existing records with Continue,
+  review the plan on the import plan page, and write it as one transaction.
 
 The read and the plan — splitting a batch by the format that claims each
 pick, running each format's `decode`, matching the records against the server,
@@ -21,7 +20,8 @@ package is the React state, the views, and the write around them.
 The anonymize surface is the anonymizer's shell
 ([anonymizer-react](../../anonymizer/anonymizer-react/AGENTS.md)), not part of
 this package. This package exports `ServerSourceFileList` — the
-uploaded-source-files pick source, spanning every registered format's source
+uploaded-source-files pick source with its own selection and **Use as
+source** action, spanning every registered format's source
 files (HAR, LifeLabs PDF, DICOM) — which a host passes into that shell's
 `serverSource` slot. It also exports `ImporterWalkthroughAnchor`, the
 `data-walkthrough` values (`walkthrough-core`'s `walkthroughAnchor`) on the
@@ -101,13 +101,20 @@ The importer has no HTTP wire union to derive, so there is no separate
 
 - **`src/importer-screen.tsx`** — the flow, top to bottom: one exhaustive
   `Match` over the phase of the import's state (`useImportMachine`).
-  Picking is the `ImportFilePicker`. Planning is react-tundraish's
-  `GateCard`, the loader card, with one reading message. Failed is a
-  danger `Notice` with **Choose other files** as its action. Reviewing,
-  Writing and Done are one `ReviewedPlan`, at the same place for all
-  three, under the import's actions (`ImportActionsContext`). Every message
-  of the flow that is a notice is react-tundraish's `Notice`, so it looks
-  and announces as an `ErrorBanner` does.
+  Picking, Planning and Failed are one `ImportFilePicker`, Choose files,
+  told where the read of its batch is (`readStatusOf`: `NotAsked`,
+  `Reading` or `Failed`): while reading, its Continue is busy; a failed
+  read is a danger `Notice` above its lists, the batch still there to fix
+  and send again. Reviewing, Writing and Done are one `ReviewedPlan`, at
+  the same place for all three, under the import's actions
+  (`ImportActionsContext`). Every message of the flow that is a notice is
+  react-tundraish's `Notice`, so it looks and announces as an
+  `ErrorBanner` does. The screen holds the **staged batch**
+  (`sources/staged-batch.ts`, React state only: the import's machine never
+  sees it), so it outlives the picker. **Cancel import** is `startOver` and
+  comes back to the batch that was read; **Import more files**, after a
+  write, empties the batch and then starts over, and is the screen's
+  handler, passed to `ReviewedPlan` and on to `WriteCompleteNotice`.
   It reads everything from router context (no props).
 - **`src/use-import-machine.ts`** — `useImportMachine`, the import the
   screen holds, beside its one caller. It runs `importer-core`'s
@@ -141,16 +148,15 @@ The importer has no HTTP wire union to derive, so there is no separate
     component of the review that calls an action reads it there with
     `useImportActions()`, which throws outside the screen's review: a row,
     a card, a group's menu, the existing-record picker's pick, the record
-    sheet's choice, the write bar, a file's Settings, the page's Cancel
-    import and the complete notice's Import more files. What changes with a
+    sheet's choice, the write bar, a file's Settings and the page's Cancel
+    import. What changes with a
     choice or a phase stays a prop: the review, the plan, the rows, groups
     and entries, the possible merges, the settings, their status, the
     choices and edits not kept, the write's failure and `writeInFlight`. Rows and cards are memoised over props equal in value, and a
     context whose value changed with a choice would render every row and
     card that reads it again; the actions object is the same from render to
     render, so reading it renders none again. `ImportFilePicker`, before the
-    review, takes `pickFiles` as its `onPick`, and the read-failed notice
-    calls `startOver`.
+    review, takes `pickFiles` as its `onContinue`.
     An action returns before its event is applied: the
     event is applied after the action returns, never inside it. The
     machine applies its events one at a time, so two actions in one tick
@@ -242,7 +248,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     was read under, `readAt`, the `plan`, its `resolution`, `totals` and
     `write`, and its `possibleMerges`. The components read these off it
     and derive none of them. It renders the `ImportPlanPage` at Reviewing
-    and Writing, and the `WriteCompleteNotice` at Done. At Reviewing the
+    and Writing, and the `WriteCompleteNotice` at Done, with the screen's
+    Import more files (`onImportMoreFiles`). At Reviewing the
     page's `writeFailure` is the phase's `lastWriteFailure` and its
     `choicesNotKept` the count of the Review machine's `choicesNotKept`,
     and its `editsNotKept` the count of the machine's `editsNotKept`.
@@ -1018,7 +1025,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     by, so a value reads the same in a title and in a difference.
   - `write-complete-notice.tsx` — a section labelled by its heading,
     **Import complete**, then a success `Notice` of what was created,
-    updated and linked, with **Import more files** as its action.
+    updated and linked, with **Import more files** as its action, which the
+    screen passes in (`onImportMoreFiles`): it empties the staged batch and
+    starts over.
   - `wording/plan-text.ts` — every sentence, label and plural the page shows.
     `wording/record-text.ts` — how a record or resource is named in a sentence:
     `titleOf` (a record: a Patient's or Practitioner's name, else the plan's
@@ -1041,40 +1050,73 @@ The importer has no HTTP wire union to derive, so there is no separate
   source here yields `PickedFile.NamedBytes` (`{ fileName, bytes }`); the id a
   pick is known by is `importer-core`'s `readPickedFiles` to mint, and nothing
   in this directory does. Each component holds its own state and
-  handlers, and shows what it reads in small parts beside it.
+  handlers, but for the staged batch, which the screen holds, and shows
+  what it reads in small parts beside it.
   `sources-text.ts` holds every word they show.
-  - `import-file-picker/` — `ImportFilePicker` composes the drop-and-pick
-    zone, the file input it opens, a **Choose files** button, a **Choose a
-    folder** button, what a pick rejected, and the server source file list.
-    `local-file.ts` is the format-blind "read a local file's bytes and
-    identify it against the registered formats' `detect`" gate; no format's
-    `decode` runs at pick time; its `rejectionNoticeFromPick` says what a
-    pick rejected: a lone rejected file with nothing accepted keeps its own
-    message, any other mix names the rejected files. A server pick clears
-    it. There are no modes: a local pick is never trimmed, and the
-    server list inside it is mounted with no cap. The folder pick is the same
-    batch path: a DICOM study arrives as a directory of hundreds of `.dcm`
-    files, and the files it yields go through the same detectors and the same
-    by-name rejection notice.
-  - `server-source-file-list/` — `ServerSourceFileList`, the uploaded-source-
-    files pick source: one flat list of rows, paged by a bottom sentinel, a
-    per-row selection control and an explicit **Preview**. It spans every
+  - `staged-batch.ts` — the `StagedBatch` namespace, pure: the files
+    gathered at Choose files and not yet read. A file from this device is a
+    `LocalFile` once identified, `Recognised` by the registered format whose
+    `detect` claimed it (a `FormatKind`, which keys the registry that titles
+    it), with its bytes, or `Unrecognised`, its name alone, and a
+    `StagedLocalFile` in the batch: that `LocalFile` under an `id` no other
+    file staged since the batch was empty has, so a file staged twice is two
+    files, each with its own Remove. The ticked source files are a
+    `SourceFileSelection`. `localFilesToRead` is the recognised files in the
+    order staged, and `countToRead` how many files Continue sends: an
+    unrecognised file is never sent and never counted.
+  - `import-file-picker/` — `ImportFilePicker` is Choose files over the
+    staged batch it is given (`batch`, `applyBatchChange`): the drop zone (a
+    button that opens the file dialog), a line naming the formats read,
+    **Choose a folder** (a browser opens a folder in a dialog of its own),
+    the read failure, the files staged **From this device**
+    (`staged-local-file-item.tsx`'s `StagedLocalFileItem`: titled by the
+    format's registry title over the file name, with **Remove**; an
+    unrecognised one titled by its name, tinted and saying so), the server source file rows (`ServerSourceFileRows`,
+    their selection the batch's ticked source files), and **Continue with N
+    files**. A drop or a dialog stages every file it yields, recognised or
+    not; `local-file.ts`'s `identifyLocalFile` reads a file's bytes and
+    identifies it as a `LocalFile` against the registry's formats in
+    registry order (no format's `decode` runs while staging); the picker,
+    its rows and the server rows all read the registry themselves. Continue fetches the
+    ticked source files (`fetchSourceFiles`, in the order the selection
+    holds them) and calls `onContinue` with the
+    recognised files from this device, then those, as one batch. It is busy
+    (`aria-busy`, a spinner, **Reading…**) while it fetches and while
+    `readStatus` is `Reading`, and disabled while the batch would send
+    nothing. A fetch that fails keeps the batch, and the rows say so under
+    their heading. A folder is the same batch path: a DICOM study arrives
+    as a directory of hundreds of `.dcm` files.
+  - `server-source-file-list/` — the uploaded source files on the FHIR
+    server. `server-source-file-rows.tsx`'s `ServerSourceFileRows` is the
+    heading, what a failed fetch of the selection says (`selectionFetchFailed`), one
+    flat list of rows, the next page loading as the list's end scrolls into
+    view, each with a selection
+    control and an explicit **Preview**; it holds no selection
+    (`selection`, `onSelectionChange`, `maxPicks`), but a toggle hands the
+    caller the selection with the row in its listed place, since only the
+    rows know the server's order. What its caller passes as `children` (the
+    list's action) shows after the rows once the server lists any. It spans every
     registered format through `PickedFile.FromDocumentReference` under that
-    format's constants, and is exported for the anonymizer shell's
-    `serverSource` slot as much as used here.
-    `SourceFileRows` shows what it holds: a failed load, the first page
-    loading, none, or a `SourceFileRowItem` per row. The pick action shows
-    once there are rows, disabled while nothing is selected, and a line
-    says while the next page loads. `source-file-selection.ts` holds the selection and its one
-    knob, **`maxPicks`**: left out there is no cap, and the one **Use selected
-    as source** action fetches every checked row and hands them on as one
-    list; `maxPicks={1}` renders the rows as radios sharing a name, so
-    selecting one deselects every other, and names the action **Use as
-    source**; any other cap disables the remaining checkboxes once it is
-    reached. The list decides nothing about what an import _is_, and groups
-    nothing: a row that names a `context.related` resource shows it as a
-    secondary line, the selected rows go on as one pick, and the format's
-    `decode` groups them.
+    format's constants. `SourceFileRows` shows what it holds: a failed load,
+    the first page loading, none, or a `SourceFileRowItem` per row: titled
+    by its format's registry title (`row.format`) over its file name, which
+    wraps rather than being cut short, with its date and Preview beside it,
+    or under it below 768px. A line says while the next page loads.
+    `server-source-file-list.tsx`'s `ServerSourceFileList` is those rows
+    with a selection of its own and one action that fetches every selected
+    row and hands them on as one list (`onPick`); it is exported for the
+    anonymizer shell's `serverSource` slot. The action shows once there are
+    rows, disabled while nothing is selected. `source-file-selection.ts`
+    holds a selection, the selected rows in the server's listed order (rows,
+    so a row ticked on a page no longer loaded can still be fetched, and
+    keeps its place among the ticked rows), and its one knob, **`maxPicks`**: left out there is no cap,
+    and the action is **Use selected as source**; `maxPicks={1}` renders
+    the rows as radios sharing a name, so selecting one deselects every
+    other, and names the action **Use as source**; any other cap disables
+    the remaining checkboxes once it is reached. The rows decide nothing
+    about what an import _is_, and group nothing: a row that names a
+    `context.related` resource shows it as a secondary line, the selected
+    rows go on as one batch, and the format's `decode` groups them.
     - `source-file-preview/` — `SourceFilePreviewDialog`, the raw-contents
       modal a row's Preview opens. Its body reads the source file back once
       per open and says while it loads or that it could not be read;
@@ -1091,8 +1133,8 @@ The importer has no HTTP wire union to derive, so there is no separate
   format they came from, each row dated by the stored resource's own
   `meta.lastUpdated`; plus `fetchSourceFile` — the one
   fetch-and-decode through `PickedFile.FromDocumentReference` under that
-  format's constants, which both a row selection and the preview modal read
-  through.
+  format's constants, which a selection's fetch (`fetchSourceFiles`, every
+  row of one) and the preview modal read through.
   The continuation cursor comes out of a bundle's `next` link through
   `fhir-r4/clients`' `nextPageToken` (see the trap); `keys.ts` holds the
   query-key roots.
@@ -1106,7 +1148,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   links survive a re-read, and a file re-picked off the server mints the source
   file it came from, which the plan links to rather than writes again. The
   source-file list query is invalidated after every write that was sent (a fresh
-  source file is a new `DocumentReference` the picker should see next pick).
+  source file is a new `DocumentReference` the picker should list next time).
 
 ## Traps
 
@@ -1157,16 +1199,14 @@ The importer has no HTTP wire union to derive, so there is no separate
   system; `isWebTrace` and any format's source-file predicate never both
   hold. The list must never surface a trace.
 - **The picker identifies each local file syntactically through the
-  registered formats' `detect`, not a full parse.** `acceptLocalFile`
-  runs `importer-fundamentals`' `identify` over the registered importers,
-  so every format's `detect` runs on every drop — cheap on purpose — and a
-  file no format claims is rejected _at the picker_, next to the control
-  the user just used. In a batch the accepted files are handed on together
-  and the rejected ones are named in the notice; a **lone** rejected file
-  with nothing accepted keeps its own rejection message. The full parse
-  still runs in that format's `decode` one step downstream, so a file the
-  picker accepted whose bytes are malformed lands in the import plan as its own
-  unreadable file rather than a batch-wide error.
+  registered formats' `detect`, not a full parse.** `identifyLocalFile`
+  runs `FormatDetector.claiming` over the registry's formats, so every
+  format's `detect` runs on every file staged — cheap on purpose — and a
+  file no format claims is staged by name, shown as not recognised in the
+  list next to the control the reviewer just used, and never sent. The
+  full parse still runs in that format's `decode` one step downstream, so a
+  file staged as recognised whose bytes are malformed lands in the import
+  plan as its own unreadable file rather than a batch-wide error.
 - **`fhir-r4/clients`' `nextPageToken` reads a present-but-empty
   `_cursor=` as token-less.** `''` is not `null`, so TanStack Query would
   take it for a real cursor and re-request page one forever.
@@ -1174,10 +1214,10 @@ The importer has no HTTP wire union to derive, so there is no separate
   file, potentially megabytes (a multi-MB HAR, a PDF); `SourceFileRow` holds
   only the id, its classified format, and, each as an `Option`, the title,
   what it is a source of, and the stored resource's `meta.lastUpdated`.
-  `fetchSourceFile` reads the one file the user selected or previewed. Listing
+  `fetchSourceFile` reads a file the reviewer selected or previewed. Listing
   the bytes to render a title would pull every source file onto the device to
   draw a list.
-- **A row selection decodes through its format's source file codec and keeps
+- **A selected row decodes through its format's source file codec and keeps
   the bytes verbatim.** `fetchSourceFile` decodes
   `PickedFile.FromDocumentReference` with the row's format's
   `sourceFileFormat` provided as the `PickedFile.Format` service, as
@@ -1214,8 +1254,8 @@ The importer has no HTTP wire union to derive, so there is no separate
   the picker all the way to the mint, and nothing in between re-encodes it.
 - **A group format's files are re-picked together or not at all.** Picking one
   source file of a study off the server yields a one-file study, which is a
-  different `ImagingStudy` than the one that was imported. That is why the list
-  is multi-select and hands every selected row on as one pick, and why each row
+  different `ImagingStudy` than the one that was imported. That is why the rows
+  are multi-select and every ticked row goes on in one batch, and why each row
   shows what it is a source of (`context.related` — a study's source files name the
   `ImagingStudy` they were read into, which `subject` cannot distinguish, since
   every study of one patient shares it). The line is a label, not a grouping:
@@ -1230,7 +1270,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   through a ref rather than as JSX, since React does not declare the attribute
   and writing it as a prop would need a cast.
 - **The source-file list runs on the page's SMART runtime, one way.**
-  `useSourceFilesQuery`, the picker's row-select, and the preview modal's
+  `useSourceFilesQuery`, the fetch of a selection, and the preview modal's
   fetch all read `useRunSmart()` (`SmartRuntimeContext`, which
   `SmartHandshakeGate` provides), since the listing's next-link read needs
   `SmartClient`, which the router context's `useRunAuthed()` runner is not
@@ -1253,19 +1293,29 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   a stub `HttpClient`; the runner is built through `fhir-r4-react/smart`'s
   `buildSmartRouterContext` so a bearer token rides the wire and the test can
   assert `Authorization: Bearer …` and the search URL against the recorded
-  requests. The three-paths test synthesizes a `DataTransfer` for the drop,
-  uploads to the hidden input for the pick, and clicks a row for the server source;
+  requests. It holds the staged batch above the picker as the screen does
+  (`StagingPicker`). The three-paths test synthesizes a `DataTransfer` for the drop,
+  uploads to the hidden input for the pick, and ticks a row for the server source,
+  then sends all three with one Continue; the rest stage over two picks,
+  Remove one copy of a file staged twice, list an unrecognised file without
+  sending or counting it, disable Continue while it would send nothing, show
+  it busy while the batch is read and keep the batch when the read fails,
+  and keep it when a ticked source file cannot be fetched;
   the server source file fixtures are hand-built `DocumentReference` JSON with base64
   `data` so a `Uint8Array` from jsdom's realm never has to satisfy the codec's
   `instanceof` check.
 - `sources/server-source-file-list/server-source-file-list.test.tsx` drives the
-  list over the same seams: paging, selection under each cap, an untitled
-  row, a failed first load, and Preview (JSON, a PDF, JSON above the size
-  limit, and any other content type as a notice of its size).
+  list over the same seams: paging, selection under each cap, the selection
+  handed on in the server's order, a failed fetch keeping the selection,
+  an untitled row, a failed first load, and Preview (JSON, a PDF, JSON
+  above the size limit, and any other content type as a notice of its
+  size); and `ServerSourceFileRows` alone holding no selection and saying
+  when its caller's fetch failed.
   The sources' pure rules are tested beside them without rendering:
+  `staged-batch.test.ts` staging, Remove, what is sent and what is counted;
   `server-source-file-list/source-file-selection.test.ts` the selection
-  under each cap, and `import-file-picker/local-file.test.ts` the local
-  gate and what a pick's rejections say.
+  under each cap and in the server's listed order; and
+  `import-file-picker/local-file.test.ts` how a local file is identified.
 - `importer-screen.test.tsx` is the end-to-end one: it replaces only the router
   seam and drives the whole flow over the recording stub FHIR server in
   `screen-server.test-helpers.ts`, reading one ordered request log back. It
@@ -1337,9 +1387,11 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   plan read again;
   a study's decode notes before its Settings, and no Settings for a
   capture), the red lines of an unreadable and an unrecognised file with no record read
-  from either, the loader card while a read is in flight, a failed search,
-  a runner that rejects the read, no way to
-  leave while a held transaction is in flight, cancel, and a batch of
+  from either, Continue busy while a read is in flight, a failed search
+  and a runner that rejects the read each keeping the batch to send
+  again, no way to leave while a held transaction is in flight, Cancel
+  import coming back to the batch, Import more files coming back to an
+  empty one, and a batch of
   several files with a DICOM study among them. It
   re-wraps `TextEncoder` output through the ambient `Uint8Array` (a jsdom
   single-realm workaround; the production encode stays `new

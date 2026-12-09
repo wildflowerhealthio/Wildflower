@@ -26,7 +26,6 @@ import {
   REMOVE_EDIT_QUESTION,
   CHOOSE_A_RECORD_LABEL,
   CHOOSE_ANOTHER_EXISTING_LABEL,
-  CHOOSE_OTHER_FILES_LABEL,
   COMPLETE_HEADING,
   createAllLabel,
   DECIDED_AUTOMATICALLY_HEADING,
@@ -45,8 +44,6 @@ import {
   noRecordsMatch,
   onImportLabel,
   OTHER_EXISTING_RECORDS_HEADING,
-  READ_FAILED_MESSAGE,
-  READING_MESSAGE,
   REFUSED_MESSAGE,
   settingsNotAppliedMessage,
   TRY_AGAIN_LABEL,
@@ -89,6 +86,13 @@ import {
   routingServer,
   writes,
 } from './screen-server.test-helpers.ts'
+import {
+  continueLabel,
+  NOTHING_TO_CONTINUE_LABEL,
+  READ_FAILED_MESSAGE,
+  READING_LABEL,
+  removeFileLabel,
+} from './sources/sources-text.ts'
 
 /** The label of the option a row's choice selects. */
 const selectedLabelOf = (select: HTMLSelectElement): string | null | undefined =>
@@ -197,7 +201,7 @@ describe('ImporterScreen', () => {
     render(<ImporterScreen />, { wrapper: withQueryClient })
 
     // Act
-    await userEvent.upload(screen.getByLabelText('Import file'), harFile('portal-session.har'))
+    await readFiles(harFile('portal-session.har'))
 
     // Assert — the source file, the Patient and two Observations, all new
     const summary = await screen.findByRole('region', { name: 'Summary' })
@@ -232,7 +236,7 @@ describe('ImporterScreen', () => {
     // Arrange
     currentRunAuthed = routingServer({})
     render(<ImporterScreen />, { wrapper: withQueryClient })
-    await userEvent.upload(screen.getByLabelText('Import file'), harFile('portal-session.har'))
+    await readFiles(harFile('portal-session.har'))
 
     // Act
     await userEvent.click(await findWriteButton())
@@ -266,7 +270,7 @@ describe('ImporterScreen', () => {
       },
     })
     render(<ImporterScreen />, { wrapper: withQueryClient })
-    await userEvent.upload(screen.getByLabelText('Import file'), harFile('portal-session.har'))
+    await readFiles(harFile('portal-session.har'))
 
     // Act
     await userEvent.click(await findWriteButton())
@@ -295,13 +299,13 @@ describe('ImporterScreen', () => {
     // Arrange — import the capture once, then choose it again
     currentRunAuthed = routingServer({})
     render(<ImporterScreen />, { wrapper: withQueryClient })
-    await userEvent.upload(screen.getByLabelText('Import file'), harFile('portal-session.har'))
+    await readFiles(harFile('portal-session.har'))
     await userEvent.click(await findWriteButton())
     await userEvent.click(await screen.findByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
     const written = writes().length
 
     // Act
-    await userEvent.upload(screen.getByLabelText('Import file'), harFile('portal-session.har'))
+    await readFiles(harFile('portal-session.har'))
 
     // Assert — every record links to the record the first import wrote
     const summary = await screen.findByRole('region', { name: 'Summary' })
@@ -326,7 +330,7 @@ describe('ImporterScreen', () => {
     await userEvent.click(
       await screen.findByRole('checkbox', { name: 'Select server-session.har' })
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Use selected as source' }))
+    await userEvent.click(screen.getByRole('button', { name: continueLabel(1) }))
     await userEvent.click(await findWriteButton())
     await screen.findByRole('heading', { name: COMPLETE_HEADING })
 
@@ -358,10 +362,7 @@ describe('ImporterScreen', () => {
     render(<ImporterScreen />, { wrapper: withQueryClient })
 
     // Act
-    await userEvent.upload(
-      screen.getByLabelText('Import file'),
-      new File([NAMED_PATIENT_HAR], 'a.har', { type: 'application/json' })
-    )
+    await readFiles(new File([NAMED_PATIENT_HAR], 'a.har', { type: 'application/json' }))
 
     // Assert
     const summary = await screen.findByRole('region', { name: 'Summary' })
@@ -375,20 +376,14 @@ describe('ImporterScreen', () => {
     // Arrange — Tyra Banks imported off server A
     currentRunAuthed = routingServer({})
     render(<ImporterScreen />, { wrapper: withQueryClient })
-    await userEvent.upload(
-      screen.getByLabelText('Import file'),
-      harOf(tyraBanksHar(SERVER_A), 'a.har')
-    )
+    await readFiles(harOf(tyraBanksHar(SERVER_A), 'a.har'))
     await userEvent.click(await findWriteButton())
     await userEvent.click(await screen.findByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
     const [storedPatient] = resourceWrites('Patient')
     const firstImport = writes().length
 
     // Act — her capture off server B, which names her under another id
-    await userEvent.upload(
-      screen.getByLabelText('Import file'),
-      harOf(tyraBanksHar(SERVER_B), 'b.har')
-    )
+    await readFiles(harOf(tyraBanksHar(SERVER_B), 'b.har'))
 
     // Assert — the stored Patient is a probable match, already selected
     const card = await findManualInspectionRecordCard(
@@ -435,10 +430,7 @@ describe('ImporterScreen', () => {
       render(<ImporterScreen />, { wrapper: withQueryClient })
 
       // Act
-      await userEvent.upload(
-        screen.getByLabelText('Import file'),
-        harOf(tyraBanksHar(SERVER_A), 'a.har')
-      )
+      await readFiles(harOf(tyraBanksHar(SERVER_A), 'a.har'))
 
       // Assert
       const card = await findManualInspectionRecordCard(
@@ -469,10 +461,7 @@ describe('ImporterScreen', () => {
     it('writes the import onto the namesake chosen', async () => {
       // Arrange
       render(<ImporterScreen />, { wrapper: withQueryClient })
-      await userEvent.upload(
-        screen.getByLabelText('Import file'),
-        harOf(tyraBanksHar(SERVER_A), 'a.har')
-      )
+      await readFiles(harOf(tyraBanksHar(SERVER_A), 'a.har'))
       const card = await findManualInspectionRecordCard(
         'Select a Patient record for Tyra Banks from a.har'
       )
@@ -506,10 +495,7 @@ describe('ImporterScreen', () => {
     it('writes a new Patient when it is saved as a new record', async () => {
       // Arrange
       render(<ImporterScreen />, { wrapper: withQueryClient })
-      await userEvent.upload(
-        screen.getByLabelText('Import file'),
-        harOf(tyraBanksHar(SERVER_A), 'a.har')
-      )
+      await readFiles(harOf(tyraBanksHar(SERVER_A), 'a.har'))
       const card = await findManualInspectionRecordCard(
         'Select a Patient record for Tyra Banks from a.har'
       )
@@ -534,10 +520,7 @@ describe('ImporterScreen', () => {
     it('writes no Patient when it is not added, and its Observations keep her name with no reference', async () => {
       // Arrange
       render(<ImporterScreen />, { wrapper: withQueryClient })
-      await userEvent.upload(
-        screen.getByLabelText('Import file'),
-        harOf(tyraBanksHar(SERVER_A), 'a.har')
-      )
+      await readFiles(harOf(tyraBanksHar(SERVER_A), 'a.har'))
       const card = await findManualInspectionRecordCard(
         'Select a Patient record for Tyra Banks from a.har'
       )
@@ -577,8 +560,7 @@ describe('ImporterScreen', () => {
       ],
     })
     render(<ImporterScreen />, { wrapper: withQueryClient })
-    await userEvent.upload(
-      screen.getByLabelText('Import file'),
+    await readFiles(
       harOf(
         tyraBanksHar(SERVER_A, {
           gender: 'female',
@@ -638,10 +620,7 @@ describe('ImporterScreen', () => {
       transactionsHeldUntil: held,
     })
     render(<ImporterScreen />, { wrapper: withQueryClient })
-    await userEvent.upload(
-      screen.getByLabelText('Import file'),
-      harOf(tyraBanksHar(SERVER_A, { gender: 'female' }), 'a.har')
-    )
+    await readFiles(harOf(tyraBanksHar(SERVER_A, { gender: 'female' }), 'a.har'))
     const card = await findManualInspectionRecordCard(
       'Select a Patient record for Tyra Banks from a.har'
     )
@@ -686,10 +665,7 @@ describe('ImporterScreen', () => {
       },
     })
     render(<ImporterScreen />, { wrapper: withQueryClient })
-    await userEvent.upload(
-      screen.getByLabelText('Import file'),
-      harOf(tyraBanksHar(SERVER_A), 'a.har')
-    )
+    await readFiles(harOf(tyraBanksHar(SERVER_A), 'a.har'))
     const card = await findManualInspectionRecordCard(
       'Select a Patient record for Tyra Banks from a.har'
     )
@@ -725,7 +701,7 @@ describe('ImporterScreen', () => {
     // Act
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Select notes.txt' }))
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select broken.har' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Use selected as source' }))
+    await userEvent.click(screen.getByRole('button', { name: continueLabel(2) }))
 
     // Assert — no records, both files counted, and nothing to import
     const summary = await screen.findByRole('region', { name: 'Summary' })
@@ -738,7 +714,7 @@ describe('ImporterScreen', () => {
     expect(screen.queryByRole('button', { name: /^Import ·/ })).toBeNull()
   })
 
-  it('says the files could not be planned when the runner rejects the read, and goes back to the files', async () => {
+  it('says the files could not be planned when the runner rejects the read, keeping them to try again', async () => {
     // Arrange — the page's own runner lists the source files; the plan's
     // runner rejects, as a sign-in that lapsed does
     currentRunAuthed = routingServer({})
@@ -746,27 +722,29 @@ describe('ImporterScreen', () => {
     render(<ImporterScreen />, { wrapper: withQueryClient })
 
     // Act
-    await userEvent.upload(screen.getByLabelText('Import file'), harFile('portal-session.har'))
+    await readFiles(harFile('portal-session.har'))
 
-    // Assert
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      `⚠Error: ${READ_FAILED_MESSAGE} ${CHOOSE_OTHER_FILES_LABEL}`
-    )
-    await userEvent.click(screen.getByRole('button', { name: CHOOSE_OTHER_FILES_LABEL }))
-    expect(screen.getByRole('region', { name: 'File source' })).toBeDefined()
+    // Assert — said above the files, which are still there to read again
+    expect((await screen.findByRole('alert')).textContent).toBe(`⚠Error: ${READ_FAILED_MESSAGE}`)
+    expect(
+      screen.getByRole('button', { name: removeFileLabel('portal-session.har') })
+    ).toBeDefined()
+    expect(screen.getByRole('button', { name: continueLabel(1) })).toHaveProperty('disabled', false)
   })
 
-  it('shows the loader card while the files are read', async () => {
+  it('shows Continue busy while the files are read', async () => {
     // Arrange — the plan's runner never answers, so the read stays in flight
     currentRunAuthed = routingServer({})
     currentRunPlan = () => new Promise<never>(() => {})
     render(<ImporterScreen />, { wrapper: withQueryClient })
 
     // Act
-    await userEvent.upload(screen.getByLabelText('Import file'), harFile('portal-session.har'))
+    await readFiles(harFile('portal-session.har'))
 
     // Assert
-    expect(within(await screen.findByRole('status')).getByText(READING_MESSAGE)).toBeDefined()
+    const reading = await screen.findByRole('button', { name: READING_LABEL })
+    expect(reading.getAttribute('aria-busy')).toBe('true')
+    expect(reading).toHaveProperty('disabled', true)
   })
 
   it('offers no way to leave while the transaction is in flight, and completes once it lands', async () => {
@@ -777,7 +755,7 @@ describe('ImporterScreen', () => {
     })
     currentRunAuthed = routingServer({ transactionsHeldUntil: held })
     render(<ImporterScreen />, { wrapper: withQueryClient })
-    await userEvent.upload(screen.getByLabelText('Import file'), harFile('portal-session.har'))
+    await readFiles(harFile('portal-session.har'))
 
     // Act
     await userEvent.click(await findWriteButton())
@@ -794,38 +772,66 @@ describe('ImporterScreen', () => {
     expect(writes().filter(isResourceWrite)).toHaveLength(3)
   })
 
-  it('says the files could not be planned when a search fails, and goes back to the files', async () => {
+  it('says the files could not be planned when a search fails, and reads them again from the same batch', async () => {
     // Arrange
     currentRunAuthed = routingServer({ failSearches: true })
     render(<ImporterScreen />, { wrapper: withQueryClient })
 
     // Act
-    await userEvent.upload(screen.getByLabelText('Import file'), harFile('portal-session.har'))
+    await readFiles(harFile('portal-session.har'))
 
     // Assert
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      `⚠Error: ${READ_FAILED_MESSAGE} ${CHOOSE_OTHER_FILES_LABEL}`
-    )
+    expect((await screen.findByRole('alert')).textContent).toBe(`⚠Error: ${READ_FAILED_MESSAGE}`)
 
-    // Act
-    await userEvent.click(screen.getByRole('button', { name: CHOOSE_OTHER_FILES_LABEL }))
+    // Act — Continue again, the search failing again
+    const readsOfFirstTry = reads().length
+    await userEvent.click(screen.getByRole('button', { name: continueLabel(1) }))
 
-    // Assert
-    expect(screen.getByRole('region', { name: 'File source' })).toBeDefined()
+    // Assert — the same batch was read and planned again, and is still there
+    await waitFor(() => {
+      expect(reads().length).toBeGreaterThan(readsOfFirstTry)
+    })
+    expect((await screen.findByRole('alert')).textContent).toBe(`⚠Error: ${READ_FAILED_MESSAGE}`)
+    expect(
+      screen.getByRole('button', { name: removeFileLabel('portal-session.har') })
+    ).toBeDefined()
   })
 
-  it('goes back to choosing files with nothing written when the import is cancelled', async () => {
+  it('goes back to Choose files with the files read still there and nothing written when the import is cancelled', async () => {
     // Arrange
     currentRunAuthed = routingServer({})
     render(<ImporterScreen />, { wrapper: withQueryClient })
-    await userEvent.upload(screen.getByLabelText('Import file'), harFile('portal-session.har'))
+    await readFiles(harFile('portal-session.har'))
 
     // Act
     await userEvent.click(await screen.findByRole('button', { name: CANCEL_IMPORT_LABEL }))
 
     // Assert
     expect(screen.getByRole('region', { name: 'File source' })).toBeDefined()
+    expect(
+      screen.getByRole('button', { name: removeFileLabel('portal-session.har') })
+    ).toBeDefined()
+    expect(screen.getByRole('button', { name: continueLabel(1) })).toHaveProperty('disabled', false)
     expect(writes()).toHaveLength(0)
+  })
+
+  it('goes back to Choose files with nothing chosen after Import more files', async () => {
+    // Arrange
+    currentRunAuthed = routingServer({})
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+    await readFiles(harFile('portal-session.har'))
+    await userEvent.click(await findWriteButton())
+
+    // Act
+    await userEvent.click(await screen.findByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
+
+    // Assert
+    expect(screen.getByRole('region', { name: 'File source' })).toBeDefined()
+    expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull()
+    expect(screen.getByRole('button', { name: NOTHING_TO_CONTINUE_LABEL })).toHaveProperty(
+      'disabled',
+      true
+    )
   })
 
   describe('Decided automatically', () => {
@@ -833,13 +839,13 @@ describe('ImporterScreen', () => {
       // Arrange — import the capture once, then choose it again
       currentRunAuthed = routingServer({})
       render(<ImporterScreen />, { wrapper: withQueryClient })
-      await userEvent.upload(screen.getByLabelText('Import file'), harFile('portal-session.har'))
+      await readFiles(harFile('portal-session.har'))
       await userEvent.click(await findWriteButton())
       await userEvent.click(await screen.findByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
       const written = writes().length
 
       // Act
-      await userEvent.upload(screen.getByLabelText('Import file'), harFile('portal-session.har'))
+      await readFiles(harFile('portal-session.har'))
 
       // Assert — no row listed, each group folded
       const decided = await screen.findByRole('region', { name: DECIDED_AUTOMATICALLY_HEADING })
@@ -881,10 +887,7 @@ describe('ImporterScreen', () => {
       // Arrange
       currentRunAuthed = routingServer({})
       render(<ImporterScreen />, { wrapper: withQueryClient })
-      await userEvent.upload(
-        screen.getByLabelText('Import file'),
-        harOf(tyraBanksHar(SERVER_A), 'a.har')
-      )
+      await readFiles(harOf(tyraBanksHar(SERVER_A), 'a.har'))
       const tyra = await findRowChoice('Tyra Banks')
       expect(rowTextOf(tyra)).toEqual([
         'Tyra Banks',
@@ -926,11 +929,11 @@ describe('ImporterScreen', () => {
       // Arrange — the capture imported once, then chosen again
       currentRunAuthed = routingServer({})
       render(<ImporterScreen />, { wrapper: withQueryClient })
-      await userEvent.upload(screen.getByLabelText('Import file'), harFile('portal-session.har'))
+      await readFiles(harFile('portal-session.har'))
       await userEvent.click(await findWriteButton())
       await userEvent.click(await screen.findByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
       const storedObservations = resourceWrites('Observation').map(({ id }) => id)
-      await userEvent.upload(screen.getByLabelText('Import file'), harFile('portal-session.har'))
+      await readFiles(harFile('portal-session.har'))
       await screen.findByRole('heading', { name: /^Observation ·/u })
       const observations = groupOf('Observation')
       const summary = screen.getByRole('region', { name: 'Summary' })
@@ -975,10 +978,10 @@ describe('ImporterScreen', () => {
       // Arrange — the capture imported once, then chosen again, its Observations unfolded
       currentRunAuthed = routingServer({})
       render(<ImporterScreen />, { wrapper: withQueryClient })
-      await userEvent.upload(screen.getByLabelText('Import file'), harFile('portal-session.har'))
+      await readFiles(harFile('portal-session.har'))
       await userEvent.click(await findWriteButton())
       await userEvent.click(await screen.findByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
-      await userEvent.upload(screen.getByLabelText('Import file'), harFile('portal-session.har'))
+      await readFiles(harFile('portal-session.har'))
       await screen.findByRole('heading', { name: /^Observation ·/u })
       const observations = groupOf('Observation')
       await userEvent.click(
@@ -1016,10 +1019,7 @@ describe('ImporterScreen', () => {
       render(<ImporterScreen />, { wrapper: withQueryClient })
 
       // Act
-      await userEvent.upload(
-        screen.getByLabelText('Import file'),
-        harOf(tyraBanksHar(SERVER_A, { gender: 'female' }), 'a.har')
-      )
+      await readFiles(harOf(tyraBanksHar(SERVER_A, { gender: 'female' }), 'a.har'))
 
       // Assert
       const tyra = await findRowChoice('Tyra Banks')
@@ -1051,7 +1051,7 @@ describe('ImporterScreen', () => {
       })
       currentRunAuthed = routingServer({ transactionsHeldUntil: held })
       render(<ImporterScreen />, { wrapper: withQueryClient })
-      await userEvent.upload(screen.getByLabelText('Import file'), harFile('portal-session.har'))
+      await readFiles(harFile('portal-session.har'))
       const decided = await screen.findByRole('region', { name: DECIDED_AUTOMATICALLY_HEADING })
 
       // Act
@@ -1080,7 +1080,7 @@ describe('ImporterScreen', () => {
     render(<ImporterScreen />, { wrapper: withQueryClient })
 
     // Act
-    await userEvent.upload(screen.getByLabelText('Import file'), [
+    await readFiles([
       harFile('a.har'),
       dicomFile('I1.dcm', { SeriesInstanceUID: 'S1', SeriesNumber: 1, SOPInstanceUID: 'I1' }),
       dicomFile('I2.dcm', { SeriesInstanceUID: 'S1', SeriesNumber: 1, SOPInstanceUID: 'I2' }),
@@ -1126,10 +1126,7 @@ describe('ImporterScreen', () => {
       // Arrange
       currentRunAuthed = routingServer({})
       render(<ImporterScreen />, { wrapper: withQueryClient })
-      await userEvent.upload(
-        screen.getByLabelText('Import file'),
-        harOf(tyraBanksHar(SERVER_A), 'a.har')
-      )
+      await readFiles(harOf(tyraBanksHar(SERVER_A), 'a.har'))
       const tyra = await findRowChoice('Tyra Banks')
       const tyraText = within(rowOf(tyra)).getByRole('button', { name: /^Tyra Banks/u })
 
@@ -1170,10 +1167,7 @@ describe('ImporterScreen', () => {
         ],
       })
       render(<ImporterScreen />, { wrapper: withQueryClient })
-      await userEvent.upload(
-        screen.getByLabelText('Import file'),
-        harOf(tyraBanksHar(SERVER_A, { gender: 'female' }), 'a.har')
-      )
+      await readFiles(harOf(tyraBanksHar(SERVER_A, { gender: 'female' }), 'a.har'))
       const tyra = await findRowChoice('Tyra Banks')
       const asSuggested = tyra.selectedOptions[0]?.textContent
 
@@ -1254,10 +1248,7 @@ describe('ImporterScreen', () => {
       // Arrange
       currentRunAuthed = routingServer({})
       render(<ImporterScreen />, { wrapper: withQueryClient })
-      await userEvent.upload(
-        screen.getByLabelText('Import file'),
-        harOf(tyraBanksHar(SERVER_A), 'a.har')
-      )
+      await readFiles(harOf(tyraBanksHar(SERVER_A), 'a.har'))
       const tyra = await findRowChoice('Tyra Banks')
 
       // Act — her birth date edited in her sheet's editor
@@ -1288,10 +1279,7 @@ describe('ImporterScreen', () => {
       // Arrange — her birth date edited
       currentRunAuthed = routingServer({})
       render(<ImporterScreen />, { wrapper: withQueryClient })
-      await userEvent.upload(
-        screen.getByLabelText('Import file'),
-        harOf(tyraBanksHar(SERVER_A), 'a.har')
-      )
+      await readFiles(harOf(tyraBanksHar(SERVER_A), 'a.har'))
       const tyra = await findRowChoice('Tyra Banks')
       await editTyraIn(tyra, (json) => json.replace('"1990-01-02"', '"1990-02-03"'))
 
@@ -1321,10 +1309,7 @@ describe('ImporterScreen', () => {
       // Arrange — a capture and a study, Tyra Banks edited
       currentRunAuthed = routingServer({})
       render(<ImporterScreen />, { wrapper: withQueryClient })
-      await userEvent.upload(screen.getByLabelText('Import file'), [
-        harOf(tyraBanksHar(SERVER_A), 'a.har'),
-        dicomFile('I1.dcm', STUDY_AT_NOON),
-      ])
+      await readFiles([harOf(tyraBanksHar(SERVER_A), 'a.har'), dicomFile('I1.dcm', STUDY_AT_NOON)])
       const tyra = await findRowChoice('Tyra Banks')
       await editTyraIn(tyra, (json) => json.replace('"1990-01-02"', '"1990-02-03"'))
       await userEvent.click(
@@ -1358,10 +1343,7 @@ describe('ImporterScreen', () => {
      */
     const readUndatedTyra = async (patient: object = {}): Promise<HTMLSelectElement> => {
       render(<ImporterScreen />, { wrapper: withQueryClient })
-      await userEvent.upload(
-        screen.getByLabelText('Import file'),
-        harOf(tyraBanksHar(SERVER_A, { birthDate: undefined, ...patient }), 'a.har')
-      )
+      await readFiles(harOf(tyraBanksHar(SERVER_A, { birthDate: undefined, ...patient }), 'a.har'))
       return findRowChoice('Tyra Banks')
     }
 
@@ -1488,10 +1470,7 @@ describe('ImporterScreen', () => {
         ],
       })
       render(<ImporterScreen />, { wrapper: withQueryClient })
-      await userEvent.upload(
-        screen.getByLabelText('Import file'),
-        harOf(tyraBanksHar(SERVER_A), 'a.har')
-      )
+      await readFiles(harOf(tyraBanksHar(SERVER_A), 'a.har'))
       const tyra = await findRowChoice('Tyra Banks')
       expect(tyra.selectedOptions[0]?.textContent).toBe('Use Tyra Banks, updated')
 
@@ -1542,10 +1521,7 @@ describe('ImporterScreen', () => {
         ],
       })
       render(<ImporterScreen />, { wrapper: withQueryClient })
-      await userEvent.upload(
-        screen.getByLabelText('Import file'),
-        harOf(tyraBanksHar(SERVER_A), 'a.har')
-      )
+      await readFiles(harOf(tyraBanksHar(SERVER_A), 'a.har'))
       const card = await findManualInspectionRecordCard(
         'Select a Patient record for Tyra Banks from a.har'
       )
@@ -1706,7 +1682,7 @@ describe('ImporterScreen', () => {
       // Arrange — Tyra with no birth date beside a study, merged into the stored Tyra picked
       currentRunAuthed = routingServer({ stored: [storedTyraOffB] })
       render(<ImporterScreen />, { wrapper: withQueryClient })
-      await userEvent.upload(screen.getByLabelText('Import file'), [
+      await readFiles([
         harOf(tyraBanksHar(SERVER_A, { birthDate: undefined }), 'a.har'),
         dicomFile('I1.dcm', STUDY_AT_NOON),
       ])
@@ -1747,7 +1723,7 @@ describe('ImporterScreen', () => {
       let planRunner: RunAuthed = currentRunAuthed
       currentRunPlan = (effect, options) => planRunner(effect, options)
       render(<ImporterScreen />, { wrapper: withQueryClient })
-      await userEvent.upload(screen.getByLabelText('Import file'), [
+      await readFiles([
         harOf(tyraBanksHar(SERVER_A, { birthDate: undefined }), 'a.har'),
         dicomFile('I1.dcm', STUDY_AT_NOON),
       ])
@@ -1820,10 +1796,7 @@ describe('ImporterScreen', () => {
       let planRunner: RunAuthed = currentRunAuthed
       currentRunPlan = (effect, options) => planRunner(effect, options)
       render(<ImporterScreen />, { wrapper: withQueryClient })
-      await userEvent.upload(screen.getByLabelText('Import file'), [
-        harOf(tyraBanksHar(SERVER_A), 'a.har'),
-        dicomFile('I1.dcm', STUDY_AT_NOON),
-      ])
+      await readFiles([harOf(tyraBanksHar(SERVER_A), 'a.har'), dicomFile('I1.dcm', STUDY_AT_NOON)])
       const tyra = await findRowChoice('Tyra Banks')
       await userEvent.selectOptions(tyra, DONT_ADD_LABEL)
       const study = screen.getByRole('region', { name: 'DICOM image I1.dcm' })
@@ -1880,10 +1853,7 @@ describe('ImporterScreen', () => {
       let planRunner: RunAuthed = currentRunAuthed
       currentRunPlan = (effect, options) => planRunner(effect, options)
       render(<ImporterScreen />, { wrapper: withQueryClient })
-      await userEvent.upload(screen.getByLabelText('Import file'), [
-        harOf(tyraBanksHar(SERVER_A), 'a.har'),
-        dicomFile('I1.dcm', STUDY_AT_NOON),
-      ])
+      await readFiles([harOf(tyraBanksHar(SERVER_A), 'a.har'), dicomFile('I1.dcm', STUDY_AT_NOON)])
       const tyra = await findRowChoice('Tyra Banks')
       const zoneInput = await openZoneField(
         screen.getByRole('region', { name: 'DICOM image I1.dcm' })
@@ -1915,10 +1885,7 @@ describe('ImporterScreen', () => {
       // twice, so it needs a decision when it is picked again
       currentRunAuthed = routingServer({})
       render(<ImporterScreen />, { wrapper: withQueryClient })
-      await userEvent.upload(
-        screen.getByLabelText('Import file'),
-        dicomFile('I1.dcm', STUDY_AT_NOON)
-      )
+      await readFiles(dicomFile('I1.dcm', STUDY_AT_NOON))
       await setTimeZone('DICOM image I1.dcm', CHATHAM)
       await userEvent.click(await findWriteButton())
       await screen.findByRole('heading', { name: COMPLETE_HEADING })
@@ -1930,10 +1897,7 @@ describe('ImporterScreen', () => {
         stored: [...written, { ...writtenStudy?.wire, id: 'study-copy' }],
       })
       await userEvent.click(screen.getByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
-      await userEvent.upload(
-        screen.getByLabelText('Import file'),
-        dicomFile('I1.dcm', STUDY_AT_NOON)
-      )
+      await readFiles(dicomFile('I1.dcm', STUDY_AT_NOON))
       const card = await screen.findByRole('region', { name: /^Select an ImagingStudy record/u })
       const summary = screen.getByRole('region', { name: 'Summary' })
 
@@ -1971,7 +1935,7 @@ describe('ImporterScreen', () => {
       // Arrange — two studies
       currentRunAuthed = routingServer({})
       render(<ImporterScreen />, { wrapper: withQueryClient })
-      await userEvent.upload(screen.getByLabelText('Import file'), [
+      await readFiles([
         dicomFile('I1.dcm', STUDY_AT_NOON),
         dicomFile('J1.dcm', { ...STUDY_AT_NOON, StudyInstanceUID: '1.2.3.4.6' }),
       ])
@@ -2000,10 +1964,7 @@ describe('ImporterScreen', () => {
       let planRunner: RunAuthed = currentRunAuthed
       currentRunPlan = (effect, options) => planRunner(effect, options)
       render(<ImporterScreen />, { wrapper: withQueryClient })
-      await userEvent.upload(
-        screen.getByLabelText('Import file'),
-        dicomFile('I1.dcm', STUDY_AT_NOON)
-      )
+      await readFiles(dicomFile('I1.dcm', STUDY_AT_NOON))
       const study = await screen.findByRole('region', { name: 'DICOM image I1.dcm' })
       const zoneInput = await openZoneField(study)
       planRunner = routingServer({ failSearches: true })
@@ -2040,10 +2001,7 @@ describe('ImporterScreen', () => {
       let planRunner: RunAuthed = currentRunAuthed
       currentRunPlan = (effect, options) => planRunner(effect, options)
       render(<ImporterScreen />, { wrapper: withQueryClient })
-      await userEvent.upload(
-        screen.getByLabelText('Import file'),
-        dicomFile('I1.dcm', STUDY_AT_NOON)
-      )
+      await readFiles(dicomFile('I1.dcm', STUDY_AT_NOON))
       const zoneInput = await openZoneField(
         await screen.findByRole('region', { name: 'DICOM image I1.dcm' })
       )
@@ -2073,10 +2031,7 @@ describe('ImporterScreen', () => {
       let planRunner: RunAuthed = currentRunAuthed
       currentRunPlan = (effect, options) => planRunner(effect, options)
       render(<ImporterScreen />, { wrapper: withQueryClient })
-      await userEvent.upload(
-        screen.getByLabelText('Import file'),
-        dicomFile('I1.dcm', STUDY_AT_NOON)
-      )
+      await readFiles(dicomFile('I1.dcm', STUDY_AT_NOON))
       const zoneInput = await openZoneField(
         await screen.findByRole('region', { name: 'DICOM image I1.dcm' })
       )
@@ -2112,7 +2067,7 @@ describe('ImporterScreen', () => {
       render(<ImporterScreen />, { wrapper: withQueryClient })
 
       // Act
-      await userEvent.upload(screen.getByLabelText('Import file'), [
+      await readFiles([
         harFile('a.har'),
         dicomFile('I1.dcm', { SeriesInstanceUID: 'S1', SeriesNumber: 1, SOPInstanceUID: 'I1' }),
         dicomFile('I2.dcm', { SeriesInstanceUID: 'S1', SeriesNumber: 1, SOPInstanceUID: 'I2' }),
@@ -2222,6 +2177,16 @@ const ImagingStudyWire = Schema.Struct({
     })
   ),
 })
+
+/**
+ * Chooses `files` through the OS picker with nothing else staged, and sends
+ * them with Continue, once every one of them is staged.
+ */
+const readFiles = async (files: File | readonly File[]): Promise<void> => {
+  const chosen = files instanceof File ? [files] : [...files]
+  await userEvent.upload(screen.getByLabelText('Import file'), chosen)
+  await userEvent.click(await screen.findByRole('button', { name: continueLabel(chosen.length) }))
+}
 
 /** A recognized-HAR `File`, for the OS-picker (`upload`) path. */
 const harFile = (name: string): File =>

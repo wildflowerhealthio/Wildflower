@@ -25,6 +25,8 @@ interface ReviewedPlanProps {
   readonly settings: FormatSettings
   /** The phase the import is at: Reviewing, Writing or Done. */
   readonly phase: PhaseHoldingReview
+  /** The complete notice's Import more files, at Done. */
+  readonly onImportMoreFiles: () => void
 }
 
 /**
@@ -37,7 +39,7 @@ interface ReviewedPlanProps {
  * The components under it that call the import's actions read them with
  * `useImportActions`, so the screen provides them above it.
  */
-const ReviewedPlan = ({ settings, phase }: ReviewedPlanProps): JSX.Element =>
+const ReviewedPlan = ({ settings, phase, onImportMoreFiles }: ReviewedPlanProps): JSX.Element =>
   Match.value(phase).pipe(
     Match.tagsExhaustive({
       Reviewing: ({
@@ -77,7 +79,9 @@ const ReviewedPlan = ({ settings, phase }: ReviewedPlanProps): JSX.Element =>
           editsNotKept={0}
         />
       ),
-      Done: ({ review }) => <WriteCompleteNotice totals={review.totals} />,
+      Done: ({ review }) => (
+        <WriteCompleteNotice totals={review.totals} onImportMoreFiles={onImportMoreFiles} />
+      ),
     })
   )
 

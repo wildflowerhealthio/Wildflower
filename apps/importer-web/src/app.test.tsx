@@ -85,11 +85,12 @@ describe('ImporterApp', () => {
     // Arrange — nothing on the server yet; the HAR comes off the local disk
     mount({})
 
-    // Act — pick a recognized HAR through the OS picker
+    // Act — choose a recognized HAR through the OS picker, and continue
     await userEvent.upload(
       await screen.findByLabelText('Import file'),
       harFile('portal-session.har')
     )
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue with 1 file' }))
 
     // Assert — the import plan is up and NOT ONE write went out to reach it
     await waitFor(() => {
@@ -151,12 +152,12 @@ describe('ImporterApp', () => {
     // Arrange — one source file already on the server, carrying the recognized HAR
     mount({ sourceFiles: [{ id: 'archive-1', fileName: 'server-session.har' }] })
 
-    // Act — select it in the server list, pick it as the batch's source,
+    // Act — tick it in the server list, continue with it as the batch,
     // then import
     await userEvent.click(
       await screen.findByRole('checkbox', { name: 'Select server-session.har' })
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Use selected as source' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Continue with 1 file' }))
     await waitFor(() => {
       expect(screen.getByText(IMPORT_PLAN_KICKER)).toBeDefined()
     })
@@ -625,6 +626,7 @@ const mount = (config: {
 const importOneSourceFile = async (): Promise<void> => {
   mount({})
   await userEvent.upload(await screen.findByLabelText('Import file'), harFile('portal-session.har'))
+  await userEvent.click(await screen.findByRole('button', { name: 'Continue with 1 file' }))
   await waitFor(() => {
     expect(screen.getByText(IMPORT_PLAN_KICKER)).toBeDefined()
   })

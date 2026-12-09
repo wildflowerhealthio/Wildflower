@@ -1,17 +1,15 @@
+import type { ImportMachine } from '@wildflowerhealthio/importer-core/import-machine'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
-import { GateCard, Notice } from '@wildflowerhealthio/react-tundraish'
-import { Match } from 'effect'
-import type { JSX } from 'react'
+import { type Data, Match } from 'effect'
+import { type JSX, useState } from 'react'
 
 import { ImportActionsProvider } from './plan/import-actions-provider.tsx'
 import { type PhaseHoldingReview, ReviewedPlan } from './plan/reviewed-plan.tsx'
 import {
-  CHOOSE_OTHER_FILES_LABEL,
-  READ_FAILED_MESSAGE,
-  READING_MESSAGE,
-} from './plan/wording/plan-text.ts'
-import { formatRegistry } from './registry.ts'
-import { ImportFilePicker } from './sources/import-file-picker/import-file-picker.tsx'
+  ImportFilePicker,
+  type ReadStatus,
+} from './sources/import-file-picker/import-file-picker.tsx'
+import * as StagedBatch from './sources/staged-batch.ts'
 import { useImportMachine } from './use-import-machine.ts'
 import styles from './importer-screen.module.css'
 
@@ -31,6 +29,22 @@ import styles from './importer-screen.module.css'
  * @packageDocumentation
  */
 
+/** A phase that shows Choose files: Picking, Planning or Failed. */
+type PhaseChoosingFiles = Data.TaggedEnum.Value<
+  ImportMachine.Phase,
+  'Picking' | 'Planning' | 'Failed'
+>
+
+/** Where the read of the batch is at a phase that shows Choose files. */
+const readStatusOf: (phase: PhaseChoosingFiles) => ReadStatus =
+  Match.type<PhaseChoosingFiles>().pipe(
+    Match.tagsExhaustive({
+      Picking: (): ReadStatus => 'NotAsked',
+      Planning: (): ReadStatus => 'Reading',
+      Failed: (): ReadStatus => 'Failed',
+    })
+  )
+
 /** The review a phase that holds one holds: Reviewing's under review, Writing's sent, Done's written. */
 const reviewOf: (phase: PhaseHoldingReview) => Review = Match.type<PhaseHoldingReview>().pipe(
   Match.tagsExhaustive({
@@ -40,15 +54,16 @@ const reviewOf: (phase: PhaseHoldingReview) => Review = Match.type<PhaseHoldingR
   })
 )
 
-/** The registered formats' detectors, in registry (priority) order. */
-const registeredDetectors = Object.values(formatRegistry)
-
 /**
  * The importer flow. Takes no props — it reads everything from router context.
  *
  * @remarks
- * It shows the import's phase: the picker at Picking; the reading gate at
- * Planning; the read-failed notice at Failed; the planned batch at
+ * It holds the staged batch, so the batch outlives the picker: Cancel
+ * import, which starts over, comes back to the batch that was read, and
+ * Import more files, after a write, empties it before starting over.
+ *
+ * It shows the import's phase: the picker at Picking, Planning (its batch
+ * being read) and Failed (its read failed); the planned batch at
  * Reviewing, Writing and Done, under the import's actions
  * (`ImportActionsProvider`): those `useImportMachine` returns, the choice
  * actions asking first when a change removes edits of the plan under
@@ -58,22 +73,27 @@ const registeredDetectors = Object.values(formatRegistry)
  */
 const ImporterScreen = (): JSX.Element => {
   const { state, actions } = useImportMachine()
+  const [stagedBatch, setStagedBatch] = useState<StagedBatch.Type>(StagedBatch.empty)
+  const handleImportMoreFiles = (): void => {
+    setStagedBatch(StagedBatch.empty)
+    actions.startOver()
+  }
   const body = Match.value(state.phase).pipe(
-    Match.tag('Picking', () => (
-      <ImportFilePicker detectors={registeredDetectors} onPick={actions.pickFiles} />
-    )),
-    Match.tag('Planning', () => <GateCard title={READING_MESSAGE} />),
-    Match.tag('Failed', () => (
-      <Notice
-        tone="danger"
-        action={{ label: CHOOSE_OTHER_FILES_LABEL, onClick: actions.startOver }}
-      >
-        {READ_FAILED_MESSAGE}
-      </Notice>
+    Match.tag('Picking', 'Planning', 'Failed', (phase) => (
+      <ImportFilePicker
+        batch={stagedBatch}
+        applyBatchChange={setStagedBatch}
+        readStatus={readStatusOf(phase)}
+        onContinue={actions.pickFiles}
+      />
     )),
     Match.tag('Reviewing', 'Writing', 'Done', (phase) => (
       <ImportActionsProvider actions={actions} plan={reviewOf(phase).plan}>
-        <ReviewedPlan settings={state.settings} phase={phase} />
+        <ReviewedPlan
+          settings={state.settings}
+          phase={phase}
+          onImportMoreFiles={handleImportMoreFiles}
+        />
       </ImportActionsProvider>
     )),
     Match.exhaustive

@@ -206,7 +206,7 @@ accepts the writes and the set has room to grow.
   navigation inside it, never a rebuild. Don't key the router, or anything
   above it, on the open tab.
 - **The unselected tab is unmounted.** The two screens hold their own state
-  (`AnonymizerScreen`'s pick, `ImporterScreen`'s import plan), and switching
+  (`AnonymizerScreen`'s pick, `ImporterScreen`'s staged batch and import plan), and switching
   tabs is a fresh mount of the other route, not a `display: none` swap — the
   accessibility tree only carries the surface the user is on, and a flip-back
   opens fresh at the picker. Do not lift screen state into the app to preserve

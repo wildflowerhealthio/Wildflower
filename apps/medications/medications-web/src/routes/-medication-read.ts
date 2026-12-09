@@ -83,8 +83,8 @@ const noViews: readonly MedicationView[] = []
  * shares the one read on the page's query cache. Pages arrive
  * newest-authored first (server `_sort`), so appending each one never
  * reorders rows already on screen, and none is read again for the visit.
- * Pages load on demand (the Medications tab's scroll sentinel), or every one
- * of them once the reader asks
+ * Pages load on demand (as the end of the Medications tab's list scrolls into
+ * view), or every one of them once the reader asks
  * ({@link MedicationRead.requestEveryPage}): the page's driver then
  * requests each next page until the last lands, halting on a failed page,
  * which only the reader's retry resumes.
