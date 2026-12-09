@@ -6,7 +6,7 @@ import type { MedicationDispense, MedicationRequest } from '@wildflowerhealthio/
 import { Lift } from '@wildflowerhealthio/kitchen-sink'
 
 import { CarebookExtension, REXALL_SYSTEM_SOURCE } from '../carebook.ts'
-import { DecodedReference } from './decoded-r4.ts'
+import { DecodedReference, decodeReference } from './decoded-r4.ts'
 import { atUrl, promoteExtension } from './extension-lift.ts'
 
 /**
@@ -14,7 +14,9 @@ import { atUrl, promoteExtension } from './extension-lift.ts'
  * `dispenseRequest.performer` or the dispense's `location`, and the
  * `external-system-source` + `external-store-id` pair → the public Rexall
  * store-locator page, on that same reference's `reference`, and the store's
- * name, `Rexall (store <number>)`, on its `display` when it has none.
+ * name, `Rexall (store <number>)`, on the `display` of every reference to the
+ * pharmacy location that has none: the processor's, and the
+ * `medicationrecord-processor` duplicate that stays an extension.
  *
  * @remarks
  * The store number lands on `Reference.reference`, never
@@ -66,27 +68,82 @@ const liftRexallStoreId = (externalStoreIdUrl: string): Lift.Lift<string, Extens
  */
 const REXALL_STORE_LOCATOR_BASE = 'https://www.rexall.ca/storelocator/store/'
 
+/** The name every reference to the pharmacy location of the store `rexallStoreId` numbers shows. */
+const storeNameOf = (rexallStoreId: string): string => `Rexall (store ${rexallStoreId})`
+
+/**
+ * The pharmacy location reference named after the store
+ * ({@link storeNameOf}), unless the source already gave it a `display`.
+ */
+const withStoreName = (
+  pharmacyLocationReference: IdentifierAndReference.ReferenceType,
+  rexallStoreId: string
+): IdentifierAndReference.ReferenceType => ({
+  ...pharmacyLocationReference,
+  display: pipe(
+    Option.fromNullable(pharmacyLocationReference.display),
+    Option.filter(Str.isNonEmpty),
+    Option.getOrElse(() => storeNameOf(rexallStoreId))
+  ),
+})
+
 /**
  * The pharmacy location reference pointed at the store's public store-locator
- * page and named after the store, keeping every other field of it — in
- * particular the `identifier` carrying carebook's own pharmacy id, which the
- * store number must not displace, and any `display` the source already gave.
+ * page and named after the store ({@link withStoreName}), keeping every other
+ * field of it — in particular the `identifier` carrying carebook's own
+ * pharmacy id, which the store number must not displace.
  */
 const withStoreLink = (
   pharmacyLocationReference: IdentifierAndReference.ReferenceType | null,
   rexallStoreId: string
-): IdentifierAndReference.ReferenceType => {
-  const reference = pharmacyLocationReference ?? IdentifierAndReference.emptyReference
-  return {
-    ...reference,
-    reference: `${REXALL_STORE_LOCATOR_BASE}${encodeURIComponent(rexallStoreId)}`,
-    display: pipe(
-      Option.fromNullable(reference.display),
-      Option.filter(Str.isNonEmpty),
-      Option.getOrElse(() => `Rexall (store ${rexallStoreId})`)
-    ),
-  }
-}
+): IdentifierAndReference.ReferenceType => ({
+  ...withStoreName(
+    pharmacyLocationReference ?? IdentifierAndReference.emptyReference,
+    rexallStoreId
+  ),
+  reference: `${REXALL_STORE_LOCATOR_BASE}${encodeURIComponent(rexallStoreId)}`,
+})
+
+/**
+ * `extension` with its reference named after the store
+ * ({@link withStoreName}) when it is one of `pharmacyLocationUrls`, the
+ * extensions that reference the dispensing pharmacy location; any other
+ * extension as it is.
+ */
+const withPharmacyLocationNamed =
+  (pharmacyLocationUrls: readonly string[], rexallStoreId: string) =>
+  (extension: Extension.Type): Extension.Type =>
+    pipe(
+      Option.liftPredicate(extension, ({ url }) => pharmacyLocationUrls.includes(url)),
+      Option.flatMap(({ valueReference }) => decodeReference(valueReference)),
+      Option.map((pharmacyLocationReference): Extension.Type => ({
+        ...extension,
+        valueReference: withStoreName(pharmacyLocationReference, rexallStoreId),
+      })),
+      Option.getOrElse(() => extension)
+    )
+
+/**
+ * The resource with each of its extensions that reference its dispensing
+ * pharmacy location (`pharmacyLocationUrls`) named after the store its store
+ * pair numbers, read without consuming the pair; the resource as it is when
+ * it has no store pair, since then the store's name is not known.
+ *
+ * @param externalStoreIdUrl - The resource's own `external-store-id` url
+ */
+const namePharmacyLocationReferences =
+  (externalStoreIdUrl: string, pharmacyLocationUrls: readonly string[]) =>
+  <R extends { readonly extension: readonly Extension.Type[] }>(resource: R): R =>
+    pipe(
+      liftRexallStoreId(externalStoreIdUrl)(resource.extension),
+      Option.map(({ value: rexallStoreId }) => ({
+        ...resource,
+        extension: resource.extension.map(
+          withPharmacyLocationNamed(pharmacyLocationUrls, rexallStoreId)
+        ),
+      })),
+      Option.getOrElse(() => resource)
+    )
 
 // ---------------------------------------------------------------------------
 // MedicationRequest
@@ -132,16 +189,31 @@ const liftRequestStoreLink = promoteExtension(
     )
 )
 
+/** `medication-processor` and `medicationrecord-processor` named after the store. */
+const nameRequestPharmacyLocationReferences: (
+  request: MedicationRequest.Type
+) => MedicationRequest.Type = namePharmacyLocationReferences(
+  CarebookExtension.RequestExternalStoreId,
+  [CarebookExtension.RequestMedicationProcessor, CarebookExtension.RequestMedicationRecordProcessor]
+)
+
 /**
- * Where the request was dispensed: the processor's reference, then the store
- * page on it.
+ * Where the request was dispensed: every reference to the pharmacy location
+ * named after the store, then the processor's reference, then the store page
+ * on it.
  *
  * @remarks
- * The order is the rule. The processor lands first so that its reference —
- * carrying carebook's pharmacy `identifier` — is already in place for the store
- * link to keep; the other way round, the processor would overwrite the link.
+ * The order is the rule. The references are named first, while the store pair
+ * that numbers the store is still there to read; the store link consumes it.
+ * The processor lands before the link so that its reference — carrying
+ * carebook's pharmacy `identifier` — is already in place for the store link
+ * to keep; the other way round, the processor would overwrite the link.
  */
-const promoteRequestPharmacy = flow(liftRequestMedicationProcessor, liftRequestStoreLink)
+const promoteRequestPharmacy = flow(
+  nameRequestPharmacyLocationReferences,
+  liftRequestMedicationProcessor,
+  liftRequestStoreLink
+)
 
 // ---------------------------------------------------------------------------
 // MedicationDispense
@@ -173,10 +245,26 @@ const liftDispenseStoreLink = promoteExtension(
     )
 )
 
+/** `medication-processor` and `medicationrecord-processor` named after the store. */
+const nameDispensePharmacyLocationReferences: (
+  dispense: MedicationDispense.Type
+) => MedicationDispense.Type = namePharmacyLocationReferences(
+  CarebookExtension.DispenseExternalStoreId,
+  [
+    CarebookExtension.DispenseMedicationProcessor,
+    CarebookExtension.DispenseMedicationRecordProcessor,
+  ]
+)
+
 /**
- * Where the dispense happened: the processor's reference, then the store page
- * on it — in that order, for the reason {@link promoteRequestPharmacy} gives.
+ * Where the dispense happened: every reference to the pharmacy location named
+ * after the store, then the processor's reference, then the store page on it
+ * — in that order, for the reasons {@link promoteRequestPharmacy} gives.
  */
-const promoteDispensePharmacy = flow(liftDispenseMedicationProcessor, liftDispenseStoreLink)
+const promoteDispensePharmacy = flow(
+  nameDispensePharmacyLocationReferences,
+  liftDispenseMedicationProcessor,
+  liftDispenseStoreLink
+)
 
 export { promoteDispensePharmacy, promoteRequestPharmacy }
