@@ -493,10 +493,6 @@ folders of the package. No app names them.
   of its effective choice, compared by `EditStart.equivalence`), and keep
   it otherwise: among no choice, Save as new and Don't add, or into the
   same existing record whatever fields it takes.
-  **`removesEdit(entry, changed)`** says whether `changed`, the entry with
-  another choice, lost its edit, and **`editsRemovedBy(entries, change)`**
-  counts the entries a change takes an edit from: what the page's controls
-  ask about before they change a choice.
   **`existingRecordsOf(entry)`** is every `ExistingRecord` the entry's
   record could merge into, each stored resource once (`sameStoredResource`, the
   first one listed). First come its candidates in the search's order, best
@@ -525,6 +521,10 @@ folders of the package. No app names them.
   the entry for one record key, and **`has`** whether the plan holds one. **`choose(plan, keys, choice)`**,
   **`reset(plan, keys)`** and **`setEdit`** each make an entry's own
   transition on the entries of the records they name.
+  **`keysWithEditRemoved({ before, after })`** is the key of each record
+  edited in `before` whose edit `after`, the plan after a change, no
+  longer holds: the edits a change removes, which the page asks about
+  before it makes the change.
 - **`BatchAsRead`** (`planned-batch.ts`) — a batch as read:
   its copies (`batchCopies`), the settings it was read under (`settings`),
   and when it was first read (`readAt`). The Planning machine's side

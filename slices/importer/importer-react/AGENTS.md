@@ -125,7 +125,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     `ChoicesReset`, `pickExistingRecord(key, existing)`
     `ExistingRecordPicked`, `setRecordEdit(key, edit)` `RecordEditSet` (an
     edit, or `None` to take the record's edit away) and `askToWrite()`
-    `WriteAsked`. The rest
+    `WriteAsked`. The three choice actions also take `{ afterChange }`
+    (`ChoiceChangeOptions`), called once the change is delivered, for a
+    control the change takes away to move focus; a change the reviewer
+    cancels on the page's confirm never calls it. The rest
     deliver the import's own: `pickFiles(picks)` `FilesPicked`,
     `changeSettings(format, formatSettings)` `SettingsChanged`,
     `askToReadAgain()` (the not-applied notice's Try again)
@@ -764,10 +767,6 @@ The importer has no HTTP wire union to derive, so there is no separate
     `file-set-section/set-every-record-menu.tsx`'s `SetEveryRecordMenu`, a
     `Menu` "Set every MedicationRequest" (Create all N, Reset to suggested,
     Don't add any, the last destructive); the people's section passes none.
-    An item that removes the edits of edited records asks first, "Change
-    the choices?", "This also removes 2 edits. What you typed in them is
-    lost." ("1 edit", "in it" for one), **Change choices** or Cancel
-    (`ChoiceChangeConfirm`, worded for `Records`).
     The group holds which of its records the existing-record picker is open
     for (`existing-picker/use-existing-record-picking.ts`, over
     `useRecordDialog`): each row gets
@@ -811,9 +810,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     the reviewer changed its choice (`PlanEntry.isChanged`; Reset takes
     itself away, so it moves focus to the row's select), an Edited `Chip`
     once the reviewer edited the record, and its
-    choice. A Reset or a choice that moves where an edited record's edit
-    starts removes the edit, so it asks first (`ChoiceChangeConfirm`); Cancel
-    changes nothing, and the select stays as it was. Its choice is `row-choice-select/row-choice-select.tsx`'s
+    choice. Reset passes the focus move as its `afterChange`, so a reset
+    the reviewer confirms first (`choice-change-confirm/`) moves focus once
+    it is made. Its choice is `row-choice-select/row-choice-select.tsx`'s
     `RowChoiceSelect`, a native select named "On import: {title}" of
     `row-choices.ts`' choices (`choicesOf`), each one's value its place in
     the list: one "Use {title}" per existing record
@@ -836,30 +835,36 @@ The importer has no HTTP wire union to derive, so there is no separate
     option that opened the picker would open it under a keyboard reader.
     The picker puts focus back on the link when it closes; the link keeps
     its element when the row moves among the changed rows.
-  - `choice-change-confirm/` — the confirm every control that changes a
-    choice asks before it removes edits, imported through its `index.ts`.
-    A record's edit is made over where it starts, so a choice, a reset or
-    a pick that moves where an edited record's edit starts removes the
-    edit (importer-core's `PlanEntry.withChoice`, `EditStart`): one into,
-    out of, or between merges into different existing records. One among
-    no choice, Save as new and Don't add, which each start from the
-    record's own resource, keeps it and asks nothing. A control
-    counts the edits its change would remove (`PlanEntry.editsRemovedBy`,
-    a pick through `chooseExisting`) and hands the count and the change to
-    `useChoiceChangeConfirm`'s `changeAskingIfEditsRemoved`: none, and the
-    change is made at once; else `ChoiceChangeConfirm`, a
-    `ConfirmDialog` the control renders from the hook's
-    `choiceChangeConfirm`, asks first, worded by `choiceChangeConfirmText`
-    for a control over one record ("Change the choice?", "This also
-    removes your edit. What you typed is lost.", **Change choice**) or
-    several ("Change the choices?", "This also removes N edits. What you
-    typed in them is lost.", **Change choices**). The change is made only on the confirm, once it
-    has closed, so a change that moves focus can; Cancel changes nothing;
-    the picker stays open. The row's select and Reset, the
-    menu's items, the sheet's On import, a card's options and the picker's
-    **Use this record** each ask, and each one's test pins its confirm,
-    Cancel and the change made on yes; the menu's also the count of edits,
-    and the row's focus on its select once a Reset is confirmed.
+  - `choice-change-confirm/` — `ChoiceChangeConfirmHost`, around the
+    whole import plan page (`ImportPlanPage`), imported through its
+    `index.ts`. A record's edit is made over where it starts, so a choice,
+    a reset or a pick that moves where an edited record's edit starts
+    removes the edit (importer-core's `PlanEntry.withChoice`, `EditStart`):
+    one into, out of, or between merges into different existing records.
+    One among no choice, Save as new and Don't add, which each start from
+    the record's own resource, keeps it. The host provides the import's
+    actions again (`ImportActionsContext`), its `makeChoice`,
+    `resetChoices` and `pickExistingRecord` each working out the plan its
+    change gives (`ImportPlan.choose`, `reset`, `chooseExisting`) and the
+    edits that removes (`ImportPlan.keysWithEditRemoved`). None, and the
+    change is made at once; else the one `ChoiceChangeConfirmDialog` after
+    the page asks first, worded by `choiceChangeConfirmText` for a change
+    of one record ("Change the choice?", "This also removes your edit.
+    What you typed is lost.", **Change choice**) or several ("Change the
+    choices?", "This also removes N edits. What you typed in them is
+    lost.", **Change choices**). The change is made only on its yes, once
+    the confirm has closed, so its `afterChange` can move focus; Cancel
+    changes nothing. So no control knows of the confirm: the row's select
+    and Reset, the menu's items, the sheet's On import, a card's options
+    and the picker's **Use this record** call the actions as they always
+    did. Reset passes `afterChange` to focus the row's select, and the
+    picker to close itself, so on Cancel it stays open. The actions are
+    one object while the screen's are, each reading the plan as it is when
+    called (a ref), so a memoised row or card is not rendered again by a
+    new plan or by the confirm. Its test pins a change asked about and
+    not, Cancel and yes, `afterChange` called only once a change is made,
+    the wording for one record and several, a reset and a pick, and the
+    one actions object.
   - `use-record-dialog.ts` — `useRecordDialog`, which item of a list is a
     dialog's active record (`activeRecord`), under its record's key:
     `openRecord(key)` remembers the element that has focus and opens it,
