@@ -5,7 +5,6 @@ import { type JSX, useState } from 'react'
 
 import { ImportActionsProvider } from './plan/import-actions-provider.tsx'
 import { type PhaseHoldingReview, ReviewedPlan } from './plan/reviewed-plan.tsx'
-import { formatRegistry } from './registry.ts'
 import {
   ImportFilePicker,
   type ReadStatus,
@@ -55,9 +54,6 @@ const reviewOf: (phase: PhaseHoldingReview) => Review = Match.type<PhaseHoldingR
   })
 )
 
-/** The registered formats' detectors, in registry (priority) order. */
-const registeredDetectors = Object.values(formatRegistry)
-
 /**
  * The importer flow. Takes no props — it reads everything from router context.
  *
@@ -85,7 +81,6 @@ const ImporterScreen = (): JSX.Element => {
   const body = Match.value(state.phase).pipe(
     Match.tag('Picking', 'Planning', 'Failed', (phase) => (
       <ImportFilePicker
-        detectors={registeredDetectors}
         batch={stagedBatch}
         onBatchChange={setStagedBatch}
         readStatus={readStatusOf(phase)}

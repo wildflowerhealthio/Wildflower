@@ -1,6 +1,6 @@
 import { walkthroughAnchor } from '@wildflowerhealthio/walkthrough-core'
-import { Array as Arr, DateTime, HashMap, Option } from 'effect'
-import { type JSX, useEffect, useMemo, useRef, useState } from 'react'
+import { Array as Arr, DateTime, Option } from 'effect'
+import { type JSX, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 
 import { type SourceFileRow, useSourceFilesQuery } from '../../queries/source-files.ts'
 import { formatRegistry } from '../../registry.ts'
@@ -64,6 +64,8 @@ interface ServerSourceFileRowsProps {
   readonly maxPicks: Option.Option<number>
   /** Whether the selected source files could not be fetched, the last time they were. */
   readonly fetchFailed: boolean
+  /** What follows the rows once the server lists any: the list's Use as source. */
+  readonly children?: ReactNode
 }
 
 /**
@@ -88,7 +90,7 @@ const SourceFileRowItem = ({
   readonly onPreview: (row: SourceFileRow) => void
 }): JSX.Element => {
   const fileName = Option.getOrElse(row.title, () => UNTITLED_LABEL)
-  const isSelected = HashMap.has(selection, row.id)
+  const isSelected = SourceFileSelection.isSelected(selection, row.id)
   const takesOne = SourceFileSelection.takesOne(maxPicks)
   return (
     <li className={styles['server-source-file-rows__row']}>
@@ -195,10 +197,13 @@ const SourceFileRows = ({
 
 /**
  * The uploaded source files' heading, what a failed fetch of the selection
- * says, the rows, and a sentinel at their end that pages the rest in as it
- * scrolls into view.
+ * says, the rows, what the caller puts after them once there are any, and a
+ * sentinel at their end that pages the rest in as it scrolls into view.
  *
  * @remarks
+ * A toggle hands the caller the selection with the row in its listed place,
+ * since only the rows know the order the server lists them in.
+ *
  * The sentinel's observer is only built while there is a next page, so a
  * list read to its end never touches `IntersectionObserver`.
  */
@@ -207,6 +212,7 @@ const ServerSourceFileRows = ({
   onSelectionChange,
   maxPicks,
   fetchFailed,
+  children,
 }: ServerSourceFileRowsProps): JSX.Element => {
   const { data, isError, isPending, hasNextPage, isFetchingNextPage, fetchNextPage } =
     useSourceFilesQuery()
@@ -230,7 +236,7 @@ const ServerSourceFileRows = ({
     }
   }, [hasNextPage, isFetchingNextPage, fetchNextPage])
   const handleToggle = (row: SourceFileRow): void => {
-    onSelectionChange(SourceFileSelection.toggled(maxPicks, selection, row))
+    onSelectionChange(SourceFileSelection.toggled(maxPicks, rows, selection, row))
   }
   const handlePreview = (row: SourceFileRow): void => {
     setPreviewing(Option.some(row))
@@ -260,6 +266,7 @@ const ServerSourceFileRows = ({
         onToggle={handleToggle}
         onPreview={handlePreview}
       />
+      {rows.length > 0 ? children : null}
       {isFetchingNextPage ? (
         <p role="status" className={styles['server-source-file-rows__status']}>
           {LOADING_MORE}

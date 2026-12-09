@@ -15,10 +15,10 @@ import {
   useState,
 } from 'react'
 
-import { fetchSourceFiles, useSourceFilesQuery } from '../../queries/source-files.ts'
+import { fetchSourceFiles } from '../../queries/source-files.ts'
 import { ImporterWalkthroughAnchor } from '../../walkthrough-anchors.ts'
 import { ServerSourceFileRows } from '../server-source-file-list/server-source-file-rows.tsx'
-import * as SourceFileSelection from '../server-source-file-list/source-file-selection.ts'
+import type * as SourceFileSelection from '../server-source-file-list/source-file-selection.ts'
 import {
   CHOOSE_FOLDER_LABEL,
   continueLabel,
@@ -33,7 +33,7 @@ import {
   SUPPORTED_FORMATS_LINE,
 } from '../sources-text.ts'
 import * as StagedBatch from '../staged-batch.ts'
-import { identifyLocalFile, type ReadableFile, type RegisteredDetector } from './local-file.ts'
+import { identifyLocalFile, type ReadableFile } from './local-file.ts'
 import { StagedLocalFileItem } from './staged-local-file-item.tsx'
 import styles from './import-file-picker.module.css'
 
@@ -68,14 +68,6 @@ type ReadStatus = 'NotAsked' | 'Reading' | 'Failed'
 
 /** Props for {@link ImportFilePicker}. */
 interface ImportFilePickerProps {
-  /**
-   * The registered formats' detectors, in registry priority order. Each
-   * dropped or chosen file is identified against them as it is staged; the
-   * first detector that claims the file wins. Detection is all the picker
-   * needs: it never reaches a format's `decode`, which is why this is a
-   * `RegisteredDetector` rather than a whole `FileImporter`.
-   */
-  readonly detectors: readonly RegisteredDetector[]
   /** The files staged. */
   readonly batch: StagedBatch.Type
   /**
@@ -125,14 +117,12 @@ const useDirectoryInput = (): RefObject<HTMLInputElement | null> => {
  * server rows say so.
  */
 const ImportFilePicker = ({
-  detectors,
   batch,
   onBatchChange,
   readStatus,
   onContinue,
 }: ImportFilePickerProps): JSX.Element => {
   const runSmart = useRunSmart()
-  const { data } = useSourceFilesQuery()
   const fileInput = useRef<HTMLInputElement>(null)
   const folderInput = useDirectoryInput()
   const [isDragActive, setDragActive] = useState(false)
@@ -142,7 +132,7 @@ const ImportFilePicker = ({
   const countToRead = StagedBatch.countToRead(batch)
   const stageFiles = (files: readonly ReadableFile[]): Promise<void> =>
     Effect.runPromise(
-      Effect.forEach(files, (file) => identifyLocalFile(detectors, file), {
+      Effect.forEach(files, (file) => identifyLocalFile(file), {
         concurrency: 'unbounded',
       }).pipe(
         Effect.map((staged) => {
@@ -181,15 +171,7 @@ const ImportFilePicker = ({
   const handleContinue = (): void => {
     setFetching(true)
     void Effect.runPromise(
-      Effect.tryPromise(() =>
-        fetchSourceFiles(
-          runSmart,
-          SourceFileSelection.inListedOrder(
-            batch.serverFiles,
-            data?.pages.flatMap((page) => page.sourceFiles) ?? []
-          )
-        )
-      ).pipe(
+      Effect.tryPromise(() => fetchSourceFiles(runSmart, batch.serverFiles)).pipe(
         Effect.match({
           onFailure: () => {
             setFetching(false)

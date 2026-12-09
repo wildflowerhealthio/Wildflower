@@ -23,7 +23,7 @@
  */
 import type { FormatKind } from '@wildflowerhealthio/importer-core/formats'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, Data, HashMap, Option } from 'effect'
+import { Array as Arr, Data, Option } from 'effect'
 
 import * as SourceFileSelection from './server-source-file-list/source-file-selection.ts'
 
@@ -103,7 +103,7 @@ const localFilesToRead = (batch: Type): readonly PickedFile.NamedBytes[] =>
 
 /** How many files Continue sends: "Continue with 3 files". None disables it. */
 const countToRead = (batch: Type): number =>
-  localFilesToRead(batch).length + HashMap.size(batch.serverFiles)
+  localFilesToRead(batch).length + batch.serverFiles.length
 
 export {
   countToRead,

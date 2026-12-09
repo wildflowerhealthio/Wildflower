@@ -1,6 +1,7 @@
-import type { FormatKind } from '@wildflowerhealthio/importer-core/formats'
 import { FormatDetector } from '@wildflowerhealthio/importer-fundamentals'
 import { Effect } from 'effect'
+
+import { formatRegistry } from '../../registry.ts'
 
 import type * as StagedBatch from '../staged-batch.ts'
 
@@ -15,17 +16,14 @@ import type * as StagedBatch from '../staged-batch.ts'
  * parse still happens in that format's `decode`, one step downstream, so a
  * file staged as recognised is one a decode will *attempt*, and a file no
  * format claims is shown as not recognised in the staged list, next to the
- * control the reviewer just used. This module never imports the format
- * cores; it takes the registered formats' detectors as data.
+ * control the reviewer just used. It reads the registry, so it never imports
+ * a format core itself.
  *
  * @packageDocumentation
  */
 
-/**
- * A registered format's detector: a `FormatDetector` whose tag is a
- * registered format's, as every registry entry is.
- */
-type RegisteredDetector = FormatDetector.Type & { readonly format: FormatKind }
+/** The registered formats, in registry (priority) order: the detectors a file is identified against. */
+const registeredFormats = Object.values(formatRegistry)
 
 /**
  * The minimal surface {@link identifyLocalFile} reads off a file.
@@ -49,9 +47,8 @@ interface ReadableFile {
 
 /**
  * Reads a local file's bytes and identifies it against the registered
- * detectors.
+ * formats' `detect`.
  *
- * @param detectors - The registered formats' detectors, in registry priority order
  * @param file - The dropped or chosen file
  * @returns A lazy `Effect` that yields the file as it is staged: `Recognised`
  *   by the claiming detector's format, with its name and bytes, or
@@ -61,18 +58,15 @@ interface ReadableFile {
  * The bytes are wrapped as `new Uint8Array(buffer)` so downstream consumers
  * hold a concrete view rather than a `SharedArrayBuffer`-compatible one.
  */
-const identifyLocalFile = (
-  detectors: readonly RegisteredDetector[],
-  file: ReadableFile
-): Effect.Effect<StagedBatch.LocalFileToStage> =>
+const identifyLocalFile = (file: ReadableFile): Effect.Effect<StagedBatch.LocalFileToStage> =>
   Effect.promise(() => file.arrayBuffer()).pipe(
     Effect.map((buffer): StagedBatch.LocalFileToStage => {
       const bytes = new Uint8Array(buffer)
-      const claim = FormatDetector.claiming(detectors, { fileName: file.name, bytes })
+      const claim = FormatDetector.claiming(registeredFormats, { fileName: file.name, bytes })
       return claim === undefined
         ? { _tag: 'Unrecognised', fileName: file.name }
         : { _tag: 'Recognised', file: { fileName: file.name, bytes }, format: claim.format }
     })
   )
 
-export { identifyLocalFile, type ReadableFile, type RegisteredDetector }
+export { identifyLocalFile, type ReadableFile }

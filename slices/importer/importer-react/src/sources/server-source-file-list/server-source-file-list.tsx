@@ -1,9 +1,9 @@
 import { useRunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
-import { Effect, HashMap, Option } from 'effect'
+import { Effect, Option } from 'effect'
 import { type JSX, useMemo, useState } from 'react'
 
-import { fetchSourceFiles, useSourceFilesQuery } from '../../queries/source-files.ts'
+import { fetchSourceFiles } from '../../queries/source-files.ts'
 import { USE_AS_SOURCE_LABEL, USE_SELECTED_AS_SOURCE_LABEL } from '../sources-text.ts'
 import { ServerSourceFileRows } from './server-source-file-rows.tsx'
 import * as SourceFileSelection from './source-file-selection.ts'
@@ -55,15 +55,11 @@ interface ServerSourceFileListProps {
 const ServerSourceFileList = ({ onPick, maxPicks }: ServerSourceFileListProps): JSX.Element => {
   const cap = useMemo(() => Option.fromNullable(maxPicks), [maxPicks])
   const runSmart = useRunSmart()
-  const { data } = useSourceFilesQuery()
   const [fetchFailed, setFetchFailed] = useState(false)
   const [selection, setSelection] = useState<SourceFileSelection.Type>(SourceFileSelection.empty)
-  const listed = data?.pages.flatMap((page) => page.sourceFiles) ?? []
   const handlePickSelected = (): void => {
     void Effect.runPromise(
-      Effect.tryPromise(() =>
-        fetchSourceFiles(runSmart, SourceFileSelection.inListedOrder(selection, listed))
-      ).pipe(
+      Effect.tryPromise(() => fetchSourceFiles(runSmart, selection)).pipe(
         Effect.match({
           onFailure: () => {
             setFetchFailed(true)
@@ -84,17 +80,16 @@ const ServerSourceFileList = ({ onPick, maxPicks }: ServerSourceFileListProps): 
         onSelectionChange={setSelection}
         maxPicks={cap}
         fetchFailed={fetchFailed}
-      />
-      {listed.length > 0 ? (
+      >
         <button
           type="button"
           className={styles['server-source-file-list__use']}
-          disabled={HashMap.isEmpty(selection)}
+          disabled={selection.length === 0}
           onClick={handlePickSelected}
         >
           {SourceFileSelection.takesOne(cap) ? USE_AS_SOURCE_LABEL : USE_SELECTED_AS_SOURCE_LABEL}
         </button>
-      ) : null}
+      </ServerSourceFileRows>
     </div>
   )
 }

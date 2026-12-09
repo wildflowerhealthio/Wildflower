@@ -273,9 +273,9 @@ const fetchSourceFile = (
  */
 const fetchSourceFiles = (
   runAuthed: RunAuthed,
-  rows: Iterable<{ readonly id: string; readonly format: FormatKind }>
+  rows: readonly { readonly id: string; readonly format: FormatKind }[]
 ): Promise<readonly PickedFile.NamedBytes[]> =>
-  Promise.all(Array.from(rows, (row) => fetchSourceFile(runAuthed, row)))
+  Promise.all(rows.map((row) => fetchSourceFile(runAuthed, row)))
 
 export {
   fetchSourceFile,
