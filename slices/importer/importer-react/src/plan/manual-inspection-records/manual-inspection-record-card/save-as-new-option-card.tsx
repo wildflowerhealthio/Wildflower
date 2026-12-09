@@ -12,7 +12,7 @@ import { Code } from './code.tsx'
 import { type FieldRow, OptionBody } from './option-body.tsx'
 
 /**
- * The incoming record's row for each of `fields`: its value as text, or as
+ * The incoming record's row for each of `fields`: its value as shown, or as
  * JSON where it reads alike with a possible merge's value it differs from.
  */
 const importedRowsFromIncoming = (
@@ -23,7 +23,7 @@ const importedRowsFromIncoming = (
 ): readonly FieldRow[] =>
   fields.map((field) => ({
     field,
-    text: possibleMerges.some(
+    shown: possibleMerges.some(
       (possibleMerge) =>
         MergeDifferences.differsOn(possibleMerge, field) &&
         FieldValueText.readAlike(

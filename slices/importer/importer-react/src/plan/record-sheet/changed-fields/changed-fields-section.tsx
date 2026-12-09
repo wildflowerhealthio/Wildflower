@@ -79,7 +79,7 @@ const ChangedFieldItem = ({
               isOverwritten ? styles['changed-fields-section__value--overwritten'] : null
             )}
           >
-            <FieldValue text={existing} />
+            <FieldValue shown={existing} />
           </span>
         </span>
         <span className={styles['changed-fields-section__side']}>
@@ -95,7 +95,7 @@ const ChangedFieldItem = ({
                 : styles['changed-fields-section__value--left']
             )}
           >
-            <FieldValue text={incoming} />
+            <FieldValue shown={incoming} />
           </span>
         </span>
       </div>
@@ -127,7 +127,7 @@ const RemovedFieldItem = ({
             styles['changed-fields-section__value--removed']
           )}
         >
-          <FieldValue text={Option.some(existing)} />
+          <FieldValue shown={Option.some(existing)} />
         </span>
       </span>
     </div>

@@ -23,7 +23,7 @@ import styles from './merge-into-this-existing-option-card.module.css'
  * An existing record's row for each of `fields`: its value with what has
  * accumulated into it when the incoming record's turn comes applied. A field that is one
  * of its differences is marked, and its value is shown so it reads apart
- * from `incoming`'s (`FieldValueText.differenceTextsOf`).
+ * from `incoming`'s (`FieldValueText.differenceValuesOf`).
  */
 const existingRowsFromPossibleMerge = (
   now: DateTime.DateTime,
@@ -36,8 +36,8 @@ const existingRowsFromPossibleMerge = (
     const differs = MergeDifferences.differsOn(possibleMerge, field)
     return {
       field,
-      text: differs
-        ? FieldValueText.differenceTextsOf(now, field, existingWithContributionsApplied, incoming)
+      shown: differs
+        ? FieldValueText.differenceValuesOf(now, field, existingWithContributionsApplied, incoming)
             .existing
         : FieldValueText.textOf(now, existingWithContributionsApplied, field),
       differs,

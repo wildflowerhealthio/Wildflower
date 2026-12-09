@@ -28,7 +28,7 @@ interface DifferencesTrayProps {
 /**
  * One difference: `field gains value` for a gap it fills, and
  * `field existing → incoming` for a value it overwrites. Each value is shown
- * as JSON where the two would read alike (`FieldValueText.differenceTextsOf`).
+ * as JSON where the two would read alike (`FieldValueText.differenceValuesOf`).
  */
 const DifferenceLine = ({
   now,
@@ -42,7 +42,7 @@ const DifferenceLine = ({
   readonly difference: Difference.Type
 }): JSX.Element => {
   const { field } = difference
-  const texts = FieldValueText.differenceTextsOf(
+  const shownValues = FieldValueText.differenceValuesOf(
     now,
     field,
     possibleMerge.existingWithContributionsApplied,
@@ -59,18 +59,18 @@ const DifferenceLine = ({
           <>
             {GAINS_WORD}{' '}
             <span className={cn(styles['differences-tray__gain'], valueClassName)}>
-              <FieldValue text={texts.incoming} />
+              <FieldValue shown={shownValues.incoming} />
             </span>
           </>
         )),
         Match.tag('Overwrites', () => (
           <>
             <span className={cn(valueClassName)}>
-              <FieldValue text={texts.existing} />
+              <FieldValue shown={shownValues.existing} />
             </span>{' '}
             →{' '}
             <span className={cn(styles['differences-tray__overwrite'], valueClassName)}>
-              <FieldValue text={texts.incoming} />
+              <FieldValue shown={shownValues.incoming} />
             </span>
           </>
         )),

@@ -5,18 +5,18 @@ import type * as FieldValueText from './wording/field-value-text.ts'
 import { NOT_RECORDED } from './wording/plan-text.ts'
 
 /**
- * A field's value as shown (`FieldValueText.FieldText`), the whole of it in
+ * A field's value as shown (`FieldValueText.ShownValue`), the whole of it in
  * a tooltip when it is cut short; "Not recorded" when there is none.
  */
 const FieldValue = ({
-  text,
+  shown,
 }: {
-  readonly text: Option.Option<FieldValueText.FieldText>
+  readonly shown: Option.Option<FieldValueText.ShownValue>
 }): JSX.Element =>
-  text.pipe(
-    Option.map((shown) => (
-      <span key="value" title={Option.getOrUndefined(shown.whole)}>
-        {shown.text}
+  shown.pipe(
+    Option.map((value) => (
+      <span key="value" title={Option.getOrUndefined(value.whole)}>
+        {value.text}
       </span>
     )),
     Option.getOrElse(() => <>{NOT_RECORDED}</>)

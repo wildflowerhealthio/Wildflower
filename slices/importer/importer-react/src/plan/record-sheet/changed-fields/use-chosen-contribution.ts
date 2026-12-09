@@ -29,10 +29,10 @@ import * as FieldValueText from '../../wording/field-value-text.ts'
 /** One field **Changed fields** lists: its two values, and whether what is written takes it. */
 interface ChangedField {
   readonly field: string
-  /** Its value in the existing record (`FieldValueText.differenceTextsOf`). */
-  readonly existing: Option.Option<FieldValueText.FieldText>
-  /** Its value in the import, or in the reviewer's edit (`FieldValueText.differenceTextsOf`). */
-  readonly incoming: Option.Option<FieldValueText.FieldText>
+  /** Its value in the existing record (`FieldValueText.differenceValuesOf`). */
+  readonly existing: Option.Option<FieldValueText.ShownValue>
+  /** Its value in the import, or in the reviewer's edit (`FieldValueText.differenceValuesOf`). */
+  readonly incoming: Option.Option<FieldValueText.ShownValue>
   /** Whether its values are shown in mono (`FieldValueText.isMonospaced`). */
   readonly isMonospaced: boolean
   /** Whether what is written takes the import's value: the merge takes it, or the edit decides it. */
@@ -51,7 +51,7 @@ interface TakeableField extends ChangedField {
 interface RemovedField {
   readonly field: string
   /** Its value in the existing record, which is not written (`FieldValueText.textOf`). */
-  readonly existing: FieldValueText.FieldText
+  readonly existing: FieldValueText.ShownValue
   /** Whether its value is shown in mono (`FieldValueText.isMonospaced`). */
   readonly isMonospaced: boolean
 }
@@ -105,7 +105,7 @@ const changedFieldOf = (
   const { field } = difference
   return {
     field,
-    ...FieldValueText.differenceTextsOf(
+    ...FieldValueText.differenceValuesOf(
       readAt,
       field,
       possibleMerge.existingWithContributionsApplied,

@@ -22,7 +22,7 @@ import { Array as Arr, type DateTime, Equal, Match, Option, Record, Schema } fro
  * A field's value as shown: its text, and, when the text is cut short, the
  * whole of it, for a tooltip.
  */
-interface FieldText {
+interface ShownValue {
   readonly text: string
   readonly whole: Option.Option<string>
 }
@@ -191,7 +191,7 @@ const shapesTextOf = (value: unknown): Option.Option<string> =>
   })
 
 /** `value` as compact JSON, cut short past {@link JSON_TEXT_LIMIT} characters, the whole kept. */
-const jsonTextOf = (value: unknown): FieldText => {
+const jsonTextOf = (value: unknown): ShownValue => {
   const json = JSON.stringify(value)
   return json.length <= JSON_TEXT_LIMIT
     ? { text: json, whole: Option.none() }
@@ -210,7 +210,7 @@ const extensionsText = (count: number): string =>
  * a list's items joined. A value that does not read is compact JSON, cut
  * short.
  */
-const textOfValue = (now: DateTime.DateTime, field: string, value: unknown): FieldText =>
+const textOfValue = (now: DateTime.DateTime, field: string, value: unknown): ShownValue =>
   Match.value(field)
     .pipe(
       Match.when('name', () => listText(decodeNames(value), (name) => nameTextOf(now, name), '; ')),
@@ -225,7 +225,7 @@ const textOfValue = (now: DateTime.DateTime, field: string, value: unknown): Fie
       Match.orElse(() => shapesTextOf(value))
     )
     .pipe(
-      Option.map((text): FieldText => ({ text, whole: Option.none() })),
+      Option.map((text): ShownValue => ({ text, whole: Option.none() })),
       Option.getOrElse(() => jsonTextOf(value))
     )
 
@@ -234,11 +234,11 @@ const textOf = (
   now: DateTime.DateTime,
   resource: FhirResource,
   field: string
-): Option.Option<FieldText> =>
+): Option.Option<ShownValue> =>
   Option.map(valueOf(resource, field), (value) => textOfValue(now, field, value))
 
 /** `resource`'s value of `field` as compact JSON, cut short; `None` when it has no value for it. */
-const jsonOf = (resource: FhirResource, field: string): Option.Option<FieldText> =>
+const jsonOf = (resource: FhirResource, field: string): Option.Option<ShownValue> =>
   Option.map(valueOf(resource, field), jsonTextOf)
 
 /**
@@ -261,18 +261,18 @@ const readAlike = (
  * {@link textOf}, unless they read alike, when each is its JSON, so a
  * reader sees what differs.
  */
-const differenceTextsOf = (
+const differenceValuesOf = (
   now: DateTime.DateTime,
   field: string,
   existing: FhirResource,
   incoming: FhirResource
 ): {
-  readonly existing: Option.Option<FieldText>
-  readonly incoming: Option.Option<FieldText>
+  readonly existing: Option.Option<ShownValue>
+  readonly incoming: Option.Option<ShownValue>
 } =>
   readAlike(now, field, existing, incoming)
     ? { existing: jsonOf(existing, field), incoming: jsonOf(incoming, field) }
     : { existing: textOf(now, existing, field), incoming: textOf(now, incoming, field) }
 
-export { differenceTextsOf, isMonospaced, jsonOf, readAlike, textOf, textOfValue, valueOf }
-export type { FieldText }
+export { differenceValuesOf, isMonospaced, jsonOf, readAlike, textOf, textOfValue, valueOf }
+export type { ShownValue }
