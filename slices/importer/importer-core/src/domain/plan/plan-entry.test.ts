@@ -151,3 +151,78 @@ describe('PlanEntry.reviewedResourceOf', () => {
     expect(reviewed).toEqual([IncomingRecord.resourceOf(suggested.record), edit])
   })
 })
+
+describe('PlanEntry, an edit when the choice changes', () => {
+  /** Dr. Brown's entry as suggested, edited. */
+  const editedBrown = (): PlanEntry.Type =>
+    PlanEntry.withEdit(entryUnder(samplePlan(), drBrownKey), Option.some(drBrown.resource))
+
+  it('should remove the edit when a choice changes the effective choice, and keep it when it does not', () => {
+    // Arrange
+    const edited = editedBrown()
+    const suggestedChoice = Option.getOrThrow(PlanEntry.effectiveChoice(edited))
+
+    // Act
+    const changed = PlanEntry.withChoice(edited, RecordChoice.DontAdd())
+    const same = PlanEntry.withChoice(edited, suggestedChoice)
+
+    // Assert
+    expect([changed.edit, same.edit]).toEqual([Option.none(), edited.edit])
+  })
+
+  it('should keep the edit of a merge when the choice merges into the same existing record, whatever fields it takes', () => {
+    // Arrange — Dr. Brown merged into his stored record, taking no field, then edited
+    const chosenThenEdited = PlanEntry.withEdit(
+      PlanEntry.withChoice(
+        entryUnder(samplePlan(), drBrownKey),
+        RecordChoice.mergeTakingNoField(storedBrown)
+      ),
+      Option.some(drBrown.resource)
+    )
+
+    // Act
+    const takingAField = PlanEntry.withChoice(
+      chosenThenEdited,
+      RecordChoice.MergeIntoExistingRecord({
+        existing: storedBrown,
+        fieldsTaken: HashSet.make('gender'),
+      })
+    )
+
+    // Assert
+    expect(takingAField.edit).toEqual(chosenThenEdited.edit)
+  })
+
+  it('should remove the edit when a reset changes the effective choice, and keep it when it does not', () => {
+    // Arrange
+    const chosenThenEdited = PlanEntry.withEdit(
+      PlanEntry.withChoice(entryUnder(samplePlan(), drBrownKey), RecordChoice.DontAdd()),
+      Option.some(drBrown.resource)
+    )
+
+    // Act
+    const reset = PlanEntry.withChoiceCleared(chosenThenEdited)
+    const resetUnchosen = PlanEntry.withChoiceCleared(editedBrown())
+
+    // Assert
+    expect([reset.edit, resetUnchosen.edit]).toEqual([Option.none(), Option.some(drBrown.resource)])
+  })
+
+  it('should count the edits a change removes, and none of an entry it leaves its choice', () => {
+    // Arrange — one edited entry the change moves, one it leaves as chosen, one not edited
+    const edited = editedBrown()
+    const alreadyNotAdded = PlanEntry.withEdit(
+      PlanEntry.withChoice(entryUnder(samplePlan(), drBrownKey), RecordChoice.DontAdd()),
+      Option.some(drBrown.resource)
+    )
+    const unedited = entryUnder(samplePlan(), prescriptionKey)
+
+    // Act
+    const editsRemoved = PlanEntry.editsRemovedBy([edited, alreadyNotAdded, unedited], (entry) =>
+      PlanEntry.withChoice(entry, RecordChoice.DontAdd())
+    )
+
+    // Assert
+    expect(editsRemoved).toBe(1)
+  })
+})

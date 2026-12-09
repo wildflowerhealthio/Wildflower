@@ -31,6 +31,7 @@ import {
   fieldCannotBeChangedMessage,
   shortenedValuePlaceholder,
   shortenedValuesEditedMessage,
+  choiceChangeConfirmText,
   settingsNotAppliedMessage,
   TRY_AGAIN_LABEL,
   READING_AGAIN_MESSAGE,
@@ -647,6 +648,32 @@ describe('the record editor’s text', () => {
     ]).toEqual([
       'You edited 1 shortened value (content.0.attachment.data). What you typed replaces the whole original value, not just what was shown.',
       'You edited 2 shortened values (text.div, note.0.text). What you typed replaces the whole original value, not just what was shown.',
+    ])
+  })
+})
+
+describe('the confirm before a choice change removes edits', () => {
+  it('says one record’s edit is lost, and how many edits a change of several removes, singular for one', () => {
+    expect([
+      choiceChangeConfirmText('Record', 1),
+      choiceChangeConfirmText('Records', 1),
+      choiceChangeConfirmText('Records', 2),
+    ]).toEqual([
+      {
+        title: 'Change the choice?',
+        line: 'This also removes your edit. What you typed is lost.',
+        confirmLabel: 'Change choice',
+      },
+      {
+        title: 'Change the choices?',
+        line: 'This also removes 1 edit.',
+        confirmLabel: 'Change choices',
+      },
+      {
+        title: 'Change the choices?',
+        line: 'This also removes 2 edits.',
+        confirmLabel: 'Change choices',
+      },
     ])
   })
 })

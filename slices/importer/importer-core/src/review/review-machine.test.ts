@@ -2,7 +2,13 @@ import { Machine } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Equal, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { ImportPlan, type PlannedBatch, RecordChoice, PlacedResource } from '../domain/index.ts'
+import {
+  Difference,
+  ImportPlan,
+  type PlannedBatch,
+  RecordChoice,
+  PlacedResource,
+} from '../domain/index.ts'
 import {
   candidate,
   copyOf,
@@ -11,6 +17,7 @@ import {
   samplePlan,
   sampleServer,
   serverHolding,
+  stored,
   storedTyra,
   storedTyraUnder,
   tyraA,
@@ -224,6 +231,46 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
         review: reviewOf({
           ...before.review,
           plan: Option.getOrThrow(chooseExisting(before.review.plan, keyOf(tyraA), picked)),
+        }),
+        choicesNotKept: [],
+        editsNotKept: [],
+      })
+    )
+  })
+
+  it('should make a merge that removes a record’s edit by the rule for a picked record, its fields taken read off the record’s own resource', () => {
+    // Arrange — Tyra saved as new, her edit stating a phone number the existing record lacks
+    const key = keyOf(tyraA)
+    const existing = stored({ ...tyraWire('tyra', { gender: 'female' }), id: 'p-9' })
+    const edit = detached(
+      tyraWire('tyra', { gender: 'female', telecom: [{ system: 'phone', value: '555-0100' }] })
+    )
+    const before = ReviewMachine.startReviewing(
+      plannedBatchOf(
+        ImportPlan.setEdit(
+          ImportPlan.choose(samplePlan(), [key], RecordChoice.SaveAsNewRecord()),
+          key,
+          Option.some(edit)
+        )
+      )
+    )
+    // The merge as offered beside the edit: filling the gap its phone number leaves
+    const offered = RecordChoice.mergeFillingGaps(existing, [
+      Difference.FillsGap({ field: 'telecom' }),
+    ])
+
+    // Act
+    const chosen = ReviewMachine.apply({
+      state: before,
+      event: Event.ChoiceMade({ keys: [key], choice: offered }),
+    })
+
+    // Assert
+    expect(chosen).toEqual(
+      continuesAt({
+        review: reviewOf({
+          ...before.review,
+          plan: Option.getOrThrow(chooseExisting(before.review.plan, key, existing)),
         }),
         choicesNotKept: [],
         editsNotKept: [],

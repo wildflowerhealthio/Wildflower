@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { clearRecorded, reads, routingServer } from '../../screen-server.test-helpers.ts'
 import { incomingRecordOf, planOfEntries, tyraWire, READ_AT } from '../plan.test-helpers.ts'
 import {
+  EXISTING_RECORDS_TITLE,
   CHOOSE_A_RECORD_LABEL,
   EXISTING_SEARCH_FAILED_MESSAGE,
   existingRecordsCutOffLine,
@@ -56,9 +57,10 @@ const withQueryClient = ({ children }: { readonly children: ReactNode }): JSX.El
   <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
 )
 
-/** The picker for Tyra, alone in her plan, reading {@link SHORT_PAGING}; what it picks. */
-const renderPicker = (): { readonly onPick: ReturnType<typeof vi.fn> } => {
-  const entry = tyra
+/** The picker for `entry`, Tyra by default, alone in her plan, reading {@link SHORT_PAGING}; what it picks. */
+const renderPicker = (
+  entry: PlanEntry.Type = tyra
+): { readonly onPick: ReturnType<typeof vi.fn> } => {
   const onPick = vi.fn()
   render(
     <ExistingPicker
@@ -238,5 +240,38 @@ describe('ExistingPicker', () => {
     expect(
       screen.getByRole<HTMLButtonElement>('button', { name: CHOOSE_A_RECORD_LABEL }).disabled
     ).toBe(true)
+  })
+
+  it('asks before a pick removes the record’s edit, staying open on Cancel', async () => {
+    // Arrange — Tyra edited, one Patient stored
+    currentRunAuthed = routingServer({
+      stored: [
+        { resourceType: 'Patient', id: 's-banks', name: [{ family: 'Banks', given: ['Tyra'] }] },
+      ],
+    })
+    const { onPick } = renderPicker(
+      PlanEntry.withEdit(tyra, Option.some(PlanEntry.reviewedResourceOf(tyra)))
+    )
+    await userEvent.click(await screen.findByRole('radio', { name: /Tyra Banks/u }))
+    const confirm = (): HTMLElement => screen.getByRole('dialog', { name: 'Change the choice?' })
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: USE_THIS_RECORD_LABEL }))
+    await userEvent.click(within(confirm()).getByRole('button', { name: 'Cancel' }))
+    const afterCancel = {
+      picks: onPick.mock.calls.length,
+      pickerOpen: screen.getByRole('dialog', { name: EXISTING_RECORDS_TITLE }).hasAttribute('open'),
+    }
+    await userEvent.click(screen.getByRole('button', { name: USE_THIS_RECORD_LABEL }))
+    await userEvent.click(within(confirm()).getByRole('button', { name: 'Change choice' }))
+
+    // Assert
+    expect({
+      afterCancel,
+      picks: onPick.mock.calls.map(([picked]) => Reflect.get(Object(picked), 'id')),
+    }).toEqual({
+      afterCancel: { picks: 0, pickerOpen: true },
+      picks: ['s-banks'],
+    })
   })
 })

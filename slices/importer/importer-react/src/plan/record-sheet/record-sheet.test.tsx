@@ -1201,4 +1201,31 @@ describe('RecordSheet edit', () => {
       focusOn: document.activeElement?.tagName,
     }).toEqual({ shownWhileEdited: true, shownAfter: false, focusOn: 'H3' })
   })
+
+  it('asks before an On import choice removes the record’s edit, keeping both on Cancel, and removing the edit on Change choice', async () => {
+    const { choicesMade } = renderSheet(asRead(), 'Dr Bell')
+    await userEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+    await replaceEditorTextWith(editorText().value.replace('"Bell"', '"Belle"'))
+    await userEvent.click(within(editor()).getByRole('button', { name: 'Keep edit' }))
+    const confirm = (): HTMLElement => screen.getByRole('dialog', { name: 'Change the choice?' })
+
+    await userEvent.click(option("Don't add"))
+    const asked = within(confirm()).queryByText(
+      'This also removes your edit. What you typed is lost.'
+    )
+    await userEvent.click(within(confirm()).getByRole('button', { name: 'Cancel' }))
+    const afterCancel = { choices: choicesMade.length, shown: editShown() }
+    await userEvent.click(option("Don't add"))
+    await userEvent.click(within(confirm()).getByRole('button', { name: 'Change choice' }))
+
+    expect({ asked: asked !== null, afterCancel, choicesMade, shown: editShown() }).toEqual({
+      asked: true,
+      afterCancel: {
+        choices: 0,
+        shown: { chips: ['Edited'], links: ['Change edit', 'Remove edit'] },
+      },
+      choicesMade: [RecordChoice.DontAdd()],
+      shown: { chips: ['Changed'], links: ['Edit JSON'] },
+    })
+  })
 })

@@ -13,6 +13,7 @@ import type * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import type { ImportActions } from '../../../use-import-machine.ts'
+import { stubNativeDialogPerTest } from '../../native-dialog.test-helpers.ts'
 import { renderInPlanContexts } from '../../plan-contexts.test-helpers.tsx'
 import {
   countingMinter,
@@ -116,6 +117,7 @@ const optionOf = (radio: HTMLElement): HTMLElement => {
 afterEach(() => {
   cleanup()
 })
+stubNativeDialogPerTest()
 
 describe('ManualInspectionRecordCard', () => {
   it('says nothing is selected, and shows each option with the fields the options differ on', () => {
@@ -164,6 +166,34 @@ describe('ManualInspectionRecordCard', () => {
         RecordChoice.mergeTakingEveryField(withPhone, [Difference.FillsGap({ field: 'gender' })]),
       ],
     ])
+  })
+
+  it('asks before a choice removes the record’s edit, and chooses nothing on Cancel', async () => {
+    // Arrange — Tyra saved as new, then edited
+    const savedAsNew = PlanEntry.withChoice(
+      needingDecision(tyra, [probableMatch(withPhone), probableMatch(bare)]),
+      RecordChoice.SaveAsNewRecord()
+    )
+    const { makeChoice } = renderEntry(
+      PlanEntry.withEdit(savedAsNew, Option.some(PlanEntry.reviewedResourceOf(savedAsNew))),
+      2
+    )
+    const confirm = (): HTMLElement => screen.getByRole('dialog', { name: 'Change the choice?' })
+    const useWithPhone = (): HTMLElement =>
+      screen.getByRole('radio', { name: 'Use this existing record', description: /2026-06-02/u })
+
+    // Act
+    await userEvent.click(useWithPhone())
+    await userEvent.click(within(confirm()).getByRole('button', { name: 'Cancel' }))
+    const afterCancel = makeChoice.mock.calls.length
+    await userEvent.click(useWithPhone())
+    await userEvent.click(within(confirm()).getByRole('button', { name: 'Change choice' }))
+
+    // Assert
+    expect({ afterCancel, choices: makeChoice.mock.calls.length }).toEqual({
+      afterCancel: 0,
+      choices: 1,
+    })
   })
 
   it('shows the update checkbox and the outcome of the existing record selected', () => {

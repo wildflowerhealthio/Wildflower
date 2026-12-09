@@ -1,4 +1,4 @@
-import { cleanup, screen } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import {
   Difference,
@@ -13,6 +13,7 @@ import type * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import type { ImportActions } from '../../../use-import-machine.ts'
+import { stubNativeDialogPerTest } from '../../native-dialog.test-helpers.ts'
 import { renderInPlanContexts } from '../../plan-contexts.test-helpers.tsx'
 import {
   automaticChoiceRowsOf,
@@ -97,6 +98,7 @@ const optionLabels = (): readonly (string | null)[] =>
   [...choice().options].map((option) => option.textContent)
 
 afterEach(cleanup)
+stubNativeDialogPerTest()
 
 describe('AutomaticChoiceRecordRow', () => {
   it('offers a new record its two choices and a link to use an existing record, selects its suggestion, has no chip or Reset, and opens its record’s sheet from its text', async () => {
@@ -180,12 +182,52 @@ describe('AutomaticChoiceRecordRow', () => {
     renderRow(edited)
     const editedOnly = marks()
     cleanup()
-    renderRow(PlanEntry.withChoice(edited, RecordChoice.DontAdd()))
+    renderRow(
+      PlanEntry.withEdit(
+        PlanEntry.withChoice(suggestedNew, RecordChoice.DontAdd()),
+        Option.some(PlanEntry.reviewedResourceOf(suggestedNew))
+      )
+    )
 
     expect([editedOnly, marks()]).toEqual([
       { chips: ['Edited'], hasReset: false },
       { chips: ['Changed', 'Edited'], hasReset: true },
     ])
+  })
+
+  it('asks before its choice or its Reset removes its edit, changes nothing on Cancel, and moves focus to its choice once Reset is confirmed', async () => {
+    const suggestedNew = entryOf(
+      Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch()),
+      false
+    )
+    const { makeChoice, resetChoices } = renderRow(
+      PlanEntry.withEdit(
+        PlanEntry.withChoice(suggestedNew, RecordChoice.DontAdd()),
+        Option.some(PlanEntry.reviewedResourceOf(suggestedNew))
+      )
+    )
+    const confirm = (): HTMLElement => screen.getByRole('dialog', { name: 'Change the choice?' })
+
+    await userEvent.selectOptions(choice(), 'Save as a new record')
+    const asked = within(confirm()).queryByText(
+      'This also removes your edit. What you typed is lost.'
+    )
+    await userEvent.click(within(confirm()).getByRole('button', { name: 'Cancel' }))
+    const afterCancel = { choices: makeChoice.mock.calls.length, selected: selectedLabel() }
+    await userEvent.click(screen.getByRole('button', { name: 'Reset' }))
+    await userEvent.click(within(confirm()).getByRole('button', { name: 'Change choice' }))
+
+    expect({
+      asked: asked !== null,
+      afterCancel,
+      resets: resetChoices.mock.calls,
+      focusOn: document.activeElement === choice(),
+    }).toEqual({
+      asked: true,
+      afterCancel: { choices: 0, selected: "Don't add" },
+      resets: [[[tyra.key]]],
+      focusOn: true,
+    })
   })
 
   it('is not rendered again with its parent while its props are unchanged, and is once one changes', () => {
