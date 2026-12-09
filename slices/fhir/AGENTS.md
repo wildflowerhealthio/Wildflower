@@ -25,6 +25,7 @@ The wire schemas cover these resources:
 - AllergyIntolerance
 - MedicationStatement
 - MedicationAdministration
+- Provenance
 
 ## Guardrails
 
