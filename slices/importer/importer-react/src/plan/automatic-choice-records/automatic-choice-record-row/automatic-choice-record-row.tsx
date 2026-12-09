@@ -12,6 +12,7 @@ import { RowDetailText } from '../../row-detail-text.tsx'
 import {
   CHANGED_CHIP,
   CHOOSE_ANOTHER_EXISTING_LABEL,
+  EDITED_CHIP,
   RESET_LABEL,
   USE_EXISTING_LINK_LABEL,
 } from '../../wording/plan-text.ts'
@@ -28,17 +29,19 @@ interface AutomaticChoiceRecordRowProps {
 
 /**
  * One record decided automatically: its title, with a Changed chip once the
- * reviewer changed its choice, its detail and its reason line, which
- * together are a button that opens the record's sheet, and its choice
- * (`RowChoiceSelect`): use one of its existing records, save it as a new
- * record, or don't add it. Reset is offered only for a changed row; it takes
- * itself away, so once the row is back to its suggestion, focus moves to the
- * row's choice. A Patient's or a Practitioner's row also links, under its
- * choice, to the existing-record picker: "Use existing…" while it has no
- * existing record, else "Choose another existing record…". Its group holds
- * which record the picker is open for and shows the picker; the picker puts
- * focus back on the link when it closes. Below 768px the choice drops under
- * the text at full width.
+ * reviewer changed its choice and an Edited chip once they edited the
+ * record, its detail and its reason line, which together are a button that
+ * opens the record's sheet, and its choice (`RowChoiceSelect`): use one of
+ * its existing records, save it as a new record, or don't add it. Reset is
+ * offered only for a changed row, and leaves an edit, which the record's
+ * sheet removes; it takes itself away, so once the row is back to its
+ * suggestion, focus moves to the row's choice. A Patient's or a
+ * Practitioner's row also links, under its choice, to the existing-record
+ * picker: "Use existing…" while it has no existing record, else "Choose
+ * another existing record…". Its group holds which record the picker is
+ * open for and shows the picker; the picker puts focus back on the link
+ * when it closes. Below 768px the choice drops under the text at full
+ * width.
  *
  * @remarks
  * Exported memoised ({@link AutomaticChoiceRecordRow}): it renders again only when
@@ -83,6 +86,7 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
         <span className={styles['automatic-choice-record-row__title']}>
           <span>{row.title}</span>
           {isChanged ? <Chip>{CHANGED_CHIP}</Chip> : null}
+          {AutomaticChoiceRecordRows.isEdited(row) ? <Chip>{EDITED_CHIP}</Chip> : null}
         </span>
         <span className={styles['automatic-choice-record-row__detail']}>
           <RowDetailText detail={row.detail} />
