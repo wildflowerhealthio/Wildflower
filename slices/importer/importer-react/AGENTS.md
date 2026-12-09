@@ -125,13 +125,19 @@ The importer has no HTTP wire union to derive, so there is no separate
     `ChoicesReset`, `pickExistingRecord(key, existing)`
     `ExistingRecordPicked`, `setRecordEdit(key, edit)` `RecordEditSet` (an
     edit, or `None` to take the record's edit away) and `askToWrite()`
-    `WriteAsked`. The rest
+    `WriteAsked`. The three choice actions return a
+    `Promise<ChoiceChangeOutcome>`: `Changed` once the change is
+    delivered, or `Cancelled` when the reviewer cancelled the page's
+    confirm. A control the change takes away moves focus on `Changed`;
+    every other caller ignores it with `void`. The rest
     deliver the import's own: `pickFiles(picks)` `FilesPicked`,
     `changeSettings(format, formatSettings)` `SettingsChanged`,
     `askToReadAgain()` (the not-applied notice's Try again)
     `ReadAgainAsked` and `startOver()` `StartedOver`. The screen provides
-    the actions object to the review on screen as it is
-    (`plan/import-actions-context.ts`, `ImportActionsContext`), and every
+    them to the review on screen through `plan/import-actions-provider.tsx`'s
+    `ImportActionsProvider` (into `plan/import-actions-context.ts`'s
+    `ImportActionsContext`), whose choice actions ask first when a change
+    removes edits (below), and every
     component of the review that calls an action reads it there with
     `useImportActions()`, which throws outside the screen's review: a row,
     a card, a group's menu, the existing-record picker's pick, the record
@@ -267,9 +273,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`existing`), how the plan knows of it (`knownBy`, an
     `ExistingRecord.KnownBy`), that record with what has accumulated into
     it applied (`existingWithContributionsApplied`), and the `differences` of
-    the entry's resource as reviewed from it. The page holds the entry, so
-    whatever reads a possible merge's values is also handed that resource
-    (`PlanEntry.reviewedResourceOf`) by the component that holds the entry.
+    the resource the entry brings to that merge from it: its edit when the
+    merge keeps it, else its record's resource. The page holds the entry,
+    so whatever reads a choice's values is also handed that resource
+    (`PlanEntry.reviewedResourceIfChosen(entry, choice)`) by the component
+    that holds the entry.
     An entry's possible merges are its existing records
     (`PlanEntry.existingRecordsOf`): the search's matches, best grade
     first, then the record under its derived id, then the one the reviewer
@@ -519,8 +527,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       Save as new "Saved as is, in place of the record read from the file.
       Its resourceType and identifiers can't be changed.", for Don't add or
       no choice "Used in place of the record read from the file if you
-      save or merge it. Its resourceType and identifiers can't be
-      changed."), a mono
+      save it. Its resourceType and identifiers can't be changed."), a mono
       `<textarea>` named "Record JSON", why an edit is refused
       (`EditRefusalBanner`) above **Cancel** and **Keep edit**. The text is the
       resource as it is written, encoded through `FhirResourceSchema` and
@@ -804,10 +811,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     row's title, detail and last line as one button that opens the record's
     sheet (`openRecord`), a Changed `Chip` and Reset (the import's `resetChoices`) only when
     the reviewer changed its choice (`PlanEntry.isChanged`; Reset takes
-    itself away, so it commits the reset and moves focus to the row's
-    select), an Edited `Chip` once the reviewer edited the record (Reset
-    is of the choice, and leaves an edit, which the sheet removes), and its
-    choice: `row-choice-select/row-choice-select.tsx`'s
+    itself away, so it moves focus to the row's select), an Edited `Chip`
+    once the reviewer edited the record, and its
+    choice. Reset moves focus once its reset resolves `Changed`, so a
+    reset the reviewer confirms first (`ImportActionsProvider`) moves
+    focus once it is made. Its choice is `row-choice-select/row-choice-select.tsx`'s
     `RowChoiceSelect`, a native select named "On import: {title}" of
     `row-choices.ts`' choices (`choicesOf`), each one's value its place in
     the list: one "Use {title}" per existing record
@@ -830,6 +838,40 @@ The importer has no HTTP wire union to derive, so there is no separate
     option that opened the picker would open it under a keyboard reader.
     The picker puts focus back on the link when it closes; the link keeps
     its element when the row moves among the changed rows.
+  - `import-actions-provider.tsx` — `ImportActionsProvider`, which
+    `ImporterScreen` puts around the review on screen with the screen's
+    actions and the plan under review. A record's edit is made over where it starts, so a choice,
+    a reset or a pick that moves where an edited record's edit starts
+    removes the edit (importer-core's `PlanEntry.withChoice`, `EditStart`):
+    one into, out of, or between merges into different existing records.
+    One among no choice, Save as new and Don't add, which each start from
+    the record's own resource, keeps it. The provider provides the import's
+    actions (`ImportActionsContext`), its `makeChoice`,
+    `resetChoices` and `pickExistingRecord` each working out the plan its
+    change gives (`ImportPlan.choose`, `reset`, `chooseExisting`) and the
+    edits that removes (`ImportPlan.keysWithEditRemoved`). None, and the
+    change is made at once; else the one `ChoiceChangeConfirmDialog`
+    (`choice-change-confirm-dialog.tsx`) after the review asks first, worded by `choiceChangeConfirmWording` for a change
+    of one record ("Remove your edits to this record?", "Your edits were made
+    for this record's current choice, so changing it removes them. What
+    you typed will be lost.") or several, by how many lose their edits
+    ("Remove your edits to N records?", "N of these records have edits made for
+    their current choice, so changing it removes them. What you typed in
+    them will be lost."), each with **Change and remove edits**. The
+    wording says edits, plural: one edit can change many fields. The change is made only on its yes, once
+    the confirm has closed, and the action then resolves as the screen's
+    does (`Changed`), so its caller can move focus; Cancel changes nothing
+    and resolves `Cancelled`. So no control knows of the confirm: the row's select
+    and Reset, the menu's items, the sheet's On import, a card's options
+    and the picker's **Use this record** call the actions as they always
+    did. Reset focuses the row's select on `Changed`, and the picker
+    closes itself on `Changed`, so on Cancel it stays open. The actions are
+    one object while the screen's are, each reading the plan as it is when
+    called (a ref), so a memoised row or card is not rendered again by a
+    new plan or by the confirm. Its test pins a change asked about and
+    not, Cancel and yes with the outcome each resolves,
+    the wording for one record and several, a reset and a pick, and the
+    one actions object.
   - `use-record-dialog.ts` — `useRecordDialog`, which item of a list is a
     dialog's active record (`activeRecord`), under its record's key:
     `openRecord(key)` remembers the element that has focus and opens it,
@@ -984,13 +1026,15 @@ The importer has no HTTP wire union to derive, so there is no separate
     else its literal reference), `updatedOnOf` (when a stored resource was
     last updated), `fileTitleOf` (the file set it is listed under) and `statedIdentityFieldsOf` (name, birthDate, gender for a
     Patient; name for a Practitioner). `wording/field-value-text.ts` — a top-level
-    field's value as text: each name as shown, an address as its lines,
+    field's value as shown (`ShownValue`: its text, and the whole of it
+    when cut short): each name as shown, an address as its lines,
     each contact point as its system and value, each with its `use`;
     identifiers as their values (in mono); `extension` as how many; the
     common FHIR shapes by what they say (a Narrative as "Narrative", a
     CodeableConcept, Coding, Reference, Period or Quantity as its text);
     anything else as compact JSON cut short at 80 characters, the whole in a
-    tooltip (`field-value.tsx`). `differenceTextsOf` shows two values that
+    tooltip (`field-value.tsx`'s `FieldValue`, which takes it as `shown`).
+    `differenceValuesOf` shows two values that
     differ but would read alike as JSON.
 - **`src/registry.ts`** — the React half of the closed format registry (above).
 - **`src/sources/`** — the import's file sources, in a folder each. Every
@@ -1507,7 +1551,10 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   the page's two contexts with `plan/plan-contexts.test-helpers.tsx`:
   `renderInPlanContexts`, or `PlanContexts` over actions a test holds,
   where `importActionsOf` makes the actions a test gives and every other
-  one a function that fails the test when called. These tests, and
+  one a function that fails the test when called. A test that opens a
+  `Dialog` jsdom cannot show stubs `showModal` and `close` for each of its
+  tests with `plan/native-dialog.test-helpers.ts`'s
+  `stubNativeDialogPerTest`. These tests, and
   `plan/reviewed-plan.test.tsx`'s, count renders with
   `plan/render-counts.test-helpers.ts`: the file mocks `react` with
   `withCountedMemo`, whose `memo` counts each render of the function

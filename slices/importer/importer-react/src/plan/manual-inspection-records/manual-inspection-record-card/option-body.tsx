@@ -10,8 +10,8 @@ import styles from './option-body.module.css'
 /** One field an option shows: its value in that option's resource, and whether it is one of that option's differences. */
 interface FieldRow {
   readonly field: string
-  /** The value as text; `None` when the resource has no value for it. */
-  readonly text: Option.Option<FieldValueText.FieldText>
+  /** The value as shown; `None` when the resource has no value for it. */
+  readonly shown: Option.Option<FieldValueText.ShownValue>
   readonly differs: boolean
 }
 
@@ -51,18 +51,18 @@ const OptionBody = ({
     </div>
     {rows.length === 0 ? null : (
       <dl className={styles['option-body__fields']}>
-        {rows.map(({ field, text, differs }) => (
+        {rows.map(({ field, shown, differs }) => (
           <div key={field} className={styles['option-body__field']}>
             <dt className={styles['option-body__field-name']}>{field}</dt>
             <dd
               className={cn(
                 styles['option-body__field-value'],
-                Option.isNone(text) && styles['option-body__field-value--not-recorded'],
-                differs && Option.isSome(text) && styles['option-body__field-value--differs'],
+                Option.isNone(shown) && styles['option-body__field-value--not-recorded'],
+                differs && Option.isSome(shown) && styles['option-body__field-value--differs'],
                 FieldValueText.isMonospaced(field) && styles['option-body__field-value--mono']
               )}
             >
-              <FieldValue text={text} />
+              <FieldValue shown={shown} />
             </dd>
           </div>
         ))}

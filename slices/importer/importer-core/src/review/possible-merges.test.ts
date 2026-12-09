@@ -1,4 +1,4 @@
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, Equal, HashMap, HashSet, Option } from 'effect'
 import fc from 'fast-check'
@@ -177,6 +177,30 @@ describe('possibleMergeIntoPicked', () => {
     expect(differences).toEqual([Difference.Overwrites({ field: 'birthDate' })])
   })
 
+  it('should compare an edited entry by its own resource against an existing record it does not merge into, since merging there removes the edit', () => {
+    // Arrange — Tyra, suggested a merge into her stored record, edited to another birth date
+    const tyra = copyOf(detached(tyraWire('tyra')), 'tyra')
+    const key = PlacedResource.recordKeyOf(tyra)
+    const unedited = planOf(
+      [tyra],
+      serverHolding([[key, [candidate(storedTyra, 'certain', 'identifier')]]])
+    )
+    const edited = ImportPlan.setEdit(
+      unedited,
+      key,
+      Option.some(detached(tyraWire('tyra', { birthDate: '1990-01-03' })))
+    )
+    const otherTyra = stored({ ...tyraWire('other'), id: 'p-9' })
+
+    // Act
+    const [editedDifferences, uneditedDifferences] = [edited, unedited].map(
+      (plan) => possibleMergeOfCopy(plan, tyra, otherTyra).differences
+    )
+
+    // Assert
+    expect(editedDifferences).toEqual(uneditedDifferences)
+  })
+
   it('should give nothing for a record the plan holds no entry for', () => {
     // Arrange
     const plan = planOf([first])
@@ -311,7 +335,8 @@ const withContributionOfReviewed = (
  * whole (`IncomingRecord.inMergeOrder`, `Arr.takeWhile`), their
  * contributions added one after another as reviewed
  * (`MergeSequencesByExistingRecord.withContribution`), and the comparable references made of
- * the entries again.
+ * the entries again. The entry brings its edit only to the merge it
+ * already makes.
  */
 const possibleMergeBuiltWhole = (
   plan: ImportPlan.Type,
@@ -322,7 +347,17 @@ const possibleMergeBuiltWhole = (
     IncomingRecord.inMergeOrder(plan.entries, ({ record }) => record),
     ({ record }) => !Equal.equals(record.key, entry.record.key)
   )
-  const incoming = PlanEntry.reviewedResourceOf(entry)
+  // The edit only for a merge into the existing record the entry already
+  // merges into: a merge anywhere else removes it.
+  const mergesIntoExisting = Option.exists(
+    PlanEntry.effectiveChoice(entry),
+    (choice) =>
+      RecordChoice.is('MergeIntoExistingRecord')(choice) &&
+      sameStoredResource(choice.existing, existing)
+  )
+  const incoming = mergesIntoExisting
+    ? PlanEntry.reviewedResourceOf(entry)
+    : IncomingRecord.resourceOf(entry.record)
   const existingWithContributionsApplied = MergeSequencesByExistingRecord.applyTo(
     Arr.reduce(entriesBefore, MergeSequencesByExistingRecord.empty, withContributionOfReviewed),
     existing

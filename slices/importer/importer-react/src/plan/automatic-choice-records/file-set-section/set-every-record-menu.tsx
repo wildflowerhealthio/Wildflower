@@ -34,14 +34,14 @@ const SetEveryRecordMenu = ({ rows }: SetEveryRecordMenuProps): JSX.Element => {
           id: 'create-all',
           label: createAllLabel(keys.length),
           onSelect: () => {
-            makeChoice(keys, RecordChoice.SaveAsNewRecord())
+            void makeChoice(keys, RecordChoice.SaveAsNewRecord())
           },
         },
         {
           id: 'reset',
           label: RESET_TO_SUGGESTED_LABEL,
           onSelect: () => {
-            resetChoices(keys)
+            void resetChoices(keys)
           },
         },
         {
@@ -49,7 +49,7 @@ const SetEveryRecordMenu = ({ rows }: SetEveryRecordMenuProps): JSX.Element => {
           label: DONT_ADD_ANY_LABEL,
           destructive: true,
           onSelect: () => {
-            makeChoice(keys, RecordChoice.DontAdd())
+            void makeChoice(keys, RecordChoice.DontAdd())
           },
         },
       ]}

@@ -102,16 +102,19 @@ const renderPage = (initial: Review): ((step: (review: Review) => Review) => voi
           setReview((current) =>
             afterEvent(current, ReviewMachine.Event.ChoiceMade({ keys: [...keys], choice }))
           )
+          return Promise.resolve('Changed' as const)
         },
         resetChoices: (keys) => {
           setReview((current) =>
             afterEvent(current, ReviewMachine.Event.ChoicesReset({ keys: [...keys] }))
           )
+          return Promise.resolve('Changed' as const)
         },
         pickExistingRecord: (key, existing) => {
           setReview((current) =>
             afterEvent(current, ReviewMachine.Event.ExistingRecordPicked({ key, existing }))
           )
+          return Promise.resolve('Changed' as const)
         },
         setRecordEdit: (key, edit) => {
           setReview((current) =>

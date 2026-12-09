@@ -177,7 +177,7 @@ const detailOf = (
 ): RowDetail => {
   const resource = PlanEntry.reviewedResourceOf(resolved.entry)
   const textOf = (field: string): Option.Option<string> =>
-    Option.map(FieldValueText.textOf(now, resource, field), ({ text }) => text)
+    Option.map(FieldValueText.shownValueOf(now, resource, field), ({ text }) => text)
   return Match.value(resource.resourceType).pipe(
     Match.when('Patient', () =>
       RowDetail.Text({
@@ -216,10 +216,13 @@ const existingDetailOf = (now: DateTime.DateTime, existing: FhirResourceWithId):
     ? RowDetail.Text({
         text: patientDetail({
           birthDate: Option.map(
-            FieldValueText.textOf(now, existing, 'birthDate'),
+            FieldValueText.shownValueOf(now, existing, 'birthDate'),
             ({ text }) => text
           ),
-          gender: Option.map(FieldValueText.textOf(now, existing, 'gender'), ({ text }) => text),
+          gender: Option.map(
+            FieldValueText.shownValueOf(now, existing, 'gender'),
+            ({ text }) => text
+          ),
         }),
       })
     : Option.match(Arr.head(MatchQuery.qualifiedIdentifiersOf(existing)), {
