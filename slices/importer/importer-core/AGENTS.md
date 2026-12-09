@@ -483,7 +483,10 @@ folders of the package. No app names them.
   both merges; the label says whether content is taken. It also has
   **`needsDecision`**, **`isChanged`** (a choice that differs from the
   suggestion's), **`reviewedResourceOf`** (the reviewer's edit, else the
-  record's resource), **`existingRecordsOf`** and its transitions
+  record's resource), **`reviewedResourceIfChosen(entry, choice)`** (the
+  resource as reviewed once `choice` is made: the edit when `choice` keeps
+  it, else the record's resource; what a choice on offer reads its values
+  and differences off), **`existingRecordsOf`** and its transitions
   **`withChoice`**, **`withChoiceCleared`** and **`withEdit`**. An edit is
   made over where it starts, so `withChoice` and `withChoiceCleared` remove
   it when they move where an edit of the entry starts (`EditStart.ofChoice`
@@ -983,11 +986,9 @@ Its events:
 
 - `ChoiceMade { keys, choice }`, `ChoicesReset { keys }`: the plan with
   the choice or the reset, each edit removed whose start that moves
-  (`PlanEntry.withChoice`, `withChoiceCleared`). A
-  merge that removes a record's edit is made as a pick of its existing
-  record (`chooseExisting`, private `planWithChoice`): the merge was
-  offered with the gaps among the edit's differences, and the fields it
-  takes are read off the record's own resource once the edit is gone.
+  (`PlanEntry.withChoice`, `withChoiceCleared`). A merge that removes an
+  edit takes the fields it was offered with, which were read off the
+  record's own resource (`PlanEntry.reviewedResourceIfChosen`).
 - `ExistingRecordPicked { key, existing }`: the plan `chooseExisting`
   gives. Nothing changes when the plan holds no record under the key.
 - `RecordEditSet { key, edit }`: the plan with the record under the key
@@ -1009,12 +1010,12 @@ Beside it:
   rule for a server record the reviewer picks. It is `plan` with the record
   under `key` merged into `existing`. The merge takes the fields that fill
   a gap in it (`RecordChoice.mergeFillingGaps` over the differences of
-  `possibleMergeIntoPicked`), read off the record's own resource, not its
-  edit: a pick moves where an edit starts, and so removes the edit
+  `possibleMergeIntoPicked`), read off the resource the record would
+  bring (`PlanEntry.reviewedResourceIfChosen`): its own resource, not its edit,
+  since a pick moves where an edit starts and so removes the edit
   (`ImportPlan.choose`), unless the record already merges into `existing`;
   then it keeps the edit. It is `None` when `plan` holds no entry for a record under
-  `key`. The Review machine's apply calls it for `ExistingRecordPicked`,
-  and for a `ChoiceMade` merge that removes an edit. Its tests pin a field that fills a gap taken, a
+  `key`. The Review machine's apply calls it for `ExistingRecordPicked`. Its tests pin a field that fills a gap taken, a
   field that overwrites not taken, the gaps of an edited record read off
   its resource with the edit removed, the edit kept on a pick of the
   existing record the record merges into, and `None` for a key the plan does not
@@ -1078,8 +1079,11 @@ Beside it:
   accumulated into it when the entry's record's turn comes applied. Each
   record before it in merge order contributes by its entry's effective
   choice and brings that entry's reviewed resource. The record itself and
-  the records after it never contribute. Its differences are those of the entry's resource as
-  reviewed (`PlanEntry.reviewedResourceOf`) from that record. They are read
+  the records after it never contribute. Its differences are those of the resource the entry would
+  bring to that merge (`PlanEntry.reviewedResourceIfChosen`) from that record:
+  its edit only when the merge keeps it (the entry already merges into
+  that record), else the record's own resource, since the merge removes
+  the edit. So every merge offered takes the fields of what it merges. They are read
   from the plan's differences memo, as `suggestPlan` reads them. The page
   holds the entry, so it reads field values off its resource and
   `existingWithContributionsApplied`. It also reads off them the
@@ -1637,8 +1641,7 @@ starts, its apply event by event, and its handlers over a fake registry
 server. Each pins a failure, a defect or an interruption raised inside
 the run logged and answered as failed, and `failedAnswerTo`. `review-machine.test.ts` pins
 the Review machine's starts and apply event by event, an edit put on the
-plan and removed, a merge that removes an edit made as a pick, its fields
-taken read off the record's own resource, a merge into the existing record
+plan and removed, a merge into the existing record
 an edited record already merges into made as chosen with the edit kept,
 and a read again keeping no edit
 and giving the keys of the records edited. It pins a record a

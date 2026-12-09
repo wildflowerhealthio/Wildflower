@@ -267,9 +267,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`existing`), how the plan knows of it (`knownBy`, an
     `ExistingRecord.KnownBy`), that record with what has accumulated into
     it applied (`existingWithContributionsApplied`), and the `differences` of
-    the entry's resource as reviewed from it. The page holds the entry, so
-    whatever reads a possible merge's values is also handed that resource
-    (`PlanEntry.reviewedResourceOf`) by the component that holds the entry.
+    the resource the entry brings to that merge from it: its edit when the
+    merge keeps it, else its record's resource. The page holds the entry,
+    so whatever reads a choice's values is also handed that resource
+    (`PlanEntry.reviewedResourceIfChosen(entry, choice)`) by the component
+    that holds the entry.
     An entry's possible merges are its existing records
     (`PlanEntry.existingRecordsOf`): the search's matches, best grade
     first, then the record under its derived id, then the one the reviewer
