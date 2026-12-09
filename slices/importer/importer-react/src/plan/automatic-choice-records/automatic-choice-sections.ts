@@ -10,7 +10,7 @@
 import { FileSetOrigin, type FormatCopies } from '@wildflowerhealthio/importer-core/domain'
 import { type FormatKind } from '@wildflowerhealthio/importer-core/formats'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
-import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
+import { FileSetNote, FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, HashMap, Number as Num, Option, Order } from 'effect'
 
@@ -23,16 +23,19 @@ type Row = AutomaticChoiceRecordRows.Row
 
 /**
  * One file set's section of Decided automatically, by its `origin`: the
- * records it brought other than the people, by resource type, and what its
- * decode noted.
+ * records it brought other than the people, by resource type, and the notes
+ * of its decode its section says.
  */
 interface FileSet {
   readonly origin: FileSetOrigin.Type
   /** The registered format that read it: `origin`'s. */
   readonly format: FormatKind
   readonly rowsByResourceType: readonly ResourceTypeRows.Type[]
-  /** What its decode noted, in the order noted. */
-  readonly notes: readonly string[]
+  /**
+   * What its decode noted, in the order noted, but for an action-required
+   * note, which the page says above the write bar instead.
+   */
+  readonly notes: readonly FileSetNote.Type[]
   /** How many file sets of its format the import holds, its own included: its format's settings are each one's. */
   readonly formatFileSets: number
 }
@@ -60,6 +63,9 @@ type ReviewedPlan = Pick<
 /** A file set's id over its format and its files (`FormatDecode.makeId`). */
 const idOfOrigin = ({ format, pickedFiles }: FileSetOrigin.Type): string =>
   FormatDecode.makeId(format, pickedFiles)
+
+/** Whether a file set's section says `note`: every note but an action-required one, which the page says above the write bar. */
+const isSaidInSection = (note: FileSetNote.Type): boolean => !FileSetNote.is('ActionRequired')(note)
 
 /** The file set a row's record is listed under, by its id. */
 const fileSetIdOf = (row: Row): string => idOfOrigin(row.entry.record.listedUnder)
@@ -115,8 +121,8 @@ const groupByResourceType = (rows: readonly Row[]): readonly ResourceTypeRows.Ty
  * read again. A set's records are by resource type in the order the types
  * first come; a record several file sets bring is listed under one of them
  * (`IncomingRecord.Type`'s `listedUnder`). A set has a section when it has a
- * record, when its decode noted something, or when its format has settings,
- * so its notes and its settings have a home.
+ * record, when its decode noted something its section says, or when its
+ * format has settings, so its notes and its settings have a home.
  */
 const sectionsFromReview = (
   review: ReviewedPlan,
@@ -141,7 +147,10 @@ const sectionsFromReview = (
   )
   const notesByFileSet = HashMap.fromIterable(
     review.batchCopies.formats.flatMap(({ notes }) =>
-      notes.map(({ origin, notes: noted }) => [idOfOrigin(origin), noted] as const)
+      notes.map(
+        ({ origin, notes: noted }) =>
+          [idOfOrigin(origin), Arr.filter(noted, isSaidInSection)] as const
+      )
     )
   )
   const fileSets = review.batchCopies.formats.flatMap((formatCopies) => {
@@ -150,7 +159,7 @@ const sectionsFromReview = (
       const id = idOfOrigin(origin)
       const rows = HashMap.get(rowsByFileSet, id).pipe(Option.getOrElse((): readonly Row[] => []))
       const notes = HashMap.get(notesByFileSet, id).pipe(
-        Option.getOrElse((): readonly string[] => [])
+        Option.getOrElse((): readonly FileSetNote.Type[] => [])
       )
       const hasSomethingToShow =
         rows.length > 0 || notes.length > 0 || hasSettings(formatCopies.format)

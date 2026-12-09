@@ -1,0 +1,23 @@
+/* A file set's routine notes in one card: the fold line, then the notes it unfolds. */
+.routine-notes {
+  overflow: hidden;
+  background: var(--card-color-background);
+  border: 1px solid var(--card-color-border);
+  border-radius: var(--radius-4);
+  box-shadow: var(--card-box-shadow);
+}
+
+/* The notes: information, one plain line each, as the section's other notes are. */
+.routine-notes__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-5) var(--space-6);
+  font-size: var(--font-size-2);
+  line-height: var(--line-height-4);
+  color: var(--color-neutral-4);
+  list-style: none;
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--color-divider);
+}
