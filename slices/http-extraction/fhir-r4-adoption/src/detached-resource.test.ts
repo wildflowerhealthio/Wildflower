@@ -13,7 +13,10 @@ import * as DetachedResource from './detached-resource.ts'
  * for, from the R4 resource definitions: what `hasIdentifier` must answer
  * `false` for, and nothing else.
  */
-const TYPES_WITHOUT_IDENTIFIER: ReadonlySet<FhirResource['resourceType']> = new Set(['Binary'])
+const TYPES_WITHOUT_IDENTIFIER: ReadonlySet<FhirResource['resourceType']> = new Set([
+  'Binary',
+  'Provenance',
+])
 
 const encodeResource = Schema.encodeSync(FhirResourceSchema)
 const decodeResource = Schema.decodeUnknownSync(FhirResourceSchema)
