@@ -5,28 +5,46 @@
  * @packageDocumentation
  */
 import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import { type Data, type HashSet, Option, pipe } from 'effect'
+import { Data, type HashSet, Option, pipe } from 'effect'
 
 import { PlanEntry, RecordChoice } from '../domain/index.ts'
 
 /**
  * What one incoming record brings to `existing`, the existing record it
- * merges into. `incomingResource` is the resource it brings, and
- * `fieldsTaken` the top-level fields taken from it. `isEdit` says whether
- * that resource is the reviewer's edit. An edit replaces the existing
- * record's content whole.
+ * merges into, by what decides the content written:
+ *
+ * - `TakenFields`: the merge takes `fieldsTaken`, top-level fields of
+ *   `incomingResource`, the record's resource, over the existing record's.
+ * - `Rewrite`: `edit`, the reviewer's edit of the record, replaces the
+ *   existing record's content whole. The fields the choice takes are kept
+ *   on the choice, and take nothing while the edit stands.
  *
  * @remarks
- * The existing record keeps its id and gains the incoming resource's
- * identifiers whatever is taken, so a merge that takes no field still
- * contributes. Its content changes only by the fields taken, or by an edit.
+ * The existing record keeps its id and gains the identifiers of the
+ * resource brought ({@link resourceOf}) whatever is taken, so a merge that
+ * takes no field still contributes. Its content changes only by the fields
+ * taken, or by a rewrite.
  */
-interface Type {
-  readonly existing: FhirResourceWithId
-  readonly incomingResource: FhirResource
-  readonly fieldsTaken: HashSet.HashSet<string>
-  readonly isEdit: boolean
-}
+type Type = Data.TaggedEnum<{
+  TakenFields: {
+    readonly existing: FhirResourceWithId
+    readonly incomingResource: FhirResource
+    readonly fieldsTaken: HashSet.HashSet<string>
+  }
+  Rewrite: {
+    readonly existing: FhirResourceWithId
+    readonly edit: FhirResource
+  }
+}>
+
+const { $is: is, $match: match, TakenFields, Rewrite } = Data.taggedEnum<Type>()
+
+/** The resource `contribution` brings: the record's resource for `TakenFields`, the edit for a `Rewrite`. */
+const resourceOf = (contribution: Type): FhirResource =>
+  match(contribution, {
+    TakenFields: ({ incomingResource }) => incomingResource,
+    Rewrite: ({ edit }) => edit,
+  })
 
 /** A choice that merges a record into an existing record. */
 type MergeChoice = Data.TaggedEnum.Value<RecordChoice.Type, 'MergeIntoExistingRecord'>
@@ -35,19 +53,21 @@ type MergeChoice = Data.TaggedEnum.Value<RecordChoice.Type, 'MergeIntoExistingRe
  * What `entry`'s record contributes by `merge`, bringing
  * `incomingResource`: for a caller that has already read that the entry's
  * effective choice is `merge`. The contribution goes to the existing record
- * `merge` names and takes the fields it takes. When `entry` is edited, the
- * edit replaces the existing record's content whole.
+ * `merge` names. When `entry` is edited it is a `Rewrite` by
+ * `incomingResource`, the edit; else it takes the fields `merge` takes.
  */
 const fromMerge = (
   entry: PlanEntry.Type,
   merge: MergeChoice,
   incomingResource: FhirResource
-): Type => ({
-  existing: merge.existing,
-  incomingResource,
-  fieldsTaken: merge.fieldsTaken,
-  isEdit: Option.isSome(entry.edit),
-})
+): Type =>
+  Option.isSome(entry.edit)
+    ? Rewrite({ existing: merge.existing, edit: incomingResource })
+    : TakenFields({
+        existing: merge.existing,
+        incomingResource,
+        fieldsTaken: merge.fieldsTaken,
+      })
 
 /**
  * What `entry`'s record contributes, bringing `incomingResource`
@@ -65,5 +85,5 @@ const fromEntryIfMerge = (
     Option.map((merge) => fromMerge(entry, merge, incomingResource))
   )
 
-export { fromEntryIfMerge, fromMerge }
+export { fromEntryIfMerge, fromMerge, is, match, resourceOf, Rewrite, TakenFields }
 export type { MergeChoice, Type }

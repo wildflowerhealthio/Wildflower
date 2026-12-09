@@ -371,10 +371,10 @@ describe('editConsequenceOf', () => {
       editConsequenceOf(Option.some(RecordChoice.DontAdd())),
       editConsequenceOf(Option.none()),
     ]).toEqual([
-      "Written as is over the existing record. Its resourceType and id can't be changed. Its identifiers are kept.",
-      "Saved as is, in place of the record read from the file. Its resourceType can't be changed.",
-      "Used in place of the record read from the file if you save or merge it. Its resourceType can't be changed.",
-      "Used in place of the record read from the file if you save or merge it. Its resourceType can't be changed.",
+      "Written as is over the existing record. Its resourceType, id and identifiers can't be changed.",
+      "Saved as is, in place of the record read from the file. Its resourceType and identifiers can't be changed.",
+      "Used in place of the record read from the file if you save or merge it. Its resourceType and identifiers can't be changed.",
+      "Used in place of the record read from the file if you save or merge it. Its resourceType and identifiers can't be changed.",
     ])
   })
 })
