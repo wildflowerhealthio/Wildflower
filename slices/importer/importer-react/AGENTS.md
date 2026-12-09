@@ -134,8 +134,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     `changeSettings(format, formatSettings)` `SettingsChanged`,
     `askToReadAgain()` (the not-applied notice's Try again)
     `ReadAgainAsked` and `startOver()` `StartedOver`. The screen provides
-    the actions object to the review on screen as it is
-    (`plan/import-actions-context.ts`, `ImportActionsContext`), and every
+    them to the review on screen through `plan/import-actions-provider.tsx`'s
+    `ImportActionsProvider` (into `plan/import-actions-context.ts`'s
+    `ImportActionsContext`), whose choice actions ask first when a change
+    removes edits (below), and every
     component of the review that calls an action reads it there with
     `useImportActions()`, which throws outside the screen's review: a row,
     a card, a group's menu, the existing-record picker's pick, the record
@@ -812,7 +814,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     itself away, so it moves focus to the row's select), an Edited `Chip`
     once the reviewer edited the record, and its
     choice. Reset moves focus once its reset resolves `Changed`, so a
-    reset the reviewer confirms first (`choice-change-confirm/`) moves
+    reset the reviewer confirms first (`ImportActionsProvider`) moves
     focus once it is made. Its choice is `row-choice-select/row-choice-select.tsx`'s
     `RowChoiceSelect`, a native select named "On import: {title}" of
     `row-choices.ts`' choices (`choicesOf`), each one's value its place in
@@ -836,20 +838,20 @@ The importer has no HTTP wire union to derive, so there is no separate
     option that opened the picker would open it under a keyboard reader.
     The picker puts focus back on the link when it closes; the link keeps
     its element when the row moves among the changed rows.
-  - `choice-change-confirm/` — `ChoiceChangeConfirmHost`, around the
-    whole import plan page (`ImportPlanPage`), imported through its
-    `index.ts`. A record's edit is made over where it starts, so a choice,
+  - `import-actions-provider.tsx` — `ImportActionsProvider`, which
+    `ImporterScreen` puts around the review on screen with the screen's
+    actions and the plan under review. A record's edit is made over where it starts, so a choice,
     a reset or a pick that moves where an edited record's edit starts
     removes the edit (importer-core's `PlanEntry.withChoice`, `EditStart`):
     one into, out of, or between merges into different existing records.
     One among no choice, Save as new and Don't add, which each start from
-    the record's own resource, keeps it. The host provides the import's
-    actions again (`ImportActionsContext`), its `makeChoice`,
+    the record's own resource, keeps it. The provider provides the import's
+    actions (`ImportActionsContext`), its `makeChoice`,
     `resetChoices` and `pickExistingRecord` each working out the plan its
     change gives (`ImportPlan.choose`, `reset`, `chooseExisting`) and the
     edits that removes (`ImportPlan.keysWithEditRemoved`). None, and the
-    change is made at once; else the one `ChoiceChangeConfirmDialog` after
-    the page asks first, worded by `choiceChangeConfirmWording` for a change
+    change is made at once; else the one `ChoiceChangeConfirmDialog`
+    (`choice-change-confirm-dialog.tsx`) after the review asks first, worded by `choiceChangeConfirmWording` for a change
     of one record ("Remove your edits to this record?", "Your edits were made
     for this record's current choice, so changing it removes them. What
     you typed will be lost.") or several, by how many lose their edits
