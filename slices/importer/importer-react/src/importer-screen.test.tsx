@@ -2316,9 +2316,14 @@ const rowOf = (choice: HTMLElement): HTMLElement => {
   return row
 }
 
-/** The three lines of the row `choice` is the choice of, which open its record's sheet: title (with its chips), detail, reason. */
+/**
+ * The three lines of the row `choice` is the choice of, which open its record's sheet: title (with its chips), detail, reason.
+ * They sit together in the button's first span, before its chevron.
+ */
 const rowTextOf = (choice: HTMLElement): readonly (string | null)[] =>
-  [...(rowOf(choice).querySelector('div > button')?.children ?? [])].map((line) => line.textContent)
+  [...(rowOf(choice).querySelector('div > button > span')?.children ?? [])].map(
+    (line) => line.textContent
+  )
 
 /** Pick `item` off the menu of the group of `resourceType`, within `group`. */
 const chooseFromGroupMenu = async (

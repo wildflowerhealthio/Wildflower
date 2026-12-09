@@ -1,6 +1,6 @@
 /*
- * An automatic-choice record row: three lines of text, a button that opens
- * the record's sheet, then Reset for a changed row, then the choice, with
+ * An automatic-choice record row: three lines of text and a chevron, a
+ * button that opens the record's sheet and fills on hover, then Reset for a changed row, then the choice, with
  * the picker link under it. Narrow (the default), the choice wraps under the text at full width,
  * indented to the text and tall enough to tap; from 768px it sits at the
  * row's end, its action aligned to its end.
@@ -19,12 +19,11 @@
   display: flex;
   cursor: pointer;
   flex: 1 1 220px;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-1);
+  align-items: center;
+  gap: var(--space-4);
   min-width: 0;
   margin: 0;
-  padding: var(--space-5) 0 var(--space-5) var(--space-6);
+  padding: var(--space-5) var(--space-3) var(--space-5) var(--space-6);
   border: 0;
   background: transparent;
   color: inherit;
@@ -32,10 +31,28 @@
   text-align: start;
 }
 
+.automatic-choice-record-row__text:hover:not(:disabled) {
+  background: var(--color-raised);
+}
+
 .automatic-choice-record-row__text:focus-visible {
   outline: 2px solid var(--color-accent-4);
   outline-offset: -2px;
   border-radius: var(--radius-2);
+}
+
+.automatic-choice-record-row__lines {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.automatic-choice-record-row__chevron {
+  flex: none;
+  fill: var(--color-neutral-5);
 }
 
 .automatic-choice-record-row__title {

@@ -820,14 +820,15 @@ The importer has no HTTP wire union to derive, so there is no separate
   - `automatic-choice-records/automatic-choice-record-row/automatic-choice-record-row.tsx` —
     `AutomaticChoiceRecordRow`, one row, its own markup: the
     row's title, detail and last line as one button that opens the record's
-    sheet (`openRecord`), a Changed `Chip` and Reset (the import's `resetChoices`) only when
+    sheet (`openRecord`), with a chevron at its end and a fill on hover, a Changed `Chip` and Reset (the import's `resetChoices`) only when
     the reviewer changed its choice (`PlanEntry.isChanged`; Reset takes
     itself away, so it moves focus to the row's select), an Edited `Chip`
     once the reviewer edited the record, and its
     choice. Reset moves focus once its reset resolves `Changed`, so a
     reset the reviewer confirms first (`ImportActionsProvider`) moves
     focus once it is made. Its choice is `row-choice-select/row-choice-select.tsx`'s
-    `RowChoiceSelect`, a native select named "On import: {title}" of
+    `RowChoiceSelect`, a native select (16px below 768px, so iOS does not
+    zoom in on it, 14px from 768px) named "On import: {title}" of
     `row-choices.ts`' choices (`choicesOf`), each one's value its place in
     the list: one "Use {title}" per existing record
     (choosing it merges taking the fields that fill a gap,
