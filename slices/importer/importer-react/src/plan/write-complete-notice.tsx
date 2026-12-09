@@ -17,8 +17,9 @@ interface WriteCompleteNoticeProps {
 /**
  * Said once the plan is written: the page's heading, then a success notice
  * of how many records were created, updated and linked, with a way to import
- * more files, then what became of each file set's records, in the line
- * the summary card gave it over the plan.
+ * more files, then what became of each file set's records: the set titled
+ * as the plan titles it, its format over its files' names, and the line the
+ * summary card gave it.
  */
 const WriteCompleteNotice = ({
   totals,
@@ -42,8 +43,15 @@ const WriteCompleteNotice = ({
           maxLines={null}
           items={fileSetLinesOf(totals).map(({ key, title, line }) => ({
             id: key,
-            title,
-            subtitle: line,
+            title: title.formatTitle,
+            subtitle: (
+              <>
+                <span className={styles['write-complete-notice__file-names']}>
+                  {title.fileNames}
+                </span>
+                <span className={styles['write-complete-notice__file-line']}>{line}</span>
+              </>
+            ),
           }))}
         />
       </div>

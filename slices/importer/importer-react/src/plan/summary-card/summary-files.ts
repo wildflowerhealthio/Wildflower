@@ -9,11 +9,15 @@ import type { BatchCopies } from '@wildflowerhealthio/importer-core/domain'
 import type { PlanTotals } from '@wildflowerhealthio/importer-core/review'
 import { Number as Num } from 'effect'
 
-import { type FileSetLine, fileSetLinesOf } from '../file-set-lines.ts'
+import { fileSetLinesOf } from '../file-set-lines.ts'
 import { NOT_RECOGNISED_LINE, UNREADABLE_LINE } from '../wording/plan-text.ts'
 
 /** One file's line: its title and what became of it, and whether nothing could be read from it. */
-interface FileLine extends FileSetLine {
+interface FileLine {
+  /** Its React key, which no other line shares. */
+  readonly key: string
+  readonly title: string
+  readonly line: string
   readonly failed: boolean
 }
 
@@ -37,7 +41,12 @@ const fileLinesFromBatch = (
   totals: PlanTotals.Type,
   batchCopies: BatchCopies
 ): readonly FileLine[] => [
-  ...fileSetLinesOf(totals).map((fileSetLine): FileLine => ({ ...fileSetLine, failed: false })),
+  ...fileSetLinesOf(totals).map(({ key, title, line }): FileLine => ({
+    key,
+    title: title.fileNames,
+    line,
+    failed: false,
+  })),
   ...batchCopies.formats.flatMap(({ unreadableFiles }) =>
     unreadableFiles.map((file): FileLine => ({
       key: file.id,
