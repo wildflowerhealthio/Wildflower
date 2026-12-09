@@ -253,3 +253,23 @@ describe('PlanEntry, an edit when the choice changes', () => {
     expect(editsRemoved).toBe(1)
   })
 })
+
+describe('PlanEntry.reviewedResourceIfChosen', () => {
+  it('should give the edit for a choice that keeps it, and the record’s own resource for one that removes it', () => {
+    // Arrange — Dr. Brown, suggested a merge into his stored record, edited
+    const suggested = entryUnder(samplePlan(), drBrownKey)
+    const edit = { ...drBrown.resource, gender: 'other' } as const
+    const edited = PlanEntry.withEdit(suggested, Option.some(edit))
+
+    // Act
+    const brought = [
+      PlanEntry.reviewedResourceIfChosen(edited, RecordChoice.mergeTakingNoField(storedBrown)),
+      PlanEntry.reviewedResourceIfChosen(edited, RecordChoice.mergeTakingNoField(storedTyra)),
+      PlanEntry.reviewedResourceIfChosen(edited, RecordChoice.SaveAsNewRecord()),
+    ]
+
+    // Assert
+    const own = IncomingRecord.resourceOf(suggested.record)
+    expect(brought).toEqual([edit, own, own])
+  })
+})
