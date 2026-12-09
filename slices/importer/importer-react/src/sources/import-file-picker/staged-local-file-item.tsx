@@ -11,8 +11,8 @@ import styles from './staged-local-file-item.module.css'
 interface StagedLocalFileItemProps {
   /** The file staged. */
   readonly stagedFile: StagedBatch.StagedLocalFile
-  /** Called with the file's id when its Remove is pressed. */
-  readonly onRemove: (id: number) => void
+  /** Takes the file under `id` out of the batch: what its Remove does. */
+  readonly unstageFileById: (id: number) => void
 }
 
 /**
@@ -22,7 +22,7 @@ interface StagedLocalFileItemProps {
  */
 const StagedLocalFileItem = ({
   stagedFile: { id, localFile },
-  onRemove,
+  unstageFileById,
 }: StagedLocalFileItemProps): JSX.Element => {
   const fileName = StagedBatch.LocalFile.$match(localFile, {
     Recognised: ({ file }) => file.fileName,
@@ -51,7 +51,7 @@ const StagedLocalFileItem = ({
       <LinkButton
         aria-label={removeFileLabel(fileName)}
         onClick={() => {
-          onRemove(id)
+          unstageFileById(id)
         }}
       >
         {REMOVE_LABEL}

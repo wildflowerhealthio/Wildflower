@@ -459,7 +459,7 @@ const StagingPicker = ({
   return (
     <ImportFilePicker
       batch={batch}
-      onBatchChange={setBatch}
+      applyBatchChange={setBatch}
       readStatus={readStatus}
       onContinue={onContinue}
     />

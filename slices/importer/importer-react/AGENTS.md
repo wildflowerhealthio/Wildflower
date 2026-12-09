@@ -1065,7 +1065,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     order staged, and `countToRead` how many files Continue sends: an
     unrecognised file is never sent and never counted.
   - `import-file-picker/` — `ImportFilePicker` is Choose files over the
-    staged batch it is given (`batch`, `onBatchChange`): the drop zone (a
+    staged batch it is given (`batch`, `applyBatchChange`): the drop zone (a
     button that opens the file dialog), a line naming the formats read,
     **Choose a folder** (a browser opens a folder in a dialog of its own),
     the read failure, the files staged **From this device**

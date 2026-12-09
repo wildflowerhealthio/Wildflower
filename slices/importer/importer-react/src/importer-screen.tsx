@@ -82,7 +82,7 @@ const ImporterScreen = (): JSX.Element => {
     Match.tag('Picking', 'Planning', 'Failed', (phase) => (
       <ImportFilePicker
         batch={stagedBatch}
-        onBatchChange={setStagedBatch}
+        applyBatchChange={setStagedBatch}
         readStatus={readStatusOf(phase)}
         onContinue={actions.pickFiles}
       />

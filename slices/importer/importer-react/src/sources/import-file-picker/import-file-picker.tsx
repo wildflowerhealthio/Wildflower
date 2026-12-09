@@ -71,13 +71,13 @@ interface ImportFilePickerProps {
   /** The files staged. */
   readonly batch: StagedBatch.Type
   /**
-   * Called with a change to the batch: files staged, removed, or ticked.
+   * Applies a change to the batch: files staged, removed, or ticked.
    *
    * @remarks
    * A change rather than the batch it makes, since a drop is staged once its
    * bytes are read, by when the batch may have changed.
    */
-  readonly onBatchChange: (change: (batch: StagedBatch.Type) => StagedBatch.Type) => void
+  readonly applyBatchChange: (change: (batch: StagedBatch.Type) => StagedBatch.Type) => void
   /** Where the read of the batch Continue last sent is. */
   readonly readStatus: ReadStatus
   /**
@@ -118,7 +118,7 @@ const useDirectoryInput = (): RefObject<HTMLInputElement | null> => {
  */
 const ImportFilePicker = ({
   batch,
-  onBatchChange,
+  applyBatchChange,
   readStatus,
   onContinue,
 }: ImportFilePickerProps): JSX.Element => {
@@ -130,16 +130,17 @@ const ImportFilePicker = ({
   const [selectionFetchFailed, setSelectionFetchFailed] = useState(false)
   const isBusy = isFetching || readStatus === 'Reading'
   const countToRead = StagedBatch.countToRead(batch)
-  const stageFiles = (files: readonly ReadableFile[]): Promise<void> =>
-    Effect.runPromise(
+  const stageFiles = (files: readonly ReadableFile[]): void => {
+    void Effect.runPromise(
       Effect.forEach(files, (file) => identifyLocalFile(file), {
         concurrency: 'unbounded',
       }).pipe(
-        Effect.map((staged) => {
-          onBatchChange((current) => StagedBatch.withLocalFiles(current, staged))
+        Effect.tap((identified) => {
+          applyBatchChange((current) => StagedBatch.withLocalFiles(current, identified))
         })
       )
     )
+  }
   const handleOpenFileDialog = (): void => fileInput.current?.click()
   const handleOpenFolderDialog = (): void => folderInput.current?.click()
   const handleInputChange = (event: ChangeEvent<HTMLInputElement>): void => {
@@ -147,13 +148,13 @@ const ImportFilePicker = ({
     // Reset the input, so choosing the same file twice in a row still
     // fires a change: the browser suppresses it otherwise.
     event.target.value = ''
-    if (files.length > 0) void stageFiles(files)
+    if (files.length > 0) stageFiles(files)
   }
   const handleDrop = (event: DragEvent<HTMLButtonElement>): void => {
     event.preventDefault()
     setDragActive(false)
     const files = Array.from(event.dataTransfer.files)
-    if (files.length > 0) void stageFiles(files)
+    if (files.length > 0) stageFiles(files)
   }
   const handleDragOver = (event: DragEvent<HTMLButtonElement>): void => {
     event.preventDefault()
@@ -162,11 +163,11 @@ const ImportFilePicker = ({
   const handleDragLeave = (): void => {
     setDragActive(false)
   }
-  const handleRemove = (id: number): void => {
-    onBatchChange((current) => StagedBatch.withoutLocalFile(current, id))
+  const unstageFileById = (id: number): void => {
+    applyBatchChange((current) => StagedBatch.withoutLocalFile(current, id))
   }
   const handleServerFilesChange = (serverFiles: SourceFileSelection.Type): void => {
-    onBatchChange((current) => StagedBatch.withServerFiles(current, serverFiles))
+    applyBatchChange((current) => StagedBatch.withServerFiles(current, serverFiles))
   }
   const handleContinue = (): void => {
     setFetching(true)
@@ -238,7 +239,7 @@ const ImportFilePicker = ({
               <StagedLocalFileItem
                 key={stagedFile.id}
                 stagedFile={stagedFile}
-                onRemove={handleRemove}
+                unstageFileById={unstageFileById}
               />
             ))}
           </ul>
