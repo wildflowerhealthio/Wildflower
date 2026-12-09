@@ -7,7 +7,7 @@
 /*
  * The link fills every part of the bar the trailing control does not. Its
  * wordmark keeps the heading ink, as the site header's does, rather than the
- * browser's link blue.
+ * ink a link takes by default.
  */
 .brand-bar__home {
   display: flex;
