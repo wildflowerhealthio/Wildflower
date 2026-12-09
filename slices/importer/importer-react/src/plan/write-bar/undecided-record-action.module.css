@@ -1,7 +1,7 @@
 /*
  * The line naming the first record with no choice, Go to record and the
  * disabled Import, in one box that sticks below the status bar below 768px;
- * from 768px they sit in a row in the import bar's box.
+ * from 768px they sit in a row in the write bar's box.
  */
 .undecided-record-action {
   position: sticky;

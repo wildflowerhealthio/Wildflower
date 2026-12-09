@@ -1,5 +1,5 @@
 /**
- * What a Needs a decision card is known by: its DOM id, which the import bar
+ * What a Needs a decision card is known by: its DOM id, which the write bar
  * scrolls to, and its React key.
  *
  * @packageDocumentation

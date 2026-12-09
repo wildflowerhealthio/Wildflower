@@ -21,7 +21,7 @@ interface AutomaticChoiceRecordsProps {
   /** Every record of the review's resolution, titled once (`useReferencedRecords`). */
   readonly referencedRecords: ReferencedRecords
   /** Whether the write is in flight: nothing can be changed until it settles. */
-  readonly importInFlight: boolean
+  readonly writeInFlight: boolean
   /** Every format's settings as the reviewer last set them. */
   readonly settings: FormatSettings
   /** Put on the section's heading, which is focusable from script: where focus goes when a record's sheet closes and its row is no longer shown. */
@@ -39,7 +39,7 @@ interface AutomaticChoiceRecordsProps {
 const AutomaticChoiceRecords = ({
   review,
   referencedRecords,
-  importInFlight,
+  writeInFlight,
   settings,
   headingRef,
 }: AutomaticChoiceRecordsProps): JSX.Element | null => {
@@ -67,7 +67,7 @@ const AutomaticChoiceRecords = ({
         )}
       </div>
       <fieldset
-        disabled={importInFlight}
+        disabled={writeInFlight}
         aria-labelledby={headingDomId}
         className={styles['automatic-choice-records__sections']}
       >

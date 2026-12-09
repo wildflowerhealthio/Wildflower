@@ -129,7 +129,7 @@ afterEach(() => {
 })
 
 describe('ImporterScreen, a settings change that changes a record’s key', () => {
-  it('says the choices it could not keep above the import bar, until the next choice', async () => {
+  it('says the choices it could not keep above the write bar, until the next choice', async () => {
     // Arrange — the Patient and the Observation not added
     currentRunAuthed = routingServer({})
     render(<ImporterScreen />, { wrapper: withQueryClient })
@@ -170,7 +170,7 @@ describe('ImporterScreen, a settings change that changes a record’s key', () =
   })
 })
 
-/** The import bar's sentence. */
+/** The write bar's sentence. */
 const statusLine = (): string | null =>
   within(screen.getByRole('region', { name: 'Import plan' })).getByRole('status').textContent
 

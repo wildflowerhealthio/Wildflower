@@ -81,11 +81,11 @@ interface ImportActions {
    */
   readonly askToReadAgain: () => void
   /**
-   * Deliver the Review machine's `ImportAsked`: write the plan under review
+   * Deliver the Review machine's `WriteAsked`: write the plan under review
    * as one transaction. Taken only at Reviewing, while no read again is
    * under way, when the write is ready and writes something.
    */
-  readonly askToImport: () => void
+  readonly askToWrite: () => void
   /**
    * Deliver `StartedOver`: go back to choosing files, keeping the settings.
    * What is read or planned is dropped. A write under way still lands and
@@ -227,8 +227,8 @@ const actionsOf = (
     askToReadAgain: () => {
       deliver(ImportMachine.Event.ReadAgainAsked())
     },
-    askToImport: () => {
-      deliverToReview(ReviewMachine.Event.ImportAsked())
+    askToWrite: () => {
+      deliverToReview(ReviewMachine.Event.WriteAsked())
     },
     startOver: () => {
       deliver(ImportMachine.Event.StartedOver())

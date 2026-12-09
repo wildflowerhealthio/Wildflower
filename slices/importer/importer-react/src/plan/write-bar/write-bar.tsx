@@ -3,28 +3,28 @@ import { ImportWrite, type Review } from '@wildflowerhealthio/importer-core/revi
 import { Match } from 'effect'
 import type { JSX } from 'react'
 
-import { NothingToImportSentence } from './nothing-to-import-sentence.tsx'
-import { ReadyToImportAction } from './ready-to-import-action.tsx'
+import { NothingToWriteSentence } from './nothing-to-write-sentence.tsx'
+import { ReadyToWriteAction } from './ready-to-write-action.tsx'
 import { UndecidedRecordAction } from './undecided-record-action.tsx'
-import styles from './import-bar.module.css'
+import styles from './write-bar.module.css'
 
-/** What {@link ImportBar} shows and does. */
-interface ImportBarProps {
+/** What {@link WriteBar} shows and does. */
+interface WriteBarProps {
   readonly review: Review
   /** Whether the write is in flight. */
-  readonly importInFlight: boolean
+  readonly writeInFlight: boolean
   /** Whether the plan shown was read under the reviewer's settings: while it is read again Import waits. */
   readonly settingsStatus: SettingsStatus
 }
 
 /**
- * The import bar, by the review's write: while a record has no choice, the
+ * The write bar, by the review's write: while a record has no choice, the
  * first such record and a disabled Import (`UndecidedRecordAction`); when
- * nothing would be written, a sentence saying so (`NothingToImportSentence`);
- * else what the write does and Import (`ReadyToImportAction`).
+ * nothing would be written, a sentence saying so (`NothingToWriteSentence`);
+ * else what the write does and Import (`ReadyToWriteAction`).
  */
-const ImportBar = ({ review, importInFlight, settingsStatus }: ImportBarProps): JSX.Element => (
-  <div className={styles['import-bar']}>
+const WriteBar = ({ review, writeInFlight, settingsStatus }: WriteBarProps): JSX.Element => (
+  <div className={styles['write-bar']}>
     {Match.value(review.write).pipe(
       Match.tag('Blocked', ({ undecided }) => (
         <UndecidedRecordAction
@@ -35,13 +35,13 @@ const ImportBar = ({ review, importInFlight, settingsStatus }: ImportBarProps): 
         />
       )),
       Match.tag('Ready', (ready) =>
-        ImportWrite.isNothingToImport(ready) ? (
-          <NothingToImportSentence overall={review.totals.overall} />
+        ImportWrite.isNothingToWrite(ready) ? (
+          <NothingToWriteSentence overall={review.totals.overall} />
         ) : (
-          <ReadyToImportAction
+          <ReadyToWriteAction
             overall={review.totals.overall}
             isReadingAgain={settingsStatus._tag === 'ReadingAgain'}
-            importInFlight={importInFlight}
+            writeInFlight={writeInFlight}
           />
         )
       ),
@@ -50,5 +50,5 @@ const ImportBar = ({ review, importInFlight, settingsStatus }: ImportBarProps): 
   </div>
 )
 
-export { ImportBar }
-export type { ImportBarProps }
+export { WriteBar }
+export type { WriteBarProps }
