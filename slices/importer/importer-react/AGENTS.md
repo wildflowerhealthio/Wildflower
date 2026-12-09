@@ -849,10 +849,13 @@ The importer has no HTTP wire union to derive, so there is no separate
     edits that removes (`ImportPlan.keysWithEditRemoved`). None, and the
     change is made at once; else the one `ChoiceChangeConfirmDialog` after
     the page asks first, worded by `choiceChangeConfirmText` for a change
-    of one record ("Change the choice?", "This also removes your edit.
-    What you typed is lost.", **Change choice**) or several ("Change the
-    choices?", "This also removes N edits. What you typed in them is
-    lost.", **Change choices**). The change is made only on its yes, once
+    of one record ("Remove edits to this resource?", "Your edits were made
+    for this resource's current choice, so changing it removes them. What
+    you typed will be lost.") or several, by how many lose their edits
+    ("Remove edits to N records?", "N of these records have edits made for
+    their current choice, so changing it removes them. What you typed in
+    them will be lost."), each with **Change and remove edits**. The
+    wording says edits, plural: one edit can change many fields. The change is made only on its yes, once
     the confirm has closed, so its `afterChange` can move focus; Cancel
     changes nothing. So no control knows of the confirm: the row's select
     and Reset, the menu's items, the sheet's On import, a card's options
