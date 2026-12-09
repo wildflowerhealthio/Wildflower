@@ -882,11 +882,17 @@ interface ChoiceChangeConfirmText {
 }
 
 /**
- * What the confirm says before a choice change removes edits: for one
- * record's control, "Change the choice?" and "This also removes your edit.
- * What you typed is lost."; for a control over several records, "Change the
- * choices?" and "This also removes 2 edits. What you typed in them is
- * lost.", or "This also removes 1 edit. What you typed in it is lost."
+ * What the confirm says before a choice change removes edits, naming the
+ * loss first, and in the plural: an edit can change many fields. For one
+ * record's change, "Remove edits to this resource?", "Your edits were made
+ * for this resource's current choice, so changing it removes them. What
+ * you typed will be lost." and **Change and remove edits**. For a change
+ * of several records, by how many lose their edits: "Remove edits to 2
+ * records?" and "2 of these records have edits made for their current
+ * choice, so changing it removes them. What you typed in them will be
+ * lost."; for 1, "Remove edits to 1 record?" and "1 of these records has
+ * edits made for its current choice, so changing it removes them. What
+ * you typed in it will be lost."
  */
 const choiceChangeConfirmText = (
   scope: 'Record' | 'Records',
@@ -894,14 +900,17 @@ const choiceChangeConfirmText = (
 ): ChoiceChangeConfirmText =>
   scope === 'Record'
     ? {
-        title: 'Change the choice?',
-        line: 'This also removes your edit. What you typed is lost.',
-        confirmLabel: 'Change choice',
+        title: 'Remove edits to this resource?',
+        line: "Your edits were made for this resource's current choice, so changing it removes them. What you typed will be lost.",
+        confirmLabel: 'Change and remove edits',
       }
     : {
-        title: 'Change the choices?',
-        line: `This also removes ${countOf(editsRemoved, 'edit')}. What you typed in ${editsRemoved === 1 ? 'it' : 'them'} is lost.`,
-        confirmLabel: 'Change choices',
+        title: `Remove edits to ${countOf(editsRemoved, 'record')}?`,
+        line:
+          editsRemoved === 1
+            ? '1 of these records has edits made for its current choice, so changing it removes them. What you typed in it will be lost.'
+            : `${editsRemoved} of these records have edits made for their current choice, so changing it removes them. What you typed in them will be lost.`,
+        confirmLabel: 'Change and remove edits',
       }
 
 /** The title of the editor's dialog. */
