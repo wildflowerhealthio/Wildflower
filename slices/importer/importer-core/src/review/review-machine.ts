@@ -14,12 +14,13 @@
  */
 import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
-import { Data, Option, pipe } from 'effect'
+import { Array as Arr, Data, Option, pipe } from 'effect'
 
 import {
   ImportPlan,
+  PlanEntry,
   type PlannedBatch,
-  type RecordChoice,
+  RecordChoice,
   type RecordKey,
 } from '../domain/index.ts'
 import { chooseExisting } from './choose-existing.ts'
@@ -165,14 +166,37 @@ const applyPlanChanged = ({
     sideEffects: [],
   })
 
-/** A choice was made: the plan with it (`ImportPlan.choose`, {@link applyPlanChanged}). */
+/**
+ * `plan` with `choice` for every record under one of `keys`
+ * (`ImportPlan.choose`). A merge that removes a record's edit is a pick of
+ * its existing record instead (`chooseExisting`): the merge was offered
+ * with the fields that fill a gap among the edit's differences, and the
+ * fields it takes are read off the record's own resource once the edit is
+ * gone.
+ */
+const planWithChoice = (
+  plan: ImportPlan.Type,
+  keys: readonly RecordKey.Type[],
+  choice: RecordChoice.Type
+): ImportPlan.Type =>
+  RecordChoice.is('MergeIntoExistingRecord')(choice)
+    ? Arr.reduce(keys, plan, (planSoFar, key) =>
+        Option.exists(ImportPlan.get(planSoFar, key), (entry) =>
+          PlanEntry.removesEdit(entry, PlanEntry.withChoice(entry, choice))
+        )
+          ? Option.getOrElse(chooseExisting(planSoFar, key, choice.existing), () => planSoFar)
+          : ImportPlan.choose(planSoFar, [key], choice)
+      )
+    : ImportPlan.choose(plan, keys, choice)
+
+/** A choice was made: the plan with it ({@link planWithChoice}, {@link applyPlanChanged}). */
 const applyChoiceMade = ({
   state,
   event: { keys, choice },
 }: {
   readonly state: State
   readonly event: Data.TaggedEnum.Value<Event, 'ChoiceMade'>
-}): Outcome => applyPlanChanged({ state, plan: ImportPlan.choose(state.review.plan, keys, choice) })
+}): Outcome => applyPlanChanged({ state, plan: planWithChoice(state.review.plan, keys, choice) })
 
 /** Choices were reset: the plan with the reset (`ImportPlan.reset`, {@link applyPlanChanged}). */
 const applyChoicesReset = ({

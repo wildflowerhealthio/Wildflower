@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 import { type FhirResource, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Match, Option, Schema } from 'effect'
+import { Array as Arr, type Equivalence, Match, Option, Schema } from 'effect'
 
 import * as ExistingRecord from '../matches/existing-record.ts'
 import type * as MatchedRecord from '../matches/matched-record.ts'
@@ -55,14 +55,44 @@ const make = (
   edit: Option.none(),
 })
 
-/** `entry` with the reviewer's `choice`. */
-const withChoice = (entry: Type, choice: RecordChoice.Type): Type => ({
-  ...entry,
-  chosen: Option.some(choice),
-})
+/**
+ * Whether an edit made over what `before` writes is made over what `after`
+ * writes too: they are one choice, or merge into one existing record
+ * whatever fields each takes, since an edited record's own fields taken are
+ * not laid over its edit (`MergeSequence`).
+ */
+const isSameEditTarget: Equivalence.Equivalence<RecordChoice.Type> = (before, after) =>
+  RecordChoice.is('MergeIntoExistingRecord')(before) &&
+  RecordChoice.is('MergeIntoExistingRecord')(after)
+    ? sameStoredResource(before.existing, after.existing)
+    : before._tag === after._tag
 
-/** `entry` with the reviewer's choice cleared, back to its suggestion. */
-const withChoiceCleared = (entry: Type): Type => ({ ...entry, chosen: Option.none() })
+/**
+ * `changed`, `entry` with another choice, keeping `entry`'s edit only when
+ * its effective choice ({@link effectiveChoice}) writes over the same
+ * ({@link isSameEditTarget}): an edit is made over what one choice writes,
+ * so changing the choice removes it.
+ */
+const keepingEditIfSameChoice = (entry: Type, changed: Type): Type =>
+  Option.getEquivalence(isSameEditTarget)(effectiveChoice(entry), effectiveChoice(changed))
+    ? changed
+    : { ...changed, edit: Option.none() }
+
+/** `entry` with the reviewer's `choice`. Its edit is removed when that changes its effective choice. */
+const withChoice = (entry: Type, choice: RecordChoice.Type): Type =>
+  keepingEditIfSameChoice(entry, { ...entry, chosen: Option.some(choice) })
+
+/** `entry` with the reviewer's choice cleared, back to its suggestion. Its edit is removed when that changes its effective choice. */
+const withChoiceCleared = (entry: Type): Type =>
+  keepingEditIfSameChoice(entry, { ...entry, chosen: Option.none() })
+
+/** Whether `changed`, `entry` with another choice, has lost `entry`'s edit. */
+const removesEdit = (entry: Type, changed: Type): boolean =>
+  Option.isSome(entry.edit) && Option.isNone(changed.edit)
+
+/** How many of `entries` lose their edit to `change` ({@link removesEdit}): what a control over them asks about first. */
+const editsRemovedBy = (entries: readonly Type[], change: (entry: Type) => Type): number =>
+  entries.filter((entry) => removesEdit(entry, change(entry))).length
 
 /** `entry` edited to `edit`, or with its edit cleared by `None`. */
 const withEdit = (entry: Type, edit: Option.Option<FhirResource>): Type => ({ ...entry, edit })
@@ -148,6 +178,7 @@ const isChanged = (entry: Type): boolean =>
   )
 
 export {
+  editsRemovedBy,
   effectiveChoice,
   existingRecordsOf,
   isChanged,
@@ -155,6 +186,7 @@ export {
   labelOf,
   make,
   needsDecision,
+  removesEdit,
   reviewedResourceOf,
   withChoice,
   withChoiceCleared,
