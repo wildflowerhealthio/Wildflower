@@ -20,19 +20,84 @@ import {
 } from '../../wording/plan-text.ts'
 
 /**
- * `resource` as the JSON it is edited as: encoded as it is written
- * (`FhirResourceSchema`), so the editor shows what the write sends and what
- * it keeps decodes back to a resource.
- */
-const editableJsonOf: (resource: FhirResource) => unknown = Schema.encodeSync(FhirResourceSchema)
-
-/**
  * Whether two resources hold the same content, whatever order their JSON
  * gave its fields in (`Schema.equivalence`): an edit that is the same
  * resource as the one edited is no edit.
  */
 const isSameResource: (resource: FhirResource, edit: FhirResource) => boolean =
   Schema.equivalence(FhirResourceSchema)
+
+const encodeResource = Schema.encodeSync(FhirResourceSchema)
+const decodeResource = Schema.decodeUnknownOption(FhirResourceSchema)
+
+/** Where a value sits in JSON: the key or index of each step down from the root. */
+type JsonPath = readonly (string | number)[]
+
+/** Whether `json` is a JSON object, its fields by name. */
+const isJsonObject = (json: unknown): json is Readonly<Record<string, unknown>> =>
+  typeof json === 'object' && json !== null && !Array.isArray(json)
+
+/** Whether `value` says nothing: null, or an empty array. */
+const isEmptyValue = (value: unknown): boolean =>
+  value === null || (Array.isArray(value) && value.length === 0)
+
+/**
+ * The path of each field of `json`, at any depth, that holds null or an
+ * empty array ({@link isEmptyValue}). An element of an array is no field:
+ * taking one out would move the elements after it.
+ */
+const emptyFieldPathsOf = (json: unknown, path: JsonPath = []): readonly JsonPath[] => {
+  if (Array.isArray(json)) {
+    return json.flatMap((element: unknown, index) => emptyFieldPathsOf(element, [...path, index]))
+  }
+  if (!isJsonObject(json)) return []
+  return Object.entries(json).flatMap(([field, value]) =>
+    isEmptyValue(value) ? [[...path, field]] : emptyFieldPathsOf(value, [...path, field])
+  )
+}
+
+/** `json` without the field at `path`, every other value as it is. */
+const withoutField = (json: unknown, [step, ...below]: JsonPath): unknown => {
+  if (Array.isArray(json)) {
+    return json.map((element: unknown, index) =>
+      index === step ? withoutField(element, below) : element
+    )
+  }
+  if (!isJsonObject(json) || step === undefined) return json
+  const key = String(step)
+  return below.length === 0
+    ? Object.fromEntries(Object.entries(json).filter(([field]) => field !== key))
+    : { ...json, [key]: withoutField(json[key], below) }
+}
+
+/**
+ * `resource` as the JSON it is edited as: encoded as it is written
+ * (`FhirResourceSchema`), so the editor shows what the write sends and what
+ * it keeps decodes back to a resource. Each field that holds null or an
+ * empty array is left out, at any depth, where decoding the JSON without it
+ * gives `resource` back: its schema puts it back as a default. So the text
+ * shows only what the record says, and keeping it untouched keeps nothing.
+ *
+ * @remarks
+ * Every such field is first left out at once, which one decode checks.
+ * When that does not give `resource` back, each field is tried on its own,
+ * and those it puts back are left out together only when that decodes to
+ * `resource` too; else the text is the JSON as encoded.
+ */
+const editableJsonOf = (resource: FhirResource): unknown => {
+  const encoded = encodeResource(resource)
+  const decodesToResource = (json: unknown): boolean =>
+    Option.exists(decodeResource(json), (decoded) => isSameResource(resource, decoded))
+  const withoutFields = (paths: readonly JsonPath[]): unknown =>
+    Arr.reduce(paths, encoded, withoutField)
+  const emptyFieldPaths = emptyFieldPathsOf(encoded)
+  const withoutEveryEmptyField = withoutFields(emptyFieldPaths)
+  if (decodesToResource(withoutEveryEmptyField)) return withoutEveryEmptyField
+  const withoutPutBack = withoutFields(
+    emptyFieldPaths.filter((path) => decodesToResource(withoutField(encoded, path)))
+  )
+  return decodesToResource(withoutPutBack) ? withoutPutBack : encoded
+}
 
 /** How many spaces each nesting level is indented by in the editable JSON. */
 const JSON_INDENT = 2
