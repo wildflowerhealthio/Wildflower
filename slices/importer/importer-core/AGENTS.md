@@ -996,8 +996,10 @@ Beside it:
   fields that differ. Only choices are kept, and the keys no longer in the
   plan are named. An entry stays changed or unchanged when its suggestion
   and choice are kept as they were. As examples, they pin a key that
-  changes, a merge rebound to the server record as read again, and a
-  hand-picked server record that the merge still goes into.
+  changes, a merge rebound to the server record as read again, a
+  hand-picked server record that the merge still goes into, and no edit
+  kept, each edited record's key named whether the plan read again holds
+  the record or not.
 - **`reviewOf(plannedBatch)`** (`review.ts`) — the **`Review`** of
   a planned batch as read. It makes a resolution memo of the plan at
   `readAt` (`ResolutionMemo.of`), resolves the plan through it

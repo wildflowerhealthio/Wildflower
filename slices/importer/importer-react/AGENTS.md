@@ -484,20 +484,27 @@ The importer has no HTTP wire union to derive, so there is no separate
       `ErrorBanner`) above **Cancel** and **Keep edit**. The text is the
       resource as it is written, encoded through `FhirResourceSchema` and
       pretty-printed, seeded once when the editor mounts. A kept edit
-      closes the dialog; a refused one leaves it open. Keep edit with the
-      text as it was seeded keeps nothing and closes, so no record is
-      marked edited for no edit. `resource-editor-helpers.ts` holds its
-      pure parts: `editableJsonOf`; `prettyPrintResource`, which shows a
+      closes the dialog; a refused one leaves it open. Keep edit with text
+      that decodes to the resource as it stood, untouched or only laid out
+      another way, keeps nothing and closes, so no record is marked edited
+      for no edit. `resource-editor-helpers.ts` holds its pure parts:
+      `editableJsonOf`; `isSameResource` (`Schema.equivalence`), which
+      tells an edit that is no edit; `prettyPrintResource`, which shows a
       string value of 10,000 characters or more as a placeholder, `[N
-      bytes]`, and tracks each one; `restoreSubstitutions`, which puts back
-      the value of each placeholder left as it is; and `tryKeep`, which
-      refuses text that is not JSON (`InvalidJsonError`), an edit that does
-      not decode as a FHIR resource (the `ParseError`), a changed
-      `resourceType` or `id` (`ImmutableFieldChangedError`; a record not
-      yet written has no id, and an edit cannot give it one), and, until
-      told to keep it anyway, an edit of a placeholder
-      (`PlaceholderEditedWarning`, shown as a warning with **Go back** and
-      **Keep anyway**, since what is typed there replaces the whole value).
+      bytes]`, each one of a print its own (`[N bytes #2]` for a second
+      value of one length), and tracks each one;
+      `parseRestoringSubstitutions`, which parses the text and puts back the
+      value of each placeholder left in it, wherever the edit moved it; and
+      `tryKeep`, which refuses text that is not JSON (`InvalidJsonError`), a
+      changed `resourceType` or `id` (`ImmutableFieldChangedError`; a
+      record not yet written has no id, and an edit cannot give it one), an
+      edit that does not decode as a FHIR resource (`InvalidResourceError`,
+      which says the first field it goes wrong at and what was expected
+      there, not the `ParseError`'s own message, which spells out every
+      resource type), and, until told to keep it anyway, an edit that
+      changes or drops a placeholder (`PlaceholderEditedWarning`, shown as a
+      warning with **Go back** and **Keep anyway**, since what is typed
+      there replaces the whole value).
   - `summary-card/summary-card.tsx` — `SummaryCard`, over the totals and
     the batch: the kicker, "N records from M files" (M counts every
     picked file, those nothing was read from included; `summary-files.ts`'
@@ -1365,9 +1372,12 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   `resource-editor/resource-editor.test.tsx` pins the editor's helpers
   (what `tryKeep` refuses and keeps, a record with no id included, the
   resource as written decoding back to itself, long values shown as
-  placeholders and restored) and its dialog as a whole: an edit kept,
-  nothing kept for unchanged text or on Cancel, each refusal said, and a
-  placeholder's edit warned of, kept anyway or gone back from. Each
+  placeholders, each its own, and restored where an edit removes, inserts
+  or swaps the elements around them) and its dialog as a whole: an edit
+  kept, nothing kept for unchanged text, for text only laid out another
+  way or on Cancel, each refusal said, a placeholder's edit warned of,
+  kept anyway or gone back from, and a long value kept whole where its
+  placeholder moved. Each
   section's folder holds its reading's test:
   `record-choice/use-record-choice-facts.test.ts` pins the referrer count,
   possible merges and suggestion reason On import reads;
