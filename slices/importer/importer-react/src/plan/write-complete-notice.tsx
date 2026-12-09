@@ -1,7 +1,8 @@
 import type { PlanTotals } from '@wildflowerhealthio/importer-core/review'
-import { Notice } from '@wildflowerhealthio/react-tundraish'
+import { ItemList, Notice } from '@wildflowerhealthio/react-tundraish'
 import { type JSX, useId } from 'react'
 
+import { fileSetLinesOf } from './file-set-lines.ts'
 import { COMPLETE_HEADING, completeLine, IMPORT_MORE_FILES_LABEL } from './wording/plan-text.ts'
 import styles from './write-complete-notice.module.css'
 
@@ -16,7 +17,8 @@ interface WriteCompleteNoticeProps {
 /**
  * Said once the plan is written: the page's heading, then a success notice
  * of how many records were created, updated and linked, with a way to import
- * more files.
+ * more files, then what became of each file set's records, in the line
+ * the summary card gave it over the plan.
  */
 const WriteCompleteNotice = ({
   totals,
@@ -34,6 +36,17 @@ const WriteCompleteNotice = ({
       >
         {completeLine(totals.overall)}
       </Notice>
+      {/* Not the section's child: ItemList squares a list's corners against a sibling list in the same section. */}
+      <div>
+        <ItemList
+          maxLines={null}
+          items={fileSetLinesOf(totals).map(({ key, title, line }) => ({
+            id: key,
+            title,
+            subtitle: line,
+          }))}
+        />
+      </div>
     </section>
   )
 }

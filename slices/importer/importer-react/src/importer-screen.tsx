@@ -1,8 +1,9 @@
 import type { ImportMachine } from '@wildflowerhealthio/importer-core/import-machine'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
+import { useValueChangeEffect } from '@wildflowerhealthio/react-kitchen-sink'
 import { StepIndicator } from '@wildflowerhealthio/react-tundraish'
 import { type Data, Match } from 'effect'
-import { type JSX, useState } from 'react'
+import { type JSX, useRef, useState } from 'react'
 
 import {
   CHOOSE_FILES_STEP_LABEL,
@@ -85,7 +86,10 @@ const reviewOf: (phase: PhaseHoldingReview) => Review = Match.type<PhaseHoldingR
  * Import more files, after a write, empties it before starting over.
  *
  * Above every phase it shows the step indicator, marking the step the
- * phase is a part of (`stepOf`). Under that it shows the phase: the picker
+ * phase is a part of (`stepOf`). When the step changes, focus moves to the
+ * current step, so a screen reader announces it ("2 Plan") and focus is not
+ * left on a control the change took away (Continue, Import); a failed read
+ * stays at Choose files, so focus stays where it was. Under that it shows the phase: the picker
  * at Picking, Planning (its batch being read) and Failed (its read
  * failed); the planned batch at
  * Reviewing, Writing and Done, under the import's actions
@@ -97,6 +101,11 @@ const reviewOf: (phase: PhaseHoldingReview) => Review = Match.type<PhaseHoldingR
  */
 const ImporterScreen = (): JSX.Element => {
   const { state, actions } = useImportMachine()
+  const step = stepOf(state.phase)
+  const currentStepRef = useRef<HTMLLIElement>(null)
+  useValueChangeEffect(step, () => {
+    currentStepRef.current?.focus()
+  })
   const [stagedBatch, setStagedBatch] = useState<StagedBatch.Type>(StagedBatch.empty)
   const handleImportMoreFiles = (): void => {
     setStagedBatch(StagedBatch.empty)
@@ -131,7 +140,8 @@ const ImporterScreen = (): JSX.Element => {
           { value: 'Plan', label: PLAN_STEP_LABEL },
           { value: 'Import', label: IMPORT_STEP_LABEL },
         ]}
-        current={stepOf(state.phase)}
+        current={step}
+        currentStepRef={currentStepRef}
       />
       {body}
     </div>
