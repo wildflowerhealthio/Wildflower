@@ -115,7 +115,10 @@ describe('AutomaticChoiceRecordRow', () => {
       'Use existing…',
     ])
 
-    await userEvent.click(screen.getByRole('button', { name: /^Tyra Banks/u }))
+    // Its chevron is hidden, so the button is named by its text alone.
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Tyra Banks1990-01-02 · femalea.har · New · no match' })
+    )
 
     expect(openRecord.mock.calls).toEqual([[tyra.key]])
   })
