@@ -214,6 +214,7 @@ const EVERY_SEARCHABLE_TYPE = {
   DocumentReference: true,
   Goal: true,
   ImagingStudy: true,
+  List: true,
   MedicationDispense: true,
   MedicationRequest: true,
   Observation: true,
