@@ -1,6 +1,7 @@
 /**
  * Differences of: the top-level fields where an incoming record says
- * something other than the existing record it merges into.
+ * something other than the existing record it merges into, and those it
+ * says nothing for where the existing record says something.
  *
  * @packageDocumentation
  */
@@ -87,4 +88,29 @@ const differencesOf = (
     )
 }
 
-export { differencesOf }
+/**
+ * The top-level fields `existing` has a value for that `incoming` has none
+ * for: those writing `incoming` whole in place of `existing` removes. They
+ * are in the order `existing`'s schema encodes its fields.
+ *
+ * @param incoming - What is written whole: a reviewer's edit
+ * @param existing - The existing record it is written over, as it stands
+ *
+ * @remarks
+ * Each side is read as `normalizedEncode` writes it, as {@link differencesOf}
+ * reads it: no `id` and no server-managed `meta`, and a field left empty on
+ * either side (an empty list, a `null`) has no value there. `identifier` is
+ * never removed: the write keeps the existing record's own and adds those
+ * the import brings (`IdentifierUnion.union`). A narrative (`text`) or the
+ * rest of `meta`, though never a difference, is removed like any field.
+ */
+const fieldsRemovedBy = (incoming: FhirResource, existing: FhirResource): readonly string[] => {
+  const incomingFields = fieldsOf(incoming)
+  const existingFields = fieldsOf(existing)
+  return Object.keys(existingFields).filter(
+    (field) =>
+      field !== 'identifier' && hasValue(existingFields[field]) && !hasValue(incomingFields[field])
+  )
+}
+
+export { differencesOf, fieldsRemovedBy }

@@ -93,7 +93,12 @@ const RecordSheet = ({
             writeInFlight={writeInFlight}
             openExistingRecordPicker={openExistingRecordPicker}
           />
-          <ChangedFieldsSection review={review} resolved={resolved} writeInFlight={writeInFlight} />
+          <ChangedFieldsSection
+            review={review}
+            resolved={resolved}
+            writeInFlight={writeInFlight}
+            titleRef={recordSheetTitleRef}
+          />
           <StubbedReferrersSection resolved={resolved} referrers={recordReferrers} />
           <IncomingReferenceCountsSection referrers={recordReferrers} />
           <OutgoingReferencesSection
