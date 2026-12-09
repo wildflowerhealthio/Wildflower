@@ -160,7 +160,7 @@ const ConsentStruct = Schema.extend(
 /**
  * Wire schema for a FHIR R4 `Consent` — a person's choice to permit or deny
  * actions on their data, under a policy, for given recipients, purposes and
- * periods. (The FHIR resource, not the authorization server's consent screen.)
+ * periods.
  *
  * @remarks
  * `source[x]` allows at most one populated slot. `policy`, `verification`
