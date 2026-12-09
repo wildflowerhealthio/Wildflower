@@ -437,9 +437,14 @@ describe('persistBatchBundleOrFail', () => {
   })
 
   it('property: fails exactly when some entry is not a 2xx, rejecting exactly those entries', async () => {
-    // One generated observation, re-keyed per entry: generating a resource is
-    // the costly part, and only the statuses vary.
-    const sampleObservation = makeObservation('o')
+    // One small observation, re-keyed per entry: only the statuses vary, and a
+    // generated resource's size, which a schema change can multiply, would set
+    // the run's time.
+    const sampleObservation = Schema.decodeUnknownSync(Observation.Schema)({
+      resourceType: 'Observation',
+      status: 'final',
+      code: { text: 'Heart rate' },
+    })
     await fc.assert(
       fc.asyncProperty(
         fc.array(fc.constantFrom('200 OK', '201 Created', '404 Not Found', '500 Server Error'), {

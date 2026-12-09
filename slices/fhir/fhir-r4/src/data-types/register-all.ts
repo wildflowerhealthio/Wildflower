@@ -9,6 +9,7 @@
 // from any resource. Add a line whenever a new complex datatype module lands.
 import './base/meta.ts'
 import './complex/address.ts'
+import './complex/age.ts'
 import './complex/annotation.ts'
 import './complex/attachment.ts'
 import './complex/codeable-concept.ts'
