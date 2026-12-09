@@ -11,12 +11,12 @@ import { Option } from 'effect'
 import type { JSX } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import type { ChoiceChangeOutcome, ImportActions } from '../../use-import-machine.ts'
-import { useImportActions } from '../import-actions-context.ts'
-import { stubNativeDialogPerTest } from '../native-dialog.test-helpers.ts'
-import { importActionsOf, PlanContexts } from '../plan-contexts.test-helpers.tsx'
-import { observationPlanOf } from '../plan.test-helpers.ts'
-import { ChoiceChangeConfirmHost } from './choice-change-confirm-host.tsx'
+import type { ChoiceChangeOutcome, ImportActions } from '../use-import-machine.ts'
+import { useImportActions } from './import-actions-context.ts'
+import { ImportActionsProvider } from './import-actions-provider.tsx'
+import { stubNativeDialogPerTest } from './native-dialog.test-helpers.ts'
+import { importActionsOf } from './plan-contexts.test-helpers.tsx'
+import { observationPlanOf } from './plan.test-helpers.ts'
 
 stubNativeDialogPerTest()
 
@@ -51,7 +51,7 @@ const editedPlan = (): {
 }
 
 /**
- * The host over `plan`, under the screen's actions `screenActions`; the
+ * The provider over `plan` and the screen's actions `screenActions`; the
  * actions it provides are read through the returned getter.
  */
 const renderHost = (
@@ -67,11 +67,9 @@ const renderHost = (
     return null
   }
   const ui = (over: ImportPlan.Type): JSX.Element => (
-    <PlanContexts actions={screenActions}>
-      <ChoiceChangeConfirmHost plan={over}>
-        <Probe />
-      </ChoiceChangeConfirmHost>
-    </PlanContexts>
+    <ImportActionsProvider actions={screenActions} plan={over}>
+      <Probe />
+    </ImportActionsProvider>
   )
   const { rerender } = render(ui(plan))
   return {
@@ -89,7 +87,7 @@ const renderHost = (
 const makeChoiceChanging = (): ReturnType<typeof vi.fn<ImportActions['makeChoice']>> =>
   vi.fn<ImportActions['makeChoice']>(() => Promise.resolve('Changed'))
 
-describe('ChoiceChangeConfirmHost', () => {
+describe('ImportActionsProvider', () => {
   it('makes a change that removes no edit at once, asking nothing, and resolves Changed', async () => {
     // Arrange
     const { plan, newEntry } = editedPlan()
