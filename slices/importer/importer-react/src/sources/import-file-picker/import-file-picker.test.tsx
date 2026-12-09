@@ -42,18 +42,6 @@ import {
 } from '../sources-text.ts'
 import * as StagedBatch from '../staged-batch.ts'
 import { ImportFilePicker, type ReadStatus } from './import-file-picker.tsx'
-import type { RegisteredDetector } from './local-file.ts'
-
-/**
- * A minimal HAR detector stub — extension `.har` or JSON-object shape.
- * Matches `har-importer-core`'s `detectHar` semantics; kept inline here so
- * the picker test does not depend on the concrete binding.
- */
-const harDetector: RegisteredDetector = {
-  format: 'har',
-  detect: (bytes, name) => name.toLowerCase().endsWith('.har') || bytes[0] === 0x7b,
-}
-const testDetectors: readonly RegisteredDetector[] = [harDetector]
 
 /**
  * The whole picker, driven over the real
@@ -470,7 +458,6 @@ const StagingPicker = ({
   const [batch, setBatch] = useState(StagedBatch.empty)
   return (
     <ImportFilePicker
-      detectors={testDetectors}
       batch={batch}
       onBatchChange={setBatch}
       readStatus={readStatus}

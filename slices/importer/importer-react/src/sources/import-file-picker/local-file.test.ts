@@ -2,11 +2,11 @@ import { Effect } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import type * as StagedBatch from '../staged-batch.ts'
-import { identifyLocalFile, type ReadableFile, type RegisteredDetector } from './local-file.ts'
+import { identifyLocalFile, type ReadableFile } from './local-file.ts'
 
 /**
  * `identifyLocalFile` is how every local file is staged: it reads the bytes
- * and asks each registered detector in turn, staging the file as recognised
+ * and asks each registered format's `detect` in turn, staging the file as recognised
  * by the first that claims it, or as not recognised when none does. The check
  * is syntactic — the full parse runs in `decode`, so no format's decoder runs
  * at staging time.
@@ -25,29 +25,8 @@ const fileOf = (name: string, bytes: Uint8Array): ReadableFile => ({
   },
 })
 
-/** A HAR detector stub — extension `.har` or JSON-object shape. */
-const harDetector: RegisteredDetector = {
-  format: 'har',
-  detect: (bytes, name) => name.toLowerCase().endsWith('.har') || bytes[0] === 0x7b,
-}
-
-/** A LifeLabs PDF detector stub — extension `.pdf` or `%PDF-` magic. */
-const pdfDetector: RegisteredDetector = {
-  format: 'lifelabs-pdf',
-  detect: (bytes, name) =>
-    name.toLowerCase().endsWith('.pdf') ||
-    (bytes.length >= 5 &&
-      bytes[0] === 0x25 &&
-      bytes[1] === 0x50 &&
-      bytes[2] === 0x44 &&
-      bytes[3] === 0x46 &&
-      bytes[4] === 0x2d),
-}
-
-const detectors: readonly RegisteredDetector[] = [pdfDetector, harDetector]
-
 const identify = (file: ReadableFile): Promise<StagedBatch.LocalFileToStage> =>
-  Effect.runPromise(identifyLocalFile(detectors, file))
+  Effect.runPromise(identifyLocalFile(file))
 
 /** The recognised file `staged` is, or a failure naming what it is instead. */
 const recognised = (
@@ -91,7 +70,7 @@ describe('identifyLocalFile', () => {
     sameBytes(staged.file.bytes, bytes)
   })
 
-  it('should stage a file no detector claims as not recognised, by its name alone', async () => {
+  it('should stage a file no registered format claims as not recognised, by its name alone', async () => {
     // Arrange
     const notes = fileOf('notes.txt', bytesOf('this is not a HAR or a PDF'))
 
@@ -102,15 +81,15 @@ describe('identifyLocalFile', () => {
     expect(staged).toEqual({ _tag: 'Unrecognised', fileName: 'notes.txt' })
   })
 
-  it('should recognise a file by the first detector that claims it, in registry order', async () => {
-    // Arrange — JSON-shaped bytes named `.pdf`: the PDF detector, first, claims
-    // it by name before the HAR detector would by its bytes
+  it('should recognise a file by the first registered format that claims it, in registry order', async () => {
+    // Arrange — JSON-shaped bytes named `.pdf`: HAR, registered first, claims
+    // them by their shape before LifeLabs PDF would by the name
     const jsonNamedPdf = fileOf('capture.pdf', bytesOf('{"log":{}}'))
 
     // Act
     const staged = recognised(await identify(jsonNamedPdf))
 
     // Assert
-    expect(staged.format).toBe('lifelabs-pdf')
+    expect(staged.format).toBe('har')
   })
 })

@@ -1,4 +1,4 @@
-import { HashMap, Option } from 'effect'
+import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import type { SourceFileRow } from '../queries/source-files.ts'
@@ -94,7 +94,7 @@ describe('StagedBatch', () => {
       recognisedHar('a.har'),
       unrecognised('notes.txt'),
     ])
-    const ticked = HashMap.make(['s-1', rowOf('s-1')], ['s-2', rowOf('s-2')])
+    const ticked = [rowOf('s-1'), rowOf('s-2')]
 
     // Act
     const counts = [
@@ -111,13 +111,13 @@ describe('StagedBatch', () => {
   it('should replace the ticked source files, keeping the files from this device', () => {
     // Arrange
     const local = StagedBatch.withLocalFiles(StagedBatch.empty, [recognisedHar('a.har')])
-    const first = StagedBatch.withServerFiles(local, HashMap.make(['s-1', rowOf('s-1')]))
+    const first = StagedBatch.withServerFiles(local, [rowOf('s-1')])
 
     // Act
-    const second = StagedBatch.withServerFiles(first, HashMap.make(['s-2', rowOf('s-2')]))
+    const second = StagedBatch.withServerFiles(first, [rowOf('s-2')])
 
     // Assert
-    expect(HashMap.toEntries(second.serverFiles)).toEqual([['s-2', rowOf('s-2')]])
+    expect(second.serverFiles).toEqual([rowOf('s-2')])
     expect(localFilesOf(second)).toEqual([[0, 'a.har']])
   })
 })

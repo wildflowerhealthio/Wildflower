@@ -1074,11 +1074,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     their selection the batch's ticked source files), and **Continue with N
     files**. A drop or a dialog stages every file it yields, recognised or
     not; `local-file.ts`'s `identifyLocalFile` reads a file's bytes and
-    identifies it against the registered formats' detectors
-    (`RegisteredDetector`: a `FormatDetector` whose tag is a `FormatKind`; no format's
-    `decode` runs while staging). Continue fetches the ticked source files
-    (`fetchSourceFiles`, in the order the list shows them,
-    `SourceFileSelection.inListedOrder`) and calls `onContinue` with the
+    identifies it against the registry's formats in registry order (no
+    format's `decode` runs while staging); the picker, its rows and the
+    server rows all read the registry themselves. Continue fetches the
+    ticked source files (`fetchSourceFiles`, in the order the selection
+    holds them) and calls `onContinue` with the
     recognised files from this device, then those, as one batch. It is busy
     (`aria-busy`, a spinner, **Reading…**) while it fetches and while
     `readStatus` is `Reading`, and disabled while the batch would send
@@ -1090,7 +1090,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     heading, what a failed fetch of the selection says (`fetchFailed`), one
     flat list of rows paged by a bottom sentinel, each with a selection
     control and an explicit **Preview**; it holds no selection
-    (`selection`, `onSelectionChange`, `maxPicks`). It spans every
+    (`selection`, `onSelectionChange`, `maxPicks`), but a toggle hands the
+    caller the selection with the row in its listed place, since only the
+    rows know the server's order. What its caller passes as `children` (the
+    list's action) shows after the rows once the server lists any. It spans every
     registered format through `PickedFile.FromDocumentReference` under that
     format's constants. `SourceFileRows` shows what it holds: a failed load,
     the first page loading, none, or a `SourceFileRowItem` per row: titled
@@ -1102,9 +1105,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     row and hands them on as one list (`onPick`); it is exported for the
     anonymizer shell's `serverSource` slot. The action shows once there are
     rows, disabled while nothing is selected. `source-file-selection.ts`
-    holds a selection, the selected rows keyed by id (so a row ticked on a
-    page no longer loaded can still be fetched), the order they are
-    fetched in, and its one knob, **`maxPicks`**: left out there is no cap,
+    holds a selection, the selected rows in the server's listed order (rows,
+    so a row ticked on a page no longer loaded can still be fetched, and
+    keeps its place among the ticked rows), and its one knob, **`maxPicks`**: left out there is no cap,
     and the action is **Use selected as source**; `maxPicks={1}` renders
     the rows as radios sharing a name, so selecting one deselects every
     other, and names the action **Use as source**; any other cap disables
@@ -1195,7 +1198,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   hold. The list must never surface a trace.
 - **The picker identifies each local file syntactically through the
   registered formats' `detect`, not a full parse.** `identifyLocalFile`
-  runs `FormatDetector.claiming` over the registered detectors, so every
+  runs `FormatDetector.claiming` over the registry's formats, so every
   format's `detect` runs on every file staged — cheap on purpose — and a
   file no format claims is staged by name, shown as not recognised in the
   list next to the control the reviewer just used, and never sent. The
@@ -1309,7 +1312,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   The sources' pure rules are tested beside them without rendering:
   `staged-batch.test.ts` staging, Remove, what is sent and what is counted;
   `server-source-file-list/source-file-selection.test.ts` the selection
-  under each cap and the order it is fetched in; and
+  under each cap and in the server's listed order; and
   `import-file-picker/local-file.test.ts` how a local file is identified.
 - `importer-screen.test.tsx` is the end-to-end one: it replaces only the router
   seam and drives the whole flow over the recording stub FHIR server in

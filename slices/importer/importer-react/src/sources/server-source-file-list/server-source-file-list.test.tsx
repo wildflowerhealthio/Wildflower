@@ -23,7 +23,7 @@ import {
   LIFELABS_PDF_SOURCE_FILE_CODE,
   LIFELABS_SYSTEM,
 } from '@wildflowerhealthio/lifelabs-pdf-importer-core/source-file'
-import { DateTime, Effect, HashMap, Layer, Option, Schema } from 'effect'
+import { DateTime, Effect, Layer, Option, Schema } from 'effect'
 import type { JSX, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -542,9 +542,7 @@ describe('ServerSourceFileRows', () => {
 
     // Assert — the caller is asked for the row, whole, and the row stays as the
     // caller's selection (still empty) says
-    expect(changes.map((selection) => HashMap.toEntries(selection))).toEqual([
-      [['har-1', expect.objectContaining({ id: 'har-1', format: 'har' })]],
-    ])
+    expect(changes).toEqual([[expect.objectContaining({ id: 'har-1', format: 'har' })]])
     expect(
       screen.getByRole('checkbox', { name: 'Select portal.har', checked: false })
     ).toBeDefined()
