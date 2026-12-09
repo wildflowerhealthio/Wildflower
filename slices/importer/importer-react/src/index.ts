@@ -5,10 +5,10 @@
  * @remarks
  * The package's public surface is deliberately small. A host app mounts
  * {@link ImporterScreen} — that alone runs the flow, owning every level below
- * it: the three pick sources (a file dropped on the zone, a file chosen through
- * the OS picker, and an uploaded source file already on the FHIR server via
- * {@link ServerSourceFileList}, spanning every registered format); the read
- * that turns the picked files into an import plan against the existing
+ * it: Choose files, where a batch is staged from files dropped on the zone or
+ * chosen through the OS dialog and uploaded source files already on the FHIR
+ * server, ticked across every registered format; the read
+ * that turns the staged batch into an import plan against the existing
  * records, writing nothing; and the explicit Import that writes the plan as
  * one transaction, each record stamped with the source file it came from.
  *

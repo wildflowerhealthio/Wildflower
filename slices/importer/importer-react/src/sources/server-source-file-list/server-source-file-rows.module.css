@@ -1,0 +1,114 @@
+.server-source-file-rows__heading {
+  margin: 0;
+  font-size: var(--font-size-2);
+  font-weight: var(--font-weight-2);
+  letter-spacing: var(--letter-spacing-4);
+  color: var(--color-neutral-4);
+}
+
+.server-source-file-rows__error {
+  margin: 0;
+  color: var(--color-red-3);
+}
+
+.server-source-file-rows__status {
+  margin: 0;
+  color: var(--color-neutral-4);
+}
+
+/* One card holding every row, a divider between them. */
+.server-source-file-rows__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--card-color-background);
+  border: 1px solid var(--card-color-border);
+  border-radius: var(--radius-4);
+  box-shadow: var(--card-box-shadow);
+  overflow: hidden;
+}
+
+.server-source-file-rows__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-5) var(--space-6);
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.server-source-file-rows__row:last-child {
+  border-bottom: none;
+}
+
+/* The per-row selection control, level with the row's title. */
+.server-source-file-rows__select {
+  flex: none;
+  margin: var(--space-1) 0 0;
+}
+
+.server-source-file-rows__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.server-source-file-rows__title {
+  font-size: var(--font-size-4);
+  font-weight: var(--font-weight-2);
+  line-height: var(--line-height-3);
+}
+
+/* A file name wraps anywhere rather than being cut short. */
+.server-source-file-rows__file-name {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-2);
+  color: var(--color-neutral-4);
+  overflow-wrap: anywhere;
+}
+
+.server-source-file-rows__related {
+  font-size: var(--font-size-2);
+  color: var(--color-neutral-4);
+  overflow-wrap: anywhere;
+}
+
+/* The date and Preview: under the text on a narrow screen, beside it on a wide one. */
+.server-source-file-rows__aside {
+  display: flex;
+  grid-column: 2 / -1;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.server-source-file-rows__date {
+  font-size: var(--font-size-2);
+  color: var(--color-neutral-5);
+  white-space: nowrap;
+}
+
+@media (min-width: 768px) {
+  .server-source-file-rows__aside {
+    grid-column: auto;
+  }
+}
+
+.server-source-file-rows__preview {
+  flex-shrink: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-2);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.server-source-file-rows__preview:hover,
+.server-source-file-rows__preview:focus-visible {
+  border-color: var(--color-neutral-9);
+}

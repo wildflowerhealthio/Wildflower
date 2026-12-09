@@ -169,7 +169,7 @@ const arrangePages = (pageCount: number): void => {
   fetchMock.mockResolvedValueOnce(lastPage)
 }
 
-/** A quiet IntersectionObserver: the sentinel mounts but never fires. */
+/** A quiet IntersectionObserver: the end of the list mounts but never enters the view. */
 const stubQuietIntersectionObserver = (): void => {
   vi.stubGlobal(
     'IntersectionObserver',
