@@ -865,6 +865,9 @@ const REMOVE_EDIT_LABEL = 'Remove edit'
 /** Asked before an edit is taken away, by Remove edit, under that title. */
 const REMOVE_EDIT_QUESTION = 'Remove your edit? What you typed is lost.'
 
+/** Said at the top of an edited merge's changed fields, in place of the fields taken: the edit, not the ticks, decides. */
+const EDIT_DECIDES_LINE = "Your edit decides this record's content."
+
 /** The title of the editor's dialog. */
 const EDIT_TITLE = 'Edit JSON'
 
@@ -1009,6 +1012,7 @@ export {
   CHANGE_EDIT_LABEL,
   REMOVE_EDIT_LABEL,
   REMOVE_EDIT_QUESTION,
+  EDIT_DECIDES_LINE,
   EDIT_TITLE,
   MERGE_EDIT_CONSEQUENCE,
   NEW_RECORD_EDIT_CONSEQUENCE,

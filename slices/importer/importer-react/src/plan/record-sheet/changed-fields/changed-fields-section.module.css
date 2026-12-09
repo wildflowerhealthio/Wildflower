@@ -1,9 +1,13 @@
 /*
  * A record's changed fields in its sheet: one card of fields, a divider
  * between them, each its name and its Take checkbox over its two values,
- * side by side where there is room.
+ * side by side where there is room. An edited record's Remove edit sits
+ * over the card.
  */
 .changed-fields-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -16,6 +20,13 @@
   font-weight: var(--font-weight-2);
   line-height: var(--line-height-4);
   color: var(--color-success-foreground);
+  text-wrap: pretty;
+}
+
+.changed-fields-section__line {
+  margin: 0;
+  font-size: var(--font-size-4);
+  line-height: var(--line-height-4);
   text-wrap: pretty;
 }
 
