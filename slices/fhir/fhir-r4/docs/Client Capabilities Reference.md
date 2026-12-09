@@ -209,7 +209,7 @@ These are now serialized as "absent or non-empty array" matching every other `0.
 
 ## Bundle entry sub-elements (typed)
 
-`Bundle.entry.request`, `Bundle.entry.response`, `Bundle.entry.search`, `Bundle.entry.link`, and top-level `Bundle.link` are now typed as proper BackboneElement structs (`request.method` is the HTTP-verb enum, `search.mode` is `match|include|outcome`, etc.). `Bundle.signature` remains `Schema.Any`.
+`Bundle.entry.request`, `Bundle.entry.response`, `Bundle.entry.search`, `Bundle.entry.link`, and top-level `Bundle.link` are now typed as proper BackboneElement structs (`request.method` is the HTTP-verb enum, `search.mode` is `match|include|outcome`, etc.). `Bundle.signature` passes through unread (`PermissivePassthrough`).
 
 `Bundle.entry.response.outcome` is typed as a **minimal `OperationOutcome`** — `resourceType` plus `issue[]` (`severity`/`code`/`diagnostics`/`details.text`), the fields a batch-response's per-entry diagnostics carry, and the body a refused Bundle is answered with, which `persistBatchBundle` decodes from the error response itself. It is modeled only as far as `persistBatchBundle` needs to render those messages; the spec's coded value sets for `severity`/`code` stay `Schema.String` (the server's exact token), and `OperationOutcome` is **not** a member of `FhirResourceSchema` — it is never stored on its own. This matches FHIR R4, which types `Bundle.entry.response.outcome` as any `Resource`.
 
