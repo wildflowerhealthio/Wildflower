@@ -81,7 +81,7 @@ widens a `SimpleQuantity` to a full `Quantity` (brands `code`, adds a null
 
 Per FHIR R4 § Reference, every `Reference` element is constrained to specific target types — e.g. `Patient.managingOrganization → Reference(Organization)`, `Observation.subject → Reference(Patient|Group|Device|Location)`. We currently use a single shared `ReferenceSchema` for every reference field, so a payload putting `"reference": "Practitioner/123"` into `Patient.managingOrganization` validates.
 
-To fix: parameterise `Reference` by allowed target types and apply a regex on `reference`. The shared schema also leaves `Reference.type` typed as plain `string` rather than `uri` because conventional FHIR values are bare resource type names ("Patient", "Practitioner") that don't parse as URLs. Identifier.system/Coding.system/Attachment.url are tightened to `Schema.URL` (always absolute URIs in the wild).
+To fix: parameterise `Reference` by allowed target types and apply a regex on `reference`. The shared schema also leaves `Reference.type` typed as plain `string` rather than `uri` because conventional FHIR values are bare resource type names ("Patient", "Practitioner") that don't parse as URLs. Identifier.system/Coding.system are tightened to `Schema.URL` (always absolute URIs in the wild); `Attachment.url` stays a string, since R4 lets it be relative (`Binary/<id>`).
 
 ## Patient search parameters (subset declared)
 
@@ -404,7 +404,7 @@ Notably absent: `payload-type` and `organization` (a reference parameter).
 
 `Endpoint` has no choice and no backbone elements. Required `status` (the `EndpointStatus` value set), `connectionType` (a single `Coding`) and `address` are plain required fields. `payloadType` is `1..*` in the spec; as with `DocumentReference.content`, it is a plain (non-optional) array, so its presence is required on both sides, but its non-emptiness is **not** enforced: `payloadType: []` decodes. `connectionType`'s extensible binding and `payloadType`'s example binding are not narrowed. `payloadMimeType` is `code[]` (MIME types, BCP 13, not an enumerable value set); `header` is `string[]`. `managingOrganization` is a `Reference` with no target-type check (see "Reference target-type enforcement" above).
 
-`address` is an R4 `url` read through the registry's `url` schema, as `Attachment.url` is: a string with no whitespace, kept byte for byte, not a `URL`. The spec lets it be relative to the server's base, and a launch URL template carrying `{origin}` / `{launch}` placeholders (`http://localhost:5173/?launch={launch}&iss={origin}`) round-trips unchanged. An empty `address` decodes, though the spec forbids an empty primitive.
+`address` is an R4 `url` read through the registry's `url` schema, as `Attachment.url` is: a string with no whitespace, kept byte for byte, not a `URL`. The spec lets it be relative to the server's base, and a launch URL template carrying `{origin}` / `{launch}` placeholders (`http://localhost:5173/?launch={launch}&iss={origin}`) round-trips unchanged. An empty `address` decodes, though the spec forbids an empty primitive: the blank rule above covers `string` and `markdown` only, and a required `uri`, `url` or `code` (`Extension.url`, `Binary.contentType`) accepts `''` too.
 
 ## Post-merge audit (TODO)
 
