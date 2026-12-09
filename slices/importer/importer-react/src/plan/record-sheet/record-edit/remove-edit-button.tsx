@@ -25,7 +25,7 @@ interface RemoveEditButtonProps {
 
 /**
  * **Remove edit**: a link that asks first, "Remove your edit?" over "What
- * you typed is lost.", and on **Remove edit** takes the record's edit away (the
+ * you typed will be lost.", and on **Remove edit** takes the record's edit away (the
  * import's `setRecordEdit` with `None`, `useImportActions`). The confirm
  * closes first, so the page is no longer inert, then `onRemoved` moves
  * focus, since the button goes with the edit. Cancel changes nothing.

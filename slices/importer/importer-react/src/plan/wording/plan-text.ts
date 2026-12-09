@@ -869,7 +869,7 @@ const REMOVE_EDIT_LABEL = 'Remove edit'
 const REMOVE_EDIT_QUESTION = 'Remove your edit?'
 
 /** Said under {@link REMOVE_EDIT_QUESTION}: what removing the edit loses. */
-const REMOVE_EDIT_LOSS_LINE = 'What you typed is lost.'
+const REMOVE_EDIT_LOSS_LINE = 'What you typed will be lost.'
 
 /** Said at the top of an edited merge's changed fields, in place of the fields taken: the edit, not the ticks, decides. */
 const EDIT_DECIDES_LINE = "Your edit decides this record's content."

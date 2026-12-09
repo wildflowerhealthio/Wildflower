@@ -166,7 +166,7 @@ const ChangedFieldsSection = ({
   const recordKey = resolved.entry.record.key
   const isEdited = Option.isSome(resolved.entry.edit)
   useEffect(() => {
-    if (!isFocusOwedRef.current || isEdited) return
+    if (isEdited || !isFocusOwedRef.current) return
     isFocusOwedRef.current = false
     const firstCheckbox =
       fieldsRef.current?.querySelector<HTMLInputElement>('input[type="checkbox"]')

@@ -1100,7 +1100,7 @@ describe('RecordSheet edit', () => {
     await userEvent.click(within(editor()).getByRole('button', { name: 'Keep edit' }))
 
     await userEvent.click(within(links()).getByRole('button', { name: 'Remove edit' }))
-    const asked = within(removeEditConfirm()).getByText('What you typed is lost.')
+    const asked = within(removeEditConfirm()).getByText('What you typed will be lost.')
     await userEvent.click(within(removeEditConfirm()).getByRole('button', { name: 'Cancel' }))
 
     expect({
@@ -1108,7 +1108,7 @@ describe('RecordSheet edit', () => {
       edits: editsMade.map(Option.isSome),
       shown: editShown(),
     }).toEqual({
-      asked: 'What you typed is lost.',
+      asked: 'What you typed will be lost.',
       edits: [true],
       shown: { chips: ['Edited'], links: ['Change edit', 'Remove edit'] },
     })

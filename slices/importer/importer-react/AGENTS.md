@@ -497,7 +497,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       record is edited, beside **Remove edit**
       (`record-edit/remove-edit-button.tsx`, `RemoveEditButton`), which
       asks first in a `ConfirmDialog` titled "Remove your edit?", "What
-      you typed is lost.", and on **Remove edit** closes it,
+      you typed will be lost.", and on **Remove edit** closes it,
       takes the edit away (the import's `setRecordEdit` with `None`,
       `useImportActions`) and moves focus to the link beside it, which
       stays, since it takes itself away. Cancel changes nothing. The
