@@ -1,15 +1,15 @@
 /*
- * The line naming the first record with no choice over Go to record: below
- * 768px in the page's flow, above Import's box; from 768px in a row beside
- * Import in the write bar's one box.
+ * The sentence naming the first record with no choice over Go to record:
+ * below 768px in the page's flow, above Import's stuck card; from 768px in a
+ * row beside Import in the write bar's one box.
  */
-.undecided-record-action {
+.undecided-record-line {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
 }
 
-.undecided-record-action__line {
+.undecided-record-line__sentence {
   margin: 0;
   font-size: var(--font-size-3);
   font-weight: var(--font-weight-2);
@@ -18,12 +18,12 @@
   text-wrap: pretty;
 }
 
-.undecided-record-action__go-to-record {
+.undecided-record-line__go-to-record {
   align-self: flex-start;
 }
 
 @media (min-width: 768px) {
-  .undecided-record-action {
+  .undecided-record-line {
     flex: 1;
     flex-direction: row;
     align-items: center;
@@ -31,12 +31,12 @@
     min-width: 0;
   }
 
-  .undecided-record-action__line {
+  .undecided-record-line__sentence {
     flex: 1;
     min-width: 0;
   }
 
-  .undecided-record-action__go-to-record {
+  .undecided-record-line__go-to-record {
     align-self: center;
     flex: none;
   }

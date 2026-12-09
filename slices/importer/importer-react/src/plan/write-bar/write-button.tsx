@@ -18,10 +18,9 @@ interface WriteButtonProps {
 }
 
 /**
- * The write bar's Import button, which asks to write the plan, in the box
- * that holds it: below 768px that box is the only part of the bar that
- * sticks. While the write is in flight the button is busy, and shows a
- * spinner and "Importing…" in place of its label.
+ * The write bar's Import button: asks to write the plan. While the write is
+ * in flight it is busy, and shows a spinner and "Importing…" in place of its
+ * label.
  */
 const WriteButton = ({
   label,
@@ -31,19 +30,17 @@ const WriteButton = ({
 }: WriteButtonProps): JSX.Element => {
   const { askToWrite } = useImportActions()
   return (
-    <div className={styles['write-button']}>
-      <button
-        type="button"
-        className={`button-2 filled ${styles['write-button__button']}`}
-        aria-busy={writeInFlight}
-        disabled={writeInFlight || disabled}
-        aria-describedby={sentenceId}
-        onClick={askToWrite}
-      >
-        {writeInFlight ? <InlineSpinner /> : null}
-        {writeInFlight ? IMPORTING_LABEL : label}
-      </button>
-    </div>
+    <button
+      type="button"
+      className={`button-2 filled ${styles['write-button']}`}
+      aria-busy={writeInFlight}
+      disabled={writeInFlight || disabled}
+      aria-describedby={sentenceId}
+      onClick={askToWrite}
+    >
+      {writeInFlight ? <InlineSpinner /> : null}
+      {writeInFlight ? IMPORTING_LABEL : label}
+    </button>
   )
 }
 
