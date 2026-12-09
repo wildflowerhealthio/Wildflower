@@ -445,7 +445,17 @@ The importer has no HTTP wire union to derive, so there is no separate
       `useImportActions`). Over the card, how many are taken: "Takes 1 of 2
       fields from the import." in the success colour, "No fields taken from
       the import." muted. While the write is in flight one `<fieldset
-      disabled>` disables every checkbox.
+      disabled>` disables every checkbox. Once the record is edited the
+      edit decides its content, and `changedFieldsOf` gives `Edit` in
+      place of `FieldsTaken` (`ChangedFields`): each field the edit
+      differs on from the existing record, its value the one written. The
+      card then has no checkbox and no count. Over it, "Your edit decides
+      this record's content." and **Remove edit** (`RemoveEditButton`).
+      Once the removal is applied, focus goes to the first Take checkbox,
+      or to the sheet's title (`titleRef`) when the record no longer
+      differs on any field and the section is gone. The fields ticked stay
+      on the choice, so they are back as they were once the edit is
+      removed.
     - `stubbed-referrers/` — **Referencing records**, while the record is
       not added and records reference it, so each reference to it becomes a
       stub (`stubbedReferrersOf`, the `StubbedReferrers`;
@@ -476,10 +486,15 @@ The importer has no HTTP wire union to derive, so there is no separate
       needed", "Select…" while it has no choice), or "Display only".
     - `record-edit/record-edit-links.tsx` — `RecordEditLinks`: under a
       divider, the link **Edit JSON**, which reads **Change edit** once the
-      record is edited, beside **Remove edit**, which takes the edit away
-      (the import's `setRecordEdit` with `None`, `useImportActions`) and
-      moves focus to the link beside it, which stays, since it takes
-      itself away. Both are disabled while the write is in flight, and
+      record is edited, beside **Remove edit**
+      (`record-edit/remove-edit-button.tsx`, `RemoveEditButton`), which
+      asks first in a `ConfirmDialog` titled "Remove edit", "Remove your
+      edit? What you typed is lost.", and on **Remove edit** closes it,
+      takes the edit away (the import's `setRecordEdit` with `None`,
+      `useImportActions`) and moves focus to the link beside it, which
+      stays, since it takes itself away. Cancel changes nothing. The
+      edited merge's Changed fields show the same button. Both are
+      disabled while the write is in flight, and
       **Edit JSON** and **Change edit** while the files are read again
       (`isReadingAgain`, which the page reads off its settings status and
       passes down through `RecordSheetHost` and `RecordSheet`), since the
@@ -1400,7 +1415,10 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   line, nothing kept for it untouched, and an edit of it kept with the
   fields only the existing record holds; the new record's line; and Edit
   JSON and Change edit disabled while the files are read again, Remove edit
-  not.
+  not; Remove edit asking first and keeping the edit on Cancel; and an
+  edited merge's changed fields read only under "Your edit decides this
+  record's content.", Remove edit there bringing back the fields ticked
+  with focus on the first checkbox.
   `resource-editor/resource-editor.test.tsx` pins the editor's helpers
   (what `tryKeep` refuses and keeps, a record with no id included, the
   resource as written decoding back to itself, the empty arrays and nulls
@@ -1416,8 +1434,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   `record-choice/use-record-choice-facts.test.ts` pins the referrer count,
   possible merges and suggestion reason On import reads;
   `changed-fields/use-changed-fields.test.ts` each changed field's values,
-  whether it is taken or overwritten and the choice that toggles it, and
-  none for a record that merges into none;
+  whether it is taken or overwritten and the choice that toggles it, an
+  edited merge's fields under its edit with none to take, and none for a
+  record that merges into none;
   `stubbed-referrers/use-stubbed-referrers.test.ts` the referrers listed,
   how many more, the Patient warning counting subject referrers only, none
   of either for a record that is no Patient, and no section while the
