@@ -135,8 +135,8 @@ const EndpointStruct = Schema.extend(
       payloadMimeType: Schema.optionalWith(mutableEncoded(Schema.Array(Code)), {
         default: (): readonly Code[] => [],
       }),
-      // R4 `url`, which may be relative to the server's base, so a string, not
-      // a `URL`, as `Attachment.url` is.
+      // R4 `url`, which may be relative to the server's base: a string, as
+      // `Attachment.url` is, not a `URL`.
       address: Datatype.baseSchemas.url,
       header: Schema.optionalWith(mutableEncoded(FhirString.Array), {
         default: (): readonly string[] => [],
