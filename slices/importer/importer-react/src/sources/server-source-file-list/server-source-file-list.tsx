@@ -1,49 +1,24 @@
 import { useRunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
-import { cn } from '@wildflowerhealthio/react-kitchen-sink'
-import { walkthroughAnchor } from '@wildflowerhealthio/walkthrough-core'
-import { Array as Arr, DateTime, Effect, HashSet, Option } from 'effect'
-import { type JSX, useEffect, useMemo, useRef, useState } from 'react'
+import { Effect, HashMap, Option } from 'effect'
+import { type JSX, useMemo, useState } from 'react'
 
-import {
-  fetchSourceFile,
-  type SourceFileRow,
-  useSourceFilesQuery,
-} from '../../queries/source-files.ts'
-import { ImporterWalkthroughAnchor } from '../../walkthrough-anchors.ts'
-import {
-  LIST_EMPTY,
-  LIST_LOAD_ERROR,
-  LIST_LOADING,
-  LOADING_MORE,
-  PREVIEW_LABEL,
-  previewRowLabel,
-  selectRowLabel,
-  SERVER_READ_ERROR,
-  SERVER_SOURCE_FILES_HEADING,
-  sourceOfLine,
-  UNDATED_LABEL,
-  UNTITLED_LABEL,
-  USE_AS_SOURCE_LABEL,
-  USE_SELECTED_AS_SOURCE_LABEL,
-} from '../sources-text.ts'
-import { SourceFilePreviewDialog } from './source-file-preview/source-file-preview-dialog.tsx'
+import { fetchSourceFiles, useSourceFilesQuery } from '../../queries/source-files.ts'
+import { USE_AS_SOURCE_LABEL, USE_SELECTED_AS_SOURCE_LABEL } from '../sources-text.ts'
+import { ServerSourceFileRows } from './server-source-file-rows.tsx'
 import * as SourceFileSelection from './source-file-selection.ts'
 import styles from './server-source-file-list.module.css'
 
 /**
- * Uploaded source files on the device's own FHIR server, as a pick source: one
- * flat list of rows across every registered format (HAR, LifeLabs PDF, DICOM),
- * paged as the reader scrolls. Each row carries a selection control and an
- * explicit **Preview** action; the selection is handed on together by the one
- * **Use selected as source** button.
+ * Uploaded source files on the FHIR server, as a pick source of their own:
+ * the server source file rows, with a selection and one action that hands
+ * the selected files on together.
  *
  * @remarks
- * Its own component, beside the import file picker that shows it, so a host
- * outside this slice (the anonymizer shell's `serverSource` slot) can offer
- * the same server picks without the whole picker. Reads only: the list is a
- * search, a preview is a `DocumentReference` GET plus a bytes render, a pick
- * is the same GET plus the file's own name and bytes; nothing here writes.
+ * The anonymizer shell's `serverSource` slot mounts it, offering the same
+ * server picks as the import file picker without the whole picker. Reads
+ * only: a pick is a `DocumentReference` GET plus the file's own name and
+ * bytes; nothing here writes.
  *
  * The list decides nothing about what one import *is*, and groups nothing. A
  * selection is handed on as one list of files, and the format's decode is what
@@ -51,13 +26,6 @@ import styles from './server-source-file-list.module.css'
  *
  * @packageDocumentation
  */
-
-/**
- * The `name` the radios share when the host takes exactly one file: one name
- * across the rows makes them one group, so a reader gets the browser's own
- * radio semantics (arrow keys rove, one is checked).
- */
-const SINGLE_PICK_GROUP = 'server-source-file'
 
 /** Props for {@link ServerSourceFileList}. */
 interface ServerSourceFileListProps {
@@ -76,187 +44,32 @@ interface ServerSourceFileListProps {
 }
 
 /**
- * One source file: its name, the resource it is a source of when it names one,
- * its date, its selection control, and its Preview action. Under a cap of one
- * its control is a radio, else a checkbox, disabled once the cap is reached
- * while it is not selected.
- */
-const SourceFileRowItem = ({
-  row,
-  maxPicks,
-  selection,
-  onToggle,
-  onPreview,
-}: {
-  readonly row: SourceFileRow
-  /** How many source files may be selected at once; `None` for no cap. */
-  readonly maxPicks: Option.Option<number>
-  readonly selection: SourceFileSelection.Type
-  readonly onToggle: (row: SourceFileRow) => void
-  readonly onPreview: (row: SourceFileRow) => void
-}): JSX.Element => {
-  const title = Option.getOrElse(row.title, () => UNTITLED_LABEL)
-  const isSelected = HashSet.has(selection, row.id)
-  const takesOne = SourceFileSelection.takesOne(maxPicks)
-  return (
-    <li>
-      <div className={styles['server-source-file-list__meta']}>
-        <input
-          type={takesOne ? 'radio' : 'checkbox'}
-          {...(takesOne ? { name: SINGLE_PICK_GROUP } : {})}
-          className={styles['server-source-file-list__select']}
-          checked={isSelected}
-          disabled={!isSelected && SourceFileSelection.isCapReached(maxPicks, selection)}
-          aria-label={selectRowLabel(title)}
-          onChange={() => {
-            onToggle(row)
-          }}
-        />
-        <span className={styles['server-source-file-list__title']}>{title}</span>
-        {row.related.pipe(
-          Option.map((related) => (
-            <span key="source-of" className={styles['server-source-file-list__related']}>
-              {sourceOfLine(related)}
-            </span>
-          )),
-          Option.getOrNull
-        )}
-        <span className={styles['server-source-file-list__date']}>
-          {row.lastUpdated.pipe(
-            Option.map(DateTime.formatIsoDate),
-            Option.getOrElse(() => UNDATED_LABEL)
-          )}
-        </span>
-      </div>
-      <div className={styles['server-source-file-list__actions']}>
-        <button
-          type="button"
-          className={styles['server-source-file-list__action']}
-          aria-label={previewRowLabel(title)}
-          onClick={() => {
-            onPreview(row)
-          }}
-        >
-          {PREVIEW_LABEL}
-        </button>
-      </div>
-    </li>
-  )
-}
-
-/**
- * What the list holds: that its first page failed or is loading, that the
- * server holds no source file, or a row per source file.
- */
-const SourceFileRows = ({
-  rows,
-  isError,
-  isPending,
-  maxPicks,
-  selection,
-  onToggle,
-  onPreview,
-}: {
-  readonly rows: readonly SourceFileRow[]
-  readonly isError: boolean
-  readonly isPending: boolean
-  readonly maxPicks: Option.Option<number>
-  readonly selection: SourceFileSelection.Type
-  readonly onToggle: (row: SourceFileRow) => void
-  readonly onPreview: (row: SourceFileRow) => void
-}): JSX.Element => {
-  if (isError) {
-    return (
-      <p role="alert" className={styles['server-source-file-list__error']}>
-        {LIST_LOAD_ERROR}
-      </p>
-    )
-  }
-  if (isPending) {
-    return (
-      <p role="status" className={styles['server-source-file-list__status']}>
-        {LIST_LOADING}
-      </p>
-    )
-  }
-  if (!Arr.isNonEmptyReadonlyArray(rows)) {
-    return <p className={styles['server-source-file-list__status']}>{LIST_EMPTY}</p>
-  }
-  return (
-    <ul className={styles['server-source-file-list__rows']}>
-      {rows.map((row) => (
-        <SourceFileRowItem
-          key={row.id}
-          row={row}
-          maxPicks={maxPicks}
-          selection={selection}
-          onToggle={onToggle}
-          onPreview={onPreview}
-        />
-      ))}
-    </ul>
-  )
-}
-
-/**
- * The uploaded-source-files list: a flat, multi-selectable list with an
- * explicit **Preview** per row, one action that takes the selection, and a
- * sentinel at its end that pages the rest in as it scrolls into view.
+ * The uploaded-source-files list as a pick source: the rows, and one action
+ * that fetches the selected rows and hands them on as one list, so the decode
+ * sees every file the reviewer selected and groups them itself.
  *
  * @remarks
- * The selected rows are read back together and handed on as one list, so the
- * decode sees every file the reviewer selected, and groups them itself. The
- * action shows once there are rows, disabled while nothing is selected. The
- * sentinel's observer is only built while there is a next page, so a list
- * read to its end never touches `IntersectionObserver`.
+ * The action shows once there are rows, disabled while nothing is selected.
+ * A fetch that fails keeps the selection and says so under the heading.
  */
 const ServerSourceFileList = ({ onPick, maxPicks }: ServerSourceFileListProps): JSX.Element => {
   const cap = useMemo(() => Option.fromNullable(maxPicks), [maxPicks])
   const runSmart = useRunSmart()
-  const { data, isError, isPending, hasNextPage, isFetchingNextPage, fetchNextPage } =
-    useSourceFilesQuery()
-  const [readError, setReadError] = useState<Option.Option<string>>(Option.none())
-  const [previewing, setPreviewing] = useState<Option.Option<SourceFileRow>>(Option.none())
+  const { data } = useSourceFilesQuery()
+  const [fetchFailed, setFetchFailed] = useState(false)
   const [selection, setSelection] = useState<SourceFileSelection.Type>(SourceFileSelection.empty)
-  const rows = useMemo(
-    (): readonly SourceFileRow[] => data?.pages.flatMap((page) => page.sourceFiles) ?? [],
-    [data]
-  )
-  const sentinel = useRef<HTMLDivElement | null>(null)
-  useEffect(() => {
-    const node = sentinel.current
-    if (node === null || !hasNextPage) return undefined
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting) && !isFetchingNextPage) {
-        void fetchNextPage()
-      }
-    })
-    observer.observe(node)
-    return () => {
-      observer.disconnect()
-    }
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
-  const handleToggle = (row: SourceFileRow): void => {
-    setSelection((current) => SourceFileSelection.toggled(cap, current, row.id))
-  }
-  const handlePreview = (row: SourceFileRow): void => {
-    setPreviewing(Option.some(row))
-  }
-  const handleClosePreview = (): void => {
-    setPreviewing(Option.none())
-  }
+  const listed = data?.pages.flatMap((page) => page.sourceFiles) ?? []
   const handlePickSelected = (): void => {
-    const chosen = rows.filter((row) => HashSet.has(selection, row.id))
     void Effect.runPromise(
       Effect.tryPromise(() =>
-        Promise.all(chosen.map((row) => fetchSourceFile(runSmart, row)))
+        fetchSourceFiles(runSmart, SourceFileSelection.inListedOrder(selection, listed))
       ).pipe(
         Effect.match({
           onFailure: () => {
-            setReadError(Option.some(SERVER_READ_ERROR))
+            setFetchFailed(true)
           },
           onSuccess: (picked) => {
-            setReadError(Option.none())
+            setFetchFailed(false)
             setSelection(SourceFileSelection.empty)
             onPick(picked)
           },
@@ -266,49 +79,22 @@ const ServerSourceFileList = ({ onPick, maxPicks }: ServerSourceFileListProps): 
   }
   return (
     <div className={styles['server-source-file-list']}>
-      <h3
-        className={styles['server-source-file-list__heading']}
-        {...walkthroughAnchor(ImporterWalkthroughAnchor.serverSourceFiles)}
-      >
-        {SERVER_SOURCE_FILES_HEADING}
-      </h3>
-      {readError.pipe(
-        Option.map((message) => (
-          <p key="read-error" role="alert" className={styles['server-source-file-list__error']}>
-            {message}
-          </p>
-        )),
-        Option.getOrNull
-      )}
-      <SourceFileRows
-        rows={rows}
-        isError={isError}
-        isPending={isPending}
-        maxPicks={cap}
+      <ServerSourceFileRows
         selection={selection}
-        onToggle={handleToggle}
-        onPreview={handlePreview}
+        onSelectionChange={setSelection}
+        maxPicks={cap}
+        fetchFailed={fetchFailed}
       />
-      {rows.length > 0 ? (
+      {listed.length > 0 ? (
         <button
           type="button"
-          className={cn(
-            styles['server-source-file-list__action'],
-            styles['server-source-file-list__action--use']
-          )}
-          disabled={HashSet.size(selection) === 0}
+          className={styles['server-source-file-list__use']}
+          disabled={HashMap.isEmpty(selection)}
           onClick={handlePickSelected}
         >
           {SourceFileSelection.takesOne(cap) ? USE_AS_SOURCE_LABEL : USE_SELECTED_AS_SOURCE_LABEL}
         </button>
       ) : null}
-      {isFetchingNextPage ? (
-        <p role="status" className={styles['server-source-file-list__status']}>
-          {LOADING_MORE}
-        </p>
-      ) : null}
-      {hasNextPage ? <div ref={sentinel} aria-hidden="true" /> : null}
-      <SourceFilePreviewDialog previewing={previewing} onClose={handleClosePreview} />
     </div>
   )
 }

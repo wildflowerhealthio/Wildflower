@@ -24,7 +24,7 @@ import { SOURCE_FILES_QUERY_KEY } from './keys.ts'
 
 /**
  * The paged read behind the server source: uploaded source-file
- * `DocumentReference`s off the device's own FHIR server, across every
+ * `DocumentReference`s off the FHIR server, across every
  * registered format, listed as rows and fetched whole only when one is
  * selected.
  *
@@ -92,7 +92,7 @@ interface SourceFileRow {
    *
    * @remarks
    * The server's own `meta.lastUpdated`, not anything the source file carries: an
-   * source file states what the file *is*, and the instant it reached the device is
+   * source file states what the file *is*, and the instant it reached the server is
    * the server's to know.
    */
   readonly lastUpdated: Option.Option<DateTime.Utc>
@@ -215,7 +215,7 @@ const sourceFilesInfiniteQueryOptions = (
   })
 
 /**
- * Lists the device's uploaded source files across every registered format,
+ * Lists the FHIR server's uploaded source files across every registered format,
  * one page at a time, over the SMART runtime the page's handshake built
  * (`useRunSmart`).
  *
@@ -267,8 +267,19 @@ const fetchSourceFile = (
     })
   )
 
+/**
+ * Fetches every one of `rows`' source files, each as {@link fetchSourceFile}
+ * does, as one list in the order of `rows`: what a selection of rows hands on.
+ */
+const fetchSourceFiles = (
+  runAuthed: RunAuthed,
+  rows: Iterable<{ readonly id: string; readonly format: FormatKind }>
+): Promise<readonly PickedFile.NamedBytes[]> =>
+  Promise.all(Array.from(rows, (row) => fetchSourceFile(runAuthed, row)))
+
 export {
   fetchSourceFile,
+  fetchSourceFiles,
   SOURCE_FILES_CATEGORY_TOKEN,
   type SourceFilePage,
   type SourceFilePageParam,

@@ -22,9 +22,9 @@
  * @packageDocumentation
  */
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, Data, HashSet, Option } from 'effect'
+import { Array as Arr, Data, HashMap, Option } from 'effect'
 
-import type * as SourceFileSelection from './server-source-file-list/source-file-selection.ts'
+import * as SourceFileSelection from './server-source-file-list/source-file-selection.ts'
 
 /**
  * A file from this device, as staged: `Recognised` by the format that
@@ -62,7 +62,11 @@ interface Type {
 }
 
 /** Nothing staged. */
-const empty: Type = { localFiles: [], localFilesEverStaged: 0, serverFiles: HashSet.empty() }
+const empty: Type = {
+  localFiles: [],
+  localFilesEverStaged: 0,
+  serverFiles: SourceFileSelection.empty,
+}
 
 /** `batch` with `files` staged after the files from this device it already holds. */
 const withLocalFiles = (batch: Type, files: readonly LocalFileToStage[]): Type => ({
@@ -98,7 +102,7 @@ const localFilesToRead = (batch: Type): readonly PickedFile.NamedBytes[] =>
 
 /** How many files Continue sends: "Continue with 3 files". None disables it. */
 const countToRead = (batch: Type): number =>
-  localFilesToRead(batch).length + HashSet.size(batch.serverFiles)
+  localFilesToRead(batch).length + HashMap.size(batch.serverFiles)
 
 export {
   countToRead,

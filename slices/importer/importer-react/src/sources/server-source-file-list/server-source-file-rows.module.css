@@ -1,0 +1,96 @@
+.server-source-file-rows__heading {
+  margin: 0;
+  font-size: var(--font-size-2);
+  font-weight: var(--font-weight-2);
+  letter-spacing: var(--letter-spacing-4);
+  color: var(--color-neutral-4);
+}
+
+.server-source-file-rows__error {
+  margin: 0;
+  color: var(--color-red-3);
+}
+
+.server-source-file-rows__status {
+  margin: 0;
+  color: var(--color-neutral-4);
+}
+
+/* One card holding every row, a divider between them. */
+.server-source-file-rows__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--card-color-background);
+  border: 1px solid var(--card-color-border);
+  border-radius: var(--radius-4);
+  box-shadow: var(--card-box-shadow);
+  overflow: hidden;
+}
+
+.server-source-file-rows__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-6);
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.server-source-file-rows__row:last-child {
+  border-bottom: none;
+}
+
+.server-source-file-rows__meta {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  min-width: 0;
+  gap: var(--space-2);
+}
+
+.server-source-file-rows__title {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.server-source-file-rows__related {
+  color: var(--color-neutral-4);
+  font-size: var(--font-size-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.server-source-file-rows__date {
+  margin-inline-start: auto;
+  color: var(--color-neutral-5);
+  font-size: var(--font-size-2);
+  white-space: nowrap;
+}
+
+/* The per-row selection control, beside the row's name. */
+.server-source-file-rows__select {
+  flex: none;
+  margin-inline-end: var(--space-2);
+}
+
+.server-source-file-rows__preview {
+  flex-shrink: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-2);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.server-source-file-rows__preview:hover,
+.server-source-file-rows__preview:focus-visible {
+  border-color: var(--color-neutral-9);
+}
