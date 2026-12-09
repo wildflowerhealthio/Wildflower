@@ -12,6 +12,7 @@ import { LinkButton, RadioCardGroup } from '@wildflowerhealthio/react-tundraish'
 import { type DateTime, Option } from 'effect'
 import { type JSX, memo, useId } from 'react'
 
+import { ChoiceChangeConfirm, useChoiceChangeConfirm } from '../../choice-change-confirm/index.ts'
 import * as ExistingRecordQuery from '../../existing-picker/existing-record-query.ts'
 import { useImportActions } from '../../import-actions-context.ts'
 import * as MergeDifferences from '../../merge-differences.ts'
@@ -71,6 +72,9 @@ interface ManualInspectionRecordCardProps {
  * `openExistingRecordPicker` is the same function on every render. It reads the import's
  * actions from context (`useImportActions`), the same on every render, and
  * calls them, as `openExistingRecordPicker`, with its record's key.
+ *
+ * A choice that changes an edited record's choice asks first, since it
+ * removes the edit (`ChoiceChangeConfirm`).
  */
 const UnmemoisedManualInspectionRecordCard = ({
   entry,
@@ -82,6 +86,7 @@ const UnmemoisedManualInspectionRecordCard = ({
   openExistingRecordPicker,
 }: ManualInspectionRecordCardProps): JSX.Element => {
   const { makeChoice } = useImportActions()
+  const { changeAskingIfEditsRemoved, choiceChangeConfirm } = useChoiceChangeConfirm('Record')
   const radioName = useId()
   const titleDomId = useId()
   const { record } = entry
@@ -95,7 +100,12 @@ const UnmemoisedManualInspectionRecordCard = ({
     (field) => field !== 'name'
   )
   const handleChoose = (chosen: RecordChoice.Type): void => {
-    makeChoice([record.key], chosen)
+    changeAskingIfEditsRemoved(
+      PlanEntry.editsRemovedBy([entry], (unchosen) => PlanEntry.withChoice(unchosen, chosen)),
+      () => {
+        makeChoice([record.key], chosen)
+      }
+    )
   }
   const handlePickExisting = (): void => {
     openExistingRecordPicker(record.key)
@@ -178,6 +188,7 @@ const UnmemoisedManualInspectionRecordCard = ({
           Option.getOrNull
         )}
       </fieldset>
+      <ChoiceChangeConfirm {...choiceChangeConfirm} />
     </section>
   )
 }

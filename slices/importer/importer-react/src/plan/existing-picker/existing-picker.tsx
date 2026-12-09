@@ -8,10 +8,11 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   type ExistingRecord,
-  type ImportPlan,
+  ImportPlan,
   PlanEntry,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
+  chooseExisting,
   type PossibleMerge,
   possibleMergeIntoPicked,
 } from '@wildflowerhealthio/importer-core/review'
@@ -22,9 +23,10 @@ import {
   StatusBadge,
   TextField,
 } from '@wildflowerhealthio/react-tundraish'
-import { Array as Arr, type DateTime, Match, Option } from 'effect'
+import { Array as Arr, type DateTime, Match, Option, pipe } from 'effect'
 import { type JSX, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
+import { ChoiceChangeConfirm, useChoiceChangeConfirm } from '../choice-change-confirm/index.ts'
 import { DifferenceList } from '../differences-tray.tsx'
 import * as MergeDifferences from '../merge-differences.ts'
 import { RowDetailText } from '../row-detail-text.tsx'
@@ -360,7 +362,9 @@ const statusTextOf = (search: ExistingRecordSearch, listsNone: boolean): string 
  * The search field has focus once the dialog opens; the `Dialog` puts focus
  * back on what opened it once it closes. Picking a record calls `onPick`,
  * then closes the dialog; Cancel, Escape and the × close it with the
- * entry's choice as it was. While a search is read the last one's records
+ * entry's choice as it was. A pick that changes an edited record's choice
+ * asks first, since it removes the edit (`ChoiceChangeConfirm`); Cancel
+ * there leaves the picker open. While a search is read the last one's records
  * stay listed, the selection with them; a record the search no longer lists
  * once it lands is not selected. "No records match" is said only once the
  * list is read to its end. One status line, always there, says while the
@@ -376,6 +380,7 @@ const ExistingPicker = ({
   onClosed,
 }: ExistingPickerProps): JSX.Element => {
   const [open, setOpen] = useState(true)
+  const { changeAskingIfEditsRemoved, choiceChangeConfirm } = useChoiceChangeConfirm('Record')
   const [selected, setSelected] = useState<Option.Option<FhirResourceWithId>>(Option.none())
   const searchDomId = useId()
   const radioName = useId()
@@ -428,8 +433,22 @@ const ExistingPicker = ({
     setSelected(Option.some(resource))
   }
   const handleUse = (): void => {
-    if (Option.isSome(selectedListed)) onPick(selectedListed.value)
-    setOpen(false)
+    if (Option.isNone(selectedListed)) {
+      setOpen(false)
+      return
+    }
+    const picked = selectedListed.value
+    /** `unpicked`, the record's entry, as the pick makes it (`chooseExisting`). */
+    const pickedInto = (unpicked: PlanEntry.Type): PlanEntry.Type =>
+      pipe(
+        chooseExisting(plan, unpicked.record.key, picked),
+        Option.flatMap((pickedPlan) => ImportPlan.get(pickedPlan, unpicked.record.key)),
+        Option.getOrElse(() => unpicked)
+      )
+    changeAskingIfEditsRemoved(PlanEntry.editsRemovedBy([entry], pickedInto), () => {
+      onPick(picked)
+      setOpen(false)
+    })
   }
   const handleCancel = (): void => {
     setOpen(false)
@@ -527,6 +546,7 @@ const ExistingPicker = ({
           </button>
         </div>
       </div>
+      <ChoiceChangeConfirm {...choiceChangeConfirm} />
     </Dialog>
   )
 }

@@ -874,6 +874,35 @@ const REMOVE_EDIT_LOSS_LINE = 'What you typed will be lost.'
 /** Said at the top of an edited merge's changed fields, in place of the fields taken: the edit, not the ticks, decides. */
 const EDIT_DECIDES_LINE = "Your edit decides this record's content."
 
+/** What a confirm before a choice change says: its title, its line, and its action. */
+interface ChoiceChangeConfirmText {
+  readonly title: string
+  readonly line: string
+  readonly confirmLabel: string
+}
+
+/**
+ * What the confirm says before a choice change removes edits: for one
+ * record's control, "Change the choice?" and "This also removes your edit.
+ * What you typed is lost."; for a control over several records, "Change the
+ * choices?" and "This also removes 2 edits."
+ */
+const choiceChangeConfirmText = (
+  scope: 'Record' | 'Records',
+  editsRemoved: number
+): ChoiceChangeConfirmText =>
+  scope === 'Record'
+    ? {
+        title: 'Change the choice?',
+        line: 'This also removes your edit. What you typed is lost.',
+        confirmLabel: 'Change choice',
+      }
+    : {
+        title: 'Change the choices?',
+        line: `This also removes ${countOf(editsRemoved, 'edit')}.`,
+        confirmLabel: 'Change choices',
+      }
+
 /** The title of the editor's dialog. */
 const EDIT_TITLE = 'Edit JSON'
 
@@ -1024,6 +1053,7 @@ export {
   REMOVE_EDIT_LABEL,
   REMOVE_EDIT_QUESTION,
   REMOVE_EDIT_LOSS_LINE,
+  choiceChangeConfirmText,
   EDIT_DECIDES_LINE,
   EDIT_TITLE,
   MERGE_EDIT_CONSEQUENCE,
@@ -1157,4 +1187,4 @@ export {
   REFERENCED_RECORD_STATES,
   DISPLAY_ONLY_STATE,
 }
-export type { RecordToSelect }
+export type { ChoiceChangeConfirmText, RecordToSelect }

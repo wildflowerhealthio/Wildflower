@@ -1,10 +1,11 @@
-import type { RecordKey } from '@wildflowerhealthio/importer-core/domain'
+import { PlanEntry, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import { propsAreEffectTsEqual } from '@wildflowerhealthio/react-kitchen-sink'
 import { Chip, LinkButton } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
 import { type JSX, memo, useRef } from 'react'
 import { flushSync } from 'react-dom'
 
+import { ChoiceChangeConfirm, useChoiceChangeConfirm } from '../../choice-change-confirm/index.ts'
 import * as ExistingRecordQuery from '../../existing-picker/existing-record-query.ts'
 import { useImportActions } from '../../import-actions-context.ts'
 import { useOpenRecordAction } from '../../open-record-action-context.ts'
@@ -33,9 +34,10 @@ interface AutomaticChoiceRecordRowProps {
  * record, its detail and its reason line, which together are a button that
  * opens the record's sheet, and its choice (`RowChoiceSelect`): use one of
  * its existing records, save it as a new record, or don't add it. Reset is
- * offered only for a changed row, and leaves an edit, which the record's
- * sheet removes; it takes itself away, so once the row is back to its
- * suggestion, focus moves to the row's choice. A Patient's or a
+ * offered only for a changed row. A reset that changes an edited record's
+ * choice removes its edit, so it asks first (`ChoiceChangeConfirm`). Reset
+ * takes itself away, so once the row is back to its suggestion, focus
+ * moves to the row's choice. A Patient's or a
  * Practitioner's row also links, under its choice, to the existing-record
  * picker: "Use existing…" while it has no existing record, else "Choose
  * another existing record…". Its group holds which record the picker is
@@ -57,6 +59,7 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
   openExistingRecordPicker,
 }: AutomaticChoiceRecordRowProps): JSX.Element => {
   const { resetChoices } = useImportActions()
+  const { changeAskingIfEditsRemoved, choiceChangeConfirm } = useChoiceChangeConfirm('Record')
   const openRecord = useOpenRecordAction()
   const isChanged = AutomaticChoiceRecordRows.isChanged(row)
   const rowRef = useRef<HTMLDivElement>(null)
@@ -64,11 +67,17 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
   const queriableType = ExistingRecordQuery.queriableResourceTypeOf(row.entry.record)
   const handleReset = (): void => {
     // The Reset link takes itself away: commit the reset now, then focus the
-    // row's choice, so focus is not left on nothing.
-    flushSync(() => {
-      resetChoices([key])
-    })
-    rowRef.current?.querySelector('select')?.focus()
+    // row's choice, so focus is not left on nothing. A reset that removes
+    // the record's edit asks first.
+    changeAskingIfEditsRemoved(
+      PlanEntry.editsRemovedBy([row.entry], PlanEntry.withChoiceCleared),
+      () => {
+        flushSync(() => {
+          resetChoices([key])
+        })
+        rowRef.current?.querySelector('select')?.focus()
+      }
+    )
   }
   const handlePickExisting = (): void => {
     openExistingRecordPicker(key)
@@ -115,6 +124,7 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
           Option.getOrNull
         )}
       </span>
+      <ChoiceChangeConfirm {...choiceChangeConfirm} />
     </div>
   )
 }
