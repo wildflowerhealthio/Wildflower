@@ -23047,6 +23047,1146 @@
         }
       }
     },
+    "/Organization": {
+      "get": {
+        "tags": [
+          "Organization"
+        ],
+        "operationId": "Organization.SearchByGet",
+        "parameters": [
+          {
+            "name": "_count",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "a string to be decoded into a number"
+            },
+            "required": false,
+            "description": "a string to be decoded into a number"
+          },
+          {
+            "name": "_cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "identifier",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "address",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Bundle",
+                  "description": "A container for a collection of resources.",
+                  "required": [
+                    "resourceType",
+                    "type"
+                  ],
+                  "properties": {
+                    "resourceType": {
+                      "type": "string",
+                      "enum": [
+                        "Bundle"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Logical id of this artifact."
+                    },
+                    "meta": {
+                      "type": "object",
+                      "description": "Metadata about the resource."
+                    },
+                    "implicitRules": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "language": {
+                      "type": "string",
+                      "description": "Language of the resource content."
+                    },
+                    "identifier": {
+                      "type": "object",
+                      "description": "A persistent identifier for the bundle that will not change as a bundle is copied from server to server."
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "document",
+                        "message",
+                        "transaction",
+                        "transaction-response",
+                        "batch",
+                        "batch-response",
+                        "history",
+                        "searchset",
+                        "collection"
+                      ],
+                      "description": "Indicates the purpose of this bundle - how it is intended to be used."
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "The date/time that the bundle was assembled."
+                    },
+                    "total": {
+                      "type": "integer",
+                      "description": "If a set of search matches, this is the (potentially estimated) total number of entries of type \"match\" across all pages in the search."
+                    },
+                    "link": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "A series of links that provide context to this bundle."
+                    },
+                    "entry": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "description": "An entry in a bundle resource - will either contain a resource or information about a resource (transactions and history only).",
+                        "properties": {
+                          "fullUrl": {
+                            "type": "string"
+                          },
+                          "link": {
+                            "type": "array",
+                            "items": {
+                              "type": "object"
+                            }
+                          },
+                          "request": {
+                            "type": "object"
+                          },
+                          "resource": {
+                            "type": "object"
+                          },
+                          "response": {
+                            "type": "object"
+                          },
+                          "search": {
+                            "type": "object"
+                          }
+                        }
+                      },
+                      "description": "An entry in a bundle resource."
+                    },
+                    "signature": {
+                      "type": "object",
+                      "description": "Digital Signature - base64 encoded. XML-DSig or a JWT."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "503": {
+            "description": "ServiceUnavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Organization"
+        ],
+        "operationId": "Organization.Create",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Organization",
+                  "description": "A formally or informally recognized grouping of people or organizations formed for the purpose of achieving some form of collective action.",
+                  "required": [
+                    "resourceType"
+                  ],
+                  "properties": {
+                    "resourceType": {
+                      "type": "string",
+                      "enum": [
+                        "Organization"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Logical id of this artifact."
+                    },
+                    "meta": {
+                      "type": "object",
+                      "description": "Metadata about the resource."
+                    },
+                    "implicitRules": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "A set of rules under which this content was created."
+                    },
+                    "language": {
+                      "type": "string",
+                      "description": "Language of the resource content."
+                    },
+                    "text": {
+                      "type": "object",
+                      "description": "Human-readable summary of the resource."
+                    },
+                    "contained": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "extension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "modifierExtension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "identifier": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Identifier for the organization that is used to identify it across systems."
+                    },
+                    "active": {
+                      "type": "boolean",
+                      "description": "Whether the organization's record is still in active use."
+                    },
+                    "type": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "The kind(s) of organization that this is."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "Name used for the organization."
+                    },
+                    "alias": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "A list of alternate names that the organization is known as, or was known as in the past."
+                    },
+                    "telecom": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "A contact detail for the organization."
+                    },
+                    "address": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "An address for the organization."
+                    },
+                    "partOf": {
+                      "type": "object",
+                      "description": "The organization of which this organization forms a part."
+                    },
+                    "contact": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Contact for the organization for a certain purpose."
+                    },
+                    "endpoint": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Technical endpoints providing access to services operated for the organization."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailable"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "title": "Organization",
+                "description": "A formally or informally recognized grouping of people or organizations formed for the purpose of achieving some form of collective action.",
+                "required": [
+                  "resourceType"
+                ],
+                "properties": {
+                  "resourceType": {
+                    "type": "string",
+                    "enum": [
+                      "Organization"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "Logical id of this artifact."
+                  },
+                  "meta": {
+                    "type": "object",
+                    "description": "Metadata about the resource."
+                  },
+                  "implicitRules": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "A set of rules under which this content was created."
+                  },
+                  "language": {
+                    "type": "string",
+                    "description": "Language of the resource content."
+                  },
+                  "text": {
+                    "type": "object",
+                    "description": "Human-readable summary of the resource."
+                  },
+                  "contained": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "extension": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "modifierExtension": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "identifier": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Identifier for the organization that is used to identify it across systems."
+                  },
+                  "active": {
+                    "type": "boolean",
+                    "description": "Whether the organization's record is still in active use."
+                  },
+                  "type": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "The kind(s) of organization that this is."
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Name used for the organization."
+                  },
+                  "alias": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "A list of alternate names that the organization is known as, or was known as in the past."
+                  },
+                  "telecom": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "A contact detail for the organization."
+                  },
+                  "address": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "An address for the organization."
+                  },
+                  "partOf": {
+                    "type": "object",
+                    "description": "The organization of which this organization forms a part."
+                  },
+                  "contact": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Contact for the organization for a certain purpose."
+                  },
+                  "endpoint": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Technical endpoints providing access to services operated for the organization."
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/Organization/{id}": {
+      "get": {
+        "tags": [
+          "Organization"
+        ],
+        "operationId": "Organization.GetById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Organization",
+                  "description": "A formally or informally recognized grouping of people or organizations formed for the purpose of achieving some form of collective action.",
+                  "required": [
+                    "resourceType"
+                  ],
+                  "properties": {
+                    "resourceType": {
+                      "type": "string",
+                      "enum": [
+                        "Organization"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Logical id of this artifact."
+                    },
+                    "meta": {
+                      "type": "object",
+                      "description": "Metadata about the resource."
+                    },
+                    "implicitRules": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "A set of rules under which this content was created."
+                    },
+                    "language": {
+                      "type": "string",
+                      "description": "Language of the resource content."
+                    },
+                    "text": {
+                      "type": "object",
+                      "description": "Human-readable summary of the resource."
+                    },
+                    "contained": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "extension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "modifierExtension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "identifier": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Identifier for the organization that is used to identify it across systems."
+                    },
+                    "active": {
+                      "type": "boolean",
+                      "description": "Whether the organization's record is still in active use."
+                    },
+                    "type": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "The kind(s) of organization that this is."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "Name used for the organization."
+                    },
+                    "alias": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "A list of alternate names that the organization is known as, or was known as in the past."
+                    },
+                    "telecom": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "A contact detail for the organization."
+                    },
+                    "address": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "An address for the organization."
+                    },
+                    "partOf": {
+                      "type": "object",
+                      "description": "The organization of which this organization forms a part."
+                    },
+                    "contact": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Contact for the organization for a certain purpose."
+                    },
+                    "endpoint": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Technical endpoints providing access to services operated for the organization."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound"
+          },
+          "503": {
+            "description": "ServiceUnavailable"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Organization"
+        ],
+        "operationId": "Organization.Update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Organization",
+                  "description": "A formally or informally recognized grouping of people or organizations formed for the purpose of achieving some form of collective action.",
+                  "required": [
+                    "resourceType"
+                  ],
+                  "properties": {
+                    "resourceType": {
+                      "type": "string",
+                      "enum": [
+                        "Organization"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Logical id of this artifact."
+                    },
+                    "meta": {
+                      "type": "object",
+                      "description": "Metadata about the resource."
+                    },
+                    "implicitRules": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "A set of rules under which this content was created."
+                    },
+                    "language": {
+                      "type": "string",
+                      "description": "Language of the resource content."
+                    },
+                    "text": {
+                      "type": "object",
+                      "description": "Human-readable summary of the resource."
+                    },
+                    "contained": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "extension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "modifierExtension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "identifier": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Identifier for the organization that is used to identify it across systems."
+                    },
+                    "active": {
+                      "type": "boolean",
+                      "description": "Whether the organization's record is still in active use."
+                    },
+                    "type": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "The kind(s) of organization that this is."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "Name used for the organization."
+                    },
+                    "alias": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "A list of alternate names that the organization is known as, or was known as in the past."
+                    },
+                    "telecom": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "A contact detail for the organization."
+                    },
+                    "address": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "An address for the organization."
+                    },
+                    "partOf": {
+                      "type": "object",
+                      "description": "The organization of which this organization forms a part."
+                    },
+                    "contact": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Contact for the organization for a certain purpose."
+                    },
+                    "endpoint": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Technical endpoints providing access to services operated for the organization."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Organization",
+                  "description": "A formally or informally recognized grouping of people or organizations formed for the purpose of achieving some form of collective action.",
+                  "required": [
+                    "resourceType"
+                  ],
+                  "properties": {
+                    "resourceType": {
+                      "type": "string",
+                      "enum": [
+                        "Organization"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Logical id of this artifact."
+                    },
+                    "meta": {
+                      "type": "object",
+                      "description": "Metadata about the resource."
+                    },
+                    "implicitRules": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "A set of rules under which this content was created."
+                    },
+                    "language": {
+                      "type": "string",
+                      "description": "Language of the resource content."
+                    },
+                    "text": {
+                      "type": "object",
+                      "description": "Human-readable summary of the resource."
+                    },
+                    "contained": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "extension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "modifierExtension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "identifier": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Identifier for the organization that is used to identify it across systems."
+                    },
+                    "active": {
+                      "type": "boolean",
+                      "description": "Whether the organization's record is still in active use."
+                    },
+                    "type": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "The kind(s) of organization that this is."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "Name used for the organization."
+                    },
+                    "alias": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "A list of alternate names that the organization is known as, or was known as in the past."
+                    },
+                    "telecom": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "A contact detail for the organization."
+                    },
+                    "address": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "An address for the organization."
+                    },
+                    "partOf": {
+                      "type": "object",
+                      "description": "The organization of which this organization forms a part."
+                    },
+                    "contact": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Contact for the organization for a certain purpose."
+                    },
+                    "endpoint": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Technical endpoints providing access to services operated for the organization."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailable"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "title": "Organization",
+                "description": "A formally or informally recognized grouping of people or organizations formed for the purpose of achieving some form of collective action.",
+                "required": [
+                  "resourceType"
+                ],
+                "properties": {
+                  "resourceType": {
+                    "type": "string",
+                    "enum": [
+                      "Organization"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "Logical id of this artifact."
+                  },
+                  "meta": {
+                    "type": "object",
+                    "description": "Metadata about the resource."
+                  },
+                  "implicitRules": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "A set of rules under which this content was created."
+                  },
+                  "language": {
+                    "type": "string",
+                    "description": "Language of the resource content."
+                  },
+                  "text": {
+                    "type": "object",
+                    "description": "Human-readable summary of the resource."
+                  },
+                  "contained": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "extension": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "modifierExtension": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "identifier": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Identifier for the organization that is used to identify it across systems."
+                  },
+                  "active": {
+                    "type": "boolean",
+                    "description": "Whether the organization's record is still in active use."
+                  },
+                  "type": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "The kind(s) of organization that this is."
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Name used for the organization."
+                  },
+                  "alias": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "A list of alternate names that the organization is known as, or was known as in the past."
+                  },
+                  "telecom": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "A contact detail for the organization."
+                  },
+                  "address": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "An address for the organization."
+                  },
+                  "partOf": {
+                    "type": "object",
+                    "description": "The organization of which this organization forms a part."
+                  },
+                  "contact": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Contact for the organization for a certain purpose."
+                  },
+                  "endpoint": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Technical endpoints providing access to services operated for the organization."
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/Organization/_search": {
+      "post": {
+        "tags": [
+          "Organization"
+        ],
+        "operationId": "Organization.Search",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Bundle",
+                  "description": "A container for a collection of resources.",
+                  "required": [
+                    "resourceType",
+                    "type"
+                  ],
+                  "properties": {
+                    "resourceType": {
+                      "type": "string",
+                      "enum": [
+                        "Bundle"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Logical id of this artifact."
+                    },
+                    "meta": {
+                      "type": "object",
+                      "description": "Metadata about the resource."
+                    },
+                    "implicitRules": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "language": {
+                      "type": "string",
+                      "description": "Language of the resource content."
+                    },
+                    "identifier": {
+                      "type": "object",
+                      "description": "A persistent identifier for the bundle that will not change as a bundle is copied from server to server."
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "document",
+                        "message",
+                        "transaction",
+                        "transaction-response",
+                        "batch",
+                        "batch-response",
+                        "history",
+                        "searchset",
+                        "collection"
+                      ],
+                      "description": "Indicates the purpose of this bundle - how it is intended to be used."
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "The date/time that the bundle was assembled."
+                    },
+                    "total": {
+                      "type": "integer",
+                      "description": "If a set of search matches, this is the (potentially estimated) total number of entries of type \"match\" across all pages in the search."
+                    },
+                    "link": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "A series of links that provide context to this bundle."
+                    },
+                    "entry": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "description": "An entry in a bundle resource - will either contain a resource or information about a resource (transactions and history only).",
+                        "properties": {
+                          "fullUrl": {
+                            "type": "string"
+                          },
+                          "link": {
+                            "type": "array",
+                            "items": {
+                              "type": "object"
+                            }
+                          },
+                          "request": {
+                            "type": "object"
+                          },
+                          "resource": {
+                            "type": "object"
+                          },
+                          "response": {
+                            "type": "object"
+                          },
+                          "search": {
+                            "type": "object"
+                          }
+                        }
+                      },
+                      "description": "An entry in a bundle resource."
+                    },
+                    "signature": {
+                      "type": "object",
+                      "description": "Digital Signature - base64 encoded. XML-DSig or a JWT."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "503": {
+            "description": "ServiceUnavailable"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "_count": {
+                    "type": "string",
+                    "description": "a string to be decoded into a number"
+                  },
+                  "_cursor": {
+                    "type": "string"
+                  },
+                  "_id": {
+                    "type": "string"
+                  },
+                  "identifier": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "address": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
     "/": {
       "post": {
         "tags": [
@@ -23352,6 +24492,9 @@
     },
     {
       "name": "Procedure"
+    },
+    {
+      "name": "Organization"
     },
     {
       "name": "Bundle"
