@@ -30,7 +30,7 @@ interface AutomaticChoiceRecordRowProps {
  * One record decided automatically: its title, with a Changed chip once the
  * reviewer changed its choice and an Edited chip once they edited the
  * record, its detail and its reason line, which together are a button that
- * opens the record's sheet, and its choice (`RowChoiceSelect`): use one of
+ * opens the record's sheet, with a chevron at its end, and its choice (`RowChoiceSelect`): use one of
  * its existing records, save it as a new record, or don't add it. Reset is
  * offered only for a changed row; it takes itself away, so once the row is
  * back to its suggestion, focus moves to the row's choice. A reset that
@@ -81,15 +81,26 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
         className={styles['automatic-choice-record-row__text']}
         onClick={handleOpen}
       >
-        <span className={styles['automatic-choice-record-row__title']}>
-          <span>{row.title}</span>
-          {isChanged ? <Chip>{CHANGED_CHIP}</Chip> : null}
-          {AutomaticChoiceRecordRows.isEdited(row) ? <Chip>{EDITED_CHIP}</Chip> : null}
+        <span className={styles['automatic-choice-record-row__lines']}>
+          <span className={styles['automatic-choice-record-row__title']}>
+            <span>{row.title}</span>
+            {isChanged ? <Chip>{CHANGED_CHIP}</Chip> : null}
+            {AutomaticChoiceRecordRows.isEdited(row) ? <Chip>{EDITED_CHIP}</Chip> : null}
+          </span>
+          <span className={styles['automatic-choice-record-row__detail']}>
+            <RowDetailText detail={row.detail} />
+          </span>
+          <span className={styles['automatic-choice-record-row__reason']}>{row.reasonLine}</span>
         </span>
-        <span className={styles['automatic-choice-record-row__detail']}>
-          <RowDetailText detail={row.detail} />
-        </span>
-        <span className={styles['automatic-choice-record-row__reason']}>{row.reasonLine}</span>
+        <svg
+          aria-hidden="true"
+          className={styles['automatic-choice-record-row__chevron']}
+          viewBox="0 0 24 24"
+          width="18"
+          height="18"
+        >
+          <path d="M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6z" />
+        </svg>
       </button>
       {isChanged ? (
         <LinkButton className={styles['automatic-choice-record-row__reset']} onClick={handleReset}>
