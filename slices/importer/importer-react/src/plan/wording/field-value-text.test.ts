@@ -10,9 +10,9 @@ const NOW = DateTime.unsafeMake('2026-11-27T12:00:00Z')
 
 /** The text `value` of `field` is shown as. */
 const shown = (field: string, value: unknown): string =>
-  FieldValueText.textOfValue(NOW, field, value).text
+  FieldValueText.shownValueOfWire(NOW, field, value).text
 
-describe('FieldValueText.textOfValue', () => {
+describe('FieldValueText.shownValueOfWire', () => {
   it('says each name as shown, with its use when it states one', () => {
     const names = [
       { family: 'Ashford', given: ['Tyra'], use: 'maiden' },
@@ -86,7 +86,7 @@ describe('FieldValueText.textOfValue', () => {
   })
 
   it('says a value that does not read as its field type as compact JSON', () => {
-    expect(FieldValueText.textOfValue(NOW, 'telecom', { value: 7 })).toEqual({
+    expect(FieldValueText.shownValueOfWire(NOW, 'telecom', { value: 7 })).toEqual({
       text: '{"value":7}',
       whole: Option.none(),
     })
@@ -111,7 +111,7 @@ describe('FieldValueText.textOfValue', () => {
     fc.assert(
       fc.property(arbitraryUnshaped, (value) => {
         const json = JSON.stringify(value)
-        expect(FieldValueText.textOfValue(NOW, 'contact', value)).toEqual(
+        expect(FieldValueText.shownValueOfWire(NOW, 'contact', value)).toEqual(
           json.length <= 80
             ? { text: json, whole: Option.none() }
             : { text: `${json.slice(0, 79)}…`, whole: Option.some(json) }
@@ -122,14 +122,14 @@ describe('FieldValueText.textOfValue', () => {
   })
 })
 
-describe('FieldValueText.textOf', () => {
+describe('FieldValueText.shownValueOf', () => {
   it("says a resource's value of a field, and nothing for a field it has no value for", () => {
     const patient = storedOf({ ...tyraWire(), id: 's-1', telecom: [] })
 
     expect([
-      FieldValueText.textOf(NOW, patient, 'birthDate'),
-      FieldValueText.textOf(NOW, patient, 'gender'),
-      FieldValueText.textOf(NOW, patient, 'telecom'),
+      FieldValueText.shownValueOf(NOW, patient, 'birthDate'),
+      FieldValueText.shownValueOf(NOW, patient, 'gender'),
+      FieldValueText.shownValueOf(NOW, patient, 'telecom'),
     ]).toEqual([
       Option.some({ text: '1990-01-02', whole: Option.none() }),
       Option.none(),
@@ -168,11 +168,11 @@ describe('FieldValueText.differenceValuesOf', () => {
 
     expect(FieldValueText.readAlike(NOW, 'identifier', existing, incoming)).toBe(true)
     expect(FieldValueText.differenceValuesOf(NOW, 'identifier', existing, incoming)).toEqual({
-      existing: FieldValueText.jsonOf(existing, 'identifier'),
-      incoming: FieldValueText.jsonOf(incoming, 'identifier'),
+      existing: FieldValueText.shownAsJsonOf(existing, 'identifier'),
+      incoming: FieldValueText.shownAsJsonOf(incoming, 'identifier'),
     })
     expect(
-      Option.map(FieldValueText.jsonOf(existing, 'identifier'), ({ text }) =>
+      Option.map(FieldValueText.shownAsJsonOf(existing, 'identifier'), ({ text }) =>
         text.includes('https://a.example/Patient')
       )
     ).toEqual(Option.some(true))
