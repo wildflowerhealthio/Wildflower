@@ -11,8 +11,10 @@
  * `route-tabs--sized-by-viewport` (the component's class without
  * `wideFromOwnWidth`), so the strip switches with the rest of the app's
  * layout. With `wideFromOwnWidth` the component measures its own width and
- * sets `route-tabs--wide` itself, so the wide rules are written out under
- * each of the two conditions.
+ * sets `route-tabs--wide` itself. With `whenNarrow="pill"` it sets
+ * `route-tabs--pill-when-narrow`, which takes the pill at every width. The
+ * last two share one copy of the pill rules; a media query cannot join a
+ * selector list, so the viewport's condition keeps a second.
  *
  * In either shape a strip whose tabs don't fit scrolls sideways, with no
  * visible scrollbar, and a fade on each end with tabs past it. The scroll
@@ -154,7 +156,8 @@
   }
 }
 
-.route-tabs--wide {
+.route-tabs--wide,
+.route-tabs--pill-when-narrow {
   gap: var(--space-7);
   border: 0;
   border-radius: 0;
@@ -162,7 +165,8 @@
   overflow: visible;
 }
 
-.route-tabs--wide .route-tabs__strip {
+.route-tabs--wide .route-tabs__strip,
+.route-tabs--pill-when-narrow .route-tabs__strip {
   align-self: flex-start;
   max-width: 100%;
   padding: var(--space-1);
@@ -171,16 +175,19 @@
   box-shadow: none;
 }
 
-.route-tabs--wide .route-tabs__tab {
+.route-tabs--wide .route-tabs__tab,
+.route-tabs--pill-when-narrow .route-tabs__tab {
   padding: var(--space-2) var(--space-7);
   border: 0;
   border-radius: 999px;
 }
 
-.route-tabs--wide .route-tabs__tab[aria-current='page'] {
+.route-tabs--wide .route-tabs__tab[aria-current='page'],
+.route-tabs--pill-when-narrow .route-tabs__tab[aria-current='page'] {
   box-shadow: var(--raised-chip-box-shadow);
 }
 
-.route-tabs--wide .route-tabs__panel {
+.route-tabs--wide .route-tabs__panel,
+.route-tabs--pill-when-narrow .route-tabs__panel {
   padding: 0;
 }

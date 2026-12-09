@@ -55,7 +55,12 @@ export {
   type RadioCardProps,
 } from './radio-card.tsx'
 export { RadioGroup, type RadioGroupProps, type RadioOption } from './radio-group.tsx'
-export { RouteTabs, type RouteTabLabel, type RouteTabsProps } from './route-tabs.tsx'
+export {
+  RouteTabs,
+  type RouteTabLabel,
+  type RouteTabsNarrowShape,
+  type RouteTabsProps,
+} from './route-tabs.tsx'
 export {
   SegmentedToggle,
   type SegmentedToggleOption,
