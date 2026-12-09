@@ -5,7 +5,6 @@ import { type JSX, useState } from 'react'
 
 import {
   CANCEL_LABEL,
-  EDIT_LINE,
   EDIT_TITLE,
   GO_BACK_LABEL,
   KEEP_ANYWAY_LABEL,
@@ -25,7 +24,9 @@ import styles from './resource-editor.module.css'
 interface ResourceEditorProps {
   /** The title of the record whose resource is edited. */
   readonly title: string
-  /** The resource edited: the record's resource as reviewed (`PlanEntry.reviewedResourceOf`). */
+  /** What keeping an edit does to the record, and what an edit cannot change: said under its title. */
+  readonly line: string
+  /** The resource edited: what an edit of the record starts from (`editStartOf`). */
   readonly resource: FhirResource
   /** Keep `edit`, the resource the reviewer's text decoded to, in place of the record's. */
   readonly onEdit: (edit: FhirResource) => void
@@ -39,8 +40,10 @@ interface ResourceEditorProps {
 
 /**
  * The reviewer's JSON editor for one record's resource, in a `Dialog`: the
- * record's title, what keeping an edit does, a plain `<textarea>` over the
- * resource as it is written, pretty-printed, then Cancel and Keep edit.
+ * record's title, what keeping an edit does (`line`), a plain `<textarea>`
+ * over the resource as it is written, pretty-printed, then Cancel and Keep
+ * edit. The text leaves out every empty array and null that decoding puts
+ * back (`editableJsonOf`).
  *
  * @remarks
  * An edit is kept only when it parses as JSON and decodes as a FHIR
@@ -61,6 +64,7 @@ interface ResourceEditorProps {
  */
 const ResourceEditor = ({
   title,
+  line,
   resource,
   onEdit,
   onClosed,
@@ -90,7 +94,7 @@ const ResourceEditor = ({
     <Dialog open={open} onClose={onClosed} title={EDIT_TITLE} className={styles['resource-editor']}>
       <div className={styles['resource-editor__heading']}>
         <h3 className={styles['resource-editor__title']}>{title}</h3>
-        <p className={styles['resource-editor__line']}>{EDIT_LINE}</p>
+        <p className={styles['resource-editor__line']}>{line}</p>
       </div>
       <textarea
         aria-label={RECORD_JSON_LABEL}

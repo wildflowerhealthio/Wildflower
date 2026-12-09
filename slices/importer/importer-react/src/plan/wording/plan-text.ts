@@ -863,11 +863,22 @@ const CHANGE_EDIT_LABEL = 'Change edit'
 const REMOVE_EDIT_LABEL = 'Remove edit'
 
 /** The title of the editor's dialog. */
-const EDIT_TITLE = 'Edit'
+const EDIT_TITLE = 'Edit JSON'
 
-/** Said under the record's title in the editor: what keeping an edit does, and what an edit cannot change. */
-const EDIT_LINE =
-  'Written as is, in place of the decoded record. Its resourceType and id cannot be changed.'
+/**
+ * Said under the record's title in the editor of a record that merges into
+ * an existing record: what keeping an edit does, and what an edit cannot
+ * change.
+ */
+const MERGE_EDIT_LINE =
+  "Written as is over the existing record. Its resourceType and id can't be changed."
+
+/**
+ * Said under the record's title in the editor of any other record: what
+ * keeping an edit does, and what an edit cannot change.
+ */
+const NEW_RECORD_EDIT_LINE =
+  "Saved as is, in place of the record read from the file. Its resourceType can't be changed."
 
 /** The name of the editor's text field. */
 const RECORD_JSON_LABEL = 'Record JSON'
@@ -890,13 +901,20 @@ const KEEP_ANYWAY_LABEL = 'Keep anyway'
 const shortenedValuePlaceholder = (length: number, nthOfLength: number): string =>
   `[${length.toLocaleString('en-US')} bytes${nthOfLength === 1 ? '' : ` #${nthOfLength}`}]`
 
-/** Said of an edit that changes `field`, which an edit cannot: "id cannot be changed: it is pat-1, and the edit says pat-2." */
+/**
+ * Said of an edit that changes `field`, which an edit cannot: "The id can't
+ * be changed from pat-1. The edit has pat-2." Of an id given to a record
+ * that has none: "This record has no id until it's written. Take the id out
+ * of the edit."
+ */
 const fieldCannotBeChangedMessage = (
   field: 'resourceType' | 'id',
   from: string | null,
   to: string | null
 ): string =>
-  `${field} cannot be changed: ${from === null ? 'the record has none' : `it is ${from}`}, and the edit ${to === null ? 'has none' : `says ${to}`}.`
+  from === null
+    ? `This record has no ${field} until it's written. Take the ${field} out of the edit.`
+    : `The ${field} can't be changed from ${from}. The edit has ${to ?? 'none'}.`
 
 /**
  * Said of an edit that is JSON but not a record FHIR allows: the field it
@@ -909,11 +927,12 @@ const editNotValidMessage = (path: string, expectation: string): string =>
 
 /**
  * Said of an edit that changes the text standing in for values too long to
- * show, by the path of each: "1 shortened value (content.0.attachment.data)
- * was edited: what is typed there replaces the whole value."
+ * show, by the path of each: "You edited 1 shortened value (name.0.family).
+ * What you typed replaces the whole original value, not just what was
+ * shown."
  */
 const shortenedValuesEditedMessage = (paths: readonly string[]): string =>
-  `${countOf(paths.length, 'shortened value')} (${paths.join(', ')}) ${paths.length === 1 ? 'was' : 'were'} edited: what is typed there replaces the whole value.`
+  `You edited ${countOf(paths.length, 'shortened value')} (${paths.join(', ')}). What you typed replaces the whole original value, not just what was shown.`
 
 /**
  * Said, above the write bar, of the reviewer's edits a read again did not
@@ -967,7 +986,8 @@ export {
   CHANGE_EDIT_LABEL,
   REMOVE_EDIT_LABEL,
   EDIT_TITLE,
-  EDIT_LINE,
+  MERGE_EDIT_LINE,
+  NEW_RECORD_EDIT_LINE,
   RECORD_JSON_LABEL,
   KEEP_EDIT_LABEL,
   GO_BACK_LABEL,

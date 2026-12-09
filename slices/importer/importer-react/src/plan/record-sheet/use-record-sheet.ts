@@ -8,8 +8,17 @@
  *
  * @packageDocumentation
  */
-import { IncomingRecord, PlanEntry, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
-import type { PlanResolution, Review } from '@wildflowerhealthio/importer-core/review'
+import {
+  IncomingRecord,
+  PlanEntry,
+  RecordChoice,
+  type RecordKey,
+} from '@wildflowerhealthio/importer-core/domain'
+import {
+  editStartOf,
+  type PlanResolution,
+  type Review,
+} from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
 import { type RefObject, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -17,6 +26,7 @@ import { flushSync } from 'react-dom'
 import type { ExistingPickerProps } from '../existing-picker/existing-picker.tsx'
 import { useExistingRecordPicking } from '../existing-picker/use-existing-record-picking.ts'
 import { useImportActions } from '../import-actions-context.ts'
+import { MERGE_EDIT_LINE, NEW_RECORD_EDIT_LINE } from '../wording/plan-text.ts'
 import { type ReferencedRecords, rowTitleOf } from '../wording/row-text.ts'
 import type { ResourceEditorProps } from './resource-editor/resource-editor.tsx'
 import { type Referrer, useReferrers } from './use-referrers.ts'
@@ -54,10 +64,11 @@ interface RecordSheet {
  * The picker is over this one record (`useExistingRecordPicking`). When it
  * closes and what opened it is gone, focus goes to the title too.
  *
- * The editor edits the record's resource as reviewed
- * (`PlanEntry.reviewedResourceOf`), so an edit is changed from where it
- * stands. A kept edit replaces the record's resource (the import's
- * `editRecord`, `useImportActions`).
+ * The editor edits what an edit of the record starts from (`editStartOf`):
+ * its edit, so an edit is changed from where it stands; else, for a merge,
+ * what the merge writes; else the record's resource. It says which of a
+ * merge's and a new record's it writes over. A kept edit replaces the
+ * record's resource (the import's `editRecord`, `useImportActions`).
  *
  * @param switchActiveRecord - Make the record under a key the sheet's active record
  * @param review - The review the record is read off
@@ -75,7 +86,7 @@ const useRecordSheet = (
   const titleRef = useRef<HTMLHeadingElement>(null)
   const [isResourceEditorOpen, setResourceEditorOpen] = useState(false)
   const { entry, id } = resolved
-  const { readAt, plan } = review
+  const { readAt, plan, possibleMerges } = review
   const { openExistingRecordPicker, existingRecordPicker } = useExistingRecordPicking(
     titleRef,
     readAt,
@@ -87,7 +98,13 @@ const useRecordSheet = (
   const resourceEditor: Option.Option<ResourceEditorProps> = isResourceEditorOpen
     ? Option.some({
         title,
-        resource: PlanEntry.reviewedResourceOf(entry),
+        line: Option.exists(
+          PlanEntry.effectiveChoice(entry),
+          RecordChoice.is('MergeIntoExistingRecord')
+        )
+          ? MERGE_EDIT_LINE
+          : NEW_RECORD_EDIT_LINE,
+        resource: editStartOf(possibleMerges, entry),
         onEdit: (edit) => {
           editRecord(entry.record.key, Option.some(edit))
         },
