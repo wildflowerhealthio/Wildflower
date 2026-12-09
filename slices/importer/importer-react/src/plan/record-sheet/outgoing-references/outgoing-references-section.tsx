@@ -15,8 +15,8 @@ interface OutgoingReferencesSectionProps {
   readonly referencedRecords: ReferencedRecords
   /** The record the sheet is open for, as the review resolves it. */
   readonly resolved: PlanResolution.ResolvedRecord
-  /** Called with the key of the record of the import a reference names: shows that record in the sheet. */
-  readonly showRecord: (key: RecordKey.Type) => void
+  /** Called with the key of the record of the import a reference names: makes that record the sheet's active record. */
+  readonly switchActiveRecord: (key: RecordKey.Type) => void
 }
 
 /** A reference's field and the type it names, over what it shows, then what the import does with it. */
@@ -54,7 +54,7 @@ const ReferenceText = ({
 const OutgoingReferencesSection = ({
   referencedRecords,
   resolved,
-  showRecord,
+  switchActiveRecord,
 }: OutgoingReferencesSectionProps): JSX.Element | null => {
   const outgoingReferences = useOutgoingReferences(referencedRecords, resolved)
   return outgoingReferences.pipe(
@@ -70,7 +70,7 @@ const OutgoingReferencesSection = ({
                     type="button"
                     className={styles['outgoing-references-section__row']}
                     onClick={() => {
-                      showRecord(key)
+                      switchActiveRecord(key)
                     }}
                   >
                     <ReferenceText reference={reference} />
