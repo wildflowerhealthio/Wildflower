@@ -24,6 +24,7 @@ import {
   PlanDefinitionAction,
   Practitioner,
   Procedure,
+  Provenance,
   ServiceRequest,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
@@ -301,6 +302,7 @@ const TOUCHED_FIELDS = {
     'usedReference',
     'note',
   ],
+  Provenance: ['id', 'target', 'location', 'agent', 'entity'],
 } as const satisfies Record<FhirResource['resourceType'], readonly string[]>
 
 // ---------------------------------------------------------------------------
@@ -569,6 +571,15 @@ const REWRITTEN_REFERENCE_PATHS = {
     'subject',
     'usedReference',
   ],
+  Provenance: [
+    'agent.onBehalfOf',
+    'agent.who',
+    'entity.agent.onBehalfOf',
+    'entity.agent.who',
+    'entity.what',
+    'location',
+    'target',
+  ],
 } as const satisfies Record<FhirResource['resourceType'], readonly string[]>
 
 /**
@@ -590,6 +601,7 @@ const ATTACHMENT_URL_PATHS = {
   Goal: [],
   PlanDefinition: [],
   Procedure: [],
+  Provenance: [],
 } as const satisfies Record<FhirResource['resourceType'], readonly string[]>
 
 const SCHEMA_FOR = {
@@ -607,6 +619,7 @@ const SCHEMA_FOR = {
   Goal: Goal.Schema,
   PlanDefinition: PlanDefinition.Schema,
   Procedure: Procedure.Schema,
+  Provenance: Provenance.Schema,
 } as const satisfies Record<FhirResource['resourceType'], Schema.Schema.Any>
 
 describe('reference coverage is derived from the schemas, not asserted by hand', () => {
@@ -687,6 +700,7 @@ const resources: readonly FhirResource[] = [
   { ...sample(Goal.Schema, 22), id: 'src-1' },
   { ...sample(PlanDefinition.Schema, 23), id: 'src-1' },
   { ...sample(Procedure.Schema, 24), id: 'src-1' },
+  { ...sample(Provenance.Schema, 25), id: 'src-1' },
 ]
 
 /** A Patient detached, narrowed back to a Patient. */
@@ -732,7 +746,7 @@ describe('DetachedResource.fromServerRecord', () => {
 
   test('keys every type with an identifier element by its id, in the system its server gives the type', () => {
     for (const resource of resources) {
-      if (resource.resourceType === 'Binary') continue
+      if (resource.resourceType === 'Binary' || resource.resourceType === 'Provenance') continue
       expect(DetachedResource.keyOf(detachFhir(resource))).toEqual(
         Option.some({ system: fhirSystem(resource.resourceType), value: 'src-1' })
       )
@@ -1214,6 +1228,58 @@ describe('adopt', () => {
     expect(adopted.performer[0]?.onBehalfOf?.reference).toBeNull()
     expect(adopted.focalDevice[0]?.manipulated.reference).toBeNull()
   })
+
+  // A Provenance is about other records: a `target` or `entity.what` left
+  // pointing at the source's ids would name nothing once stored. Each must
+  // land on the id its record of the file set is stored under; a record the
+  // file set does not hold stays logical.
+  test("resolves a Provenance's target, entity and agents to records of the file set, and only those", () => {
+    const observationSource = { ...sample(Observation.Schema, 13), id: 'obs-1' }
+    const reportSource = { ...sample(DiagnosticReport.Schema, 17), id: 'rep-1' }
+    const practitionerSource = { ...sample(Practitioner.Schema, 18), id: 'prac-1' }
+    const agent = {
+      id: null,
+      extension: [],
+      modifierExtension: [],
+      type: null,
+      role: [],
+      who: reference({ reference: 'Practitioner/prac-1' }),
+      onBehalfOf: reference({ reference: 'Organization/org-1' }),
+    }
+    const adopted = detachThenAdopt(
+      {
+        ...sample(Provenance.Schema, 25),
+        id: 'prov-1',
+        target: [reference({ reference: 'Observation/obs-1' })],
+        agent: [agent],
+        entity: [
+          {
+            id: null,
+            extension: [],
+            modifierExtension: [],
+            role: 'source',
+            what: reference({ reference: 'DiagnosticReport/rep-1' }),
+            agent: [agent],
+          },
+        ],
+      },
+      observationSource,
+      reportSource,
+      practitionerSource
+    )
+    if (adopted.resourceType !== 'Provenance') throw new Error('unreachable: adopted a Provenance')
+
+    const storedPractitioner = `Practitioner/${detachThenAdopt(practitionerSource).id}`
+    expect(adopted.target[0]?.reference).toBe(
+      `Observation/${detachThenAdopt(observationSource).id}`
+    )
+    expect(adopted.entity[0]?.what.reference).toBe(
+      `DiagnosticReport/${detachThenAdopt(reportSource).id}`
+    )
+    expect(adopted.agent[0]?.who.reference).toBe(storedPractitioner)
+    expect(adopted.entity[0]?.agent[0]?.who.reference).toBe(storedPractitioner)
+    expect(adopted.agent[0]?.onBehalfOf?.reference).toBeNull()
+  })
 })
 
 /** {@link BASE}'s absolute URL for its Binary `bin-1`, what a reference or an attachment naming it detaches to. */
@@ -1613,7 +1679,7 @@ describe('adoptedReferenceOf', () => {
 describe('originalIdOf', () => {
   test('reads the id a source gave a record back off it, in the system its server gives the type', () => {
     for (const resource of resources) {
-      if (resource.resourceType === 'Binary') continue
+      if (resource.resourceType === 'Binary' || resource.resourceType === 'Provenance') continue
       expect(originalIdOf(fhirSystem(resource.resourceType), detachThenAdopt(resource))).toBe(
         'src-1'
       )

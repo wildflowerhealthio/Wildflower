@@ -204,7 +204,7 @@ const distinctIdentifiers = (
  * `searchByIdentifiers` per searchable type a query names an identifier of,
  * every identifier of every query of the type in it, the types
  * {@link SEARCH_CONCURRENCY} at a time. A type with no such identifier, and
- * a type with no identifier search (`Binary`), sends nothing.
+ * a type with no identifier search (`Binary`, `Provenance`), sends nothing.
  */
 const fetchStoredByIdentifiers = (
   queries: readonly MatchQuery.Type[]
@@ -404,8 +404,8 @@ const bestCandidates = <TResourceType extends ResourceType.Type>(
  * it, and a stored resource is a `certain` candidate of every query whose
  * identifiers it carries; a query whose identifiers name several stored
  * resources has each as a `probable` candidate instead. A query with no
- * qualified identifier, and a type with no identifier search (`Binary`), has
- * no candidate by identifier and sends nothing.
+ * qualified identifier, and a type with no identifier search (`Binary`,
+ * `Provenance`), has no candidate by identifier and sends nothing.
  *
  * Unless `onlyCertainMatches`, a query that carries its resource, of a type
  * with a rule that can grade by it (a Patient with a birth date and a

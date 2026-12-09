@@ -17,6 +17,7 @@ import {
   PlanDefinition,
   Practitioner,
   Procedure,
+  Provenance,
   ServiceRequest,
 } from './index.ts'
 import { SUBJECT_RESOURCE_TYPES, withSubject } from './with-subject.ts'
@@ -44,6 +45,7 @@ const SAMPLES = {
   Goal: sample(Goal.Schema, 12),
   PlanDefinition: sample(PlanDefinition.Schema, 13),
   Procedure: sample(Procedure.Schema, 14),
+  Provenance: sample(Provenance.Schema, 15),
 } satisfies Record<FhirResource['resourceType'], FhirResource>
 
 const resources: readonly FhirResource[] = Object.values(SAMPLES)
