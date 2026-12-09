@@ -39,15 +39,20 @@ interface Type<TResourceType extends ResourceType.Type = ResourceType.Type> {
 }
 
 /**
- * The qualified identifiers `resource` carries; none for a `Binary` or a
- * `Provenance`, which have no `identifier` element in R4.
+ * The qualified identifiers `resource` carries; none for a type R4 gives no
+ * `identifier` element (`Binary`, `Provenance`).
+ *
+ * @remarks
+ * Read off the decoded type, not a list of names: every schema whose type has
+ * the element defaults it to `[]`, so a type added to the union needs no edit
+ * here.
  */
 const qualifiedIdentifiersOf = (
   resource: FhirResource
 ): readonly IdentifierAndReference.QualifiedIdentifierType[] =>
-  resource.resourceType === 'Binary' || resource.resourceType === 'Provenance'
-    ? []
-    : resource.identifier.filter(IdentifierAndReference.isQualifiedIdentifier)
+  'identifier' in resource
+    ? resource.identifier.filter(IdentifierAndReference.isQualifiedIdentifier)
+    : []
 
 /** The query matching `resource`: its type, its qualified identifiers and the resource. */
 const fromResource = <TResource extends FhirResource>(
