@@ -26,7 +26,15 @@ import { DateTime, Effect, Layer, Option, Schema } from 'effect'
 import type { JSX, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { ServerSourceFileList, UNDATED_LABEL } from './server-source-file-list.tsx'
+import { formatRegistry } from '../../registry.ts'
+import {
+  binaryFileNotice,
+  LIST_LOAD_ERROR,
+  tooLargeToPreviewNotice,
+  UNDATED_LABEL,
+  UNTITLED_LABEL,
+} from '../sources-text.ts'
+import { ServerSourceFileList } from './server-source-file-list.tsx'
 
 /**
  * The uploaded-source-files list, driven over a stub `HttpClient`, exercising:
@@ -392,6 +400,74 @@ describe('ServerSourceFileList', () => {
     expect(screen.queryByRole('button', { name: 'Show more source files' })).toBeNull()
   })
 
+  it('should title a row that carries no title as untitled', async () => {
+    // Arrange
+    serveArchives([harArchiveWire({ id: 'har-1', fileName: undefined, lastUpdated: UPLOADED_AT })])
+
+    // Act
+    render(<ServerSourceFileList onPick={() => undefined} />, { wrapper: withQueryClient })
+
+    // Assert
+    expect(await screen.findByText(UNTITLED_LABEL)).toBeDefined()
+    expect(screen.getByRole('button', { name: `Preview ${UNTITLED_LABEL}` })).toBeDefined()
+  })
+
+  it('should say the source files could not be loaded when the first page fails', async () => {
+    // Arrange
+    serveFailedSearch()
+
+    // Act
+    render(<ServerSourceFileList onPick={() => undefined} />, { wrapper: withQueryClient })
+
+    // Assert
+    expect((await screen.findByRole('alert')).textContent).toBe(LIST_LOAD_ERROR)
+    expect(screen.queryByRole('list')).toBeNull()
+  })
+
+  it('should not show a JSON source file above the size limit inline, saying how large it is', async () => {
+    // Arrange
+    const text = `"${'x'.repeat(5 * 1024 * 1024)}"`
+    serveArchives([
+      harArchiveWire({ id: 'har-1', fileName: 'huge.har', lastUpdated: UPLOADED_AT, text }),
+    ])
+    render(<ServerSourceFileList onPick={() => undefined} />, { wrapper: withQueryClient })
+
+    // Act
+    await userEvent.click(await screen.findByRole('button', { name: 'Preview huge.har' }))
+
+    // Assert
+    expect(
+      await screen.findByText(tooLargeToPreviewNotice(new TextEncoder().encode(text).length))
+    ).toBeDefined()
+    expect(screen.queryByTestId('preview-json')).toBeNull()
+    expect(screen.getByTestId('preview-download')).toBeDefined()
+  })
+
+  it('should show a source file of any other content type as a notice of its size', async () => {
+    // Arrange — the LifeLabs format's source files read as an unknown binary type
+    const lifeLabs = formatRegistry['lifelabs-pdf']
+    Reflect.set(formatRegistry, 'lifelabs-pdf', {
+      ...lifeLabs,
+      sourceFileFormat: { ...lifeLabs.sourceFileFormat, contentType: 'application/octet-stream' },
+    })
+    try {
+      serveArchives([
+        lifelabsPdfArchiveWire({ id: 'pdf-1', fileName: 'report.pdf', lastUpdated: UPLOADED_AT }),
+      ])
+      render(<ServerSourceFileList onPick={() => undefined} />, { wrapper: withQueryClient })
+
+      // Act
+      await userEvent.click(await screen.findByRole('button', { name: 'Preview report.pdf' }))
+
+      // Assert
+      expect((await screen.findByTestId('preview-binary')).textContent).toBe(
+        binaryFileNotice(PDF_BYTES_TEXT.length)
+      )
+    } finally {
+      Reflect.set(formatRegistry, 'lifelabs-pdf', lifeLabs)
+    }
+  })
+
   it('should render the empty state format-neutrally when the server has no source files', async () => {
     // Arrange
     serveArchives([])
@@ -414,8 +490,11 @@ const metaOf = (lastUpdated: DateTime.Utc | undefined): Record<string, unknown> 
 
 const harArchiveWire = (fields: {
   readonly id: string
-  readonly fileName: string
+  /** The attachment's title; none when left undefined. */
+  readonly fileName: string | undefined
   readonly lastUpdated: DateTime.Utc | undefined
+  /** The archive's text; a small HAR when left out. */
+  readonly text?: string
 }): unknown => {
   const coding = [{ system: WEB_TRACE_CODE_SYSTEM, code: HAR_ARCHIVE_CODE }]
   return {
@@ -429,8 +508,8 @@ const harArchiveWire = (fields: {
       {
         attachment: {
           contentType: 'application/json',
-          data: base64(HAR_TEXT),
-          title: fields.fileName,
+          data: base64(fields.text ?? HAR_TEXT),
+          ...(fields.fileName === undefined ? {} : { title: fields.fileName }),
         },
       },
     ],
@@ -577,6 +656,28 @@ const servePages = (pages: readonly unknown[], resources?: readonly unknown[]): 
         )
       }
       return Effect.succeed(HttpClientResponse.fromWeb(request, jsonResponse(wire)))
+    })
+  )
+  currentRunSmart = smartRuntimeFor(
+    new SmartConnection({
+      fhirBaseUrl: decodeFhirBaseUrl(SERVER_URL),
+      accessToken: Option.some(ACCESS_TOKEN),
+      launchPatientId: Option.none(),
+      grantedScopes: [],
+    }),
+    httpLayer
+  ).runSmart
+}
+
+/** Answers the source file search with a server error. */
+const serveFailedSearch = (): void => {
+  const httpLayer = Layer.succeed(
+    HttpClient.HttpClient,
+    HttpClient.make((request) => {
+      sentRequests.push(request)
+      return Effect.succeed(
+        HttpClientResponse.fromWeb(request, new Response(null, { status: 500 }))
+      )
     })
   )
   currentRunSmart = smartRuntimeFor(
