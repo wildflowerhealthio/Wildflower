@@ -1,8 +1,8 @@
 /**
- * Use changed fields: what a record's sheet shows under **Changed
- * fields** while its choice merges into an existing record that differs
- * from it: each field that differs, its two values, and what taking it
- * does, or, once the record is edited, that the edit decides them, with
+ * Use chosen contribution: what the record's chosen merge brings to the
+ * existing record, as its sheet shows it under **Changed fields**: the
+ * fields it takes, each field that differs with its two values and what
+ * reversing its take does; or, once the record is edited, the rewrite, with
  * each field the edit writes or removes.
  *
  * @packageDocumentation
@@ -43,8 +43,8 @@ interface ChangedField {
 
 /** A field the merge can take or leave: a {@link ChangedField}, and what taking it does. */
 interface TakeableField extends ChangedField {
-  /** The record's choice with the field taken when it is not, and not when it is (`MergeDifferences.mergeTogglingField`). */
-  readonly toggled: RecordChoice.Type
+  /** The record's choice with the field taken when it is left, and left when it is taken (`MergeDifferences.mergeReversingTake`). */
+  readonly choiceReversingTake: RecordChoice.Type
 }
 
 /** A field the reviewer's edit removes: the existing record has a value for it, and the edit none (`fieldsRemovedBy`). */
@@ -69,24 +69,26 @@ type EditedField = Data.TaggedEnum<{
 const EditedField = Data.taggedEnum<EditedField>()
 
 /**
- * What **Changed fields** shows, by what decides the record's content.
+ * The contribution the record's chosen merge makes to the existing record
+ * (core's `Contribution`), as **Changed fields** shows it, by what decides
+ * the content written.
  *
- * - `FieldsTaken`: the merge takes the fields ticked. How many it takes of
+ * - `TakenFields`: the merge takes the fields ticked. How many it takes of
  *   how many differ, and each field, which can be taken or left.
- * - `Edit`: the reviewer's edit decides the content whole. Each field the
- *   edit writes a value for that differs from the existing record's, then
- *   each field it removes; the fields ticked are kept on the choice, and
- *   take nothing while the edit stands.
+ * - `Rewrite`: the reviewer's edit decides the content whole. Each field
+ *   the edit writes a value for that differs from the existing record's,
+ *   then each field it removes; the fields ticked are kept on the choice,
+ *   and take nothing while the edit stands.
  */
-type ChangedFields = Data.TaggedEnum<{
-  FieldsTaken: {
+type ChosenContribution = Data.TaggedEnum<{
+  TakenFields: {
     readonly takenShare: MergeDifferences.TakenShare
     readonly fields: Arr.NonEmptyReadonlyArray<TakeableField>
   }
-  Edit: { readonly fields: Arr.NonEmptyReadonlyArray<EditedField> }
+  Rewrite: { readonly fields: Arr.NonEmptyReadonlyArray<EditedField> }
 }>
 
-const ChangedFields = Data.taggedEnum<ChangedFields>()
+const ChosenContribution = Data.taggedEnum<ChosenContribution>()
 
 /**
  * `difference`'s field as **Changed fields** lists it: its values in
@@ -116,16 +118,16 @@ const changedFieldOf = (
 }
 
 /**
- * The `FieldsTaken` of a record whose choice takes `fieldsTaken` into
+ * The `TakenFields` of a record whose choice takes `fieldsTaken` into
  * `possibleMerge`, which differs from `incoming`, the record's resource, by
  * `differences`.
  */
-const fieldsTakenOf = (
+const takenFieldsOf = (
   readAt: DateTime.DateTime,
   incoming: FhirResource,
   { possibleMerge, fieldsTaken, differences }: MergeDifferences.ChosenMerge
-): ChangedFields =>
-  ChangedFields.FieldsTaken({
+): ChosenContribution =>
+  ChosenContribution.TakenFields({
     takenShare: MergeDifferences.takenShareOf(differences, fieldsTaken),
     fields: Arr.map(differences, (difference): TakeableField => ({
       ...changedFieldOf(
@@ -135,12 +137,16 @@ const fieldsTakenOf = (
         HashSet.has(fieldsTaken, difference.field),
         difference
       ),
-      toggled: MergeDifferences.mergeTogglingField(possibleMerge, fieldsTaken, difference.field),
+      choiceReversingTake: MergeDifferences.mergeReversingTake(
+        possibleMerge,
+        fieldsTaken,
+        difference.field
+      ),
     })),
   })
 
 /**
- * The `Edit` of a record edited to `edit` whose choice merges into
+ * The `Rewrite` of a record edited to `edit` whose choice merges into
  * `possibleMerge`: each of its differences (`possibleMerge.differences`,
  * read off the edit), then each field `edit` removes from the existing
  * record (`fieldsRemovedBy`); `None` when the edit differs from it on
@@ -150,11 +156,11 @@ const fieldsTakenOf = (
  *   record. `fieldsRemovedBy` lists only fields it has a value for, so that
  *   is a defect.
  */
-const editOf = (
+const rewriteOf = (
   readAt: DateTime.DateTime,
   edit: FhirResource,
   possibleMerge: PossibleMerge
-): Option.Option<ChangedFields> => {
+): Option.Option<ChosenContribution> => {
   const { existingWithContributionsApplied } = possibleMerge
   const editedFields: readonly EditedField[] = [
     ...possibleMerge.differences.map((difference) =>
@@ -172,24 +178,24 @@ const editOf = (
     ),
   ]
   return Option.map(Option.liftPredicate(editedFields, Arr.isNonEmptyReadonlyArray), (fields) =>
-    ChangedFields.Edit({ fields })
+    ChosenContribution.Rewrite({ fields })
   )
 }
 
 /**
- * What **Changed fields** shows of `resolved`'s record, read off `review`,
- * its values read at the review's instant. Unedited, its choice merges
- * into one of its possible merges that differs on something
- * (`MergeDifferences.chosenMergeWithDifferencesOf`), and the section is by
- * its fields taken. Edited, its choice merges into one of its possible
- * merges (`MergeDifferences.possibleMergeChosenBy`) that its edit differs
- * from on a field it writes or one it removes, and the section is by its
- * edit. `None`, and no section, otherwise.
+ * The contribution `resolved`'s record makes by its chosen merge, read off
+ * `review`, its values read at the review's instant. Unedited, its choice
+ * merges into one of its possible merges that differs on something
+ * (`MergeDifferences.chosenMergeWithDifferencesOf`), and it takes fields.
+ * Edited, its choice merges into one of its possible merges
+ * (`MergeDifferences.possibleMergeChosenBy`) that its edit differs from on
+ * a field it writes or one it removes, and it is a rewrite. `None`, and no
+ * **Changed fields**, otherwise.
  */
-const changedFieldsOf = (
+const chosenContributionOf = (
   review: Pick<Review, 'readAt' | 'possibleMerges'>,
   resolved: PlanResolution.ResolvedRecord
-): Option.Option<ChangedFields> => {
+): Option.Option<ChosenContribution> => {
   const { entry } = resolved
   const possibleMerges = possibleMergesOfRecord(review.possibleMerges, entry.record.key)
   const choice = PlanEntry.effectiveChoice(entry)
@@ -198,21 +204,21 @@ const changedFieldsOf = (
       Option.map(
         MergeDifferences.chosenMergeWithDifferencesOf(possibleMerges, choice),
         (chosenMerge) =>
-          fieldsTakenOf(review.readAt, PlanEntry.reviewedResourceOf(entry), chosenMerge)
+          takenFieldsOf(review.readAt, PlanEntry.reviewedResourceOf(entry), chosenMerge)
       ),
     onSome: (edit) =>
       Option.flatMap(MergeDifferences.possibleMergeChosenBy(possibleMerges, choice), (chosen) =>
-        editOf(review.readAt, edit, chosen)
+        rewriteOf(review.readAt, edit, chosen)
       ),
   })
 }
 
-/** {@link changedFieldsOf}, read again only when the review or the record change. */
-const useChangedFields = (
+/** {@link chosenContributionOf}, read again only when the review or the record change. */
+const useChosenContribution = (
   review: Review,
   resolved: PlanResolution.ResolvedRecord
-): Option.Option<ChangedFields> =>
-  useMemo(() => changedFieldsOf(review, resolved), [review, resolved])
+): Option.Option<ChosenContribution> =>
+  useMemo(() => chosenContributionOf(review, resolved), [review, resolved])
 
-export { changedFieldsOf, useChangedFields }
-export type { ChangedField, ChangedFields, EditedField, RemovedField, TakeableField }
+export { chosenContributionOf, useChosenContribution }
+export type { ChangedField, ChosenContribution, EditedField, RemovedField, TakeableField }

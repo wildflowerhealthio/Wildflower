@@ -8,8 +8,6 @@ import { FieldValue } from '../../field-value.tsx'
 import { useImportActions } from '../../import-actions-context.ts'
 import {
   CHANGED_FIELDS_HEADING,
-  changedFieldsHeadline,
-  EDIT_DECIDES_LINE,
   EXISTING_VALUE_LABEL,
   IMPORTED_VALUE_LABEL,
   REMOVED_VALUE_LABEL,
@@ -18,7 +16,12 @@ import {
 } from '../../wording/plan-text.ts'
 import { RemoveEditButton } from '../record-edit/remove-edit-button.tsx'
 import { RecordSheetSection } from '../record-sheet-section.tsx'
-import { type ChangedField, type RemovedField, useChangedFields } from './use-changed-fields.ts'
+import { ChosenContributionHeadline } from './chosen-contribution-headline.tsx'
+import {
+  type ChangedField,
+  type RemovedField,
+  useChosenContribution,
+} from './use-chosen-contribution.ts'
 import styles from './changed-fields-section.module.css'
 
 /** What {@link ChangedFieldsSection} shows and does. */
@@ -136,10 +139,11 @@ const RemovedFieldItem = ({
  * differs on from the existing record its choice merges into, each with its
  * two values and a checkbox that takes it, under a line saying how many are
  * taken. Nothing unless its choice merges into an existing record that
- * differs on something (`changedFieldsOf`).
+ * differs on something (`chosenContributionOf`).
  *
- * Once the record is edited, the edit decides its content: no checkbox and
- * no count, but "Your edit decides this record's content." and **Remove
+ * Once the record is edited, its contribution is a rewrite, and the edit
+ * decides its content: no checkbox and no count, but "Your edit decides
+ * this record's content." (`ChosenContributionHeadline`) and **Remove
  * edit** (`RemoveEditButton`) over the fields the edit differs on, each
  * read only: those it writes a value for, then those it removes, the
  * existing value struck through. The section shows whenever the edit
@@ -150,8 +154,9 @@ const RemovedFieldItem = ({
  * longer differs on any field.
  *
  * @remarks
- * Taking a field makes the record's choice the merge with that one field
- * toggled (`toggled`), by the import's `makeChoice` (`useImportActions`).
+ * Taking or leaving a field makes the record's choice the merge with that
+ * one field's take reversed (`choiceReversingTake`), by the import's
+ * `makeChoice` (`useImportActions`).
  */
 const ChangedFieldsSection = ({
   review,
@@ -162,7 +167,7 @@ const ChangedFieldsSection = ({
   const { makeChoice } = useImportActions()
   const fieldsRef = useRef<HTMLFieldSetElement>(null)
   const isFocusOwedRef = useRef(false)
-  const changedFields = useChangedFields(review, resolved)
+  const chosenContribution = useChosenContribution(review, resolved)
   const recordKey = resolved.entry.record.key
   const isEdited = Option.isSome(resolved.entry.edit)
   useEffect(() => {
@@ -173,49 +178,31 @@ const ChangedFieldsSection = ({
     if (firstCheckbox === null || firstCheckbox === undefined) titleRef.current?.focus()
     else firstCheckbox.focus()
   }, [isEdited, titleRef])
-  return changedFields.pipe(
-    Option.map((shown) => (
+  return chosenContribution.pipe(
+    Option.map((contribution) => (
       <RecordSheetSection key="changed-fields" heading={CHANGED_FIELDS_HEADING}>
-        {Match.value(shown).pipe(
-          Match.tagsExhaustive({
-            FieldsTaken: ({ takenShare }) => (
-              <p
-                className={cn(
-                  styles['changed-fields-section__headline'],
-                  takenShare.share === 'None'
-                    ? styles['changed-fields-section__headline--none']
-                    : null
-                )}
-              >
-                {changedFieldsHeadline(takenShare)}
-              </p>
-            ),
-            Edit: () => (
-              <p className={styles['changed-fields-section__line']}>{EDIT_DECIDES_LINE}</p>
-            ),
-          })
-        )}
+        <ChosenContributionHeadline contribution={contribution} />
         <fieldset
           ref={fieldsRef}
           disabled={writeInFlight}
           className={styles['changed-fields-section']}
         >
-          {Match.value(shown).pipe(
+          {Match.value(contribution).pipe(
             Match.tagsExhaustive({
-              FieldsTaken: ({ fields }) => (
+              TakenFields: ({ fields }) => (
                 <ul className={styles['changed-fields-section__fields']}>
                   {fields.map((takeableField) => (
                     <ChangedFieldItem
                       key={takeableField.field}
                       changedField={takeableField}
                       onToggle={Option.some(() => {
-                        makeChoice([recordKey], takeableField.toggled)
+                        makeChoice([recordKey], takeableField.choiceReversingTake)
                       })}
                     />
                   ))}
                 </ul>
               ),
-              Edit: ({ fields }) => (
+              Rewrite: ({ fields }) => (
                 <>
                   <RemoveEditButton
                     recordKey={recordKey}

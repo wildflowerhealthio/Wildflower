@@ -19,7 +19,7 @@ import {
   tyraWire,
 } from '../../plan.test-helpers.ts'
 import { keyOf, resolvedOf, SYSTEM } from '../record-sheet.test-helpers.ts'
-import { changedFieldsOf } from './use-changed-fields.ts'
+import { chosenContributionOf } from './use-chosen-contribution.ts'
 
 /**
  * Covers what **Changed fields** reads of a record whose choice merges into
@@ -66,8 +66,8 @@ const reviewWithEdit = (review: Review, key: RecordKey.Type, edit: FhirResource)
   return outcome.destination.review
 }
 
-describe('changedFieldsOf', () => {
-  it('gives each field the merge differs on its two values, whether it is taken or overwritten, and the choice that toggles it', () => {
+describe('chosenContributionOf', () => {
+  it('gives each field the merge differs on its two values, whether it is taken or overwritten, and the choice reversing its take', () => {
     const merge = (...fieldsTaken: readonly string[]): RecordChoice.Type =>
       RecordChoice.MergeIntoExistingRecord({
         existing: storedTyra,
@@ -75,12 +75,12 @@ describe('changedFieldsOf', () => {
       })
 
     const review = reviewOfTyra(merge('birthDate'))
-    const changedFields = Option.getOrThrow(changedFieldsOf(review, resolvedOf(review, 'Tyra')))
-    if (changedFields._tag !== 'FieldsTaken') throw new Error('Expected the fields taken')
+    const contribution = Option.getOrThrow(chosenContributionOf(review, resolvedOf(review, 'Tyra')))
+    if (contribution._tag !== 'TakenFields') throw new Error('Expected the fields taken')
 
     expect({
-      takenShare: changedFields.takenShare,
-      fields: changedFields.fields.map(
+      takenShare: contribution.takenShare,
+      fields: contribution.fields.map(
         ({ field, existing, incoming, isMonospaced, isTaken, isOverwritten }) => ({
           field,
           existing: Option.getOrNull(Option.map(existing, ({ text }) => text)),
@@ -90,8 +90,8 @@ describe('changedFieldsOf', () => {
           isOverwritten,
         })
       ),
-      toggledAsExpected: Arr.zipWith(
-        changedFields.fields.map(({ toggled }) => toggled),
+      choiceReversingTakeAsExpected: Arr.zipWith(
+        contribution.fields.map(({ choiceReversingTake }) => choiceReversingTake),
         [merge(), merge('birthDate', 'gender')],
         Equal.equals
       ),
@@ -115,17 +115,17 @@ describe('changedFieldsOf', () => {
           isOverwritten: false,
         },
       ],
-      toggledAsExpected: [true, true],
+      choiceReversingTakeAsExpected: [true, true],
     })
   })
 
-  /** An edited merge's changed fields as they read: each field, its kind and its values' texts. */
-  const editShownOf = (review: Review): unknown =>
-    Option.map(changedFieldsOf(review, resolvedOf(review, 'Tyra')), (shown) => ({
-      tag: shown._tag,
+  /** An edited merge's contribution as it reads: each field, its kind and its values' texts. */
+  const rewriteShownOf = (review: Review): unknown =>
+    Option.map(chosenContributionOf(review, resolvedOf(review, 'Tyra')), (contribution) => ({
+      tag: contribution._tag,
       fields:
-        shown._tag === 'Edit'
-          ? shown.fields.map((editedField) =>
+        contribution._tag === 'Rewrite'
+          ? contribution.fields.map((editedField) =>
               editedField._tag === 'Written'
                 ? {
                     kind: editedField._tag,
@@ -169,9 +169,9 @@ describe('changedFieldsOf', () => {
       gender: 'other',
     })
 
-    expect(editShownOf(review)).toEqual(
+    expect(rewriteShownOf(review)).toEqual(
       Option.some({
-        tag: 'Edit',
+        tag: 'Rewrite',
         fields: [
           {
             kind: 'Written',
@@ -194,9 +194,9 @@ describe('changedFieldsOf', () => {
       name: [{ family: 'Banks', given: ['Tyra'] }],
     })
 
-    expect(editShownOf(review)).toEqual(
+    expect(rewriteShownOf(review)).toEqual(
       Option.some({
-        tag: 'Edit',
+        tag: 'Rewrite',
         fields: [{ kind: 'Removed', field: 'birthDate', existing: '1991-03-04' }],
       })
     )
@@ -208,12 +208,12 @@ describe('changedFieldsOf', () => {
       telecom: [],
     })
 
-    expect(changedFieldsOf(review, resolvedOf(review, 'Tyra'))).toEqual(Option.none())
+    expect(chosenContributionOf(review, resolvedOf(review, 'Tyra'))).toEqual(Option.none())
   })
 
   it('is none for a record that merges into no existing record', () => {
     const review = reviewOfTyra(RecordChoice.SaveAsNewRecord())
 
-    expect(changedFieldsOf(review, resolvedOf(review, 'Tyra'))).toEqual(Option.none())
+    expect(chosenContributionOf(review, resolvedOf(review, 'Tyra'))).toEqual(Option.none())
   })
 })

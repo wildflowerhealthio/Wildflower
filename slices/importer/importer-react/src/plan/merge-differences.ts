@@ -109,11 +109,11 @@ const chosenMergeWithDifferencesOf = (
   )
 
 /**
- * The merge into `possibleMerge`'s existing record that takes `fieldsTaken`
- * with `field` taken when it was not, and not taken when it was. Every
- * other field stays as it is.
+ * The merge into `possibleMerge`'s existing record that reverses whether it
+ * takes `field`: it takes `fieldsTaken` with `field` taken when it was not,
+ * and left when it was. Every other field stays as it is.
  */
-const mergeTogglingField = (
+const mergeReversingTake = (
   { existing }: PossibleMerge,
   fieldsTaken: HashSet.HashSet<string>,
   field: string
@@ -157,7 +157,7 @@ export {
   differsOn,
   fieldsTakenInto,
   identifiersAddedBy,
-  mergeTogglingField,
+  mergeReversingTake,
   possibleMergeChosenBy,
   sameIdentityFieldsOf,
   takenAmong,
