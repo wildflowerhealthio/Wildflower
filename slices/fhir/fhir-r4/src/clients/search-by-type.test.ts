@@ -212,6 +212,7 @@ const EVERY_SEARCHABLE_TYPE = {
   CarePlan: true,
   DiagnosticReport: true,
   DocumentReference: true,
+  Endpoint: true,
   Goal: true,
   ImagingStudy: true,
   MedicationDispense: true,

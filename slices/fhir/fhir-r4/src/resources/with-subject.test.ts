@@ -7,6 +7,7 @@ import {
   CarePlan,
   DiagnosticReport,
   DocumentReference,
+  Endpoint,
   type FhirResource,
   Goal,
   ImagingStudy,
@@ -44,6 +45,7 @@ const SAMPLES = {
   Goal: sample(Goal.Schema, 12),
   PlanDefinition: sample(PlanDefinition.Schema, 13),
   Procedure: sample(Procedure.Schema, 14),
+  Endpoint: sample(Endpoint.Schema, 15),
 } satisfies Record<FhirResource['resourceType'], FhirResource>
 
 const resources: readonly FhirResource[] = Object.values(SAMPLES)
