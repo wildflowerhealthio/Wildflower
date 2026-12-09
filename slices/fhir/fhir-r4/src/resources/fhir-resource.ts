@@ -21,6 +21,7 @@ import * as Patient from './patient/patient.ts'
 import * as PlanDefinition from './plan-definition/plan-definition.ts'
 import * as Practitioner from './practitioner/practitioner.ts'
 import * as Procedure from './procedure/procedure.ts'
+import * as Provenance from './provenance/provenance.ts'
 import * as ServiceRequest from './service-request/service-request.ts'
 
 /**
@@ -57,7 +58,8 @@ const FhirResourceSchema = Schema.Union(
   Location.Schema,
   Condition.Schema,
   AllergyIntolerance.Schema,
-  MedicationAdministration.Schema
+  MedicationAdministration.Schema,
+  Provenance.Schema
 )
 
 /**
