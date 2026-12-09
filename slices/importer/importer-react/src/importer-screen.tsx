@@ -10,7 +10,7 @@ import {
   READING_MESSAGE,
 } from './plan/wording/plan-text.ts'
 import { formatRegistry } from './registry.ts'
-import { SourcePicker } from './sources/source-picker.tsx'
+import { ImportFilePicker } from './sources/import-file-picker/import-file-picker.tsx'
 import { useImportMachine } from './use-import-machine.ts'
 import styles from './importer-screen.module.css'
 
@@ -48,7 +48,7 @@ const ImporterScreen = (): JSX.Element => {
   const { state, actions } = useImportMachine()
   const body = Match.value(state.phase).pipe(
     Match.tag('Picking', () => (
-      <SourcePicker detectors={registeredDetectors} onPick={actions.pickFiles} />
+      <ImportFilePicker detectors={registeredDetectors} onPick={actions.pickFiles} />
     )),
     Match.tag('Planning', () => <GateCard title={READING_MESSAGE} />),
     Match.tag('Failed', () => (

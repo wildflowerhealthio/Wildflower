@@ -1,10 +1,10 @@
-.picker {
+.import-file-picker {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
 }
 
-.zone {
+.import-file-picker__drop-zone {
   display: block;
   width: 100%;
   padding: var(--space-7) var(--space-4);
@@ -17,12 +17,12 @@
   cursor: pointer;
 }
 
-.zone:hover,
-.zone:focus-visible {
+.import-file-picker__drop-zone:hover,
+.import-file-picker__drop-zone:focus-visible {
   border-color: var(--color-neutral-9);
 }
 
-.zoneActive {
+.import-file-picker__drop-zone--active {
   border-color: var(--color-neutral-9);
   border-style: solid;
 }
@@ -32,7 +32,7 @@
  * click, and it stays a named, focus-order-absent input for assistive tech.
  * `display: none` would let some upload implementations refuse it.
  */
-.fileInput {
+.import-file-picker__file-input {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -44,7 +44,7 @@
   border: 0;
 }
 
-.error {
+.import-file-picker__rejection {
   margin: 0;
   color: var(--color-neutral-2);
   /* The local-file rejection appends a `Details:` line the parser wrote; keep
@@ -56,7 +56,7 @@
  * The folder pick sits under the drop zone as a secondary action: a study is
  * a folder, but most picks are still files.
  */
-.folderButton {
+.import-file-picker__choose {
   align-self: flex-start;
   padding: var(--space-2) var(--space-4);
   border: 1px solid var(--color-divider);
@@ -67,7 +67,7 @@
   cursor: pointer;
 }
 
-.folderButton:hover,
-.folderButton:focus-visible {
+.import-file-picker__choose:hover,
+.import-file-picker__choose:focus-visible {
   border-color: var(--color-neutral-9);
 }

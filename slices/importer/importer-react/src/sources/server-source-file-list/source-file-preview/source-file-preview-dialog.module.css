@@ -1,0 +1,19 @@
+.source-file-preview-dialog__error {
+  margin: 0;
+  color: var(--color-neutral-2);
+}
+
+.source-file-preview-dialog__close {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-2);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.source-file-preview-dialog__close:hover,
+.source-file-preview-dialog__close:focus-visible {
+  border-color: var(--color-neutral-9);
+}
