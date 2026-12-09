@@ -151,6 +151,7 @@ describe("the Importer's walkthrough", () => {
 
     // Act
     await userEvent.upload(await screen.findByLabelText('Import file'), emptyHar())
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue with 1 file' }))
     await screen.findByRole('button', { name: 'Cancel import' })
 
     // Assert

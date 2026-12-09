@@ -55,9 +55,9 @@ describe('Medications tab', () => {
     consoleError.mockRestore()
   })
 
-  it('should load the next page when the bottom sentinel scrolls into view', async () => {
+  it('should load the next page when the end of the list scrolls into view', async () => {
     // Arrange: capture a `trigger` for every IntersectionObserver so the test can
-    // simulate the sentinel entering the viewport. `stubGlobal` is untyped, so the
+    // simulate the end of the list entering the viewport. `stubGlobal` is untyped, so the
     // stub's callback param can name just the field the app reads — no casts, and
     // only the two methods the app calls (`observe`/`disconnect`) are needed.
     const observers: { readonly trigger: () => void }[] = []
@@ -83,14 +83,14 @@ describe('Medications tab', () => {
       })
       .mockResolvedValueOnce(lastPage)
 
-    // Act: first page settles, so the sentinel mounts and an observer is built.
+    // Act: the first page settles, so the end of the list mounts and an observer is built.
     renderApp()
     await waitFor(() => {
       expect(observers.length).toBeGreaterThan(0)
     })
     expect(fetchMock).toHaveBeenCalledTimes(1)
 
-    // Simulate the sentinel entering the viewport.
+    // Simulate the end of the list entering the viewport.
     act(() => {
       observers.at(-1)?.trigger()
     })

@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies
 import { HttpClient, HttpClientResponse, type HttpClientRequest } from '@effect/platform'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
@@ -30,11 +31,14 @@ import { formatRegistry } from '../../registry.ts'
 import {
   binaryFileNotice,
   LIST_LOAD_ERROR,
+  SERVER_READ_ERROR,
   tooLargeToPreviewNotice,
   UNDATED_LABEL,
   UNTITLED_LABEL,
 } from '../sources-text.ts'
 import { ServerSourceFileList } from './server-source-file-list.tsx'
+import { ServerSourceFileRows } from './server-source-file-rows.tsx'
+import * as SourceFileSelection from './source-file-selection.ts'
 
 /**
  * The uploaded-source-files list, driven over a stub `HttpClient`, exercising:
@@ -46,9 +50,11 @@ import { ServerSourceFileList } from './server-source-file-list.tsx'
  *     source file codec, and renders the bytes (a JSON source file as pretty-printed
  *     text, a PDF via an `<iframe>` at a `blob:` URL);
  *   - the one pick action fetches every selected row and calls `onPick` with
- *     their names and bytes;
+ *     their names and bytes, in the server's order, and a fetch that fails
+ *     keeps the selection;
  *   - `maxPicks={1}` renders radios, so one selection replaces another;
- *   - the bottom sentinel fetches the next page when it scrolls into view.
+ *   - the end of the list fetches the next page when it scrolls into view;
+ *   - the rows alone, `ServerSourceFileRows`, hold no selection of their own.
  *
  * jsdom does not implement `<dialog>`, so the two methods `Dialog` calls
  * are patched per-test.
@@ -57,7 +63,7 @@ import { ServerSourceFileList } from './server-source-file-list.tsx'
  * plumbing calls it, so we install a synthetic implementation that hands
  * back a marker string. Nothing here asserts the URL loads. jsdom has no
  * `IntersectionObserver` either — every test but the paging one installs a
- * quiet stub, so the sentinel mounts and never fires.
+ * quiet stub, so the end of the list is observed but never enters the view.
  */
 
 // The list's one runner is the page's SMART runtime: only `useRunSmart` is
@@ -132,13 +138,16 @@ describe('ServerSourceFileList', () => {
     ])
     render(<ServerSourceFileList onPick={() => undefined} />, { wrapper: withQueryClient })
 
-    // Assert — the format-neutral heading and both rows land, flat, each with
-    // a selection control and a Preview action bearing the file name
+    // Assert — the format-neutral heading and both rows land, flat, each
+    // titled by its format over its file name, with a selection control and a
+    // Preview action bearing the file name
     expect(
       await screen.findByRole('heading', { name: 'Uploaded source files on the FHIR server' })
     ).toBeDefined()
     expect(await screen.findByText('portal.har')).toBeDefined()
     expect(screen.getByText('report.pdf')).toBeDefined()
+    expect(screen.getByText(formatRegistry.har.display.title)).toBeDefined()
+    expect(screen.getByText(formatRegistry['lifelabs-pdf'].display.title)).toBeDefined()
     expect(screen.getByRole('checkbox', { name: 'Select portal.har' })).toBeDefined()
     expect(screen.getByRole('checkbox', { name: 'Select report.pdf' })).toBeDefined()
     expect(screen.getByRole('button', { name: 'Preview portal.har' })).toBeDefined()
@@ -360,9 +369,9 @@ describe('ServerSourceFileList', () => {
     )
   })
 
-  it('should fetch the next page when the bottom sentinel scrolls into view', async () => {
+  it('should fetch the next page when the end of the list scrolls into view', async () => {
     // Arrange: capture a `trigger` for every IntersectionObserver so the test
-    // can simulate the sentinel entering the viewport.
+    // can simulate the end of the list entering the viewport.
     const observers: { readonly trigger: () => void }[] = []
     class MockIntersectionObserver {
       readonly #notify: () => void
@@ -387,7 +396,7 @@ describe('ServerSourceFileList', () => {
     render(<ServerSourceFileList onPick={() => undefined} />, { wrapper: withQueryClient })
     await screen.findByText('one.har')
 
-    // Act — the sentinel mounted because a next page exists; fire it.
+    // Act — the first page lists a next one; the end of the list enters the view.
     await waitFor(() => {
       expect(observers.length).toBeGreaterThan(0)
     })
@@ -477,6 +486,92 @@ describe('ServerSourceFileList', () => {
     expect(
       await screen.findByText('No source files have been uploaded to the FHIR server.')
     ).toBeDefined()
+  })
+
+  it('should keep the selection and say so when a selected file cannot be fetched', async () => {
+    // Arrange — the row is listed, but the server answers its GetById with a 404
+    servePages(
+      [
+        searchset([
+          harArchiveWire({ id: 'har-1', fileName: 'portal.har', lastUpdated: UPLOADED_AT }),
+        ]),
+      ],
+      []
+    )
+    const picks: (readonly PickedFile.NamedBytes[])[] = []
+    render(<ServerSourceFileList onPick={(chosen) => picks.push(chosen)} />, {
+      wrapper: withQueryClient,
+    })
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Select portal.har' }))
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Use selected as source' }))
+
+    // Assert
+    expect((await screen.findByRole('alert')).textContent).toBe(SERVER_READ_ERROR)
+    expect(screen.getByRole('checkbox', { name: 'Select portal.har', checked: true })).toBeDefined()
+    expect(picks).toHaveLength(0)
+  })
+})
+
+/**
+ * The rows alone hold no selection and offer no action: their caller holds
+ * the selection (the picker's staged batch, or the list's own) and does what
+ * it likes with it.
+ */
+describe('ServerSourceFileRows', () => {
+  it('should ask its caller to tick a row, showing only what the caller selects, with no action of its own', async () => {
+    // Arrange
+    serveArchives([
+      harArchiveWire({ id: 'har-1', fileName: 'portal.har', lastUpdated: UPLOADED_AT }),
+    ])
+    const changes: SourceFileSelection.Type[] = []
+    render(
+      <ServerSourceFileRows
+        selection={SourceFileSelection.empty}
+        onSelectionChange={(selection) => changes.push(selection)}
+        maxPicks={Option.none()}
+        selectionFetchFailed={false}
+      />,
+      { wrapper: withQueryClient }
+    )
+    const row = await screen.findByRole('checkbox', { name: 'Select portal.har' })
+
+    // Act
+    await userEvent.click(row)
+
+    // Assert — the caller is asked for the row, whole, and the row stays as the
+    // caller's selection (still empty) says
+    expect(changes).toEqual([[expect.objectContaining({ id: 'har-1', format: 'har' })]])
+    expect(
+      screen.getByRole('checkbox', { name: 'Select portal.har', checked: false })
+    ).toBeDefined()
+    expect(screen.queryByRole('button', { name: /source$/ })).toBeNull()
+  })
+
+  it('should say the selected files could not be fetched when its caller says so', async () => {
+    // Arrange
+    serveArchives([
+      harArchiveWire({ id: 'har-1', fileName: 'portal.har', lastUpdated: UPLOADED_AT }),
+    ])
+
+    // Act
+    render(
+      <ServerSourceFileRows
+        selection={SourceFileSelection.empty}
+        onSelectionChange={() => undefined}
+        maxPicks={Option.none()}
+        selectionFetchFailed
+      />,
+      { wrapper: withQueryClient }
+    )
+
+    // Assert — under the heading, before the rows
+    const heading = await screen.findByRole('heading', {
+      name: 'Uploaded source files on the FHIR server',
+    })
+    expect(heading.nextElementSibling?.textContent).toBe(SERVER_READ_ERROR)
+    expect(screen.getByRole('alert').textContent).toBe(SERVER_READ_ERROR)
   })
 })
 
@@ -611,7 +706,7 @@ const idOf = (resource: unknown): string | undefined => {
   return typeof value === 'string' ? value : undefined
 }
 
-/** A quiet IntersectionObserver — the sentinel mounts but never fires. */
+/** A quiet IntersectionObserver — the end of the list is observed but never enters the view. */
 const stubQuietIntersectionObserver = (): void => {
   vi.stubGlobal(
     'IntersectionObserver',

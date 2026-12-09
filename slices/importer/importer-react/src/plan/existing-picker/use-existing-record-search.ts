@@ -44,13 +44,18 @@ const SEARCH_DELAY_MS = 300
 
 /**
  * Where the list ends: at its last record (`Complete`), before pages read
- * as it scrolls (`MorePages`, with whether one is being read), or cut off by
- * the page limit (`CutOff`).
+ * as it scrolls (`MorePages`, with how many pages are read and whether the
+ * next is being read), or cut off by the page limit (`CutOff`).
  */
 type ListEnd = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   Complete: Record<never, never>
-  MorePages: { readonly readNextPage: () => void; readonly isReading: boolean }
+  MorePages: {
+    readonly readNextPage: () => void
+    readonly isReading: boolean
+    /** How many pages are read: a new count is a new end, observed afresh. */
+    readonly pagesRead: number
+  }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   CutOff: Record<never, never>
 }>
@@ -178,17 +183,24 @@ const readPageOf = (
  * page limit), else at its last record.
  */
 const listEndOf = ({
-  lastPage,
+  pages,
   hasNextPage,
   isReadingNextPage,
   readNextPage,
 }: {
-  readonly lastPage: ReadPage | undefined
+  readonly pages: readonly ReadPage[]
   readonly hasNextPage: boolean
   readonly isReadingNextPage: boolean
   readonly readNextPage: () => void
 }): ListEnd => {
-  if (hasNextPage) return ListEnd.MorePages({ readNextPage, isReading: isReadingNextPage })
+  if (hasNextPage) {
+    return ListEnd.MorePages({
+      readNextPage,
+      isReading: isReadingNextPage,
+      pagesRead: pages.length,
+    })
+  }
+  const lastPage = pages.at(-1)
   const isCutOff =
     lastPage !== undefined && (lastPage.truncated || Option.isSome(lastPage.nextPageToken))
   return isCutOff ? ListEnd.CutOff() : ListEnd.Complete()
@@ -268,7 +280,7 @@ const useExistingRecordSearch = (
   const listEnd = useMemo(
     () =>
       listEndOf({
-        lastPage: data?.pages.at(-1),
+        pages: data?.pages ?? [],
         hasNextPage,
         isReadingNextPage: isFetchingNextPage,
         readNextPage,

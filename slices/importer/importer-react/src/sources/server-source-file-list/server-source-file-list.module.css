@@ -4,86 +4,18 @@
   gap: var(--space-2);
 }
 
-.server-source-file-list__heading {
-  margin: 0;
-  font-size: var(--font-size-2);
-}
-
-.server-source-file-list__error {
-  margin: 0;
-  color: var(--color-neutral-2);
-}
-
-.server-source-file-list__status {
-  margin: 0;
-  color: var(--color-neutral-4);
-}
-
-.server-source-file-list__rows {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.server-source-file-list__meta {
-  display: flex;
-  align-items: baseline;
-  min-width: 0;
-  gap: var(--space-2);
-}
-
-.server-source-file-list__title {
-  font-weight: var(--font-weight-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.server-source-file-list__related {
-  color: var(--color-neutral-4);
-  font-size: var(--font-size-1);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.server-source-file-list__date {
-  color: var(--color-neutral-4);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-1);
-}
-
-.server-source-file-list__actions {
-  display: flex;
-  gap: var(--space-2);
-  flex-shrink: 0;
-}
-
-.server-source-file-list__action {
+.server-source-file-list__use {
+  align-self: flex-start;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-divider);
+  border: 1px solid var(--color-neutral-11);
   border-radius: var(--radius-2);
-  background: transparent;
+  background: var(--color-neutral-11, transparent);
   color: inherit;
   font: inherit;
   cursor: pointer;
 }
 
-.server-source-file-list__action:hover,
-.server-source-file-list__action:focus-visible {
+.server-source-file-list__use:hover,
+.server-source-file-list__use:focus-visible {
   border-color: var(--color-neutral-9);
-}
-
-.server-source-file-list__action--use {
-  align-self: flex-start;
-  background: var(--color-neutral-11, transparent);
-  border-color: var(--color-neutral-11);
-}
-
-/* The per-row selection control, beside the row's name. */
-.server-source-file-list__select {
-  margin-inline-end: var(--space-2);
 }
