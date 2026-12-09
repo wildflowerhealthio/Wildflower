@@ -44,13 +44,14 @@ interface RecordSheetHostProps {
  * sorts it off its group's shown page. The `Dialog` is modal, so where it
  * sits among `children`'s siblings does not show.
  *
- * Which record it is open for, and where focus goes when it closes, are a
- * record dialog's (`useRecordDialog`): when the row that opened it is gone,
- * focus goes to `fallbackFocus`; when the plan no longer holds the record,
- * a read again having dropped it, it is open for none.
+ * Its active record, and where focus goes when it closes, are a record
+ * dialog's (`useRecordDialog`): when the row that opened it is gone, focus
+ * goes to `fallbackFocus`; when the plan no longer holds the active record,
+ * a read again having dropped it, the sheet closes.
  *
- * A reference followed in the sheet shows the record it names in the same
- * sheet (`showRecordInSheet`), so what opened the sheet stays the row focus goes back to.
+ * A reference followed in the sheet makes the record it names the sheet's
+ * active record (`switchActiveRecordInSheet`), so what opened the sheet
+ * stays the row focus goes back to.
  */
 const RecordSheetHost = ({
   review,
@@ -60,9 +61,9 @@ const RecordSheetHost = ({
   children,
 }: RecordSheetHostProps): JSX.Element => {
   const {
-    openFor: recordSheetResolved,
-    open: openRecordSheet,
-    show: showRecordInSheet,
+    activeRecord: recordSheetResolved,
+    openRecord: openRecordSheet,
+    switchActiveRecord: switchActiveRecordInSheet,
     close: closeRecordSheet,
   } = useRecordDialog(fallbackFocus, ({ entry }) => entry.record.key, review.resolution)
   return (
@@ -76,7 +77,7 @@ const RecordSheetHost = ({
             referencedRecords={referencedRecords}
             resolved={resolved}
             importInFlight={importInFlight}
-            showRecord={showRecordInSheet}
+            switchActiveRecord={switchActiveRecordInSheet}
             onClosed={closeRecordSheet}
           />
         )),

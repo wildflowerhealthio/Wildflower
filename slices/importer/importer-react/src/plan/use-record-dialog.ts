@@ -1,6 +1,6 @@
 /**
- * A record dialog: which record of a list a dialog is open for, opened from
- * a control that focus goes back to when the dialog closes.
+ * A record dialog: which record of a list is a dialog's active record, opened
+ * from a control that focus goes back to when the dialog closes.
  *
  * @packageDocumentation
  */
@@ -10,29 +10,31 @@ import { type RefObject, useCallback, useRef, useState } from 'react'
 
 /** What {@link useRecordDialog} gives the list that shows the dialog. */
 interface RecordDialog<Item> {
-  /** The list's item the dialog is open for; `None` while it is closed. */
-  readonly openFor: Option.Option<Item>
-  /** Open the dialog for the record under `key`, from the element that has focus: the same function on every render. */
-  readonly open: (key: RecordKey.Type) => void
-  /** Show the record under `key` in the open dialog, in place of the one it shows: the same function on every render. */
-  readonly show: (key: RecordKey.Type) => void
-  /** The dialog has closed: it is open for none, and focus goes to `fallbackFocus` when what opened it is gone. */
+  /** The list's item for the dialog's active record; `None` while it is closed. */
+  readonly activeRecord: Option.Option<Item>
+  /** Open the dialog with the record under `key` active, from the element that has focus: the same function on every render. */
+  readonly openRecord: (key: RecordKey.Type) => void
+  /**
+   * Make the record under `key` the open dialog's active record, in place of the one it shows, keeping
+   * what opened the dialog: the same function on every render. On a closed dialog it opens it as `openRecord` does.
+   */
+  readonly switchActiveRecord: (key: RecordKey.Type) => void
+  /** The dialog has closed: it has no active record, and focus goes to `fallbackFocus` when what opened it is gone. */
   readonly close: () => void
 }
 
 /**
- * Which of `items` a dialog is open for, opened under a record's key.
+ * Which of `items` is a dialog's active record, opened under a record's key.
  *
  * @remarks
- * The dialog is open for at most one record, one of the list's own. When
+ * The dialog has at most one active record, one of the list's own. When
  * the dialog closes, the `Dialog` puts focus back on what opened it. When
  * that is gone from the page, focus goes to `fallbackFocus` instead of being
  * left on nothing.
  *
- * When `items` no longer holds the record the dialog is open for, because a
- * read again dropped it or moved it to another list, the dialog is open for
- * none from that render on, so a later read that brings the record back
- * does not open it.
+ * When `items` no longer holds the active record, because a read again
+ * dropped it or moved it to another list, the dialog closes from that render
+ * on, so a later read that brings the record back does not open it.
  *
  * @param fallbackFocus - Where focus goes when what opened the dialog is gone: focusable from script (`tabIndex={-1}`)
  * @param keyOf - The key of an item's record
@@ -43,25 +45,29 @@ const useRecordDialog = <Item>(
   keyOf: (item: Item) => RecordKey.Type,
   items: readonly Item[]
 ): RecordDialog<Item> => {
-  const [openForKey, setOpenForKey] = useState<Option.Option<RecordKey.Type>>(Option.none())
+  const [activeRecordKey, setActiveRecordKey] = useState<Option.Option<RecordKey.Type>>(
+    Option.none()
+  )
   const opener = useRef<Element | null>(null)
-  const open = useCallback((key: RecordKey.Type): void => {
+  const openRecord = useCallback((key: RecordKey.Type): void => {
     opener.current = document.activeElement
-    setOpenForKey(Option.some(key))
+    setActiveRecordKey(Option.some(key))
   }, [])
-  const show = useCallback((key: RecordKey.Type): void => {
-    setOpenForKey(Option.some(key))
+  const switchActiveRecord = useCallback((key: RecordKey.Type): void => {
+    opener.current ??= document.activeElement
+    setActiveRecordKey(Option.some(key))
   }, [])
-  const openFor = Option.flatMap(openForKey, (key) =>
+  const activeRecord = Option.flatMap(activeRecordKey, (key) =>
     Arr.findFirst(items, (item) => Equal.equals(keyOf(item), key))
   )
-  if (Option.isSome(openForKey) && Option.isNone(openFor)) setOpenForKey(Option.none())
+  if (Option.isSome(activeRecordKey) && Option.isNone(activeRecord))
+    setActiveRecordKey(Option.none())
   const close = (): void => {
-    setOpenForKey(Option.none())
+    setActiveRecordKey(Option.none())
     if (opener.current?.isConnected !== true) fallbackFocus.current?.focus()
     opener.current = null
   }
-  return { openFor, open, show, close }
+  return { activeRecord, openRecord, switchActiveRecord, close }
 }
 
 export { useRecordDialog }

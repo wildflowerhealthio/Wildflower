@@ -7,9 +7,9 @@ import { incomingRecordOf, tyraWire } from './plan.test-helpers.ts'
 import { useRecordDialog } from './use-record-dialog.ts'
 
 /**
- * Covers a record dialog: which item it is open for, that it is open for
- * none once its record leaves the list and stays so when it comes back, and
- * where focus goes when it closes.
+ * Covers a record dialog: which item is its active record, that it closes
+ * once that record leaves the list and stays closed when it comes back, and
+ * where focus goes when it closes, also after a switch.
  */
 
 afterEach(() => {
@@ -46,33 +46,33 @@ const renderDialog = (
   )
 
 describe('useRecordDialog', () => {
-  it('is open for the item it is opened for, and shows another in its place', () => {
+  it('has the record it is opened with active, and switches to another in its place', () => {
     const { result } = renderDialog(elementOnPage(false), [ada, bea])
 
     act(() => {
-      result.current.open(ada.key)
+      result.current.openRecord(ada.key)
     })
-    const opened = result.current.openFor
+    const opened = result.current.activeRecord
     act(() => {
-      result.current.show(bea.key)
+      result.current.switchActiveRecord(bea.key)
     })
 
-    expect({ opened, shown: result.current.openFor }).toEqual({
+    expect({ opened, shown: result.current.activeRecord }).toEqual({
       opened: Option.some(ada),
       shown: Option.some(bea),
     })
   })
 
-  it('is open for none once its record leaves the list, and stays so when it comes back', () => {
+  it('closes once its active record leaves the list, and stays closed when it comes back', () => {
     const { result, rerender } = renderDialog(elementOnPage(false), [ada, bea])
 
     act(() => {
-      result.current.open(ada.key)
+      result.current.openRecord(ada.key)
     })
     rerender({ list: [bea] })
     rerender({ list: [ada, bea] })
 
-    expect(result.current.openFor).toEqual(Option.none())
+    expect(result.current.activeRecord).toEqual(Option.none())
   })
 
   it('focuses the fallback on close once what opened it is gone, and leaves focus alone while it is there', () => {
@@ -81,7 +81,7 @@ describe('useRecordDialog', () => {
 
     const opener = elementOnPage(true)
     act(() => {
-      result.current.open(ada.key)
+      result.current.openRecord(ada.key)
     })
     opener.remove()
     act(() => {
@@ -91,7 +91,7 @@ describe('useRecordDialog', () => {
 
     const keptOpener = elementOnPage(true)
     act(() => {
-      result.current.open(ada.key)
+      result.current.openRecord(ada.key)
     })
     keptOpener.focus()
     act(() => {
@@ -101,7 +101,45 @@ describe('useRecordDialog', () => {
     expect({
       focusedOnceGone: focusedOnceGone === fallback,
       focusedWhileThere: document.activeElement === keptOpener,
-      openFor: result.current.openFor,
-    }).toEqual({ focusedOnceGone: true, focusedWhileThere: true, openFor: Option.none() })
+      activeRecord: result.current.activeRecord,
+    }).toEqual({ focusedOnceGone: true, focusedWhileThere: true, activeRecord: Option.none() })
+  })
+
+  it('keeps what opened it through a switch, and remembers what has focus when a switch opens it', () => {
+    const fallback = elementOnPage(false)
+    const { result } = renderDialog(fallback, [ada, bea])
+
+    const opener = elementOnPage(true)
+    act(() => {
+      result.current.openRecord(ada.key)
+    })
+    const followedInDialog = elementOnPage(true)
+    act(() => {
+      result.current.switchActiveRecord(bea.key)
+    })
+    opener.remove()
+    act(() => {
+      result.current.close()
+    })
+    const focusedOnceOpenerGone = document.activeElement
+
+    const switchedFrom = elementOnPage(true)
+    act(() => {
+      result.current.switchActiveRecord(ada.key)
+    })
+    switchedFrom.focus()
+    act(() => {
+      result.current.close()
+    })
+
+    expect({
+      focusedOnceOpenerGone: focusedOnceOpenerGone === fallback,
+      followedLinkStillThere: followedInDialog.isConnected,
+      focusedWhileSwitchedFromThere: document.activeElement === switchedFrom,
+    }).toEqual({
+      focusedOnceOpenerGone: true,
+      followedLinkStillThere: true,
+      focusedWhileSwitchedFromThere: true,
+    })
   })
 })

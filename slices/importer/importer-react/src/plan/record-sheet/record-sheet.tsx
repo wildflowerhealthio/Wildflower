@@ -27,8 +27,8 @@ interface RecordSheetProps {
   readonly resolved: PlanResolution.ResolvedRecord
   /** Whether the write is in flight: no choice can be made until it settles. */
   readonly importInFlight: boolean
-  /** Show the record under `key` in the sheet, in place of this one. */
-  readonly showRecord: (key: RecordKey.Type) => void
+  /** Make the record under `key` the sheet's active record, in place of this one. */
+  readonly switchActiveRecord: (key: RecordKey.Type) => void
   /**
    * The sheet has closed, by Escape, its × or its backdrop, and focus is
    * back on what opened it when that is still on the page: the opener
@@ -57,7 +57,7 @@ const RecordSheet = ({
   referencedRecords,
   resolved,
   importInFlight,
-  showRecord,
+  switchActiveRecord,
   onClosed,
 }: RecordSheetProps): JSX.Element => {
   const {
@@ -67,8 +67,8 @@ const RecordSheet = ({
     literalReference: recordLiteralReference,
     openExistingRecordPicker,
     existingRecordPicker,
-    handleShowRecord: handleShowReferencedRecord,
-  } = useRecordSheet(showRecord, review, referencedRecords, resolved)
+    handleSwitchActiveRecord: handleFollowReference,
+  } = useRecordSheet(switchActiveRecord, review, referencedRecords, resolved)
   return (
     <>
       <Dialog open onClose={onClosed} title={IncomingRecord.resourceTypeOf(resolved.entry.record)}>
@@ -95,7 +95,7 @@ const RecordSheet = ({
           <OutgoingReferencesSection
             referencedRecords={referencedRecords}
             resolved={resolved}
-            showRecord={handleShowReferencedRecord}
+            switchActiveRecord={handleFollowReference}
           />
           <WrittenReferenceDetails literalReference={recordLiteralReference} />
         </div>

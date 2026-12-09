@@ -38,12 +38,12 @@ interface ExistingRecordPicking {
  * the row away or sorts it off the shown page. Picking a record merges the
  * record into it (the import's `pickExistingRecord`, `useImportActions`).
  *
- * Which record it is open for, and where focus goes when it closes, are a
- * record dialog's (`useRecordDialog`): when the link that opened it is gone,
+ * Its active record, and where focus goes when it closes, are a record
+ * dialog's (`useRecordDialog`): when the link that opened it is gone,
  * because the pick folded its row away or sorted it off the shown page,
  * focus goes to the list's heading (`heading`). When the list no longer
- * holds the record, it is open for none, which holds for a list that shows
- * nothing while it has no records, as long as it still calls this hook.
+ * holds the active record, the picker closes, which holds for a list that
+ * shows nothing while it has no records, as long as it still calls this hook.
  *
  * @param heading - The list's heading, focusable from script (`tabIndex={-1}`)
  * @param now - The instant a person's name in use is judged at
@@ -58,8 +58,8 @@ const useExistingRecordPicking = (
 ): ExistingRecordPicking => {
   const { pickExistingRecord } = useImportActions()
   const {
-    openFor: pickingForEntry,
-    open: openExistingRecordPicker,
+    activeRecord: pickingForEntry,
+    openRecord: openExistingRecordPicker,
     close: closeExistingRecordPicker,
   } = useRecordDialog(heading, (entry) => entry.record.key, entries)
   const existingRecordPicker = pickingForEntry.pipe(
