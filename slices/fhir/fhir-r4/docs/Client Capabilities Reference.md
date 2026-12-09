@@ -180,7 +180,7 @@ Only **batch** semantics are exercised by this client's helpers today:
 
 Two shape narrowings on this client:
 
-- **The endpoint's entry `resource` type is `Schema.Any`, not the FHIR union.** Modeling `Bundle{entry.resource}` as `FhirResourceSchema` (the discriminated union of the eight domain resources) exploded the inferred client type past TS's serialize limit ("inferred type … exceeds the maximum length" on `FhirR4ResourcesHttpApiClient`). Every in-slice caller inspects a response by `entry.response.status` and decodes any returned `entry.resource` through `FhirResourceSchema` separately when it needs the typed shape, so the loose entry-body type never reaches a caller as truth.
+- **The endpoint's entry `resource` type is `Schema.Any`, not the FHIR union.** Modeling `Bundle{entry.resource}` as `FhirResourceSchema` (the discriminated union of every domain resource) exploded the inferred client type past TS's serialize limit ("inferred type … exceeds the maximum length" on `FhirR4ResourcesHttpApiClient`). Every in-slice caller inspects a response by `entry.response.status` and decodes any returned `entry.resource` through `FhirResourceSchema` separately when it needs the typed shape, so the loose entry-body type never reaches a caller as truth.
 - **Transaction semantics (atomic all-or-nothing) is not implemented.** The `Bundle.Submit` endpoint accepts a `transaction`-typed bundle at the type level, but no client helper builds one; a caller that wanted transaction semantics would raise both `entry.request` and the response-parsing side (a `500` on the whole bundle fails the transaction as a unit). Batch is enough for the importer's needs today (the reviewed set is preview-confirmed, so per-entry failure is the observability the user wants).
 
 The server (HFS) supports both batch and transaction bundles at `POST /` per its capability statement — the client-side narrowing is the only asymmetry.
@@ -391,6 +391,22 @@ Required `status` (the `event-status` value set) and `subject` are modeled as pl
 `Procedure.performer` is a backbone element (`procedure-performer.ts`) with required `actor` (Reference) and optional `function` (CodeableConcept) and `onBehalfOf` (Reference). `Procedure.focalDevice` is a backbone element (`procedure-focal-device.ts`) with required `manipulated` (Reference) and optional `action` (CodeableConcept).
 
 A workout fits this shape as one `Procedure`: `basedOn` names the exercise `ServiceRequest`s it carries out, `performedPeriod` spans the session, and each set's `Observation` points back at the workout through `Observation.partOf`.
+
+## List search parameters (subset declared)
+
+Per FHIR R4 § List.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `status`, `code`, `subject`, `patient`, `item`, `source`, `title`, `date`, `empty-reason`, `encounter`, `notes`. The `HttpApi` description declares: `_count`, `_cursor`, `_id`, `identifier`, `status`, `code`, `subject`, `patient`, `item`, `title`, `date`.
+
+`status` is narrowed to the `List.status` value set (`current | retired | entered-in-error`). `date` is the shared **`DateSearchParam`** value (see "Date search parameter modelling" above), matched by the server against `List.date`. `identifier`, `code`, `subject`, `patient`, `item` (the lists with an entry referencing the given resource) and `title` are plain strings passed through as written, so a comma-joined value reaches the server as several values, any of which matches; a literal value goes through `TokenSearchParam.escape` or `StringSearchParam.escape` first.
+
+Notably absent: `source`, `encounter`, `empty-reason`, `notes`.
+
+## List choice / required / backbone modeling
+
+`List` has no choice elements. Required `status` (the `list-status` value set) and `mode` (the `list-mode` value set: `working | snapshot | changes`) are modeled as plain required fields; every other element is optional, `subject` included, so a list about no one decodes. `date` is decoded to a `DateTime.Utc` (see the [Consumer Gotchas Reference](./Consumer%20Gotchas%20Reference.md)). `title` is a plain string; `code`, `orderedBy` and `emptyReason` are CodeableConcepts with their bindings (example, preferred, preferred) not checked; `note` is typed as `Annotation[]`.
+
+`List.entry` is a backbone element (`list-entry.ts`) with required `item` (a Reference to a resource of any type) and optional `flag` (CodeableConcept), `deleted` (boolean) and `date` (decoded to a `DateTime.Utc`). Entries keep the order they were written in through decode and encode.
+
+The spec's invariants are not enforced, so a list violating any of them decodes: `lst-1` ("A list can only have an emptyReason if it is empty"), `lst-2` ("The deleted flag can only be used if the mode of the list is "changes"") and `lst-3` ("An entry date can only be used if the mode of the list is "working"").
 
 ## Post-merge audit (TODO)
 

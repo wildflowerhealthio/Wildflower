@@ -4,7 +4,7 @@ import type { FhirResource } from './fhir-resource.ts'
 /**
  * The resource types that name the patient they are about as `subject`: the
  * results, reports, orders, procedures, studies, documents, medication records,
- * care plans and goals an import files on a Patient.
+ * care plans, goals and lists an import files on a Patient.
  */
 const SUBJECT_RESOURCE_TYPES = [
   'CarePlan',
@@ -12,6 +12,7 @@ const SUBJECT_RESOURCE_TYPES = [
   'DocumentReference',
   'Goal',
   'ImagingStudy',
+  'List',
   'MedicationDispense',
   'MedicationRequest',
   'Observation',
