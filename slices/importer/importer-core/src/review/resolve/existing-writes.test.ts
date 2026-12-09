@@ -9,7 +9,7 @@ import {
 import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import type { Contribution } from '../../merging/index.ts'
+import { Contribution } from '../../merging/index.ts'
 import {
   detached,
   OTHER_SOURCE,
@@ -26,12 +26,12 @@ import * as ReferenceTable from './reference-table.ts'
  * and its links landed.
  */
 
-/** What `incomingResource` contributes to `existing`, taking `fieldsTaken`, not an edit. */
+/** What `incomingResource` contributes to `existing`, taking `fieldsTaken`. */
 const contributionTo = (
   existing: FhirResourceWithId,
   incomingResource: FhirResource,
   fieldsTaken: HashSet.HashSet<string>
-): Contribution.Type => ({ existing, incomingResource, fieldsTaken, isEdit: false })
+): Contribution.Type => Contribution.TakenFields({ existing, incomingResource, fieldsTaken })
 
 /** A reference table landing nothing, so no reference gains a link. */
 const NO_LINKS = ReferenceTable.make({
@@ -67,10 +67,10 @@ describe('ExistingWrites.writeOfOneExisting', () => {
     },
     {
       name: 'the reviewer edits it',
-      contribution: {
-        ...contributionTo(storedTyra, detached(tyraWire('tyra')), HashSet.empty()),
-        isEdit: true,
-      },
+      contribution: Contribution.Rewrite({
+        existing: storedTyra,
+        edit: detached(tyraWire('tyra')),
+      }),
       written: true,
     },
   ])(

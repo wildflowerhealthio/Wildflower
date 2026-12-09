@@ -10,7 +10,7 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { DifferencesMemo, MatchedRecord, RecordChoice, Suggestion } from '../../domain/index.ts'
-import { MergeSequencesByExistingRecord } from '../../merging/index.ts'
+import { Contribution, MergeSequencesByExistingRecord } from '../../merging/index.ts'
 import {
   candidate,
   copyOf,
@@ -283,12 +283,11 @@ describe('suggestRecord', () => {
     const earlier = detached(tyraWire('tyra-copy', { gender: 'female' }))
     const mergeSequencesSoFar = MergeSequencesByExistingRecord.withContribution(
       MergeSequencesByExistingRecord.empty,
-      {
+      Contribution.TakenFields({
         existing: storedTyra,
         incomingResource: earlier,
         fieldsTaken: HashSet.make('gender'),
-        isEdit: false,
-      }
+      })
     )
 
     // Act

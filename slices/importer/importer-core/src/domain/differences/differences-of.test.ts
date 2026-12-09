@@ -2,6 +2,7 @@ import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-
 import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import * as Contribution from '../../merging/contribution.ts'
 import * as MergeSequence from '../../merging/merge-sequence.ts'
 import { groupPlacedResources, MatchedRecords } from '../../planning/index.ts'
 import {
@@ -34,7 +35,7 @@ const appliedAfter = (
   fieldsTaken: HashSet.HashSet<string>
 ): FhirResourceWithId =>
   MergeSequence.existingWithContributionsApplied([
-    { existing, incomingResource: earlier, fieldsTaken, isEdit: false },
+    Contribution.TakenFields({ existing, incomingResource: earlier, fieldsTaken }),
   ])
 
 /** No record of an import to compare references by: each compared as it is, or by its identifier. */
