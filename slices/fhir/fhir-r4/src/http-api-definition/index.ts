@@ -14,6 +14,7 @@ import * as Patient from './patient.ts'
 import * as PlanDefinition from './plan-definition.ts'
 import * as Practitioner from './practitioner.ts'
 import * as Procedure from './procedure.ts'
+import * as Provenance from './provenance.ts'
 import * as ServiceRequest from './service-request.ts'
 
 const FhirResourcesApi: HttpApi.HttpApi<
@@ -32,6 +33,7 @@ const FhirResourcesApi: HttpApi.HttpApi<
   | typeof Goal.httpApiGroup
   | typeof PlanDefinition.httpApiGroup
   | typeof Procedure.httpApiGroup
+  | typeof Provenance.httpApiGroup
   | typeof Bundle.httpApiGroup,
   HttpApiError.HttpApiDecodeError
 > = HttpApi.make('FhirResourcesApi')
@@ -49,6 +51,7 @@ const FhirResourcesApi: HttpApi.HttpApi<
   .add(Goal.httpApiGroup)
   .add(PlanDefinition.httpApiGroup)
   .add(Procedure.httpApiGroup)
+  .add(Provenance.httpApiGroup)
   .add(Bundle.httpApiGroup)
 
 export {
@@ -67,5 +70,6 @@ export {
   PlanDefinition,
   Practitioner,
   Procedure,
+  Provenance,
   ServiceRequest,
 }

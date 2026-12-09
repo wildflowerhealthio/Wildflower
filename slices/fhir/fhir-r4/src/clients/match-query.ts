@@ -39,13 +39,13 @@ interface Type<TResourceType extends ResourceType.Type = ResourceType.Type> {
 }
 
 /**
- * The qualified identifiers `resource` carries; none for a `Binary`, which
- * has no `identifier` element in R4.
+ * The qualified identifiers `resource` carries; none for a `Binary` or a
+ * `Provenance`, which have no `identifier` element in R4.
  */
 const qualifiedIdentifiersOf = (
   resource: FhirResource
 ): readonly IdentifierAndReference.QualifiedIdentifierType[] =>
-  resource.resourceType === 'Binary'
+  resource.resourceType === 'Binary' || resource.resourceType === 'Provenance'
     ? []
     : resource.identifier.filter(IdentifierAndReference.isQualifiedIdentifier)
 

@@ -49,7 +49,8 @@ type SearchParamsOfGroup<Group extends keyof FhirR4ResourcesClientShape> =
 
 /**
  * Every resource type whose search parameters declare `identifier`: every
- * domain resource the typed client has a group for but `Binary`.
+ * domain resource the typed client has a group for but `Binary` and
+ * `Provenance`, which R4 gives no `identifier` element.
  *
  * @remarks
  * Derived from the client, so a type whose search parameters gain
