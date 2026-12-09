@@ -12,11 +12,12 @@ import {
   type FhirResourceWithId,
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Data, Equal, HashMap, Option, pipe } from 'effect'
+import { Array as Arr, Data, Equal, HashMap, Option } from 'effect'
 
 import {
   type Difference,
   DifferencesMemo,
+  EditStart,
   ExistingRecord,
   type ImportPlan,
   IncomingRecord,
@@ -33,8 +34,8 @@ import {
 
 /**
  * An existing record an entry of the plan could merge into, how the plan
- * knows of it, and what merging the entry's resource as reviewed into it
- * would change.
+ * knows of it, and what merging the resource the entry would bring to it
+ * (`PlanEntry.reviewedResourceIfChosen`) would change.
  *
  * @remarks
  * `existingWithContributionsApplied` is the resource the differences were
@@ -62,7 +63,7 @@ interface PossibleMerge {
   readonly knownBy: ExistingRecord.KnownBy
   /** `existing` with what has accumulated into it when the entry's record's turn comes applied. */
   readonly existingWithContributionsApplied: FhirResourceWithId
-  /** The differences of the entry's resource as reviewed from `existingWithContributionsApplied`. */
+  /** The differences of the resource the entry would bring (`PlanEntry.reviewedResourceIfChosen`) from `existingWithContributionsApplied`. */
   readonly differences: readonly Difference.Type[]
 }
 
@@ -72,7 +73,10 @@ interface PossibleMerge {
  * `entry`'s record's turn comes. The merge sequence it holds for the
  * existing record is applied to it first
  * (`MergeSequencesByExistingRecord.applyTo`). The differences are read from
- * `differencesMemo` (`DifferencesMemo.differencesOf`).
+ * `differencesMemo` (`DifferencesMemo.differencesOf`), of the resource
+ * `entry` would bring to the merge (`PlanEntry.reviewedResourceIfChosen`): its
+ * edit only when the merge keeps it, so a choice offered from them takes
+ * the right fields whether or not it removes the edit.
  */
 const possibleMergeOf = (
   differencesMemo: DifferencesMemo.Type,
@@ -90,7 +94,7 @@ const possibleMergeOf = (
     existingWithContributionsApplied,
     differences: DifferencesMemo.differencesOf(
       differencesMemo,
-      PlanEntry.reviewedResourceOf(entry),
+      PlanEntry.reviewedResourceIfChosen(entry, RecordChoice.mergeTakingNoField(existing)),
       existingWithContributionsApplied
     ),
   })
@@ -256,27 +260,25 @@ const mergedResourceOf = (
 
 /**
  * The resource an edit of `entry` starts from: its edit, when it has one;
- * else, when its effective choice merges it into an existing record, what
- * that merge writes ({@link mergedResourceOf}), under the existing
- * record's id; else its record's resource, which has no id until it is
+ * else the resource where an edit starts by its effective choice
+ * (`EditStart.ofChoice`). That is, for a merge into an existing record,
+ * what the merge writes ({@link mergedResourceOf}), under the existing
+ * record's id; else the record's own resource, which has no id until it is
  * written.
  *
  * @remarks
  * An edit replaces the content of what its record writes whole
  * (`MergeSequence`), so an edit of a merge starts from the merge's result,
  * and keeps every field only the existing record holds. Records after it
- * in merge order still lay their taken fields over the edit.
+ * in merge order still lay their taken fields over the edit. A choice
+ * that moves where an edit starts removes the edit (`PlanEntry.withChoice`).
  */
 const editStartOf = (possibleMerges: PossibleMerges, entry: PlanEntry.Type): FhirResource =>
   Option.getOrElse(entry.edit, () =>
-    pipe(
-      PlanEntry.effectiveChoice(entry),
-      Option.filter(RecordChoice.is('MergeIntoExistingRecord')),
-      Option.match({
-        onNone: (): FhirResource => IncomingRecord.resourceOf(entry.record),
-        onSome: (merge) => mergedResourceOf(possibleMerges, entry, merge),
-      })
-    )
+    EditStart.match(EditStart.ofChoice(PlanEntry.effectiveChoice(entry)), {
+      OwnResource: (): FhirResource => IncomingRecord.resourceOf(entry.record),
+      MergedResult: ({ merge }) => mergedResourceOf(possibleMerges, entry, merge),
+    })
   )
 
 export {

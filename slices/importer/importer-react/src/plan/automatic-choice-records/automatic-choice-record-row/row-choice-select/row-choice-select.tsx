@@ -39,7 +39,7 @@ const RowChoiceSelect = ({ row }: RowChoiceSelectProps): JSX.Element => {
   )
   const handleChange = (event: ChangeEvent<HTMLSelectElement>): void => {
     const picked = Arr.get(choices, Number(event.target.value))
-    if (Option.isSome(picked)) makeChoice([row.entry.record.key], picked.value.choice)
+    if (Option.isSome(picked)) void makeChoice([row.entry.record.key], picked.value.choice)
   }
   return (
     <span className={cn(styles['row-choice-select'], styles[`row-choice-select--${selectedTone}`])}>

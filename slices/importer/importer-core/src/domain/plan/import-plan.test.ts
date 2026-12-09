@@ -102,6 +102,44 @@ describe('ImportPlan.choose, reset and setEdit', () => {
   })
 })
 
+describe('ImportPlan.choose and reset, an edit', () => {
+  it('should remove the edit of a record when they move where its edit starts', () => {
+    // Arrange
+    const edited = ImportPlan.setEdit(samplePlan(), drBrownKey, Option.some(drBrown.resource))
+
+    // Act
+    const chosen = ImportPlan.choose(edited, [drBrownKey, prescriptionKey], RecordChoice.DontAdd())
+    const reset = ImportPlan.reset(
+      ImportPlan.setEdit(chosen, drBrownKey, Option.some(drBrown.resource)),
+      [drBrownKey]
+    )
+
+    // Assert
+    expect([chosen, reset].map((plan) => entryUnder(plan, drBrownKey).edit)).toEqual([
+      Option.none(),
+      Option.none(),
+    ])
+  })
+})
+
+describe('ImportPlan.keysWithEditRemoved', () => {
+  it('should give the key of each record whose edit a change removes, and none of one whose edit it keeps', () => {
+    // Arrange — Dr. Brown and the prescription edited; Don't add moves where Dr. Brown's edit starts, not the prescription's
+    const before = ImportPlan.setEdit(
+      ImportPlan.setEdit(samplePlan(), drBrownKey, Option.some(drBrown.resource)),
+      prescriptionKey,
+      Option.some(prescription.resource)
+    )
+    const after = ImportPlan.choose(before, [drBrownKey, prescriptionKey], RecordChoice.DontAdd())
+
+    // Act
+    const removed = ImportPlan.keysWithEditRemoved({ before, after })
+
+    // Assert
+    expect(removed).toEqual([drBrownKey])
+  })
+})
+
 describe('ImportPlan properties', () => {
   it('should restore every suggestion when each entry is reset after the reviewer’s choices', () => {
     fc.assert(

@@ -93,16 +93,19 @@ const renderPage = (initial: Review): ((step: (review: Review) => Review) => voi
           setReview((current) =>
             afterEvent(current, ReviewMachine.Event.ChoiceMade({ keys: [...keys], choice }))
           )
+          return Promise.resolve('Changed' as const)
         },
         resetChoices: (keys) => {
           setReview((current) =>
             afterEvent(current, ReviewMachine.Event.ChoicesReset({ keys: [...keys] }))
           )
+          return Promise.resolve('Changed' as const)
         },
         pickExistingRecord: (key, existing) => {
           setReview((current) =>
             afterEvent(current, ReviewMachine.Event.ExistingRecordPicked({ key, existing }))
           )
+          return Promise.resolve('Changed' as const)
         },
         setRecordEdit: (key, edit) => {
           setReview((current) =>
@@ -370,7 +373,7 @@ describe('useExistingRecordPicking, the picker it gives', () => {
       result.current.openExistingRecordPicker(patient.record.key)
     })
     const forPatient = Option.getOrThrow(result.current.existingRecordPicker)
-    forPatient.onPick({ ...IncomingRecord.resourceOf(patient.record), id: 's-1' })
+    void forPatient.onPick({ ...IncomingRecord.resourceOf(patient.record), id: 's-1' })
 
     // Assert
     expect({

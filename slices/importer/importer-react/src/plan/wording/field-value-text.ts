@@ -22,7 +22,7 @@ import { Array as Arr, type DateTime, Equal, Match, Option, Record, Schema } fro
  * A field's value as shown: its text, and, when the text is cut short, the
  * whole of it, for a tooltip.
  */
-interface FieldText {
+interface ShownValue {
   readonly text: string
   readonly whole: Option.Option<string>
 }
@@ -115,11 +115,14 @@ const contactPointTextOf = (contactPoint: typeof ContactPoint.Schema.Type): Opti
 /** One way to read a value of a common FHIR shape as text; `None` when the value is not of it. */
 type ShapeReader = (value: unknown) => Option.Option<string>
 
-/** A reader of the values `schema` decodes, read by `textOf`. */
+/** A reader of the values `schema` decodes, read by `shownValueOf`. */
 const shapeReader =
-  <A, I>(schema: Schema.Schema<A, I>, textOf: (decoded: A) => Option.Option<string>): ShapeReader =>
+  <A, I>(
+    schema: Schema.Schema<A, I>,
+    shownValueOf: (decoded: A) => Option.Option<string>
+  ): ShapeReader =>
   (value) =>
-    Option.flatMap(Schema.decodeUnknownOption(schema)(value), textOf)
+    Option.flatMap(Schema.decodeUnknownOption(schema)(value), shownValueOf)
 
 const OptionalString = Schema.optional(Schema.String)
 
@@ -191,7 +194,7 @@ const shapesTextOf = (value: unknown): Option.Option<string> =>
   })
 
 /** `value` as compact JSON, cut short past {@link JSON_TEXT_LIMIT} characters, the whole kept. */
-const jsonTextOf = (value: unknown): FieldText => {
+const shownAsJson = (value: unknown): ShownValue => {
   const json = JSON.stringify(value)
   return json.length <= JSON_TEXT_LIMIT
     ? { text: json, whole: Option.none() }
@@ -203,14 +206,14 @@ const extensionsText = (count: number): string =>
   `${count} ${count === 1 ? 'extension' : 'extensions'}`
 
 /**
- * `value`, the wire value of `field`, as text: a `name` as each name shown,
+ * `value`, the wire value of `field`, as shown: a `name` as each name shown,
  * an `address` as its lines, `telecom` as each system and value, each with
  * its `use` when it states one; `identifier` as the values; `extension` as
  * how many there are; any other field by its shape ({@link SHAPE_READERS}),
  * a list's items joined. A value that does not read is compact JSON, cut
  * short.
  */
-const textOfValue = (now: DateTime.DateTime, field: string, value: unknown): FieldText =>
+const shownValueOfWire = (now: DateTime.DateTime, field: string, value: unknown): ShownValue =>
   Match.value(field)
     .pipe(
       Match.when('name', () => listText(decodeNames(value), (name) => nameTextOf(now, name), '; ')),
@@ -225,25 +228,25 @@ const textOfValue = (now: DateTime.DateTime, field: string, value: unknown): Fie
       Match.orElse(() => shapesTextOf(value))
     )
     .pipe(
-      Option.map((text): FieldText => ({ text, whole: Option.none() })),
-      Option.getOrElse(() => jsonTextOf(value))
+      Option.map((text): ShownValue => ({ text, whole: Option.none() })),
+      Option.getOrElse(() => shownAsJson(value))
     )
 
-/** `resource`'s value of `field` as text ({@link textOfValue}); `None` when it has no value for it. */
-const textOf = (
+/** `resource`'s value of `field` as shown ({@link shownValueOfWire}); `None` when it has no value for it. */
+const shownValueOf = (
   now: DateTime.DateTime,
   resource: FhirResource,
   field: string
-): Option.Option<FieldText> =>
-  Option.map(valueOf(resource, field), (value) => textOfValue(now, field, value))
+): Option.Option<ShownValue> =>
+  Option.map(valueOf(resource, field), (value) => shownValueOfWire(now, field, value))
 
-/** `resource`'s value of `field` as compact JSON, cut short; `None` when it has no value for it. */
-const jsonOf = (resource: FhirResource, field: string): Option.Option<FieldText> =>
-  Option.map(valueOf(resource, field), jsonTextOf)
+/** `resource`'s value of `field` shown as compact JSON, cut short; `None` when it has no value for it. */
+const shownAsJsonOf = (resource: FhirResource, field: string): Option.Option<ShownValue> =>
+  Option.map(valueOf(resource, field), shownAsJson)
 
 /**
  * Whether `left`'s and `right`'s values of `field` read the same
- * ({@link textOf}): both absent, or the same text, however they differ.
+ * ({@link shownValueOf}): both absent, or the same text, however they differ.
  */
 const readAlike = (
   now: DateTime.DateTime,
@@ -252,27 +255,35 @@ const readAlike = (
   right: FhirResource
 ): boolean =>
   Equal.equals(
-    Option.map(textOf(now, left, field), ({ text }) => text),
-    Option.map(textOf(now, right, field), ({ text }) => text)
+    Option.map(shownValueOf(now, left, field), ({ text }) => text),
+    Option.map(shownValueOf(now, right, field), ({ text }) => text)
   )
 
 /**
- * The texts of a field `existing` and `incoming` differ on: each as
- * {@link textOf}, unless they read alike, when each is its JSON, so a
+ * The values as shown of a field `existing` and `incoming` differ on: each as
+ * {@link shownValueOf}, unless they read alike, when each is its JSON, so a
  * reader sees what differs.
  */
-const differenceTextsOf = (
+const differenceValuesOf = (
   now: DateTime.DateTime,
   field: string,
   existing: FhirResource,
   incoming: FhirResource
 ): {
-  readonly existing: Option.Option<FieldText>
-  readonly incoming: Option.Option<FieldText>
+  readonly existing: Option.Option<ShownValue>
+  readonly incoming: Option.Option<ShownValue>
 } =>
   readAlike(now, field, existing, incoming)
-    ? { existing: jsonOf(existing, field), incoming: jsonOf(incoming, field) }
-    : { existing: textOf(now, existing, field), incoming: textOf(now, incoming, field) }
+    ? { existing: shownAsJsonOf(existing, field), incoming: shownAsJsonOf(incoming, field) }
+    : { existing: shownValueOf(now, existing, field), incoming: shownValueOf(now, incoming, field) }
 
-export { differenceTextsOf, isMonospaced, jsonOf, readAlike, textOf, textOfValue, valueOf }
-export type { FieldText }
+export {
+  differenceValuesOf,
+  isMonospaced,
+  shownAsJsonOf,
+  readAlike,
+  shownValueOf,
+  shownValueOfWire,
+  valueOf,
+}
+export type { ShownValue }

@@ -143,7 +143,7 @@ describe('AutomaticChoiceRecordRow', () => {
     expect(makeChoice.mock.calls).toEqual([[[tyra.key], RecordChoice.DontAdd()]])
   })
 
-  it('marks a changed row and resets it', async () => {
+  it('marks a changed row and resets it, focus on its choice once the reset is made', async () => {
     const { resetChoices } = renderRow(
       PlanEntry.withChoice(
         entryOf(
@@ -157,9 +157,13 @@ describe('AutomaticChoiceRecordRow', () => {
     expect(selectedLabel()).toBe("Don't add")
     expect(screen.getByText('Changed')).toBeDefined()
 
+    resetChoices.mockResolvedValue('Changed')
     await userEvent.click(screen.getByRole('button', { name: 'Reset' }))
 
-    expect(resetChoices.mock.calls).toEqual([[[tyra.key]]])
+    expect({
+      reset: resetChoices.mock.calls.map(([keys]) => keys),
+      focused: document.activeElement === choice(),
+    }).toEqual({ reset: [[tyra.key]], focused: true })
   })
 
   it('marks an edited row beside its Changed chip, and offers Reset for its choice alone', () => {
@@ -180,7 +184,12 @@ describe('AutomaticChoiceRecordRow', () => {
     renderRow(edited)
     const editedOnly = marks()
     cleanup()
-    renderRow(PlanEntry.withChoice(edited, RecordChoice.DontAdd()))
+    renderRow(
+      PlanEntry.withEdit(
+        PlanEntry.withChoice(suggestedNew, RecordChoice.DontAdd()),
+        Option.some(PlanEntry.reviewedResourceOf(suggestedNew))
+      )
+    )
 
     expect([editedOnly, marks()]).toEqual([
       { chips: ['Edited'], hasReset: false },
