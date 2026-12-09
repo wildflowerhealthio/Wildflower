@@ -29,6 +29,8 @@ interface RecordSheetProps {
   readonly resolved: PlanResolution.ResolvedRecord
   /** Whether the write is in flight: no choice can be made until it settles. */
   readonly writeInFlight: boolean
+  /** Whether the files are read again under changed settings: no edit can be started until that settles. */
+  readonly isReadingAgain: boolean
   /** Make the record under `key` the sheet's active record, in place of this one. */
   readonly switchActiveRecord: (key: RecordKey.Type) => void
   /**
@@ -60,6 +62,7 @@ const RecordSheet = ({
   referencedRecords,
   resolved,
   writeInFlight,
+  isReadingAgain,
   switchActiveRecord,
   onClosed,
 }: RecordSheetProps): JSX.Element => {
@@ -101,7 +104,9 @@ const RecordSheet = ({
           <RecordEditLinks
             entry={resolved.entry}
             writeInFlight={writeInFlight}
+            isReadingAgain={isReadingAgain}
             openResourceEditor={openResourceEditor}
+            titleRef={recordSheetTitleRef}
           />
           <WrittenReferenceDetails literalReference={recordLiteralReference} />
         </div>

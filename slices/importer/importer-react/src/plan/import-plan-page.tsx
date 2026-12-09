@@ -63,6 +63,7 @@ const ImportPlanPage = ({
   const { startOver } = useImportActions()
   const automaticChoiceRecordsHeadingRef = useRef<HTMLHeadingElement>(null)
   const referencedRecords = useReferencedRecords(review)
+  const isReadingAgain = settingsStatus._tag === 'ReadingAgain'
   return (
     <section aria-label="Import plan" className={styles['import-plan-page']}>
       <SummaryCard totals={review.totals} batchCopies={review.batchCopies} />
@@ -79,6 +80,7 @@ const ImportPlanPage = ({
         review={review}
         referencedRecords={referencedRecords}
         writeInFlight={writeInFlight}
+        isReadingAgain={isReadingAgain}
         fallbackFocus={automaticChoiceRecordsHeadingRef}
       >
         <AutomaticChoiceRecords
