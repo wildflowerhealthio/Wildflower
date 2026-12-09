@@ -105,7 +105,11 @@ const defaultFormatSettings: FormatSettings = {
   dicom: formatRegistry.dicom.defaultSettings,
 }
 
-/** Whether a key is one the registry holds — the runtime check behind {@link formatKinds}. */
+/**
+ * Whether a key is one the registry holds — the runtime check behind
+ * {@link formatKinds}, and how a format named as a string (a file set's
+ * origin) is read as the registry's.
+ */
 const isFormatKind = (key: string): key is FormatKind => Object.hasOwn(formatRegistry, key)
 
 /**
@@ -135,5 +139,12 @@ const isSourceFileOf = (kind: FormatKind, resource: FhirResourceWithId): boolean
   resource.resourceType === 'DocumentReference' &&
   PickedFile.isSourceFile(formatRegistry[kind].sourceFileFormat)(resource)
 
-export { defaultFormatSettings, formatKinds, formatRegistry, formatsChangedBetween, isSourceFileOf }
+export {
+  defaultFormatSettings,
+  formatKinds,
+  formatRegistry,
+  formatsChangedBetween,
+  isFormatKind,
+  isSourceFileOf,
+}
 export type { BoundFormat, DecodeRequirements, FormatKind, FormatSettings }
