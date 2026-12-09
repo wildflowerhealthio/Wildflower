@@ -1,6 +1,7 @@
 import { Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import { Attachment } from '../data-types/index.ts'
 import { FhirResourceSchema, type FhirResource } from './fhir-resource.ts'
 import { ResourceAttachments } from './index.ts'
 
@@ -50,6 +51,29 @@ describe('ResourceAttachments.mapUrls', () => {
 
     expect(rewritten.extension).toEqual(document.extension)
     expect(rewritten.extension[0]?.url).toBe(EXTENSION_URL)
+  })
+
+  it('rewrites the url of an attachment in a choice slot, a Consent’s source', () => {
+    // Arrange
+    const consent = decodeResource({
+      resourceType: 'Consent',
+      status: 'active',
+      scope: { text: 'privacy' },
+      category: [],
+      sourceAttachment: { contentType: 'application/pdf', url: 'Binary/form-1' },
+    })
+
+    // Act
+    const rewritten = ResourceAttachments.mapUrls(consent, (url) => `rewritten:${url}`)
+
+    // Assert
+    if (rewritten.resourceType !== 'Consent') throw new Error('unreachable: rewrote a Consent')
+    expect(rewritten.sourceAttachment).toEqual(
+      Schema.decodeSync(Attachment.Schema)({
+        contentType: 'application/pdf',
+        url: 'rewritten:Binary/form-1',
+      })
+    )
   })
 
   it('gives back the resource itself when the rewrite changes no url', () => {

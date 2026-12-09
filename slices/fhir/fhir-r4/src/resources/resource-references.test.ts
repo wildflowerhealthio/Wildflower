@@ -161,4 +161,26 @@ describe('ResourceReferences.collect paths', () => {
       'authorizingPrescription[0]',
     ])
   })
+
+  it('reaches the references of a provision nested in a provision, a Consent’s', () => {
+    const consent = decodeResource({
+      resourceType: 'Consent',
+      status: 'active',
+      scope: { text: 'privacy' },
+      category: [],
+      patient: { reference: 'Patient/p-1' },
+      provision: {
+        actor: [{ role: { text: 'recipient' }, reference: { reference: 'Endpoint/app-1' } }],
+        provision: [
+          { data: [{ meaning: 'instance', reference: { reference: 'Observation/o-1' } }] },
+        ],
+      },
+    })
+
+    expect(ResourceReferences.collect(consent).map(({ path }) => path)).toEqual([
+      'patient',
+      'provision.actor[0].reference',
+      'provision.provision[0].data[0].reference',
+    ])
+  })
 })

@@ -11,6 +11,8 @@ import {
   CarePlan,
   type CarePlanActivityDetail,
   Condition,
+  Consent,
+  ConsentProvision,
   DiagnosticReport,
   DocumentReference,
   Endpoint,
@@ -192,6 +194,17 @@ const TOUCHED_FIELDS = {
     'stage',
     'evidence',
     'note',
+  ],
+  Consent: [
+    'id',
+    'identifier',
+    'patient',
+    'performer',
+    'organization',
+    'sourceAttachment',
+    'sourceReference',
+    'verification',
+    'provision',
   ],
   DiagnosticReport: [
     'id',
@@ -553,6 +566,15 @@ const REWRITTEN_REFERENCE_PATHS = {
     'stage.assessment',
     'subject',
   ],
+  Consent: [
+    'organization',
+    'patient',
+    'performer',
+    'provision.actor.reference',
+    'provision.data.reference',
+    'sourceReference',
+    'verification.verifiedWith',
+  ],
   DiagnosticReport: [
     'basedOn',
     'encounter',
@@ -728,6 +750,7 @@ const ATTACHMENT_URL_PATHS = {
   Binary: [],
   CarePlan: [],
   Condition: [],
+  Consent: ['sourceAttachment'],
   DiagnosticReport: ['presentedForm'],
   DocumentReference: ['content.attachment'],
   Endpoint: [],
@@ -754,6 +777,7 @@ const SCHEMA_FOR = {
   Binary: Binary.Schema,
   CarePlan: CarePlan.Schema,
   Condition: Condition.Schema,
+  Consent: Consent.Schema,
   DiagnosticReport: DiagnosticReport.Schema,
   DocumentReference: DocumentReference.Schema,
   Endpoint: Endpoint.Schema,
@@ -843,25 +867,26 @@ const resources: readonly FhirResource[] = [
   { ...sample(Binary.Schema, 12), id: 'src-1' },
   { ...sample(CarePlan.Schema, 13), id: 'src-1' },
   { ...sample(Condition.Schema, 14), id: 'src-1' },
-  { ...sample(DiagnosticReport.Schema, 15), id: 'src-1' },
-  { ...sample(DocumentReference.Schema, 16), id: 'src-1' },
-  { ...sample(Endpoint.Schema, 17), id: 'src-1' },
-  { ...sample(Goal.Schema, 18), id: 'src-1' },
-  { ...sample(ImagingStudy.Schema, 19), id: 'src-1' },
-  { ...sample(Immunization.Schema, 20), id: 'src-1' },
-  { ...sample(Location.Schema, 21), id: 'src-1' },
-  { ...sample(MedicationAdministration.Schema, 22), id: 'src-1' },
-  { ...sample(MedicationDispense.Schema, 23), id: 'src-1' },
-  { ...sample(MedicationRequest.Schema, 24), id: 'src-1' },
-  { ...sample(MedicationStatement.Schema, 25), id: 'src-1' },
-  { ...sample(Observation.Schema, 26), id: 'src-1' },
-  { ...sample(Organization.Schema, 27), id: 'src-1' },
-  { ...sample(Patient.Schema, 28), id: 'src-1' },
-  { ...sample(PlanDefinition.Schema, 29), id: 'src-1' },
-  { ...sample(Practitioner.Schema, 30), id: 'src-1' },
-  { ...sample(Procedure.Schema, 31), id: 'src-1' },
-  { ...sample(Provenance.Schema, 32), id: 'src-1' },
-  { ...sample(ServiceRequest.Schema, 33), id: 'src-1' },
+  { ...sample(Consent.Schema, 15), id: 'src-1' },
+  { ...sample(DiagnosticReport.Schema, 16), id: 'src-1' },
+  { ...sample(DocumentReference.Schema, 17), id: 'src-1' },
+  { ...sample(Endpoint.Schema, 18), id: 'src-1' },
+  { ...sample(Goal.Schema, 19), id: 'src-1' },
+  { ...sample(ImagingStudy.Schema, 20), id: 'src-1' },
+  { ...sample(Immunization.Schema, 21), id: 'src-1' },
+  { ...sample(Location.Schema, 22), id: 'src-1' },
+  { ...sample(MedicationAdministration.Schema, 23), id: 'src-1' },
+  { ...sample(MedicationDispense.Schema, 24), id: 'src-1' },
+  { ...sample(MedicationRequest.Schema, 25), id: 'src-1' },
+  { ...sample(MedicationStatement.Schema, 26), id: 'src-1' },
+  { ...sample(Observation.Schema, 27), id: 'src-1' },
+  { ...sample(Organization.Schema, 28), id: 'src-1' },
+  { ...sample(Patient.Schema, 29), id: 'src-1' },
+  { ...sample(PlanDefinition.Schema, 30), id: 'src-1' },
+  { ...sample(Practitioner.Schema, 31), id: 'src-1' },
+  { ...sample(Procedure.Schema, 32), id: 'src-1' },
+  { ...sample(Provenance.Schema, 33), id: 'src-1' },
+  { ...sample(ServiceRequest.Schema, 34), id: 'src-1' },
 ]
 
 /** A Patient detached, narrowed back to a Patient. */
@@ -920,7 +945,7 @@ describe('DetachedResource.fromServerRecord', () => {
       identifier({ value: 'ohip-4' }),
     ]
     const detached = asPatient(
-      detachFhir({ ...sample(Patient.Schema, 28), id: 'src-1', identifier: existing })
+      detachFhir({ ...sample(Patient.Schema, 29), id: 'src-1', identifier: existing })
     )
 
     expect(detached.identifier[0]).toEqual(
@@ -944,7 +969,7 @@ describe('DetachedResource.fromServerRecord', () => {
 
   test('a record the source gave no id keeps only its own identifiers, the first its key', () => {
     const own = identifier({ value: 'mrn-9', system: new URL('https://source.example/sid/mrn') })
-    const detached = detachFhir({ ...sample(Patient.Schema, 28), id: null, identifier: [own] })
+    const detached = detachFhir({ ...sample(Patient.Schema, 29), id: null, identifier: [own] })
     expect(asPatient(detached).identifier).toEqual([own])
     expect(DetachedResource.keyOf(detached)).toEqual(
       Option.some({ system: 'https://source.example/sid/mrn', value: 'mrn-9' })
@@ -953,7 +978,7 @@ describe('DetachedResource.fromServerRecord', () => {
 
   test('a record with no id and no qualified identifier is keyless', () => {
     const detached = detachFhir({
-      ...sample(Patient.Schema, 28),
+      ...sample(Patient.Schema, 29),
       id: null,
       identifier: [identifier({ value: 'no-system' })],
     })
@@ -963,7 +988,7 @@ describe('DetachedResource.fromServerRecord', () => {
 
 describe('detaching references', () => {
   const observationWith = (subject: ReferenceType): typeof Observation.Schema.Type => ({
-    ...sample(Observation.Schema, 26),
+    ...sample(Observation.Schema, 27),
     id: 'obs-1',
     subject,
   })
@@ -982,7 +1007,7 @@ describe('detaching references', () => {
   })
 
   test("the logical reference names the target by exactly the key the target's own detach gives it", () => {
-    const patient = detachFhir({ ...sample(Patient.Schema, 28), id: 'pat-7' })
+    const patient = detachFhir({ ...sample(Patient.Schema, 29), id: 'pat-7' })
     const subject = subjectOf(BASE, reference({ reference: 'Patient/pat-7' }))
     expect(
       Option.map(DetachedResource.keyOf(patient), (key) => ({
@@ -1096,7 +1121,7 @@ describe('detaching references', () => {
   test('detaches the author of a note, one level down inside an array', () => {
     const detached = asObservation(
       detachFhir({
-        ...sample(Observation.Schema, 26),
+        ...sample(Observation.Schema, 27),
         id: 'obs-1',
         note: [
           {
@@ -1131,7 +1156,7 @@ describe('detaching references', () => {
       time: null,
     }
     const detached = asObservation(
-      detachFhir({ ...sample(Observation.Schema, 26), id: 'obs-1', note: [note] })
+      detachFhir({ ...sample(Observation.Schema, 27), id: 'obs-1', note: [note] })
     )
 
     expect(detached.note[0]).toEqual(note)
@@ -1141,7 +1166,7 @@ describe('detaching references', () => {
   // every reference a resource carries, at any depth.
   test('detaches the assigner of an Identifier like any other reference', () => {
     const resource = {
-      ...sample(Patient.Schema, 28),
+      ...sample(Patient.Schema, 29),
       id: 'src-1',
       identifier: [
         identifier({ value: 'mrn-9', assigner: reference({ reference: 'Organization/org-2' }) }),
@@ -1177,7 +1202,7 @@ describe('adopt', () => {
           Effect.provideService(ReferencePlan.InForce, ReferencePlan.of([], []))
         )
       )
-    const keyed = detachFhir({ ...sample(Patient.Schema, 28), id: 'pat-7' })
+    const keyed = detachFhir({ ...sample(Patient.Schema, 29), id: 'pat-7' })
     const keyless = detachFhir({ ...sample(Binary.Schema, 12), id: 'src-1' })
     expect(adoptRecord(keyed, 'planned-1').id).toBe('planned-1')
     expect(adoptRecord(keyless, 'planned-2').id).toBe('planned-2')
@@ -1186,12 +1211,12 @@ describe('adopt', () => {
   // The cornerstone: a reference has to land on exactly the id its target gets,
   // or `$everything` (`?subject=Patient/{id}`) stops resolving.
   test('a subject reference lands on the id its Patient, in the file set, is stored under', () => {
-    const patientSource = { ...sample(Patient.Schema, 28), id: 'pat-7' }
+    const patientSource = { ...sample(Patient.Schema, 29), id: 'pat-7' }
     const patient = detachThenAdopt(patientSource)
     const observation = asObservation(
       detachThenAdopt(
         {
-          ...sample(Observation.Schema, 26),
+          ...sample(Observation.Schema, 27),
           id: 'obs-1',
           subject: reference({ reference: 'Patient/pat-7' }),
         },
@@ -1210,11 +1235,11 @@ describe('adopt', () => {
   // Rexall's shape: a MedicationRequest and its MedicationDispense share one
   // source id, and the dispense links back to the request.
   test('a cross-type link resolves even when both sides share a source id', () => {
-    const requestSource = { ...sample(MedicationRequest.Schema, 24), id: 'rx-1' }
+    const requestSource = { ...sample(MedicationRequest.Schema, 25), id: 'rx-1' }
     const request = detachThenAdopt(requestSource)
     const dispense = detachThenAdopt(
       {
-        ...sample(MedicationDispense.Schema, 23),
+        ...sample(MedicationDispense.Schema, 24),
         id: 'rx-1',
         authorizingPrescription: [reference({ reference: 'MedicationRequest/rx-1' })],
       },
@@ -1233,7 +1258,7 @@ describe('adopt', () => {
   test('leaves a reference to a record the file set does not hold logical', () => {
     const observation = asObservation(
       detachThenAdopt({
-        ...sample(Observation.Schema, 26),
+        ...sample(Observation.Schema, 27),
         id: 'obs-1',
         subject: reference({ reference: 'Patient/pat-9' }),
       })
@@ -1254,9 +1279,9 @@ describe('adopt', () => {
         system: new URL('https://portal.example/fhir/identifier/customer-id'),
       }),
     })
-    const person = detachFhir({ ...sample(Patient.Schema, 28), id: 'pat-7' })
+    const person = detachFhir({ ...sample(Patient.Schema, 29), id: 'pat-7' })
     const observation = detachFhir({
-      ...sample(Observation.Schema, 26),
+      ...sample(Observation.Schema, 27),
       id: 'obs-1',
       subject: account,
     })
@@ -1297,9 +1322,9 @@ describe('adopt', () => {
     ],
   ] as const) {
     test(`leaves a logical reference that ${label} as it is`, () => {
-      const person = detachFhir({ ...sample(Patient.Schema, 28), id: 'pat-7' })
+      const person = detachFhir({ ...sample(Patient.Schema, 29), id: 'pat-7' })
       const observation = detachFhir({
-        ...sample(Observation.Schema, 26),
+        ...sample(Observation.Schema, 27),
         id: 'obs-1',
         subject: logical,
       })
@@ -1314,9 +1339,9 @@ describe('adopt', () => {
       type: 'Patient',
       identifier: identifier({ value: 'pat-7', system: new URL(fhirSystem('Patient')) }),
     })
-    const person = detachFhir({ ...sample(Patient.Schema, 28), id: 'pat-7' })
+    const person = detachFhir({ ...sample(Patient.Schema, 29), id: 'pat-7' })
     const observation = detachFhir({
-      ...sample(Observation.Schema, 26),
+      ...sample(Observation.Schema, 27),
       id: 'obs-1',
       subject: byKey,
     })
@@ -1329,7 +1354,7 @@ describe('adopt', () => {
   // A CarePlan's `goal` and the Goal it names must land on the same local id,
   // or the plan loses its objectives on import.
   test('a CarePlan goal reference lands on the id its Goal is stored under', () => {
-    const goalSource = { ...sample(Goal.Schema, 18), id: 'goal-7' }
+    const goalSource = { ...sample(Goal.Schema, 19), id: 'goal-7' }
     const goal = detachThenAdopt(goalSource)
     const plan = detachThenAdopt(
       {
@@ -1348,11 +1373,11 @@ describe('adopt', () => {
   // land on the ids those requests are stored under. Its performer's
   // organization and its device were never served, so they stay logical.
   test('resolves the references nested in a Procedure to records of the file set, and only those', () => {
-    const requestSource = { ...sample(ServiceRequest.Schema, 33), id: 'sr-1' }
-    const practitionerSource = { ...sample(Practitioner.Schema, 30), id: 'prac-1' }
+    const requestSource = { ...sample(ServiceRequest.Schema, 34), id: 'sr-1' }
+    const practitionerSource = { ...sample(Practitioner.Schema, 31), id: 'prac-1' }
     const adopted = detachThenAdopt(
       {
-        ...sample(Procedure.Schema, 31),
+        ...sample(Procedure.Schema, 32),
         id: 'proc-1',
         basedOn: [reference({ reference: 'ServiceRequest/sr-1' })],
         performer: [
@@ -1395,9 +1420,9 @@ describe('adopt', () => {
   // land on the id its record of the file set is stored under; a record the
   // file set does not hold stays logical.
   test("resolves a Provenance's target, entity and agents to records of the file set, and only those", () => {
-    const observationSource = { ...sample(Observation.Schema, 26), id: 'obs-1' }
-    const reportSource = { ...sample(DiagnosticReport.Schema, 15), id: 'rep-1' }
-    const practitionerSource = { ...sample(Practitioner.Schema, 30), id: 'prac-1' }
+    const observationSource = { ...sample(Observation.Schema, 27), id: 'obs-1' }
+    const reportSource = { ...sample(DiagnosticReport.Schema, 16), id: 'rep-1' }
+    const practitionerSource = { ...sample(Practitioner.Schema, 31), id: 'prac-1' }
     const agent = {
       id: null,
       extension: [],
@@ -1409,7 +1434,7 @@ describe('adopt', () => {
     }
     const adopted = detachThenAdopt(
       {
-        ...sample(Provenance.Schema, 32),
+        ...sample(Provenance.Schema, 33),
         id: 'prov-1',
         target: [reference({ reference: 'Observation/obs-1' })],
         agent: [agent],
@@ -1477,7 +1502,7 @@ const attachmentAt = (url: string | null): typeof Attachment.Schema.Type => ({
 
 /** A DocumentReference served by {@link BASE}: its one attachment at `url`, and a `relatesTo` target `literal`. */
 const documentNaming = (url: string, literal: string): typeof DocumentReference.Schema.Type => ({
-  ...sample(DocumentReference.Schema, 16),
+  ...sample(DocumentReference.Schema, 17),
   id: 'doc-1',
   content: [
     { id: null, extension: [], modifierExtension: [], attachment: attachmentAt(url), format: null },
@@ -1594,25 +1619,33 @@ describe('naming a Binary by its server URL', () => {
     const resolved = attachmentAt(MINTED_BINARY)
     const adoptRecord = adoptByBinaryPlan
     const patient = adoptRecord(
-      detachFhir({ ...sample(Patient.Schema, 28), id: 'pat-1', photo: [named] }),
+      detachFhir({ ...sample(Patient.Schema, 29), id: 'pat-1', photo: [named] }),
       'local'
     )
     const practitioner = adoptRecord(
-      detachFhir({ ...sample(Practitioner.Schema, 30), id: 'prac-1', photo: [named] }),
+      detachFhir({ ...sample(Practitioner.Schema, 31), id: 'prac-1', photo: [named] }),
       'local'
     )
     const report = adoptRecord(
-      detachFhir({ ...sample(DiagnosticReport.Schema, 15), id: 'rep-1', presentedForm: [named] }),
+      detachFhir({ ...sample(DiagnosticReport.Schema, 16), id: 'rep-1', presentedForm: [named] }),
       'local'
     )
-    expect([patient, practitioner, report].map((resource) => resource.resourceType)).toEqual([
-      'Patient',
-      'Practitioner',
-      'DiagnosticReport',
-    ])
+    const consent = adoptRecord(
+      detachFhir({
+        ...sample(Consent.Schema, 15),
+        id: 'consent-1',
+        sourceAttachment: named,
+        sourceReference: null,
+      }),
+      'local'
+    )
+    expect(
+      [patient, practitioner, report, consent].map((resource) => resource.resourceType)
+    ).toEqual(['Patient', 'Practitioner', 'DiagnosticReport', 'Consent'])
     expect(patient.resourceType === 'Patient' && patient.photo).toEqual([resolved])
     expect(practitioner.resourceType === 'Practitioner' && practitioner.photo).toEqual([resolved])
     expect(report.resourceType === 'DiagnosticReport' && report.presentedForm).toEqual([resolved])
+    expect(consent.resourceType === 'Consent' && consent.sourceAttachment).toEqual(resolved)
   })
 })
 
@@ -1699,7 +1732,7 @@ describe('detaching nested references', () => {
   test('detaches the subject of a PlanDefinition action at every depth', () => {
     const emptyAction = Schema.decodeSync(PlanDefinitionAction.Schema)({})
     const detached = detachFhir<typeof PlanDefinition.Schema.Type>({
-      ...sample(PlanDefinition.Schema, 29),
+      ...sample(PlanDefinition.Schema, 30),
       id: 'plan-1',
       action: [
         {
@@ -1716,6 +1749,35 @@ describe('detaching nested references', () => {
     const [outer] = detached.action
     expect(outer?.subjectReference).toEqual(logicalTo('Group', 'outer'))
     expect(outer?.action[0]?.subjectReference).toEqual(logicalTo('Group', 'inner'))
+  })
+
+  // `Consent.provision` nests itself, as `PlanDefinition.action` does, and
+  // carries two references per level: its actors' and its data's.
+  test('detaches the actor and data references of a Consent provision at every depth', () => {
+    /** A provision's wire, naming one actor and one datum. */
+    const provisionNaming = (
+      actorReference: string,
+      dataReference: string
+    ): typeof ConsentProvision.Schema.Encoded => ({
+      actor: [{ role: { text: 'recipient' }, reference: { reference: actorReference } }],
+      data: [{ meaning: 'instance', reference: { reference: dataReference } }],
+    })
+    const detached = detachFhir<typeof Consent.Schema.Type>({
+      ...sample(Consent.Schema, 15),
+      id: 'consent-1',
+      provision: Schema.decodeSync(ConsentProvision.Schema)({
+        ...provisionNaming('Endpoint/outer', 'Observation/outer'),
+        provision: [provisionNaming('Endpoint/inner', 'Observation/inner')],
+      }),
+    })
+    if (detached.resourceType !== 'Consent') throw new Error('unreachable: detached a Consent')
+
+    const outer = detached.provision
+    const inner = outer?.provision[0]
+    expect(outer?.actor[0]?.reference).toEqual(logicalTo('Endpoint', 'outer'))
+    expect(outer?.data[0]?.reference).toEqual(logicalTo('Observation', 'outer'))
+    expect(inner?.actor[0]?.reference).toEqual(logicalTo('Endpoint', 'inner'))
+    expect(inner?.data[0]?.reference).toEqual(logicalTo('Observation', 'inner'))
   })
 })
 
@@ -1777,7 +1839,7 @@ describe('writing a record detached', () => {
   })
 
   test('a wire that carries an id is not a detached record', () => {
-    const wire = observationWire(sample(Observation.Schema, 26), { id: 'obs-1' })
+    const wire = observationWire(sample(Observation.Schema, 27), { id: 'obs-1' })
     expect(Effect.runSync(Effect.either(decodeDetachedObservation(wire)))).toMatchObject({
       _tag: 'Left',
     })
@@ -1794,7 +1856,7 @@ describe('writing a record detached', () => {
     )
     const observation = Effect.runSync(
       decodeDetachedObservation(
-        observationWire(sample(Observation.Schema, 26), {
+        observationWire(sample(Observation.Schema, 27), {
           subject: DetachedResource.logicalReferenceWire('Patient', key),
         })
       )
@@ -1809,8 +1871,8 @@ describe('adoptedReferenceOf', () => {
   /** A record of `resourceType` its source calls `id`. */
   const targetOf = (resourceType: 'Patient' | 'Practitioner', id: string): FhirResource =>
     resourceType === 'Patient'
-      ? { ...sample(Patient.Schema, 28), id }
-      : { ...sample(Practitioner.Schema, 30), id }
+      ? { ...sample(Patient.Schema, 29), id }
+      : { ...sample(Practitioner.Schema, 31), id }
 
   test('property: spells a reference as adopt resolves one to a record of the file set', () => {
     fc.assert(
@@ -1823,7 +1885,7 @@ describe('adoptedReferenceOf', () => {
             targetOf(resourceType, originalId)
           )
           const observation = DetachedResource.fromServerRecord(baseUrl)({
-            ...sample(Observation.Schema, 26),
+            ...sample(Observation.Schema, 27),
             id: 'obs-1',
             subject: reference({ reference: `${resourceType}/${originalId}` }),
           })
@@ -1858,7 +1920,7 @@ describe('originalIdOf', () => {
 
   test('reads nothing off a record with no identifier in the system', () => {
     expect(
-      originalIdOf(SYSTEM, detachThenAdopt({ ...sample(Observation.Schema, 26), id: 'src-1' }))
+      originalIdOf(SYSTEM, detachThenAdopt({ ...sample(Observation.Schema, 27), id: 'src-1' }))
     ).toBeNull()
   })
 })
