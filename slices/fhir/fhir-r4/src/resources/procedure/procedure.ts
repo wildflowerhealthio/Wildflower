@@ -261,8 +261,7 @@ const ProcedureStruct = Schema.extend(
  * on or for a patient, from surgery to a training session.
  *
  * @remarks
- * `performed[x]` allows at most one populated slot; `performedAge` is an
- * unregistered datatype, so it always decodes to `null`. `performer` and
+ * `performed[x]` allows at most one populated slot. `performer` and
  * `focalDevice` are typed through {@link ProcedurePerformer.Schema} and
  * {@link ProcedureFocalDevice.Schema}.
  */

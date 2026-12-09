@@ -25,6 +25,7 @@ export {
 // Complex
 export * as Address from './complex/address.ts'
 export { AdministrativeGender } from './complex/administrative-gender.ts'
+export * as Age from './complex/age.ts'
 export * as Annotation from './complex/annotation.ts'
 export * as Attachment from './complex/attachment.ts'
 export * as CodeableConcept from './complex/codeable-concept.ts'

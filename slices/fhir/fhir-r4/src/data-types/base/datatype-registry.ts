@@ -37,6 +37,7 @@ const baseDatatypes: {
   uri: Datatype.SchemaFor<'uri'> | undefined
   url: Datatype.SchemaFor<'url'> | undefined
   Address: Datatype.SchemaFor<'Address'> | undefined
+  Age: Datatype.SchemaFor<'Age'> | undefined
   Annotation: Datatype.SchemaFor<'Annotation'> | undefined
   Attachment: Datatype.SchemaFor<'Attachment'> | undefined
   CodeableConcept: Datatype.SchemaFor<'CodeableConcept'> | undefined
@@ -69,6 +70,7 @@ const baseDatatypes: {
   uri: Datatype.baseSchemas.uri,
   url: Datatype.baseSchemas.url,
   Address: undefined,
+  Age: undefined,
   Annotation: undefined,
   Attachment: undefined,
   CodeableConcept: undefined,
