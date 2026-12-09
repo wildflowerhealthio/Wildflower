@@ -15,5 +15,8 @@ foreground ink at the heavier weight; the rest are neutral. It sits at the top
 of the screen it describes, left-aligned with the page's title.
 
 It only shows the way through: the steps are not links or buttons, and the
-screen under it moves the reader on. For tabs a reader switches between, use
+screen under it moves the reader on. The current step's item is focusable from
+script only (`tabIndex={-1}`, ringed when focus is visible) and is given to
+`currentStepRef`, so a screen whose step changes can move focus to it and a
+screen reader announces the new step. For tabs a reader switches between, use
 `RouteTabs`.

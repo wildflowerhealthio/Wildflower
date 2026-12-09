@@ -104,7 +104,14 @@ The importer has no HTTP wire union to derive, so there is no separate
   react-tundraish's `StepIndicator`, which marks the step the phase is a
   part of (`stepOf`, one exhaustive match: Picking, Planning and Failed are
   Choose files, Reviewing is Plan, Writing and Done are Import). Its words
-  are `src/importer-screen-text.ts`'s.
+  are `src/importer-screen-text.ts`'s. When the step changes, and not on
+  first render, focus moves to the current step (the indicator's
+  `currentStepRef`, through react-kitchen-sink's `useValueChangeEffect`),
+  so a screen reader announces it and focus is not left on the Continue
+  or Import that the change took away or disabled. Focusing it scrolls it
+  into view when it is out of view. The plan page moves no focus and
+  scrolls nowhere of its own on arrival: it opens at the window's scroll
+  position from Choose files.
   Picking, Planning and Failed are one `ImportFilePicker`, Choose files,
   told where the read of its batch is (`readStatusOf`: `NotAsked`,
   `Reading` or `Failed`): while reading, its Continue is busy; a failed
@@ -226,6 +233,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   the hook three parts open it with) and `wording/` (the words shared across
   them). Logic or a component more than one folder reads sits in the nearest
   folder over them, so `merge-differences.ts`, `manual-inspection-record-card-ids.ts`,
+  `file-set-lines.ts`,
   `use-referenced-records.ts`, `differences-tray.tsx`, `field-value.tsx`
   and `row-detail-text.tsx` sit in `plan/`. A big part splits into small
   components, each owning its piece, and a small component keeps its UI
@@ -606,8 +614,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     counts
     (Create, Update, Link to existing, Needs a decision, the last
     warning-coloured with "N open" while any record has no choice; two
-    columns below 768px, four from it), one line per file set, and one red
-    line per unreadable or unrecognised file (`fileLinesFromBatch`).
+    columns below 768px, four from it), one line per file set
+    (`file-set-lines.ts`' `fileSetLinesOf`: the files' title and
+    `fileSetLine`, which Import complete lists too), and one red line per
+    unreadable or unrecognised file (`fileLinesFromBatch`).
   - `manual-inspection-records/manual-inspection-records.tsx` — `ManualInspectionRecords`, the **Needs a decision** section, only when a
     record needs one (`PlanEntry.needsDecision`, read off its
     suggestion, so a decided record stays listed): the heading, why these
@@ -1097,7 +1107,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     **Import complete**, then a success `Notice` of what was created,
     updated and linked, with **Import more files** as its action, which the
     screen passes in (`onImportMoreFiles`): it empties the staged batch and
-    starts over.
+    starts over. Under the notice, react-tundraish's `ItemList` lists the
+    results by file: one item per file set of the review written, its files'
+    title over the summary card's line for it (`fileSetLinesOf`).
   - `wording/plan-text.ts` — every sentence, label and plural the page shows.
     `wording/record-text.ts` — how a record or resource is named in a sentence:
     `titleOf` (a record: a Patient's or Practitioner's name, else the plan's
@@ -1464,7 +1476,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   from either, Continue busy while a read is in flight, a failed search
   and a runner that rejects the read each keeping the batch to send
   again, Import busy, the plan saying it is importing and no way to leave
-  while a held transaction is in flight, Cancel
+  while a held transaction is in flight, Import complete listing each
+  file's results, focus moving to the current step after Continue reaches
+  the plan and Import reaches Import complete but not on first render, Cancel
   import coming back to the batch, Import more files coming back to an
   empty one, and a batch of
   several files with a DICOM study among them. It
