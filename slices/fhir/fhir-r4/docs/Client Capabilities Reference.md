@@ -158,6 +158,18 @@ Per FHIR R4 § DiagnosticReport.search, the standard parameters include `_id`, `
 
 Per FHIR R4 § Practitioner.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `name`, `family`, `given`, `phonetic`, `telecom`, `email`, `phone`, `address` and its parts, `gender`, `active`, `communication`. The `HttpApi` description declares: `_count`, `_cursor`, `_id`, `identifier`, `name`, `family`, `given`. `name` is a FHIR `string` parameter matched against any part of the practitioner's names, and `family` and `given` against that part alone, each passed through as written (a literal value is escaped with `StringSearchParam.escape` first); the rest are not declared, so a client looking a practitioner up by licence number goes through `identifier` (the `system|value` form) rather than a dedicated parameter.
 
+## Organization search parameters (subset declared)
+
+Per FHIR R4 § Organization.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `name`, `phonetic`, `active`, `type`, `address` and its parts (`address-city`, `address-state`, `address-postalcode`, `address-country`, `address-use`), `partof`, `endpoint`. The `HttpApi` description declares: `_count`, `_cursor`, `_id`, `identifier`, `name`, `address`. `name` is a FHIR `string` parameter matched against the organization's `name` and each `alias`, and `address` against any part of any of its addresses, each passed through as written (a literal value is escaped with `StringSearchParam.escape` first). `identifier` is a `token`, passed through as written, so a pharmacy or lab is looked up by its store or licence number in the `system|value` form.
+
+Notably absent: `active`, `type`, `partof`, `endpoint`, `phonetic` and the `address-*` parts. Every parameter is single-valued.
+
+## Organization choice / required / backbone modeling
+
+`Organization` has no choice elements and no required fields beyond `resourceType`. Typed: `identifier` (Identifier[]), `active` (boolean), `type` (CodeableConcept[]), `name` (`FhirString`), `alias` (`FhirString` array), `telecom` (ContactPoint[]), `address` (Address[]), `partOf` (Reference), `endpoint` (Reference[]). `Organization.contact` is a backbone element (`organization-contact.ts`) with optional `purpose` (CodeableConcept), `name` (HumanName), `telecom` (ContactPoint[]) and `address` (Address).
+
+None of the resource's invariants is enforced: `org-1` (an organization has a `name` or an `identifier`) validates a payload with neither, and `org-2` / `org-3` (no `home` use on an `address` or `telecom`) validate one with it.
+
 ## DiagnosticReport / Practitioner choice / required modeling
 
 `DiagnosticReport.effective[x]` is `dateTime | Period`, modeled the same way as `Observation.effective[x]` (both slots optional, at most one populated — see above). Its required `status` (the ten-code `DiagnosticReport.status` value set) and `code` are modeled as plain required fields, with no `unknown`-default rescue for `status`: an absent status fails the decode. `media.link` is likewise required. `Practitioner` has no choice elements and no required fields beyond `resourceType`; its `qualification.code` is modeled as required, per the spec's 1..1.
