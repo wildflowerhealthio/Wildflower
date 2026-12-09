@@ -293,7 +293,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`record-sheet/record-sheet-host.tsx`) around the records decided automatically and
     gives the host and them the ref of their heading.
   - `record-sheet/record-sheet-host.tsx` — `RecordSheetHost`, the page's record sheet:
-    which record of the plan it is open for, any record, the one stable
+    its active record, any record of the plan, the one stable
     action that opens it, which it provides to its children as it is
     (`open-record-action-context.ts`, `OpenRecordActionContext`) and each
     row reads with `useOpenRecordAction()`, and the sheet, which it shows
@@ -305,13 +305,15 @@ The importer has no HTTP wire union to derive, so there is no separate
     when that row is gone from the page, focus goes to the Decided
     automatically heading (the host's `fallbackFocus`), which is focusable
     from script. When a read
-    again drops the record, the sheet is open for none from that render on,
-    so a later read that brings the record back does not open it. A read
+    again drops the active record, the sheet closes from that render on,
+    so a later read that brings the record back does not open it. Its
+    active record, its opener and that fallback are a record
+    dialog's (`use-record-dialog.ts`). A read
     again that keeps the record leaves it open, and a choice made in it
     while one runs is taken as any other is. While the write is in flight
     no row can open it, since the rows sit in a disabled fieldset. It also
-    hands the sheet a stable `showRecord(key)`, which shows another record
-    in the same sheet and leaves what opened the sheet as it was, so focus
+    hands the sheet a stable `switchActiveRecord(key)`, which makes another
+    record the sheet's active record and leaves what opened the sheet as it was, so focus
     still goes back to that row when the sheet closes.
   - `record-sheet/` — the **record sheet**, one folder.
     - `record-sheet.tsx` — `RecordSheet`: everything about one record and
@@ -338,8 +340,8 @@ The importer has no HTTP wire union to derive, so there is no separate
       over its one record: `openExistingRecordPicker`, and
       `existingRecordPicker`, props the sheet renders after its
       own dialog so the picker opens over the sheet), and the handler a
-      reference follows. Following a reference shows the record it names in
-      the same sheet (`showRecord`), committed at once so focus can go to
+      reference follows. Following a reference makes the record it names the
+      sheet's active record (`switchActiveRecord`), committed at once so focus can go to
       that record's title: the row followed is gone. When the picker closes,
       focus goes back to what opened it, or to the record's title when that
       is gone.
@@ -655,7 +657,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     `Menu` "Set every MedicationRequest" (Create all N, Reset to suggested,
     Don't add any, the last destructive); the people's section passes none.
     The group holds which of its records the existing-record picker is open
-    for (`existing-picker/use-existing-record-picking.ts`): each row gets
+    for (`existing-picker/use-existing-record-picking.ts`, over
+    `useRecordDialog`): each row gets
     the one stable `openExistingRecordPicker`, and the group shows the
     picker itself, after its rows, from what the hook gives while it is open
     (`existingRecordPicker`, the picker's props, never markup).
@@ -718,6 +721,18 @@ The importer has no HTTP wire union to derive, so there is no separate
     option that opened the picker would open it under a keyboard reader.
     The picker puts focus back on the link when it closes; the link keeps
     its element when the row moves among the changed rows.
+  - `use-record-dialog.ts` — `useRecordDialog`, which item of a list is a
+    dialog's active record (`activeRecord`), under its record's key:
+    `openRecord(key)` remembers the element that has focus and opens it,
+    `switchActiveRecord(key)` makes another record active in its place and
+    keeps what opened it (remembering what has focus only when the dialog
+    was closed), both stable, and `close()` closes it and, when what opened
+    it is gone from the page, focuses the list's fallback (focusable from
+    script). Once the list no longer holds the active record, the dialog
+    closes from that render on. The record sheet's host and
+    the existing-record picker's lists hold their dialog with it, each
+    unpacking it under its own names (`openRecordSheet`,
+    `openExistingRecordPicker`).
   - `existing-picker/existing-picker.tsx` — the **existing-record picker**: point an
     incoming Patient or Practitioner at an existing record the matcher did
     not offer. It opens for a record of a type an existing-record query can
@@ -1197,6 +1212,11 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   `plan/existing-picker/existing-record-query.test.ts` pins what text asks for by type
   (and, as a property, exactly the words typed whatever the spacing), the
   words a text holds and the types a query can be made for;
+  `plan/use-record-dialog.test.tsx` pins that the dialog has the record
+  it is opened with active and switches to another in its place, closes
+  once its active record leaves the list and stays closed when it comes
+  back, focuses the fallback on close only once what opened it is gone,
+  and keeps what opened it through a switch;
   `plan/existing-picker/existing-picker.test.tsx`
   renders the picker searching, with no server record, with a failed
   search, paging as its end comes into view until a short page limit cuts

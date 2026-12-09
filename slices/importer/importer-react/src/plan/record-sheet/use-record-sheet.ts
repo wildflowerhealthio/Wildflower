@@ -34,28 +34,28 @@ interface RecordSheet {
   /** What the picker shows and does while it is open; `None` while it is closed. */
   readonly existingRecordPicker: Option.Option<ExistingPickerProps>
   /** Show the record under `key` in the sheet, in place of this one, and focus its title. */
-  readonly handleShowRecord: (key: RecordKey.Type) => void
+  readonly handleSwitchActiveRecord: (key: RecordKey.Type) => void
 }
 
 /**
  * The record sheet's logic for `resolved`'s record.
  *
  * @remarks
- * Following a reference shows the other record in the same sheet
- * (`showRecord`). The row followed is gone once it is shown, so it is shown
+ * Following a reference makes the other record the sheet's active record
+ * (`switchActiveRecord`). The row followed is gone once it is shown, so it is shown
  * at once and focus goes to its title (`titleRef`), not left on nothing.
  *
  * The picker is over this one record (`useExistingRecordPicking`). When it
  * closes and what opened it is gone, focus goes to the title too.
  *
- * @param showRecord - Show the record under a key in the sheet
+ * @param switchActiveRecord - Make the record under a key the sheet's active record
  * @param review - The review the record is read off
  * @param referencedRecords - Every record of the review's resolution,
  *   titled once (`useReferencedRecords`)
  * @param resolved - The record the sheet is open for, as `review` resolves it
  */
 const useRecordSheet = (
-  showRecord: (key: RecordKey.Type) => void,
+  switchActiveRecord: (key: RecordKey.Type) => void,
   review: Review,
   referencedRecords: ReferencedRecords,
   resolved: PlanResolution.ResolvedRecord
@@ -70,9 +70,9 @@ const useRecordSheet = (
     [entry]
   )
   const referrers = useReferrers(review, referencedRecords, resolved)
-  const handleShowRecord = (key: RecordKey.Type): void => {
+  const handleSwitchActiveRecord = (key: RecordKey.Type): void => {
     flushSync(() => {
-      showRecord(key)
+      switchActiveRecord(key)
     })
     titleRef.current?.focus()
   }
@@ -85,7 +85,7 @@ const useRecordSheet = (
     ),
     openExistingRecordPicker,
     existingRecordPicker,
-    handleShowRecord,
+    handleSwitchActiveRecord,
   }
 }
 

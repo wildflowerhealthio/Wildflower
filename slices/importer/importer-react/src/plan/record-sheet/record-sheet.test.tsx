@@ -129,7 +129,7 @@ const renderSheet = (initial: Review, title: string): RenderedSheet => {
             Arr.findFirst(review.resolution, ({ entry }) => Equal.equals(entry.record.key, key))
           )}
           importInFlight={false}
-          showRecord={setKey}
+          switchActiveRecord={setKey}
           onClosed={onClosed}
         />
       </PlanContexts>
