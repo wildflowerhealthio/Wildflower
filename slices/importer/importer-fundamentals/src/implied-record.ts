@@ -106,6 +106,8 @@ const IMPLIED_RECORD_MAKERS: {
   PlanDefinition: Option.none(),
   // `status` and `subject`.
   Procedure: Option.none(),
+  // No `identifier` element to key it by.
+  Provenance: Option.none(),
 }
 
 /** {@link IMPLIED_RECORD_MAKERS} read by any R4 type, a type it does not list answering nothing. */
