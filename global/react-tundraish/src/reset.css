@@ -30,8 +30,11 @@
  * We do NOT adopt tundra's global `a` rule (flex + `::after { content:
  * '→' }`) — that style is opinionated for the tundra docs site and would
  * sprout arrows on every `<ItemList>` link / OAuth link / inline anchor
- * in this app. Text links here use tundra-css's `.text-link-N` classes
- * when they want the underlined-link treatment.
+ * in this app. A link takes the interactive-text ink (`--app-accent-text`,
+ * as `LinkButton` does) and the browser's own underline, with one ramp
+ * step up on hover. The rule sits in the reset layer, so a component that
+ * colours its own link (a tab, a wordmark, a button-shaped link) wins
+ * without matching its specificity.
  */
 @layer reset {
   * {
@@ -51,6 +54,15 @@
   a,
   label {
     cursor: pointer;
+  }
+
+  a {
+    color: var(--app-accent-text);
+    text-underline-offset: 3px;
+  }
+
+  a:hover {
+    color: var(--color-accent-2);
   }
 
   select {
