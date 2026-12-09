@@ -10,9 +10,10 @@
  * @packageDocumentation
  */
 import { type FhirResource, FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
-import { Either, Schema } from 'effect'
+import { Array as Arr, Either, Option, ParseResult, pipe, Schema } from 'effect'
 
 import {
+  editNotValidMessage,
   fieldCannotBeChangedMessage,
   shortenedValuePlaceholder,
   shortenedValuesEditedMessage,
@@ -24,6 +25,14 @@ import {
  * it keeps decodes back to a resource.
  */
 const editableJsonOf: (resource: FhirResource) => unknown = Schema.encodeSync(FhirResourceSchema)
+
+/**
+ * Whether two resources hold the same content, whatever order their JSON
+ * gave its fields in (`Schema.equivalence`): an edit that is the same
+ * resource as the one edited is no edit.
+ */
+const isSameResource: (resource: FhirResource, edit: FhirResource) => boolean =
+  Schema.equivalence(FhirResourceSchema)
 
 /** How many spaces each nesting level is indented by in the editable JSON. */
 const JSON_INDENT = 2
@@ -38,9 +47,13 @@ const TRUNCATION_THRESHOLD = 10_000
 
 /** One substitution the truncating pretty-printer made. */
 interface Substitution {
-  /** The path segments from the root to the truncated value. */
+  /** The path segments from the root to the truncated value, as the text was seeded. */
   readonly path: readonly (string | number)[]
-  /** The placeholder string that replaced the original, e.g. `"[10,000 bytes]"`. */
+  /**
+   * The placeholder string that replaced the original, e.g.
+   * `"[10,000 bytes]"`. No two substitutions of one print share a
+   * placeholder, so wherever an edit moves it, it names one original.
+   */
   readonly placeholder: string
   /** The original string value before truncation. */
   readonly original: string
@@ -64,7 +77,10 @@ const truncateForDisplay = (
   substitutions: Substitution[]
 ): unknown => {
   if (typeof value === 'string' && value.length >= threshold) {
-    const placeholder = shortenedValuePlaceholder(value.length)
+    const sameLengthBefore = substitutions.filter(
+      ({ original }) => original.length === value.length
+    ).length
+    const placeholder = shortenedValuePlaceholder(value.length, sameLengthBefore + 1)
     substitutions.push({ path: [...path], placeholder, original: value })
     return placeholder
   }
@@ -103,55 +119,42 @@ const prettyPrintResource = (resource: unknown): TruncatedPrint => {
 // Substitution restoration
 // ---------------------------------------------------------------------------
 
-const getAtPath = (obj: unknown, path: readonly (string | number)[]): unknown => {
-  let current: unknown = obj
-  for (const segment of path) {
-    if (current === null || current === undefined || typeof current !== 'object') return undefined
-    current = Reflect.get(current, segment)
-  }
-  return current
-}
-
-const setAtPath = (obj: unknown, path: readonly (string | number)[], value: unknown): void => {
-  let current: unknown = obj
-  for (let i = 0; i < path.length - 1; i++) {
-    if (current === null || current === undefined || typeof current !== 'object') return
-    current = Reflect.get(current, path[i])
-  }
-  if (current !== null && current !== undefined && typeof current === 'object') {
-    Reflect.set(current, path[path.length - 1], value)
-  }
-}
-
-/** The outcome of restoring substitutions into a parsed-back object. */
+/** The outcome of parsing the edited text with its substitutions restored. */
 interface RestoreResult {
   readonly restored: unknown
   readonly editedPlaceholders: readonly Substitution[]
 }
 
 /**
- * Given a parsed JSON value (from the user's edited text) and the
- * substitutions the pretty-printer recorded, restore every placeholder
- * the user left intact to its original value. Any placeholder the user
- * changed is collected in `editedPlaceholders` — those fields will
- * contain whatever the user typed, not the original data.
+ * Parse `text`, the user's edited text, restoring every placeholder left
+ * in it to the original it stands for. A placeholder is restored wherever
+ * it now sits: an element inserted or removed before it moves it, and it
+ * still names its own original. Any substitution whose placeholder is no
+ * longer in the text, and whose original is not there in its place, is
+ * collected in `editedPlaceholders`: what the user typed there, or nothing,
+ * replaces the original.
+ *
+ * @throws `SyntaxError` when `text` is not JSON
  */
-const restoreSubstitutions = (
-  parsed: unknown,
+const parseRestoringSubstitutions = (
+  text: string,
   substitutions: readonly Substitution[]
 ): RestoreResult => {
-  if (substitutions.length === 0) return { restored: parsed, editedPlaceholders: [] }
-  const editedPlaceholders: Substitution[] = []
-  const restored = structuredClone(parsed)
-  for (const sub of substitutions) {
-    const current = getAtPath(restored, sub.path)
-    if (current === sub.placeholder) {
-      setAtPath(restored, sub.path, sub.original)
-    } else if (current !== sub.original) {
-      editedPlaceholders.push(sub)
-    }
+  const originalByPlaceholder = new Map(
+    substitutions.map(({ placeholder, original }) => [placeholder, original])
+  )
+  const stringsRead = new Set<string>()
+  const restored: unknown = JSON.parse(text, (_key, value: unknown) => {
+    if (typeof value !== 'string') return value
+    stringsRead.add(value)
+    return originalByPlaceholder.get(value) ?? value
+  })
+  return {
+    restored,
+    editedPlaceholders: substitutions.filter(
+      ({ placeholder, original }) => !stringsRead.has(placeholder) && !stringsRead.has(original)
+    ),
   }
-  return { restored, editedPlaceholders }
 }
 
 // ---------------------------------------------------------------------------
@@ -163,6 +166,26 @@ class InvalidJsonError extends Error {
   constructor(cause: unknown) {
     super(cause instanceof Error ? cause.message : String(cause), { cause })
     this.name = 'InvalidJsonError'
+  }
+}
+
+/**
+ * Raised by {@link tryKeep} when the edit is JSON but does not decode as a
+ * FHIR resource. Its message is the first issue alone, by its path: the
+ * `ParseError`'s own message spells out the schema of every resource type.
+ *
+ * @throws When `parseError` holds no issue, which no `ParseError` does
+ */
+class InvalidResourceError extends Error {
+  constructor(parseError: ParseResult.ParseError) {
+    super(
+      pipe(
+        Arr.head(ParseResult.ArrayFormatter.formatErrorSync(parseError)),
+        Option.map(({ path, message }) => editNotValidMessage(path.join('.'), message)),
+        Option.getOrThrowWith(() => new Error('A ParseError holds no issue'))
+      )
+    )
+    this.name = 'InvalidResourceError'
   }
 }
 
@@ -203,10 +226,10 @@ const stringFieldOf = (resource: unknown, field: 'resourceType' | 'id'): string 
 
 /**
  * Try to keep one edit: parse the text, restore any truncation
- * substitutions, decode as {@link FhirResourceSchema}, and refuse a
- * change to the two read-only fields. `id` is read-only whether the
- * original has one or not: a record not yet written has none, and the
- * import gives it one.
+ * substitutions, refuse a change to the two read-only fields, and decode
+ * as {@link FhirResourceSchema}. `id` is read-only whether the original has
+ * one or not: a record not yet written has none, and the import gives it
+ * one.
  *
  * When `substitutions` are provided and the user has edited one or
  * more placeholders, returns `Left(PlaceholderEditedWarning)` unless
@@ -214,11 +237,11 @@ const stringFieldOf = (resource: unknown, field: 'resourceType' | 'id'): string 
  * after the reviewer confirms.
  *
  * @returns `Right` the decoded resource, or `Left` the error the banner
- *   should render — a `ParseError` for a schema failure, an
- *   {@link InvalidJsonError} for malformed JSON, a
+ *   should render — an {@link InvalidJsonError} for malformed JSON, a
  *   {@link PlaceholderEditedWarning} when truncated fields were edited,
- *   or an {@link ImmutableFieldChangedError} for an attempt to change
- *   `id` or `resourceType`.
+ *   an {@link ImmutableFieldChangedError} for an attempt to change `id`
+ *   or `resourceType`, or an {@link InvalidResourceError} for a schema
+ *   failure.
  */
 const tryKeep = (
   text: string,
@@ -226,38 +249,40 @@ const tryKeep = (
   substitutions: readonly Substitution[] = [],
   options?: { readonly force?: boolean }
 ): Either.Either<FhirResource, unknown> => {
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(text)
-  } catch (error) {
-    return Either.left(new InvalidJsonError(error))
-  }
-  const { restored, editedPlaceholders } = restoreSubstitutions(parsed, substitutions)
+  const parsed = Either.try({
+    try: () => parseRestoringSubstitutions(text, substitutions),
+    catch: (error) => new InvalidJsonError(error),
+  })
+  if (Either.isLeft(parsed)) return Either.left(parsed.left)
+  const { restored, editedPlaceholders } = parsed.right
   if (editedPlaceholders.length > 0 && options?.force !== true) {
     return Either.left(new PlaceholderEditedWarning(editedPlaceholders))
   }
-  const decoded = Schema.decodeUnknownEither(FhirResourceSchema)(restored)
-  if (Either.isLeft(decoded)) return Either.left(decoded.left)
   const originalType = stringFieldOf(original, 'resourceType')
-  const nextType = stringFieldOf(decoded.right, 'resourceType')
+  const nextType = stringFieldOf(restored, 'resourceType')
   if (originalType !== null && nextType !== originalType) {
     return Either.left(new ImmutableFieldChangedError('resourceType', originalType, nextType))
   }
   const originalId = stringFieldOf(original, 'id')
-  const nextId = stringFieldOf(decoded.right, 'id')
+  const nextId = stringFieldOf(restored, 'id')
   if (nextId !== originalId) {
     return Either.left(new ImmutableFieldChangedError('id', originalId, nextId))
   }
-  return Either.right(decoded.right)
+  return Either.mapLeft(
+    Schema.decodeUnknownEither(FhirResourceSchema)(restored),
+    (parseError) => new InvalidResourceError(parseError)
+  )
 }
 
 export {
   editableJsonOf,
   ImmutableFieldChangedError,
   InvalidJsonError,
+  InvalidResourceError,
+  isSameResource,
+  parseRestoringSubstitutions,
   PlaceholderEditedWarning,
   prettyPrintResource,
-  restoreSubstitutions,
   TRUNCATION_THRESHOLD,
   tryKeep,
 }

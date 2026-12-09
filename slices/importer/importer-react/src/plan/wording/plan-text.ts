@@ -883,10 +883,12 @@ const KEEP_ANYWAY_LABEL = 'Keep anyway'
 
 /**
  * What stands in the editor's text for a string value too long to show:
- * "[10,000 bytes]". Left as it is, the value is kept whole.
+ * "[10,000 bytes]", or "[10,000 bytes #2]" for the second value of that
+ * length (`nthOfLength`), so each stands for one value. Left as it is, the
+ * value is kept whole.
  */
-const shortenedValuePlaceholder = (length: number): string =>
-  `[${length.toLocaleString('en-US')} bytes]`
+const shortenedValuePlaceholder = (length: number, nthOfLength: number): string =>
+  `[${length.toLocaleString('en-US')} bytes${nthOfLength === 1 ? '' : ` #${nthOfLength}`}]`
 
 /** Said of an edit that changes `field`, which an edit cannot: "id cannot be changed: it is pat-1, and the edit says pat-2." */
 const fieldCannotBeChangedMessage = (
@@ -895,6 +897,15 @@ const fieldCannotBeChangedMessage = (
   to: string | null
 ): string =>
   `${field} cannot be changed: ${from === null ? 'the record has none' : `it is ${from}`}, and the edit ${to === null ? 'has none' : `says ${to}`}.`
+
+/**
+ * Said of an edit that is JSON but not a record FHIR allows: the field it
+ * goes wrong at, by its path, and what was expected there. "The edit is not
+ * a valid record. gender: Expected "male" | "female", actual "x"". `path` is
+ * empty when it goes wrong at the top.
+ */
+const editNotValidMessage = (path: string, expectation: string): string =>
+  `The edit is not a valid record. ${path === '' ? '' : `${path}: `}${expectation}`
 
 /**
  * Said of an edit that changes the text standing in for values too long to
@@ -963,6 +974,7 @@ export {
   KEEP_ANYWAY_LABEL,
   shortenedValuePlaceholder,
   fieldCannotBeChangedMessage,
+  editNotValidMessage,
   shortenedValuesEditedMessage,
   editsNotKeptLine,
   COMPLETE_HEADING,

@@ -14,6 +14,7 @@ import {
 } from '../../wording/plan-text.ts'
 import {
   editableJsonOf,
+  isSameResource,
   PlaceholderEditedWarning,
   prettyPrintResource,
   tryKeep,
@@ -47,11 +48,13 @@ interface ResourceEditorProps {
  * edit is refused is said above the actions, and the dialog stays open.
  *
  * A string value of 10,000 characters or more is shown as a placeholder,
- * `[N bytes]`. A placeholder left as it is keeps the value whole. Editing
- * one asks first: what is typed there replaces the whole value.
+ * `[N bytes]`. A placeholder left as it is keeps the value whole, wherever
+ * the edit moves it. Editing or removing one asks first: what is typed
+ * there replaces the whole value.
  *
- * Keep edit with the text as it was seeded keeps nothing and closes, so a
- * record is not marked edited for no edit.
+ * Keep edit with text that decodes to the resource as it stood
+ * (`isSameResource`), untouched or only laid out another way, keeps nothing
+ * and closes, so a record is not marked edited for no edit.
  *
  * The text is seeded once, when the editor mounts. Its opener mounts it to
  * open it and unmounts it once it has closed.
@@ -70,10 +73,6 @@ const ResourceEditor = ({
   const [warning, setWarning] = useState<PlaceholderEditedWarning | null>(null)
 
   const handleKeep = (force: boolean): void => {
-    if (text === seeded.text) {
-      setOpen(false)
-      return
-    }
     Either.match(tryKeep(text, original, seeded.substitutions, { force }), {
       onLeft: (refusal) => {
         const isWarning = refusal instanceof PlaceholderEditedWarning
@@ -81,7 +80,7 @@ const ResourceEditor = ({
         setError(isWarning ? null : refusal)
       },
       onRight: (edit) => {
-        onEdit(edit)
+        if (!isSameResource(resource, edit)) onEdit(edit)
         setOpen(false)
       },
     })
