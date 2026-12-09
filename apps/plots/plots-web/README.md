@@ -58,7 +58,7 @@ their record, lay it out.
   patients) — `fetchObservationPage` and `fetchMedicationRequestPage`
   (MedicationRequests decode with a required `id`) — each drained to its last
   page by `react-kitchen-sink`'s `useFetchEveryPage`, so the sources page
-  concurrently and the chart re-renders as pages arrive. There is no scroll sentinel. Each read's
+  concurrently and the chart re-renders as pages arrive, with no scrolling to load them. Each read's
   `pagedQueryStatusOf` is folded into one `RecordRead` — `loading`, `failed`
   (a first page failed) or `read` — with `readRecord` over what has landed,
   whether the record is complete, whether more is loading, which reads a later
