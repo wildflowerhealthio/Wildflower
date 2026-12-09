@@ -11,7 +11,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { RouteTabs } from './route-tabs.tsx'
+import { RouteTabs, type RouteTabsNarrowShape } from './route-tabs.tsx'
 import styles from './route-tabs.module.css'
 
 /** The server page's child routes, in strip order: path segment and label. */
@@ -25,6 +25,7 @@ const serverTabs = [
 interface ServerPageOptions {
   readonly initialEntries: readonly string[]
   readonly wideFromOwnWidth?: number
+  readonly whenNarrow?: RouteTabsNarrowShape
 }
 
 /**
@@ -36,6 +37,7 @@ interface ServerPageOptions {
 const renderServerPage = ({
   initialEntries,
   wideFromOwnWidth,
+  whenNarrow,
 }: ServerPageOptions): RouterHistory => {
   const history = createMemoryHistory({
     initialEntries: [...initialEntries],
@@ -59,6 +61,7 @@ const renderServerPage = ({
         }))}
         aria-label="Server details"
         wideFromOwnWidth={wideFromOwnWidth}
+        whenNarrow={whenNarrow}
       />
     ),
   })
@@ -356,6 +359,17 @@ describe('RouteTabs', () => {
       const root = rootOf(await findStrip())
       expect(hasClass(root, styles['route-tabs--sized-by-viewport'])).toBe(true)
       expect(hasClass(root, styles['route-tabs--wide'])).toBe(false)
+      expect(hasClass(root, styles['route-tabs--pill-when-narrow'])).toBe(false)
+    })
+
+    it('keeps the pill below the wide width with `whenNarrow="pill"`', async () => {
+      // Arrange / Act
+      renderServerPage({ initialEntries: ['/servers/example/status'], whenNarrow: 'pill' })
+
+      // Assert: the viewport still picks the wide shape; the pill holds below it too.
+      const root = rootOf(await findStrip())
+      expect(hasClass(root, styles['route-tabs--sized-by-viewport'])).toBe(true)
+      expect(hasClass(root, styles['route-tabs--pill-when-narrow'])).toBe(true)
     })
 
     it('is wide from `wideFromOwnWidth` of its own width, re-measuring on resize', async () => {
@@ -376,6 +390,30 @@ describe('RouteTabs', () => {
       expect(wideAtThreshold).toBe(true)
       expect(hasClass(root, styles['route-tabs--wide'])).toBe(false)
       expect(hasClass(root, styles['route-tabs--sized-by-viewport'])).toBe(false)
+    })
+
+    it('keeps the pill under `wideFromOwnWidth` too, measuring its own width as before', async () => {
+      // Arrange
+      const rootWidth = { current: 600 }
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() =>
+        DOMRect.fromRect({ x: 0, y: 0, width: rootWidth.current, height: 40 })
+      )
+      renderServerPage({
+        initialEntries: ['/servers/example/status'],
+        wideFromOwnWidth: 600,
+        whenNarrow: 'pill',
+      })
+      const root = rootOf(await findStrip())
+      const wideAtThreshold = hasClass(root, styles['route-tabs--wide'])
+
+      // Act
+      rootWidth.current = 599
+      fireResize()
+
+      // Assert
+      expect(wideAtThreshold).toBe(true)
+      expect(hasClass(root, styles['route-tabs--wide'])).toBe(false)
+      expect(hasClass(root, styles['route-tabs--pill-when-narrow'])).toBe(true)
     })
   })
 })

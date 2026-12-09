@@ -57,3 +57,5 @@ ad-hoc inline styles:
 - Tabs that switch a page's view are `RouteTabs` (one child route per tab, so
   each tab can be linked to); `SegmentedToggle` is for a one-of-N choice that
   isn't navigation, such as a range preset.
+- Where a reader is in a fixed sequence of steps is a `StepIndicator`; it
+  only shows the way through, so its steps are not links or buttons.
