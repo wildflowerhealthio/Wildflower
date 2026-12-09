@@ -13,11 +13,11 @@ const NumFromStr = Schema.NumberFromString.pipe(Schema.int(), Schema.greaterThan
  * `status` is narrowed to the `List.status` value set; `date` is a
  * {@link DateSearchParam.Schema}, matched by the server against `List.date`.
  * `_id`, `identifier` and `code` are `token` parameters, `subject`, `patient`
- * and `item` (the lists an entry references a resource from) `reference`
- * parameters and `title` a `string` parameter, each passed through as
- * written, so several comma-joined values match any of them; a literal
- * value goes through `TokenSearchParam.escape` or `StringSearchParam.escape`
- * first. The narrowings are catalogued in
+ * and `item` (the lists with an entry referencing the given resource)
+ * `reference` parameters and `title` a `string` parameter, each passed
+ * through as written, so several comma-joined values match any of them; a
+ * literal value goes through `TokenSearchParam.escape` or
+ * `StringSearchParam.escape` first. The narrowings are catalogued in
  * `fhir-r4/docs/Client Capabilities Reference.md`.
  */
 const SearchParams = Schema.Struct({

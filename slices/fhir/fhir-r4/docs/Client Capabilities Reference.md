@@ -396,7 +396,7 @@ A workout fits this shape as one `Procedure`: `basedOn` names the exercise `Serv
 
 Per FHIR R4 § List.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `status`, `code`, `subject`, `patient`, `item`, `source`, `title`, `date`, `empty-reason`, `encounter`, `notes`. The `HttpApi` description declares: `_count`, `_cursor`, `_id`, `identifier`, `status`, `code`, `subject`, `patient`, `item`, `title`, `date`.
 
-`status` is narrowed to the `List.status` value set (`current | retired | entered-in-error`). `date` is the shared **`DateSearchParam`** value (see "Date search parameter modelling" above), matched by the server against `List.date`. `identifier`, `code`, `subject`, `patient`, `item` (the lists with an entry referencing a resource) and `title` are plain strings passed through as written, so a comma-joined value reaches the server as several values, any of which matches; a literal value goes through `TokenSearchParam.escape` or `StringSearchParam.escape` first.
+`status` is narrowed to the `List.status` value set (`current | retired | entered-in-error`). `date` is the shared **`DateSearchParam`** value (see "Date search parameter modelling" above), matched by the server against `List.date`. `identifier`, `code`, `subject`, `patient`, `item` (the lists with an entry referencing the given resource) and `title` are plain strings passed through as written, so a comma-joined value reaches the server as several values, any of which matches; a literal value goes through `TokenSearchParam.escape` or `StringSearchParam.escape` first.
 
 Notably absent: `source`, `encounter`, `empty-reason`, `notes`.
 
