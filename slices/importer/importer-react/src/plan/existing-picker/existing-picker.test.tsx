@@ -238,17 +238,17 @@ describe('ExistingPicker', () => {
       screen.getByRole<HTMLButtonElement>('button', { name: CHOOSE_A_RECORD_LABEL }).disabled
     ).toBe(true)
   })
-  it('closes once the pick is made, and stays open while it is not, as when its confirm is cancelled', async () => {
-    // Arrange — one Patient stored; the first pick is not made, the second is
+  it('closes once the pick resolves Changed, and stays open when it resolves Cancelled', async () => {
+    // Arrange — one Patient stored; the first pick is cancelled, the second made
     currentRunAuthed = routingServer({
       stored: [
         { resourceType: 'Patient', id: 's-banks', name: [{ family: 'Banks', given: ['Tyra'] }] },
       ],
     })
     let makesPick = false
-    const onPick = vi.fn<ComponentProps<typeof ExistingPicker>['onPick']>((_picked, options) => {
-      if (makesPick) options.afterChange?.()
-    })
+    const onPick = vi.fn<ComponentProps<typeof ExistingPicker>['onPick']>(() =>
+      Promise.resolve(makesPick ? 'Changed' : 'Cancelled')
+    )
     renderPicker(onPick)
     await userEvent.click(await screen.findByRole('radio', { name: /Tyra Banks/u }))
     const isOpen = (): boolean =>

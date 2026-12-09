@@ -157,9 +157,7 @@ describe('AutomaticChoiceRecordRow', () => {
     expect(selectedLabel()).toBe("Don't add")
     expect(screen.getByText('Changed')).toBeDefined()
 
-    resetChoices.mockImplementation((_keys, options) => {
-      options?.afterChange?.()
-    })
+    resetChoices.mockResolvedValue('Changed')
     await userEvent.click(screen.getByRole('button', { name: 'Reset' }))
 
     expect({
