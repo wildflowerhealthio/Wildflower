@@ -12,11 +12,12 @@ import {
   type FhirResourceWithId,
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Data, Equal, HashMap, Option, pipe } from 'effect'
+import { Array as Arr, Data, Equal, HashMap, Option } from 'effect'
 
 import {
   type Difference,
   DifferencesMemo,
+  EditStart,
   ExistingRecord,
   type ImportPlan,
   IncomingRecord,
@@ -256,27 +257,25 @@ const mergedResourceOf = (
 
 /**
  * The resource an edit of `entry` starts from: its edit, when it has one;
- * else, when its effective choice merges it into an existing record, what
- * that merge writes ({@link mergedResourceOf}), under the existing
- * record's id; else its record's resource, which has no id until it is
+ * else the resource where an edit starts by its effective choice
+ * (`EditStart.ofChoice`). That is, for a merge into an existing record,
+ * what the merge writes ({@link mergedResourceOf}), under the existing
+ * record's id; else the record's own resource, which has no id until it is
  * written.
  *
  * @remarks
  * An edit replaces the content of what its record writes whole
  * (`MergeSequence`), so an edit of a merge starts from the merge's result,
  * and keeps every field only the existing record holds. Records after it
- * in merge order still lay their taken fields over the edit.
+ * in merge order still lay their taken fields over the edit. A choice
+ * that moves where an edit starts removes the edit (`PlanEntry.withChoice`).
  */
 const editStartOf = (possibleMerges: PossibleMerges, entry: PlanEntry.Type): FhirResource =>
   Option.getOrElse(entry.edit, () =>
-    pipe(
-      PlanEntry.effectiveChoice(entry),
-      Option.filter(RecordChoice.is('MergeIntoExistingRecord')),
-      Option.match({
-        onNone: (): FhirResource => IncomingRecord.resourceOf(entry.record),
-        onSome: (merge) => mergedResourceOf(possibleMerges, entry, merge),
-      })
-    )
+    EditStart.match(EditStart.ofChoice(PlanEntry.effectiveChoice(entry)), {
+      OwnResource: (): FhirResource => IncomingRecord.resourceOf(entry.record),
+      MergedResult: ({ merge }) => mergedResourceOf(possibleMerges, entry, merge),
+    })
   )
 
 export {

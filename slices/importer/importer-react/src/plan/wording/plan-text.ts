@@ -885,7 +885,8 @@ interface ChoiceChangeConfirmText {
  * What the confirm says before a choice change removes edits: for one
  * record's control, "Change the choice?" and "This also removes your edit.
  * What you typed is lost."; for a control over several records, "Change the
- * choices?" and "This also removes 2 edits."
+ * choices?" and "This also removes 2 edits. What you typed in them is
+ * lost.", or "This also removes 1 edit. What you typed in it is lost."
  */
 const choiceChangeConfirmText = (
   scope: 'Record' | 'Records',
@@ -899,7 +900,7 @@ const choiceChangeConfirmText = (
       }
     : {
         title: 'Change the choices?',
-        line: `This also removes ${countOf(editsRemoved, 'edit')}.`,
+        line: `This also removes ${countOf(editsRemoved, 'edit')}. What you typed in ${editsRemoved === 1 ? 'it' : 'them'} is lost.`,
         confirmLabel: 'Change choices',
       }
 
@@ -923,11 +924,11 @@ const NEW_RECORD_EDIT_CONSEQUENCE =
 
 /**
  * Said under the record's title in the editor of a record not added, or
- * with no choice yet: the edit is used only once the record is saved or
- * merged, and what an edit cannot change.
+ * with no choice yet: the edit is used only once the record is saved as
+ * new, since a merge removes it, and what an edit cannot change.
  */
 const NOT_ADDED_EDIT_CONSEQUENCE =
-  "Used in place of the record read from the file if you save or merge it. Its resourceType and identifiers can't be changed."
+  "Used in place of the record read from the file if you save it. Its resourceType and identifiers can't be changed."
 
 /** What keeping an edit does to the record, said under its title in its editor, by its effective choice (`PlanEntry.effectiveChoice`). */
 const editConsequenceOf = (choice: Option.Option<RecordChoice.Type>): string =>

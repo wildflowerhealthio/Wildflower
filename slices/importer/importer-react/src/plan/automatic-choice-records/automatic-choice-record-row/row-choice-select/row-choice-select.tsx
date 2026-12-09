@@ -33,9 +33,9 @@ interface RowChoiceSelectProps {
  * per option on Windows and in Firefox. A choice's value is its place in the
  * list.
  *
- * A choice that changes an edited record's choice asks first, since it
- * removes the edit (`ChoiceChangeConfirm`); Cancel leaves the select as it
- * was.
+ * A choice that moves where an edited record's edit starts asks first,
+ * since it removes the edit (`PlanEntry.withChoice`, `ChoiceChangeConfirm`);
+ * Cancel leaves the select as it was.
  */
 const RowChoiceSelect = ({ row }: RowChoiceSelectProps): JSX.Element => {
   const { makeChoice } = useImportActions()

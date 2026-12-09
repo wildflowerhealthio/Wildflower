@@ -18,9 +18,10 @@ import { possibleMergeIntoPicked } from './possible-merges.ts'
  * The differences are those of the possible merge into `existing`
  * (`possibleMergeIntoPicked`): what has accumulated into `existing` when
  * the record's turn comes is applied to it first. They are read off the
- * record's resource, not its edit: a pick of another existing record than
- * the one the record merges into removes its edit (`ImportPlan.choose`),
- * and a pick of that one keeps it, which the fields taken do not change.
+ * record's resource, not its edit: a pick moves where an edit starts, and
+ * so removes the edit (`ImportPlan.choose`), unless the record already
+ * merges into `existing`; then it keeps the edit, which the fields taken
+ * do not change.
  *
  * @returns `None` when `plan` holds no entry for a record under `key`.
  */

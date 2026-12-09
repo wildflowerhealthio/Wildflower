@@ -46,9 +46,9 @@ type ChoiceTag = RecordChoice.Type['_tag']
  * What the import does with one record, in its sheet: one radio group,
  * "On import", of use this existing record, save as a new record and don't
  * add, each with what choosing it does. The option the record's suggestion
- * chose carries a Suggested chip and why. A choice that changes an edited
- * record's choice asks first, since it removes the edit
- * (`ChoiceChangeConfirm`).
+ * chose carries a Suggested chip and why. A choice that moves where an
+ * edited record's edit starts asks first, since it removes the edit
+ * (`PlanEntry.withChoice`, `ChoiceChangeConfirm`).
  *
  * @remarks
  * "Use this existing record" is offered when the record has an existing

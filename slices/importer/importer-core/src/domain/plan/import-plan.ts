@@ -100,11 +100,11 @@ const modifyEntries = (
   }
 }
 
-/** `plan` with the reviewer's `choice` for every record under one of `keys`, each edit removed whose record's choice that changes (`PlanEntry.withChoice`). */
+/** `plan` with the reviewer's `choice` for every record under one of `keys`, each edit removed whose start that moves (`PlanEntry.withChoice`). */
 const choose = (plan: Type, keys: Iterable<RecordKey.Type>, choice: RecordChoice.Type): Type =>
   modifyEntries(plan, keys, (entry) => PlanEntry.withChoice(entry, choice))
 
-/** `plan` with the reviewer's choice cleared for every record under one of `keys`, back to its suggestion, each edit removed whose record's choice that changes (`PlanEntry.withChoiceCleared`). */
+/** `plan` with the reviewer's choice cleared for every record under one of `keys`, back to its suggestion, each edit removed whose start that moves (`PlanEntry.withChoiceCleared`). */
 const reset = (plan: Type, keys: Iterable<RecordKey.Type>): Type =>
   modifyEntries(plan, keys, PlanEntry.withChoiceCleared)
 

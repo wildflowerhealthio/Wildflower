@@ -6,11 +6,12 @@
  * @packageDocumentation
  */
 import { type FhirResource, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, type Equivalence, Match, Option, Schema } from 'effect'
+import { Array as Arr, Match, Option, Schema } from 'effect'
 
 import * as ExistingRecord from '../matches/existing-record.ts'
 import type * as MatchedRecord from '../matches/matched-record.ts'
 import * as IncomingRecord from '../records/incoming-record.ts'
+import * as EditStart from './edit-start.ts'
 import * as RecordChoice from './record-choice.ts'
 import * as Suggestion from './suggestion.ts'
 
@@ -56,35 +57,26 @@ const make = (
 })
 
 /**
- * Whether an edit made over what `before` writes is made over what `after`
- * writes too: they are one choice, or merge into one existing record
- * whatever fields each takes, since an edited record's own fields taken are
- * not laid over its edit (`MergeSequence`).
- */
-const isSameEditTarget: Equivalence.Equivalence<RecordChoice.Type> = (before, after) =>
-  RecordChoice.is('MergeIntoExistingRecord')(before) &&
-  RecordChoice.is('MergeIntoExistingRecord')(after)
-    ? sameStoredResource(before.existing, after.existing)
-    : before._tag === after._tag
-
-/**
  * `changed`, `entry` with another choice, keeping `entry`'s edit only when
- * its effective choice ({@link effectiveChoice}) writes over the same
- * ({@link isSameEditTarget}): an edit is made over what one choice writes,
- * so changing the choice removes it.
+ * an edit starts where it did ({@link EditStart.equivalence} of each
+ * effective choice's {@link EditStart.ofChoice}): an edit is made over where
+ * it started, so a choice that moves the start removes it.
  */
-const keepingEditIfSameChoice = (entry: Type, changed: Type): Type =>
-  Option.getEquivalence(isSameEditTarget)(effectiveChoice(entry), effectiveChoice(changed))
+const keepingEditIfSameStart = (entry: Type, changed: Type): Type =>
+  EditStart.equivalence(
+    EditStart.ofChoice(effectiveChoice(entry)),
+    EditStart.ofChoice(effectiveChoice(changed))
+  )
     ? changed
     : { ...changed, edit: Option.none() }
 
-/** `entry` with the reviewer's `choice`. Its edit is removed when that changes its effective choice. */
+/** `entry` with the reviewer's `choice`. Its edit is removed when that moves where an edit starts. */
 const withChoice = (entry: Type, choice: RecordChoice.Type): Type =>
-  keepingEditIfSameChoice(entry, { ...entry, chosen: Option.some(choice) })
+  keepingEditIfSameStart(entry, { ...entry, chosen: Option.some(choice) })
 
-/** `entry` with the reviewer's choice cleared, back to its suggestion. Its edit is removed when that changes its effective choice. */
+/** `entry` with the reviewer's choice cleared, back to its suggestion. Its edit is removed when that moves where an edit starts. */
 const withChoiceCleared = (entry: Type): Type =>
-  keepingEditIfSameChoice(entry, { ...entry, chosen: Option.none() })
+  keepingEditIfSameStart(entry, { ...entry, chosen: Option.none() })
 
 /** Whether `changed`, `entry` with another choice, has lost `entry`'s edit. */
 const removesEdit = (entry: Type, changed: Type): boolean =>

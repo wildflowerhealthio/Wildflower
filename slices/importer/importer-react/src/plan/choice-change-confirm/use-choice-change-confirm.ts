@@ -1,8 +1,9 @@
 /**
  * Use choice change confirm: a control's confirm before a choice change
- * that removes edits. An edit is made over what one choice writes, so it
- * goes when the record's choice changes (`PlanEntry.withChoice`): a control
- * asks first, and makes the change only on the reviewer's yes.
+ * that removes edits. An edit is made over where it starts, so it goes
+ * when the record's choice moves that start (`PlanEntry.withChoice`,
+ * `EditStart`): a control asks first, and makes the change only on the
+ * reviewer's yes.
  *
  * @packageDocumentation
  */

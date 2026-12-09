@@ -362,8 +362,9 @@ const statusTextOf = (search: ExistingRecordSearch, listsNone: boolean): string 
  * The search field has focus once the dialog opens; the `Dialog` puts focus
  * back on what opened it once it closes. Picking a record calls `onPick`,
  * then closes the dialog; Cancel, Escape and the × close it with the
- * entry's choice as it was. A pick that changes an edited record's choice
- * asks first, since it removes the edit (`ChoiceChangeConfirm`); Cancel
+ * entry's choice as it was. A pick asks first when it removes the
+ * record's edit, as every pick does but of the existing record the record
+ * already merges into (`PlanEntry.withChoice`, `ChoiceChangeConfirm`); Cancel
  * there leaves the picker open. While a search is read the last one's records
  * stay listed, the selection with them; a record the search no longer lists
  * once it lands is not selected. "No records match" is said only once the

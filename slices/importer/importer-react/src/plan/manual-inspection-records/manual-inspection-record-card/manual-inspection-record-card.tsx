@@ -73,8 +73,8 @@ interface ManualInspectionRecordCardProps {
  * actions from context (`useImportActions`), the same on every render, and
  * calls them, as `openExistingRecordPicker`, with its record's key.
  *
- * A choice that changes an edited record's choice asks first, since it
- * removes the edit (`ChoiceChangeConfirm`).
+ * A choice that moves where an edited record's edit starts asks first,
+ * since it removes the edit (`PlanEntry.withChoice`, `ChoiceChangeConfirm`).
  */
 const UnmemoisedManualInspectionRecordCard = ({
   entry,

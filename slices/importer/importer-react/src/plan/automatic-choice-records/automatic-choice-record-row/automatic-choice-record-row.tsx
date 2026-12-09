@@ -34,8 +34,9 @@ interface AutomaticChoiceRecordRowProps {
  * record, its detail and its reason line, which together are a button that
  * opens the record's sheet, and its choice (`RowChoiceSelect`): use one of
  * its existing records, save it as a new record, or don't add it. Reset is
- * offered only for a changed row. A reset that changes an edited record's
- * choice removes its edit, so it asks first (`ChoiceChangeConfirm`). Reset
+ * offered only for a changed row. A reset that moves where an edited
+ * record's edit starts removes the edit (`PlanEntry.withChoiceCleared`),
+ * so it asks first (`ChoiceChangeConfirm`). Reset
  * takes itself away, so once the row is back to its suggestion, focus
  * moves to the row's choice. A Patient's or a
  * Practitioner's row also links, under its choice, to the existing-record
