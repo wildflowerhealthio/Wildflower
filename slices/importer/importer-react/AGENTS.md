@@ -347,9 +347,13 @@ The importer has no HTTP wire union to derive, so there is no separate
       `existingRecordPicker`, props the sheet renders after its
       own dialog so the picker opens over the sheet), the editor of its JSON
       the same way (`openResourceEditor`, and `resourceEditor`, props the
-      sheet renders after its own dialog, over the record's resource as
-      reviewed, so an edit is changed from where it stands; a kept edit is
-      the record's, by the import's `editRecord`), and the handler a
+      sheet renders after its own dialog, over where an edit of the record
+      starts (`editStartOf`): its edit, so an edit is changed from where it
+      stands; else, for a merge, what the merge writes, under the existing
+      record's id; else the record's resource, which has no id. The editor's
+      line is the merge's or the new record's by the record's effective
+      choice. A kept edit is the record's, by the import's `editRecord`),
+      and the handler a
       reference follows. Following a reference makes the record it names the
       sheet's active record (`switchActiveRecord`), committed at once so focus can go to
       that record's title: the row followed is gone. When the picker closes,
@@ -473,22 +477,33 @@ The importer has no HTTP wire union to derive, so there is no separate
     - `record-edit/record-edit-links.tsx` — `RecordEditLinks`: under a
       divider, the link **Edit JSON**, which reads **Change edit** once the
       record is edited, beside **Remove edit**, which takes the edit away
-      (the import's `editRecord` with `None`, `useImportActions`), commits
-      it at once and moves focus to the link beside it, since it takes
-      itself away. Both are disabled while the write is in flight.
+      (the import's `editRecord` with `None`, `useImportActions`) and
+      moves focus to the link beside it, which stays, since it takes
+      itself away. Both are disabled while the write is in flight, and
+      **Edit JSON** and **Change edit** while the files are read again
+      (`isReadingAgain`, which the page reads off its settings status and
+      passes down through `RecordSheetHost` and `RecordSheet`), since the
+      read again keeps no edit. **Remove edit** stays, and moves focus to
+      the sheet's title then (`titleRef`).
     - `resource-editor/resource-editor.tsx` — `ResourceEditor`, the
       reviewer's JSON editor for one record's resource, in a `Dialog`
-      titled "Edit": the record's title, "Written as is, in place of the
-      decoded record. Its resourceType and id cannot be changed.", a mono
+      titled "Edit JSON": the record's title, its `line` (for a merge
+      "Written as is over the existing record. Its resourceType and id
+      can't be changed.", else "Saved as is, in place of the record read
+      from the file. Its resourceType can't be changed."), a mono
       `<textarea>` named "Record JSON", why an edit is refused (an
       `ErrorBanner`) above **Cancel** and **Keep edit**. The text is the
       resource as it is written, encoded through `FhirResourceSchema` and
-      pretty-printed, seeded once when the editor mounts. A kept edit
+      pretty-printed, seeded once when the editor mounts. It leaves out
+      each field, at any depth, that holds null or an empty array and that
+      decoding puts back, tried one field at a time: a field a schema
+      defaults, never one a passthrough holds. So the untouched text
+      decodes to the resource it was seeded from. A kept edit
       closes the dialog; a refused one leaves it open. Keep edit with text
       that decodes to the resource as it stood, untouched or only laid out
       another way, keeps nothing and closes, so no record is marked edited
       for no edit. `resource-editor-helpers.ts` holds its pure parts:
-      `editableJsonOf`; `isSameResource` (`Schema.equivalence`), which
+      `editableJsonOf`, the JSON the text is printed from; `isSameResource` (`Schema.equivalence`), which
       tells an edit that is no edit; `prettyPrintResource`, which shows a
       string value of 10,000 characters or more as a placeholder, `[N
       bytes]`, each one of a print its own (`[N bytes #2]` for a second
@@ -496,8 +511,10 @@ The importer has no HTTP wire union to derive, so there is no separate
       `parseRestoringSubstitutions`, which parses the text and puts back the
       value of each placeholder left in it, wherever the edit moved it; and
       `tryKeep`, which refuses text that is not JSON (`InvalidJsonError`), a
-      changed `resourceType` or `id` (`ImmutableFieldChangedError`; a
-      record not yet written has no id, and an edit cannot give it one), an
+      changed `resourceType` or `id` (`ImmutableFieldChangedError`, "The id
+      can't be changed from pat-1. The edit has pat-2."; a record not yet
+      written has no id, and an edit cannot give it one: "This record has no
+      id until it's written. Take the id out of the edit."), an
       edit that does not decode as a FHIR resource (`InvalidResourceError`,
       which says the first field it goes wrong at and what was expected
       there, not the `ParseError`'s own message, which spells out every
@@ -1368,10 +1385,17 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   as written, an edit kept, the record then Edited under its edited title,
   the edit changed from where it stands and removed with focus on the link
   left, text that is not JSON refused with the editor left open, and
-  nothing kept for text kept as it was.
+  nothing kept for text kept as it was; the editor of a merge opened on
+  what the merge writes under the existing record's id, with the merge's
+  line, nothing kept for it untouched, and an edit of it kept with the
+  fields only the existing record holds; the new record's line; and Edit
+  JSON and Change edit disabled while the files are read again, Remove edit
+  not.
   `resource-editor/resource-editor.test.tsx` pins the editor's helpers
   (what `tryKeep` refuses and keeps, a record with no id included, the
-  resource as written decoding back to itself, long values shown as
+  resource as written decoding back to itself, the empty arrays and nulls
+  decoding puts back left out of it at every depth and those a passthrough
+  holds kept, long values shown as
   placeholders, each its own, and restored where an edit removes, inserts
   or swaps the elements around them) and its dialog as a whole: an edit
   kept, nothing kept for unchanged text, for text only laid out another

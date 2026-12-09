@@ -553,7 +553,8 @@ Merge vocabulary:
   that the entry's effective choice is that merge: `incomingResource` with
   the fields the merge takes. **`fromEntryIfMerge(entry, incomingResource)`**
   reads the effective choice itself, and gives `None` when it is not a
-  merge.
+  merge. **`MergeChoice`** is the choice that merges a record into an
+  existing record, which `editStartOf` reads too.
 - **`MergeSequence`** (`merge-sequence.ts`) — **`Type`**: the contributions
   to one existing record, a non-empty list in merge order, one per
   incoming record that merges into it. It is built on the first one's
@@ -899,7 +900,12 @@ Suggest:
   Each suggestion reads `accumulatedIntoExisting`. Say a record merges
   into a server record that a record before it in merge order merges into.
   Then it is compared with that server record with what has accumulated
-  into it applied.
+  into it applied. They pin where an edit starts: a merge's at the existing
+  record with its taken fields under its id, a later record's into one
+  existing record with the earlier one's contribution applied, a new
+  record's at its resource and an edited record's at its edit; and that an
+  edit of a merge made from there is written with the field only the
+  existing record holds.
   So a gap two records could fill is suggested to the decoded one, never
   to a placeholder the write may drop.
 
@@ -912,7 +918,7 @@ and Resolve. It imports `domain/` and `merging/`.
 Exports `ReviewMachine`, `reviewOf`, `Review`, `PlanResolution`,
 `PlanTotals`, `ImportWrite`, `PossibleMerge`, `PossibleMerges`,
 `possibleMergesOf`, `possibleMergesOfRecord`, `possibleMergeInto`,
-`possibleMergeIntoPicked` and `suggestedDifferencesOf`. The page builds the reviewer's events with
+`possibleMergeIntoPicked`, `suggestedDifferencesOf` and `editStartOf`. The page builds the reviewer's events with
 `ReviewMachine`. `resolvePlan` is exported for `import-with-suggestions/`.
 `chooseExisting`, `keepChoices`, `reviewWithPlan`, `writeToSendOf`,
 `countTotals`, `ResolutionMemo`, `resolvePlanThrough`, `ReferenceTable`,
@@ -1068,6 +1074,17 @@ Beside it:
   becomes once picked. It reads what has accumulated into existing at that
   one record's turn. It is `None` when the plan holds no entry for a record under `key`. Then
   `chooseExisting` gives `None` and the picker previews nothing.
+  **`editStartOf(possibleMerges, entry)`** is the resource an edit of the
+  entry starts from, which the page's JSON editor opens on: its edit, when
+  it has one; else, when its effective choice merges it into an existing
+  record, what that merge writes before any edit, under the existing
+  record's id: the possible merge's `existingWithContributionsApplied`
+  with the entry's own contribution, its taken fields and identifiers,
+  applied by `MergeSequence`; else the record's resource, which has no id.
+  An edit replaces the content of what it writes whole, so an edit of a
+  merge made from there keeps every field only the existing record holds.
+  A merge into an existing record the entry has no possible merge into is
+  a defect, and throws.
   Their tests pin, as a property over reviewed plans with edits, that
   `possibleMergesOf` gives every pair what building it with no walk in
   merge order gives. That oracle takes the entries before it from the plan
