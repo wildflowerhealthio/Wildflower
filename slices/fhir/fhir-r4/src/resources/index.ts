@@ -17,6 +17,7 @@ export * as ResourceType from './resource-type.ts'
 export { SUBJECT_RESOURCE_TYPES, withSubject } from './with-subject.ts'
 export * from './binary/index.ts'
 export * from './care-plan/index.ts'
+export * from './consent/index.ts'
 export * from './diagnostic-report/index.ts'
 export * from './document-reference/index.ts'
 export * from './goal/index.ts'
@@ -34,4 +35,5 @@ export * from './service-request/index.ts'
 // Named decoded interfaces, re-exported at the top level so a downstream
 // package whose inferred types embed them can name them in its generated
 // declarations (TS2883 — see `fhir-r4/docs/Consumer Gotchas Reference.md`).
+export type { Type as ConsentProvisionType } from './consent/consent-provision.ts'
 export type { Type as PlanDefinitionActionType } from './plan-definition/plan-definition-action.ts'

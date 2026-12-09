@@ -3,6 +3,7 @@ import { Array, Effect, Option, type Schema } from 'effect'
 
 import type { IdentifierAndReference } from '../data-types/index.ts'
 import { SearchParams as CarePlanSearchParams } from '../resources/care-plan/search-params.ts'
+import { SearchParams as ConsentSearchParams } from '../resources/consent/search-params.ts'
 import { SearchParams as DiagnosticReportSearchParams } from '../resources/diagnostic-report/search-params.ts'
 import { SearchParams as DocumentReferenceSearchParams } from '../resources/document-reference/search-params.ts'
 import { SearchParams as GoalSearchParams } from '../resources/goal/search-params.ts'
@@ -110,6 +111,10 @@ const searchesByType: {
   CarePlan: {
     searchParams: CarePlanSearchParams,
     search: (client, payload) => client.CarePlan.Search({ payload }),
+  },
+  Consent: {
+    searchParams: ConsentSearchParams,
+    search: (client, payload) => client.Consent.Search({ payload }),
   },
   DiagnosticReport: {
     searchParams: DiagnosticReportSearchParams,

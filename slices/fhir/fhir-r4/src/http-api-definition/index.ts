@@ -3,6 +3,7 @@ import { HttpApi, type HttpApiError } from '@effect/platform'
 import * as Binary from './binary.ts'
 import * as Bundle from './bundle.ts'
 import * as CarePlan from './care-plan.ts'
+import * as Consent from './consent.ts'
 import * as DiagnosticReport from './diagnostic-report.ts'
 import * as DocumentReference from './document-reference.ts'
 import * as Goal from './goal.ts'
@@ -32,6 +33,7 @@ const FhirResourcesApi: HttpApi.HttpApi<
   | typeof Goal.httpApiGroup
   | typeof PlanDefinition.httpApiGroup
   | typeof Procedure.httpApiGroup
+  | typeof Consent.httpApiGroup
   | typeof Bundle.httpApiGroup,
   HttpApiError.HttpApiDecodeError
 > = HttpApi.make('FhirResourcesApi')
@@ -49,6 +51,7 @@ const FhirResourcesApi: HttpApi.HttpApi<
   .add(Goal.httpApiGroup)
   .add(PlanDefinition.httpApiGroup)
   .add(Procedure.httpApiGroup)
+  .add(Consent.httpApiGroup)
   .add(Bundle.httpApiGroup)
 
 export {
@@ -56,6 +59,7 @@ export {
   Binary,
   Bundle,
   CarePlan,
+  Consent,
   DiagnosticReport,
   DocumentReference,
   Goal,
