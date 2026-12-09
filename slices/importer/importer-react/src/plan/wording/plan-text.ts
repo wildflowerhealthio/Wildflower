@@ -504,9 +504,24 @@ const referencePart = ({
 /** A row's detail when its record holds no reference with anything to show. */
 const NO_REFERENCES = 'No references'
 
-/** A record's detail: its references' parts, "subject: Tyra Banks · requester: Dr. Brown". */
-const referencesDetail = (parts: readonly string[]): string =>
-  parts.length === 0 ? NO_REFERENCES : parts.join(' · ')
+/**
+ * A record's detail: its references' parts, then how many references it holds
+ * in extensions, which have no part of their own, when it holds any:
+ * "subject: Tyra Banks · requester: Dr. Brown · 3 extension references".
+ */
+const referencesDetail = ({
+  parts,
+  extensionReferences,
+}: {
+  readonly parts: readonly string[]
+  readonly extensionReferences: number
+}): string => {
+  const shownParts =
+    extensionReferences === 0
+      ? parts
+      : [...parts, countOf(extensionReferences, 'extension reference')]
+  return shownParts.length === 0 ? NO_REFERENCES : shownParts.join(' · ')
+}
 
 /** A row's link that opens the existing-record picker, for a person with no existing record. */
 const USE_EXISTING_LINK_LABEL = 'Use existing…'
