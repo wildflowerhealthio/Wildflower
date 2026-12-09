@@ -38,7 +38,10 @@ handshake gate, then `ImporterApp`, which builds the router) and `router.ts`
 file routes (the tree is generated into the git-ignored `src/routeTree.gen.ts`):
 
 - `__root.tsx` is the page: the title, the open tab's subtitle (each tab's
-  route names it in its `staticData.subtitle`), and `RouteTabs`. A path no
+  route names it in its `staticData.subtitle`), and `RouteTabs`, a pill track
+  at every width (`whenNarrow="pill"`), as the import plan in its panel is
+  made of cards. `app.tsx`'s `<main>` is the one 48rem column they and the
+  open tab's screen sit in, as wide as the medications and strength apps'. A path no
   tab names shows `-importer-not-found.tsx`'s card in the tab panel, with no
   tab current, offering the Import tab.
 - `index.tsx` redirects `/`, with `replace`, to the route a launch started on
