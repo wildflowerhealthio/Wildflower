@@ -97,8 +97,8 @@ they stand outside any server (`DetachedResource` in this package).
   `(identifier[0].system, resourceType, identifier[0].value)`: the system is
   FHIR's `Identifier.system`, the namespace the value is unique in, an
   absolute URI. A record with no identifier, an unqualified first one (no
-  `system` or no `value`), or no `identifier` element at all (`Binary`) is
-  **keyless**.
+  `system` or no `value`), or no `identifier` element at all (`Binary`,
+  `Provenance`) is **keyless**.
 - **Every reference to another decoded record is a logical reference**:
   `{ reference: null, type: '<TargetType>', identifier: { system, value } }`,
   the target named by its key.
@@ -161,8 +161,9 @@ detached one of the same type:
    kept behind it. There is deliberately no "already keyed?" guard: a source
    that publishes its own ids as identifiers in the same system yields a
    benign duplicate.
-   A `Binary`, and a record with no `id`, keep only what they had, so they are
-   keyless unless the source's own first identifier names them.
+   A `Binary`, a `Provenance`, and a record with no `id`, keep only what
+   they had, so they are keyless unless the source's own first identifier
+   names them.
 3. **Turns each literal reference logical**, at any depth
    ([the reference walk](#the-reference-walk), below), except a
    `Binary/<id>` one, which becomes the server's absolute URL for the Binary.
