@@ -375,7 +375,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     - `record-choice/record-choice-radio-group.tsx` —
       `RecordChoiceRadioGroup`, a record's choice in its sheet: one radio
       group named "On import", a card of stacked options, the chosen one
-      tinted. Each option's radio is named by its label and
+      tinted. Each option is a `ChoiceOption` (`choice-option.tsx`), its
+      radio named by its label and
       described by what choosing it does: **Use this existing record** ("22
       records will reference it instead.", "Linked to it." when nothing
       references the record), **Save as a new record** ("22 records will
@@ -391,15 +392,19 @@ The importer has no HTTP wire union to derive, so there is no separate
       decides whether the sheet links into the picker). The existing record
       it uses is the one the record's choice merges into, else the one its
       suggestion merges into, else the first of its possible merges, and it
-      carries the Suggested chip only while that record is the suggestion's;
-      choosing it merges into that record taking the
+      carries the Suggested chip only while that record is the suggestion's.
+      `MergeIntoThisExistingOption` (`merge-into-this-existing-option.tsx`) is that
+      option with the record: choosing it
+      merges into that record taking the
       fields that fill a gap (`RecordChoice.mergeFillingGaps`). Chosen or
       not, it names that record ("Tyra Banks · existing record"), which
       describes its radio after what choosing it does. Once chosen it has, for a
       queriable type, a **Change** link into the existing-record picker, and,
       when the import differs from it, the card tray's update checkbox
       (`differences-tray.tsx`' `UpdateWithImportCheckbox`). While the record
-      has no existing record, the option's radio is disabled, it says "Select
+      has no existing record, `ChooseExistingRecordOption`
+      (`choose-existing-record-option.tsx`) is the option: its
+      radio is disabled, it says "Select
       an existing record.", and a **Choose an existing record…** button opens
       the picker: nothing is chosen until a record is picked there, so
       arrowing through the radios never opens it. For a type no
@@ -478,11 +483,17 @@ The importer has no HTTP wire union to derive, so there is no separate
     matches" and the identity fields no match differs on; the referrers),
     and one
     react-tundraish `RadioCardGroup` named by the title: the incoming
-    record's dashed option (Save as a new record), one raised option per
-    possible merge (Use this existing record: its kicker's parts, each kept
-    whole, its last-updated date and grade,
-    each identifier the merge adds, and a `DifferencesTray` when it has
-    differences), then a full-width Don't add line. Each option shows the
+    record's dashed option (`SaveAsNewOptionCard`, Save as a new record), one
+    raised option per possible merge (`MergeIntoThisExistingOptionCard`, Use this existing
+    record: its kicker's parts, each kept whole, its last-updated date and
+    grade, each identifier the merge adds, and a `DifferencesTray` when it
+    has differences), then a full-width Don't add line (`DontAddOptionRow`).
+    Each option is its own file beside the card (`save-as-new-option-card.tsx`,
+    `merge-into-this-existing-option-card.tsx`, `dont-add-option-row.tsx`, each with its own CSS
+    module) and reads what it shows from its own props; the first two show
+    an `OptionBody` (`option-body.tsx`: the kicker, the title and a row per
+    field), and the card and its options set file titles and identifiers in
+    `Code` (`code.tsx`). Each option shows the
     fields any possible merge differs on (never `name`, the option's title), its
     own value, "Not recorded" when it has none, an existing record's bold
     where the field is one of its differences, and as JSON where it would
