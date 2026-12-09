@@ -2137,7 +2137,7 @@ describe('ImporterScreen', () => {
   })
 
   describe('Action-required notes', () => {
-    it('says a note that two studies key one ImagingStudy as a warning above the write bar, named for each file, not in its section, and leaves Import enabled', async () => {
+    it('says the note two studies keying one ImagingStudy share as one warning above the write bar, naming both files, not in either section, and leaves Import enabled', async () => {
       // Arrange — one StudyInstanceUID under two PatientIDs: two file sets keying one ImagingStudy
       currentRunAuthed = routingServer({})
       render(<ImporterScreen />, { wrapper: withQueryClient })
@@ -2162,11 +2162,8 @@ describe('ImporterScreen', () => {
         inSection: within(firstStudy).queryByText(SHARED_STUDY_NOTE_TEXT, { exact: false }),
         importDisabled: writeButton().disabled,
       }).toEqual({
-        warnings: [
-          `Warning: DICOM image P1.dcm${SHARED_STUDY_NOTE_TEXT}`,
-          `Warning: DICOM image P2.dcm${SHARED_STUDY_NOTE_TEXT}`,
-        ],
-        aboveWriteBar: [true, true],
+        warnings: [`Warning: DICOM image P1.dcmDICOM image P2.dcm${SHARED_STUDY_NOTE_TEXT}`],
+        aboveWriteBar: [true],
         inSection: null,
         importDisabled: false,
       })

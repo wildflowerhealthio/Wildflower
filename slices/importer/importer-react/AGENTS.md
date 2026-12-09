@@ -313,10 +313,15 @@ The importer has no HTTP wire union to derive, so there is no separate
     gone while the write is in flight (`startOver`). Above the write bar,
     before what the bar says of the write, settings, choices and edits,
     `action-required-notices.tsx` (`ActionRequiredNotices`) says each
-    `ActionRequired` note a file set's decode left (`FileSetNote`) as a
-    warning `Notice`, one per note, titled by the file set as its section is
-    (the format's `display.title`, then its files in mono); the note is not
-    said again in the file's section, and it disables nothing. It gives the import
+    distinct `ActionRequired` note the batch's decodes left (`FileSetNote`)
+    as one warning `Notice`, titled by every file set that carries it, one
+    per line, as each set's section is (the format's `display.title`, then
+    its files in mono), then the note once; the note is not said again in
+    any file's section, and it disables nothing. `action-required-notes.ts`'s
+    `actionRequiredNotesOf` gives them, pure: notes equal as values
+    (`Equal`) once, in the order each is first met (formats in batch order,
+    file sets in order), each beside its file sets in that order. It never
+    reads a note's text. It gives the import
     bar the settings status and the choices and edits not kept, and the records
     decided automatically the settings. It puts the record sheet's host
     (`record-sheet/record-sheet-host.tsx`) around the records decided automatically and
@@ -1417,8 +1422,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   plan read again;
   a study's routine notes folded after its Settings, and no Settings for a
   capture), two DICOM file sets stating one StudyInstanceUID under two
-  PatientIDs each said as a warning above the write bar, named for its
-  file, not in its section, Import still enabled, the red lines of an unreadable and an unrecognised file with no record read
+  PatientIDs saying their shared note as one warning above the write bar,
+  naming both files, not in either section, Import still enabled, the red lines of an unreadable and an unrecognised file with no record read
   from either, Continue busy while a read is in flight, a failed search
   and a runner that rejects the read each keeping the batch to send
   again, Import busy, the plan saying it is importing and no way to leave
@@ -1499,6 +1504,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   and the menu its section passes, if any;
   `resource-type-row-list/resource-type-row-list.test.tsx` its first page,
   "Show N more" and the fold line, the folded rows only while it is open;
+  `plan/action-required-notes.test.ts` pins two sets carrying an equal
+  note as one note naming both, different notes each their own, in the
+  order first met, and other jobs left out;
   `plan/automatic-choice-records/fold-line.test.tsx` the fold line's Show and
   Hide, `aria-expanded` and its toggle;
   `plan/automatic-choice-records/file-set-section/file-set-section.test.tsx`
