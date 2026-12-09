@@ -1,0 +1,35 @@
+/*
+ * Step indicator: the steps in a row, wrapping on a narrow screen, in small
+ * letter-spaced type. The current step is in the foreground ink at the
+ * heavier weight, the others neutral at the regular one. The steps are not
+ * controls, so nothing here reacts to hover or focus. Tokens only, so dark
+ * mode needs no override here.
+ */
+
+.step-indicator {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-7);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-size-2);
+  letter-spacing: var(--letter-spacing-4);
+}
+
+.step-indicator__step {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  color: var(--color-neutral-5);
+  font-weight: var(--font-weight-2);
+}
+
+.step-indicator__step[aria-current='step'] {
+  color: var(--color-foreground);
+  font-weight: var(--font-weight-3);
+}
+
+.step-indicator__number {
+  font-variant-numeric: tabular-nums;
+}
