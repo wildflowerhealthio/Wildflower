@@ -38,6 +38,9 @@ const useOpenTabSubtitle = (): Option.Option<string> =>
  * not hidden: an accessibility tree only carries the surface the user is on,
  * and the screen holds its own state, so a flip-back opens fresh at the picker.
  *
+ * The tabs keep their pill shape on a phone too (`whenNarrow="pill"`): the
+ * import plan is itself made of cards, which a tab card would frame again.
+ *
  * The app has no settings or menu, so the footer under the tabs holds Show
  * walkthrough again, which opens the Import tab with `?walkthrough=show`
  * (`import/-import-walkthrough.ts`).
@@ -71,6 +74,7 @@ function ImporterPage(): JSX.Element {
           },
         ]}
         aria-label="Importer views"
+        whenNarrow="pill"
       />
       <footer className={styles['importer-page__footer']}>
         <Link

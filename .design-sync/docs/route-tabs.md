@@ -15,8 +15,10 @@ redirects to the first tab. Wire it inside a router context.
 
 From a 768px viewport it is a pill track above the panel; below that it
 becomes the top edge of a card holding the panel, scrolling sideways when the
-tabs don't fit. `wideFromOwnWidth` switches on the component's own width
-instead. The current tab is a raised neutral chip, not the accent.
+tabs don't fit. `whenNarrow="pill"` keeps the pill track at every width, for
+a panel that frames its own content (one made of cards). `wideFromOwnWidth`
+switches on the component's own width instead. The current tab is a raised
+neutral chip, not the accent.
 
 For a one-of-N choice that isn't navigation (a range preset), use
 `SegmentedToggle`.

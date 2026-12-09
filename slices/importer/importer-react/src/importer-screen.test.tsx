@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- drives the whole screen against a stub server and names the text of each of its parts
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
@@ -10,6 +11,12 @@ import { Option, Schema } from 'effect'
 import type { JSX, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import {
+  CHOOSE_FILES_STEP_LABEL,
+  IMPORT_STEP_LABEL,
+  PLAN_STEP_LABEL,
+  STEPS_LABEL,
+} from './importer-screen-text.ts'
 import { ImporterScreen } from './importer-screen.tsx'
 import {
   ADDS_IDENTIFIER_LEAD,
@@ -257,6 +264,32 @@ describe('ImporterScreen', () => {
       sourceFile,
       sourceFile,
     ])
+  })
+
+  it('marks the step each phase is a part of: Choose files, then Plan, then Import', async () => {
+    // Arrange
+    currentRunAuthed = routingServer({})
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+    const currentSteps = (): (string | null)[] =>
+      within(screen.getByRole('list', { name: STEPS_LABEL }))
+        .getAllByRole('listitem')
+        .filter((step) => step.getAttribute('aria-current') === 'step')
+        .map((step) => step.textContent)
+    const atChoosingFiles = currentSteps()
+
+    // Act
+    await readFiles(harFile('portal-session.har'))
+    await screen.findByRole('region', { name: 'Summary' })
+    const atReviewing = currentSteps()
+    await userEvent.click(await findWriteButton())
+    await screen.findByRole('heading', { name: COMPLETE_HEADING })
+
+    // Assert
+    expect({ atChoosingFiles, atReviewing, atDone: currentSteps() }).toEqual({
+      atChoosingFiles: [`1 ${CHOOSE_FILES_STEP_LABEL}`],
+      atReviewing: [`2 ${PLAN_STEP_LABEL}`],
+      atDone: [`3 ${IMPORT_STEP_LABEL}`],
+    })
   })
 
   it('keeps the plan when the server refuses the transaction, and writes it when Import is pressed again', async () => {

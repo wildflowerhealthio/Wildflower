@@ -55,7 +55,12 @@ export {
   type RadioCardProps,
 } from './radio-card.tsx'
 export { RadioGroup, type RadioGroupProps, type RadioOption } from './radio-group.tsx'
-export { RouteTabs, type RouteTabLabel, type RouteTabsProps } from './route-tabs.tsx'
+export {
+  RouteTabs,
+  type RouteTabLabel,
+  type RouteTabsNarrowShape,
+  type RouteTabsProps,
+} from './route-tabs.tsx'
 export {
   SegmentedToggle,
   type SegmentedToggleOption,
@@ -64,6 +69,11 @@ export {
 export { SettingsIcon } from './settings-icon.tsx'
 export { SettingsLink, type SettingsLinkProps } from './settings-link.tsx'
 export { StatusBadge, type StatusBadgeProps, type StatusTone } from './status-badge.tsx'
+export {
+  StepIndicator,
+  type StepIndicatorProps,
+  type StepIndicatorStep,
+} from './step-indicator.tsx'
 export { TextField, type TextFieldProps } from './text-field.tsx'
 export {
   TIME_ZONE_COMMIT_DELAY_MS,

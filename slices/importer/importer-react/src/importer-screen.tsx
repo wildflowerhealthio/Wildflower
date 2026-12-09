@@ -1,8 +1,15 @@
 import type { ImportMachine } from '@wildflowerhealthio/importer-core/import-machine'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
+import { StepIndicator } from '@wildflowerhealthio/react-tundraish'
 import { type Data, Match } from 'effect'
 import { type JSX, useState } from 'react'
 
+import {
+  CHOOSE_FILES_STEP_LABEL,
+  IMPORT_STEP_LABEL,
+  PLAN_STEP_LABEL,
+  STEPS_LABEL,
+} from './importer-screen-text.ts'
 import { ImportActionsProvider } from './plan/import-actions-provider.tsx'
 import { type PhaseHoldingReview, ReviewedPlan } from './plan/reviewed-plan.tsx'
 import {
@@ -28,6 +35,21 @@ import styles from './importer-screen.module.css'
  *
  * @packageDocumentation
  */
+
+/** The step of the import a reader is on, which the step indicator marks. */
+type ImportStep = 'ChooseFiles' | 'Plan' | 'Import'
+
+/** The step each phase is a part of. */
+const stepOf: (phase: ImportMachine.Phase) => ImportStep = Match.type<ImportMachine.Phase>().pipe(
+  Match.tagsExhaustive({
+    Picking: (): ImportStep => 'ChooseFiles',
+    Planning: (): ImportStep => 'ChooseFiles',
+    Failed: (): ImportStep => 'ChooseFiles',
+    Reviewing: (): ImportStep => 'Plan',
+    Writing: (): ImportStep => 'Import',
+    Done: (): ImportStep => 'Import',
+  })
+)
 
 /** A phase that shows Choose files: Picking, Planning or Failed. */
 type PhaseChoosingFiles = Data.TaggedEnum.Value<
@@ -62,8 +84,10 @@ const reviewOf: (phase: PhaseHoldingReview) => Review = Match.type<PhaseHoldingR
  * import, which starts over, comes back to the batch that was read, and
  * Import more files, after a write, empties it before starting over.
  *
- * It shows the import's phase: the picker at Picking, Planning (its batch
- * being read) and Failed (its read failed); the planned batch at
+ * Above every phase it shows the step indicator, marking the step the
+ * phase is a part of (`stepOf`). Under that it shows the phase: the picker
+ * at Picking, Planning (its batch being read) and Failed (its read
+ * failed); the planned batch at
  * Reviewing, Writing and Done, under the import's actions
  * (`ImportActionsProvider`): those `useImportMachine` returns, the choice
  * actions asking first when a change removes edits of the plan under
@@ -98,7 +122,20 @@ const ImporterScreen = (): JSX.Element => {
     )),
     Match.exhaustive
   )
-  return <div className={styles['importer-screen']}>{body}</div>
+  return (
+    <div className={styles['importer-screen']}>
+      <StepIndicator
+        aria-label={STEPS_LABEL}
+        steps={[
+          { value: 'ChooseFiles', label: CHOOSE_FILES_STEP_LABEL },
+          { value: 'Plan', label: PLAN_STEP_LABEL },
+          { value: 'Import', label: IMPORT_STEP_LABEL },
+        ]}
+        current={stepOf(state.phase)}
+      />
+      {body}
+    </div>
+  )
 }
 
 export { ImporterScreen }
