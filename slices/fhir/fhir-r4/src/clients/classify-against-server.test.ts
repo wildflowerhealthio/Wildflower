@@ -115,7 +115,7 @@ describe('classifyAgainstServer', () => {
       perEntry(() => ({
         status: '200 OK',
         // Not a supported resource type in FhirResourceSchema.
-        resource: { resourceType: 'Organization', id: 'nope' },
+        resource: { resourceType: 'PrescriptionOrder', id: 'nope' },
       }))
     )
     expect(result.classifications.get(literalReferenceOf(patient))?.status).toBe<DiffStatus>(
