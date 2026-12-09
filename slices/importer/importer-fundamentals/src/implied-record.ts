@@ -122,6 +122,8 @@ const IMPLIED_RECORD_MAKERS: {
   AllergyIntolerance: Option.none(),
   // `status`, `medication[x]`, `subject` and `effective[x]`.
   MedicationAdministration: Option.none(),
+  // No `identifier` element to key it by.
+  Provenance: Option.none(),
 }
 
 /** {@link IMPLIED_RECORD_MAKERS} read by any R4 type, a type it does not list answering nothing. */
