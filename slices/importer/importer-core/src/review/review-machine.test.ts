@@ -45,7 +45,11 @@ const tyraB = copyOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra', '
 const withNotKept = (): ReviewMachine.State => ({
   ...ReviewMachine.startReviewing(plannedBatchOf(samplePlan())),
   choicesNotKept: [keyOf(prescription)],
+  editsNotKept: [keyOf(tyraA)],
 })
+
+/** Tyra's Patient as a reviewer edited it: her gender stated. */
+const tyraEdited = detached(tyraWire('tyra', { gender: 'female' }))
 
 /** A plan in which two server Tyras are hers by identifier: her record is left for a reviewer. */
 const undecidedTyraPlan = (): ImportPlan.Type =>
@@ -67,7 +71,7 @@ const continuesAt = (next: ReviewMachine.State): ReturnType<typeof ReviewMachine
   Machine.Outcome.Continues({ destination: next, sideEffects: [] })
 
 describe('ReviewMachine.startReviewing, applyReadAgainStarted and applyReadAgainFinished', () => {
-  it('should start with no choices not kept, and clear them when a read again starts', () => {
+  it('should start with no choices or edits not kept, and clear them when a read again starts', () => {
     // Arrange
     const plannedBatch = plannedBatchOf(samplePlan())
 
@@ -76,8 +80,8 @@ describe('ReviewMachine.startReviewing, applyReadAgainStarted and applyReadAgain
       ReviewMachine.startReviewing(plannedBatch),
       ReviewMachine.applyReadAgainStarted({ state: withNotKept() }),
     ]).toEqual([
-      { review: reviewOf(plannedBatch), choicesNotKept: [] },
-      { review: reviewOf(plannedBatch), choicesNotKept: [] },
+      { review: reviewOf(plannedBatch), choicesNotKept: [], editsNotKept: [] },
+      { review: reviewOf(plannedBatch), choicesNotKept: [], editsNotKept: [] },
     ])
   })
 
@@ -104,12 +108,38 @@ describe('ReviewMachine.startReviewing, applyReadAgainStarted and applyReadAgain
     expect(after).toEqual({
       review: reviewOf({ ...finished, plan: planWithChoicesKept }),
       choicesNotKept: [keyOf(prescription)],
+      editsNotKept: [],
+    })
+  })
+
+  it('should keep no edit through a read again, and give the keys of the records that were edited', () => {
+    // Arrange
+    const before = ReviewMachine.startReviewing(
+      plannedBatchOf(ImportPlan.setEdit(samplePlan(), keyOf(tyraA), Option.some(tyraEdited)))
+    )
+    const finished: PlannedBatch = {
+      batchCopies: BATCH_READ_AGAIN,
+      settings: SETTINGS_WITH_VANCOUVER,
+      readAt: READ_AT,
+      plan: samplePlan(),
+    }
+
+    // Act
+    const after = ReviewMachine.applyReadAgainFinished({ state: before, plannedBatch: finished })
+
+    // Assert
+    expect({
+      edits: after.review.plan.entries.map(({ edit }) => edit),
+      editsNotKept: after.editsNotKept,
+    }).toEqual({
+      edits: finished.plan.entries.map(() => Option.none()),
+      editsNotKept: [keyOf(tyraA)],
     })
   })
 })
 
 describe('ReviewMachine.resumeReviewing', () => {
-  it('should review the review it is given, the same object, with no choices not kept', () => {
+  it('should review the review it is given, the same object, with no choices or edits not kept', () => {
     // Arrange
     const { review } = withNotKept()
 
@@ -120,12 +150,13 @@ describe('ReviewMachine.resumeReviewing', () => {
     expect({
       sameReview: resumed.review === review,
       choicesNotKept: resumed.choicesNotKept,
-    }).toEqual({ sameReview: true, choicesNotKept: [] })
+      editsNotKept: resumed.editsNotKept,
+    }).toEqual({ sameReview: true, choicesNotKept: [], editsNotKept: [] })
   })
 })
 
 describe('ReviewMachine.apply: the reviewer’s choices', () => {
-  it('should put a choice and a reset on the plan, clearing the choices not kept', () => {
+  it('should put a choice and a reset on the plan, clearing the choices and edits not kept', () => {
     // Arrange
     const before = withNotKept()
     const keys = [keyOf(prescription)]
@@ -146,10 +177,12 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
       continuesAt({
         review: reviewOf({ ...read, plan: ImportPlan.choose(plan, keys, RecordChoice.DontAdd()) }),
         choicesNotKept: [],
+        editsNotKept: [],
       }),
       continuesAt({
         review: reviewOf({ ...read, plan: ImportPlan.reset(plan, keys) }),
         choicesNotKept: [],
+        editsNotKept: [],
       }),
     ])
   })
@@ -193,8 +226,50 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
           plan: Option.getOrThrow(chooseExisting(before.review.plan, keyOf(tyraA), picked)),
         }),
         choicesNotKept: [],
+        editsNotKept: [],
       })
     )
+  })
+
+  it('should put an edit on the plan and take it away again, clearing the choices and edits not kept', () => {
+    // Arrange
+    const before = withNotKept()
+    const key = keyOf(tyraA)
+
+    // Act
+    const edited = ReviewMachine.apply({
+      state: before,
+      event: Event.RecordEdited({ key, edit: Option.some(tyraEdited) }),
+    })
+    const removed = ReviewMachine.apply({
+      state: edited._tag === 'Continues' ? edited.destination : before,
+      event: Event.RecordEdited({ key, edit: Option.none() }),
+    })
+
+    // Assert
+    const { plan, ...read } = before.review
+    expect([edited, removed]).toEqual([
+      continuesAt({
+        review: reviewOf({ ...read, plan: ImportPlan.setEdit(plan, key, Option.some(tyraEdited)) }),
+        choicesNotKept: [],
+        editsNotKept: [],
+      }),
+      continuesAt({ review: reviewOf({ ...read, plan }), choicesNotKept: [], editsNotKept: [] }),
+    ])
+  })
+
+  it('should be unchanged by an edit of a record the plan holds no entry for', () => {
+    // Arrange
+    const before = ReviewMachine.startReviewing(plannedBatchOf(planOf([tyraA])))
+
+    // Act
+    const applied = ReviewMachine.apply({
+      state: before,
+      event: Event.RecordEdited({ key: keyOf(prescription), edit: Option.some(tyraEdited) }),
+    })
+
+    // Assert
+    expect(applied).toEqual(Machine.Outcome.Unchanged())
   })
 
   it('should be unchanged by an existing record picked for a record the plan holds no entry for', () => {

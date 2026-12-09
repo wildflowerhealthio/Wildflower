@@ -438,6 +438,25 @@ describe('ImportMachine: the Review machine: the reviewer’s choices', () => {
     // Assert
     expect(picked.destination).toBe(before)
   })
+
+  it('should put a reviewer’s edit on the plan while reviewing, with no side effect', () => {
+    // Arrange
+    const before = reviewing()
+    const { plan } = plannedBatchOf(before)
+    const edit = Option.some(storedTyraUnder('p-9'))
+
+    // Act
+    const edited = apply({
+      state: before,
+      event: reviewEvent(ReviewMachine.Event.RecordEdited({ key: keyOf(tyraA), edit })),
+    })
+
+    // Assert
+    expect({
+      plan: plannedBatchOf(edited.destination).plan,
+      sideEffects: edited.sideEffects,
+    }).toEqual({ plan: ImportPlan.setEdit(plan, keyOf(tyraA), edit), sideEffects: [] })
+  })
 })
 
 describe('ImportMachine: the Planning machine at Reviewing: the read again', () => {

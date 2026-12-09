@@ -24,6 +24,10 @@ import {
   dicomSettingsLine,
   lifeLabsSettingsLine,
   choicesNotKeptLine,
+  editsNotKeptLine,
+  fieldCannotBeChangedMessage,
+  shortenedValuePlaceholder,
+  shortenedValuesEditedMessage,
   settingsNotAppliedMessage,
   TRY_AGAIN_LABEL,
   READING_AGAIN_MESSAGE,
@@ -570,6 +574,43 @@ describe('a file’s settings’ text', () => {
     expect([choicesNotKeptLine(1), choicesNotKeptLine(2)]).toEqual([
       '1 choice was not kept: its record changed under the new settings.',
       '2 choices were not kept: their records changed under the new settings.',
+    ])
+  })
+})
+
+describe('the record editor’s text', () => {
+  it('says how many edits a read again did not keep, singular for one', () => {
+    expect([editsNotKeptLine(1), editsNotKeptLine(2)]).toEqual([
+      '1 edit was not kept: the files were read again under the new settings.',
+      '2 edits were not kept: the files were read again under the new settings.',
+    ])
+  })
+
+  it('stands in for a value too long to show by its length', () => {
+    expect(shortenedValuePlaceholder(10_000)).toBe('[10,000 bytes]')
+  })
+
+  it('says which field an edit cannot change, what it is and what the edit says', () => {
+    expect([
+      fieldCannotBeChangedMessage('id', 'pat-1', 'pat-2'),
+      fieldCannotBeChangedMessage('id', null, 'pat-2'),
+      fieldCannotBeChangedMessage('id', 'pat-1', null),
+      fieldCannotBeChangedMessage('resourceType', 'Patient', 'Observation'),
+    ]).toEqual([
+      'id cannot be changed: it is pat-1, and the edit says pat-2.',
+      'id cannot be changed: the record has none, and the edit says pat-2.',
+      'id cannot be changed: it is pat-1, and the edit has none.',
+      'resourceType cannot be changed: it is Patient, and the edit says Observation.',
+    ])
+  })
+
+  it('says which shortened values an edit changed, singular for one', () => {
+    expect([
+      shortenedValuesEditedMessage(['content.0.attachment.data']),
+      shortenedValuesEditedMessage(['text.div', 'note.0.text']),
+    ]).toEqual([
+      '1 shortened value (content.0.attachment.data) was edited: what is typed there replaces the whole value.',
+      '2 shortened values (text.div, note.0.text) were edited: what is typed there replaces the whole value.',
     ])
   })
 })

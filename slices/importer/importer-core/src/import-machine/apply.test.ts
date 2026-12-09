@@ -1,3 +1,4 @@
+import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { ReviewMachine } from '../review/index.ts'
@@ -79,7 +80,7 @@ describe('ImportMachine: an event for a phase the import is not at', () => {
     }).toEqual({ atReview: true, atWrite: true })
   })
 
-  it('should take no choice, reset or existing record picked while writing', () => {
+  it('should take no choice, reset, existing record picked or edit while writing', () => {
     // Arrange
     const whileWriting = writing(reviewing())
 
@@ -89,6 +90,9 @@ describe('ImportMachine: an event for a phase the import is not at', () => {
       reviewEvent(ReviewMachine.Event.ChoicesReset({ keys: [keyOf(tyraA)] })),
       reviewEvent(
         ReviewMachine.Event.ExistingRecordPicked({ key: keyOf(tyraA), existing: storedTyra })
+      ),
+      reviewEvent(
+        ReviewMachine.Event.RecordEdited({ key: keyOf(tyraA), edit: Option.some(storedTyra) })
       ),
     ])
 
