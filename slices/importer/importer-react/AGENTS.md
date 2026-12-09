@@ -494,8 +494,8 @@ The importer has no HTTP wire union to derive, so there is no separate
       from the file. Its resourceType can't be changed.", for Don't add or
       no choice "Used in place of the record read from the file if you
       save or merge it. Its resourceType can't be changed."), a mono
-      `<textarea>` named "Record JSON", why an edit is refused (an
-      `ErrorBanner`) above **Cancel** and **Keep edit**. The text is the
+      `<textarea>` named "Record JSON", why an edit is refused
+      (`EditRefusalBanner`) above **Cancel** and **Keep edit**. The text is the
       resource as it is written, encoded through `FhirResourceSchema` and
       pretty-printed, seeded once when the editor mounts. It leaves out
       each field, at any depth, that holds null or an empty array and that
@@ -511,20 +511,27 @@ The importer has no HTTP wire union to derive, so there is no separate
       string value of 10,000 characters or more as a placeholder, `[N
       bytes]`, each one of a print its own (`[N bytes #2]` for a second
       value of one length), and tracks each one;
-      `parseRestoringSubstitutions`, which parses the text and puts back the
-      value of each placeholder left in it, wherever the edit moved it; and
-      `tryKeep`, which refuses text that is not JSON (`InvalidJsonError`), a
-      changed `resourceType` or `id` (`ImmutableFieldChangedError`, "The id
-      can't be changed from pat-1. The edit has pat-2."; a record not yet
-      written has no id, and an edit cannot give it one: "This record has no
-      id until it's written. Take the id out of the edit."), an
-      edit that does not decode as a FHIR resource (`InvalidResourceError`,
-      which says the first field it goes wrong at and what was expected
-      there, not the `ParseError`'s own message, which spells out every
-      resource type), and, until told to keep it anyway, an edit that
-      changes or drops a placeholder (`PlaceholderEditedWarning`, shown as a
-      warning with **Go back** and **Keep anyway**, since what is typed
-      there replaces the whole value).
+      `parseRestoringShortenedValues`, which parses the text and puts back
+      the value of each placeholder left in it, wherever the edit moved it;
+      and `tryKeep({ original, substitutions, text,
+      keepEditedShortenedValues })`, a pipe of named steps that each give
+      an `EditRefusal`, a `Data.TaggedError`: text that is not JSON
+      (`EditNotJson`); unless `keepEditedShortenedValues`, an edit that
+      changes or drops a placeholder (`ShortenedValuesEdited`, since what
+      is typed there replaces the whole value); a changed `resourceType` or
+      `id` (`ReadOnlyFieldChanged`, "The id can't be changed from pat-1. The
+      edit has pat-2."; a record not yet written has no id, and an edit
+      cannot give it one: "This record has no id until it's written. Take
+      the id out of the edit."); and an edit that does not decode as a FHIR
+      resource (`EditNotValidRecord`, which holds the first field it goes
+      wrong at and what was expected there, not the `ParseError`, whose
+      message spells out every resource type).
+    - `resource-editor/edit-refusal-banner.tsx` — `EditRefusalBanner`, why
+      the editor did not keep an edit, by its `_tag`: a
+      `ShortenedValuesEditedWarningBanner` for `ShortenedValuesEdited`, the
+      warning with **Go back** and **Keep anyway**
+      (`shortened-values-edited-warning-banner.tsx`); else an
+      `ErrorBanner`. The editor holds one `Option<EditRefusal>`.
   - `summary-card/summary-card.tsx` — `SummaryCard`, over the totals and
     the batch: the kicker, "N records from M files" (M counts every
     picked file, those nothing was read from included; `summary-files.ts`'

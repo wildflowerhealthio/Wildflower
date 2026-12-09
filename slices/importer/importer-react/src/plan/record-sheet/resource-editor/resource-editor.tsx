@@ -1,21 +1,20 @@
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
-import { Dialog, ErrorBanner } from '@wildflowerhealthio/react-tundraish'
-import { Either } from 'effect'
+import { Dialog } from '@wildflowerhealthio/react-tundraish'
+import { Either, Option } from 'effect'
 import { type JSX, useState } from 'react'
 
 import {
   CANCEL_LABEL,
   EDIT_TITLE,
-  GO_BACK_LABEL,
-  KEEP_ANYWAY_LABEL,
   KEEP_EDIT_LABEL,
   RECORD_JSON_LABEL,
 } from '../../wording/plan-text.ts'
+import { EditRefusalBanner } from './edit-refusal-banner.tsx'
 import {
+  type EditRefusal,
   editableJsonOf,
   isSameResource,
   prettyPrintResource,
-  type ShortenedValuesEdited,
   tryKeep,
 } from './resource-editor-helpers.ts'
 import styles from './resource-editor.module.css'
@@ -73,8 +72,7 @@ const ResourceEditor = ({
   const [original] = useState(() => editableJsonOf(resource))
   const [seeded] = useState(() => prettyPrintResource(original))
   const [text, setText] = useState(seeded.text)
-  const [error, setError] = useState<unknown>(null)
-  const [warning, setWarning] = useState<ShortenedValuesEdited | null>(null)
+  const [refusal, setRefusal] = useState<Option.Option<EditRefusal>>(Option.none())
 
   const handleKeep = (keepEditedShortenedValues: boolean): void => {
     const kept = tryKeep({
@@ -84,10 +82,8 @@ const ResourceEditor = ({
       keepEditedShortenedValues,
     })
     Either.match(kept, {
-      onLeft: (refusal) => {
-        const isWarning = refusal._tag === 'ShortenedValuesEdited'
-        setWarning(isWarning ? refusal : null)
-        setError(isWarning ? null : refusal)
+      onLeft: (refused) => {
+        setRefusal(Option.some(refused))
       },
       onRight: (edit) => {
         if (!isSameResource(resource, edit)) onEdit(edit)
@@ -112,31 +108,20 @@ const ResourceEditor = ({
         spellCheck={false}
         rows={20}
       />
-      <ErrorBanner error={error} />
-      {warning === null ? null : (
-        <div className={styles['resource-editor__warning']} role="alert">
-          <p className={styles['resource-editor__warning-message']}>{warning.message}</p>
-          <div className={styles['resource-editor__buttons']}>
-            <button
-              type="button"
-              className="button-2 outline"
-              onClick={() => {
-                setWarning(null)
-              }}
-            >
-              {GO_BACK_LABEL}
-            </button>
-            <button
-              type="button"
-              className="button-2 outline"
-              onClick={() => {
-                handleKeep(true)
-              }}
-            >
-              {KEEP_ANYWAY_LABEL}
-            </button>
-          </div>
-        </div>
+      {refusal.pipe(
+        Option.map((shown) => (
+          <EditRefusalBanner
+            key="edit-refusal"
+            refusal={shown}
+            onGoBack={() => {
+              setRefusal(Option.none())
+            }}
+            onKeepAnyway={() => {
+              handleKeep(true)
+            }}
+          />
+        )),
+        Option.getOrNull
       )}
       <div className={styles['resource-editor__buttons']}>
         <button
