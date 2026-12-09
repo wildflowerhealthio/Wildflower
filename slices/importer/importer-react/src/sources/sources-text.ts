@@ -1,9 +1,10 @@
 /**
- * Sources text: every word the import's file sources show, the import file
- * picker's and the server source file list's, with its preview's.
+ * Sources text: every word Choose files shows, the import file picker's and
+ * its staged batch's, and the server source file list's, with its preview's.
  *
  * @packageDocumentation
  */
+import { NOT_RECOGNISED_LINE as PLAN_NOT_RECOGNISED_LINE } from '../plan/wording/plan-text.ts'
 
 /** The name of the import file picker's section, for a screen reader. */
 const FILE_SOURCE_LABEL = 'File source'
@@ -23,16 +24,34 @@ const CHOOSE_FILES_LABEL = 'Choose files'
 /** The button that opens the folder dialog. */
 const CHOOSE_FOLDER_LABEL = 'Choose a folder'
 
-/** What a local file no registered format recognizes is rejected with. */
-const REJECTION_MESSAGE =
-  "That file's format is not one the importer recognizes. Pick a `.har` capture, a LifeLabs `.pdf` report, or a DICOM `.dcm` file."
+/** The line under the drop zone naming what the importer reads. */
+const SUPPORTED_FORMATS_LINE = 'Reads .har captures, LifeLabs .pdf reports and DICOM .dcm files.'
 
-/**
- * The notice for the files a batch pick rejected, naming them: in a batch,
- * which files were not recognized is the fact a reader acts on.
- */
-const rejectedFilesNotice = (names: readonly string[]): string =>
-  `${names.length} ${names.length === 1 ? 'file was not recognized' : 'files were not recognized'}: ${names.join(', ')}`
+/** The heading of the files staged from this device. */
+const LOCAL_FILES_HEADING = 'From this device'
+
+/** The line of a staged file no format recognises: the plan's words for such a file. */
+const NOT_RECOGNISED_LINE = PLAN_NOT_RECOGNISED_LINE
+
+/** A staged file's Remove action. */
+const REMOVE_LABEL = 'Remove'
+
+/** The name of a staged file's Remove action, for a screen reader. */
+const removeFileLabel = (fileName: string): string => `Remove ${fileName}`
+
+/** Continue, naming how many files it sends to be read. */
+const continueLabel = (count: number): string =>
+  `Continue with ${count} ${count === 1 ? 'file' : 'files'}`
+
+/** Continue while it would send nothing, so it is disabled. */
+const NOTHING_TO_CONTINUE_LABEL = 'Choose files to continue'
+
+/** Continue while the ticked source files are fetched and the batch is read. */
+const READING_LABEL = 'Reading…'
+
+/** Said when the batch could not be read and planned against the existing records. */
+const READ_FAILED_MESSAGE =
+  'These files could not be planned against the existing records. Nothing was imported.'
 
 /** The server source file list's heading. */
 const SERVER_SOURCE_FILES_HEADING = 'Uploaded source files on the FHIR server'
@@ -110,6 +129,7 @@ export {
   CHOOSE_FILES_LABEL,
   CHOOSE_FOLDER_LABEL,
   CLOSE_LABEL,
+  continueLabel,
   DOWNLOAD_RAW_LABEL,
   DROP_ZONE_LABEL,
   FILE_INPUT_LABEL,
@@ -119,18 +139,24 @@ export {
   LIST_LOAD_ERROR,
   LIST_LOADING,
   LOADING_MORE,
+  LOCAL_FILES_HEADING,
+  NOT_RECOGNISED_LINE,
+  NOTHING_TO_CONTINUE_LABEL,
   PDF_FALLBACK,
   pdfFrameTitle,
   PREVIEW_DIALOG_TITLE,
   PREVIEW_LABEL,
   PREVIEW_LOADING,
   previewRowLabel,
-  REJECTION_MESSAGE,
-  rejectedFilesNotice,
+  READ_FAILED_MESSAGE,
+  READING_LABEL,
+  REMOVE_LABEL,
+  removeFileLabel,
   selectRowLabel,
   SERVER_READ_ERROR,
   SERVER_SOURCE_FILES_HEADING,
   sourceOfLine,
+  SUPPORTED_FORMATS_LINE,
   tooLargeToPreviewNotice,
   UNDATED_LABEL,
   UNTITLED_LABEL,

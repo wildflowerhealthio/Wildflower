@@ -1,18 +1,30 @@
 .import-file-picker {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-9);
+}
+
+/* The drop zone, the formats line under it, and the dialog buttons. */
+.import-file-picker__choose {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
 }
 
 .import-file-picker__drop-zone {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
-  padding: var(--space-7) var(--space-4);
-  border: 2px dashed var(--color-neutral-5);
-  border-radius: var(--radius-2);
-  background: transparent;
-  color: var(--color-neutral-9);
+  min-height: 152px;
+  padding: var(--space-10) var(--space-9);
+  border: 1.5px dashed var(--element-color-border);
+  border-radius: var(--card-border-radius);
+  background: var(--color-raised);
+  color: inherit;
   font: inherit;
+  font-size: var(--font-size-4);
+  font-weight: var(--font-weight-3);
   text-align: center;
   cursor: pointer;
 }
@@ -25,6 +37,22 @@
 .import-file-picker__drop-zone--active {
   border-color: var(--color-neutral-9);
   border-style: solid;
+}
+
+.import-file-picker__formats {
+  margin: 0;
+  font-size: var(--font-size-2);
+  color: var(--color-neutral-5);
+}
+
+/*
+ * A study is a folder, but most picks are still files: a browser opens one
+ * dialog for each, so there is a button for each.
+ */
+.import-file-picker__dialogs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
 }
 
 /*
@@ -44,30 +72,94 @@
   border: 0;
 }
 
-.import-file-picker__rejection {
+/* A list of files under its heading: from this device, or on the server. */
+.import-file-picker__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.import-file-picker__heading {
   margin: 0;
-  color: var(--color-neutral-2);
-  /* The local-file rejection appends a `Details:` line the parser wrote; keep
-     its newline a line break rather than collapsing it to a space. */
-  white-space: pre-line;
+  font-size: var(--font-size-2);
+  font-weight: var(--font-weight-2);
+  letter-spacing: var(--letter-spacing-4);
+  color: var(--color-neutral-4);
 }
 
-/*
- * The folder pick sits under the drop zone as a secondary action: a study is
- * a folder, but most picks are still files.
- */
-.import-file-picker__choose {
-  align-self: flex-start;
-  padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--color-divider);
-  border-radius: var(--radius-2);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
+.import-file-picker__local-files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--card-color-background);
+  border: 1px solid var(--card-color-border);
+  border-radius: var(--radius-4);
+  box-shadow: var(--card-box-shadow);
+  overflow: hidden;
 }
 
-.import-file-picker__choose:hover,
-.import-file-picker__choose:focus-visible {
-  border-color: var(--color-neutral-9);
+.import-file-picker__local-file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-6);
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.import-file-picker__local-file:last-child {
+  border-bottom: none;
+}
+
+.import-file-picker__local-file--unrecognised {
+  background: color-mix(in oklab, var(--color-red-5) 6%, transparent);
+}
+
+.import-file-picker__local-file-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.import-file-picker__local-file-name {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.import-file-picker__local-file-line {
+  font-size: var(--font-size-2);
+  color: var(--color-red-3);
+}
+
+.import-file-picker__continue {
+  display: inline-flex;
+  align-self: flex-end;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.import-file-picker__spinner {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentcolor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: import-file-picker-spin 0.7s linear infinite;
+}
+
+@keyframes import-file-picker-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .import-file-picker__spinner {
+    animation: none;
+  }
 }

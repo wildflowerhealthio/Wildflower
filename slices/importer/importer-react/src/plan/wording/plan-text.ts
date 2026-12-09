@@ -23,20 +23,10 @@ const IMPORT_PLAN_KICKER = 'Import plan · not imported yet'
 /** The heading once the plan is written. */
 const COMPLETE_HEADING = 'Import complete'
 
-/** Said while the picked files are read and the existing records searched. */
-const READING_MESSAGE = 'Reading the files and searching for existing records…'
-
-/** Said when the files could not be read and planned against the existing records. */
-const READ_FAILED_MESSAGE =
-  'These files could not be planned against the existing records. Nothing was imported.'
-
-/** The action that drops the files read and goes back to choosing. */
-const CHOOSE_OTHER_FILES_LABEL = 'Choose other files'
-
-/** The action that drops the plan and goes back to choosing files. */
+/** The action that drops the plan and goes back to Choose files, the files chosen still there. */
 const CANCEL_IMPORT_LABEL = 'Cancel import'
 
-/** The action after an import that goes back to choosing files. */
+/** The action after an import that goes back to Choose files, with no files chosen. */
 const IMPORT_MORE_FILES_LABEL = 'Import more files'
 
 /** The line of a picked file no format recognised. */
@@ -1055,7 +1045,6 @@ export {
   CHOOSE_ANOTHER_EXISTING_LABEL,
   chooseExistingForLine,
   chooseExistingHeading,
-  CHOOSE_OTHER_FILES_LABEL,
   choicesNotKeptLine,
   EDITED_CHIP,
   EDIT_JSON_LABEL,
@@ -1136,8 +1125,6 @@ export {
   PEOPLE_HEADING,
   PEOPLE_LINE,
   personReasonLine,
-  READ_FAILED_MESSAGE,
-  READING_MESSAGE,
   readySentence,
   recordGroupHeading,
   recordGroupLine,

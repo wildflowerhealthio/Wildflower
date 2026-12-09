@@ -1,7 +1,9 @@
+import { useRunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
 import type { FormatDetector, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
+import { LinkButton, Notice } from '@wildflowerhealthio/react-tundraish'
 import { walkthroughAnchor } from '@wildflowerhealthio/walkthrough-core'
-import { Array as Arr, Effect, Option } from 'effect'
+import { Effect, Match, Option } from 'effect'
 import {
   type ChangeEvent,
   type DragEvent,
@@ -12,45 +14,47 @@ import {
   useState,
 } from 'react'
 
+import { fetchSourceFiles, useSourceFilesQuery } from '../../queries/source-files.ts'
 import { ImporterWalkthroughAnchor } from '../../walkthrough-anchors.ts'
-import { ServerSourceFileList } from '../server-source-file-list/server-source-file-list.tsx'
+import { ServerSourceFileRows } from '../server-source-file-list/server-source-file-rows.tsx'
+import * as SourceFileSelection from '../server-source-file-list/source-file-selection.ts'
 import {
   CHOOSE_FILES_LABEL,
   CHOOSE_FOLDER_LABEL,
+  continueLabel,
   DROP_ZONE_LABEL,
   FILE_INPUT_LABEL,
   FILE_SOURCE_LABEL,
   FOLDER_INPUT_LABEL,
+  LOCAL_FILES_HEADING,
+  NOT_RECOGNISED_LINE,
+  NOTHING_TO_CONTINUE_LABEL,
+  READ_FAILED_MESSAGE,
+  READING_LABEL,
+  REMOVE_LABEL,
+  removeFileLabel,
+  SUPPORTED_FORMATS_LINE,
 } from '../sources-text.ts'
-import {
-  acceptLocalFile,
-  type ReadableFile,
-  type RejectedFile,
-  rejectionNoticeFromPick,
-} from './local-file.ts'
+import * as StagedBatch from '../staged-batch.ts'
+import { identifyLocalFile, type ReadableFile } from './local-file.ts'
 import styles from './import-file-picker.module.css'
 
 /**
- * The one control that turns any of four sources into named bytes: a file
- * dropped on the zone, files chosen through the OS dialog, a whole folder, or
- * uploaded source files on the device's own FHIR server.
+ * Choose files: the staged batch, and every way to add to it. Files from
+ * this device are dropped on the zone, chosen through the OS dialog, or
+ * chosen as a whole folder; uploaded source files on the FHIR server are
+ * ticked. Continue sends the batch to be read.
  *
  * @remarks
  * Drop is an enhancement, not the only path: the zone is itself a button that
- * opens the file picker, so the whole surface is reachable by keyboard and
+ * opens the file dialog, so the whole surface is reachable by keyboard and
  * named for a screen reader. The picker also offers a **folder**: a DICOM
  * study arrives as a directory of hundreds of `.dcm` files, and selecting
- * them by hand is the kind of thing a folder pick exists for. It is the same
- * path: the files a folder yields go through the same detectors, and the ones
- * no format claims are reported by name exactly as a file pick's are. A local
- * file, dropped or chosen, is identified against the registered formats'
- * detectors at the picker, so a file no format claims is rejected *here*, next
- * to the control the user just used, rather than surfacing downstream. The
- * server picks come from {@link ServerSourceFileList}, which lists every
- * registered format's uploaded source files and fetches the chosen ones back
- * through that format's source-file codec; each resulting pick carries the
- * source file's own reference so a later step links provenance without
- * re-uploading the bytes.
+ * them by hand is the kind of thing a folder pick exists for. Every file a
+ * drop or a dialog yields is identified against the registered formats'
+ * detectors and staged, a file no format claims included, which the list
+ * shows as not recognised. The server rows come from
+ * `ServerSourceFileRows`, their selection the batch's.
  *
  * Presentation and interaction only. Nothing here parses HAR or opens a PDF:
  * both are the format's `decode`'s, one step downstream.
@@ -58,28 +62,40 @@ import styles from './import-file-picker.module.css'
  * @packageDocumentation
  */
 
+/**
+ * Where the read of the batch Continue sent is: none asked since Choose
+ * files showed (`NotAsked`), under way (`Reading`), or failed (`Failed`).
+ */
+type ReadStatus = 'NotAsked' | 'Reading' | 'Failed'
+
 /** Props for {@link ImportFilePicker}. */
 interface ImportFilePickerProps {
   /**
    * The registered formats' detectors, in registry priority order. Each
-   * dropped or chosen file is identified against them at the picker; the
+   * dropped or chosen file is identified against them as it is staged; the
    * first detector that claims the file wins. Detection is all the picker
    * needs: it never reaches a format's `decode`, which is why this is a
    * `FormatDetector.Type` rather than a whole `FileImporter`.
    */
   readonly detectors: readonly FormatDetector.Type[]
+  /** The files staged. */
+  readonly batch: StagedBatch.Type
   /**
-   * Called with the chosen files once a source resolves to at least one.
+   * Called with a change to the batch: files staged, removed, or ticked.
    *
    * @remarks
-   * Picking is always a batch (the OS dialog allows several files, a drop can
-   * carry many, a folder carries a whole study, and the server list hands on
-   * every row that was selected), so this takes a list, previewed and
-   * confirmed together, and a local pick is never trimmed. Fires only when at
-   * least one file was accepted; a re-pick replaces the previous batch. The
-   * picker holds no selection of its own; the caller owns what happens next.
+   * A change rather than the batch it makes, since a drop is staged once its
+   * bytes are read, by when the batch may have changed.
    */
-  readonly onPick: (picks: readonly PickedFile.NamedBytes[]) => void
+  readonly onBatchChange: (change: (batch: StagedBatch.Type) => StagedBatch.Type) => void
+  /** Where the read of the batch Continue last sent is. */
+  readonly readStatus: ReadStatus
+  /**
+   * Called by Continue with every file the batch sends to be read: the
+   * recognised files from this device, in the order staged, then the ticked
+   * source files, fetched, in the order the server lists them.
+   */
+  readonly onContinue: (picks: readonly PickedFile.NamedBytes[]) => void
 }
 
 /**
@@ -99,36 +115,83 @@ const useDirectoryInput = (): RefObject<HTMLInputElement | null> => {
 }
 
 /**
- * The picker: a drop-and-pick zone, the file and folder inputs it opens, what
- * a pick rejected, and the server source file list.
+ * A file staged from this device: its name, that no format recognises it
+ * when none does, and its Remove.
+ */
+const StagedLocalFileItem = ({
+  localFile,
+  onRemove,
+}: {
+  readonly localFile: StagedBatch.LocalFile
+  readonly onRemove: (id: number) => void
+}): JSX.Element => {
+  const fileName = StagedBatch.LocalFile.$match(localFile, {
+    Recognised: ({ file }) => file.fileName,
+    Unrecognised: (unrecognised) => unrecognised.fileName,
+  })
+  const isUnrecognised = StagedBatch.LocalFile.$is('Unrecognised')(localFile)
+  return (
+    <li
+      className={cn(
+        styles['import-file-picker__local-file'],
+        isUnrecognised ? styles['import-file-picker__local-file--unrecognised'] : null
+      )}
+    >
+      <span className={styles['import-file-picker__local-file-text']}>
+        <span className={styles['import-file-picker__local-file-name']}>{fileName}</span>
+        {isUnrecognised ? (
+          <span className={styles['import-file-picker__local-file-line']}>
+            {NOT_RECOGNISED_LINE}
+          </span>
+        ) : null}
+      </span>
+      <LinkButton
+        aria-label={removeFileLabel(fileName)}
+        onClick={() => {
+          onRemove(localFile.id)
+        }}
+      >
+        {REMOVE_LABEL}
+      </LinkButton>
+    </li>
+  )
+}
+
+/**
+ * The picker: the drop zone and the dialogs it and its buttons open, the
+ * read failure, the files staged from this device, the server source file
+ * rows, and Continue.
  *
  * @remarks
- * Every picked file is identified against `detectors` at once, and the
- * outcomes are split (`Array.separate`): the accepted files are handed on as
- * one batch, nothing trimmed, and the rejected ones reported
- * (`rejectionNoticeFromPick`). A server pick clears what a local pick
- * rejected.
+ * Continue fetches the ticked source files, then sends them with the
+ * recognised files from this device as one batch (`onContinue`). It is busy
+ * while it fetches and while the batch is read, and disabled while the
+ * batch would send nothing. A fetch that fails keeps the batch, and the
+ * server rows say so.
  */
-const ImportFilePicker = ({ detectors, onPick }: ImportFilePickerProps): JSX.Element => {
+const ImportFilePicker = ({
+  detectors,
+  batch,
+  onBatchChange,
+  readStatus,
+  onContinue,
+}: ImportFilePickerProps): JSX.Element => {
+  const runSmart = useRunSmart()
+  const { data } = useSourceFilesQuery()
   const fileInput = useRef<HTMLInputElement>(null)
   const folderInput = useDirectoryInput()
-  const [rejectionNotice, setRejectionNotice] = useState<Option.Option<string>>(Option.none())
   const [isDragActive, setDragActive] = useState(false)
-  const acceptFiles = (files: readonly ReadableFile[]): Promise<void> =>
+  const [isFetching, setFetching] = useState(false)
+  const [fetchFailed, setFetchFailed] = useState(false)
+  const isBusy = isFetching || readStatus === 'Reading'
+  const countToRead = StagedBatch.countToRead(batch)
+  const stageFiles = (files: readonly ReadableFile[]): Promise<void> =>
     Effect.runPromise(
-      Effect.forEach(
-        files,
-        (file) =>
-          acceptLocalFile(detectors, file).pipe(
-            Effect.mapError((message): RejectedFile => ({ name: file.name, message })),
-            Effect.either
-          ),
-        { concurrency: 'unbounded' }
-      ).pipe(
-        Effect.map((results) => {
-          const [rejected, accepted] = Arr.separate(results)
-          setRejectionNotice(rejectionNoticeFromPick(rejected, accepted.length))
-          if (accepted.length > 0) onPick(accepted)
+      Effect.forEach(files, (file) => identifyLocalFile(detectors, file), {
+        concurrency: 'unbounded',
+      }).pipe(
+        Effect.map((staged) => {
+          onBatchChange((current) => StagedBatch.withLocalFiles(current, staged))
         })
       )
     )
@@ -139,13 +202,13 @@ const ImportFilePicker = ({ detectors, onPick }: ImportFilePickerProps): JSX.Ele
     // Reset the input, so choosing the same file twice in a row still
     // fires a change: the browser suppresses it otherwise.
     event.target.value = ''
-    if (files.length > 0) void acceptFiles(files)
+    if (files.length > 0) void stageFiles(files)
   }
   const handleDrop = (event: DragEvent<HTMLButtonElement>): void => {
     event.preventDefault()
     setDragActive(false)
     const files = Array.from(event.dataTransfer.files)
-    if (files.length > 0) void acceptFiles(files)
+    if (files.length > 0) void stageFiles(files)
   }
   const handleDragOver = (event: DragEvent<HTMLButtonElement>): void => {
     event.preventDefault()
@@ -154,69 +217,128 @@ const ImportFilePicker = ({ detectors, onPick }: ImportFilePickerProps): JSX.Ele
   const handleDragLeave = (): void => {
     setDragActive(false)
   }
-  const handleServerPick = (picked: readonly PickedFile.NamedBytes[]): void => {
-    setRejectionNotice(Option.none())
-    onPick(picked)
+  const handleRemove = (id: number): void => {
+    onBatchChange((current) => StagedBatch.withoutLocalFile(current, id))
+  }
+  const handleServerFilesChange = (serverFiles: SourceFileSelection.Type): void => {
+    onBatchChange((current) => StagedBatch.withServerFiles(current, serverFiles))
+  }
+  const handleContinue = (): void => {
+    setFetching(true)
+    void Effect.runPromise(
+      Effect.tryPromise(() =>
+        fetchSourceFiles(
+          runSmart,
+          SourceFileSelection.inListedOrder(
+            batch.serverFiles,
+            data?.pages.flatMap((page) => page.sourceFiles) ?? []
+          )
+        )
+      ).pipe(
+        Effect.match({
+          onFailure: () => {
+            setFetching(false)
+            setFetchFailed(true)
+          },
+          onSuccess: (serverFiles) => {
+            setFetching(false)
+            setFetchFailed(false)
+            onContinue([...StagedBatch.localFilesToRead(batch), ...serverFiles])
+          },
+        })
+      )
+    )
   }
   return (
     <section aria-label={FILE_SOURCE_LABEL} className={styles['import-file-picker']}>
+      <div className={styles['import-file-picker__choose']}>
+        <button
+          type="button"
+          className={cn(
+            styles['import-file-picker__drop-zone'],
+            isDragActive ? styles['import-file-picker__drop-zone--active'] : null
+          )}
+          onClick={handleOpenFileDialog}
+          onDrop={handleDrop}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          {...walkthroughAnchor(ImporterWalkthroughAnchor.dropZone)}
+        >
+          {DROP_ZONE_LABEL}
+        </button>
+        <p className={styles['import-file-picker__formats']}>{SUPPORTED_FORMATS_LINE}</p>
+        <div className={styles['import-file-picker__dialogs']}>
+          <button type="button" className="button-3 outline" onClick={handleOpenFileDialog}>
+            {CHOOSE_FILES_LABEL}
+          </button>
+          <button
+            type="button"
+            className="button-3 outline"
+            onClick={handleOpenFolderDialog}
+            {...walkthroughAnchor(ImporterWalkthroughAnchor.chooseFolder)}
+          >
+            {CHOOSE_FOLDER_LABEL}
+          </button>
+        </div>
+        <input
+          ref={fileInput}
+          type="file"
+          aria-label={FILE_INPUT_LABEL}
+          multiple
+          className={styles['import-file-picker__file-input']}
+          onChange={handleInputChange}
+        />
+        <input
+          ref={folderInput}
+          type="file"
+          aria-label={FOLDER_INPUT_LABEL}
+          multiple
+          className={styles['import-file-picker__file-input']}
+          onChange={handleInputChange}
+        />
+      </div>
+      {readStatus === 'Failed' ? <Notice tone="danger">{READ_FAILED_MESSAGE}</Notice> : null}
+      {batch.localFiles.length > 0 ? (
+        <div className={styles['import-file-picker__list']}>
+          <h3 className={styles['import-file-picker__heading']}>{LOCAL_FILES_HEADING}</h3>
+          <ul className={styles['import-file-picker__local-files']}>
+            {batch.localFiles.map((localFile) => (
+              <StagedLocalFileItem
+                key={localFile.id}
+                localFile={localFile}
+                onRemove={handleRemove}
+              />
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      <div className={styles['import-file-picker__list']}>
+        <ServerSourceFileRows
+          selection={batch.serverFiles}
+          onSelectionChange={handleServerFilesChange}
+          maxPicks={Option.none()}
+          fetchFailed={fetchFailed}
+        />
+      </div>
       <button
         type="button"
-        className={cn(
-          styles['import-file-picker__drop-zone'],
-          isDragActive ? styles['import-file-picker__drop-zone--active'] : null
+        className={cn('button-3 filled', styles['import-file-picker__continue'])}
+        aria-busy={isBusy}
+        disabled={isBusy || countToRead === 0}
+        onClick={handleContinue}
+      >
+        {isBusy ? (
+          <span aria-hidden="true" className={styles['import-file-picker__spinner']} />
+        ) : null}
+        {Match.value({ isBusy, countToRead }).pipe(
+          Match.when({ isBusy: true }, () => READING_LABEL),
+          Match.when({ countToRead: 0 }, () => NOTHING_TO_CONTINUE_LABEL),
+          Match.orElse(() => continueLabel(countToRead))
         )}
-        onClick={handleOpenFileDialog}
-        onDrop={handleDrop}
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        {...walkthroughAnchor(ImporterWalkthroughAnchor.dropZone)}
-      >
-        {DROP_ZONE_LABEL}
       </button>
-      <input
-        ref={fileInput}
-        type="file"
-        aria-label={FILE_INPUT_LABEL}
-        multiple
-        className={styles['import-file-picker__file-input']}
-        onChange={handleInputChange}
-      />
-      <button
-        type="button"
-        className={styles['import-file-picker__choose']}
-        onClick={handleOpenFileDialog}
-      >
-        {CHOOSE_FILES_LABEL}
-      </button>
-      <button
-        type="button"
-        className={styles['import-file-picker__choose']}
-        onClick={handleOpenFolderDialog}
-        {...walkthroughAnchor(ImporterWalkthroughAnchor.chooseFolder)}
-      >
-        {CHOOSE_FOLDER_LABEL}
-      </button>
-      <input
-        ref={folderInput}
-        type="file"
-        aria-label={FOLDER_INPUT_LABEL}
-        multiple
-        className={styles['import-file-picker__file-input']}
-        onChange={handleInputChange}
-      />
-      {rejectionNotice.pipe(
-        Option.map((notice) => (
-          <p key="rejection" role="alert" className={styles['import-file-picker__rejection']}>
-            {notice}
-          </p>
-        )),
-        Option.getOrNull
-      )}
-      <ServerSourceFileList onPick={handleServerPick} />
     </section>
   )
 }
 
 export { ImportFilePicker }
-export type { ImportFilePickerProps }
+export type { ImportFilePickerProps, ReadStatus }
