@@ -15,7 +15,7 @@ import {
 } from '../../wording/plan-text.ts'
 import { ChoiceOption } from './choice-option.tsx'
 import { ChooseExistingRecordOption } from './choose-existing-record-option.tsx'
-import { UseExistingRecordOption } from './use-existing-record-option.tsx'
+import { MergeIntoThisExistingOption } from './merge-into-this-existing-option.tsx'
 import styles from './record-choice-radio-group.module.css'
 
 /** What {@link RecordChoiceRadioGroup} shows and does. */
@@ -49,7 +49,7 @@ type ChoiceTag = RecordChoice.Type['_tag']
  *
  * @remarks
  * "Use this existing record" is offered when the record has an existing
- * record (`UseExistingRecordOption`), or is of a type an existing-record
+ * record (`MergeIntoThisExistingOption`), or is of a type an existing-record
  * query can be made for (`ExistingRecordQuery.queriableResourceTypeOf`),
  * which alone decides whether the choice links into the picker
  * (`ChooseExistingRecordOption` while it has none). The existing record it
@@ -103,7 +103,7 @@ const RecordChoiceRadioGroup = ({
       >
         {existingToUse.pipe(
           Option.map((possibleMerge) => (
-            <UseExistingRecordOption
+            <MergeIntoThisExistingOption
               key="use-existing"
               name={radioName}
               now={now}

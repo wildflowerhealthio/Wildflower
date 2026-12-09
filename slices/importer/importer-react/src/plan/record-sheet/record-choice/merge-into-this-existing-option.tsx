@@ -14,7 +14,7 @@ import {
 } from '../../wording/plan-text.ts'
 import { existingRecordTitleOf } from '../../wording/row-text.ts'
 import { ChoiceOption } from './choice-option.tsx'
-import styles from './use-existing-record-option.module.css'
+import styles from './merge-into-this-existing-option.module.css'
 
 /**
  * "Use this existing record" naming the existing record it uses, which
@@ -25,7 +25,7 @@ import styles from './use-existing-record-option.module.css'
  * can be made for, and, when the import differs from it, offers to update it
  * with the import's details.
  */
-const UseExistingRecordOption = ({
+const MergeIntoThisExistingOption = ({
   name,
   now,
   possibleMerge,
@@ -70,10 +70,10 @@ const UseExistingRecordOption = ({
         onChoose(RecordChoice.mergeFillingGaps(existing, differences))
       }}
     >
-      <span className={styles['use-existing-record-option__existing']}>
+      <span className={styles['merge-into-this-existing-option__existing']}>
         <span
           id={existingLabelDomId}
-          className={styles['use-existing-record-option__existing-label']}
+          className={styles['merge-into-this-existing-option__existing-label']}
         >
           {existingRecordLabel(existingRecordTitleOf(now, existing))}
         </span>
@@ -96,4 +96,4 @@ const UseExistingRecordOption = ({
   )
 }
 
-export { UseExistingRecordOption }
+export { MergeIntoThisExistingOption }

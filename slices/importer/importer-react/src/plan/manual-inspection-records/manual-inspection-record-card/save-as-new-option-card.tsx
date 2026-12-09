@@ -39,10 +39,10 @@ const importedRowsFromIncoming = (
   }))
 
 /**
- * The option to save the record as a new record: the incoming record, read
+ * The option card to save the record as a new record: the incoming record, read
  * from its file, and what saving it as new does once it is selected.
  */
-const SaveAsNewOption = ({
+const SaveAsNewOptionCard = ({
   name,
   now,
   incoming,
@@ -91,4 +91,4 @@ const SaveAsNewOption = ({
   )
 }
 
-export { SaveAsNewOption }
+export { SaveAsNewOptionCard }

@@ -1,5 +1,5 @@
 /* Don't add: a full-width radio line in the same group, under the options. */
-.dont-add-option {
+.dont-add-option-row {
   flex-wrap: wrap;
   min-height: 44px;
   padding: var(--space-2) var(--space-1);
@@ -8,7 +8,7 @@
   line-height: var(--line-height-4);
 }
 
-.dont-add-option > input {
+.dont-add-option-row > input {
   margin: 0;
 }
 
@@ -18,7 +18,7 @@
 }
 
 @media (min-width: 768px) {
-  .dont-add-option {
+  .dont-add-option-row {
     min-height: 0;
   }
 }

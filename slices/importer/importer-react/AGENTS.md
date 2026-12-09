@@ -393,7 +393,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       it uses is the one the record's choice merges into, else the one its
       suggestion merges into, else the first of its possible merges, and it
       carries the Suggested chip only while that record is the suggestion's.
-      `UseExistingRecordOption` (`use-existing-record-option.tsx`) is that
+      `MergeIntoThisExistingOption` (`merge-into-this-existing-option.tsx`) is that
       option with the record: choosing it
       merges into that record taking the
       fields that fill a gap (`RecordChoice.mergeFillingGaps`). Chosen or
@@ -483,13 +483,13 @@ The importer has no HTTP wire union to derive, so there is no separate
     matches" and the identity fields no match differs on; the referrers),
     and one
     react-tundraish `RadioCardGroup` named by the title: the incoming
-    record's dashed option (`SaveAsNewOption`, Save as a new record), one
-    raised option per possible merge (`ExistingOption`, Use this existing
+    record's dashed option (`SaveAsNewOptionCard`, Save as a new record), one
+    raised option per possible merge (`MergeIntoThisExistingOptionCard`, Use this existing
     record: its kicker's parts, each kept whole, its last-updated date and
     grade, each identifier the merge adds, and a `DifferencesTray` when it
-    has differences), then a full-width Don't add line (`DontAddOption`).
-    Each option is its own file beside the card (`save-as-new-option.tsx`,
-    `existing-option.tsx`, `dont-add-option.tsx`, each with its own CSS
+    has differences), then a full-width Don't add line (`DontAddOptionRow`).
+    Each option is its own file beside the card (`save-as-new-option-card.tsx`,
+    `merge-into-this-existing-option-card.tsx`, `dont-add-option-row.tsx`, each with its own CSS
     module) and reads what it shows from its own props; the first two show
     an `OptionBody` (`option-body.tsx`: the kicker, the title and a row per
     field), and the card and its options set file titles and identifiers in

@@ -24,9 +24,9 @@ import {
 import * as ReasonTag from '../../wording/reason-tag.ts'
 import * as RecordText from '../../wording/record-text.ts'
 import { Code } from './code.tsx'
-import { DontAddOption } from './dont-add-option.tsx'
-import { ExistingOption } from './existing-option.tsx'
-import { SaveAsNewOption } from './save-as-new-option.tsx'
+import { DontAddOptionRow } from './dont-add-option-row.tsx'
+import { MergeIntoThisExistingOptionCard } from './merge-into-this-existing-option-card.tsx'
+import { SaveAsNewOptionCard } from './save-as-new-option-card.tsx'
 import styles from './manual-inspection-record-card.module.css'
 
 /** What {@link ManualInspectionRecordCard} shows and does. */
@@ -132,7 +132,7 @@ const UnmemoisedManualInspectionRecordCard = ({
         className={styles['manual-inspection-record-card__options']}
       >
         <RadioCardGroup aria-label={selectRecordTitle({ resourceType, title, fileTitle })}>
-          <SaveAsNewOption
+          <SaveAsNewOptionCard
             name={radioName}
             now={now}
             incoming={incoming}
@@ -145,7 +145,7 @@ const UnmemoisedManualInspectionRecordCard = ({
             onChoose={handleChoose}
           />
           {possibleMerges.map((possibleMerge) => (
-            <ExistingOption
+            <MergeIntoThisExistingOptionCard
               key={literalReferenceOf(possibleMerge.existing)}
               name={radioName}
               now={now}
@@ -157,7 +157,7 @@ const UnmemoisedManualInspectionRecordCard = ({
               onChoose={handleChoose}
             />
           ))}
-          <DontAddOption
+          <DontAddOptionRow
             name={radioName}
             title={title}
             referrers={referrers}

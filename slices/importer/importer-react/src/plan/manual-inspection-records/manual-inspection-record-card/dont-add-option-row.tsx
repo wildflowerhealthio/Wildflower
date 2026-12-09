@@ -4,10 +4,10 @@ import { Option } from 'effect'
 import type { JSX } from 'react'
 
 import { DONT_ADD_LABEL, dontAddOutcome } from '../../wording/plan-text.ts'
-import styles from './dont-add-option.module.css'
+import styles from './dont-add-option-row.module.css'
 
-/** The option not to add the record, on a line of its own, and what that does once it is selected. */
-const DontAddOption = ({
+/** The option row not to add the record, on a line of its own, and what that does once it is selected. */
+const DontAddOptionRow = ({
   name,
   title,
   referrers,
@@ -25,7 +25,7 @@ const DontAddOption = ({
     onChoose(RecordChoice.DontAdd())
   }
   return (
-    <label className={cn('radio-row', styles['dont-add-option'])}>
+    <label className={cn('radio-row', styles['dont-add-option-row'])}>
       <input
         type="radio"
         className="radio-3"
@@ -47,4 +47,4 @@ const DontAddOption = ({
   )
 }
 
-export { DontAddOption }
+export { DontAddOptionRow }

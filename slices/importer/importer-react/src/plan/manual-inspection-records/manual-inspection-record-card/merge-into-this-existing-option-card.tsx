@@ -17,7 +17,7 @@ import {
 import * as RecordText from '../../wording/record-text.ts'
 import { Code } from './code.tsx'
 import { type FieldRow, OptionBody } from './option-body.tsx'
-import styles from './existing-option.module.css'
+import styles from './merge-into-this-existing-option-card.module.css'
 
 /**
  * An existing record's row for each of `fields`: its value with what has
@@ -44,8 +44,8 @@ const existingRowsFromPossibleMerge = (
     }
   })
 
-/** The option of one existing record: use it, its differences in its tray. */
-const ExistingOption = ({
+/** The option card of one existing record: merge into it, its differences in its tray. */
+const MergeIntoThisExistingOptionCard = ({
   name,
   now,
   incoming,
@@ -114,4 +114,4 @@ const ExistingOption = ({
   )
 }
 
-export { ExistingOption }
+export { MergeIntoThisExistingOptionCard }
