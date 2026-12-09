@@ -5,6 +5,7 @@ import type { ReferenceType } from '../data-types/complex/identifier-and-referen
 import {
   Binary,
   CarePlan,
+  Consent,
   DiagnosticReport,
   DocumentReference,
   type FhirResource,
@@ -44,6 +45,7 @@ const SAMPLES = {
   Goal: sample(Goal.Schema, 12),
   PlanDefinition: sample(PlanDefinition.Schema, 13),
   Procedure: sample(Procedure.Schema, 14),
+  Consent: sample(Consent.Schema, 15),
 } satisfies Record<FhirResource['resourceType'], FhirResource>
 
 const resources: readonly FhirResource[] = Object.values(SAMPLES)
