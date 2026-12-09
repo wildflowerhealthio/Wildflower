@@ -1,6 +1,6 @@
 import type { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
 import { ImportWrite, type Review } from '@wildflowerhealthio/importer-core/review'
-import { Match, Option } from 'effect'
+import { Match } from 'effect'
 import { type JSX, useId } from 'react'
 
 import { writeButtonLabel } from '../wording/plan-text.ts'
@@ -19,13 +19,6 @@ interface WriteBarProps {
   readonly settingsStatus: SettingsStatus
 }
 
-/** What the bar shows for the review's write: its sentence, and Import when the write has something to do. */
-interface WriteBarParts {
-  readonly sentence: JSX.Element
-  /** Import, and whether it waits on something other than its write; `None` when there is nothing to write. */
-  readonly importWaits: Option.Option<boolean>
-}
-
 /**
  * The write bar, by the review's write: while a record has no choice, the
  * line naming the first such record (`UndecidedRecordLine`) and Import
@@ -38,52 +31,46 @@ interface WriteBarParts {
 const WriteBar = ({ review, writeInFlight, settingsStatus }: WriteBarProps): JSX.Element => {
   const sentenceId = useId()
   const isReadingAgain = settingsStatus._tag === 'ReadingAgain'
-  const { sentence, importWaits } = Match.value(review.write).pipe(
-    Match.tag('Blocked', ({ undecided }): WriteBarParts => ({
-      sentence: (
-        <UndecidedRecordLine
-          plan={review.plan}
-          readAt={review.readAt}
-          undecidedKey={undecided[0]}
-          sentenceId={sentenceId}
-        />
-      ),
-      importWaits: Option.some(true),
-    })),
-    Match.tag('Ready', (ready): WriteBarParts =>
-      ImportWrite.isNothingToWrite(ready)
-        ? {
-            sentence: <NothingToWriteSentence overall={review.totals.overall} />,
-            importWaits: Option.none(),
-          }
-        : {
-            sentence: (
+  /** Import in its card; `waits` when it waits on something other than its write: a record with no choice, or the files read again. */
+  const importButton = (waits: boolean): JSX.Element => (
+    <div className={styles['write-bar__import']}>
+      <WriteButton
+        label={writeButtonLabel(review.totals.overall)}
+        disabled={waits}
+        writeInFlight={writeInFlight}
+        sentenceId={sentenceId}
+      />
+    </div>
+  )
+  return (
+    <div className={styles['write-bar']}>
+      {Match.value(review.write).pipe(
+        Match.tag('Blocked', ({ undecided }) => (
+          <>
+            <UndecidedRecordLine
+              plan={review.plan}
+              readAt={review.readAt}
+              undecidedKey={undecided[0]}
+              sentenceId={sentenceId}
+            />
+            {importButton(true)}
+          </>
+        )),
+        Match.tag('Ready', (ready) =>
+          ImportWrite.isNothingToWrite(ready) ? (
+            <NothingToWriteSentence overall={review.totals.overall} />
+          ) : (
+            <>
               <ReadyToWriteSentence
                 overall={review.totals.overall}
                 isReadingAgain={isReadingAgain}
                 sentenceId={sentenceId}
               />
-            ),
-            importWaits: Option.some(isReadingAgain),
-          }
-    ),
-    Match.exhaustive
-  )
-  return (
-    <div className={styles['write-bar']}>
-      {sentence}
-      {importWaits.pipe(
-        Option.map((waits) => (
-          <div key="import" className={styles['write-bar__import']}>
-            <WriteButton
-              label={writeButtonLabel(review.totals.overall)}
-              disabled={waits}
-              writeInFlight={writeInFlight}
-              sentenceId={sentenceId}
-            />
-          </div>
-        )),
-        Option.getOrNull
+              {importButton(isReadingAgain)}
+            </>
+          )
+        ),
+        Match.exhaustive
       )}
     </div>
   )
