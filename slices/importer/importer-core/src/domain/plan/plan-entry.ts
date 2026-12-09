@@ -57,12 +57,17 @@ const make = (
 })
 
 /**
- * `changed`, `entry` with another choice, keeping `entry`'s edit only when
- * an edit starts where it did ({@link EditStart.equivalence} of each
- * effective choice's {@link EditStart.ofChoice}): an edit is made over where
- * it started, so a choice that moves the start removes it.
+ * `changed`, `entry` with another choice, with `entry`'s edit only while an
+ * edit still starts where it did ({@link EditStart.equivalence} of each
+ * effective choice's {@link EditStart.ofChoice}).
+ *
+ * @remarks
+ * Why: an edit only means something over the resource it was made from.
+ * A choice that moves where an edit starts (into, out of or between
+ * merges) would lay the edit over another resource, so the edit is
+ * removed.
  */
-const keepingEditIfSameStart = (entry: Type, changed: Type): Type =>
+const withEditOnlyOverItsStart = (entry: Type, changed: Type): Type =>
   EditStart.equivalence(
     EditStart.ofChoice(effectiveChoice(entry)),
     EditStart.ofChoice(effectiveChoice(changed))
@@ -72,11 +77,11 @@ const keepingEditIfSameStart = (entry: Type, changed: Type): Type =>
 
 /** `entry` with the reviewer's `choice`. Its edit is removed when that moves where an edit starts. */
 const withChoice = (entry: Type, choice: RecordChoice.Type): Type =>
-  keepingEditIfSameStart(entry, { ...entry, chosen: Option.some(choice) })
+  withEditOnlyOverItsStart(entry, { ...entry, chosen: Option.some(choice) })
 
 /** `entry` with the reviewer's choice cleared, back to its suggestion. Its edit is removed when that moves where an edit starts. */
 const withChoiceCleared = (entry: Type): Type =>
-  keepingEditIfSameStart(entry, { ...entry, chosen: Option.none() })
+  withEditOnlyOverItsStart(entry, { ...entry, chosen: Option.none() })
 
 /** Whether `changed`, `entry` with another choice, has lost `entry`'s edit. */
 const removesEdit = (entry: Type, changed: Type): boolean =>
@@ -92,6 +97,16 @@ const withEdit = (entry: Type, edit: Option.Option<FhirResource>): Type => ({ ..
 /** `entry`'s resource as reviewed: the reviewer's edit, else its record's resource (`IncomingRecord.resourceOf`). */
 const reviewedResourceOf = (entry: Type): FhirResource =>
   Option.getOrElse(entry.edit, () => IncomingRecord.resourceOf(entry.record))
+
+/**
+ * `entry`'s resource as reviewed once `choice` is made
+ * ({@link reviewedResourceOf} of {@link withChoice}): the resource a choice
+ * on offer brings. That is its edit when `choice` keeps it, else its
+ * record's resource, since `choice` removes the edit. A choice offered
+ * beside an edit reads its values and differences off it.
+ */
+const reviewedResourceIfChosen = (entry: Type, choice: RecordChoice.Type): FhirResource =>
+  reviewedResourceOf(withChoice(entry, choice))
 
 /** The choice the import makes for `entry`: the reviewer's, else the suggestion's. */
 const effectiveChoice = (entry: Type): Option.Option<RecordChoice.Type> =>
@@ -179,6 +194,7 @@ export {
   make,
   needsDecision,
   removesEdit,
+  reviewedResourceIfChosen,
   reviewedResourceOf,
   withChoice,
   withChoiceCleared,

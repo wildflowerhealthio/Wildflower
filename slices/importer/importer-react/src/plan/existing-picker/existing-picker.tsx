@@ -10,6 +10,7 @@ import {
   type ExistingRecord,
   ImportPlan,
   PlanEntry,
+  RecordChoice,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
   chooseExisting,
@@ -309,7 +310,7 @@ const SelectedDifferences = ({
   possibleMerge,
 }: {
   readonly now: DateTime.DateTime
-  /** The incoming record's resource as reviewed (`PlanEntry.reviewedResourceOf`). */
+  /** The incoming record's resource as reviewed once this choice is made (`PlanEntry.reviewedResourceIfChosen`). */
   readonly incoming: FhirResource
   readonly possibleMerge: PossibleMerge
 }): JSX.Element => {
@@ -519,7 +520,10 @@ const ExistingPicker = ({
             <SelectedDifferences
               key="differences"
               now={now}
-              incoming={PlanEntry.reviewedResourceOf(entry)}
+              incoming={PlanEntry.reviewedResourceIfChosen(
+                entry,
+                RecordChoice.mergeTakingNoField(possibleMerge.existing)
+              )}
               possibleMerge={possibleMerge}
             />
           )),

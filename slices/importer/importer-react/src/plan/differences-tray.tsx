@@ -16,7 +16,7 @@ import styles from './differences-tray.module.css'
 interface DifferencesTrayProps {
   /** The instant a person's name in use is judged at. */
   readonly now: DateTime.DateTime
-  /** The incoming record's resource as reviewed (`PlanEntry.reviewedResourceOf`). */
+  /** The incoming record's resource as reviewed once this choice is made (`PlanEntry.reviewedResourceIfChosen`). */
   readonly incoming: FhirResource
   /** The existing record, with what merging into it would change: at least one difference. */
   readonly possibleMerge: PossibleMerge
@@ -131,7 +131,7 @@ const DifferenceList = ({
   className,
 }: {
   readonly now: DateTime.DateTime
-  /** The incoming record's resource as reviewed (`PlanEntry.reviewedResourceOf`). */
+  /** The incoming record's resource as reviewed once this choice is made (`PlanEntry.reviewedResourceIfChosen`). */
   readonly incoming: FhirResource
   readonly possibleMerge: PossibleMerge
   /** Joins the list's own class: the tray's indent under its checkbox. */

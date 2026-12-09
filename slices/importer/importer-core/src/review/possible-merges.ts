@@ -34,8 +34,8 @@ import {
 
 /**
  * An existing record an entry of the plan could merge into, how the plan
- * knows of it, and what merging the entry's resource as reviewed into it
- * would change.
+ * knows of it, and what merging the resource the entry would bring to it
+ * (`PlanEntry.reviewedResourceIfChosen`) would change.
  *
  * @remarks
  * `existingWithContributionsApplied` is the resource the differences were
@@ -63,7 +63,7 @@ interface PossibleMerge {
   readonly knownBy: ExistingRecord.KnownBy
   /** `existing` with what has accumulated into it when the entry's record's turn comes applied. */
   readonly existingWithContributionsApplied: FhirResourceWithId
-  /** The differences of the entry's resource as reviewed from `existingWithContributionsApplied`. */
+  /** The differences of the resource the entry would bring (`PlanEntry.reviewedResourceIfChosen`) from `existingWithContributionsApplied`. */
   readonly differences: readonly Difference.Type[]
 }
 
@@ -73,7 +73,10 @@ interface PossibleMerge {
  * `entry`'s record's turn comes. The merge sequence it holds for the
  * existing record is applied to it first
  * (`MergeSequencesByExistingRecord.applyTo`). The differences are read from
- * `differencesMemo` (`DifferencesMemo.differencesOf`).
+ * `differencesMemo` (`DifferencesMemo.differencesOf`), of the resource
+ * `entry` would bring to the merge (`PlanEntry.reviewedResourceIfChosen`): its
+ * edit only when the merge keeps it, so a choice offered from them takes
+ * the right fields whether or not it removes the edit.
  */
 const possibleMergeOf = (
   differencesMemo: DifferencesMemo.Type,
@@ -91,7 +94,7 @@ const possibleMergeOf = (
     existingWithContributionsApplied,
     differences: DifferencesMemo.differencesOf(
       differencesMemo,
-      PlanEntry.reviewedResourceOf(entry),
+      PlanEntry.reviewedResourceIfChosen(entry, RecordChoice.mergeTakingNoField(existing)),
       existingWithContributionsApplied
     ),
   })

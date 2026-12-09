@@ -56,7 +56,7 @@ const SaveAsNewOptionCard = ({
 }: {
   readonly name: string
   readonly now: DateTime.DateTime
-  /** The incoming record's resource as reviewed (`PlanEntry.reviewedResourceOf`). */
+  /** The incoming record's resource as reviewed once this choice is made (`PlanEntry.reviewedResourceIfChosen`). */
   readonly incoming: FhirResource
   /** The record's title in a sentence. */
   readonly title: string

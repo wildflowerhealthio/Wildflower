@@ -30,6 +30,9 @@ import { MergeIntoThisExistingOptionCard } from './merge-into-this-existing-opti
 import { SaveAsNewOptionCard } from './save-as-new-option-card.tsx'
 import styles from './manual-inspection-record-card.module.css'
 
+/** The Save as new choice, whose resource as reviewed the Save as new card shows. */
+const SAVE_AS_NEW = RecordChoice.SaveAsNewRecord()
+
 /** What {@link ManualInspectionRecordCard} shows and does. */
 interface ManualInspectionRecordCardProps {
   /** The entry of the record that needs a decision. */
@@ -92,7 +95,6 @@ const UnmemoisedManualInspectionRecordCard = ({
   const { record } = entry
   const choice = PlanEntry.effectiveChoice(entry)
   const isOpen = Option.isNone(choice)
-  const incoming = PlanEntry.reviewedResourceOf(entry)
   const title = RecordText.titleOf(now, record)
   const fileTitle = RecordText.fileTitleOf(record)
   const resourceType = IncomingRecord.resourceTypeOf(record)
@@ -145,7 +147,7 @@ const UnmemoisedManualInspectionRecordCard = ({
           <SaveAsNewOptionCard
             name={radioName}
             now={now}
-            incoming={incoming}
+            incoming={PlanEntry.reviewedResourceIfChosen(entry, SAVE_AS_NEW)}
             title={title}
             fileTitle={fileTitle}
             fields={fields}
@@ -159,7 +161,10 @@ const UnmemoisedManualInspectionRecordCard = ({
               key={literalReferenceOf(possibleMerge.existing)}
               name={radioName}
               now={now}
-              incoming={incoming}
+              incoming={PlanEntry.reviewedResourceIfChosen(
+                entry,
+                RecordChoice.mergeTakingNoField(possibleMerge.existing)
+              )}
               possibleMerge={possibleMerge}
               fields={fields}
               fieldsTaken={MergeDifferences.fieldsTakenInto(choice, possibleMerge.existing)}
