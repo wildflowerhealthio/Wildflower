@@ -57,31 +57,41 @@ const make = (
 })
 
 /**
- * `changed`, `entry` with another choice, with `entry`'s edit only while an
- * edit still starts where it did ({@link EditStart.equivalence} of each
- * effective choice's {@link EditStart.ofChoice}).
+ * Whether an edit of `left` and of `right`, one entry under two choices,
+ * starts in the same place ({@link EditStart.equivalence} of each effective
+ * choice's {@link EditStart.ofChoice}): both from the record's own
+ * resource, or both from a merge into the same existing record.
+ */
+const haveSameEditStart = (left: Type, right: Type): boolean =>
+  EditStart.equivalence(
+    EditStart.ofChoice(effectiveChoice(left)),
+    EditStart.ofChoice(effectiveChoice(right))
+  )
+
+/**
+ * `entry` with the reviewer's `choice`.
  *
  * @remarks
- * Why: an edit only means something over the resource it was made from.
- * A choice that moves where an edit starts (into, out of or between
- * merges) would lay the edit over another resource, so the edit is
- * removed.
+ * An edit only means something over the resource it was made from, so a
+ * choice that moves where an edit starts ({@link haveSameEditStart}
+ * false) removes the edit.
  */
-const withEditOnlyOverItsStart = (entry: Type, changed: Type): Type =>
-  EditStart.equivalence(
-    EditStart.ofChoice(effectiveChoice(entry)),
-    EditStart.ofChoice(effectiveChoice(changed))
-  )
-    ? changed
-    : { ...changed, edit: Option.none() }
+const withChoice = (entry: Type, choice: RecordChoice.Type): Type => {
+  const chosen: Type = { ...entry, chosen: Option.some(choice) }
+  return haveSameEditStart(entry, chosen) ? chosen : withEdit(chosen, Option.none())
+}
 
-/** `entry` with the reviewer's `choice`. Its edit is removed when that moves where an edit starts. */
-const withChoice = (entry: Type, choice: RecordChoice.Type): Type =>
-  withEditOnlyOverItsStart(entry, { ...entry, chosen: Option.some(choice) })
-
-/** `entry` with the reviewer's choice cleared, back to its suggestion. Its edit is removed when that moves where an edit starts. */
-const withChoiceCleared = (entry: Type): Type =>
-  withEditOnlyOverItsStart(entry, { ...entry, chosen: Option.none() })
+/**
+ * `entry` with the reviewer's choice cleared, back to its suggestion.
+ *
+ * @remarks
+ * As for {@link withChoice}: a reset that moves where an edit starts
+ * ({@link haveSameEditStart} false) removes the edit.
+ */
+const withChoiceCleared = (entry: Type): Type => {
+  const cleared: Type = { ...entry, chosen: Option.none() }
+  return haveSameEditStart(entry, cleared) ? cleared : withEdit(cleared, Option.none())
+}
 
 /** `entry` edited to `edit`, or with its edit cleared by `None`. */
 const withEdit = (entry: Type, edit: Option.Option<FhirResource>): Type => ({ ...entry, edit })
