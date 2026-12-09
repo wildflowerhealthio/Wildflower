@@ -1,7 +1,7 @@
 import type { PlanEntry } from '@wildflowerhealthio/importer-core/domain'
 import { LinkButton } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
-import { type JSX, type RefObject, useRef } from 'react'
+import { type JSX, useRef } from 'react'
 
 import { CHANGE_EDIT_LABEL, EDIT_JSON_LABEL } from '../../wording/plan-text.ts'
 import { RemoveEditButton } from './remove-edit-button.tsx'
@@ -22,7 +22,7 @@ interface RecordEditLinksProps {
   /** Open the editor of the record's JSON, which the sheet shows. */
   readonly openResourceEditor: () => void
   /** The sheet's title, focusable from script: where focus goes when the link beside Remove edit is disabled. */
-  readonly titleRef: RefObject<HTMLHeadingElement | null>
+  readonly titleRef: { readonly current: HTMLElement | null }
 }
 
 /**

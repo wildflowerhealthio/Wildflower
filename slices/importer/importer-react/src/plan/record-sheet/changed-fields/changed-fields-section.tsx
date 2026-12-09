@@ -2,7 +2,7 @@ import type { PlanResolution, Review } from '@wildflowerhealthio/importer-core/r
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { Checkbox } from '@wildflowerhealthio/react-tundraish'
 import { Match, Option } from 'effect'
-import { type JSX, type RefObject, useEffect, useRef } from 'react'
+import { type JSX, useEffect, useRef } from 'react'
 
 import { FieldValue } from '../../field-value.tsx'
 import { useImportActions } from '../../import-actions-context.ts'
@@ -33,7 +33,7 @@ interface ChangedFieldsSectionProps {
   /** Whether the write is in flight: no field can be taken until it settles. */
   readonly writeInFlight: boolean
   /** The sheet's title, focusable from script: where focus goes once an edit is removed when no checkbox is left. */
-  readonly titleRef: RefObject<HTMLHeadingElement | null>
+  readonly titleRef: { readonly current: HTMLElement | null }
 }
 
 /**
