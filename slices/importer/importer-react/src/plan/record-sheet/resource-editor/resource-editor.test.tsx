@@ -7,12 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { NEW_RECORD_EDIT_LINE } from '../../wording/plan-text.ts'
 import {
   editableJsonOf,
-  ImmutableFieldChangedError,
-  InvalidJsonError,
-  InvalidResourceError,
-  PlaceholderEditedWarning,
-  parseRestoringSubstitutions,
+  parseRestoringShortenedValues,
   prettyPrintResource,
+  type Substitution,
   TRUNCATION_THRESHOLD,
   tryKeep,
 } from './resource-editor-helpers.ts'
@@ -69,17 +66,25 @@ const parsedPatient = (id: string): unknown => ({
   name: [{ given: [], family: 'Doe', text: '', prefix: [], suffix: [], use: null, period: null }],
 })
 
+/** `tryKeep` as Keep edit calls it: an edited shortened value is refused. */
+const tryKeepAsKeepEdit = (
+  text: string,
+  original: unknown,
+  substitutions: readonly Substitution[] = []
+): ReturnType<typeof tryKeep> =>
+  tryKeep({ original, substitutions, text, keepEditedShortenedValues: false })
+
 describe('tryKeep', () => {
   it('should refuse text that is not valid JSON', () => {
     // Arrange
     const original = parsedPatient('pat-1')
 
     // Act
-    const result = tryKeep('{ this is not json', original)
+    const result = tryKeepAsKeepEdit('{ this is not json', original)
 
     // Assert
     expect(Either.isLeft(result)).toBe(true)
-    if (Either.isLeft(result)) expect(result.left).toBeInstanceOf(InvalidJsonError)
+    if (Either.isLeft(result)) expect(result.left._tag).toBe('EditNotJson')
   })
 
   it('should refuse a schema-invalid edit, saying where it goes wrong and nothing of the other resource types', () => {
@@ -87,14 +92,14 @@ describe('tryKeep', () => {
     const original = parsedPatient('pat-1')
 
     // Act — a gender FHIR has no code for
-    const result = tryKeep(
+    const result = tryKeepAsKeepEdit(
       JSON.stringify({ resourceType: 'Patient', id: 'pat-1', gender: 'not-a-gender' }),
       original
     )
 
     // Assert
     expect(
-      Either.isLeft(result) && result.left instanceof InvalidResourceError
+      Either.isLeft(result) && result.left._tag === 'EditNotValidRecord'
         ? result.left.message
         : null
     ).toBe(
@@ -107,11 +112,14 @@ describe('tryKeep', () => {
     const original = parsedPatient('pat-1')
 
     // Act
-    const result = tryKeep(JSON.stringify({ resourceType: 'NotAResource', id: 'pat-1' }), original)
+    const result = tryKeepAsKeepEdit(
+      JSON.stringify({ resourceType: 'NotAResource', id: 'pat-1' }),
+      original
+    )
 
     // Assert
     expect(
-      Either.isLeft(result) && result.left instanceof ImmutableFieldChangedError
+      Either.isLeft(result) && result.left._tag === 'ReadOnlyFieldChanged'
         ? result.left.message
         : null
     ).toBe("The resourceType can't be changed from Patient. The edit has NotAResource.")
@@ -122,14 +130,14 @@ describe('tryKeep', () => {
     const original = parsedPatient('pat-1')
 
     // Act — same shape, different id
-    const result = tryKeep(validPatientJson('pat-999'), original)
+    const result = tryKeepAsKeepEdit(validPatientJson('pat-999'), original)
 
     // Assert
     expect(Either.isLeft(result)).toBe(true)
-    if (Either.isLeft(result) && result.left instanceof ImmutableFieldChangedError) {
+    if (Either.isLeft(result) && result.left._tag === 'ReadOnlyFieldChanged') {
       expect(result.left.field).toBe('id')
     } else {
-      throw new Error('expected an ImmutableFieldChangedError for id')
+      throw new Error('expected a ReadOnlyFieldChanged for id')
     }
   })
 
@@ -138,14 +146,14 @@ describe('tryKeep', () => {
     const original = parsedPatient('pat-1')
 
     // Act — a valid Patient with no id at all, which could not be written
-    const result = tryKeep(JSON.stringify({ resourceType: 'Patient' }), original)
+    const result = tryKeepAsKeepEdit(JSON.stringify({ resourceType: 'Patient' }), original)
 
     // Assert
     expect(Either.isLeft(result)).toBe(true)
-    if (Either.isLeft(result) && result.left instanceof ImmutableFieldChangedError) {
+    if (Either.isLeft(result) && result.left._tag === 'ReadOnlyFieldChanged') {
       expect(result.left.field).toBe('id')
     } else {
-      throw new Error('expected an ImmutableFieldChangedError for id')
+      throw new Error('expected a ReadOnlyFieldChanged for id')
     }
   })
 
@@ -154,7 +162,7 @@ describe('tryKeep', () => {
     const original = parsedPatient('pat-1')
 
     // Act
-    const result = tryKeep(
+    const result = tryKeepAsKeepEdit(
       JSON.stringify({
         resourceType: 'Observation',
         id: 'pat-1',
@@ -166,10 +174,10 @@ describe('tryKeep', () => {
 
     // Assert
     expect(Either.isLeft(result)).toBe(true)
-    if (Either.isLeft(result) && result.left instanceof ImmutableFieldChangedError) {
+    if (Either.isLeft(result) && result.left._tag === 'ReadOnlyFieldChanged') {
       expect(result.left.field).toBe('resourceType')
     } else {
-      throw new Error('expected an ImmutableFieldChangedError for resourceType')
+      throw new Error('expected a ReadOnlyFieldChanged for resourceType')
     }
   })
 
@@ -178,7 +186,7 @@ describe('tryKeep', () => {
     const original = parsedPatient('pat-1')
 
     // Act — a valid variant edit that keeps the identity
-    const result = tryKeep(validPatientJson('pat-1'), original)
+    const result = tryKeepAsKeepEdit(validPatientJson('pat-1'), original)
 
     // Assert — the decoded resource comes back, ready to be the record's edit
     expect(Either.isRight(result)).toBe(true)
@@ -193,7 +201,10 @@ describe('tryKeep', () => {
     const original = editableJsonOf(decoded({ resourceType: 'Patient', gender: 'female' }))
 
     // Act
-    const result = tryKeep(JSON.stringify({ resourceType: 'Patient', gender: 'other' }), original)
+    const result = tryKeepAsKeepEdit(
+      JSON.stringify({ resourceType: 'Patient', gender: 'other' }),
+      original
+    )
 
     // Assert
     expect(result).toEqual(Either.right(decoded({ resourceType: 'Patient', gender: 'other' })))
@@ -204,11 +215,11 @@ describe('tryKeep', () => {
     const original = editableJsonOf(decoded({ resourceType: 'Patient' }))
 
     // Act
-    const result = tryKeep(validPatientJson('pat-1'), original)
+    const result = tryKeepAsKeepEdit(validPatientJson('pat-1'), original)
 
     // Assert
     expect(
-      Either.isLeft(result) && result.left instanceof ImmutableFieldChangedError
+      Either.isLeft(result) && result.left._tag === 'ReadOnlyFieldChanged'
         ? [result.left.field, result.left.message]
         : null
     ).toEqual(['id', "This record has no id until it's written. Take the id out of the edit."])
@@ -230,7 +241,7 @@ describe('editableJsonOf', () => {
 
     // Assert
     expect(json).toMatchObject(wire)
-    expect(tryKeep(JSON.stringify(json), json)).toEqual(Either.right(resource))
+    expect(tryKeepAsKeepEdit(JSON.stringify(json), json)).toEqual(Either.right(resource))
   })
 
   it.each([
@@ -262,7 +273,7 @@ describe('editableJsonOf', () => {
       const json = editableJsonOf(resource)
 
       // Assert
-      expect({ json, kept: tryKeep(JSON.stringify(json), json) }).toEqual({
+      expect({ json, kept: tryKeepAsKeepEdit(JSON.stringify(json), json) }).toEqual({
         json: wire,
         kept: Either.right(resource),
       })
@@ -283,7 +294,7 @@ describe('editableJsonOf', () => {
     const json = editableJsonOf(resource)
 
     // Assert
-    expect({ json, kept: tryKeep(JSON.stringify(json), json) }).toEqual({
+    expect({ json, kept: tryKeepAsKeepEdit(JSON.stringify(json), json) }).toEqual({
       json: wire,
       kept: Either.right(resource),
     })
@@ -360,9 +371,9 @@ describe('parseRestoringSubstitutions', () => {
     const resource = { resourceType: 'Patient', id: 'p-1', data: longValue }
     const { text, substitutions } = prettyPrintResource(resource)
 
-    const restoredText = parseRestoringSubstitutions(text, substitutions)
+    const parsed = parseRestoringShortenedValues(substitutions, text)
 
-    expect(restoredText).toEqual({ restored: resource, editedPlaceholders: [] })
+    expect(parsed).toEqual(Either.right({ restored: resource, editedPlaceholders: [] }))
   })
 
   it('should detect when a placeholder was edited', () => {
@@ -370,15 +381,17 @@ describe('parseRestoringSubstitutions', () => {
     const resource = { resourceType: 'Patient', id: 'p-1', data: longValue }
     const { text, substitutions } = prettyPrintResource(resource)
 
-    const restoredText = parseRestoringSubstitutions(
-      text.replace('[10,000 bytes]', 'user typed something'),
-      substitutions
+    const parsed = parseRestoringShortenedValues(
+      substitutions,
+      text.replace('[10,000 bytes]', 'user typed something')
     )
 
-    expect(restoredText).toEqual({
-      restored: { ...resource, data: 'user typed something' },
-      editedPlaceholders: substitutions,
-    })
+    expect(parsed).toEqual(
+      Either.right({
+        restored: { ...resource, data: 'user typed something' },
+        editedPlaceholders: substitutions,
+      })
+    )
   })
 
   it('should not count a placeholder edited when the whole original is typed in its place', () => {
@@ -386,12 +399,12 @@ describe('parseRestoringSubstitutions', () => {
     const resource = { resourceType: 'Patient', id: 'p-1', data: longValue }
     const { text, substitutions } = prettyPrintResource(resource)
 
-    const restoredText = parseRestoringSubstitutions(
-      text.replace('[10,000 bytes]', longValue),
-      substitutions
+    const parsed = parseRestoringShortenedValues(
+      substitutions,
+      text.replace('[10,000 bytes]', longValue)
     )
 
-    expect(restoredText).toEqual({ restored: resource, editedPlaceholders: [] })
+    expect(parsed).toEqual(Either.right({ restored: resource, editedPlaceholders: [] }))
   })
 
   it('should handle mixed edited and unedited placeholders', () => {
@@ -401,15 +414,17 @@ describe('parseRestoringSubstitutions', () => {
     const { text, substitutions } = prettyPrintResource(resource)
 
     // fieldB's placeholder is left intact
-    const restoredText = parseRestoringSubstitutions(
-      text.replace('[10,000 bytes]', 'replaced by user'),
-      substitutions
+    const parsed = parseRestoringShortenedValues(
+      substitutions,
+      text.replace('[10,000 bytes]', 'replaced by user')
     )
 
-    expect(restoredText).toEqual({
-      restored: { ...resource, fieldA: 'replaced by user' },
-      editedPlaceholders: substitutions.filter(({ path }) => path[0] === 'fieldA'),
-    })
+    expect(parsed).toEqual(
+      Either.right({
+        restored: { ...resource, fieldA: 'replaced by user' },
+        editedPlaceholders: substitutions.filter(({ path }) => path[0] === 'fieldA'),
+      })
+    )
   })
 
   /** Two pages whose data are too long to show, and the same length. */
@@ -422,56 +437,60 @@ describe('parseRestoringSubstitutions', () => {
     const [, pageB] = substitutions.map(({ placeholder }) => ({ data: placeholder }))
 
     // The first page is removed: the second page's placeholder now sits where the first's was.
-    const restoredText = parseRestoringSubstitutions(
-      JSON.stringify({ pages: [pageB] }),
-      substitutions
-    )
+    const parsed = parseRestoringShortenedValues(substitutions, JSON.stringify({ pages: [pageB] }))
 
-    expect(restoredText).toEqual({
-      restored: { pages: [{ data: longB }] },
-      editedPlaceholders: substitutions.filter(({ original }) => original === longA),
-    })
+    expect(parsed).toEqual(
+      Either.right({
+        restored: { pages: [{ data: longB }] },
+        editedPlaceholders: substitutions.filter(({ original }) => original === longA),
+      })
+    )
   })
 
   it('should restore each placeholder to its own original where an element inserted before them moved them', () => {
     const { substitutions } = prettyPrintResource(twoPages)
     const [pageA, pageB] = substitutions.map(({ placeholder }) => ({ data: placeholder }))
 
-    const restoredText = parseRestoringSubstitutions(
-      JSON.stringify({ pages: [{ data: 'new' }, pageA, pageB] }),
-      substitutions
+    const parsed = parseRestoringShortenedValues(
+      substitutions,
+      JSON.stringify({ pages: [{ data: 'new' }, pageA, pageB] })
     )
 
-    expect(restoredText).toEqual({
-      restored: { pages: [{ data: 'new' }, { data: longA }, { data: longB }] },
-      editedPlaceholders: [],
-    })
+    expect(parsed).toEqual(
+      Either.right({
+        restored: { pages: [{ data: 'new' }, { data: longA }, { data: longB }] },
+        editedPlaceholders: [],
+      })
+    )
   })
 
   it('should restore placeholders to their own originals where the edit swaps them', () => {
     const { substitutions } = prettyPrintResource(twoPages)
     const [pageA, pageB] = substitutions.map(({ placeholder }) => ({ data: placeholder }))
 
-    const restoredText = parseRestoringSubstitutions(
-      JSON.stringify({ pages: [pageB, pageA] }),
-      substitutions
+    const parsed = parseRestoringShortenedValues(
+      substitutions,
+      JSON.stringify({ pages: [pageB, pageA] })
     )
 
-    expect(restoredText).toEqual({
-      restored: { pages: [{ data: longB }, { data: longA }] },
-      editedPlaceholders: [],
-    })
+    expect(parsed).toEqual(
+      Either.right({
+        restored: { pages: [{ data: longB }, { data: longA }] },
+        editedPlaceholders: [],
+      })
+    )
   })
 
   it('should parse text with no substitutions as it is', () => {
-    expect(parseRestoringSubstitutions('{"foo":"bar"}', [])).toEqual({
-      restored: { foo: 'bar' },
-      editedPlaceholders: [],
-    })
+    expect(parseRestoringShortenedValues([], '{"foo":"bar"}')).toEqual(
+      Either.right({ restored: { foo: 'bar' }, editedPlaceholders: [] })
+    )
   })
 
-  it('should throw on text that is not JSON', () => {
-    expect(() => parseRestoringSubstitutions('{ not json', [])).toThrow(SyntaxError)
+  it('should refuse text that is not JSON', () => {
+    const parsed = parseRestoringShortenedValues([], '{ not json')
+
+    expect(Either.isLeft(parsed) ? parsed.left._tag : null).toBe('EditNotJson')
   })
 })
 
@@ -481,7 +500,7 @@ describe('tryKeep with substitutions', () => {
     const resource = { resourceType: 'Patient', id: 'pat-1', data: longValue }
     const { text, substitutions } = prettyPrintResource(resource)
 
-    const result = tryKeep(text, resource, substitutions)
+    const result = tryKeepAsKeepEdit(text, resource, substitutions)
 
     expect(Either.isRight(result)).toBe(true)
     if (Either.isRight(result)) {
@@ -499,15 +518,15 @@ describe('tryKeep with substitutions', () => {
       `[${TRUNCATION_THRESHOLD.toLocaleString('en-US')} bytes]`,
       'replaced'
     )
-    const result = tryKeep(edited, resource, substitutions)
+    const result = tryKeepAsKeepEdit(edited, resource, substitutions)
 
     expect(Either.isLeft(result)).toBe(true)
     if (Either.isLeft(result)) {
-      expect(result.left).toBeInstanceOf(PlaceholderEditedWarning)
+      expect(result.left._tag).toBe('ShortenedValuesEdited')
     }
   })
 
-  it('should proceed with force when a placeholder was edited', () => {
+  it('should keep an edited placeholder when told to', () => {
     const longValue = 'x'.repeat(TRUNCATION_THRESHOLD)
     const resource = { resourceType: 'Patient', id: 'pat-1', data: longValue }
     const { text, substitutions } = prettyPrintResource(resource)
@@ -516,7 +535,12 @@ describe('tryKeep with substitutions', () => {
       `[${TRUNCATION_THRESHOLD.toLocaleString('en-US')} bytes]`,
       'replaced'
     )
-    const result = tryKeep(edited, resource, substitutions, { force: true })
+    const result = tryKeep({
+      original: resource,
+      substitutions: substitutions,
+      text: edited,
+      keepEditedShortenedValues: true,
+    })
 
     expect(Either.isRight(result)).toBe(true)
     if (Either.isRight(result)) {

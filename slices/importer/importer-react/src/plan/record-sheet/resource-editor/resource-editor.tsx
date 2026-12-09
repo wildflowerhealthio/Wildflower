@@ -14,8 +14,8 @@ import {
 import {
   editableJsonOf,
   isSameResource,
-  PlaceholderEditedWarning,
   prettyPrintResource,
+  type ShortenedValuesEdited,
   tryKeep,
 } from './resource-editor-helpers.ts'
 import styles from './resource-editor.module.css'
@@ -74,12 +74,18 @@ const ResourceEditor = ({
   const [seeded] = useState(() => prettyPrintResource(original))
   const [text, setText] = useState(seeded.text)
   const [error, setError] = useState<unknown>(null)
-  const [warning, setWarning] = useState<PlaceholderEditedWarning | null>(null)
+  const [warning, setWarning] = useState<ShortenedValuesEdited | null>(null)
 
-  const handleKeep = (force: boolean): void => {
-    Either.match(tryKeep(text, original, seeded.substitutions, { force }), {
+  const handleKeep = (keepEditedShortenedValues: boolean): void => {
+    const kept = tryKeep({
+      original,
+      substitutions: seeded.substitutions,
+      text,
+      keepEditedShortenedValues,
+    })
+    Either.match(kept, {
       onLeft: (refusal) => {
-        const isWarning = refusal instanceof PlaceholderEditedWarning
+        const isWarning = refusal._tag === 'ShortenedValuesEdited'
         setWarning(isWarning ? refusal : null)
         setError(isWarning ? null : refusal)
       },

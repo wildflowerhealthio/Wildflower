@@ -2,15 +2,15 @@
  * Pure helpers for the resource editor: the JSON a resource is edited as,
  * the truncating pretty-printer that seeds its textarea (with tracked
  * substitutions so the originals can be restored on keep), the classifier
- * that decides whether an edit can be kept, and the `Error` subclasses it
- * may raise. Lifted out of the dialog component so React fast-refresh stays
+ * that decides whether an edit can be kept, and the refusals it may give
+ * ({@link EditRefusal}). Lifted out of the dialog component so React fast-refresh stays
  * happy (it re-loads a file that only exports components) and the
  * classifier is exercised in the test without spinning up the dialog.
  *
  * @packageDocumentation
  */
 import { type FhirResource, FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Either, Option, ParseResult, pipe, Schema } from 'effect'
+import { Array as Arr, Data, Either, Option, ParseResult, pipe, Schema } from 'effect'
 
 import {
   editNotValidMessage,
@@ -181,10 +181,63 @@ const prettyPrintResource = (resource: unknown): TruncatedPrint => {
 }
 
 // ---------------------------------------------------------------------------
-// Substitution restoration
+// Refusals
 // ---------------------------------------------------------------------------
 
-/** The outcome of parsing the edited text with its substitutions restored. */
+/** The edit's text is not JSON. */
+class EditNotJson extends Data.TaggedError('EditNotJson')<{ readonly cause: unknown }> {
+  override get message(): string {
+    return this.cause instanceof Error ? this.cause.message : String(this.cause)
+  }
+}
+
+/**
+ * The edit changed or removed the placeholder of one or more values too
+ * long to show (`edited`): what was typed there would replace each whole
+ * value. The reviewer is asked before it is kept.
+ */
+class ShortenedValuesEdited extends Data.TaggedError('ShortenedValuesEdited')<{
+  readonly edited: readonly Substitution[]
+}> {
+  override get message(): string {
+    return shortenedValuesEditedMessage(this.edited.map(({ path }) => path.join('.')))
+  }
+}
+
+/** The edit changed `field`, which an edit cannot change, `from` what it was `to` what it has. */
+class ReadOnlyFieldChanged extends Data.TaggedError('ReadOnlyFieldChanged')<{
+  readonly field: ReadOnlyField
+  readonly from: string | null
+  readonly to: string | null
+}> {
+  override get message(): string {
+    return fieldCannotBeChangedMessage(this.field, this.from, this.to)
+  }
+}
+
+/**
+ * The edit is JSON but does not decode as a FHIR resource: the first issue
+ * decoding met, at `path`, where it expected what `expectation` says. Only
+ * the first is kept: the `ParseError`'s own message spells out the schema
+ * of every resource type.
+ */
+class EditNotValidRecord extends Data.TaggedError('EditNotValidRecord')<{
+  readonly path: string
+  readonly expectation: string
+}> {
+  override get message(): string {
+    return editNotValidMessage(this.path, this.expectation)
+  }
+}
+
+/** Why an edit was not kept: what the editor shows the reviewer in its place. */
+type EditRefusal = EditNotJson | ShortenedValuesEdited | ReadOnlyFieldChanged | EditNotValidRecord
+
+// ---------------------------------------------------------------------------
+// Keeping an edit
+// ---------------------------------------------------------------------------
+
+/** The outcome of parsing the edited text with its shortened values restored. */
 interface RestoreResult {
   readonly restored: unknown
   readonly editedPlaceholders: readonly Substitution[]
@@ -198,157 +251,126 @@ interface RestoreResult {
  * longer in the text, and whose original is not there in its place, is
  * collected in `editedPlaceholders`: what the user typed there, or nothing,
  * replaces the original.
- *
- * @throws `SyntaxError` when `text` is not JSON
  */
-const parseRestoringSubstitutions = (
-  text: string,
-  substitutions: readonly Substitution[]
-): RestoreResult => {
+const parseRestoringShortenedValues = (
+  substitutions: readonly Substitution[],
+  text: string
+): Either.Either<RestoreResult, EditNotJson> => {
   const originalByPlaceholder = new Map(
     substitutions.map(({ placeholder, original }) => [placeholder, original])
   )
   const stringsRead = new Set<string>()
-  const restored: unknown = JSON.parse(text, (_key, value: unknown) => {
-    if (typeof value !== 'string') return value
-    stringsRead.add(value)
-    return originalByPlaceholder.get(value) ?? value
+  return Either.try({
+    try: (): RestoreResult => {
+      const restored: unknown = JSON.parse(text, (_key, value: unknown) => {
+        if (typeof value !== 'string') return value
+        stringsRead.add(value)
+        return originalByPlaceholder.get(value) ?? value
+      })
+      return {
+        restored,
+        editedPlaceholders: substitutions.filter(
+          ({ placeholder, original }) => !stringsRead.has(placeholder) && !stringsRead.has(original)
+        ),
+      }
+    },
+    catch: (cause) => new EditNotJson({ cause }),
   })
-  return {
+}
+
+/**
+ * The restored edit, unless it changed a shortened value and the reviewer
+ * has not said to keep such an edit.
+ */
+const refuseEditedShortenedValuesUnless =
+  (keepEditedShortenedValues: boolean) =>
+  ({
     restored,
-    editedPlaceholders: substitutions.filter(
-      ({ placeholder, original }) => !stringsRead.has(placeholder) && !stringsRead.has(original)
-    ),
-  }
-}
+    editedPlaceholders,
+  }: RestoreResult): Either.Either<unknown, ShortenedValuesEdited> =>
+    editedPlaceholders.length > 0 && !keepEditedShortenedValues
+      ? Either.left(new ShortenedValuesEdited({ edited: editedPlaceholders }))
+      : Either.right(restored)
 
-// ---------------------------------------------------------------------------
-// Error types
-// ---------------------------------------------------------------------------
-
-/** Raised by {@link tryKeep} when the edit text is not valid JSON. */
-class InvalidJsonError extends Error {
-  constructor(cause: unknown) {
-    super(cause instanceof Error ? cause.message : String(cause), { cause })
-    this.name = 'InvalidJsonError'
-  }
-}
-
-/**
- * Raised by {@link tryKeep} when the edit is JSON but does not decode as a
- * FHIR resource. Its message is the first issue alone, by its path: the
- * `ParseError`'s own message spells out the schema of every resource type.
- *
- * @throws When `parseError` holds no issue, which no `ParseError` does
- */
-class InvalidResourceError extends Error {
-  constructor(parseError: ParseResult.ParseError) {
-    super(
-      pipe(
-        Arr.head(ParseResult.ArrayFormatter.formatErrorSync(parseError)),
-        Option.map(({ path, message }) => editNotValidMessage(path.join('.'), message)),
-        Option.getOrThrowWith(() => new Error('A ParseError holds no issue'))
-      )
-    )
-    this.name = 'InvalidResourceError'
-  }
-}
-
-/** Raised by {@link tryKeep} when the reviewer tried to change `id` or `resourceType`. */
-class ImmutableFieldChangedError extends Error {
-  readonly field: 'resourceType' | 'id'
-  constructor(field: 'resourceType' | 'id', from: string | null, to: string | null) {
-    super(fieldCannotBeChangedMessage(field, from, to))
-    this.name = 'ImmutableFieldChangedError'
-    this.field = field
-  }
-}
-
-/**
- * Raised by {@link tryKeep} when the user edited one or more
- * placeholders that stood in for large truncated values. The original
- * data at those paths will be replaced by whatever the user typed.
- */
-class PlaceholderEditedWarning extends Error {
-  readonly editedPlaceholders: readonly Substitution[]
-  constructor(editedPlaceholders: readonly Substitution[]) {
-    super(shortenedValuesEditedMessage(editedPlaceholders.map(({ path }) => path.join('.'))))
-    this.name = 'PlaceholderEditedWarning'
-    this.editedPlaceholders = editedPlaceholders
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Keep logic
-// ---------------------------------------------------------------------------
+/** A field an edit cannot change: a record's identity. */
+type ReadOnlyField = 'resourceType' | 'id'
 
 /** Read `field` off a resource as a string, or `null` when it is not one. */
-const stringFieldOf = (resource: unknown, field: 'resourceType' | 'id'): string | null => {
+const stringFieldOf = (resource: unknown, field: ReadOnlyField): string | null => {
   if (typeof resource !== 'object' || resource === null || !(field in resource)) return null
   const value: unknown = Reflect.get(resource, field)
   return typeof value === 'string' ? value : null
 }
 
 /**
- * Try to keep one edit: parse the text, restore any truncation
- * substitutions, refuse a change to the two read-only fields, and decode
- * as {@link FhirResourceSchema}. `id` is read-only whether the original has
- * one or not: a record not yet written has none, and the import gives it
- * one.
- *
- * When `substitutions` are provided and the user has edited one or
- * more placeholders, returns `Left(PlaceholderEditedWarning)` unless
- * `force` is set — the caller can then re-invoke with `force: true`
- * after the reviewer confirms.
- *
- * @returns `Right` the decoded resource, or `Left` the error the banner
- *   should render — an {@link InvalidJsonError} for malformed JSON, a
- *   {@link PlaceholderEditedWarning} when truncated fields were edited,
- *   an {@link ImmutableFieldChangedError} for an attempt to change `id`
- *   or `resourceType`, or an {@link InvalidResourceError} for a schema
- *   failure.
+ * The edit, unless its `field` differs from `original`'s. Having none
+ * counts: a record not yet written has no `id`, and the import gives it one.
  */
-const tryKeep = (
-  text: string,
-  original: unknown,
-  substitutions: readonly Substitution[] = [],
-  options?: { readonly force?: boolean }
-): Either.Either<FhirResource, unknown> => {
-  const parsed = Either.try({
-    try: () => parseRestoringSubstitutions(text, substitutions),
-    catch: (error) => new InvalidJsonError(error),
-  })
-  if (Either.isLeft(parsed)) return Either.left(parsed.left)
-  const { restored, editedPlaceholders } = parsed.right
-  if (editedPlaceholders.length > 0 && options?.force !== true) {
-    return Either.left(new PlaceholderEditedWarning(editedPlaceholders))
+const refuseChangeTo =
+  (field: ReadOnlyField, original: unknown) =>
+  (edit: unknown): Either.Either<unknown, ReadOnlyFieldChanged> => {
+    const from = stringFieldOf(original, field)
+    const to = stringFieldOf(edit, field)
+    return to === from
+      ? Either.right(edit)
+      : Either.left(new ReadOnlyFieldChanged({ field, from, to }))
   }
-  const originalType = stringFieldOf(original, 'resourceType')
-  const nextType = stringFieldOf(restored, 'resourceType')
-  if (originalType !== null && nextType !== originalType) {
-    return Either.left(new ImmutableFieldChangedError('resourceType', originalType, nextType))
-  }
-  const originalId = stringFieldOf(original, 'id')
-  const nextId = stringFieldOf(restored, 'id')
-  if (nextId !== originalId) {
-    return Either.left(new ImmutableFieldChangedError('id', originalId, nextId))
-  }
-  return Either.mapLeft(
-    Schema.decodeUnknownEither(FhirResourceSchema)(restored),
-    (parseError) => new InvalidResourceError(parseError)
+
+/**
+ * The edit decoded as a FHIR resource ({@link FhirResourceSchema}).
+ *
+ * @throws When decoding fails with no issue, which no `ParseError` does
+ */
+const decodeEdit = (edit: unknown): Either.Either<FhirResource, EditNotValidRecord> =>
+  Either.mapLeft(Schema.decodeUnknownEither(FhirResourceSchema)(edit), (parseError) =>
+    pipe(
+      Arr.head(ParseResult.ArrayFormatter.formatErrorSync(parseError)),
+      Option.map(
+        ({ path, message }) =>
+          new EditNotValidRecord({ path: path.join('.'), expectation: message })
+      ),
+      Option.getOrThrowWith(() => new Error('A ParseError holds no issue'))
+    )
   )
-}
+
+/**
+ * Try to keep one edit, `text`, of `original`: parse it, restoring each
+ * shortened value from `substitutions`; refuse a changed shortened value
+ * unless `keepEditedShortenedValues`; refuse a change to `resourceType` or
+ * `id`; and decode it as a FHIR resource.
+ *
+ * @returns `Right` the decoded resource, or `Left` the first
+ *   {@link EditRefusal} met, in that order
+ */
+const tryKeep = ({
+  original,
+  substitutions,
+  text,
+  keepEditedShortenedValues,
+}: {
+  readonly original: unknown
+  readonly substitutions: readonly Substitution[]
+  readonly text: string
+  readonly keepEditedShortenedValues: boolean
+}): Either.Either<FhirResource, EditRefusal> =>
+  pipe(
+    parseRestoringShortenedValues(substitutions, text),
+    Either.flatMap(refuseEditedShortenedValuesUnless(keepEditedShortenedValues)),
+    Either.flatMap(refuseChangeTo('resourceType', original)),
+    Either.flatMap(refuseChangeTo('id', original)),
+    Either.flatMap(decodeEdit)
+  )
 
 export {
+  EditNotJson,
+  EditNotValidRecord,
   editableJsonOf,
-  ImmutableFieldChangedError,
-  InvalidJsonError,
-  InvalidResourceError,
   isSameResource,
-  parseRestoringSubstitutions,
-  PlaceholderEditedWarning,
+  parseRestoringShortenedValues,
   prettyPrintResource,
+  ReadOnlyFieldChanged,
+  ShortenedValuesEdited,
   TRUNCATION_THRESHOLD,
   tryKeep,
 }
-export type { RestoreResult, Substitution, TruncatedPrint }
+export type { EditRefusal, RestoreResult, Substitution, TruncatedPrint }
