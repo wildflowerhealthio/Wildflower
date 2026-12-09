@@ -12,6 +12,7 @@ import * as Endpoint from './endpoint/endpoint.ts'
 import * as Goal from './goal/goal.ts'
 import * as ImagingStudy from './imaging-study/imaging-study.ts'
 import * as Immunization from './immunization/immunization.ts'
+import * as List from './list/list.ts'
 import * as Location from './location/location.ts'
 import * as MedicationAdministration from './medication-administration/medication-administration.ts'
 import * as MedicationDispense from './medication-dispense/medication-dispense.ts'
@@ -51,6 +52,7 @@ const FhirResourceSchema = Schema.Union(
   Goal.Schema,
   ImagingStudy.Schema,
   Immunization.Schema,
+  List.Schema,
   Location.Schema,
   MedicationAdministration.Schema,
   MedicationDispense.Schema,

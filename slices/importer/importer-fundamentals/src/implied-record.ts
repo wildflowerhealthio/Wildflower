@@ -100,6 +100,8 @@ const IMPLIED_RECORD_MAKERS: {
   ImagingStudy: Option.none(),
   // `status`, `vaccineCode` and `patient`.
   Immunization: Option.none(),
+  // `status` and `mode`.
+  List: Option.none(),
   // The pharmacy sources name a store by a literal reference.
   Location: Option.none(),
   // `status`, `medication[x]`, `subject` and `effective[x]`.

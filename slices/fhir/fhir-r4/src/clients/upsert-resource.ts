@@ -86,6 +86,9 @@ const upsertResource = (
       case 'Immunization':
         yield* client.Immunization.Update({ path, payload: { ...resource, id } })
         break
+      case 'List':
+        yield* client.List.Update({ path, payload: { ...resource, id } })
+        break
       case 'Location':
         yield* client.Location.Update({ path, payload: { ...resource, id } })
         break
