@@ -138,7 +138,7 @@ describe('FieldValueText.textOf', () => {
   })
 })
 
-describe('FieldValueText.differenceTextsOf', () => {
+describe('FieldValueText.differenceValuesOf', () => {
   it('says each side as text when they read apart', () => {
     const existing = storedOf({
       ...tyraWire({ telecom: [{ system: 'phone', value: '555-0100' }] }),
@@ -149,7 +149,7 @@ describe('FieldValueText.differenceTextsOf', () => {
       id: 's-2',
     })
 
-    expect(FieldValueText.differenceTextsOf(NOW, 'telecom', existing, incoming)).toEqual({
+    expect(FieldValueText.differenceValuesOf(NOW, 'telecom', existing, incoming)).toEqual({
       existing: Option.some({ text: 'phone 555-0100', whole: Option.none() }),
       incoming: Option.some({ text: 'phone 555-0199', whole: Option.none() }),
     })
@@ -167,7 +167,7 @@ describe('FieldValueText.differenceTextsOf', () => {
     })
 
     expect(FieldValueText.readAlike(NOW, 'identifier', existing, incoming)).toBe(true)
-    expect(FieldValueText.differenceTextsOf(NOW, 'identifier', existing, incoming)).toEqual({
+    expect(FieldValueText.differenceValuesOf(NOW, 'identifier', existing, incoming)).toEqual({
       existing: FieldValueText.jsonOf(existing, 'identifier'),
       incoming: FieldValueText.jsonOf(incoming, 'identifier'),
     })
