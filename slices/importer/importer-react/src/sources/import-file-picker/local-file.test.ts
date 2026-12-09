@@ -1,9 +1,8 @@
 import { Effect } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import type { FormatDetector } from '@wildflowerhealthio/importer-fundamentals'
 import type * as StagedBatch from '../staged-batch.ts'
-import { identifyLocalFile, type ReadableFile } from './local-file.ts'
+import { identifyLocalFile, type ReadableFile, type RegisteredDetector } from './local-file.ts'
 
 /**
  * `identifyLocalFile` is how every local file is staged: it reads the bytes
@@ -27,13 +26,13 @@ const fileOf = (name: string, bytes: Uint8Array): ReadableFile => ({
 })
 
 /** A HAR detector stub — extension `.har` or JSON-object shape. */
-const harDetector: FormatDetector.Type = {
+const harDetector: RegisteredDetector = {
   format: 'har',
   detect: (bytes, name) => name.toLowerCase().endsWith('.har') || bytes[0] === 0x7b,
 }
 
 /** A LifeLabs PDF detector stub — extension `.pdf` or `%PDF-` magic. */
-const pdfDetector: FormatDetector.Type = {
+const pdfDetector: RegisteredDetector = {
   format: 'lifelabs-pdf',
   detect: (bytes, name) =>
     name.toLowerCase().endsWith('.pdf') ||
@@ -45,7 +44,7 @@ const pdfDetector: FormatDetector.Type = {
       bytes[4] === 0x2d),
 }
 
-const detectors: readonly FormatDetector.Type[] = [pdfDetector, harDetector]
+const detectors: readonly RegisteredDetector[] = [pdfDetector, harDetector]
 
 const identify = (file: ReadableFile): Promise<StagedBatch.LocalFileToStage> =>
   Effect.runPromise(identifyLocalFile(detectors, file))

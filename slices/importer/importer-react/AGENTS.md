@@ -1055,7 +1055,8 @@ The importer has no HTTP wire union to derive, so there is no separate
   `sources-text.ts` holds every word they show.
   - `staged-batch.ts` — the `StagedBatch` namespace, pure: the files
     gathered at Choose files and not yet read. Each file from this device is
-    a `LocalFile`, `Recognised` by the format whose `detect` claimed it,
+    a `LocalFile`, `Recognised` by the registered format whose `detect`
+    claimed it (a `FormatKind`, which keys the registry that titles it),
     with its bytes, or `Unrecognised`, its name alone, under an `id` no other
     file staged since the batch was empty has, so a file staged twice is two
     files, each with its own Remove. The ticked source files are a
@@ -1065,14 +1066,16 @@ The importer has no HTTP wire union to derive, so there is no separate
   - `import-file-picker/` — `ImportFilePicker` is Choose files over the
     staged batch it is given (`batch`, `onBatchChange`): the drop zone (a
     button that opens the file dialog), a line naming the formats read,
-    **Choose files** and **Choose a folder** (a browser opens one dialog for
-    files and another for a folder), the read failure, the files staged
-    **From this device** (each with **Remove**, an unrecognised one tinted
-    and saying so), the server source file rows (`ServerSourceFileRows`,
+    **Choose a folder** (a browser opens a folder in a dialog of its own),
+    the read failure, the files staged **From this device**
+    (`staged-local-file-item.tsx`'s `StagedLocalFileItem`: titled by the
+    format's registry title over the file name, with **Remove**; an
+    unrecognised one titled by its name, tinted and saying so), the server source file rows (`ServerSourceFileRows`,
     their selection the batch's ticked source files), and **Continue with N
     files**. A drop or a dialog stages every file it yields, recognised or
     not; `local-file.ts`'s `identifyLocalFile` reads a file's bytes and
-    identifies it against the registered formats' `detect` (no format's
+    identifies it against the registered formats' detectors
+    (`RegisteredDetector`: a `FormatDetector` whose tag is a `FormatKind`; no format's
     `decode` runs while staging). Continue fetches the ticked source files
     (`fetchSourceFiles`, in the order the list shows them,
     `SourceFileSelection.inListedOrder`) and calls `onContinue` with the
@@ -1090,8 +1093,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`selection`, `onSelectionChange`, `maxPicks`). It spans every
     registered format through `PickedFile.FromDocumentReference` under that
     format's constants. `SourceFileRows` shows what it holds: a failed load,
-    the first page loading, none, or a `SourceFileRowItem` per row, and a
-    line says while the next page loads.
+    the first page loading, none, or a `SourceFileRowItem` per row: titled
+    by its format's registry title (`row.format`) over its file name, which
+    wraps rather than being cut short, with its date and Preview beside it,
+    or under it below 768px. A line says while the next page loads.
     `server-source-file-list.tsx`'s `ServerSourceFileList` is those rows
     with a selection of its own and one action that fetches every selected
     row and hands them on as one list (`onPick`); it is exported for the

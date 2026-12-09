@@ -138,13 +138,16 @@ describe('ServerSourceFileList', () => {
     ])
     render(<ServerSourceFileList onPick={() => undefined} />, { wrapper: withQueryClient })
 
-    // Assert — the format-neutral heading and both rows land, flat, each with
-    // a selection control and a Preview action bearing the file name
+    // Assert — the format-neutral heading and both rows land, flat, each
+    // titled by its format over its file name, with a selection control and a
+    // Preview action bearing the file name
     expect(
       await screen.findByRole('heading', { name: 'Uploaded source files on the FHIR server' })
     ).toBeDefined()
     expect(await screen.findByText('portal.har')).toBeDefined()
     expect(screen.getByText('report.pdf')).toBeDefined()
+    expect(screen.getByText(formatRegistry.har.display.title)).toBeDefined()
+    expect(screen.getByText(formatRegistry['lifelabs-pdf'].display.title)).toBeDefined()
     expect(screen.getByRole('checkbox', { name: 'Select portal.har' })).toBeDefined()
     expect(screen.getByRole('checkbox', { name: 'Select report.pdf' })).toBeDefined()
     expect(screen.getByRole('button', { name: 'Preview portal.har' })).toBeDefined()

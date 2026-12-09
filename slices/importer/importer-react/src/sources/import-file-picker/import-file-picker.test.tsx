@@ -1,7 +1,7 @@
 // oxlint-disable import/max-dependencies
 import { HttpClient, HttpClientResponse, type HttpClientRequest } from '@effect/platform'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import {
   DICOM_SOURCE_FILE_CODE,
@@ -20,7 +20,7 @@ import {
   HAR_ARCHIVE_CODE,
   WEB_TRACE_CODE_SYSTEM,
 } from '@wildflowerhealthio/har-importer-core/source-file'
-import type { FormatDetector, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import {
   LIFELABS_PDF_SOURCE_FILE_CODE,
   LIFELABS_SYSTEM,
@@ -30,6 +30,7 @@ import { type JSX, type ReactNode, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { SOURCE_FILES_CATEGORY_TOKEN } from '../../queries/source-files.ts'
+import { formatRegistry } from '../../registry.ts'
 import {
   continueLabel,
   NOT_RECOGNISED_LINE,
@@ -41,17 +42,18 @@ import {
 } from '../sources-text.ts'
 import * as StagedBatch from '../staged-batch.ts'
 import { ImportFilePicker, type ReadStatus } from './import-file-picker.tsx'
+import type { RegisteredDetector } from './local-file.ts'
 
 /**
  * A minimal HAR detector stub — extension `.har` or JSON-object shape.
  * Matches `har-importer-core`'s `detectHar` semantics; kept inline here so
  * the picker test does not depend on the concrete binding.
  */
-const harDetector: FormatDetector.Type = {
+const harDetector: RegisteredDetector = {
   format: 'har',
   detect: (bytes, name) => name.toLowerCase().endsWith('.har') || bytes[0] === 0x7b,
 }
-const testDetectors: readonly FormatDetector.Type[] = [harDetector]
+const testDetectors: readonly RegisteredDetector[] = [harDetector]
 
 /**
  * The whole picker, driven over the real
@@ -363,11 +365,11 @@ describe('ImportFilePicker', () => {
     })
     await userEvent.click(await screen.findByRole('button', { name: continueLabel(1) }))
 
-    // Assert — both are listed, the text file said to be not recognised; only
-    // the HAR is sent
+    // Assert — both are listed, the HAR titled by its format and the text file
+    // by its name, said to be not recognised; only the HAR is sent
     expect(stagedNames()).toEqual(['good.har', 'notes.txt'])
-    expect(within(stagedRow('notes.txt')).getByText(NOT_RECOGNISED_LINE)).toBeDefined()
-    expect(within(stagedRow('good.har')).queryByText(NOT_RECOGNISED_LINE)).toBeNull()
+    expect(rowText(stagedRow('good.har'))).toEqual([formatRegistry.har.display.title, 'good.har'])
+    expect(rowText(stagedRow('notes.txt'))).toEqual(['notes.txt', NOT_RECOGNISED_LINE])
     await waitFor(() => {
       expect(sent).toHaveLength(1)
     })
@@ -497,6 +499,10 @@ const stagedNames = (): readonly string[] =>
   screen
     .queryAllByRole('button', { name: /^Remove / })
     .map((remove) => remove.getAttribute('aria-label')?.replace(/^Remove /, '') ?? '')
+
+/** What a staged row says, line by line, before its Remove. */
+const rowText = (row: HTMLElement): readonly (string | null)[] =>
+  Array.from(row.firstElementChild?.children ?? [], (line) => line.textContent)
 
 /** The staged row of the file named `fileName`. */
 const stagedRow = (fileName: string): HTMLElement => {
