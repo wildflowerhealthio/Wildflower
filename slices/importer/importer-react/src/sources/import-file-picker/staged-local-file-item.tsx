@@ -10,7 +10,7 @@ import styles from './staged-local-file-item.module.css'
 /** Props for {@link StagedLocalFileItem}. */
 interface StagedLocalFileItemProps {
   /** The file staged. */
-  readonly localFile: StagedBatch.LocalFile
+  readonly stagedFile: StagedBatch.StagedLocalFile
   /** Called with the file's id when its Remove is pressed. */
   readonly onRemove: (id: number) => void
 }
@@ -20,7 +20,10 @@ interface StagedLocalFileItemProps {
  * recognised it, its name beneath, or, when no format does, titled by its
  * name and saying it is not recognised.
  */
-const StagedLocalFileItem = ({ localFile, onRemove }: StagedLocalFileItemProps): JSX.Element => {
+const StagedLocalFileItem = ({
+  stagedFile: { id, localFile },
+  onRemove,
+}: StagedLocalFileItemProps): JSX.Element => {
   const fileName = StagedBatch.LocalFile.$match(localFile, {
     Recognised: ({ file }) => file.fileName,
     Unrecognised: (unrecognised) => unrecognised.fileName,
@@ -48,7 +51,7 @@ const StagedLocalFileItem = ({ localFile, onRemove }: StagedLocalFileItemProps):
       <LinkButton
         aria-label={removeFileLabel(fileName)}
         onClick={() => {
-          onRemove(localFile.id)
+          onRemove(id)
         }}
       >
         {REMOVE_LABEL}

@@ -3,7 +3,7 @@ import { Effect } from 'effect'
 
 import { formatRegistry } from '../../registry.ts'
 
-import type * as StagedBatch from '../staged-batch.ts'
+import * as StagedBatch from '../staged-batch.ts'
 
 /**
  * Reading a file the reviewer dropped or chose and identifying it against
@@ -50,22 +50,25 @@ interface ReadableFile {
  * formats' `detect`.
  *
  * @param file - The dropped or chosen file
- * @returns A lazy `Effect` that yields the file as it is staged: `Recognised`
- *   by the claiming detector's format, with its name and bytes, or
+ * @returns A lazy `Effect` that yields the file identified: `Recognised` by
+ *   the claiming detector's format, with its name and bytes, or
  *   `Unrecognised`, its name alone
  *
  * @remarks
  * The bytes are wrapped as `new Uint8Array(buffer)` so downstream consumers
  * hold a concrete view rather than a `SharedArrayBuffer`-compatible one.
  */
-const identifyLocalFile = (file: ReadableFile): Effect.Effect<StagedBatch.LocalFileToStage> =>
+const identifyLocalFile = (file: ReadableFile): Effect.Effect<StagedBatch.LocalFile> =>
   Effect.promise(() => file.arrayBuffer()).pipe(
-    Effect.map((buffer): StagedBatch.LocalFileToStage => {
+    Effect.map((buffer): StagedBatch.LocalFile => {
       const bytes = new Uint8Array(buffer)
       const claim = FormatDetector.claiming(registeredFormats, { fileName: file.name, bytes })
       return claim === undefined
-        ? { _tag: 'Unrecognised', fileName: file.name }
-        : { _tag: 'Recognised', file: { fileName: file.name, bytes }, format: claim.format }
+        ? StagedBatch.LocalFile.Unrecognised({ fileName: file.name })
+        : StagedBatch.LocalFile.Recognised({
+            file: { fileName: file.name, bytes },
+            format: claim.format,
+          })
     })
   )
 

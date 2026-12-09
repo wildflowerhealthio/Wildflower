@@ -27,35 +27,34 @@ import { Array as Arr, Data, Option } from 'effect'
 
 import * as SourceFileSelection from './server-source-file-list/source-file-selection.ts'
 
-/**
- * A file from this device, as staged: `Recognised` by the format that
- * claimed it, with its bytes, or `Unrecognised`, its name alone.
- *
- * `id` tells it from every other file staged from this device since the
- * batch was empty, two drops of the same file included: it is what Remove
- * names.
- */
+/** A file from this device, identified: claimed by a format, with its bytes, or by none, its name alone. */
 type LocalFile = Data.TaggedEnum<{
   Recognised: {
-    readonly id: number
     readonly file: PickedFile.NamedBytes
     /** The registered format that claimed it, which keys the registry that names it. */
     readonly format: FormatKind
   }
-  Unrecognised: { readonly id: number; readonly fileName: string }
+  Unrecognised: { readonly fileName: string }
 }>
 
 const LocalFile = Data.taggedEnum<LocalFile>()
 
-/** A file from this device before it is staged: a {@link LocalFile} with no id yet. */
-type LocalFileToStage =
-  | Omit<Data.TaggedEnum.Value<LocalFile, 'Recognised'>, 'id'>
-  | Omit<Data.TaggedEnum.Value<LocalFile, 'Unrecognised'>, 'id'>
+/**
+ * A file from this device in the batch; `id` is what Remove names.
+ *
+ * @remarks
+ * `id` tells it from every other file staged from this device since the
+ * batch was empty, two drops of the same file included.
+ */
+interface StagedLocalFile {
+  readonly id: number
+  readonly localFile: LocalFile
+}
 
 /** The staged batch. */
 interface Type {
   /** The files from this device, in the order they were staged. */
-  readonly localFiles: readonly LocalFile[]
+  readonly localFiles: readonly StagedLocalFile[]
   /** How many files from this device were ever staged in this batch: the next one's id. */
   readonly localFilesEverStaged: number
   /** The uploaded source files ticked. */
@@ -70,11 +69,14 @@ const empty: Type = {
 }
 
 /** `batch` with `files` staged after the files from this device it already holds. */
-const withLocalFiles = (batch: Type, files: readonly LocalFileToStage[]): Type => ({
+const withLocalFiles = (batch: Type, files: readonly LocalFile[]): Type => ({
   ...batch,
   localFiles: [
     ...batch.localFiles,
-    ...files.map((file, index): LocalFile => ({ ...file, id: batch.localFilesEverStaged + index })),
+    ...files.map((localFile, index): StagedLocalFile => ({
+      id: batch.localFilesEverStaged + index,
+      localFile,
+    })),
   ],
   localFilesEverStaged: batch.localFilesEverStaged + files.length,
 })
@@ -82,7 +84,7 @@ const withLocalFiles = (batch: Type, files: readonly LocalFileToStage[]): Type =
 /** `batch` without the file from this device under `id`. */
 const withoutLocalFile = (batch: Type, id: number): Type => ({
   ...batch,
-  localFiles: batch.localFiles.filter((file) => file.id !== id),
+  localFiles: batch.localFiles.filter((stagedFile) => stagedFile.id !== id),
 })
 
 /** `batch` with `serverFiles` as the uploaded source files ticked. */
@@ -93,9 +95,8 @@ const withServerFiles = (batch: Type, serverFiles: SourceFileSelection.Type): Ty
 
 /** The files from this device Continue sends: the recognised ones, in the order staged. */
 const localFilesToRead = (batch: Type): readonly PickedFile.NamedBytes[] =>
-  Arr.filterMap(
-    batch.localFiles,
-    LocalFile.$match({
+  Arr.filterMap(batch.localFiles, ({ localFile }) =>
+    LocalFile.$match(localFile, {
       Recognised: ({ file }) => Option.some(file),
       Unrecognised: () => Option.none(),
     })
@@ -114,4 +115,4 @@ export {
   withoutLocalFile,
   withServerFiles,
 }
-export type { LocalFileToStage, Type }
+export type { StagedLocalFile, Type }

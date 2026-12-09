@@ -1,7 +1,7 @@
 import { Effect } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import type * as StagedBatch from '../staged-batch.ts'
+import * as StagedBatch from '../staged-batch.ts'
 import { identifyLocalFile, type ReadableFile } from './local-file.ts'
 
 /**
@@ -25,13 +25,13 @@ const fileOf = (name: string, bytes: Uint8Array): ReadableFile => ({
   },
 })
 
-const identify = (file: ReadableFile): Promise<StagedBatch.LocalFileToStage> =>
+const identify = (file: ReadableFile): Promise<StagedBatch.LocalFile> =>
   Effect.runPromise(identifyLocalFile(file))
 
 /** The recognised file `staged` is, or a failure naming what it is instead. */
 const recognised = (
-  staged: StagedBatch.LocalFileToStage
-): Extract<StagedBatch.LocalFileToStage, { _tag: 'Recognised' }> => {
+  staged: StagedBatch.LocalFile
+): Extract<StagedBatch.LocalFile, { _tag: 'Recognised' }> => {
   if (staged._tag !== 'Recognised')
     throw new Error(`expected a recognised file, got ${staged._tag}`)
   return staged
@@ -78,7 +78,7 @@ describe('identifyLocalFile', () => {
     const staged = await identify(notes)
 
     // Assert
-    expect(staged).toEqual({ _tag: 'Unrecognised', fileName: 'notes.txt' })
+    expect(staged).toEqual(StagedBatch.LocalFile.Unrecognised({ fileName: 'notes.txt' }))
   })
 
   it('should recognise a file by the first registered format that claims it, in registry order', async () => {

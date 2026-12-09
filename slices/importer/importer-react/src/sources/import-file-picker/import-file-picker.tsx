@@ -234,10 +234,10 @@ const ImportFilePicker = ({
         <div className={styles['import-file-picker__list']}>
           <h3 className={styles['import-file-picker__heading']}>{LOCAL_FILES_HEADING}</h3>
           <ul className={styles['import-file-picker__local-files']}>
-            {batch.localFiles.map((localFile) => (
+            {batch.localFiles.map((stagedFile) => (
               <StagedLocalFileItem
-                key={localFile.id}
-                localFile={localFile}
+                key={stagedFile.id}
+                stagedFile={stagedFile}
                 onRemove={handleRemove}
               />
             ))}

@@ -5,17 +5,15 @@ import type { SourceFileRow } from '../queries/source-files.ts'
 import * as StagedBatch from './staged-batch.ts'
 
 /** A HAR file from this device, recognised, its bytes its name's. */
-const recognisedHar = (fileName: string): StagedBatch.LocalFileToStage => ({
-  _tag: 'Recognised',
-  file: { fileName, bytes: new TextEncoder().encode(fileName) },
-  format: 'har',
-})
+const recognisedHar = (fileName: string): StagedBatch.LocalFile =>
+  StagedBatch.LocalFile.Recognised({
+    file: { fileName, bytes: new TextEncoder().encode(fileName) },
+    format: 'har',
+  })
 
 /** A file from this device no format recognises. */
-const unrecognised = (fileName: string): StagedBatch.LocalFileToStage => ({
-  _tag: 'Unrecognised',
-  fileName,
-})
+const unrecognised = (fileName: string): StagedBatch.LocalFile =>
+  StagedBatch.LocalFile.Unrecognised({ fileName })
 
 /** A HAR source file's row on the server under `id`. */
 const rowOf = (id: string): SourceFileRow => ({
@@ -28,8 +26,8 @@ const rowOf = (id: string): SourceFileRow => ({
 
 /** The names of the files from this device `batch` holds, in order, each with its id. */
 const localFilesOf = (batch: StagedBatch.Type): readonly (readonly [number, string])[] =>
-  batch.localFiles.map((localFile) => [
-    localFile.id,
+  batch.localFiles.map(({ id, localFile }) => [
+    id,
     StagedBatch.LocalFile.$match(localFile, {
       Recognised: ({ file }) => file.fileName,
       Unrecognised: (unrecognisedFile) => unrecognisedFile.fileName,

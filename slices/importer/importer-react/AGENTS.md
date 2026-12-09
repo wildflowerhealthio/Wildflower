@@ -1054,10 +1054,11 @@ The importer has no HTTP wire union to derive, so there is no separate
   what it reads in small parts beside it.
   `sources-text.ts` holds every word they show.
   - `staged-batch.ts` — the `StagedBatch` namespace, pure: the files
-    gathered at Choose files and not yet read. Each file from this device is
-    a `LocalFile`, `Recognised` by the registered format whose `detect`
-    claimed it (a `FormatKind`, which keys the registry that titles it),
-    with its bytes, or `Unrecognised`, its name alone, under an `id` no other
+    gathered at Choose files and not yet read. A file from this device is a
+    `LocalFile` once identified, `Recognised` by the registered format whose
+    `detect` claimed it (a `FormatKind`, which keys the registry that titles
+    it), with its bytes, or `Unrecognised`, its name alone, and a
+    `StagedLocalFile` in the batch: that `LocalFile` under an `id` no other
     file staged since the batch was empty has, so a file staged twice is two
     files, each with its own Remove. The ticked source files are a
     `SourceFileSelection`. `localFilesToRead` is the recognised files in the
@@ -1074,9 +1075,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     their selection the batch's ticked source files), and **Continue with N
     files**. A drop or a dialog stages every file it yields, recognised or
     not; `local-file.ts`'s `identifyLocalFile` reads a file's bytes and
-    identifies it against the registry's formats in registry order (no
-    format's `decode` runs while staging); the picker, its rows and the
-    server rows all read the registry themselves. Continue fetches the
+    identifies it as a `LocalFile` against the registry's formats in
+    registry order (no format's `decode` runs while staging); the picker,
+    its rows and the server rows all read the registry themselves. Continue fetches the
     ticked source files (`fetchSourceFiles`, in the order the selection
     holds them) and calls `onContinue` with the
     recognised files from this device, then those, as one batch. It is busy
