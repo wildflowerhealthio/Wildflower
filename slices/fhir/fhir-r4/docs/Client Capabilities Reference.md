@@ -559,6 +559,20 @@ A `Provenance` is a record about other records: `target` names them, of any reso
 
 R4 defines no invariant of its own on `Provenance`.
 
+## Endpoint search parameters (subset declared)
+
+Per FHIR R4 § Endpoint.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `name`, `status`, `connection-type`, `payload-type`, `organization`. The `HttpApi` description declares: `_count`, `_cursor`, `_id`, `identifier`, `name`, `status`, `connection-type`.
+
+`status` is narrowed to the `Endpoint.status` value set (`active | suspended | error | off | entered-in-error | test`), so an out-of-set code fails to typecheck. `_id`, `identifier` and `connection-type` are `token` parameters and `name` a `string` parameter, each passed through as written: a comma-joined value reaches the server as an OR (`name=Lifting,Plots`), so a literal value goes through `TokenSearchParam` or `StringSearchParam.escape` first.
+
+Notably absent: `payload-type` and `organization` (a reference parameter).
+
+## Endpoint choice / required modeling
+
+`Endpoint` has no choice and no backbone elements. Required `status` (the `EndpointStatus` value set), `connectionType` (a single `Coding`) and `address` are plain required fields. `payloadType` is `1..*` in the spec; as with `DocumentReference.content`, it is a plain (non-optional) array, so its presence is required on both sides, but its non-emptiness is **not** enforced: `payloadType: []` decodes. `connectionType`'s extensible binding and `payloadType`'s example binding are not narrowed. `payloadMimeType` is `code[]` (MIME types, BCP 13, not an enumerable value set); `header` is `string[]`. `managingOrganization` is a `Reference` with no target-type check (see "Reference target-type enforcement" above).
+
+`address` is an R4 `url` read through the registry's `url` schema, as `Attachment.url` is: a string with no whitespace, kept byte for byte, not a `URL`. The spec lets it be relative to the server's base, and a launch URL template carrying `{origin}` / `{launch}` placeholders (`http://localhost:5173/?launch={launch}&iss={origin}`) round-trips unchanged. An empty `address` decodes, though the spec forbids an empty primitive.
+
 ## Post-merge audit (TODO)
 
 A handful of finer-grained spec audits — the `topLevel: true` collision on domain-resource groups, Reference target-type enforcement, etc. — are tracked under the **Post Merge Audit** epic on GitHub.

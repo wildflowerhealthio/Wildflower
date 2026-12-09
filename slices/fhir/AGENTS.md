@@ -10,6 +10,7 @@ The wire schemas cover these resources:
 - Condition
 - DiagnosticReport
 - DocumentReference
+- Endpoint
 - Goal
 - ImagingStudy
 - Immunization
