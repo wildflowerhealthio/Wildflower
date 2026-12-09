@@ -515,11 +515,12 @@ The importer has no HTTP wire union to derive, so there is no separate
       reviewer's JSON editor for one record's resource, in a `Dialog`
       titled "Edit JSON": the record's title, its `consequence` (`editConsequenceOf`,
       by the record's choice: for a merge "Written as is over the existing
-      record. Its resourceType and id can't be changed. Its identifiers are
-      kept.", for Save as new "Saved as is, in place of the record read
-      from the file. Its resourceType can't be changed.", for Don't add or
+      record. Its resourceType, id and identifiers can't be changed.", for
+      Save as new "Saved as is, in place of the record read from the file.
+      Its resourceType and identifiers can't be changed.", for Don't add or
       no choice "Used in place of the record read from the file if you
-      save or merge it. Its resourceType can't be changed."), a mono
+      save or merge it. Its resourceType and identifiers can't be
+      changed."), a mono
       `<textarea>` named "Record JSON", why an edit is refused
       (`EditRefusalBanner`) above **Cancel** and **Keep edit**. The text is the
       resource as it is written, encoded through `FhirResourceSchema` and
@@ -548,7 +549,11 @@ The importer has no HTTP wire union to derive, so there is no separate
       `id` (`ReadOnlyFieldChanged`, "The id can't be changed from pat-1. The
       edit has pat-2."; a record not yet written has no id, and an edit
       cannot give it one: "This record has no id until it's written. Take
-      the id out of the edit."); and an edit that does not decode as a FHIR
+      the id out of the edit."); changed identifiers, added, removed,
+      reordered or altered (`IdentifiersChanged`, "The identifiers can't be
+      changed. Put them back as they were.": the import keeps them to
+      itself, since it matches records by them, and a merge only ever adds
+      to the existing record's); and an edit that does not decode as a FHIR
       resource (`EditNotValidRecord`, which holds the first field it goes
       wrong at and what was expected there, not the `ParseError`, whose
       message spells out every resource type).
