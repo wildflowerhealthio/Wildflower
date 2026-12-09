@@ -660,17 +660,17 @@ describe('the confirm before a choice change removes edits', () => {
       choiceChangeConfirmText('Records', 2),
     ]).toEqual([
       {
-        title: 'Remove edits to this resource?',
-        line: "Your edits were made for this resource's current choice, so changing it removes them. What you typed will be lost.",
+        title: 'Remove your edits to this record?',
+        line: "Your edits were made for this record's current choice, so changing it removes them. What you typed will be lost.",
         confirmLabel: 'Change and remove edits',
       },
       {
-        title: 'Remove edits to 1 record?',
+        title: 'Remove your edits to 1 record?',
         line: '1 of these records has edits made for its current choice, so changing it removes them. What you typed in it will be lost.',
         confirmLabel: 'Change and remove edits',
       },
       {
-        title: 'Remove edits to 2 records?',
+        title: 'Remove your edits to 2 records?',
         line: '2 of these records have edits made for their current choice, so changing it removes them. What you typed in them will be lost.',
         confirmLabel: 'Change and remove edits',
       },

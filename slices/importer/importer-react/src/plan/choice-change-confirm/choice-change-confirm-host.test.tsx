@@ -123,7 +123,7 @@ describe('ChoiceChangeConfirmHost', () => {
     const afterChange = vi.fn()
     const { providedActions } = renderHost(plan, importActionsOf({ makeChoice }))
     const confirm = (): HTMLElement =>
-      screen.getByRole('dialog', { name: 'Remove edits to this resource?' })
+      screen.getByRole('dialog', { name: 'Remove your edits to this record?' })
     const dontAddStored = (): void => {
       act(() => {
         providedActions().makeChoice([storedEntry.record.key], RecordChoice.DontAdd(), {
@@ -153,7 +153,7 @@ describe('ChoiceChangeConfirmHost', () => {
       afterChange: afterChange.mock.calls.length,
       stillAsked: screen.queryByRole('dialog') !== null,
     }).toEqual({
-      line: "Your edits were made for this resource's current choice, so changing it removes them. What you typed will be lost.",
+      line: "Your edits were made for this record's current choice, so changing it removes them. What you typed will be lost.",
       afterCancel: { made: 0, afterChange: 0 },
       made: [[[storedEntry.record.key], RecordChoice.DontAdd()]],
       afterChange: 1,
@@ -173,7 +173,7 @@ describe('ChoiceChangeConfirmHost', () => {
         RecordChoice.DontAdd()
       )
     })
-    const confirm = screen.getByRole('dialog', { name: 'Remove edits to 1 record?' })
+    const confirm = screen.getByRole('dialog', { name: 'Remove your edits to 1 record?' })
 
     // Assert
     expect(within(confirm).getByText(/^1 of these records/u).textContent).toBe(
@@ -202,7 +202,7 @@ describe('ChoiceChangeConfirmHost', () => {
     )
     const cancel = async (): Promise<void> => {
       await userEvent.click(
-        within(screen.getByRole('dialog', { name: 'Remove edits to this resource?' })).getByRole(
+        within(screen.getByRole('dialog', { name: 'Remove your edits to this record?' })).getByRole(
           'button',
           {
             name: 'Cancel',
@@ -245,7 +245,7 @@ describe('ChoiceChangeConfirmHost', () => {
     // Assert
     expect({
       same: providedActions() === first,
-      asked: screen.queryByRole('dialog', { name: 'Remove edits to this resource?' }) !== null,
+      asked: screen.queryByRole('dialog', { name: 'Remove your edits to this record?' }) !== null,
       made: makeChoice.mock.calls.length,
     }).toEqual({ same: true, asked: true, made: 0 })
   })

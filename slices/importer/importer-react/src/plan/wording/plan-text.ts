@@ -884,13 +884,13 @@ interface ChoiceChangeConfirmText {
 /**
  * What the confirm says before a choice change removes edits, naming the
  * loss first, and in the plural: an edit can change many fields. For one
- * record's change, "Remove edits to this resource?", "Your edits were made
- * for this resource's current choice, so changing it removes them. What
+ * record's change, "Remove your edits to this record?", "Your edits were made
+ * for this record's current choice, so changing it removes them. What
  * you typed will be lost." and **Change and remove edits**. For a change
- * of several records, by how many lose their edits: "Remove edits to 2
+ * of several records, by how many lose their edits: "Remove your edits to 2
  * records?" and "2 of these records have edits made for their current
  * choice, so changing it removes them. What you typed in them will be
- * lost."; for 1, "Remove edits to 1 record?" and "1 of these records has
+ * lost."; for 1, "Remove your edits to 1 record?" and "1 of these records has
  * edits made for its current choice, so changing it removes them. What
  * you typed in it will be lost."
  */
@@ -900,12 +900,12 @@ const choiceChangeConfirmText = (
 ): ChoiceChangeConfirmText =>
   scope === 'Record'
     ? {
-        title: 'Remove edits to this resource?',
-        line: "Your edits were made for this resource's current choice, so changing it removes them. What you typed will be lost.",
+        title: 'Remove your edits to this record?',
+        line: "Your edits were made for this record's current choice, so changing it removes them. What you typed will be lost.",
         confirmLabel: 'Change and remove edits',
       }
     : {
-        title: `Remove edits to ${countOf(editsRemoved, 'record')}?`,
+        title: `Remove your edits to ${countOf(editsRemoved, 'record')}?`,
         line:
           editsRemoved === 1
             ? '1 of these records has edits made for its current choice, so changing it removes them. What you typed in it will be lost.'
