@@ -1,0 +1,25 @@
+/*
+ * A ring as tall as a line of a button's label, open on its right, turning
+ * in the current colour. It does not shrink in a flex row beside the label.
+ */
+.inline-spinner {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentcolor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: inline-spinner-turn 0.7s linear infinite;
+}
+
+@keyframes inline-spinner-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inline-spinner {
+    animation: none;
+  }
+}
