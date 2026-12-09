@@ -101,10 +101,10 @@ type ReadyWrite = Data.TaggedEnum.Value<ImportWrite.Type, 'Ready'>
 
 /**
  * `review`'s write when it is ready and writes something: what Import
- * sends. `None` while a record is undecided or nothing is to import.
+ * sends. `None` while a record is undecided or nothing is to write.
  */
 const writeToSendOf = ({ write }: Review): Option.Option<ReadyWrite> =>
-  write._tag === 'Ready' && !ImportWrite.isNothingToImport(write)
+  write._tag === 'Ready' && !ImportWrite.isNothingToWrite(write)
     ? Option.some(write)
     : Option.none()
 

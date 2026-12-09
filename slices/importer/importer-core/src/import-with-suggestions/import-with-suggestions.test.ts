@@ -287,11 +287,11 @@ describe('importWithSuggestions', () => {
 
     // Assert
     expect({
-      nothingToImport: ImportWrite.isNothingToImport(ImportWrite.of(again.resolution)),
+      nothingToWrite: ImportWrite.isNothingToWrite(ImportWrite.of(again.resolution)),
       written: again.resources.map(literalReferenceOf),
       records: reasonsAndDifferencesOf(again),
     }).toEqual({
-      nothingToImport: true,
+      nothingToWrite: true,
       written: [],
       records: first.resolution.map(() => ({
         reason: 'OneIdentifierMatch',

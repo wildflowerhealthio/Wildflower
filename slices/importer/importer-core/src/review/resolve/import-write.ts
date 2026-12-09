@@ -47,8 +47,8 @@ const of = (resolution: PlanResolution.Type): Type => {
 }
 
 /** Whether `write` is ready and writes nothing: no record has a write and none is undecided. */
-const isNothingToImport = (write: Type): boolean =>
+const isNothingToWrite = (write: Type): boolean =>
   write._tag === 'Ready' && write.resources.length === 0
 
-export { isNothingToImport, match, of }
+export { isNothingToWrite, match, of }
 export type { Type }

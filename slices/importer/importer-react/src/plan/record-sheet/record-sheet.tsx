@@ -26,7 +26,7 @@ interface RecordSheetProps {
   /** The record the sheet is open for, as `review` resolves it. */
   readonly resolved: PlanResolution.ResolvedRecord
   /** Whether the write is in flight: no choice can be made until it settles. */
-  readonly importInFlight: boolean
+  readonly writeInFlight: boolean
   /** Make the record under `key` the sheet's active record, in place of this one. */
   readonly switchActiveRecord: (key: RecordKey.Type) => void
   /**
@@ -56,7 +56,7 @@ const RecordSheet = ({
   review,
   referencedRecords,
   resolved,
-  importInFlight,
+  writeInFlight,
   switchActiveRecord,
   onClosed,
 }: RecordSheetProps): JSX.Element => {
@@ -82,14 +82,10 @@ const RecordSheet = ({
             review={review}
             resolved={resolved}
             title={recordSheetTitle}
-            importInFlight={importInFlight}
+            writeInFlight={writeInFlight}
             openExistingRecordPicker={openExistingRecordPicker}
           />
-          <ChangedFieldsSection
-            review={review}
-            resolved={resolved}
-            importInFlight={importInFlight}
-          />
+          <ChangedFieldsSection review={review} resolved={resolved} writeInFlight={writeInFlight} />
           <StubbedReferrersSection resolved={resolved} referrers={recordReferrers} />
           <IncomingReferenceCountsSection referrers={recordReferrers} />
           <OutgoingReferencesSection

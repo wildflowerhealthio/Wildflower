@@ -205,8 +205,8 @@ const DONT_ADD_PRESCRIPTION = reviewEvent(
   ReviewMachine.Event.ChoiceMade({ keys: [keyOf(prescription)], choice: RecordChoice.DontAdd() })
 )
 
-/** Import asked. */
-const IMPORT_ASKED = reviewEvent(ReviewMachine.Event.ImportAsked())
+/** Write asked. */
+const WRITE_ASKED = reviewEvent(ReviewMachine.Event.WriteAsked())
 
 /** The side effect of `tag` the Planning machine waits on in `state`; a test that asks for another is wrong. */
 const waitingOn = <Tag extends PlanningMachine.SideEffect['_tag']>(
@@ -226,8 +226,8 @@ const waitingOn = <Tag extends PlanningMachine.SideEffect['_tag']>(
 const writeOf = (state: State): WritingMachine.WriteResources =>
   Option.getOrThrowWith(writingWaitingOn(state), () => new Error('Waits on no write'))
 
-/** `state` writing, after Import was asked of it. */
-const writing = (state: State): State => apply({ state, event: IMPORT_ASKED }).destination
+/** `state` writing, after a write was asked of it. */
+const writing = (state: State): State => apply({ state, event: WRITE_ASKED }).destination
 
 /** `state` after the write it waits on failed with `failure`. */
 const writeFailed = (state: State, failure: WriteFailure.Type): State =>
@@ -325,7 +325,7 @@ export {
   filesWereReadAgain,
   folded,
   foldOf,
-  IMPORT_ASKED,
+  WRITE_ASKED,
   keyOf,
   lifeLabsZoneChanged,
   PICKS,

@@ -9,7 +9,7 @@ interface ChoicesNotKeptLineProps {
   readonly choicesNotKept: number
 }
 
-/** Above the import bar: how many of the reviewer's choices the last read again could not keep; nothing when it kept every one. */
+/** Above the write bar: how many of the reviewer's choices the last read again could not keep; nothing when it kept every one. */
 const ChoicesNotKeptLine = ({ choicesNotKept }: ChoicesNotKeptLineProps): JSX.Element | null =>
   choicesNotKept > 0 ? (
     <p className={styles['choices-not-kept-line']}>{choicesNotKeptLine(choicesNotKept)}</p>
