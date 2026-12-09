@@ -6,10 +6,11 @@
  * @packageDocumentation
  */
 import type { ImportPlan, PlanEntry, RecordKey } from '@wildflowerhealthio/importer-core/domain'
-import { Array as Arr, type DateTime, Equal, Option } from 'effect'
-import { type RefObject, useCallback, useRef, useState } from 'react'
+import { type DateTime, Option } from 'effect'
+import type { RefObject } from 'react'
 
 import { useImportActions } from '../import-actions-context.ts'
+import { useRecordDialog } from '../use-record-dialog.ts'
 import type { ExistingPickerProps } from './existing-picker.tsx'
 import * as ExistingRecordQuery from './existing-record-query.ts'
 
@@ -37,16 +38,12 @@ interface ExistingRecordPicking {
  * the row away or sorts it off the shown page. Picking a record merges the
  * record into it (the import's `pickExistingRecord`, `useImportActions`).
  *
- * When the dialog closes, the `Dialog` puts focus back on the link that
- * opened it. When that link is gone from the page, because the pick folded
- * its row away or sorted it off the shown page, focus goes to the list's
- * heading (`heading`) instead of being left on nothing.
- *
- * When the list no longer holds the record the picker is open for, because
- * a read again dropped it or moved it to another list, the picker is open
- * for none from that render on, so a later read that brings the record back
- * does not open it. This holds for a list that shows nothing while it has
- * no records, as long as it still calls this hook.
+ * Its active record, and where focus goes when it closes, are a record
+ * dialog's (`useRecordDialog`): when the link that opened it is gone,
+ * because the pick folded its row away or sorted it off the shown page,
+ * focus goes to the list's heading (`heading`). When the list no longer
+ * holds the active record, the picker closes, which holds for a list that
+ * shows nothing while it has no records, as long as it still calls this hook.
  *
  * @param heading - The list's heading, focusable from script (`tabIndex={-1}`)
  * @param now - The instant a person's name in use is judged at
@@ -60,16 +57,11 @@ const useExistingRecordPicking = (
   entries: readonly PlanEntry.Type[]
 ): ExistingRecordPicking => {
   const { pickExistingRecord } = useImportActions()
-  const [pickingFor, setPickingFor] = useState<Option.Option<RecordKey.Type>>(Option.none())
-  const opener = useRef<Element | null>(null)
-  const openExistingRecordPicker = useCallback((key: RecordKey.Type): void => {
-    opener.current = document.activeElement
-    setPickingFor(Option.some(key))
-  }, [])
-  const pickingForEntry = Option.flatMap(pickingFor, (key) =>
-    Arr.findFirst(entries, (entry) => Equal.equals(entry.record.key, key))
-  )
-  if (Option.isSome(pickingFor) && Option.isNone(pickingForEntry)) setPickingFor(Option.none())
+  const {
+    activeRecord: pickingForEntry,
+    openRecord: openExistingRecordPicker,
+    close: closeExistingRecordPicker,
+  } = useRecordDialog(heading, (entry) => entry.record.key, entries)
   const existingRecordPicker = pickingForEntry.pipe(
     Option.flatMap((entry) =>
       Option.map(
@@ -82,11 +74,7 @@ const useExistingRecordPicking = (
           onPick: (existing) => {
             pickExistingRecord(entry.record.key, existing)
           },
-          onClosed: () => {
-            setPickingFor(Option.none())
-            if (opener.current?.isConnected !== true) heading.current?.focus()
-            opener.current = null
-          },
+          onClosed: closeExistingRecordPicker,
         })
       )
     )
