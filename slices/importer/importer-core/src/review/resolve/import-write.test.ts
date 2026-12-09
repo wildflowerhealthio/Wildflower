@@ -118,7 +118,7 @@ describe('ImportWrite.of', () => {
     const write = ImportWrite.of(resolutionOf(entries, []))
 
     // Assert
-    expect({ write: summaryOf(write), nothing: ImportWrite.isNothingToImport(write) }).toEqual({
+    expect({ write: summaryOf(write), nothing: ImportWrite.isNothingToWrite(write) }).toEqual({
       write: { ready: [] },
       nothing: true,
     })
@@ -132,6 +132,6 @@ describe('ImportWrite.of', () => {
     const write = ImportWrite.of(resolutionOf(entries, [storedTyra]))
 
     // Assert
-    expect(ImportWrite.isNothingToImport(write)).toBe(false)
+    expect(ImportWrite.isNothingToWrite(write)).toBe(false)
   })
 })

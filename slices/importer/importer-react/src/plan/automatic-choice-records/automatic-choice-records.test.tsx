@@ -62,14 +62,14 @@ afterEach(() => {
   renders.clear()
 })
 
-/** The two lists of the plan page for `review`, the write in flight when `importInFlight`. */
-const pageOf = (review: Review, importInFlight = false): JSX.Element => (
+/** The two lists of the plan page for `review`, the write in flight when `writeInFlight`. */
+const pageOf = (review: Review, writeInFlight = false): JSX.Element => (
   <div>
-    <ManualInspectionRecords review={review} importInFlight={importInFlight} />
+    <ManualInspectionRecords review={review} writeInFlight={writeInFlight} />
     <AutomaticChoiceRecords
       review={review}
       referencedRecords={referencedRecordsOf(review.readAt, review.resolution)}
-      importInFlight={importInFlight}
+      writeInFlight={writeInFlight}
       settings={defaultFormatSettings}
       headingRef={createRef()}
     />

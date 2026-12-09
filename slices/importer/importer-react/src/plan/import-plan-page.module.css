@@ -1,6 +1,6 @@
 /*
  * The import plan's column: at most 720px wide, its sections spaced apart.
- * The sections run summary, Needs a decision, the import bar, Decided
+ * The sections run summary, Needs a decision, the write bar, Decided
  * automatically, then Cancel import, centred.
  */
 .import-plan-page {

@@ -45,11 +45,11 @@ const NOT_RECOGNISED_LINE = 'Not a recognised format'
 /** The line of a picked file its format could not read. */
 const UNREADABLE_LINE = 'Could not be read'
 
-/** The import bar's sentence when every record is the same as an existing one. */
-const NOTHING_TO_IMPORT_SENTENCE =
+/** The write bar's sentence when every record is the same as an existing one. */
+const NOTHING_TO_WRITE_SENTENCE =
   'Nothing to import. Every record is the same as an existing record.'
 
-/** The import bar's sentence when no record could be read from the picked files. */
+/** The write bar's sentence when no record could be read from the picked files. */
 const NO_RECORDS_READ_SENTENCE = 'No records could be read from these files.'
 
 /** Said when the transaction was refused, so nothing was written. */
@@ -116,10 +116,10 @@ const writtenCounts = (counts: PlanTotals.Counts): string =>
   `${counts.byLabel.Create} new, ${counts.byLabel.Update} updated, ${counts.byLabel.LinkToExisting} linked`
 
 /** The Import button's label: "Import · 47 new, 2 updated, 65 linked". */
-const importButtonLabel = (counts: PlanTotals.Counts): string => `Import · ${writtenCounts(counts)}`
+const writeButtonLabel = (counts: PlanTotals.Counts): string => `Import · ${writtenCounts(counts)}`
 
 /**
- * The import bar's sentence for a plan ready to write: how many records are
+ * The write bar's sentence for a plan ready to write: how many records are
  * not added, when any is, then that the write is one transaction.
  */
 const readySentence = (counts: PlanTotals.Counts): string =>
@@ -149,12 +149,12 @@ const selectRecordTitle = (record: RecordToSelect): string =>
   `${selectRecordLead(record)} ${record.fileTitle}`
 
 /**
- * The import bar's line while a record has no choice: "Select a Patient
+ * The write bar's line while a record has no choice: "Select a Patient
  * record for Tyra Banks from a.har.", the title of its card as a sentence.
  */
 const undecidedRecordLine = (record: RecordToSelect): string => `${selectRecordTitle(record)}.`
 
-/** The import bar's action that scrolls to the first record with no choice. */
+/** The write bar's action that scrolls to the first record with no choice. */
 const GO_TO_RECORD_LABEL = 'Go to record'
 
 /** The line under the Needs a decision heading: why these records are asked about. */
@@ -817,7 +817,7 @@ const PLAN_READ_BEFORE_SENTENCE =
   'The import plan shown was read under the settings before, and Import writes that plan.'
 
 /**
- * Said, above the import bar, when the settings of the formats titled
+ * Said, above the write bar, when the settings of the formats titled
  * `formatTitles` were not applied. It opens with why, then says which plan
  * is shown ({@link PLAN_READ_BEFORE_SENTENCE}).
  *
@@ -851,7 +851,7 @@ const settingsNotAppliedMessage = (
 const TRY_AGAIN_LABEL = 'Try again'
 
 /**
- * Said, above the import bar, of the reviewer's choices a read again could
+ * Said, above the write bar, of the reviewer's choices a read again could
  * not keep: "2 choices were not kept: their records changed under the new
  * settings."
  */
@@ -921,7 +921,7 @@ export {
   identifierMatchTag,
   IMPORT_MORE_FILES_LABEL,
   IMPORT_PLAN_KICKER,
-  importButtonLabel,
+  writeButtonLabel,
   IMPORTED_KICKER,
   KICKER_SEPARATOR,
   lifeLabsSettingsLine,
@@ -936,7 +936,7 @@ export {
   NOT_RECOGNISED_LINE,
   NOT_RECORDED,
   NOT_REFERENCED_TAG,
-  NOTHING_TO_IMPORT_SENTENCE,
+  NOTHING_TO_WRITE_SENTENCE,
   ON_IMPORT_HEADING,
   onImportLabel,
   openLine,

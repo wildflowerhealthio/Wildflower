@@ -94,7 +94,7 @@ const renderEntry = (
     referrers,
     possibleMerges: possibleMergesOfRecord(possibleMergesOf(plan), entry.record.key),
     domId: 'import-plan-record-0',
-    importInFlight: false,
+    writeInFlight: false,
     openExistingRecordPicker: vi.fn(),
   }
   const { rerender } = renderInPlanContexts(<ManualInspectionRecordCard {...props} />, {
