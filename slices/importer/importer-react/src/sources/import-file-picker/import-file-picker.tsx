@@ -127,7 +127,7 @@ const ImportFilePicker = ({
   const folderInput = useDirectoryInput()
   const [isDragActive, setDragActive] = useState(false)
   const [isFetching, setFetching] = useState(false)
-  const [fetchFailed, setFetchFailed] = useState(false)
+  const [selectionFetchFailed, setSelectionFetchFailed] = useState(false)
   const isBusy = isFetching || readStatus === 'Reading'
   const countToRead = StagedBatch.countToRead(batch)
   const stageFiles = (files: readonly ReadableFile[]): Promise<void> =>
@@ -170,21 +170,21 @@ const ImportFilePicker = ({
   }
   const handleContinue = (): void => {
     setFetching(true)
-    void Effect.runPromise(
-      Effect.tryPromise(() => fetchSourceFiles(runSmart, batch.serverFiles)).pipe(
-        Effect.match({
-          onFailure: () => {
-            setFetching(false)
-            setFetchFailed(true)
-          },
-          onSuccess: (serverFiles) => {
-            setFetching(false)
-            setFetchFailed(false)
-            onContinue([...StagedBatch.localFilesToRead(batch), ...serverFiles])
-          },
-        })
+    // Two-argument `then`: a `catch` after it would also report a throw in
+    // `onContinue` as a failed fetch.
+    void fetchSourceFiles(runSmart, batch.serverFiles)
+      .then(
+        (serverFiles) => {
+          setSelectionFetchFailed(false)
+          onContinue([...StagedBatch.localFilesToRead(batch), ...serverFiles])
+        },
+        () => {
+          setSelectionFetchFailed(true)
+        }
       )
-    )
+      .finally(() => {
+        setFetching(false)
+      })
   }
   return (
     <section aria-label={FILE_SOURCE_LABEL} className={styles['import-file-picker']}>
@@ -249,7 +249,7 @@ const ImportFilePicker = ({
           selection={batch.serverFiles}
           onSelectionChange={handleServerFilesChange}
           maxPicks={Option.none()}
-          fetchFailed={fetchFailed}
+          selectionFetchFailed={selectionFetchFailed}
         />
       </div>
       <button

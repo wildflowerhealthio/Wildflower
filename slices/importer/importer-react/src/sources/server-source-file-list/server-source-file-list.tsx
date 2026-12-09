@@ -1,6 +1,6 @@
 import { useRunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
-import { Effect, Option } from 'effect'
+import { Option } from 'effect'
 import { type JSX, useMemo, useState } from 'react'
 
 import { fetchSourceFiles } from '../../queries/source-files.ts'
@@ -55,22 +55,20 @@ interface ServerSourceFileListProps {
 const ServerSourceFileList = ({ onPick, maxPicks }: ServerSourceFileListProps): JSX.Element => {
   const cap = useMemo(() => Option.fromNullable(maxPicks), [maxPicks])
   const runSmart = useRunSmart()
-  const [fetchFailed, setFetchFailed] = useState(false)
+  const [selectionFetchFailed, setSelectionFetchFailed] = useState(false)
   const [selection, setSelection] = useState<SourceFileSelection.Type>(SourceFileSelection.empty)
   const handlePickSelected = (): void => {
-    void Effect.runPromise(
-      Effect.tryPromise(() => fetchSourceFiles(runSmart, selection)).pipe(
-        Effect.match({
-          onFailure: () => {
-            setFetchFailed(true)
-          },
-          onSuccess: (picked) => {
-            setFetchFailed(false)
-            setSelection(SourceFileSelection.empty)
-            onPick(picked)
-          },
-        })
-      )
+    // Two-argument `then`: a `catch` after it would also report a throw in
+    // `onPick` as a failed fetch.
+    void fetchSourceFiles(runSmart, selection).then(
+      (picked) => {
+        setSelectionFetchFailed(false)
+        setSelection(SourceFileSelection.empty)
+        onPick(picked)
+      },
+      () => {
+        setSelectionFetchFailed(true)
+      }
     )
   }
   return (
@@ -79,7 +77,7 @@ const ServerSourceFileList = ({ onPick, maxPicks }: ServerSourceFileListProps): 
         selection={selection}
         onSelectionChange={setSelection}
         maxPicks={cap}
-        fetchFailed={fetchFailed}
+        selectionFetchFailed={selectionFetchFailed}
       >
         <button
           type="button"

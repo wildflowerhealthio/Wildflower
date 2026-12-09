@@ -1088,7 +1088,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     as a directory of hundreds of `.dcm` files.
   - `server-source-file-list/` — the uploaded source files on the FHIR
     server. `server-source-file-rows.tsx`'s `ServerSourceFileRows` is the
-    heading, what a failed fetch of the selection says (`fetchFailed`), one
+    heading, what a failed fetch of the selection says (`selectionFetchFailed`), one
     flat list of rows, the next page loading as the list's end scrolls into
     view, each with a selection
     control and an explicit **Preview**; it holds no selection

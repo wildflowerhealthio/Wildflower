@@ -63,8 +63,11 @@ interface ServerSourceFileRowsProps {
    * reached.
    */
   readonly maxPicks: Option.Option<number>
-  /** Whether the selected source files could not be fetched, the last time they were. */
-  readonly fetchFailed: boolean
+  /**
+   * Whether fetching the ticked source files' bytes from the server failed,
+   * the last time Continue or Use as source asked for them.
+   */
+  readonly selectionFetchFailed: boolean
   /** What follows the rows once the server lists any: the list's Use as source. */
   readonly children?: ReactNode
 }
@@ -209,7 +212,7 @@ const ServerSourceFileRows = ({
   selection,
   onSelectionChange,
   maxPicks,
-  fetchFailed,
+  selectionFetchFailed,
   children,
 }: ServerSourceFileRowsProps): JSX.Element => {
   const { data, isError, isPending, hasNextPage, isFetchingNextPage, fetchNextPage } =
@@ -241,7 +244,7 @@ const ServerSourceFileRows = ({
       >
         {SERVER_SOURCE_FILES_HEADING}
       </h3>
-      {fetchFailed ? (
+      {selectionFetchFailed ? (
         <p role="alert" className={styles['server-source-file-rows__error']}>
           {SERVER_READ_ERROR}
         </p>

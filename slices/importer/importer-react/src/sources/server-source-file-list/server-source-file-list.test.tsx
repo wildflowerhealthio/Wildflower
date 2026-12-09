@@ -531,7 +531,7 @@ describe('ServerSourceFileRows', () => {
         selection={SourceFileSelection.empty}
         onSelectionChange={(selection) => changes.push(selection)}
         maxPicks={Option.none()}
-        fetchFailed={false}
+        selectionFetchFailed={false}
       />,
       { wrapper: withQueryClient }
     )
@@ -561,7 +561,7 @@ describe('ServerSourceFileRows', () => {
         selection={SourceFileSelection.empty}
         onSelectionChange={() => undefined}
         maxPicks={Option.none()}
-        fetchFailed
+        selectionFetchFailed
       />,
       { wrapper: withQueryClient }
     )
