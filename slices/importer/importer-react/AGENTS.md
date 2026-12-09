@@ -310,7 +310,13 @@ The importer has no HTTP wire union to derive, so there is no separate
     as wide as the screen it sits in, holding the summary, the records that need a
     decision, the write bar, the records decided automatically with each
     file's notes and Settings, and a centred **Cancel import**, which is
-    gone while the write is in flight (`startOver`). It gives the import
+    gone while the write is in flight (`startOver`). Above the write bar,
+    before what the bar says of the write, settings, choices and edits,
+    `action-required-notices.tsx` (`ActionRequiredNotices`) says each
+    `ActionRequired` note a file set's decode left (`FileSetNote`) as a
+    warning `Notice`, one per note, titled by the file set as its section is
+    (the format's `display.title`, then its files in mono); the note is not
+    said again in the file's section, and it disables nothing. It gives the import
     bar the settings status and the choices and edits not kept, and the records
     decided automatically the settings. It puts the record sheet's host
     (`record-sheet/record-sheet-host.tsx`) around the records decided automatically and
@@ -707,8 +713,13 @@ The importer has no HTTP wire union to derive, so there is no separate
     `file-set-section/file-set-section.tsx` (`FileSetSection`) is one file
     set (`fileSet`), under the format's
     `display.title` from the registry and the set's title in mono: a group
-    per type of its other records, then what its decode noted, one plain
-    line each (information, not a `Notice`), then its format's Settings.
+    per type of its other records, then each `AttentionNeeded` note, one
+    plain line each (information, not a `Notice`), then its format's
+    Settings, and last its `Routine` notes, folded
+    (`file-set-section/routine-notes.tsx`, `RoutineNotes`: a card whose fold
+    line reads "6 routine notes · Show", the notes in the DOM only while it
+    is open, which is its own state). It reads a note's job alone, never its
+    text or format.
     A section is keyed by its set's id (`FormatDecode.makeId`), which a
     read again under other settings keeps, so it and its groups' paging,
     folds and open Settings survive one.
@@ -737,7 +748,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     is never also a row. `Sections` holds the `people`, the Patients and
     Practitioners that need no decision by resource type (Patient, then
     Practitioner, `PEOPLE_TYPES`; empty when there are none), and the
-    `fileSets`, each a `FileSet` (by its origin and format, its notes, and
+    `fileSets`, each a `FileSet` (by its origin and format, the notes its
+    section says, every one but an `ActionRequired` note, and
     how many file sets its format brings) holding its `rowsByResourceType`
     in the order the types first come. `isEmpty` is whether there are
     neither, and `rowsByResourceTypeOf` every section's rows in order. The file sets are the batch's as read,
@@ -746,8 +758,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     when a format is read again): each set Place finished and,
     for a format with settings (`hasSettings`), each file it could not read
     as a set of its own, since a setting may be why and its settings are
-    where that is put right. A set has a section when it has a row, notes or
-    settings. A record several sets bring is under the set it is listed
+    where that is put right. A set has a section when it has a row, a note
+    its section says, or settings. A record several sets bring is under the set it is listed
     under (`IncomingRecord.Type`'s `listedUnder`). Its rows come from
     `automatic-choice-record-row/automatic-choice-record-rows.ts`, the
     `AutomaticChoiceRecordRows` namespace: a `Row` is the record's plan entry, its
@@ -799,6 +811,10 @@ The importer has no HTTP wire union to derive, so there is no separate
   - `resource-type-group/resource-type-row-list/resource-type-row-list.tsx`
     — `ResourceTypeRowList`, the listed rows a page at a time, "Show N
     more", then "N same as existing · Show/Hide" over the folded rows. The
+    fold line is `automatic-choice-records/fold-line.tsx`'s `FoldLine`, which
+    a file set's routine notes fold under too: a full-width button on the
+    sunken surface, its line and Show or Hide, whose state and content are
+    its caller's. The
     rows, "Show N more" and the fold line are one keyed list, so a row
     keeps its element, and its select its focus, when a choice moves it
     between the folded and the listed rows. How many rows are shown and
@@ -1399,8 +1415,10 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   rejected saying that the files could not be read again; still saying
   why after a refused write, and Try again reading again and writing the
   plan read again;
-  a study's decode notes before its Settings, and no Settings for a
-  capture), the red lines of an unreadable and an unrecognised file with no record read
+  a study's routine notes folded after its Settings, and no Settings for a
+  capture), two DICOM file sets stating one StudyInstanceUID under two
+  PatientIDs each said as a warning above the write bar, named for its
+  file, not in its section, Import still enabled, the red lines of an unreadable and an unrecognised file with no record read
   from either, Continue busy while a read is in flight, a failed search
   and a runner that rejects the read each keeping the batch to send
   again, Import busy, the plan saying it is importing and no way to leave
@@ -1449,8 +1467,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   exactly the Patients and Practitioners and each file set's section its
   own records, and that changed rows come first and the fold holds exactly the unchanged identifier matches with nothing to merge, and as examples the order by label, an edited record listed first, out of the fold as an update, its row not equal to its row before the edit, and a file set
   with a row, with notes alone, or of a format with settings (an unreadable
-  file of one included) getting a section, in the order of its files, and
-  one with none of them not; `plan/wording/reason-tag.test.ts` and
+  file of one included) getting a section, in the order of its files, one
+  with none of them, or with an action-required note alone, not, and an
+  action-required note left out of its section's notes; `plan/wording/reason-tag.test.ts` and
   `plan/wording/row-text.test.ts` pin the tags, titles and details whole (a
   reference to a record with no choice yet titled by that record);
   `plan/automatic-choice-records/automatic-choice-record-row/row-choice-select/row-choices.test.ts` pins the choice each effective choice selects, ", updated"
@@ -1480,6 +1499,11 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   and the menu its section passes, if any;
   `resource-type-row-list/resource-type-row-list.test.tsx` its first page,
   "Show N more" and the fold line, the folded rows only while it is open;
+  `plan/automatic-choice-records/fold-line.test.tsx` the fold line's Show and
+  Hide, `aria-expanded` and its toggle;
+  `plan/automatic-choice-records/file-set-section/file-set-section.test.tsx`
+  a note that needs attention as a line and the routine notes folded until
+  unfolded;
   `plan/automatic-choice-records/file-set-section/set-every-record-menu.test.tsx`
   sets every record of a group from its menu, the rows not shown and those
   folded included;

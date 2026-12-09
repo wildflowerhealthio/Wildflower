@@ -113,7 +113,8 @@ carrying the one `ImagingStudy` its files make up.
   `patientKeyOf` key: a patient the files disagree on splits the set rather
   than filing one patient's images in another's record. Both sets still key
   one `ImagingStudy`, the UID, and **`withSharedStudyNotes`**, run over the
-  format's whole decode, adds **`SHARED_STUDY_NOTE`** to each set whose
+  format's whole decode, adds **`SHARED_STUDY_NOTE`**, an `ActionRequired`
+  `FileSetNote`, to each set whose
   `ImagingStudy` key another set of the batch carries too: whichever is
   imported last replaces the other's series and patient.
   **`studyGroupKey`** is the `groupBy` the importer states: it parses the picked file's
@@ -135,12 +136,13 @@ carrying the one `ImagingStudy` its files make up.
   its source file's `masterIdentifier`. Titled `<Modality> <StudyDescription> ·
   <StudyDate>` off the study's representative header, with stable local keys
   `patient`, `service-request`, `imaging-study`, fixed _within one study_ and
-  namespaced by Place outside it. Notes for missing patient identity, an issuer
-  sequence whose text cannot be decoded (read as absent), a stated issuer of the
-  Patient ID or the Accession Number that names no URI (its number keyed under
-  the fallback), an absent `AccessionNumber`, one the files disagree on (number
-  or issuer), and — for a study of more than one file — what each file
-  contributed. Every `started` it emits is resolved against `settings.timeZone`,
+  namespaced by Place outside it. Notes, each by its job (`FileSetNote`):
+  `AttentionNeeded` for missing patient identity and an `AccessionNumber` the
+  files disagree on (number or issuer); `Routine` for an issuer sequence whose
+  text cannot be decoded (read as absent), a stated issuer of the Patient ID
+  or the Accession Number that names no URI (its number keyed under the
+  fallback), an absent `AccessionNumber`, and — for a study of more than one
+  file — what each file contributed. Every `started` it emits is resolved against `settings.timeZone`,
   which the settings type keeps to a zone the runtime resolves. A study that
   fails to decode becomes one `unreadableFiles` row per file of it, leaving the
   other studies reviewable.

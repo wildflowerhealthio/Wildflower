@@ -36,6 +36,19 @@ export const DangerWithDetails = () => (
   </section>
 )
 
+/** Something to act on before going on, named for what it is about. */
+export const Warning = () => (
+  <section style={{ maxWidth: 520, display: 'grid', gap: 12 }}>
+    <h2 className="text-heading-5" style={{ margin: 0 }}>
+      Import plan
+    </h2>
+    <Notice tone="warning">
+      Two of these studies state one StudyInstanceUID under different patients. Import only one of
+      them.
+    </Notice>
+  </section>
+)
+
 /** A finished step, with what comes next as its action. */
 export const SuccessWithAction = () => (
   <section style={{ maxWidth: 520, display: 'grid', gap: 12 }}>
