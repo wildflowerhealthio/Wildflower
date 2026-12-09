@@ -19,6 +19,7 @@ export * as MatchedExternalReference from './matches/matched-external-reference.
 export * as MatchedRecord from './matches/matched-record.ts'
 export * as Difference from './differences/difference.ts'
 export * as DifferencesMemo from './differences/differences-memo.ts'
+export { fieldsRemovedBy } from './differences/differences-of.ts'
 export * as RecordChoice from './plan/record-choice.ts'
 export * as Suggestion from './plan/suggestion.ts'
 export * as PlanEntry from './plan/plan-entry.ts'

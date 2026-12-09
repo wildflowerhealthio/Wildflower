@@ -2,7 +2,8 @@
  * A record's changed fields in its sheet: one card of fields, a divider
  * between them, each its name and its Take checkbox over its two values,
  * side by side where there is room. An edited record's Remove edit sits
- * over the card.
+ * over the card, and a field its edit removes shows the existing value
+ * alone, struck through.
  */
 .changed-fields-section {
   display: flex;
@@ -101,7 +102,8 @@
   font-family: var(--font-mono);
 }
 
-.changed-fields-section__value--overwritten {
+.changed-fields-section__value--overwritten,
+.changed-fields-section__value--removed {
   text-decoration: line-through;
 }
 

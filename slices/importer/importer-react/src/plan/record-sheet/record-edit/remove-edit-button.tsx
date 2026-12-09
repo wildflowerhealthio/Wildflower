@@ -5,7 +5,11 @@ import { type JSX, useState } from 'react'
 import { flushSync } from 'react-dom'
 
 import { useImportActions } from '../../import-actions-context.ts'
-import { REMOVE_EDIT_LABEL, REMOVE_EDIT_QUESTION } from '../../wording/plan-text.ts'
+import {
+  REMOVE_EDIT_LABEL,
+  REMOVE_EDIT_LOSS_LINE,
+  REMOVE_EDIT_QUESTION,
+} from '../../wording/plan-text.ts'
 
 /** What {@link RemoveEditButton} removes, and where focus goes once it has. */
 interface RemoveEditButtonProps {
@@ -20,8 +24,8 @@ interface RemoveEditButtonProps {
 }
 
 /**
- * **Remove edit**: a link that asks first, "Remove your edit? What you
- * typed is lost.", and on **Remove edit** takes the record's edit away (the
+ * **Remove edit**: a link that asks first, "Remove your edit?" over "What
+ * you typed is lost.", and on **Remove edit** takes the record's edit away (the
  * import's `setRecordEdit` with `None`, `useImportActions`). The confirm
  * closes first, so the page is no longer inert, then `onRemoved` moves
  * focus, since the button goes with the edit. Cancel changes nothing.
@@ -47,7 +51,7 @@ const RemoveEditButton = ({ recordKey, onRemoved }: RemoveEditButtonProps): JSX.
       </LinkButton>
       <ConfirmDialog
         open={isAsking}
-        title={REMOVE_EDIT_LABEL}
+        title={REMOVE_EDIT_QUESTION}
         confirmLabel={REMOVE_EDIT_LABEL}
         destructive
         pending={false}
@@ -56,7 +60,7 @@ const RemoveEditButton = ({ recordKey, onRemoved }: RemoveEditButtonProps): JSX.
           setAsking(false)
         }}
       >
-        {REMOVE_EDIT_QUESTION}
+        {REMOVE_EDIT_LOSS_LINE}
       </ConfirmDialog>
     </>
   )

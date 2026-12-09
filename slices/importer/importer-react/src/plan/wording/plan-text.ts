@@ -627,6 +627,9 @@ const EXISTING_VALUE_LABEL = 'Existing'
 /** Over a changed field's value in the import. */
 const IMPORTED_VALUE_LABEL = 'Imported'
 
+/** Over the existing record's value of a field the reviewer's edit removes. */
+const REMOVED_VALUE_LABEL = 'Removed'
+
 /** The heading of a record's sheet over the records that reference a record not added. */
 const REFERENCING_RECORDS_HEADING = 'Referencing records'
 
@@ -862,8 +865,11 @@ const CHANGE_EDIT_LABEL = 'Change edit'
 /** The sheet's link that takes a record's edit away, back to the record as decoded. */
 const REMOVE_EDIT_LABEL = 'Remove edit'
 
-/** Asked before an edit is taken away, by Remove edit, under that title. */
-const REMOVE_EDIT_QUESTION = 'Remove your edit? What you typed is lost.'
+/** The title of the confirm asked before an edit is taken away by Remove edit. */
+const REMOVE_EDIT_QUESTION = 'Remove your edit?'
+
+/** Said under {@link REMOVE_EDIT_QUESTION}: what removing the edit loses. */
+const REMOVE_EDIT_LOSS_LINE = 'What you typed is lost.'
 
 /** Said at the top of an edited merge's changed fields, in place of the fields taken: the edit, not the ticks, decides. */
 const EDIT_DECIDES_LINE = "Your edit decides this record's content."
@@ -1012,6 +1018,7 @@ export {
   CHANGE_EDIT_LABEL,
   REMOVE_EDIT_LABEL,
   REMOVE_EDIT_QUESTION,
+  REMOVE_EDIT_LOSS_LINE,
   EDIT_DECIDES_LINE,
   EDIT_TITLE,
   MERGE_EDIT_CONSEQUENCE,
@@ -1132,6 +1139,7 @@ export {
   takeFieldLabel,
   EXISTING_VALUE_LABEL,
   IMPORTED_VALUE_LABEL,
+  REMOVED_VALUE_LABEL,
   REFERENCING_RECORDS_HEADING,
   noLinkedPatientWarning,
   referencingRecordLine,

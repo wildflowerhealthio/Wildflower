@@ -12,12 +12,13 @@ import {
   EDIT_DECIDES_LINE,
   EXISTING_VALUE_LABEL,
   IMPORTED_VALUE_LABEL,
+  REMOVED_VALUE_LABEL,
   TAKE_LABEL,
   takeFieldLabel,
 } from '../../wording/plan-text.ts'
 import { RemoveEditButton } from '../record-edit/remove-edit-button.tsx'
 import { RecordSheetSection } from '../record-sheet-section.tsx'
-import { type ChangedField, useChangedFields } from './use-changed-fields.ts'
+import { type ChangedField, type RemovedField, useChangedFields } from './use-changed-fields.ts'
 import styles from './changed-fields-section.module.css'
 
 /** What {@link ChangedFieldsSection} shows and does. */
@@ -100,6 +101,37 @@ const ChangedFieldItem = ({
 }
 
 /**
+ * One field the reviewer's edit removes: its name over the existing
+ * record's value, struck through under "Removed", since nothing is written
+ * in its place.
+ */
+const RemovedFieldItem = ({
+  removedField: { field, existing, isMonospaced },
+}: {
+  readonly removedField: RemovedField
+}): JSX.Element => (
+  <li className={styles['changed-fields-section__field']}>
+    <div className={styles['changed-fields-section__heading']}>
+      <span className={styles['changed-fields-section__name']}>{field}</span>
+    </div>
+    <div className={styles['changed-fields-section__values']}>
+      <span className={styles['changed-fields-section__side']}>
+        <span className={styles['changed-fields-section__side-label']}>{REMOVED_VALUE_LABEL}</span>
+        <span
+          className={cn(
+            styles['changed-fields-section__value'],
+            isMonospaced ? styles['changed-fields-section__value--mono'] : null,
+            styles['changed-fields-section__value--removed']
+          )}
+        >
+          <FieldValue text={Option.some(existing)} />
+        </span>
+      </span>
+    </div>
+  </li>
+)
+
+/**
  * The **Changed fields** of a record's sheet: every field the import
  * differs on from the existing record its choice merges into, each with its
  * two values and a checkbox that takes it, under a line saying how many are
@@ -109,10 +141,13 @@ const ChangedFieldItem = ({
  * Once the record is edited, the edit decides its content: no checkbox and
  * no count, but "Your edit decides this record's content." and **Remove
  * edit** (`RemoveEditButton`) over the fields the edit differs on, each
- * read only. The fields ticked stay on the choice, so removing the edit
- * shows them as they were. The button is gone once the removal is applied,
- * so focus goes to the first checkbox then, or to the sheet's title when
- * the record no longer differs on any field.
+ * read only: those it writes a value for, then those it removes, the
+ * existing value struck through. The section shows whenever the edit
+ * differs from the existing record on a field, even if it only removes.
+ * The fields ticked stay on the choice, so removing the edit shows them as
+ * they were. The button is gone once the removal is applied, so focus goes
+ * to the first checkbox then, or to the sheet's title when the record no
+ * longer differs on any field.
  *
  * @remarks
  * Taking a field makes the record's choice the merge with that one field
@@ -189,13 +224,21 @@ const ChangedFieldsSection = ({
                     }}
                   />
                   <ul className={styles['changed-fields-section__fields']}>
-                    {fields.map((changedField) => (
-                      <ChangedFieldItem
-                        key={changedField.field}
-                        changedField={changedField}
-                        onToggle={Option.none()}
-                      />
-                    ))}
+                    {fields.map((editedField) =>
+                      Match.value(editedField).pipe(
+                        Match.tag('Written', (changedField) => (
+                          <ChangedFieldItem
+                            key={changedField.field}
+                            changedField={changedField}
+                            onToggle={Option.none()}
+                          />
+                        )),
+                        Match.tag('Removed', (removedField) => (
+                          <RemovedFieldItem key={removedField.field} removedField={removedField} />
+                        )),
+                        Match.exhaustive
+                      )
+                    )}
                   </ul>
                 </>
               ),
