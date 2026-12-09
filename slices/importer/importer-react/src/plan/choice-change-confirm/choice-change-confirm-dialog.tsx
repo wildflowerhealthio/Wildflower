@@ -2,12 +2,12 @@ import { ConfirmDialog } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
 import type { JSX } from 'react'
 
-import type { ChoiceChangeConfirmText } from '../wording/plan-text.ts'
+import type { ChoiceChangeConfirmWording } from '../wording/plan-text.ts'
 
 /** What {@link ChoiceChangeConfirmDialog} shows and does. */
 interface ChoiceChangeConfirmDialogProps {
-  /** What the confirm says about the change asked about; `None` while nothing is asked. */
-  readonly text: Option.Option<ChoiceChangeConfirmText>
+  /** What the confirm says about the change asked about: its title, line and action; `None` while nothing is asked. */
+  readonly wording: Option.Option<ChoiceChangeConfirmWording>
   /** The reviewer said yes: close, then make the change. */
   readonly onConfirm: () => void
   /** The reviewer said no: close, changing nothing. */
@@ -20,14 +20,14 @@ interface ChoiceChangeConfirmDialogProps {
  * Cancel. Closed while nothing is asked.
  */
 const ChoiceChangeConfirmDialog = ({
-  text,
+  wording,
   onConfirm,
   onCancel,
 }: ChoiceChangeConfirmDialogProps): JSX.Element => {
-  const shown = Option.getOrNull(text)
+  const shown = Option.getOrNull(wording)
   return (
     <ConfirmDialog
-      open={Option.isSome(text)}
+      open={Option.isSome(wording)}
       title={shown?.title}
       confirmLabel={shown?.confirmLabel ?? ''}
       destructive

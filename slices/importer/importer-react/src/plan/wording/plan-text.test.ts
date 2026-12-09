@@ -31,7 +31,7 @@ import {
   fieldCannotBeChangedMessage,
   shortenedValuePlaceholder,
   shortenedValuesEditedMessage,
-  choiceChangeConfirmText,
+  choiceChangeConfirmWording,
   settingsNotAppliedMessage,
   TRY_AGAIN_LABEL,
   READING_AGAIN_MESSAGE,
@@ -655,9 +655,9 @@ describe('the record editor’s text', () => {
 describe('the confirm before a choice change removes edits', () => {
   it('says one record’s edit is lost, and how many edits a change of several removes, singular for one', () => {
     expect([
-      choiceChangeConfirmText('Record', 1),
-      choiceChangeConfirmText('Records', 1),
-      choiceChangeConfirmText('Records', 2),
+      choiceChangeConfirmWording('Record', 1),
+      choiceChangeConfirmWording('Records', 1),
+      choiceChangeConfirmWording('Records', 2),
     ]).toEqual([
       {
         title: 'Remove your edits to this record?',

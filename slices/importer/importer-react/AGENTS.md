@@ -849,7 +849,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     change gives (`ImportPlan.choose`, `reset`, `chooseExisting`) and the
     edits that removes (`ImportPlan.keysWithEditRemoved`). None, and the
     change is made at once; else the one `ChoiceChangeConfirmDialog` after
-    the page asks first, worded by `choiceChangeConfirmText` for a change
+    the page asks first, worded by `choiceChangeConfirmWording` for a change
     of one record ("Remove your edits to this record?", "Your edits were made
     for this record's current choice, so changing it removes them. What
     you typed will be lost.") or several, by how many lose their edits

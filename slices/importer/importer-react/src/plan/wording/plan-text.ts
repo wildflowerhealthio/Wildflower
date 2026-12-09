@@ -875,7 +875,7 @@ const REMOVE_EDIT_LOSS_LINE = 'What you typed will be lost.'
 const EDIT_DECIDES_LINE = "Your edit decides this record's content."
 
 /** What a confirm before a choice change says: its title, its line, and its action. */
-interface ChoiceChangeConfirmText {
+interface ChoiceChangeConfirmWording {
   readonly title: string
   readonly line: string
   readonly confirmLabel: string
@@ -894,10 +894,10 @@ interface ChoiceChangeConfirmText {
  * edits made for its current choice, so changing it removes them. What
  * you typed in it will be lost."
  */
-const choiceChangeConfirmText = (
+const choiceChangeConfirmWording = (
   scope: 'Record' | 'Records',
   editsRemoved: number
-): ChoiceChangeConfirmText =>
+): ChoiceChangeConfirmWording =>
   scope === 'Record'
     ? {
         title: 'Remove your edits to this record?',
@@ -1063,7 +1063,7 @@ export {
   REMOVE_EDIT_LABEL,
   REMOVE_EDIT_QUESTION,
   REMOVE_EDIT_LOSS_LINE,
-  choiceChangeConfirmText,
+  choiceChangeConfirmWording,
   EDIT_DECIDES_LINE,
   EDIT_TITLE,
   MERGE_EDIT_CONSEQUENCE,
@@ -1197,4 +1197,4 @@ export {
   REFERENCED_RECORD_STATES,
   DISPLAY_ONLY_STATE,
 }
-export type { ChoiceChangeConfirmText, RecordToSelect }
+export type { ChoiceChangeConfirmWording, RecordToSelect }

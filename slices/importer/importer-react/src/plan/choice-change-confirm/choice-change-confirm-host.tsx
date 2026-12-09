@@ -14,12 +14,15 @@ import { flushSync } from 'react-dom'
 
 import type { ChoiceChangeOutcome, ImportActions } from '../../use-import-machine.ts'
 import { ImportActionsContext, useImportActions } from '../import-actions-context.ts'
-import { type ChoiceChangeConfirmText, choiceChangeConfirmText } from '../wording/plan-text.ts'
+import {
+  type ChoiceChangeConfirmWording,
+  choiceChangeConfirmWording,
+} from '../wording/plan-text.ts'
 import { ChoiceChangeConfirmDialog } from './choice-change-confirm-dialog.tsx'
 
 /** A choice change waiting on the reviewer's answer: what the confirm says, and what each answer does. */
 interface AskedChoiceChange {
-  readonly text: ChoiceChangeConfirmText
+  readonly wording: ChoiceChangeConfirmWording
   /** Make the change; the action resolves as it does. */
   readonly confirm: () => void
   /** Make nothing; the action resolves `Cancelled`. */
@@ -46,7 +49,7 @@ interface ChoiceChangeConfirmHostProps {
  * the edits it removes (`ImportPlan.keysWithEditRemoved`). One that removes
  * none is made at once. One that removes some opens the confirm, worded
  * for one record or several by how many records the change names
- * (`choiceChangeConfirmText`), and is made only on the reviewer's yes: the
+ * (`choiceChangeConfirmWording`), and is made only on the reviewer's yes: the
  * confirm closes first, so the page is no longer inert and the caller can
  * move focus once the action resolves `Changed`. Cancel changes nothing,
  * and the action resolves `Cancelled`. Every other action is the screen's
@@ -80,7 +83,7 @@ const ChoiceChangeConfirmHost = ({ plan, children }: ChoiceChangeConfirmHostProp
       return new Promise((resolve) => {
         setAsked(
           Option.some({
-            text: choiceChangeConfirmText(
+            wording: choiceChangeConfirmWording(
               recordCount === 1 ? 'Record' : 'Records',
               editsRemoved.length
             ),
@@ -125,7 +128,7 @@ const ChoiceChangeConfirmHost = ({ plan, children }: ChoiceChangeConfirmHostProp
     <ImportActionsContext value={confirmingActions}>
       {children}
       <ChoiceChangeConfirmDialog
-        text={Option.map(asked, ({ text }) => text)}
+        wording={Option.map(asked, ({ wording }) => wording)}
         onConfirm={() => {
           // Close the confirm first, so the page is no longer inert and the
           // change can move focus.
