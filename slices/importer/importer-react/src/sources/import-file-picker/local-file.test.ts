@@ -1,8 +1,9 @@
-import { Effect, Either } from 'effect'
+import { Effect, Either, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import type { PickedFile, FormatDetector } from '@wildflowerhealthio/importer-fundamentals'
-import { acceptLocalFile, type ReadableFile, REJECTION_MESSAGE } from './local-file.ts'
+import { REJECTION_MESSAGE, rejectedFilesNotice } from '../sources-text.ts'
+import { acceptLocalFile, type ReadableFile, rejectionNoticeFromPick } from './local-file.ts'
 
 /**
  * `acceptLocalFile` is the gate every local pick passes: reads the bytes,
@@ -92,5 +93,52 @@ describe('acceptLocalFile', () => {
     // Both detectors would claim; the picker itself does not tag with the format
     // — that is the batch read's job — so we just assert the file was accepted.
     expect(result.right.fileName).toBe('capture.har')
+  })
+})
+
+const rejected = (name: string): { readonly name: string; readonly message: string } => ({
+  name,
+  message: `${name} was not recognized`,
+})
+
+describe('rejectionNoticeFromPick', () => {
+  it('should say nothing when nothing was rejected', () => {
+    // Arrange
+    const none: readonly ReturnType<typeof rejected>[] = []
+
+    // Act
+    const notice = rejectionNoticeFromPick(none, 3)
+
+    // Assert
+    expect(notice).toEqual(Option.none())
+  })
+
+  it("should keep a lone rejected file's own message when nothing was accepted", () => {
+    // Arrange
+    const lone = [rejected('notes.txt')]
+
+    // Act
+    const notice = rejectionNoticeFromPick(lone, 0)
+
+    // Assert
+    expect(notice).toEqual(Option.some('notes.txt was not recognized'))
+  })
+
+  it('should name the rejected files in a mix, or when several were rejected', () => {
+    // Arrange
+    const one = [rejected('notes.txt')]
+    const two = [rejected('notes.txt'), rejected('photo.png')]
+
+    // Act
+    const notices = [rejectionNoticeFromPick(one, 2), rejectionNoticeFromPick(two, 0)]
+
+    // Assert
+    expect(notices).toEqual([
+      Option.some(rejectedFilesNotice(['notes.txt'])),
+      Option.some(rejectedFilesNotice(['notes.txt', 'photo.png'])),
+    ])
+    expect(rejectedFilesNotice(['notes.txt', 'photo.png'])).toBe(
+      '2 files were not recognized: notes.txt, photo.png'
+    )
   })
 })

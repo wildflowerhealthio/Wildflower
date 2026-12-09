@@ -402,7 +402,7 @@ Whether the plan shown was read under the settings as set is derived, never held
 
 `ImporterScreen` shows the phase:
 
-- **Picking**: the source picker (`SourcePicker`).
+- **Picking**: the import file picker (`ImportFilePicker`).
 - **Planning**: a card that says the files are being read.
 - **Failed**: a notice that the files could not be planned, with Choose other files.
 - **Reviewing**, **Writing** and **Done**: the review (`ReviewedPlan`), at one place, so it stays mounted from Reviewing to Done. At Reviewing and Writing it is the plan page (`ImportPlanPage`). At Done it is the totals written, with Import more files.

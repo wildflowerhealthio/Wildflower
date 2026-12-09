@@ -1,10 +1,12 @@
 import { FormatDetector, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
-import { Effect } from 'effect'
+import { Array as Arr, Effect, Option } from 'effect'
+
+import { REJECTION_MESSAGE, rejectedFilesNotice } from '../sources-text.ts'
 
 /**
  * Reading a file the user dropped or chose, and rejecting one that no
  * registered format's `detect` claims — before it becomes the importer's
- * problem.
+ * problem — and what the picker says of the files a pick rejected.
  *
  * @remarks
  * The gate is syntactic: each registered format's cheap `detect` (extension
@@ -17,19 +19,6 @@ import { Effect } from 'effect'
  *
  * @packageDocumentation
  */
-
-/**
- * The rejection notice shown when no registered format claims the picked
- * bytes.
- *
- * @remarks
- * Extension + magic-byte sniffs are what the shell exposes to the user, so
- * the notice speaks in those terms — a file whose extension and byte header
- * do not match any registered format cannot be decoded and needs picking
- * again.
- */
-const REJECTION_MESSAGE =
-  "That file's format is not one the importer recognizes. Pick a `.har` capture, a LifeLabs `.pdf` report, or a DICOM `.dcm` file."
 
 /**
  * The minimal surface {@link acceptLocalFile} reads off a file.
@@ -88,4 +77,21 @@ const acceptLocalFile = (
     })
   )
 
-export { acceptLocalFile, type ReadableFile, REJECTION_MESSAGE, type RejectedFile }
+/**
+ * What the picker says of the files a pick rejected, when it rejected any: a
+ * lone rejected file with nothing accepted keeps its own message, the case a
+ * reader debugs one file in; any other mix names the rejected files.
+ */
+const rejectionNoticeFromPick = (
+  rejected: readonly RejectedFile[],
+  accepted: number
+): Option.Option<string> =>
+  Arr.match(rejected, {
+    onEmpty: () => Option.none(),
+    onNonEmpty: (some) =>
+      accepted === 0 && some.length === 1
+        ? Option.some(Arr.headNonEmpty(some).message)
+        : Option.some(rejectedFilesNotice(some.map(({ name }) => name))),
+  })
+
+export { acceptLocalFile, type ReadableFile, type RejectedFile, rejectionNoticeFromPick }

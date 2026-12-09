@@ -29,9 +29,9 @@ import { DateTime, Effect, Layer, Option, Schema } from 'effect'
 import type { JSX, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { SOURCE_FILES_CATEGORY_TOKEN } from '../queries/source-files.ts'
-import { REJECTION_MESSAGE } from './local-file.ts'
-import { SourcePicker } from './source-picker.tsx'
+import { SOURCE_FILES_CATEGORY_TOKEN } from '../../queries/source-files.ts'
+import { REJECTION_MESSAGE } from '../sources-text.ts'
+import { ImportFilePicker } from './import-file-picker.tsx'
 
 /**
  * A minimal HAR detector stub — extension `.har` or JSON-object shape.
@@ -132,7 +132,7 @@ const captureIntersectionObservers = (): readonly { readonly trigger: () => void
   return observers
 }
 
-describe('SourcePicker', () => {
+describe('ImportFilePicker', () => {
   it('should reach the same HAR text from a dropped file, a chosen file, and a server source file', async () => {
     // Arrange — one source file on the server, carrying the same HAR the local file does
     serveArchives({
@@ -140,9 +140,12 @@ describe('SourcePicker', () => {
       harTextById: { 'archive-1': VALID_HAR },
     })
     const picks: Array<{ fileName: string; bytes: Uint8Array }> = []
-    render(<SourcePicker detectors={testDetectors} onPick={(chosen) => picks.push(...chosen)} />, {
-      wrapper: withQueryClient,
-    })
+    render(
+      <ImportFilePicker detectors={testDetectors} onPick={(chosen) => picks.push(...chosen)} />,
+      {
+        wrapper: withQueryClient,
+      }
+    )
     await waitFor(() => {
       expect(screen.getByRole('checkbox', { name: 'Select portal-session.har' })).toBeDefined()
     })
@@ -180,9 +183,12 @@ describe('SourcePicker', () => {
       harTextById: { 'archive-1': VALID_HAR },
     })
     let picked: { bytes: Uint8Array } | undefined
-    render(<SourcePicker detectors={testDetectors} onPick={(chosen) => (picked = chosen[0])} />, {
-      wrapper: withQueryClient,
-    })
+    render(
+      <ImportFilePicker detectors={testDetectors} onPick={(chosen) => (picked = chosen[0])} />,
+      {
+        wrapper: withQueryClient,
+      }
+    )
 
     // Assert — the row shows the title and the upload date
     await waitFor(() => {
@@ -222,7 +228,7 @@ describe('SourcePicker', () => {
       ],
       harTextById: {},
     })
-    render(<SourcePicker detectors={testDetectors} onPick={() => undefined} />, {
+    render(<ImportFilePicker detectors={testDetectors} onPick={() => undefined} />, {
       wrapper: withQueryClient,
     })
     await waitFor(() => {
@@ -248,7 +254,7 @@ describe('SourcePicker', () => {
   it('should expose the drop zone as a labeled button and the file input as a named control', () => {
     // Arrange
     serveArchives({ pages: [{ sourceFiles: [] }], harTextById: {} })
-    render(<SourcePicker detectors={testDetectors} onPick={() => undefined} />, {
+    render(<ImportFilePicker detectors={testDetectors} onPick={() => undefined} />, {
       wrapper: withQueryClient,
     })
 
@@ -265,9 +271,12 @@ describe('SourcePicker', () => {
     // Arrange
     serveArchives({ pages: [{ sourceFiles: [] }], harTextById: {} })
     const picks: unknown[] = []
-    render(<SourcePicker detectors={testDetectors} onPick={(chosen) => picks.push(...chosen)} />, {
-      wrapper: withQueryClient,
-    })
+    render(
+      <ImportFilePicker detectors={testDetectors} onPick={(chosen) => picks.push(...chosen)} />,
+      {
+        wrapper: withQueryClient,
+      }
+    )
 
     // Act — a text file, not a HAR
     fireEvent.drop(zone(), {
@@ -289,7 +298,7 @@ describe('SourcePicker', () => {
     serveArchives({ pages: [{ sourceFiles: [] }], harTextById: {} })
     const calls: string[][] = []
     render(
-      <SourcePicker
+      <ImportFilePicker
         detectors={testDetectors}
         onPick={(chosen) => calls.push(chosen.map((one) => one.fileName))}
       />,
@@ -314,7 +323,7 @@ describe('SourcePicker', () => {
     serveArchives({ pages: [{ sourceFiles: [] }], harTextById: {} })
     const calls: string[][] = []
     render(
-      <SourcePicker
+      <ImportFilePicker
         detectors={testDetectors}
         onPick={(chosen) => calls.push(chosen.map((one) => one.fileName))}
       />,
@@ -350,7 +359,7 @@ describe('SourcePicker', () => {
     })
     const calls: string[][] = []
     render(
-      <SourcePicker
+      <ImportFilePicker
         detectors={testDetectors}
         onPick={(chosen) => calls.push(chosen.map((one) => one.fileName))}
       />,
@@ -378,7 +387,7 @@ describe('SourcePicker', () => {
     serveArchives({ pages: [{ sourceFiles: [] }], harTextById: {} })
     const picks: string[] = []
     render(
-      <SourcePicker
+      <ImportFilePicker
         detectors={testDetectors}
         onPick={(chosen) => picks.push(...chosen.map((one) => one.fileName))}
       />,

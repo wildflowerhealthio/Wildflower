@@ -101,7 +101,7 @@ The importer has no HTTP wire union to derive, so there is no separate
 
 - **`src/importer-screen.tsx`** — the flow, top to bottom: one exhaustive
   `Match` over the phase of the import's state (`useImportMachine`).
-  Picking is the `SourcePicker`. Planning is react-tundraish's
+  Picking is the `ImportFilePicker`. Planning is react-tundraish's
   `GateCard`, the loader card, with one reading message. Failed is a
   danger `Notice` with **Choose other files** as its action. Reviewing,
   Writing and Done are one `ReviewedPlan`, at the same place for all
@@ -140,7 +140,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     choices not kept, the write's failure and `importInFlight`. Rows and cards are memoised over props equal in value, and a
     context whose value changed with a choice would render every row and
     card that reads it again; the actions object is the same from render to
-    render, so reading it renders none again. `SourcePicker`, before the
+    render, so reading it renders none again. `ImportFilePicker`, before the
     review, takes `pickFiles` as its `onPick`, and the read-failed notice
     calls `startOver`.
     An action returns before its event is applied: the
@@ -884,33 +884,51 @@ The importer has no HTTP wire union to derive, so there is no separate
     tooltip (`field-value.tsx`). `differenceTextsOf` shows two values that
     differ but would read alike as JSON.
 - **`src/registry.ts`** — the React half of the closed format registry (above).
-- **`src/sources/`** — the picker. Every source here yields
-  `PickedFile.NamedBytes` (`{ fileName, bytes }`); the id a pick is known by is
-  `importer-core`'s `readPickedFiles` to mint, and nothing in this directory does.
-  `local-file.ts` is the
-  format-blind "read a local file's bytes and identify it against the
-  registered formats' `detect`" gate — no format's `decode` runs at
-  pick time; `server-source-file-list.tsx` is the uploaded-source-files pick
-  source (one flat list of rows, paged by a bottom sentinel, a per-row
-  selection control and an explicit **Preview** with the raw-contents modal it
-  opens), spanning every registered format through
-  `PickedFile.FromDocumentReference` under that format's constants, and
-  exported for the anonymizer shell's `serverSource` slot as much as used
-  here. Its one knob is **`maxPicks`**: left out there is no cap, and the one
-  **Use selected as source** action fetches every checked row and hands them on
-  as one list; `maxPicks={1}` renders the rows as radios sharing a name — so
-  selecting one deselects every other — and names the action **Use as source**;
-  any other cap disables the remaining checkboxes once it is reached.
-  `source-picker.tsx` composes the drop-and-pick zone, the file input it opens,
-  a **Choose files** button, a **Choose a folder** button, and that server list.
-  There are no modes: a local pick is never trimmed, and the server list inside
-  it is mounted with no cap. The folder pick is the same batch path —
-  a DICOM study arrives as a directory of hundreds of `.dcm` files, and the
-  files it yields go through the same detectors and the same by-name rejection
-  notice. The list decides
-  nothing about what an import _is_ — and groups nothing: a row that names a
-  `context.related` resource shows it as a secondary line, the selected rows go
-  on as one pick, and the format's `decode` groups them.
+- **`src/sources/`** — the import's file sources, in a folder each. Every
+  source here yields `PickedFile.NamedBytes` (`{ fileName, bytes }`); the id a
+  pick is known by is `importer-core`'s `readPickedFiles` to mint, and nothing
+  in this directory does. Each component holds its own state and
+  handlers, and shows what it reads in small parts beside it.
+  `sources-text.ts` holds every word they show.
+  - `import-file-picker/` — `ImportFilePicker` composes the drop-and-pick
+    zone, the file input it opens, a **Choose files** button, a **Choose a
+    folder** button, what a pick rejected, and the server source file list.
+    `local-file.ts` is the format-blind "read a local file's bytes and
+    identify it against the registered formats' `detect`" gate; no format's
+    `decode` runs at pick time; its `rejectionNoticeFromPick` says what a
+    pick rejected: a lone rejected file with nothing accepted keeps its own
+    message, any other mix names the rejected files. A server pick clears
+    it. There are no modes: a local pick is never trimmed, and the
+    server list inside it is mounted with no cap. The folder pick is the same
+    batch path: a DICOM study arrives as a directory of hundreds of `.dcm`
+    files, and the files it yields go through the same detectors and the same
+    by-name rejection notice.
+  - `server-source-file-list/` — `ServerSourceFileList`, the uploaded-source-
+    files pick source: one flat list of rows, paged by a bottom sentinel, a
+    per-row selection control and an explicit **Preview**. It spans every
+    registered format through `PickedFile.FromDocumentReference` under that
+    format's constants, and is exported for the anonymizer shell's
+    `serverSource` slot as much as used here.
+    `SourceFileRows` shows what it holds: a failed load, the first page
+    loading, none, or a `SourceFileRowItem` per row. The pick action shows
+    once there are rows, disabled while nothing is selected, and a line
+    says while the next page loads. `source-file-selection.ts` holds the selection and its one
+    knob, **`maxPicks`**: left out there is no cap, and the one **Use selected
+    as source** action fetches every checked row and hands them on as one
+    list; `maxPicks={1}` renders the rows as radios sharing a name, so
+    selecting one deselects every other, and names the action **Use as
+    source**; any other cap disables the remaining checkboxes once it is
+    reached. The list decides nothing about what an import _is_, and groups
+    nothing: a row that names a `context.related` resource shows it as a
+    secondary line, the selected rows go on as one pick, and the format's
+    `decode` groups them.
+    - `source-file-preview/` — `SourceFilePreviewDialog`, the raw-contents
+      modal a row's Preview opens. Its body reads the source file back once
+      per open and says while it loads or that it could not be read;
+      `SourceFileContents` shows its bytes by its format's content type: DICOM through the DICOM preview, a
+      PDF in a sandboxed frame at a `blob:` URL, JSON or a HAR pretty-printed
+      (as it is when it does not parse, nothing inline above 5 MiB), anything
+      else as a notice of its size.
 - **`src/queries/`** — the reads. `source-files.ts` is the paged, format-blind
   `DocumentReference` search: one request per page with `category` set to
   the comma-joined `system|code` tokens of every registered format
@@ -1001,8 +1019,8 @@ The importer has no HTTP wire union to derive, so there is no separate
   take it for a real cursor and re-request page one forever.
 - **The list carries rows, not source files.** A source file's bytes are the whole
   file, potentially megabytes (a multi-MB HAR, a PDF); `SourceFileRow` holds
-  only the id, its classified format, the title, what it is a source of, and
-  the stored resource's `meta.lastUpdated`.
+  only the id, its classified format, and, each as an `Option`, the title,
+  what it is a source of, and the stored resource's `meta.lastUpdated`.
   `fetchSourceFile` reads the one file the user selected or previewed. Listing
   the bytes to render a title would pull every source file onto the device to
   draw a list.
@@ -1076,7 +1094,7 @@ behaviour to document — see
 and [React Testing Reference](../../../docs/Testing/React%20Testing%20Reference.md).
 Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
 
-- `sources/source-picker.test.tsx` mocks only the two runner seams
+- `sources/import-file-picker/import-file-picker.test.tsx` mocks only the two runner seams
   (`useRunAuthed` and `fhir-r4-react/smart`'s `useRunSmart`), both one real
   SMART runtime, and drives the whole picker over
   a stub `HttpClient`; the runner is built through `fhir-r4-react/smart`'s
@@ -1087,6 +1105,14 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   the server source file fixtures are hand-built `DocumentReference` JSON with base64
   `data` so a `Uint8Array` from jsdom's realm never has to satisfy the codec's
   `instanceof` check.
+- `sources/server-source-file-list/server-source-file-list.test.tsx` drives the
+  list over the same seams: paging, selection under each cap, an untitled
+  row, a failed first load, and Preview (JSON, a PDF, JSON above the size
+  limit, and any other content type as a notice of its size).
+  The sources' pure rules are tested beside them without rendering:
+  `server-source-file-list/source-file-selection.test.ts` the selection
+  under each cap, and `import-file-picker/local-file.test.ts` the local
+  gate and what a pick's rejections say.
 - `importer-screen.test.tsx` is the end-to-end one: it replaces only the router
   seam and drives the whole flow over the recording stub FHIR server in
   `screen-server.test-helpers.ts`, reading one ordered request log back. It
