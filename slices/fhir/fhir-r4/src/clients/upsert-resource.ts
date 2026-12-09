@@ -95,6 +95,9 @@ const upsertResource = (
       case 'Procedure':
         yield* client.Procedure.Update({ path, payload: { ...resource, id } })
         break
+      case 'Organization':
+        yield* client.Organization.Update({ path, payload: { ...resource, id } })
+        break
       default: {
         const unreachable: never = resource
         yield* Effect.fail(
