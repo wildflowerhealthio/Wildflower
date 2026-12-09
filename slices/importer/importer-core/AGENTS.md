@@ -231,6 +231,7 @@ that runs it. It imports `formats/` alone.
 Exports every entity below as its namespace, and the batch's types flat.
 `ComparableReferences` and the plain `differencesOf` stay inside
 `differences/`: other folders read differences through `DifferencesMemo`.
+`fieldsRemovedBy` is exported for the page.
 `copiesOf`, `BatchAsRead` and `DifferencesMemo` are exported for the other
 folders of the package. No app names them.
 
@@ -399,7 +400,16 @@ folders of the package. No app names them.
   `text` are never a difference. A narrative describes the resource it was
   written for, so a merge never takes one as a field. The identifiers a
   merge adds are `IdentifierUnion.missingFrom`. It is a pure function: equal
-  arguments give an equal list. Beside it, **`ComparableReferences`**
+  arguments give an equal list. **`fieldsRemovedBy(incoming, existing)`**
+  is its other side: the top-level fields the existing record has a value
+  for that the incoming record has none for, those writing it whole
+  removes, in the existing record's field order. Both sides are read as
+  `normalizedFieldsOf` writes them, so a field empty on either side has no
+  value there. `identifier` is never removed, since the write keeps the
+  existing record's own; a narrative or the rest of `meta`, though never
+  a difference, is removed like any field. The page reads it for an
+  edited merge's changed fields.
+  Beside it, **`ComparableReferences`**
   (`comparable-references.ts`) makes references compare by what they name. Its **`Type`** maps each literal
   naming a record of the import to the literal it compares by. A reference
   with a type and a qualified identifier drops its literal. A literal naming

@@ -447,9 +447,17 @@ The importer has no HTTP wire union to derive, so there is no separate
       the import." muted. While the write is in flight one `<fieldset
       disabled>` disables every checkbox. Once the record is edited the
       edit decides its content, and `changedFieldsOf` gives `Edit` in
-      place of `FieldsTaken` (`ChangedFields`): each field the edit
-      differs on from the existing record, its value the one written. The
-      card then has no checkbox and no count. Over it, "Your edit decides
+      place of `FieldsTaken` (`ChangedFields`), each field an
+      `EditedField`: first each the edit writes another value for than the
+      existing record (`Written`, a `ChangedField`), its value the one
+      written; then each field the existing record holds that the edit
+      removes (`Removed`, a `RemovedField`, importer-core's
+      `fieldsRemovedBy`), shown as the existing value alone under
+      "Removed", struck through. A field empty on either side is no
+      removal, and `identifier` never is. The section shows whenever the edit differs on a field,
+      even when it only removes, over the possible merge the choice merges
+      into (`MergeDifferences.possibleMergeChosenBy`). The card then has no
+      checkbox and no count. Over it, "Your edit decides
       this record's content." and **Remove edit** (`RemoveEditButton`).
       Once the removal is applied, focus goes to the first Take checkbox,
       or to the sheet's title (`titleRef`) when the record no longer
@@ -488,8 +496,8 @@ The importer has no HTTP wire union to derive, so there is no separate
       divider, the link **Edit JSON**, which reads **Change edit** once the
       record is edited, beside **Remove edit**
       (`record-edit/remove-edit-button.tsx`, `RemoveEditButton`), which
-      asks first in a `ConfirmDialog` titled "Remove edit", "Remove your
-      edit? What you typed is lost.", and on **Remove edit** closes it,
+      asks first in a `ConfirmDialog` titled "Remove your edit?", "What
+      you typed is lost.", and on **Remove edit** closes it,
       takes the edit away (the import's `setRecordEdit` with `None`,
       `useImportActions`) and moves focus to the link beside it, which
       stays, since it takes itself away. Cancel changes nothing. The
