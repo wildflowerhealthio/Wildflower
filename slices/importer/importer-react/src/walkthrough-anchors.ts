@@ -5,9 +5,10 @@
  * @remarks
  * The screen carries them so a host's walkthrough can name its controls
  * without reaching into its markup; the walkthrough itself (its steps, its
- * record, when it shows) is the host's. The uploaded source files' heading
- * carries its value wherever `ServerSourceFileList` is mounted, the
- * anonymizer's `serverSource` slot included.
+ * record, when it shows) is the host's. Each is on the page from Choose
+ * files' first paint. The uploaded source files' heading carries its value
+ * wherever the server source file rows are shown: in the picker, and in
+ * `ServerSourceFileList`, the anonymizer's `serverSource` slot included.
  */
 const ImporterWalkthroughAnchor = {
   /** The drop zone, "Choose files, or drop them here". */
