@@ -1,0 +1,6 @@
+export * as Consent from './consent.ts'
+export * as ConsentPolicy from './consent-policy.ts'
+export * as ConsentProvision from './consent-provision.ts'
+export * as ConsentProvisionActor from './consent-provision-actor.ts'
+export * as ConsentProvisionData from './consent-provision-data.ts'
+export * as ConsentVerification from './consent-verification.ts'
