@@ -27,6 +27,7 @@ These FHIR R4 choice elements allow at most one populated slot:
 - `CarePlan.activity.detail.scheduled[x]`
 - `Condition.abatement[x]`
 - `Condition.onset[x]`
+- `Consent.source[x]`
 - `DiagnosticReport.effective[x]`
 - `Dosage.asNeeded[x]`
 - `Extension.value[x]`
@@ -572,6 +573,24 @@ Notably absent: `payload-type` and `organization` (a reference parameter).
 `Endpoint` has no choice and no backbone elements. Required `status` (the `EndpointStatus` value set), `connectionType` (a single `Coding`) and `address` are plain required fields. `payloadType` is `1..*` in the spec; as with `DocumentReference.content`, it is a plain (non-optional) array, so its presence is required on both sides, but its non-emptiness is **not** enforced: `payloadType: []` decodes. `connectionType`'s extensible binding and `payloadType`'s example binding are not narrowed. `payloadMimeType` is `code[]` (MIME types, BCP 13, not an enumerable value set); `header` is `string[]`. `managingOrganization` is a `Reference` with no target-type check (see "Reference target-type enforcement" above).
 
 `address` is an R4 `url` read through the registry's `url` schema, as `Attachment.url` is: a string with no whitespace, kept byte for byte, not a `URL`. The spec lets it be relative to the server's base, and a launch URL template carrying `{origin}` / `{launch}` placeholders (`http://localhost:5173/?launch={launch}&iss={origin}`) round-trips unchanged. An empty `address` decodes, though the spec forbids an empty primitive: the blank rule above covers `string` and `markdown` only, and a required `uri`, `url` or `code` (`Extension.url`, `Binary.contentType`) accepts `''` too.
+
+## Consent search parameters (subset declared)
+
+Per FHIR R4 § Consent.search, the standard parameters include `_id`, `_lastUpdated`, `action`, `actor`, `category`, `consentor`, `data`, `date`, `identifier`, `organization`, `patient`, `period`, `purpose`, `scope`, `security-label`, `source-reference`, `status`. The `HttpApi` description declares: `_count`, `_cursor`, `_id`, `identifier`, `status`, `patient`, `actor`, `scope`, `category`, `date`, `period` — what a list of a person's grants is filtered by: their state, the patient, the client a provision names (`actor`, matched against `provision.actor.reference`), the kind of consent, and when it was made (`date`, against `dateTime`) or is in force (`period`, against `provision.period`).
+
+`status` is narrowed to the `Consent.status` value set (`draft | proposed | active | rejected | inactive | entered-in-error`) and takes one code. `date` and `period` are each one **`DateSearchParam`** value (see "Date search parameter modelling" above). `identifier`, `scope` and `category` (tokens) and `patient` and `actor` (references) are plain strings passed through as written, so a comma-joined value reaches the server as written and matches a consent any of its parts matches.
+
+Notably absent: `action`, `consentor`, `data`, `organization`, `purpose`, `security-label`, `source-reference`.
+
+## Consent choice / required / backbone modeling
+
+Required `status` (the `consent-state-codes` value set) and `scope` (CodeableConcept) are plain required fields. `category` is `1..*` in the spec; like `DocumentReference.content` it is a plain (non-optional) array, so its presence is required on both sides, but its non-emptiness is **not** enforced — a payload with `category: []` validates. `Consent.source[x]` (Attachment | Reference) is a choice element with at most one populated slot. Typed: `identifier` (Identifier[]); `patient` (Reference — the patient is `patient`, not `subject`, so `withSubject` leaves a Consent unchanged); `dateTime` (a `DateTime.Utc`, re-encoded as a UTC instant — see the [Consumer Gotchas Reference](./Consumer%20Gotchas%20Reference.md)); `performer`, `organization` (Reference[]); `policyRule` (CodeableConcept).
+
+`Consent.policy` is a backbone element (`consent-policy.ts`) with optional `authority` and `uri` (strings — `uri` in the spec, not narrowed). `Consent.verification` (`consent-verification.ts`) has required `verified` (boolean) and optional `verifiedWith` (Reference) and `verificationDate` (a `DateTime.Utc`).
+
+`Consent.provision` is a recursive backbone element (`consent-provision.ts`): its own `provision` field holds further `ConsentProvision`s, the exceptions to it, typed all the way down. Typed: `type` (`deny | permit`), `period` and `dataPeriod` (Period), `action` and `code` (CodeableConcept[]), `securityLabel`, `purpose` and `class` (Coding[]). `provision.actor` (`consent-provision-actor.ts`) has required `role` (CodeableConcept) and `reference`; `provision.data` (`consent-provision-data.ts`) has required `meaning` (`instance | related | dependents | authoredby`) and `reference`. The recursive `provision` array's arbitrary is pinned to `[]`, as `PlanDefinition.action`'s is, so property tests never generate nested provisions; nesting is covered by explicit fixtures. The decoded provision type is written out as `ConsentProvisionType` and re-exported flat from `fhir-r4/resources` for consumers' declaration emit (see the [Consumer Gotchas Reference](./Consumer%20Gotchas%20Reference.md)).
+
+The extensible bindings (`scope`, `category`, `policyRule`, `provision.actor.role`, `provision.securityLabel`, `provision.purpose`, `provision.class`) are not checked; any code decodes. None of the R4 invariants is enforced: `ppc-1` (a `policy` or a `policyRule`), and `ppc-2` to `ppc-5` (a `patient` when the scope is privacy, research, advanced care directive or treatment). A consent breaking them decodes. (R4's own FHIRPath for `ppc-2` to `ppc-5` names the scope system as `'something'`, so even a validator running them as written never fires.)
 
 ## Post-merge audit (TODO)
 
