@@ -65,10 +65,10 @@ const decodePractitioner = DetachedResource.decodeUnknownEither(Practitioner.Sch
 /**
  * The maker of the record a reference to each type `fhir-r4` models implies:
  * a Patient named by its display, a Practitioner named by its display and
- * the parts it reads as ({@link practitionerNameOf}), and none for an
- * Organization, which no source references by identifier, or for a type whose
- * record needs more than a reference can say, each with the elements R4
- * requires that a reference does not carry.
+ * the parts it reads as ({@link practitionerNameOf}), and none for a type
+ * whose record needs more than a reference can say, each with the elements R4
+ * requires that a reference does not carry, or for an Organization, which no
+ * source references by identifier.
  *
  * @remarks
  * Exhaustive over `FhirResource`, so a type added to it states here whether
