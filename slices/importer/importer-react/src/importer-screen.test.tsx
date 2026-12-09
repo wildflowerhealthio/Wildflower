@@ -16,6 +16,13 @@ import {
   CANCEL_IMPORT_LABEL,
   CANCEL_LABEL,
   CHANGED_CHIP,
+  EDITED_CHIP,
+  EDIT_JSON_LABEL,
+  EDIT_TITLE,
+  editsNotKeptLine,
+  KEEP_EDIT_LABEL,
+  RECORD_JSON_LABEL,
+  REMOVE_EDIT_LABEL,
   CHOOSE_A_RECORD_LABEL,
   CHOOSE_ANOTHER_EXISTING_LABEL,
   CHOOSE_OTHER_FILES_LABEL,
@@ -1224,6 +1231,115 @@ describe('ImporterScreen', () => {
       const patients = writes().filter((write) => write.url.includes('/Patient/'))
       expect(patients.map((write) => write.url)).toEqual(['/Patient/s-1'])
       expect(JSON.parse(patients[0]?.body ?? '')).toMatchObject({ id: 's-1', gender: 'female' })
+    })
+
+    /** Tyra's sheet opened from her row, her JSON edited by `change` in its editor, and the edit kept. */
+    const editTyraIn = async (
+      tyra: HTMLSelectElement,
+      change: (json: string) => string
+    ): Promise<void> => {
+      await userEvent.click(within(rowOf(tyra)).getByRole('button', { name: /^Tyra Banks/u }))
+      await userEvent.click(screen.getByRole('button', { name: EDIT_JSON_LABEL }))
+      const editor = screen.getByRole('dialog', { name: EDIT_TITLE })
+      const text = within(editor).getByLabelText<HTMLTextAreaElement>(RECORD_JSON_LABEL)
+      const edited = change(text.value)
+      await userEvent.clear(text)
+      await userEvent.click(text)
+      await userEvent.paste(edited)
+      await userEvent.click(within(editor).getByRole('button', { name: KEEP_EDIT_LABEL }))
+    }
+
+    it('edits a record’s JSON in its sheet, marks its row edited, and writes the record as edited', async () => {
+      // Arrange
+      currentRunAuthed = routingServer({})
+      render(<ImporterScreen />, { wrapper: withQueryClient })
+      await userEvent.upload(
+        screen.getByLabelText('Import file'),
+        harOf(tyraBanksHar(SERVER_A), 'a.har')
+      )
+      const tyra = await findRowChoice('Tyra Banks')
+
+      // Act — her birth date edited in her sheet's editor
+      await editTyraIn(tyra, (json) => json.replace('"1990-01-02"', '"1990-02-03"'))
+      const sheet = screen.getByRole('dialog')
+      const editedInSheet = within(sheet).queryByText(EDITED_CHIP) !== null
+      await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
+
+      // Assert — her row says so, with the birth date as edited
+      expect({ editedInSheet, row: rowTextOf(tyra).slice(0, 2) }).toEqual({
+        editedInSheet: true,
+        row: [`Tyra Banks${EDITED_CHIP}`, '1990-02-03'],
+      })
+
+      // Act
+      await userEvent.click(writeButton())
+      await screen.findByRole('heading', { name: COMPLETE_HEADING })
+
+      // Assert — the Patient written is the edit
+      const patientsWritten = (): readonly unknown[] =>
+        writes()
+          .filter((write) => write.url.includes('/Patient/'))
+          .map((write) => JSON.parse(write.body ?? ''))
+      expect(patientsWritten()).toMatchObject([{ birthDate: '1990-02-03' }])
+    })
+
+    it('writes a record as decoded once its edit is removed in its sheet', async () => {
+      // Arrange — her birth date edited
+      currentRunAuthed = routingServer({})
+      render(<ImporterScreen />, { wrapper: withQueryClient })
+      await userEvent.upload(
+        screen.getByLabelText('Import file'),
+        harOf(tyraBanksHar(SERVER_A), 'a.har')
+      )
+      const tyra = await findRowChoice('Tyra Banks')
+      await editTyraIn(tyra, (json) => json.replace('"1990-01-02"', '"1990-02-03"'))
+
+      // Act
+      const sheet = screen.getByRole('dialog')
+      await userEvent.click(within(sheet).getByRole('button', { name: REMOVE_EDIT_LABEL }))
+      await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
+      const row = rowTextOf(tyra).slice(0, 2)
+      await userEvent.click(writeButton())
+      await screen.findByRole('heading', { name: COMPLETE_HEADING })
+
+      // Assert
+      expect({
+        row,
+        written: writes()
+          .filter((write) => write.url.includes('/Patient/'))
+          .map((write) => Reflect.get(Object(JSON.parse(write.body ?? '')), 'birthDate')),
+      }).toEqual({ row: ['Tyra Banks', '1990-01-02'], written: ['1990-01-02'] })
+    })
+
+    it('says above the write bar that a read again did not keep an edit, until the next choice', async () => {
+      // Arrange — a capture and a study, Tyra Banks edited
+      currentRunAuthed = routingServer({})
+      render(<ImporterScreen />, { wrapper: withQueryClient })
+      await userEvent.upload(screen.getByLabelText('Import file'), [
+        harOf(tyraBanksHar(SERVER_A), 'a.har'),
+        dicomFile('I1.dcm', STUDY_AT_NOON),
+      ])
+      const tyra = await findRowChoice('Tyra Banks')
+      await editTyraIn(tyra, (json) => json.replace('"1990-01-02"', '"1990-02-03"'))
+      await userEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' })
+      )
+
+      // Act — the study read again under another time zone
+      await setTimeZone('DICOM image I1.dcm', CHATHAM)
+
+      // Assert — her record is as decoded again, and the page says an edit was not kept
+      const tyraReadAgain = await findRowChoice('Tyra Banks')
+      expect({
+        row: rowTextOf(tyraReadAgain).slice(0, 2),
+        said: screen.queryByText(editsNotKeptLine(1)) !== null,
+      }).toEqual({ row: ['Tyra Banks', '1990-01-02'], said: true })
+
+      // Act
+      await userEvent.selectOptions(tyraReadAgain, DONT_ADD_LABEL)
+
+      // Assert
+      expect(screen.queryByText(editsNotKeptLine(1))).toBeNull()
     })
   })
 
