@@ -1026,13 +1026,15 @@ The importer has no HTTP wire union to derive, so there is no separate
     else its literal reference), `updatedOnOf` (when a stored resource was
     last updated), `fileTitleOf` (the file set it is listed under) and `statedIdentityFieldsOf` (name, birthDate, gender for a
     Patient; name for a Practitioner). `wording/field-value-text.ts` — a top-level
-    field's value as text: each name as shown, an address as its lines,
+    field's value as shown (`ShownValue`: its text, and the whole of it
+    when cut short): each name as shown, an address as its lines,
     each contact point as its system and value, each with its `use`;
     identifiers as their values (in mono); `extension` as how many; the
     common FHIR shapes by what they say (a Narrative as "Narrative", a
     CodeableConcept, Coding, Reference, Period or Quantity as its text);
     anything else as compact JSON cut short at 80 characters, the whole in a
-    tooltip (`field-value.tsx`). `differenceTextsOf` shows two values that
+    tooltip (`field-value.tsx`'s `FieldValue`, which takes it as `shown`).
+    `differenceValuesOf` shows two values that
     differ but would read alike as JSON.
 - **`src/registry.ts`** — the React half of the closed format registry (above).
 - **`src/sources/`** — the import's file sources, in a folder each. Every
