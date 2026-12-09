@@ -1,6 +1,6 @@
 import { FhirResourceSchema, type FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  type ImportPlan,
+  ImportPlan,
   Difference,
   FileSetOrigin,
   type PlacedResource,
@@ -13,7 +13,7 @@ import {
 import { type FormatKind, formatKinds } from '@wildflowerhealthio/importer-core/formats'
 import { FormatDecode, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, Option, ParseResult, Schema } from 'effect'
+import { Array as Arr, Equal, Option, ParseResult, Schema } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -333,6 +333,91 @@ describe('automaticChoiceSectionsOf', () => {
       [2, 'Create', false],
       [4, 'Create', false],
     ])
+  })
+})
+
+describe('automaticChoiceSectionsOf, a record the reviewer edited', () => {
+  /** An identifier match the same as its existing record, and so folded. */
+  const sameAsExisting: RecordShape = {
+    resourceType: 'Observation',
+    fileName: 'a.har',
+    alsoIn: Option.none(),
+    isPlaceholder: false,
+    reason: 'OneIdentifierMatch',
+    differs: false,
+    chosen: 'None',
+  }
+
+  /** `plan` with its `index`th record, an Observation, edited to another status. */
+  const withEdited = (plan: ImportPlan.Type, index: number): ImportPlan.Type =>
+    ImportPlan.setEdit(
+      plan,
+      Option.getOrThrow(Arr.get(plan.entries, index)).record.key,
+      Option.some(
+        Schema.decodeUnknownSync(FhirResourceSchema)({
+          ...wireOf('Observation', `record-${index}`),
+          status: 'amended',
+        })
+      )
+    )
+
+  /** The rows of each resource type of `plan`'s automatic-choice sections. */
+  const rowsOf = (plan: ImportPlan.Type): readonly ResourceTypeRows.Type[] =>
+    AutomaticChoiceSections.rowsByResourceTypeOf(automaticChoiceSectionsOf(reviewedPlanOf(plan)))
+
+  it('lists an edited record first among its resource type’s rows, though its choice is its suggestion’s', () => {
+    // Arrange
+    const plan = planOf([
+      { ...sameAsExisting, reason: 'NoMatch' },
+      { ...sameAsExisting, reason: 'NoMatch' },
+    ])
+
+    // Act
+    const [rows] = rowsOf(withEdited(plan, 1))
+
+    // Assert
+    expect(
+      rows?.listed.map((row) => [
+        Number(keyTextOf(row).split('stage-')[1]),
+        AutomaticChoiceRecordRows.isEdited(row),
+        AutomaticChoiceRecordRows.isChanged(row),
+      ])
+    ).toEqual([
+      [1, true, false],
+      [0, false, false],
+    ])
+  })
+
+  it('takes a record the same as its existing record out of the fold once it is edited, as an update', () => {
+    // Arrange
+    const plan = planOf([sameAsExisting, sameAsExisting])
+
+    // Act
+    const [before] = rowsOf(plan)
+    const [after] = rowsOf(withEdited(plan, 0))
+
+    // Assert
+    const shown = (rows: ResourceTypeRows.Type | undefined): unknown => ({
+      listed: rows?.listed.map((row) => [keyTextOf(row).split('stage-')[1], row.label]),
+      folded: rows?.folded.map((row) => keyTextOf(row).split('stage-')[1]),
+    })
+    expect([shown(before), shown(after)]).toEqual([
+      { listed: [], folded: ['0', '1'] },
+      { listed: [['0', 'Update']], folded: ['1'] },
+    ])
+  })
+
+  it('gives an edited record a row that is not equal to its row before the edit', () => {
+    // Arrange
+    const plan = planOf([{ ...sameAsExisting, reason: 'NoMatch' }])
+    const rowOf = (edited: ImportPlan.Type): AutomaticChoiceRecordRows.Row | undefined =>
+      rowsOf(edited)[0]?.listed[0]
+
+    // Act / Assert
+    expect([
+      Equal.equals(rowOf(plan), rowOf(plan)),
+      Equal.equals(rowOf(plan), rowOf(withEdited(plan, 0))),
+    ]).toEqual([true, false])
   })
 })
 

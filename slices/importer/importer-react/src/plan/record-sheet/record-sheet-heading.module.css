@@ -1,6 +1,6 @@
 /*
- * The head of a record's sheet: its title, with a Changed chip beside it,
- * over the file it is listed under.
+ * The head of a record's sheet: its title, with its Changed and Edited
+ * chips beside it, over the file it is listed under.
  */
 .record-sheet-heading {
   display: flex;

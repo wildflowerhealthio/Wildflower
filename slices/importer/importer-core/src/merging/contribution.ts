@@ -66,4 +66,4 @@ const fromEntryIfMerge = (
   )
 
 export { fromEntryIfMerge, fromMerge }
-export type { Type }
+export type { MergeChoice, Type }

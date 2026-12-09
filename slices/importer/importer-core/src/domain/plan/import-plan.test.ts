@@ -47,6 +47,20 @@ describe('ImportPlan.get', () => {
   })
 })
 
+describe('ImportPlan.has', () => {
+  it('should hold a record’s key, and not a key the plan has no entry for', () => {
+    // Arrange
+    const plan = samplePlan()
+
+    // Act
+    const held = ImportPlan.has(plan, PlacedResource.recordKeyOf(tyraA))
+    const notHeld = ImportPlan.has(plan, keyByImporterAssignedKey('nowhere'))
+
+    // Assert
+    expect({ held, notHeld }).toEqual({ held: true, notHeld: false })
+  })
+})
+
 describe('ImportPlan.choose, reset and setEdit', () => {
   it('should set the reviewer’s choice on the records under the keys given, and no other', () => {
     // Arrange

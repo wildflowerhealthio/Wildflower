@@ -8,7 +8,7 @@
 import type { DicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import { HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
 import type { BatchEntryOutcome, MatchGrade } from '@wildflowerhealthio/fhir-r4/clients'
-import { type ExistingRecord } from '@wildflowerhealthio/importer-core/domain'
+import { type ExistingRecord, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import { ReadAgainFailure } from '@wildflowerhealthio/importer-core/import-machine'
 import { type PlanResolution, PlanTotals } from '@wildflowerhealthio/importer-core/review'
 import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
@@ -850,6 +850,118 @@ const settingsNotAppliedMessage = (
 /** The action that reads the files again under the settings that were not applied. */
 const TRY_AGAIN_LABEL = 'Try again'
 
+/** The chip on a record the reviewer edited, on its row and in its sheet. */
+const EDITED_CHIP = 'Edited'
+
+/** The sheet's link into the editor of a record's JSON, while the record is not edited. */
+const EDIT_JSON_LABEL = 'Edit JSON'
+
+/** The sheet's link into the editor of a record's JSON, once the record is edited. */
+const CHANGE_EDIT_LABEL = 'Change edit'
+
+/** The sheet's link that takes a record's edit away, back to the record as decoded. */
+const REMOVE_EDIT_LABEL = 'Remove edit'
+
+/** The title of the editor's dialog. */
+const EDIT_TITLE = 'Edit JSON'
+
+/**
+ * Said under the record's title in the editor of a record that merges into
+ * an existing record: what keeping an edit does, what an edit cannot
+ * change, and that the existing record's identifiers come back whatever
+ * the edit says.
+ */
+const MERGE_EDIT_CONSEQUENCE =
+  "Written as is over the existing record. Its resourceType and id can't be changed. Its identifiers are kept."
+
+/**
+ * Said under the record's title in the editor of a record saved as new:
+ * what keeping an edit does, and what an edit cannot change.
+ */
+const NEW_RECORD_EDIT_CONSEQUENCE =
+  "Saved as is, in place of the record read from the file. Its resourceType can't be changed."
+
+/**
+ * Said under the record's title in the editor of a record not added, or
+ * with no choice yet: the edit is used only once the record is saved or
+ * merged, and what an edit cannot change.
+ */
+const NOT_ADDED_EDIT_CONSEQUENCE =
+  "Used in place of the record read from the file if you save or merge it. Its resourceType can't be changed."
+
+/** What keeping an edit does to the record, said under its title in its editor, by its effective choice (`PlanEntry.effectiveChoice`). */
+const editConsequenceOf = (choice: Option.Option<RecordChoice.Type>): string =>
+  Option.match(choice, {
+    onNone: () => NOT_ADDED_EDIT_CONSEQUENCE,
+    onSome: RecordChoice.match({
+      MergeIntoExistingRecord: () => MERGE_EDIT_CONSEQUENCE,
+      SaveAsNewRecord: () => NEW_RECORD_EDIT_CONSEQUENCE,
+      DontAdd: () => NOT_ADDED_EDIT_CONSEQUENCE,
+    }),
+  })
+
+/** The name of the editor's text field. */
+const RECORD_JSON_LABEL = 'Record JSON'
+
+/** The editor's action that keeps the edit. */
+const KEEP_EDIT_LABEL = 'Keep edit'
+
+/** The editor's action that goes back to the text, from the warning that a shortened value was edited. */
+const GO_BACK_LABEL = 'Go back'
+
+/** The editor's action that keeps the edit though a shortened value was edited. */
+const KEEP_ANYWAY_LABEL = 'Keep anyway'
+
+/**
+ * What stands in the editor's text for a string value too long to show:
+ * "[10,000 bytes]", or "[10,000 bytes #2]" for the second value of that
+ * length (`nthOfLength`), so each stands for one value. Left as it is, the
+ * value is kept whole.
+ */
+const shortenedValuePlaceholder = (length: number, nthOfLength: number): string =>
+  `[${length.toLocaleString('en-US')} bytes${nthOfLength === 1 ? '' : ` #${nthOfLength}`}]`
+
+/**
+ * Said of an edit that changes `field`, which an edit cannot: "The id can't
+ * be changed from pat-1. The edit has pat-2." Of an id given to a record
+ * that has none: "This record has no id until it's written. Take the id out
+ * of the edit."
+ */
+const fieldCannotBeChangedMessage = (
+  field: 'resourceType' | 'id',
+  from: string | null,
+  to: string | null
+): string =>
+  from === null
+    ? `This record has no ${field} until it's written. Take the ${field} out of the edit.`
+    : `The ${field} can't be changed from ${from}. The edit has ${to ?? 'none'}.`
+
+/**
+ * Said of an edit that is JSON but not a record FHIR allows: the field it
+ * goes wrong at, by its path, and what was expected there. "The edit is not
+ * a valid record. gender: Expected "male" | "female", actual "x"". `path` is
+ * empty when it goes wrong at the top.
+ */
+const editNotValidMessage = (path: string, expectation: string): string =>
+  `The edit is not a valid record. ${path === '' ? '' : `${path}: `}${expectation}`
+
+/**
+ * Said of an edit that changes the text standing in for values too long to
+ * show, by the path of each: "You edited 1 shortened value (name.0.family).
+ * What you typed replaces the whole original value, not just what was
+ * shown."
+ */
+const shortenedValuesEditedMessage = (paths: readonly string[]): string =>
+  `You edited ${countOf(paths.length, 'shortened value')} (${paths.join(', ')}). What you typed replaces the whole original value, not just what was shown.`
+
+/**
+ * Said, above the write bar, of the reviewer's edits a read again did not
+ * keep: "2 edits were not kept: the files were read again under the new
+ * settings."
+ */
+const editsNotKeptLine = (edits: number): string =>
+  `${countOf(edits, 'edit')} ${edits === 1 ? 'was' : 'were'} not kept: the files were read again under the new settings.`
+
 /**
  * Said, above the write bar, of the reviewer's choices a read again could
  * not keep: "2 choices were not kept: their records changed under the new
@@ -889,6 +1001,24 @@ export {
   chooseExistingHeading,
   CHOOSE_OTHER_FILES_LABEL,
   choicesNotKeptLine,
+  EDITED_CHIP,
+  EDIT_JSON_LABEL,
+  CHANGE_EDIT_LABEL,
+  REMOVE_EDIT_LABEL,
+  EDIT_TITLE,
+  MERGE_EDIT_CONSEQUENCE,
+  NEW_RECORD_EDIT_CONSEQUENCE,
+  NOT_ADDED_EDIT_CONSEQUENCE,
+  RECORD_JSON_LABEL,
+  KEEP_EDIT_LABEL,
+  GO_BACK_LABEL,
+  KEEP_ANYWAY_LABEL,
+  shortenedValuePlaceholder,
+  fieldCannotBeChangedMessage,
+  editNotValidMessage,
+  shortenedValuesEditedMessage,
+  editConsequenceOf,
+  editsNotKeptLine,
   COMPLETE_HEADING,
   completeLine,
   CountLabel,

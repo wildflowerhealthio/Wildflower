@@ -18,7 +18,8 @@ import { type ImportActions, useImportMachine } from './use-import-machine.ts'
 /**
  * Covers what the screen tests cannot reach of `useImportMachine`. The
  * actions are one object through a choice, a settings change, a read again
- * and an import. A new `runAuthed` keeps the machine, and the next action
+ * and an import. An edit lands on the record under its key, and is taken
+ * away again. A new `runAuthed` keeps the machine, and the next action
  * runs its side effects through it; a write in flight sends one
  * transaction whatever runner the next render brings. A new query client
  * is the one a write started after it invalidates. One pick runs one read.
@@ -207,6 +208,41 @@ describe('useImportMachine', () => {
 
     // Assert
     expect(actionsSeen.size).toBe(1)
+  })
+
+  it('should put a reviewer’s edit on the record under its key, and take it away again', async () => {
+    // Arrange
+    const { result } = await renderReviewing()
+    /** The edit of each entry of the plan under review. */
+    const edits = (): readonly Option.Option<unknown>[] => {
+      const { phase } = result.current.state
+      return phase._tag === 'Reviewing'
+        ? phase.reviewing.review.plan.entries.map(({ edit }) => edit)
+        : []
+    }
+    const [first, ...rest] = Option.getOrThrow(
+      Option.liftPredicate(result.current.state.phase, (phase) => phase._tag === 'Reviewing')
+    ).reviewing.review.plan.entries
+    if (first === undefined) throw new Error('The plan has an entry')
+    const edit = Option.some(first.record.resource)
+
+    // Act
+    act(() => {
+      result.current.actions.setRecordEdit(first.record.key, edit)
+    })
+    await waitFor(() => {
+      expect(edits().some(Option.isSome)).toBe(true)
+    })
+    const edited = edits()
+    act(() => {
+      result.current.actions.setRecordEdit(first.record.key, Option.none())
+    })
+    await waitFor(() => {
+      expect(edits().some(Option.isSome)).toBe(false)
+    })
+
+    // Assert — only that record was edited, to the edit given
+    expect(edited).toEqual([edit, ...rest.map(() => Option.none())])
   })
 
   it('should send one transaction for one write asked, a new runAuthed while it is in flight included', async () => {

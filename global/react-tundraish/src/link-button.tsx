@@ -1,12 +1,11 @@
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
-import type { JSX, MouseEventHandler, ReactNode } from 'react'
+import type { ComponentProps, JSX, MouseEventHandler, ReactNode } from 'react'
 
 import styles from './link-button.module.css'
 
-interface LinkButtonProps {
+interface LinkButtonProps extends Omit<ComponentProps<'button'>, 'type' | 'onClick' | 'children'> {
   readonly onClick: MouseEventHandler<HTMLButtonElement>
   readonly children: ReactNode
-  readonly className?: string
 }
 
 /**
@@ -14,10 +13,11 @@ interface LinkButtonProps {
  * for an action that lives inside prose or a compact surface (a tooltip, a
  * banner, a loader card) where a boxed button would overpower the copy. It is
  * a real `<button>`, not an `<a>`: the action mutates state rather than
- * navigating.
+ * navigating. Every other `<button>` prop (`disabled`, `aria-*`, `ref`, a
+ * `className` added to its own) goes to the button.
  */
-const LinkButton = ({ onClick, children, className }: LinkButtonProps): JSX.Element => (
-  <button type="button" className={cn(styles['link'], className)} onClick={onClick}>
+const LinkButton = ({ onClick, children, className, ...rest }: LinkButtonProps): JSX.Element => (
+  <button {...rest} type="button" className={cn(styles['link'], className)} onClick={onClick}>
     {children}
   </button>
 )
