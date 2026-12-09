@@ -66,7 +66,11 @@ const ImportPlanPage = ({
   const isReadingAgain = settingsStatus._tag === 'ReadingAgain'
   return (
     <section aria-label="Import plan" className={styles['import-plan-page']}>
-      <SummaryCard totals={review.totals} batchCopies={review.batchCopies} />
+      <SummaryCard
+        totals={review.totals}
+        batchCopies={review.batchCopies}
+        writeInFlight={writeInFlight}
+      />
       <ManualInspectionRecords review={review} writeInFlight={writeInFlight} />
       {writeFailure.pipe(
         Option.map((failure) => <WriteFailureNotice key="write-failure" failure={failure} />),

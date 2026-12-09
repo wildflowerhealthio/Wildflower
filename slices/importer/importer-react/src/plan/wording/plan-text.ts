@@ -20,6 +20,9 @@ import type * as ExistingRecordQuery from '../existing-picker/existing-record-qu
 /** The kicker over the summary card's title: the plan is not written yet. */
 const IMPORT_PLAN_KICKER = 'Import plan · not imported yet'
 
+/** The kicker over the summary card's title while the plan's write is in flight. */
+const IMPORTING_PLAN_KICKER = 'Import plan · importing…'
+
 /** The heading once the plan is written. */
 const COMPLETE_HEADING = 'Import complete'
 
@@ -107,6 +110,9 @@ const writtenCounts = (counts: PlanTotals.Counts): string =>
 
 /** The Import button's label: "Import · 47 new, 2 updated, 65 linked". */
 const writeButtonLabel = (counts: PlanTotals.Counts): string => `Import · ${writtenCounts(counts)}`
+
+/** The Import button's label while the write is in flight. */
+const IMPORTING_LABEL = 'Importing…'
 
 /**
  * The write bar's sentence for a plan ready to write: how many records are
@@ -1102,6 +1108,8 @@ export {
   IMPORT_MORE_FILES_LABEL,
   IMPORT_PLAN_KICKER,
   writeButtonLabel,
+  IMPORTING_LABEL,
+  IMPORTING_PLAN_KICKER,
   IMPORTED_KICKER,
   KICKER_SEPARATOR,
   lifeLabsSettingsLine,

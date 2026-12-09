@@ -1,9 +1,9 @@
 /*
  * The write bar. Below 768px the bar's own box goes (`display: contents`),
- * so a sentence sits above in the page's flow and only the part holding the
- * full-width button sticks (`ReadyToWriteAction`, `UndecidedRecordAction`).
- * From 768px the bar is one stuck box with the sentence and the button side
- * by side.
+ * so a sentence, and Go to record, sit above in the page's flow and only
+ * the box holding the full-width button sticks (`WriteButton`'s). From
+ * 768px the bar is one stuck box with the sentence and the button side by
+ * side.
  *
  * It sticks below the status bar, read through `--safe-area-inset-top` as
  * the page header reads it.

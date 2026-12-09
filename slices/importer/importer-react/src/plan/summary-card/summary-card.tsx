@@ -3,7 +3,13 @@ import { PlanTotals } from '@wildflowerhealthio/importer-core/review'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import type { JSX } from 'react'
 
-import { CountLabel, IMPORT_PLAN_KICKER, openLine, summaryTitle } from '../wording/plan-text.ts'
+import {
+  CountLabel,
+  IMPORT_PLAN_KICKER,
+  IMPORTING_PLAN_KICKER,
+  openLine,
+  summaryTitle,
+} from '../wording/plan-text.ts'
 import * as SummaryFiles from './summary-files.ts'
 import styles from './summary-card.module.css'
 
@@ -13,6 +19,8 @@ interface SummaryCardProps {
   readonly totals: PlanTotals.Type
   /** The picked files as read, for the files no record came from. */
   readonly batchCopies: BatchCopies
+  /** Whether the plan's write is in flight, which the kicker says. */
+  readonly writeInFlight: boolean
 }
 
 /** One of the card's four counts: its label and its number, shown number first. */
@@ -38,11 +46,12 @@ const FileLine = ({ title, line, failed }: Omit<SummaryFiles.FileLine, 'key'>): 
 )
 
 /**
- * The top of the import plan: how many records from how many files, what the
- * plan does with them (Create, Update, Link to existing, Needs a decision),
- * and one line per file set, then one per picked file nothing was read from.
+ * The top of the import plan: whether it is not imported yet or importing,
+ * how many records from how many files, what the plan does with them
+ * (Create, Update, Link to existing, Needs a decision), and one line per
+ * file set, then one per picked file nothing was read from.
  */
-const SummaryCard = ({ totals, batchCopies }: SummaryCardProps): JSX.Element => {
+const SummaryCard = ({ totals, batchCopies, writeInFlight }: SummaryCardProps): JSX.Element => {
   const { overall } = totals
   const openCount = overall.byLabel.Open
   const title = summaryTitle(
@@ -52,7 +61,9 @@ const SummaryCard = ({ totals, batchCopies }: SummaryCardProps): JSX.Element => 
   return (
     <section aria-label="Summary" className={styles['summary-card']}>
       <div className={styles['summary-card__heading']}>
-        <span className={styles['summary-card__kicker']}>{IMPORT_PLAN_KICKER}</span>
+        <span className={styles['summary-card__kicker']}>
+          {writeInFlight ? IMPORTING_PLAN_KICKER : IMPORT_PLAN_KICKER}
+        </span>
         <h2 className={styles['summary-card__title']}>{title}</h2>
       </div>
       <dl className={styles['summary-card__counts']}>

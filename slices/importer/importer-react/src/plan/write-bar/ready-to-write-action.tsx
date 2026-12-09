@@ -11,15 +11,15 @@ interface ReadyToWriteActionProps {
   readonly overall: PlanTotals.Counts
   /** Whether the files are read again under changed settings: Import waits. */
   readonly isReadingAgain: boolean
-  /** Whether the write is in flight: Import waits. */
+  /** Whether the write is in flight: Import is busy. */
   readonly writeInFlight: boolean
 }
 
 /**
  * The write bar while the plan can be written: the sentence saying what
  * the write does, or that the files are read again, and Import, which waits
- * while the files are read again or the write is in flight. Below 768px
- * only the part holding Import sticks.
+ * while the files are read again and is busy while the write is in flight.
+ * Below 768px only the part holding Import sticks.
  */
 const ReadyToWriteAction = ({
   overall,
@@ -32,13 +32,12 @@ const ReadyToWriteAction = ({
       <p id={sentenceId} role="status" className={styles['ready-to-write-action__sentence']}>
         {isReadingAgain ? READING_AGAIN_MESSAGE : readySentence(overall)}
       </p>
-      <div className={styles['ready-to-write-action__controls']}>
-        <WriteButton
-          label={writeButtonLabel(overall)}
-          disabled={writeInFlight || isReadingAgain}
-          sentenceId={sentenceId}
-        />
-      </div>
+      <WriteButton
+        label={writeButtonLabel(overall)}
+        disabled={isReadingAgain}
+        writeInFlight={writeInFlight}
+        sentenceId={sentenceId}
+      />
     </>
   )
 }

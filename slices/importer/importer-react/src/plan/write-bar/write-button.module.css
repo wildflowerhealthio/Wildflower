@@ -1,12 +1,46 @@
-/* Full width and tall enough to tap below 768px; its own width from there. */
+/*
+ * Import in its own box, close under the sentence above it, which the
+ * page's section gap would set apart. Below 768px the box sticks below the
+ * status bar, the only part of the write bar that does, and the button fills
+ * it, tall enough to tap; from 768px the box goes, and the button takes its
+ * own width in the bar's one box. Its label is centred, after the spinner
+ * while the write is in flight.
+ */
 .write-button {
+  margin-top: calc(-1 * var(--space-7));
+  position: sticky;
+  top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  z-index: 5;
+  display: flex;
+  padding: var(--space-6) var(--space-7);
+  border: 1px solid var(--card-color-border);
+  border-radius: var(--radius-4);
+  background: var(--color-background);
+  box-shadow: var(--card-box-shadow);
+}
+
+.write-button__button {
+  display: inline-flex;
   flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
   min-height: 44px;
   white-space: nowrap;
 }
 
 @media (min-width: 768px) {
   .write-button {
+    margin-top: 0;
+    position: static;
+    flex: none;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .write-button__button {
     flex: none;
     min-height: 0;
   }

@@ -32,8 +32,8 @@ interface UndecidedRecordActionProps {
  * a Patient record for Tyra Banks from a.har.", when the plan holds it; Go
  * to record, which scrolls its card into view, smoothly unless the reader
  * asked for reduced motion, and focuses its first radio without a second
- * scroll; and a disabled Import the line describes. They stick together
- * below 768px.
+ * scroll; and a disabled Import the line describes. Below 768px only the
+ * part holding Import sticks.
  */
 const UndecidedRecordAction = ({
   plan,
@@ -64,28 +64,35 @@ const UndecidedRecordAction = ({
       ?.focus({ preventScroll: true })
   }
   return (
-    <div className={styles['undecided-record-action']}>
-      {undecidedLine.pipe(
-        Option.map((line) => (
-          <p
-            key="undecided"
-            id={sentenceId}
-            role="status"
-            className={styles['undecided-record-action__line']}
-          >
-            {line}
-          </p>
-        )),
-        Option.getOrNull
-      )}
-      <LinkButton
-        className={styles['undecided-record-action__go-to-record']}
-        onClick={handleGoToRecord}
-      >
-        {GO_TO_RECORD_LABEL}
-      </LinkButton>
-      <WriteButton label={writeButtonLabel(overall)} disabled sentenceId={sentenceId} />
-    </div>
+    <>
+      <div className={styles['undecided-record-action']}>
+        {undecidedLine.pipe(
+          Option.map((line) => (
+            <p
+              key="undecided"
+              id={sentenceId}
+              role="status"
+              className={styles['undecided-record-action__line']}
+            >
+              {line}
+            </p>
+          )),
+          Option.getOrNull
+        )}
+        <LinkButton
+          className={styles['undecided-record-action__go-to-record']}
+          onClick={handleGoToRecord}
+        >
+          {GO_TO_RECORD_LABEL}
+        </LinkButton>
+      </div>
+      <WriteButton
+        label={writeButtonLabel(overall)}
+        disabled
+        writeInFlight={false}
+        sentenceId={sentenceId}
+      />
+    </>
   )
 }
 
