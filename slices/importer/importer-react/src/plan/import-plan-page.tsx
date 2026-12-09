@@ -8,6 +8,7 @@ import { Option } from 'effect'
 import { type JSX, useRef } from 'react'
 
 import { AutomaticChoiceRecords } from './automatic-choice-records/automatic-choice-records.tsx'
+import { ChoiceChangeConfirmHost } from './choice-change-confirm/index.ts'
 import { useImportActions } from './import-actions-context.ts'
 import { ManualInspectionRecords } from './manual-inspection-records/manual-inspection-records.tsx'
 import { RecordSheetHost } from './record-sheet/record-sheet-host.tsx'
@@ -49,7 +50,9 @@ interface ImportPlanPageProps {
  * keep, are said above the write bar. A row of the records decided
  * automatically opens its record's sheet, which the {@link RecordSheetHost} around them holds and shows;
  * when the sheet closes and the row that opened it is no longer shown, the
- * Decided automatically heading takes focus.
+ * Decided automatically heading takes focus. Every control on it that
+ * changes a choice asks first when the change removes edits, through the
+ * {@link ChoiceChangeConfirmHost} around the page.
  */
 const ImportPlanPage = ({
   review,
@@ -66,31 +69,33 @@ const ImportPlanPage = ({
   const isReadingAgain = settingsStatus._tag === 'ReadingAgain'
   return (
     <section aria-label="Import plan" className={styles['import-plan-page']}>
-      <SummaryCard totals={review.totals} batchCopies={review.batchCopies} />
-      <ManualInspectionRecords review={review} writeInFlight={writeInFlight} />
-      {writeFailure.pipe(
-        Option.map((failure) => <WriteFailureNotice key="write-failure" failure={failure} />),
-        Option.getOrNull
-      )}
-      <SettingsNotAppliedNotice settingsStatus={settingsStatus} />
-      <ChoicesNotKeptLine choicesNotKept={choicesNotKept} />
-      <EditsNotKeptLine editsNotKept={editsNotKept} />
-      <WriteBar review={review} writeInFlight={writeInFlight} settingsStatus={settingsStatus} />
-      <RecordSheetHost
-        review={review}
-        referencedRecords={referencedRecords}
-        writeInFlight={writeInFlight}
-        isReadingAgain={isReadingAgain}
-        fallbackFocus={automaticChoiceRecordsHeadingRef}
-      >
-        <AutomaticChoiceRecords
+      <ChoiceChangeConfirmHost plan={review.plan}>
+        <SummaryCard totals={review.totals} batchCopies={review.batchCopies} />
+        <ManualInspectionRecords review={review} writeInFlight={writeInFlight} />
+        {writeFailure.pipe(
+          Option.map((failure) => <WriteFailureNotice key="write-failure" failure={failure} />),
+          Option.getOrNull
+        )}
+        <SettingsNotAppliedNotice settingsStatus={settingsStatus} />
+        <ChoicesNotKeptLine choicesNotKept={choicesNotKept} />
+        <EditsNotKeptLine editsNotKept={editsNotKept} />
+        <WriteBar review={review} writeInFlight={writeInFlight} settingsStatus={settingsStatus} />
+        <RecordSheetHost
           review={review}
           referencedRecords={referencedRecords}
           writeInFlight={writeInFlight}
-          settings={settings}
-          headingRef={automaticChoiceRecordsHeadingRef}
-        />
-      </RecordSheetHost>
+          isReadingAgain={isReadingAgain}
+          fallbackFocus={automaticChoiceRecordsHeadingRef}
+        >
+          <AutomaticChoiceRecords
+            review={review}
+            referencedRecords={referencedRecords}
+            writeInFlight={writeInFlight}
+            settings={settings}
+            headingRef={automaticChoiceRecordsHeadingRef}
+          />
+        </RecordSheetHost>
+      </ChoiceChangeConfirmHost>
       {writeInFlight ? null : (
         <LinkButton className={styles['import-plan-page__cancel']} onClick={startOver}>
           {CANCEL_IMPORT_LABEL}

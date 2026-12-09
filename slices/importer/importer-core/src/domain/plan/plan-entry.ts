@@ -83,14 +83,6 @@ const withChoice = (entry: Type, choice: RecordChoice.Type): Type =>
 const withChoiceCleared = (entry: Type): Type =>
   withEditOnlyOverItsStart(entry, { ...entry, chosen: Option.none() })
 
-/** Whether `changed`, `entry` with another choice, has lost `entry`'s edit. */
-const removesEdit = (entry: Type, changed: Type): boolean =>
-  Option.isSome(entry.edit) && Option.isNone(changed.edit)
-
-/** How many of `entries` lose their edit to `change` ({@link removesEdit}): what a control over them asks about first. */
-const editsRemovedBy = (entries: readonly Type[], change: (entry: Type) => Type): number =>
-  entries.filter((entry) => removesEdit(entry, change(entry))).length
-
 /** `entry` edited to `edit`, or with its edit cleared by `None`. */
 const withEdit = (entry: Type, edit: Option.Option<FhirResource>): Type => ({ ...entry, edit })
 
@@ -185,7 +177,6 @@ const isChanged = (entry: Type): boolean =>
   )
 
 export {
-  editsRemovedBy,
   effectiveChoice,
   existingRecordsOf,
   isChanged,
@@ -193,7 +184,6 @@ export {
   labelOf,
   make,
   needsDecision,
-  removesEdit,
   reviewedResourceIfChosen,
   reviewedResourceOf,
   withChoice,

@@ -3,7 +3,6 @@ import { type PossibleMerge } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, type DateTime, Option } from 'effect'
 import { type JSX, useId } from 'react'
 
-import { ChoiceChangeConfirm, useChoiceChangeConfirm } from '../../choice-change-confirm/index.ts'
 import * as ExistingRecordQuery from '../../existing-picker/existing-record-query.ts'
 import { useImportActions } from '../../import-actions-context.ts'
 import * as MergeDifferences from '../../merge-differences.ts'
@@ -46,9 +45,7 @@ type ChoiceTag = RecordChoice.Type['_tag']
  * What the import does with one record, in its sheet: one radio group,
  * "On import", of use this existing record, save as a new record and don't
  * add, each with what choosing it does. The option the record's suggestion
- * chose carries a Suggested chip and why. A choice that moves where an
- * edited record's edit starts asks first, since it removes the edit
- * (`PlanEntry.withChoice`, `ChoiceChangeConfirm`).
+ * chose carries a Suggested chip and why.
  *
  * @remarks
  * "Use this existing record" is offered when the record has an existing
@@ -74,7 +71,6 @@ const RecordChoiceRadioGroup = ({
   openExistingRecordPicker,
 }: RecordChoiceRadioGroupProps): JSX.Element => {
   const { makeChoice } = useImportActions()
-  const { changeAskingIfEditsRemoved, choiceChangeConfirm } = useChoiceChangeConfirm('Record')
   const radioName = useId()
   const { key } = entry.record
   const choice = PlanEntry.effectiveChoice(entry)
@@ -93,12 +89,7 @@ const RecordChoiceRadioGroup = ({
     Option.orElse(() => Arr.head(possibleMerges))
   )
   const handleChoose = (chosen: RecordChoice.Type): void => {
-    changeAskingIfEditsRemoved(
-      PlanEntry.editsRemovedBy([entry], (unchosen) => PlanEntry.withChoice(unchosen, chosen)),
-      () => {
-        makeChoice([key], chosen)
-      }
-    )
+    makeChoice([key], chosen)
   }
   const handleOpenExistingRecordPicker = (): void => {
     openExistingRecordPicker(key)
@@ -166,7 +157,6 @@ const RecordChoiceRadioGroup = ({
           }}
         />
       </div>
-      <ChoiceChangeConfirm {...choiceChangeConfirm} />
     </fieldset>
   )
 }

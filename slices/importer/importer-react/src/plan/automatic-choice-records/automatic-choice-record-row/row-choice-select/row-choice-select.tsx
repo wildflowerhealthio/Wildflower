@@ -1,12 +1,7 @@
-import { PlanEntry } from '@wildflowerhealthio/importer-core/domain'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { Array as Arr, Option } from 'effect'
 import type { ChangeEvent, JSX } from 'react'
 
-import {
-  ChoiceChangeConfirm,
-  useChoiceChangeConfirm,
-} from '../../../choice-change-confirm/index.ts'
 import { useImportActions } from '../../../import-actions-context.ts'
 import { onImportLabel, SELECT_PLACEHOLDER } from '../../../wording/plan-text.ts'
 import type * as AutomaticChoiceRecordRows from '../automatic-choice-record-rows.ts'
@@ -32,14 +27,9 @@ interface RowChoiceSelectProps {
  * keyboard reader arrows past it, since a closed select changes its value
  * per option on Windows and in Firefox. A choice's value is its place in the
  * list.
- *
- * A choice that moves where an edited record's edit starts asks first,
- * since it removes the edit (`PlanEntry.withChoice`, `ChoiceChangeConfirm`);
- * Cancel leaves the select as it was.
  */
 const RowChoiceSelect = ({ row }: RowChoiceSelectProps): JSX.Element => {
   const { makeChoice } = useImportActions()
-  const { changeAskingIfEditsRemoved, choiceChangeConfirm } = useChoiceChangeConfirm('Record')
   const choices = RowChoices.choicesOf(row)
   const selectedIndex = RowChoices.selectedIndexOf(row.entry, choices)
   const selectedTone = selectedIndex.pipe(
@@ -49,51 +39,39 @@ const RowChoiceSelect = ({ row }: RowChoiceSelectProps): JSX.Element => {
   )
   const handleChange = (event: ChangeEvent<HTMLSelectElement>): void => {
     const picked = Arr.get(choices, Number(event.target.value))
-    if (Option.isNone(picked)) return
-    const { choice } = picked.value
-    changeAskingIfEditsRemoved(
-      PlanEntry.editsRemovedBy([row.entry], (entry) => PlanEntry.withChoice(entry, choice)),
-      () => {
-        makeChoice([row.entry.record.key], choice)
-      }
-    )
+    if (Option.isSome(picked)) makeChoice([row.entry.record.key], picked.value.choice)
   }
   return (
-    <>
-      <span
-        className={cn(styles['row-choice-select'], styles[`row-choice-select--${selectedTone}`])}
+    <span className={cn(styles['row-choice-select'], styles[`row-choice-select--${selectedTone}`])}>
+      <select
+        className={styles['row-choice-select__select']}
+        aria-label={onImportLabel(row.title)}
+        value={Option.match(selectedIndex, { onNone: () => '', onSome: String })}
+        onChange={handleChange}
       >
-        <select
-          className={styles['row-choice-select__select']}
-          aria-label={onImportLabel(row.title)}
-          value={Option.match(selectedIndex, { onNone: () => '', onSome: String })}
-          onChange={handleChange}
-        >
-          {Option.isNone(selectedIndex) ? (
-            <option value="" disabled={true}>
-              {SELECT_PLACEHOLDER}
-            </option>
-          ) : null}
-          {choices.map(({ label }, index) => (
-            // A choice's place is its value, and the choices of a row never reorder.
-            // oxlint-disable-next-line react/no-array-index-key -- see above
-            <option key={index} value={index}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <svg
-          aria-hidden="true"
-          className={styles['row-choice-select__chevron']}
-          viewBox="0 0 24 24"
-          width="18"
-          height="18"
-        >
-          <path d="M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z" />
-        </svg>
-      </span>
-      <ChoiceChangeConfirm {...choiceChangeConfirm} />
-    </>
+        {Option.isNone(selectedIndex) ? (
+          <option value="" disabled={true}>
+            {SELECT_PLACEHOLDER}
+          </option>
+        ) : null}
+        {choices.map(({ label }, index) => (
+          // A choice's place is its value, and the choices of a row never reorder.
+          // oxlint-disable-next-line react/no-array-index-key -- see above
+          <option key={index} value={index}>
+            {label}
+          </option>
+        ))}
+      </select>
+      <svg
+        aria-hidden="true"
+        className={styles['row-choice-select__chevron']}
+        viewBox="0 0 24 24"
+        width="18"
+        height="18"
+      >
+        <path d="M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z" />
+      </svg>
+    </span>
   )
 }
 

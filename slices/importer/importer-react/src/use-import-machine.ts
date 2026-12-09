@@ -39,6 +39,16 @@ import { formatRegistry } from './registry.ts'
  * The screen's actions. Each is named for the event it delivers to the
  * import, and delivers only that event.
  */
+/**
+ * What a choice action takes beside its change: `afterChange`, called once
+ * the change is delivered, as a control that the change takes away moves
+ * focus. A change that waits on the reviewer's confirm and is cancelled
+ * never calls it.
+ */
+interface ChoiceChangeOptions {
+  readonly afterChange?: () => void
+}
+
 interface ImportActions {
   /** Deliver `FilesPicked`: read `picks` into a plan to review, at any phase. No picks change nothing. */
   readonly pickFiles: (picks: readonly PickedFile.NamedBytes[]) => void
@@ -47,7 +57,11 @@ interface ImportActions {
    * reviewer's choice for every record under one of `keys`. Taken only at
    * Reviewing. The last write's failure stays.
    */
-  readonly makeChoice: (keys: Iterable<RecordKey.Type>, choice: RecordChoice.Type) => void
+  readonly makeChoice: (
+    keys: Iterable<RecordKey.Type>,
+    choice: RecordChoice.Type,
+    options?: ChoiceChangeOptions
+  ) => void
   /**
    * Deliver the Review machine's `ExistingRecordPicked`: merge the record
    * under `key` into `existing`, an existing record the reviewer picked,
@@ -55,7 +69,11 @@ interface ImportActions {
    * `makeChoice` makes one. Taken only at Reviewing, and only when the plan
    * under review holds a record under `key`.
    */
-  readonly pickExistingRecord: (key: RecordKey.Type, existing: FhirResourceWithId) => void
+  readonly pickExistingRecord: (
+    key: RecordKey.Type,
+    existing: FhirResourceWithId,
+    options?: ChoiceChangeOptions
+  ) => void
   /**
    * Deliver the Review machine's `RecordEditSet`: make `edit` the resource
    * of the record under `key`, in place of the one decoded, or take its
@@ -69,7 +87,7 @@ interface ImportActions {
    * choice for every record under one of `keys`, back to its suggestion.
    * Taken only at Reviewing. The last write's failure stays.
    */
-  readonly resetChoices: (keys: Iterable<RecordKey.Type>) => void
+  readonly resetChoices: (keys: Iterable<RecordKey.Type>, options?: ChoiceChangeOptions) => void
   /**
    * Deliver `SettingsChanged`: make `formatSettings` the settings of
    * `format`, at any phase. At Reviewing it also starts a read again: every
@@ -220,17 +238,20 @@ const actionsOf = (
     pickFiles: (picks) => {
       deliver(ImportMachine.Event.FilesPicked({ picks }))
     },
-    makeChoice: (keys, choice) => {
+    makeChoice: (keys, choice, options) => {
       deliverToReview(ReviewMachine.Event.ChoiceMade({ keys: Arr.fromIterable(keys), choice }))
+      options?.afterChange?.()
     },
-    pickExistingRecord: (key, existing) => {
+    pickExistingRecord: (key, existing, options) => {
       deliverToReview(ReviewMachine.Event.ExistingRecordPicked({ key, existing }))
+      options?.afterChange?.()
     },
     setRecordEdit: (key, edit) => {
       deliverToReview(ReviewMachine.Event.RecordEditSet({ key, edit }))
     },
-    resetChoices: (keys) => {
+    resetChoices: (keys, options) => {
       deliverToReview(ReviewMachine.Event.ChoicesReset({ keys: Arr.fromIterable(keys) }))
+      options?.afterChange?.()
     },
     changeSettings: (format, formatSettings) => {
       deliver(ImportMachine.Event.SettingsChanged({ format, formatSettings }))
@@ -338,4 +359,4 @@ const useImportMachine = (): {
 }
 
 export { useImportMachine }
-export type { ImportActions }
+export type { ChoiceChangeOptions, ImportActions }

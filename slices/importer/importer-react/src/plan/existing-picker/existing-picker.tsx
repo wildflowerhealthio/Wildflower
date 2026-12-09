@@ -8,12 +8,11 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   type ExistingRecord,
-  ImportPlan,
+  type ImportPlan,
   PlanEntry,
   RecordChoice,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
-  chooseExisting,
   type PossibleMerge,
   possibleMergeIntoPicked,
 } from '@wildflowerhealthio/importer-core/review'
@@ -24,10 +23,10 @@ import {
   StatusBadge,
   TextField,
 } from '@wildflowerhealthio/react-tundraish'
-import { Array as Arr, type DateTime, Match, Option, pipe } from 'effect'
+import { Array as Arr, type DateTime, Match, Option } from 'effect'
 import { type JSX, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-import { ChoiceChangeConfirm, useChoiceChangeConfirm } from '../choice-change-confirm/index.ts'
+import type { ChoiceChangeOptions } from '../../use-import-machine.ts'
 import { DifferenceList } from '../differences-tray.tsx'
 import * as MergeDifferences from '../merge-differences.ts'
 import { RowDetailText } from '../row-detail-text.tsx'
@@ -86,8 +85,8 @@ interface ExistingPickerProps {
   readonly entry: PlanEntry.Type
   /** Its type, one an existing-record query can be made for. */
   readonly resourceType: ExistingRecordQuery.QueriableResourceType
-  /** Merge the record into `existing`, the record picked. */
-  readonly onPick: (existing: FhirResourceWithId) => void
+  /** Merge the record into `existing`, the record picked, calling `afterChange` once it is made. */
+  readonly onPick: (existing: FhirResourceWithId, options: ChoiceChangeOptions) => void
   /**
    * The dialog has closed, by a pick, Cancel, Escape or its ×, and focus is
    * back on what opened it when that is still on the page: the opener
@@ -362,11 +361,10 @@ const statusTextOf = (search: ExistingRecordSearch, listsNone: boolean): string 
  * @remarks
  * The search field has focus once the dialog opens; the `Dialog` puts focus
  * back on what opened it once it closes. Picking a record calls `onPick`,
- * then closes the dialog; Cancel, Escape and the × close it with the
- * entry's choice as it was. A pick asks first when it removes the
- * record's edit, as every pick does but of the existing record the record
- * already merges into (`PlanEntry.withChoice`, `ChoiceChangeConfirm`); Cancel
- * there leaves the picker open. While a search is read the last one's records
+ * which closes the dialog once the pick is made; Cancel, Escape and the × close it with the
+ * entry's choice as it was. A pick that removes the record's edit asks
+ * first (`ChoiceChangeConfirmHost`), and Cancel there leaves the picker
+ * open. While a search is read the last one's records
  * stay listed, the selection with them; a record the search no longer lists
  * once it lands is not selected. "No records match" is said only once the
  * list is read to its end. One status line, always there, says while the
@@ -382,7 +380,6 @@ const ExistingPicker = ({
   onClosed,
 }: ExistingPickerProps): JSX.Element => {
   const [open, setOpen] = useState(true)
-  const { changeAskingIfEditsRemoved, choiceChangeConfirm } = useChoiceChangeConfirm('Record')
   const [selected, setSelected] = useState<Option.Option<FhirResourceWithId>>(Option.none())
   const searchDomId = useId()
   const radioName = useId()
@@ -439,17 +436,10 @@ const ExistingPicker = ({
       setOpen(false)
       return
     }
-    const picked = selectedListed.value
-    /** `unpicked`, the record's entry, as the pick makes it (`chooseExisting`). */
-    const pickedInto = (unpicked: PlanEntry.Type): PlanEntry.Type =>
-      pipe(
-        chooseExisting(plan, unpicked.record.key, picked),
-        Option.flatMap((pickedPlan) => ImportPlan.get(pickedPlan, unpicked.record.key)),
-        Option.getOrElse(() => unpicked)
-      )
-    changeAskingIfEditsRemoved(PlanEntry.editsRemovedBy([entry], pickedInto), () => {
-      onPick(picked)
-      setOpen(false)
+    onPick(selectedListed.value, {
+      afterChange: () => {
+        setOpen(false)
+      },
     })
   }
   const handleCancel = (): void => {
@@ -551,7 +541,6 @@ const ExistingPicker = ({
           </button>
         </div>
       </div>
-      <ChoiceChangeConfirm {...choiceChangeConfirm} />
     </Dialog>
   )
 }
