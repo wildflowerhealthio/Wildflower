@@ -183,7 +183,7 @@ describe('useImportMachine', () => {
     // Act — each lands before the next
     const beforeChoice = settledReview()
     act(() => {
-      result.current.actions.makeChoice([firstEntry.record.key], RecordChoice.DontAdd())
+      void result.current.actions.makeChoice([firstEntry.record.key], RecordChoice.DontAdd())
     })
     await settledOtherThan(beforeChoice)
     const beforeSettings = settledReview()

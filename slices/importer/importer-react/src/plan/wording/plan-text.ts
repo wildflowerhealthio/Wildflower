@@ -874,6 +874,45 @@ const REMOVE_EDIT_LOSS_LINE = 'What you typed will be lost.'
 /** Said at the top of an edited merge's changed fields, in place of the fields taken: the edit, not the ticks, decides. */
 const EDIT_DECIDES_LINE = "Your edit decides this record's content."
 
+/** What a confirm before a choice change says: its title, its line, and its action. */
+interface ChoiceChangeConfirmWording {
+  readonly title: string
+  readonly line: string
+  readonly confirmLabel: string
+}
+
+/**
+ * What the confirm says before a choice change removes edits, naming the
+ * loss first, and in the plural: an edit can change many fields. For one
+ * record's change, "Remove your edits to this record?", "Your edits were made
+ * for this record's current choice, so changing it removes them. What
+ * you typed will be lost." and **Change and remove edits**. For a change
+ * of several records, by how many lose their edits: "Remove your edits to 2
+ * records?" and "2 of these records have edits made for their current
+ * choice, so changing it removes them. What you typed in them will be
+ * lost."; for 1, "Remove your edits to 1 record?" and "1 of these records has
+ * edits made for its current choice, so changing it removes them. What
+ * you typed in it will be lost."
+ */
+const choiceChangeConfirmWording = (
+  scope: 'Record' | 'Records',
+  editsRemoved: number
+): ChoiceChangeConfirmWording =>
+  scope === 'Record'
+    ? {
+        title: 'Remove your edits to this record?',
+        line: "Your edits were made for this record's current choice, so changing it removes them. What you typed will be lost.",
+        confirmLabel: 'Change and remove edits',
+      }
+    : {
+        title: `Remove your edits to ${countOf(editsRemoved, 'record')}?`,
+        line:
+          editsRemoved === 1
+            ? '1 of these records has edits made for its current choice, so changing it removes them. What you typed in it will be lost.'
+            : `${editsRemoved} of these records have edits made for their current choice, so changing it removes them. What you typed in them will be lost.`,
+        confirmLabel: 'Change and remove edits',
+      }
+
 /** The title of the editor's dialog. */
 const EDIT_TITLE = 'Edit JSON'
 
@@ -894,11 +933,11 @@ const NEW_RECORD_EDIT_CONSEQUENCE =
 
 /**
  * Said under the record's title in the editor of a record not added, or
- * with no choice yet: the edit is used only once the record is saved or
- * merged, and what an edit cannot change.
+ * with no choice yet: the edit is used only once the record is saved as
+ * new, since a merge removes it, and what an edit cannot change.
  */
 const NOT_ADDED_EDIT_CONSEQUENCE =
-  "Used in place of the record read from the file if you save or merge it. Its resourceType and identifiers can't be changed."
+  "Used in place of the record read from the file if you save it. Its resourceType and identifiers can't be changed."
 
 /** What keeping an edit does to the record, said under its title in its editor, by its effective choice (`PlanEntry.effectiveChoice`). */
 const editConsequenceOf = (choice: Option.Option<RecordChoice.Type>): string =>
@@ -1024,6 +1063,7 @@ export {
   REMOVE_EDIT_LABEL,
   REMOVE_EDIT_QUESTION,
   REMOVE_EDIT_LOSS_LINE,
+  choiceChangeConfirmWording,
   EDIT_DECIDES_LINE,
   EDIT_TITLE,
   MERGE_EDIT_CONSEQUENCE,
@@ -1157,4 +1197,4 @@ export {
   REFERENCED_RECORD_STATES,
   DISPLAY_ONLY_STATE,
 }
-export type { RecordToSelect }
+export type { ChoiceChangeConfirmWording, RecordToSelect }

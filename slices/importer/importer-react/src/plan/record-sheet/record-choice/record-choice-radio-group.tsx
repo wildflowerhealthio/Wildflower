@@ -89,7 +89,7 @@ const RecordChoiceRadioGroup = ({
     Option.orElse(() => Arr.head(possibleMerges))
   )
   const handleChoose = (chosen: RecordChoice.Type): void => {
-    makeChoice([key], chosen)
+    void makeChoice([key], chosen)
   }
   const handleOpenExistingRecordPicker = (): void => {
     openExistingRecordPicker(key)
