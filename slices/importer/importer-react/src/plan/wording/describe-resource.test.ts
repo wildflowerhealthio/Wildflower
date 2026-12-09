@@ -67,6 +67,34 @@ describe('summaryIfDescribed', () => {
     expect(summary).toEqual(Option.some('Aspirin 81 mg · active'))
   })
 
+  it('summarises a MedicationRequest and a MedicationDispense that name their drug by reference by its display', () => {
+    // Arrange — as a pharmacy names the drug, by a reference to a contained Medication
+    const medicationReference = { reference: '#med-1', display: 'Warfarin 4 mg tablet' }
+    const request = {
+      resourceType: 'MedicationRequest',
+      id: 'mr-2',
+      status: 'completed',
+      intent: 'order',
+      subject: { reference: 'Patient/pat-7' },
+      medicationReference,
+    }
+    const dispense = {
+      resourceType: 'MedicationDispense',
+      id: 'md-2',
+      status: 'completed',
+      medicationReference,
+    }
+
+    // Act
+    const summaries = [request, dispense].map((resource) => summaryIfDescribed(decoded(resource)))
+
+    // Assert
+    expect(summaries).toEqual([
+      Option.some('Warfarin 4 mg tablet · completed'),
+      Option.some('Warfarin 4 mg tablet · completed'),
+    ])
+  })
+
   it('summarises an Observation by code and value', () => {
     // Arrange
     const observation = {
