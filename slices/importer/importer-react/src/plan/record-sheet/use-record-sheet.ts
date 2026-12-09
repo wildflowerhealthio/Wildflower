@@ -1,22 +1,24 @@
 /**
  * The record sheet's logic: its title, the records that reference its
  * record (`useReferrers`), which its sections read, the existing-record
- * picker its choice opens, the
+ * picker its choice opens, the editor of its JSON, the
  * literal its Details show, and the handler that shows another record of
  * the import in its place. Each section reads what it shows in a hook of
  * its own.
  *
  * @packageDocumentation
  */
-import { IncomingRecord, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
+import { IncomingRecord, PlanEntry, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import type { PlanResolution, Review } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
-import { type RefObject, useRef } from 'react'
+import { type RefObject, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 
 import type { ExistingPickerProps } from '../existing-picker/existing-picker.tsx'
 import { useExistingRecordPicking } from '../existing-picker/use-existing-record-picking.ts'
+import { useImportActions } from '../import-actions-context.ts'
 import { type ReferencedRecords, rowTitleOf } from '../wording/row-text.ts'
+import type { ResourceEditorProps } from './resource-editor/resource-editor.tsx'
 import { type Referrer, useReferrers } from './use-referrers.ts'
 
 /** What {@link useRecordSheet} gives the sheet. */
@@ -33,6 +35,10 @@ interface RecordSheet {
   readonly openExistingRecordPicker: (key: RecordKey.Type) => void
   /** What the picker shows and does while it is open; `None` while it is closed. */
   readonly existingRecordPicker: Option.Option<ExistingPickerProps>
+  /** Open the editor of the record's JSON. */
+  readonly openResourceEditor: () => void
+  /** What the editor of the record's JSON shows and does while it is open; `None` while it is closed. */
+  readonly resourceEditor: Option.Option<ResourceEditorProps>
   /** Show the record under `key` in the sheet, in place of this one, and focus its title. */
   readonly handleSwitchActiveRecord: (key: RecordKey.Type) => void
 }
@@ -48,6 +54,11 @@ interface RecordSheet {
  * The picker is over this one record (`useExistingRecordPicking`). When it
  * closes and what opened it is gone, focus goes to the title too.
  *
+ * The editor edits the record's resource as reviewed
+ * (`PlanEntry.reviewedResourceOf`), so an edit is changed from where it
+ * stands. A kept edit replaces the record's resource (the import's
+ * `editRecord`, `useImportActions`).
+ *
  * @param switchActiveRecord - Make the record under a key the sheet's active record
  * @param review - The review the record is read off
  * @param referencedRecords - Every record of the review's resolution,
@@ -60,7 +71,9 @@ const useRecordSheet = (
   referencedRecords: ReferencedRecords,
   resolved: PlanResolution.ResolvedRecord
 ): RecordSheet => {
+  const { editRecord } = useImportActions()
   const titleRef = useRef<HTMLHeadingElement>(null)
+  const [isResourceEditorOpen, setResourceEditorOpen] = useState(false)
   const { entry, id } = resolved
   const { readAt, plan } = review
   const { openExistingRecordPicker, existingRecordPicker } = useExistingRecordPicking(
@@ -70,6 +83,19 @@ const useRecordSheet = (
     [entry]
   )
   const referrers = useReferrers(review, referencedRecords, resolved)
+  const title = rowTitleOf(readAt, entry)
+  const resourceEditor: Option.Option<ResourceEditorProps> = isResourceEditorOpen
+    ? Option.some({
+        title,
+        resource: PlanEntry.reviewedResourceOf(entry),
+        onEdit: (edit) => {
+          editRecord(entry.record.key, Option.some(edit))
+        },
+        onClosed: () => {
+          setResourceEditorOpen(false)
+        },
+      })
+    : Option.none()
   const handleSwitchActiveRecord = (key: RecordKey.Type): void => {
     flushSync(() => {
       switchActiveRecord(key)
@@ -79,12 +105,16 @@ const useRecordSheet = (
   return {
     referrers,
     titleRef,
-    title: rowTitleOf(readAt, entry),
+    title,
     literalReference: Option.map(id, (idIfAdded) =>
       IncomingRecord.literalReferenceUnder(entry.record, idIfAdded)
     ),
     openExistingRecordPicker,
     existingRecordPicker,
+    openResourceEditor: () => {
+      setResourceEditorOpen(true)
+    },
+    resourceEditor,
     handleSwitchActiveRecord,
   }
 }
