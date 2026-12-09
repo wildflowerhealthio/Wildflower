@@ -5,6 +5,8 @@ import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
 import {
   Difference,
+  ImportPlan,
+  IncomingRecord,
   MatchedRecord,
   PlanEntry,
   RecordChoice,
@@ -98,9 +100,10 @@ interface RenderedSheet {
 
 /**
  * The sheet of the record of `initial` titled `title`, over a review it
- * holds, which the choices made in it step as the Review machine does.
+ * holds, which the choices made in it step as the Review machine does,
+ * while the files are read again when `isReadingAgain`.
  */
-const renderSheet = (initial: Review, title: string): RenderedSheet => {
+const renderSheet = (initial: Review, title: string, isReadingAgain = false): RenderedSheet => {
   const initialKey = keyOf(initial, title)
   const choicesMade: RecordChoice.Type[] = []
   const editsMade: PlanEntry.Type['edit'][] = []
@@ -142,6 +145,7 @@ const renderSheet = (initial: Review, title: string): RenderedSheet => {
             Arr.findFirst(review.resolution, ({ entry }) => Equal.equals(entry.record.key, key))
           )}
           writeInFlight={false}
+          isReadingAgain={isReadingAgain}
           switchActiveRecord={setKey}
           onClosed={onClosed}
         />
@@ -866,7 +870,7 @@ describe('RecordSheet references', () => {
 
 describe('RecordSheet edit', () => {
   /** The editor's dialog, open over the sheet. */
-  const editor = (): HTMLElement => screen.getByRole('dialog', { name: 'Edit' })
+  const editor = (): HTMLElement => screen.getByRole('dialog', { name: 'Edit JSON' })
 
   /** The editor's text field. */
   const editorText = (): HTMLTextAreaElement =>
@@ -961,6 +965,113 @@ describe('RecordSheet edit', () => {
     expect({ edits: editsMade.length, shown: editShown() }).toEqual({
       edits: 0,
       shown: { chips: [], links: ['Edit JSON'] },
+    })
+  })
+
+  /** A stored Tyra with a phone number the import does not carry, another birth date and no gender. */
+  const storedTyraWithPhone = storedOf({
+    ...tyraWire({ birthDate: '1991-03-04', telecom: [{ system: 'phone', value: '555-0100' }] }),
+    id: 's-1',
+  })
+
+  /** The review of Tyra alone, found by identifier as {@link storedTyraWithPhone}, which her suggestion merges her into, taking her gender. */
+  const reviewOfTyraIntoStoredWithPhone = (): Review =>
+    reviewOfMatch(
+      tyra,
+      storedTyraWithPhone,
+      Suggestion.make(
+        Option.some(
+          RecordChoice.mergeFillingGaps(storedTyraWithPhone, [
+            Difference.FillsGap({ field: 'gender' }),
+          ])
+        ),
+        Suggestion.OneIdentifierMatch()
+      )
+    )
+
+  /** The editor's text, parsed. */
+  const editorJson = (): unknown => JSON.parse(editorText().value)
+
+  it('opens the editor of a merge on what the merge writes, under the existing record’s id, and keeps nothing when it is kept as it was', async () => {
+    const { editsMade } = renderSheet(reviewOfTyraIntoStoredWithPhone(), 'Tyra')
+    await userEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+    const seeded = editorJson()
+    const line = within(editor()).queryByText(
+      "Written as is over the existing record. Its resourceType and id can't be changed."
+    )
+
+    await userEvent.click(within(editor()).getByRole('button', { name: 'Keep edit' }))
+
+    expect({ seeded, hasLine: line !== null, edits: editsMade.length }).toEqual({
+      seeded: {
+        ...tyraWire({
+          birthDate: '1991-03-04',
+          gender: 'female',
+          telecom: [{ system: 'phone', value: '555-0100' }],
+        }),
+        id: 's-1',
+      },
+      hasLine: true,
+      edits: 0,
+    })
+  })
+
+  it('keeps an edit of a merge with every field only the existing record holds, and its id', async () => {
+    const { editsMade } = renderSheet(reviewOfTyraIntoStoredWithPhone(), 'Tyra')
+    await userEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+
+    await replaceEditorTextWith(editorText().value.replace('"1991-03-04"', '"1990-01-02"'))
+    await userEvent.click(within(editor()).getByRole('button', { name: 'Keep edit' }))
+
+    expect(editsMade).toEqual([
+      Option.some(
+        storedOf({
+          ...tyraWire({ gender: 'female', telecom: [{ system: 'phone', value: '555-0100' }] }),
+          id: 's-1',
+        })
+      ),
+    ])
+  })
+
+  it('says what an edit of a record saved as new is written over', async () => {
+    renderSheet(asRead(), 'Dr Bell')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+
+    expect(
+      within(editor()).queryByText(
+        "Saved as is, in place of the record read from the file. Its resourceType can't be changed."
+      )
+    ).not.toBeNull()
+  })
+
+  it('disables Edit JSON while the files are read again', () => {
+    renderSheet(asRead(), 'Dr Bell', true)
+
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Edit JSON' }).disabled).toBe(true)
+  })
+
+  it('disables Change edit while the files are read again, and leaves Remove edit, which moves focus to the title', async () => {
+    const review = asRead()
+    const key = keyOf(review, 'Dr Bell')
+    const { record } = Option.getOrThrow(ImportPlan.get(review.plan, key))
+    const edited = afterEvent(
+      review,
+      ReviewMachine.Event.RecordEdited({
+        key,
+        edit: Option.some(IncomingRecord.resourceOf(record)),
+      })
+    )
+
+    renderSheet(edited, 'Dr Bell', true)
+    const disabled = ['Change edit', 'Remove edit'].map(
+      (name) => screen.getByRole<HTMLButtonElement>('button', { name }).disabled
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Remove edit' }))
+
+    expect({ disabled, focusOn: document.activeElement?.tagName }).toEqual({
+      disabled: [true, false],
+      focusOn: 'H3',
     })
   })
 })

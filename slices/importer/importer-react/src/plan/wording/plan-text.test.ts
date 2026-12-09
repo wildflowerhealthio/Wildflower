@@ -594,17 +594,17 @@ describe('the record editor’s text', () => {
     ])
   })
 
-  it('says which field an edit cannot change, what it is and what the edit says', () => {
+  it('says which field an edit cannot change, what it is and what the edit has, and to take out an id given to a record with none', () => {
     expect([
       fieldCannotBeChangedMessage('id', 'pat-1', 'pat-2'),
       fieldCannotBeChangedMessage('id', null, 'pat-2'),
       fieldCannotBeChangedMessage('id', 'pat-1', null),
       fieldCannotBeChangedMessage('resourceType', 'Patient', 'Observation'),
     ]).toEqual([
-      'id cannot be changed: it is pat-1, and the edit says pat-2.',
-      'id cannot be changed: the record has none, and the edit says pat-2.',
-      'id cannot be changed: it is pat-1, and the edit has none.',
-      'resourceType cannot be changed: it is Patient, and the edit says Observation.',
+      "The id can't be changed from pat-1. The edit has pat-2.",
+      "This record has no id until it's written. Take the id out of the edit.",
+      "The id can't be changed from pat-1. The edit has none.",
+      "The resourceType can't be changed from Patient. The edit has Observation.",
     ])
   })
 
@@ -623,8 +623,8 @@ describe('the record editor’s text', () => {
       shortenedValuesEditedMessage(['content.0.attachment.data']),
       shortenedValuesEditedMessage(['text.div', 'note.0.text']),
     ]).toEqual([
-      '1 shortened value (content.0.attachment.data) was edited: what is typed there replaces the whole value.',
-      '2 shortened values (text.div, note.0.text) were edited: what is typed there replaces the whole value.',
+      'You edited 1 shortened value (content.0.attachment.data). What you typed replaces the whole original value, not just what was shown.',
+      'You edited 2 shortened values (text.div, note.0.text). What you typed replaces the whole original value, not just what was shown.',
     ])
   })
 })

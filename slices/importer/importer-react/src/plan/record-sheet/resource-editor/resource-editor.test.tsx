@@ -4,6 +4,7 @@ import { type FhirResource, FhirResourceSchema } from '@wildflowerhealthio/fhir-
 import { Either, Schema } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import { NEW_RECORD_EDIT_LINE } from '../../wording/plan-text.ts'
 import {
   editableJsonOf,
   ImmutableFieldChangedError,
@@ -113,7 +114,7 @@ describe('tryKeep', () => {
       Either.isLeft(result) && result.left instanceof ImmutableFieldChangedError
         ? result.left.message
         : null
-    ).toBe('resourceType cannot be changed: it is Patient, and the edit says NotAResource.')
+    ).toBe("The resourceType can't be changed from Patient. The edit has NotAResource.")
   })
 
   it('should refuse a change to id', () => {
@@ -210,7 +211,7 @@ describe('tryKeep', () => {
       Either.isLeft(result) && result.left instanceof ImmutableFieldChangedError
         ? [result.left.field, result.left.message]
         : null
-    ).toEqual(['id', 'id cannot be changed: the record has none, and the edit says pat-1.'])
+    ).toEqual(['id', "This record has no id until it's written. Take the id out of the edit."])
   })
 })
 
@@ -230,6 +231,62 @@ describe('editableJsonOf', () => {
     // Assert
     expect(json).toMatchObject(wire)
     expect(tryKeep(JSON.stringify(json), json)).toEqual(Either.right(resource))
+  })
+
+  it.each([
+    {
+      name: 'a Patient, empty arrays and nulls at the top and inside its name',
+      wire: {
+        resourceType: 'Patient',
+        id: 'pat-1',
+        name: [{ family: 'Banks', given: ['Tyra'] }],
+        birthDate: '1990-01-02',
+      },
+    },
+    {
+      name: 'an Observation, empty arrays and nulls inside its code and value',
+      wire: {
+        resourceType: 'Observation',
+        status: 'final',
+        code: { coding: [{ system: 'http://loinc.org/', code: '718-7' }] },
+        valueQuantity: { value: 13.2, unit: 'g/dL' },
+      },
+    },
+  ])(
+    'should leave out every empty array and null decoding puts back, so the untouched text is the resource: $name',
+    ({ wire }) => {
+      // Arrange
+      const resource = decoded(wire)
+
+      // Act
+      const json = editableJsonOf(resource)
+
+      // Assert
+      expect({ json, kept: tryKeep(JSON.stringify(json), json) }).toEqual({
+        json: wire,
+        kept: Either.right(resource),
+      })
+    }
+  )
+
+  it('should keep an empty array or a null that decoding would not put back', () => {
+    // Arrange — a note is passed through as it is, so what it holds is the record's
+    const wire = {
+      resourceType: 'ImagingStudy',
+      status: 'available',
+      subject: { reference: 'Patient/pat-1' },
+      note: [{ text: 'Seen', authorString: null, extension: [] }],
+    }
+    const resource = decoded(wire)
+
+    // Act
+    const json = editableJsonOf(resource)
+
+    // Assert
+    expect({ json, kept: tryKeep(JSON.stringify(json), json) }).toEqual({
+      json: wire,
+      kept: Either.right(resource),
+    })
   })
 })
 
@@ -495,7 +552,13 @@ describe('ResourceEditor dialog', () => {
     const onEdit = vi.fn<(edit: FhirResource) => void>()
     const onClosed = vi.fn<() => void>()
     render(
-      <ResourceEditor title="Tyra Banks" resource={resource} onEdit={onEdit} onClosed={onClosed} />
+      <ResourceEditor
+        title="Tyra Banks"
+        line={NEW_RECORD_EDIT_LINE}
+        resource={resource}
+        onEdit={onEdit}
+        onClosed={onClosed}
+      />
     )
     return { onEdit, onClosed }
   }
@@ -519,16 +582,17 @@ describe('ResourceEditor dialog', () => {
     expect({
       title: screen.getByRole('heading', { level: 2 }).textContent,
       record: screen.getByRole('heading', { level: 3 }).textContent,
-      line:
-        screen.queryByText(
-          'Written as is, in place of the decoded record. Its resourceType and id cannot be changed.'
-        ) !== null,
-      text: textarea().value,
+      line: screen.queryByText(NEW_RECORD_EDIT_LINE) !== null,
+      text: Schema.decodeUnknownSync(Schema.parseJson())(textarea().value),
     }).toEqual({
-      title: 'Edit',
+      title: 'Edit JSON',
       record: 'Tyra Banks',
       line: true,
-      text: JSON.stringify(editableJsonOf(tyra), null, 2),
+      text: {
+        resourceType: 'Patient',
+        gender: 'female',
+        name: [{ family: 'Banks', given: ['Tyra'] }],
+      },
     })
   })
 
@@ -654,7 +718,7 @@ describe('ResourceEditor dialog', () => {
     // Assert
     expect(onEdit).not.toHaveBeenCalled()
     expect(screen.getByRole('alert').textContent).toContain(
-      'id cannot be changed: the record has none, and the edit says pat-2.'
+      "This record has no id until it's written. Take the id out of the edit."
     )
   })
 
@@ -680,7 +744,7 @@ describe('ResourceEditor dialog', () => {
         showsPlaceholder: true,
         kept: 0,
         warning:
-          '1 shortened value (name.0.family) was edited: what is typed there replaces the whole value.',
+          'You edited 1 shortened value (name.0.family). What you typed replaces the whole original value, not just what was shown.',
       },
       kept: [[decoded({ resourceType: 'Patient', name: [{ family: 'Banks' }], gender: 'female' })]],
     })
