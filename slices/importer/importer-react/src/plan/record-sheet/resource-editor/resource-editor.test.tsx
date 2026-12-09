@@ -8,9 +8,10 @@ import {
   editableJsonOf,
   ImmutableFieldChangedError,
   InvalidJsonError,
+  InvalidResourceError,
   PlaceholderEditedWarning,
+  parseRestoringSubstitutions,
   prettyPrintResource,
-  restoreSubstitutions,
   TRUNCATION_THRESHOLD,
   tryKeep,
 } from './resource-editor-helpers.ts'
@@ -80,20 +81,39 @@ describe('tryKeep', () => {
     if (Either.isLeft(result)) expect(result.left).toBeInstanceOf(InvalidJsonError)
   })
 
-  it('should refuse a schema-invalid edit', () => {
-    // Arrange — a JSON body that does not decode as any FhirResource variant.
+  it('should refuse a schema-invalid edit, saying where it goes wrong and nothing of the other resource types', () => {
+    // Arrange
     const original = parsedPatient('pat-1')
 
-    // Act — resourceType is not one of the recognised discriminants
-    const result = tryKeep(JSON.stringify({ resourceType: 'NotAResource' }), original)
+    // Act — a gender FHIR has no code for
+    const result = tryKeep(
+      JSON.stringify({ resourceType: 'Patient', id: 'pat-1', gender: 'not-a-gender' }),
+      original
+    )
 
     // Assert
-    expect(Either.isLeft(result)).toBe(true)
-    if (Either.isLeft(result)) {
-      // A schema failure surfaces as a ParseError, not one of our own errors.
-      expect(result.left).not.toBeInstanceOf(InvalidJsonError)
-      expect(result.left).not.toBeInstanceOf(ImmutableFieldChangedError)
-    }
+    expect(
+      Either.isLeft(result) && result.left instanceof InvalidResourceError
+        ? result.left.message
+        : null
+    ).toBe(
+      'The edit is not a valid record. gender: Expected <enum 4 value(s): "female" | "male" | "other" | "unknown">, actual "not-a-gender"'
+    )
+  })
+
+  it('should refuse a resourceType FHIR has none of as a change to resourceType', () => {
+    // Arrange
+    const original = parsedPatient('pat-1')
+
+    // Act
+    const result = tryKeep(JSON.stringify({ resourceType: 'NotAResource', id: 'pat-1' }), original)
+
+    // Assert
+    expect(
+      Either.isLeft(result) && result.left instanceof ImmutableFieldChangedError
+        ? result.left.message
+        : null
+    ).toBe('resourceType cannot be changed: it is Patient, and the edit says NotAResource.')
   })
 
   it('should refuse a change to id', () => {
@@ -263,17 +283,29 @@ describe('prettyPrintResource truncation', () => {
   })
 })
 
-describe('restoreSubstitutions', () => {
+describe('prettyPrintResource placeholders', () => {
+  it('should give each long value a placeholder of its own, though two are the same length', () => {
+    const longA = 'a'.repeat(TRUNCATION_THRESHOLD)
+    const longB = 'b'.repeat(TRUNCATION_THRESHOLD)
+
+    const { substitutions } = prettyPrintResource({ pages: [{ data: longA }, { data: longB }] })
+
+    expect(substitutions).toEqual([
+      { path: ['pages', 0, 'data'], placeholder: '[10,000 bytes]', original: longA },
+      { path: ['pages', 1, 'data'], placeholder: '[10,000 bytes #2]', original: longB },
+    ])
+  })
+})
+
+describe('parseRestoringSubstitutions', () => {
   it('should restore unchanged placeholders to originals', () => {
     const longValue = 'x'.repeat(TRUNCATION_THRESHOLD)
     const resource = { resourceType: 'Patient', id: 'p-1', data: longValue }
     const { text, substitutions } = prettyPrintResource(resource)
 
-    const parsed: unknown = JSON.parse(text)
-    const { restored, editedPlaceholders } = restoreSubstitutions(parsed, substitutions)
+    const restoredText = parseRestoringSubstitutions(text, substitutions)
 
-    expect(editedPlaceholders).toHaveLength(0)
-    expect(restored).toHaveProperty('data', longValue)
+    expect(restoredText).toEqual({ restored: resource, editedPlaceholders: [] })
   })
 
   it('should detect when a placeholder was edited', () => {
@@ -281,14 +313,28 @@ describe('restoreSubstitutions', () => {
     const resource = { resourceType: 'Patient', id: 'p-1', data: longValue }
     const { text, substitutions } = prettyPrintResource(resource)
 
-    const parsed: unknown = JSON.parse(text)
-    if (typeof parsed === 'object' && parsed !== null)
-      Reflect.set(parsed, 'data', 'user typed something')
-    const { restored, editedPlaceholders } = restoreSubstitutions(parsed, substitutions)
+    const restoredText = parseRestoringSubstitutions(
+      text.replace('[10,000 bytes]', 'user typed something'),
+      substitutions
+    )
 
-    expect(editedPlaceholders).toHaveLength(1)
-    expect(editedPlaceholders[0].path).toEqual(['data'])
-    expect(restored).toHaveProperty('data', 'user typed something')
+    expect(restoredText).toEqual({
+      restored: { ...resource, data: 'user typed something' },
+      editedPlaceholders: substitutions,
+    })
+  })
+
+  it('should not count a placeholder edited when the whole original is typed in its place', () => {
+    const longValue = 'x'.repeat(TRUNCATION_THRESHOLD)
+    const resource = { resourceType: 'Patient', id: 'p-1', data: longValue }
+    const { text, substitutions } = prettyPrintResource(resource)
+
+    const restoredText = parseRestoringSubstitutions(
+      text.replace('[10,000 bytes]', longValue),
+      substitutions
+    )
+
+    expect(restoredText).toEqual({ restored: resource, editedPlaceholders: [] })
   })
 
   it('should handle mixed edited and unedited placeholders', () => {
@@ -297,23 +343,78 @@ describe('restoreSubstitutions', () => {
     const resource = { resourceType: 'Patient', id: 'p-1', fieldA: longA, fieldB: longB }
     const { text, substitutions } = prettyPrintResource(resource)
 
-    const parsed: unknown = JSON.parse(text)
-    if (typeof parsed === 'object' && parsed !== null)
-      Reflect.set(parsed, 'fieldA', 'replaced by user')
-    // fieldB placeholder left intact
-    const { restored, editedPlaceholders } = restoreSubstitutions(parsed, substitutions)
+    // fieldB's placeholder is left intact
+    const restoredText = parseRestoringSubstitutions(
+      text.replace('[10,000 bytes]', 'replaced by user'),
+      substitutions
+    )
 
-    expect(editedPlaceholders).toHaveLength(1)
-    expect(editedPlaceholders[0].path).toEqual(['fieldA'])
-    expect(restored).toHaveProperty('fieldA', 'replaced by user')
-    expect(restored).toHaveProperty('fieldB', longB)
+    expect(restoredText).toEqual({
+      restored: { ...resource, fieldA: 'replaced by user' },
+      editedPlaceholders: substitutions.filter(({ path }) => path[0] === 'fieldA'),
+    })
   })
 
-  it('should be a no-op when there are no substitutions', () => {
-    const obj = { foo: 'bar' }
-    const { restored, editedPlaceholders } = restoreSubstitutions(obj, [])
-    expect(restored).toBe(obj)
-    expect(editedPlaceholders).toHaveLength(0)
+  /** Two pages whose data are too long to show, and the same length. */
+  const longA = 'a'.repeat(TRUNCATION_THRESHOLD)
+  const longB = 'b'.repeat(TRUNCATION_THRESHOLD)
+  const twoPages = { pages: [{ data: longA }, { data: longB }] }
+
+  it('should restore a placeholder to its own original where an element removed before it moved it', () => {
+    const { substitutions } = prettyPrintResource(twoPages)
+    const [, pageB] = substitutions.map(({ placeholder }) => ({ data: placeholder }))
+
+    // The first page is removed: the second page's placeholder now sits where the first's was.
+    const restoredText = parseRestoringSubstitutions(
+      JSON.stringify({ pages: [pageB] }),
+      substitutions
+    )
+
+    expect(restoredText).toEqual({
+      restored: { pages: [{ data: longB }] },
+      editedPlaceholders: substitutions.filter(({ original }) => original === longA),
+    })
+  })
+
+  it('should restore each placeholder to its own original where an element inserted before them moved them', () => {
+    const { substitutions } = prettyPrintResource(twoPages)
+    const [pageA, pageB] = substitutions.map(({ placeholder }) => ({ data: placeholder }))
+
+    const restoredText = parseRestoringSubstitutions(
+      JSON.stringify({ pages: [{ data: 'new' }, pageA, pageB] }),
+      substitutions
+    )
+
+    expect(restoredText).toEqual({
+      restored: { pages: [{ data: 'new' }, { data: longA }, { data: longB }] },
+      editedPlaceholders: [],
+    })
+  })
+
+  it('should restore placeholders to their own originals where the edit swaps them', () => {
+    const { substitutions } = prettyPrintResource(twoPages)
+    const [pageA, pageB] = substitutions.map(({ placeholder }) => ({ data: placeholder }))
+
+    const restoredText = parseRestoringSubstitutions(
+      JSON.stringify({ pages: [pageB, pageA] }),
+      substitutions
+    )
+
+    expect(restoredText).toEqual({
+      restored: { pages: [{ data: longB }, { data: longA }] },
+      editedPlaceholders: [],
+    })
+  })
+
+  it('should parse text with no substitutions as it is', () => {
+    expect(parseRestoringSubstitutions('{"foo":"bar"}', [])).toEqual({
+      restored: { foo: 'bar' },
+      editedPlaceholders: [],
+    })
+  })
+
+  it('should throw on text that is not JSON', () => {
+    expect(() => parseRestoringSubstitutions('{ not json', [])).toThrow(SyntaxError)
   })
 })
 
@@ -460,6 +561,38 @@ describe('ResourceEditor dialog', () => {
     })
   })
 
+  it('should keep nothing and close when the text is only laid out another way', async () => {
+    // Arrange
+    const { onEdit, onClosed } = renderEditor(tyra)
+    const fields = Schema.decodeUnknownSync(
+      Schema.parseJson(Schema.Record({ key: Schema.String, value: Schema.Unknown }))
+    )(textarea().value)
+
+    // Act — the same fields in the reverse order, on one line
+    await replaceTextWith(JSON.stringify(Object.fromEntries(Object.entries(fields).toReversed())))
+    await userEvent.click(screen.getByRole('button', { name: 'Keep edit' }))
+
+    // Assert
+    expect({ kept: onEdit.mock.calls.length, closed: onClosed.mock.calls.length }).toEqual({
+      kept: 0,
+      closed: 1,
+    })
+  })
+
+  it('should keep nothing and close when the text of a record with a long value is as it was', async () => {
+    // Arrange
+    const { onEdit, onClosed } = renderEditor(longNamed)
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Keep edit' }))
+
+    // Assert
+    expect({ kept: onEdit.mock.calls.length, closed: onClosed.mock.calls.length }).toEqual({
+      kept: 0,
+      closed: 1,
+    })
+  })
+
   it('should keep nothing and close on Cancel', async () => {
     // Arrange
     const { onEdit, onClosed } = renderEditor(tyra)
@@ -491,17 +624,23 @@ describe('ResourceEditor dialog', () => {
     }).toEqual({ kept: 0, closed: 0, alerts: 1 })
   })
 
-  it('should surface a schema-invalid edit without calling onEdit', async () => {
+  it('should surface a schema-invalid edit as one short line without calling onEdit', async () => {
     // Arrange
     const { onEdit } = renderEditor(tyra)
 
     // Act
-    await replaceTextWith(JSON.stringify({ resourceType: 'Nope' }))
+    await replaceTextWith(textarea().value.replace('"female"', '"not-a-gender"'))
     await userEvent.click(screen.getByRole('button', { name: 'Keep edit' }))
 
     // Assert — the failure is surfaced (role="alert") and the edit was refused
-    expect(onEdit).not.toHaveBeenCalled()
-    expect(screen.getByRole('alert')).toBeDefined()
+    const alert = screen.getByRole('alert').textContent
+    expect({
+      kept: onEdit.mock.calls.length,
+      said: alert.includes(
+        'The edit is not a valid record. gender: Expected <enum 4 value(s): "female" | "male" | "other" | "unknown">, actual "not-a-gender"'
+      ),
+      namesAnotherResourceType: alert.includes('Observation'),
+    }).toEqual({ kept: 0, said: true, namesAnotherResourceType: false })
   })
 
   it('should say that an id cannot be changed', async () => {
@@ -562,6 +701,29 @@ describe('ResourceEditor dialog', () => {
       closed: onClosed.mock.calls.length,
       alerts: screen.queryAllByRole('alert').length,
     }).toEqual({ kept: 0, closed: 0, alerts: 0 })
+  })
+
+  it('should keep a long value whole where a name inserted before it moves its placeholder', async () => {
+    // Arrange
+    const { onEdit } = renderEditor(longNamed)
+
+    // Act — another name put first, so the long family name is the second name's
+    await replaceTextWith(textarea().value.replace('"name": [', '"name": [{ "family": "Banks" },'))
+    await userEvent.click(screen.getByRole('button', { name: 'Keep edit' }))
+
+    // Assert — no warning, and the long value is whole where its placeholder went
+    expect({ alerts: screen.queryAllByRole('alert').length, kept: onEdit.mock.calls }).toEqual({
+      alerts: 0,
+      kept: [
+        [
+          decoded({
+            resourceType: 'Patient',
+            name: [{ family: 'Banks' }, { family: longFamily }],
+            gender: 'female',
+          }),
+        ],
+      ],
+    })
   })
 
   it('should keep a long value whole when the text is edited elsewhere and its placeholder is left as it is', async () => {

@@ -25,6 +25,7 @@ import {
   lifeLabsSettingsLine,
   choicesNotKeptLine,
   editsNotKeptLine,
+  editNotValidMessage,
   fieldCannotBeChangedMessage,
   shortenedValuePlaceholder,
   shortenedValuesEditedMessage,
@@ -586,8 +587,11 @@ describe('the record editor’s text', () => {
     ])
   })
 
-  it('stands in for a value too long to show by its length', () => {
-    expect(shortenedValuePlaceholder(10_000)).toBe('[10,000 bytes]')
+  it('stands in for a value too long to show by its length, numbered after the first of that length', () => {
+    expect([shortenedValuePlaceholder(10_000, 1), shortenedValuePlaceholder(10_000, 2)]).toEqual([
+      '[10,000 bytes]',
+      '[10,000 bytes #2]',
+    ])
   })
 
   it('says which field an edit cannot change, what it is and what the edit says', () => {
@@ -601,6 +605,16 @@ describe('the record editor’s text', () => {
       'id cannot be changed: the record has none, and the edit says pat-2.',
       'id cannot be changed: it is pat-1, and the edit has none.',
       'resourceType cannot be changed: it is Patient, and the edit says Observation.',
+    ])
+  })
+
+  it('says where an edit is not a valid record, and what was expected there', () => {
+    expect([
+      editNotValidMessage('name.0.family', 'Expected string, actual 3'),
+      editNotValidMessage('', 'Expected an object, actual 3'),
+    ]).toEqual([
+      'The edit is not a valid record. name.0.family: Expected string, actual 3',
+      'The edit is not a valid record. Expected an object, actual 3',
     ])
   })
 
