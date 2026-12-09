@@ -150,7 +150,7 @@ describe('MergeDifferences.chosenMergeWithDifferencesOf', () => {
   })
 })
 
-describe('MergeDifferences.mergeTogglingField', () => {
+describe('MergeDifferences.mergeReversingTake', () => {
   it('takes a field that was not taken and leaves one that was, keeping every other field', () => {
     const plan = planOf(needingDecision(tyra, [probableMatch(withPhone)]))
     const [possibleMerge] = possibleMergesOfRecord(possibleMergesOf(plan), tyra.key)
@@ -164,10 +164,10 @@ describe('MergeDifferences.mergeTogglingField', () => {
 
     expect([
       mergeShown(
-        MergeDifferences.mergeTogglingField(possibleMerge, HashSet.make('gender'), 'telecom')
+        MergeDifferences.mergeReversingTake(possibleMerge, HashSet.make('gender'), 'telecom')
       ),
       mergeShown(
-        MergeDifferences.mergeTogglingField(
+        MergeDifferences.mergeReversingTake(
           possibleMerge,
           HashSet.make('gender', 'telecom'),
           'gender'

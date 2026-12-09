@@ -231,6 +231,7 @@ that runs it. It imports `formats/` alone.
 Exports every entity below as its namespace, and the batch's types flat.
 `ComparableReferences` and the plain `differencesOf` stay inside
 `differences/`: other folders read differences through `DifferencesMemo`.
+`fieldsRemovedBy` is exported for the page.
 `copiesOf`, `BatchAsRead` and `DifferencesMemo` are exported for the other
 folders of the package. No app names them.
 
@@ -399,7 +400,16 @@ folders of the package. No app names them.
   `text` are never a difference. A narrative describes the resource it was
   written for, so a merge never takes one as a field. The identifiers a
   merge adds are `IdentifierUnion.missingFrom`. It is a pure function: equal
-  arguments give an equal list. Beside it, **`ComparableReferences`**
+  arguments give an equal list. **`fieldsRemovedBy(incoming, existing)`**
+  is its other side: the top-level fields the existing record has a value
+  for that the incoming record has none for, those writing it whole
+  removes, in the existing record's field order. Both sides are read as
+  `normalizedFieldsOf` writes them, so a field empty on either side has no
+  value there. `identifier` is never removed, since the write keeps the
+  existing record's own; a narrative or the rest of `meta`, though never
+  a difference, is removed like any field. The page reads it for an
+  edited merge's changed fields.
+  Beside it, **`ComparableReferences`**
   (`comparable-references.ts`) makes references compare by what they name. Its **`Type`** maps each literal
   naming a record of the import to the literal it compares by. A reference
   with a type and a qualified identifier drops its literal. A literal naming
@@ -543,16 +553,20 @@ Merge vocabulary:
 - Copies of one record under one key are not a merge: which copy is the
   record is `IncomingRecord`'s decision.
 
-- **`Contribution`** (`contribution.ts`) — **`Type`**
-  `{ existing, incomingResource, fieldsTaken, isEdit }`, what one incoming
-  record brings to `existing`. `incomingResource` is its resource as
-  reviewed, or that resource with its references resolved. `fieldsTaken`
-  are the fields taken from it, and `isEdit` says whether it is the
-  reviewer's edit. **`fromMerge(entry, merge, incomingResource)`** is what
-  the entry's record contributes by `merge`, for a caller that has read
-  that the entry's effective choice is that merge: `incomingResource` with
-  the fields the merge takes. **`fromEntryIfMerge(entry, incomingResource)`**
-  reads the effective choice itself, and gives `None` when it is not a
+- **`Contribution`** (`contribution.ts`) — **`Type`**, what one incoming
+  record brings to `existing`, by what decides the content written:
+  **`TakenFields`** `{ existing, incomingResource, fieldsTaken }`, the
+  fields taken from `incomingResource`, its resource as reviewed or that
+  resource with its references resolved; or **`Rewrite`**
+  `{ existing, edit }`, the reviewer's edit, which replaces the existing
+  record's content whole (the fields the choice takes stay on the choice).
+  **`resourceOf`** is the resource either brings. **`fromMerge(entry,
+  merge, incomingResource)`** is what the entry's record contributes by
+  `merge`, for a caller that has read that the entry's effective choice is
+  that merge: a `Rewrite` when the entry is edited, else `TakenFields`
+  with the fields the merge takes.
+  **`fromEntryIfMerge(entry, incomingResource)`** reads the effective
+  choice itself, and gives `None` when it is not a
   merge. **`MergeChoice`** is the choice that merges a record into an
   existing record, which `editStartOf` reads too.
 - **`MergeSequence`** (`merge-sequence.ts`) — **`Type`**: the contributions
@@ -561,10 +575,10 @@ Merge vocabulary:
   `existing` (**`existingOf`**).
   **`rebuiltIfChanged(mergeSequence)`** is the existing record rebuilt
   with its contributions applied, under its own id, or `None` when they do
-  not change it. Its fields are the last edit's, else its own. Each later
+  not change it. Its fields are the last `Rewrite`'s edit, else its own. Each later
   contribution's taken fields are laid over them, and later ones win. Its
-  identifiers gain every incoming resource's. They change it when one is an
-  edit, takes a field or adds an identifier. It reads the identifiers with
+  identifiers gain every incoming resource's. They change it when one is a
+  `Rewrite`, takes a field or adds an identifier. It reads the identifiers with
   them applied once.
   **`existingWithContributionsApplied(mergeSequence)`** is that rebuilt
   record, or the existing record itself, the same object, when they do not

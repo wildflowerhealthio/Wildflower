@@ -15,9 +15,9 @@ import {
   type FhirResourceWithId,
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, HashSet, Option, Record, Schema } from 'effect'
+import { Array as Arr, type Data, HashSet, Option, Record, Schema } from 'effect'
 
-import type * as Contribution from './contribution.ts'
+import * as Contribution from './contribution.ts'
 
 /**
  * The contributions to one existing record, in merge order
@@ -27,6 +27,9 @@ import type * as Contribution from './contribution.ts'
  * to ({@link existingOf}), and the others name the same record.
  */
 type Type = Arr.NonEmptyReadonlyArray<Contribution.Type>
+
+/** A contribution that takes fields. */
+type TakenFieldsContribution = Data.TaggedEnum.Value<Contribution.Type, 'TakenFields'>
 
 /**
  * `resource`'s every top-level field as its schema encodes it.
@@ -50,26 +53,29 @@ const existingOf = (mergeSequence: Type): FhirResourceWithId =>
 
 /**
  * The resource the existing record's fields start from, and the
- * contributions that take fields over it. When one of them is an edit, that
- * is the last edit and the contributions after it. Otherwise it is the
- * existing record itself and every contribution.
+ * contributions that take fields over it. When one of them is a `Rewrite`,
+ * that is the last rewrite's edit and the contributions after it. Otherwise
+ * it is the existing record itself and every contribution.
  */
 const baseOf = (
   mergeSequence: Type
-): { readonly base: FhirResource; readonly fieldContributions: readonly Contribution.Type[] } =>
-  Option.match(
-    Arr.findLastIndex(mergeSequence, ({ isEdit }) => isEdit),
-    {
-      onNone: () => ({
-        base: existingOf(mergeSequence),
-        fieldContributions: mergeSequence,
-      }),
-      onSome: (lastEdit) => ({
-        base: Arr.unsafeGet(mergeSequence, lastEdit).incomingResource,
-        fieldContributions: mergeSequence.slice(lastEdit + 1),
-      }),
-    }
-  )
+): {
+  readonly base: FhirResource
+  readonly fieldContributions: readonly TakenFieldsContribution[]
+} =>
+  Option.match(Arr.findLastIndex(mergeSequence, Contribution.is('Rewrite')), {
+    onNone: () => ({
+      base: existingOf(mergeSequence),
+      fieldContributions: Arr.filter(mergeSequence, Contribution.is('TakenFields')),
+    }),
+    onSome: (lastRewrite) => ({
+      base: Contribution.resourceOf(Arr.unsafeGet(mergeSequence, lastRewrite)),
+      fieldContributions: Arr.filter(
+        mergeSequence.slice(lastRewrite + 1),
+        Contribution.is('TakenFields')
+      ),
+    }),
+  })
 
 /** The existing record's own identifiers; none for a type with no `identifier` element. */
 const ownIdentifiersOf = (
@@ -85,10 +91,7 @@ const ownIdentifiersOf = (
  * that they lack (`IdentifierUnion.union`).
  */
 const identifiersOf = (mergeSequence: Type): readonly IdentifierAndReference.IdentifierType[] =>
-  IdentifierUnion.union(
-    ownIdentifiersOf(mergeSequence),
-    mergeSequence.map(({ incomingResource }) => incomingResource)
-  )
+  IdentifierUnion.union(ownIdentifiersOf(mergeSequence), mergeSequence.map(Contribution.resourceOf))
 
 const encodeIdentifier = Schema.encodeSync(IdentifierAndReference.IdentifierSchema)
 const decodeStored = Schema.decodeUnknownSync(StoredResourceSchema)
@@ -97,7 +100,7 @@ const decodeStored = Schema.decodeUnknownSync(StoredResourceSchema)
 const takenFieldsOf = ({
   incomingResource,
   fieldsTaken,
-}: Contribution.Type): Record.ReadonlyRecord<string, unknown> =>
+}: TakenFieldsContribution): Record.ReadonlyRecord<string, unknown> =>
   Record.filter(fieldsOf(incomingResource), (_, field) => HashSet.has(fieldsTaken, field))
 
 /**
@@ -107,23 +110,27 @@ const takenFieldsOf = ({
  */
 const withTakenFields = (
   fields: Record.ReadonlyRecord<string, unknown>,
-  contribution: Contribution.Type
+  contribution: TakenFieldsContribution
 ): Record.ReadonlyRecord<string, unknown> =>
   HashSet.size(contribution.fieldsTaken) === 0
     ? fields
     : { ...fields, ...takenFieldsOf(contribution) }
 
 /**
- * Whether the contributions change the existing record: one is an edit, one
- * takes a field, or `identifiers`, its identifiers once they are applied,
+ * Whether the contributions change the existing record: one is a `Rewrite`,
+ * one takes a field, or `identifiers`, its identifiers once they are applied,
  * hold one it lacks.
  */
 const isChangedBy = (
   mergeSequence: Type,
   identifiers: readonly IdentifierAndReference.IdentifierType[]
 ): boolean =>
-  mergeSequence.some(({ isEdit, fieldsTaken }) => isEdit || HashSet.size(fieldsTaken) > 0) ||
-  identifiers.length > ownIdentifiersOf(mergeSequence).length
+  mergeSequence.some(
+    Contribution.match({
+      TakenFields: ({ fieldsTaken }) => HashSet.size(fieldsTaken) > 0,
+      Rewrite: () => true,
+    })
+  ) || identifiers.length > ownIdentifiersOf(mergeSequence).length
 
 /**
  * The existing record rebuilt with its contributions applied, under its own

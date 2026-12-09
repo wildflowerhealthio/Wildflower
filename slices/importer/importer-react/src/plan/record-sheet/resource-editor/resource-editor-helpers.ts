@@ -9,12 +9,14 @@
  *
  * @packageDocumentation
  */
+import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResource, FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Data, Either, Option, ParseResult, pipe, Schema } from 'effect'
 
 import {
   editNotValidMessage,
   fieldCannotBeChangedMessage,
+  IDENTIFIERS_CHANGED_MESSAGE,
   shortenedValuePlaceholder,
   shortenedValuesEditedMessage,
 } from '../../wording/plan-text.ts'
@@ -223,6 +225,17 @@ class ReadOnlyFieldChanged extends Data.TaggedError('ReadOnlyFieldChanged')<{
 }
 
 /**
+ * The edit changed the record's identifiers: added, removed, reordered or
+ * changed one. The import keeps them to itself, since it matches records
+ * by them, and a merge only ever adds to the existing record's.
+ */
+class IdentifiersChanged extends Data.TaggedError('IdentifiersChanged') {
+  override get message(): string {
+    return IDENTIFIERS_CHANGED_MESSAGE
+  }
+}
+
+/**
  * The edit is JSON but does not decode as a FHIR resource: the first issue
  * decoding met, at `path`, where it expected what `expectation` says. Only
  * the first is kept: the `ParseError`'s own message spells out the schema
@@ -238,7 +251,12 @@ class EditNotValidRecord extends Data.TaggedError('EditNotValidRecord')<{
 }
 
 /** Why an edit was not kept: what the editor shows the reviewer in its place. */
-type EditRefusal = EditNotJson | ShortenedValuesEdited | ReadOnlyFieldChanged | EditNotValidRecord
+type EditRefusal =
+  | EditNotJson
+  | ShortenedValuesEdited
+  | ReadOnlyFieldChanged
+  | IdentifiersChanged
+  | EditNotValidRecord
 
 // ---------------------------------------------------------------------------
 // Keeping an edit
@@ -323,6 +341,34 @@ const refuseChangeTo =
       : Either.left(new ReadOnlyFieldChanged({ field, from, to }))
   }
 
+const decodeIdentifiers = Schema.decodeUnknownOption(
+  Schema.Array(IdentifierAndReference.IdentifierSchema)
+)
+const isSameIdentifiers = Schema.equivalence(Schema.Array(IdentifierAndReference.IdentifierSchema))
+
+/**
+ * The identifiers `json` holds, none when it has no `identifier` field;
+ * `None` when they do not decode, which decoding the edit reports.
+ */
+const identifiersIn = (
+  json: unknown
+): Option.Option<readonly IdentifierAndReference.IdentifierType[]> =>
+  decodeIdentifiers(isJsonObject(json) ? (json['identifier'] ?? []) : [])
+
+/**
+ * The edit, unless its identifiers differ from `original`'s. Identifiers
+ * that do not decode are left to {@link decodeEdit}.
+ */
+const refuseIdentifierChange =
+  (original: unknown) =>
+  (edit: unknown): Either.Either<unknown, IdentifiersChanged> =>
+    pipe(
+      Option.all([identifiersIn(original), identifiersIn(edit)]),
+      Option.exists(([from, to]) => !isSameIdentifiers(from, to))
+    )
+      ? Either.left(new IdentifiersChanged())
+      : Either.right(edit)
+
 /**
  * The edit decoded as a FHIR resource ({@link FhirResourceSchema}).
  *
@@ -343,8 +389,8 @@ const decodeEdit = (edit: unknown): Either.Either<FhirResource, EditNotValidReco
 /**
  * Try to keep one edit, `text`, of `original`: parse it, restoring each
  * shortened value from `substitutions`; refuse a changed shortened value
- * unless `keepEditedShortenedValues`; refuse a change to `resourceType` or
- * `id`; and decode it as a FHIR resource.
+ * unless `keepEditedShortenedValues`; refuse a change to `resourceType`,
+ * `id` or the identifiers; and decode it as a FHIR resource.
  *
  * @returns `Right` the decoded resource, or `Left` the first
  *   {@link EditRefusal} met, in that order
@@ -365,6 +411,7 @@ const tryKeep = ({
     Either.flatMap(refuseEditedShortenedValuesUnless(keepEditedShortenedValues)),
     Either.flatMap(refuseChangeTo('resourceType', original)),
     Either.flatMap(refuseChangeTo('id', original)),
+    Either.flatMap(refuseIdentifierChange(original)),
     Either.flatMap(decodeEdit)
   )
 
@@ -372,6 +419,7 @@ export {
   EditNotJson,
   EditNotValidRecord,
   editableJsonOf,
+  IdentifiersChanged,
   isSameResource,
   parseRestoringShortenedValues,
   prettyPrintResource,
