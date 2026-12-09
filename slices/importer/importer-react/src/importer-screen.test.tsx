@@ -33,7 +33,7 @@ import {
   NO_MATCH_TAG,
   NO_RECORDS_READ_SENTENCE,
   NOT_RECOGNISED_LINE,
-  NOTHING_TO_IMPORT_SENTENCE,
+  NOTHING_TO_WRITE_SENTENCE,
   noRecordsMatch,
   onImportLabel,
   OTHER_EXISTING_RECORDS_HEADING,
@@ -202,7 +202,7 @@ describe('ImporterScreen', () => {
     })
     expect(fileLinesIn(summary)).toEqual([['portal-session.har', '4 records · 4 new']])
     expect(statusLine()).toBe('Written as one transaction: all records or none.')
-    expect(importButton().textContent).toBe('Import · 4 new, 0 updated, 0 linked')
+    expect(writeButton().textContent).toBe('Import · 4 new, 0 updated, 0 linked')
     // The picker's source list, one identifier search per type, and one
     // batch reading the record under each id the import would write.
     expect(writes()).toHaveLength(0)
@@ -227,7 +227,7 @@ describe('ImporterScreen', () => {
     await userEvent.upload(screen.getByLabelText('Import file'), harFile('portal-session.har'))
 
     // Act
-    await userEvent.click(await findImportButton())
+    await userEvent.click(await findWriteButton())
 
     // Assert
     await screen.findByRole('heading', { name: COMPLETE_HEADING })
@@ -261,7 +261,7 @@ describe('ImporterScreen', () => {
     await userEvent.upload(screen.getByLabelText('Import file'), harFile('portal-session.har'))
 
     // Act
-    await userEvent.click(await findImportButton())
+    await userEvent.click(await findWriteButton())
 
     // Assert — the refusal is said, the plan is still up, and nothing landed
     const alert = await screen.findByRole('alert')
@@ -275,7 +275,7 @@ describe('ImporterScreen', () => {
     expect(writes().filter(isResourceWrite)).toHaveLength(0)
 
     // Act — import again
-    await userEvent.click(importButton())
+    await userEvent.click(writeButton())
 
     // Assert
     await screen.findByRole('heading', { name: COMPLETE_HEADING })
@@ -288,7 +288,7 @@ describe('ImporterScreen', () => {
     currentRunAuthed = routingServer({})
     render(<ImporterScreen />, { wrapper: withQueryClient })
     await userEvent.upload(screen.getByLabelText('Import file'), harFile('portal-session.har'))
-    await userEvent.click(await findImportButton())
+    await userEvent.click(await findWriteButton())
     await userEvent.click(await screen.findByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
     const written = writes().length
 
@@ -298,7 +298,7 @@ describe('ImporterScreen', () => {
     // Assert — every record links to the record the first import wrote
     const summary = await screen.findByRole('region', { name: 'Summary' })
     expect(fileLinesIn(summary)).toEqual([['portal-session.har', '4 records · 4 linked']])
-    expect(statusLine()).toBe(NOTHING_TO_IMPORT_SENTENCE)
+    expect(statusLine()).toBe(NOTHING_TO_WRITE_SENTENCE)
     expect(screen.queryByRole('button', { name: /^Import ·/ })).toBeNull()
     expect(writes()).toHaveLength(written)
   })
@@ -319,7 +319,7 @@ describe('ImporterScreen', () => {
       await screen.findByRole('checkbox', { name: 'Select server-session.har' })
     )
     await userEvent.click(screen.getByRole('button', { name: 'Use selected as source' }))
-    await userEvent.click(await findImportButton())
+    await userEvent.click(await findWriteButton())
     await screen.findByRole('heading', { name: COMPLETE_HEADING })
 
     // Assert — no source file written, and every record names the stored one
@@ -360,7 +360,7 @@ describe('ImporterScreen', () => {
     expect(countsIn(summary)['Needs a decision']).toEqual(['1', '1 open'])
     expect(fileLinesIn(summary)).toEqual([['a.har', '4 records · 3 new · 1 open']])
     expect(statusLine()).toBe('Select a Patient record for Tyra Banks from a.har.')
-    expect(importButton().disabled).toBe(true)
+    expect(writeButton().disabled).toBe(true)
   })
 
   it('offers the stored Patient a capture off another server names, already selected, and writes one Patient', async () => {
@@ -371,7 +371,7 @@ describe('ImporterScreen', () => {
       screen.getByLabelText('Import file'),
       harOf(tyraBanksHar(SERVER_A), 'a.har')
     )
-    await userEvent.click(await findImportButton())
+    await userEvent.click(await findWriteButton())
     await userEvent.click(await screen.findByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
     const [storedPatient] = resourceWrites('Patient')
     const firstImport = writes().length
@@ -397,7 +397,7 @@ describe('ImporterScreen', () => {
     expect(within(card).getByText('2 records will reference this record instead.')).toBeDefined()
 
     // Act
-    await userEvent.click(importButton())
+    await userEvent.click(writeButton())
     await screen.findByRole('heading', { name: COMPLETE_HEADING })
 
     // Assert — one Patient, the stored one, carrying both servers' identifiers,
@@ -446,7 +446,7 @@ describe('ImporterScreen', () => {
           .getAllByRole<HTMLInputElement>('radio')
           .map((radio) => radio.checked)
       ).toEqual([false, false, false, false])
-      expect(importButton().disabled).toBe(true)
+      expect(writeButton().disabled).toBe(true)
 
       // Act
       await userEvent.click(screen.getByRole('button', { name: GO_TO_RECORD_LABEL }))
@@ -478,10 +478,10 @@ describe('ImporterScreen', () => {
       )
 
       // Assert
-      expect(importButton().disabled).toBe(false)
+      expect(writeButton().disabled).toBe(false)
 
       // Act
-      await userEvent.click(importButton())
+      await userEvent.click(writeButton())
       await screen.findByRole('heading', { name: COMPLETE_HEADING })
 
       // Assert
@@ -508,7 +508,7 @@ describe('ImporterScreen', () => {
 
       // Act
       await userEvent.click(within(card).getByRole('radio', { name: SAVE_AS_NEW_LABEL }))
-      await userEvent.click(importButton())
+      await userEvent.click(writeButton())
       await screen.findByRole('heading', { name: COMPLETE_HEADING })
 
       // Assert — one Patient under neither namesake's id, both Observations naming it
@@ -543,7 +543,7 @@ describe('ImporterScreen', () => {
       ).toBeDefined()
 
       // Act
-      await userEvent.click(importButton())
+      await userEvent.click(writeButton())
       await screen.findByRole('heading', { name: COMPLETE_HEADING })
 
       // Assert — the Observations alone, each naming her by display and identifier only
@@ -639,7 +639,7 @@ describe('ImporterScreen', () => {
     )
 
     // Act
-    await userEvent.click(importButton())
+    await userEvent.click(writeButton())
 
     // Assert — every radio and the checkbox disabled, and a click changes nothing
     const controls = [
@@ -685,7 +685,7 @@ describe('ImporterScreen', () => {
     const card = await findManualInspectionRecordCard(
       'Select a Patient record for Tyra Banks from a.har'
     )
-    await userEvent.click(importButton())
+    await userEvent.click(writeButton())
     await screen.findByRole('alert')
 
     // Act
@@ -695,7 +695,7 @@ describe('ImporterScreen', () => {
     expect(within(screen.getByRole('alert')).getByText(REFUSED_MESSAGE)).toBeDefined()
 
     // Act — import again
-    await userEvent.click(importButton())
+    await userEvent.click(writeButton())
 
     // Assert
     await screen.findByRole('heading', { name: COMPLETE_HEADING })
@@ -772,10 +772,10 @@ describe('ImporterScreen', () => {
     await userEvent.upload(screen.getByLabelText('Import file'), harFile('portal-session.har'))
 
     // Act
-    await userEvent.click(await findImportButton())
+    await userEvent.click(await findWriteButton())
 
     // Assert — the button is disabled and there is no Cancel import
-    expect(importButton().disabled).toBe(true)
+    expect(writeButton().disabled).toBe(true)
     expect(screen.queryByRole('button', { name: CANCEL_IMPORT_LABEL })).toBeNull()
 
     // Act
@@ -826,7 +826,7 @@ describe('ImporterScreen', () => {
       currentRunAuthed = routingServer({})
       render(<ImporterScreen />, { wrapper: withQueryClient })
       await userEvent.upload(screen.getByLabelText('Import file'), harFile('portal-session.har'))
-      await userEvent.click(await findImportButton())
+      await userEvent.click(await findWriteButton())
       await userEvent.click(await screen.findByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
       const written = writes().length
 
@@ -919,7 +919,7 @@ describe('ImporterScreen', () => {
       currentRunAuthed = routingServer({})
       render(<ImporterScreen />, { wrapper: withQueryClient })
       await userEvent.upload(screen.getByLabelText('Import file'), harFile('portal-session.har'))
-      await userEvent.click(await findImportButton())
+      await userEvent.click(await findWriteButton())
       await userEvent.click(await screen.findByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
       const storedObservations = resourceWrites('Observation').map(({ id }) => id)
       await userEvent.upload(screen.getByLabelText('Import file'), harFile('portal-session.har'))
@@ -951,7 +951,7 @@ describe('ImporterScreen', () => {
 
       // Act
       await chooseFromGroupMenu(observations, 'Observation', createAllLabel(2))
-      await userEvent.click(importButton())
+      await userEvent.click(writeButton())
       await screen.findByRole('heading', { name: COMPLETE_HEADING })
 
       // Assert — two new Observations, neither under a stored one's id
@@ -968,7 +968,7 @@ describe('ImporterScreen', () => {
       currentRunAuthed = routingServer({})
       render(<ImporterScreen />, { wrapper: withQueryClient })
       await userEvent.upload(screen.getByLabelText('Import file'), harFile('portal-session.har'))
-      await userEvent.click(await findImportButton())
+      await userEvent.click(await findWriteButton())
       await userEvent.click(await screen.findByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
       await userEvent.upload(screen.getByLabelText('Import file'), harFile('portal-session.har'))
       await screen.findByRole('heading', { name: /^Observation ·/u })
@@ -1026,7 +1026,7 @@ describe('ImporterScreen', () => {
       )
 
       // Act
-      await userEvent.click(importButton())
+      await userEvent.click(writeButton())
       await screen.findByRole('heading', { name: COMPLETE_HEADING })
 
       // Assert — the stored Patient written with her gender
@@ -1047,7 +1047,7 @@ describe('ImporterScreen', () => {
       const decided = await screen.findByRole('region', { name: DECIDED_AUTOMATICALLY_HEADING })
 
       // Act
-      await userEvent.click(importButton())
+      await userEvent.click(writeButton())
 
       // Assert
       const controls = [
@@ -1089,7 +1089,7 @@ describe('ImporterScreen', () => {
     ])
 
     // Act
-    await userEvent.click(importButton())
+    await userEvent.click(writeButton())
     await screen.findByRole('heading', { name: COMPLETE_HEADING })
 
     // Assert — one transaction, one ImagingStudy carrying all three
@@ -1217,7 +1217,7 @@ describe('ImporterScreen', () => {
       expect(document.activeElement).toBe(observationText)
 
       // Act
-      await userEvent.click(importButton())
+      await userEvent.click(writeButton())
       await screen.findByRole('heading', { name: COMPLETE_HEADING })
 
       // Assert — the stored Patient written with the gender taken
@@ -1322,7 +1322,7 @@ describe('ImporterScreen', () => {
       ])
 
       // Act
-      await userEvent.click(importButton())
+      await userEvent.click(writeButton())
       await screen.findByRole('heading', { name: COMPLETE_HEADING })
 
       // Assert — one Patient, the stored one, carrying both servers' identifiers,
@@ -1400,7 +1400,7 @@ describe('ImporterScreen', () => {
       ])
 
       // Act
-      await userEvent.click(importButton())
+      await userEvent.click(writeButton())
       await screen.findByRole('heading', { name: COMPLETE_HEADING })
 
       // Assert
@@ -1468,7 +1468,7 @@ describe('ImporterScreen', () => {
         ['Patient/s-ashford', true],
         ['dont-add', false],
       ])
-      expect(importButton().disabled).toBe(false)
+      expect(writeButton().disabled).toBe(false)
     })
 
     it('leaves the choice as it was on Cancel and on Escape, and puts focus back on its link', async () => {
@@ -1605,7 +1605,7 @@ describe('ImporterScreen', () => {
       ])
 
       // Act
-      await userEvent.click(importButton())
+      await userEvent.click(writeButton())
       await screen.findByRole('heading', { name: COMPLETE_HEADING })
 
       // Assert — one Tyra, the stored one, beside the study's own Patient
@@ -1718,7 +1718,7 @@ describe('ImporterScreen', () => {
 
       // Assert — the plan read before stays, Import waits, the field keeps its focus
       expect(statusLine()).toBe(READING_AGAIN_MESSAGE)
-      expect(importButton().disabled).toBe(true)
+      expect(writeButton().disabled).toBe(true)
       expect(document.activeElement).toBe(zoneInput)
       expect(settingsSummaryOf(study)).toBe(`${SETTINGS_LABEL}${CHATHAM}`)
 
@@ -1738,11 +1738,11 @@ describe('ImporterScreen', () => {
         `Tyra Banks${CHANGED_CHIP}`,
         DONT_ADD_LABEL,
       ])
-      expect(importButton().disabled).toBe(false)
+      expect(writeButton().disabled).toBe(false)
 
       // Act
       planRunner = currentRunAuthed
-      await userEvent.click(importButton())
+      await userEvent.click(writeButton())
       await screen.findByRole('heading', { name: COMPLETE_HEADING })
 
       // Assert — the study started at noon on Chatham's clock, and Tyra is not written
@@ -1798,7 +1798,7 @@ describe('ImporterScreen', () => {
         dicomFile('I1.dcm', STUDY_AT_NOON)
       )
       await setTimeZone('DICOM image I1.dcm', CHATHAM)
-      await userEvent.click(await findImportButton())
+      await userEvent.click(await findWriteButton())
       await screen.findByRole('heading', { name: COMPLETE_HEADING })
       const written = writes()
         .filter(({ method }) => method === 'PUT')
@@ -1872,7 +1872,7 @@ describe('ImporterScreen', () => {
       expect(document.activeElement).toBe(firstZone)
     })
 
-    it('keeps the plan and says once, above the import bar, that the records could not be matched when the search of the read again fails', async () => {
+    it('keeps the plan and says once, above the write bar, that the records could not be matched when the search of the read again fails', async () => {
       // Arrange
       currentRunAuthed = routingServer({})
       let planRunner: RunAuthed = currentRunAuthed
@@ -1896,13 +1896,13 @@ describe('ImporterScreen', () => {
       expect(notice.textContent).toBe(`⚠Error: ${STUDY_NOT_MATCHED_AGAIN} ${TRY_AGAIN_LABEL}`)
       expect(screen.getAllByRole('alert')).toEqual([notice])
       expect(study.contains(notice)).toBe(false)
-      expect(notice.compareDocumentPosition(importButton())).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(notice.compareDocumentPosition(writeButton())).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
       expect([zoneInput.value, document.activeElement]).toEqual([CHATHAM, zoneInput])
-      expect(importButton().disabled).toBe(false)
+      expect(writeButton().disabled).toBe(false)
 
       // Act
       planRunner = currentRunAuthed
-      await userEvent.click(importButton())
+      await userEvent.click(writeButton())
       await screen.findByRole('heading', { name: COMPLETE_HEADING })
 
       // Assert — the plan read before is written
@@ -1965,7 +1965,7 @@ describe('ImporterScreen', () => {
       planRunner = routingServer({ failWrite: () => true })
 
       // Act
-      await userEvent.click(importButton())
+      await userEvent.click(writeButton())
 
       // Assert — the refusal said, and the read again's failure as before
       expect(await screen.findByText(REFUSED_MESSAGE)).toBeDefined()
@@ -1977,7 +1977,7 @@ describe('ImporterScreen', () => {
       await waitFor(() => {
         expect(screen.queryByText(STUDY_NOT_MATCHED_AGAIN)).toBeNull()
       })
-      await userEvent.click(importButton())
+      await userEvent.click(writeButton())
       await screen.findByRole('heading', { name: COMPLETE_HEADING })
 
       // Assert — the plan read again is written
@@ -2270,16 +2270,16 @@ const fileLinesIn = (summary: HTMLElement): readonly (readonly string[])[] =>
     .getAllByRole('listitem')
     .map((item) => [...item.children].map((child) => child.textContent))
 
-/** The import bar's sentence. */
+/** The write bar's sentence. */
 const statusLine = (): string | null =>
   within(screen.getByRole('region', { name: 'Import plan' })).getByRole('status').textContent
 
 /** The Import button, once the plan is up. */
-const findImportButton = (): Promise<HTMLButtonElement> =>
+const findWriteButton = (): Promise<HTMLButtonElement> =>
   screen.findByRole<HTMLButtonElement>('button', { name: /^Import ·/ })
 
 /** The Import button. */
-const importButton = (): HTMLButtonElement =>
+const writeButton = (): HTMLButtonElement =>
   screen.getByRole<HTMLButtonElement>('button', { name: /^Import ·/ })
 
 const withQueryClient = ({ children }: { readonly children: ReactNode }): JSX.Element => (

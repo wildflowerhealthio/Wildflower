@@ -54,7 +54,7 @@ import {
   existingRecordLabel,
   existingRecordOutcome,
   fileSetLine,
-  importButtonLabel,
+  writeButtonLabel,
   readySentence,
   refusalMessagesOf,
   saveAsNewConsequence,
@@ -147,9 +147,9 @@ describe('fileSetLine', () => {
   })
 })
 
-describe('importButtonLabel', () => {
+describe('writeButtonLabel', () => {
   it('names what is created, updated and linked, zeros included', () => {
-    expect(importButtonLabel(countsOf({ Create: 47, LinkToExisting: 65 }))).toBe(
+    expect(writeButtonLabel(countsOf({ Create: 47, LinkToExisting: 65 }))).toBe(
       'Import · 47 new, 0 updated, 65 linked'
     )
   })

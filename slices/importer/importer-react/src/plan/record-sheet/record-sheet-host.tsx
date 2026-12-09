@@ -21,7 +21,7 @@ interface RecordSheetHostProps {
   /** Every record of the review's resolution, titled once (`useReferencedRecords`). */
   readonly referencedRecords: ReferencedRecords
   /** Whether the write is in flight. */
-  readonly importInFlight: boolean
+  readonly writeInFlight: boolean
   /** Where focus goes when the sheet closes and the row that opened it is gone: a heading of the page, focusable from script (`tabIndex={-1}`). */
   readonly fallbackFocus: RefObject<HTMLElement | null>
   /** The rows that open the sheet, which read its action with `useOpenRecordAction`. */
@@ -56,7 +56,7 @@ interface RecordSheetHostProps {
 const RecordSheetHost = ({
   review,
   referencedRecords,
-  importInFlight,
+  writeInFlight,
   fallbackFocus,
   children,
 }: RecordSheetHostProps): JSX.Element => {
@@ -76,7 +76,7 @@ const RecordSheetHost = ({
             review={review}
             referencedRecords={referencedRecords}
             resolved={resolved}
-            importInFlight={importInFlight}
+            writeInFlight={writeInFlight}
             switchActiveRecord={switchActiveRecordInSheet}
             onClosed={closeRecordSheet}
           />

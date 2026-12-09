@@ -123,7 +123,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     `ImportMachine.Event.ReviewMachine`, and are taken only at Reviewing:
     `makeChoice(keys, choice)` `ChoiceMade`, `resetChoices(keys)`
     `ChoicesReset`, `pickExistingRecord(key, existing)`
-    `ExistingRecordPicked` and `askToImport()` `ImportAsked`. The rest
+    `ExistingRecordPicked` and `askToWrite()` `WriteAsked`. The rest
     deliver the import's own: `pickFiles(picks)` `FilesPicked`,
     `changeSettings(format, formatSettings)` `SettingsChanged`,
     `askToReadAgain()` (the not-applied notice's Try again)
@@ -133,11 +133,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     component of the review that calls an action reads it there with
     `useImportActions()`, which throws outside the screen's review: a row,
     a card, a group's menu, the existing-record picker's pick, the record
-    sheet's choice, the import bar, a file's Settings, the page's Cancel
+    sheet's choice, the write bar, a file's Settings, the page's Cancel
     import and the complete notice's Import more files. What changes with a
     choice or a phase stays a prop: the review, the plan, the rows, groups
     and entries, the possible merges, the settings, their status, the
-    choices not kept, the write's failure and `importInFlight`. Rows and cards are memoised over props equal in value, and a
+    choices not kept, the write's failure and `writeInFlight`. Rows and cards are memoised over props equal in value, and a
     context whose value changed with a choice would render every row and
     card that reads it again; the actions object is the same from render to
     render, so reading it renders none again. `ImportFilePicker`, before the
@@ -188,7 +188,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     still renders every row and card again, since it gives a new plan. It builds no review. Its tests, under
     StrictMode, pin one actions object through a choice, a settings
     change, a read again and an import, one transaction
-    for one Import asked (a new runner while the write is held), the
+    for one Write asked (a new runner while the write is held), the
     machine kept and the next action run through a new runner, the queries
     invalidated on the query client of the render whose action started the
     write, one read for one pick, a rejected run logged, a rejected read
@@ -199,7 +199,7 @@ The importer has no HTTP wire union to derive, so there is no separate
 - **`src/plan/`** — the import plan page. Its files sit in a folder per part
   of the page, each named for what it holds: `summary-card/`,
   `manual-inspection-records/` (the records a person inspects, as cards: those with no choice, or a choice that needs their eyes, one
-  `manual-inspection-record-card/` each), `import-bar/`, `automatic-choice-records/` (the records the importer chose
+  `manual-inspection-record-card/` each), `write-bar/`, `automatic-choice-records/` (the records the importer chose
   for, as rows: `people-section/`, `file-set-section/`,
   `resource-type-group/` and `automatic-choice-record-row/`), `record-sheet/`
   (one folder per section of the sheet, `details/` among them),
@@ -233,7 +233,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     was read under, `readAt`, the `plan`, its `resolution`, `totals` and
     `write`, and its `possibleMerges`. The components read these off it
     and derive none of them. It renders the `ImportPlanPage` at Reviewing
-    and Writing, and the `ImportCompleteNotice` at Done. At Reviewing the
+    and Writing, and the `WriteCompleteNotice` at Done. At Reviewing the
     page's `writeFailure` is the phase's `lastWriteFailure` and its
     `choicesNotKept` the count of the Review machine's `choicesNotKept`.
     `settingsStatusOf({ asSet, readUnder, isReadingAgain,
@@ -248,7 +248,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     at Writing, and that settings changed while a write is sent are said
     not applied, with no failure of a read again, at Writing and back at
     Reviewing when the write fails, and that neither a settings change at
-    Reviewing nor an import asked renders a row, or any other memoised
+    Reviewing nor a write asked renders a row, or any other memoised
     component, again.
     While a read again runs the plan shown stays and Import is disabled,
     and the page is never unmounted, so the settings field being typed in
@@ -285,7 +285,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     takes one more field or one fewer (`mergeTogglingField`).
   - `import-plan-page.tsx` — the Reviewing / Writing view: one column
     at most 720px wide holding the summary, the records that need a
-    decision, the import bar, the records decided automatically with each
+    decision, the write bar, the records decided automatically with each
     file's notes and Settings, and a centred **Cancel import**, which is
     gone while the write is in flight (`startOver`). It gives the import
     bar the settings status and the choices not kept, and the records
@@ -522,21 +522,21 @@ The importer has no HTTP wire union to derive, so there is no separate
     none is, partly checked otherwise. A click
     takes none when every one is taken (a link), else every one. It is the
     parent of the per-field list #1469 adds.
-  - `import-bar/import-bar.tsx` — `ImportBar`, the sticky bar, over the
+  - `write-bar/write-bar.tsx` — `WriteBar`, the sticky bar, over the
     review, whether the write is in flight and the settings' status; it
     matches the review's write and renders one of three parts.
-    `ReadyToImportAction` is the sentence and the Import button (`ImportButton`,
+    `ReadyToWriteAction` is the sentence and the Import button (`WriteButton`,
     "Import · 47 new, 2 updated, 65 linked", described by the sentence).
     `UndecidedRecordAction` is a warning line naming the first record with
     no choice, **Go to record** (which scrolls that record's card into view,
     smoothly unless the reader asked for reduced motion, and focuses its
-    first radio) and the button disabled. `NothingToImportSentence`, when
+    first radio) and the button disabled. `NothingToWriteSentence`, when
     nothing would be written, is a sentence alone (one for a plan whose
     records are all the same as existing ones, one for files no record could
     be read from). While the files are read again under changed settings the
     ready sentence is "Reading the files again under the new settings…" and
     the button is disabled. Above it, full width, the page renders three
-    lines, each in its own file in `import-bar/` and each only when it has
+    lines, each in its own file in `write-bar/` and each only when it has
     something to say. `WriteFailureNotice` is why the last write did not end
     in an import, in a danger `Notice` listing each distinct refusal.
     `SettingsNotAppliedNotice` is settings not applied to the plan shown, by
@@ -865,7 +865,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     shown as fhir-r4 gives them (`CodeableConcept.labelOrCode`,
     `Quantity.text`), the same two rules `field-value-text.ts` reads them
     by, so a value reads the same in a title and in a difference.
-  - `import-complete-notice.tsx` — a section labelled by its heading,
+  - `write-complete-notice.tsx` — a section labelled by its heading,
     **Import complete**, then a success `Notice` of what was created,
     updated and linked, with **Import more files** as its action.
   - `wording/plan-text.ts` — every sentence, label and plural the page shows.
@@ -1200,7 +1200,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
 - `importer-screen.settings-keys.test.tsx` replaces the DICOM decode with
   one that keys each file's Patient by the equipment time zone (no format a
   jsdom test can read changes a key with a setting), and pins that a time
-  zone change says the choice it could not keep above the import bar, keeps
+  zone change says the choice it could not keep above the write bar, keeps
   the other, and stops saying so at the next choice.
 - `plan/wording/plan-text.test.ts` pins the page's sentences as whole values (both write failures' and a file's settings' among them), and as a property that a file set's line
   leaves out exactly its zero parts and its parts sum to its records; `plan/wording/record-text.test.ts` pins a record's
@@ -1258,7 +1258,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   `plan/automatic-choice-records/file-set-section/set-every-record-menu.test.tsx`
   sets every record of a group from its menu, the rows not shown and those
   folded included;
-  `plan/import-bar/import-bar.test.tsx` renders what the bar and the
+  `plan/write-bar/write-bar.test.tsx` renders what the bar and the
   lines above it say for each state, `plan/summary-card/summary-card.test.tsx`
   the summary's title and open count and `summary-files.test.ts` its file
   lines and picked-file count, and

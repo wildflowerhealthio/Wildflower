@@ -25,7 +25,7 @@ interface ChangedFieldsSectionProps {
   /** The record the sheet is open for, as `review` resolves it: the record whose merge the fields are taken into. */
   readonly resolved: PlanResolution.ResolvedRecord
   /** Whether the write is in flight: no field can be taken until it settles. */
-  readonly importInFlight: boolean
+  readonly writeInFlight: boolean
 }
 
 /**
@@ -103,7 +103,7 @@ const ChangedFieldItem = ({
 const ChangedFieldsSection = ({
   review,
   resolved,
-  importInFlight,
+  writeInFlight,
 }: ChangedFieldsSectionProps): JSX.Element | null => {
   const { makeChoice } = useImportActions()
   const changedFields = useChangedFields(review, resolved)
@@ -118,7 +118,7 @@ const ChangedFieldsSection = ({
         >
           {changedFieldsHeadline(takenShare)}
         </p>
-        <fieldset disabled={importInFlight} className={styles['changed-fields-section']}>
+        <fieldset disabled={writeInFlight} className={styles['changed-fields-section']}>
           <ul className={styles['changed-fields-section__fields']}>
             {fields.map((changedField) => (
               <ChangedFieldItem

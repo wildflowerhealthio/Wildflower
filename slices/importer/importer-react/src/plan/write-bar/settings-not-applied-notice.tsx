@@ -14,7 +14,7 @@ interface SettingsNotAppliedNoticeProps {
 }
 
 /**
- * Above the import bar, while the reviewer's settings were not applied: by
+ * Above the write bar, while the reviewer's settings were not applied: by
  * format, and why the last read again failed, with Try again. Nothing
  * otherwise.
  */

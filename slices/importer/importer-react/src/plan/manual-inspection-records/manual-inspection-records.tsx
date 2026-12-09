@@ -17,7 +17,7 @@ import styles from './manual-inspection-records.module.css'
 interface ManualInspectionRecordsProps {
   readonly review: Review
   /** Whether the write is in flight: no choice can be made until it settles. */
-  readonly importInFlight: boolean
+  readonly writeInFlight: boolean
 }
 
 /**
@@ -32,7 +32,7 @@ interface ManualInspectionRecordsProps {
  */
 const ManualInspectionRecords = ({
   review,
-  importInFlight,
+  writeInFlight,
 }: ManualInspectionRecordsProps): JSX.Element | null => {
   const headingRef = useRef<HTMLHeadingElement>(null)
   const entriesNeedingDecision = review.plan.entries.filter(PlanEntry.needsDecision)
@@ -62,7 +62,7 @@ const ManualInspectionRecords = ({
             }
             possibleMerges={possibleMergesOfRecord(review.possibleMerges, entry.record.key)}
             domId={manualInspectionRecordCardDomId(index)}
-            importInFlight={importInFlight}
+            writeInFlight={writeInFlight}
             openExistingRecordPicker={openExistingRecordPicker}
           />
         ) : null

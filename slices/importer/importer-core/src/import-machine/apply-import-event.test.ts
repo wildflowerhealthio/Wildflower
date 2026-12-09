@@ -54,16 +54,16 @@ describe('ImportMachine: files picked', () => {
 
   it('should plan the files picked from every phase, overtaking whatever was under way', () => {
     // Arrange
-    const importing = writing(reviewing())
+    const whileWriting = writing(reviewing())
     const states = [
       foldOf([Event.FilesPicked({ picks: PICKS })]),
       failed(),
       apply({ state: reviewing(), event: lifeLabsZoneChanged() }).destination,
-      importing,
+      whileWriting,
       apply({
-        state: importing,
+        state: whileWriting,
         event: writingEvent(
-          WritingMachine.Event.ResourcesWereWritten({ answers: writeOf(importing) })
+          WritingMachine.Event.ResourcesWereWritten({ answers: writeOf(whileWriting) })
         ),
       }).destination,
     ]
@@ -107,15 +107,15 @@ describe('ImportMachine: settings changed and a read again asked', () => {
 
   it('should keep a settings change while writing, the write still awaited and nothing read again', () => {
     // Arrange
-    const importing = writing(reviewing())
+    const whileWriting = writing(reviewing())
 
     // Act
-    const changed = apply({ state: importing, event: lifeLabsZoneChanged() })
+    const changed = apply({ state: whileWriting, event: lifeLabsZoneChanged() })
 
     // Assert
     expect({
       settings: changed.destination.settings,
-      isSamePhase: changed.destination.phase === importing.phase,
+      isSamePhase: changed.destination.phase === whileWriting.phase,
       sideEffects: changed.sideEffects,
     }).toEqual({
       settings: SETTINGS_WITH_VANCOUVER,
@@ -238,16 +238,16 @@ describe('ImportMachine: starting over', () => {
   it('should go back to Picking from every phase but Picking, which it leaves as it is', () => {
     // Arrange
     const choosing = initial(defaultFormatSettings)
-    const importing = writing(reviewing())
+    const whileWriting = writing(reviewing())
     const states = [
       foldOf([Event.FilesPicked({ picks: PICKS })]),
       failed(),
       reviewing(),
-      importing,
+      whileWriting,
       apply({
-        state: importing,
+        state: whileWriting,
         event: writingEvent(
-          WritingMachine.Event.ResourcesWereWritten({ answers: writeOf(importing) })
+          WritingMachine.Event.ResourcesWereWritten({ answers: writeOf(whileWriting) })
         ),
       }).destination,
     ]

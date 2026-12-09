@@ -141,7 +141,7 @@ const applyPlanningEventAtReviewing = ({
   })
 
 /**
- * The Review machine's event, the import being at Reviewing. Import asked
+ * The Review machine's event, the import being at Reviewing. Write asked
  * while a read again is under way changes nothing. Finished, the import is
  * at Writing with the review handed on, the Writing machine started on
  * the resources of its write.
@@ -153,7 +153,7 @@ const applyReviewEventAtReviewing = ({
   readonly state: StateAt<'Reviewing'>
   readonly event: Data.TaggedEnum.Value<Event, 'ReviewMachine'>
 }): Transition =>
-  reviewEvent._tag === 'ImportAsked' && Option.isSome(state.phase.readAgain)
+  reviewEvent._tag === 'WriteAsked' && Option.isSome(state.phase.readAgain)
     ? { destination: state, sideEffects: [] }
     : applyMachineOutcome({
         state,

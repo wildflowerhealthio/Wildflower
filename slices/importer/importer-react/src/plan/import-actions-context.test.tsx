@@ -43,11 +43,11 @@ const referencedRecords = referencedRecordsOf(review.readAt, review.resolution)
 /** The two lists of the plan page under `actions`, as the screen renders them, each time a new element with the same props. */
 const listsUnder = (actions: ImportActions): JSX.Element => (
   <PlanContexts actions={actions}>
-    <ManualInspectionRecords review={review} importInFlight={false} />
+    <ManualInspectionRecords review={review} writeInFlight={false} />
     <AutomaticChoiceRecords
       review={review}
       referencedRecords={referencedRecords}
-      importInFlight={false}
+      writeInFlight={false}
       settings={defaultFormatSettings}
       headingRef={createRef()}
     />

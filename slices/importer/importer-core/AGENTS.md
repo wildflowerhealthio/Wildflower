@@ -945,7 +945,7 @@ Its events:
 - Each of the three ends in `applyPlanChanged({ state, plan })`, private
   to the file: the review of the same batch with the plan, through the
   same resolution memo (`reviewWithPlan`), the choices not kept cleared.
-- `ImportAsked`: hand on the review and its write's resources, when the
+- `WriteAsked`: hand on the review and its write's resources, when the
   write is ready and writes something (`writeToSendOf`). Else nothing
   changes. The write is the one the review holds: nothing is resolved
   again.
@@ -1257,7 +1257,7 @@ own. `landReferences` is a step of resolving.
   resource once in plan order (the first written under its literal
   reference), or **`Blocked`** `{ undecided }`, the keys
   of the records with no choice, in plan order. **`of(resolution)`** is
-  the one way to build one; **`isNothingToImport`**, a ready write of
+  the one way to build one; **`isNothingToWrite`**, a ready write of
   nothing; **`match`**.
 - **`PlanTotals`** (`plan-totals.ts`) — **`Counts`** `{ byLabel, needsDecision }`: the
   resolved records under each `PlanResolution.Label`, every label present,
@@ -1456,7 +1456,7 @@ between phases:
 - `PlanningMachine` at Reviewing: to the read again under way, if any.
 - `ReviewMachine` at Reviewing: to the Review machine. When it hands on the
   review ready to write, Writing, the Writing machine giving its write.
-  `ImportAsked` while a read again is under way changes nothing.
+  `WriteAsked` while a read again is under way changes nothing.
 - `WritingMachine` at Writing: to the Writing machine. When it finishes, Done.
   When it fails, Reviewing, at the review it left, with the failure
   (`ReviewMachine.resumeReviewing`).

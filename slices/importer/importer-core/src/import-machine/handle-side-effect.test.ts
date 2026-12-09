@@ -40,7 +40,7 @@ describe('failedAnswerTo', () => {
     // Arrange
     const asked = apply({
       state: reviewing(),
-      event: Event.ReviewMachine({ event: ReviewMachine.Event.ImportAsked() }),
+      event: Event.ReviewMachine({ event: ReviewMachine.Event.WriteAsked() }),
     })
 
     // Act

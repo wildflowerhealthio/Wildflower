@@ -1,4 +1,4 @@
-.import-complete-notice {
+.write-complete-notice {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
@@ -7,7 +7,7 @@
   margin: 0 auto;
 }
 
-.import-complete-notice__heading {
+.write-complete-notice__heading {
   margin: 0;
   font-size: var(--font-size-7);
   font-weight: var(--font-weight-3);

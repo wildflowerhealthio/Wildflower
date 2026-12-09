@@ -11,8 +11,8 @@ import {
 import { type Data, Match, Option } from 'effect'
 import type { JSX } from 'react'
 
-import { ImportCompleteNotice } from './import-complete-notice.tsx'
 import { ImportPlanPage } from './import-plan-page.tsx'
+import { WriteCompleteNotice } from './write-complete-notice.tsx'
 
 /** A phase that holds a review: Reviewing, Writing or Done. */
 type PhaseHoldingReview = Data.TaggedEnum.Value<
@@ -49,7 +49,7 @@ const ReviewedPlan = ({ settings, phase }: ReviewedPlanProps): JSX.Element =>
         <ImportPlanPage
           review={review}
           writeFailure={lastWriteFailure}
-          importInFlight={false}
+          writeInFlight={false}
           settings={settings}
           settingsStatus={settingsStatusOf({
             asSet: settings,
@@ -64,7 +64,7 @@ const ReviewedPlan = ({ settings, phase }: ReviewedPlanProps): JSX.Element =>
         <ImportPlanPage
           review={review}
           writeFailure={Option.none()}
-          importInFlight
+          writeInFlight
           settings={settings}
           settingsStatus={settingsStatusOf({
             asSet: settings,
@@ -75,7 +75,7 @@ const ReviewedPlan = ({ settings, phase }: ReviewedPlanProps): JSX.Element =>
           choicesNotKept={0}
         />
       ),
-      Done: ({ review }) => <ImportCompleteNotice totals={review.totals} />,
+      Done: ({ review }) => <WriteCompleteNotice totals={review.totals} />,
     })
   )
 
