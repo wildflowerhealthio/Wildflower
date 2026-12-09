@@ -100,7 +100,11 @@ The importer has no HTTP wire union to derive, so there is no separate
 ## Module layout
 
 - **`src/importer-screen.tsx`** — the flow, top to bottom: one exhaustive
-  `Match` over the phase of the import's state (`useImportMachine`).
+  `Match` over the phase of the import's state (`useImportMachine`), under
+  react-tundraish's `StepIndicator`, which marks the step the phase is a
+  part of (`stepOf`, one exhaustive match: Picking, Planning and Failed are
+  Choose files, Reviewing is Plan, Writing and Done are Import). Its words
+  are `src/importer-screen-text.ts`'s.
   Picking, Planning and Failed are one `ImportFilePicker`, Choose files,
   told where the read of its batch is (`readStatusOf`: `NotAsked`,
   `Reading` or `Failed`): while reading, its Continue is busy; a failed
@@ -302,8 +306,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     what it differs on, when it differs on something
     (`chosenMergeWithDifferencesOf`), and the merge that
     reverses whether it takes one field (`mergeReversingTake`).
-  - `import-plan-page.tsx` — the Reviewing / Writing view: one column
-    at most 720px wide holding the summary, the records that need a
+  - `import-plan-page.tsx` — the Reviewing / Writing view: one column,
+    as wide as the screen it sits in, holding the summary, the records that need a
     decision, the write bar, the records decided automatically with each
     file's notes and Settings, and a centred **Cancel import**, which is
     gone while the write is in flight (`startOver`). It gives the import
