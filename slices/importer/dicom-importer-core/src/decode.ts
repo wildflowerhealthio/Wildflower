@@ -12,6 +12,7 @@ import { DocumentReferenceContext } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   type AdoptedFileSet,
   type DecodedFileSet,
+  FileSetNote,
   type FileSetRecord,
   type FormatDecode,
   type PickedFile,
@@ -138,8 +139,10 @@ const sectionTitle = (header: DicomHeader.Type): string => {
 }
 
 /** How one file reads in the notes: which series and instance of the study it is. */
-const contributionNote = ({ fileName, header }: StudyFile): string =>
-  `${fileName}: series ${header.seriesNumber ?? header.seriesInstanceUid}, instance ${header.instanceNumber ?? header.sopInstanceUid}.`
+const contributionNote = ({ fileName, header }: StudyFile): FileSetNote.Type =>
+  FileSetNote.routine(
+    `${fileName}: series ${header.seriesNumber ?? header.seriesInstanceUid}, instance ${header.instanceNumber ?? header.sopInstanceUid}.`
+  )
 
 /**
  * The notes for an issuer the study's keys could not use: one whose text
@@ -150,20 +153,24 @@ const contributionNote = ({ fileName, header }: StudyFile): string =>
 const issuerNotes = (
   ordered: readonly StudyFile[],
   { patient, accessions }: StudyIdentifiers
-): readonly string[] => [
-  ...Arr.dedupe(ordered.flatMap(({ header }) => header.undecodableIssuers)).map(
-    (reason) => `${reason} The issuer is read as not stated.`
+): readonly FileSetNote.Type[] => [
+  ...Arr.dedupe(ordered.flatMap(({ header }) => header.undecodableIssuers)).map((reason) =>
+    FileSetNote.routine(`${reason} The issuer is read as not stated.`)
   ),
   ...Arr.getSomes([
     Option.map(
       Option.flatMap(patient, ({ unresolvedIssuer }) => unresolvedIssuer),
       (issuer) =>
-        `IssuerOfPatientIDQualifiersSequence states ${issuer} — the PatientID is keyed as one whose issuer is not stated.`
+        FileSetNote.routine(
+          `IssuerOfPatientIDQualifiersSequence states ${issuer} — the PatientID is keyed as one whose issuer is not stated.`
+        )
     ),
     Option.map(
       Option.flatMap(Arr.head(accessions), ({ unresolvedIssuer }) => unresolvedIssuer),
       (issuer) =>
-        `IssuerOfAccessionNumberSequence states ${issuer} — the AccessionNumber is keyed as one whose issuer is not stated.`
+        FileSetNote.routine(
+          `IssuerOfAccessionNumberSequence states ${issuer} — the AccessionNumber is keyed as one whose issuer is not stated.`
+        )
     ),
   ]),
 ]
@@ -177,15 +184,17 @@ const accessionDisplay = ({ key }: IssuedIdentifier): string =>
  *
  * @param ordered - The study's files in study order ({@link orderedInstances})
  */
-const studyNotes = (ordered: readonly StudyFile[]): readonly string[] => {
+const studyNotes = (ordered: readonly StudyFile[]): readonly FileSetNote.Type[] => {
   const identifiers = studyIdentifiersOf(ordered)
-  const notes: string[] = [...issuerNotes(ordered, identifiers)]
+  const notes: FileSetNote.Type[] = [...issuerNotes(ordered, identifiers)]
   const { accessions } = identifiers
   if (accessions.length === 0) {
-    notes.push('No AccessionNumber — no ServiceRequest will be created.')
+    notes.push(FileSetNote.routine('No AccessionNumber — no ServiceRequest will be created.'))
   } else if (accessions.length > 1) {
     notes.push(
-      `Files disagree on AccessionNumber (${accessions.map(accessionDisplay).join(', ')}) — the ServiceRequest uses ${accessionDisplay(accessions[0])}.`
+      FileSetNote.attentionNeeded(
+        `Files disagree on AccessionNumber (${accessions.map(accessionDisplay).join(', ')}) — the ServiceRequest uses ${accessionDisplay(accessions[0])}.`
+      )
     )
   }
   // A one-file study's contribution is its whole section; only a study spread
@@ -312,7 +321,11 @@ const decodeStudy = (
       return {
         pickedFiles: identifiedPickedFiles,
         sectionedList: SectionedList.empty(),
-        notes: ['No patient identity in the DICOM header (no PatientID or PatientName).'],
+        notes: [
+          FileSetNote.attentionNeeded(
+            'No patient identity in the DICOM header (no PatientID or PatientName).'
+          ),
+        ],
       }
     }
 
@@ -333,8 +346,9 @@ const decodeStudy = (
  * Instance UID: under a different patient key, which is a different person or
  * the same Patient ID under an issuer spelled differently.
  */
-const SHARED_STUDY_NOTE =
+const SHARED_STUDY_NOTE = FileSetNote.actionRequired(
   "Other files in this pick state the same StudyInstanceUID under a different PatientID or issuer — they are read apart but key one ImagingStudy, so whichever is imported last replaces the other's series and patient. Import only one of them."
+)
 
 /** The `ImagingStudy` keys a set's records carry: one per study, so at most one. */
 const imagingStudyKeysOf = (fileSet: DecodedFileSet.Type): readonly string[] =>

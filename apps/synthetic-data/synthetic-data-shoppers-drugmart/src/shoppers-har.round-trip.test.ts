@@ -8,7 +8,7 @@ import { harImporter } from '@wildflowerhealthio/har-importer-core'
 import { isSourceFileOf } from '@wildflowerhealthio/importer-core/formats'
 import { importCopiesWithSuggestions } from '@wildflowerhealthio/importer-core/import-with-suggestions'
 import { fileCopiesOf, noServer } from '@wildflowerhealthio/importer-core/planning'
-import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import { FileSetNote, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import {
   dinOf,
@@ -57,7 +57,7 @@ const VALID_DAYS = 365
 
 /** What one import extracted, source file excluded. */
 interface Imported {
-  readonly notes: readonly string[]
+  readonly notes: readonly FileSetNote.Type[]
   readonly unreadableFiles: readonly unknown[]
   readonly resources: readonly FhirResource[]
   readonly requests: readonly MedicationRequestWithId[]
@@ -246,10 +246,18 @@ describe(
       await assertRoundTrip((_run, imported) => {
         expect(imported.unreadableFiles).toEqual([])
         expect(imported.notes).toEqual([
-          'Matched no importer: https://mypharmacy.shoppersdrugmart.ca/en/login',
-          'Matched no importer: https://mypharmacy.shoppersdrugmart.ca/en/healthdashboard/',
-          'Matched no importer: https://mypharmacy.shoppersdrugmart.ca/en/prescription-dashboard/?nav=featured-services/prescription-icon',
-          'Matched no importer: https://mypharmacy.shoppersdrugmart.ca/en/prescription-history',
+          FileSetNote.routine(
+            'Matched no importer: https://mypharmacy.shoppersdrugmart.ca/en/login'
+          ),
+          FileSetNote.routine(
+            'Matched no importer: https://mypharmacy.shoppersdrugmart.ca/en/healthdashboard/'
+          ),
+          FileSetNote.routine(
+            'Matched no importer: https://mypharmacy.shoppersdrugmart.ca/en/prescription-dashboard/?nav=featured-services/prescription-icon'
+          ),
+          FileSetNote.routine(
+            'Matched no importer: https://mypharmacy.shoppersdrugmart.ca/en/prescription-history'
+          ),
         ])
       })
     })

@@ -4,6 +4,7 @@ import { HarFromJson, HttpArchive, emitHar } from '@wildflowerhealthio/http-arch
 import type { AdoptedFileSet } from '@wildflowerhealthio/importer-fundamentals'
 import {
   DecodedFileSet,
+  FileSetNote,
   FormatDecode,
   PickedFile,
   SectionedList,
@@ -232,7 +233,7 @@ describe('harImporter.decode', () => {
   it('should note the response no kind claimed instead of dropping it silently', async () => {
     const decoded = await readOne(pickedHar())
 
-    expect(decoded.notes).toEqual([`Matched no importer: ${NOISE_URL}`])
+    expect(decoded.notes).toEqual([FileSetNote.routine(`Matched no importer: ${NOISE_URL}`)])
   })
 
   it('should note each duplicate, unparseable, and body-less response exactly once', async () => {
@@ -285,9 +286,11 @@ describe('harImporter.decode', () => {
       decoded.sectionedList.sections.map((section) => [section.title, section.rows.length])
     ).toEqual([[duplicatePatientUrl, 1]])
     expect(decoded.notes).toEqual([
-      `Duplicate of an earlier response — not imported: ${duplicatePatientUrl}`,
-      `Could not be parsed and will not import: ${unparseableUrl}`,
-      `The archive captured no response body: ${bodylessUrl}`,
+      FileSetNote.routine(
+        `Duplicate of an earlier response — not imported: ${duplicatePatientUrl}`
+      ),
+      FileSetNote.attentionNeeded(`Could not be parsed and will not import: ${unparseableUrl}`),
+      FileSetNote.attentionNeeded(`The archive captured no response body: ${bodylessUrl}`),
     ])
   })
 
@@ -425,7 +428,7 @@ describe('harImporter.decode over a capture of a DocumentReference and its Binar
     const fileSet = await decodeOne(pickedDocumentWithBinary())
 
     expect(fileSet.notes).toEqual([
-      `Duplicate of an earlier response — not imported: ${BINARY_URL}`,
+      FileSetNote.routine(`Duplicate of an earlier response — not imported: ${BINARY_URL}`),
     ])
 
     expect(
@@ -485,7 +488,11 @@ describe('harImporter.decode over a Binary read served as its raw content', () =
 
     expect({ rows: SectionedList.rows(decoded.sectionedList), notes: decoded.notes }).toEqual({
       rows: [],
-      notes: [`A Binary served as its raw content, not as FHIR JSON — not imported: ${BINARY_URL}`],
+      notes: [
+        FileSetNote.attentionNeeded(
+          `A Binary served as its raw content, not as FHIR JSON — not imported: ${BINARY_URL}`
+        ),
+      ],
     })
   })
 })

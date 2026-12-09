@@ -5,16 +5,20 @@
  *
  * @packageDocumentation
  */
-import type { FormatDecode, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import type {
+  FileSetNote,
+  FormatDecode,
+  PickedFile,
+} from '@wildflowerhealthio/importer-fundamentals'
 import type { Array as Arr } from 'effect'
 
 import type * as FileSetOrigin from '../records/file-set-origin.ts'
 import type * as PlacedResource from '../records/placed-resource.ts'
 
-/** The notes one file set's decode left, beside the file set (its `origin`). */
+/** The notes one file set's decode left, each by its job, beside the file set (its `origin`). */
 interface FileSetNotes {
   readonly origin: FileSetOrigin.Type
-  readonly notes: Arr.NonEmptyReadonlyArray<string>
+  readonly notes: Arr.NonEmptyReadonlyArray<FileSetNote.Type>
 }
 
 /**

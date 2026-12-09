@@ -16,6 +16,7 @@ import {
   type AdoptedFileSet,
   DecodedFileSet,
   type FileImporter,
+  FileSetNote,
   type FileSetRow,
   FormatDecode,
   type PickedFile,
@@ -191,8 +192,12 @@ describe('decodeStudy', () => {
       )
     )
     expect(result.notes).toEqual([
-      'IssuerOfPatientIDQualifiersSequence states pacs.example.org (DNS), which names no URI — the PatientID is keyed as one whose issuer is not stated.',
-      'IssuerOfAccessionNumberSequence states 1.02.3 (ISO), which names no URI — the AccessionNumber is keyed as one whose issuer is not stated.',
+      FileSetNote.routine(
+        'IssuerOfPatientIDQualifiersSequence states pacs.example.org (DNS), which names no URI — the PatientID is keyed as one whose issuer is not stated.'
+      ),
+      FileSetNote.routine(
+        'IssuerOfAccessionNumberSequence states 1.02.3 (ISO), which names no URI — the AccessionNumber is keyed as one whose issuer is not stated.'
+      ),
     ])
     expect(
       result.sectionedList.sections[0]?.rows.map(({ resource }) =>
@@ -237,7 +242,9 @@ describe('decodeStudy', () => {
     const result = await Effect.runPromise(
       decodeStudy(sample({ AccessionNumber: undefined }), defaultDicomSettings)
     )
-    expect(result.notes.some((n) => n.includes('AccessionNumber'))).toBe(true)
+    expect(result.notes).toEqual([
+      FileSetNote.routine('No AccessionNumber — no ServiceRequest will be created.'),
+    ])
     expect(localKeysOf(result)).not.toContain('service-request')
   })
 
@@ -249,7 +256,11 @@ describe('decodeStudy', () => {
       )
     )
     expect(result.sectionedList.sections).toEqual([])
-    expect(result.notes.some((n) => n.includes('patient identity'))).toBe(true)
+    expect(result.notes).toEqual([
+      FileSetNote.attentionNeeded(
+        'No patient identity in the DICOM header (no PatientID or PatientName).'
+      ),
+    ])
   })
 
   it('treats a delimiters-only PatientName as no patient identity', async () => {
@@ -264,7 +275,11 @@ describe('decodeStudy', () => {
       )
     )
     expect(result.sectionedList.sections).toEqual([])
-    expect(result.notes.some((n) => n.includes('patient identity'))).toBe(true)
+    expect(result.notes).toEqual([
+      FileSetNote.attentionNeeded(
+        'No patient identity in the DICOM header (no PatientID or PatientName).'
+      ),
+    ])
   })
 
   it('resource keys are stable across the empty settings', async () => {
@@ -338,8 +353,8 @@ describe('decodeStudy', () => {
     it('notes what each file contributed, in study order', async () => {
       const result = await Effect.runPromise(decodeStudy(twoFiles, defaultDicomSettings))
       expect(result.notes).toEqual([
-        'a.dcm: series 1, instance I1.',
-        'b.dcm: series 2, instance I2.',
+        FileSetNote.routine('a.dcm: series 1, instance I1.'),
+        FileSetNote.routine('b.dcm: series 2, instance I2.'),
       ])
     })
 
@@ -358,7 +373,11 @@ describe('decodeStudy', () => {
         ),
       ]
       const result = await Effect.runPromise(decodeStudy(conflicting, defaultDicomSettings))
-      expect(result.notes[0]).toContain('disagree on AccessionNumber')
+      expect(result.notes[0]).toEqual(
+        FileSetNote.attentionNeeded(
+          'Files disagree on AccessionNumber (ACC002, ACC001) — the ServiceRequest uses ACC002.'
+        )
+      )
       const request = adoptedOf(result).sectionedList.sections[0].rows.find(
         (r) => r.importerAssignedKey === importerAssignedKeyOf(result, 'service-request')
       )?.resource
@@ -553,6 +572,7 @@ describe('the DICOM decode', () => {
       true,
       true,
     ])
+    expect(FileSetNote.is('ActionRequired')(SHARED_STUDY_NOTE)).toBe(true)
   })
 
   it('notes the shared study when one Patient ID is issued under two spellings', async () => {

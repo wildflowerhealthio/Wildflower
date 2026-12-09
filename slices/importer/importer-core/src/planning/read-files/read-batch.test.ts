@@ -4,6 +4,7 @@ import { type FhirResourceWithId, Patient } from '@wildflowerhealthio/fhir-r4/re
 import {
   DecodedFileSet,
   DecodeFunction,
+  FileSetNote,
   type PickedFile,
   Section,
   SectionedList,
@@ -77,9 +78,9 @@ const importerAssignedKeys = (formatCopies: FormatCopies<FormatKind>): readonly 
 const recordCopiesOf = (formatCopies: FormatCopies<FormatKind>): readonly PlacedResource.Type[] =>
   formatCopies.copies.filter(({ resource }) => resource.resourceType !== 'DocumentReference')
 
-/** Every note a format's file sets left, set by set. */
+/** Every note's text a format's file sets left, set by set. */
 const notesOf = (formatCopies: FormatCopies<FormatKind>): readonly string[] =>
-  formatCopies.notes.flatMap(({ notes }) => notes)
+  formatCopies.notes.flatMap(({ notes }) => notes.map(({ text }) => text))
 
 /** A Patient its source calls `id`, detached as a decoder hands it over. */
 const fakeResource = (id: string): DetachedResource.Type =>
@@ -109,7 +110,7 @@ const fakeDecode = <K extends FormatKind>(kind: K): DecodeFunction.Type<unknown,
                 },
               ]),
             ]),
-            notes: [`${kind}:${JSON.stringify(settings)}`],
+            notes: [FileSetNote.routine(`${kind}:${JSON.stringify(settings)}`)],
           }),
   })
 

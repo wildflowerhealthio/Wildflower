@@ -20,6 +20,7 @@ import {
 import { Array as Arr, Effect, Either, Option, type ParseResult, pipe } from 'effect'
 
 import type * as AdoptedFileSet from './adopted-file-set.ts'
+import type * as FileSetNote from './file-set-note.ts'
 import type * as FileSetRecord from './file-set-record.ts'
 import type * as FileSetRow from './file-set-row.ts'
 import type * as PickedFile from './picked-file.ts'
@@ -78,7 +79,7 @@ interface PickedFileIdentity {
 interface Type {
   readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFileIdentity>
   readonly sectionedList: SectionedList.Type<FileSetRecord.Type>
-  readonly notes: readonly string[]
+  readonly notes: readonly FileSetNote.Type[]
 }
 
 /** `pickedFile`, identifying as nothing: a picked file of a format whose files do not name themselves. */

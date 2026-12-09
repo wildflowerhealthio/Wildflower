@@ -11,6 +11,7 @@ import {
   DecodedFileSet,
   DecodeFunction,
   FileImporter,
+  FileSetNote,
   type FileSetRecord,
   FormatDecode,
   PickedFile,
@@ -146,9 +147,9 @@ const sourceFileCopiesOf = (result: FormatCopies<string>): readonly PlacedResour
 const recordCopiesOf = (result: FormatCopies<string>): readonly PlacedResource.Type[] =>
   result.copies.filter(({ resource }) => resource.resourceType !== 'DocumentReference')
 
-/** Every note of `result`, set by set. */
+/** Every note's text of `result`, set by set. */
 const notesOf = (result: FormatCopies<string>): readonly string[] =>
-  result.notes.flatMap(({ notes }) => notes)
+  result.notes.flatMap(({ notes }) => notes.map(({ text }) => text))
 
 /** The source file a single-pick decode leads with. */
 const mintedSourceFile = async (
@@ -479,7 +480,11 @@ const decodeGroup = (
             }))
           ),
         ]),
-        notes: [`${groupOf(pickedFiles[0].fileName) ?? '?'}: ${pickedFiles.length} files`],
+        notes: [
+          FileSetNote.routine(
+            `${groupOf(pickedFiles[0].fileName) ?? '?'}: ${pickedFiles.length} files`
+          ),
+        ],
       })
 
 const groupedDecode = decodeAndImport(
