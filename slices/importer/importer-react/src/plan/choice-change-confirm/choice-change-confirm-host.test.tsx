@@ -116,13 +116,14 @@ describe('ChoiceChangeConfirmHost', () => {
     })
   })
 
-  it('asks before a change of one record that removes its edit, makes nothing on Cancel, and makes it, then calls afterChange, on Change choice', async () => {
+  it('asks before a change of one record that removes its edit, makes nothing on Cancel, and makes it, then calls afterChange, on Change and remove edits', async () => {
     // Arrange
     const { plan, storedEntry } = editedPlan()
     const makeChoice = makeChoiceCallingAfterChange()
     const afterChange = vi.fn()
     const { providedActions } = renderHost(plan, importActionsOf({ makeChoice }))
-    const confirm = (): HTMLElement => screen.getByRole('dialog', { name: 'Change the choice?' })
+    const confirm = (): HTMLElement =>
+      screen.getByRole('dialog', { name: 'Remove edits to this resource?' })
     const dontAddStored = (): void => {
       act(() => {
         providedActions().makeChoice([storedEntry.record.key], RecordChoice.DontAdd(), {
@@ -133,14 +134,16 @@ describe('ChoiceChangeConfirmHost', () => {
 
     // Act
     dontAddStored()
-    const line = within(confirm()).getByText(/^This also removes/u).textContent
+    const line = within(confirm()).getByText(/^Your edits were made/u).textContent
     await userEvent.click(within(confirm()).getByRole('button', { name: 'Cancel' }))
     const afterCancel = {
       made: makeChoice.mock.calls.length,
       afterChange: afterChange.mock.calls.length,
     }
     dontAddStored()
-    await userEvent.click(within(confirm()).getByRole('button', { name: 'Change choice' }))
+    await userEvent.click(
+      within(confirm()).getByRole('button', { name: 'Change and remove edits' })
+    )
 
     // Assert
     expect({
@@ -150,7 +153,7 @@ describe('ChoiceChangeConfirmHost', () => {
       afterChange: afterChange.mock.calls.length,
       stillAsked: screen.queryByRole('dialog') !== null,
     }).toEqual({
-      line: 'This also removes your edit. What you typed is lost.',
+      line: "Your edits were made for this resource's current choice, so changing it removes them. What you typed will be lost.",
       afterCancel: { made: 0, afterChange: 0 },
       made: [[[storedEntry.record.key], RecordChoice.DontAdd()]],
       afterChange: 1,
@@ -170,11 +173,11 @@ describe('ChoiceChangeConfirmHost', () => {
         RecordChoice.DontAdd()
       )
     })
-    const confirm = screen.getByRole('dialog', { name: 'Change the choices?' })
+    const confirm = screen.getByRole('dialog', { name: 'Remove edits to 1 record?' })
 
     // Assert
-    expect(within(confirm).getByText(/^This also removes/u).textContent).toBe(
-      'This also removes 1 edit. What you typed in it is lost.'
+    expect(within(confirm).getByText(/^1 of these records/u).textContent).toBe(
+      '1 of these records has edits made for its current choice, so changing it removes them. What you typed in it will be lost.'
     )
   })
 
@@ -199,9 +202,12 @@ describe('ChoiceChangeConfirmHost', () => {
     )
     const cancel = async (): Promise<void> => {
       await userEvent.click(
-        within(screen.getByRole('dialog', { name: 'Change the choice?' })).getByRole('button', {
-          name: 'Cancel',
-        })
+        within(screen.getByRole('dialog', { name: 'Remove edits to this resource?' })).getByRole(
+          'button',
+          {
+            name: 'Cancel',
+          }
+        )
       )
     }
 
@@ -239,7 +245,7 @@ describe('ChoiceChangeConfirmHost', () => {
     // Assert
     expect({
       same: providedActions() === first,
-      asked: screen.queryByRole('dialog', { name: 'Change the choice?' }) !== null,
+      asked: screen.queryByRole('dialog', { name: 'Remove edits to this resource?' }) !== null,
       made: makeChoice.mock.calls.length,
     }).toEqual({ same: true, asked: true, made: 0 })
   })
