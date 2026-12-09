@@ -23047,6 +23047,1239 @@
         }
       }
     },
+    "/Endpoint": {
+      "get": {
+        "tags": [
+          "Endpoint"
+        ],
+        "operationId": "Endpoint.SearchByGet",
+        "parameters": [
+          {
+            "name": "_count",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "a string to be decoded into a number"
+            },
+            "required": false,
+            "description": "a string to be decoded into a number"
+          },
+          {
+            "name": "_cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "identifier",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "suspended",
+                "error",
+                "off",
+                "entered-in-error",
+                "test"
+              ]
+            },
+            "required": false
+          },
+          {
+            "name": "connection-type",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Bundle",
+                  "description": "A container for a collection of resources.",
+                  "required": [
+                    "resourceType",
+                    "type"
+                  ],
+                  "properties": {
+                    "resourceType": {
+                      "type": "string",
+                      "enum": [
+                        "Bundle"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Logical id of this artifact."
+                    },
+                    "meta": {
+                      "type": "object",
+                      "description": "Metadata about the resource."
+                    },
+                    "implicitRules": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "language": {
+                      "type": "string",
+                      "description": "Language of the resource content."
+                    },
+                    "identifier": {
+                      "type": "object",
+                      "description": "A persistent identifier for the bundle that will not change as a bundle is copied from server to server."
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "document",
+                        "message",
+                        "transaction",
+                        "transaction-response",
+                        "batch",
+                        "batch-response",
+                        "history",
+                        "searchset",
+                        "collection"
+                      ],
+                      "description": "Indicates the purpose of this bundle - how it is intended to be used."
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "The date/time that the bundle was assembled."
+                    },
+                    "total": {
+                      "type": "integer",
+                      "description": "If a set of search matches, this is the (potentially estimated) total number of entries of type \"match\" across all pages in the search."
+                    },
+                    "link": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "A series of links that provide context to this bundle."
+                    },
+                    "entry": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "description": "An entry in a bundle resource - will either contain a resource or information about a resource (transactions and history only).",
+                        "properties": {
+                          "fullUrl": {
+                            "type": "string"
+                          },
+                          "link": {
+                            "type": "array",
+                            "items": {
+                              "type": "object"
+                            }
+                          },
+                          "request": {
+                            "type": "object"
+                          },
+                          "resource": {
+                            "type": "object"
+                          },
+                          "response": {
+                            "type": "object"
+                          },
+                          "search": {
+                            "type": "object"
+                          }
+                        }
+                      },
+                      "description": "An entry in a bundle resource."
+                    },
+                    "signature": {
+                      "type": "object",
+                      "description": "Digital Signature - base64 encoded. XML-DSig or a JWT."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "503": {
+            "description": "ServiceUnavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Endpoint"
+        ],
+        "operationId": "Endpoint.Create",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Endpoint",
+                  "description": "The technical details of an endpoint that can be used for electronic services, such as for web services providing XDS.b or a REST endpoint for another FHIR server.",
+                  "required": [
+                    "resourceType",
+                    "status",
+                    "connectionType",
+                    "payloadType",
+                    "address"
+                  ],
+                  "properties": {
+                    "resourceType": {
+                      "type": "string",
+                      "enum": [
+                        "Endpoint"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Logical id of this artifact."
+                    },
+                    "meta": {
+                      "type": "object",
+                      "description": "Metadata about the resource."
+                    },
+                    "implicitRules": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "A set of rules under which this content was created."
+                    },
+                    "language": {
+                      "type": "string",
+                      "description": "Language of the resource content."
+                    },
+                    "text": {
+                      "type": "object",
+                      "description": "Human-readable summary of the resource."
+                    },
+                    "contained": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "extension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "modifierExtension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "identifier": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Identifies this endpoint across multiple systems."
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "suspended",
+                        "error",
+                        "off",
+                        "entered-in-error",
+                        "test"
+                      ],
+                      "description": "The status of the endpoint."
+                    },
+                    "connectionType": {
+                      "type": "object",
+                      "description": "Protocol/Profile/Standard to be used with this endpoint connection."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "A name that this endpoint can be identified by."
+                    },
+                    "managingOrganization": {
+                      "type": "object",
+                      "description": "Organization that manages this endpoint (might not be the organization that exposes the endpoint)."
+                    },
+                    "contact": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Contact details for source (e.g. troubleshooting)."
+                    },
+                    "period": {
+                      "type": "object",
+                      "description": "Interval the endpoint is expected to be operational."
+                    },
+                    "payloadType": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "The type of content that may be used at this endpoint (e.g. XDS Discharge summaries)."
+                    },
+                    "payloadMimeType": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Mimetype to send. If not specified, the content could be anything (including no payload, if the connectionType defined this)."
+                    },
+                    "address": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "The technical base address for connecting to this endpoint."
+                    },
+                    "header": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Usage depends on the channel type."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailable"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "title": "Endpoint",
+                "description": "The technical details of an endpoint that can be used for electronic services, such as for web services providing XDS.b or a REST endpoint for another FHIR server.",
+                "required": [
+                  "resourceType",
+                  "status",
+                  "connectionType",
+                  "payloadType",
+                  "address"
+                ],
+                "properties": {
+                  "resourceType": {
+                    "type": "string",
+                    "enum": [
+                      "Endpoint"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "Logical id of this artifact."
+                  },
+                  "meta": {
+                    "type": "object",
+                    "description": "Metadata about the resource."
+                  },
+                  "implicitRules": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "A set of rules under which this content was created."
+                  },
+                  "language": {
+                    "type": "string",
+                    "description": "Language of the resource content."
+                  },
+                  "text": {
+                    "type": "object",
+                    "description": "Human-readable summary of the resource."
+                  },
+                  "contained": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "extension": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "modifierExtension": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "identifier": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Identifies this endpoint across multiple systems."
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "suspended",
+                      "error",
+                      "off",
+                      "entered-in-error",
+                      "test"
+                    ],
+                    "description": "The status of the endpoint."
+                  },
+                  "connectionType": {
+                    "type": "object",
+                    "description": "Protocol/Profile/Standard to be used with this endpoint connection."
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "A name that this endpoint can be identified by."
+                  },
+                  "managingOrganization": {
+                    "type": "object",
+                    "description": "Organization that manages this endpoint (might not be the organization that exposes the endpoint)."
+                  },
+                  "contact": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Contact details for source (e.g. troubleshooting)."
+                  },
+                  "period": {
+                    "type": "object",
+                    "description": "Interval the endpoint is expected to be operational."
+                  },
+                  "payloadType": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "The type of content that may be used at this endpoint (e.g. XDS Discharge summaries)."
+                  },
+                  "payloadMimeType": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Mimetype to send. If not specified, the content could be anything (including no payload, if the connectionType defined this)."
+                  },
+                  "address": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "The technical base address for connecting to this endpoint."
+                  },
+                  "header": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Usage depends on the channel type."
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/Endpoint/{id}": {
+      "get": {
+        "tags": [
+          "Endpoint"
+        ],
+        "operationId": "Endpoint.GetById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Endpoint",
+                  "description": "The technical details of an endpoint that can be used for electronic services, such as for web services providing XDS.b or a REST endpoint for another FHIR server.",
+                  "required": [
+                    "resourceType",
+                    "status",
+                    "connectionType",
+                    "payloadType",
+                    "address"
+                  ],
+                  "properties": {
+                    "resourceType": {
+                      "type": "string",
+                      "enum": [
+                        "Endpoint"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Logical id of this artifact."
+                    },
+                    "meta": {
+                      "type": "object",
+                      "description": "Metadata about the resource."
+                    },
+                    "implicitRules": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "A set of rules under which this content was created."
+                    },
+                    "language": {
+                      "type": "string",
+                      "description": "Language of the resource content."
+                    },
+                    "text": {
+                      "type": "object",
+                      "description": "Human-readable summary of the resource."
+                    },
+                    "contained": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "extension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "modifierExtension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "identifier": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Identifies this endpoint across multiple systems."
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "suspended",
+                        "error",
+                        "off",
+                        "entered-in-error",
+                        "test"
+                      ],
+                      "description": "The status of the endpoint."
+                    },
+                    "connectionType": {
+                      "type": "object",
+                      "description": "Protocol/Profile/Standard to be used with this endpoint connection."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "A name that this endpoint can be identified by."
+                    },
+                    "managingOrganization": {
+                      "type": "object",
+                      "description": "Organization that manages this endpoint (might not be the organization that exposes the endpoint)."
+                    },
+                    "contact": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Contact details for source (e.g. troubleshooting)."
+                    },
+                    "period": {
+                      "type": "object",
+                      "description": "Interval the endpoint is expected to be operational."
+                    },
+                    "payloadType": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "The type of content that may be used at this endpoint (e.g. XDS Discharge summaries)."
+                    },
+                    "payloadMimeType": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Mimetype to send. If not specified, the content could be anything (including no payload, if the connectionType defined this)."
+                    },
+                    "address": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "The technical base address for connecting to this endpoint."
+                    },
+                    "header": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Usage depends on the channel type."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound"
+          },
+          "503": {
+            "description": "ServiceUnavailable"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Endpoint"
+        ],
+        "operationId": "Endpoint.Update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Endpoint",
+                  "description": "The technical details of an endpoint that can be used for electronic services, such as for web services providing XDS.b or a REST endpoint for another FHIR server.",
+                  "required": [
+                    "resourceType",
+                    "status",
+                    "connectionType",
+                    "payloadType",
+                    "address"
+                  ],
+                  "properties": {
+                    "resourceType": {
+                      "type": "string",
+                      "enum": [
+                        "Endpoint"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Logical id of this artifact."
+                    },
+                    "meta": {
+                      "type": "object",
+                      "description": "Metadata about the resource."
+                    },
+                    "implicitRules": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "A set of rules under which this content was created."
+                    },
+                    "language": {
+                      "type": "string",
+                      "description": "Language of the resource content."
+                    },
+                    "text": {
+                      "type": "object",
+                      "description": "Human-readable summary of the resource."
+                    },
+                    "contained": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "extension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "modifierExtension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "identifier": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Identifies this endpoint across multiple systems."
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "suspended",
+                        "error",
+                        "off",
+                        "entered-in-error",
+                        "test"
+                      ],
+                      "description": "The status of the endpoint."
+                    },
+                    "connectionType": {
+                      "type": "object",
+                      "description": "Protocol/Profile/Standard to be used with this endpoint connection."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "A name that this endpoint can be identified by."
+                    },
+                    "managingOrganization": {
+                      "type": "object",
+                      "description": "Organization that manages this endpoint (might not be the organization that exposes the endpoint)."
+                    },
+                    "contact": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Contact details for source (e.g. troubleshooting)."
+                    },
+                    "period": {
+                      "type": "object",
+                      "description": "Interval the endpoint is expected to be operational."
+                    },
+                    "payloadType": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "The type of content that may be used at this endpoint (e.g. XDS Discharge summaries)."
+                    },
+                    "payloadMimeType": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Mimetype to send. If not specified, the content could be anything (including no payload, if the connectionType defined this)."
+                    },
+                    "address": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "The technical base address for connecting to this endpoint."
+                    },
+                    "header": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Usage depends on the channel type."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Endpoint",
+                  "description": "The technical details of an endpoint that can be used for electronic services, such as for web services providing XDS.b or a REST endpoint for another FHIR server.",
+                  "required": [
+                    "resourceType",
+                    "status",
+                    "connectionType",
+                    "payloadType",
+                    "address"
+                  ],
+                  "properties": {
+                    "resourceType": {
+                      "type": "string",
+                      "enum": [
+                        "Endpoint"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Logical id of this artifact."
+                    },
+                    "meta": {
+                      "type": "object",
+                      "description": "Metadata about the resource."
+                    },
+                    "implicitRules": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "A set of rules under which this content was created."
+                    },
+                    "language": {
+                      "type": "string",
+                      "description": "Language of the resource content."
+                    },
+                    "text": {
+                      "type": "object",
+                      "description": "Human-readable summary of the resource."
+                    },
+                    "contained": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "extension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "modifierExtension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "identifier": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Identifies this endpoint across multiple systems."
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "suspended",
+                        "error",
+                        "off",
+                        "entered-in-error",
+                        "test"
+                      ],
+                      "description": "The status of the endpoint."
+                    },
+                    "connectionType": {
+                      "type": "object",
+                      "description": "Protocol/Profile/Standard to be used with this endpoint connection."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "A name that this endpoint can be identified by."
+                    },
+                    "managingOrganization": {
+                      "type": "object",
+                      "description": "Organization that manages this endpoint (might not be the organization that exposes the endpoint)."
+                    },
+                    "contact": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Contact details for source (e.g. troubleshooting)."
+                    },
+                    "period": {
+                      "type": "object",
+                      "description": "Interval the endpoint is expected to be operational."
+                    },
+                    "payloadType": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "The type of content that may be used at this endpoint (e.g. XDS Discharge summaries)."
+                    },
+                    "payloadMimeType": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Mimetype to send. If not specified, the content could be anything (including no payload, if the connectionType defined this)."
+                    },
+                    "address": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "The technical base address for connecting to this endpoint."
+                    },
+                    "header": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Usage depends on the channel type."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailable"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "title": "Endpoint",
+                "description": "The technical details of an endpoint that can be used for electronic services, such as for web services providing XDS.b or a REST endpoint for another FHIR server.",
+                "required": [
+                  "resourceType",
+                  "status",
+                  "connectionType",
+                  "payloadType",
+                  "address"
+                ],
+                "properties": {
+                  "resourceType": {
+                    "type": "string",
+                    "enum": [
+                      "Endpoint"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "Logical id of this artifact."
+                  },
+                  "meta": {
+                    "type": "object",
+                    "description": "Metadata about the resource."
+                  },
+                  "implicitRules": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "A set of rules under which this content was created."
+                  },
+                  "language": {
+                    "type": "string",
+                    "description": "Language of the resource content."
+                  },
+                  "text": {
+                    "type": "object",
+                    "description": "Human-readable summary of the resource."
+                  },
+                  "contained": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "extension": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "modifierExtension": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "identifier": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Identifies this endpoint across multiple systems."
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "suspended",
+                      "error",
+                      "off",
+                      "entered-in-error",
+                      "test"
+                    ],
+                    "description": "The status of the endpoint."
+                  },
+                  "connectionType": {
+                    "type": "object",
+                    "description": "Protocol/Profile/Standard to be used with this endpoint connection."
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "A name that this endpoint can be identified by."
+                  },
+                  "managingOrganization": {
+                    "type": "object",
+                    "description": "Organization that manages this endpoint (might not be the organization that exposes the endpoint)."
+                  },
+                  "contact": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Contact details for source (e.g. troubleshooting)."
+                  },
+                  "period": {
+                    "type": "object",
+                    "description": "Interval the endpoint is expected to be operational."
+                  },
+                  "payloadType": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "The type of content that may be used at this endpoint (e.g. XDS Discharge summaries)."
+                  },
+                  "payloadMimeType": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Mimetype to send. If not specified, the content could be anything (including no payload, if the connectionType defined this)."
+                  },
+                  "address": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "The technical base address for connecting to this endpoint."
+                  },
+                  "header": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Usage depends on the channel type."
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/Endpoint/_search": {
+      "post": {
+        "tags": [
+          "Endpoint"
+        ],
+        "operationId": "Endpoint.Search",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Bundle",
+                  "description": "A container for a collection of resources.",
+                  "required": [
+                    "resourceType",
+                    "type"
+                  ],
+                  "properties": {
+                    "resourceType": {
+                      "type": "string",
+                      "enum": [
+                        "Bundle"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Logical id of this artifact."
+                    },
+                    "meta": {
+                      "type": "object",
+                      "description": "Metadata about the resource."
+                    },
+                    "implicitRules": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "language": {
+                      "type": "string",
+                      "description": "Language of the resource content."
+                    },
+                    "identifier": {
+                      "type": "object",
+                      "description": "A persistent identifier for the bundle that will not change as a bundle is copied from server to server."
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "document",
+                        "message",
+                        "transaction",
+                        "transaction-response",
+                        "batch",
+                        "batch-response",
+                        "history",
+                        "searchset",
+                        "collection"
+                      ],
+                      "description": "Indicates the purpose of this bundle - how it is intended to be used."
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "The date/time that the bundle was assembled."
+                    },
+                    "total": {
+                      "type": "integer",
+                      "description": "If a set of search matches, this is the (potentially estimated) total number of entries of type \"match\" across all pages in the search."
+                    },
+                    "link": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "A series of links that provide context to this bundle."
+                    },
+                    "entry": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "description": "An entry in a bundle resource - will either contain a resource or information about a resource (transactions and history only).",
+                        "properties": {
+                          "fullUrl": {
+                            "type": "string"
+                          },
+                          "link": {
+                            "type": "array",
+                            "items": {
+                              "type": "object"
+                            }
+                          },
+                          "request": {
+                            "type": "object"
+                          },
+                          "resource": {
+                            "type": "object"
+                          },
+                          "response": {
+                            "type": "object"
+                          },
+                          "search": {
+                            "type": "object"
+                          }
+                        }
+                      },
+                      "description": "An entry in a bundle resource."
+                    },
+                    "signature": {
+                      "type": "object",
+                      "description": "Digital Signature - base64 encoded. XML-DSig or a JWT."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "503": {
+            "description": "ServiceUnavailable"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "_count": {
+                    "type": "string",
+                    "description": "a string to be decoded into a number"
+                  },
+                  "_cursor": {
+                    "type": "string"
+                  },
+                  "_id": {
+                    "type": "string"
+                  },
+                  "identifier": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "suspended",
+                      "error",
+                      "off",
+                      "entered-in-error",
+                      "test"
+                    ]
+                  },
+                  "connection-type": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
     "/": {
       "post": {
         "tags": [
@@ -23352,6 +24585,9 @@
     },
     {
       "name": "Procedure"
+    },
+    {
+      "name": "Endpoint"
     },
     {
       "name": "Bundle"
