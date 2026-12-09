@@ -200,9 +200,9 @@
 
   /*
    * Warning tone (amber) — a desaturated gold kept clear of the navy accent.
-   * The still-loading `PartialBanner` and the yellow `StatusBadge` share it;
-   * these were per-component literals before, hoisted here so the two warning
-   * surfaces stay in lockstep from one definition.
+   * The still-loading `PartialBanner`, the yellow `StatusBadge` and a warning
+   * `Notice` share it, so the warning surfaces stay in lockstep from one
+   * definition.
    */
   --color-warning: #c99617; /* dot / strong */
   --color-warning-background: #f6ecc7;
