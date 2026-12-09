@@ -40,14 +40,12 @@ import { formatRegistry } from './registry.ts'
  * import, and delivers only that event.
  */
 /**
- * What a choice action takes beside its change: `afterChange`, called once
- * the change is delivered, as a control that the change takes away moves
- * focus. A change that waits on the reviewer's confirm and is cancelled
- * never calls it.
+ * How a choice action ended: `Changed` once its change is delivered, or
+ * `Cancelled` when the reviewer cancelled the confirm the page asked first
+ * (`ChoiceChangeConfirmHost`). A control the change takes away moves focus
+ * on `Changed`; every other caller ignores it.
  */
-interface ChoiceChangeOptions {
-  readonly afterChange?: () => void
-}
+type ChoiceChangeOutcome = 'Changed' | 'Cancelled'
 
 interface ImportActions {
   /** Deliver `FilesPicked`: read `picks` into a plan to review, at any phase. No picks change nothing. */
@@ -59,9 +57,8 @@ interface ImportActions {
    */
   readonly makeChoice: (
     keys: Iterable<RecordKey.Type>,
-    choice: RecordChoice.Type,
-    options?: ChoiceChangeOptions
-  ) => void
+    choice: RecordChoice.Type
+  ) => Promise<ChoiceChangeOutcome>
   /**
    * Deliver the Review machine's `ExistingRecordPicked`: merge the record
    * under `key` into `existing`, an existing record the reviewer picked,
@@ -71,9 +68,8 @@ interface ImportActions {
    */
   readonly pickExistingRecord: (
     key: RecordKey.Type,
-    existing: FhirResourceWithId,
-    options?: ChoiceChangeOptions
-  ) => void
+    existing: FhirResourceWithId
+  ) => Promise<ChoiceChangeOutcome>
   /**
    * Deliver the Review machine's `RecordEditSet`: make `edit` the resource
    * of the record under `key`, in place of the one decoded, or take its
@@ -87,7 +83,7 @@ interface ImportActions {
    * choice for every record under one of `keys`, back to its suggestion.
    * Taken only at Reviewing. The last write's failure stays.
    */
-  readonly resetChoices: (keys: Iterable<RecordKey.Type>, options?: ChoiceChangeOptions) => void
+  readonly resetChoices: (keys: Iterable<RecordKey.Type>) => Promise<ChoiceChangeOutcome>
   /**
    * Deliver `SettingsChanged`: make `formatSettings` the settings of
    * `format`, at any phase. At Reviewing it also starts a read again: every
@@ -203,6 +199,9 @@ const handleSideEffectThroughAuthedRunner = (
     )
   )
 
+/** A choice action's outcome once its event is delivered: the screen asks nothing, so every choice change is made. */
+const CHANGED: Promise<ChoiceChangeOutcome> = Promise.resolve('Changed')
+
 /**
  * The screen's actions over `machine`. Each delivers its event with
  * `services` provided, so the side effects the event gives, and those
@@ -238,20 +237,20 @@ const actionsOf = (
     pickFiles: (picks) => {
       deliver(ImportMachine.Event.FilesPicked({ picks }))
     },
-    makeChoice: (keys, choice, options) => {
+    makeChoice: (keys, choice) => {
       deliverToReview(ReviewMachine.Event.ChoiceMade({ keys: Arr.fromIterable(keys), choice }))
-      options?.afterChange?.()
+      return CHANGED
     },
-    pickExistingRecord: (key, existing, options) => {
+    pickExistingRecord: (key, existing) => {
       deliverToReview(ReviewMachine.Event.ExistingRecordPicked({ key, existing }))
-      options?.afterChange?.()
+      return CHANGED
     },
     setRecordEdit: (key, edit) => {
       deliverToReview(ReviewMachine.Event.RecordEditSet({ key, edit }))
     },
-    resetChoices: (keys, options) => {
+    resetChoices: (keys) => {
       deliverToReview(ReviewMachine.Event.ChoicesReset({ keys: Arr.fromIterable(keys) }))
-      options?.afterChange?.()
+      return CHANGED
     },
     changeSettings: (format, formatSettings) => {
       deliver(ImportMachine.Event.SettingsChanged({ format, formatSettings }))
@@ -359,4 +358,4 @@ const useImportMachine = (): {
 }
 
 export { useImportMachine }
-export type { ChoiceChangeOptions, ImportActions }
+export type { ChoiceChangeOutcome, ImportActions }

@@ -71,9 +71,7 @@ const useExistingRecordPicking = (
           plan,
           entry,
           resourceType,
-          onPick: (existing, options) => {
-            pickExistingRecord(entry.record.key, existing, options)
-          },
+          onPick: (existing) => pickExistingRecord(entry.record.key, existing),
           onClosed: closeExistingRecordPicker,
         })
       )

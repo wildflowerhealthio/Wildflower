@@ -26,7 +26,7 @@ import {
 import { Array as Arr, type DateTime, Match, Option } from 'effect'
 import { type JSX, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-import type { ChoiceChangeOptions } from '../../use-import-machine.ts'
+import type { ChoiceChangeOutcome } from '../../use-import-machine.ts'
 import { DifferenceList } from '../differences-tray.tsx'
 import * as MergeDifferences from '../merge-differences.ts'
 import { RowDetailText } from '../row-detail-text.tsx'
@@ -85,8 +85,8 @@ interface ExistingPickerProps {
   readonly entry: PlanEntry.Type
   /** Its type, one an existing-record query can be made for. */
   readonly resourceType: ExistingRecordQuery.QueriableResourceType
-  /** Merge the record into `existing`, the record picked, calling `afterChange` once it is made. */
-  readonly onPick: (existing: FhirResourceWithId, options: ChoiceChangeOptions) => void
+  /** Merge the record into `existing`, the record picked; `Cancelled` when the reviewer cancelled the page's confirm. */
+  readonly onPick: (existing: FhirResourceWithId) => Promise<ChoiceChangeOutcome>
   /**
    * The dialog has closed, by a pick, Cancel, Escape or its ×, and focus is
    * back on what opened it when that is still on the page: the opener
@@ -361,7 +361,8 @@ const statusTextOf = (search: ExistingRecordSearch, listsNone: boolean): string 
  * @remarks
  * The search field has focus once the dialog opens; the `Dialog` puts focus
  * back on what opened it once it closes. Picking a record calls `onPick`,
- * which closes the dialog once the pick is made; Cancel, Escape and the × close it with the
+ * and closes the dialog once that resolves `Changed`; Cancel, Escape and
+ * the × close it with the
  * entry's choice as it was. A pick that removes the record's edit asks
  * first (`ChoiceChangeConfirmHost`), and Cancel there leaves the picker
  * open. While a search is read the last one's records
@@ -436,10 +437,8 @@ const ExistingPicker = ({
       setOpen(false)
       return
     }
-    onPick(selectedListed.value, {
-      afterChange: () => {
-        setOpen(false)
-      },
+    void onPick(selectedListed.value).then((outcome) => {
+      if (outcome === 'Changed') setOpen(false)
     })
   }
   const handleCancel = (): void => {

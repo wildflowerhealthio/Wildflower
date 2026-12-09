@@ -12,15 +12,18 @@ import { Array as Arr, Option } from 'effect'
 import { type JSX, type ReactNode, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 
-import type { ImportActions } from '../../use-import-machine.ts'
+import type { ChoiceChangeOutcome, ImportActions } from '../../use-import-machine.ts'
 import { ImportActionsContext, useImportActions } from '../import-actions-context.ts'
 import { type ChoiceChangeConfirmText, choiceChangeConfirmText } from '../wording/plan-text.ts'
 import { ChoiceChangeConfirmDialog } from './choice-change-confirm-dialog.tsx'
 
-/** A choice change waiting on the reviewer's yes: what the confirm says, and the change. */
+/** A choice change waiting on the reviewer's answer: what the confirm says, and what each answer does. */
 interface AskedChoiceChange {
   readonly text: ChoiceChangeConfirmText
-  readonly change: () => void
+  /** Make the change; the action resolves as it does. */
+  readonly confirm: () => void
+  /** Make nothing; the action resolves `Cancelled`. */
+  readonly cancel: () => void
 }
 
 /** What {@link ChoiceChangeConfirmHost} asks about, and for whom. */
@@ -44,9 +47,10 @@ interface ChoiceChangeConfirmHostProps {
  * none is made at once. One that removes some opens the confirm, worded
  * for one record or several by how many records the change names
  * (`choiceChangeConfirmText`), and is made only on the reviewer's yes: the
- * confirm closes first, so the page is no longer inert and the change's
- * `afterChange` can move focus. Cancel changes nothing. Every other action
- * is the screen's own.
+ * confirm closes first, so the page is no longer inert and the caller can
+ * move focus once the action resolves `Changed`. Cancel changes nothing,
+ * and the action resolves `Cancelled`. Every other action is the screen's
+ * own.
  *
  * The actions are one object while the screen's are: each reads the plan
  * as it is when called, so a memoised row or card is not rendered again by
@@ -68,54 +72,53 @@ const ChoiceChangeConfirmHost = ({ plan, children }: ChoiceChangeConfirmHostProp
     }: {
       readonly recordCount: number
       readonly changed: (plan: ImportPlan.Type) => ImportPlan.Type
-      readonly change: () => void
-    }): void => {
+      readonly change: () => Promise<ChoiceChangeOutcome>
+    }): Promise<ChoiceChangeOutcome> => {
       const before = planRef.current
       const editsRemoved = ImportPlan.keysWithEditRemoved({ before, after: changed(before) })
-      if (editsRemoved.length === 0) change()
-      else
+      if (editsRemoved.length === 0) return change()
+      return new Promise((resolve) => {
         setAsked(
           Option.some({
             text: choiceChangeConfirmText(
               recordCount === 1 ? 'Record' : 'Records',
               editsRemoved.length
             ),
-            change,
+            confirm: () => {
+              void change().then(resolve)
+            },
+            cancel: () => {
+              resolve('Cancelled')
+            },
           })
         )
+      })
     }
     return {
       ...actions,
-      makeChoice: (keys, choice, options) => {
+      makeChoice: (keys, choice) => {
         const recordKeys = Arr.fromIterable(keys)
-        changeConfirmingEditRemoval({
+        return changeConfirmingEditRemoval({
           recordCount: recordKeys.length,
           changed: (before) => ImportPlan.choose(before, recordKeys, choice),
-          change: () => {
-            actions.makeChoice(recordKeys, choice, options)
-          },
+          change: () => actions.makeChoice(recordKeys, choice),
         })
       },
-      resetChoices: (keys, options) => {
+      resetChoices: (keys) => {
         const recordKeys = Arr.fromIterable(keys)
-        changeConfirmingEditRemoval({
+        return changeConfirmingEditRemoval({
           recordCount: recordKeys.length,
           changed: (before) => ImportPlan.reset(before, recordKeys),
-          change: () => {
-            actions.resetChoices(recordKeys, options)
-          },
+          change: () => actions.resetChoices(recordKeys),
         })
       },
-      pickExistingRecord: (key, existing: FhirResourceWithId, options) => {
+      pickExistingRecord: (key, existing: FhirResourceWithId) =>
         changeConfirmingEditRemoval({
           recordCount: 1,
           changed: (before) =>
             Option.getOrElse(chooseExisting(before, key, existing), () => before),
-          change: () => {
-            actions.pickExistingRecord(key, existing, options)
-          },
-        })
-      },
+          change: () => actions.pickExistingRecord(key, existing),
+        }),
     }
   }, [actions])
   return (
@@ -129,10 +132,11 @@ const ChoiceChangeConfirmHost = ({ plan, children }: ChoiceChangeConfirmHostProp
           flushSync(() => {
             setAsked(Option.none())
           })
-          if (Option.isSome(asked)) asked.value.change()
+          if (Option.isSome(asked)) asked.value.confirm()
         }}
         onCancel={() => {
           setAsked(Option.none())
+          if (Option.isSome(asked)) asked.value.cancel()
         }}
       />
     </ImportActionsContext>

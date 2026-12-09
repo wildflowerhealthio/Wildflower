@@ -97,7 +97,7 @@ const UnmemoisedManualInspectionRecordCard = ({
     (field) => field !== 'name'
   )
   const handleChoose = (chosen: RecordChoice.Type): void => {
-    makeChoice([record.key], chosen)
+    void makeChoice([record.key], chosen)
   }
   const handlePickExisting = (): void => {
     openExistingRecordPicker(record.key)

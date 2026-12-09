@@ -196,7 +196,7 @@ const ChangedFieldsSection = ({
                       key={takeableField.field}
                       changedField={takeableField}
                       onToggle={Option.some(() => {
-                        makeChoice([recordKey], takeableField.choiceReversingTake)
+                        void makeChoice([recordKey], takeableField.choiceReversingTake)
                       })}
                     />
                   ))}

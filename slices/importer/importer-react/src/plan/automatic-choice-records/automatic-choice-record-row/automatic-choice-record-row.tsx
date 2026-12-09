@@ -64,10 +64,8 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
   const handleReset = (): void => {
     // The Reset link takes itself away: once the reset is made, focus the
     // row's choice, so focus is not left on nothing.
-    resetChoices([key], {
-      afterChange: () => {
-        rowRef.current?.querySelector('select')?.focus()
-      },
+    void resetChoices([key]).then((outcome) => {
+      if (outcome === 'Changed') rowRef.current?.querySelector('select')?.focus()
     })
   }
   const handlePickExisting = (): void => {
