@@ -883,6 +883,23 @@ describe('RecordSheet edit', () => {
     await userEvent.paste(text)
   }
 
+  /** The confirm Remove edit asks, open over the sheet. */
+  const removeEditConfirm = (): HTMLElement => screen.getByRole('dialog', { name: 'Remove edit' })
+
+  /** Remove edit by the links into the editor, confirmed. */
+  const removeEditConfirmed = async (): Promise<void> => {
+    await userEvent.click(within(links()).getByRole('button', { name: 'Remove edit' }))
+    await userEvent.click(within(removeEditConfirm()).getByRole('button', { name: 'Remove edit' }))
+  }
+
+  /** The sheet's links into the editor. */
+  const links = (): HTMLElement =>
+    Option.getOrThrow(
+      Option.fromNullable(
+        screen.getByRole('button', { name: /^(Edit JSON|Change edit)$/u }).parentElement
+      )
+    )
+
   /** The sheet's chips and its links into the editor, as they read. */
   const editShown = (): unknown => ({
     chips: ['Changed', 'Edited'].filter((chip) => within(sheet()).queryByText(chip) !== null),
@@ -926,7 +943,7 @@ describe('RecordSheet edit', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Change edit' }))
     const seededAgain = editorText().value.includes('"Belle"')
     await userEvent.click(within(editor()).getByRole('button', { name: 'Cancel' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Remove edit' }))
+    await removeEditConfirmed()
 
     expect({
       seededAgain,
@@ -1067,11 +1084,106 @@ describe('RecordSheet edit', () => {
     const disabled = ['Change edit', 'Remove edit'].map(
       (name) => screen.getByRole<HTMLButtonElement>('button', { name }).disabled
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Remove edit' }))
+    await removeEditConfirmed()
 
     expect({ disabled, focusOn: document.activeElement?.tagName }).toEqual({
       disabled: [true, false],
       focusOn: 'H3',
     })
+  })
+
+  it('asks before Remove edit takes an edit away, and keeps it on Cancel', async () => {
+    const { editsMade } = renderSheet(asRead(), 'Dr Bell')
+    await userEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+    await replaceEditorTextWith(editorText().value.replace('"Bell"', '"Belle"'))
+    await userEvent.click(within(editor()).getByRole('button', { name: 'Keep edit' }))
+
+    await userEvent.click(within(links()).getByRole('button', { name: 'Remove edit' }))
+    const asked = within(removeEditConfirm()).getByText('Remove your edit? What you typed is lost.')
+    await userEvent.click(within(removeEditConfirm()).getByRole('button', { name: 'Cancel' }))
+
+    expect({
+      asked: asked.textContent,
+      edits: editsMade.map(Option.isSome),
+      shown: editShown(),
+    }).toEqual({
+      asked: 'Remove your edit? What you typed is lost.',
+      edits: [true],
+      shown: { chips: ['Edited'], links: ['Change edit', 'Remove edit'] },
+    })
+  })
+
+  it('shows an edited merge’s changed fields read only under the edit, and Remove edit there brings back the fields ticked, with focus on the first', async () => {
+    const { editsMade } = renderSheet(reviewOfTyraFillingGaps(), 'Tyra')
+    await userEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+    await replaceEditorTextWith(editorText().value.replace('"female"', '"other"'))
+    await userEvent.click(within(editor()).getByRole('button', { name: 'Keep edit' }))
+    const changedFields = (): HTMLElement => screen.getByRole('region', { name: 'Changed fields' })
+    const edited = {
+      line:
+        within(changedFields()).queryByText("Your edit decides this record's content.") !== null,
+      headline: within(changedFields()).queryByText(/from the import\.$/u),
+      checkboxes: within(changedFields()).queryAllByRole('checkbox').length,
+      fields: within(changedFields())
+        .getAllByRole('listitem')
+        .map((field) => field.textContent),
+    }
+
+    await userEvent.click(within(changedFields()).getByRole('button', { name: 'Remove edit' }))
+    await userEvent.click(within(removeEditConfirm()).getByRole('button', { name: 'Remove edit' }))
+
+    expect({
+      edited,
+      edits: editsMade.map(Option.isSome),
+      focusOn: document.activeElement?.getAttribute('aria-label'),
+      ticks: within(changedFields())
+        .getAllByRole<HTMLInputElement>('checkbox')
+        .map((checkbox) => [checkbox.getAttribute('aria-label'), checkbox.checked]),
+    }).toEqual({
+      edited: {
+        line: true,
+        headline: null,
+        checkboxes: 0,
+        fields: ['genderExistingNot recordedImportedother'],
+      },
+      edits: [true, false],
+      focusOn: 'Take birthDate',
+      ticks: [
+        ['Take birthDate', false],
+        ['Take gender', true],
+      ],
+    })
+  })
+
+  it('moves focus to the title once Remove edit leaves the record differing on no field', async () => {
+    const storedAsRead = storedOf({ ...tyraWire({ gender: 'female' }), id: 's-same' })
+    renderSheet(
+      reviewOfMatch(
+        tyra,
+        storedAsRead,
+        Suggestion.make(
+          Option.some(RecordChoice.mergeTakingNoField(storedAsRead)),
+          Suggestion.OneIdentifierMatch()
+        )
+      ),
+      'Tyra'
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+    await replaceEditorTextWith(editorText().value.replace('"female"', '"other"'))
+    await userEvent.click(within(editor()).getByRole('button', { name: 'Keep edit' }))
+    const changedFields = (): HTMLElement | null =>
+      screen.queryByRole('region', { name: 'Changed fields' })
+    const shownWhileEdited = changedFields() !== null
+
+    await userEvent.click(
+      within(changedFields() ?? sheet()).getByRole('button', { name: 'Remove edit' })
+    )
+    await userEvent.click(within(removeEditConfirm()).getByRole('button', { name: 'Remove edit' }))
+
+    expect({
+      shownWhileEdited,
+      shownAfter: changedFields() !== null,
+      focusOn: document.activeElement?.tagName,
+    }).toEqual({ shownWhileEdited: true, shownAfter: false, focusOn: 'H3' })
   })
 })

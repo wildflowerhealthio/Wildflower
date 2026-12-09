@@ -1297,6 +1297,11 @@ describe('ImporterScreen', () => {
       // Act
       const sheet = screen.getByRole('dialog')
       await userEvent.click(within(sheet).getByRole('button', { name: REMOVE_EDIT_LABEL }))
+      await userEvent.click(
+        within(screen.getByRole('dialog', { name: REMOVE_EDIT_LABEL })).getByRole('button', {
+          name: REMOVE_EDIT_LABEL,
+        })
+      )
       await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
       const row = rowTextOf(tyra).slice(0, 2)
       await userEvent.click(writeButton())
