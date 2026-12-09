@@ -8,7 +8,7 @@
 import type { DicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import { HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
 import type { BatchEntryOutcome, MatchGrade } from '@wildflowerhealthio/fhir-r4/clients'
-import { type ExistingRecord } from '@wildflowerhealthio/importer-core/domain'
+import { type ExistingRecord, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import { ReadAgainFailure } from '@wildflowerhealthio/importer-core/import-machine'
 import { type PlanResolution, PlanTotals } from '@wildflowerhealthio/importer-core/review'
 import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
@@ -867,18 +867,38 @@ const EDIT_TITLE = 'Edit JSON'
 
 /**
  * Said under the record's title in the editor of a record that merges into
- * an existing record: what keeping an edit does, and what an edit cannot
- * change.
+ * an existing record: what keeping an edit does, what an edit cannot
+ * change, and that the existing record's identifiers come back whatever
+ * the edit says.
  */
 const MERGE_EDIT_LINE =
-  "Written as is over the existing record. Its resourceType and id can't be changed."
+  "Written as is over the existing record. Its resourceType and id can't be changed. Its identifiers are kept."
 
 /**
- * Said under the record's title in the editor of any other record: what
- * keeping an edit does, and what an edit cannot change.
+ * Said under the record's title in the editor of a record saved as new:
+ * what keeping an edit does, and what an edit cannot change.
  */
 const NEW_RECORD_EDIT_LINE =
   "Saved as is, in place of the record read from the file. Its resourceType can't be changed."
+
+/**
+ * Said under the record's title in the editor of a record not added, or
+ * with no choice yet: the edit is used only once the record is saved or
+ * merged, and what an edit cannot change.
+ */
+const NOT_ADDED_EDIT_LINE =
+  "Used in place of the record read from the file if you save or merge it. Its resourceType can't be changed."
+
+/** The line under the record's title in its editor, for the record's effective choice (`PlanEntry.effectiveChoice`). */
+const editLineOf = (choice: Option.Option<RecordChoice.Type>): string =>
+  Option.match(choice, {
+    onNone: () => NOT_ADDED_EDIT_LINE,
+    onSome: RecordChoice.match({
+      MergeIntoExistingRecord: () => MERGE_EDIT_LINE,
+      SaveAsNewRecord: () => NEW_RECORD_EDIT_LINE,
+      DontAdd: () => NOT_ADDED_EDIT_LINE,
+    }),
+  })
 
 /** The name of the editor's text field. */
 const RECORD_JSON_LABEL = 'Record JSON'
@@ -988,6 +1008,7 @@ export {
   EDIT_TITLE,
   MERGE_EDIT_LINE,
   NEW_RECORD_EDIT_LINE,
+  NOT_ADDED_EDIT_LINE,
   RECORD_JSON_LABEL,
   KEEP_EDIT_LABEL,
   GO_BACK_LABEL,
@@ -996,6 +1017,7 @@ export {
   fieldCannotBeChangedMessage,
   editNotValidMessage,
   shortenedValuesEditedMessage,
+  editLineOf,
   editsNotKeptLine,
   COMPLETE_HEADING,
   completeLine,

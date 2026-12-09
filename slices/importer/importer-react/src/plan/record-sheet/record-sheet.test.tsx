@@ -997,7 +997,7 @@ describe('RecordSheet edit', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
     const seeded = editorJson()
     const line = within(editor()).queryByText(
-      "Written as is over the existing record. Its resourceType and id can't be changed."
+      "Written as is over the existing record. Its resourceType and id can't be changed. Its identifiers are kept."
     )
 
     await userEvent.click(within(editor()).getByRole('button', { name: 'Keep edit' }))

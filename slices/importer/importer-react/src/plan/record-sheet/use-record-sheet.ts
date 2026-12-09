@@ -8,12 +8,7 @@
  *
  * @packageDocumentation
  */
-import {
-  IncomingRecord,
-  PlanEntry,
-  RecordChoice,
-  type RecordKey,
-} from '@wildflowerhealthio/importer-core/domain'
+import { IncomingRecord, PlanEntry, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import {
   editStartOf,
   type PlanResolution,
@@ -26,7 +21,7 @@ import { flushSync } from 'react-dom'
 import type { ExistingPickerProps } from '../existing-picker/existing-picker.tsx'
 import { useExistingRecordPicking } from '../existing-picker/use-existing-record-picking.ts'
 import { useImportActions } from '../import-actions-context.ts'
-import { MERGE_EDIT_LINE, NEW_RECORD_EDIT_LINE } from '../wording/plan-text.ts'
+import { editLineOf } from '../wording/plan-text.ts'
 import { type ReferencedRecords, rowTitleOf } from '../wording/row-text.ts'
 import type { ResourceEditorProps } from './resource-editor/resource-editor.tsx'
 import { type Referrer, useReferrers } from './use-referrers.ts'
@@ -98,12 +93,7 @@ const useRecordSheet = (
   const resourceEditor: Option.Option<ResourceEditorProps> = isResourceEditorOpen
     ? Option.some({
         title,
-        line: Option.exists(
-          PlanEntry.effectiveChoice(entry),
-          RecordChoice.is('MergeIntoExistingRecord')
-        )
-          ? MERGE_EDIT_LINE
-          : NEW_RECORD_EDIT_LINE,
+        line: editLineOf(PlanEntry.effectiveChoice(entry)),
         resource: editStartOf(possibleMerges, entry),
         onEdit: (edit) => {
           editRecord(entry.record.key, Option.some(edit))

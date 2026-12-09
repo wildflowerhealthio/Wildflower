@@ -1,5 +1,5 @@
 import { type BatchEntryOutcome, NO_RESPONSE_STATUS } from '@wildflowerhealthio/fhir-r4/clients'
-import { ExistingRecord } from '@wildflowerhealthio/importer-core/domain'
+import { ExistingRecord, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import { ReadAgainFailure } from '@wildflowerhealthio/importer-core/import-machine'
 import { PlanResolution, PlanTotals } from '@wildflowerhealthio/importer-core/review'
 import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
@@ -8,8 +8,10 @@ import { DateTime, Option } from 'effect'
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
+import { storedOf } from '../plan.test-helpers.ts'
 import {
   CHOOSE_ANOTHER_EXISTING_LABEL,
+  editLineOf,
   chooseExistingForLine,
   chooseExistingHeading,
   existingRecordsCutOffLine,
@@ -353,6 +355,26 @@ describe('dontAddConsequence', () => {
       'Not written. 22 records keep the display “Tyra Banks” with no reference.',
       'Not written. 1 record keeps the display “Tyra Banks” with no reference.',
       'Not written.',
+    ])
+  })
+})
+
+describe('editLineOf', () => {
+  it('says what an edit is written over, for each choice and for none', () => {
+    expect([
+      editLineOf(
+        Option.some(
+          RecordChoice.mergeTakingNoField(storedOf({ resourceType: 'Patient', id: 's-1' }))
+        )
+      ),
+      editLineOf(Option.some(RecordChoice.SaveAsNewRecord())),
+      editLineOf(Option.some(RecordChoice.DontAdd())),
+      editLineOf(Option.none()),
+    ]).toEqual([
+      "Written as is over the existing record. Its resourceType and id can't be changed. Its identifiers are kept.",
+      "Saved as is, in place of the record read from the file. Its resourceType can't be changed.",
+      "Used in place of the record read from the file if you save or merge it. Its resourceType can't be changed.",
+      "Used in place of the record read from the file if you save or merge it. Its resourceType can't be changed.",
     ])
   })
 })

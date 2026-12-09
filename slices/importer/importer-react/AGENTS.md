@@ -487,10 +487,13 @@ The importer has no HTTP wire union to derive, so there is no separate
       the sheet's title then (`titleRef`).
     - `resource-editor/resource-editor.tsx` — `ResourceEditor`, the
       reviewer's JSON editor for one record's resource, in a `Dialog`
-      titled "Edit JSON": the record's title, its `line` (for a merge
-      "Written as is over the existing record. Its resourceType and id
-      can't be changed.", else "Saved as is, in place of the record read
-      from the file. Its resourceType can't be changed."), a mono
+      titled "Edit JSON": the record's title, its `line` (`editLineOf`,
+      by the record's choice: for a merge "Written as is over the existing
+      record. Its resourceType and id can't be changed. Its identifiers are
+      kept.", for Save as new "Saved as is, in place of the record read
+      from the file. Its resourceType can't be changed.", for Don't add or
+      no choice "Used in place of the record read from the file if you
+      save or merge it. Its resourceType can't be changed."), a mono
       `<textarea>` named "Record JSON", why an edit is refused (an
       `ErrorBanner`) above **Cancel** and **Keep edit**. The text is the
       resource as it is written, encoded through `FhirResourceSchema` and
