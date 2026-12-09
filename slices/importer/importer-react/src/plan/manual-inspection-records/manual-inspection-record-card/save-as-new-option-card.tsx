@@ -33,8 +33,8 @@ const importedRowsFromIncoming = (
           incoming
         )
     )
-      ? FieldValueText.jsonOf(incoming, field)
-      : FieldValueText.textOf(now, incoming, field),
+      ? FieldValueText.shownAsJsonOf(incoming, field)
+      : FieldValueText.shownValueOf(now, incoming, field),
     differs: false,
   }))
 

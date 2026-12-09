@@ -50,7 +50,7 @@ interface TakeableField extends ChangedField {
 /** A field the reviewer's edit removes: the existing record has a value for it, and the edit none (`fieldsRemovedBy`). */
 interface RemovedField {
   readonly field: string
-  /** Its value in the existing record, which is not written (`FieldValueText.textOf`). */
+  /** Its value in the existing record, which is not written (`FieldValueText.shownValueOf`). */
   readonly existing: FieldValueText.ShownValue
   /** Whether its value is shown in mono (`FieldValueText.isMonospaced`). */
   readonly isMonospaced: boolean
@@ -170,7 +170,7 @@ const rewriteOf = (
       EditedField.Removed({
         field,
         existing: Option.getOrThrowWith(
-          FieldValueText.textOf(readAt, existingWithContributionsApplied, field),
+          FieldValueText.shownValueOf(readAt, existingWithContributionsApplied, field),
           () => new Error(`A field an edit removes, ${field}, has no value in the existing record`)
         ),
         isMonospaced: FieldValueText.isMonospaced(field),

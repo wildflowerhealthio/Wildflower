@@ -39,7 +39,7 @@ const existingRowsFromPossibleMerge = (
       shown: differs
         ? FieldValueText.differenceValuesOf(now, field, existingWithContributionsApplied, incoming)
             .existing
-        : FieldValueText.textOf(now, existingWithContributionsApplied, field),
+        : FieldValueText.shownValueOf(now, existingWithContributionsApplied, field),
       differs,
     }
   })
