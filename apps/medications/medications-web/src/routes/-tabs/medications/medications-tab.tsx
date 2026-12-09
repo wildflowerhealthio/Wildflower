@@ -27,7 +27,15 @@ function MedicationsTab(): JSX.Element {
       {pagedQuery.isFetchNextPageError && (
         <ReadFailureLine subject="medications" error={pagedQuery.error} />
       )}
-      {hasNextPage && <div ref={setListEndIntersectionTarget} aria-hidden="true" />}
+      {hasNextPage && (
+        // A new element once each page lands, observed afresh, so an end
+        // still in view then loads the next page, however fast it came.
+        <div
+          key={pagedQuery.data?.pages.length}
+          ref={setListEndIntersectionTarget}
+          aria-hidden="true"
+        />
+      )}
     </>
   )
 }

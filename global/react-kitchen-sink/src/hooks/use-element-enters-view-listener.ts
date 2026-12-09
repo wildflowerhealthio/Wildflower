@@ -9,11 +9,14 @@ import { useEffect } from 'react'
  * The observer is built again whenever either argument changes, and an
  * observer reports whether its target is in view as soon as it starts
  * observing. So the element can mount, unmount or be replaced at any render,
- * and a callback whose identity follows what it depends on (a `useCallback`
- * over whether a page is loading) fires again once that changes while the
- * target is still in view: a list end still showing after a page lands loads
- * the next one. A caller that should sometimes do nothing says so inside the
- * callback.
+ * and a new element is checked at once. A caller that should sometimes do
+ * nothing says so inside the callback.
+ *
+ * A list that should look again once each page lands (an end still in view
+ * loads the next page) keys its end on the pages loaded, so each page mounts
+ * a new element. Not on the callback changing as a read starts and stops: a
+ * page that lands before React renders the read as started leaves the
+ * callback as it was, and the list stalls with its end in view.
  *
  * The element is a value, not a ref: hold it in state set by a callback ref,
  * so each mount and unmount renders, and runs the effect again.
@@ -26,7 +29,9 @@ import { useEffect } from 'react'
  *   if (!isFetchingNextPage) void fetchNextPage()
  * }, [isFetchingNextPage, fetchNextPage])
  * useElementEntersViewListener(listEndIntersectionTarget, handleListEndEntersView)
- * {hasNextPage ? <div ref={setListEndIntersectionTarget} aria-hidden="true" /> : null}
+ * {hasNextPage ? (
+ *   <div key={data?.pages.length} ref={setListEndIntersectionTarget} aria-hidden="true" />
+ * ) : null}
  * ```
  *
  * @param intersectionTarget - The element to watch, or `null` while there is none.

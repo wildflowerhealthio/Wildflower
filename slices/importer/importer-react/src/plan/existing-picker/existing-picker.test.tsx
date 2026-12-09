@@ -9,9 +9,8 @@ import {
   MatchedRecord,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
-import type * as ReactKitchenSink from '@wildflowerhealthio/react-kitchen-sink'
 import { Array as Arr, Option } from 'effect'
-import { type ComponentProps, type JSX, type ReactNode, useEffect } from 'react'
+import type { ComponentProps, JSX, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { clearRecorded, reads, routingServer } from '../../screen-server.test-helpers.ts'
@@ -33,23 +32,6 @@ import type { ListPaging } from './use-existing-record-search.ts'
 vi.mock('@wildflowerhealthio/fhir-r4-react', async (importOriginal) => {
   const actual = await importOriginal<typeof FhirR4React>()
   return { ...actual, useRunAuthed: (): RunAuthed => currentRunAuthed }
-})
-
-// The end of the list is always in view: after every render that shows it,
-// it asks for the next page, as a list too short to scroll would.
-vi.mock('@wildflowerhealthio/react-kitchen-sink', async (importOriginal) => {
-  const actual = await importOriginal<typeof ReactKitchenSink>()
-  return {
-    ...actual,
-    useElementEntersViewListener: (
-      intersectionTarget: Element | null,
-      onEnterView: () => void
-    ): void => {
-      useEffect(() => {
-        if (intersectionTarget !== null) onEnterView()
-      })
-    },
-  }
 })
 
 let currentRunAuthed: RunAuthed
@@ -97,6 +79,18 @@ const listedTitles = (): readonly (string | null | undefined)[] =>
   screen
     .queryAllByRole('radio')
     .map((radio) => radio.nextElementSibling?.firstChild?.firstChild?.textContent)
+
+/** An `IntersectionObserver` whose every target is in view as soon as it is observed. */
+class InViewIntersectionObserver {
+  readonly #callback: (entries: readonly { readonly isIntersecting: boolean }[]) => void
+  constructor(callback: (entries: readonly { readonly isIntersecting: boolean }[]) => void) {
+    this.#callback = callback
+  }
+  observe(): void {
+    this.#callback([{ isIntersecting: true }])
+  }
+  disconnect(): void {}
+}
 
 const originalShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal')
 const originalClose = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'close')
@@ -159,6 +153,7 @@ describe('ExistingPicker', () => {
   })
 
   it('reads the next page as the list’s end comes into view, and says the page limit cut it off', async () => {
+    vi.stubGlobal('IntersectionObserver', InViewIntersectionObserver)
     currentRunAuthed = routingServer({ stored: Arr.makeBy(7, storedPatient) })
 
     renderPicker()
@@ -175,6 +170,7 @@ describe('ExistingPicker', () => {
 
   it('says the page limit cut a search off, though none of what it read holds every word', async () => {
     // Arrange — seven stored Tyras, none of them a Tyra Zed
+    vi.stubGlobal('IntersectionObserver', InViewIntersectionObserver)
     currentRunAuthed = routingServer({
       stored: Arr.makeBy(7, (index) => ({
         resourceType: 'Patient',

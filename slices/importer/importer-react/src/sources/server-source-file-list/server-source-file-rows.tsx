@@ -266,7 +266,11 @@ const ServerSourceFileRows = ({
           {LOADING_MORE}
         </p>
       ) : null}
-      {hasNextPage ? <div ref={setListEndIntersectionTarget} aria-hidden="true" /> : null}
+      {hasNextPage ? (
+        // A new element once each page lands, observed afresh, so an end
+        // still in view then reads the next page, however fast it came.
+        <div key={data?.pages.length} ref={setListEndIntersectionTarget} aria-hidden="true" />
+      ) : null}
       <SourceFilePreviewDialog previewing={previewing} onClose={handleClosePreview} />
     </>
   )

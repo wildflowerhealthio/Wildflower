@@ -255,20 +255,23 @@ const RecordGroup = ({
 const NextPageListEnd = ({
   readNextPage,
   isReading,
+  pagesRead,
 }: {
   readonly readNextPage: () => void
   readonly isReading: boolean
+  readonly pagesRead: number
 }): JSX.Element => {
   const [listEndIntersectionTarget, setListEndIntersectionTarget] = useState<HTMLDivElement | null>(
     null
   )
-  // A new callback once each page lands, so a list end still in view then
-  // reads the next one: a filter that lists none of a page keeps reading.
   const handleListEndEntersView = useCallback((): void => {
     if (!isReading) readNextPage()
   }, [isReading, readNextPage])
   useElementEntersViewListener(listEndIntersectionTarget, handleListEndEntersView)
-  return <div ref={setListEndIntersectionTarget} aria-hidden="true" />
+  // A new element once each page lands, observed afresh, so a list end still
+  // in view then reads the next one: a filter that lists none of a page keeps
+  // reading, however fast the page came.
+  return <div key={pagesRead} ref={setListEndIntersectionTarget} aria-hidden="true" />
 }
 
 /**
@@ -285,8 +288,8 @@ const ListEndLine = ({
 }): JSX.Element | null =>
   ListEnd.$match(listEnd, {
     Complete: () => null,
-    MorePages: ({ readNextPage, isReading }) => (
-      <NextPageListEnd readNextPage={readNextPage} isReading={isReading} />
+    MorePages: ({ readNextPage, isReading, pagesRead }) => (
+      <NextPageListEnd readNextPage={readNextPage} isReading={isReading} pagesRead={pagesRead} />
     ),
     CutOff: () => (
       <p className={styles['existing-picker__line']}>{existingRecordsCutOffLine(limit)}</p>
