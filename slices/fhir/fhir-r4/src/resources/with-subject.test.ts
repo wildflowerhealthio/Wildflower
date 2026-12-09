@@ -24,6 +24,7 @@ import {
   PlanDefinition,
   Practitioner,
   Procedure,
+  Provenance,
   ServiceRequest,
 } from './index.ts'
 import { SUBJECT_RESOURCE_TYPES, withSubject } from './with-subject.ts'
@@ -58,6 +59,7 @@ const SAMPLES = {
   AllergyIntolerance: sample(AllergyIntolerance.Schema, 19),
   MedicationStatement: sample(MedicationStatement.Schema, 20),
   MedicationAdministration: sample(MedicationAdministration.Schema, 21),
+  Provenance: sample(Provenance.Schema, 22),
 } satisfies Record<FhirResource['resourceType'], FhirResource>
 
 const resources: readonly FhirResource[] = Object.values(SAMPLES)
