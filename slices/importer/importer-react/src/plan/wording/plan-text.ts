@@ -879,19 +879,18 @@ const EDIT_TITLE = 'Edit JSON'
 
 /**
  * Said under the record's title in the editor of a record that merges into
- * an existing record: what keeping an edit does, what an edit cannot
- * change, and that the existing record's identifiers come back whatever
- * the edit says.
+ * an existing record: what keeping an edit does, and what an edit cannot
+ * change.
  */
 const MERGE_EDIT_CONSEQUENCE =
-  "Written as is over the existing record. Its resourceType and id can't be changed. Its identifiers are kept."
+  "Written as is over the existing record. Its resourceType, id and identifiers can't be changed."
 
 /**
  * Said under the record's title in the editor of a record saved as new:
  * what keeping an edit does, and what an edit cannot change.
  */
 const NEW_RECORD_EDIT_CONSEQUENCE =
-  "Saved as is, in place of the record read from the file. Its resourceType can't be changed."
+  "Saved as is, in place of the record read from the file. Its resourceType and identifiers can't be changed."
 
 /**
  * Said under the record's title in the editor of a record not added, or
@@ -899,7 +898,7 @@ const NEW_RECORD_EDIT_CONSEQUENCE =
  * merged, and what an edit cannot change.
  */
 const NOT_ADDED_EDIT_CONSEQUENCE =
-  "Used in place of the record read from the file if you save or merge it. Its resourceType can't be changed."
+  "Used in place of the record read from the file if you save or merge it. Its resourceType and identifiers can't be changed."
 
 /** What keeping an edit does to the record, said under its title in its editor, by its effective choice (`PlanEntry.effectiveChoice`). */
 const editConsequenceOf = (choice: Option.Option<RecordChoice.Type>): string =>
@@ -947,6 +946,12 @@ const fieldCannotBeChangedMessage = (
   from === null
     ? `This record has no ${field} until it's written. Take the ${field} out of the edit.`
     : `The ${field} can't be changed from ${from}. The edit has ${to ?? 'none'}.`
+
+/**
+ * Said of an edit that changes the record's identifiers, which the import
+ * keeps to itself: it matches records by them.
+ */
+const IDENTIFIERS_CHANGED_MESSAGE = "The identifiers can't be changed. Put them back as they were."
 
 /**
  * Said of an edit that is JSON but not a record FHIR allows: the field it
@@ -1030,6 +1035,7 @@ export {
   KEEP_ANYWAY_LABEL,
   shortenedValuePlaceholder,
   fieldCannotBeChangedMessage,
+  IDENTIFIERS_CHANGED_MESSAGE,
   editNotValidMessage,
   shortenedValuesEditedMessage,
   editConsequenceOf,
