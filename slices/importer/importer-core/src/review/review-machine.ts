@@ -6,7 +6,7 @@
  * The reviewer's choices change the batch's plan. Resolve runs inside this
  * machine: its state is the review of the batch (`reviewOf`), made again
  * after each choice through the review's resolution memo
- * (`reviewWithPlan`). When Import is asked and the write is ready, the
+ * (`reviewWithPlan`). When a write is asked and it is ready, the
  * machine hands on the review and the resources its write sends. It gives
  * no side effect.
  *
@@ -33,14 +33,14 @@ import { type Review, reviewOf, reviewWithPlan, writeToSendOf } from './review.t
  * - `ChoicesReset`: the records under `keys` back to their suggestions.
  * - `ExistingRecordPicked`: `existing`, a server record, picked for the
  *   record under `key` to merge into.
- * - `ImportAsked`: Import asked.
+ * - `WriteAsked`: Write asked.
  */
 type Event = Data.TaggedEnum<{
   ChoiceMade: { readonly keys: readonly RecordKey.Type[]; readonly choice: RecordChoice.Type }
   ChoicesReset: { readonly keys: readonly RecordKey.Type[] }
   ExistingRecordPicked: { readonly key: RecordKey.Type; readonly existing: FhirResourceWithId }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  ImportAsked: Record<never, never>
+  WriteAsked: Record<never, never>
 }>
 
 const Event = Data.taggedEnum<Event>()
@@ -58,7 +58,7 @@ interface State {
   readonly choicesNotKept: readonly RecordKey.Type[]
 }
 
-/** What the Review machine hands on when Import is asked: the review, and the resources its write sends. */
+/** What the Review machine hands on when a write is asked: the review, and the resources its write sends. */
 interface ReadyToWrite {
   readonly review: Review
   readonly resources: readonly FhirResourceWithId[]
@@ -178,16 +178,16 @@ const applyExistingRecordPicked = ({
   )
 
 /**
- * Import was asked: hand on the review and its write's resources when the
+ * A write was asked: hand on the review and its write's resources when the
  * write is ready and writes something (`writeToSendOf`). Else nothing
  * changes. The write is the one the review holds: nothing is resolved
  * again.
  */
-const applyImportAsked = ({
+const applyWriteAsked = ({
   state,
 }: {
   readonly state: State
-  readonly event: Data.TaggedEnum.Value<Event, 'ImportAsked'>
+  readonly event: Data.TaggedEnum.Value<Event, 'WriteAsked'>
 }): Outcome =>
   pipe(
     writeToSendOf(state.review),
@@ -203,7 +203,7 @@ const applyImportAsked = ({
  * - A choice, a reset or an existing record picked: the plan with it, the
  *   choices not kept cleared. An existing record picked for a record the
  *   plan holds no entry for changes nothing.
- * - Import asked: hand on the batch ready to write, when it is.
+ * - Write asked: hand on the batch ready to write, when it is.
  */
 // oxlint-disable no-shadow -- each match case's `event` is the outer one, narrowed
 const apply = ({ state, event }: { readonly state: State; readonly event: Event }): Outcome =>
@@ -211,7 +211,7 @@ const apply = ({ state, event }: { readonly state: State; readonly event: Event 
     ChoiceMade: (event) => applyChoiceMade({ state, event }),
     ChoicesReset: (event) => applyChoicesReset({ state, event }),
     ExistingRecordPicked: (event) => applyExistingRecordPicked({ state, event }),
-    ImportAsked: (event) => applyImportAsked({ state, event }),
+    WriteAsked: (event) => applyWriteAsked({ state, event }),
   })
 // oxlint-enable no-shadow
 

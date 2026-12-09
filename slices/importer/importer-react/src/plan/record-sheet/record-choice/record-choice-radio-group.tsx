@@ -33,7 +33,7 @@ interface RecordChoiceRadioGroupProps {
   /** Why the record is suggested what it is, said under the option its suggestion chose. */
   readonly suggestionReason: string
   /** Whether the write is in flight: no choice can be made until it settles. */
-  readonly importInFlight: boolean
+  readonly writeInFlight: boolean
   /** Called with the record's own key: opens the existing-record picker the sheet shows. */
   readonly openExistingRecordPicker: (key: RecordKey.Type) => void
 }
@@ -67,7 +67,7 @@ const RecordChoiceRadioGroup = ({
   referrers,
   possibleMerges,
   suggestionReason,
-  importInFlight,
+  writeInFlight,
   openExistingRecordPicker,
 }: RecordChoiceRadioGroupProps): JSX.Element => {
   const { makeChoice } = useImportActions()
@@ -95,7 +95,7 @@ const RecordChoiceRadioGroup = ({
     openExistingRecordPicker(key)
   }
   return (
-    <fieldset disabled={importInFlight} className={styles['record-choice-radio-group']}>
+    <fieldset disabled={writeInFlight} className={styles['record-choice-radio-group']}>
       <div
         role="radiogroup"
         aria-label={ON_IMPORT_HEADING}

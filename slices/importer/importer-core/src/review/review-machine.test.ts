@@ -212,14 +212,14 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
   })
 })
 
-describe('ReviewMachine.apply: Import asked', () => {
+describe('ReviewMachine.apply: Write asked', () => {
   it('should hand on the review and its ready write’s resources', () => {
     // Arrange
     const before = withNotKept()
     const { write } = before.review
 
     // Act
-    const asked = ReviewMachine.apply({ state: before, event: Event.ImportAsked() })
+    const asked = ReviewMachine.apply({ state: before, event: Event.WriteAsked() })
 
     // Assert
     expect({
@@ -241,7 +241,7 @@ describe('ReviewMachine.apply: Import asked', () => {
     const before = withNotKept()
 
     // Act
-    const asked = ReviewMachine.apply({ state: before, event: Event.ImportAsked() })
+    const asked = ReviewMachine.apply({ state: before, event: Event.WriteAsked() })
 
     // Assert
     expect(
@@ -251,7 +251,7 @@ describe('ReviewMachine.apply: Import asked', () => {
     ).toBe(true)
   })
 
-  it('should be unchanged by Import asked for a write that is blocked, and for one that writes nothing', () => {
+  it('should be unchanged by Write asked for a write that is blocked, and for one that writes nothing', () => {
     // Arrange
     const blocked = ReviewMachine.startReviewing(plannedBatchOf(undecidedTyraPlan()))
     const nothingToWrite = ReviewMachine.startReviewing(
@@ -262,7 +262,7 @@ describe('ReviewMachine.apply: Import asked', () => {
 
     // Act
     const asked = [blocked, nothingToWrite].map((state) =>
-      ReviewMachine.apply({ state, event: Event.ImportAsked() })
+      ReviewMachine.apply({ state, event: Event.WriteAsked() })
     )
 
     // Assert

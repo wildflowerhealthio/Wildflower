@@ -1,19 +1,19 @@
 /*
- * The import bar. Below 768px the bar's own box goes (`display: contents`),
+ * The write bar. Below 768px the bar's own box goes (`display: contents`),
  * so a sentence sits above in the page's flow and only the part holding the
- * full-width button sticks (`ReadyToImportAction`, `UndecidedRecordAction`).
+ * full-width button sticks (`ReadyToWriteAction`, `UndecidedRecordAction`).
  * From 768px the bar is one stuck box with the sentence and the button side
  * by side.
  *
  * It sticks below the status bar, read through `--safe-area-inset-top` as
  * the page header reads it.
  */
-.import-bar {
+.write-bar {
   display: contents;
 }
 
 @media (min-width: 768px) {
-  .import-bar {
+  .write-bar {
     position: sticky;
     top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
     z-index: 5;

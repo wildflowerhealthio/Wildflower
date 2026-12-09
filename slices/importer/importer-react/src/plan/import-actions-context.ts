@@ -16,7 +16,7 @@ ImportActionsContext.displayName = 'ImportActionsContext'
 
 /**
  * The import's actions, for a component of the review on screen that makes a
- * choice, asks to import, read again or start over, or changes the settings.
+ * choice, asks to write, read again or start over, or changes the settings.
  * Throws outside the screen's review, where no one provides them.
  */
 const useImportActions = (): ImportActions => useContextOrThrow(ImportActionsContext)

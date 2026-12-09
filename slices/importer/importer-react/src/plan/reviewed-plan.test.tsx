@@ -161,7 +161,7 @@ describe('ReviewedPlan', () => {
 
     // Act
     act(() => {
-      lastOf(pages).actions.askToImport()
+      lastOf(pages).actions.askToWrite()
     })
     await waitFor(() => {
       expect(lastOf(pages).state.phase._tag).toBe('Writing')
@@ -218,7 +218,7 @@ describe('ReviewedPlan', () => {
 
     // Act
     act(() => {
-      lastOf(pages).actions.askToImport()
+      lastOf(pages).actions.askToWrite()
     })
     await waitFor(() => {
       expect(lastOf(pages).state.phase._tag).toBe('Writing')
@@ -260,7 +260,7 @@ describe('ReviewedPlan', () => {
     const pages: ImportOnScreen[] = []
     await reviewingPage(pages)
     act(() => {
-      lastOf(pages).actions.askToImport()
+      lastOf(pages).actions.askToWrite()
     })
     await waitFor(() => {
       expect(lastOf(pages).state.phase._tag).toBe('Writing')
@@ -314,7 +314,7 @@ describe('ReviewedPlan', () => {
     })
   })
 
-  it('should render no row, nor any other memoised component, again for an import asked', async () => {
+  it('should render no row, nor any other memoised component, again for a write asked', async () => {
     // Arrange — the server holds the transaction, so the page stays at Writing
     currentRunAuthed = routingServer({ transactionsHeldUntil: new Promise<never>(() => {}) })
     const pages: ImportOnScreen[] = []
@@ -323,7 +323,7 @@ describe('ReviewedPlan', () => {
 
     // Act
     act(() => {
-      lastOf(pages).actions.askToImport()
+      lastOf(pages).actions.askToWrite()
     })
     await waitFor(() => {
       expect(lastOf(pages).state.phase._tag).toBe('Writing')
