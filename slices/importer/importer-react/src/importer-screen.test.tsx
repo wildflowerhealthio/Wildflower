@@ -339,8 +339,30 @@ describe('ImporterScreen', () => {
         .getAllByRole('listitem')
         .map((file) => file.textContent)
     ).toEqual([
-      `portal-session.har${fileSetLine(PlanTotals.makeCounts((label) => (label === 'Create' ? 4 : 0), 0))}`,
+      `${formatRegistry.har.display.title}portal-session.har${fileSetLine(PlanTotals.makeCounts((label) => (label === 'Create' ? 4 : 0), 0))}`,
     ])
+  })
+
+  it('moves focus to the write failure notice, not the step, when a refused write comes back to the plan', async () => {
+    // Arrange — the server refuses the transaction
+    currentRunAuthed = routingServer({
+      failWrite: (request) => request.url.includes('/DocumentReference/'),
+    })
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+    await readFiles(harFile('portal-session.har'))
+
+    // Act
+    await userEvent.click(await findWriteButton())
+
+    // Assert — the notice holds focus and is announced by it, not again as a live region
+    const notice = await screen.findByRole('alert')
+    await waitFor(() => {
+      expect(document.activeElement).toBe(notice)
+    })
+    expect({
+      message: within(notice).getByText(REFUSED_MESSAGE) !== null,
+      live: notice.getAttribute('aria-live'),
+    }).toEqual({ message: true, live: 'off' })
   })
 
   it('keeps the plan when the server refuses the transaction, and writes it when Import is pressed again', async () => {
