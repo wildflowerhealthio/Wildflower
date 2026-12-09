@@ -1,0 +1,67 @@
+/* An option's body: its kicker and title over a row per field it shows. */
+.option-body__option-heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* Inline text, so a line breaks only between the kicker's parts. */
+.option-body__kicker {
+  line-height: var(--line-height-4);
+  font-size: var(--font-size-2);
+  font-weight: var(--font-weight-2);
+  letter-spacing: var(--letter-spacing-4);
+  color: var(--color-neutral-4);
+}
+
+.option-body__option-title {
+  font-size: var(--font-size-4);
+  font-weight: var(--font-weight-2);
+  line-height: var(--line-height-3);
+}
+
+.option-body__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.option-body__field {
+  display: flex;
+  flex-direction: column;
+}
+
+.option-body__field-name {
+  font-size: var(--font-size-2);
+  color: var(--color-neutral-5);
+}
+
+.option-body__field-value {
+  margin: 0;
+  font-size: var(--font-size-3);
+  color: var(--color-neutral-1);
+  overflow-wrap: anywhere;
+}
+
+.option-body__field-value--mono {
+  font-family: var(--font-mono);
+}
+
+.option-body__field-value--differs {
+  font-weight: var(--font-weight-3);
+}
+
+.option-body__field-value--not-recorded {
+  font-family: inherit;
+  color: var(--color-neutral-5);
+}
+
+.option-body__kicker-part {
+  white-space: nowrap;
+}
+
+/* A file's title in a kicker keeps the kicker's size. */
+.option-body__kicker code {
+  font-size: var(--font-size-2);
+}

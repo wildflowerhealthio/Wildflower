@@ -1,0 +1,11 @@
+/* An existing record's option: a note per identifier merging into it adds. */
+.existing-option__note {
+  margin: 0;
+  font-size: var(--font-size-2);
+  color: var(--color-neutral-4);
+}
+
+/* An identifier in a note keeps the note's size. */
+.existing-option__note code {
+  font-size: var(--font-size-2);
+}
