@@ -1,6 +1,8 @@
 /*
  * A row's choice: a native select at full width with a chevron over its
  * end. The tone sets `color`; the select and its chevron both read it.
+ * Narrow, its text is 16px, which keeps iOS from zooming in when it takes
+ * focus; from 768px, where it sits beside the row's text, it is 14px.
  */
 .row-choice-select {
   position: relative;
@@ -42,7 +44,6 @@
   background: var(--row-choice-select-background);
   color: inherit;
   font: inherit;
-  /* 16px keeps iOS from zooming in when the select takes focus. */
   font-size: var(--font-size-4);
   font-weight: var(--font-weight-2);
   line-height: var(--line-height-3);
@@ -69,5 +70,6 @@
 @media (min-width: 768px) {
   .row-choice-select__select {
     min-height: 36px;
+    font-size: var(--font-size-3);
   }
 }
