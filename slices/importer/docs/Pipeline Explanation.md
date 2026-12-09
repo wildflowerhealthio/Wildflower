@@ -104,7 +104,7 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 - A **merge sequence** is the contributions to one existing record, in merge order (`MergeSequence`). A later contribution's taken fields win over an earlier one's. An edit replaces the existing record's content whole.
 - Records merge one at a time, in merge order. What has **accumulated into existing** when a record's turn comes is, for each existing record, the merge sequence of the records that merged into it first (`accumulatedIntoExisting`). The record's own contribution is in none of them.
 - A **possible merge** is an existing record an entry could merge into, how the plan knows of it, that record with what has accumulated into it applied, and the differences of the entry's resource as reviewed from it (`PossibleMerge`).
-- An edit **starts** from what its record writes (`editStartOf`): for a merge, the existing record with what has accumulated into it and the record's taken fields applied, under the existing record's id; for any other choice, the record's resource, which has no id. So an edit of a merge keeps every field only the existing record holds. An edit that decodes to where it started keeps nothing.
+- An edit **starts** from what its record writes (`editStartOf`, by `EditStart`): for a merge, the existing record with what has accumulated into it and the record's taken fields applied, under the existing record's id; with no choice, Save as new or Don't add, the record's own resource, which has no id. So an edit of a merge keeps every field only the existing record holds. An edit that decodes to where it started keeps nothing.
 - A reviewer's choice is **kept** across a read again when its record is still in the plan. A choice whose record is gone is not kept.
 - A **batch as read** is the batch's copies, the settings it was read under, and when its files were first read (`BatchAsRead`). A **planned batch** is a batch as read and its plan (`PlannedBatch`).
 - The **plan's resolution** is one resolved record per plan entry: its label, its id, its references once resolved, and what is written for it (`PlanResolution`). The **totals** count the resolved records by label, overall and per file set (`PlanTotals`).
@@ -255,7 +255,7 @@ The reviewer's events:
 - `RecordEditSet`: one record edited to the reviewer's own resource, or its edit removed (`ImportPlan.setEdit`). It changes nothing when the plan holds no entry for the record.
 - `WriteAsked`: Write asked.
 
-A choice, a reset or a pick that changes a record's effective choice removes its edit: the edit was made over what the old choice writes (`PlanEntry.withChoice`). The page asks the reviewer before any of them does.
+A choice, a reset or a pick that moves where a record's edit starts removes its edit: the edit was made over where it started (`PlanEntry.withChoice`, `EditStart`). An edit with no choice, Save as new or Don't add starts from the record's own resource, so a move among those keeps it; one of a merge starts from that merge's result, so a move into, out of or between merges into different existing records removes it. The page asks the reviewer before any choice that removes an edit.
 
 The first four each give a plan. The machine continues with the review of the same batch with that plan (`reviewWithPlan`), and clears the choices and edits not kept.
 

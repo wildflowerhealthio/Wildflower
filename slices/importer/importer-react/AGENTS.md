@@ -519,8 +519,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       Save as new "Saved as is, in place of the record read from the file.
       Its resourceType and identifiers can't be changed.", for Don't add or
       no choice "Used in place of the record read from the file if you
-      save or merge it. Its resourceType and identifiers can't be
-      changed."), a mono
+      save it. Its resourceType and identifiers can't be changed."), a mono
       `<textarea>` named "Record JSON", why an edit is refused
       (`EditRefusalBanner`) above **Cancel** and **Keep edit**. The text is the
       resource as it is written, encoded through `FhirResourceSchema` and
@@ -763,9 +762,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     `file-set-section/set-every-record-menu.tsx`'s `SetEveryRecordMenu`, a
     `Menu` "Set every MedicationRequest" (Create all N, Reset to suggested,
     Don't add any, the last destructive); the people's section passes none.
-    An item that changes the choice of edited records asks first, "Change
-    the choices?", "This also removes 2 edits." ("1 edit" for one), **Change
-    choices** or Cancel (`ChoiceChangeConfirm`, worded for `Records`).
+    An item that removes the edits of edited records asks first, "Change
+    the choices?", "This also removes 2 edits. What you typed in them is
+    lost." ("1 edit", "in it" for one), **Change choices** or Cancel
+    (`ChoiceChangeConfirm`, worded for `Records`).
     The group holds which of its records the existing-record picker is open
     for (`existing-picker/use-existing-record-picking.ts`, over
     `useRecordDialog`): each row gets
@@ -809,8 +809,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     the reviewer changed its choice (`PlanEntry.isChanged`; Reset takes
     itself away, so it moves focus to the row's select), an Edited `Chip`
     once the reviewer edited the record, and its
-    choice. A Reset or a choice that changes an edited record's choice
-    removes the edit, so it asks first (`ChoiceChangeConfirm`); Cancel
+    choice. A Reset or a choice that moves where an edited record's edit
+    starts removes the edit, so it asks first (`ChoiceChangeConfirm`); Cancel
     changes nothing, and the select stays as it was. Its choice is `row-choice-select/row-choice-select.tsx`'s
     `RowChoiceSelect`, a native select named "On import: {title}" of
     `row-choices.ts`' choices (`choicesOf`), each one's value its place in
@@ -836,9 +836,12 @@ The importer has no HTTP wire union to derive, so there is no separate
     its element when the row moves among the changed rows.
   - `choice-change-confirm/` — the confirm every control that changes a
     choice asks before it removes edits, imported through its `index.ts`.
-    A record's edit is made over what one choice writes, so a choice, a
-    reset or a pick that changes an edited record's effective choice
-    removes the edit (importer-core's `PlanEntry.withChoice`). A control
+    A record's edit is made over where it starts, so a choice, a reset or
+    a pick that moves where an edited record's edit starts removes the
+    edit (importer-core's `PlanEntry.withChoice`, `EditStart`): one into,
+    out of, or between merges into different existing records. One among
+    no choice, Save as new and Don't add, which each start from the
+    record's own resource, keeps it and asks nothing. A control
     counts the edits its change would remove (`PlanEntry.editsRemovedBy`,
     a pick through `chooseExisting`) and hands the count and the change to
     `useChoiceChangeConfirm`'s `changeAskingIfEditsRemoved`: none, and the
@@ -847,8 +850,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     `choiceChangeConfirm`, asks first, worded by `choiceChangeConfirmText`
     for a control over one record ("Change the choice?", "This also
     removes your edit. What you typed is lost.", **Change choice**) or
-    several ("Change the choices?", "This also removes N edits.",
-    **Change choices**). The change is made only on the confirm, once it
+    several ("Change the choices?", "This also removes N edits. What you
+    typed in them is lost.", **Change choices**). The change is made only on the confirm, once it
     has closed, so a change that moves focus can; Cancel changes nothing;
     the picker stays open. The row's select and Reset, the
     menu's items, the sheet's On import, a card's options and the picker's

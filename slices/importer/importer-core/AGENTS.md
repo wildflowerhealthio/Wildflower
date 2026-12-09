@@ -449,6 +449,16 @@ folders of the package. No app names them.
   gap, as `suggestRecord` suggests), **`mergeTakingEveryField(existing,
   differences)`** (every differing field) and
   **`mergeTakingNoField(existing)`** (a link).
+- **`EditStart`** (`edit-start.ts`) — where a reviewer's edit of a record
+  starts, by its choice: **`MergedResult`** `{ merge }`, what a merge
+  writes into its existing record, or **`OwnResource`**, the record's own
+  resource, with no choice, Save as new or Don't add. **`ofChoice(choice)`**
+  reads it off an `Option` of a choice, and **`match`** matches it. Its
+  **`equivalence`** holds two starts as one when both are the record's own
+  resource, or both merge into one existing record (`sameStoredResource`)
+  whatever fields each takes, since an edited record's own fields taken
+  are not laid over its edit (`MergeSequence`). `review/`'s `editStartOf`
+  reads the resource itself.
 - **`Suggestion`** (`suggestion.ts`) — **`Type`** `{ choice, reason }`, the choice `None`
   when the record is left undecided; **`Reason`**, a closed tagged enum
   with one reason per rule of `suggestRecord`, in rule order
@@ -475,11 +485,11 @@ folders of the package. No app names them.
   suggestion's), **`reviewedResourceOf`** (the reviewer's edit, else the
   record's resource), **`existingRecordsOf`** and its transitions
   **`withChoice`**, **`withChoiceCleared`** and **`withEdit`**. An edit is
-  made over what one choice writes, so `withChoice` and `withChoiceCleared`
-  remove it when they change the entry's effective choice, and keep it
-  when the effective choice writes over the same: one choice, or a merge
-  into the same existing record whatever fields it takes, since an edited
-  record's own fields taken are not laid over its edit (`MergeSequence`).
+  made over where it starts, so `withChoice` and `withChoiceCleared` remove
+  it when they move where an edit of the entry starts (`EditStart.ofChoice`
+  of its effective choice, compared by `EditStart.equivalence`), and keep
+  it otherwise: among no choice, Save as new and Don't add, or into the
+  same existing record whatever fields it takes.
   **`removesEdit(entry, changed)`** says whether `changed`, the entry with
   another choice, lost its edit, and **`editsRemovedBy(entries, change)`**
   counts the entries a change takes an edit from: what the page's controls
@@ -972,8 +982,8 @@ key of each record edited is among the edits not kept.
 Its events:
 
 - `ChoiceMade { keys, choice }`, `ChoicesReset { keys }`: the plan with
-  the choice or the reset, each edit removed whose record's effective
-  choice that changes (`PlanEntry.withChoice`, `withChoiceCleared`). A
+  the choice or the reset, each edit removed whose start that moves
+  (`PlanEntry.withChoice`, `withChoiceCleared`). A
   merge that removes a record's edit is made as a pick of its existing
   record (`chooseExisting`, private `planWithChoice`): the merge was
   offered with the gaps among the edit's differences, and the fields it
@@ -1000,13 +1010,14 @@ Beside it:
   under `key` merged into `existing`. The merge takes the fields that fill
   a gap in it (`RecordChoice.mergeFillingGaps` over the differences of
   `possibleMergeIntoPicked`), read off the record's own resource, not its
-  edit: a pick of another existing record than the one the record merges
-  into removes the edit (`ImportPlan.choose`), and a pick of that one
-  keeps it. It is `None` when `plan` holds no entry for a record under
+  edit: a pick moves where an edit starts, and so removes the edit
+  (`ImportPlan.choose`), unless the record already merges into `existing`;
+  then it keeps the edit. It is `None` when `plan` holds no entry for a record under
   `key`. The Review machine's apply calls it for `ExistingRecordPicked`,
   and for a `ChoiceMade` merge that removes an edit. Its tests pin a field that fills a gap taken, a
   field that overwrites not taken, the gaps of an edited record read off
-  its resource with the edit removed, and `None` for a key the plan does not
+  its resource with the edit removed, the edit kept on a pick of the
+  existing record the record merges into, and `None` for a key the plan does not
   hold.
 - **`keepChoices({ from, onto })`** (`keep-choices.ts`) — the reviewer's
   choices on `from` kept on `onto`, a plan of the same batch read again
@@ -1110,11 +1121,12 @@ Beside it:
   `chooseExisting` gives `None` and the picker previews nothing.
   **`editStartOf(possibleMerges, entry)`** is the resource an edit of the
   entry starts from, which the page's JSON editor opens on: its edit, when
-  it has one; else, when its effective choice merges it into an existing
+  it has one; else where an edit starts by its effective choice
+  (`EditStart.ofChoice`): for a merge into an existing
   record, what that merge writes before any edit, under the existing
   record's id: the possible merge's `existingWithContributionsApplied`
   with the entry's own contribution, its taken fields and identifiers,
-  applied by `MergeSequence`; else the record's resource, which has no id.
+  applied by `MergeSequence`; else the record's own resource, which has no id.
   An edit replaces the content of what it writes whole, so an edit of a
   merge made from there keeps every field only the existing record holds.
   A merge into an existing record the entry has no possible merge into is
@@ -1626,7 +1638,9 @@ server. Each pins a failure, a defect or an interruption raised inside
 the run logged and answered as failed, and `failedAnswerTo`. `review-machine.test.ts` pins
 the Review machine's starts and apply event by event, an edit put on the
 plan and removed, a merge that removes an edit made as a pick, its fields
-taken read off the record's own resource, and a read again keeping no edit
+taken read off the record's own resource, a merge into the existing record
+an edited record already merges into made as chosen with the edit kept,
+and a read again keeping no edit
 and giving the keys of the records edited. It pins a record a
 choice does not touch kept as the same object, so a review after a choice
 shares its memo. It pins Import handing on the resources of the write the
