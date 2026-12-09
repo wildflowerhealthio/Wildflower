@@ -251,9 +251,11 @@ The reviewer's events:
 
 - `ChoiceMade`: a choice made for the records under some keys (`ImportPlan.choose`).
 - `ChoicesReset`: the records under some keys back to their suggestions (`ImportPlan.reset`).
-- `ExistingRecordPicked`: a server record picked for one record to merge into (`chooseExisting`). The merge takes the fields that fill a gap in the picked record, with what has accumulated into it applied. It changes nothing when the plan holds no entry for the record.
+- `ExistingRecordPicked`: a server record picked for one record to merge into (`chooseExisting`). The merge takes the fields that fill a gap in the picked record, with what has accumulated into it applied, read off the record's own resource. It changes nothing when the plan holds no entry for the record.
 - `RecordEditSet`: one record edited to the reviewer's own resource, or its edit removed (`ImportPlan.setEdit`). It changes nothing when the plan holds no entry for the record.
 - `WriteAsked`: Write asked.
+
+A choice, a reset or a pick that changes a record's effective choice removes its edit: the edit was made over what the old choice writes (`PlanEntry.withChoice`). The page asks the reviewer before any of them does.
 
 The first four each give a plan. The machine continues with the review of the same batch with that plan (`reviewWithPlan`), and clears the choices and edits not kept.
 

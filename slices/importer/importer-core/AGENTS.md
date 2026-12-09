@@ -474,7 +474,16 @@ folders of the package. No app names them.
   **`needsDecision`**, **`isChanged`** (a choice that differs from the
   suggestion's), **`reviewedResourceOf`** (the reviewer's edit, else the
   record's resource), **`existingRecordsOf`** and its transitions
-  **`withChoice`**, **`withChoiceCleared`** and **`withEdit`**.
+  **`withChoice`**, **`withChoiceCleared`** and **`withEdit`**. An edit is
+  made over what one choice writes, so `withChoice` and `withChoiceCleared`
+  remove it when they change the entry's effective choice, and keep it
+  when the effective choice writes over the same: one choice, or a merge
+  into the same existing record whatever fields it takes, since an edited
+  record's own fields taken are not laid over its edit (`MergeSequence`).
+  **`removesEdit(entry, changed)`** says whether `changed`, the entry with
+  another choice, lost its edit, and **`editsRemovedBy(entries, change)`**
+  counts the entries a change takes an edit from: what the page's controls
+  ask about before they change a choice.
   **`existingRecordsOf(entry)`** is every `ExistingRecord` the entry's
   record could merge into, each stored resource once (`sameStoredResource`, the
   first one listed). First come its candidates in the search's order, best
@@ -932,9 +941,11 @@ and Resolve. It imports `domain/` and `merging/`.
 Exports `ReviewMachine`, `reviewOf`, `Review`, `PlanResolution`,
 `PlanTotals`, `ImportWrite`, `PossibleMerge`, `PossibleMerges`,
 `possibleMergesOf`, `possibleMergesOfRecord`, `possibleMergeInto`,
-`possibleMergeIntoPicked`, `suggestedDifferencesOf` and `editStartOf`. The page builds the reviewer's events with
+`possibleMergeIntoPicked`, `suggestedDifferencesOf`, `editStartOf` and
+`chooseExisting`, which the picker reads to know whether a pick removes an
+edit. The page builds the reviewer's events with
 `ReviewMachine`. `resolvePlan` is exported for `import-with-suggestions/`.
-`chooseExisting`, `keepChoices`, `reviewWithPlan`, `writeToSendOf`,
+`keepChoices`, `reviewWithPlan`, `writeToSendOf`,
 `countTotals`, `ResolutionMemo`, `resolvePlanThrough`, `ReferenceTable`,
 `ExistingWrites` and `landReferences` stay inside the folder.
 
@@ -961,7 +972,12 @@ key of each record edited is among the edits not kept.
 Its events:
 
 - `ChoiceMade { keys, choice }`, `ChoicesReset { keys }`: the plan with
-  the choice or the reset.
+  the choice or the reset, each edit removed whose record's effective
+  choice that changes (`PlanEntry.withChoice`, `withChoiceCleared`). A
+  merge that removes a record's edit is made as a pick of its existing
+  record (`chooseExisting`, private `planWithChoice`): the merge was
+  offered with the gaps among the edit's differences, and the fields it
+  takes are read off the record's own resource once the edit is gone.
 - `ExistingRecordPicked { key, existing }`: the plan `chooseExisting`
   gives. Nothing changes when the plan holds no record under the key.
 - `RecordEditSet { key, edit }`: the plan with the record under the key
@@ -983,10 +999,14 @@ Beside it:
   rule for a server record the reviewer picks. It is `plan` with the record
   under `key` merged into `existing`. The merge takes the fields that fill
   a gap in it (`RecordChoice.mergeFillingGaps` over the differences of
-  `possibleMergeIntoPicked`). It is `None` when `plan` holds no entry for a
-  record under `key`. The Review machine's apply calls it for
-  `ExistingRecordPicked`. Its tests pin a field that fills a gap taken, a
-  field that overwrites not taken, and `None` for a key the plan does not
+  `possibleMergeIntoPicked`), read off the record's own resource, not its
+  edit: a pick of another existing record than the one the record merges
+  into removes the edit (`ImportPlan.choose`), and a pick of that one
+  keeps it. It is `None` when `plan` holds no entry for a record under
+  `key`. The Review machine's apply calls it for `ExistingRecordPicked`,
+  and for a `ChoiceMade` merge that removes an edit. Its tests pin a field that fills a gap taken, a
+  field that overwrites not taken, the gaps of an edited record read off
+  its resource with the edit removed, and `None` for a key the plan does not
   hold.
 - **`keepChoices({ from, onto })`** (`keep-choices.ts`) — the reviewer's
   choices on `from` kept on `onto`, a plan of the same batch read again
@@ -1605,8 +1625,9 @@ starts, its apply event by event, and its handlers over a fake registry
 server. Each pins a failure, a defect or an interruption raised inside
 the run logged and answered as failed, and `failedAnswerTo`. `review-machine.test.ts` pins
 the Review machine's starts and apply event by event, an edit put on the
-plan and removed, and a read again keeping no edit and giving the keys of
-the records edited. It pins a record a
+plan and removed, a merge that removes an edit made as a pick, its fields
+taken read off the record's own resource, and a read again keeping no edit
+and giving the keys of the records edited. It pins a record a
 choice does not touch kept as the same object, so a review after a choice
 shares its memo. It pins Import handing on the resources of the write the
 review holds, and a review resumed as it was.

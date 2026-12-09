@@ -763,6 +763,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     `file-set-section/set-every-record-menu.tsx`'s `SetEveryRecordMenu`, a
     `Menu` "Set every MedicationRequest" (Create all N, Reset to suggested,
     Don't add any, the last destructive); the people's section passes none.
+    An item that changes the choice of edited records asks first, "Change
+    the choices?", "This also removes 2 edits." ("1 edit" for one), **Change
+    choices** or Cancel (`ChoiceChangeConfirm`, worded for `Records`).
     The group holds which of its records the existing-record picker is open
     for (`existing-picker/use-existing-record-picking.ts`, over
     `useRecordDialog`): each row gets
@@ -804,10 +807,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     row's title, detail and last line as one button that opens the record's
     sheet (`openRecord`), a Changed `Chip` and Reset (the import's `resetChoices`) only when
     the reviewer changed its choice (`PlanEntry.isChanged`; Reset takes
-    itself away, so it commits the reset and moves focus to the row's
-    select), an Edited `Chip` once the reviewer edited the record (Reset
-    is of the choice, and leaves an edit, which the sheet removes), and its
-    choice: `row-choice-select/row-choice-select.tsx`'s
+    itself away, so it moves focus to the row's select), an Edited `Chip`
+    once the reviewer edited the record, and its
+    choice. A Reset or a choice that changes an edited record's choice
+    removes the edit, so it asks first (`ChoiceChangeConfirm`); Cancel
+    changes nothing, and the select stays as it was. Its choice is `row-choice-select/row-choice-select.tsx`'s
     `RowChoiceSelect`, a native select named "On import: {title}" of
     `row-choices.ts`' choices (`choicesOf`), each one's value its place in
     the list: one "Use {title}" per existing record
@@ -830,6 +834,27 @@ The importer has no HTTP wire union to derive, so there is no separate
     option that opened the picker would open it under a keyboard reader.
     The picker puts focus back on the link when it closes; the link keeps
     its element when the row moves among the changed rows.
+  - `choice-change-confirm/` — the confirm every control that changes a
+    choice asks before it removes edits, imported through its `index.ts`.
+    A record's edit is made over what one choice writes, so a choice, a
+    reset or a pick that changes an edited record's effective choice
+    removes the edit (importer-core's `PlanEntry.withChoice`). A control
+    counts the edits its change would remove (`PlanEntry.editsRemovedBy`,
+    a pick through `chooseExisting`) and hands the count and the change to
+    `useChoiceChangeConfirm`'s `changeAskingIfEditsRemoved`: none, and the
+    change is made at once; else `ChoiceChangeConfirm`, a
+    `ConfirmDialog` the control renders from the hook's
+    `choiceChangeConfirm`, asks first, worded by `choiceChangeConfirmText`
+    for a control over one record ("Change the choice?", "This also
+    removes your edit. What you typed is lost.", **Change choice**) or
+    several ("Change the choices?", "This also removes N edits.",
+    **Change choices**). The change is made only on the confirm, once it
+    has closed, so a change that moves focus can; Cancel changes nothing;
+    the picker stays open. The row's select and Reset, the
+    menu's items, the sheet's On import, a card's options and the picker's
+    **Use this record** each ask, and each one's test pins its confirm,
+    Cancel and the change made on yes; the menu's also the count of edits,
+    and the row's focus on its select once a Reset is confirmed.
   - `use-record-dialog.ts` — `useRecordDialog`, which item of a list is a
     dialog's active record (`activeRecord`), under its record's key:
     `openRecord(key)` remembers the element that has focus and opens it,
@@ -1507,7 +1532,10 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   the page's two contexts with `plan/plan-contexts.test-helpers.tsx`:
   `renderInPlanContexts`, or `PlanContexts` over actions a test holds,
   where `importActionsOf` makes the actions a test gives and every other
-  one a function that fails the test when called. These tests, and
+  one a function that fails the test when called. A test that opens a
+  `Dialog` jsdom cannot show stubs `showModal` and `close` for each of its
+  tests with `plan/native-dialog.test-helpers.ts`'s
+  `stubNativeDialogPerTest`. These tests, and
   `plan/reviewed-plan.test.tsx`'s, count renders with
   `plan/render-counts.test-helpers.ts`: the file mocks `react` with
   `withCountedMemo`, whose `memo` counts each render of the function
