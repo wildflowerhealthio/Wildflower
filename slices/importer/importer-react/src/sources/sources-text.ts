@@ -18,9 +18,6 @@ const FILE_INPUT_LABEL = 'Import file'
 /** The name of the hidden directory input Choose a folder opens. */
 const FOLDER_INPUT_LABEL = 'Import folder'
 
-/** The button that opens the file dialog. */
-const CHOOSE_FILES_LABEL = 'Choose files'
-
 /** The button that opens the folder dialog. */
 const CHOOSE_FOLDER_LABEL = 'Choose a folder'
 
@@ -126,7 +123,6 @@ const binaryFileNotice = (sizeBytes: number): string =>
 
 export {
   binaryFileNotice,
-  CHOOSE_FILES_LABEL,
   CHOOSE_FOLDER_LABEL,
   CLOSE_LABEL,
   continueLabel,

@@ -40,9 +40,9 @@ type PhaseChoosingFiles = Data.TaggedEnum.Value<
 const readStatusOf: (phase: PhaseChoosingFiles) => ReadStatus =
   Match.type<PhaseChoosingFiles>().pipe(
     Match.tagsExhaustive({
-      Picking: () => 'NotAsked' as const,
-      Planning: () => 'Reading' as const,
-      Failed: () => 'Failed' as const,
+      Picking: (): ReadStatus => 'NotAsked',
+      Planning: (): ReadStatus => 'Reading',
+      Failed: (): ReadStatus => 'Failed',
     })
   )
 

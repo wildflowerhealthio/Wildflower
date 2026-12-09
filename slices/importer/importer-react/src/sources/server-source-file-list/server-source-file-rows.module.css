@@ -31,9 +31,10 @@
 }
 
 .server-source-file-rows__row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-5);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-2) var(--space-5);
   padding: var(--space-5) var(--space-6);
   border-bottom: 1px solid var(--color-divider);
 }
@@ -42,41 +43,58 @@
   border-bottom: none;
 }
 
-.server-source-file-rows__meta {
+/* The per-row selection control, level with the row's title. */
+.server-source-file-rows__select {
+  flex: none;
+  margin: var(--space-1) 0 0;
+}
+
+.server-source-file-rows__text {
   display: flex;
-  flex: 1;
-  align-items: baseline;
+  flex-direction: column;
+  gap: var(--space-1);
   min-width: 0;
-  gap: var(--space-2);
 }
 
 .server-source-file-rows__title {
+  font-size: var(--font-size-4);
+  font-weight: var(--font-weight-2);
+  line-height: var(--line-height-3);
+}
+
+/* A file name wraps anywhere rather than being cut short. */
+.server-source-file-rows__file-name {
   font-family: var(--font-mono);
-  font-size: var(--font-size-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: var(--font-size-2);
+  color: var(--color-neutral-4);
+  overflow-wrap: anywhere;
 }
 
 .server-source-file-rows__related {
-  color: var(--color-neutral-4);
   font-size: var(--font-size-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  color: var(--color-neutral-4);
+  overflow-wrap: anywhere;
+}
+
+/* The date and Preview: under the text on a narrow screen, beside it on a wide one. */
+.server-source-file-rows__aside {
+  display: flex;
+  grid-column: 2 / -1;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
 }
 
 .server-source-file-rows__date {
-  margin-inline-start: auto;
-  color: var(--color-neutral-5);
   font-size: var(--font-size-2);
+  color: var(--color-neutral-5);
   white-space: nowrap;
 }
 
-/* The per-row selection control, beside the row's name. */
-.server-source-file-rows__select {
-  flex: none;
-  margin-inline-end: var(--space-2);
+@media (min-width: 768px) {
+  .server-source-file-rows__aside {
+    grid-column: auto;
+  }
 }
 
 .server-source-file-rows__preview {

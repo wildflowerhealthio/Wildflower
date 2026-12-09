@@ -1,3 +1,4 @@
+import type { FormatKind } from '@wildflowerhealthio/importer-core/formats'
 import { FormatDetector } from '@wildflowerhealthio/importer-fundamentals'
 import { Effect } from 'effect'
 
@@ -15,10 +16,16 @@ import type * as StagedBatch from '../staged-batch.ts'
  * file staged as recognised is one a decode will *attempt*, and a file no
  * format claims is shown as not recognised in the staged list, next to the
  * control the reviewer just used. This module never imports the format
- * cores; it takes `FormatDetector.Type`s as data.
+ * cores; it takes the registered formats' detectors as data.
  *
  * @packageDocumentation
  */
+
+/**
+ * A registered format's detector: a `FormatDetector` whose tag is a
+ * registered format's, as every registry entry is.
+ */
+type RegisteredDetector = FormatDetector.Type & { readonly format: FormatKind }
 
 /**
  * The minimal surface {@link identifyLocalFile} reads off a file.
@@ -55,7 +62,7 @@ interface ReadableFile {
  * hold a concrete view rather than a `SharedArrayBuffer`-compatible one.
  */
 const identifyLocalFile = (
-  detectors: readonly FormatDetector.Type[],
+  detectors: readonly RegisteredDetector[],
   file: ReadableFile
 ): Effect.Effect<StagedBatch.LocalFileToStage> =>
   Effect.promise(() => file.arrayBuffer()).pipe(
@@ -68,4 +75,4 @@ const identifyLocalFile = (
     })
   )
 
-export { identifyLocalFile, type ReadableFile }
+export { identifyLocalFile, type ReadableFile, type RegisteredDetector }

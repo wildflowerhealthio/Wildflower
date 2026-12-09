@@ -3,6 +3,7 @@ import { Array as Arr, DateTime, HashMap, Option } from 'effect'
 import { type JSX, useEffect, useMemo, useRef, useState } from 'react'
 
 import { type SourceFileRow, useSourceFilesQuery } from '../../queries/source-files.ts'
+import { formatRegistry } from '../../registry.ts'
 import { ImporterWalkthroughAnchor } from '../../walkthrough-anchors.ts'
 import {
   LIST_EMPTY,
@@ -66,8 +67,9 @@ interface ServerSourceFileRowsProps {
 }
 
 /**
- * One source file: its name, the resource it is a source of when it names one,
- * its date, its selection control, and its Preview action. Under a cap of one
+ * One source file: its selection control, titled by its format with its file
+ * name beneath and the resource it is a source of when it names one, then its
+ * date and its Preview action. Under a cap of one
  * its control is a radio, else a checkbox, disabled once the cap is reached
  * while it is not selected.
  */
@@ -85,24 +87,27 @@ const SourceFileRowItem = ({
   readonly onToggle: (row: SourceFileRow) => void
   readonly onPreview: (row: SourceFileRow) => void
 }): JSX.Element => {
-  const title = Option.getOrElse(row.title, () => UNTITLED_LABEL)
+  const fileName = Option.getOrElse(row.title, () => UNTITLED_LABEL)
   const isSelected = HashMap.has(selection, row.id)
   const takesOne = SourceFileSelection.takesOne(maxPicks)
   return (
     <li className={styles['server-source-file-rows__row']}>
-      <div className={styles['server-source-file-rows__meta']}>
-        <input
-          type={takesOne ? 'radio' : 'checkbox'}
-          {...(takesOne ? { name: SINGLE_PICK_GROUP } : {})}
-          className={styles['server-source-file-rows__select']}
-          checked={isSelected}
-          disabled={!isSelected && SourceFileSelection.isCapReached(maxPicks, selection)}
-          aria-label={selectRowLabel(title)}
-          onChange={() => {
-            onToggle(row)
-          }}
-        />
-        <span className={styles['server-source-file-rows__title']}>{title}</span>
+      <input
+        type={takesOne ? 'radio' : 'checkbox'}
+        {...(takesOne ? { name: SINGLE_PICK_GROUP } : {})}
+        className={styles['server-source-file-rows__select']}
+        checked={isSelected}
+        disabled={!isSelected && SourceFileSelection.isCapReached(maxPicks, selection)}
+        aria-label={selectRowLabel(fileName)}
+        onChange={() => {
+          onToggle(row)
+        }}
+      />
+      <span className={styles['server-source-file-rows__text']}>
+        <span className={styles['server-source-file-rows__title']}>
+          {formatRegistry[row.format].display.title}
+        </span>
+        <span className={styles['server-source-file-rows__file-name']}>{fileName}</span>
         {row.related.pipe(
           Option.map((related) => (
             <span key="source-of" className={styles['server-source-file-rows__related']}>
@@ -111,23 +116,25 @@ const SourceFileRowItem = ({
           )),
           Option.getOrNull
         )}
+      </span>
+      <span className={styles['server-source-file-rows__aside']}>
         <span className={styles['server-source-file-rows__date']}>
           {row.lastUpdated.pipe(
             Option.map(DateTime.formatIsoDate),
             Option.getOrElse(() => UNDATED_LABEL)
           )}
         </span>
-      </div>
-      <button
-        type="button"
-        className={styles['server-source-file-rows__preview']}
-        aria-label={previewRowLabel(title)}
-        onClick={() => {
-          onPreview(row)
-        }}
-      >
-        {PREVIEW_LABEL}
-      </button>
+        <button
+          type="button"
+          className={styles['server-source-file-rows__preview']}
+          aria-label={previewRowLabel(fileName)}
+          onClick={() => {
+            onPreview(row)
+          }}
+        >
+          {PREVIEW_LABEL}
+        </button>
+      </span>
     </li>
   )
 }

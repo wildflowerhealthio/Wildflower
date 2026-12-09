@@ -21,6 +21,7 @@
  *
  * @packageDocumentation
  */
+import type { FormatKind } from '@wildflowerhealthio/importer-core/formats'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Data, HashMap, Option } from 'effect'
 
@@ -38,8 +39,8 @@ type LocalFile = Data.TaggedEnum<{
   Recognised: {
     readonly id: number
     readonly file: PickedFile.NamedBytes
-    /** The format tag of the detector that claimed it (`FormatDetector`'s `format`). */
-    readonly format: string
+    /** The registered format that claimed it, which keys the registry that names it. */
+    readonly format: FormatKind
   }
   Unrecognised: { readonly id: number; readonly fileName: string }
 }>

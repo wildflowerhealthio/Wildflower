@@ -1,7 +1,8 @@
+// oxlint-disable import/max-dependencies -- Choose files lays out its parts, each a file of its own: the staged rows, the server rows, the walkthrough anchors and the fetch Continue makes
 import { useRunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
-import type { FormatDetector, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
-import { LinkButton, Notice } from '@wildflowerhealthio/react-tundraish'
+import { Notice } from '@wildflowerhealthio/react-tundraish'
 import { walkthroughAnchor } from '@wildflowerhealthio/walkthrough-core'
 import { Effect, Match, Option } from 'effect'
 import {
@@ -19,7 +20,6 @@ import { ImporterWalkthroughAnchor } from '../../walkthrough-anchors.ts'
 import { ServerSourceFileRows } from '../server-source-file-list/server-source-file-rows.tsx'
 import * as SourceFileSelection from '../server-source-file-list/source-file-selection.ts'
 import {
-  CHOOSE_FILES_LABEL,
   CHOOSE_FOLDER_LABEL,
   continueLabel,
   DROP_ZONE_LABEL,
@@ -27,22 +27,20 @@ import {
   FILE_SOURCE_LABEL,
   FOLDER_INPUT_LABEL,
   LOCAL_FILES_HEADING,
-  NOT_RECOGNISED_LINE,
   NOTHING_TO_CONTINUE_LABEL,
   READ_FAILED_MESSAGE,
   READING_LABEL,
-  REMOVE_LABEL,
-  removeFileLabel,
   SUPPORTED_FORMATS_LINE,
 } from '../sources-text.ts'
 import * as StagedBatch from '../staged-batch.ts'
-import { identifyLocalFile, type ReadableFile } from './local-file.ts'
+import { identifyLocalFile, type ReadableFile, type RegisteredDetector } from './local-file.ts'
+import { StagedLocalFileItem } from './staged-local-file-item.tsx'
 import styles from './import-file-picker.module.css'
 
 /**
  * Choose files: the staged batch, and every way to add to it. Files from
- * this device are dropped on the zone, chosen through the OS dialog, or
- * chosen as a whole folder; uploaded source files on the FHIR server are
+ * this device are dropped on the zone, chosen through the OS dialog the
+ * zone opens, or chosen as a whole folder; uploaded source files on the FHIR server are
  * ticked. Continue sends the batch to be read.
  *
  * @remarks
@@ -75,9 +73,9 @@ interface ImportFilePickerProps {
    * dropped or chosen file is identified against them as it is staged; the
    * first detector that claims the file wins. Detection is all the picker
    * needs: it never reaches a format's `decode`, which is why this is a
-   * `FormatDetector.Type` rather than a whole `FileImporter`.
+   * `RegisteredDetector` rather than a whole `FileImporter`.
    */
-  readonly detectors: readonly FormatDetector.Type[]
+  readonly detectors: readonly RegisteredDetector[]
   /** The files staged. */
   readonly batch: StagedBatch.Type
   /**
@@ -115,50 +113,7 @@ const useDirectoryInput = (): RefObject<HTMLInputElement | null> => {
 }
 
 /**
- * A file staged from this device: its name, that no format recognises it
- * when none does, and its Remove.
- */
-const StagedLocalFileItem = ({
-  localFile,
-  onRemove,
-}: {
-  readonly localFile: StagedBatch.LocalFile
-  readonly onRemove: (id: number) => void
-}): JSX.Element => {
-  const fileName = StagedBatch.LocalFile.$match(localFile, {
-    Recognised: ({ file }) => file.fileName,
-    Unrecognised: (unrecognised) => unrecognised.fileName,
-  })
-  const isUnrecognised = StagedBatch.LocalFile.$is('Unrecognised')(localFile)
-  return (
-    <li
-      className={cn(
-        styles['import-file-picker__local-file'],
-        isUnrecognised ? styles['import-file-picker__local-file--unrecognised'] : null
-      )}
-    >
-      <span className={styles['import-file-picker__local-file-text']}>
-        <span className={styles['import-file-picker__local-file-name']}>{fileName}</span>
-        {isUnrecognised ? (
-          <span className={styles['import-file-picker__local-file-line']}>
-            {NOT_RECOGNISED_LINE}
-          </span>
-        ) : null}
-      </span>
-      <LinkButton
-        aria-label={removeFileLabel(fileName)}
-        onClick={() => {
-          onRemove(localFile.id)
-        }}
-      >
-        {REMOVE_LABEL}
-      </LinkButton>
-    </li>
-  )
-}
-
-/**
- * The picker: the drop zone and the dialogs it and its buttons open, the
+ * The picker: the drop zone and the dialog it opens, Choose a folder and its dialog, the
  * read failure, the files staged from this device, the server source file
  * rows, and Continue.
  *
@@ -267,19 +222,14 @@ const ImportFilePicker = ({
           {DROP_ZONE_LABEL}
         </button>
         <p className={styles['import-file-picker__formats']}>{SUPPORTED_FORMATS_LINE}</p>
-        <div className={styles['import-file-picker__dialogs']}>
-          <button type="button" className="button-3 outline" onClick={handleOpenFileDialog}>
-            {CHOOSE_FILES_LABEL}
-          </button>
-          <button
-            type="button"
-            className="button-3 outline"
-            onClick={handleOpenFolderDialog}
-            {...walkthroughAnchor(ImporterWalkthroughAnchor.chooseFolder)}
-          >
-            {CHOOSE_FOLDER_LABEL}
-          </button>
-        </div>
+        <button
+          type="button"
+          className={cn('button-3 outline', styles['import-file-picker__folder'])}
+          onClick={handleOpenFolderDialog}
+          {...walkthroughAnchor(ImporterWalkthroughAnchor.chooseFolder)}
+        >
+          {CHOOSE_FOLDER_LABEL}
+        </button>
         <input
           ref={fileInput}
           type="file"
