@@ -201,7 +201,7 @@ FHIR R4 invariant `pat-1` on `Patient.contact` requires at least one of `name`, 
 
 ## `Age` and `Duration` invariants not enforced
 
-FHIR R4 invariant `age-1` on `Age` requires a value to come with a code, a UCUM unit of time (`min`, `h`, `d`, `wk`, `mo`, `a`) under system `http://unitsofmeasure.org`, and to be positive; `drt-1` on `Duration` requires a value to come with a UCUM code under that system. We enforce neither: `Age.Schema` is `Quantity.Schema` under Age's name and `Duration.Schema` has Quantity's shape, so any Quantity decodes as either. Both are reached through choice slots, where a refinement failure fails the whole enclosing resource (see `positiveInt` under "Unregistered choice-element datatypes").
+FHIR R4 invariant `drt-1` on `Duration` reads "There SHALL be a code if there is a value and it SHALL be an expression of time. If system is present, it SHALL be UCUM."; `age-1` on `Age` reads the same and adds "If value is present, it SHALL be positive." We enforce neither: `Age.Schema` is `Quantity.Schema` under Age's name and `Duration.Schema` has Quantity's shape, so any Quantity decodes as either. Both are reachable through choice slots, where a refinement failure fails the whole enclosing resource (see `positiveInt` under "Unregistered choice-element datatypes").
 
 ## Patient.communication / Patient.contact wire shape (fixed)
 
