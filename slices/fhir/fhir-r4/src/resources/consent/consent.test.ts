@@ -250,13 +250,27 @@ describe('FhirR4Consent', () => {
 
   // ppc-1 (a policy or a policyRule) and ppc-2..ppc-5 (a patient for the
   // privacy, research, adr and treatment scopes) are not enforced
-  test('decodes a privacy-scoped consent with no policy, no policyRule and no patient', () => {
-    const decoded = Schema.decodeUnknownSync(Consent.Schema)(
-      Schema.encodeSync(Consent.Schema)(sampleConsent)
-    )
+  test.each(['patient-privacy', 'research', 'adr', 'treatment'])(
+    'decodes a %s-scoped consent with no policy, no policyRule and no patient',
+    (code) => {
+      // Arrange
+      const wire = {
+        ...Schema.encodeSync(Consent.Schema)(sampleConsent),
+        scope: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/consentscope', code }] },
+      }
 
-    expect(decoded).toMatchObject({ policy: [], policyRule: null, patient: null })
-  })
+      // Act
+      const decoded = Schema.decodeUnknownSync(Consent.Schema)(wire)
+
+      // Assert
+      expect(decoded).toMatchObject({
+        scope: { coding: [{ code }] },
+        policy: [],
+        policyRule: null,
+        patient: null,
+      })
+    }
+  )
 
   test('dateTime and verificationDate re-encode as UTC instants, not the wire literal', () => {
     // Arrange — an offset-bearing dateTime and a date-only verification date
