@@ -5,7 +5,7 @@ const importSteps = [
   { value: 'ChooseFiles', label: 'Choose files' },
   { value: 'Plan', label: 'Plan' },
   { value: 'Import', label: 'Import' },
-]
+] as const
 
 /** On the first step: choosing the files to import. */
 export const FirstStep = () => (

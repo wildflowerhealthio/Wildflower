@@ -1,9 +1,10 @@
 /*
  * Router tab strip, in two shapes:
  *
- * - Below 768px, a card: the strip is the card's top edge, running its full
- *   width, and the panel is the card's body. The current tab takes the
- *   card's surface, so it reads as the open folder.
+ * - Below 768px, unless `whenNarrow="pill"`, a card: the strip is the
+ *   card's top edge, running its full width, and the panel is the card's
+ *   body. The current tab takes the card's surface, so it reads as the open
+ *   folder.
  * - From 768px, a pill: `SegmentedToggle`'s rounded track on the chip
  *   background, tabs sized to their labels, above an unframed panel.
  *

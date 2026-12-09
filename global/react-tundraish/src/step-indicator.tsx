@@ -17,13 +17,14 @@ interface StepIndicatorStep<T extends string> {
  */
 interface StepIndicatorProps<T extends string> extends Omit<
   ComponentProps<'ol'>,
-  'children' | 'aria-label'
+  'children' | 'role' | 'aria-label'
 > {
   /** Every step, in order; values are unique within the list. */
   readonly steps: readonly StepIndicatorStep<T>[]
   /**
    * The value of the step the reader is on. Typed from `steps` alone, so a
-   * value no step has does not compile.
+   * value no step has does not compile, as long as `steps` keeps its literal
+   * values (inline, or `as const` when held in a variable).
    */
   readonly current: NoInfer<T>
   /** Accessible name announced for the list (e.g. "Steps"). */
@@ -44,7 +45,12 @@ const StepIndicator = <const T extends string>({
   className,
   ...rootProps
 }: StepIndicatorProps<T>): JSX.Element => (
-  <ol {...rootProps} className={cn(styles['step-indicator'], className)} aria-label={ariaLabel}>
+  <ol
+    {...rootProps}
+    className={cn(styles['step-indicator'], className)}
+    role="list"
+    aria-label={ariaLabel}
+  >
     {steps.map((step, index) => (
       <li
         key={step.value}
