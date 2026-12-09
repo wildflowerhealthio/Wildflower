@@ -4,7 +4,7 @@ import { type FhirResource, FhirResourceSchema } from '@wildflowerhealthio/fhir-
 import { Either, Schema } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { NEW_RECORD_EDIT_LINE } from '../../wording/plan-text.ts'
+import { NEW_RECORD_EDIT_CONSEQUENCE } from '../../wording/plan-text.ts'
 import {
   editableJsonOf,
   parseRestoringShortenedValues,
@@ -578,7 +578,7 @@ describe('ResourceEditor dialog', () => {
     render(
       <ResourceEditor
         title="Tyra Banks"
-        line={NEW_RECORD_EDIT_LINE}
+        consequence={NEW_RECORD_EDIT_CONSEQUENCE}
         resource={resource}
         onEdit={onEdit}
         onClosed={onClosed}
@@ -606,12 +606,12 @@ describe('ResourceEditor dialog', () => {
     expect({
       title: screen.getByRole('heading', { level: 2 }).textContent,
       record: screen.getByRole('heading', { level: 3 }).textContent,
-      line: screen.queryByText(NEW_RECORD_EDIT_LINE) !== null,
+      consequence: screen.queryByText(NEW_RECORD_EDIT_CONSEQUENCE) !== null,
       text: Schema.decodeUnknownSync(Schema.parseJson())(textarea().value),
     }).toEqual({
       title: 'Edit JSON',
       record: 'Tyra Banks',
-      line: true,
+      consequence: true,
       text: {
         resourceType: 'Patient',
         gender: 'female',

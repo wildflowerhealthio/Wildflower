@@ -37,22 +37,29 @@ type JsonPath = readonly (string | number)[]
 const isJsonObject = (json: unknown): json is Readonly<Record<string, unknown>> =>
   typeof json === 'object' && json !== null && !Array.isArray(json)
 
-/** Whether `value` says nothing: null, or an empty array. */
-const isEmptyValue = (value: unknown): boolean =>
+/**
+ * Whether `value` is null or an empty array: what decoding may put back
+ * where a field is left out. Whether it does is for {@link editableJsonOf}.
+ */
+const isNullOrEmptyArray = (value: unknown): boolean =>
   value === null || (Array.isArray(value) && value.length === 0)
 
 /**
  * The path of each field of `json`, at any depth, that holds null or an
- * empty array ({@link isEmptyValue}). An element of an array is no field:
+ * empty array ({@link isNullOrEmptyArray}). An element of an array is no field:
  * taking one out would move the elements after it.
  */
-const emptyFieldPathsOf = (json: unknown, path: JsonPath = []): readonly JsonPath[] => {
+const nullOrEmptyArrayPathsOf = (json: unknown, path: JsonPath = []): readonly JsonPath[] => {
   if (Array.isArray(json)) {
-    return json.flatMap((element: unknown, index) => emptyFieldPathsOf(element, [...path, index]))
+    return json.flatMap((element: unknown, index) =>
+      nullOrEmptyArrayPathsOf(element, [...path, index])
+    )
   }
   if (!isJsonObject(json)) return []
   return Object.entries(json).flatMap(([field, value]) =>
-    isEmptyValue(value) ? [[...path, field]] : emptyFieldPathsOf(value, [...path, field])
+    isNullOrEmptyArray(value)
+      ? [[...path, field]]
+      : nullOrEmptyArrayPathsOf(value, [...path, field])
   )
 }
 
@@ -90,11 +97,11 @@ const editableJsonOf = (resource: FhirResource): unknown => {
     Option.exists(decodeResource(json), (decoded) => isSameResource(resource, decoded))
   const withoutFields = (paths: readonly JsonPath[]): unknown =>
     Arr.reduce(paths, encoded, withoutField)
-  const emptyFieldPaths = emptyFieldPathsOf(encoded)
-  const withoutEveryEmptyField = withoutFields(emptyFieldPaths)
-  if (decodesToResource(withoutEveryEmptyField)) return withoutEveryEmptyField
+  const nullOrEmptyArrayPaths = nullOrEmptyArrayPathsOf(encoded)
+  const withoutEveryNullOrEmptyArray = withoutFields(nullOrEmptyArrayPaths)
+  if (decodesToResource(withoutEveryNullOrEmptyArray)) return withoutEveryNullOrEmptyArray
   const withoutPutBack = withoutFields(
-    emptyFieldPaths.filter((path) => decodesToResource(withoutField(encoded, path)))
+    nullOrEmptyArrayPaths.filter((path) => decodesToResource(withoutField(encoded, path)))
   )
   return decodesToResource(withoutPutBack) ? withoutPutBack : encoded
 }

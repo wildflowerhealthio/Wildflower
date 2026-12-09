@@ -448,7 +448,7 @@ describe('ImportMachine: the Review machine: the reviewer’s choices', () => {
     // Act
     const edited = apply({
       state: before,
-      event: reviewEvent(ReviewMachine.Event.RecordEdited({ key: keyOf(tyraA), edit })),
+      event: reviewEvent(ReviewMachine.Event.RecordEditSet({ key: keyOf(tyraA), edit })),
     })
 
     // Assert

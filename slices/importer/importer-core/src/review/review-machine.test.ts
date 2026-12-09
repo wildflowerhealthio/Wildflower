@@ -239,11 +239,11 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
     // Act
     const edited = ReviewMachine.apply({
       state: before,
-      event: Event.RecordEdited({ key, edit: Option.some(tyraEdited) }),
+      event: Event.RecordEditSet({ key, edit: Option.some(tyraEdited) }),
     })
     const removed = ReviewMachine.apply({
       state: edited._tag === 'Continues' ? edited.destination : before,
-      event: Event.RecordEdited({ key, edit: Option.none() }),
+      event: Event.RecordEditSet({ key, edit: Option.none() }),
     })
 
     // Assert
@@ -265,7 +265,7 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
     // Act
     const applied = ReviewMachine.apply({
       state: before,
-      event: Event.RecordEdited({ key: keyOf(prescription), edit: Option.some(tyraEdited) }),
+      event: Event.RecordEditSet({ key: keyOf(prescription), edit: Option.some(tyraEdited) }),
     })
 
     // Assert

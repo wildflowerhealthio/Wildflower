@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import { storedOf } from '../plan.test-helpers.ts'
 import {
   CHOOSE_ANOTHER_EXISTING_LABEL,
-  editLineOf,
+  editConsequenceOf,
   chooseExistingForLine,
   chooseExistingHeading,
   existingRecordsCutOffLine,
@@ -359,17 +359,17 @@ describe('dontAddConsequence', () => {
   })
 })
 
-describe('editLineOf', () => {
+describe('editConsequenceOf', () => {
   it('says what an edit is written over, for each choice and for none', () => {
     expect([
-      editLineOf(
+      editConsequenceOf(
         Option.some(
           RecordChoice.mergeTakingNoField(storedOf({ resourceType: 'Patient', id: 's-1' }))
         )
       ),
-      editLineOf(Option.some(RecordChoice.SaveAsNewRecord())),
-      editLineOf(Option.some(RecordChoice.DontAdd())),
-      editLineOf(Option.none()),
+      editConsequenceOf(Option.some(RecordChoice.SaveAsNewRecord())),
+      editConsequenceOf(Option.some(RecordChoice.DontAdd())),
+      editConsequenceOf(Option.none()),
     ]).toEqual([
       "Written as is over the existing record. Its resourceType and id can't be changed. Its identifiers are kept.",
       "Saved as is, in place of the record read from the file. Its resourceType can't be changed.",

@@ -871,14 +871,14 @@ const EDIT_TITLE = 'Edit JSON'
  * change, and that the existing record's identifiers come back whatever
  * the edit says.
  */
-const MERGE_EDIT_LINE =
+const MERGE_EDIT_CONSEQUENCE =
   "Written as is over the existing record. Its resourceType and id can't be changed. Its identifiers are kept."
 
 /**
  * Said under the record's title in the editor of a record saved as new:
  * what keeping an edit does, and what an edit cannot change.
  */
-const NEW_RECORD_EDIT_LINE =
+const NEW_RECORD_EDIT_CONSEQUENCE =
   "Saved as is, in place of the record read from the file. Its resourceType can't be changed."
 
 /**
@@ -886,17 +886,17 @@ const NEW_RECORD_EDIT_LINE =
  * with no choice yet: the edit is used only once the record is saved or
  * merged, and what an edit cannot change.
  */
-const NOT_ADDED_EDIT_LINE =
+const NOT_ADDED_EDIT_CONSEQUENCE =
   "Used in place of the record read from the file if you save or merge it. Its resourceType can't be changed."
 
-/** The line under the record's title in its editor, for the record's effective choice (`PlanEntry.effectiveChoice`). */
-const editLineOf = (choice: Option.Option<RecordChoice.Type>): string =>
+/** What keeping an edit does to the record, said under its title in its editor, by its effective choice (`PlanEntry.effectiveChoice`). */
+const editConsequenceOf = (choice: Option.Option<RecordChoice.Type>): string =>
   Option.match(choice, {
-    onNone: () => NOT_ADDED_EDIT_LINE,
+    onNone: () => NOT_ADDED_EDIT_CONSEQUENCE,
     onSome: RecordChoice.match({
-      MergeIntoExistingRecord: () => MERGE_EDIT_LINE,
-      SaveAsNewRecord: () => NEW_RECORD_EDIT_LINE,
-      DontAdd: () => NOT_ADDED_EDIT_LINE,
+      MergeIntoExistingRecord: () => MERGE_EDIT_CONSEQUENCE,
+      SaveAsNewRecord: () => NEW_RECORD_EDIT_CONSEQUENCE,
+      DontAdd: () => NOT_ADDED_EDIT_CONSEQUENCE,
     }),
   })
 
@@ -1006,9 +1006,9 @@ export {
   CHANGE_EDIT_LABEL,
   REMOVE_EDIT_LABEL,
   EDIT_TITLE,
-  MERGE_EDIT_LINE,
-  NEW_RECORD_EDIT_LINE,
-  NOT_ADDED_EDIT_LINE,
+  MERGE_EDIT_CONSEQUENCE,
+  NEW_RECORD_EDIT_CONSEQUENCE,
+  NOT_ADDED_EDIT_CONSEQUENCE,
   RECORD_JSON_LABEL,
   KEEP_EDIT_LABEL,
   GO_BACK_LABEL,
@@ -1017,7 +1017,7 @@ export {
   fieldCannotBeChangedMessage,
   editNotValidMessage,
   shortenedValuesEditedMessage,
-  editLineOf,
+  editConsequenceOf,
   editsNotKeptLine,
   COMPLETE_HEADING,
   completeLine,

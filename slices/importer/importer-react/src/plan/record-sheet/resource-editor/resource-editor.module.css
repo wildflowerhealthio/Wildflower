@@ -22,7 +22,7 @@ dialog.resource-editor {
   overflow-wrap: anywhere;
 }
 
-.resource-editor__line {
+.resource-editor__consequence {
   margin: 0;
   font-size: var(--font-size-3);
   line-height: var(--line-height-4);

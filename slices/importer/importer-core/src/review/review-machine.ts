@@ -33,7 +33,7 @@ import { type Review, reviewOf, reviewWithPlan, writeToSendOf } from './review.t
  * - `ChoicesReset`: the records under `keys` back to their suggestions.
  * - `ExistingRecordPicked`: `existing`, a server record, picked for the
  *   record under `key` to merge into.
- * - `RecordEdited`: the record under `key` edited to `edit`, which
+ * - `RecordEditSet`: the record under `key` edited to `edit`, which
  *   replaces its resource as decoded, or its edit removed by `None`.
  * - `WriteAsked`: Write asked.
  */
@@ -41,7 +41,7 @@ type Event = Data.TaggedEnum<{
   ChoiceMade: { readonly keys: readonly RecordKey.Type[]; readonly choice: RecordChoice.Type }
   ChoicesReset: { readonly keys: readonly RecordKey.Type[] }
   ExistingRecordPicked: { readonly key: RecordKey.Type; readonly existing: FhirResourceWithId }
-  RecordEdited: { readonly key: RecordKey.Type; readonly edit: Option.Option<FhirResource> }
+  RecordEditSet: { readonly key: RecordKey.Type; readonly edit: Option.Option<FhirResource> }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   WriteAsked: Record<never, never>
 }>
@@ -206,12 +206,12 @@ const applyExistingRecordPicked = ({
  * (`ImportPlan.setEdit`, {@link applyPlanChanged}). Nothing changes when
  * the plan holds no entry for the record.
  */
-const applyRecordEdited = ({
+const applyRecordEditSet = ({
   state,
   event: { key, edit },
 }: {
   readonly state: State
-  readonly event: Data.TaggedEnum.Value<Event, 'RecordEdited'>
+  readonly event: Data.TaggedEnum.Value<Event, 'RecordEditSet'>
 }): Outcome =>
   pipe(
     ImportPlan.get(state.review.plan, key),
@@ -256,7 +256,7 @@ const apply = ({ state, event }: { readonly state: State; readonly event: Event 
     ChoiceMade: (event) => applyChoiceMade({ state, event }),
     ChoicesReset: (event) => applyChoicesReset({ state, event }),
     ExistingRecordPicked: (event) => applyExistingRecordPicked({ state, event }),
-    RecordEdited: (event) => applyRecordEdited({ state, event }),
+    RecordEditSet: (event) => applyRecordEditSet({ state, event }),
     WriteAsked: (event) => applyWriteAsked({ state, event }),
   })
 // oxlint-enable no-shadow

@@ -104,9 +104,9 @@ const renderPage = (initial: Review): ((step: (review: Review) => Review) => voi
             afterEvent(current, ReviewMachine.Event.ExistingRecordPicked({ key, existing }))
           )
         },
-        editRecord: (key, edit) => {
+        setRecordEdit: (key, edit) => {
           setReview((current) =>
-            afterEvent(current, ReviewMachine.Event.RecordEdited({ key, edit }))
+            afterEvent(current, ReviewMachine.Event.RecordEditSet({ key, edit }))
           )
         },
       })

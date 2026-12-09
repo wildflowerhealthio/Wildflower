@@ -21,13 +21,13 @@ import { flushSync } from 'react-dom'
 import type { ExistingPickerProps } from '../existing-picker/existing-picker.tsx'
 import { useExistingRecordPicking } from '../existing-picker/use-existing-record-picking.ts'
 import { useImportActions } from '../import-actions-context.ts'
-import { editLineOf } from '../wording/plan-text.ts'
+import { editConsequenceOf } from '../wording/plan-text.ts'
 import { type ReferencedRecords, rowTitleOf } from '../wording/row-text.ts'
 import type { ResourceEditorProps } from './resource-editor/resource-editor.tsx'
 import { type Referrer, useReferrers } from './use-referrers.ts'
 
-/** What {@link useRecordSheet} gives the sheet. */
-interface RecordSheet {
+/** What {@link useRecordSheetModel} gives the sheet. */
+interface RecordSheetModel {
   /** The records that reference this one, with the fields they do so in (`useReferrers`). */
   readonly referrers: readonly Referrer[]
   /** The sheet's title element, focusable from script (`tabIndex={-1}`). */
@@ -63,7 +63,7 @@ interface RecordSheet {
  * its edit, so an edit is changed from where it stands; else, for a merge,
  * what the merge writes; else the record's resource. It says which of a
  * merge's and a new record's it writes over. A kept edit replaces the
- * record's resource (the import's `editRecord`, `useImportActions`).
+ * record's resource (the import's `setRecordEdit`, `useImportActions`).
  *
  * @param switchActiveRecord - Make the record under a key the sheet's active record
  * @param review - The review the record is read off
@@ -71,13 +71,13 @@ interface RecordSheet {
  *   titled once (`useReferencedRecords`)
  * @param resolved - The record the sheet is open for, as `review` resolves it
  */
-const useRecordSheet = (
+const useRecordSheetModel = (
   switchActiveRecord: (key: RecordKey.Type) => void,
   review: Review,
   referencedRecords: ReferencedRecords,
   resolved: PlanResolution.ResolvedRecord
-): RecordSheet => {
-  const { editRecord } = useImportActions()
+): RecordSheetModel => {
+  const { setRecordEdit } = useImportActions()
   const titleRef = useRef<HTMLHeadingElement>(null)
   const [isResourceEditorOpen, setResourceEditorOpen] = useState(false)
   const { entry, id } = resolved
@@ -93,10 +93,10 @@ const useRecordSheet = (
   const resourceEditor: Option.Option<ResourceEditorProps> = isResourceEditorOpen
     ? Option.some({
         title,
-        line: editLineOf(PlanEntry.effectiveChoice(entry)),
+        consequence: editConsequenceOf(PlanEntry.effectiveChoice(entry)),
         resource: editStartOf(possibleMerges, entry),
         onEdit: (edit) => {
-          editRecord(entry.record.key, Option.some(edit))
+          setRecordEdit(entry.record.key, Option.some(edit))
         },
         onClosed: () => {
           setResourceEditorOpen(false)
@@ -126,4 +126,4 @@ const useRecordSheet = (
   }
 }
 
-export { useRecordSheet }
+export { useRecordSheetModel }

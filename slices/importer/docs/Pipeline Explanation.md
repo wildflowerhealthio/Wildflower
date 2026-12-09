@@ -239,7 +239,7 @@ flowchart TB
 
     planned -- "startReviewing" --> resolve
     theReview -- "shown" --> reviewer
-    reviewer -- "ChoiceMade, ChoicesReset, ExistingRecordPicked, RecordEdited:<br/>the plan with the choice or the edit" --> resolve
+    reviewer -- "ChoiceMade, ChoicesReset, ExistingRecordPicked, RecordEditSet:<br/>the plan with the choice or the edit" --> resolve
     reviewer -- "WriteAsked, the review's write Ready<br/>and not empty" --> handedOn
     handedOn --> write
     write -- "one transaction" --> server
@@ -252,7 +252,7 @@ The reviewer's events:
 - `ChoiceMade`: a choice made for the records under some keys (`ImportPlan.choose`).
 - `ChoicesReset`: the records under some keys back to their suggestions (`ImportPlan.reset`).
 - `ExistingRecordPicked`: a server record picked for one record to merge into (`chooseExisting`). The merge takes the fields that fill a gap in the picked record, with what has accumulated into it applied. It changes nothing when the plan holds no entry for the record.
-- `RecordEdited`: one record edited to the reviewer's own resource, or its edit removed (`ImportPlan.setEdit`). It changes nothing when the plan holds no entry for the record.
+- `RecordEditSet`: one record edited to the reviewer's own resource, or its edit removed (`ImportPlan.setEdit`). It changes nothing when the plan holds no entry for the record.
 - `WriteAsked`: Write asked.
 
 The first four each give a plan. The machine continues with the review of the same batch with that plan (`reviewWithPlan`), and clears the choices and edits not kept.

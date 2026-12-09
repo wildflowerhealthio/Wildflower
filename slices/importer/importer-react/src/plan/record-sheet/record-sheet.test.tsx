@@ -127,10 +127,10 @@ const renderSheet = (initial: Review, title: string, isReadingAgain = false): Re
             )
           )
         },
-        editRecord: (editedKey, edit) => {
+        setRecordEdit: (editedKey, edit) => {
           editsMade.push(edit)
           setReview((current) =>
-            afterEvent(current, ReviewMachine.Event.RecordEdited({ key: editedKey, edit }))
+            afterEvent(current, ReviewMachine.Event.RecordEditSet({ key: editedKey, edit }))
           )
         },
       })
@@ -1057,7 +1057,7 @@ describe('RecordSheet edit', () => {
     const { record } = Option.getOrThrow(ImportPlan.get(review.plan, key))
     const edited = afterEvent(
       review,
-      ReviewMachine.Event.RecordEdited({
+      ReviewMachine.Event.RecordEditSet({
         key,
         edit: Option.some(IncomingRecord.resourceOf(record)),
       })

@@ -950,7 +950,7 @@ Its events:
   the choice or the reset.
 - `ExistingRecordPicked { key, existing }`: the plan `chooseExisting`
   gives. Nothing changes when the plan holds no record under the key.
-- `RecordEdited { key, edit }`: the plan with the record under the key
+- `RecordEditSet { key, edit }`: the plan with the record under the key
   edited to `edit`, a resource that replaces the record's as decoded, or
   with its edit removed by `None` (`ImportPlan.setEdit`). Nothing changes
   when the plan holds no record under the key.

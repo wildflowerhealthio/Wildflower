@@ -24,7 +24,7 @@ interface ResourceEditorProps {
   /** The title of the record whose resource is edited. */
   readonly title: string
   /** What keeping an edit does to the record, and what an edit cannot change: said under its title. */
-  readonly line: string
+  readonly consequence: string
   /** The resource edited: what an edit of the record starts from (`editStartOf`). */
   readonly resource: FhirResource
   /** Keep `edit`, the resource the reviewer's text decoded to, in place of the record's. */
@@ -39,7 +39,7 @@ interface ResourceEditorProps {
 
 /**
  * The reviewer's JSON editor for one record's resource, in a `Dialog`: the
- * record's title, what keeping an edit does (`line`), a plain `<textarea>`
+ * record's title, what keeping an edit does (`consequence`), a plain `<textarea>`
  * over the resource as it is written, pretty-printed, then Cancel and Keep
  * edit. The text leaves out every empty array and null that decoding puts
  * back (`editableJsonOf`).
@@ -63,7 +63,7 @@ interface ResourceEditorProps {
  */
 const ResourceEditor = ({
   title,
-  line,
+  consequence,
   resource,
   onEdit,
   onClosed,
@@ -96,7 +96,7 @@ const ResourceEditor = ({
     <Dialog open={open} onClose={onClosed} title={EDIT_TITLE} className={styles['resource-editor']}>
       <div className={styles['resource-editor__heading']}>
         <h3 className={styles['resource-editor__title']}>{title}</h3>
-        <p className={styles['resource-editor__line']}>{line}</p>
+        <p className={styles['resource-editor__consequence']}>{consequence}</p>
       </div>
       <textarea
         aria-label={RECORD_JSON_LABEL}

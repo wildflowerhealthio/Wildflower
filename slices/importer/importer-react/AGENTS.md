@@ -123,7 +123,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     `ImportMachine.Event.ReviewMachine`, and are taken only at Reviewing:
     `makeChoice(keys, choice)` `ChoiceMade`, `resetChoices(keys)`
     `ChoicesReset`, `pickExistingRecord(key, existing)`
-    `ExistingRecordPicked`, `editRecord(key, edit)` `RecordEdited` (an
+    `ExistingRecordPicked`, `setRecordEdit(key, edit)` `RecordEditSet` (an
     edit, or `None` to take the record's edit away) and `askToWrite()`
     `WriteAsked`. The rest
     deliver the import's own: `pickFiles(picks)` `FilesPicked`,
@@ -339,7 +339,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       surface, or that it is not written). It knows no section's rules: each
       section decides what it shows, and whether it shows, in its own
       folder.
-    - `use-record-sheet.ts` — `useRecordSheet`, the sheet's logic, data
+    - `use-record-sheet-model.ts` — `useRecordSheetModel`, the sheet's logic, data
       only: the title's ref and text, the literal its Details show, the
       record's referrers (`useReferrers`), which three sections read, the
       existing-record picker its choice opens (`useExistingRecordPicking`
@@ -352,7 +352,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       stands; else, for a merge, what the merge writes, under the existing
       record's id; else the record's resource, which has no id. The editor's
       line is the merge's or the new record's by the record's effective
-      choice. A kept edit is the record's, by the import's `editRecord`),
+      choice. A kept edit is the record's, by the import's `setRecordEdit`),
       and the handler a
       reference follows. Following a reference makes the record it names the
       sheet's active record (`switchActiveRecord`), committed at once so focus can go to
@@ -477,7 +477,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     - `record-edit/record-edit-links.tsx` — `RecordEditLinks`: under a
       divider, the link **Edit JSON**, which reads **Change edit** once the
       record is edited, beside **Remove edit**, which takes the edit away
-      (the import's `editRecord` with `None`, `useImportActions`) and
+      (the import's `setRecordEdit` with `None`, `useImportActions`) and
       moves focus to the link beside it, which stays, since it takes
       itself away. Both are disabled while the write is in flight, and
       **Edit JSON** and **Change edit** while the files are read again
@@ -487,7 +487,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       the sheet's title then (`titleRef`).
     - `resource-editor/resource-editor.tsx` — `ResourceEditor`, the
       reviewer's JSON editor for one record's resource, in a `Dialog`
-      titled "Edit JSON": the record's title, its `line` (`editLineOf`,
+      titled "Edit JSON": the record's title, its `consequence` (`editConsequenceOf`,
       by the record's choice: for a merge "Written as is over the existing
       record. Its resourceType and id can't be changed. Its identifiers are
       kept.", for Save as new "Saved as is, in place of the record read

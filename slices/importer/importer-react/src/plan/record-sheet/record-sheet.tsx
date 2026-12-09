@@ -16,7 +16,7 @@ import { RecordEditLinks } from './record-edit/record-edit-links.tsx'
 import { RecordSheetHeading } from './record-sheet-heading.tsx'
 import { ResourceEditor } from './resource-editor/resource-editor.tsx'
 import { StubbedReferrersSection } from './stubbed-referrers/stubbed-referrers-section.tsx'
-import { useRecordSheet } from './use-record-sheet.ts'
+import { useRecordSheetModel } from './use-record-sheet-model.ts'
 import styles from './record-sheet.module.css'
 
 /** What {@link RecordSheet} shows and does. */
@@ -52,7 +52,7 @@ interface RecordSheetProps {
  *
  * @remarks
  * The page titles every record once (`useReferencedRecords`); the sheet's
- * hook (`useRecordSheet`) works out the record's referrers, which the
+ * hook (`useRecordSheetModel`) works out the record's referrers, which the
  * sections read, the existing-record picker its choice opens, and the
  * editor of its JSON (`ResourceEditor`). The sheet shows the picker and the
  * editor after its own dialog, so each opens over the sheet.
@@ -76,7 +76,7 @@ const RecordSheet = ({
     openResourceEditor,
     resourceEditor,
     handleSwitchActiveRecord: handleFollowReference,
-  } = useRecordSheet(switchActiveRecord, review, referencedRecords, resolved)
+  } = useRecordSheetModel(switchActiveRecord, review, referencedRecords, resolved)
   return (
     <>
       <Dialog open onClose={onClosed} title={IncomingRecord.resourceTypeOf(resolved.entry.record)}>

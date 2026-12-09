@@ -92,7 +92,7 @@ describe('ImportMachine: an event for a phase the import is not at', () => {
         ReviewMachine.Event.ExistingRecordPicked({ key: keyOf(tyraA), existing: storedTyra })
       ),
       reviewEvent(
-        ReviewMachine.Event.RecordEdited({ key: keyOf(tyraA), edit: Option.some(storedTyra) })
+        ReviewMachine.Event.RecordEditSet({ key: keyOf(tyraA), edit: Option.some(storedTyra) })
       ),
     ])
 

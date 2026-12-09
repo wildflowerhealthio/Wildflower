@@ -28,7 +28,7 @@ interface RecordEditLinksProps {
 /**
  * The way into a record's JSON editor, in its sheet: a link, **Edit JSON**,
  * which reads **Change edit** once the record is edited, beside **Remove
- * edit**, which takes the edit away (the import's `editRecord`,
+ * edit**, which takes the edit away (the import's `setRecordEdit`,
  * `useImportActions`). Remove edit takes itself away once the removal is
  * applied, so it moves focus to the link beside it, which stays. While the
  * files are read again, Edit JSON and Change edit are disabled, and focus
@@ -41,11 +41,11 @@ const RecordEditLinks = ({
   openResourceEditor,
   titleRef,
 }: RecordEditLinksProps): JSX.Element => {
-  const { editRecord } = useImportActions()
+  const { setRecordEdit } = useImportActions()
   const editLinkRef = useRef<HTMLButtonElement>(null)
   const isEdited = Option.isSome(entry.edit)
   const handleRemoveEdit = (): void => {
-    editRecord(entry.record.key, Option.none())
+    setRecordEdit(entry.record.key, Option.none())
     const focusTarget = isReadingAgain ? titleRef : editLinkRef
     focusTarget.current?.focus()
   }
