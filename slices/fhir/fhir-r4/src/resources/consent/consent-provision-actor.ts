@@ -16,7 +16,7 @@ const ConsentProvisionActorStruct = mutableEncoded(
 
 /**
  * Wire schema for FHIR R4 `Consent.provision.actor` — who the rule applies
- * to, in what role: the client a grant is given to, say.
+ * to, and in what role.
  *
  * @remarks
  * `role` and `reference` are both required (1..1).
