@@ -157,6 +157,61 @@ describe('tryKeep', () => {
     }
   })
 
+  it.each([
+    {
+      name: 'removes an identifier',
+      identifier: [{ system: 'https://example.org/mrn', value: 'mrn-1' }],
+    },
+    {
+      name: 'adds an identifier',
+      identifier: [
+        { system: 'https://example.org/mrn', value: 'mrn-1' },
+        { system: 'https://example.org/mrn', value: 'mrn-2' },
+        { system: 'https://example.org/other', value: 'other-1' },
+      ],
+    },
+    {
+      name: 'changes an identifier’s value',
+      identifier: [
+        { system: 'https://example.org/mrn', value: 'mrn-1' },
+        { system: 'https://example.org/mrn', value: 'mrn-9' },
+      ],
+    },
+  ])('should refuse an edit that $name', ({ identifier }) => {
+    // Arrange
+    const original = {
+      resourceType: 'Patient',
+      id: 'pat-1',
+      identifier: [
+        { system: 'https://example.org/mrn', value: 'mrn-1' },
+        { system: 'https://example.org/mrn', value: 'mrn-2' },
+      ],
+    }
+
+    // Act
+    const result = tryKeepAsKeepEdit(JSON.stringify({ ...original, identifier }), original)
+
+    // Assert
+    expect(Either.isLeft(result) ? result.left.message : null).toBe(
+      "The identifiers can't be changed. Put them back as they were."
+    )
+  })
+
+  it('should keep an edit that leaves the identifiers as they were', () => {
+    // Arrange
+    const original = {
+      resourceType: 'Patient',
+      id: 'pat-1',
+      identifier: [{ system: 'https://example.org/mrn', value: 'mrn-1' }],
+    }
+
+    // Act
+    const result = tryKeepAsKeepEdit(JSON.stringify({ ...original, gender: 'female' }), original)
+
+    // Assert
+    expect(Either.isRight(result)).toBe(true)
+  })
+
   it('should refuse a change to resourceType', () => {
     // Arrange — an Observation is a supported resource, but not the same type.
     const original = parsedPatient('pat-1')

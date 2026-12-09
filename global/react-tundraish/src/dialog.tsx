@@ -71,7 +71,10 @@ const Dialog = ({
       className={cn(styles['dialog'], className)}
       aria-labelledby={title === undefined ? undefined : titleId}
       closedby={dismissable ? undefined : 'none'}
-      onClose={() => {
+      onClose={(event) => {
+        // A dialog nested in this one closed: React passes its `close` up
+        // the component tree, though the DOM event does not bubble.
+        if (event.target !== event.currentTarget) return
         // A blocking dialog the browser closed on its own, while the
         // consumer still holds it open: show it again, as if nothing
         // happened. `open` here is this render's prop, so a close the
@@ -85,6 +88,8 @@ const Dialog = ({
         onClose()
       }}
       onCancel={(event) => {
+        // A dialog nested in this one was cancelled: it is not this one's.
+        if (event.target !== event.currentTarget) return
         // ESC / native cancel: blocking dialogs swallow it; regular
         // dialogs forward it to the consumer (which typically closes).
         if (!dismissable) {

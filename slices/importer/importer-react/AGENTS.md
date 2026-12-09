@@ -286,7 +286,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`possibleMergeChosenBy`), that merge with the fields it takes and
     what it differs on, when it differs on something
     (`chosenMergeWithDifferencesOf`), and the merge that
-    takes one more field or one fewer (`mergeTogglingField`).
+    reverses whether it takes one field (`mergeReversingTake`).
   - `import-plan-page.tsx` — the Reviewing / Writing view: one column
     at most 720px wide holding the summary, the records that need a
     decision, the write bar, the records decided automatically with each
@@ -377,7 +377,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     - One folder per section, each the same three parts: the section's
       reading, a pure function exported for its test, beside a hook that
       holds it in a `useMemo` and returns data only, both named for the data
-      they give (`changedFieldsOf`, `useChangedFields`, a `ChangedFields`);
+      they give (`chosenContributionOf`, `useChosenContribution`, a
+      `ChosenContribution`);
       and the component, named for the kind of thing it is
       (`ChangedFieldsSection`), which calls its hook on a line of its own and
       shows nothing, no wrapper, while the reading is `None`. Every section
@@ -429,23 +430,43 @@ The importer has no HTTP wire union to derive, so there is no separate
       in flight one `<fieldset disabled>` disables every control in it.
     - `changed-fields/` — **Changed fields**, while the record's choice
       merges into an existing record the import differs from
-      (`changedFieldsOf`, over `MergeDifferences.chosenMergeWithDifferencesOf`):
-      the taken share (`takenShareOf`) and each field, a `ChangedField`, with
+      (`chosenContributionOf`, over
+      `MergeDifferences.chosenMergeWithDifferencesOf`): the record's chosen
+      contribution, a `ChosenContribution` named for core's `Contribution`,
+      as `TakenFields`: the taken share (`takenShareOf`) and each field, a `ChangedField`, with
       its two values as `field-value-text.ts` words them, as JSON where the
       two would read alike, whether it is shown in mono, taken, or taken over
-      a value the existing record holds, and the choice that toggles it
-      (`mergeTogglingField`). `ChangedFieldsSection` shows them as one card of
+      a value the existing record holds, and the choice reversing its take
+      (`choiceReversingTake`, `mergeReversingTake`). `ChangedFieldsSection` shows them as one card of
       fields: the field's name in mono and a **Take** checkbox named "Take
       birthDate", over its value in the existing record ("Existing") and in
       the import ("Imported"), side by side where there is room, "Not
       recorded" for none. Once a field is taken the import's value is bold
       in the success colour and an existing value it overwrites is struck
       through; left, the import's value is muted. A checkbox makes the
-      field's `toggled` choice the record's (the import's `makeChoice`,
-      `useImportActions`). Over the card, how many are taken: "Takes 1 of 2
+      field's `choiceReversingTake` the record's (the import's `makeChoice`,
+      `useImportActions`). Over the card, `ChosenContributionHeadline` says how many are taken: "Takes 1 of 2
       fields from the import." in the success colour, "No fields taken from
       the import." muted. While the write is in flight one `<fieldset
-      disabled>` disables every checkbox.
+      disabled>` disables every checkbox. Once the record is edited the
+      edit decides its content, and `chosenContributionOf` gives a
+      `Rewrite` in place of `TakenFields`, each field an
+      `EditedField`: first each the edit writes another value for than the
+      existing record (`Written`, a `ChangedField`), its value the one
+      written; then each field the existing record holds that the edit
+      removes (`Removed`, a `RemovedField`, importer-core's
+      `fieldsRemovedBy`), shown as the existing value alone under
+      "Removed", struck through. A field empty on either side is no
+      removal, and `identifier` never is. The section shows whenever the edit differs on a field,
+      even when it only removes, over the possible merge the choice merges
+      into (`MergeDifferences.possibleMergeChosenBy`). The card then has no
+      checkbox and no count. Over it, `ChosenContributionHeadline` says "Your edit decides
+      this record's content." and **Remove edit** (`RemoveEditButton`).
+      Once the removal is applied, focus goes to the first Take checkbox,
+      or to the sheet's title (`titleRef`) when the record no longer
+      differs on any field and the section is gone. The fields ticked stay
+      on the choice, so they are back as they were once the edit is
+      removed.
     - `stubbed-referrers/` — **Referencing records**, while the record is
       not added and records reference it, so each reference to it becomes a
       stub (`stubbedReferrersOf`, the `StubbedReferrers`;
@@ -476,10 +497,15 @@ The importer has no HTTP wire union to derive, so there is no separate
       needed", "Select…" while it has no choice), or "Display only".
     - `record-edit/record-edit-links.tsx` — `RecordEditLinks`: under a
       divider, the link **Edit JSON**, which reads **Change edit** once the
-      record is edited, beside **Remove edit**, which takes the edit away
-      (the import's `setRecordEdit` with `None`, `useImportActions`) and
-      moves focus to the link beside it, which stays, since it takes
-      itself away. Both are disabled while the write is in flight, and
+      record is edited, beside **Remove edit**
+      (`record-edit/remove-edit-button.tsx`, `RemoveEditButton`), which
+      asks first in a `ConfirmDialog` titled "Remove your edit?", "What
+      you typed will be lost.", and on **Remove edit** closes it,
+      takes the edit away (the import's `setRecordEdit` with `None`,
+      `useImportActions`) and moves focus to the link beside it, which
+      stays, since it takes itself away. Cancel changes nothing. The
+      edited merge's Changed fields show the same button. Both are
+      disabled while the write is in flight, and
       **Edit JSON** and **Change edit** while the files are read again
       (`isReadingAgain`, which the page reads off its settings status and
       passes down through `RecordSheetHost` and `RecordSheet`), since the
@@ -489,11 +515,12 @@ The importer has no HTTP wire union to derive, so there is no separate
       reviewer's JSON editor for one record's resource, in a `Dialog`
       titled "Edit JSON": the record's title, its `consequence` (`editConsequenceOf`,
       by the record's choice: for a merge "Written as is over the existing
-      record. Its resourceType and id can't be changed. Its identifiers are
-      kept.", for Save as new "Saved as is, in place of the record read
-      from the file. Its resourceType can't be changed.", for Don't add or
+      record. Its resourceType, id and identifiers can't be changed.", for
+      Save as new "Saved as is, in place of the record read from the file.
+      Its resourceType and identifiers can't be changed.", for Don't add or
       no choice "Used in place of the record read from the file if you
-      save or merge it. Its resourceType can't be changed."), a mono
+      save or merge it. Its resourceType and identifiers can't be
+      changed."), a mono
       `<textarea>` named "Record JSON", why an edit is refused
       (`EditRefusalBanner`) above **Cancel** and **Keep edit**. The text is the
       resource as it is written, encoded through `FhirResourceSchema` and
@@ -522,7 +549,11 @@ The importer has no HTTP wire union to derive, so there is no separate
       `id` (`ReadOnlyFieldChanged`, "The id can't be changed from pat-1. The
       edit has pat-2."; a record not yet written has no id, and an edit
       cannot give it one: "This record has no id until it's written. Take
-      the id out of the edit."); and an edit that does not decode as a FHIR
+      the id out of the edit."); changed identifiers, added, removed,
+      reordered or altered (`IdentifiersChanged`, "The identifiers can't be
+      changed. Put them back as they were.": the import keeps them to
+      itself, since it matches records by them, and a merge only ever adds
+      to the existing record's); and an edit that does not decode as a FHIR
       resource (`EditNotValidRecord`, which holds the first field it goes
       wrong at and what was expected there, not the `ParseError`, whose
       message spells out every resource type).
@@ -1400,7 +1431,10 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   line, nothing kept for it untouched, and an edit of it kept with the
   fields only the existing record holds; the new record's line; and Edit
   JSON and Change edit disabled while the files are read again, Remove edit
-  not.
+  not; Remove edit asking first and keeping the edit on Cancel; and an
+  edited merge's changed fields read only under "Your edit decides this
+  record's content.", Remove edit there bringing back the fields ticked
+  with focus on the first checkbox.
   `resource-editor/resource-editor.test.tsx` pins the editor's helpers
   (what `tryKeep` refuses and keeps, a record with no id included, the
   resource as written decoding back to itself, the empty arrays and nulls
@@ -1415,9 +1449,11 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   section's folder holds its reading's test:
   `record-choice/use-record-choice-facts.test.ts` pins the referrer count,
   possible merges and suggestion reason On import reads;
-  `changed-fields/use-changed-fields.test.ts` each changed field's values,
-  whether it is taken or overwritten and the choice that toggles it, and
-  none for a record that merges into none;
+  `changed-fields/use-chosen-contribution.test.ts` each changed field's
+  values, whether it is taken or overwritten and the choice reversing its
+  take, an
+  edited merge's fields under its edit with none to take, and none for a
+  record that merges into none;
   `stubbed-referrers/use-stubbed-referrers.test.ts` the referrers listed,
   how many more, the Patient warning counting subject referrers only, none
   of either for a record that is no Patient, and no section while the

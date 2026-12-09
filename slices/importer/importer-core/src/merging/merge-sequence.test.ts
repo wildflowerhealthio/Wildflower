@@ -9,7 +9,7 @@ import {
   stored,
   tyraWire,
 } from '../testing/import-plan.test-helpers.ts'
-import type * as Contribution from './contribution.ts'
+import * as Contribution from './contribution.ts'
 import * as MergeSequence from './merge-sequence.ts'
 
 /**
@@ -19,12 +19,12 @@ import * as MergeSequence from './merge-sequence.ts'
 
 const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
 
-/** What `incomingResource` contributes to `existing`, taking `fieldsTaken`, not an edit. */
+/** What `incomingResource` contributes to `existing`, taking `fieldsTaken`. */
 const contributionTo = (
   existing: FhirResourceWithId,
   incomingResource: FhirResource,
   fieldsTaken: HashSet.HashSet<string>
-): Contribution.Type => ({ existing, incomingResource, fieldsTaken, isEdit: false })
+): Contribution.Type => Contribution.TakenFields({ existing, incomingResource, fieldsTaken })
 
 describe('MergeSequence.existingWithContributionsApplied', () => {
   it('should be the existing record itself when no contribution is an edit, takes a field or adds an identifier', () => {
@@ -106,7 +106,7 @@ describe('MergeSequence.existingWithContributionsApplied, an edit among the cont
     const edit = detached(tyraWire('tyra', { gender: 'other', birthDate: '1991-01-01' }))
     const later = detached(tyraWire('tyra', { gender: 'female' }))
     const contributionsToTyra = [
-      { ...contributionTo(storedWithOther, edit, HashSet.make('birthDate')), isEdit: true },
+      Contribution.Rewrite({ existing: storedWithOther, edit }),
       contributionTo(storedWithOther, later, HashSet.make('gender')),
     ] as const
 
