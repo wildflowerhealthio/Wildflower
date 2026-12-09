@@ -118,6 +118,7 @@ const renderSheet = (initial: Review, title: string, isReadingAgain = false): Re
           setReview((current) =>
             afterEvent(current, ReviewMachine.Event.ChoiceMade({ keys: [...keys], choice }))
           )
+          return Promise.resolve('Changed' as const)
         },
         pickExistingRecord: (pickedFor, existing) => {
           setReview((current) =>
@@ -126,6 +127,7 @@ const renderSheet = (initial: Review, title: string, isReadingAgain = false): Re
               ReviewMachine.Event.ExistingRecordPicked({ key: pickedFor, existing })
             )
           )
+          return Promise.resolve('Changed' as const)
         },
         setRecordEdit: (editedKey, edit) => {
           editsMade.push(edit)

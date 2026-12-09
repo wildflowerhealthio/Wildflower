@@ -10,6 +10,7 @@ import {
   type ExistingRecord,
   type ImportPlan,
   PlanEntry,
+  RecordChoice,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
   type PossibleMerge,
@@ -25,6 +26,7 @@ import {
 import { Array as Arr, type DateTime, Match, Option } from 'effect'
 import { type JSX, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
+import type { ChoiceChangeOutcome } from '../../use-import-machine.ts'
 import { DifferenceList } from '../differences-tray.tsx'
 import * as MergeDifferences from '../merge-differences.ts'
 import { RowDetailText } from '../row-detail-text.tsx'
@@ -83,8 +85,8 @@ interface ExistingPickerProps {
   readonly entry: PlanEntry.Type
   /** Its type, one an existing-record query can be made for. */
   readonly resourceType: ExistingRecordQuery.QueriableResourceType
-  /** Merge the record into `existing`, the record picked. */
-  readonly onPick: (existing: FhirResourceWithId) => void
+  /** Merge the record into `existing`, the record picked; `Cancelled` when the reviewer cancelled the page's confirm. */
+  readonly onPick: (existing: FhirResourceWithId) => Promise<ChoiceChangeOutcome>
   /**
    * The dialog has closed, by a pick, Cancel, Escape or its ×, and focus is
    * back on what opened it when that is still on the page: the opener
@@ -307,7 +309,7 @@ const SelectedDifferences = ({
   possibleMerge,
 }: {
   readonly now: DateTime.DateTime
-  /** The incoming record's resource as reviewed (`PlanEntry.reviewedResourceOf`). */
+  /** The incoming record's resource as reviewed once this choice is made (`PlanEntry.reviewedResourceIfChosen`). */
   readonly incoming: FhirResource
   readonly possibleMerge: PossibleMerge
 }): JSX.Element => {
@@ -359,8 +361,11 @@ const statusTextOf = (search: ExistingRecordSearch, listsNone: boolean): string 
  * @remarks
  * The search field has focus once the dialog opens; the `Dialog` puts focus
  * back on what opened it once it closes. Picking a record calls `onPick`,
- * then closes the dialog; Cancel, Escape and the × close it with the
- * entry's choice as it was. While a search is read the last one's records
+ * and closes the dialog once that resolves `Changed`; Cancel, Escape and
+ * the × close it with the
+ * entry's choice as it was. A pick that removes the record's edit asks
+ * first (`ImportActionsProvider`), and Cancel there leaves the picker
+ * open. While a search is read the last one's records
  * stay listed, the selection with them; a record the search no longer lists
  * once it lands is not selected. "No records match" is said only once the
  * list is read to its end. One status line, always there, says while the
@@ -428,8 +433,13 @@ const ExistingPicker = ({
     setSelected(Option.some(resource))
   }
   const handleUse = (): void => {
-    if (Option.isSome(selectedListed)) onPick(selectedListed.value)
-    setOpen(false)
+    if (Option.isNone(selectedListed)) {
+      setOpen(false)
+      return
+    }
+    void onPick(selectedListed.value).then((outcome) => {
+      if (outcome === 'Changed') setOpen(false)
+    })
   }
   const handleCancel = (): void => {
     setOpen(false)
@@ -499,7 +509,10 @@ const ExistingPicker = ({
             <SelectedDifferences
               key="differences"
               now={now}
-              incoming={PlanEntry.reviewedResourceOf(entry)}
+              incoming={PlanEntry.reviewedResourceIfChosen(
+                entry,
+                RecordChoice.mergeTakingNoField(possibleMerge.existing)
+              )}
               possibleMerge={possibleMerge}
             />
           )),

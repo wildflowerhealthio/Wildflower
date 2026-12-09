@@ -31,6 +31,7 @@ import {
   fieldCannotBeChangedMessage,
   shortenedValuePlaceholder,
   shortenedValuesEditedMessage,
+  choiceChangeConfirmWording,
   settingsNotAppliedMessage,
   TRY_AGAIN_LABEL,
   READING_AGAIN_MESSAGE,
@@ -373,8 +374,8 @@ describe('editConsequenceOf', () => {
     ]).toEqual([
       "Written as is over the existing record. Its resourceType, id and identifiers can't be changed.",
       "Saved as is, in place of the record read from the file. Its resourceType and identifiers can't be changed.",
-      "Used in place of the record read from the file if you save or merge it. Its resourceType and identifiers can't be changed.",
-      "Used in place of the record read from the file if you save or merge it. Its resourceType and identifiers can't be changed.",
+      "Used in place of the record read from the file if you save it. Its resourceType and identifiers can't be changed.",
+      "Used in place of the record read from the file if you save it. Its resourceType and identifiers can't be changed.",
     ])
   })
 })
@@ -647,6 +648,32 @@ describe('the record editor’s text', () => {
     ]).toEqual([
       'You edited 1 shortened value (content.0.attachment.data). What you typed replaces the whole original value, not just what was shown.',
       'You edited 2 shortened values (text.div, note.0.text). What you typed replaces the whole original value, not just what was shown.',
+    ])
+  })
+})
+
+describe('the confirm before a choice change removes edits', () => {
+  it('says one record’s edit is lost, and how many edits a change of several removes, singular for one', () => {
+    expect([
+      choiceChangeConfirmWording('Record', 1),
+      choiceChangeConfirmWording('Records', 1),
+      choiceChangeConfirmWording('Records', 2),
+    ]).toEqual([
+      {
+        title: 'Remove your edits to this record?',
+        line: "Your edits were made for this record's current choice, so changing it removes them. What you typed will be lost.",
+        confirmLabel: 'Change and remove edits',
+      },
+      {
+        title: 'Remove your edits to 1 record?',
+        line: '1 of these records has edits made for its current choice, so changing it removes them. What you typed in it will be lost.',
+        confirmLabel: 'Change and remove edits',
+      },
+      {
+        title: 'Remove your edits to 2 records?',
+        line: '2 of these records have edits made for their current choice, so changing it removes them. What you typed in them will be lost.',
+        confirmLabel: 'Change and remove edits',
+      },
     ])
   })
 })

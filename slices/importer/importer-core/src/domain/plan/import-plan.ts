@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Equal, HashSet, type Option } from 'effect'
+import { Array as Arr, Equal, HashSet, Option } from 'effect'
 
 import type * as DifferencesMemo from '../differences/differences-memo.ts'
 import type * as MatchedExternalReference from '../matches/matched-external-reference.ts'
@@ -100,11 +100,11 @@ const modifyEntries = (
   }
 }
 
-/** `plan` with the reviewer's `choice` for every record under one of `keys`. */
+/** `plan` with the reviewer's `choice` for every record under one of `keys`, each edit removed whose start that moves (`PlanEntry.withChoice`). */
 const choose = (plan: Type, keys: Iterable<RecordKey.Type>, choice: RecordChoice.Type): Type =>
   modifyEntries(plan, keys, (entry) => PlanEntry.withChoice(entry, choice))
 
-/** `plan` with the reviewer's choice cleared for every record under one of `keys`, back to its suggestion. */
+/** `plan` with the reviewer's choice cleared for every record under one of `keys`, back to its suggestion, each edit removed whose start that moves (`PlanEntry.withChoiceCleared`). */
 const reset = (plan: Type, keys: Iterable<RecordKey.Type>): Type =>
   modifyEntries(plan, keys, PlanEntry.withChoiceCleared)
 
@@ -112,5 +112,24 @@ const reset = (plan: Type, keys: Iterable<RecordKey.Type>): Type =>
 const setEdit = (plan: Type, key: RecordKey.Type, edit: Option.Option<FhirResource>): Type =>
   modifyEntries(plan, [key], (entry) => PlanEntry.withEdit(entry, edit))
 
-export { choose, get, has, make, reset, setEdit, withEntries }
+/**
+ * The keys of the records edited in `before` whose edit `after`, the plan
+ * after a change, no longer holds: the edits the change removes. A choice
+ * removes an edit when it moves where the edit starts
+ * (`PlanEntry.withChoice`).
+ */
+const keysWithEditRemoved = ({
+  before,
+  after,
+}: {
+  readonly before: Type
+  readonly after: Type
+}): readonly RecordKey.Type[] =>
+  Arr.filterMap(before.entries, ({ record: { key }, edit }) =>
+    Option.isSome(edit) && Option.exists(get(after, key), (changed) => Option.isNone(changed.edit))
+      ? Option.some(key)
+      : Option.none()
+  )
+
+export { choose, get, has, keysWithEditRemoved, make, reset, setEdit, withEntries }
 export type { Type }

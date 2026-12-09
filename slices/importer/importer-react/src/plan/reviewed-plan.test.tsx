@@ -189,7 +189,7 @@ describe('ReviewedPlan', () => {
 
     // Act
     act(() => {
-      lastOf(pages).actions.makeChoice(keys, RecordChoice.DontAdd())
+      void lastOf(pages).actions.makeChoice(keys, RecordChoice.DontAdd())
     })
 
     // Assert
