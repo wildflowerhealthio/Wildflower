@@ -1,8 +1,9 @@
 import { PlanEntry } from '@wildflowerhealthio/importer-core/domain'
 import { Chip } from '@wildflowerhealthio/react-tundraish'
+import { Option } from 'effect'
 import type { JSX, Ref } from 'react'
 
-import { CHANGED_CHIP } from '../wording/plan-text.ts'
+import { CHANGED_CHIP, EDITED_CHIP } from '../wording/plan-text.ts'
 import * as RecordText from '../wording/record-text.ts'
 import styles from './record-sheet-heading.module.css'
 
@@ -18,7 +19,8 @@ interface RecordSheetHeadingProps {
 
 /**
  * The head of a record's sheet: the record's title, with a Changed chip
- * once the reviewer changed its choice, over the file it is listed under.
+ * once the reviewer changed its choice and an Edited chip once they edited
+ * it, over the file it is listed under.
  */
 const RecordSheetHeading = ({ title, entry, ref }: RecordSheetHeadingProps): JSX.Element => (
   <div className={styles['record-sheet-heading']}>
@@ -27,6 +29,7 @@ const RecordSheetHeading = ({ title, entry, ref }: RecordSheetHeadingProps): JSX
         {title}
       </h3>
       {PlanEntry.isChanged(entry) ? <Chip>{CHANGED_CHIP}</Chip> : null}
+      {Option.isSome(entry.edit) ? <Chip>{EDITED_CHIP}</Chip> : null}
     </div>
     <span className={styles['record-sheet-heading__file']}>
       {RecordText.fileTitleOf(entry.record)}

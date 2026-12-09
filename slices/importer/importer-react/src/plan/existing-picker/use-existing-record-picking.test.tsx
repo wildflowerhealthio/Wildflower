@@ -67,14 +67,17 @@ afterEach(() => {
 
 /** `review` after `event`, as the Review machine gives it. */
 const afterEvent = (review: Review, event: ReviewMachine.Event): Review => {
-  const outcome = ReviewMachine.apply({ state: { review, choicesNotKept: [] }, event })
+  const outcome = ReviewMachine.apply({
+    state: { review, choicesNotKept: [], editsNotKept: [] },
+    event,
+  })
   return outcome._tag === 'Continues' ? outcome.destination.review : review
 }
 
 /** `review` after a read again lands as the generated batch with the copies titled one of `leftOut` dropped. */
 const afterReadAgain = (review: Review, leftOut: readonly string[]): Review =>
   ReviewMachine.applyReadAgainFinished({
-    state: { review, choicesNotKept: [] },
+    state: { review, choicesNotKept: [], editsNotKept: [] },
     plannedBatch: generatedBatchOf(6, '', leftOut),
   }).review
 
@@ -99,6 +102,11 @@ const renderPage = (initial: Review): ((step: (review: Review) => Review) => voi
         pickExistingRecord: (key, existing) => {
           setReview((current) =>
             afterEvent(current, ReviewMachine.Event.ExistingRecordPicked({ key, existing }))
+          )
+        },
+        setRecordEdit: (key, edit) => {
+          setReview((current) =>
+            afterEvent(current, ReviewMachine.Event.RecordEditSet({ key, edit }))
           )
         },
       })

@@ -1,0 +1,7 @@
+/* Information, muted. */
+.edits-not-kept-line {
+  margin: 0;
+  font-size: var(--font-size-2);
+  line-height: var(--line-height-4);
+  color: var(--color-neutral-4);
+}

@@ -1,5 +1,5 @@
 import { type BatchEntryOutcome, NO_RESPONSE_STATUS } from '@wildflowerhealthio/fhir-r4/clients'
-import { ExistingRecord } from '@wildflowerhealthio/importer-core/domain'
+import { ExistingRecord, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import { ReadAgainFailure } from '@wildflowerhealthio/importer-core/import-machine'
 import { PlanResolution, PlanTotals } from '@wildflowerhealthio/importer-core/review'
 import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
@@ -8,8 +8,10 @@ import { DateTime, Option } from 'effect'
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
+import { storedOf } from '../plan.test-helpers.ts'
 import {
   CHOOSE_ANOTHER_EXISTING_LABEL,
+  editConsequenceOf,
   chooseExistingForLine,
   chooseExistingHeading,
   existingRecordsCutOffLine,
@@ -24,6 +26,11 @@ import {
   dicomSettingsLine,
   lifeLabsSettingsLine,
   choicesNotKeptLine,
+  editsNotKeptLine,
+  editNotValidMessage,
+  fieldCannotBeChangedMessage,
+  shortenedValuePlaceholder,
+  shortenedValuesEditedMessage,
   settingsNotAppliedMessage,
   TRY_AGAIN_LABEL,
   READING_AGAIN_MESSAGE,
@@ -352,6 +359,26 @@ describe('dontAddConsequence', () => {
   })
 })
 
+describe('editConsequenceOf', () => {
+  it('says what an edit is written over, for each choice and for none', () => {
+    expect([
+      editConsequenceOf(
+        Option.some(
+          RecordChoice.mergeTakingNoField(storedOf({ resourceType: 'Patient', id: 's-1' }))
+        )
+      ),
+      editConsequenceOf(Option.some(RecordChoice.SaveAsNewRecord())),
+      editConsequenceOf(Option.some(RecordChoice.DontAdd())),
+      editConsequenceOf(Option.none()),
+    ]).toEqual([
+      "Written as is over the existing record. Its resourceType and id can't be changed. Its identifiers are kept.",
+      "Saved as is, in place of the record read from the file. Its resourceType can't be changed.",
+      "Used in place of the record read from the file if you save or merge it. Its resourceType can't be changed.",
+      "Used in place of the record read from the file if you save or merge it. Its resourceType can't be changed.",
+    ])
+  })
+})
+
 describe('existingRecordLabel', () => {
   it('names the existing record a choice uses', () => {
     expect(existingRecordLabel('Tyra Banks')).toBe('Tyra Banks · existing record')
@@ -570,6 +597,56 @@ describe('a file’s settings’ text', () => {
     expect([choicesNotKeptLine(1), choicesNotKeptLine(2)]).toEqual([
       '1 choice was not kept: its record changed under the new settings.',
       '2 choices were not kept: their records changed under the new settings.',
+    ])
+  })
+})
+
+describe('the record editor’s text', () => {
+  it('says how many edits a read again did not keep, singular for one', () => {
+    expect([editsNotKeptLine(1), editsNotKeptLine(2)]).toEqual([
+      '1 edit was not kept: the files were read again under the new settings.',
+      '2 edits were not kept: the files were read again under the new settings.',
+    ])
+  })
+
+  it('stands in for a value too long to show by its length, numbered after the first of that length', () => {
+    expect([shortenedValuePlaceholder(10_000, 1), shortenedValuePlaceholder(10_000, 2)]).toEqual([
+      '[10,000 bytes]',
+      '[10,000 bytes #2]',
+    ])
+  })
+
+  it('says which field an edit cannot change, what it is and what the edit has, and to take out an id given to a record with none', () => {
+    expect([
+      fieldCannotBeChangedMessage('id', 'pat-1', 'pat-2'),
+      fieldCannotBeChangedMessage('id', null, 'pat-2'),
+      fieldCannotBeChangedMessage('id', 'pat-1', null),
+      fieldCannotBeChangedMessage('resourceType', 'Patient', 'Observation'),
+    ]).toEqual([
+      "The id can't be changed from pat-1. The edit has pat-2.",
+      "This record has no id until it's written. Take the id out of the edit.",
+      "The id can't be changed from pat-1. The edit has none.",
+      "The resourceType can't be changed from Patient. The edit has Observation.",
+    ])
+  })
+
+  it('says where an edit is not a valid record, and what was expected there', () => {
+    expect([
+      editNotValidMessage('name.0.family', 'Expected string, actual 3'),
+      editNotValidMessage('', 'Expected an object, actual 3'),
+    ]).toEqual([
+      'The edit is not a valid record. name.0.family: Expected string, actual 3',
+      'The edit is not a valid record. Expected an object, actual 3',
+    ])
+  })
+
+  it('says which shortened values an edit changed, singular for one', () => {
+    expect([
+      shortenedValuesEditedMessage(['content.0.attachment.data']),
+      shortenedValuesEditedMessage(['text.div', 'note.0.text']),
+    ]).toEqual([
+      'You edited 1 shortened value (content.0.attachment.data). What you typed replaces the whole original value, not just what was shown.',
+      'You edited 2 shortened values (text.div, note.0.text). What you typed replaces the whole original value, not just what was shown.',
     ])
   })
 })

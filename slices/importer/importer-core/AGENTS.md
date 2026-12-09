@@ -490,7 +490,7 @@ folders of the package. No app names them.
   Outside tests, `suggestPlan` is where a plan is made.
   **`withEntries(plan, entries)`** puts its entries in place, maybe
   with other choices, and keeps the rest (`keepChoices`). **`get`** reads
-  the entry for one record key. **`choose(plan, keys, choice)`**,
+  the entry for one record key, and **`has`** whether the plan holds one. **`choose(plan, keys, choice)`**,
   **`reset(plan, keys)`** and **`setEdit`** each make an entry's own
   transition on the entries of the records they name.
 - **`BatchAsRead`** (`planned-batch.ts`) — a batch as read:
@@ -553,7 +553,8 @@ Merge vocabulary:
   that the entry's effective choice is that merge: `incomingResource` with
   the fields the merge takes. **`fromEntryIfMerge(entry, incomingResource)`**
   reads the effective choice itself, and gives `None` when it is not a
-  merge.
+  merge. **`MergeChoice`** is the choice that merges a record into an
+  existing record, which `editStartOf` reads too.
 - **`MergeSequence`** (`merge-sequence.ts`) — **`Type`**: the contributions
   to one existing record, a non-empty list in merge order, one per
   incoming record that merges into it. It is built on the first one's
@@ -899,7 +900,12 @@ Suggest:
   Each suggestion reads `accumulatedIntoExisting`. Say a record merges
   into a server record that a record before it in merge order merges into.
   Then it is compared with that server record with what has accumulated
-  into it applied.
+  into it applied. They pin where an edit starts: a merge's at the existing
+  record with its taken fields under its id, a later record's into one
+  existing record with the earlier one's contribution applied, a new
+  record's at its resource and an edited record's at its edit; and that an
+  edit of a merge made from there is written with the field only the
+  existing record holds.
   So a gap two records could fill is suggested to the decoded one, never
   to a placeholder the write may drop.
 
@@ -912,7 +918,7 @@ and Resolve. It imports `domain/` and `merging/`.
 Exports `ReviewMachine`, `reviewOf`, `Review`, `PlanResolution`,
 `PlanTotals`, `ImportWrite`, `PossibleMerge`, `PossibleMerges`,
 `possibleMergesOf`, `possibleMergesOfRecord`, `possibleMergeInto`,
-`possibleMergeIntoPicked` and `suggestedDifferencesOf`. The page builds the reviewer's events with
+`possibleMergeIntoPicked`, `suggestedDifferencesOf` and `editStartOf`. The page builds the reviewer's events with
 `ReviewMachine`. `resolvePlan` is exported for `import-with-suggestions/`.
 `chooseExisting`, `keepChoices`, `reviewWithPlan`, `writeToSendOf`,
 `countTotals`, `ResolutionMemo`, `resolvePlanThrough`, `ReferenceTable`,
@@ -920,21 +926,23 @@ Exports `ReviewMachine`, `reviewOf`, `Review`, `PlanResolution`,
 
 #### `ReviewMachine` (`review-machine.ts`)
 
-Its state is `{ review, choicesNotKept }`. `review` is the `Review` of
-the batch under review, whose plan holds the reviewer's choices.
-`choicesNotKept` are the keys of the records whose choice the last read
-again could not keep. It has no side effect and no handler, and never
+Its state is `{ review, choicesNotKept, editsNotKept }`. `review` is the
+`Review` of the batch under review, whose plan holds the reviewer's
+choices and edits. `choicesNotKept` are the keys of the records whose
+choice the last read again could not keep, and `editsNotKept` the keys of
+the records whose edit it did not keep: a read again keeps no edit. It has no side effect and no handler, and never
 fails. Its start is **`startReviewing(plannedBatch)`**, which reviews the
 batch as read (`reviewOf`). **`resumeReviewing(review)`** is the machine
 back at a review it handed on, as it was: a write that fails goes back to
 it without resolving anything. A read again is the import's, and no
 event of the reviewer's, so the import tells the review of it through two
 applies that give the state, not an outcome:
-**`applyReadAgainStarted({ state })`**, which clears the choices not
-kept, and **`applyReadAgainFinished({ state, plannedBatch })`**, which
+**`applyReadAgainStarted({ state })`**, which clears the choices and
+edits not kept, and **`applyReadAgainFinished({ state, plannedBatch })`**, which
 reviews the planned batch read again (`reviewOf`, with a new resolution
 memo) with the reviewer's choices kept on its plan (`keepChoices`). A
-choice made while the read again ran is kept too.
+choice made while the read again ran is kept too. No edit is kept: the
+key of each record edited is among the edits not kept.
 
 Its events:
 
@@ -942,9 +950,14 @@ Its events:
   the choice or the reset.
 - `ExistingRecordPicked { key, existing }`: the plan `chooseExisting`
   gives. Nothing changes when the plan holds no record under the key.
-- Each of the three ends in `applyPlanChanged({ state, plan })`, private
+- `RecordEditSet { key, edit }`: the plan with the record under the key
+  edited to `edit`, a resource that replaces the record's as decoded, or
+  with its edit removed by `None` (`ImportPlan.setEdit`). Nothing changes
+  when the plan holds no record under the key.
+- Each of the four ends in `applyPlanChanged({ state, plan })`, private
   to the file: the review of the same batch with the plan, through the
-  same resolution memo (`reviewWithPlan`), the choices not kept cleared.
+  same resolution memo (`reviewWithPlan`), the choices and edits not kept
+  cleared.
 - `WriteAsked`: hand on the review and its write's resources, when the
   write is ready and writes something (`writeToSendOf`). Else nothing
   changes. The write is the one the review holds: nothing is resolved
@@ -964,7 +977,7 @@ Beside it:
 - **`keepChoices({ from, onto })`** (`keep-choices.ts`) — the reviewer's
   choices on `from` kept on `onto`, a plan of the same batch read again
   under other settings. It gives **`KeptChoices`** `{ plan,
-  keysNoLongerInPlan }`. Only a reviewer's choice (`PlanEntry.chosen`)
+  keysNoLongerInPlan, keysOfEditsNotKept }`. Only a reviewer's choice (`PlanEntry.chosen`)
   is kept, by record key. A record the reviewer made no choice for in
   `from` has `onto`'s suggestion, and so does a record only `onto` has. A
   choice for a record only `from` has has nowhere to go: its key is in `keysNoLongerInPlan`, in
@@ -982,13 +995,17 @@ Beside it:
   kept in merge order: `keepNext` decides each entry (`decideEntriesInMergeOrder`). Each
   record's differences are then those of the plan returned, whose ids if
   saved as new and differences memo are `onto`'s. A reviewer's edit is not
-  kept. Its tests pin four properties. A plan whose merges take only their
+  kept, since it was made over the record as `from` read it: the key of
+  each record edited in `from` is in `keysOfEditsNotKept`, in `from`'s
+  order. Its tests pin four properties. A plan whose merges take only their
   differences, kept on itself, is unchanged. Every kept merge takes only
   fields that differ. Only choices are kept, and the keys no longer in the
   plan are named. An entry stays changed or unchanged when its suggestion
   and choice are kept as they were. As examples, they pin a key that
-  changes, a merge rebound to the server record as read again, and a
-  hand-picked server record that the merge still goes into.
+  changes, a merge rebound to the server record as read again, a
+  hand-picked server record that the merge still goes into, and no edit
+  kept, each edited record's key named whether the plan read again holds
+  the record or not.
 - **`reviewOf(plannedBatch)`** (`review.ts`) — the **`Review`** of
   a planned batch as read. It makes a resolution memo of the plan at
   `readAt` (`ResolutionMemo.of`), resolves the plan through it
@@ -1057,6 +1074,17 @@ Beside it:
   becomes once picked. It reads what has accumulated into existing at that
   one record's turn. It is `None` when the plan holds no entry for a record under `key`. Then
   `chooseExisting` gives `None` and the picker previews nothing.
+  **`editStartOf(possibleMerges, entry)`** is the resource an edit of the
+  entry starts from, which the page's JSON editor opens on: its edit, when
+  it has one; else, when its effective choice merges it into an existing
+  record, what that merge writes before any edit, under the existing
+  record's id: the possible merge's `existingWithContributionsApplied`
+  with the entry's own contribution, its taken fields and identifiers,
+  applied by `MergeSequence`; else the record's resource, which has no id.
+  An edit replaces the content of what it writes whole, so an edit of a
+  merge made from there keeps every field only the existing record holds.
+  A merge into an existing record the entry has no possible merge into is
+  a defect, and throws.
   Their tests pin, as a property over reviewed plans with edits, that
   `possibleMergesOf` gives every pair what building it with no walk in
   merge order gives. That oracle takes the entries before it from the plan
@@ -1562,7 +1590,9 @@ starts, its apply event by event, and its handlers over a fake registry
 `writing-machine.test.ts` runs the Writing machine's handler against an in-memory
 server. Each pins a failure, a defect or an interruption raised inside
 the run logged and answered as failed, and `failedAnswerTo`. `review-machine.test.ts` pins
-the Review machine's starts and apply event by event. It pins a record a
+the Review machine's starts and apply event by event, an edit put on the
+plan and removed, and a read again keeping no edit and giving the keys of
+the records edited. It pins a record a
 choice does not touch kept as the same object, so a review after a choice
 shares its memo. It pins Import handing on the resources of the write the
 review holds, and a review resumed as it was.

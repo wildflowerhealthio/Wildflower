@@ -10,7 +10,7 @@
 import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import { type RunAuthed, useRunAuthed } from '@wildflowerhealthio/fhir-r4-react'
 import type { FhirR4ResourcesHttpApiClient } from '@wildflowerhealthio/fhir-r4/clients'
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { type RecordChoice, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import {
   type DecodeRequirements,
@@ -56,6 +56,14 @@ interface ImportActions {
    * under review holds a record under `key`.
    */
   readonly pickExistingRecord: (key: RecordKey.Type, existing: FhirResourceWithId) => void
+  /**
+   * Deliver the Review machine's `RecordEditSet`: make `edit` the resource
+   * of the record under `key`, in place of the one decoded, or take its
+   * edit away with `None`. Taken only at Reviewing, and only when the plan
+   * under review holds a record under `key`. A read again keeps no edit;
+   * the page shows how many were not kept.
+   */
+  readonly setRecordEdit: (key: RecordKey.Type, edit: Option.Option<FhirResource>) => void
   /**
    * Deliver the Review machine's `ChoicesReset`: clear the reviewer's
    * choice for every record under one of `keys`, back to its suggestion.
@@ -217,6 +225,9 @@ const actionsOf = (
     },
     pickExistingRecord: (key, existing) => {
       deliverToReview(ReviewMachine.Event.ExistingRecordPicked({ key, existing }))
+    },
+    setRecordEdit: (key, edit) => {
+      deliverToReview(ReviewMachine.Event.RecordEditSet({ key, edit }))
     },
     resetChoices: (keys) => {
       deliverToReview(ReviewMachine.Event.ChoicesReset({ keys: Arr.fromIterable(keys) }))

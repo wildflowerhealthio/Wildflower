@@ -41,7 +41,7 @@ const ReviewedPlan = ({ settings, phase }: ReviewedPlanProps): JSX.Element =>
   Match.value(phase).pipe(
     Match.tagsExhaustive({
       Reviewing: ({
-        reviewing: { review, choicesNotKept },
+        reviewing: { review, choicesNotKept, editsNotKept },
         readAgain,
         lastReadAgainFailure,
         lastWriteFailure,
@@ -58,6 +58,7 @@ const ReviewedPlan = ({ settings, phase }: ReviewedPlanProps): JSX.Element =>
             lastReadAgainFailure,
           })}
           choicesNotKept={choicesNotKept.length}
+          editsNotKept={editsNotKept.length}
         />
       ),
       Writing: ({ review, lastReadAgainFailure }) => (
@@ -73,6 +74,7 @@ const ReviewedPlan = ({ settings, phase }: ReviewedPlanProps): JSX.Element =>
             lastReadAgainFailure,
           })}
           choicesNotKept={0}
+          editsNotKept={0}
         />
       ),
       Done: ({ review }) => <WriteCompleteNotice totals={review.totals} />,

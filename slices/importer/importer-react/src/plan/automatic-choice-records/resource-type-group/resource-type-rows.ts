@@ -36,7 +36,8 @@ const PAGE_SIZE = 20
 /**
  * Whether a row is the same as an existing record: suggested for one
  * identifier match, no differences from the record it merges into, linked
- * to it, and not changed by the reviewer.
+ * to it, and not changed by the reviewer. A record the reviewer edited is
+ * counted an update, not linked, so it is not one.
  */
 const isSameAsExisting = (row: Row): boolean =>
   AutomaticChoiceRecordRows.reasonOf(row)._tag === 'OneIdentifierMatch' &&
@@ -53,12 +54,17 @@ const LABEL_RANK: { readonly [Label in AutomaticChoiceRecordRows.RowLabel]: numb
   LinkToExisting: 4,
 }
 
+/** Whether the reviewer changed a row's choice or edited its record: such a row sorts first. */
+const isChangedOrEdited = (row: Row): boolean =>
+  AutomaticChoiceRecordRows.isChanged(row) || AutomaticChoiceRecordRows.isEdited(row)
+
 /**
- * The order of the listed rows: the rows the reviewer changed first, then by
- * label ({@link LABEL_RANK}); a stable sort keeps plan order among equals.
+ * The order of the listed rows: the rows the reviewer changed or edited
+ * first, then by label ({@link LABEL_RANK}); a stable sort keeps plan order
+ * among equals.
  */
 const rowOrder: Order.Order<Row> = Order.combine(
-  Order.mapInput(Order.reverse(Order.boolean), AutomaticChoiceRecordRows.isChanged),
+  Order.mapInput(Order.reverse(Order.boolean), isChangedOrEdited),
   Order.mapInput(Order.number, (row: Row) => LABEL_RANK[row.label])
 )
 

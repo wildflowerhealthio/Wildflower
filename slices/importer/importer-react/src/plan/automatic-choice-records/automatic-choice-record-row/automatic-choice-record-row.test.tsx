@@ -162,6 +162,32 @@ describe('AutomaticChoiceRecordRow', () => {
     expect(resetChoices.mock.calls).toEqual([[[tyra.key]]])
   })
 
+  it('marks an edited row beside its Changed chip, and offers Reset for its choice alone', () => {
+    const suggestedNew = entryOf(
+      Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch()),
+      false
+    )
+    const edited = PlanEntry.withEdit(
+      suggestedNew,
+      Option.some(PlanEntry.reviewedResourceOf(suggestedNew))
+    )
+    /** The row's chips and whether it offers Reset. */
+    const marks = (): unknown => ({
+      chips: ['Changed', 'Edited'].filter((chip) => screen.queryByText(chip) !== null),
+      hasReset: screen.queryByRole('button', { name: 'Reset' }) !== null,
+    })
+
+    renderRow(edited)
+    const editedOnly = marks()
+    cleanup()
+    renderRow(PlanEntry.withChoice(edited, RecordChoice.DontAdd()))
+
+    expect([editedOnly, marks()]).toEqual([
+      { chips: ['Edited'], hasReset: false },
+      { chips: ['Changed', 'Edited'], hasReset: true },
+    ])
+  })
+
   it('is not rendered again with its parent while its props are unchanged, and is once one changes', () => {
     // Arrange
     const { props, renderAgain } = renderRow(
