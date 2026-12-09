@@ -106,6 +106,8 @@ const IMPLIED_RECORD_MAKERS: {
   PlanDefinition: Option.none(),
   // `status` and `subject`.
   Procedure: Option.none(),
+  // `status`, `scope` and `category`.
+  Consent: Option.none(),
 }
 
 /** {@link IMPLIED_RECORD_MAKERS} read by any R4 type, a type it does not list answering nothing. */

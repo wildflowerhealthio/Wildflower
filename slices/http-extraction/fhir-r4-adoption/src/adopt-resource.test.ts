@@ -9,6 +9,8 @@ import {
   Binary,
   CarePlan,
   type CarePlanActivityDetail,
+  Consent,
+  ConsentProvision,
   DiagnosticReport,
   DocumentReference,
   LogicalReference,
@@ -301,6 +303,17 @@ const TOUCHED_FIELDS = {
     'usedReference',
     'note',
   ],
+  Consent: [
+    'id',
+    'identifier',
+    'patient',
+    'performer',
+    'organization',
+    'sourceAttachment',
+    'sourceReference',
+    'verification',
+    'provision',
+  ],
 } as const satisfies Record<FhirResource['resourceType'], readonly string[]>
 
 // ---------------------------------------------------------------------------
@@ -569,6 +582,15 @@ const REWRITTEN_REFERENCE_PATHS = {
     'subject',
     'usedReference',
   ],
+  Consent: [
+    'organization',
+    'patient',
+    'performer',
+    'provision.actor.reference',
+    'provision.data.reference',
+    'sourceReference',
+    'verification.verifiedWith',
+  ],
 } as const satisfies Record<FhirResource['resourceType'], readonly string[]>
 
 /**
@@ -590,6 +612,7 @@ const ATTACHMENT_URL_PATHS = {
   Goal: [],
   PlanDefinition: [],
   Procedure: [],
+  Consent: ['sourceAttachment'],
 } as const satisfies Record<FhirResource['resourceType'], readonly string[]>
 
 const SCHEMA_FOR = {
@@ -607,6 +630,7 @@ const SCHEMA_FOR = {
   Goal: Goal.Schema,
   PlanDefinition: PlanDefinition.Schema,
   Procedure: Procedure.Schema,
+  Consent: Consent.Schema,
 } as const satisfies Record<FhirResource['resourceType'], Schema.Schema.Any>
 
 describe('reference coverage is derived from the schemas, not asserted by hand', () => {
@@ -687,6 +711,7 @@ const resources: readonly FhirResource[] = [
   { ...sample(Goal.Schema, 22), id: 'src-1' },
   { ...sample(PlanDefinition.Schema, 23), id: 'src-1' },
   { ...sample(Procedure.Schema, 24), id: 'src-1' },
+  { ...sample(Consent.Schema, 25), id: 'src-1' },
 ]
 
 /** A Patient detached, narrowed back to a Patient. */
@@ -1378,14 +1403,22 @@ describe('naming a Binary by its server URL', () => {
       detachFhir({ ...sample(DiagnosticReport.Schema, 17), id: 'rep-1', presentedForm: [named] }),
       'local'
     )
-    expect([patient, practitioner, report].map((resource) => resource.resourceType)).toEqual([
-      'Patient',
-      'Practitioner',
-      'DiagnosticReport',
-    ])
+    const consent = adoptRecord(
+      detachFhir({
+        ...sample(Consent.Schema, 25),
+        id: 'consent-1',
+        sourceAttachment: named,
+        sourceReference: null,
+      }),
+      'local'
+    )
+    expect(
+      [patient, practitioner, report, consent].map((resource) => resource.resourceType)
+    ).toEqual(['Patient', 'Practitioner', 'DiagnosticReport', 'Consent'])
     expect(patient.resourceType === 'Patient' && patient.photo).toEqual([resolved])
     expect(practitioner.resourceType === 'Practitioner' && practitioner.photo).toEqual([resolved])
     expect(report.resourceType === 'DiagnosticReport' && report.presentedForm).toEqual([resolved])
+    expect(consent.resourceType === 'Consent' && consent.sourceAttachment).toEqual(resolved)
   })
 })
 
@@ -1489,6 +1522,35 @@ describe('detaching nested references', () => {
     const [outer] = detached.action
     expect(outer?.subjectReference).toEqual(logicalTo('Group', 'outer'))
     expect(outer?.action[0]?.subjectReference).toEqual(logicalTo('Group', 'inner'))
+  })
+
+  // `Consent.provision` nests itself, as `PlanDefinition.action` does, and
+  // carries two references per level: its actors' and its data's.
+  test('detaches the actor and data references of a Consent provision at every depth', () => {
+    /** A provision's wire, naming one actor and one datum. */
+    const provisionNaming = (
+      actorReference: string,
+      dataReference: string
+    ): typeof ConsentProvision.Schema.Encoded => ({
+      actor: [{ role: { text: 'recipient' }, reference: { reference: actorReference } }],
+      data: [{ meaning: 'instance', reference: { reference: dataReference } }],
+    })
+    const detached = detachFhir<typeof Consent.Schema.Type>({
+      ...sample(Consent.Schema, 25),
+      id: 'consent-1',
+      provision: Schema.decodeSync(ConsentProvision.Schema)({
+        ...provisionNaming('Endpoint/outer', 'Observation/outer'),
+        provision: [provisionNaming('Endpoint/inner', 'Observation/inner')],
+      }),
+    })
+    if (detached.resourceType !== 'Consent') throw new Error('unreachable: detached a Consent')
+
+    const outer = detached.provision
+    const inner = outer?.provision[0]
+    expect(outer?.actor[0]?.reference).toEqual(logicalTo('Endpoint', 'outer'))
+    expect(outer?.data[0]?.reference).toEqual(logicalTo('Observation', 'outer'))
+    expect(inner?.actor[0]?.reference).toEqual(logicalTo('Endpoint', 'inner'))
+    expect(inner?.data[0]?.reference).toEqual(logicalTo('Observation', 'inner'))
   })
 })
 

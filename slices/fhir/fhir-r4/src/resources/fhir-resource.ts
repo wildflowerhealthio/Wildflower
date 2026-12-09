@@ -1,7 +1,9 @@
+// oxlint-disable import/max-dependencies -- the union names every resource schema, each its own module
 import { Schema } from 'effect'
 
 import * as Binary from './binary/binary.ts'
 import * as CarePlan from './care-plan/care-plan.ts'
+import * as Consent from './consent/consent.ts'
 import * as DiagnosticReport from './diagnostic-report/diagnostic-report.ts'
 import * as DocumentReference from './document-reference/document-reference.ts'
 import * as Goal from './goal/goal.ts'
@@ -42,7 +44,8 @@ const FhirResourceSchema = Schema.Union(
   CarePlan.Schema,
   Goal.Schema,
   PlanDefinition.Schema,
-  Procedure.Schema
+  Procedure.Schema,
+  Consent.Schema
 )
 
 /**
