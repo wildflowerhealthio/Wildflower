@@ -66,17 +66,21 @@ describe('SetEveryRecordMenu', () => {
     ).toEqual([everyKey])
   })
 
-  it('asks first when an item removes edits, saying how many, and sets nothing on Cancel', async () => {
-    // Arrange — three new Observations, the first two edited
-    const suggested = observationPlanOf(3, 0)
-    const plan = Arr.reduce(Arr.take(suggested.entries, 2), suggested, withOwnResourceAsEdit)
+  it('asks first when an item removes edits, saying how many, counting none whose edit it keeps, and sets nothing on Cancel', async () => {
+    // Arrange — two new Observations and two the same as stored ones, the first of each edited
+    const suggested = observationPlanOf(2, 2)
+    const plan = Arr.reduce(
+      Arr.filter(suggested.entries, (_, index) => index % 2 === 0),
+      suggested,
+      withOwnResourceAsEdit
+    )
     const makeChoice = vi.fn<ImportActions['makeChoice']>()
     renderInPlanContexts(<SetEveryRecordMenu rows={observationRowsOf(plan)} />, {
       actions: { makeChoice },
     })
     const confirm = (): HTMLElement => screen.getByRole('dialog', { name: 'Change the choices?' })
 
-    // Act
+    // Act — Don't add moves where the stored one's edit starts, not the new one's
     await chooseFromMenu(DONT_ADD_ANY_LABEL)
     const asked = within(confirm()).getByText(/^This also removes/u).textContent
     await userEvent.click(within(confirm()).getByRole('button', { name: 'Cancel' }))
@@ -86,7 +90,7 @@ describe('SetEveryRecordMenu', () => {
 
     // Assert
     expect({ asked, afterCancel, afterConfirm: makeChoice.mock.calls.length }).toEqual({
-      asked: 'This also removes 2 edits.',
+      asked: 'This also removes 1 edit. What you typed in it is lost.',
       afterCancel: 0,
       afterConfirm: 1,
     })

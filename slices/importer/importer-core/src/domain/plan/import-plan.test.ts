@@ -103,7 +103,7 @@ describe('ImportPlan.choose, reset and setEdit', () => {
 })
 
 describe('ImportPlan.choose and reset, an edit', () => {
-  it('should remove the edit of a record whose choice they change', () => {
+  it('should remove the edit of a record when they move where its edit starts', () => {
     // Arrange
     const edited = ImportPlan.setEdit(samplePlan(), drBrownKey, Option.some(drBrown.resource))
 

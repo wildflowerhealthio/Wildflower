@@ -98,4 +98,19 @@ describe('chooseExisting', () => {
       edit: Option.some(false),
     })
   })
+
+  it('should keep the edit when the record already merges into the existing record picked', () => {
+    // Arrange — the sample's Tyra, suggested a merge into her stored record, edited
+    const key = PlacedResource.recordKeyOf(tyraA)
+    const edit = detached(tyraWire('tyra', { gender: 'other' }))
+    const edited = ImportPlan.setEdit(samplePlan(), key, Option.some(edit))
+
+    // Act
+    const chosen = chooseExisting(edited, key, storedTyra)
+
+    // Assert
+    expect(
+      Option.flatMap(chosen, (plan) => Option.map(ImportPlan.get(plan, key), (entry) => entry.edit))
+    ).toEqual(Option.some(Option.some(edit)))
+  })
 })

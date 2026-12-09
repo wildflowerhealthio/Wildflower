@@ -196,6 +196,27 @@ describe('ManualInspectionRecordCard', () => {
     })
   })
 
+  it('keeps the record’s edit, asking nothing, on a choice that leaves where it starts', async () => {
+    // Arrange — Tyra saved as new, then edited
+    const savedAsNew = PlanEntry.withChoice(
+      needingDecision(tyra, [probableMatch(withPhone), probableMatch(bare)]),
+      RecordChoice.SaveAsNewRecord()
+    )
+    const { makeChoice } = renderEntry(
+      PlanEntry.withEdit(savedAsNew, Option.some(PlanEntry.reviewedResourceOf(savedAsNew))),
+      2
+    )
+
+    // Act
+    await userEvent.click(screen.getByRole('radio', { name: "Don't add" }))
+
+    // Assert
+    expect({
+      asked: screen.queryByRole('dialog', { name: 'Change the choice?' }) !== null,
+      choices: makeChoice.mock.calls,
+    }).toEqual({ asked: false, choices: [[[tyra.key], RecordChoice.DontAdd()]] })
+  })
+
   it('shows the update checkbox and the outcome of the existing record selected', () => {
     // Act
     renderCard(

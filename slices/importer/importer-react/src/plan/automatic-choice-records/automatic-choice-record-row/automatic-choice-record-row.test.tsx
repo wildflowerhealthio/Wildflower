@@ -195,36 +195,49 @@ describe('AutomaticChoiceRecordRow', () => {
     ])
   })
 
-  it('asks before its choice or its Reset removes its edit, changes nothing on Cancel, and moves focus to its choice once Reset is confirmed', async () => {
-    const suggestedNew = entryOf(
-      Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch()),
-      false
+  it('keeps its edit, asking nothing, when its choice leaves where the edit starts; asks before its choice or its Reset moves it, changes nothing on Cancel, and moves focus to its choice once Reset is confirmed', async () => {
+    const suggestedMerge = entryOf(
+      Suggestion.make(
+        Option.some(
+          RecordChoice.mergeFillingGaps(stored, [Difference.FillsGap({ field: 'gender' })])
+        ),
+        Suggestion.OneIdentifierMatch()
+      ),
+      true
     )
     const { makeChoice, resetChoices } = renderRow(
       PlanEntry.withEdit(
-        PlanEntry.withChoice(suggestedNew, RecordChoice.DontAdd()),
-        Option.some(PlanEntry.reviewedResourceOf(suggestedNew))
+        PlanEntry.withChoice(suggestedMerge, RecordChoice.DontAdd()),
+        Option.some(PlanEntry.reviewedResourceOf(suggestedMerge))
       )
     )
-    const confirm = (): HTMLElement => screen.getByRole('dialog', { name: 'Change the choice?' })
+    const confirmName = { name: 'Change the choice?' }
+    const confirm = (): HTMLElement => screen.getByRole('dialog', confirmName)
 
     await userEvent.selectOptions(choice(), 'Save as a new record')
+    const askedForSaveAsNew = screen.queryByRole('dialog', confirmName) !== null
+    await userEvent.selectOptions(choice(), 'Use Tyra Banks, updated')
     const asked = within(confirm()).queryByText(
       'This also removes your edit. What you typed is lost.'
     )
     await userEvent.click(within(confirm()).getByRole('button', { name: 'Cancel' }))
-    const afterCancel = { choices: makeChoice.mock.calls.length, selected: selectedLabel() }
+    const afterCancel = { choices: [...makeChoice.mock.calls], selected: selectedLabel() }
     await userEvent.click(screen.getByRole('button', { name: 'Reset' }))
     await userEvent.click(within(confirm()).getByRole('button', { name: 'Change choice' }))
 
     expect({
+      askedForSaveAsNew,
       asked: asked !== null,
       afterCancel,
       resets: resetChoices.mock.calls,
       focusOn: document.activeElement === choice(),
     }).toEqual({
+      askedForSaveAsNew: false,
       asked: true,
-      afterCancel: { choices: 0, selected: "Don't add" },
+      afterCancel: {
+        choices: [[[tyra.key], RecordChoice.SaveAsNewRecord()]],
+        selected: "Don't add",
+      },
       resets: [[[tyra.key]]],
       focusOn: true,
     })

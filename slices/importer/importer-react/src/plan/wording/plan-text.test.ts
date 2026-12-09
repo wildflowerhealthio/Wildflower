@@ -374,8 +374,8 @@ describe('editConsequenceOf', () => {
     ]).toEqual([
       "Written as is over the existing record. Its resourceType, id and identifiers can't be changed.",
       "Saved as is, in place of the record read from the file. Its resourceType and identifiers can't be changed.",
-      "Used in place of the record read from the file if you save or merge it. Its resourceType and identifiers can't be changed.",
-      "Used in place of the record read from the file if you save or merge it. Its resourceType and identifiers can't be changed.",
+      "Used in place of the record read from the file if you save it. Its resourceType and identifiers can't be changed.",
+      "Used in place of the record read from the file if you save it. Its resourceType and identifiers can't be changed.",
     ])
   })
 })
@@ -666,12 +666,12 @@ describe('the confirm before a choice change removes edits', () => {
       },
       {
         title: 'Change the choices?',
-        line: 'This also removes 1 edit.',
+        line: 'This also removes 1 edit. What you typed in it is lost.',
         confirmLabel: 'Change choices',
       },
       {
         title: 'Change the choices?',
-        line: 'This also removes 2 edits.',
+        line: 'This also removes 2 edits. What you typed in them is lost.',
         confirmLabel: 'Change choices',
       },
     ])

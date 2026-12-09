@@ -1202,30 +1202,49 @@ describe('RecordSheet edit', () => {
     }).toEqual({ shownWhileEdited: true, shownAfter: false, focusOn: 'H3' })
   })
 
-  it('asks before an On import choice removes the record’s edit, keeping both on Cancel, and removing the edit on Change choice', async () => {
-    const { choicesMade } = renderSheet(asRead(), 'Dr Bell')
+  it('asks before an On import choice moves where the record’s edit starts, keeping both on Cancel, and removing the edit on Change choice', async () => {
+    const { choicesMade } = renderSheet(reviewOfTyraFillingGaps(), 'Tyra')
     await userEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
-    await replaceEditorTextWith(editorText().value.replace('"Bell"', '"Belle"'))
+    await replaceEditorTextWith(editorText().value.replace('"female"', '"other"'))
     await userEvent.click(within(editor()).getByRole('button', { name: 'Keep edit' }))
     const confirm = (): HTMLElement => screen.getByRole('dialog', { name: 'Change the choice?' })
+    /** The sheet's chips; an edited merge shows Remove edit twice, so links are not read. */
+    const chips = (): readonly string[] =>
+      ['Changed', 'Edited'].filter((chip) => within(sheet()).queryByText(chip) !== null)
 
-    await userEvent.click(option("Don't add"))
+    await userEvent.click(option('Save as a new record'))
     const asked = within(confirm()).queryByText(
       'This also removes your edit. What you typed is lost.'
     )
     await userEvent.click(within(confirm()).getByRole('button', { name: 'Cancel' }))
-    const afterCancel = { choices: choicesMade.length, shown: editShown() }
-    await userEvent.click(option("Don't add"))
+    const afterCancel = { choices: choicesMade.length, chips: chips() }
+    await userEvent.click(option('Save as a new record'))
     await userEvent.click(within(confirm()).getByRole('button', { name: 'Change choice' }))
 
-    expect({ asked: asked !== null, afterCancel, choicesMade, shown: editShown() }).toEqual({
+    expect({ asked: asked !== null, afterCancel, choicesMade, chips: chips() }).toEqual({
       asked: true,
-      afterCancel: {
-        choices: 0,
-        shown: { chips: ['Edited'], links: ['Change edit', 'Remove edit'] },
-      },
+      afterCancel: { choices: 0, chips: ['Edited'] },
+      choicesMade: [RecordChoice.SaveAsNewRecord()],
+      chips: ['Changed'],
+    })
+  })
+
+  it('keeps the record’s edit, asking nothing, when an On import choice leaves where it starts', async () => {
+    const { choicesMade } = renderSheet(asRead(), 'Dr Bell')
+    await userEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+    await replaceEditorTextWith(editorText().value.replace('"Bell"', '"Belle"'))
+    await userEvent.click(within(editor()).getByRole('button', { name: 'Keep edit' }))
+
+    await userEvent.click(option("Don't add"))
+
+    expect({
+      asked: screen.queryByRole('dialog', { name: 'Change the choice?' }) !== null,
+      choicesMade,
+      shown: editShown(),
+    }).toEqual({
+      asked: false,
       choicesMade: [RecordChoice.DontAdd()],
-      shown: { chips: ['Changed'], links: ['Edit JSON'] },
+      shown: { chips: ['Changed', 'Edited'], links: ['Change edit', 'Remove edit'] },
     })
   })
 })

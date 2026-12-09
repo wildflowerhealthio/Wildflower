@@ -14,7 +14,13 @@ import type { JSX, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { clearRecorded, reads, routingServer } from '../../screen-server.test-helpers.ts'
-import { incomingRecordOf, planOfEntries, tyraWire, READ_AT } from '../plan.test-helpers.ts'
+import {
+  incomingRecordOf,
+  planOfEntries,
+  storedOf,
+  tyraWire,
+  READ_AT,
+} from '../plan.test-helpers.ts'
 import {
   EXISTING_RECORDS_TITLE,
   CHOOSE_A_RECORD_LABEL,
@@ -273,5 +279,29 @@ describe('ExistingPicker', () => {
       afterCancel: { picks: 0, pickerOpen: true },
       picks: ['s-banks'],
     })
+  })
+
+  it('keeps the record’s edit, asking nothing, on a pick of the existing record it already merges into', async () => {
+    // Arrange — Tyra merged into the one stored Patient, then edited
+    const banksWire = {
+      resourceType: 'Patient',
+      id: 's-banks',
+      name: [{ family: 'Banks', given: ['Tyra'] }],
+    }
+    currentRunAuthed = routingServer({ stored: [banksWire] })
+    const merged = PlanEntry.withChoice(tyra, RecordChoice.mergeTakingNoField(storedOf(banksWire)))
+    const { onPick } = renderPicker(
+      PlanEntry.withEdit(merged, Option.some(PlanEntry.reviewedResourceOf(merged)))
+    )
+    await userEvent.click(await screen.findByRole('radio', { name: /Tyra Banks/u }))
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: USE_THIS_RECORD_LABEL }))
+
+    // Assert
+    expect({
+      asked: screen.queryByRole('dialog', { name: 'Change the choice?' }) !== null,
+      picks: onPick.mock.calls.map(([picked]) => Reflect.get(Object(picked), 'id')),
+    }).toEqual({ asked: false, picks: ['s-banks'] })
   })
 })
