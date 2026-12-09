@@ -10,7 +10,7 @@ import {
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { Array as Arr, Option } from 'effect'
-import type { JSX, ReactNode } from 'react'
+import type { ComponentProps, JSX, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { clearRecorded, reads, routingServer } from '../../screen-server.test-helpers.ts'
@@ -23,6 +23,7 @@ import {
   noRecordsMatch,
   SEARCH_LABEL,
   SEARCHING_EXISTING_MESSAGE,
+  EXISTING_RECORDS_TITLE,
   USE_THIS_RECORD_LABEL,
 } from '../wording/plan-text.ts'
 import { ExistingPicker } from './existing-picker.tsx'
@@ -56,10 +57,9 @@ const withQueryClient = ({ children }: { readonly children: ReactNode }): JSX.El
   <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
 )
 
-/** The picker for Tyra, alone in her plan, reading {@link SHORT_PAGING}; what it picks. */
-const renderPicker = (): { readonly onPick: ReturnType<typeof vi.fn> } => {
+/** The picker for Tyra, alone in her plan, reading {@link SHORT_PAGING}, picking by `onPick`. */
+const renderPicker = (onPick: ComponentProps<typeof ExistingPicker>['onPick'] = vi.fn()): void => {
   const entry = tyra
-  const onPick = vi.fn()
   render(
     <ExistingPicker
       paging={SHORT_PAGING}
@@ -72,7 +72,6 @@ const renderPicker = (): { readonly onPick: ReturnType<typeof vi.fn> } => {
     />,
     { wrapper: withQueryClient }
   )
-  return { onPick }
 }
 
 /** The names of the radios listed, each its record's title. */
@@ -238,5 +237,34 @@ describe('ExistingPicker', () => {
     expect(
       screen.getByRole<HTMLButtonElement>('button', { name: CHOOSE_A_RECORD_LABEL }).disabled
     ).toBe(true)
+  })
+  it('closes once the pick resolves Changed, and stays open when it resolves Cancelled', async () => {
+    // Arrange — one Patient stored; the first pick is cancelled, the second made
+    currentRunAuthed = routingServer({
+      stored: [
+        { resourceType: 'Patient', id: 's-banks', name: [{ family: 'Banks', given: ['Tyra'] }] },
+      ],
+    })
+    let makesPick = false
+    const onPick = vi.fn<ComponentProps<typeof ExistingPicker>['onPick']>(() =>
+      Promise.resolve(makesPick ? 'Changed' : 'Cancelled')
+    )
+    renderPicker(onPick)
+    await userEvent.click(await screen.findByRole('radio', { name: /Tyra Banks/u }))
+    const isOpen = (): boolean =>
+      screen.queryByRole('dialog', { name: EXISTING_RECORDS_TITLE })?.hasAttribute('open') ?? false
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: USE_THIS_RECORD_LABEL }))
+    const openWhileNotMade = isOpen()
+    makesPick = true
+    await userEvent.click(screen.getByRole('button', { name: USE_THIS_RECORD_LABEL }))
+
+    // Assert
+    expect({ openWhileNotMade, openOnceMade: isOpen(), picks: onPick.mock.calls.length }).toEqual({
+      openWhileNotMade: true,
+      openOnceMade: false,
+      picks: 2,
+    })
   })
 })

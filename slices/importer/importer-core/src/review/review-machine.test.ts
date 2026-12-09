@@ -2,7 +2,13 @@ import { Machine } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Equal, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { ImportPlan, type PlannedBatch, RecordChoice, PlacedResource } from '../domain/index.ts'
+import {
+  Difference,
+  ImportPlan,
+  type PlannedBatch,
+  RecordChoice,
+  PlacedResource,
+} from '../domain/index.ts'
 import {
   candidate,
   copyOf,
@@ -229,6 +235,34 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
         editsNotKept: [],
       })
     )
+  })
+
+  it('should make a merge into the existing record an edited record already merges into as chosen, keeping the edit', () => {
+    // Arrange — Tyra, suggested a merge into her stored record, edited
+    const key = keyOf(tyraA)
+    const edit = detached(tyraWire('tyra', { gender: 'other' }))
+    const before = ReviewMachine.startReviewing(
+      plannedBatchOf(ImportPlan.setEdit(samplePlan(), key, Option.some(edit)))
+    )
+    const takingEveryField = RecordChoice.mergeTakingEveryField(storedTyra, [
+      Difference.Overwrites({ field: 'gender' }),
+    ])
+
+    // Act
+    const chosen = ReviewMachine.apply({
+      state: before,
+      event: Event.ChoiceMade({ keys: [key], choice: takingEveryField }),
+    })
+
+    // Assert
+    expect(
+      chosen._tag === 'Continues'
+        ? Option.map(ImportPlan.get(chosen.destination.review.plan, key), (entry) => ({
+            chosen: entry.chosen,
+            edit: entry.edit,
+          }))
+        : Option.none()
+    ).toEqual(Option.some({ chosen: Option.some(takingEveryField), edit: Option.some(edit) }))
   })
 
   it('should put an edit on the plan and take it away again, clearing the choices and edits not kept', () => {

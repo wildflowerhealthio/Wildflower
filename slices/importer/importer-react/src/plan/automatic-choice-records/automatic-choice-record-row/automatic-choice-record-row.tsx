@@ -3,7 +3,6 @@ import { propsAreEffectTsEqual } from '@wildflowerhealthio/react-kitchen-sink'
 import { Chip, LinkButton } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
 import { type JSX, memo, useRef } from 'react'
-import { flushSync } from 'react-dom'
 
 import * as ExistingRecordQuery from '../../existing-picker/existing-record-query.ts'
 import { useImportActions } from '../../import-actions-context.ts'
@@ -33,9 +32,9 @@ interface AutomaticChoiceRecordRowProps {
  * record, its detail and its reason line, which together are a button that
  * opens the record's sheet, and its choice (`RowChoiceSelect`): use one of
  * its existing records, save it as a new record, or don't add it. Reset is
- * offered only for a changed row, and leaves an edit, which the record's
- * sheet removes; it takes itself away, so once the row is back to its
- * suggestion, focus moves to the row's choice. A Patient's or a
+ * offered only for a changed row; it takes itself away, so once the row is
+ * back to its suggestion, focus moves to the row's choice. A reset that
+ * removes the record's edit asks first (`ImportActionsProvider`). A Patient's or a
  * Practitioner's row also links, under its choice, to the existing-record
  * picker: "Use existing…" while it has no existing record, else "Choose
  * another existing record…". Its group holds which record the picker is
@@ -63,12 +62,11 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
   const { key } = row.entry.record
   const queriableType = ExistingRecordQuery.queriableResourceTypeOf(row.entry.record)
   const handleReset = (): void => {
-    // The Reset link takes itself away: commit the reset now, then focus the
+    // The Reset link takes itself away: once the reset is made, focus the
     // row's choice, so focus is not left on nothing.
-    flushSync(() => {
-      resetChoices([key])
+    void resetChoices([key]).then((outcome) => {
+      if (outcome === 'Changed') rowRef.current?.querySelector('select')?.focus()
     })
-    rowRef.current?.querySelector('select')?.focus()
   }
   const handlePickExisting = (): void => {
     openExistingRecordPicker(key)

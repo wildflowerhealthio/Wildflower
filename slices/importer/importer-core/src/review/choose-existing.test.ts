@@ -66,4 +66,51 @@ describe('chooseExisting', () => {
     // Assert
     expect(chosen).toEqual(Option.none())
   })
+
+  it('should read the gaps off the record’s own resource, not its edit, and remove the edit', () => {
+    // Arrange — the edit states a phone number the picked record lacks; the record itself does not
+    const key = PlacedResource.recordKeyOf(tyraA)
+    const picked = stored({ ...tyraWire('tyra', { gender: 'female' }), id: 'p-9' })
+    const edited = ImportPlan.setEdit(
+      samplePlan(),
+      key,
+      Option.some(
+        detached(
+          tyraWire('tyra', {
+            gender: 'female',
+            telecom: [{ system: 'phone', value: '555-0100' }],
+          })
+        )
+      )
+    )
+
+    // Act
+    const chosen = chooseExisting(edited, key, picked)
+
+    // Assert
+    expect({
+      merge: Option.flatMap(chosen, tyraMergeIn),
+      edit: Option.flatMap(chosen, (plan) =>
+        Option.map(ImportPlan.get(plan, key), ({ edit }) => Option.isSome(edit))
+      ),
+    }).toEqual({
+      merge: Option.some({ existing: picked, fieldsTaken: [] }),
+      edit: Option.some(false),
+    })
+  })
+
+  it('should keep the edit when the record already merges into the existing record picked', () => {
+    // Arrange — the sample's Tyra, suggested a merge into her stored record, edited
+    const key = PlacedResource.recordKeyOf(tyraA)
+    const edit = detached(tyraWire('tyra', { gender: 'other' }))
+    const edited = ImportPlan.setEdit(samplePlan(), key, Option.some(edit))
+
+    // Act
+    const chosen = chooseExisting(edited, key, storedTyra)
+
+    // Assert
+    expect(
+      Option.flatMap(chosen, (plan) => Option.map(ImportPlan.get(plan, key), (entry) => entry.edit))
+    ).toEqual(Option.some(Option.some(edit)))
+  })
 })
