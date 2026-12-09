@@ -90,6 +90,8 @@ const IMPLIED_RECORD_MAKERS: {
   DiagnosticReport: Option.none(),
   // `status` and `content`.
   DocumentReference: Option.none(),
+  // `status`, `connectionType`, `payloadType` and `address`.
+  Endpoint: Option.none(),
   // `lifecycleStatus`, `description` and `subject`.
   Goal: Option.none(),
   // `status` and `subject`.
