@@ -81,6 +81,10 @@ const withEntries = (plan: Type, entries: readonly PlanEntry.Type[]): Type => ({
 const get = (plan: Type, key: RecordKey.Type): Option.Option<PlanEntry.Type> =>
   Arr.findFirst(plan.entries, (entry) => Equal.equals(entry.record.key, key))
 
+/** Whether `plan` holds an entry for the record under `key`. */
+const has = (plan: Type, key: RecordKey.Type): boolean =>
+  Arr.some(plan.entries, (entry) => Equal.equals(entry.record.key, key))
+
 /** `plan` with `f` applied to the entry of each record under one of `keys`. */
 const modifyEntries = (
   plan: Type,
@@ -108,5 +112,5 @@ const reset = (plan: Type, keys: Iterable<RecordKey.Type>): Type =>
 const setEdit = (plan: Type, key: RecordKey.Type, edit: Option.Option<FhirResource>): Type =>
   modifyEntries(plan, [key], (entry) => PlanEntry.withEdit(entry, edit))
 
-export { choose, get, make, reset, setEdit, withEntries }
+export { choose, get, has, make, reset, setEdit, withEntries }
 export type { Type }

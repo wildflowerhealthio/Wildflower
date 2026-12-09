@@ -490,7 +490,7 @@ folders of the package. No app names them.
   Outside tests, `suggestPlan` is where a plan is made.
   **`withEntries(plan, entries)`** puts its entries in place, maybe
   with other choices, and keeps the rest (`keepChoices`). **`get`** reads
-  the entry for one record key. **`choose(plan, keys, choice)`**,
+  the entry for one record key, and **`has`** whether the plan holds one. **`choose(plan, keys, choice)`**,
   **`reset(plan, keys)`** and **`setEdit`** each make an entry's own
   transition on the entries of the records they name.
 - **`BatchAsRead`** (`planned-batch.ts`) — a batch as read:

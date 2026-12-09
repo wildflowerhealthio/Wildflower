@@ -213,13 +213,9 @@ const applyRecordEditSet = ({
   readonly state: State
   readonly event: Data.TaggedEnum.Value<Event, 'RecordEditSet'>
 }): Outcome =>
-  pipe(
-    ImportPlan.get(state.review.plan, key),
-    Option.map(() =>
-      applyPlanChanged({ state, plan: ImportPlan.setEdit(state.review.plan, key, edit) })
-    ),
-    Option.getOrElse(() => Machine.Outcome.Unchanged())
-  )
+  ImportPlan.has(state.review.plan, key)
+    ? applyPlanChanged({ state, plan: ImportPlan.setEdit(state.review.plan, key, edit) })
+    : Machine.Outcome.Unchanged()
 
 /**
  * A write was asked: hand on the review and its write's resources when the
