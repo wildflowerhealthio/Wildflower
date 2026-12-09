@@ -13,6 +13,7 @@ import {
   pageTo,
   readyHandshake,
   setUpEachAppTest,
+  stubQuietIntersectionObserver,
   tabLink,
 } from '../../../test-utils/app-fakes.ts'
 import { renderApp } from '../../../test-utils/render-app.ts'
@@ -29,6 +30,7 @@ setUpEachAppTest()
 describe('Interactions tab', () => {
   it('should load every remaining page on entering Interactions', async () => {
     // Arrange
+    stubQuietIntersectionObserver()
     arrangePages(4)
     renderApp()
     await awaitFirstPage()
@@ -45,6 +47,7 @@ describe('Interactions tab', () => {
 
   it("should load every page when opened straight from a link to a patient's interactions", async () => {
     // Arrange
+    stubQuietIntersectionObserver()
     arrangePages(4)
 
     // Act
@@ -75,6 +78,7 @@ describe('Interactions tab', () => {
 
   it('should keep loading every page after leaving Interactions', async () => {
     // Arrange: page 2 hangs until the reader has left the tab.
+    stubQuietIntersectionObserver()
     handshakeMock.mockReturnValue(readyHandshake)
     let resolvePage2: (page: MedicationRequestPage) => void = () => {}
     fetchMock
@@ -105,6 +109,7 @@ describe('Interactions tab', () => {
 
   it('should gate Interactions behind the full list, then stream partial results via the escape', async () => {
     // Arrange: page 2 never resolves, so the list stays incomplete.
+    stubQuietIntersectionObserver()
     handshakeMock.mockReturnValue(readyHandshake)
     catalogMock.mockResolvedValue(emptyCatalog)
     fetchMock.mockResolvedValueOnce(pageTo(2)).mockReturnValue(new Promise(() => {}))
@@ -131,6 +136,7 @@ describe('Interactions tab', () => {
 
   it('should offer a retry when a page fails while streaming partial results', async () => {
     // Arrange: page 2 hangs, then rejects once the user is in partial-stream mode.
+    stubQuietIntersectionObserver()
     handshakeMock.mockReturnValue(readyHandshake)
     catalogMock.mockResolvedValue(emptyCatalog)
     let rejectPage2: (error: Error) => void = () => {}

@@ -25,7 +25,7 @@ import {
   TextField,
 } from '@wildflowerhealthio/react-tundraish'
 import { Array as Arr, type DateTime, Match, Option } from 'effect'
-import { type JSX, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type JSX, useCallback, useId, useLayoutEffect, useMemo, useState } from 'react'
 
 import type { ChoiceChangeOutcome } from '../../use-import-machine.ts'
 import { DifferenceList } from '../differences-tray.tsx'
@@ -259,14 +259,16 @@ const NextPageListEnd = ({
   readonly readNextPage: () => void
   readonly isReading: boolean
 }): JSX.Element => {
-  const listEndIntersectionTargetRef = useRef<HTMLDivElement | null>(null)
+  const [listEndIntersectionTarget, setListEndIntersectionTarget] = useState<HTMLDivElement | null>(
+    null
+  )
   // A new callback once each page lands, so a list end still in view then
   // reads the next one: a filter that lists none of a page keeps reading.
   const handleListEndEntersView = useCallback((): void => {
     if (!isReading) readNextPage()
   }, [isReading, readNextPage])
-  useElementEntersViewListener(listEndIntersectionTargetRef, handleListEndEntersView)
-  return <div ref={listEndIntersectionTargetRef} aria-hidden="true" />
+  useElementEntersViewListener(listEndIntersectionTarget, handleListEndEntersView)
+  return <div ref={setListEndIntersectionTarget} aria-hidden="true" />
 }
 
 /**

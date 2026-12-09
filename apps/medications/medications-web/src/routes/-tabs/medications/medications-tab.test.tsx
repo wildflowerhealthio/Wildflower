@@ -83,10 +83,11 @@ describe('Medications tab', () => {
       })
       .mockResolvedValueOnce(lastPage)
 
-    // Act: the first page settles, so the latest observer is built over a
-    // read that has a next page.
+    // Act: the first page settles, so the end of the list mounts and an observer is built.
     renderApp()
-    await awaitFirstPage()
+    await waitFor(() => {
+      expect(observers.length).toBeGreaterThan(0)
+    })
     expect(fetchMock).toHaveBeenCalledTimes(1)
 
     // Simulate the end of the list entering the viewport.

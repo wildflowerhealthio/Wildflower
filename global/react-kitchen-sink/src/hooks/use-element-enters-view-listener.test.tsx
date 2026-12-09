@@ -1,5 +1,5 @@
 import { cleanup, render } from '@testing-library/react'
-import { type JSX, useRef } from 'react'
+import { type JSX, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 
 import { useElementEntersViewListener } from './use-element-enters-view-listener.ts'
@@ -47,10 +47,26 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const ListEnd = ({ onEnterView }: { readonly onEnterView: () => void }): JSX.Element => {
-  const listEndIntersectionTargetRef = useRef<HTMLDivElement | null>(null)
-  useElementEntersViewListener(listEndIntersectionTargetRef, onEnterView)
-  return <div ref={listEndIntersectionTargetRef} data-testid="list-end" />
+const ListEnd = ({
+  onEnterView,
+  isShown = true,
+  listEndKey = 'list-end',
+}: {
+  readonly onEnterView: () => void
+  readonly isShown?: boolean
+  readonly listEndKey?: string
+}): JSX.Element => {
+  const [listEndIntersectionTarget, setListEndIntersectionTarget] = useState<HTMLDivElement | null>(
+    null
+  )
+  useElementEntersViewListener(listEndIntersectionTarget, onEnterView)
+  return (
+    <>
+      {isShown ? (
+        <div key={listEndKey} ref={setListEndIntersectionTarget} data-testid="list-end" />
+      ) : null}
+    </>
+  )
 }
 
 describe('useElementEntersViewListener', () => {
@@ -105,5 +121,44 @@ describe('useElementEntersViewListener', () => {
 
     // Assert
     expect(observers.map(({ disconnected }) => disconnected)).toEqual([true])
+  })
+
+  test('observes an element that mounts after the first render', () => {
+    // Arrange
+    const onEnterView = vi.fn()
+    const { rerender, getByTestId } = render(<ListEnd onEnterView={onEnterView} isShown={false} />)
+
+    // Act
+    rerender(<ListEnd onEnterView={onEnterView} isShown />)
+    observers.at(-1)?.report(true)
+
+    // Assert
+    expect(observers.map(({ observed }) => observed)).toEqual([[getByTestId('list-end')]])
+    expect(onEnterView).toHaveBeenCalledTimes(1)
+  })
+
+  test('disconnects when the element unmounts', () => {
+    // Arrange
+    const onEnterView = vi.fn()
+    const { rerender } = render(<ListEnd onEnterView={onEnterView} />)
+
+    // Act
+    rerender(<ListEnd onEnterView={onEnterView} isShown={false} />)
+
+    // Assert
+    expect(observers.map(({ disconnected }) => disconnected)).toEqual([true])
+  })
+
+  test('moves to an element that replaces the one observed', () => {
+    // Arrange
+    const onEnterView = vi.fn()
+    const { rerender, getByTestId } = render(<ListEnd onEnterView={onEnterView} />)
+
+    // Act
+    rerender(<ListEnd onEnterView={onEnterView} listEndKey="replacement" />)
+
+    // Assert
+    expect(observers.map(({ disconnected }) => disconnected)).toEqual([true, false])
+    expect(observers.at(-1)?.observed).toEqual([getByTestId('list-end')])
   })
 })

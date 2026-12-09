@@ -1,7 +1,7 @@
 import { MedicationsView } from '@wildflowerhealthio/medication-sponsorship-react'
 import { useElementEntersViewListener } from '@wildflowerhealthio/react-kitchen-sink'
 import { LoadingMoreLine, ReadFailureLine } from '@wildflowerhealthio/smart-app-react'
-import { type JSX, useCallback, useRef } from 'react'
+import { type JSX, useCallback, useState } from 'react'
 
 import { useMedicationRead } from '../../-medication-read.ts'
 
@@ -13,11 +13,13 @@ import { useMedicationRead } from '../../-medication-read.ts'
 function MedicationsTab(): JSX.Element {
   const { pagedQuery, views } = useMedicationRead()
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = pagedQuery
-  const listEndIntersectionTargetRef = useRef<HTMLDivElement | null>(null)
+  const [listEndIntersectionTarget, setListEndIntersectionTarget] = useState<HTMLDivElement | null>(
+    null
+  )
   const handleListEndEntersView = useCallback((): void => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
-  useElementEntersViewListener(listEndIntersectionTargetRef, handleListEndEntersView)
+    if (!isFetchingNextPage) void fetchNextPage()
+  }, [isFetchingNextPage, fetchNextPage])
+  useElementEntersViewListener(listEndIntersectionTarget, handleListEndEntersView)
   return (
     <>
       <MedicationsView medications={views} />
@@ -25,7 +27,7 @@ function MedicationsTab(): JSX.Element {
       {pagedQuery.isFetchNextPageError && (
         <ReadFailureLine subject="medications" error={pagedQuery.error} />
       )}
-      <div ref={listEndIntersectionTargetRef} aria-hidden="true" />
+      {hasNextPage && <div ref={setListEndIntersectionTarget} aria-hidden="true" />}
     </>
   )
 }

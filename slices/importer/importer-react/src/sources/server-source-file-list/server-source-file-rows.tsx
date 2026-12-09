@@ -1,7 +1,7 @@
 import { useElementEntersViewListener } from '@wildflowerhealthio/react-kitchen-sink'
 import { walkthroughAnchor } from '@wildflowerhealthio/walkthrough-core'
 import { Array as Arr, DateTime, Option } from 'effect'
-import { type JSX, type ReactNode, useCallback, useMemo, useRef, useState } from 'react'
+import { type JSX, type ReactNode, useCallback, useMemo, useState } from 'react'
 
 import { type SourceFileRow, useSourceFilesQuery } from '../../queries/source-files.ts'
 import { formatRegistry } from '../../registry.ts'
@@ -222,11 +222,13 @@ const ServerSourceFileRows = ({
     (): readonly SourceFileRow[] => data?.pages.flatMap((page) => page.sourceFiles) ?? [],
     [data]
   )
-  const listEndIntersectionTargetRef = useRef<HTMLDivElement | null>(null)
+  const [listEndIntersectionTarget, setListEndIntersectionTarget] = useState<HTMLDivElement | null>(
+    null
+  )
   const handleListEndEntersView = useCallback((): void => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
-  useElementEntersViewListener(listEndIntersectionTargetRef, handleListEndEntersView)
+    if (!isFetchingNextPage) void fetchNextPage()
+  }, [isFetchingNextPage, fetchNextPage])
+  useElementEntersViewListener(listEndIntersectionTarget, handleListEndEntersView)
   const handleToggle = (row: SourceFileRow): void => {
     onSelectionChange(SourceFileSelection.toggled(maxPicks, rows, selection, row))
   }
@@ -264,7 +266,7 @@ const ServerSourceFileRows = ({
           {LOADING_MORE}
         </p>
       ) : null}
-      <div ref={listEndIntersectionTargetRef} aria-hidden="true" />
+      {hasNextPage ? <div ref={setListEndIntersectionTarget} aria-hidden="true" /> : null}
       <SourceFilePreviewDialog previewing={previewing} onClose={handleClosePreview} />
     </>
   )
