@@ -24,8 +24,9 @@ import { changedFieldsOf } from './use-changed-fields.ts'
 /**
  * Covers what **Changed fields** reads of a record whose choice merges into
  * an existing record: each field the merge differs on, its two values,
- * whether it is taken or overwritten, and the choice that toggles it; and
- * that it is none for a record that merges into none.
+ * whether it is taken or overwritten, and the choice that toggles it; once
+ * edited, each field the edit writes and each it removes; and that it is
+ * none for a record that merges into none, or whose edit differs on nothing.
  */
 
 /** Tyra's Patient, giving her a gender. */
@@ -118,49 +119,96 @@ describe('changedFieldsOf', () => {
     })
   })
 
-  it('gives an edited merge each field its edit differs on, the edit’s value the one written, and nothing to take', () => {
+  /** An edited merge's changed fields as they read: each field, its kind and its values' texts. */
+  const editShownOf = (review: Review): unknown =>
+    Option.map(changedFieldsOf(review, resolvedOf(review, 'Tyra')), (shown) => ({
+      tag: shown._tag,
+      fields:
+        shown._tag === 'Edit'
+          ? shown.fields.map((editedField) =>
+              editedField._tag === 'Written'
+                ? {
+                    kind: editedField._tag,
+                    field: editedField.field,
+                    existing: Option.getOrNull(
+                      Option.map(editedField.existing, ({ text }) => text)
+                    ),
+                    incoming: Option.getOrNull(
+                      Option.map(editedField.incoming, ({ text }) => text)
+                    ),
+                    isTaken: editedField.isTaken,
+                    isOverwritten: editedField.isOverwritten,
+                  }
+                : {
+                    kind: editedField._tag,
+                    field: editedField.field,
+                    existing: editedField.existing.text,
+                  }
+            )
+          : [],
+    }))
+
+  /** The review of Tyra merging into {@link storedTyra} taking her birth date, edited to the wire `fields` over the stored Tyra's id. */
+  const reviewOfTyraEditedTo = (fields: object): Review => {
     const merge = RecordChoice.MergeIntoExistingRecord({
       existing: storedTyra,
       fieldsTaken: HashSet.make('birthDate'),
     })
-    const key = keyOf(reviewOfTyra(merge), 'Tyra')
-    const review = reviewWithEdit(
+    return reviewWithEdit(
       reviewOfTyra(merge),
-      key,
-      storedOf({
-        ...tyraWire({ identifier: [{ system: SYSTEM, value: 'tyra' }], birthDate: '1991-03-04' }),
-        gender: 'other',
-        id: 's-1',
-      })
+      keyOf(reviewOfTyra(merge), 'Tyra'),
+      storedOf({ ...fields, id: 's-1' })
     )
+  }
 
-    const changedFields = changedFieldsOf(review, resolvedOf(review, 'Tyra'))
+  it('gives an edited merge each field its edit writes another value for, the edit’s value the one written, then each field it removes, and nothing to take', () => {
+    const review = reviewOfTyraEditedTo({
+      resourceType: 'Patient',
+      identifier: [{ system: SYSTEM, value: 'tyra' }],
+      name: [{ family: 'Banks', given: ['Tyra'] }],
+      gender: 'other',
+    })
 
-    expect(
-      Option.map(changedFields, (shown) => ({
-        tag: shown._tag,
-        fields: shown.fields.map(({ field, existing, incoming, isTaken, isOverwritten }) => ({
-          field,
-          existing: Option.getOrNull(Option.map(existing, ({ text }) => text)),
-          incoming: Option.getOrNull(Option.map(incoming, ({ text }) => text)),
-          isTaken,
-          isOverwritten,
-        })),
-      }))
-    ).toEqual(
+    expect(editShownOf(review)).toEqual(
       Option.some({
         tag: 'Edit',
         fields: [
           {
+            kind: 'Written',
             field: 'gender',
             existing: null,
             incoming: 'other',
             isTaken: true,
             isOverwritten: false,
           },
+          { kind: 'Removed', field: 'birthDate', existing: '1991-03-04' },
         ],
       })
     )
+  })
+
+  it('gives an edited merge whose edit only removes a field that field alone', () => {
+    const review = reviewOfTyraEditedTo({
+      resourceType: 'Patient',
+      identifier: [{ system: SYSTEM, value: 'tyra' }],
+      name: [{ family: 'Banks', given: ['Tyra'] }],
+    })
+
+    expect(editShownOf(review)).toEqual(
+      Option.some({
+        tag: 'Edit',
+        fields: [{ kind: 'Removed', field: 'birthDate', existing: '1991-03-04' }],
+      })
+    )
+  })
+
+  it('is none for an edited merge whose edit says what the existing record says', () => {
+    const review = reviewOfTyraEditedTo({
+      ...tyraWire({ identifier: [{ system: SYSTEM, value: 'tyra' }], birthDate: '1991-03-04' }),
+      telecom: [],
+    })
+
+    expect(changedFieldsOf(review, resolvedOf(review, 'Tyra'))).toEqual(Option.none())
   })
 
   it('is none for a record that merges into no existing record', () => {

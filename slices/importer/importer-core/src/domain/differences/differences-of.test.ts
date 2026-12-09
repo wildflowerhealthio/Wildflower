@@ -19,7 +19,7 @@ import {
 import * as MatchedRecord from '../matches/matched-record.ts'
 import * as ComparableReferences from './comparable-references.ts'
 import * as Difference from './difference.ts'
-import { differencesOf } from './differences-of.ts'
+import { differencesOf, fieldsRemovedBy } from './differences-of.ts'
 
 /** The differences' fields, those that fill a gap and those that overwrite one, for a whole-value assertion. */
 interface DifferencesSummary {
@@ -428,5 +428,66 @@ describe('differencesOf, as one list', () => {
 
     // Assert
     expect(differences).toEqual([])
+  })
+})
+
+describe('fieldsRemovedBy', () => {
+  it('should list each field the existing record has a value for and the incoming record none, in the existing record’s order', () => {
+    // Arrange
+    const incoming = detached({
+      resourceType: 'Patient',
+      identifier: [{ system: SOURCE, value: 'tyra' }],
+      name: [{ family: 'Ashford', given: ['Tyra'] }],
+      telecom: [],
+    })
+    const existing = stored({
+      ...tyraWire('tyra', {
+        gender: 'female',
+        telecom: [{ system: 'phone', value: '555-0100' }],
+      }),
+      id: 'p-1',
+    })
+
+    // Act
+    const removed = fieldsRemovedBy(incoming, existing)
+
+    // Assert
+    expect(removed).toEqual(['birthDate', 'gender', 'telecom'])
+  })
+
+  it('should not count a field the existing record holds only as an empty list as removed', () => {
+    // Arrange
+    const incoming = detached({
+      resourceType: 'Patient',
+      identifier: [{ system: SOURCE, value: 'tyra' }],
+      birthDate: '1990-01-02',
+    })
+    const existing = stored({ ...tyraWire('tyra', { name: [], telecom: [] }), id: 'p-1' })
+
+    // Act
+    const removed = fieldsRemovedBy(incoming, existing)
+
+    // Assert
+    expect(removed).toEqual([])
+  })
+
+  it('should never count identifiers as removed, and count a narrative like any field', () => {
+    // Arrange
+    const incoming = detached({ resourceType: 'Patient', ...tyraWire('tyra'), identifier: [] })
+    const existing = stored({
+      ...tyraWire('tyra', {
+        text: {
+          status: 'generated',
+          div: '<div xmlns="http://www.w3.org/1999/xhtml">Tyra</div>',
+        },
+      }),
+      id: 'p-1',
+    })
+
+    // Act
+    const removed = fieldsRemovedBy(incoming, existing)
+
+    // Assert
+    expect(removed).toEqual(['text'])
   })
 })

@@ -884,7 +884,8 @@ describe('RecordSheet edit', () => {
   }
 
   /** The confirm Remove edit asks, open over the sheet. */
-  const removeEditConfirm = (): HTMLElement => screen.getByRole('dialog', { name: 'Remove edit' })
+  const removeEditConfirm = (): HTMLElement =>
+    screen.getByRole('dialog', { name: 'Remove your edit?' })
 
   /** Remove edit by the links into the editor, confirmed. */
   const removeEditConfirmed = async (): Promise<void> => {
@@ -1099,7 +1100,7 @@ describe('RecordSheet edit', () => {
     await userEvent.click(within(editor()).getByRole('button', { name: 'Keep edit' }))
 
     await userEvent.click(within(links()).getByRole('button', { name: 'Remove edit' }))
-    const asked = within(removeEditConfirm()).getByText('Remove your edit? What you typed is lost.')
+    const asked = within(removeEditConfirm()).getByText('What you typed is lost.')
     await userEvent.click(within(removeEditConfirm()).getByRole('button', { name: 'Cancel' }))
 
     expect({
@@ -1107,7 +1108,7 @@ describe('RecordSheet edit', () => {
       edits: editsMade.map(Option.isSome),
       shown: editShown(),
     }).toEqual({
-      asked: 'Remove your edit? What you typed is lost.',
+      asked: 'What you typed is lost.',
       edits: [true],
       shown: { chips: ['Edited'], links: ['Change edit', 'Remove edit'] },
     })
@@ -1153,6 +1154,20 @@ describe('RecordSheet edit', () => {
         ['Take gender', true],
       ],
     })
+  })
+
+  it('shows a field an edited merge removes after those it writes, the existing value under Removed', async () => {
+    renderSheet(reviewOfTyraFillingGaps(), 'Tyra')
+    await userEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+    await replaceEditorTextWith(editorText().value.replace(/"birthDate": "1991-03-04",\s*/u, ''))
+    await userEvent.click(within(editor()).getByRole('button', { name: 'Keep edit' }))
+    const changedFields = screen.getByRole('region', { name: 'Changed fields' })
+
+    expect(
+      within(changedFields)
+        .getAllByRole('listitem')
+        .map((field) => field.textContent)
+    ).toEqual(['genderExistingNot recordedImportedfemale', 'birthDateRemoved1991-03-04'])
   })
 
   it('moves focus to the title once Remove edit leaves the record differing on no field', async () => {

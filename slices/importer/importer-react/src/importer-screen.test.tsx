@@ -23,6 +23,7 @@ import {
   KEEP_EDIT_LABEL,
   RECORD_JSON_LABEL,
   REMOVE_EDIT_LABEL,
+  REMOVE_EDIT_QUESTION,
   CHOOSE_A_RECORD_LABEL,
   CHOOSE_ANOTHER_EXISTING_LABEL,
   CHOOSE_OTHER_FILES_LABEL,
@@ -1298,7 +1299,7 @@ describe('ImporterScreen', () => {
       const sheet = screen.getByRole('dialog')
       await userEvent.click(within(sheet).getByRole('button', { name: REMOVE_EDIT_LABEL }))
       await userEvent.click(
-        within(screen.getByRole('dialog', { name: REMOVE_EDIT_LABEL })).getByRole('button', {
+        within(screen.getByRole('dialog', { name: REMOVE_EDIT_QUESTION })).getByRole('button', {
           name: REMOVE_EDIT_LABEL,
         })
       )
