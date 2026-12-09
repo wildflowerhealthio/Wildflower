@@ -235,23 +235,6 @@ describe('PlanEntry, an edit when the choice changes', () => {
     // Assert
     expect(resets.map(({ edit }) => edit)).toEqual([Option.none(), prescriptionEntry.edit])
   })
-
-  it('should count the edits a change removes, and none of an entry whose edit it keeps', () => {
-    // Arrange — Dr. Brown, whose edit Don't add moves; the prescription, whose edit it leaves where it starts; one not edited
-    const entries = [
-      editedUnder(drBrownKey),
-      editedUnder(prescriptionKey),
-      entryUnder(samplePlan(), prescriptionKey),
-    ]
-
-    // Act
-    const editsRemoved = PlanEntry.editsRemovedBy(entries, (entry) =>
-      PlanEntry.withChoice(entry, RecordChoice.DontAdd())
-    )
-
-    // Assert
-    expect(editsRemoved).toBe(1)
-  })
 })
 
 describe('PlanEntry.reviewedResourceIfChosen', () => {

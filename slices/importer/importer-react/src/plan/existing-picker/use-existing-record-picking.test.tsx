@@ -89,20 +89,23 @@ const renderPage = (initial: Review): ((step: (review: Review) => Review) => voi
     stepFromOutside = setReview
     const [actions] = useState(() =>
       importActionsOf({
-        makeChoice: (keys, choice) => {
+        makeChoice: (keys, choice, options) => {
           setReview((current) =>
             afterEvent(current, ReviewMachine.Event.ChoiceMade({ keys: [...keys], choice }))
           )
+          options?.afterChange?.()
         },
-        resetChoices: (keys) => {
+        resetChoices: (keys, options) => {
           setReview((current) =>
             afterEvent(current, ReviewMachine.Event.ChoicesReset({ keys: [...keys] }))
           )
+          options?.afterChange?.()
         },
-        pickExistingRecord: (key, existing) => {
+        pickExistingRecord: (key, existing, options) => {
           setReview((current) =>
             afterEvent(current, ReviewMachine.Event.ExistingRecordPicked({ key, existing }))
           )
+          options?.afterChange?.()
         },
         setRecordEdit: (key, edit) => {
           setReview((current) =>
@@ -370,7 +373,7 @@ describe('useExistingRecordPicking, the picker it gives', () => {
       result.current.openExistingRecordPicker(patient.record.key)
     })
     const forPatient = Option.getOrThrow(result.current.existingRecordPicker)
-    forPatient.onPick({ ...IncomingRecord.resourceOf(patient.record), id: 's-1' })
+    forPatient.onPick({ ...IncomingRecord.resourceOf(patient.record), id: 's-1' }, {})
 
     // Assert
     expect({

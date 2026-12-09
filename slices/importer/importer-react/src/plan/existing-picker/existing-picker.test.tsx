@@ -10,19 +10,12 @@ import {
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { Array as Arr, Option } from 'effect'
-import type { JSX, ReactNode } from 'react'
+import type { ComponentProps, JSX, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { clearRecorded, reads, routingServer } from '../../screen-server.test-helpers.ts'
+import { incomingRecordOf, planOfEntries, tyraWire, READ_AT } from '../plan.test-helpers.ts'
 import {
-  incomingRecordOf,
-  planOfEntries,
-  storedOf,
-  tyraWire,
-  READ_AT,
-} from '../plan.test-helpers.ts'
-import {
-  EXISTING_RECORDS_TITLE,
   CHOOSE_A_RECORD_LABEL,
   EXISTING_SEARCH_FAILED_MESSAGE,
   existingRecordsCutOffLine,
@@ -30,6 +23,7 @@ import {
   noRecordsMatch,
   SEARCH_LABEL,
   SEARCHING_EXISTING_MESSAGE,
+  EXISTING_RECORDS_TITLE,
   USE_THIS_RECORD_LABEL,
 } from '../wording/plan-text.ts'
 import { ExistingPicker } from './existing-picker.tsx'
@@ -63,11 +57,9 @@ const withQueryClient = ({ children }: { readonly children: ReactNode }): JSX.El
   <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
 )
 
-/** The picker for `entry`, Tyra by default, alone in her plan, reading {@link SHORT_PAGING}; what it picks. */
-const renderPicker = (
-  entry: PlanEntry.Type = tyra
-): { readonly onPick: ReturnType<typeof vi.fn> } => {
-  const onPick = vi.fn()
+/** The picker for Tyra, alone in her plan, reading {@link SHORT_PAGING}, picking by `onPick`. */
+const renderPicker = (onPick: ComponentProps<typeof ExistingPicker>['onPick'] = vi.fn()): void => {
+  const entry = tyra
   render(
     <ExistingPicker
       paging={SHORT_PAGING}
@@ -80,7 +72,6 @@ const renderPicker = (
     />,
     { wrapper: withQueryClient }
   )
-  return { onPick }
 }
 
 /** The names of the radios listed, each its record's title. */
@@ -247,61 +238,33 @@ describe('ExistingPicker', () => {
       screen.getByRole<HTMLButtonElement>('button', { name: CHOOSE_A_RECORD_LABEL }).disabled
     ).toBe(true)
   })
-
-  it('asks before a pick removes the record’s edit, staying open on Cancel', async () => {
-    // Arrange — Tyra edited, one Patient stored
+  it('closes once the pick is made, and stays open while it is not, as when its confirm is cancelled', async () => {
+    // Arrange — one Patient stored; the first pick is not made, the second is
     currentRunAuthed = routingServer({
       stored: [
         { resourceType: 'Patient', id: 's-banks', name: [{ family: 'Banks', given: ['Tyra'] }] },
       ],
     })
-    const { onPick } = renderPicker(
-      PlanEntry.withEdit(tyra, Option.some(PlanEntry.reviewedResourceOf(tyra)))
-    )
-    await userEvent.click(await screen.findByRole('radio', { name: /Tyra Banks/u }))
-    const confirm = (): HTMLElement => screen.getByRole('dialog', { name: 'Change the choice?' })
-
-    // Act
-    await userEvent.click(screen.getByRole('button', { name: USE_THIS_RECORD_LABEL }))
-    await userEvent.click(within(confirm()).getByRole('button', { name: 'Cancel' }))
-    const afterCancel = {
-      picks: onPick.mock.calls.length,
-      pickerOpen: screen.getByRole('dialog', { name: EXISTING_RECORDS_TITLE }).hasAttribute('open'),
-    }
-    await userEvent.click(screen.getByRole('button', { name: USE_THIS_RECORD_LABEL }))
-    await userEvent.click(within(confirm()).getByRole('button', { name: 'Change choice' }))
-
-    // Assert
-    expect({
-      afterCancel,
-      picks: onPick.mock.calls.map(([picked]) => Reflect.get(Object(picked), 'id')),
-    }).toEqual({
-      afterCancel: { picks: 0, pickerOpen: true },
-      picks: ['s-banks'],
+    let makesPick = false
+    const onPick = vi.fn<ComponentProps<typeof ExistingPicker>['onPick']>((_picked, options) => {
+      if (makesPick) options.afterChange?.()
     })
-  })
-
-  it('keeps the record’s edit, asking nothing, on a pick of the existing record it already merges into', async () => {
-    // Arrange — Tyra merged into the one stored Patient, then edited
-    const banksWire = {
-      resourceType: 'Patient',
-      id: 's-banks',
-      name: [{ family: 'Banks', given: ['Tyra'] }],
-    }
-    currentRunAuthed = routingServer({ stored: [banksWire] })
-    const merged = PlanEntry.withChoice(tyra, RecordChoice.mergeTakingNoField(storedOf(banksWire)))
-    const { onPick } = renderPicker(
-      PlanEntry.withEdit(merged, Option.some(PlanEntry.reviewedResourceOf(merged)))
-    )
+    renderPicker(onPick)
     await userEvent.click(await screen.findByRole('radio', { name: /Tyra Banks/u }))
+    const isOpen = (): boolean =>
+      screen.queryByRole('dialog', { name: EXISTING_RECORDS_TITLE })?.hasAttribute('open') ?? false
 
     // Act
     await userEvent.click(screen.getByRole('button', { name: USE_THIS_RECORD_LABEL }))
+    const openWhileNotMade = isOpen()
+    makesPick = true
+    await userEvent.click(screen.getByRole('button', { name: USE_THIS_RECORD_LABEL }))
 
     // Assert
-    expect({
-      asked: screen.queryByRole('dialog', { name: 'Change the choice?' }) !== null,
-      picks: onPick.mock.calls.map(([picked]) => Reflect.get(Object(picked), 'id')),
-    }).toEqual({ asked: false, picks: ['s-banks'] })
+    expect({ openWhileNotMade, openOnceMade: isOpen(), picks: onPick.mock.calls.length }).toEqual({
+      openWhileNotMade: true,
+      openOnceMade: false,
+      picks: 2,
+    })
   })
 })

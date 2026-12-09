@@ -1,4 +1,4 @@
-import { cleanup, screen, within } from '@testing-library/react'
+import { cleanup, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import {
   Difference,
@@ -13,7 +13,6 @@ import type * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import type { ImportActions } from '../../../use-import-machine.ts'
-import { stubNativeDialogPerTest } from '../../native-dialog.test-helpers.ts'
 import { renderInPlanContexts } from '../../plan-contexts.test-helpers.tsx'
 import {
   automaticChoiceRowsOf,
@@ -98,7 +97,6 @@ const optionLabels = (): readonly (string | null)[] =>
   [...choice().options].map((option) => option.textContent)
 
 afterEach(cleanup)
-stubNativeDialogPerTest()
 
 describe('AutomaticChoiceRecordRow', () => {
   it('offers a new record its two choices and a link to use an existing record, selects its suggestion, has no chip or Reset, and opens its record’s sheet from its text', async () => {
@@ -145,7 +143,7 @@ describe('AutomaticChoiceRecordRow', () => {
     expect(makeChoice.mock.calls).toEqual([[[tyra.key], RecordChoice.DontAdd()]])
   })
 
-  it('marks a changed row and resets it', async () => {
+  it('marks a changed row and resets it, focus on its choice once the reset is made', async () => {
     const { resetChoices } = renderRow(
       PlanEntry.withChoice(
         entryOf(
@@ -159,9 +157,15 @@ describe('AutomaticChoiceRecordRow', () => {
     expect(selectedLabel()).toBe("Don't add")
     expect(screen.getByText('Changed')).toBeDefined()
 
+    resetChoices.mockImplementation((_keys, options) => {
+      options?.afterChange?.()
+    })
     await userEvent.click(screen.getByRole('button', { name: 'Reset' }))
 
-    expect(resetChoices.mock.calls).toEqual([[[tyra.key]]])
+    expect({
+      reset: resetChoices.mock.calls.map(([keys]) => keys),
+      focused: document.activeElement === choice(),
+    }).toEqual({ reset: [[tyra.key]], focused: true })
   })
 
   it('marks an edited row beside its Changed chip, and offers Reset for its choice alone', () => {
@@ -193,54 +197,6 @@ describe('AutomaticChoiceRecordRow', () => {
       { chips: ['Edited'], hasReset: false },
       { chips: ['Changed', 'Edited'], hasReset: true },
     ])
-  })
-
-  it('keeps its edit, asking nothing, when its choice leaves where the edit starts; asks before its choice or its Reset moves it, changes nothing on Cancel, and moves focus to its choice once Reset is confirmed', async () => {
-    const suggestedMerge = entryOf(
-      Suggestion.make(
-        Option.some(
-          RecordChoice.mergeFillingGaps(stored, [Difference.FillsGap({ field: 'gender' })])
-        ),
-        Suggestion.OneIdentifierMatch()
-      ),
-      true
-    )
-    const { makeChoice, resetChoices } = renderRow(
-      PlanEntry.withEdit(
-        PlanEntry.withChoice(suggestedMerge, RecordChoice.DontAdd()),
-        Option.some(PlanEntry.reviewedResourceOf(suggestedMerge))
-      )
-    )
-    const confirmName = { name: 'Change the choice?' }
-    const confirm = (): HTMLElement => screen.getByRole('dialog', confirmName)
-
-    await userEvent.selectOptions(choice(), 'Save as a new record')
-    const askedForSaveAsNew = screen.queryByRole('dialog', confirmName) !== null
-    await userEvent.selectOptions(choice(), 'Use Tyra Banks, updated')
-    const asked = within(confirm()).queryByText(
-      'This also removes your edit. What you typed is lost.'
-    )
-    await userEvent.click(within(confirm()).getByRole('button', { name: 'Cancel' }))
-    const afterCancel = { choices: [...makeChoice.mock.calls], selected: selectedLabel() }
-    await userEvent.click(screen.getByRole('button', { name: 'Reset' }))
-    await userEvent.click(within(confirm()).getByRole('button', { name: 'Change choice' }))
-
-    expect({
-      askedForSaveAsNew,
-      asked: asked !== null,
-      afterCancel,
-      resets: resetChoices.mock.calls,
-      focusOn: document.activeElement === choice(),
-    }).toEqual({
-      askedForSaveAsNew: false,
-      asked: true,
-      afterCancel: {
-        choices: [[[tyra.key], RecordChoice.SaveAsNewRecord()]],
-        selected: "Don't add",
-      },
-      resets: [[[tyra.key]]],
-      focusOn: true,
-    })
   })
 
   it('is not rendered again with its parent while its props are unchanged, and is once one changes', () => {
