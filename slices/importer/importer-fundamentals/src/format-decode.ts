@@ -25,7 +25,6 @@
 import type { Array as Arr, ParseResult } from 'effect'
 
 import type * as DecodedFileSet from './decoded-file-set.ts'
-import type * as FileImporter from './file-importer.ts'
 import type * as PickedFile from './picked-file.ts'
 
 /** The id of one format's files — deterministic in its files and their order. */
@@ -68,15 +67,14 @@ interface UnreadableFileSet {
 }
 
 /**
- * One picked file that yielded nothing reviewable, and why: its decode
- * rejected it (`ParseError`), or a record read out of its set named a file no
- * picked file identifies as (`FileImporter.SourceFileNotFound`).
+ * One picked file its format's `groupBy` put in no file set, because it
+ * states no key to group it by, and why (`ParseError`).
  */
 interface UnreadableFile {
   readonly id: string
   readonly title: string
   readonly pickedFile: PickedFile.Type
-  readonly error: ParseResult.ParseError | FileImporter.SourceFileNotFound
+  readonly error: ParseResult.ParseError
 }
 
 /** The {@link UnreadableFile} row one picked file of `format` is reported as. */

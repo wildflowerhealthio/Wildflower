@@ -117,9 +117,8 @@ interface Type<TSettings, TFormat extends string, R = never> {
    * Instance UID, so the OHIF viewer can fetch that instance's image.
    *
    * A record naming a file that no source file of the set identifies as fails
-   * with {@link SourceFileNotFound}; Place then reports every
-   * picked file of that set as unreadable and the rest of the batch stays
-   * reviewable.
+   * with {@link SourceFileNotFound}; Place then reads that set as
+   * unreadable and the rest of the batch stays reviewable.
    *
    * Left out, every record is stored as it is.
    */

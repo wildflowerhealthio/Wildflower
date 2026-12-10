@@ -8,10 +8,10 @@ import {
   type UndecidedRecords,
 } from '@wildflowerhealthio/importer-core/import-with-suggestions'
 import { fileSetsOf, noServer } from '@wildflowerhealthio/importer-core/planning'
-import type { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
+import type { FileImporter } from '@wildflowerhealthio/importer-fundamentals'
 import * as Seeding from '@wildflowerhealthio/synthetic-data-fundamentals/seeding'
 import { Person, StoryDay } from '@wildflowerhealthio/synthetic-data-fundamentals/story'
-import { Data, DateTime, Effect, Either } from 'effect'
+import { Data, DateTime, Effect, Either, type ParseResult } from 'effect'
 
 /**
  * The DICOM generator: a real, already de-identified image re-identified as a
@@ -59,7 +59,7 @@ class UnencodableValue extends Data.TaggedError('UnencodableValue')<{
 
 /** A re-identification the DICOM importer could not read back. */
 class UnreadableReidentifiedFile extends Data.TaggedError('UnreadableReidentifiedFile')<{
-  readonly error: FormatDecode.UnreadableFile['error']
+  readonly error: ParseResult.ParseError | FileImporter.SourceFileNotFound
 }> {}
 
 /** Who and when a de-identified image is re-identified as. */

@@ -104,7 +104,14 @@ interface Placed {
     readonly origin: FileSetOrigin.Type
     readonly notes: readonly FileSetNote.Type[]
   }[]
-  readonly unreadableFiles: readonly FormatDecode.UnreadableFile[]
+  readonly unreadableFiles: readonly UnreadableRow[]
+}
+
+/** One picked file nothing was read from, by its id and title, and why. */
+interface UnreadableRow {
+  readonly id: string
+  readonly title: string
+  readonly error: ParseResult.ParseError | FileImporter.SourceFileNotFound
 }
 
 /** `decoded` and the file sets Place made of it, read as {@link Placed}. */
@@ -119,9 +126,11 @@ const placedOf = (
     ...fileSets.flatMap((fileSet) =>
       FileSet.isRead(fileSet)
         ? []
-        : fileSet.origin.pickedFiles.map((file) =>
-            FormatDecode.makeUnreadableFile(testFormat, file, fileSet.error)
-          )
+        : fileSet.origin.pickedFiles.map((file): UnreadableRow => ({
+            id: FormatDecode.makeFileId(testFormat, file),
+            title: file.fileName,
+            error: fileSet.error,
+          }))
     ),
   ],
 })

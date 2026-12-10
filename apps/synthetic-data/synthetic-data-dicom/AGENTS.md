@@ -50,7 +50,7 @@ Depends on `synthetic-data-fundamentals` (`Person` and `StoryDay` from
 `copiesOf`, `importCopiesWithSuggestions`, `noServer`, the `UndecidedRecords`
 type),
 `importer-fundamentals`
-(`FormatDecode`) and
+(`FileImporter`'s `SourceFileNotFound` type) and
 `fhir-r4` (`withSubject`, the
 resource and `Reference` types). The tests also use `dicom-parser` and
 `dicom/test-helpers`, as dev dependencies only. Never imports a `-react`,
