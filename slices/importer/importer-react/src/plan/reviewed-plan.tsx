@@ -78,7 +78,11 @@ const ReviewedPlan = ({ phase, onImportMoreFiles }: ReviewedPlanProps): JSX.Elem
         />
       ),
       Done: ({ review }) => (
-        <WriteCompleteNotice totals={review.totals} onImportMoreFiles={onImportMoreFiles} />
+        <WriteCompleteNotice
+          totals={review.totals}
+          batch={review}
+          onImportMoreFiles={onImportMoreFiles}
+        />
       ),
     })
   )

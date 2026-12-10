@@ -6,7 +6,8 @@
  */
 import { Array as Arr, Data, Option } from 'effect'
 
-import { type FileSet, type FileSetOrigin, RequestedSettings } from '../domain/index.ts'
+import { type FileSet, RequestedSettings } from '../domain/index.ts'
+import type { FormatKind } from '../formats/index.ts'
 import { PlanningMachine } from '../planning/index.ts'
 
 /**
@@ -63,7 +64,7 @@ const ranUnder = (
  * - `Applied`: each file set was read under its requested settings.
  * - `ReadingAgain`: the files are read again under them. The plan shown
  *   stays, and Import waits until the read again finishes.
- * - `NotApplied`: the file sets of `origins` have requested settings that are
+ * - `NotApplied`: the file sets of `fileSetIds` have requested settings that are
  *   not the ones they were read under. The plan shown, and what Import
  *   writes, is the one read before. `readAgainFailure` is why the last read
  *   again failed, when it ran under the requested settings. It is `None` when
@@ -78,7 +79,7 @@ type SettingsStatus = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   ReadingAgain: Record<never, never>
   NotApplied: {
-    readonly origins: Arr.NonEmptyReadonlyArray<FileSetOrigin.Type>
+    readonly fileSetIds: Arr.NonEmptyReadonlyArray<FileSet.Id<FormatKind>>
     readonly readAgainFailure: Option.Option<ReadAgainFailure>
   }
 }>
@@ -111,12 +112,12 @@ const settingsStatusOf = ({
   readonly lastReadAgainFailure: Option.Option<PlanningMachine.SideEffect>
 }): SettingsStatus => {
   if (isReadingAgain) return SettingsStatus.ReadingAgain()
-  const origins = fileSets
+  const fileSetIds = fileSets
     .filter((fileSet) => RequestedSettings.hasSettingsChanged(requestedSettings, fileSet))
-    .map(({ origin }) => origin)
-  return Arr.isNonEmptyReadonlyArray(origins)
+    .map(({ id }) => id)
+  return Arr.isNonEmptyReadonlyArray(fileSetIds)
     ? SettingsStatus.NotApplied({
-        origins,
+        fileSetIds,
         readAgainFailure: lastReadAgainFailure.pipe(
           Option.filter((failedSideEffect) => ranUnder(requestedSettings, failedSideEffect)),
           Option.map(readAgainFailureOf)

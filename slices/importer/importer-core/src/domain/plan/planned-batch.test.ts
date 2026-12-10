@@ -50,11 +50,8 @@ const twoSetsOfOneStudy = (): Promise<Omit<BatchAsRead, 'readAt'>> =>
 /** The DICOM file sets of `batch`, the first and the second. */
 const dicomFileSetsOf = (
   batch: Pick<BatchAsRead, 'fileSets'>
-): readonly [FileSet.Type & FileSet.Of<'dicom'>, FileSet.Type & FileSet.Of<'dicom'>] => {
-  const [first, second] = Arr.filter(
-    batch.fileSets,
-    (fileSet): fileSet is FileSet.Type & FileSet.Of<'dicom'> => fileSet.origin.format === 'dicom'
-  )
+): readonly [FileSet.Of<'dicom'>, FileSet.Of<'dicom'>] => {
+  const [first, second] = Arr.filter(batch.fileSets, (fileSet) => fileSet.format === 'dicom')
   if (first === undefined || second === undefined) throw new Error('Two DICOM file sets are read')
   return [first, second]
 }
@@ -77,7 +74,7 @@ describe('notesOf', () => {
     const firstReadAgain = await Effect.runPromise(
       readFileSetAgain(
         formatRegistry,
-        first.origin,
+        first,
         makeDicomSettings({ timeZone: DateTime.zoneUnsafeMakeNamed('Asia/Tokyo') })
       ).pipe(Effect.provide(noExtractor))
     )
@@ -97,7 +94,8 @@ describe('notesOf', () => {
     const read = await twoSetsOfOneStudy()
     const [first, second] = dicomFileSetsOf(read)
     const secondUnreadable = FileSet.unreadable({
-      origin: second.origin,
+      format: second.format,
+      pickedFiles: second.pickedFiles,
       settings: second.settings,
       error: new ParseResult.ParseError({
         issue: new ParseResult.Type(Schema.Unknown.ast, 'p2.dcm', 'rejected'),

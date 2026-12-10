@@ -1,4 +1,4 @@
-import type { ImportPlan } from '@wildflowerhealthio/importer-core/domain'
+import type { BatchAsRead, ImportPlan } from '@wildflowerhealthio/importer-core/domain'
 import { type DateTime, Option } from 'effect'
 import { type JSX, useRef } from 'react'
 
@@ -16,6 +16,8 @@ interface ResourceTypeGroupProps {
   readonly menu?: JSX.Element
   /** The instant a person's name in use is judged at. */
   readonly now: DateTime.DateTime
+  /** The batch as read, whose file sets the existing-record picker names a record's file by. */
+  readonly batch: Pick<BatchAsRead, 'fileSets'>
   /** The plan under review, which the existing-record picker shows a merge's differences in. */
   readonly plan: ImportPlan.Type
 }
@@ -30,11 +32,18 @@ interface ResourceTypeGroupProps {
  * for (`useExistingRecordPicking`); its heading takes focus when the picker
  * closes and the row that opened it is no longer shown.
  */
-const ResourceTypeGroup = ({ rows, menu, now, plan }: ResourceTypeGroupProps): JSX.Element => {
+const ResourceTypeGroup = ({
+  rows,
+  menu,
+  now,
+  batch,
+  plan,
+}: ResourceTypeGroupProps): JSX.Element => {
   const headingRef = useRef<HTMLHeadingElement>(null)
   const { openExistingRecordPicker, existingRecordPicker } = useExistingRecordPicking(
     headingRef,
     now,
+    batch,
     plan,
     ResourceTypeRows.entriesOf(rows)
   )

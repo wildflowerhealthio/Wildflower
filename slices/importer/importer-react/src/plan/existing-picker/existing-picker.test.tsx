@@ -14,7 +14,13 @@ import type { ComponentProps, JSX, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { clearRecorded, reads, routingServer } from '../../screen-server.test-helpers.ts'
-import { incomingRecordOf, planOfEntries, tyraWire, READ_AT } from '../plan.test-helpers.ts'
+import {
+  batchOf,
+  incomingRecordOf,
+  planOfEntries,
+  tyraWire,
+  READ_AT,
+} from '../plan.test-helpers.ts'
 import {
   CHOOSE_A_RECORD_LABEL,
   EXISTING_SEARCH_FAILED_MESSAGE,
@@ -26,6 +32,7 @@ import {
   EXISTING_RECORDS_TITLE,
   USE_THIS_RECORD_LABEL,
 } from '../wording/plan-text.ts'
+import * as RecordText from '../wording/record-text.ts'
 import { ExistingPicker } from './existing-picker.tsx'
 import type { ListPaging } from './use-existing-record-search.ts'
 
@@ -83,6 +90,7 @@ const renderPicker = (
       now={READ_AT}
       plan={planOfEntries([entry])}
       entry={entry}
+      fileTitle={RecordText.fileTitleOf(batchOf(planOfEntries([entry])), entry.record)}
       resourceType={resourceType}
       onPick={onPick}
       onClosed={vi.fn()}

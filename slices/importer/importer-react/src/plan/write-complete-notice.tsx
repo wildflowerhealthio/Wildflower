@@ -1,3 +1,4 @@
+import type { BatchAsRead } from '@wildflowerhealthio/importer-core/domain'
 import type { PlanTotals } from '@wildflowerhealthio/importer-core/review'
 import { ItemList, Notice } from '@wildflowerhealthio/react-tundraish'
 import { type JSX, useId } from 'react'
@@ -10,6 +11,8 @@ import styles from './write-complete-notice.module.css'
 interface WriteCompleteNoticeProps {
   /** The totals of the plan that was written. */
   readonly totals: PlanTotals.Type
+  /** The batch as read, whose file sets the lines are titled from. */
+  readonly batch: Pick<BatchAsRead, 'fileSets'>
   /** Import more files: the screen empties its staged batch and starts over. */
   readonly onImportMoreFiles: () => void
 }
@@ -23,6 +26,7 @@ interface WriteCompleteNoticeProps {
  */
 const WriteCompleteNotice = ({
   totals,
+  batch,
   onImportMoreFiles,
 }: WriteCompleteNoticeProps): JSX.Element => {
   const headingId = useId()
@@ -41,7 +45,7 @@ const WriteCompleteNotice = ({
       <div>
         <ItemList
           maxLines={null}
-          items={fileSetLinesOf(totals).map(({ key, title, line }) => ({
+          items={fileSetLinesOf(totals, batch).map(({ key, title, line }) => ({
             id: key,
             title: title.formatTitle,
             subtitle: (

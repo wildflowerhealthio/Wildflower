@@ -3,7 +3,6 @@ import {
   ImportPlan,
   Difference,
   FileSet,
-  FileSetOrigin,
   type PlacedResource,
   IncomingRecord,
   PlanEntry,
@@ -23,6 +22,7 @@ import { recordKeyText } from '../manual-inspection-record-card-ids.ts'
 import {
   automaticChoiceSectionsOf,
   countingMinter,
+  fileSetIdOf,
   planOfEntries,
   readUnderDefaultSettings,
   recordOfPlacedResources,
@@ -102,10 +102,7 @@ const recordOf = (
     id: null,
   }
   const copyFrom = (file: string, isPlaceholderCopy: boolean): PlacedResource.Type => ({
-    origin: {
-      format: 'har',
-      pickedFiles: [{ id: `0:${file}`, fileName: file, bytes: new Uint8Array() }],
-    },
+    fileSetId: fileSetIdOf('har', [{ id: `0:${file}`, fileName: file, bytes: new Uint8Array() }]),
     importerAssignedKey: provisionalId,
     title: `${resource.resourceType}/${provisionalId}`,
     isPlaceholder: isPlaceholderCopy,
@@ -244,13 +241,11 @@ describe('automaticChoiceSectionsOf', () => {
             expect(['Patient', 'Practitioner']).not.toContain(
               IncomingRecord.resourceTypeOf(row.entry.record)
             )
-            expect(
-              FileSetOrigin.equivalence(row.entry.record.listedUnder, fileSet.placed.origin)
-            ).toBe(true)
+            expect(row.entry.record.listedUnder).toBe(fileSet.placed.id)
           }
         }
-        const origins = fileSets.map(({ placed }) => placed.origin)
-        expect(Arr.dedupeWith(origins, FileSetOrigin.equivalence)).toEqual(origins)
+        const fileSetIds = fileSets.map(({ placed }) => placed.id)
+        expect(Arr.dedupe(fileSetIds)).toEqual(fileSetIds)
       }),
       { numRuns: numRunsFor({ base: 50 }) }
     )
@@ -438,7 +433,7 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
     reason: 'NameMatchReferenced' | 'NoMatch'
   ): PlanEntry.Type => {
     const copy: PlacedResource.Type = {
-      origin: FileSetOrigin.fromPickedFiles(format, [file]),
+      fileSetId: fileSetIdOf(format, [file]),
       importerAssignedKey: `${file.id}/observation`,
       title: `Observation of ${file.fileName}`,
       isPlaceholder: false,
@@ -497,7 +492,7 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
     )
       throw new Error('Five file sets are read')
     const noted = (fileSet: FileSet.Type, notes: readonly FileSetNote.Type[]): FileSet.Type =>
-      readUnderDefaultSettings(fileSet.origin, FileSet.recordsOf(fileSet), notes)
+      readUnderDefaultSettings(fileSet, FileSet.recordsOf(fileSet), notes)
     const rejected = new ParseResult.ParseError({
       issue: new ParseResult.Type(Schema.Unknown.ast, 'unreadable', 'rejected'),
     })
@@ -508,13 +503,15 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
         noted(withNotesSet, [routineNote, actionNote]),
         withNothingSet,
         FileSet.unreadable({
-          origin: FileSetOrigin.fromPickedFiles('har', [unreadableHar]),
+          format: 'har',
+          pickedFiles: [unreadableHar],
           settings: null,
           error: rejected,
         }),
         noted(withActionOnlySet, [actionNote]),
         FileSet.unreadable({
-          origin: FileSetOrigin.fromPickedFiles('lifelabs-pdf', [unreadableReport]),
+          format: 'lifelabs-pdf',
+          pickedFiles: [unreadableReport],
           settings: formatRegistry['lifelabs-pdf'].defaultSettings,
           error: rejected,
         }),
@@ -531,8 +528,8 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
     expect(people).toEqual([])
     expect(
       fileSets.map((fileSet) => ({
-        files: fileSet.placed.origin.pickedFiles.map(({ fileName }) => fileName),
-        format: fileSet.placed.origin.format,
+        files: fileSet.placed.pickedFiles.map(({ fileName }) => fileName),
+        format: fileSet.placed.format,
         resourceTypes: fileSet.rowsByResourceType.map(({ resourceType }) => resourceType),
         notesSaidInSection: fileSet.notesSaidInSection,
       }))
@@ -567,10 +564,8 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
   it('gives a DICOM study that could not be read one section, whatever number of files it holds', () => {
     // Arrange
     const study = FileSet.unreadable({
-      origin: FileSetOrigin.fromPickedFiles('dicom', [
-        pickedFile(0, 'scan-1.dcm'),
-        pickedFile(1, 'scan-2.dcm'),
-      ]),
+      format: 'dicom',
+      pickedFiles: [pickedFile(0, 'scan-1.dcm'), pickedFile(1, 'scan-2.dcm')],
       settings: formatRegistry.dicom.defaultSettings,
       error: new ParseResult.ParseError({
         issue: new ParseResult.Type(Schema.Unknown.ast, 'scan-1.dcm', 'rejected'),
@@ -585,7 +580,7 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
 
     // Assert
     expect(
-      fileSets.map(({ placed }) => placed.origin.pickedFiles.map(({ fileName }) => fileName))
+      fileSets.map(({ placed }) => placed.pickedFiles.map(({ fileName }) => fileName))
     ).toEqual([['scan-1.dcm', 'scan-2.dcm']])
   })
 

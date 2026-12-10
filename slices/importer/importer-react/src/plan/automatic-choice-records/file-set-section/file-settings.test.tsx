@@ -1,7 +1,7 @@
 import { cleanup, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
-import { FileSet, FileSetOrigin, RequestedSettings } from '@wildflowerhealthio/importer-core/domain'
+import { FileSet, RequestedSettings } from '@wildflowerhealthio/importer-core/domain'
 import { DateTime, ParseResult, Schema } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -12,18 +12,19 @@ import { FileSettings } from './file-settings.tsx'
 
 afterEach(cleanup)
 
-/** The origin of the DICOM study of the one file `fileName`. */
-const studyOrigin = (fileName: string): FileSetOrigin.Of<'dicom'> =>
-  FileSetOrigin.fromPickedFiles('dicom', [
-    { id: `0:${fileName}`, fileName, bytes: new Uint8Array() },
-  ])
+/** The format and picked files of the DICOM study of the one file `fileName`. */
+const studyFiles = (fileName: string) =>
+  ({
+    format: 'dicom',
+    pickedFiles: [{ id: `0:${fileName}`, fileName, bytes: new Uint8Array() }],
+  }) as const
 
-const FIRST_STUDY = readUnderDefaultSettings(studyOrigin('I1.dcm'), [])
-const SECOND_STUDY = readUnderDefaultSettings(studyOrigin('I2.dcm'), [])
+const FIRST_STUDY = readUnderDefaultSettings(studyFiles('I1.dcm'), [])
+const SECOND_STUDY = readUnderDefaultSettings(studyFiles('I2.dcm'), [])
 
 /** A third study, which could not be read under the default settings. */
 const UNREADABLE_STUDY = FileSet.unreadable({
-  origin: studyOrigin('I3.dcm'),
+  ...studyFiles('I3.dcm'),
   settings: FIRST_STUDY.settings,
   error: new ParseResult.ParseError({
     issue: new ParseResult.Type(Schema.Unknown.ast, 'I3.dcm', 'rejected'),
@@ -32,9 +33,7 @@ const UNREADABLE_STUDY = FileSet.unreadable({
 
 /** A capture beside the studies, of another format. */
 const CAPTURE = readUnderDefaultSettings(
-  FileSetOrigin.fromPickedFiles('har', [
-    { id: '0:a.har', fileName: 'a.har', bytes: new Uint8Array() },
-  ]),
+  { format: 'har', pickedFiles: [{ id: '0:a.har', fileName: 'a.har', bytes: new Uint8Array() }] },
   []
 )
 
@@ -43,14 +42,14 @@ const CHATHAM = makeDicomSettings({ timeZone: DateTime.zoneUnsafeMakeNamed('Paci
 /** The first study set to Chatham, the others as read. */
 const FIRST_STUDY_IN_CHATHAM = RequestedSettings.withSettingsChanged(RequestedSettings.empty, {
   format: 'dicom',
-  origins: [FIRST_STUDY.origin],
+  fileSetIds: [FIRST_STUDY.id],
   formatSettings: CHATHAM,
 })
 
 /** Both studies set to Chatham one at a time: equal settings, each its own value. */
 const BOTH_STUDIES_IN_CHATHAM = RequestedSettings.withSettingsChanged(FIRST_STUDY_IN_CHATHAM, {
   format: 'dicom',
-  origins: [SECOND_STUDY.origin],
+  fileSetIds: [SECOND_STUDY.id],
   formatSettings: makeDicomSettings({ timeZone: DateTime.zoneUnsafeMakeNamed('Pacific/Chatham') }),
 })
 
@@ -76,7 +75,7 @@ describe('FileSettings', () => {
 
     // Assert
     expect(changeSettings.mock.calls).toEqual([
-      ['dicom', [FIRST_STUDY.origin, SECOND_STUDY.origin, UNREADABLE_STUDY.origin], CHATHAM],
+      ['dicom', [FIRST_STUDY.id, SECOND_STUDY.id, UNREADABLE_STUDY.id], CHATHAM],
     ])
   })
 

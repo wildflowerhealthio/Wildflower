@@ -1,6 +1,6 @@
 import { act, cleanup, screen, within } from '@testing-library/react'
 import {
-  FileSetOrigin,
+  FileSet,
   MatchedRecord,
   PlanEntry,
   RecordChoice,
@@ -9,7 +9,8 @@ import {
 import { ReadAgainFailure, SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
-import { Option } from 'effect'
+import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import { type Array as Arr, Option } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { fileSetTitleOf } from '../file-set-title.ts'
@@ -61,10 +62,10 @@ const newObservation = PlanEntry.make(
 
 const ready = reviewedPlanOf(planOfEntries([newObservation]))
 
-/** A capture whose settings were not applied. */
-const CAPTURE_ORIGIN = FileSetOrigin.fromPickedFiles('har', [
+/** The picked files of a capture whose settings were not applied: the one the plans' records come from. */
+const CAPTURE_PICKED_FILES: Arr.NonEmptyReadonlyArray<PickedFile.Type> = [
   { id: '0:a.har', fileName: 'a.har', bytes: new Uint8Array() },
-])
+]
 
 const blocked = reviewedPlanOf(
   planOfEntries([
@@ -278,13 +279,19 @@ describe('WriteSection', () => {
     const readAgainFailure = Option.some(ReadAgainFailure.ReadingFilesFailed())
     const said = [
       writeFailureMessage(failure),
-      settingsNotAppliedMessage([fileSetTitleOf(CAPTURE_ORIGIN)], readAgainFailure),
+      settingsNotAppliedMessage(
+        [fileSetTitleOf({ format: 'har', pickedFiles: CAPTURE_PICKED_FILES })],
+        readAgainFailure
+      ),
       choicesNotKeptLine(2),
     ]
 
     const section = renderSection(ready, {
       writeFailure: Option.some(failure),
-      settingsStatus: SettingsStatus.NotApplied({ origins: [CAPTURE_ORIGIN], readAgainFailure }),
+      settingsStatus: SettingsStatus.NotApplied({
+        fileSetIds: [FileSet.idOf('har', CAPTURE_PICKED_FILES)],
+        readAgainFailure,
+      }),
       choicesNotKept: 2,
     })
     const shown = said.map((text) => {

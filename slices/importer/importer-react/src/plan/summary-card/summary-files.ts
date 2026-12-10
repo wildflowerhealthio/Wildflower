@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import { type BatchAsRead, FileSet } from '@wildflowerhealthio/importer-core/domain'
+import { type BatchAsRead, FileSet, fileSetWithId } from '@wildflowerhealthio/importer-core/domain'
 import type { PlanTotals } from '@wildflowerhealthio/importer-core/review'
 import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import { Number as Num, Predicate } from 'effect'
@@ -30,9 +30,9 @@ const unreadableFileLinesOf = ({ fileSets, unreadableFiles }: BatchAsRead): read
     line: UNREADABLE_LINE,
     failed: true,
   })),
-  ...fileSets.filter(Predicate.not(FileSet.isRead)).flatMap(({ origin }) =>
-    origin.pickedFiles.map((pickedFile): FileLine => ({
-      key: FormatDecode.makeFileId(origin.format, pickedFile),
+  ...fileSets.filter(Predicate.not(FileSet.isRead)).flatMap(({ format, pickedFiles }) =>
+    pickedFiles.map((pickedFile): FileLine => ({
+      key: FormatDecode.makeFileId(format, pickedFile),
       title: pickedFile.fileName,
       line: UNREADABLE_LINE,
       failed: true,
@@ -46,7 +46,7 @@ const unreadableFileLinesOf = ({ fileSets, unreadableFiles }: BatchAsRead): read
  */
 const pickedFileCountOf = (totals: PlanTotals.Type, batch: BatchAsRead): number =>
   Num.sumAll([
-    ...totals.fileSets.map(({ origin }) => origin.pickedFiles.length),
+    ...totals.fileSets.map(({ fileSetId }) => fileSetWithId(batch, fileSetId).pickedFiles.length),
     unreadableFileLinesOf(batch).length,
     batch.unrecognizedFiles.length,
   ])
@@ -57,7 +57,7 @@ const pickedFileCountOf = (totals: PlanTotals.Type, batch: BatchAsRead): number 
  * then one per file no format recognised.
  */
 const fileLinesFromBatch = (totals: PlanTotals.Type, batch: BatchAsRead): readonly FileLine[] => [
-  ...fileSetLinesOf(totals).map(({ key, title, line }): FileLine => ({
+  ...fileSetLinesOf(totals, batch).map(({ key, title, line }): FileLine => ({
     key,
     title: title.fileNames,
     line,

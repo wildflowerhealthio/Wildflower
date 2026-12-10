@@ -10,7 +10,7 @@ import { Effect, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { detached, tyraWire } from '../../testing/import-plan.test-helpers.ts'
-import * as FileSetOrigin from './file-set-origin.ts'
+import * as FileSet from '../batch/file-set.ts'
 import * as PlacedResource from './placed-resource.ts'
 
 /**
@@ -20,13 +20,9 @@ import * as PlacedResource from './placed-resource.ts'
 
 const PICKED_FILE: PickedFile.Type = { id: '0:a.har', fileName: 'a.har', bytes: new Uint8Array() }
 
-const ORIGIN: FileSetOrigin.Type = FileSetOrigin.fromFileSet('har', {
-  pickedFiles: [DecodedFileSet.unidentified(PICKED_FILE)],
-  sectionedList: SectionedList.empty(),
-  notes: [],
-})
+const FILE_SET_ID = FileSet.idOf('har', [PICKED_FILE])
 
-/** The placed rows of the records `resources`, keyed under the origin's prefix, each id minted `minted-<n>`. */
+/** The placed rows of the records `resources`, keyed under the file set's prefix, each id minted `minted-<n>`. */
 const placedRowsOf = (
   resources: readonly ReturnType<typeof detached>[]
 ): readonly DecodedFileSet.PlacedRow[] => {
@@ -49,7 +45,7 @@ const placedRowsOf = (
       }
     )
   )
-  return SectionedList.rows(DecodedFileSet.placedRowsOf(placed, FileSetOrigin.keyPrefixOf(ORIGIN)))
+  return SectionedList.rows(DecodedFileSet.placedRowsOf(placed, FileSet.keyPrefixOf([PICKED_FILE])))
 }
 
 describe('PlacedResource.fromPlacedRow', () => {
@@ -59,11 +55,11 @@ describe('PlacedResource.fromPlacedRow', () => {
     if (row === undefined) throw new Error('One record places one row')
 
     // Act
-    const copy = PlacedResource.fromPlacedRow(ORIGIN, row)
+    const copy = PlacedResource.fromPlacedRow(FILE_SET_ID, row)
 
     // Assert
     expect({ ...copy, resource: copy.resource.id }).toEqual({
-      origin: ORIGIN,
+      fileSetId: FILE_SET_ID,
       importerAssignedKey: '0:a.har/record-0',
       title: `Patient/${row.placed.provisionalId.id}`,
       isPlaceholder: false,
@@ -80,7 +76,7 @@ describe('PlacedResource.fromPlacedRow', () => {
     if (row === undefined) throw new Error('One record places one row')
 
     // Act
-    const copy = PlacedResource.fromPlacedRow(ORIGIN, row)
+    const copy = PlacedResource.fromPlacedRow(FILE_SET_ID, row)
 
     // Assert
     expect({
@@ -108,11 +104,11 @@ describe('PlacedResource.fromSourceFile', () => {
     })
 
     // Act
-    const copy = PlacedResource.fromSourceFile(ORIGIN, { pickedFile: PICKED_FILE, sourceFile })
+    const copy = PlacedResource.fromSourceFile(FILE_SET_ID, { pickedFile: PICKED_FILE, sourceFile })
 
     // Assert
     expect(copy).toEqual({
-      origin: ORIGIN,
+      fileSetId: FILE_SET_ID,
       importerAssignedKey: '0:a.har/source-file/a.har',
       title: 'a.har',
       isPlaceholder: false,

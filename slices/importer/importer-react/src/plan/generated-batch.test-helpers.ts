@@ -11,7 +11,6 @@ import {
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  FileSetOrigin,
   MatchedExternalReference,
   MatchedRecord,
   type PlacedResource,
@@ -24,7 +23,7 @@ import {
 } from '@wildflowerhealthio/importer-core/planning'
 import { Option, Schema } from 'effect'
 
-import { READ_AT, readUnderDefaultSettings } from './plan.test-helpers.ts'
+import { fileSetIdOf, READ_AT, readUnderDefaultSettings } from './plan.test-helpers.ts'
 
 /** The one file the batch is read from. */
 const PICKED_FILE = { id: '0:a.har', fileName: 'a.har', bytes: new Uint8Array() }
@@ -39,7 +38,7 @@ const copyOf = (
   title: string,
   isPlaceholder = false
 ): PlacedResource.Type => ({
-  origin: { format: 'har', pickedFiles: [PICKED_FILE] },
+  fileSetId: fileSetIdOf('har', [PICKED_FILE]),
   importerAssignedKey: `0:a.har/${String(fields['resourceType'])}/${id}`,
   title,
   isPlaceholder,
@@ -279,7 +278,7 @@ const generatedBatchOf = (
   return {
     fileSets: [
       readUnderDefaultSettings(
-        FileSetOrigin.fromPickedFiles('har', [PICKED_FILE]),
+        { format: 'har', pickedFiles: [PICKED_FILE] },
         copies.map(({ copy }) => copy)
       ),
     ],

@@ -1,6 +1,5 @@
 import {
   FileSet,
-  FileSetOrigin,
   MatchedRecord,
   PlanEntry,
   RecordChoice,
@@ -59,10 +58,8 @@ const unreadableHar = (file: PickedFile.Type): FormatDecode.UnreadableFile =>
 
 /** A DICOM study of two files that could not be read. */
 const unreadableStudy = FileSet.unreadable({
-  origin: FileSetOrigin.fromPickedFiles('dicom', [
-    pickedFile('scan-1.dcm'),
-    pickedFile('scan-2.dcm'),
-  ]),
+  format: 'dicom',
+  pickedFiles: [pickedFile('scan-1.dcm'), pickedFile('scan-2.dcm')],
   settings: formatRegistry.dicom.defaultSettings,
   error: rejected('scan-1.dcm'),
 })
