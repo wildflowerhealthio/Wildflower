@@ -1,8 +1,10 @@
 /*
- * A ring as tall as a line of a button's label, open on its right, turning
- * in the current colour. It does not shrink in a flex row beside the label.
+ * A 14px ring, about a line of a button's label, open on its right, turning
+ * in the current colour. Inline-block, so it takes its size and turns in any
+ * line; it does not shrink in a flex row beside the label.
  */
 .inline-spinner {
+  display: inline-block;
   flex: none;
   width: 14px;
   height: 14px;

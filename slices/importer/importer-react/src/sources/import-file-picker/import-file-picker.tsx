@@ -260,9 +260,13 @@ const ImportFilePicker = ({
         disabled={isBusy || countToRead === 0}
         onClick={handleContinue}
       >
-        {isBusy ? <InlineSpinner /> : null}
         {Match.value({ isBusy, countToRead }).pipe(
-          Match.when({ isBusy: true }, () => READING_LABEL),
+          Match.when({ isBusy: true }, () => (
+            <>
+              <InlineSpinner />
+              {READING_LABEL}
+            </>
+          )),
           Match.when({ countToRead: 0 }, () => NOTHING_TO_CONTINUE_LABEL),
           Match.orElse(() => continueLabel(countToRead))
         )}
