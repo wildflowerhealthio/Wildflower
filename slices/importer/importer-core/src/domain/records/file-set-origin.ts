@@ -13,11 +13,18 @@ import { Array as Arr, Equivalence } from 'effect'
 
 import type { FormatKind } from '../../formats/index.ts'
 
-/** The registered format that decoded a file set, and the set's picked files in pick order. */
-interface Type {
-  readonly format: FormatKind
+/**
+ * The origin of a file set of the one format `K`: the format, and the set's
+ * picked files in pick order. What is held beside it can then be typed by
+ * that format (`FileSetSettings.Of`).
+ */
+interface Of<K extends FormatKind> {
+  readonly format: K
   readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>
 }
+
+/** The registered format that decoded a file set, and the set's picked files in pick order. */
+type Type = Of<FormatKind>
 
 /** The origin of the file set of `pickedFiles`, in pick order, decoded by `format`. */
 const fromPickedFiles = (
@@ -46,4 +53,4 @@ const keyPrefixOf = ({ pickedFiles }: Type): string =>
   FormatDecode.keyPrefix(Arr.headNonEmpty(pickedFiles))
 
 export { equivalence, fromFileSet, fromPickedFiles, idOf, keyPrefixOf }
-export type { Type }
+export type { Of, Type }
