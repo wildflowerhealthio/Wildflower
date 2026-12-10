@@ -167,15 +167,34 @@ describe('ServerSourceFileList', () => {
 
   it('should show what a row is a source of as its own line, grouping nothing on it', async () => {
     serveArchives([
-      dicomArchiveWire({ id: 'dcm-1', fileName: 'I1.dcm', study: 'study-a' }),
-      dicomArchiveWire({ id: 'dcm-2', fileName: 'I2.dcm', study: 'study-a' }),
+      dicomArchiveWire({
+        id: 'dcm-1',
+        fileName: 'I1.dcm',
+        study: 'study-a',
+        studyDisplay: 'CT Chest · 2024-03-02',
+      }),
+      dicomArchiveWire({
+        id: 'dcm-2',
+        fileName: 'I2.dcm',
+        study: 'study-a',
+        studyDisplay: 'CT Chest · 2024-03-02',
+      }),
     ])
     render(<ServerSourceFileList onPick={() => undefined} />, { wrapper: withQueryClient })
 
     expect(await screen.findByText('I1.dcm')).toBeDefined()
-    expect(screen.getAllByText('source of ImagingStudy/study-a')).toHaveLength(2)
+    expect(screen.getAllByText('source of CT Chest · 2024-03-02')).toHaveLength(2)
     // Flat: two rows, no study heading over them.
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
+  })
+
+  it('should name what a row is a source of by kind when its reference has no display', async () => {
+    serveArchives([dicomArchiveWire({ id: 'dcm-1', fileName: 'I1.dcm', study: 'study-a' })])
+    render(<ServerSourceFileList onPick={() => undefined} />, { wrapper: withQueryClient })
+
+    expect(await screen.findByText('I1.dcm')).toBeDefined()
+    expect(screen.getByText('source of an imaging study')).toBeDefined()
+    expect(screen.queryByText(/ImagingStudy\/study-a/)).toBeNull()
   })
 
   it('should read a HAR archive contents and render it as pretty-printed JSON when Preview is clicked', async () => {
@@ -640,6 +659,8 @@ const dicomArchiveWire = (fields: {
   readonly id: string
   readonly fileName: string
   readonly study: string
+  /** The study reference's `display`; left out, the reference has none. */
+  readonly studyDisplay?: string
 }): unknown => {
   const coding = [{ system: DICOM_SYSTEM, code: DICOM_SOURCE_FILE_CODE }]
   return {
@@ -650,7 +671,9 @@ const dicomArchiveWire = (fields: {
     type: { coding },
     category: [{ coding }],
     subject: { reference: 'Patient/p-1' },
-    context: { related: [{ reference: `ImagingStudy/${fields.study}` }] },
+    context: {
+      related: [{ reference: `ImagingStudy/${fields.study}`, display: fields.studyDisplay }],
+    },
     content: [
       {
         attachment: {

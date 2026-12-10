@@ -21,7 +21,7 @@ const rowOf = (id: string): SourceFileRow => ({
   format: 'har',
   title: Option.some(`${id}.har`),
   lastUpdated: Option.none(),
-  related: Option.none(),
+  relatedReference: Option.none(),
 })
 
 /** The names of the files from this device `batch` holds, in order, each with its id. */
