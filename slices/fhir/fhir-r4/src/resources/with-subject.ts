@@ -31,7 +31,7 @@ const isFiledOnSubject = (resource: FhirResource): resource is FiledOnSubject =>
 /**
  * `resource` filed on `subject` instead of the patient it names, if its type
  * names one as `subject`; any other resource (a `Patient`, a `Practitioner`, a
- * `Binary`) unchanged.
+ * `Binary`, an `Immunization`, which names its patient as `patient`) unchanged.
  *
  * @remarks
  * For resources one import made that belong on a Patient another import
