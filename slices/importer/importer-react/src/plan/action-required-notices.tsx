@@ -1,5 +1,4 @@
-import type { BatchCopies } from '@wildflowerhealthio/importer-core/domain'
-import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
+import { type BatchCopies, FileSetOrigin } from '@wildflowerhealthio/importer-core/domain'
 import { Notice } from '@wildflowerhealthio/react-tundraish'
 import type { JSX } from 'react'
 
@@ -32,10 +31,10 @@ const ActionRequiredNotices = ({ batchCopies }: ActionRequiredNoticesProps): JSX
           tone="warning"
           details={
             <ul className={styles['action-required-notices__file-sets']}>
-              {fileSets.map(({ format, origin }) => {
+              {fileSets.map((origin) => {
                 const { formatTitle, fileNames } = fileSetTitleOf(origin)
                 return (
-                  <li key={FormatDecode.makeId(format, origin.pickedFiles)}>
+                  <li key={FileSetOrigin.idOf(origin)}>
                     <span className={styles['action-required-notices__format']}>{formatTitle}</span>{' '}
                     <span className={styles['action-required-notices__files']}>{fileNames}</span>
                   </li>

@@ -14,7 +14,7 @@ import styles from './file-set-section.module.css'
 
 /** What {@link FileSetSection} shows and does. */
 interface FileSetSectionProps {
-  /** The file set it is of: its origin and format, its rows by resource type, the notes it says, and how many file sets its format brings. */
+  /** The file set it is of: its origin, its rows by resource type, the notes it says, and how many file sets its format brings. */
   readonly fileSet: AutomaticChoiceSections.FileSet
   /** Every format's settings as the reviewer last set them. */
   readonly settings: FormatSettings
@@ -33,7 +33,7 @@ interface FileSetSectionProps {
  * folded (`RoutineNotes`).
  */
 const FileSetSection = ({ fileSet, settings, now, plan }: FileSetSectionProps): JSX.Element => {
-  const { origin, format, rowsByResourceType, notes, formatFileSets } = fileSet
+  const { origin, rowsByResourceType, notes, formatFileSets } = fileSet
   const { formatTitle, fileNames } = fileSetTitleOf(origin)
   const lineNotes = notes.filter(FileSetNote.is('AttentionNeeded'))
   const foldedNotes = notes.filter(FileSetNote.is('Routine'))
@@ -70,7 +70,7 @@ const FileSetSection = ({ fileSet, settings, now, plan }: FileSetSectionProps): 
           ))}
         </ul>
       )}
-      <FileSettings format={format} settings={settings} formatFileSets={formatFileSets} />
+      <FileSettings format={origin.format} settings={settings} formatFileSets={formatFileSets} />
       {foldedNotes.length === 0 ? null : <RoutineNotes notes={foldedNotes} />}
     </section>
   )

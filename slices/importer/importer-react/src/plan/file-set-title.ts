@@ -5,9 +5,7 @@
  * @packageDocumentation
  */
 import type { FileSetOrigin } from '@wildflowerhealthio/importer-core/domain'
-import { isFormatKind } from '@wildflowerhealthio/importer-core/formats'
 import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
-import { Option } from 'effect'
 
 import { formatRegistry } from '../registry.ts'
 
@@ -20,17 +18,10 @@ interface FileSetTitle {
 }
 
 /** The title of the file set `origin` names. */
-const fileSetTitleOf = (origin: FileSetOrigin.Type): FileSetTitle => {
-  const format = Option.liftPredicate(origin.format, isFormatKind).pipe(
-    Option.getOrThrowWith(
-      () => new Error(`A file set is read by a registered format, not ${origin.format}`)
-    )
-  )
-  return {
-    formatTitle: formatRegistry[format].display.title,
-    fileNames: FormatDecode.titleOf(origin.pickedFiles),
-  }
-}
+const fileSetTitleOf = ({ format, pickedFiles }: FileSetOrigin.Type): FileSetTitle => ({
+  formatTitle: formatRegistry[format].display.title,
+  fileNames: FormatDecode.titleOf(pickedFiles),
+})
 
 export { fileSetTitleOf }
 export type { FileSetTitle }

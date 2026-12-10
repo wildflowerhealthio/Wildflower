@@ -9,7 +9,6 @@ export {
   formatKinds,
   formatRegistry,
   formatsChangedBetween,
-  isFormatKind,
   isSourceFileOf,
 } from './registry.ts'
 export type { BoundFormat, DecodeRequirements, FormatKind, FormatSettings } from './registry.ts'
