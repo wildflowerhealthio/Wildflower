@@ -8,7 +8,8 @@ name: PR Preview
 # site's sits in `pr-<n>/` on `main` of `wildflowerhealthio/staging`, served at
 # `https://wildflowerhealthio.github.io/staging/pr-<n>/`. Links between apps
 # always go to production, so a preview's links into another app open that
-# app's production build.
+# app's production build. sweep-pr-previews.yml removes the previews a close
+# left behind.
 #
 # Two jobs build and publish the affected sites, each its group of them one
 # after another, through the deploy-pages-sites action, which

@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -44,10 +44,20 @@ const siteWithBuild = (name: string, contents: string): PagesSite => {
   return site(name, build)
 }
 
+/**
+ * Puts a `gh` on the `PATH` of every later `run` that answers any call with
+ * `openPrs`, one a line, standing in for `gh pr list … --jq '.[].number'`.
+ */
+const stubOpenPrs = (openPrs: readonly number[]): void => {
+  mkdirSync(join(dir, 'bin'))
+  writeFileSync(join(dir, 'bin', 'gh'), `#!/bin/sh\nprintf '%s\\n' ${openPrs.join(' ')}\n`)
+  chmodSync(join(dir, 'bin', 'gh'), 0o755)
+}
+
 const run = (
   mode: string,
   sites: readonly PagesSite[],
-  target: string
+  target?: string
 ): { status: number | null; output: string; outputs: string } => {
   const outputFile = join(dir, 'github-output')
   writeFileSync(outputFile, '')
@@ -56,8 +66,9 @@ const run = (
     encoding: 'utf8',
     env: {
       ...process.env,
+      PATH: `${join(dir, 'bin')}:${process.env['PATH'] ?? ''}`,
       SITES: JSON.stringify(sites),
-      TARGET: target,
+      ...(target === undefined ? {} : { TARGET: target }),
       RELEASE: 'abc123',
       GITHUB_REPOSITORY: 'wildflowerhealthio/Wildflower',
       GITHUB_OUTPUT: outputFile,
@@ -120,6 +131,36 @@ describe('deploy-pages-sites.sh', () => {
     for (const name of ['medications', 'plots']) {
       expect(branchFiles(name)).toEqual(['.nojekyll', '404.html'])
     }
+  })
+
+  it("should sweep every closed PR's preview from every site it can, keeping the open PRs'", () => {
+    const sites = [siteWithBuild('medications', 'medications'), siteWithBuild('plots', 'plots')]
+    for (const pr of ['7', '12', '30']) expect(run('publish', sites, pr).status).toBe(0)
+    stubOpenPrs([12, 99])
+
+    const result = run('sweep', [site('gone', dir), ...sites])
+
+    expect(result.status).toBe(1)
+    expect(result.output).toContain('::error::Could not remove the previews of: gone')
+    for (const name of ['medications', 'plots']) {
+      expect(branchFiles(name)).toEqual(['.nojekyll', '404.html', 'pr-12/index.html'])
+      expect(git(name, 'log', '-1', '--format=%s', 'gh-pages')).toBe(
+        'Remove the previews of closed wildflowerhealthio/Wildflower PRs'
+      )
+    }
+  })
+
+  it('should sweep nothing from a site whose previews all belong to open PRs', () => {
+    const sites = [siteWithBuild('medications', 'medications')]
+    expect(run('publish', sites, '12').status).toBe(0)
+    const before = git('medications', 'rev-parse', 'gh-pages')
+    stubOpenPrs([12])
+
+    const result = run('sweep', sites)
+
+    expect(result.status).toBe(0)
+    expect(result.output).toContain('Every preview belongs to an open PR')
+    expect(git('medications', 'rev-parse', 'gh-pages')).toBe(before)
   })
 
   it('should refuse a target that is neither production nor a PR number', () => {
