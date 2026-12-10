@@ -2,7 +2,10 @@ import { Array as Arr, DateTime, Match, Option, pipe } from 'effect'
 
 import {
   CodeableConcept,
+  Coding,
   HumanName,
+  type IdentifierAndReference,
+  IdentifierTypeCoding,
   type Period,
   Quantity,
 } from '@wildflowerhealthio/fhir-r4/data-types'
@@ -48,12 +51,18 @@ const quantityText = (quantity: NullishOr<Quantity.Type>): string =>
     Option.getOrElse(() => '')
   )
 
-/** Join reviewer-facing parts with a middle dot, dropping empties. */
-const joinSummary = (parts: readonly string[]): string =>
+/** Join parts with `separator`, each trimmed, dropping empties. */
+const joinNonEmpty = (separator: string, parts: readonly string[]): string =>
   parts
     .map((part) => part.trim())
     .filter((part) => part.length > 0)
-    .join(' · ')
+    .join(separator)
+
+/** Join reviewer-facing parts with a middle dot, dropping empties. */
+const joinSummary = (parts: readonly string[]): string => joinNonEmpty(' · ', parts)
+
+/** Join the words of one part with a space, dropping empties: "CT Chest". */
+const joinWords = (words: readonly string[]): string => joinNonEmpty(' ', words)
 
 /** `text`; `None` when it is empty. */
 const nonEmpty = (text: string): Option.Option<string> =>
@@ -76,6 +85,40 @@ const effectiveText = (
       )
     ),
     Option.getOrElse(() => '')
+  )
+
+/**
+ * A FHIR `dateTime` as the day it names: a date as written, an instant as its
+ * day in UTC (`YYYY-MM-DD`); empty for none.
+ */
+const dayText = (dateTime: NullishOr<string>): string =>
+  Option.fromNullable(dateTime).pipe(
+    Option.flatMap((text) =>
+      text.includes('T')
+        ? Option.map(DateTime.make(text), DateTime.formatIsoDateUtc)
+        : Option.some(text)
+    ),
+    Option.getOrElse(() => '')
+  )
+
+/**
+ * Whether `identifier` is typed an accession number
+ * (`IdentifierTypeCoding.AccessionNumber`), whichever source wrote it.
+ */
+const isAccessionNumber = ({ type }: IdentifierAndReference.IdentifierType): boolean =>
+  listOrEmpty(type?.coding).some(
+    (coding) =>
+      Coding.isInSystem(IdentifierTypeCoding.AccessionNumber.system)(coding) &&
+      coding.code === IdentifierTypeCoding.AccessionNumber.code
+  )
+
+/** The first accession number of `identifiers`, as "Accession 12345"; `None` when they carry none. */
+const accessionTextIfAny = (
+  identifiers: NullishOr<readonly IdentifierAndReference.IdentifierType[]>
+): Option.Option<string> =>
+  Arr.findFirst(listOrEmpty(identifiers), isAccessionNumber).pipe(
+    Option.flatMapNullable(({ value }) => value),
+    Option.map((accessionNumber) => `Accession ${accessionNumber}`)
   )
 
 /** How many results a DiagnosticReport lists, as "1 result" or "3 results"; empty for none. */
@@ -131,6 +174,20 @@ const summaryIfDescribed = (resource: FhirResource): Option.Option<string> =>
           textOrEmpty(status),
         ]),
       Practitioner: ({ name }) => textOrEmpty(HumanName.displayName(listOrEmpty(name))),
+      ImagingStudy: ({ modality, description, started }) =>
+        joinSummary([
+          joinWords([
+            ...listOrEmpty(modality).map(({ code }) => textOrEmpty(code)),
+            textOrEmpty(description),
+          ]),
+          dayText(started),
+        ]),
+      ServiceRequest: ({ code, identifier }) =>
+        Option.fromNullable(code).pipe(
+          Option.flatMap(CodeableConcept.labelOrCode),
+          Option.orElse(() => accessionTextIfAny(identifier)),
+          Option.getOrElse(() => '')
+        ),
     }),
     Match.option,
     Option.flatMap(nonEmpty)

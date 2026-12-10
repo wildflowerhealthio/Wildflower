@@ -34,6 +34,19 @@ const CanadianCodingSystem = {
 } as const
 
 /**
+ * HL7 v2 table 0203's identifier type codings, the `Identifier.type` that
+ * says what kind of number an identifier is whatever `system` it is in.
+ */
+const IdentifierTypeCoding = {
+  /**
+   * An accession number (`ACSN`): the number a department assigns the order
+   * it performs, the type FHIR's DICOM mapping gives a study's Accession
+   * Number.
+   */
+  AccessionNumber: { system: 'http://terminology.hl7.org/CodeSystem/v2-0203', code: 'ACSN' },
+} as const
+
+/**
  * Base for every Wildflower-minted extension URL — the same
  * `https://wildflowerhealth.io/fhir/StructureDefinition` namespace
  * `web-trace-core`'s extensions live under. Stable identifiers, not resolvable
@@ -127,6 +140,7 @@ const WildflowerExtension = {
 
 export {
   CanadianCodingSystem,
+  IdentifierTypeCoding,
   WILDFLOWER_CANONICAL_BASE,
   WILDFLOWER_CODE_SYSTEM_BASE,
   WILDFLOWER_EXTENSION_BASE,
