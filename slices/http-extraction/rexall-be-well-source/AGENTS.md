@@ -251,6 +251,16 @@ Three things ride along, none of them moving an extension:
   identifier stays. The reference's
   `display` names the store, `Rexall (store <id>)`, unless the processor
   reference already carried one.
+- **Every reference to the pharmacy location names the store, from one
+  place.** Before anything is promoted, the store pair is read (not
+  consumed) and every `medication-processor` and `medicationrecord-processor`
+  reference without a `display` gets `Rexall (store <id>)`
+  (`pharmacy-location.ts`' `storeNameOf`, the same name the store link writes
+  on the performer or location). So the duplicate that stays an extension,
+  and a processor kept for want of a `dispenseRequest`, read as the store
+  does. With no store pair the store's name is not known, and every such
+  reference stays without a `display`. The `prescription-order` stub keeps
+  its captured `display: 'todo'`.
 - **The store pair is all-or-nothing.** `external-system-source` must read
   `RexallPharmacy` **and** a non-blank `external-store-id` must be present;
   either one alone is not a store link, so both stay. On a request, the pair is
@@ -263,7 +273,8 @@ Three things ride along, none of them moving an extension:
   `modifierExtension` — a value nobody promoted is never silently lost.
 - **The other redundant extensions are kept, deliberately.** `when-requested`
   (equals `whenPrepared`), both `estimated-pick-up`s (equal `whenHandedOver`),
-  `medicationrecord-processor` (byte-equal to `medication-processor`) and the
+  `medicationrecord-processor` (equal to `medication-processor`, both named
+  after the store as above) and the
   `prescription-order` stub (`display: 'todo'`) are all redundant with something
   that already carries the value. Dropping them is a separate decision from
   promoting misplaced ones, so promotion leaves them. The `v2` repeats copy is
