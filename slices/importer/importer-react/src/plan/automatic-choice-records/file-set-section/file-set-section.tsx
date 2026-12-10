@@ -1,11 +1,10 @@
 import type { ImportPlan } from '@wildflowerhealthio/importer-core/domain'
 import type { FormatSettings } from '@wildflowerhealthio/importer-core/formats'
-import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
+import { FileSetNote, FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import type { DateTime } from 'effect'
 import { type JSX, useId } from 'react'
 
 import { formatRegistry } from '../../../registry.ts'
-import { notePlaceOf } from '../../note-place.ts'
 import type * as AutomaticChoiceSections from '../automatic-choice-sections.ts'
 import { ResourceTypeGroup } from '../resource-type-group/resource-type-group.tsx'
 import { FileSettings } from './file-settings.tsx'
@@ -29,14 +28,14 @@ interface FileSetSectionProps {
  * One file set: the format's name over the files' names, one resource type
  * group per type of the records it brought that were decided automatically,
  * other than its people, each with a menu that sets every record of the
- * group at once (`SetEveryRecordMenu`), then each note said as a line, one
- * line each, its format's Settings, and last the notes said folded
- * (`RoutineNotes`), as `notePlaceOf` places them.
+ * group at once (`SetEveryRecordMenu`), then each `AttentionNeeded` note as
+ * a line, one line each, its format's Settings, and last its `Routine` notes
+ * folded (`RoutineNotes`).
  */
 const FileSetSection = ({ fileSet, settings, now, plan }: FileSetSectionProps): JSX.Element => {
   const { origin, format, rowsByResourceType, notes, formatFileSets } = fileSet
-  const lineNotes = notes.filter((note) => notePlaceOf(note) === 'sectionLine')
-  const foldedNotes = notes.filter((note) => notePlaceOf(note) === 'sectionFold')
+  const lineNotes = notes.filter(FileSetNote.is('AttentionNeeded'))
+  const foldedNotes = notes.filter(FileSetNote.is('Routine'))
   const headingDomId = useId()
   const filesDomId = useId()
   return (

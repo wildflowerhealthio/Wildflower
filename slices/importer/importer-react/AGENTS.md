@@ -322,11 +322,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     `actionRequiredNotesOf` gives them, pure: notes equal as values
     (`Equal`) once, in the order each is first met (formats in batch order,
     file sets in order), each beside its file sets in that order
-    (`groupInOrder`). It never reads a note's text. Where a note is said is
-    decided once, by its job, in `plan/note-place.ts`'s `notePlaceOf`, an
-    exhaustive `FileSetNote.match`: `ActionRequired` above the write bar,
+    (`groupInOrder`). It never reads a note's text. Where a note is said
+    follows its job: `ActionRequired` above the write bar,
     `AttentionNeeded` a line in its section, `Routine` folded in its
-    section; the notices, the sections and each section read it. It gives the import
+    section; the notices, the sections and each section filter the notes
+    by it (`FileSetNote.is`). It gives the import
     bar the settings status and the choices and edits not kept, and the records
     decided automatically the settings. It puts the record sheet's host
     (`record-sheet/record-sheet-host.tsx`) around the records decided automatically and
@@ -723,8 +723,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     `file-set-section/file-set-section.tsx` (`FileSetSection`) is one file
     set (`fileSet`), under the format's
     `display.title` from the registry and the set's title in mono: a group
-    per type of its other records, then each note `notePlaceOf` says as a
-    line (`AttentionNeeded`), one plain line each (information, not a
+    per type of its other records, then each `AttentionNeeded` note as a
+    line, one plain line each (information, not a
     `Notice`), then its format's Settings, and last the notes it folds
     (`Routine`)
     (`file-set-section/routine-notes.tsx`, `RoutineNotes`: a card whose fold
@@ -760,8 +760,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     Practitioners that need no decision by resource type (Patient, then
     Practitioner, `PEOPLE_TYPES`; empty when there are none), and the
     `fileSets`, each a `FileSet` (by its origin and format, the notes its
-    section says, every one `notePlaceOf` does not say above the write bar,
-    and
+    section says, every one but an `ActionRequired` note, which is said
+    above the write bar, and
     how many file sets its format brings) holding its `rowsByResourceType`
     in the order the types first come. `isEmpty` is whether there are
     neither, and `rowsByResourceTypeOf` every section's rows in order. The file sets are the batch's as read,

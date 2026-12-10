@@ -10,12 +10,11 @@
 import { FileSetOrigin, type FormatCopies } from '@wildflowerhealthio/importer-core/domain'
 import { type FormatKind } from '@wildflowerhealthio/importer-core/formats'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
-import { type FileSetNote, FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
+import { FileSetNote, FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, HashMap, Number as Num, Option, Order } from 'effect'
+import { Array as Arr, HashMap, Number as Num, Option, Order, Predicate } from 'effect'
 
 import { formatRegistry } from '../../registry.ts'
-import { notePlaceOf } from '../note-place.ts'
 import type { ReferencedRecords } from '../wording/row-text.ts'
 import * as AutomaticChoiceRecordRows from './automatic-choice-record-row/automatic-choice-record-rows.ts'
 import * as ResourceTypeRows from './resource-type-group/resource-type-rows.ts'
@@ -64,9 +63,6 @@ type ReviewedPlan = Pick<
 /** A file set's id over its format and its files (`FormatDecode.makeId`). */
 const idOfOrigin = ({ format, pickedFiles }: FileSetOrigin.Type): string =>
   FormatDecode.makeId(format, pickedFiles)
-
-/** Whether a file set's section says `note`: every note not said above the write bar (`notePlaceOf`). */
-const isSaidInSection = (note: FileSetNote.Type): boolean => notePlaceOf(note) !== 'aboveWriteBar'
 
 /** The file set a row's record is listed under, by its id. */
 const fileSetIdOf = (row: Row): string => idOfOrigin(row.entry.record.listedUnder)
@@ -150,7 +146,10 @@ const sectionsFromReview = (
     review.batchCopies.formats.flatMap(({ notes }) =>
       notes.map(
         ({ origin, notes: noted }) =>
-          [idOfOrigin(origin), Arr.filter(noted, isSaidInSection)] as const
+          [
+            idOfOrigin(origin),
+            Arr.filter(noted, Predicate.not(FileSetNote.is('ActionRequired'))),
+          ] as const
       )
     )
   )

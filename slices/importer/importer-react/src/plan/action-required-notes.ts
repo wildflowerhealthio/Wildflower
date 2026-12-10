@@ -1,16 +1,14 @@
 /**
- * Action-required notes: the notes of a batch said above the write bar
- * (`notePlaceOf`), each once, beside every file set that carries it.
+ * Action-required notes: the `ActionRequired` notes of a batch, said above
+ * the write bar, each once, beside every file set that carries it.
  *
  * @packageDocumentation
  */
 import type { BatchCopies, FileSetOrigin } from '@wildflowerhealthio/importer-core/domain'
 import type { FormatKind } from '@wildflowerhealthio/importer-core/formats'
-import type { FileSetNote } from '@wildflowerhealthio/importer-fundamentals'
+import { FileSetNote } from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr } from 'effect'
-
-import { notePlaceOf } from './note-place.ts'
 
 /** A file set a note is on: the registered format that read it, and its origin. */
 interface NotedFileSet {
@@ -39,7 +37,7 @@ const actionRequiredNotesOf = (batchCopies: BatchCopies): readonly ActionRequire
     batchCopies.formats.flatMap(({ format, notes }) =>
       notes.flatMap(({ origin, notes: fileSetNotes }) =>
         fileSetNotes
-          .filter((note) => notePlaceOf(note) === 'aboveWriteBar')
+          .filter(FileSetNote.is('ActionRequired'))
           .map((note) => ({ note, fileSet: { format, origin } }))
       )
     ),
