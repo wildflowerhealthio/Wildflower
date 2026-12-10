@@ -1,6 +1,6 @@
 import type { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
-import { cn, useIsWhollyInView } from '@wildflowerhealthio/react-kitchen-sink'
+import { cn, useElementSize, useIsWhollyInView } from '@wildflowerhealthio/react-kitchen-sink'
 import { Match, Option } from 'effect'
 import { type JSX, useEffect, useId, useState } from 'react'
 
@@ -25,12 +25,6 @@ interface WriteBarProps {
  */
 const CARD_HEIGHT_PROPERTY = '--write-bar-card-height'
 
-/** The size of the write bar's place in the page, which the place keeps while its card is docked. */
-interface PlaceSize {
-  readonly width: number
-  readonly height: number
-}
-
 /**
  * The write bar: a card with what describes Import at its start and Import
  * at its end, which wraps below it when the two do not fit on one row. What
@@ -52,36 +46,24 @@ interface PlaceSize {
 const WriteBar = ({ review, writeInFlight, settingsStatus }: WriteBarProps): JSX.Element => {
   const descriptionId = useId()
   const [place, setPlace] = useState<HTMLDivElement | null>(null)
-  const [placeSize, setPlaceSize] = useState<Option.Option<PlaceSize>>(Option.none())
   const [card, setCard] = useState<HTMLDivElement | null>(null)
   const isPlaceInView = useIsWhollyInView(place)
+  // While the card is docked the place is held at its last size, so it
+  // measures that size again.
+  const placeSize = useElementSize(place)
+  // The border box, so the home indicator's inset a docked card is padded
+  // with counts.
+  const cardHeight = Option.getOrUndefined(
+    Option.map(useElementSize(card), ({ height }) => `${height}px`)
+  )
   useEffect(() => {
-    if (place === null || typeof ResizeObserver === 'undefined') return undefined
-    // While the card is docked the place is held at its last size, so it
-    // reports that size again.
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry !== undefined) setPlaceSize(Option.some(entry.contentRect))
-    })
-    observer.observe(place)
-    return () => {
-      observer.disconnect()
-    }
-  }, [place])
-  useEffect(() => {
-    if (card === null || typeof ResizeObserver === 'undefined') return undefined
+    if (cardHeight === undefined) return undefined
     const rootStyle = document.documentElement.style
-    // The border box, so the home indicator's inset a docked card is padded
-    // with counts.
-    const observer = new ResizeObserver(([entry]) => {
-      const cardHeight = entry?.borderBoxSize[0]?.blockSize
-      if (cardHeight !== undefined) rootStyle.setProperty(CARD_HEIGHT_PROPERTY, `${cardHeight}px`)
-    })
-    observer.observe(card, { box: 'border-box' })
+    rootStyle.setProperty(CARD_HEIGHT_PROPERTY, cardHeight)
     return () => {
-      observer.disconnect()
       rootStyle.removeProperty(CARD_HEIGHT_PROPERTY)
     }
-  }, [card])
+  }, [cardHeight])
   const dockedPlaceSize = Option.filter(placeSize, () => !isPlaceInView)
   const isReadingAgain = settingsStatus._tag === 'ReadingAgain'
   const statusLine = (text: string): JSX.Element => (
