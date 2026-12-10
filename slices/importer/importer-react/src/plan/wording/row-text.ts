@@ -220,13 +220,14 @@ const detailOf = (
 }
 
 /**
- * The detail under an existing Patient's title in the existing-record
- * picker, read off the stored resource as {@link detailOf} reads a row's:
- * its birthDate and gender ("No birthDate" when it states none). `None` for
- * any other record: the picker lists a Practitioner's identifiers on their
- * own line, and has nothing more to say of it.
+ * The detail under an existing record's title in the existing-record
+ * picker, when its type has one, read off the stored resource as
+ * {@link detailOf} reads a row's: a Patient's birthDate and gender ("No
+ * birthDate" when it states none). A Practitioner has none: the picker
+ * lists its identifiers on their own line, and has nothing more to say of
+ * it.
  */
-const existingDetailIfPatient = (
+const maybeExistingRecordDetail = (
   now: DateTime.DateTime,
   existing: FhirResourceWithId
 ): Option.Option<string> =>
@@ -247,7 +248,7 @@ const existingDetailIfPatient = (
 
 export {
   detailOf,
-  existingDetailIfPatient,
+  maybeExistingRecordDetail,
   existingRecordTitleOf,
   namedRecordOf,
   referenceDisplayOf,

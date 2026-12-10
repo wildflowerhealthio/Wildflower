@@ -54,7 +54,11 @@ import {
   USE_THIS_RECORD_LABEL,
 } from '../wording/plan-text.ts'
 import * as RecordText from '../wording/record-text.ts'
-import { existingDetailIfPatient, existingRecordTitleOf, rowTitleOf } from '../wording/row-text.ts'
+import {
+  maybeExistingRecordDetail,
+  existingRecordTitleOf,
+  rowTitleOf,
+} from '../wording/row-text.ts'
 import * as ExistingRecordQuery from './existing-record-query.ts'
 import {
   type ExistingRecordSearch,
@@ -126,7 +130,7 @@ const identifierValuesOf = (resource: FhirResourceWithId): readonly string[] =>
 const searchedTextOf = (now: DateTime.DateTime, resource: FhirResourceWithId): string =>
   [
     existingRecordTitleOf(now, resource),
-    ...Option.toArray(existingDetailIfPatient(now, resource)),
+    ...Option.toArray(maybeExistingRecordDetail(now, resource)),
     ...identifierValuesOf(resource),
   ].join(' ')
 
@@ -167,7 +171,7 @@ const RecordOption = ({
             Option.getOrNull
           )}
         </span>
-        {existingDetailIfPatient(now, listed.resource).pipe(
+        {maybeExistingRecordDetail(now, listed.resource).pipe(
           Option.map((detail) => (
             <span key="detail" className={styles['existing-picker__record-detail']}>
               {detail}

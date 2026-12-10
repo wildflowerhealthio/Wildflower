@@ -164,18 +164,18 @@ describe('RowText.existingRecordTitleOf', () => {
   })
 })
 
-describe('RowText.existingDetailIfPatient', () => {
+describe('RowText.maybeExistingRecordDetail', () => {
   it('says a stored Patient’s birthDate and gender, and that one states no birthDate, and gives a Practitioner none', () => {
     expect([
-      RowText.existingDetailIfPatient(
+      RowText.maybeExistingRecordDetail(
         READ_AT,
         storedOf({ ...tyraWire({ gender: 'female' }), id: 's-1' })
       ),
-      RowText.existingDetailIfPatient(
+      RowText.maybeExistingRecordDetail(
         READ_AT,
         storedOf({ resourceType: 'Patient', id: 's-2', name: [{ family: 'Banks' }] })
       ),
-      RowText.existingDetailIfPatient(
+      RowText.maybeExistingRecordDetail(
         READ_AT,
         storedOf({
           resourceType: 'Practitioner',
