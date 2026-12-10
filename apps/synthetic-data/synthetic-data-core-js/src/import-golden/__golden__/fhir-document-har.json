@@ -1,8 +1,14 @@
 {
   "notes": {
     "har": [
-      "Duplicate of an earlier response — not imported: https://ehr.example.com/interconnect-fhir-oauth/api/FHIR/R4/Binary/bin-served?_format=json",
-      "A Binary served as its raw content, not as FHIR JSON — not imported: https://ehr.example.com/interconnect-fhir-oauth/api/FHIR/R4/Binary/bin-raw"
+      {
+        "_tag": "Routine",
+        "text": "Duplicate of an earlier response — not imported: https://ehr.example.com/interconnect-fhir-oauth/api/FHIR/R4/Binary/bin-served?_format=json"
+      },
+      {
+        "_tag": "AttentionNeeded",
+        "text": "A Binary served as its raw content, not as FHIR JSON — not imported: https://ehr.example.com/interconnect-fhir-oauth/api/FHIR/R4/Binary/bin-raw"
+      }
     ]
   },
   "plan": [

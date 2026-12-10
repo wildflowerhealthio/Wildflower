@@ -11,7 +11,11 @@ import {
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type FormatKind, formatKinds } from '@wildflowerhealthio/importer-core/formats'
-import { FormatDecode, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import {
+  FileSetNote,
+  FormatDecode,
+  type PickedFile,
+} from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, Equal, Option, ParseResult, Schema } from 'effect'
 import fc from 'fast-check'
@@ -464,18 +468,23 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
   const report = pickedFile(3, 'report.pdf')
   const unreadableReport = pickedFile(4, 'unreadable.pdf')
   const unreadableHar = pickedFile(5, 'unreadable.har')
+  const withActionOnly = pickedFile(6, 'with-action.har')
+  const routineNote = FileSetNote.routine('Matched no importer: https://example.test/a')
+  const actionNote = FileSetNote.actionRequired('Import only one of them.')
 
   /**
    * A HAR with a row, one whose only record needs a decision but whose
-   * decode noted something, one whose only record needs a decision, one
-   * unreadable; a LifeLabs report whose only record needs a decision, and
-   * one unreadable.
+   * decode noted something routine and something action-required, one whose
+   * only record needs a decision, one unreadable, one whose only record needs
+   * a decision and whose only note is action-required; a LifeLabs report
+   * whose only record needs a decision, and one unreadable.
    */
   const review = (): AutomaticChoiceSections.ReviewedPlan => {
     const plan = planOfEntries([
       observationOf('har', withRow, 'NoMatch'),
       observationOf('har', withNotes, 'NameMatchReferenced'),
       observationOf('har', withNothing, 'NameMatchReferenced'),
+      observationOf('har', withActionOnly, 'NameMatchReferenced'),
       observationOf('lifelabs-pdf', report, 'NameMatchReferenced'),
     ])
     const reviewed = reviewedPlanOf(plan)
@@ -499,7 +508,11 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
             notes: [
               {
                 origin: FileSetOrigin.fromPickedFiles('har', [withNotes]),
-                notes: ['Matched no importer: https://example.test/a'],
+                notes: [routineNote, actionNote],
+              },
+              {
+                origin: FileSetOrigin.fromPickedFiles('har', [withActionOnly]),
+                notes: [actionNote],
               },
             ],
             unreadableFiles: [unreadable('har', unreadableHar)],
@@ -515,7 +528,7 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
     }
   }
 
-  it('gives a file set a section when it has a row, when its decode noted something, or when its format has settings, unreadable files of such a format included, in the order of their files', () => {
+  it('gives a file set a section when it has a row, when its decode noted something but an action-required note, or when its format has settings, unreadable files of such a format included, in the order of their files', () => {
     // Arrange / Act
     const { people, fileSets } = automaticChoiceSectionsOf(review())
 
@@ -535,14 +548,14 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
         format: 'har',
         resourceTypes: ['Observation'],
         notes: [],
-        formatFileSets: 3,
+        formatFileSets: 4,
       },
       {
         files: ['with-notes.har'],
         format: 'har',
         resourceTypes: [],
-        notes: ['Matched no importer: https://example.test/a'],
-        formatFileSets: 3,
+        notes: [routineNote],
+        formatFileSets: 4,
       },
       {
         files: ['unreadable.pdf'],

@@ -6,6 +6,8 @@
  *
  * - danger reads the `--color-red-*` ramp (the same tokens as page-layout's
  *   `.error`);
+ * - warning reads the `--color-warning-*` semantic tokens, the yellow
+ *   `StatusBadge`'s and `PartialBanner`'s;
  * - success reads the `--color-success-*` semantic tokens, the green
  *   `StatusBadge`'s, on the faint `--color-success-tint` wash.
  */
@@ -26,6 +28,13 @@
   --notice-border: var(--color-red-7);
   --notice-glyph: var(--color-red-5);
   --notice-foreground: var(--color-red-3);
+}
+
+.notice--warning {
+  --notice-background: var(--color-warning-background);
+  --notice-border: var(--color-warning-border);
+  --notice-glyph: var(--color-warning);
+  --notice-foreground: var(--color-warning-foreground);
 }
 
 .notice--success {

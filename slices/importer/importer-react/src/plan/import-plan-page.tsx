@@ -7,6 +7,7 @@ import { LinkButton } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
 import { type JSX, useRef } from 'react'
 
+import { ActionRequiredNotices } from './action-required-notices.tsx'
 import { AutomaticChoiceRecords } from './automatic-choice-records/automatic-choice-records.tsx'
 import { useImportActions } from './import-actions-context.ts'
 import { ManualInspectionRecords } from './manual-inspection-records/manual-inspection-records.tsx'
@@ -44,9 +45,10 @@ interface ImportPlanPageProps {
  * file's Settings, and a way to cancel, in one column. While the
  * write is in flight there is no Cancel import, since the write lands
  * whatever the page shows. While the files are read again under changed
- * settings the plan under review stays and Import waits; settings that were
- * not applied, choices a read again could not keep, and edits it did not
- * keep, are said above the write bar. A row of the records decided
+ * settings the plan under review stays and Import waits; a file set's
+ * action-required notes, settings that were not applied, choices a read
+ * again could not keep, and edits it did not keep, are said above the write
+ * bar. A row of the records decided
  * automatically opens its record's sheet, which the {@link RecordSheetHost} around them holds and shows;
  * when the sheet closes and the row that opened it is no longer shown, the
  * Decided automatically heading takes focus.
@@ -72,6 +74,7 @@ const ImportPlanPage = ({
         writeInFlight={writeInFlight}
       />
       <ManualInspectionRecords review={review} writeInFlight={writeInFlight} />
+      <ActionRequiredNotices batchCopies={review.batchCopies} />
       {writeFailure.pipe(
         Option.map((failure) => <WriteFailureNotice key="write-failure" failure={failure} />),
         Option.getOrNull
