@@ -46,7 +46,7 @@ each format's React package for its settings picker only
 (`lifelabs-pdf-importer-react`, `dicom-importer-react`; HAR has no settings and
 no React package), the settings types of `lifelabs-pdf-importer-core` and
 `dicom-importer-core` and `fhir-ca-infoway`'s province names, which the line
-beside a file's Settings words, `fhir-r4` (the typed client,
+beside a file set's Settings words, `fhir-r4` (the typed client,
 `HumanName` and `FhirResourceSchema`, which the JSON editor encodes and decodes through), `fhir-r4-react` (the authed runner and the slice runtime layer),
 `positioned-text-web` (the pdfjs `PositionedTextExtractor` layer the read runs
 under), `react-kitchen-sink` (`cn`, `prefersReducedMotion`, and
@@ -164,7 +164,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     component of the review that calls an action reads it there with
     `useImportActions()`, which throws outside the screen's review: a row,
     a card, a group's menu, the existing-record picker's pick, the record
-    sheet's choice, the write bar, a file's Settings and the page's Cancel
+    sheet's choice, the write bar, a file set's Settings and the page's Cancel
     import. What changes with a
     choice or a phase stays a prop: the review, the plan, the rows, groups
     and entries, the possible merges, the settings, their status, the
@@ -1487,7 +1487,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   taken at once and kept on the plan read again; what merging would change
   shown before it is used, and only the field that fills a gap written,
   the stored phone number kept; Escape as a `cancel` event closing it), a
-  file's Settings (a DICOM study read again when its time zone
+  file set's Settings (a DICOM study read again when its time zone
   changes, the plan read before kept on screen and Import disabled until
   the read lands, the settings field keeping its element and focus, a
   capture's row keeping its Don't add, a choice made while the read is in
