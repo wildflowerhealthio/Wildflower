@@ -1,31 +1,32 @@
 /*
- * The write bar: its place in the page (`write-bar`), holding a card with
- * what describes Import at its start and Import at its end. When the two do
- * not fit on one row, Import wraps below.
+ * The write bar: a card (`write-bar`) with what describes Import at its
+ * start and Import at its end. When the two do not fit on one row, Import
+ * wraps below.
  *
- * Docked (`write-bar--docked`, which the bar sets while its place is not
- * wholly in view), the place keeps the size the bar gives it and the card
- * sits fixed on the window's bottom edge, at its place's left and as wide
- * (the bar gives it its width), above the content scrolling beneath. Its
- * background reaches the window's sides through a filled `border-image`
- * with a sideways outset, which paints outside the box without widening the
- * page, so its contents stay in the column, and it casts the docked bar's
- * shadow upward. Below it the home indicator's inset is kept clear. It is
- * never taller than half the window: past that, at a large zoom or in a
- * short window, it scrolls within itself, so all of it stays in reach.
+ * Docked (`write-bar--docked`, the same content the bar shows once its card
+ * is scrolled past), it sits fixed on the window's bottom edge, at the
+ * card's left and as wide (the bar gives it its width), above the content
+ * scrolling beneath. Its background reaches the window's sides through a
+ * filled `border-image` with a sideways outset, which paints outside the box
+ * without widening the page, so its contents stay in the column, and it
+ * casts the docked bar's shadow upward. Below it the home indicator's inset
+ * is kept clear. It is never taller than half the window: past that, at a
+ * large zoom or in a short window, it scrolls within itself, so all of it
+ * stays in reach. It fades and rises a few pixels in as it comes
+ * (`@starting-style`) and back out as it leaves (`write-bar--leaving`), and
+ * comes and goes at once under reduced motion.
  *
- * While the bar is on the page the document ends in room as tall as its
- * card (`--write-bar-card-height`, which the bar sets on the root), so the
- * docked card covers that room and nothing after the page, and the
- * document's scroll padding keeps what is focused or scrolled to clear of
- * the docked card.
+ * While the docked bar is on the page the document ends in room as tall as
+ * it (`--write-bar-docked-height`, which the bar sets on the root), so it
+ * covers that room and nothing after the page, and the document's scroll
+ * padding keeps what is focused or scrolled to clear of it.
  */
-:global(:root):has(.write-bar) {
-  padding-bottom: var(--write-bar-card-height, 0px);
-  scroll-padding-bottom: calc(var(--write-bar-card-height, 0px) + var(--space-7));
+:global(:root):has(.write-bar--docked) {
+  padding-bottom: var(--write-bar-docked-height, 0px);
+  scroll-padding-bottom: calc(var(--write-bar-docked-height, 0px) + var(--space-7));
 }
 
-.write-bar__card {
+.write-bar {
   box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
@@ -38,7 +39,7 @@
   box-shadow: var(--card-box-shadow);
 }
 
-.write-bar--docked .write-bar__card {
+.write-bar--docked {
   position: fixed;
   bottom: 0;
   z-index: 5;
@@ -50,6 +51,27 @@
     100vmax;
   box-shadow: none;
   filter: var(--docked-bar-filter);
+  transition:
+    opacity 160ms ease-out,
+    translate 160ms ease-out;
+}
+
+@starting-style {
+  .write-bar--docked {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+.write-bar--leaving {
+  opacity: 0;
+  translate: 0 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .write-bar--docked {
+    transition: none;
+  }
 }
 
 /* What the write holds, or that the files are read again. */

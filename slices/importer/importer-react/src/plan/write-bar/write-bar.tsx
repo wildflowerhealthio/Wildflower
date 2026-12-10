@@ -1,8 +1,8 @@
 import type { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
-import { cn, useElementSize, useIsWhollyInView } from '@wildflowerhealthio/react-kitchen-sink'
+import { cn, useElementSize, useIsAboveViewport } from '@wildflowerhealthio/react-kitchen-sink'
 import { Match, Option } from 'effect'
-import { type JSX, useEffect, useId, useState } from 'react'
+import { type JSX, type ReactNode, useEffect, useId, useLayoutEffect, useState } from 'react'
 
 import { fileSetLine, READING_AGAIN_MESSAGE } from '../wording/plan-text.ts'
 import { GoToRecordButton } from './go-to-record-button.tsx'
@@ -19,88 +19,178 @@ interface WriteBarProps {
   readonly settingsStatus: SettingsStatus
 }
 
-/**
- * The custom property on the document's root that holds the card's height,
- * which the page's end and its scroll padding read.
- */
-const CARD_HEIGHT_PROPERTY = '--write-bar-card-height'
+/** What {@link WriteBarContent} shows and does. */
+interface WriteBarContentProps extends WriteBarProps {
+  /** Whether its text is announced as it changes: in the page's card only, so a change is said once. */
+  readonly announcesChanges: boolean
+}
+
+/** What {@link DockedWriteBar} docks, and when. */
+interface DockedWriteBarProps {
+  /** Whether the page's card is scrolled past, so the docked bar shows. */
+  readonly isShown: boolean
+  /** The page's card: the docked bar is as wide, and hands focus to it as it leaves. */
+  readonly card: HTMLElement | null
+  /** The bar's content, docked. */
+  readonly children: ReactNode
+}
 
 /**
- * The write bar: a card with what describes Import at its start and Import
- * at its end, which wraps below it when the two do not fit on one row. What
- * describes Import, first that applies: while the files are read again
- * under changed settings, that they are, and Import waits; while a record
- * has no choice, how many need a decision (`GoToRecordButton`, which goes
- * to the first), and Import waits; else what the write holds, in the words
- * of a file set's line. Import is described by it through the id the bar
- * makes.
- *
- * The bar holds a place in the page. While that place is not wholly in
- * view, above the window or below it, the card docks to the window's bottom
- * edge (`write-bar--docked`), as wide as the place, and the place keeps its
- * size, so nothing around it moves. The card's height, docked or not, is
- * kept on the document's root (`--write-bar-card-height`), so the document
- * ends in room the docked card can cover, past whatever follows the page,
- * and what is focused or scrolled to stops clear of it.
+ * The custom property on the document's root that holds the docked bar's
+ * height, which the page's end and its scroll padding read.
  */
-const WriteBar = ({ review, writeInFlight, settingsStatus }: WriteBarProps): JSX.Element => {
+const DOCKED_HEIGHT_PROPERTY = '--write-bar-docked-height'
+
+/**
+ * The write bar's content, in the page's card and docked alike: what
+ * describes Import, then Import. What describes Import, first that applies:
+ * while the files are read again under changed settings, that they are, and
+ * Import waits; while a record has no choice, how many need a decision
+ * (`GoToRecordButton`, which goes to the first), and Import waits; else what
+ * the write holds, in the words of a file set's line. Import is described by
+ * it through an id each rendering makes.
+ */
+const WriteBarContent = ({
+  review,
+  writeInFlight,
+  settingsStatus,
+  announcesChanges,
+}: WriteBarContentProps): JSX.Element => {
   const descriptionId = useId()
-  const [place, setPlace] = useState<HTMLDivElement | null>(null)
-  const [card, setCard] = useState<HTMLDivElement | null>(null)
-  const isPlaceInView = useIsWhollyInView(place)
-  // While the card is docked the place is held at its last size, so it
-  // measures that size again.
-  const placeSize = useElementSize(place)
-  // The border box, so the home indicator's inset a docked card is padded
-  // with counts.
-  const cardHeight = Option.getOrUndefined(
-    Option.map(useElementSize(card), ({ height }) => `${height}px`)
-  )
-  useEffect(() => {
-    if (cardHeight === undefined) return undefined
-    const rootStyle = document.documentElement.style
-    rootStyle.setProperty(CARD_HEIGHT_PROPERTY, cardHeight)
-    return () => {
-      rootStyle.removeProperty(CARD_HEIGHT_PROPERTY)
-    }
-  }, [cardHeight])
-  const dockedPlaceSize = Option.filter(placeSize, () => !isPlaceInView)
   const isReadingAgain = settingsStatus._tag === 'ReadingAgain'
   const statusLine = (text: string): JSX.Element => (
-    <p id={descriptionId} role="status" className={styles['write-bar__status']}>
+    <p
+      id={descriptionId}
+      role={announcesChanges ? 'status' : undefined}
+      className={styles['write-bar__status']}
+    >
       {text}
     </p>
   )
   return (
+    <>
+      {isReadingAgain
+        ? statusLine(READING_AGAIN_MESSAGE)
+        : Match.value(review.write).pipe(
+            Match.tag('Blocked', ({ undecided }) => (
+              <GoToRecordButton plan={review.plan} undecided={undecided} id={descriptionId} />
+            )),
+            Match.tag('Ready', () => statusLine(fileSetLine(review.totals.overall))),
+            Match.exhaustive
+          )}
+      <WriteButton
+        disabled={isReadingAgain || review.write._tag === 'Blocked'}
+        writeInFlight={writeInFlight}
+        descriptionId={descriptionId}
+      />
+    </>
+  )
+}
+
+/**
+ * When `dockedBar` holds focus, focus the control at the same place in
+ * `card`: the two render one content, so their controls line up.
+ */
+const handFocusToCard = (dockedBar: HTMLElement, card: HTMLElement | null): void => {
+  const focusedIndex = Array.from(dockedBar.querySelectorAll('button')).findIndex(
+    (control) => control === document.activeElement
+  )
+  if (focusedIndex === -1) return
+  card?.querySelectorAll('button')[focusedIndex]?.focus()
+}
+
+/**
+ * The write bar docked to the window's bottom edge while the page's card is
+ * scrolled past: as wide as the card, over the content. It fades in as it
+ * comes and out as it leaves; while it leaves it is inert, and it is gone
+ * once its fade ends. Leaving or removed while it holds focus, it hands
+ * focus to the same control in the card. Its height is kept on the
+ * document's root (`--write-bar-docked-height`) while it is on the page.
+ */
+const DockedWriteBar = ({ isShown, card, children }: DockedWriteBarProps): JSX.Element | null => {
+  const [dockedBar, setDockedBar] = useState<HTMLDivElement | null>(null)
+  const [isOnPage, setIsOnPage] = useState(isShown)
+  if (isShown && !isOnPage) setIsOnPage(true)
+  const isLeaving = isOnPage && !isShown
+  const cardWidth = Option.map(useElementSize(card), ({ width }) => ({ width }))
+  // The border box, so the home indicator's inset it is padded with counts.
+  const dockedHeight = Option.getOrUndefined(
+    Option.map(useElementSize(dockedBar), ({ height }) => `${height}px`)
+  )
+  useEffect(() => {
+    if (dockedHeight === undefined) return undefined
+    const rootStyle = document.documentElement.style
+    rootStyle.setProperty(DOCKED_HEIGHT_PROPERTY, dockedHeight)
+    return () => {
+      rootStyle.removeProperty(DOCKED_HEIGHT_PROPERTY)
+    }
+  }, [dockedHeight])
+  // A layout effect's cleanup runs before the browser moves focus off an
+  // inert bar, and before a removed one leaves the document.
+  useLayoutEffect(() => {
+    if (dockedBar === null || isLeaving) return undefined
+    return () => {
+      handFocusToCard(dockedBar, card)
+    }
+  }, [dockedBar, card, isLeaving])
+  useEffect(() => {
+    if (dockedBar === null || !isLeaving) return undefined
+    let isStillLeaving = true
+    // No fade runs under reduced motion: none to wait for.
+    void Promise.allSettled(dockedBar.getAnimations().map(({ finished }) => finished)).then(() => {
+      if (isStillLeaving) setIsOnPage(false)
+    })
+    return () => {
+      isStillLeaving = false
+    }
+  }, [dockedBar, isLeaving])
+  return isOnPage ? (
     <div
-      ref={setPlace}
+      ref={setDockedBar}
       className={cn(
         styles['write-bar'],
-        Option.isSome(dockedPlaceSize) && styles['write-bar--docked']
+        styles['write-bar--docked'],
+        isLeaving && styles['write-bar--leaving']
       )}
-      style={Option.getOrUndefined(Option.map(dockedPlaceSize, ({ height }) => ({ height })))}
+      style={Option.getOrUndefined(cardWidth)}
+      inert={isLeaving}
     >
-      <div
-        ref={setCard}
-        className={styles['write-bar__card']}
-        style={Option.getOrUndefined(Option.map(dockedPlaceSize, ({ width }) => ({ width })))}
-      >
-        {isReadingAgain
-          ? statusLine(READING_AGAIN_MESSAGE)
-          : Match.value(review.write).pipe(
-              Match.tag('Blocked', ({ undecided }) => (
-                <GoToRecordButton plan={review.plan} undecided={undecided} id={descriptionId} />
-              )),
-              Match.tag('Ready', () => statusLine(fileSetLine(review.totals.overall))),
-              Match.exhaustive
-            )}
-        <WriteButton
-          disabled={isReadingAgain || review.write._tag === 'Blocked'}
+      {children}
+    </div>
+  ) : null
+}
+
+/**
+ * The write bar: a card in the page with {@link WriteBarContent}, what
+ * describes Import at its start and Import at its end, which wraps below it
+ * when the two do not fit on one row. The card stays where it is. Once it
+ * is scrolled past, wholly above the window, the same content docks to the
+ * window's bottom edge ({@link DockedWriteBar}), after the card in the
+ * document, and leaves once the card is back in the window. Only the card's
+ * text is announced as it changes.
+ */
+const WriteBar = ({ review, writeInFlight, settingsStatus }: WriteBarProps): JSX.Element => {
+  const [card, setCard] = useState<HTMLDivElement | null>(null)
+  const isCardScrolledPast = useIsAboveViewport(card)
+  return (
+    <>
+      <div ref={setCard} className={styles['write-bar']}>
+        <WriteBarContent
+          review={review}
           writeInFlight={writeInFlight}
-          descriptionId={descriptionId}
+          settingsStatus={settingsStatus}
+          announcesChanges
         />
       </div>
-    </div>
+      <DockedWriteBar isShown={isCardScrolledPast} card={card}>
+        <WriteBarContent
+          review={review}
+          writeInFlight={writeInFlight}
+          settingsStatus={settingsStatus}
+          announcesChanges={false}
+        />
+      </DockedWriteBar>
+    </>
   )
 }
 
