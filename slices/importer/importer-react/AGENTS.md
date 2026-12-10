@@ -705,20 +705,27 @@ The importer has no HTTP wire union to derive, so there is no separate
     updated · 49 linked"). Import is described by the text through the id
     the bar makes, and is busy while the write is in flight (`aria-busy`,
     react-tundraish's `InlineSpinner`, **Importing…**). The record's own
-    card carries its title. The bar holds a place in the page; while that
-    place is not wholly in view, above the window or below it
-    (react-kitchen-sink's `useIsWhollyInView`), the card docks to the
-    window's bottom edge, as wide as the place and over the content, its
-    background running to the window's sides with the docked bar's shadow
-    cast upward (react-tundraish's `--docked-bar-filter`) and the home
-    indicator's inset kept clear below it, never taller than half the
-    window (past that it scrolls within itself), and the place keeps its
-    size (react-kitchen-sink's `useElementSize`), so nothing around it moves. The card's height
-    is kept on the document's root (`--write-bar-card-height`) while the
-    bar is on the page: the document ends in room that tall, so the docked
-    card covers nothing after the page (the app's Show walkthrough again
-    included), and the root's `scroll-padding-bottom` keeps what is
-    focused or scrolled to clear of it.
+    card carries its title. The card stays where it is in the page. Once
+    it is scrolled past, wholly above the window (react-kitchen-sink's
+    `useIsAboveViewport`), the same content (`WriteBarContent`, rendered
+    in both places, each Import described by its own text, and only the
+    card's text a live region) docks to the window's bottom edge
+    (`DockedWriteBar`, after the card in the document and in the tab
+    order), as wide as the card (react-kitchen-sink's `useElementSize`)
+    and over the content, its background running to the window's sides
+    with the docked bar's shadow cast upward (react-tundraish's
+    `--docked-bar-filter`) and the home indicator's inset kept clear below
+    it, never taller than half the window (past that it scrolls within
+    itself). It fades in as it comes; once the card is back in the window
+    it fades out, inert, and is gone when the fade ends, handing focus to
+    the same control in the card if it held it; under reduced motion it
+    comes and goes at once. Nothing is docked while the card is in the
+    window or below it. The docked bar's height is kept on the document's
+    root (`--write-bar-docked-height`) while it is on the page: the
+    document ends in room that tall, so it covers nothing after the page
+    (the app's Show walkthrough again included), and the root's
+    `scroll-padding-bottom` keeps what is focused or scrolled to clear of
+    it.
   - `automatic-choice-records/automatic-choice-records.tsx` — `AutomaticChoiceRecords`, the **Decided automatically** section,
     only when it has a section: a divider, the kicker "Optional",
     the heading, "N records. Matched by identifier, or with no similar
@@ -1540,7 +1547,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   sets every record of a group from its menu, the rows not shown and those
   folded included;
   `plan/write-bar/write-section.test.tsx` renders what the Import these
-  records section, its bar and the lines above it say for each state, and that the card's height is kept on the document's root only while the bar is on the page, `plan/summary-card/summary-card.test.tsx`
+  records section, its bar and the lines above it say for each state, that nothing is docked while the card is in the window or below it, that the same content docks once it is scrolled past with its own descriptions and no second live region, inert while it fades out and gone with its height on the root once the fade ends, and that it hands focus to the card's Import as it leaves, `plan/summary-card/summary-card.test.tsx`
   the summary's title and open count and `summary-files.test.ts` its file
   lines and picked-file count, and
   `plan/manual-inspection-records/manual-inspection-records.test.tsx` a card per
