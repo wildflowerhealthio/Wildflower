@@ -9,7 +9,7 @@ import { ReadAgainFailure, SettingsStatus } from '@wildflowerhealthio/importer-c
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import { Option } from 'effect'
-import { afterEach, describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { formatRegistry } from '../../registry.ts'
 import { renderInPlanContexts } from '../plan-contexts.test-helpers.tsx'
@@ -102,7 +102,16 @@ const writeButton = (): HTMLButtonElement =>
 const descriptionOf = (button: HTMLButtonElement): HTMLElement | null =>
   document.getElementById(button.getAttribute('aria-describedby') ?? '')
 
-afterEach(cleanup)
+/** What the fake `ResizeObserver` reports of an element: the sizes the write bar reads. */
+interface ReportedSize {
+  readonly contentRect: { readonly width: number; readonly height: number }
+  readonly borderBoxSize: readonly { readonly blockSize: number }[]
+}
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 describe('WriteSection', () => {
   it('heads the section and says the records are written together while there is an Import', () => {
@@ -218,5 +227,33 @@ describe('WriteSection', () => {
       shownAboveImport: shown,
       none: said.map((text) => none.textContent.includes(text)),
     }).toEqual({ shownAboveImport: [true, true, true], none: [false, false, false] })
+  })
+
+  it("keeps the card's height on the document's root while the bar is on the page, and none once it leaves", () => {
+    // jsdom has no `ResizeObserver`: this one reports a size to every
+    // element observed, as the browser would on its first layout.
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        private readonly report: (entries: readonly ReportedSize[]) => void
+        constructor(report: (entries: readonly ReportedSize[]) => void) {
+          this.report = report
+        }
+        observe(): void {
+          this.report([
+            { contentRect: { width: 600, height: 90 }, borderBoxSize: [{ blockSize: 90 }] },
+          ])
+        }
+        disconnect(): void {}
+      }
+    )
+    const cardHeight = (): string =>
+      document.documentElement.style.getPropertyValue('--write-bar-card-height')
+
+    renderSection(ready)
+    const onThePage = cardHeight()
+    cleanup()
+
+    expect({ onThePage, gone: cardHeight() }).toEqual({ onThePage: '90px', gone: '' })
   })
 })
