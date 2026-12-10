@@ -94,7 +94,7 @@ const onlyFileSetOf = <K extends FormatKind>(
     onNonEmpty: ([fileSet, ...others]) =>
       others.length === 0 && decoded.unreadableFiles.length === 0
         ? Effect.succeed(fileSet)
-        : Effect.dieMessage('A file set read again gave more than one file set'),
+        : Effect.dieMessage('A file set read again gave more than that file set'),
   })
 
 /**
