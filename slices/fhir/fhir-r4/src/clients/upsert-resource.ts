@@ -68,6 +68,9 @@ const upsertResource = (
       case 'MedicationDispense':
         yield* client.MedicationDispense.Update({ path, payload: { ...resource, id } })
         break
+      case 'MedicationStatement':
+        yield* client.MedicationStatement.Update({ path, payload: { ...resource, id } })
+        break
       case 'DocumentReference':
         yield* client.DocumentReference.Update({ path, payload: { ...resource, id } })
         break

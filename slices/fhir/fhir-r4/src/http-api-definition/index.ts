@@ -11,6 +11,7 @@ import * as Immunization from './immunization.ts'
 import * as Location from './location.ts'
 import * as MedicationDispense from './medication-dispense.ts'
 import * as MedicationRequest from './medication-request.ts'
+import * as MedicationStatement from './medication-statement.ts'
 import * as Observation from './observation.ts'
 import * as Organization from './organization.ts'
 import * as Patient from './patient.ts'
@@ -26,6 +27,7 @@ const FhirResourcesApi: HttpApi.HttpApi<
   | typeof Observation.httpApiGroup
   | typeof MedicationRequest.httpApiGroup
   | typeof MedicationDispense.httpApiGroup
+  | typeof MedicationStatement.httpApiGroup
   | typeof DocumentReference.httpApiGroup
   | typeof DiagnosticReport.httpApiGroup
   | typeof Practitioner.httpApiGroup
@@ -46,6 +48,7 @@ const FhirResourcesApi: HttpApi.HttpApi<
   .add(Observation.httpApiGroup)
   .add(MedicationRequest.httpApiGroup)
   .add(MedicationDispense.httpApiGroup)
+  .add(MedicationStatement.httpApiGroup)
   .add(DocumentReference.httpApiGroup)
   .add(DiagnosticReport.httpApiGroup)
   .add(Practitioner.httpApiGroup)
@@ -73,6 +76,7 @@ export {
   Location,
   MedicationDispense,
   MedicationRequest,
+  MedicationStatement,
   Observation,
   Organization,
   Patient,

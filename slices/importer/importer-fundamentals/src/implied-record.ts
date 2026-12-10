@@ -92,6 +92,8 @@ const IMPLIED_RECORD_MAKERS: {
   MedicationRequest: Option.none(),
   // `status` and `medication[x]`.
   MedicationDispense: Option.none(),
+  // `status`, `medication[x]` and `subject`.
+  MedicationStatement: Option.none(),
   // `status` and `content`.
   DocumentReference: Option.none(),
   // `status` and `code`.
