@@ -451,7 +451,7 @@ describe('record keys', () => {
     expect(serviceRequest?.identifier[0]?.assigner?.display).toBe('RADIOLOGY')
   })
 
-  it('keys an ImagingStudy by its Study Instance UID and names the others by their keys', () => {
+  it('keys an ImagingStudy by its Study Instance UID and names the others by their keys, displayed', () => {
     const header = minimalHeader({ issuerOfAccessionNumber: ISO_ISSUER })
     const { imagingStudy } = resourcesOfHeader(header)
     expect(imagingStudyKeyOf(header)).toEqual({
@@ -465,12 +465,14 @@ describe('record keys', () => {
       referenceOf({
         type: 'Patient',
         identifier: { system: DicomIdentifierSystem.PatientId, value: 'P001' },
+        display: 'Doe John',
       })
     )
     expect(imagingStudy?.basedOn).toEqual([
       referenceOf({
         type: 'ServiceRequest',
         identifier: { system: 'urn:oid:2.16.840.1.113883.3.42', value: 'ACC001' },
+        display: 'CT of Chest',
       }),
     ])
   })
@@ -479,6 +481,46 @@ describe('record keys', () => {
     const keyOf = (issuerOfPatientId: string): Option.Option<DetachedResource.Key> =>
       patientKeyOf(minimalHeader({ issuerOfPatientId }))
     expect(keyOf('NORTH')).toEqual(keyOf('SOUTH'))
+  })
+})
+
+describe('reference displays', () => {
+  it('displays each subject as the name the Patient record goes by', () => {
+    // Act
+    const { serviceRequest, imagingStudy } = resourcesOfHeader(minimalHeader())
+
+    // Assert
+    expect([serviceRequest?.subject.display, imagingStudy?.subject.display]).toEqual([
+      'Doe John',
+      'Doe John',
+    ])
+  })
+
+  it('leaves each subject undisplayed when the file states no patient name', () => {
+    // Act
+    const { serviceRequest, imagingStudy } = resourcesOfHeader(
+      minimalHeader({ patientName: undefined })
+    )
+
+    // Assert
+    expect([serviceRequest?.subject.display, imagingStudy?.subject.display]).toEqual([null, null])
+  })
+
+  it('displays basedOn as the order’s procedure, else the study’s description, else its accession number', () => {
+    // Arrange
+    const headers = [
+      minimalHeader(),
+      minimalHeader({ requestedProcedureDescription: undefined }),
+      minimalHeader({ requestedProcedureDescription: undefined, studyDescription: undefined }),
+    ]
+
+    // Act
+    const displays = headers.map((header) =>
+      resourcesOfHeader(header).imagingStudy?.basedOn.map(({ display }) => display)
+    )
+
+    // Assert
+    expect(displays).toEqual([['CT of Chest'], ['CT Chest'], ['Accession ACC001']])
   })
 })
 

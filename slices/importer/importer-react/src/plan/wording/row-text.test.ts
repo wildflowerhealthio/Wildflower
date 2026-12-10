@@ -333,6 +333,55 @@ describe('RowText.detailOf', () => {
     ])
   })
 
+  it('names an ImagingStudy’s order by the order’s title, not by the display the study holds', () => {
+    // Arrange — as the DICOM importer writes a study and the order it is based on
+    const chestCtOrder = resolvedOf(
+      entryOf(
+        {
+          resourceType: 'ServiceRequest',
+          status: 'completed',
+          intent: 'order',
+          subject: { reference: 'Patient/p-1' },
+          code: { text: 'Chest CT' },
+        },
+        'ServiceRequest/wf-2dcc'
+      ),
+      'Create',
+      Option.some('wf-2dcc')
+    )
+    const study = resolvedOf(
+      entryOf(
+        {
+          resourceType: 'ImagingStudy',
+          status: 'available',
+          subject: { reference: 'Patient/p-1' },
+          modality: [{ code: 'CT' }],
+          description: 'Chest',
+          started: '2024-03-02T15:30:22.000Z',
+        },
+        'ImagingStudy/wf-09cd'
+      ),
+      'Create',
+      Option.some('wf-09cd'),
+      {
+        subject: { reference: 'Patient/p-1', display: 'Banks Tyra' },
+        basedOn: [{ reference: 'ServiceRequest/wf-2dcc', display: 'CT of Chest' }],
+      },
+      { subject: tyra.entry, 'basedOn[0]': chestCtOrder.entry }
+    )
+    const studyReferencedRecords = RowText.referencedRecordsOf(READ_AT, [tyra, chestCtOrder, study])
+
+    // Act
+    const title = RowText.rowTitleOf(READ_AT, study.entry)
+    const detail = RowText.detailOf(READ_AT, studyReferencedRecords, study)
+
+    // Assert
+    expect([title, detail]).toEqual([
+      'CT Chest · 2024-03-02',
+      RowText.RowDetail.Text({ text: 'basedOn: Chest CT · subject: Tyra Banks' }),
+    ])
+  })
+
   it('counts the references held in an extension rather than naming each, which the record’s sheet still lists', () => {
     // Arrange — a dispense at a pharmacy location an extension names, of a drug a reference names
     const dispense = resolvedOf(

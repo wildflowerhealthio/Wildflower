@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import {
   CanadianCodingSystem,
+  IdentifierTypeCoding,
   WILDFLOWER_CODE_SYSTEM_BASE,
   WILDFLOWER_EXTENSION_BASE,
   WildflowerCodeSystem,
@@ -30,6 +31,7 @@ describe('terminology', () => {
     // `Coding.system` decodes to a `URL`; a reader compares its `href` to these.
     for (const url of [
       ...Object.values(CanadianCodingSystem),
+      ...Object.values(IdentifierTypeCoding).map(({ system }) => system),
       ...Object.values(WildflowerCodeSystem),
       ...Object.values(WildflowerExtension),
     ]) {

@@ -176,6 +176,94 @@ describe('summaryIfDescribed', () => {
     expect(summaryIfDescribed(decoded(bare))).toEqual(Option.none())
   })
 
+  it('summarises an ImagingStudy by its modalities in series order and its description, then the day it started', () => {
+    // Arrange
+    const studyOf = (fields: object): FhirResource =>
+      decoded({
+        resourceType: 'ImagingStudy',
+        id: 'is-1',
+        status: 'available',
+        subject: { reference: 'Patient/pat-7' },
+        ...fields,
+      })
+    const ct = { system: 'http://dicom.nema.org/resources/ontology/DCM', code: 'CT' }
+    const pt = { system: 'http://dicom.nema.org/resources/ontology/DCM', code: 'PT' }
+    const studies = [
+      studyOf({ modality: [ct], description: 'Chest', started: '2024-03-02T15:30:22.000Z' }),
+      studyOf({ modality: [ct], started: '2024-03-02T15:30:22.000Z' }),
+      studyOf({ modality: [pt, ct], description: 'Whole body', started: '2024-03-02' }),
+      studyOf({}),
+    ]
+
+    // Act
+    const summaries = studies.map(summaryIfDescribed)
+
+    // Assert
+    expect(summaries).toEqual([
+      Option.some('CT Chest · 2024-03-02'),
+      Option.some('CT · 2024-03-02'),
+      Option.some('PT CT Whole body · 2024-03-02'),
+      Option.none(),
+    ])
+  })
+
+  it('dates an ImagingStudy by the UTC day of the instant it started', () => {
+    // Arrange — 8 pm in Toronto on 2 March is 1 am UTC on 3 March
+    const study = decoded({
+      resourceType: 'ImagingStudy',
+      id: 'is-2',
+      status: 'available',
+      subject: { reference: 'Patient/pat-7' },
+      modality: [{ code: 'CT' }],
+      description: 'Chest',
+      started: '2024-03-03T01:00:00.000Z',
+    })
+
+    // Act
+    const summary = summaryIfDescribed(study)
+
+    // Assert
+    expect(summary).toEqual(Option.some('CT Chest · 2024-03-03'))
+  })
+
+  it('summarises a ServiceRequest by its code, else by an identifier typed an accession number, whichever system it is in', () => {
+    // Arrange
+    const requestOf = (fields: object): FhirResource =>
+      decoded({
+        resourceType: 'ServiceRequest',
+        id: 'sr-1',
+        status: 'completed',
+        intent: 'order',
+        subject: { reference: 'Patient/pat-7' },
+        ...fields,
+      })
+    const accessionNumber = {
+      type: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/v2-0203', code: 'ACSN' }] },
+      system: 'https://hospital.example/accession',
+      value: '12345',
+    }
+    const placerNumber = {
+      type: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/v2-0203', code: 'PLAC' }] },
+      system: 'https://hospital.example/placer',
+      value: '678',
+    }
+    const requests = [
+      requestOf({ code: { text: 'Chest CT' }, identifier: [accessionNumber] }),
+      requestOf({ identifier: [placerNumber, accessionNumber] }),
+      requestOf({ identifier: [placerNumber] }),
+    ]
+
+    // Act
+    const summaries = requests.map(summaryIfDescribed)
+
+    // Assert
+    expect(summaries).toEqual([
+      Option.some('Chest CT'),
+      Option.some('Accession 12345'),
+      Option.none(),
+    ])
+  })
+
   it('gives a DocumentReference no summary', () => {
     // Arrange
     const document = {
@@ -233,6 +321,8 @@ describe('summaryIfDescribed', () => {
       { resourceType: 'MedicationDispense', id: 'md-9' },
       { resourceType: 'Observation', id: 'obs-9', valueString: 'positive' },
       { resourceType: 'DiagnosticReport', id: 'dr-9', status: 'final' },
+      { resourceType: 'ImagingStudy', id: 'is-9', description: 'Chest' },
+      { resourceType: 'ServiceRequest', id: 'sr-9' },
     ] as unknown as readonly FhirResource[]
     // oxlint-enable typescript/no-unsafe-type-assertion
 
@@ -247,6 +337,8 @@ describe('summaryIfDescribed', () => {
       Option.none(),
       Option.some('positive'),
       Option.some('final'),
+      Option.some('Chest'),
+      Option.none(),
     ])
   })
 
