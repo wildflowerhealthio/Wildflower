@@ -9,6 +9,7 @@ import {
   Binary,
   CarePlan,
   type CarePlanActivityDetail,
+  Condition,
   DiagnosticReport,
   DocumentReference,
   LogicalReference,
@@ -319,6 +320,17 @@ const TOUCHED_FIELDS = {
     'protocolApplied',
   ],
   Location: ['id', 'identifier', 'managingOrganization', 'partOf', 'endpoint'],
+  Condition: [
+    'id',
+    'identifier',
+    'subject',
+    'encounter',
+    'recorder',
+    'asserter',
+    'stage',
+    'evidence',
+    'note',
+  ],
 } as const satisfies Record<FhirResource['resourceType'], readonly string[]>
 
 // ---------------------------------------------------------------------------
@@ -600,6 +612,15 @@ const REWRITTEN_REFERENCE_PATHS = {
     'reasonReference',
   ],
   Location: ['endpoint', 'managingOrganization', 'partOf'],
+  Condition: [
+    'asserter',
+    'encounter',
+    'evidence.detail',
+    'note.authorReference',
+    'recorder',
+    'stage.assessment',
+    'subject',
+  ],
 } as const satisfies Record<FhirResource['resourceType'], readonly string[]>
 
 /**
@@ -624,6 +645,7 @@ const ATTACHMENT_URL_PATHS = {
   Organization: [],
   Immunization: [],
   Location: [],
+  Condition: [],
 } as const satisfies Record<FhirResource['resourceType'], readonly string[]>
 
 const SCHEMA_FOR = {
@@ -644,6 +666,7 @@ const SCHEMA_FOR = {
   Organization: Organization.Schema,
   Immunization: Immunization.Schema,
   Location: Location.Schema,
+  Condition: Condition.Schema,
 } as const satisfies Record<FhirResource['resourceType'], Schema.Schema.Any>
 
 describe('reference coverage is derived from the schemas, not asserted by hand', () => {
@@ -727,6 +750,7 @@ const resources: readonly FhirResource[] = [
   { ...sample(Organization.Schema, 25), id: 'src-1' },
   { ...sample(Immunization.Schema, 26), id: 'src-1' },
   { ...sample(Location.Schema, 27), id: 'src-1' },
+  { ...sample(Condition.Schema, 28), id: 'src-1' },
 ]
 
 /** A Patient detached, narrowed back to a Patient. */
