@@ -22,7 +22,7 @@ const NOTED_CAPTURE: AutomaticChoiceSections.FileSet = {
     []
   ),
   rowsByResourceType: [],
-  notes: [
+  notesSaidInSection: [
     FileSetNote.routine('Matched no importer: https://example.test/sign-in'),
     FileSetNote.attentionNeeded('Could not be parsed and will not import: https://example.test/x'),
     FileSetNote.routine('Matched no importer: https://example.test/home'),

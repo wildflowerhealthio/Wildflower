@@ -35,10 +35,11 @@ interface FileSet {
   readonly placed: PlacedFileSet.Type
   readonly rowsByResourceType: readonly ResourceTypeRows.Type[]
   /**
-   * Its notes (`notesOf`), in order, but for an action-required note, which
-   * the page says above the write bar instead.
+   * The notes its section says, in order: its notes (`notesOf`) but for an
+   * action-required one, which the page says above the write bar instead
+   * (`actionRequiredNotesOf`).
    */
-  readonly notes: readonly FileSetNote.Type[]
+  readonly notesSaidInSection: readonly FileSetNote.Type[]
 }
 
 /**
@@ -115,13 +116,17 @@ const sectionsFromReview = (
     const rows = HashMap.get(rowsByFileSet, FileSetOrigin.idOf(placed.origin)).pipe(
       Option.getOrElse((): readonly Row[] => [])
     )
-    const notes = notesOf(formatRegistry, review, placed).filter(
+    const notesSaidInSection = notesOf(formatRegistry, review, placed).filter(
       Predicate.not(FileSetNote.is('ActionRequired'))
     )
     const hasSomethingToShow =
-      rows.length > 0 || notes.length > 0 || hasSettings(placed.origin.format)
+      rows.length > 0 || notesSaidInSection.length > 0 || hasSettings(placed.origin.format)
     return hasSomethingToShow
-      ? Option.some({ placed, rowsByResourceType: groupByResourceType(rows), notes })
+      ? Option.some({
+          placed,
+          rowsByResourceType: groupByResourceType(rows),
+          notesSaidInSection,
+        })
       : Option.none()
   })
   return { people: peopleByResourceType, fileSets }

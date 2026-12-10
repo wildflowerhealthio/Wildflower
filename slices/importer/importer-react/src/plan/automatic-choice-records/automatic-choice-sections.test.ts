@@ -534,32 +534,32 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
         files: fileSet.placed.origin.pickedFiles.map(({ fileName }) => fileName),
         format: fileSet.placed.origin.format,
         resourceTypes: fileSet.rowsByResourceType.map(({ resourceType }) => resourceType),
-        notes: fileSet.notes,
+        notesSaidInSection: fileSet.notesSaidInSection,
       }))
     ).toEqual([
       {
         files: ['with-row.har'],
         format: 'har',
         resourceTypes: ['Observation'],
-        notes: [],
+        notesSaidInSection: [],
       },
       {
         files: ['with-notes.har'],
         format: 'har',
         resourceTypes: [],
-        notes: [routineNote],
+        notesSaidInSection: [routineNote],
       },
       {
         files: ['unreadable.pdf'],
         format: 'lifelabs-pdf',
         resourceTypes: [],
-        notes: [],
+        notesSaidInSection: [],
       },
       {
         files: ['report.pdf'],
         format: 'lifelabs-pdf',
         resourceTypes: [],
-        notes: [],
+        notesSaidInSection: [],
       },
     ])
   })

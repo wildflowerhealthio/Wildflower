@@ -37,10 +37,10 @@ const FileSetSection = ({
   now,
   plan,
 }: FileSetSectionProps): JSX.Element => {
-  const { placed, rowsByResourceType, notes } = fileSet
+  const { placed, rowsByResourceType, notesSaidInSection } = fileSet
   const { formatTitle, fileNames } = fileSetTitleOf(placed.origin)
-  const lineNotes = notes.filter(FileSetNote.is('AttentionNeeded'))
-  const foldedNotes = notes.filter(FileSetNote.is('Routine'))
+  const lineNotes = notesSaidInSection.filter(FileSetNote.is('AttentionNeeded'))
+  const foldedNotes = notesSaidInSection.filter(FileSetNote.is('Routine'))
   const headingDomId = useId()
   const filesDomId = useId()
   return (
