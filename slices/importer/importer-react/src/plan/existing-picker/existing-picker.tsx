@@ -55,7 +55,7 @@ import {
 } from '../wording/plan-text.ts'
 import * as RecordText from '../wording/record-text.ts'
 import {
-  maybeExistingRecordDetail,
+  existingRecordSubtitleIfAny,
   existingRecordTitleOf,
   rowTitleOf,
 } from '../wording/row-text.ts'
@@ -126,15 +126,15 @@ const listedOf = ({ resource, knownBy }: ExistingRecord.Type): ListedRecord => (
 const identifierValuesOf = (resource: FhirResourceWithId): readonly string[] =>
   MatchQuery.qualifiedIdentifiersOf(resource).map(({ value }) => value)
 
-/** The text a listed record is searched in: its title, a Patient's detail and its identifiers' values. */
+/** The text a listed record is searched in: its title, its subtitle if any and its identifiers' values. */
 const searchedTextOf = (now: DateTime.DateTime, resource: FhirResourceWithId): string =>
   [
     existingRecordTitleOf(now, resource),
-    ...Option.toArray(maybeExistingRecordDetail(now, resource)),
+    ...Option.toArray(existingRecordSubtitleIfAny(now, resource)),
     ...identifierValuesOf(resource),
   ].join(' ')
 
-/** One existing record's radio: its title, its grade, a Patient's detail, its identifiers and when it was updated. */
+/** One existing record's radio: its title, its grade, its subtitle if any, its identifiers and when it was updated. */
 const RecordOption = ({
   now,
   name,
@@ -171,10 +171,10 @@ const RecordOption = ({
             Option.getOrNull
           )}
         </span>
-        {maybeExistingRecordDetail(now, listed.resource).pipe(
-          Option.map((detail) => (
-            <span key="detail" className={styles['existing-picker__record-detail']}>
-              {detail}
+        {existingRecordSubtitleIfAny(now, listed.resource).pipe(
+          Option.map((subtitle) => (
+            <span key="subtitle" className={styles['existing-picker__record-subtitle']}>
+              {subtitle}
             </span>
           )),
           Option.getOrNull

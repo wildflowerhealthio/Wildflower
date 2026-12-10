@@ -991,7 +991,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     identifiers; and **Other existing records**, the server records of the
     type the search finds, those already listed left out. A row shows the
     record's title (`existingRecordTitleOf`), a Patient's birthDate and
-    gender (`maybeExistingRecordDetail`), its qualified identifiers' values in
+    gender (`existingRecordSubtitleIfAny`), its qualified identifiers' values in
     mono, and "updated YYYY-MM-DD" when it says. Under the groups, never inside one, so it is
     there when a group lists none: the list's end, which reads the next
     page as it scrolls into view (infinite scroll) or says the page limit
@@ -1079,8 +1079,8 @@ The importer has no HTTP wire union to derive, so there is no separate
   - `wording/row-text.ts` — a row's title (a person's name, else the resource's
     one-line summary, `wording/describe-resource.ts`' `summaryIfDescribed`, else
     the plan's title for it), an existing record's title in an option (the
-    same, else its literal reference), an existing Patient's detail in
-    the existing-record picker (`maybeExistingRecordDetail`, read off the
+    same, else its literal reference), an existing record's subtitle in
+    the existing-record picker (`existingRecordSubtitleIfAny`, read off the
     stored resource), and a row's
     detail (`RowDetail`): a
     Patient's birthDate and gender ("No birthDate"), a Practitioner's key
