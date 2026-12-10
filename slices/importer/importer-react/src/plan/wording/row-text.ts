@@ -13,7 +13,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { IncomingRecord, PlanEntry, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import { type PlanResolution } from '@wildflowerhealthio/importer-core/review'
-import { Array as Arr, Data, type DateTime, HashMap, Match, Option } from 'effect'
+import { Array as Arr, Data, type DateTime, HashMap, Match, Option, pipe } from 'effect'
 
 import { summaryIfDescribed } from './describe-resource.ts'
 import * as FieldValueText from './field-value-text.ts'
@@ -108,10 +108,11 @@ const topLevelFieldOf = (path: string): string => path.split(/[.[]/u)[0] ?? path
 const EXTENSION_FIELDS: readonly string[] = ['extension', 'modifierExtension']
 
 /**
- * Whether a row's detail lists `resolvedReference` by its own part: every
- * reference but one held in an extension ({@link EXTENSION_FIELDS}), whose
- * field says only "extension" and whose target is a source's own detail, so
- * the detail counts those instead. The record's sheet lists every reference.
+ * Whether a row's detail may give `resolvedReference` a part of its own:
+ * every reference but one held in an extension ({@link EXTENSION_FIELDS}),
+ * whose field says only "extension" and whose target is a source's own
+ * detail, so the detail counts those instead. The record's sheet lists
+ * every reference.
  */
 const isListedInRowDetail = ({ path }: PlanResolution.ResolvedReference): boolean =>
   !EXTENSION_FIELDS.includes(topLevelFieldOf(path))
@@ -136,14 +137,13 @@ const namedRecordOf = (
   Option.flatMap(namedRecordKey, (key) => HashMap.get(referencedRecords, key))
 
 /**
- * What `resolvedReference` shows: the title of the record of the import it
- * names ({@link namedRecordOf}), display only when it is not added; else
- * its own `display`, display only when it names nothing by literal or
- * identifier; else its literal reference; else its identifier's value, as
- * a reference to an identifier several records of the import carry keeps
- * it. `None` when it has nothing to show.
+ * What `resolvedReference` shows a reader: the title of the record of the
+ * import it names ({@link namedRecordOf}), display only when it is not
+ * added; else its own non-blank `display`, display only when it names
+ * nothing by literal or identifier. `None` when it names no record of the
+ * import and has no display, so a row's detail leaves it off.
  */
-const referenceDisplayOf = (
+const readableDisplayOf = (
   referencedRecords: ReferencedRecords,
   resolvedReference: PlanResolution.ResolvedReference
 ): Option.Option<ReferenceDisplay> => {
@@ -158,7 +158,22 @@ const referenceDisplayOf = (
           isDisplayOnly: reference.reference === null && reference.identifier === null,
         }))
       )
-    ),
+    )
+  )
+}
+
+/**
+ * What `resolvedReference` shows in a record's sheet: what it shows a
+ * reader ({@link readableDisplayOf}); else its literal reference; else its
+ * identifier's value, as a reference to an identifier several records of
+ * the import carry keeps it. `None` when it has nothing to show.
+ */
+const referenceDisplayOf = (
+  referencedRecords: ReferencedRecords,
+  resolvedReference: PlanResolution.ResolvedReference
+): Option.Option<ReferenceDisplay> => {
+  const { reference } = resolvedReference
+  return readableDisplayOf(referencedRecords, resolvedReference).pipe(
     Option.orElse(() =>
       Option.map(Option.fromNullable(reference.reference), (literal): ReferenceDisplay => ({
         display: literal,
@@ -179,10 +194,11 @@ const referenceDisplayOf = (
  * Patient's birthDate and gender ("No birthDate" when it states none); a
  * Practitioner's key identifier (`IncomingRecord.keyIdentifierOf`), in mono
  * ("No identifier" when it has none); any other record's references,
- * resolved, each as `field: display` ({@link referenceDisplayOf}), but those
- * held in an extension ({@link isListedInRowDetail}), which are counted
- * last, "3 extension references"; "No references" when it has nothing to
- * show.
+ * resolved, each that shows a reader something ({@link readableDisplayOf})
+ * as `field: display`, two that read the same printed once, but those held
+ * in an extension ({@link isListedInRowDetail}), which are counted last, "3
+ * extension references"; "No references to these records" when it has
+ * nothing to show.
  */
 const detailOf = (
   now: DateTime.DateTime,
@@ -208,10 +224,14 @@ const detailOf = (
       const [inExtensions, listed] = Arr.partition(resolved.resolvedReferences, isListedInRowDetail)
       return RowDetail.Text({
         text: referencesDetail({
-          parts: Arr.filterMap(listed, (resolvedReference) =>
-            Option.map(referenceDisplayOf(referencedRecords, resolvedReference), (shown) =>
-              referencePart({ field: topLevelFieldOf(resolvedReference.path), ...shown })
-            )
+          parts: pipe(
+            listed,
+            Arr.filterMap((resolvedReference) =>
+              Option.map(readableDisplayOf(referencedRecords, resolvedReference), (shown) =>
+                referencePart({ field: topLevelFieldOf(resolvedReference.path), ...shown })
+              )
+            ),
+            Arr.dedupe
           ),
           extensionReferences: inExtensions.length,
         }),

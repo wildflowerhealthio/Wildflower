@@ -519,8 +519,8 @@ const referencePart = ({
   readonly isDisplayOnly: boolean
 }): string => `${field}: ${display}${isDisplayOnly ? ` (${DISPLAY_ONLY})` : ''}`
 
-/** A row's detail when its record holds no reference with anything to show. */
-const NO_REFERENCES = 'No references'
+/** A row's detail when none of its record's references shows a reader anything. */
+const NO_REFERENCES = 'No references to these records'
 
 /**
  * A record's detail: its references' parts, then how many references it holds

@@ -503,7 +503,7 @@ describe('a row’s text', () => {
       'subject: Tyra Banks · requester: Dr. Brown (display only)',
       'subject: Tyra Banks · requester: Dr. Brown (display only) · 3 extension references',
       '1 extension reference',
-      'No references',
+      'No references to these records',
     ])
   })
 })

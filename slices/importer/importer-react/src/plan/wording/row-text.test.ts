@@ -223,8 +223,8 @@ describe('RowText.detailOf', () => {
     ])
   })
 
-  it('names each reference, in the resource’s field order, by the record it names whatever its choice, display only where nothing is named', () => {
-    // Arrange — a request for Tyra, by Dr. Brown, who is not added, seen by a nurse named only
+  it('names each reference, in the resource’s field order, by the record it names whatever its choice, display only where nothing is named, and leaves off one with nothing to show a reader', () => {
+    // Arrange — a request for Tyra, by Dr. Brown, who is not added, seen by a nurse named only, and by a practitioner outside the import named by literal alone
     const request = resolvedOf(
       entryOf(
         { resourceType: 'Observation', status: 'final', code: { text: 'Weight' } },
@@ -260,9 +260,52 @@ describe('RowText.detailOf', () => {
     // Assert
     expect(details).toEqual([
       RowText.RowDetail.Text({
-        text: 'basedOn: ServiceRequest/order · performer: Brown (display only) · performer: Nurse Joy (display only) · performer: Practitioner/elsewhere · subject: Tyra Banks',
+        text: 'basedOn: ServiceRequest/order · performer: Brown (display only) · performer: Nurse Joy (display only) · subject: Tyra Banks',
       }),
-      RowText.RowDetail.Text({ text: 'No references' }),
+      RowText.RowDetail.Text({ text: 'No references to these records' }),
+    ])
+  })
+
+  it('prints a reference held twice in a field once, and leaves off one that names no record of the import and carries no display', () => {
+    // Arrange — as Rexall lists one prescription twice in authorizingPrescription, tagged order and refill, outside the import
+    const prescriptionOf = (tag: string, displayField: object): object => ({
+      reference: 'MedicationRequest/rx-1',
+      identifier: { system: `https://pharmacy.example/${tag}`, value: 'rx-1' },
+      ...displayField,
+    })
+    const dispenseOf = (id: string, displayField: object): PlanResolution.ResolvedRecord =>
+      resolvedOf(
+        entryOf(
+          { resourceType: 'MedicationDispense', status: 'completed' },
+          `MedicationDispense/${id}`
+        ),
+        'Create',
+        Option.some(id),
+        {
+          resourceType: 'MedicationDispense',
+          status: 'completed',
+          subject: { reference: 'Patient/p-1' },
+          authorizingPrescription: [
+            prescriptionOf('order', displayField),
+            prescriptionOf('refill', displayField),
+          ],
+        },
+        { subject: tyra.entry }
+      )
+    const displayed = dispenseOf('md-3', { display: 'Warfarin 4 mg tablet' })
+    const undisplayed = dispenseOf('md-4', {})
+
+    // Act
+    const details = [displayed, undisplayed].map((resolved) =>
+      RowText.detailOf(READ_AT, referencedRecords, resolved)
+    )
+
+    // Assert
+    expect(details).toEqual([
+      RowText.RowDetail.Text({
+        text: 'subject: Tyra Banks · authorizingPrescription: Warfarin 4 mg tablet',
+      }),
+      RowText.RowDetail.Text({ text: 'subject: Tyra Banks' }),
     ])
   })
 
