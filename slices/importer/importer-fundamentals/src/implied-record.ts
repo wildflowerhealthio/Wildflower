@@ -109,6 +109,8 @@ const IMPLIED_RECORD_MAKERS: {
   Procedure: Option.none(),
   // No source references one by identifier.
   Organization: Option.none(),
+  // `status`, `vaccineCode` and `patient`.
+  Immunization: Option.none(),
 }
 
 /** {@link IMPLIED_RECORD_MAKERS} read by any R4 type, a type it does not list answering nothing. */

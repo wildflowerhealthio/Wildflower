@@ -16,6 +16,7 @@ import {
   type FhirResourceWithId,
   Goal,
   ImagingStudy,
+  Immunization,
   MedicationDispense,
   MedicationRequest,
   Observation,
@@ -303,6 +304,19 @@ const TOUCHED_FIELDS = {
     'note',
   ],
   Organization: ['id', 'identifier', 'partOf', 'endpoint'],
+  Immunization: [
+    'id',
+    'identifier',
+    'patient',
+    'encounter',
+    'location',
+    'manufacturer',
+    'performer',
+    'note',
+    'reasonReference',
+    'reaction',
+    'protocolApplied',
+  ],
 } as const satisfies Record<FhirResource['resourceType'], readonly string[]>
 
 // ---------------------------------------------------------------------------
@@ -572,6 +586,17 @@ const REWRITTEN_REFERENCE_PATHS = {
     'usedReference',
   ],
   Organization: ['endpoint', 'partOf'],
+  Immunization: [
+    'encounter',
+    'location',
+    'manufacturer',
+    'note.authorReference',
+    'patient',
+    'performer.actor',
+    'protocolApplied.authority',
+    'reaction.detail',
+    'reasonReference',
+  ],
 } as const satisfies Record<FhirResource['resourceType'], readonly string[]>
 
 /**
@@ -594,6 +619,7 @@ const ATTACHMENT_URL_PATHS = {
   PlanDefinition: [],
   Procedure: [],
   Organization: [],
+  Immunization: [],
 } as const satisfies Record<FhirResource['resourceType'], readonly string[]>
 
 const SCHEMA_FOR = {
@@ -612,6 +638,7 @@ const SCHEMA_FOR = {
   PlanDefinition: PlanDefinition.Schema,
   Procedure: Procedure.Schema,
   Organization: Organization.Schema,
+  Immunization: Immunization.Schema,
 } as const satisfies Record<FhirResource['resourceType'], Schema.Schema.Any>
 
 describe('reference coverage is derived from the schemas, not asserted by hand', () => {
@@ -693,6 +720,7 @@ const resources: readonly FhirResource[] = [
   { ...sample(PlanDefinition.Schema, 23), id: 'src-1' },
   { ...sample(Procedure.Schema, 24), id: 'src-1' },
   { ...sample(Organization.Schema, 25), id: 'src-1' },
+  { ...sample(Immunization.Schema, 26), id: 'src-1' },
 ]
 
 /** A Patient detached, narrowed back to a Patient. */

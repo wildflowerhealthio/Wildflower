@@ -7,6 +7,7 @@ import * as DiagnosticReport from './diagnostic-report.ts'
 import * as DocumentReference from './document-reference.ts'
 import * as Goal from './goal.ts'
 import * as ImagingStudy from './imaging-study.ts'
+import * as Immunization from './immunization.ts'
 import * as MedicationDispense from './medication-dispense.ts'
 import * as MedicationRequest from './medication-request.ts'
 import * as Observation from './observation.ts'
@@ -34,6 +35,7 @@ const FhirResourcesApi: HttpApi.HttpApi<
   | typeof PlanDefinition.httpApiGroup
   | typeof Procedure.httpApiGroup
   | typeof Organization.httpApiGroup
+  | typeof Immunization.httpApiGroup
   | typeof Bundle.httpApiGroup,
   HttpApiError.HttpApiDecodeError
 > = HttpApi.make('FhirResourcesApi')
@@ -52,6 +54,7 @@ const FhirResourcesApi: HttpApi.HttpApi<
   .add(PlanDefinition.httpApiGroup)
   .add(Procedure.httpApiGroup)
   .add(Organization.httpApiGroup)
+  .add(Immunization.httpApiGroup)
   .add(Bundle.httpApiGroup)
 
 export {
@@ -63,6 +66,7 @@ export {
   DocumentReference,
   Goal,
   ImagingStudy,
+  Immunization,
   MedicationDispense,
   MedicationRequest,
   Observation,
