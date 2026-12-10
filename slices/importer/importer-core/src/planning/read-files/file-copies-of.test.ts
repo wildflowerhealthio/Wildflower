@@ -41,8 +41,8 @@ describe('fileCopiesOf', () => {
 
     // Assert
     expect({ format, origins: copies.map(({ origin }) => origin.format) }).toEqual({
-      format: 'test',
-      origins: ['test', 'test'],
+      format: 'har',
+      origins: ['har', 'har'],
     })
   })
 
@@ -146,8 +146,8 @@ describe('fileCopiesOf', () => {
       ]),
       notes: [FileSetNote.routine(note)],
     })
-    const decoded: FormatDecode.Decoded<string> = {
-      format: 'test',
+    const decoded: FormatDecode.Decoded<'har'> = {
+      format: 'har',
       files: [goodFile, badFile],
       fileSets: [
         setOf(goodFile, 'tyra', tyraWire, 'good set'),
@@ -183,7 +183,7 @@ describe('fileCopiesOf', () => {
       files: [goodFile, badFile],
       notes: [
         {
-          origin: { format: 'test', pickedFiles: [goodFile] },
+          origin: { format: 'har', pickedFiles: [goodFile] },
           notes: [FileSetNote.routine('good set')],
         },
       ],

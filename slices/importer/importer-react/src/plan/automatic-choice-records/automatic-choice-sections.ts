@@ -28,8 +28,6 @@ type Row = AutomaticChoiceRecordRows.Row
  */
 interface FileSet {
   readonly origin: FileSetOrigin.Type
-  /** The registered format that read it: `origin`'s. */
-  readonly format: FormatKind
   readonly rowsByResourceType: readonly ResourceTypeRows.Type[]
   /**
    * What its decode noted, in the order noted, but for an action-required
@@ -166,7 +164,6 @@ const sectionsFromReview = (
       return hasSomethingToShow
         ? Option.some({
             origin,
-            format: formatCopies.format,
             rowsByResourceType: groupByResourceType(rows),
             notes,
             formatFileSets: origins.length,

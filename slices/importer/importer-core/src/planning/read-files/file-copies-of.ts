@@ -21,6 +21,7 @@ import {
   FileSetOrigin,
   PlacedResource,
 } from '../../domain/index.ts'
+import type { FormatKind } from '../../formats/index.ts'
 import {
   finishEachFileSet,
   type PlacingFormat,
@@ -48,7 +49,7 @@ interface FinishedFileSet {
  */
 const fileSetCopiesOf = (
   importer: PlacingFormat,
-  format: string,
+  format: FormatKind,
   fileSet: DecodedFileSet.Type
 ): Effect.Effect<
   FinishedFileSet,
@@ -90,7 +91,7 @@ const fileSetCopiesOf = (
  *   unreadable row per picked file of the set, after the rows the decode
  *   reported, while the other sets keep their copies and notes
  */
-const fileCopiesOf = <TFormat extends string>(
+const fileCopiesOf = <TFormat extends FormatKind>(
   importer: PlacingFormat,
   decoded: FormatDecode.Decoded<TFormat>
 ): Effect.Effect<FormatCopies<TFormat>> =>

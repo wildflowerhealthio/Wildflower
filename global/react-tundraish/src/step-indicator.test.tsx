@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
+import { createRef } from 'react'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { StepIndicator, type StepIndicatorStep } from './step-indicator.tsx'
@@ -55,6 +56,29 @@ describe('StepIndicator', () => {
     expect(within(steps).getAllByRole('listitem')).toHaveLength(3)
     expect(within(steps).queryAllByRole('link')).toEqual([])
     expect(within(steps).queryAllByRole('button')).toEqual([])
+  })
+
+  it('gives the current step, focusable from script only, to currentStepRef', () => {
+    // Arrange
+    const currentStepRef = createRef<HTMLLIElement>()
+
+    // Act
+    render(
+      <StepIndicator
+        aria-label="Steps"
+        steps={checkoutSteps}
+        current="delivery"
+        currentStepRef={currentStepRef}
+      />
+    )
+
+    // Assert
+    expect({
+      current: currentStepRef.current?.textContent,
+      tabIndexes: within(findSteps())
+        .getAllByRole('listitem')
+        .map((step) => step.getAttribute('tabindex')),
+    }).toEqual({ current: '2 Delivery', tabIndexes: [null, '-1', null] })
   })
 
   it('passes other list props through, joining a caller’s class to its own', () => {

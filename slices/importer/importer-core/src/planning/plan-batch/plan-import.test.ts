@@ -65,14 +65,14 @@ interface TestFileSet {
 }
 
 /** A decode of the test format holding `fileSets`, each from one picked file of its own bytes. */
-const decodedOfFileSets = (fileSets: readonly TestFileSet[]): FormatDecode.Decoded<string> => {
+const decodedOfFileSets = (fileSets: readonly TestFileSet[]): FormatDecode.Decoded<'har'> => {
   const pickedFiles = fileSets.map(({ fileName }, index): PickedFile.Type => ({
     id: `${index + 1}:${fileName}`,
     fileName,
     bytes: new Uint8Array([index + 1]),
   }))
   return {
-    format: 'test',
+    format: 'har',
     files: pickedFiles,
     fileSets: Arr.zipWith(
       pickedFiles,
@@ -99,7 +99,7 @@ const recordOf = (localKey: string, fields: object): FileSetRecord.Type => ({
  * same DocumentReference, keyed by its identifier, naming the same Binary
  * by the URL the portal served it at.
  */
-const twoCapturesOfOneBinary = (): FormatDecode.Decoded<string> => {
+const twoCapturesOfOneBinary = (): FormatDecode.Decoded<'har'> => {
   const capture = (fileName: string): TestFileSet => ({
     fileName,
     records: [
@@ -126,7 +126,7 @@ const HCN = { system: 'https://health-card.example/hcn', value: '3648223849' }
  * Observation naming her by that number, which calls for a placeholder Patient keyed by
  * it.
  */
-const ehrAndLabFile = (): FormatDecode.Decoded<string> =>
+const ehrAndLabFile = (): FormatDecode.Decoded<'har'> =>
   decodedOfFileSets([
     {
       fileName: 'ehr.test',

@@ -2,8 +2,9 @@
  * Step indicator: the steps in a row, wrapping on a narrow screen, in small
  * letter-spaced type. The current step is in the foreground ink at the
  * heavier weight, the others neutral at the regular one. The steps are not
- * controls, so nothing here reacts to hover or focus. Tokens only, so dark
- * mode needs no override here.
+ * controls, so nothing reacts to hover; the current step, focused from
+ * script when the step changes, is ringed as a link button is when focus is
+ * visible. Tokens only, so dark mode needs no override here.
  */
 
 .step-indicator {
@@ -33,4 +34,10 @@
 
 .step-indicator__number {
   font-variant-numeric: tabular-nums;
+}
+
+.step-indicator__step:focus-visible {
+  outline: 2px solid var(--color-accent-4);
+  outline-offset: 1px;
+  border-radius: var(--radius-1);
 }

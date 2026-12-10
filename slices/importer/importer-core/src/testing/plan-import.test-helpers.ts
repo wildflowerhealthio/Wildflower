@@ -83,7 +83,7 @@ const derivedId = (resourceType: string, value: string): string =>
 
 /** The copy of `resource` the test's one file brings under `localKey`. */
 const copyOf = (resource: DetachedResource.Type, localKey: string): PlacedResource.Type => ({
-  origin: { format: 'test', pickedFiles: [PICKED_FILE] },
+  origin: { format: 'har', pickedFiles: [PICKED_FILE] },
   importerAssignedKey: `${PICKED_FILE.id}/${localKey}`,
   title: localKey,
   isPlaceholder: false,
@@ -255,8 +255,8 @@ const runAgainst = async <A, E>(
 /** A one-set decode of the test format holding `records` under their local keys, from {@link PICKED_FILE}. */
 const decodedOf = (
   records: readonly (readonly [string, DetachedResource.Type])[]
-): FormatDecode.Decoded<string> => ({
-  format: 'test',
+): FormatDecode.Decoded<'har'> => ({
+  format: 'har',
   files: [PICKED_FILE],
   fileSets: [
     {
