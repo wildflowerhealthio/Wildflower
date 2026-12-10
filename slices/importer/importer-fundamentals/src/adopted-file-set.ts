@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+import type * as FileSetNote from './file-set-note.ts'
 import type * as FileSetRow from './file-set-row.ts'
 import type * as SectionedList from './sectioned-list.ts'
 
@@ -17,7 +18,7 @@ import type * as SectionedList from './sectioned-list.ts'
  */
 interface Type<TRow extends FileSetRow.Type = FileSetRow.Type> {
   readonly sectionedList: SectionedList.Type<TRow>
-  readonly notes: readonly string[]
+  readonly notes: readonly FileSetNote.Type[]
 }
 
 export type { Type }

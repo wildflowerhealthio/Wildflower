@@ -1,0 +1,25 @@
+/* The warnings above the write bar, one per action-required note, close together. */
+.action-required-notices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* The file sets a warning is about, under its note, one per line, as each section's heading names its set. */
+.action-required-notices__file-sets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.action-required-notices__format {
+  font-weight: var(--font-weight-3);
+}
+
+.action-required-notices__files {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}

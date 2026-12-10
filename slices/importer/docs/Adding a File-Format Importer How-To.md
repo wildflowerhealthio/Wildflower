@@ -26,7 +26,8 @@ registry entries; it touches neither `importer-fundamentals` nor
 format's records on its one import plan page, one choice per record across
 files, with each file's notes. A format's whole review surface is what its
 `decodeFileSet` returns — sections of records, each under a local key, plus a
-note per thing that did not become a resource.
+note (`FileSetNote`) per thing the reviewer should hear of, each saying the job
+it does for them.
 
 | Piece           | Where                                          | Contract                                                      |
 | --------------- | ---------------------------------------------- | ------------------------------------------------------------- |
@@ -61,7 +62,7 @@ the picked files that are decoded together — each a `PickedFile.Type`
 and yields one `DecodedFileSet.Type`: its `pickedFiles` (§1, below), titled
 sections (`SectionedList`) of records, each a `FileSetRecord`
 `{ localKey, resource, sourceUrl }` with its resource **detached**, and
-diagnostic notes. `sourceUrl` is `Option.none()` unless a source served the
+notes, each a `FileSetNote` (see **Notes, not silence** below). `sourceUrl` is `Option.none()` unless a source served the
 record at a URL that is the only thing naming it (a FHIR server's `Binary`).
 
 ```ts
@@ -187,10 +188,26 @@ Four obligations:
   sections by URL, LifeLabs by report. A set's records come into the plan in
   section order.
 - **Notes, not silence.** Anything the decode dropped (a response no kind
-  matched, a body the archive never captured, a duplicate) becomes one note
-  string, so the reviewer's opt-in stays informed.
+  matched, a body the archive never captured, a duplicate) becomes one note,
+  so the reviewer's opt-in stays informed. A note is a `FileSetNote.Type`
+  (`importer-fundamentals/src/file-set-note.ts`): its `text`, the whole
+  sentence the reviewer reads, and its job, which alone decides where the
+  plan page says it. Only the format knows what is normal for its files, so
+  it picks the job with the constructor it writes the note with:
+  - `FileSetNote.actionRequired` when the import writes something wrong
+    unless the reviewer acts (DICOM's two file sets keying one study under
+    different patients). The page says it as a warning above the write bar,
+    once for every file set carrying an equal note, so put whatever tells
+    two such cases apart (the study's UID) in the text.
+  - `FileSetNote.attentionNeeded` when the reviewer would want to know it
+    happened: a record they may have expected is not in the plan, or the
+    decode chose between values, or keyed one less precisely than the file
+    states. The page says it as a line in the file set's section.
+  - `FileSetNote.routine` for how the decode ran (a response no importer
+    reads, a duplicate, which instance a file is). The page folds it at the
+    end of the file set's section.
 - **Every patient and provider names its identity.** The import plan
-  decides which of the device's records each person and provider a batch
+  decides which of the server's records each person and provider a batch
   names is; it can only match what a resource identifies. A `subject`, `requester` or `performer`
   carries a literal to a `Patient` or `Practitioner` the same decode emits, or
   is a logical reference: `type` stated, and an `identifier` with both
