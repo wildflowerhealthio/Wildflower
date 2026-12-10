@@ -99,9 +99,7 @@ describe('ImporterApp', () => {
     expect(writes()).toHaveLength(0)
 
     // Act — import (the source file, one Patient and two Observations)
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Import · 4 new, 0 updated, 0 linked' })
-    )
+    await userEvent.click(screen.getByRole('button', { name: 'Import' }))
 
     // Assert — the import completes, and the source file create lands before the
     // first resource write, so every written resource can name it
@@ -161,9 +159,7 @@ describe('ImporterApp', () => {
     await waitFor(() => {
       expect(screen.getByText(IMPORT_PLAN_KICKER)).toBeDefined()
     })
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Import · 4 new, 0 updated, 0 linked' })
-    )
+    await userEvent.click(screen.getByRole('button', { name: 'Import' }))
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: COMPLETE_HEADING })).toBeDefined()
     })
@@ -631,7 +627,7 @@ const importOneSourceFile = async (): Promise<void> => {
     expect(screen.getByText(IMPORT_PLAN_KICKER)).toBeDefined()
   })
   // The source file, one Patient and two Observations, all new.
-  await userEvent.click(screen.getByRole('button', { name: 'Import · 4 new, 0 updated, 0 linked' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Import' }))
   await waitFor(() => {
     expect(screen.getByRole('heading', { name: COMPLETE_HEADING })).toBeDefined()
   })

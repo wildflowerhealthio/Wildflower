@@ -5,10 +5,3 @@
   color: var(--color-neutral-2);
   text-wrap: pretty;
 }
-
-@media (min-width: 768px) {
-  .nothing-to-write-sentence {
-    flex: 1;
-    min-width: 0;
-  }
-}

@@ -62,15 +62,15 @@ import {
   existingRecordLabel,
   existingRecordOutcome,
   fileSetLine,
-  writeButtonLabel,
-  readySentence,
+  IMPORT_THESE_RECORDS_HEADING,
+  IMPORT_THESE_RECORDS_LINE,
+  WRITE_BUTTON_LABEL,
   refusalMessagesOf,
   saveAsNewConsequence,
   saveAsNewOutcome,
   selectRecordLead,
   selectRecordTitle,
   summaryTitle,
-  undecidedRecordLine,
   updateWithImportLabel,
   writeFailureMessage,
   andMoreLine,
@@ -155,40 +155,12 @@ describe('fileSetLine', () => {
   })
 })
 
-describe('writeButtonLabel', () => {
-  it('names what is created, updated and linked, zeros included', () => {
-    expect(writeButtonLabel(countsOf({ Create: 47, LinkToExisting: 65 }))).toBe(
-      'Import · 47 new, 0 updated, 65 linked'
-    )
-  })
-})
-
-describe('readySentence', () => {
-  it('says how many records are not added only when any is', () => {
-    expect([
-      readySentence(countsOf({ Create: 3 })),
-      readySentence(countsOf({ Create: 3, DontAdd: 1 })),
-      readySentence(countsOf({ Create: 3, DontAdd: 4 })),
-    ]).toEqual([
-      'Written as one transaction: all records or none.',
-      '1 record not added. Written as one transaction: all records or none.',
-      '4 records not added. Written as one transaction: all records or none.',
-    ])
-  })
-})
-
-describe('undecidedRecordLine', () => {
-  it('names the record, its type with its article, and its file', () => {
-    expect([
-      undecidedRecordLine({ resourceType: 'Patient', title: 'Tyra Banks', fileTitle: 'a.har' }),
-      undecidedRecordLine({
-        resourceType: 'Organization',
-        title: 'Rexall #4012',
-        fileTitle: 'rexall.har',
-      }),
-    ]).toEqual([
-      'Select a Patient record for Tyra Banks from a.har.',
-      'Select an Organization record for Rexall #4012 from rexall.har.',
+describe('the Import these records section', () => {
+  it('says its heading, that the records are written together or not at all, and a plain Import', () => {
+    expect([IMPORT_THESE_RECORDS_HEADING, IMPORT_THESE_RECORDS_LINE, WRITE_BUTTON_LABEL]).toEqual([
+      'Import these records',
+      'The records are written to the server together. If the server refuses any one of them, none are written.',
+      'Import',
     ])
   })
 })

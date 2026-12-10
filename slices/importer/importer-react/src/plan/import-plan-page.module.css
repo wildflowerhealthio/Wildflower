@@ -1,7 +1,7 @@
 /*
  * The import plan, filling the column it is given, its sections spaced
- * apart. The sections run summary, Needs a decision, the write bar, Decided
- * automatically, then Cancel import, centred.
+ * apart. The sections run summary, Needs a decision, Import these records,
+ * Decided automatically, then Cancel import, centred.
  */
 .import-plan-page {
   display: flex;
