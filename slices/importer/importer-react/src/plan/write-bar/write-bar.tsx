@@ -1,18 +1,17 @@
 import type { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
-import { ImportWrite, type Review } from '@wildflowerhealthio/importer-core/review'
-import { useIsStuck } from '@wildflowerhealthio/react-kitchen-sink'
-import { Match } from 'effect'
-import { type JSX, useId, useState } from 'react'
+import type { Review } from '@wildflowerhealthio/importer-core/review'
+import { cn, useIsWhollyInView } from '@wildflowerhealthio/react-kitchen-sink'
+import { Match, Option } from 'effect'
+import { type JSX, useEffect, useId, useState } from 'react'
 
-import { WAITING_WRITE_BUTTON_LABEL, writeButtonLabel } from '../wording/plan-text.ts'
+import { fileSetLine, READING_AGAIN_MESSAGE } from '../wording/plan-text.ts'
 import { GoToRecordButton } from './go-to-record-button.tsx'
-import { NothingToWriteSentence } from './nothing-to-write-sentence.tsx'
-import { ReadyToWriteSentence } from './ready-to-write-sentence.tsx'
 import { WriteButton } from './write-button.tsx'
 import styles from './write-bar.module.css'
 
 /** What {@link WriteBar} shows and does. */
 interface WriteBarProps {
+  /** The review, whose write is blocked or writes something. */
   readonly review: Review
   /** Whether the write is in flight: Import is busy. */
   readonly writeInFlight: boolean
@@ -20,69 +19,79 @@ interface WriteBarProps {
   readonly settingsStatus: SettingsStatus
 }
 
+/** The size of the write bar's place in the page, which the place keeps while its card is docked. */
+interface PlaceSize {
+  readonly width: number
+  readonly height: number
+}
+
 /**
- * The write bar, by the review's write: while a record has no choice, how many
- * need a decision (`GoToRecordButton`, which goes to the first) and Import
- * waiting, labelled without counts; when nothing would be written, a sentence
- * saying so (`NothingToWriteSentence`) and no Import; else what the write does
- * (`ReadyToWriteSentence`) and Import, waiting while the files are read
- * again. Import is described by the sentence or count before it, whose id
- * the bar makes, and sits in its own card, which sticks below 768px; from
- * 768px the whole bar sticks. While whichever sticks is stuck, the bar says
- * so (`write-bar--stuck`) and runs to the window's edges.
+ * The write bar: a card with what describes Import at its start and Import
+ * at its end, which wraps below it when the two do not fit on one row. What
+ * describes Import, first that applies: while the files are read again
+ * under changed settings, that they are, and Import waits; while a record
+ * has no choice, how many need a decision (`GoToRecordButton`, which goes
+ * to the first), and Import waits; else what the write holds, in the words
+ * of a file set's line. Import is described by it through the id the bar
+ * makes.
+ *
+ * The bar holds a place in the page. While that place is not wholly in
+ * view, above the window or below it, the card docks to the window's bottom
+ * edge (`write-bar--docked`), as wide as the place, and the place keeps its
+ * size, so nothing around it moves.
  */
 const WriteBar = ({ review, writeInFlight, settingsStatus }: WriteBarProps): JSX.Element => {
   const descriptionId = useId()
-  const [bar, setBar] = useState<HTMLDivElement | null>(null)
-  const [importCard, setImportCard] = useState<HTMLDivElement | null>(null)
-  const isBarStuck = useIsStuck(bar)
-  const isImportCardStuck = useIsStuck(importCard)
+  const [place, setPlace] = useState<HTMLDivElement | null>(null)
+  const [placeSize, setPlaceSize] = useState<Option.Option<PlaceSize>>(Option.none())
+  const isPlaceInView = useIsWhollyInView(place)
+  useEffect(() => {
+    if (place === null || typeof ResizeObserver === 'undefined') return undefined
+    // While the card is docked the place is held at its last size, so it
+    // reports that size again.
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry !== undefined) setPlaceSize(Option.some(entry.contentRect))
+    })
+    observer.observe(place)
+    return () => {
+      observer.disconnect()
+    }
+  }, [place])
+  const dockedPlaceSize = Option.filter(placeSize, () => !isPlaceInView)
+  const isReadingAgain = settingsStatus._tag === 'ReadingAgain'
+  const statusLine = (text: string): JSX.Element => (
+    <p id={descriptionId} role="status" className={styles['write-bar__status']}>
+      {text}
+    </p>
+  )
   return (
     <div
-      ref={setBar}
-      className={
-        isBarStuck || isImportCardStuck
-          ? `${styles['write-bar']} ${styles['write-bar--stuck']}`
-          : styles['write-bar']
-      }
-    >
-      {Match.value(review.write).pipe(
-        Match.tag('Blocked', ({ undecided }) => (
-          <div ref={setImportCard} className={styles['write-bar__import']}>
-            <GoToRecordButton plan={review.plan} undecided={undecided} id={descriptionId} />
-            <WriteButton
-              label={WAITING_WRITE_BUTTON_LABEL}
-              disabled
-              writeInFlight={writeInFlight}
-              descriptionId={descriptionId}
-            />
-          </div>
-        )),
-        Match.tag('Ready', (ready) => {
-          if (ImportWrite.isNothingToWrite(ready)) {
-            return <NothingToWriteSentence overall={review.totals.overall} />
-          }
-          const isReadingAgain = settingsStatus._tag === 'ReadingAgain'
-          return (
-            <>
-              <ReadyToWriteSentence
-                overall={review.totals.overall}
-                isReadingAgain={isReadingAgain}
-                sentenceId={descriptionId}
-              />
-              <div ref={setImportCard} className={styles['write-bar__import']}>
-                <WriteButton
-                  label={writeButtonLabel(review.totals.overall)}
-                  disabled={isReadingAgain}
-                  writeInFlight={writeInFlight}
-                  descriptionId={descriptionId}
-                />
-              </div>
-            </>
-          )
-        }),
-        Match.exhaustive
+      ref={setPlace}
+      className={cn(
+        styles['write-bar'],
+        Option.isSome(dockedPlaceSize) && styles['write-bar--docked']
       )}
+      style={Option.getOrUndefined(Option.map(dockedPlaceSize, ({ height }) => ({ height })))}
+    >
+      <div
+        className={styles['write-bar__card']}
+        style={Option.getOrUndefined(Option.map(dockedPlaceSize, ({ width }) => ({ width })))}
+      >
+        {isReadingAgain
+          ? statusLine(READING_AGAIN_MESSAGE)
+          : Match.value(review.write).pipe(
+              Match.tag('Blocked', ({ undecided }) => (
+                <GoToRecordButton plan={review.plan} undecided={undecided} id={descriptionId} />
+              )),
+              Match.tag('Ready', () => statusLine(fileSetLine(review.totals.overall))),
+              Match.exhaustive
+            )}
+        <WriteButton
+          disabled={isReadingAgain || review.write._tag === 'Blocked'}
+          writeInFlight={writeInFlight}
+          descriptionId={descriptionId}
+        />
+      </div>
     </div>
   )
 }

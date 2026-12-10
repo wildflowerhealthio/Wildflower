@@ -10,7 +10,7 @@ interface NothingToWriteSentenceProps {
   readonly overall: PlanTotals.Counts
 }
 
-/** The write bar while nothing would be written: that no record was read, or that there is nothing to import. */
+/** In place of the write bar while nothing would be written: that no record was read, or that there is nothing to import. */
 const NothingToWriteSentence = ({ overall }: NothingToWriteSentenceProps): JSX.Element => (
   <p role="status" className={styles['nothing-to-write-sentence']}>
     {PlanTotals.recordsOf(overall) === 0 ? NO_RECORDS_READ_SENTENCE : NOTHING_TO_WRITE_SENTENCE}

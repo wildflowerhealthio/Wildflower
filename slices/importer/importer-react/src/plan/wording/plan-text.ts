@@ -38,11 +38,11 @@ const NOT_RECOGNISED_LINE = 'Not a recognised format'
 /** The line of a picked file its format could not read. */
 const UNREADABLE_LINE = 'Could not be read'
 
-/** The write bar's sentence when every record is the same as an existing one. */
+/** The Import these records section's sentence, with no Import, when every record is the same as an existing one. */
 const NOTHING_TO_WRITE_SENTENCE =
   'Nothing to import. Every record is the same as an existing record.'
 
-/** The write bar's sentence when no record could be read from the picked files. */
+/** The Import these records section's sentence, with no Import, when no record could be read from the picked files. */
 const NO_RECORDS_READ_SENTENCE = 'No records could be read from these files.'
 
 /** Said when the transaction was refused, so nothing was written. */
@@ -97,9 +97,9 @@ const labelPartsOf = (counts: PlanTotals.Counts): readonly string[] => {
 }
 
 /**
- * One file set's status line: "69 records · 12 new · 2 updated · 55 linked",
- * then what is not added, not needed and open, each part only when it counts
- * a record.
+ * A file set's status line, or, over the plan's counts, the write bar's:
+ * "69 records · 12 new · 2 updated · 55 linked", then what is not added, not
+ * needed and open, each part only when it counts a record.
  */
 const fileSetLine = (counts: PlanTotals.Counts): string =>
   [countOf(PlanTotals.recordsOf(counts), 'record'), ...labelPartsOf(counts)].join(' · ')
@@ -108,25 +108,21 @@ const fileSetLine = (counts: PlanTotals.Counts): string =>
 const writtenCounts = (counts: PlanTotals.Counts): string =>
   `${counts.byLabel.Create} new, ${counts.byLabel.Update} updated, ${counts.byLabel.LinkToExisting} linked`
 
-/** The Import button's label: "Import · 47 new, 2 updated, 65 linked". */
-const writeButtonLabel = (counts: PlanTotals.Counts): string => `Import · ${writtenCounts(counts)}`
+/** The Import these records section's heading. */
+const IMPORT_THESE_RECORDS_HEADING = 'Import these records'
+
+/** The line under the Import these records heading, while there is an Import: what the write does. */
+const IMPORT_THESE_RECORDS_LINE =
+  'The records are written to the server together. If the server refuses any one of them, none are written.'
 
 /**
- * The Import button's label while a record has no choice: no counts, which
- * the choices still to make would change, so it fits beside how many need a
- * decision.
+ * The Import button's label, the same whether or not it waits: the text
+ * beside it says why it waits, or what it writes.
  */
-const WAITING_WRITE_BUTTON_LABEL = 'Import'
+const WRITE_BUTTON_LABEL = 'Import'
 
 /** The Import button's label while the write is in flight. */
 const IMPORTING_LABEL = 'Importing…'
-
-/**
- * The write bar's sentence for a plan ready to write: how many records are
- * not added, when any is, then that the write is one transaction.
- */
-const readySentence = (counts: PlanTotals.Counts): string =>
-  `${counts.byLabel.DontAdd === 0 ? '' : `${countOf(counts.byLabel.DontAdd, 'record')} not added. `}Written as one transaction: all records or none.`
 
 /** "a" or "an" before `word`, by its first letter. */
 const articleFor = (word: string): string => (/^[AEIOU]/iu.test(word) ? 'an' : 'a')
@@ -152,8 +148,9 @@ const selectRecordTitle = (record: RecordToSelect): string =>
   `${selectRecordLead(record)} ${record.fileTitle}`
 
 /**
- * The write bar's action beside a waiting Import, which scrolls to the first
- * record with no choice: "2 records need a decision".
+ * The write bar's action beside a waiting Import while a record has no
+ * choice, which scrolls to the first such record: "2 records need a
+ * decision".
  */
 const needsADecisionLabel = (undecided: number): string =>
   `${countOf(undecided, 'record')} ${undecided === 1 ? 'needs' : 'need'} a decision`
@@ -1114,9 +1111,9 @@ export {
   identifierMatchTag,
   IMPORT_MORE_FILES_LABEL,
   IMPORT_PLAN_KICKER,
-  writeButtonLabel,
+  IMPORT_THESE_RECORDS_HEADING,
+  IMPORT_THESE_RECORDS_LINE,
   IMPORTING_LABEL,
-  WAITING_WRITE_BUTTON_LABEL,
   IMPORTING_PLAN_KICKER,
   IMPORTED_KICKER,
   KICKER_SEPARATOR,
@@ -1141,7 +1138,6 @@ export {
   PEOPLE_HEADING,
   PEOPLE_LINE,
   personReasonLine,
-  readySentence,
   recordGroupHeading,
   recordGroupLine,
   recordReasonLine,
@@ -1183,6 +1179,7 @@ export {
   useRecordLabel,
   existingRecordOutcome,
   writeFailureMessage,
+  WRITE_BUTTON_LABEL,
   CHANGED_FIELDS_HEADING,
   changedFieldsHeadline,
   TAKE_LABEL,
