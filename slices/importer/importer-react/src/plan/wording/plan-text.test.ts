@@ -517,14 +517,22 @@ describe('a row’s text', () => {
     ]).toEqual(['1990-01-02 · female', '1990-01-02', 'No birthDate · female'])
   })
 
-  it('says each reference by its field, display only when it names nothing, and when there is none', () => {
+  it('says each reference by its field, display only when it names nothing, then how many are held in extensions, and when there is none', () => {
+    const parts = [
+      referencePart({ field: 'subject', display: 'Tyra Banks', isDisplayOnly: false }),
+      referencePart({ field: 'requester', display: 'Dr. Brown', isDisplayOnly: true }),
+    ]
     expect([
-      referencesDetail([
-        referencePart({ field: 'subject', display: 'Tyra Banks', isDisplayOnly: false }),
-        referencePart({ field: 'requester', display: 'Dr. Brown', isDisplayOnly: true }),
-      ]),
-      referencesDetail([]),
-    ]).toEqual(['subject: Tyra Banks · requester: Dr. Brown (display only)', 'No references'])
+      referencesDetail({ parts, extensionReferences: 0 }),
+      referencesDetail({ parts, extensionReferences: 3 }),
+      referencesDetail({ parts: [], extensionReferences: 1 }),
+      referencesDetail({ parts: [], extensionReferences: 0 }),
+    ]).toEqual([
+      'subject: Tyra Banks · requester: Dr. Brown (display only)',
+      'subject: Tyra Banks · requester: Dr. Brown (display only) · 3 extension references',
+      '1 extension reference',
+      'No references',
+    ])
   })
 })
 
