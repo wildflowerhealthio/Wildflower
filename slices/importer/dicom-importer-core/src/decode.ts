@@ -27,6 +27,7 @@ import {
   orderedInstances,
   patientKeyOf,
   studyIdentifiersOf,
+  studyInstanceUidOf,
   toFhirResources,
 } from './fhir/to-fhir.ts'
 import type { StudyIdentifiers, StudyInstance } from './fhir/to-fhir.ts'
@@ -342,27 +343,28 @@ const decodeStudy = (
   })
 
 /**
- * The note a set earns when another set of its batch states its Study
- * Instance UID: under a different patient key, which is a different person or
- * the same Patient ID under an issuer spelled differently.
+ * The note each set earns when another set of its batch states its Study
+ * Instance UID, `studyInstanceUid`: under a different patient key, which is
+ * a different person or the same Patient ID under an issuer spelled
+ * differently. It names the UID, so two such collisions in one pick are two
+ * notes.
  */
-const SHARED_STUDY_NOTE = FileSetNote.actionRequired(
-  "Other files in this pick state the same StudyInstanceUID under a different PatientID or issuer — they are read apart but key one ImagingStudy, so whichever is imported last replaces the other's series and patient. Import only one of them."
-)
+const sharedStudyNote = (studyInstanceUid: string): FileSetNote.Type =>
+  FileSetNote.actionRequired(
+    `These file sets state the same StudyInstanceUID, ${studyInstanceUid}, under different PatientIDs or issuers — they are read apart but key one ImagingStudy, so whichever is imported last replaces the others' series and patient. Import only one of them.`
+  )
 
-/** The `ImagingStudy` keys a set's records carry: one per study, so at most one. */
-const imagingStudyKeysOf = (fileSet: DecodedFileSet.Type): readonly string[] =>
+/** The Study Instance UIDs a set's `ImagingStudy` records are keyed by: one per study, so at most one. */
+const studyInstanceUidsOf = (fileSet: DecodedFileSet.Type): readonly string[] =>
   Arr.filterMap(SectionedList.rows(fileSet.sectionedList), ({ resource }) =>
     resource.resourceType === 'ImagingStudy'
-      ? Option.map(DetachedResource.keyOf(resource), ({ system, value }) =>
-          JSON.stringify([system, value])
-        )
+      ? Option.flatMap(DetachedResource.keyOf(resource), studyInstanceUidOf)
       : Option.none()
   )
 
 /**
- * The format's decode with {@link SHARED_STUDY_NOTE} on each set whose
- * `ImagingStudy` another set of the batch keys too.
+ * The format's decode with a {@link sharedStudyNote} on each set whose
+ * `ImagingStudy` another set of the batch keys too, naming that study.
  *
  * @remarks
  * Files stating one Study Instance UID under two patient keys — two people,
@@ -374,19 +376,22 @@ const imagingStudyKeysOf = (fileSet: DecodedFileSet.Type): readonly string[] =>
 const withSharedStudyNotes = <TFormat extends string>(
   decoded: FormatDecode.Decoded<TFormat>
 ): FormatDecode.Decoded<TFormat> => {
-  const studyKeysBySet = decoded.fileSets.map(imagingStudyKeysOf)
-  const setCountByStudyKey = Arr.reduce(
-    studyKeysBySet.flat(),
+  const studyUidsBySet = decoded.fileSets.map(studyInstanceUidsOf)
+  const setCountByStudyUid = Arr.reduce(
+    studyUidsBySet.flat(),
     new Map<string, number>(),
-    (counts, key) => counts.set(key, (counts.get(key) ?? 0) + 1)
+    (counts, uid) => counts.set(uid, (counts.get(uid) ?? 0) + 1)
   )
   return {
     ...decoded,
-    fileSets: Arr.zipWith(decoded.fileSets, studyKeysBySet, (fileSet, studyKeys) =>
-      studyKeys.some((key) => (setCountByStudyKey.get(key) ?? 0) > 1)
-        ? { ...fileSet, notes: [...fileSet.notes, SHARED_STUDY_NOTE] }
-        : fileSet
-    ),
+    fileSets: Arr.zipWith(decoded.fileSets, studyUidsBySet, (fileSet, studyUids) => {
+      const sharedStudyNotes = studyUids
+        .filter((uid) => (setCountByStudyUid.get(uid) ?? 0) > 1)
+        .map(sharedStudyNote)
+      return sharedStudyNotes.length === 0
+        ? fileSet
+        : { ...fileSet, notes: [...fileSet.notes, ...sharedStudyNotes] }
+    }),
   }
 }
 
@@ -394,7 +399,7 @@ export {
   decodeStudy,
   linkToPatientAndStudy,
   sectionTitle,
-  SHARED_STUDY_NOTE,
+  sharedStudyNote,
   sopInstanceIdentifier,
   studyGroupKey,
   studyKey,
