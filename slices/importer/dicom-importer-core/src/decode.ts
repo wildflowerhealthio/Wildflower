@@ -149,27 +149,28 @@ const contributionNote = ({ fileName, header }: StudyFile): FileSetNote.Type =>
  * The notes for an issuer the study's keys could not use: one whose text
  * cannot be decoded, read as absent, and a stated universal issuer that names
  * no URI — its number is then keyed as one whose issuer the file does not
- * state, beside every other such number.
+ * state, beside every other such number. Each needs the reviewer's
+ * attention: a number keyed without its issuer may match another issuer's.
  */
 const issuerNotes = (
   ordered: readonly StudyFile[],
   { patient, accessions }: StudyIdentifiers
 ): readonly FileSetNote.Type[] => [
   ...Arr.dedupe(ordered.flatMap(({ header }) => header.undecodableIssuers)).map((reason) =>
-    FileSetNote.routine(`${reason} The issuer is read as not stated.`)
+    FileSetNote.attentionNeeded(`${reason} The issuer is read as not stated.`)
   ),
   ...Arr.getSomes([
     Option.map(
       Option.flatMap(patient, ({ unresolvedIssuer }) => unresolvedIssuer),
       (issuer) =>
-        FileSetNote.routine(
+        FileSetNote.attentionNeeded(
           `IssuerOfPatientIDQualifiersSequence states ${issuer} — the PatientID is keyed as one whose issuer is not stated.`
         )
     ),
     Option.map(
       Option.flatMap(Arr.head(accessions), ({ unresolvedIssuer }) => unresolvedIssuer),
       (issuer) =>
-        FileSetNote.routine(
+        FileSetNote.attentionNeeded(
           `IssuerOfAccessionNumberSequence states ${issuer} — the AccessionNumber is keyed as one whose issuer is not stated.`
         )
     ),

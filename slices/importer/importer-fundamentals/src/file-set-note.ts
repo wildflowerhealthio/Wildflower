@@ -12,9 +12,10 @@
  *   something wrong. DICOM's note that two file sets of the pick key one
  *   ImagingStudy under different patients is one.
  * - `AttentionNeeded`: something the reviewer would want to know
- *   happened: a record they may have expected is not in the plan, or the
- *   decode chose between values the file disagrees on. There may be
- *   nothing to do about it.
+ *   happened: a record they may have expected is not in the plan, the
+ *   decode chose between values the file disagrees on, or it keyed a value
+ *   less precisely than the file states it. There may be nothing to do
+ *   about it.
  * - `Routine`: how the decode ran. A captured response no importer
  *   matched, a duplicate response, which series and instance an image is.
  *
