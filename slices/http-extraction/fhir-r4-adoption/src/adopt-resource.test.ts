@@ -19,6 +19,7 @@ import {
   MedicationDispense,
   MedicationRequest,
   Observation,
+  Organization,
   Patient,
   PlanDefinition,
   PlanDefinitionAction,
@@ -301,6 +302,7 @@ const TOUCHED_FIELDS = {
     'usedReference',
     'note',
   ],
+  Organization: ['id', 'identifier', 'partOf', 'endpoint'],
 } as const satisfies Record<FhirResource['resourceType'], readonly string[]>
 
 // ---------------------------------------------------------------------------
@@ -569,6 +571,7 @@ const REWRITTEN_REFERENCE_PATHS = {
     'subject',
     'usedReference',
   ],
+  Organization: ['endpoint', 'partOf'],
 } as const satisfies Record<FhirResource['resourceType'], readonly string[]>
 
 /**
@@ -590,6 +593,7 @@ const ATTACHMENT_URL_PATHS = {
   Goal: [],
   PlanDefinition: [],
   Procedure: [],
+  Organization: [],
 } as const satisfies Record<FhirResource['resourceType'], readonly string[]>
 
 const SCHEMA_FOR = {
@@ -607,6 +611,7 @@ const SCHEMA_FOR = {
   Goal: Goal.Schema,
   PlanDefinition: PlanDefinition.Schema,
   Procedure: Procedure.Schema,
+  Organization: Organization.Schema,
 } as const satisfies Record<FhirResource['resourceType'], Schema.Schema.Any>
 
 describe('reference coverage is derived from the schemas, not asserted by hand', () => {
@@ -687,6 +692,7 @@ const resources: readonly FhirResource[] = [
   { ...sample(Goal.Schema, 22), id: 'src-1' },
   { ...sample(PlanDefinition.Schema, 23), id: 'src-1' },
   { ...sample(Procedure.Schema, 24), id: 'src-1' },
+  { ...sample(Organization.Schema, 25), id: 'src-1' },
 ]
 
 /** A Patient detached, narrowed back to a Patient. */

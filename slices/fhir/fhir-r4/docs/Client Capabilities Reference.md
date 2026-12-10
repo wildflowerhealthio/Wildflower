@@ -158,6 +158,18 @@ Per FHIR R4 § DiagnosticReport.search, the standard parameters include `_id`, `
 
 Per FHIR R4 § Practitioner.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `name`, `family`, `given`, `phonetic`, `telecom`, `email`, `phone`, `address` and its parts, `gender`, `active`, `communication`. The `HttpApi` description declares: `_count`, `_cursor`, `_id`, `identifier`, `name`, `family`, `given`. `name` is a FHIR `string` parameter matched against any part of the practitioner's names, and `family` and `given` against that part alone, each passed through as written (a literal value is escaped with `StringSearchParam.escape` first); the rest are not declared, so a client looking a practitioner up by licence number goes through `identifier` (the `system|value` form) rather than a dedicated parameter.
 
+## Organization search parameters (subset declared)
+
+Per FHIR R4 § Organization.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `name`, `phonetic`, `active`, `type`, `address` and its parts (`address-city`, `address-state`, `address-postalcode`, `address-country`, `address-use`), `partof`, `endpoint`. The `HttpApi` description declares: `_count`, `_cursor`, `_id`, `identifier`, `name`, `address`. `name` is a FHIR `string` parameter matched against the organization's `name` and each `alias`, and `address` against any part of any of its addresses, each passed through as written (a literal value is escaped with `StringSearchParam.escape` first). `identifier` is a `token`, passed through as written, so a pharmacy or lab is looked up by its store or licence number in the `system|value` form.
+
+Notably absent: `active`, `type`, `partof`, `endpoint`, `phonetic` and the `address-*` parts.
+
+## Organization choice / required / backbone modeling
+
+`Organization` has no choice elements and no required fields beyond `resourceType`. Typed: `identifier` (Identifier[]), `active` (boolean), `type` (CodeableConcept[]), `name` (`FhirString`), `alias` (`FhirString` array), `telecom` (ContactPoint[]), `address` (Address[]), `partOf` (Reference), `endpoint` (Reference[]). `Organization.contact` is a backbone element (`organization-contact.ts`) with optional `purpose` (CodeableConcept), `name` (HumanName), `telecom` (ContactPoint[]) and `address` (Address).
+
+None of the resource's invariants is enforced: `org-1` (an organization has a `name` or an `identifier`) validates a payload with neither, and `org-2` / `org-3` (no `home` use on an `address` or `telecom`) validate one with it.
+
 ## DiagnosticReport / Practitioner choice / required modeling
 
 `DiagnosticReport.effective[x]` is `dateTime | Period`, modeled the same way as `Observation.effective[x]` (both slots optional, at most one populated — see above). Its required `status` (the ten-code `DiagnosticReport.status` value set) and `code` are modeled as plain required fields, with no `unknown`-default rescue for `status`: an absent status fails the decode. `media.link` is likewise required. `Practitioner` has no choice elements and no required fields beyond `resourceType`; its `qualification.code` is modeled as required, per the spec's 1..1.
@@ -180,7 +192,7 @@ Only **batch** semantics are exercised by this client's helpers today:
 
 Two shape narrowings on this client:
 
-- **The endpoint's entry `resource` type is `Schema.Any`, not the FHIR union.** Modeling `Bundle{entry.resource}` as `FhirResourceSchema` (the discriminated union of the eight domain resources) exploded the inferred client type past TS's serialize limit ("inferred type … exceeds the maximum length" on `FhirR4ResourcesHttpApiClient`). Every in-slice caller inspects a response by `entry.response.status` and decodes any returned `entry.resource` through `FhirResourceSchema` separately when it needs the typed shape, so the loose entry-body type never reaches a caller as truth.
+- **The endpoint's entry `resource` type is `Schema.Any`, not the FHIR union.** Modeling `Bundle{entry.resource}` as `FhirResourceSchema` (the discriminated union of every domain resource) exploded the inferred client type past TS's serialize limit ("inferred type … exceeds the maximum length" on `FhirR4ResourcesHttpApiClient`). Every in-slice caller inspects a response by `entry.response.status` and decodes any returned `entry.resource` through `FhirResourceSchema` separately when it needs the typed shape, so the loose entry-body type never reaches a caller as truth.
 - **Transaction semantics (atomic all-or-nothing) is not implemented.** The `Bundle.Submit` endpoint accepts a `transaction`-typed bundle at the type level, but no client helper builds one; a caller that wanted transaction semantics would raise both `entry.request` and the response-parsing side (a `500` on the whole bundle fails the transaction as a unit). Batch is enough for the importer's needs today (the reviewed set is preview-confirmed, so per-entry failure is the observability the user wants).
 
 The server (HFS) supports both batch and transaction bundles at `POST /` per its capability statement — the client-side narrowing is the only asymmetry.

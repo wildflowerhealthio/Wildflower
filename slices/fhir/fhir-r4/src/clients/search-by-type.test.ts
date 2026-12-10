@@ -217,6 +217,7 @@ const EVERY_SEARCHABLE_TYPE = {
   MedicationDispense: true,
   MedicationRequest: true,
   Observation: true,
+  Organization: true,
   Patient: true,
   PlanDefinition: true,
   Practitioner: true,

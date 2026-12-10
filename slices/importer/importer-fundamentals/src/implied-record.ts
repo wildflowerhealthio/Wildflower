@@ -66,8 +66,9 @@ const decodePractitioner = DetachedResource.decodeUnknownEither(Practitioner.Sch
  * The maker of the record a reference to each type `fhir-r4` models implies:
  * a Patient named by its display, a Practitioner named by its display and
  * the parts it reads as ({@link practitionerNameOf}), and none for a type
- * whose record needs more than a reference can say, each with the elements
- * R4 requires that a reference does not carry.
+ * whose record needs more than a reference can say, each with the elements R4
+ * requires that a reference does not carry, or for an Organization, which no
+ * source references by identifier.
  *
  * @remarks
  * Exhaustive over `FhirResource`, so a type added to it states here whether
@@ -106,6 +107,8 @@ const IMPLIED_RECORD_MAKERS: {
   PlanDefinition: Option.none(),
   // `status` and `subject`.
   Procedure: Option.none(),
+  // No source references one by identifier.
+  Organization: Option.none(),
 }
 
 /** {@link IMPLIED_RECORD_MAKERS} read by any R4 type, a type it does not list answering nothing. */
@@ -118,9 +121,9 @@ const impliedRecordMakersByType: Record.ReadonlyRecord<
  * The record `logicalReference`, shown as `display`, implies: keyed by its
  * identifier, with no `id`, as every decoded record is.
  *
- * @returns `None` for a type `fhir-r4` does not model (an `Organization`,
- *   until it does) and a type whose record needs more than a reference says;
- *   else the record, or the `ParseError` its schema rejects it with
+ * @returns `None` for a type `fhir-r4` does not model and a type
+ *   {@link IMPLIED_RECORD_MAKERS} gives no maker; else the record, or the
+ *   `ParseError` its schema rejects it with
  */
 const tryFromLogicalReference = (
   logicalReference: LogicalReference.Type,

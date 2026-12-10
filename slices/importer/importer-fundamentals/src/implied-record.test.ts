@@ -104,7 +104,7 @@ describe('ImpliedRecord.tryFromLogicalReference', () => {
 
   it.each([
     { name: 'a type whose record needs more than a reference says', resourceType: 'Observation' },
-    { name: 'a type fhir-r4 does not model', resourceType: 'Organization' },
+    { name: 'a type fhir-r4 does not model', resourceType: 'ResearchStudy' },
   ] as const)('implies nothing for $name', ({ resourceType }) => {
     expect(
       ImpliedRecord.tryFromLogicalReference(LogicalReference.make(resourceType, SMITH), 'Anyone')
