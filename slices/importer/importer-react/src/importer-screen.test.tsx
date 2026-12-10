@@ -925,6 +925,42 @@ describe('ImporterScreen', () => {
       expect(writes()).toHaveLength(written)
     })
 
+    it('details a record by its references, counting those held in an extension rather than naming them', async () => {
+      // Arrange — Observations measured at a device an extension names
+      currentRunAuthed = routingServer({})
+      render(<ImporterScreen />, { wrapper: withQueryClient })
+
+      // Act
+      await readFiles(
+        harOf(
+          tyraBanksHar(
+            SERVER_A,
+            {},
+            {
+              extension: [
+                {
+                  url: 'https://r4.example.org/measured-at',
+                  valueReference: { reference: 'Device/scale-1', display: 'Bathroom scale' },
+                },
+              ],
+            }
+          ),
+          'a.har'
+        )
+      )
+
+      // Assert
+      await findRowChoice('Tyra Banks')
+      expect(
+        within(groupOf('Observation'))
+          .getAllByText(/^subject:/u)
+          .map((detail) => detail.textContent)
+      ).toEqual([
+        'subject: Tyra Banks · 1 extension reference',
+        'subject: Tyra Banks · 1 extension reference',
+      ])
+    })
+
     it('marks a row changed to Don’t add, moves the counts, says its referrers keep the display only, and resets it', async () => {
       // Arrange
       currentRunAuthed = routingServer({})

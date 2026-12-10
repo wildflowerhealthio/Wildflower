@@ -1047,7 +1047,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     detail (`RowDetail`): a
     Patient's birthDate and gender ("No birthDate"), a Practitioner's key
     identifier in mono ("No identifier"), any other record's resolved
-    references as `field: display` ("No references" for none), the display
+    references as `field: display`, but those held in an extension
+    (`extension`, `modifierExtension`: `isListedInRowDetail`), which are
+    counted last, "3 extension references" ("No references" for none), the display
     being the title of the record of the import a reference names
     (`PlanResolution.ResolvedReference`'s `namedRecordKey`, the plan's own
     naming, `namedRecordOf`), whatever its choice, with " (display only)"
@@ -1061,7 +1063,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     off the decoded resource's summary fields (`summaryIfDescribed`, `None`
     for a type with no summary or one whose summary fields say nothing).
     A summary field left `null` by the decode, or `undefined` by a resource
-    no decode made, says nothing. A CodeableConcept and a Quantity are
+    no decode made, says nothing. A MedicationRequest or MedicationDispense
+    names its drug however it states it (`MedicationChoice.labelOrCode`: the
+    inline concept, else the `display` of `medicationReference`), then its
+    status. A CodeableConcept and a Quantity are
     shown as fhir-r4 gives them (`CodeableConcept.labelOrCode`,
     `Quantity.text`), the same two rules `field-value-text.ts` reads them
     by, so a value reads the same in a title and in a difference.

@@ -107,7 +107,20 @@ describe('RowText.rowTitleOf', () => {
           'portal-session.har'
         )
       ),
-    ]).toEqual(['Tyra Banks', 'Weight', 'portal-session.har'])
+      RowText.rowTitleOf(
+        READ_AT,
+        entryOf(
+          {
+            resourceType: 'MedicationRequest',
+            status: 'completed',
+            intent: 'order',
+            subject: { reference: 'Patient/p-1' },
+            medicationReference: { reference: '#med-1', display: 'Warfarin 4 mg tablet' },
+          },
+          'MedicationRequest/mr-1'
+        )
+      ),
+    ]).toEqual(['Tyra Banks', 'Weight', 'portal-session.har', 'Warfarin 4 mg tablet · completed'])
   })
 })
 
@@ -133,7 +146,21 @@ describe('RowText.existingRecordTitleOf', () => {
           content: [{ attachment: {} }],
         })
       ),
-    ]).toEqual(['Tyra Banks', 'Weight', 'DocumentReference/d-1'])
+      RowText.existingRecordTitleOf(
+        READ_AT,
+        storedOf({
+          resourceType: 'MedicationDispense',
+          id: 'md-1',
+          status: 'completed',
+          medicationReference: { reference: 'Medication/m-1', display: 'Warfarin 4 mg tablet' },
+        })
+      ),
+    ]).toEqual([
+      'Tyra Banks',
+      'Weight',
+      'DocumentReference/d-1',
+      'Warfarin 4 mg tablet · completed',
+    ])
   })
 })
 
@@ -236,6 +263,69 @@ describe('RowText.detailOf', () => {
         text: 'basedOn: ServiceRequest/order · performer: Brown (display only) · performer: Nurse Joy (display only) · performer: Practitioner/elsewhere · subject: Tyra Banks',
       }),
       RowText.RowDetail.Text({ text: 'No references' }),
+    ])
+  })
+
+  it('counts the references held in an extension rather than naming each, which the record’s sheet still lists', () => {
+    // Arrange — a dispense at a pharmacy location an extension names, of a drug a reference names
+    const dispense = resolvedOf(
+      entryOf(
+        { resourceType: 'MedicationDispense', status: 'completed' },
+        'MedicationDispense/md-1'
+      ),
+      'Create',
+      Option.some('md-1'),
+      {
+        resourceType: 'MedicationDispense',
+        status: 'completed',
+        extension: [
+          {
+            url: 'https://pharmacy.example/location',
+            valueReference: { reference: 'Location/store-7128' },
+          },
+        ],
+        modifierExtension: [
+          {
+            url: 'https://pharmacy.example/order',
+            valueReference: { reference: 'ServiceRequest/rx-1', display: 'todo' },
+          },
+        ],
+        subject: { reference: 'Patient/p-1' },
+        medicationReference: { reference: '#med-1', display: 'Warfarin 4 mg tablet' },
+      },
+      { subject: tyra.entry }
+    )
+
+    const extendedOnly = resolvedOf(
+      entryOf(
+        { resourceType: 'MedicationDispense', status: 'completed' },
+        'MedicationDispense/md-2'
+      ),
+      'Create',
+      Option.some('md-2'),
+      {
+        resourceType: 'MedicationDispense',
+        status: 'completed',
+        extension: [
+          {
+            url: 'https://pharmacy.example/location',
+            valueReference: { reference: 'Location/store-7128' },
+          },
+        ],
+      }
+    )
+
+    // Act
+    const details = [dispense, extendedOnly].map((resolved) =>
+      RowText.detailOf(READ_AT, referencedRecords, resolved)
+    )
+
+    // Assert
+    expect(details).toEqual([
+      RowText.RowDetail.Text({
+        text: 'medicationReference: Warfarin 4 mg tablet · subject: Tyra Banks · 2 extension references',
+      }),
+      RowText.RowDetail.Text({ text: '1 extension reference' }),
     ])
   })
 })
