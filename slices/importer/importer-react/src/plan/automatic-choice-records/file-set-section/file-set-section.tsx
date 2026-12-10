@@ -1,4 +1,4 @@
-import { type ImportPlan, SettingsByOrigin } from '@wildflowerhealthio/importer-core/domain'
+import { type ImportPlan, RequestedSettings } from '@wildflowerhealthio/importer-core/domain'
 import { FileSetNote } from '@wildflowerhealthio/importer-fundamentals'
 import type { DateTime } from 'effect'
 import { type JSX, useId } from 'react'
@@ -16,7 +16,7 @@ interface FileSetSectionProps {
   /** The file set it is of: the file set as placed, its rows by resource type, and the notes it says. */
   readonly fileSet: AutomaticChoiceSections.FileSet
   /** Each file set's settings as the reviewer last set them. */
-  readonly settingsByOrigin: SettingsByOrigin.Type
+  readonly requestedSettings: RequestedSettings.Type
   /** The instant a person's name in use is judged at. */
   readonly now: DateTime.DateTime
   /** The plan under review, which the existing-record picker shows a merge's differences in. */
@@ -33,7 +33,7 @@ interface FileSetSectionProps {
  */
 const FileSetSection = ({
   fileSet,
-  settingsByOrigin,
+  requestedSettings,
   now,
   plan,
 }: FileSetSectionProps): JSX.Element => {
@@ -76,7 +76,7 @@ const FileSetSection = ({
       )}
       <FileSettings
         fileSet={placed}
-        settings={SettingsByOrigin.lastSetSettingsOf(settingsByOrigin, placed)}
+        settings={RequestedSettings.requestedSettingsOf(requestedSettings, placed)}
       />
       {foldedNotes.length === 0 ? null : <RoutineNotes notes={foldedNotes} />}
     </section>

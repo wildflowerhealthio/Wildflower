@@ -6,11 +6,11 @@
  */
 import { Array as Arr, Data, Option } from 'effect'
 
-import { type FileSet, type FileSetOrigin, SettingsByOrigin } from '../domain/index.ts'
+import { type FileSet, type FileSetOrigin, RequestedSettings } from '../domain/index.ts'
 import { PlanningMachine } from '../planning/index.ts'
 
 /**
- * Why a read again did not end in a plan read under the settings as set.
+ * Why a read again did not end in a plan read under the requested settings.
  *
  * - `ReadingFilesFailed`: the files could not be read again.
  * - `PlanningBatchFailed`: the files were read again, and the batch could
@@ -41,7 +41,7 @@ const readAgainFailureOf = (failedSideEffect: PlanningMachine.SideEffect): ReadA
  * settings, so it ran under them.
  */
 const ranUnder = (
-  asSet: SettingsByOrigin.Type,
+  asSet: RequestedSettings.Type,
   failedSideEffect: PlanningMachine.SideEffect
 ): boolean =>
   PlanningMachine.SideEffect.$match(failedSideEffect, {
@@ -49,23 +49,23 @@ const ranUnder = (
     ReadFilesAgain: ({ batch, settings }) =>
       batch.fileSets.every(
         (fileSet) =>
-          SettingsByOrigin.lastSetSettingsOf(settings, fileSet) ===
-          SettingsByOrigin.lastSetSettingsOf(asSet, fileSet)
+          RequestedSettings.requestedSettingsOf(settings, fileSet) ===
+          RequestedSettings.requestedSettingsOf(asSet, fileSet)
       ),
     PlanBatch: ({ batch }) =>
-      !batch.fileSets.some((fileSet) => SettingsByOrigin.hasSettingsChanged(asSet, fileSet)),
+      !batch.fileSets.some((fileSet) => RequestedSettings.hasSettingsChanged(asSet, fileSet)),
   })
 
 /**
  * Whether the plan shown was read under the reviewer's settings.
  *
- * - `Applied`: each file set was read under its settings as set.
+ * - `Applied`: each file set was read under its requested settings.
  * - `ReadingAgain`: the files are read again under them. The plan shown
  *   stays, and Import waits until the read again finishes.
- * - `NotApplied`: the file sets of `origins` have settings as set that are
+ * - `NotApplied`: the file sets of `origins` have requested settings that are
  *   not the ones they were read under. The plan shown, and what Import
  *   writes, is the one read before. `readAgainFailure` is why the last read
- *   again failed, when it ran under the settings as set. It is `None` when
+ *   again failed, when it ran under the requested settings. It is `None` when
  *   no read again failed under them: they were set while a write was sent,
  *   so none was tried under them.
  *
@@ -86,38 +86,38 @@ const SettingsStatus = Data.taggedEnum<SettingsStatus>()
 
 /**
  * Whether `fileSets`, a plan's file sets as read, were read under
- * `settingsByOrigin`, each file set's settings as set. `ReadingAgain` while
+ * `requestedSettings`, each file set's requested settings. `ReadingAgain` while
  * the files are read again. Else `Applied`, or `NotApplied` for the file
- * sets whose settings as set are not those they were read under, with why
+ * sets whose requested settings are not those they were read under, with why
  * the last read again failed (`lastReadAgainFailure`) when it ran under the
- * settings as set.
+ * requested settings.
  *
- * @param of.settingsByOrigin - Each file set's settings, as set
+ * @param of.requestedSettings - Each file set's settings, as set
  * @param of.fileSets - The plan's file sets, each with the settings it was read under
  * @param of.isReadingAgain - Whether the files are read again
  * @param of.lastReadAgainFailure - The side effect of the last read again
  *   that failed, as the import holds it at Reviewing and Writing
  */
 const settingsStatusOf = ({
-  settingsByOrigin,
+  requestedSettings,
   fileSets,
   isReadingAgain,
   lastReadAgainFailure,
 }: {
-  readonly settingsByOrigin: SettingsByOrigin.Type
+  readonly requestedSettings: RequestedSettings.Type
   readonly fileSets: readonly FileSet.Type[]
   readonly isReadingAgain: boolean
   readonly lastReadAgainFailure: Option.Option<PlanningMachine.SideEffect>
 }): SettingsStatus => {
   if (isReadingAgain) return SettingsStatus.ReadingAgain()
   const origins = fileSets
-    .filter((fileSet) => SettingsByOrigin.hasSettingsChanged(settingsByOrigin, fileSet))
+    .filter((fileSet) => RequestedSettings.hasSettingsChanged(requestedSettings, fileSet))
     .map(({ origin }) => origin)
   return Arr.isNonEmptyReadonlyArray(origins)
     ? SettingsStatus.NotApplied({
         origins,
         readAgainFailure: lastReadAgainFailure.pipe(
-          Option.filter((failedSideEffect) => ranUnder(settingsByOrigin, failedSideEffect)),
+          Option.filter((failedSideEffect) => ranUnder(requestedSettings, failedSideEffect)),
           Option.map(readAgainFailureOf)
         ),
       })

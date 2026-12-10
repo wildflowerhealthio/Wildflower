@@ -836,7 +836,7 @@ const PLAN_READ_BEFORE_SENTENCE =
  *   server (`PlanningBatchFailed`): "The files were read again under the
  *   new DICOM image chest.dcm settings, but their records could not be
  *   matched against the server."
- * - No read again failed under the settings as set: "The new DICOM image
+ * - No read again failed under the requested settings: "The new DICOM image
  *   chest.dcm settings were not applied."
  */
 const settingsNotAppliedMessage = (

@@ -1,4 +1,4 @@
-import { FileSetOrigin, type SettingsByOrigin } from '@wildflowerhealthio/importer-core/domain'
+import { FileSetOrigin, type RequestedSettings } from '@wildflowerhealthio/importer-core/domain'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { type JSX, type RefObject, useId } from 'react'
 
@@ -22,7 +22,7 @@ interface AutomaticChoiceRecordsProps {
   /** Whether the write is in flight: nothing can be changed until it settles. */
   readonly writeInFlight: boolean
   /** Each file set's settings as the reviewer last set them. */
-  readonly settingsByOrigin: SettingsByOrigin.Type
+  readonly requestedSettings: RequestedSettings.Type
   /** Put on the section's heading, which is focusable from script: where focus goes when a record's sheet closes and its row is no longer shown. */
   readonly headingRef: RefObject<HTMLHeadingElement | null>
 }
@@ -39,7 +39,7 @@ const AutomaticChoiceRecords = ({
   review,
   referencedRecords,
   writeInFlight,
-  settingsByOrigin,
+  requestedSettings,
   headingRef,
 }: AutomaticChoiceRecordsProps): JSX.Element | null => {
   const { sections, recordCount } = useAutomaticChoiceRecords(review, referencedRecords)
@@ -79,7 +79,7 @@ const AutomaticChoiceRecords = ({
           <FileSetSection
             key={FileSetOrigin.idOf(fileSet.placed.origin)}
             fileSet={fileSet}
-            settingsByOrigin={settingsByOrigin}
+            requestedSettings={requestedSettings}
             now={review.readAt}
             plan={review.plan}
           />

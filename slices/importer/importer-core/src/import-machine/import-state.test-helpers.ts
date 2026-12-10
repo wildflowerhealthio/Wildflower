@@ -8,7 +8,7 @@ import {
   RecordChoice,
   PlacedResource,
   type RecordKey,
-  SettingsByOrigin,
+  RequestedSettings,
 } from '../domain/index.ts'
 import type { FormatKind, FormatSettings } from '../formats/index.ts'
 import { PlanningMachine } from '../planning/index.ts'
@@ -128,12 +128,12 @@ const filesWereRead = (state: State): State =>
 
 /** `fileSet` as read under its settings in `settings`, bringing no record, as a read again gives it. */
 const readUnderSettingsIn = <K extends FormatKind>(
-  settings: SettingsByOrigin.Type,
+  settings: RequestedSettings.Type,
   fileSet: FileSet.Of<K>
 ): FileSet.Of<K> =>
   FileSet.read({
     origin: fileSet.origin,
-    settings: SettingsByOrigin.lastSetSettingsOf(settings, fileSet),
+    settings: RequestedSettings.requestedSettingsOf(settings, fileSet),
     records: [],
     notes: [],
   })
@@ -197,13 +197,13 @@ const plannedBatchIn = (state: State): Option.Option<PlannedBatch> =>
     plan,
   }))
 
-/** Whether `state`'s planned batch was read under its settings as set; `None` at a phase that shows no settings. */
+/** Whether `state`'s planned batch was read under its requested settings; `None` at a phase that shows no settings. */
 const settingsStatusIn = (state: State): Option.Option<SettingsStatus> => {
   const { phase } = state
   if (phase._tag !== 'Reviewing' && phase._tag !== 'Writing') return Option.none()
   return Option.map(plannedBatchIn(state), ({ fileSets }) =>
     settingsStatusOf({
-      settingsByOrigin: phase.settingsByOrigin,
+      requestedSettings: phase.requestedSettings,
       fileSets,
       isReadingAgain: phase._tag === 'Reviewing' && Option.isSome(phase.readAgain),
       lastReadAgainFailure: phase.lastReadAgainFailure,

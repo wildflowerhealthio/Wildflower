@@ -269,10 +269,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     page's `writeFailure` is the phase's `lastWriteFailure` and its
     `choicesNotKept` the count of the Review machine's `choicesNotKept`,
     and its `editsNotKept` the count of the machine's `editsNotKept`.
-    `settingsStatusOf({ settingsByOrigin, fileSets, isReadingAgain,
+    `settingsStatusOf({ requestedSettings, fileSets, isReadingAgain,
     lastReadAgainFailure })` gives the page's `SettingsStatus`:
     `ReadingAgain`, `Applied` or `NotApplied { origins, readAgainFailure }`,
-    from the phase's `settingsByOrigin`, each file set's settings as last
+    from the phase's `requestedSettings`, each file set's settings as last
     set, which the page also hands down to each section's Settings.
     It is `ReadingAgain` at Reviewing while a read again is under way, and
     never at Writing. `lastReadAgainFailure` is the phase's, at Reviewing
@@ -701,7 +701,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     "The files were read again under the new DICOM image chest.dcm
     settings, but their records could not be matched against the server."
     when it failed in its plan; "The new DICOM image chest.dcm settings were
-    not applied." when none failed under the settings as set. It ends "The import plan
+    not applied." when none failed under the requested settings. It ends "The import plan
     shown was read under the settings before, and Import writes that
     plan.". `ChoicesNotKeptLine` is the choices the last
     read again could not keep, as a plain muted line ("2 choices were not
@@ -786,8 +786,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     `settingsLineOf`: a DICOM image's time zone, a LifeLabs report's time
     zone and health card province); its panel holds the format's registered
     picker, wired to `changeSettings` with this file set's origin alone. It
-    takes the file set (`FileSet.Of<K>`) and its settings as last set, else
-    as read (`SettingsByOrigin.lastSetSettingsOf`). The summary says the settings
+    takes the file set (`FileSet.Of<K>`) and its requested settings, else
+    as read (`RequestedSettings.requestedSettingsOf`). The summary says the settings
     as the reviewer set them; whether the plan shown was read under them is
     said once, above the import bar. Whether it is open is the element's own
     state. The picker being typed in keeps its element, focus and draft:

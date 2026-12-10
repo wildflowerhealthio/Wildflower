@@ -165,7 +165,7 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   the Review machine on a person, the Writing machine on the server's
   write. The import is itself a machine, their parent
   (`ImportMachine`): the phase the import is at (Picking, Planning,
-  Failed, Reviewing, Writing, Done), each file set's settings as last set
+  Failed, Reviewing, Writing, Done), each file set's requested settings
   beside the review, changed by
   events through one pure function. That function gives side effects
   (`ImportMachine.SideEffect`), and `ImportMachine.handleSideEffect` runs

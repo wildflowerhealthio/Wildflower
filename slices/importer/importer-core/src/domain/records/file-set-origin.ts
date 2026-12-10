@@ -16,7 +16,7 @@ import type { FormatKind } from '../../formats/index.ts'
 /**
  * The origin of a file set of the one format `K`: the format, and the set's
  * picked files in pick order. What is held beside it can then be typed by
- * that format (`FileSet.Of`, `SettingsByOrigin`).
+ * that format (`FileSet.Of`, `RequestedSettings`).
  */
 interface Of<K extends FormatKind> {
   readonly format: K

@@ -9,7 +9,7 @@ import {
   FileSet,
   FileSetOrigin,
   type PlannedBatch,
-  SettingsByOrigin,
+  RequestedSettings,
 } from '../domain/index.ts'
 import { SAMPLE_COPIES, storedTyra, tyraA } from '../testing/import-plan.test-helpers.ts'
 import { runAgainst } from '../testing/plan-import.test-helpers.ts'
@@ -110,7 +110,7 @@ describe('PlanningMachine.startReadingFiles and startReadingFilesAgain', () => {
     })
   })
 
-  it('should start again reading the batch under each file set’s settings as set, keeping the instant it was first read', () => {
+  it('should start again reading the batch under each file set’s requested settings, keeping the instant it was first read', () => {
     // Arrange
     const plannedBatch = plannedBatchOf(planOf([tyraA]))
 
@@ -119,12 +119,12 @@ describe('PlanningMachine.startReadingFiles and startReadingFilesAgain', () => {
       SETTINGS_BY_ORIGIN_WITH_VANCOUVER,
       plannedBatch
     )
-    const unchanged = PlanningMachine.startReadingFilesAgain(SettingsByOrigin.empty, plannedBatch)
+    const unchanged = PlanningMachine.startReadingFilesAgain(RequestedSettings.empty, plannedBatch)
 
     // Assert
     const unchangedRead = SideEffect.ReadFilesAgain({
       batch: BATCH_AS_READ,
-      settings: SettingsByOrigin.empty,
+      settings: RequestedSettings.empty,
     })
     expect([changed, unchanged]).toEqual([
       { destination: readingFilesOn(READ_AGAIN), sideEffects: [READ_AGAIN] },
@@ -400,7 +400,7 @@ describe('PlanningMachine.handleReadFilesSideEffect and handleReadFilesAgainSide
     const batch = read._tag === 'FilesWereRead' ? read.batch : BATCH_AS_READ
     const [first, second] = batch.fileSets
     if (first === undefined || second === undefined) throw new Error('Two file sets are read')
-    const settings = SettingsByOrigin.withSettingsChanged(SettingsByOrigin.empty, {
+    const settings = RequestedSettings.withSettingsChanged(RequestedSettings.empty, {
       format: first.origin.format,
       origins: [first.origin],
       formatSettings: LIFELABS_IN_VANCOUVER,

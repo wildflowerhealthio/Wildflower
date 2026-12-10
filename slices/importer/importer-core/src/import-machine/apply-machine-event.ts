@@ -14,7 +14,7 @@
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
 import { type Data, Function, Option } from 'effect'
 
-import { SettingsByOrigin } from '../domain/index.ts'
+import { RequestedSettings } from '../domain/index.ts'
 import { PlanningMachine } from '../planning/index.ts'
 import { ReviewMachine } from '../review/index.ts'
 import { WritingMachine } from '../writing/index.ts'
@@ -76,7 +76,7 @@ const applyPlanningEventAtPlanning = ({
         ...state,
         phase: Phase.Reviewing({
           reviewing: ReviewMachine.startReviewing(plannedBatch),
-          settingsByOrigin: SettingsByOrigin.empty,
+          requestedSettings: RequestedSettings.empty,
           readAgain: Option.none(),
           lastReadAgainFailure: Option.none(),
           lastWriteFailure: Option.none(),
@@ -175,7 +175,7 @@ const applyReviewEventAtReviewing = ({
               phase: Phase.Writing({
                 review,
                 writing: writingDestination,
-                settingsByOrigin: state.phase.settingsByOrigin,
+                requestedSettings: state.phase.requestedSettings,
                 lastReadAgainFailure: state.phase.lastReadAgainFailure,
               }),
             },
@@ -187,7 +187,7 @@ const applyReviewEventAtReviewing = ({
         transitionWhenFailed: (failure: never) => Function.absurd(failure),
       })
 
-/** The Writing machine's event, the import being at Writing. Finished, the import is done. Failed, the review the write was handed on from is under review again, as it was, with why, and with each file set's settings as last set and the last read again's failure as they were. */
+/** The Writing machine's event, the import being at Writing. Finished, the import is done. Failed, the review the write was handed on from is under review again, as it was, with why, and with each file set's requested settings and the last read again's failure as they were. */
 const applyWritingEventAtWriting = ({
   state,
   event: { event: writingEvent },
@@ -212,7 +212,7 @@ const applyWritingEventAtWriting = ({
         ...state,
         phase: Phase.Reviewing({
           reviewing: ReviewMachine.resumeReviewing(state.phase.review),
-          settingsByOrigin: state.phase.settingsByOrigin,
+          requestedSettings: state.phase.requestedSettings,
           readAgain: Option.none(),
           lastReadAgainFailure: state.phase.lastReadAgainFailure,
           lastWriteFailure: Option.some(failure),

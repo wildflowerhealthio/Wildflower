@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent } from '@testing-library/react'
-import { RecordChoice, SettingsByOrigin } from '@wildflowerhealthio/importer-core/domain'
+import { RecordChoice, RequestedSettings } from '@wildflowerhealthio/importer-core/domain'
 import {
   possibleMergesOfRecord,
   type Review,
@@ -34,7 +34,7 @@ const pageOf = (review: Review): JSX.Element => (
       review={review}
       referencedRecords={referencedRecordsOf(review.readAt, review.resolution)}
       writeInFlight={false}
-      settingsByOrigin={SettingsByOrigin.empty}
+      requestedSettings={RequestedSettings.empty}
       headingRef={createRef()}
     />
   </div>

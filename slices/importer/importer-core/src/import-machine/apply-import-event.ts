@@ -7,7 +7,7 @@
  */
 import { Array as Arr, type Data, Option } from 'effect'
 
-import { SettingsByOrigin } from '../domain/index.ts'
+import { RequestedSettings } from '../domain/index.ts'
 import { PlanningMachine } from '../planning/index.ts'
 import { ReviewMachine } from '../review/index.ts'
 import type { Event } from './import-event.ts'
@@ -48,7 +48,10 @@ const applySettingsChangedAtWriting = ({
     ...state,
     phase: Phase.Writing({
       ...state.phase,
-      settingsByOrigin: SettingsByOrigin.withSettingsChanged(state.phase.settingsByOrigin, event),
+      requestedSettings: RequestedSettings.withSettingsChanged(
+        state.phase.requestedSettings,
+        event
+      ),
     }),
   },
   sideEffects: [],
@@ -56,14 +59,14 @@ const applySettingsChangedAtWriting = ({
 
 /**
  * A read again was asked at Reviewing: a read again starts under each file
- * set's settings as last set (`PlanningMachine.startReadingFilesAgain`). It
+ * set's requested settings (`PlanningMachine.startReadingFilesAgain`). It
  * overtakes a read again under way, and clears the choices not kept and the
  * last read again's failure.
  */
 const applyReadAgainAsked = ({ state }: { readonly state: StateAt<'Reviewing'> }): Transition => {
   const { destination: readAgainDestination, sideEffects: readAgainSideEffects } =
     PlanningMachine.startReadingFilesAgain(
-      state.phase.settingsByOrigin,
+      state.phase.requestedSettings,
       state.phase.reviewing.review
     )
   return {
@@ -99,7 +102,10 @@ const applySettingsChangedAtReviewing = ({
       ...state,
       phase: Phase.Reviewing({
         ...state.phase,
-        settingsByOrigin: SettingsByOrigin.withSettingsChanged(state.phase.settingsByOrigin, event),
+        requestedSettings: RequestedSettings.withSettingsChanged(
+          state.phase.requestedSettings,
+          event
+        ),
       }),
     },
   })

@@ -8,7 +8,7 @@ import {
   IncomingRecord,
   type PlanEntry,
   RecordChoice,
-  SettingsByOrigin,
+  RequestedSettings,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
@@ -123,7 +123,7 @@ const renderPage = (initial: Review): ((step: (review: Review) => Review) => voi
             review={review}
             referencedRecords={referencedRecords}
             writeInFlight={false}
-            settingsByOrigin={SettingsByOrigin.empty}
+            requestedSettings={RequestedSettings.empty}
             headingRef={createRef()}
           />
         </div>

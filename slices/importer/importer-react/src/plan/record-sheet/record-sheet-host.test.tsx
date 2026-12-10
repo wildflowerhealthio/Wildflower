@@ -3,7 +3,7 @@ import { act, cleanup, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
-import { RecordChoice, SettingsByOrigin } from '@wildflowerhealthio/importer-core/domain'
+import { RecordChoice, RequestedSettings } from '@wildflowerhealthio/importer-core/domain'
 import { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
@@ -127,7 +127,7 @@ const renderPage = (initial: Review): ((step: (review: Review) => Review) => voi
           review={review}
           writeFailure={Option.none()}
           writeInFlight={false}
-          settingsByOrigin={SettingsByOrigin.empty}
+          requestedSettings={RequestedSettings.empty}
           settingsStatus={SettingsStatus.Applied()}
           choicesNotKept={0}
           editsNotKept={0}

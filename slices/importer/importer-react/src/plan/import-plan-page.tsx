@@ -1,5 +1,5 @@
 // oxlint-disable import/max-dependencies -- the page lays out its parts, each a file of its own, over the records titled once for them
-import type { SettingsByOrigin } from '@wildflowerhealthio/importer-core/domain'
+import type { RequestedSettings } from '@wildflowerhealthio/importer-core/domain'
 import type { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import type { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
@@ -25,8 +25,8 @@ interface ImportPlanPageProps {
   /** Whether the write is in flight: there is no way to leave the page until it settles. */
   readonly writeInFlight: boolean
   /** Each file set's settings as the reviewer last set them. */
-  readonly settingsByOrigin: SettingsByOrigin.Type
-  /** Whether the plan shown was read under `settingsByOrigin`: Import waits while it is read again. */
+  readonly requestedSettings: RequestedSettings.Type
+  /** Whether the plan shown was read under `requestedSettings`: Import waits while it is read again. */
   readonly settingsStatus: SettingsStatus
   /** How many of the reviewer's choices the last read again could not keep. */
   readonly choicesNotKept: number
@@ -52,7 +52,7 @@ const ImportPlanPage = ({
   review,
   writeFailure,
   writeInFlight,
-  settingsByOrigin,
+  requestedSettings,
   settingsStatus,
   choicesNotKept,
   editsNotKept,
@@ -84,7 +84,7 @@ const ImportPlanPage = ({
           review={review}
           referencedRecords={referencedRecords}
           writeInFlight={writeInFlight}
-          settingsByOrigin={settingsByOrigin}
+          requestedSettings={requestedSettings}
           headingRef={automaticChoiceRecordsHeadingRef}
         />
       </RecordSheetHost>

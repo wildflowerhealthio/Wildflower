@@ -41,7 +41,7 @@ const ReviewedPlan = ({ phase, onImportMoreFiles }: ReviewedPlanProps): JSX.Elem
     Match.tagsExhaustive({
       Reviewing: ({
         reviewing: { review, choicesNotKept, editsNotKept },
-        settingsByOrigin,
+        requestedSettings,
         readAgain,
         lastReadAgainFailure,
         lastWriteFailure,
@@ -50,9 +50,9 @@ const ReviewedPlan = ({ phase, onImportMoreFiles }: ReviewedPlanProps): JSX.Elem
           review={review}
           writeFailure={lastWriteFailure}
           writeInFlight={false}
-          settingsByOrigin={settingsByOrigin}
+          requestedSettings={requestedSettings}
           settingsStatus={settingsStatusOf({
-            settingsByOrigin,
+            requestedSettings,
             fileSets: review.fileSets,
             isReadingAgain: Option.isSome(readAgain),
             lastReadAgainFailure,
@@ -61,14 +61,14 @@ const ReviewedPlan = ({ phase, onImportMoreFiles }: ReviewedPlanProps): JSX.Elem
           editsNotKept={editsNotKept.length}
         />
       ),
-      Writing: ({ review, settingsByOrigin, lastReadAgainFailure }) => (
+      Writing: ({ review, requestedSettings, lastReadAgainFailure }) => (
         <ImportPlanPage
           review={review}
           writeFailure={Option.none()}
           writeInFlight
-          settingsByOrigin={settingsByOrigin}
+          requestedSettings={requestedSettings}
           settingsStatus={settingsStatusOf({
-            settingsByOrigin,
+            requestedSettings,
             fileSets: review.fileSets,
             isReadingAgain: false,
             lastReadAgainFailure,

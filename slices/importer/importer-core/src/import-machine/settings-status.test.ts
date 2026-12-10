@@ -1,7 +1,7 @@
 import { DateTime, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { FileSet, FileSetOrigin, SettingsByOrigin } from '../domain/index.ts'
+import { FileSet, FileSetOrigin, RequestedSettings } from '../domain/index.ts'
 import { PlanningMachine } from '../planning/index.ts'
 import {
   LIFELABS_DEFAULT,
@@ -12,7 +12,7 @@ import {
 import { ReadAgainFailure, SettingsStatus, settingsStatusOf } from './settings-status.ts'
 
 /**
- * Covers whether a plan was read under each file set's settings as set
+ * Covers whether a plan was read under each file set's requested settings
  * (`settingsStatusOf`), over a batch of two LifeLabs reports.
  */
 
@@ -30,12 +30,12 @@ const FILE_SETS: readonly FileSet.Type[] = [FIRST_REPORT, SECOND_REPORT].map((or
   FileSet.read({ origin, settings: LIFELABS_DEFAULT, records: [], notes: [] })
 )
 
-/** The settings as set: the reports of `origins` set to `formatSettings`. */
+/** The requested settings: the reports of `origins` set to `formatSettings`. */
 const settingsSetOn = (
   origins: readonly [FileSetOrigin.Of<'lifelabs-pdf'>, ...FileSetOrigin.Of<'lifelabs-pdf'>[]],
   formatSettings = LIFELABS_IN_VANCOUVER
-): SettingsByOrigin.Type =>
-  SettingsByOrigin.withSettingsChanged(SettingsByOrigin.empty, {
+): RequestedSettings.Type =>
+  RequestedSettings.withSettingsChanged(RequestedSettings.empty, {
     format: 'lifelabs-pdf',
     origins,
     formatSettings,
@@ -43,7 +43,7 @@ const settingsSetOn = (
 
 /** A read again of both reports under `settings` that failed. */
 const readAgainFailedUnder = (
-  settings: SettingsByOrigin.Type
+  settings: RequestedSettings.Type
 ): Option.Option<PlanningMachine.SideEffect> =>
   Option.some(
     PlanningMachine.SideEffect.ReadFilesAgain({
@@ -53,11 +53,11 @@ const readAgainFailedUnder = (
   )
 
 describe('settingsStatusOf', () => {
-  it('should name, in plan order, the file sets whose settings as set are not those they were read under, and no other', () => {
+  it('should name, in plan order, the file sets whose requested settings are not those they were read under, and no other', () => {
     // Arrange
-    const statusUnder = (settingsByOrigin: SettingsByOrigin.Type): SettingsStatus =>
+    const statusUnder = (requestedSettings: RequestedSettings.Type): SettingsStatus =>
       settingsStatusOf({
-        settingsByOrigin,
+        requestedSettings,
         fileSets: FILE_SETS,
         isReadingAgain: false,
         lastReadAgainFailure: Option.none(),
@@ -65,7 +65,7 @@ describe('settingsStatusOf', () => {
 
     // Act
     const statuses = [
-      statusUnder(SettingsByOrigin.empty),
+      statusUnder(RequestedSettings.empty),
       statusUnder(settingsSetOn([SECOND_REPORT])),
       statusUnder(settingsSetOn([SECOND_REPORT, FIRST_REPORT])),
       statusUnder(settingsSetOn([FIRST_REPORT], LIFELABS_DEFAULT)),
@@ -83,23 +83,23 @@ describe('settingsStatusOf', () => {
     ])
   })
 
-  it('should say why the last read again failed only while each file set’s settings as set are those it ran under', () => {
+  it('should say why the last read again failed only while each file set’s requested settings are those it ran under', () => {
     // Arrange — the read again ran with the first report set to Vancouver
     const ranUnder = settingsSetOn([FIRST_REPORT])
     const lastReadAgainFailure = readAgainFailedUnder(ranUnder)
-    const statusUnder = (settingsByOrigin: SettingsByOrigin.Type): SettingsStatus =>
+    const statusUnder = (requestedSettings: RequestedSettings.Type): SettingsStatus =>
       settingsStatusOf({
-        settingsByOrigin,
+        requestedSettings,
         fileSets: FILE_SETS,
         isReadingAgain: false,
         lastReadAgainFailure,
       })
-    const thenSecondSet = SettingsByOrigin.withSettingsChanged(ranUnder, {
+    const thenSecondSet = RequestedSettings.withSettingsChanged(ranUnder, {
       format: 'lifelabs-pdf',
       origins: [SECOND_REPORT],
       formatSettings: LIFELABS_IN_VANCOUVER,
     })
-    const thenFirstSetAgain = SettingsByOrigin.withSettingsChanged(ranUnder, {
+    const thenFirstSetAgain = RequestedSettings.withSettingsChanged(ranUnder, {
       format: 'lifelabs-pdf',
       origins: [FIRST_REPORT],
       formatSettings: lifeLabsSettingsInZone(DateTime.zoneUnsafeMakeNamed('America/Edmonton')),
@@ -122,13 +122,13 @@ describe('settingsStatusOf', () => {
     ])
   })
 
-  it('should say the files are read again while they are, whatever the settings as set', () => {
+  it('should say the files are read again while they are, whatever the requested settings', () => {
     // Arrange / Act
     const status = settingsStatusOf({
-      settingsByOrigin: settingsSetOn([FIRST_REPORT]),
+      requestedSettings: settingsSetOn([FIRST_REPORT]),
       fileSets: FILE_SETS,
       isReadingAgain: true,
-      lastReadAgainFailure: readAgainFailedUnder(SettingsByOrigin.empty),
+      lastReadAgainFailure: readAgainFailedUnder(RequestedSettings.empty),
     })
 
     // Assert

@@ -24,7 +24,7 @@ import {
   type FileSet,
   type ImportPlan,
   type PlannedBatch,
-  SettingsByOrigin,
+  RequestedSettings,
 } from '../domain/index.ts'
 import type { FormatKind } from '../formats/index.ts'
 import type { Matcher } from './plan-batch/match/matcher.ts'
@@ -45,7 +45,7 @@ type SideEffect = Data.TaggedEnum<{
   ReadFiles: { readonly picks: readonly PickedFile.NamedBytes[] }
   ReadFilesAgain: {
     readonly batch: BatchAsRead
-    readonly settings: SettingsByOrigin.Type
+    readonly settings: RequestedSettings.Type
   }
   PlanBatch: { readonly batch: BatchAsRead }
 }>
@@ -106,13 +106,13 @@ const startReadingFiles = (
 
 /**
  * The Planning machine started reading `plannedBatch`'s batch again under
- * `settings`, each file set's settings as last set, and the read again to
+ * `settings`, each file set's requested settings, and the read again to
  * run. It reads again every file set whose settings in `settings` are not
  * the ones it was read under. The batch keeps the instant it was first
  * read.
  */
 const startReadingFilesAgain = (
-  settings: SettingsByOrigin.Type,
+  settings: RequestedSettings.Type,
   { fileSets, unreadableFiles, unrecognizedFiles, readAt }: PlannedBatch
 ): Machine.Transition<State, SideEffect> => {
   const readFilesAgain = SideEffect.ReadFilesAgain({
@@ -251,14 +251,14 @@ const handleReadFilesSideEffect = <R>(
  */
 const readAgainIfSettingsChanged = <K extends FormatKind, R>(
   registry: ReadRegistry<R>,
-  settings: SettingsByOrigin.Type,
+  settings: RequestedSettings.Type,
   fileSet: FileSet.Of<K>
 ): Effect.Effect<FileSet.Of<K>, never, R> =>
-  SettingsByOrigin.hasSettingsChanged(settings, fileSet)
+  RequestedSettings.hasSettingsChanged(settings, fileSet)
     ? readFileSetAgain(
         registry,
         fileSet.origin,
-        SettingsByOrigin.lastSetSettingsOf(settings, fileSet)
+        RequestedSettings.requestedSettingsOf(settings, fileSet)
       )
     : Effect.succeed(fileSet)
 

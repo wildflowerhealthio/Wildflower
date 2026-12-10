@@ -2,7 +2,7 @@ import type { BatchEntryOutcome } from '@wildflowerhealthio/fhir-r4/clients'
 import { DateTime } from 'effect'
 
 import * as FileSet from '../domain/batch/file-set.ts'
-import * as SettingsByOrigin from '../domain/batch/settings-by-origin.ts'
+import * as RequestedSettings from '../domain/batch/requested-settings.ts'
 import type * as ImportPlan from '../domain/plan/import-plan.ts'
 import type { BatchAsRead, PlannedBatch } from '../domain/plan/planned-batch.ts'
 import * as FileSetOrigin from '../domain/records/file-set-origin.ts'
@@ -39,8 +39,8 @@ const lifeLabsSettingsInZone = (
 const LIFELABS_IN_VANCOUVER = lifeLabsSettingsInZone(VANCOUVER)
 
 /** The report's settings set to {@link LIFELABS_IN_VANCOUVER}. */
-const SETTINGS_BY_ORIGIN_WITH_VANCOUVER: SettingsByOrigin.Type =
-  SettingsByOrigin.withSettingsChanged(SettingsByOrigin.empty, {
+const SETTINGS_BY_ORIGIN_WITH_VANCOUVER: RequestedSettings.Type =
+  RequestedSettings.withSettingsChanged(RequestedSettings.empty, {
     format: 'lifelabs-pdf',
     origins: [REPORT_ORIGIN],
     formatSettings: LIFELABS_IN_VANCOUVER,

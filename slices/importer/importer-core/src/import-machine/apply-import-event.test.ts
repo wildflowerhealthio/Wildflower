@@ -1,7 +1,7 @@
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { SettingsByOrigin } from '../domain/index.ts'
+import { RequestedSettings } from '../domain/index.ts'
 import { PlanningMachine } from '../planning/index.ts'
 import { prescription, sampleServer, tyraA } from '../testing/import-plan.test-helpers.ts'
 import {
@@ -114,11 +114,11 @@ describe('ImportMachine: settings changed and a read again asked', () => {
     // Assert
     const { phase } = changed.destination
     expect({
-      settingsByOrigin: phase._tag === 'Writing' ? phase.settingsByOrigin : null,
+      requestedSettings: phase._tag === 'Writing' ? phase.requestedSettings : null,
       writing: phase._tag === 'Writing' ? phase.writing : null,
       sideEffects: changed.sideEffects,
     }).toEqual({
-      settingsByOrigin: SETTINGS_BY_ORIGIN_WITH_VANCOUVER,
+      requestedSettings: SETTINGS_BY_ORIGIN_WITH_VANCOUVER,
       writing: whileWriting.phase._tag === 'Writing' ? whileWriting.phase.writing : null,
       sideEffects: [],
     })
@@ -172,7 +172,7 @@ describe('ImportMachine: settings changed and a read again asked', () => {
         SideEffect.PlanningMachine({
           sideEffect: PlanningMachine.SideEffect.ReadFilesAgain({
             batch: { ...BATCH, readAt: READ_AT },
-            settings: SettingsByOrigin.empty,
+            settings: RequestedSettings.empty,
           }),
         }),
       ],

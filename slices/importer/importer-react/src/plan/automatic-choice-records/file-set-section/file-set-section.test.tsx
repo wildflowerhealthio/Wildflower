@@ -1,6 +1,6 @@
 import { cleanup, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { FileSetOrigin, SettingsByOrigin } from '@wildflowerhealthio/importer-core/domain'
+import { FileSetOrigin, RequestedSettings } from '@wildflowerhealthio/importer-core/domain'
 import { FileSetNote } from '@wildflowerhealthio/importer-fundamentals'
 import { DateTime } from 'effect'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
@@ -35,7 +35,7 @@ describe('FileSetSection', () => {
     renderInPlanContexts(
       <FileSetSection
         fileSet={NOTED_CAPTURE}
-        settingsByOrigin={SettingsByOrigin.empty}
+        requestedSettings={RequestedSettings.empty}
         now={DateTime.unsafeMake('2026-12-09T12:00:00Z')}
         plan={planOfEntries([])}
       />

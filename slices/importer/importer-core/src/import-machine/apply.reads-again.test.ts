@@ -233,7 +233,7 @@ const answersOf = (state: State): Answers => ({
     state.phase._tag === 'Reviewing'
       ? Phase.Reviewing({
           reviewing: { ...state.phase.reviewing, choicesNotKept: [] },
-          settingsByOrigin: state.phase.settingsByOrigin,
+          requestedSettings: state.phase.requestedSettings,
           readAgain: state.phase.readAgain,
           lastReadAgainFailure: state.phase.lastReadAgainFailure,
           lastWriteFailure: state.phase.lastWriteFailure,

@@ -102,7 +102,7 @@ interface ImportActions {
   ) => void
   /**
    * Deliver `ReadAgainAsked`: at Reviewing, start a read again under the
-   * settings as set, as a settings change does. At any other phase it
+   * requested settings, as a settings change does. At any other phase it
    * changes nothing.
    */
   readonly askToReadAgain: () => void

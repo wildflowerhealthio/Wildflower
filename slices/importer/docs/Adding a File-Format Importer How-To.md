@@ -439,7 +439,7 @@ either **fails to compile**:
    settings type.
 2. **`formatRegistry`** (`registry.ts`) — the literal registry of importers.
 
-`SettingsByOrigin.empty` (`domain/batch/settings-by-origin.ts`) is spelled per
+`RequestedSettings.empty` (`domain/batch/requested-settings.ts`) is spelled per
 format too, and fails to compile until the new format has its entry.
 
 `formatKinds` does **not** need an entry — it is derived from `formatRegistry`.

@@ -44,12 +44,12 @@ The diagram leaves out two moves that every phase takes:
 
 The import's own machine, `ImportMachine`, owns what is between and beyond the three machines:
 
-- each file set's settings, as last set, at Reviewing and Writing;
+- each file set's requested settings, at Reviewing and Writing;
 - the read again beside a review;
 - starting over;
 - the last read again's failure, and the last write's failure.
 
-Its state is one phase (`ImportMachine.State`). Each phase holds its machine's state, and Reviewing and Writing hold each file set's settings as last set (`SettingsByOrigin`). So the import holds no list of picks: they ride in `FilesPicked` and in the Planning machine's `ReadFiles`, and after the read each file set holds its own picks (its origin).
+Its state is one phase (`ImportMachine.State`). Each phase holds its machine's state, and Reviewing and Writing hold each file set's requested settings (`RequestedSettings`). So the import holds no list of picks: they ride in `FilesPicked` and in the Planning machine's `ReadFiles`, and after the read each file set holds its own picks (its origin).
 
 ## Words
 
@@ -161,7 +161,7 @@ When the files are read, the machine continues with `PlanBatch` on the batch as 
 
 The handlers run with an environment: the formats to read with, and the matcher to match with (`PlanningMachine.Environment`).
 
-A read again starts with `ReadFilesAgain` instead of `ReadFiles`. It decodes and places again only the file sets whose settings as last set are not those they were read under, each through its format's decode on its own picks (`readFileSetAgain`): a decode groups the picks it is given, so given one file set's picks it gives that file set back. It keeps every other file set as it was, and the instant the files were first read. Then it plans the whole batch.
+A read again starts with `ReadFilesAgain` instead of `ReadFiles`. It decodes and places again only the file sets whose requested settings are not those they were read under, each through its format's decode on its own picks (`readFileSetAgain`): a decode groups the picks it is given, so given one file set's picks it gives that file set back. It keeps every other file set as it was, and the instant the files were first read. Then it plans the whole batch.
 
 ### Batch
 
@@ -389,11 +389,11 @@ Keeping choices has four rules:
 
 A settings change at Writing sets the file set's settings for the review a failed write goes back to, and reads nothing again. At any other phase there is no file set to set, and it changes nothing.
 
-Whether the plan shown was read under the settings as set is derived, never held (`SettingsStatus`, `settingsStatusOf`):
+Whether the plan shown was read under the requested settings is derived, never held (`SettingsStatus`, `settingsStatusOf`):
 
 - `Applied`: it was.
 - `ReadingAgain`: a read again is under way.
-- `NotApplied`: some file sets' settings as last set are not those they were read under. It names those file sets. It carries why the last read again failed, when that one ran under the settings as set. The page says the settings were not applied, and offers Try again.
+- `NotApplied`: some file sets' requested settings are not those they were read under. It names those file sets. It carries why the last read again failed, when that one ran under the requested settings. The page says the settings were not applied, and offers Try again.
 
 ## The page
 

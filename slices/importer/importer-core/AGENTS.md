@@ -348,12 +348,12 @@ folders of the package. No app names them.
   **`unreadable`** make one, **`isRead`** tells them apart, and
   **`recordsOf`** is a file set's records, none when it could not be read.
   `fileSetsOf` makes them (see `planning/read-files/`).
-- **`SettingsByOrigin`** (`settings-by-origin.ts`) — each file set's
+- **`RequestedSettings`** (`requested-settings.ts`) — each file set's
   settings as the reviewer last set them, by origin: per format, a
   `TextKeyedMap` from origin to that format's settings. A file set it does
   not hold has the settings it was read under. **`empty`**,
-  **`lastSetSettingsOf`** (as last set, else as read), **`hasSettingsChanged`**
-  (its settings as last set are not those it was read under) and
+  **`requestedSettingsOf`** (what the reviewer last set, else as read), **`hasSettingsChanged`**
+  (its requested settings are not those it was read under) and
   **`withSettingsChanged`** (a `SettingsChanged`'s settings set on its
   origins). The import holds one at Reviewing and Writing; the Planning
   machine's `ReadFilesAgain` reads under one.
@@ -688,7 +688,7 @@ Its state is `ReadingFiles { waitingOn }` (a `ReadFiles` or a
 `ReadFilesAgain`) or `PlanningBatch { waitingOn }` (a `PlanBatch`). Its
 starts are **`startReadingFiles(picks)`**, a read, and
 **`startReadingFilesAgain(settings, plannedBatch)`**, a read again under
-`settings`, each file set's settings as last set (`SettingsByOrigin`). The
+`settings`, each file set's requested settings (`RequestedSettings`). The
 batch keeps the instant it was first read. Its side effects are
 `ReadFiles { picks }`: read `picks`, each file set under its format's
 `defaultSettings`; `ReadFilesAgain { batch, settings }`: read again the
@@ -1466,7 +1466,7 @@ write may have landed.
 
 The import is a machine too, the parent of the other three. It is the one
 place that knows the phases and more than one machine. It owns what is
-between and beyond the machines: each file set's settings as last set,
+between and beyond the machines: each file set's requested settings,
 starting over, the read again beside a review, and the failures of the
 last read again and the last write. It holds no list of picks: they ride
 in `FilesPicked` and in the Planning machine's `ReadFiles`, and once read,
@@ -1483,11 +1483,11 @@ From Reviewing to Done it holds the review the Review machine makes.
   It is a union with one member per phase (**`StateAt<K>`** is one), so
   matching on `phase._tag` narrows the whole state. **`Phase`** is
   `Picking`, `Planning { planning }`, `Failed`,
-  `Reviewing { reviewing, settingsByOrigin, readAgain, lastReadAgainFailure, lastWriteFailure }`,
-  `Writing { review, writing, settingsByOrigin, lastReadAgainFailure }` or
+  `Reviewing { reviewing, requestedSettings, readAgain, lastReadAgainFailure, lastWriteFailure }`,
+  `Writing { review, writing, requestedSettings, lastReadAgainFailure }` or
   `Done { review }`. `reviewing` is the Review machine's state, `review`
-  the review it handed on, and `settingsByOrigin` each file set's settings
-  as last set (`SettingsByOrigin`), empty when the batch is first
+  the review it handed on, and `requestedSettings` each file set's requested
+  settings (`RequestedSettings`), empty when the batch is first
   reviewed. **`initial`** is a new import at Picking. A
   **`Transition`** is what an event does to it: the state it leads to
   and the side effects to run.
@@ -1501,7 +1501,7 @@ From Reviewing to Done it holds the review the Review machine makes.
   takes them: `applyFilesPicked`, `applySettingsChangedAtReviewing`,
   `applySettingsChangedAtWriting`, `applyReadAgainAsked` and
   `applyStartedOver`. A settings change at Reviewing sets its file sets'
-  settings (`SettingsByOrigin.withSettingsChanged`), then starts the read
+  settings (`RequestedSettings.withSettingsChanged`), then starts the read
   again an ask starts; at Writing it sets them for the review a failed
   write goes back to.
 - `apply-machine-event.ts` — a machine's event, where the import runs
@@ -1551,8 +1551,8 @@ and it changes nothing. The movement between phases:
 **The read again** is the Planning machine run a second time, at
 Reviewing, beside the Review machine. The import holds it in
 `readAgain`. It starts with `PlanningMachine.startReadingFilesAgain`,
-under each file set's settings as set, and decodes again only the file
-sets whose settings as set are not those they were read under. A later
+under each file set's requested settings, and decodes again only the file
+sets whose requested settings are not those they were read under. A later
 change overtakes it. When it hands on
 its planned batch, the Review machine takes it
 (`ReviewMachine.applyReadAgainFinished`). When it fails, the review stays
@@ -1565,7 +1565,7 @@ read (`ReadFilesAgain`) or the plan (`PlanBatch`). A read again that
 fails sets it. It stays through choices, a write and a write's failure,
 until the next read again starts. It is a fact about the settings that
 read again ran under: the settings status says it only while those are
-the settings as set.
+the requested settings.
 
 **The last write's failure** is `lastWriteFailure` at Reviewing. A write
 that fails sets it. It stays through choices and reads again, until the
@@ -1583,16 +1583,16 @@ next write.
   Reviewing as `Unanswered`.
 - **`SettingsStatus`** (`settings-status.ts`) — `Applied`,
   `ReadingAgain` or `NotApplied { origins, readAgainFailure }`.
-  **`settingsStatusOf({ settingsByOrigin, fileSets, isReadingAgain,
+  **`settingsStatusOf({ requestedSettings, fileSets, isReadingAgain,
   lastReadAgainFailure })`** is `ReadingAgain` while the files are read
   again. Else it says whether each of the plan's file sets was read under
-  its settings as set; `NotApplied` names the file sets that were not, by
+  its requested settings; `NotApplied` names the file sets that were not, by
   origin. It says why the last
   read again failed, as a **`ReadAgainFailure`**: `ReadingFilesFailed`
   (the files could not be read again) or `PlanningBatchFailed` (they were
   read again, and the batch could not be matched against the server and
-  planned). It says so only when that read again ran under the settings
-  as set. It is `None` when no read again failed under them: they were
+  planned). It says so only when that read again ran under the requested
+  settings. It is `None` when no read again failed under them: they were
   set while a write was sent, so none was tried under them.
 
 ### `src/import-with-suggestions/` — an import with no reviewer

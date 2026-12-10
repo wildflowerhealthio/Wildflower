@@ -2,7 +2,7 @@
 import { DateTime, Equal, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { ImportPlan, RecordChoice, SettingsByOrigin } from '../domain/index.ts'
+import { ImportPlan, RecordChoice, RequestedSettings } from '../domain/index.ts'
 import { PlanningMachine } from '../planning/index.ts'
 import { chooseExisting } from '../review/choose-existing.ts'
 import { ReviewMachine, reviewOf } from '../review/index.ts'
@@ -512,7 +512,7 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
     }).toEqual({
       readAgain: PlanningMachine.SideEffect.ReadFilesAgain({
         batch: { ...BATCH, readAt: READ_AT },
-        settings: SettingsByOrigin.withSettingsChanged(SETTINGS_BY_ORIGIN_WITH_VANCOUVER, {
+        settings: RequestedSettings.withSettingsChanged(SETTINGS_BY_ORIGIN_WITH_VANCOUVER, {
           format: 'lifelabs-pdf',
           origins: [REPORT_ORIGIN],
           formatSettings: LIFELABS_DEFAULT,
@@ -664,7 +664,7 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
       failedAgain.map((state) => ({
         summary: summaryOf(state),
         sameReview: reviewAt(state) === reviewAt(before),
-        settingsByOrigin: state.phase._tag === 'Reviewing' ? state.phase.settingsByOrigin : null,
+        requestedSettings: state.phase._tag === 'Reviewing' ? state.phase.requestedSettings : null,
       }))
     ).toEqual(
       [
@@ -683,7 +683,7 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
           lastWriteFailure: Option.some(WriteFailure.Unanswered()),
         },
         sameReview: true,
-        settingsByOrigin: SETTINGS_BY_ORIGIN_WITH_VANCOUVER,
+        requestedSettings: SETTINGS_BY_ORIGIN_WITH_VANCOUVER,
       }))
     )
   })

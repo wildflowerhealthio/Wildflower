@@ -1,5 +1,9 @@
 import { act, cleanup } from '@testing-library/react'
-import { PlanEntry, RecordChoice, SettingsByOrigin } from '@wildflowerhealthio/importer-core/domain'
+import {
+  PlanEntry,
+  RecordChoice,
+  RequestedSettings,
+} from '@wildflowerhealthio/importer-core/domain'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import type * as ReactTundraish from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
@@ -69,7 +73,7 @@ const pageOf = (review: Review, writeInFlight = false): JSX.Element => (
       review={review}
       referencedRecords={referencedRecordsOf(review.readAt, review.resolution)}
       writeInFlight={writeInFlight}
-      settingsByOrigin={SettingsByOrigin.empty}
+      requestedSettings={RequestedSettings.empty}
       headingRef={createRef()}
     />
   </div>

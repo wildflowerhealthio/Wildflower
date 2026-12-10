@@ -11,7 +11,7 @@ import styles from './file-settings.module.css'
 interface FileSettingsProps<K extends FormatKind> {
   /** The file set whose settings these are. */
   readonly fileSet: FileSet.Of<K>
-  /** Its settings as last set, else as read: what the picker shows. */
+  /** Its requested settings, else as read: what the picker shows. */
   readonly settings: FormatSettings[K]
 }
 
