@@ -5,7 +5,6 @@ export { useElementEntersViewListener } from './use-element-enters-view-listener
 export { useEffectAction, type EffectAction } from './use-effect-action.ts'
 export { useEffectTs } from './use-effect-ts.ts'
 export { useIsAboveViewport } from './use-is-above-viewport.ts'
-export { useIsWhollyInView } from './use-is-wholly-in-view.ts'
 export { useFunctionSafeState } from './use-function-safe-state.ts'
 export { usePreviousDistinctValue } from './use-previous-distinct-value.ts'
 export { useComponentScopedRunner } from './use-component-scoped-runner.ts'
