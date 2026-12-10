@@ -143,8 +143,9 @@ carrying the one `ImagingStudy` its files make up.
   `linkToPatientAndStudy` and `addGridfsFileIds`, and its `pickedFiles`, each picked file paired with its SOP Instance UID
   (**`sopInstanceIdentifier`**: `{ system: 'urn:ietf:rfc:3986', value:
   'urn:oid:<SOPInstanceUID>' }`, FHIR's OID convention), which Place writes as
-  its source file's `masterIdentifier`. Titled `<Modality> <StudyDescription> ·
-  <StudyDate>` off the study's representative header, with stable local keys
+  its source file's `masterIdentifier`. Titled `<Modalities> <StudyDescription> ·
+  <StudyDate>`, every modality its files state in study order (`PT CT`) and
+  the rest off the study's representative header, with stable local keys
   `patient`, `service-request`, `imaging-study`, fixed _within one study_ and
   namespaced by Place outside it. Notes, each by its job (`FileSetNote`):
   `AttentionNeeded` for missing patient identity, an `AccessionNumber` the

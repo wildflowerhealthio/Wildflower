@@ -357,7 +357,7 @@ describe('RowText.detailOf', () => {
           subject: { reference: 'Patient/p-1' },
           modality: [{ code: 'CT' }],
           description: 'Chest',
-          started: '2024-03-02T15:30:22.000Z',
+          started: '2024-03-02',
         },
         'ImagingStudy/wf-09cd'
       ),
