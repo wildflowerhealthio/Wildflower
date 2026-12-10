@@ -46,7 +46,9 @@ const FileLine = ({ title, line, failed }: Omit<SummaryFiles.FileLine, 'key'>): 
 )
 
 /**
- * The top of the import plan: whether it is not imported yet or importing,
+ * The top of the import plan: whether it is not imported yet or importing
+ * (live, so a screen reader hears the write start once Import's focus is
+ * gone),
  * how many records from how many files, what the plan does with them
  * (Create, Update, Link to existing, Needs a decision), and one line per
  * file set, then one per picked file nothing was read from.
@@ -61,7 +63,7 @@ const SummaryCard = ({ totals, batchCopies, writeInFlight }: SummaryCardProps): 
   return (
     <section aria-label="Summary" className={styles['summary-card']}>
       <div className={styles['summary-card__heading']}>
-        <span className={styles['summary-card__kicker']}>
+        <span aria-live="polite" className={styles['summary-card__kicker']}>
           {writeInFlight ? IMPORTING_PLAN_KICKER : IMPORT_PLAN_KICKER}
         </span>
         <h2 className={styles['summary-card__title']}>{title}</h2>

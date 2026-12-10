@@ -27,8 +27,9 @@ interface UndecidedRecordLineProps {
 
 /**
  * The write bar's line while a record has no choice: the sentence naming
- * it, "Select a Patient record for Tyra Banks from a.har.", when the plan
- * holds it, and Go to record, which scrolls its card into view, smoothly
+ * it, "Select a Patient record for Tyra Banks from a.har.", empty when the
+ * plan does not hold it so Import's description still has its target, and
+ * Go to record, which scrolls its card into view, smoothly
  * unless the reader asked for reduced motion, and focuses its first radio
  * without a second scroll.
  */
@@ -61,19 +62,9 @@ const UndecidedRecordLine = ({
   }
   return (
     <div className={styles['undecided-record-line']}>
-      {undecidedLine.pipe(
-        Option.map((line) => (
-          <p
-            key="undecided"
-            id={sentenceId}
-            role="status"
-            className={styles['undecided-record-line__sentence']}
-          >
-            {line}
-          </p>
-        )),
-        Option.getOrNull
-      )}
+      <p id={sentenceId} role="status" className={styles['undecided-record-line__sentence']}>
+        {Option.getOrNull(undecidedLine)}
+      </p>
       <LinkButton
         className={styles['undecided-record-line__go-to-record']}
         onClick={handleGoToRecord}
