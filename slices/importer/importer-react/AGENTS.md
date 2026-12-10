@@ -1112,6 +1112,13 @@ The importer has no HTTP wire union to derive, so there is no separate
     shown as fhir-r4 gives them (`CodeableConcept.labelOrCode`,
     `Quantity.text`), the same two rules `field-value-text.ts` reads them
     by, so a value reads the same in a title and in a difference.
+    An ImagingStudy reads as its modalities' codes in series order and its
+    description, then the day it started (`CT Chest · 2024-03-02`,
+    `PT CT Whole body · 2024-03-02`): a date as written, an instant's day in
+    UTC, so a study started in the evening west of UTC reads the next day. A
+    ServiceRequest reads as its `code`, else as its first identifier typed
+    an accession number (`fhir-r4`'s `IdentifierTypeCoding.AccessionNumber`,
+    HL7 v2-0203 `ACSN`, whatever its system): `Accession 12345`.
   - `write-complete-notice.tsx` — a section labelled by its heading,
     **Import complete**, then a success `Notice` of what was created,
     updated and linked, with **Import more files** as its action, which the
