@@ -5,12 +5,17 @@ import { useImportActions } from '../import-actions-context.ts'
 import { IMPORTING_LABEL } from '../wording/plan-text.ts'
 import styles from './write-button.module.css'
 
+/**
+ * Whether Import can be pressed: `Ready`, or held back while a record has no
+ * choice (`Blocked`) or while the files are read again (`ReadingAgain`).
+ */
+type WriteReadiness = 'Ready' | 'Blocked' | 'ReadingAgain'
+
 /** What {@link WriteButton} shows and does. */
 interface WriteButtonProps {
   /** "Import · 47 new, 2 updated, 65 linked". */
   readonly label: string
-  /** Whether Import waits on something other than its write: a record with no choice, or the files read again. */
-  readonly disabled: boolean
+  readonly readiness: WriteReadiness
   /** Whether the write is in flight: Import is busy. */
   readonly writeInFlight: boolean
   /** The id of the sentence beside it, which describes it. */
@@ -24,7 +29,7 @@ interface WriteButtonProps {
  */
 const WriteButton = ({
   label,
-  disabled,
+  readiness,
   writeInFlight,
   sentenceId,
 }: WriteButtonProps): JSX.Element => {
@@ -34,7 +39,7 @@ const WriteButton = ({
       type="button"
       className={`button-2 filled ${styles['write-button']}`}
       aria-busy={writeInFlight}
-      disabled={writeInFlight || disabled}
+      disabled={writeInFlight || readiness !== 'Ready'}
       aria-describedby={sentenceId}
       onClick={askToWrite}
     >
@@ -45,4 +50,4 @@ const WriteButton = ({
 }
 
 export { WriteButton }
-export type { WriteButtonProps }
+export type { WriteButtonProps, WriteReadiness }

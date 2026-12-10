@@ -7,7 +7,7 @@ import { writeButtonLabel } from '../wording/plan-text.ts'
 import { NothingToWriteSentence } from './nothing-to-write-sentence.tsx'
 import { ReadyToWriteSentence } from './ready-to-write-sentence.tsx'
 import { UndecidedRecordLine } from './undecided-record-line.tsx'
-import { WriteButton } from './write-button.tsx'
+import { WriteButton, type WriteReadiness } from './write-button.tsx'
 import styles from './write-bar.module.css'
 
 /** What {@link WriteBar} shows and does. */
@@ -31,12 +31,12 @@ interface WriteBarProps {
 const WriteBar = ({ review, writeInFlight, settingsStatus }: WriteBarProps): JSX.Element => {
   const sentenceId = useId()
   const isReadingAgain = settingsStatus._tag === 'ReadingAgain'
-  /** Import in its card; `waits` when it waits on something other than its write: a record with no choice, or the files read again. */
-  const importButton = (waits: boolean): JSX.Element => (
+  /** Import in its card, pressable only when `readiness` is `Ready`. */
+  const importButton = (readiness: WriteReadiness): JSX.Element => (
     <div className={styles['write-bar__import']}>
       <WriteButton
         label={writeButtonLabel(review.totals.overall)}
-        disabled={waits}
+        readiness={readiness}
         writeInFlight={writeInFlight}
         sentenceId={sentenceId}
       />
@@ -53,7 +53,7 @@ const WriteBar = ({ review, writeInFlight, settingsStatus }: WriteBarProps): JSX
               undecidedKey={undecided[0]}
               sentenceId={sentenceId}
             />
-            {importButton(true)}
+            {importButton('Blocked')}
           </>
         )),
         Match.tag('Ready', (ready) =>
@@ -66,7 +66,7 @@ const WriteBar = ({ review, writeInFlight, settingsStatus }: WriteBarProps): JSX
                 isReadingAgain={isReadingAgain}
                 sentenceId={sentenceId}
               />
-              {importButton(isReadingAgain)}
+              {importButton(isReadingAgain ? 'ReadingAgain' : 'Ready')}
             </>
           )
         ),
