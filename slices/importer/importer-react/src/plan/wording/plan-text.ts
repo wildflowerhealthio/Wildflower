@@ -825,34 +825,42 @@ const PLAN_READ_BEFORE_SENTENCE =
   'The import plan shown was read under the settings before, and Import writes that plan.'
 
 /**
+ * Whose settings a settings-not-applied message is about: the one file
+ * set's file names, "chest.dcm", or how many file sets, "2 groups of
+ * files". "Groups of files" is the page's word for file sets.
+ */
+const settingsNotAppliedTo = (fileSetTitles: Arr.NonEmptyReadonlyArray<FileSetTitle>): string =>
+  fileSetTitles.length === 1
+    ? Arr.headNonEmpty(fileSetTitles).fileNames
+    : `${fileSetTitles.length} groups of files`
+
+/**
  * Said, above the write bar, when the settings of the file sets titled
- * `fileSetTitles` were not applied, each named as its section is headed:
- * its format, then its files. It opens with why, then says which plan is
- * shown ({@link PLAN_READ_BEFORE_SENTENCE}).
+ * `fileSetTitles` were not applied. It opens with why, naming whose
+ * settings ({@link settingsNotAppliedTo}), then says which plan is shown
+ * ({@link PLAN_READ_BEFORE_SENTENCE}).
  *
  * - The files could not be read again (`ReadingFilesFailed`): "The files
- *   could not be read again under the new DICOM image chest.dcm settings."
+ *   could not be read again under the new settings for chest.dcm."
  * - They were read again, and the batch could not be planned against the
  *   server (`PlanningBatchFailed`): "The files were read again under the
- *   new DICOM image chest.dcm settings, but their records could not be
- *   matched against the server."
- * - No read again failed under the requested settings: "The new DICOM image
- *   chest.dcm settings were not applied."
+ *   new settings for chest.dcm, but their records could not be matched
+ *   against the server."
+ * - No read again failed under the requested settings: "The new settings
+ *   for chest.dcm were not applied."
  */
 const settingsNotAppliedMessage = (
-  fileSetTitles: readonly FileSetTitle[],
+  fileSetTitles: Arr.NonEmptyReadonlyArray<FileSetTitle>,
   readAgainFailure: Option.Option<ReadAgainFailure>
 ): string => {
-  const titles = fileSetTitles
-    .map(({ formatTitle, fileNames }) => `${formatTitle} ${fileNames}`)
-    .join(' and ')
+  const appliedTo = settingsNotAppliedTo(fileSetTitles)
   const why = Option.match(readAgainFailure, {
-    onNone: () => `The new ${titles} settings were not applied.`,
+    onNone: () => `The new settings for ${appliedTo} were not applied.`,
     onSome: ReadAgainFailure.$match({
       ReadingFilesFailed: () =>
-        `The files could not be read again under the new ${titles} settings.`,
+        `The files could not be read again under the new settings for ${appliedTo}.`,
       PlanningBatchFailed: () =>
-        `The files were read again under the new ${titles} settings, but their records could not be matched against the server.`,
+        `The files were read again under the new settings for ${appliedTo}, but their records could not be matched against the server.`,
     }),
   })
   return `${why} ${PLAN_READ_BEFORE_SENTENCE}`

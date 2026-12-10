@@ -540,14 +540,14 @@ describe('a file’s settings’ text', () => {
     ])
   })
 
-  it('says which file sets’ settings were not applied and what Import writes, with its action', () => {
+  it('says whose settings were not applied, one file set by its files and several by their number, and what Import writes, with its action', () => {
     expect([
       settingsNotAppliedMessage([STUDY_TITLE], Option.none()),
       settingsNotAppliedMessage([REPORT_TITLE, STUDY_TITLE], Option.none()),
       TRY_AGAIN_LABEL,
     ]).toEqual([
-      'The new DICOM image chest.dcm settings were not applied. The import plan shown was read under the settings before, and Import writes that plan.',
-      'The new LifeLabs report report.pdf and DICOM image chest.dcm settings were not applied. The import plan shown was read under the settings before, and Import writes that plan.',
+      'The new settings for chest.dcm were not applied. The import plan shown was read under the settings before, and Import writes that plan.',
+      'The new settings for 2 groups of files were not applied. The import plan shown was read under the settings before, and Import writes that plan.',
       'Try again',
     ])
   })
@@ -560,8 +560,8 @@ describe('a file’s settings’ text', () => {
         Option.some(ReadAgainFailure.PlanningBatchFailed())
       ),
     ]).toEqual([
-      'The files could not be read again under the new DICOM image chest.dcm settings. The import plan shown was read under the settings before, and Import writes that plan.',
-      'The files were read again under the new LifeLabs report report.pdf and DICOM image chest.dcm settings, but their records could not be matched against the server. The import plan shown was read under the settings before, and Import writes that plan.',
+      'The files could not be read again under the new settings for chest.dcm. The import plan shown was read under the settings before, and Import writes that plan.',
+      'The files were read again under the new settings for 2 groups of files, but their records could not be matched against the server. The import plan shown was read under the settings before, and Import writes that plan.',
     ])
   })
 

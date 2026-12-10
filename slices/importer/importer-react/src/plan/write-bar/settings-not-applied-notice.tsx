@@ -1,6 +1,6 @@
 import type { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
 import { Notice } from '@wildflowerhealthio/react-tundraish'
-import { Match } from 'effect'
+import { Array as Arr, Match } from 'effect'
 import type { JSX } from 'react'
 
 import { fileSetTitleOf } from '../file-set-title.ts'
@@ -25,7 +25,7 @@ const SettingsNotAppliedNotice = ({
   return Match.value(settingsStatus).pipe(
     Match.tag('NotApplied', ({ origins, readAgainFailure }) => (
       <Notice tone="danger" action={{ label: TRY_AGAIN_LABEL, onClick: askToReadAgain }}>
-        {settingsNotAppliedMessage(origins.map(fileSetTitleOf), readAgainFailure)}
+        {settingsNotAppliedMessage(Arr.map(origins, fileSetTitleOf), readAgainFailure)}
       </Notice>
     )),
     Match.orElse(() => null)

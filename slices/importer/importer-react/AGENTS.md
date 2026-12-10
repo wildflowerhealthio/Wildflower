@@ -693,15 +693,15 @@ The importer has no HTTP wire union to derive, so there is no separate
     as it mounts (a stable callback ref, `tabIndex={-1}`), scrolled into
     view, and its live region is off (`aria-live="off"`) so focus announces
     it once. `SettingsNotAppliedNotice` is settings not applied to the plan
-    shown, by file set, each named as its section is headed
-    (`fileSetTitleOf`: its format, then its files), once, in a danger
-    `Notice` with **Try again** (`settingsNotAppliedMessage`). The notice
-    opens with why: "The files could not be read again under the new DICOM
-    image chest.dcm settings." when the last read again failed in its read;
-    "The files were read again under the new DICOM image chest.dcm
-    settings, but their records could not be matched against the server."
-    when it failed in its plan; "The new DICOM image chest.dcm settings were
-    not applied." when none failed under the requested settings. It ends "The import plan
+    shown, once, in a danger `Notice` with **Try again**
+    (`settingsNotAppliedMessage`). It names one file set by its files,
+    "chest.dcm", and several by their number, "2 groups of files", the
+    page's word for file sets. The notice opens with why: "The files could
+    not be read again under the new settings for chest.dcm." when the last
+    read again failed in its read; "The files were read again under the new
+    settings for chest.dcm, but their records could not be matched against
+    the server." when it failed in its plan; "The new settings for chest.dcm
+    were not applied." when none failed under the requested settings. It ends "The import plan
     shown was read under the settings before, and Import writes that
     plan.". `ChoicesNotKeptLine` is the choices the last
     read again could not keep, as a plain muted line ("2 choices were not

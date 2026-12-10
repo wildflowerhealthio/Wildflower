@@ -189,8 +189,10 @@ describe('useImportMachine', () => {
     const beforeSettings = settledReview()
     const [capture] = Option.getOrThrow(beforeSettings).fileSets
     if (capture === undefined) throw new Error('The batch has a file set')
+    const { origin: captureOrigin } = capture
+    if (captureOrigin.format !== 'har') throw new Error("The batch's file set is a HAR capture")
     act(() => {
-      result.current.actions.changeSettings(capture.origin.format, [capture.origin], null)
+      result.current.actions.changeSettings('har', [captureOrigin], null)
     })
     await settledOtherThan(beforeSettings)
     const beforeReadAgain = settledReview()
