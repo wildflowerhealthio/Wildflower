@@ -10,8 +10,21 @@
  * background reaches the window's sides through a filled `border-image`
  * with a sideways outset, which paints outside the box without widening the
  * page, so its contents stay in the column, and it casts the docked bar's
- * shadow upward. Below it the home indicator's inset is kept clear.
+ * shadow upward. Below it the home indicator's inset is kept clear. It is
+ * never taller than half the window: past that, at a large zoom or in a
+ * short window, it scrolls within itself, so all of it stays in reach.
+ *
+ * While the bar is on the page the document ends in room as tall as its
+ * card (`--write-bar-card-height`, which the bar sets on the root), so the
+ * docked card covers that room and nothing after the page, and the
+ * document's scroll padding keeps what is focused or scrolled to clear of
+ * the docked card.
  */
+:global(:root):has(.write-bar) {
+  padding-bottom: var(--write-bar-card-height, 0px);
+  scroll-padding-bottom: calc(var(--write-bar-card-height, 0px) + var(--space-7));
+}
+
 .write-bar__card {
   box-sizing: border-box;
   display: flex;
@@ -29,6 +42,8 @@
   position: fixed;
   bottom: 0;
   z-index: 5;
+  max-height: 50dvh;
+  overflow-y: auto;
   padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
   border-radius: 0;
   border-image: linear-gradient(var(--color-background), var(--color-background)) fill 0 / 0 / 0

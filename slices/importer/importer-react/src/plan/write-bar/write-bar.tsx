@@ -19,6 +19,12 @@ interface WriteBarProps {
   readonly settingsStatus: SettingsStatus
 }
 
+/**
+ * The custom property on the document's root that holds the card's height,
+ * which the page's end and its scroll padding read.
+ */
+const CARD_HEIGHT_PROPERTY = '--write-bar-card-height'
+
 /** The size of the write bar's place in the page, which the place keeps while its card is docked. */
 interface PlaceSize {
   readonly width: number
@@ -38,12 +44,16 @@ interface PlaceSize {
  * The bar holds a place in the page. While that place is not wholly in
  * view, above the window or below it, the card docks to the window's bottom
  * edge (`write-bar--docked`), as wide as the place, and the place keeps its
- * size, so nothing around it moves.
+ * size, so nothing around it moves. The card's height, docked or not, is
+ * kept on the document's root (`--write-bar-card-height`), so the document
+ * ends in room the docked card can cover, past whatever follows the page,
+ * and what is focused or scrolled to stops clear of it.
  */
 const WriteBar = ({ review, writeInFlight, settingsStatus }: WriteBarProps): JSX.Element => {
   const descriptionId = useId()
   const [place, setPlace] = useState<HTMLDivElement | null>(null)
   const [placeSize, setPlaceSize] = useState<Option.Option<PlaceSize>>(Option.none())
+  const [card, setCard] = useState<HTMLDivElement | null>(null)
   const isPlaceInView = useIsWhollyInView(place)
   useEffect(() => {
     if (place === null || typeof ResizeObserver === 'undefined') return undefined
@@ -57,6 +67,21 @@ const WriteBar = ({ review, writeInFlight, settingsStatus }: WriteBarProps): JSX
       observer.disconnect()
     }
   }, [place])
+  useEffect(() => {
+    if (card === null || typeof ResizeObserver === 'undefined') return undefined
+    const rootStyle = document.documentElement.style
+    // The border box, so the home indicator's inset a docked card is padded
+    // with counts.
+    const observer = new ResizeObserver(([entry]) => {
+      const cardHeight = entry?.borderBoxSize[0]?.blockSize
+      if (cardHeight !== undefined) rootStyle.setProperty(CARD_HEIGHT_PROPERTY, `${cardHeight}px`)
+    })
+    observer.observe(card, { box: 'border-box' })
+    return () => {
+      observer.disconnect()
+      rootStyle.removeProperty(CARD_HEIGHT_PROPERTY)
+    }
+  }, [card])
   const dockedPlaceSize = Option.filter(placeSize, () => !isPlaceInView)
   const isReadingAgain = settingsStatus._tag === 'ReadingAgain'
   const statusLine = (text: string): JSX.Element => (
@@ -74,6 +99,7 @@ const WriteBar = ({ review, writeInFlight, settingsStatus }: WriteBarProps): JSX
       style={Option.getOrUndefined(Option.map(dockedPlaceSize, ({ height }) => ({ height })))}
     >
       <div
+        ref={setCard}
         className={styles['write-bar__card']}
         style={Option.getOrUndefined(Option.map(dockedPlaceSize, ({ width }) => ({ width })))}
       >
