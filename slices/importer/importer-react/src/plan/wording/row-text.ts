@@ -104,6 +104,18 @@ const titleOf = (referencedRecords: ReferencedRecords, key: RecordKey.Type): str
 /** The top-level field a reference at `path` sits in: `performer[0].actor` is in `performer`. */
 const topLevelFieldOf = (path: string): string => path.split(/[.[]/u)[0] ?? path
 
+/** The top-level fields that hold a resource's extensions. */
+const EXTENSION_FIELDS: readonly string[] = ['extension', 'modifierExtension']
+
+/**
+ * Whether a row's detail lists `resolvedReference` by its own part: every
+ * reference but one held in an extension ({@link EXTENSION_FIELDS}), whose
+ * field says only "extension" and whose target is a source's own detail, so
+ * the detail counts those instead. The record's sheet lists every reference.
+ */
+const isListedInRowDetail = ({ path }: PlanResolution.ResolvedReference): boolean =>
+  !EXTENSION_FIELDS.includes(topLevelFieldOf(path))
+
 /** What a reference shows: the text, and whether it names nothing a reader could follow. */
 interface ReferenceDisplay {
   readonly display: string
@@ -167,8 +179,10 @@ const referenceDisplayOf = (
  * Patient's birthDate and gender ("No birthDate" when it states none); a
  * Practitioner's key identifier (`IncomingRecord.keyIdentifierOf`), in mono
  * ("No identifier" when it has none); any other record's references,
- * resolved, each as `field: display` ({@link referenceDisplayOf}), "No
- * references" when none has anything to show.
+ * resolved, each as `field: display` ({@link referenceDisplayOf}), but those
+ * held in an extension ({@link isListedInRowDetail}), which are counted
+ * last, "3 extension references"; "No references" when it has nothing to
+ * show.
  */
 const detailOf = (
   now: DateTime.DateTime,
@@ -190,17 +204,19 @@ const detailOf = (
         onSome: ({ value }) => RowDetail.Identifier({ value }),
       })
     ),
-    Match.orElse(() =>
-      RowDetail.Text({
-        text: referencesDetail(
-          Arr.filterMap(resolved.resolvedReferences, (resolvedReference) =>
+    Match.orElse(() => {
+      const [inExtensions, listed] = Arr.partition(resolved.resolvedReferences, isListedInRowDetail)
+      return RowDetail.Text({
+        text: referencesDetail({
+          parts: Arr.filterMap(listed, (resolvedReference) =>
             Option.map(referenceDisplayOf(referencedRecords, resolvedReference), (shown) =>
               referencePart({ field: topLevelFieldOf(resolvedReference.path), ...shown })
             )
-          )
-        ),
+          ),
+          extensionReferences: inExtensions.length,
+        }),
       })
-    )
+    })
   )
 }
 

@@ -162,13 +162,20 @@ const TYRA_BANKS = { name: [{ family: 'Banks', given: ['Tyra'] }], birthDate: '1
 /**
  * A capture of Tyra Banks, born 1990-01-02, off `server`: her Patient, with
  * whatever `patient` adds, and Observations whose `subject` is that Patient,
- * shown as her name.
+ * shown as her name, with whatever `observation` adds.
  */
-const tyraBanksHar = (server: CapturedServer, patient: object = {}): string =>
+const tyraBanksHar = (
+  server: CapturedServer,
+  patient: object = {},
+  observation: object = {}
+): string =>
   recognizedHar(
     server,
     { ...TYRA_BANKS, ...patient },
-    { subject: { reference: `Patient/${server.patientId}`, display: 'Tyra Banks' } }
+    {
+      subject: { reference: `Patient/${server.patientId}`, display: 'Tyra Banks' },
+      ...observation,
+    }
   )
 
 /**
