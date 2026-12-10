@@ -11,6 +11,7 @@ import * as Goal from './goal.ts'
 import * as ImagingStudy from './imaging-study.ts'
 import * as Immunization from './immunization.ts'
 import * as Location from './location.ts'
+import * as MedicationAdministration from './medication-administration.ts'
 import * as MedicationDispense from './medication-dispense.ts'
 import * as MedicationRequest from './medication-request.ts'
 import * as MedicationStatement from './medication-statement.ts'
@@ -44,6 +45,7 @@ const FhirResourcesApi: HttpApi.HttpApi<
   | typeof Location.httpApiGroup
   | typeof Condition.httpApiGroup
   | typeof AllergyIntolerance.httpApiGroup
+  | typeof MedicationAdministration.httpApiGroup
   | typeof Bundle.httpApiGroup,
   HttpApiError.HttpApiDecodeError
 > = HttpApi.make('FhirResourcesApi')
@@ -67,6 +69,7 @@ const FhirResourcesApi: HttpApi.HttpApi<
   .add(Location.httpApiGroup)
   .add(Condition.httpApiGroup)
   .add(AllergyIntolerance.httpApiGroup)
+  .add(MedicationAdministration.httpApiGroup)
   .add(Bundle.httpApiGroup)
 
 export {
@@ -82,6 +85,7 @@ export {
   ImagingStudy,
   Immunization,
   Location,
+  MedicationAdministration,
   MedicationDispense,
   MedicationRequest,
   MedicationStatement,

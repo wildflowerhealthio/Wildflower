@@ -120,6 +120,8 @@ const IMPLIED_RECORD_MAKERS: {
   Condition: Option.none(),
   // `patient`.
   AllergyIntolerance: Option.none(),
+  // `status`, `medication[x]`, `subject` and `effective[x]`.
+  MedicationAdministration: Option.none(),
 }
 
 /** {@link IMPLIED_RECORD_MAKERS} read by any R4 type, a type it does not list answering nothing. */

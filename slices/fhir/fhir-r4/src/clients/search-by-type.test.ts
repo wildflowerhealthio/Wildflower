@@ -218,6 +218,7 @@ const EVERY_SEARCHABLE_TYPE = {
   ImagingStudy: true,
   Immunization: true,
   Location: true,
+  MedicationAdministration: true,
   MedicationDispense: true,
   MedicationRequest: true,
   MedicationStatement: true,

@@ -20,6 +20,7 @@ import {
   ImagingStudy,
   Immunization,
   Location,
+  MedicationAdministration,
   MedicationDispense,
   MedicationRequest,
   MedicationStatement,
@@ -356,6 +357,21 @@ const TOUCHED_FIELDS = {
     'note',
     'reaction',
   ],
+  MedicationAdministration: [
+    'id',
+    'identifier',
+    'subject',
+    'context',
+    'request',
+    'medicationReference',
+    'partOf',
+    'supportingInformation',
+    'reasonReference',
+    'device',
+    'eventHistory',
+    'note',
+    'performer',
+  ],
 } as const satisfies Record<FhirResource['resourceType'], readonly string[]>
 
 // ---------------------------------------------------------------------------
@@ -674,6 +690,19 @@ const REWRITTEN_REFERENCE_PATHS = {
     'reaction.note.authorReference',
     'recorder',
   ],
+  MedicationAdministration: [
+    'context',
+    'device',
+    'eventHistory',
+    'medicationReference',
+    'note.authorReference',
+    'partOf',
+    'performer.actor',
+    'reasonReference',
+    'request',
+    'subject',
+    'supportingInformation',
+  ],
 } as const satisfies Record<FhirResource['resourceType'], readonly string[]>
 
 /**
@@ -701,6 +730,7 @@ const ATTACHMENT_URL_PATHS = {
   Location: [],
   Condition: [],
   AllergyIntolerance: [],
+  MedicationAdministration: [],
 } as const satisfies Record<FhirResource['resourceType'], readonly string[]>
 
 const SCHEMA_FOR = {
@@ -724,6 +754,7 @@ const SCHEMA_FOR = {
   Location: Location.Schema,
   Condition: Condition.Schema,
   AllergyIntolerance: AllergyIntolerance.Schema,
+  MedicationAdministration: MedicationAdministration.Schema,
 } as const satisfies Record<FhirResource['resourceType'], Schema.Schema.Any>
 
 describe('reference coverage is derived from the schemas, not asserted by hand', () => {
@@ -810,6 +841,7 @@ const resources: readonly FhirResource[] = [
   { ...sample(Condition.Schema, 28), id: 'src-1' },
   { ...sample(AllergyIntolerance.Schema, 29), id: 'src-1' },
   { ...sample(MedicationStatement.Schema, 30), id: 'src-1' },
+  { ...sample(MedicationAdministration.Schema, 31), id: 'src-1' },
 ]
 
 /** A Patient detached, narrowed back to a Patient. */
