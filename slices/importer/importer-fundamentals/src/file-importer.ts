@@ -3,12 +3,14 @@
  *
  * @packageDocumentation
  */
+import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Data, type Effect } from 'effect'
 
 import type * as AdoptedFileSet from './adopted-file-set.ts'
 import type * as DecodeFunction from './decode-function.ts'
+import type * as FileSetNote from './file-set-note.ts'
 import type * as PickedFile from './picked-file.ts'
 
 /** One picked file of a set, beside the source file Place stores it as. */
@@ -126,6 +128,24 @@ interface Type<TSettings, TFormat extends string, R = never> {
         resource: FhirResourceWithId,
         sourceFiles: readonly PickedSourceFile[]
       ) => Effect.Effect<FhirResourceWithId, SourceFileNotFound>)
+    | undefined
+  /**
+   * The notes `fileSet` earns from the batch's other file sets of the
+   * format, `otherFileSets`, each given by its records' resources: a note
+   * about several file sets, which no file set's decode sees alone. DICOM:
+   * another file set states its study.
+   *
+   * @remarks
+   * `importer-core` asks it each time a file set's notes are asked for,
+   * with the file sets as they stand, so a file set read again under other
+   * settings changes the notes of the others with it. Left out, a file set
+   * has only the notes its own decode left.
+   */
+  readonly notesAcrossFileSets?:
+    | ((
+        fileSet: readonly DetachedResource.Type[],
+        otherFileSets: readonly (readonly DetachedResource.Type[])[]
+      ) => readonly FileSetNote.Type[])
     | undefined
 }
 

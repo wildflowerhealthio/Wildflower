@@ -35,6 +35,7 @@ import {
   decodeStudy,
   linkToPatientAndStudy,
   sharedStudyNote,
+  sharedStudyNotesOf,
   sopInstanceIdentifier,
   studyGroupKey,
   studyKey,
@@ -558,9 +559,20 @@ const linkedSourceFilesOf = (
     linkToPatientAndStudy(sourceFileWithId('doc'), adoptedOf(fileSet))
   )
 
-/** A file set's action-required notes, in the order noted. */
-const actionRequiredNotesOf = (fileSet: DecodedFileSet.Type): readonly FileSetNote.Type[] =>
-  fileSet.notes.filter(FileSetNote.is('ActionRequired'))
+/** The notes each file set of `result` earns from the others, from its decoded records (`sharedStudyNotesOf`). */
+const sharedStudyNotesOfDecode = (
+  result: FormatDecode.Decoded<string>
+): readonly (readonly FileSetNote.Type[])[] => {
+  const resourcesBySet = result.fileSets.map((fileSet) =>
+    SectionedList.rows(fileSet.sectionedList).map(({ resource }) => resource)
+  )
+  return resourcesBySet.map((resources, index) =>
+    sharedStudyNotesOf(
+      resources,
+      resourcesBySet.filter((_, otherIndex) => otherIndex !== index)
+    )
+  )
+}
 
 /** A study fixture's files, ready to pick. */
 const picksOf = (fixture: StudyFixture): readonly PickedFile.NamedBytes[] => writeStudy(fixture)
@@ -650,7 +662,7 @@ describe('the DICOM decode', () => {
     expect(studies).toHaveLength(2)
     expect(new Set(studies.map((one) => one.id)).size).toBe(1)
     expect(new Set(studies.map((one) => one.subject.reference)).size).toBe(2)
-    expect(result.fileSets.map(actionRequiredNotesOf)).toEqual([
+    expect(sharedStudyNotesOfDecode(result)).toEqual([
       [sharedStudyNote(TAGS.StudyInstanceUID)],
       [sharedStudyNote(TAGS.StudyInstanceUID)],
     ])
@@ -663,7 +675,7 @@ describe('the DICOM decode', () => {
       file('3', { PatientID: 'P003', SOPInstanceUID: 'I3', StudyInstanceUID: '9.9.9' }),
       file('4', { PatientID: 'P004', SOPInstanceUID: 'I4', StudyInstanceUID: '9.9.9' }),
     ])
-    expect(result.fileSets.map(actionRequiredNotesOf)).toEqual([
+    expect(sharedStudyNotesOfDecode(result)).toEqual([
       [sharedStudyNote(TAGS.StudyInstanceUID)],
       [sharedStudyNote(TAGS.StudyInstanceUID)],
       [sharedStudyNote('9.9.9')],
@@ -684,7 +696,7 @@ describe('the DICOM decode', () => {
         },
       }),
     ])
-    expect(result.fileSets.map(actionRequiredNotesOf)).toEqual([
+    expect(sharedStudyNotesOfDecode(result)).toEqual([
       [sharedStudyNote(TAGS.StudyInstanceUID)],
       [sharedStudyNote(TAGS.StudyInstanceUID)],
     ])
@@ -695,7 +707,7 @@ describe('the DICOM decode', () => {
       file('1', { PatientID: 'P001', SOPInstanceUID: 'I1' }),
       file('2', { PatientID: 'P002', SOPInstanceUID: 'I2', StudyInstanceUID: '9.9.9' }),
     ])
-    expect(result.fileSets.map(actionRequiredNotesOf)).toEqual([[], []])
+    expect(sharedStudyNotesOfDecode(result)).toEqual([[], []])
   })
 
   it('keys one ServiceRequest for two patients stating one accession', async () => {

@@ -14,9 +14,9 @@ import {
 import {
   decodeStudy,
   linkToPatientAndStudy,
+  sharedStudyNotesOf,
   sopInstanceIdentifier,
   studyGroupKey,
-  withSharedStudyNotes,
 } from './decode.ts'
 import { detectDicom } from './detect.ts'
 import { defaultDicomSettings, type DicomSettings } from './settings.ts'
@@ -159,7 +159,8 @@ const dicomImporter: FileImporter.Type<DicomSettings, typeof format> = {
   sourceFileFormat,
   linkSourceFile: linkToPatientAndStudy,
   linkToSourceFiles: addGridfsFileIds,
-  decode: (files, settings) => Effect.map(decodeStudies(files, settings), withSharedStudyNotes),
+  decode: decodeStudies,
+  notesAcrossFileSets: sharedStudyNotesOf,
 }
 
 export { addGridfsFileIds, dicomImporter, GRIDFS_FILE_ID_EXTENSION_URL }
