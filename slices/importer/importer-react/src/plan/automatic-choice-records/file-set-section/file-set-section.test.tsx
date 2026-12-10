@@ -19,7 +19,6 @@ const NOTED_CAPTURE: AutomaticChoiceSections.FileSet = {
   origin: FileSetOrigin.fromPickedFiles('har', [
     { id: '0:a.har', fileName: 'a.har', bytes: new Uint8Array() },
   ]),
-  format: 'har',
   rowsByResourceType: [],
   notes: [
     FileSetNote.routine('Matched no importer: https://example.test/sign-in'),

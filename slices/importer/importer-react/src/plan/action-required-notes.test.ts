@@ -57,10 +57,7 @@ describe('actionRequiredNotesOf', () => {
     ).toEqual([
       {
         note: shared(),
-        fileSets: [
-          { format: 'dicom', origin: p1 },
-          { format: 'dicom', origin: p2 },
-        ],
+        fileSets: [p1, p2],
       },
     ])
   })
@@ -86,12 +83,9 @@ describe('actionRequiredNotesOf', () => {
     ).toEqual([
       {
         note: other(),
-        fileSets: [
-          { format: 'dicom', origin: p1 },
-          { format: 'dicom', origin: p3 },
-        ],
+        fileSets: [p1, p3],
       },
-      { note: shared(), fileSets: [{ format: 'dicom', origin: p2 }] },
+      { note: shared(), fileSets: [p2] },
     ])
   })
 })
