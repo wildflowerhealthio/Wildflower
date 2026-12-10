@@ -113,8 +113,9 @@ that hands back a hand-written positioned-text document.
   runs its `extract` on the picked file's bytes
   and hands the extracted `Document.Type` to `decodeLifeLabsPdfDocument`,
   which runs the
-  dialect, then `synthesis.ts`'s `decodedReportsOf`, and adds a note for each
-  page skipped for printing no `Lab No`
+  dialect, then `synthesis.ts`'s `decodedReportsOf`, and adds an
+  `AttentionNeeded` note (`FileSetNote`) for each page skipped for printing
+  no `Lab No`
   (`Page 3 prints no Lab No, so it was skipped.`). Place
   adopts the records.
   Both extraction failure (`UnreadablePdf`) and an unrecognized LifeLabs

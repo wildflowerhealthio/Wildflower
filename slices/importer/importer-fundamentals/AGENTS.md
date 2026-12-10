@@ -119,11 +119,23 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   **`sectionedList`**, a `SectionedList.Type` of `FileSetRow` (or of any row
   that is one, such as a `DecodedFileSet.PlacedRow`, the type parameter
   defaulting to `FileSetRow`), beside its `notes`.
+- `src/file-set-note.ts` — the **`FileSetNote`** namespace: one thing a
+  format's decode says about a file set beside its records, as its `text`
+  and the job it does for the reviewer, a `Data.TaggedEnum`:
+  **`ActionRequired`** (unless the reviewer acts, the import writes
+  something wrong), **`AttentionNeeded`** (a record they may have expected
+  is not in the plan, the decode chose between values the file disagrees
+  on, or it keyed a value less precisely than the file states it) or
+  **`Routine`** (how the decode ran). The format that writes a note
+  says its job with `actionRequired`, `attentionNeeded` or `routine`, since
+  only the format knows what is normal for its files; the import plan page
+  shows a note by its job alone, never by its text or format.
 - `src/decoded-file-set.ts` — the **`DecodedFileSet`** namespace: one file
   set as its format decoded it. **`Type`** is exactly what a format's
   `decodeFileSet` returns: its `pickedFiles` (read together, in the order
   they were picked, never empty), its **`sectionedList`**, a
-  `SectionedList.Type` of `FileSetRecord`, and its `notes`.
+  `SectionedList.Type` of `FileSetRecord`, and its `notes`, each a
+  `FileSetNote`.
   Each picked file is a **`PickedFileIdentity`**: the file beside
   `identifiedAs`, the FHIR `Identifier` its own content names it by (DICOM's
   SOP Instance UID as `urn:oid:`), or `None` for a format whose files do not

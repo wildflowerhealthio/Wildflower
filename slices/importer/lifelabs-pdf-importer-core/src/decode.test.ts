@@ -2,6 +2,7 @@ import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import {
   type AdoptedFileSet,
   DecodedFileSet,
+  FileSetNote,
   type FileSetRecord,
   FormatDecode,
   type PickedFile,
@@ -266,7 +267,9 @@ describe('decodeLifeLabsPdfDocument', () => {
 
     const decoded = Effect.runSync(decodeLifeLabsPdfDocument(document, SETTINGS))
 
-    expect(decoded.notes).toEqual(['Page 2 prints no Lab No, so it was skipped.'])
+    expect(decoded.notes).toEqual([
+      FileSetNote.attentionNeeded('Page 2 prints no Lab No, so it was skipped.'),
+    ])
     expect(decoded.sectionedList.sections.map(({ title }) => title)).toEqual([
       'Lab No 2024-JJ6330780 — Aug 13 2026 13:02',
     ])

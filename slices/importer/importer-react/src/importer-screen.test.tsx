@@ -2,6 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
+import { sharedStudyNote } from '@wildflowerhealthio/dicom-importer-core'
 import type { RunAuthed } from '@wildflowerhealthio/fhir-r4-react'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type * as FhirR4Smart from '@wildflowerhealthio/fhir-r4-react/smart'
@@ -58,6 +59,7 @@ import {
   TRY_AGAIN_LABEL,
   READING_AGAIN_MESSAGE,
   RESET_TO_SUGGESTED_LABEL,
+  routineNotesLine,
   sameAsExistingLine,
   SAVE_AS_NEW_LABEL,
   SEARCH_LABEL,
@@ -2101,7 +2103,7 @@ describe('ImporterScreen', () => {
       expect(writtenStudies().map(({ started }) => started)).toEqual([STARTED_AT_NOON_IN_CHATHAM])
     })
 
-    it('shows a study’s decode notes in its section, before its Settings, and no Settings for a capture', async () => {
+    it('folds a study’s routine notes at the end of its section, after its Settings, and shows no Settings for a capture', async () => {
       // Arrange
       currentRunAuthed = routingServer({})
       render(<ImporterScreen />, { wrapper: withQueryClient })
@@ -2112,25 +2114,122 @@ describe('ImporterScreen', () => {
         dicomFile('I1.dcm', { SeriesInstanceUID: 'S1', SeriesNumber: 1, SOPInstanceUID: 'I1' }),
         dicomFile('I2.dcm', { SeriesInstanceUID: 'S1', SeriesNumber: 1, SOPInstanceUID: 'I2' }),
       ])
+      const study = await screen.findByRole('region', { name: 'DICOM image I1.dcm, I2.dcm' })
+      const fold = within(study).getByRole('button', { name: new RegExp(routineNotesLine(2), 'u') })
+      const folded = within(study).queryByText('I1.dcm: series 1, instance I1.')
+      await userEvent.click(fold)
+      const notes = within(study).getByText('I1.dcm: series 1, instance I1.').closest('ul')
 
       // Assert
-      const study = await screen.findByRole('region', { name: 'DICOM image I1.dcm, I2.dcm' })
-      const notes = within(study).getByText('I1.dcm: series 1, instance I1.').closest('ul')
-      expect([...(notes?.children ?? [])].map((note) => note.textContent)).toEqual([
-        'I1.dcm: series 1, instance I1.',
-        'I2.dcm: series 1, instance I2.',
-      ])
-      expect(
-        notes?.compareDocumentPosition(within(study).getByText(SETTINGS_LABEL)) ===
-          Node.DOCUMENT_POSITION_FOLLOWING
-      ).toBe(true)
+      expect({
+        folded,
+        unfolded: [...(notes?.children ?? [])].map((note) => note.textContent),
+        afterSettings:
+          within(study).getByText(SETTINGS_LABEL).compareDocumentPosition(fold) ===
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      }).toEqual({
+        folded: null,
+        unfolded: ['I1.dcm: series 1, instance I1.', 'I2.dcm: series 1, instance I2.'],
+        afterSettings: true,
+      })
       const capture = screen.getByRole('region', { name: 'HAR archive a.har' })
       expect(within(capture).queryByText(SETTINGS_LABEL)).toBeNull()
+    })
+  })
+
+  describe('Action-required notes', () => {
+    it('says the note two studies keying one ImagingStudy share as one warning above the write bar, its file sets listed apart under it, not in either section, and leaves Import enabled', async () => {
+      // Arrange — one StudyInstanceUID under two PatientIDs: two file sets keying one ImagingStudy
+      currentRunAuthed = routingServer({})
+      render(<ImporterScreen />, { wrapper: withQueryClient })
+
+      // Act
+      await readFiles([
+        dicomFile('P1.dcm', { ...STUDY_AT_NOON, PatientID: 'P001', SOPInstanceUID: 'I1' }),
+        dicomFile('P2.dcm', { ...STUDY_AT_NOON, PatientID: 'P002', SOPInstanceUID: 'I2' }),
+      ])
+      const firstStudy = await screen.findByRole('region', { name: 'DICOM image P1.dcm' })
+      const noteText = sharedStudyNote('1.2.3.4.5').text
+
+      // Assert
+      const warnings = warningsShown()
+      expect({
+        warnings: warnings.map(warningLinesOf),
+        aboveWriteBar: warnings.map(
+          (warning) =>
+            warning.compareDocumentPosition(writeButton()) === Node.DOCUMENT_POSITION_FOLLOWING
+        ),
+        inSection: within(firstStudy).queryByText(noteText, { exact: false }),
+        importDisabled: writeButton().disabled,
+      }).toEqual({
+        warnings: [
+          {
+            message: `Warning: ${noteText}`,
+            fileSets: ['DICOM image P1.dcm', 'DICOM image P2.dcm'],
+          },
+        ],
+        aboveWriteBar: [true],
+        inSection: null,
+        importDisabled: false,
+      })
+    })
+
+    it('says two studies each shared by two file sets as two warnings, each naming its own study and file sets', async () => {
+      // Arrange — two StudyInstanceUIDs, each under two PatientIDs
+      currentRunAuthed = routingServer({})
+      render(<ImporterScreen />, { wrapper: withQueryClient })
+
+      // Act
+      await readFiles([
+        dicomFile('P1.dcm', { ...STUDY_AT_NOON, PatientID: 'P001', SOPInstanceUID: 'I1' }),
+        dicomFile('P2.dcm', { ...STUDY_AT_NOON, PatientID: 'P002', SOPInstanceUID: 'I2' }),
+        dicomFile('P3.dcm', {
+          ...STUDY_AT_NOON,
+          StudyInstanceUID: '9.9.9',
+          PatientID: 'P003',
+          SOPInstanceUID: 'I3',
+        }),
+        dicomFile('P4.dcm', {
+          ...STUDY_AT_NOON,
+          StudyInstanceUID: '9.9.9',
+          PatientID: 'P004',
+          SOPInstanceUID: 'I4',
+        }),
+      ])
+      await screen.findByRole('region', { name: 'DICOM image P4.dcm' })
+
+      // Assert
+      expect(warningsShown().map(warningLinesOf)).toEqual([
+        {
+          message: `Warning: ${sharedStudyNote('1.2.3.4.5').text}`,
+          fileSets: ['DICOM image P1.dcm', 'DICOM image P2.dcm'],
+        },
+        {
+          message: `Warning: ${sharedStudyNote('9.9.9').text}`,
+          fileSets: ['DICOM image P3.dcm', 'DICOM image P4.dcm'],
+        },
+      ])
     })
   })
 })
 
 // Helpers
+
+/** The warning notices the page shows, in page order. */
+const warningsShown = (): readonly HTMLElement[] =>
+  screen
+    .queryAllByRole('status')
+    .filter((status) => status.querySelector('.sr-only')?.textContent === 'Warning: ')
+
+/** A warning's message, and each line of its list of file sets, as each reads on its own. */
+const warningLinesOf = (
+  warning: HTMLElement
+): { readonly message: string | undefined; readonly fileSets: readonly string[] } => ({
+  message: warning.querySelector('p')?.textContent,
+  fileSets: within(warning)
+    .getAllByRole('listitem')
+    .map((fileSet) => fileSet.textContent),
+})
 
 /** The study's tags a DICOM file of the canonical study states: begun on 2 January 2026 at noon by its equipment's clock. */
 const STUDY_AT_NOON = {

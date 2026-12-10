@@ -13,7 +13,7 @@ import { harImporter } from '@wildflowerhealthio/har-importer-core'
 import { isSourceFileOf } from '@wildflowerhealthio/importer-core/formats'
 import { importCopiesWithSuggestions } from '@wildflowerhealthio/importer-core/import-with-suggestions'
 import { fileCopiesOf, noServer } from '@wildflowerhealthio/importer-core/planning'
-import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import { FileSetNote, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import {
   dinOf,
@@ -63,7 +63,7 @@ const ROUND_TRIP_TIMEOUT_MILLIS = 60_000
 
 /** What one import extracted, source file excluded. */
 interface Imported {
-  readonly notes: readonly string[]
+  readonly notes: readonly FileSetNote.Type[]
   readonly unreadableFiles: readonly unknown[]
   readonly resources: readonly FhirResource[]
   readonly requests: readonly MedicationRequestWithId[]
@@ -193,8 +193,10 @@ describe(
       await assertRoundTrip(({ storyCase }, imported) => {
         expect(imported.unreadableFiles).toEqual([])
         expect(imported.notes).toEqual([
-          'Matched no importer: https://letsbewell.ca/sign-in',
-          'Matched no importer: https://app.letsbewell.ca/health/prescriptions',
+          FileSetNote.routine('Matched no importer: https://letsbewell.ca/sign-in'),
+          FileSetNote.routine(
+            'Matched no importer: https://app.letsbewell.ca/health/prescriptions'
+          ),
         ])
         const count = storyCase.expected.length
         // carebook names each prescriber by `Practitioner/<id>` and never

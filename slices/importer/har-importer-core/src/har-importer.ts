@@ -1,4 +1,4 @@
-import { Array as Arr, Effect, Either, Option } from 'effect'
+import { Array as Arr, Effect, Either, Match, Option } from 'effect'
 
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { type Extraction, SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
@@ -6,6 +6,7 @@ import {
   DecodedFileSet,
   DecodeFunction,
   type FileImporter,
+  FileSetNote,
   type FileSetRecord,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
@@ -105,22 +106,40 @@ const sectionsByUrl = (previews: readonly FhirPreview[]): SectionedList.Type<Fil
     ({ record }) => record
   )
 
-const notesFor = (previews: readonly FhirPreview[]): readonly string[] =>
-  previews.flatMap((entry) => {
-    const url = entry.ref.url
-    const tag = entry.outcome._tag
-    if (tag === 'resources') {
+/**
+ * What the archive's decode notes, response by response, each by its job
+ * for the reviewer: a response it could not read, or a Binary it would not
+ * import, is a record they may have expected and will not see; a page of the
+ * session no importer reads, or a response it already read, is how the
+ * decode ran.
+ */
+const notesFor = (previews: readonly FhirPreview[]): readonly FileSetNote.Type[] =>
+  previews.flatMap(({ ref: { url }, outcome }) =>
+    Match.value(outcome).pipe(
       // A Binary read that parsed to nothing was served as its raw content.
-      return entry.outcome.resources.length === 0 &&
-        Option.isSome(DetachedResource.serverBinaryUrlIfRead(url))
-        ? [`A Binary served as its raw content, not as FHIR JSON — not imported: ${url}`]
-        : []
-    }
-    if (tag === 'duplicate') return [`Duplicate of an earlier response — not imported: ${url}`]
-    if (tag === 'parseError') return [`Could not be parsed and will not import: ${url}`]
-    if (tag === 'bodyAbsent') return [`The archive captured no response body: ${url}`]
-    return [`Matched no importer: ${url}`]
-  })
+      Match.tag('resources', ({ resources }) =>
+        resources.length === 0 && Option.isSome(DetachedResource.serverBinaryUrlIfRead(url))
+          ? [
+              FileSetNote.attentionNeeded(
+                `A Binary served as its raw content, not as FHIR JSON — not imported: ${url}`
+              ),
+            ]
+          : []
+      ),
+      Match.tag('duplicate', () => [
+        FileSetNote.routine(`Duplicate of an earlier response — not imported: ${url}`),
+      ]),
+      Match.tag('parseError', () => [
+        FileSetNote.attentionNeeded(`Could not be parsed and will not import: ${url}`),
+      ]),
+      Match.tag('bodyAbsent', () => [
+        FileSetNote.attentionNeeded(`The archive captured no response body: ${url}`),
+      ]),
+      Match.tag('noPick', () => [FileSetNote.routine(`Matched no importer: ${url}`)]),
+      Match.exhaustive
+    )
+  )
+
 const format = 'har'
 
 const display = {

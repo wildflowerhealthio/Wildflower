@@ -36,6 +36,27 @@ export const DangerWithDetails = () => (
   </section>
 )
 
+/** Something to act on before going on, named for what it is about. */
+export const Warning = () => (
+  <section style={{ maxWidth: 520, display: 'grid', gap: 12 }}>
+    <h2 className="text-heading-5" style={{ margin: 0 }}>
+      Import plan
+    </h2>
+    <Notice
+      tone="warning"
+      details={
+        <ul style={{ margin: 0, paddingLeft: 24 }}>
+          <li>DICOM image P1.dcm</li>
+          <li>DICOM image P2.dcm</li>
+        </ul>
+      }
+    >
+      These file sets state the same StudyInstanceUID, 1.2.3.4.5, under different PatientIDs.
+      Import only one of them.
+    </Notice>
+  </section>
+)
+
 /** A finished step, with what comes next as its action. */
 export const SuccessWithAction = () => (
   <section style={{ maxWidth: 520, display: 'grid', gap: 12 }}>

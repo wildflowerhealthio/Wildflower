@@ -10,6 +10,7 @@ export {
   linkToPatientAndStudy,
   decodeStudy,
   sectionTitle,
+  sharedStudyNote,
   studyGroupKey,
   studyKey,
   withSharedStudyNotes,
