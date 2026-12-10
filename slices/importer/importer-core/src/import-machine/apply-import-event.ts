@@ -86,9 +86,12 @@ const applyReadAgainAsked = ({ state }: { readonly state: StateAt<'Reviewing'> }
 }
 
 /**
- * File sets' settings changed at Reviewing: they are set, then a read
- * again starts under them, as when one is asked
- * ({@link applyReadAgainAsked}).
+ * File sets' settings changed at Reviewing: they are set. When a file set's
+ * settings are then not the ones it was read under, a read again starts
+ * under them, as when one is asked ({@link applyReadAgainAsked}). When every
+ * file set has the settings it was read under, as when a setting is put
+ * back, none starts: a read again under way is dropped, with the last read
+ * again's failure, and the review stays as it is.
  */
 const applySettingsChangedAtReviewing = ({
   state,
@@ -96,19 +99,31 @@ const applySettingsChangedAtReviewing = ({
 }: {
   readonly state: StateAt<'Reviewing'>
   readonly event: Data.TaggedEnum.Value<Event, 'SettingsChanged'>
-}): Transition =>
-  applyReadAgainAsked({
-    state: {
-      ...state,
-      phase: Phase.Reviewing({
-        ...state.phase,
-        requestedSettings: RequestedSettings.withSettingsChanged(
-          state.phase.requestedSettings,
-          event
-        ),
-      }),
-    },
-  })
+}): Transition => {
+  const requestedSettings = RequestedSettings.withSettingsChanged(
+    state.phase.requestedSettings,
+    event
+  )
+  const anySettingsChanged = state.phase.reviewing.review.fileSets.some((fileSet) =>
+    RequestedSettings.hasSettingsChanged(requestedSettings, fileSet)
+  )
+  return anySettingsChanged
+    ? applyReadAgainAsked({
+        state: { ...state, phase: Phase.Reviewing({ ...state.phase, requestedSettings }) },
+      })
+    : {
+        destination: {
+          ...state,
+          phase: Phase.Reviewing({
+            ...state.phase,
+            requestedSettings,
+            readAgain: Option.none(),
+            lastReadAgainFailure: Option.none(),
+          }),
+        },
+        sideEffects: [],
+      }
+}
 
 /** The import started over: it is at Picking, with nothing kept. */
 const applyStartedOver = (_: {

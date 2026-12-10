@@ -63,7 +63,11 @@ const FileSettings = <K extends FormatKind>({
   const settings = RequestedSettings.requestedSettingsOf(requestedSettings, fileSet)
   const fileSetsOfFormat = batchFileSets.filter((other) => other.origin.format === origin.format)
   const anotherFileSetHasOtherSettings = fileSetsOfFormat.some(
-    (other) => RequestedSettings.requestedSettingsOf(requestedSettings, other) !== settings
+    (other) =>
+      !RequestedSettings.settingsAreEqual(
+        RequestedSettings.requestedSettingsOf(requestedSettings, other),
+        settings
+      )
   )
   // Made again under this file set's format, which the filter does not narrow them to.
   const originsOfFormat = fileSetsOfFormat.map(({ origin: { pickedFiles } }) =>
