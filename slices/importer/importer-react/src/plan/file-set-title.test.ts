@@ -24,10 +24,4 @@ describe('fileSetTitleOf', () => {
       fileNames: 'I1.dcm, I2.dcm',
     })
   })
-
-  it('crashes on a file set no registered format read', () => {
-    const origin = FileSetOrigin.fromPickedFiles('test', [pickedFile('a.txt')])
-
-    expect(() => fileSetTitleOf(origin)).toThrow(/registered format/)
-  })
 })

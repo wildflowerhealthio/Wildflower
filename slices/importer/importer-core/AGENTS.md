@@ -189,7 +189,7 @@ it and import no machine.
 ### `src/formats/` — the formats
 
 Which formats exist, and each format's settings. It imports no other folder
-of the package. Exports `formatRegistry`, `formatKinds`, `isFormatKind`,
+of the package. Exports `formatRegistry`, `formatKinds`,
 `defaultFormatSettings`, `isSourceFileOf`, `BoundFormat`,
 `DecodeRequirements`, `FormatKind` and `FormatSettings`, and
 `formatsChangedBetween`, which only `planning/` and `import-machine/` use.
@@ -208,8 +208,6 @@ of the package. Exports `formatRegistry`, `formatKinds`, `isFormatKind`,
   **`FormatSettings`** is the per-format settings record and the source of
   truth, `null` for a format with no settings (HAR) — **`FormatKind`** is its
   key union, **`defaultFormatSettings`** the seed a new import starts from,
-  **`isFormatKind`** whether a string is one of its keys (how a format a
-  file set's origin names as a string is read as the registry's),
   and **`formatKinds`** the typed registry-order walk, _derived_ from
   `formatRegistry` rather than listed, because a hand-written
   `readonly FormatKind[]` was the one slot a missing format could slip through silently.
@@ -240,7 +238,8 @@ folders of the package. No app names them.
 #### `records/` — a copy of a record, and the record its copies make
 
 - **`FileSetOrigin`** (`file-set-origin.ts`) — `{ format, pickedFiles }`, the file set a copy came
-  from. **`fromFileSet(format, fileSet)`** and
+  from; its `format` is a `FormatKind`, so whatever holds an origin can read
+  its format's registry entry. **`fromFileSet(format, fileSet)`** and
   **`fromPickedFiles(format, pickedFiles)`** (the origin of the set of
   those picked files, which the import plan page gives a file its format
   could not read); **`equivalence`**, two origins

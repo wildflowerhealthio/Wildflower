@@ -799,7 +799,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     is never also a row. `Sections` holds the `people`, the Patients and
     Practitioners that need no decision by resource type (Patient, then
     Practitioner, `PEOPLE_TYPES`; empty when there are none), and the
-    `fileSets`, each a `FileSet` (by its origin and format, the notes its
+    `fileSets`, each a `FileSet` (by its origin, the notes its
     section says, every one but an `ActionRequired` note, which is said
     above the write bar, and
     how many file sets its format brings) holding its `rowsByResourceType`
@@ -1119,9 +1119,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     its format's display title, with its file names over the summary card's
     line for it (`fileSetLinesOf`).
   - `file-set-title.ts` — `fileSetTitleOf`, how the plan titles a file set
-    from its origin: its format's display title (the origin names its
-    format as a string, read as the registry's through `importer-core`'s
-    `isFormatKind`; any other is a defect, thrown) and its files' names
+    from its origin: its format's display title (the origin's `format` is
+    a `FormatKind`, so the registry always has it) and its files' names
     (`FormatDecode.titleOf`). A file set's section, an action-required
     notice's list and Import complete all title a set through it.
   - `wording/plan-text.ts` — every sentence, label and plural the page shows.
