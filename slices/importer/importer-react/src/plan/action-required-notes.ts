@@ -1,14 +1,16 @@
 /**
- * Action-required notes: the notes of a batch whose job is `ActionRequired`,
- * each once, beside every file set that carries it, for the warnings above
- * the write bar.
+ * Action-required notes: the notes of a batch said above the write bar
+ * (`notePlaceOf`), each once, beside every file set that carries it.
  *
  * @packageDocumentation
  */
 import type { BatchCopies, FileSetOrigin } from '@wildflowerhealthio/importer-core/domain'
 import type { FormatKind } from '@wildflowerhealthio/importer-core/formats'
-import { FileSetNote } from '@wildflowerhealthio/importer-fundamentals'
-import { type Array as Arr, Equal } from 'effect'
+import type { FileSetNote } from '@wildflowerhealthio/importer-fundamentals'
+import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
+import { Array as Arr } from 'effect'
+
+import { notePlaceOf } from './note-place.ts'
 
 /** A file set a note is on: the registered format that read it, and its origin. */
 interface NotedFileSet {
@@ -22,12 +24,6 @@ interface ActionRequiredNote {
   readonly fileSets: Arr.NonEmptyReadonlyArray<NotedFileSet>
 }
 
-/** Whether a noted file set carries `note`, equal as a value. */
-const isNoteOf =
-  (note: FileSetNote.Type) =>
-  (noted: { readonly note: FileSetNote.Type }): boolean =>
-    Equal.equals(noted.note, note)
-
 /**
  * The action-required notes of `batchCopies`, notes equal as values
  * (`Equal`) once, each beside the file sets that carry it.
@@ -38,32 +34,17 @@ const isNoteOf =
  * is first met (formats in batch order, each format's file sets in order),
  * and a note's file sets in that same order. Nothing reads a note's text.
  */
-const actionRequiredNotesOf = (batchCopies: BatchCopies): readonly ActionRequiredNote[] => {
-  const noted = batchCopies.formats.flatMap(({ format, notes }) =>
-    notes.flatMap(({ origin, notes: fileSetNotes }) =>
-      fileSetNotes
-        .filter(FileSetNote.is('ActionRequired'))
-        .map((note) => ({ note, fileSet: { format, origin } }))
-    )
-  )
-  // A note's first file set is where it is first met; the rest follow it.
-  return noted.flatMap(({ note, fileSet }, index) =>
-    noted.findIndex(isNoteOf(note)) === index
-      ? [
-          {
-            note,
-            fileSets: [
-              fileSet,
-              ...noted
-                .slice(index + 1)
-                .filter(isNoteOf(note))
-                .map((each) => each.fileSet),
-            ],
-          },
-        ]
-      : []
-  )
-}
+const actionRequiredNotesOf = (batchCopies: BatchCopies): readonly ActionRequiredNote[] =>
+  groupInOrder(
+    batchCopies.formats.flatMap(({ format, notes }) =>
+      notes.flatMap(({ origin, notes: fileSetNotes }) =>
+        fileSetNotes
+          .filter((note) => notePlaceOf(note) === 'aboveWriteBar')
+          .map((note) => ({ note, fileSet: { format, origin } }))
+      )
+    ),
+    ({ note }) => note
+  ).map(({ key, items }) => ({ note: key, fileSets: Arr.map(items, ({ fileSet }) => fileSet) }))
 
 export { actionRequiredNotesOf }
 export type { ActionRequiredNote, NotedFileSet }

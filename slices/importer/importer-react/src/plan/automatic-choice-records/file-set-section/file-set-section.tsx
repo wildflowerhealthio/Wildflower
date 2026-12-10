@@ -1,10 +1,11 @@
 import type { ImportPlan } from '@wildflowerhealthio/importer-core/domain'
 import type { FormatSettings } from '@wildflowerhealthio/importer-core/formats'
-import { FileSetNote, FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, type DateTime } from 'effect'
+import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
+import type { DateTime } from 'effect'
 import { type JSX, useId } from 'react'
 
 import { formatRegistry } from '../../../registry.ts'
+import { notePlaceOf } from '../../note-place.ts'
 import type * as AutomaticChoiceSections from '../automatic-choice-sections.ts'
 import { ResourceTypeGroup } from '../resource-type-group/resource-type-group.tsx'
 import { FileSettings } from './file-settings.tsx'
@@ -28,13 +29,14 @@ interface FileSetSectionProps {
  * One file set: the format's name over the files' names, one resource type
  * group per type of the records it brought that were decided automatically,
  * other than its people, each with a menu that sets every record of the
- * group at once (`SetEveryRecordMenu`), then each note that needs the
- * reviewer's attention, one line each, its format's Settings, and last its
- * routine notes, folded (`RoutineNotes`).
+ * group at once (`SetEveryRecordMenu`), then each note said as a line, one
+ * line each, its format's Settings, and last the notes said folded
+ * (`RoutineNotes`), as `notePlaceOf` places them.
  */
 const FileSetSection = ({ fileSet, settings, now, plan }: FileSetSectionProps): JSX.Element => {
   const { origin, format, rowsByResourceType, notes, formatFileSets } = fileSet
-  const [attentionNotes, routineNotes] = Arr.partition(notes, FileSetNote.is('Routine'))
+  const lineNotes = notes.filter((note) => notePlaceOf(note) === 'sectionLine')
+  const foldedNotes = notes.filter((note) => notePlaceOf(note) === 'sectionFold')
   const headingDomId = useId()
   const filesDomId = useId()
   return (
@@ -59,9 +61,9 @@ const FileSetSection = ({ fileSet, settings, now, plan }: FileSetSectionProps): 
           plan={plan}
         />
       ))}
-      {attentionNotes.length === 0 ? null : (
+      {lineNotes.length === 0 ? null : (
         <ul className={styles['file-set-section__notes']}>
-          {attentionNotes.map((note, index) => (
+          {lineNotes.map((note, index) => (
             // A decode may note one thing twice, and a note never moves, so its place keys it.
             // oxlint-disable-next-line react/no-array-index-key -- see above
             <li key={index}>{note.text}</li>
@@ -69,7 +71,7 @@ const FileSetSection = ({ fileSet, settings, now, plan }: FileSetSectionProps): 
         </ul>
       )}
       <FileSettings format={format} settings={settings} formatFileSets={formatFileSets} />
-      {routineNotes.length === 0 ? null : <RoutineNotes notes={routineNotes} />}
+      {foldedNotes.length === 0 ? null : <RoutineNotes notes={foldedNotes} />}
     </section>
   )
 }
