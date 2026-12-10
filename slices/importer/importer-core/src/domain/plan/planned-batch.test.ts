@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import { formatRegistry } from '../../formats/index.ts'
 import { readFileSetAgain, readPickedFiles } from '../../planning/index.ts'
 import * as FileSet from '../batch/file-set.ts'
-import { type BatchAsRead, notesOf } from './planned-batch.ts'
+import { type BatchAsRead, fileSetWithId, notesOf } from './planned-batch.ts'
 
 /**
  * Covers the notes of a file set (`notesOf`) over the real DICOM importer:
@@ -110,5 +110,37 @@ describe('notesOf', () => {
       notes: [[], []],
       whileBothRead: Array.from({ length: 2 }, () => [sharedStudyNote(STUDY_INSTANCE_UID)]),
     })
+  })
+})
+
+describe('fileSetWithId', () => {
+  it('should give the file set of the batch with the id, read or not', async () => {
+    // Arrange
+    const read = await twoSetsOfOneStudy()
+    const [first, second] = dicomFileSetsOf(read)
+    const secondUnreadable = FileSet.unreadable({
+      format: second.format,
+      pickedFiles: second.pickedFiles,
+      settings: second.settings,
+      error: new ParseResult.ParseError({
+        issue: new ParseResult.Type(Schema.Unknown.ast, 'p2.dcm', 'rejected'),
+      }),
+    })
+    const batch = { fileSets: [first, secondUnreadable] }
+
+    // Act / Assert
+    expect([fileSetWithId(batch, first.id), fileSetWithId(batch, second.id)]).toEqual([
+      first,
+      secondUnreadable,
+    ])
+  })
+
+  it('should throw for an id that names no file set of the batch, a defect', async () => {
+    // Arrange
+    const read = await twoSetsOfOneStudy()
+    const [first, second] = dicomFileSetsOf(read)
+
+    // Act / Assert
+    expect(() => fileSetWithId({ fileSets: [first] }, second.id)).toThrow(second.id)
   })
 })
