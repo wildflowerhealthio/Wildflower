@@ -2,6 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
+import { sharedStudyNote } from '@wildflowerhealthio/dicom-importer-core'
 import type { RunAuthed } from '@wildflowerhealthio/fhir-r4-react'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type * as FhirR4Smart from '@wildflowerhealthio/fhir-r4-react/smart'
@@ -2137,7 +2138,7 @@ describe('ImporterScreen', () => {
   })
 
   describe('Action-required notes', () => {
-    it('says the note two studies keying one ImagingStudy share as one warning above the write bar, naming both files, not in either section, and leaves Import enabled', async () => {
+    it('says the note two studies keying one ImagingStudy share as one warning above the write bar, its file sets listed apart under it, not in either section, and leaves Import enabled', async () => {
       // Arrange — one StudyInstanceUID under two PatientIDs: two file sets keying one ImagingStudy
       currentRunAuthed = routingServer({})
       render(<ImporterScreen />, { wrapper: withQueryClient })
@@ -2148,34 +2149,87 @@ describe('ImporterScreen', () => {
         dicomFile('P2.dcm', { ...STUDY_AT_NOON, PatientID: 'P002', SOPInstanceUID: 'I2' }),
       ])
       const firstStudy = await screen.findByRole('region', { name: 'DICOM image P1.dcm' })
+      const noteText = sharedStudyNote('1.2.3.4.5').text
 
       // Assert
-      const warnings = screen
-        .getAllByRole('status')
-        .filter((status) => status.querySelector('.sr-only')?.textContent === 'Warning: ')
+      const warnings = warningsShown()
       expect({
-        warnings: warnings.map((warning) => warning.querySelector('p')?.textContent),
+        warnings: warnings.map(warningLinesOf),
         aboveWriteBar: warnings.map(
           (warning) =>
             warning.compareDocumentPosition(writeButton()) === Node.DOCUMENT_POSITION_FOLLOWING
         ),
-        inSection: within(firstStudy).queryByText(SHARED_STUDY_NOTE_TEXT, { exact: false }),
+        inSection: within(firstStudy).queryByText(noteText, { exact: false }),
         importDisabled: writeButton().disabled,
       }).toEqual({
-        warnings: [`Warning: DICOM image P1.dcmDICOM image P2.dcm${SHARED_STUDY_NOTE_TEXT}`],
+        warnings: [
+          {
+            message: `Warning: ${noteText}`,
+            fileSets: ['DICOM image P1.dcm', 'DICOM image P2.dcm'],
+          },
+        ],
         aboveWriteBar: [true],
         inSection: null,
         importDisabled: false,
       })
+    })
+
+    it('says two studies each shared by two file sets as two warnings, each naming its own study and file sets', async () => {
+      // Arrange — two StudyInstanceUIDs, each under two PatientIDs
+      currentRunAuthed = routingServer({})
+      render(<ImporterScreen />, { wrapper: withQueryClient })
+
+      // Act
+      await readFiles([
+        dicomFile('P1.dcm', { ...STUDY_AT_NOON, PatientID: 'P001', SOPInstanceUID: 'I1' }),
+        dicomFile('P2.dcm', { ...STUDY_AT_NOON, PatientID: 'P002', SOPInstanceUID: 'I2' }),
+        dicomFile('P3.dcm', {
+          ...STUDY_AT_NOON,
+          StudyInstanceUID: '9.9.9',
+          PatientID: 'P003',
+          SOPInstanceUID: 'I3',
+        }),
+        dicomFile('P4.dcm', {
+          ...STUDY_AT_NOON,
+          StudyInstanceUID: '9.9.9',
+          PatientID: 'P004',
+          SOPInstanceUID: 'I4',
+        }),
+      ])
+      await screen.findByRole('region', { name: 'DICOM image P4.dcm' })
+
+      // Assert
+      expect(warningsShown().map(warningLinesOf)).toEqual([
+        {
+          message: `Warning: ${sharedStudyNote('1.2.3.4.5').text}`,
+          fileSets: ['DICOM image P1.dcm', 'DICOM image P2.dcm'],
+        },
+        {
+          message: `Warning: ${sharedStudyNote('9.9.9').text}`,
+          fileSets: ['DICOM image P3.dcm', 'DICOM image P4.dcm'],
+        },
+      ])
     })
   })
 })
 
 // Helpers
 
-/** What the DICOM decode notes on each of two file sets that state one StudyInstanceUID under different patients. */
-const SHARED_STUDY_NOTE_TEXT =
-  "Other files in this pick state the same StudyInstanceUID under a different PatientID or issuer — they are read apart but key one ImagingStudy, so whichever is imported last replaces the other's series and patient. Import only one of them."
+/** The warning notices the page shows, in page order. */
+const warningsShown = (): readonly HTMLElement[] =>
+  screen
+    .queryAllByRole('status')
+    .filter((status) => status.querySelector('.sr-only')?.textContent === 'Warning: ')
+
+/** A warning's message, and each line of its list of file sets, as each reads on its own. */
+const warningLinesOf = (
+  warning: HTMLElement
+): { readonly message: string | undefined; readonly fileSets: readonly string[] } => ({
+  message: warning.querySelector('p')?.textContent,
+  fileSets: within(warning)
+    .getAllByRole('listitem')
+    .map((fileSet) => fileSet.textContent),
+})
 
 /** The study's tags a DICOM file of the canonical study states: begun on 2 January 2026 at noon by its equipment's clock. */
 const STUDY_AT_NOON = {
