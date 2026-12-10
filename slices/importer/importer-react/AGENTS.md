@@ -1210,7 +1210,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     other, and names the action **Use as source**; any other cap disables
     the remaining checkboxes once it is reached. The rows decide nothing
     about what an import _is_, and group nothing: a row that names a
-    `context.related` resource shows it as a secondary line, the selected
+    `context.related` resource shows it as a secondary line, "source of"
+    the reference's `display`, or "source of an imaging study" for a
+    reference with none (`sourceOfLine`), never the literal; the selected
     rows go on as one batch, and the format's `decode` groups them.
     - `source-file-preview/` — `SourceFilePreviewDialog`, the raw-contents
       modal a row's Preview opens. Its body reads the source file back once
@@ -1308,7 +1310,8 @@ The importer has no HTTP wire union to derive, so there is no separate
 - **The list carries rows, not source files.** A source file's bytes are the whole
   file, potentially megabytes (a multi-MB HAR, a PDF); `SourceFileRow` holds
   only the id, its classified format, and, each as an `Option`, the title,
-  what it is a source of, and the stored resource's `meta.lastUpdated`.
+  the reference to what it is a source of, and the stored resource's
+  `meta.lastUpdated`.
   `fetchSourceFile` reads a file the reviewer selected or previewed. Listing
   the bytes to render a title would pull every source file onto the device to
   draw a list.
@@ -1352,8 +1355,8 @@ The importer has no HTTP wire union to derive, so there is no separate
   different `ImagingStudy` than the one that was imported. That is why the rows
   are multi-select and every ticked row goes on in one batch, and why each row
   shows what it is a source of (`context.related` — a study's source files name the
-  `ImagingStudy` they were read into, which `subject` cannot distinguish, since
-  every study of one patient shares it). The line is a label, not a grouping:
+  `ImagingStudy` they were read into, displayed as the study's title, which
+  `subject` cannot distinguish, since every study of one patient shares it). The line is a label, not a grouping:
   what the rows make up is the decode's `groupBy` to decide.
 - **The drop zone is a button, so drop is an enhancement rather than the only
   path.** The zone itself opens the file picker on click, so the whole
@@ -1402,7 +1405,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
 - `sources/server-source-file-list/server-source-file-list.test.tsx` drives the
   list over the same seams: paging, selection under each cap, the selection
   handed on in the server's order, a failed fetch keeping the selection,
-  an untitled row, a failed first load, and Preview (JSON, a PDF, JSON
+  an untitled row, what a row is a source of (by its reference's display, or
+  by kind when it has none), a failed first load, and Preview (JSON, a PDF, JSON
   above the size limit, and any other content type as a notice of its
   size); and `ServerSourceFileRows` alone holding no selection and saying
   when its caller's fetch failed.

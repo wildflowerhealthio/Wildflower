@@ -153,9 +153,10 @@ carrying the one `ImagingStudy` its files make up.
   **`linkToPatientAndStudy`**, the importer's `linkSourceFile`, links each
   source file to the study's own records:
   `subject` = the synthesized `Patient`, `context.related` = the study's
-  `ImagingStudy` — `subject` alone cannot separate two studies of one patient,
-  and `related` is what tells a reader of the server list which study a source file
-  was read into. It changes no `id`: the row listed for review and the reference
+  `ImagingStudy`, its `display` the title of the study's section
+  (`CT Chest · 2024-03-02`) — `subject` alone cannot separate two studies of one
+  patient, and `related` is what tells a reader of the server list which study a
+  source file was read into. It changes no `id`: the row listed for review and the reference
   `meta.source` names are both read back off what it returns. The study-level
   resources' `meta.source` names the set's smallest source file id; per-file
   provenance is the per-instance `gridfsFileId` (`dicom-importer.ts`).
