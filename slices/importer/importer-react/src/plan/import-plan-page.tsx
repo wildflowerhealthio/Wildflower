@@ -4,10 +4,9 @@ import type { SettingsStatus } from '@wildflowerhealthio/importer-core/import-ma
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import type { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import { LinkButton } from '@wildflowerhealthio/react-tundraish'
-import { Option } from 'effect'
+import type { Option } from 'effect'
 import { type JSX, useRef } from 'react'
 
-import { ActionRequiredNotices } from './action-required-notices.tsx'
 import { AutomaticChoiceRecords } from './automatic-choice-records/automatic-choice-records.tsx'
 import { useImportActions } from './import-actions-context.ts'
 import { ManualInspectionRecords } from './manual-inspection-records/manual-inspection-records.tsx'
@@ -15,11 +14,7 @@ import { RecordSheetHost } from './record-sheet/record-sheet-host.tsx'
 import { SummaryCard } from './summary-card/summary-card.tsx'
 import { useReferencedRecords } from './use-referenced-records.ts'
 import { CANCEL_IMPORT_LABEL } from './wording/plan-text.ts'
-import { ChoicesNotKeptLine } from './write-bar/choices-not-kept-line.tsx'
-import { EditsNotKeptLine } from './write-bar/edits-not-kept-line.tsx'
-import { SettingsNotAppliedNotice } from './write-bar/settings-not-applied-notice.tsx'
-import { WriteBar } from './write-bar/write-bar.tsx'
-import { WriteFailureNotice } from './write-bar/write-failure-notice.tsx'
+import { WriteSection } from './write-bar/write-section.tsx'
 import styles from './import-plan-page.module.css'
 
 /** What {@link ImportPlanPage} shows and does. */
@@ -41,14 +36,14 @@ interface ImportPlanPageProps {
 
 /**
  * The import plan under review: the summary, the records that need a
- * decision, the write bar, the records decided automatically with each
- * file's Settings, and a way to cancel, in one column. While the
- * write is in flight there is no Cancel import, since the write lands
- * whatever the page shows. While the files are read again under changed
- * settings the plan under review stays and Import waits; a file set's
- * action-required notes, settings that were not applied, choices a read
- * again could not keep, and edits it did not keep, are said above the write
- * bar. A row of the records decided
+ * decision, the Import these records section, the records decided
+ * automatically with each file's Settings, and a way to cancel, in one
+ * column. While the write is in flight there is no Cancel import, since the
+ * write lands whatever the page shows. While the files are read again under
+ * changed settings the plan under review stays and Import waits; a file
+ * set's action-required notes, settings that were not applied, choices a read again could not keep, and edits it
+ * did not keep, are said in the Import these records section, above the
+ * write bar. A row of the records decided
  * automatically opens its record's sheet, which the {@link RecordSheetHost} around them holds and shows;
  * when the sheet closes and the row that opened it is no longer shown, the
  * Decided automatically heading takes focus.
@@ -74,15 +69,14 @@ const ImportPlanPage = ({
         writeInFlight={writeInFlight}
       />
       <ManualInspectionRecords review={review} writeInFlight={writeInFlight} />
-      <ActionRequiredNotices batchCopies={review.batchCopies} />
-      {writeFailure.pipe(
-        Option.map((failure) => <WriteFailureNotice key="write-failure" failure={failure} />),
-        Option.getOrNull
-      )}
-      <SettingsNotAppliedNotice settingsStatus={settingsStatus} />
-      <ChoicesNotKeptLine choicesNotKept={choicesNotKept} />
-      <EditsNotKeptLine editsNotKept={editsNotKept} />
-      <WriteBar review={review} writeInFlight={writeInFlight} settingsStatus={settingsStatus} />
+      <WriteSection
+        review={review}
+        writeFailure={writeFailure}
+        writeInFlight={writeInFlight}
+        settingsStatus={settingsStatus}
+        choicesNotKept={choicesNotKept}
+        editsNotKept={editsNotKept}
+      />
       <RecordSheetHost
         review={review}
         referencedRecords={referencedRecords}
