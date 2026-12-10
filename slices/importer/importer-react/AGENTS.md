@@ -327,7 +327,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     distinct `ActionRequired` note the batch's decodes left (`FileSetNote`)
     as one warning `Notice`: the note once, then, as its `details`, a list of
     every file set that carries it, one item each, named as each set's
-    section is (the format's `display.title`, then its files in mono); the
+    section is (`fileSetTitleOf`: the format's title, then its files in mono); the
     note is not said again in
     any file's section, and it disables nothing. `action-required-notes.ts`'s
     `actionRequiredNotesOf` gives them, pure: notes equal as values
@@ -761,8 +761,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     "Other records reference these.", a group per type, no menu), and
     nothing when there are none;
     `file-set-section/file-set-section.tsx` (`FileSetSection`) is one file
-    set (`fileSet`), under the format's
-    `display.title` from the registry and the set's title in mono: a group
+    set (`fileSet`), under its title (`fileSetTitleOf`), the format's title
+    and the files' names in mono: a group
     per type of its other records, then each `AttentionNeeded` note as a
     line, one plain line each (information, not a
     `Notice`), then its format's Settings, and last the notes it folds
@@ -1122,7 +1122,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     from its origin: its format's display title (the origin names its
     format as a string, read as the registry's through `importer-core`'s
     `isFormatKind`; any other is a defect, thrown) and its files' names
-    (`FormatDecode.titleOf`).
+    (`FormatDecode.titleOf`). A file set's section, an action-required
+    notice's list and Import complete all title a set through it.
   - `wording/plan-text.ts` — every sentence, label and plural the page shows.
     `wording/record-text.ts` — how a record or resource is named in a sentence:
     `titleOf` (a record: a Patient's or Practitioner's name, else the plan's

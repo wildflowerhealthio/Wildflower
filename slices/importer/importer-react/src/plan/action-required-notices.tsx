@@ -3,8 +3,8 @@ import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import { Notice } from '@wildflowerhealthio/react-tundraish'
 import type { JSX } from 'react'
 
-import { formatRegistry } from '../registry.ts'
 import { actionRequiredNotesOf } from './action-required-notes.ts'
+import { fileSetTitleOf } from './file-set-title.ts'
 import styles from './action-required-notices.module.css'
 
 /** What {@link ActionRequiredNotices} reads. */
@@ -16,8 +16,8 @@ interface ActionRequiredNoticesProps {
 /**
  * Above the write bar, a warning `Notice` for each distinct action-required
  * note of the batch (`actionRequiredNotesOf`): the note, then under it a list
- * of every file set that carries it, each named as its section is: its
- * format, then its files. Nothing when there is none. A note says what to do
+ * of every file set that carries it, each titled as its section is
+ * (`fileSetTitleOf`): its format, then its files. Nothing when there is none. A note says what to do
  * and holds nothing back: Import stays as it is.
  */
 const ActionRequiredNotices = ({ batchCopies }: ActionRequiredNoticesProps): JSX.Element | null => {
@@ -32,16 +32,15 @@ const ActionRequiredNotices = ({ batchCopies }: ActionRequiredNoticesProps): JSX
           tone="warning"
           details={
             <ul className={styles['action-required-notices__file-sets']}>
-              {fileSets.map(({ format, origin }) => (
-                <li key={FormatDecode.makeId(format, origin.pickedFiles)}>
-                  <span className={styles['action-required-notices__format']}>
-                    {formatRegistry[format].display.title}
-                  </span>{' '}
-                  <span className={styles['action-required-notices__files']}>
-                    {FormatDecode.titleOf(origin.pickedFiles)}
-                  </span>
-                </li>
-              ))}
+              {fileSets.map(({ format, origin }) => {
+                const { formatTitle, fileNames } = fileSetTitleOf(origin)
+                return (
+                  <li key={FormatDecode.makeId(format, origin.pickedFiles)}>
+                    <span className={styles['action-required-notices__format']}>{formatTitle}</span>{' '}
+                    <span className={styles['action-required-notices__files']}>{fileNames}</span>
+                  </li>
+                )
+              })}
             </ul>
           }
         >

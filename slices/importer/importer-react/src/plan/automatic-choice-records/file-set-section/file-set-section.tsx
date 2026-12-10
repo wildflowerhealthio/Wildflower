@@ -1,10 +1,10 @@
 import type { ImportPlan } from '@wildflowerhealthio/importer-core/domain'
 import type { FormatSettings } from '@wildflowerhealthio/importer-core/formats'
-import { FileSetNote, FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
+import { FileSetNote } from '@wildflowerhealthio/importer-fundamentals'
 import type { DateTime } from 'effect'
 import { type JSX, useId } from 'react'
 
-import { formatRegistry } from '../../../registry.ts'
+import { fileSetTitleOf } from '../../file-set-title.ts'
 import type * as AutomaticChoiceSections from '../automatic-choice-sections.ts'
 import { ResourceTypeGroup } from '../resource-type-group/resource-type-group.tsx'
 import { FileSettings } from './file-settings.tsx'
@@ -34,6 +34,7 @@ interface FileSetSectionProps {
  */
 const FileSetSection = ({ fileSet, settings, now, plan }: FileSetSectionProps): JSX.Element => {
   const { origin, format, rowsByResourceType, notes, formatFileSets } = fileSet
+  const { formatTitle, fileNames } = fileSetTitleOf(origin)
   const lineNotes = notes.filter(FileSetNote.is('AttentionNeeded'))
   const foldedNotes = notes.filter(FileSetNote.is('Routine'))
   const headingDomId = useId()
@@ -45,10 +46,10 @@ const FileSetSection = ({ fileSet, settings, now, plan }: FileSetSectionProps): 
     >
       <div className={styles['file-set-section__heading']}>
         <h3 id={headingDomId} className={styles['file-set-section__title']}>
-          {formatRegistry[format].display.title}
+          {formatTitle}
         </h3>
         <span id={filesDomId} className={styles['file-set-section__files']}>
-          {FormatDecode.titleOf(origin.pickedFiles)}
+          {fileNames}
         </span>
       </div>
       {rowsByResourceType.map((rows) => (
