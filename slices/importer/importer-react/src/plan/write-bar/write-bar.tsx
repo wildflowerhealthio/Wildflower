@@ -1,7 +1,8 @@
 import type { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
 import { ImportWrite, type Review } from '@wildflowerhealthio/importer-core/review'
+import { useIsStuck } from '@wildflowerhealthio/react-kitchen-sink'
 import { Match } from 'effect'
-import { type JSX, useId } from 'react'
+import { type JSX, useId, useState } from 'react'
 
 import { writeButtonLabel } from '../wording/plan-text.ts'
 import { GoToRecordButton } from './go-to-record-button.tsx'
@@ -27,13 +28,26 @@ interface WriteBarProps {
  * so (`NothingToWriteSentence`) and no Import; else what the write does
  * (`ReadyToWriteSentence`) and Import, waiting while the files are read
  * again. Import is described by the sentence before it, whose id the bar
- * makes, and sits in its own card, Go to record beside it, which sticks
- * below 768px.
+ * makes, and sits in its own card, the count needing a decision beside it,
+ * which sticks below 768px; from 768px the whole bar sticks. While whichever
+ * sticks is stuck, the bar says so (`write-bar--stuck`) and runs to the
+ * window's edges.
  */
 const WriteBar = ({ review, writeInFlight, settingsStatus }: WriteBarProps): JSX.Element => {
   const sentenceId = useId()
+  const [bar, setBar] = useState<HTMLDivElement | null>(null)
+  const [importCard, setImportCard] = useState<HTMLDivElement | null>(null)
+  const isBarStuck = useIsStuck(bar)
+  const isImportCardStuck = useIsStuck(importCard)
   return (
-    <div className={styles['write-bar']}>
+    <div
+      ref={setBar}
+      className={
+        isBarStuck || isImportCardStuck
+          ? `${styles['write-bar']} ${styles['write-bar--stuck']}`
+          : styles['write-bar']
+      }
+    >
       {Match.value(review.write).pipe(
         Match.tag('Blocked', ({ undecided }) => (
           <>
@@ -43,8 +57,8 @@ const WriteBar = ({ review, writeInFlight, settingsStatus }: WriteBarProps): JSX
               undecidedKey={undecided[0]}
               sentenceId={sentenceId}
             />
-            <div className={styles['write-bar__import']}>
-              <GoToRecordButton plan={review.plan} undecidedKey={undecided[0]} />
+            <div ref={setImportCard} className={styles['write-bar__import']}>
+              <GoToRecordButton plan={review.plan} undecided={undecided} />
               <WriteButton
                 label={writeButtonLabel(review.totals.overall)}
                 disabled
@@ -66,7 +80,7 @@ const WriteBar = ({ review, writeInFlight, settingsStatus }: WriteBarProps): JSX
                 isReadingAgain={isReadingAgain}
                 sentenceId={sentenceId}
               />
-              <div className={styles['write-bar__import']}>
+              <div ref={setImportCard} className={styles['write-bar__import']}>
                 <WriteButton
                   label={writeButtonLabel(review.totals.overall)}
                   disabled={isReadingAgain}
