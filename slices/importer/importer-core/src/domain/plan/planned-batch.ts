@@ -11,7 +11,7 @@ import type {
   FileSetNote,
   FormatDecode,
 } from '@wildflowerhealthio/importer-fundamentals'
-import { type DateTime, Option, pipe } from 'effect'
+import type { DateTime } from 'effect'
 
 import type { FormatKind } from '../../formats/index.ts'
 import * as FileSet from '../batch/file-set.ts'
@@ -58,38 +58,24 @@ type NotesRegistry = {
 const resourcesOf = ({ records }: FileSet.Read): readonly DetachedResource.Type[] =>
   records.map(({ resource }) => resource)
 
-/**
- * The notes `fileSet` earns from the other file sets of its format in
- * `fileSets` that were read (its format's `notesAcrossFileSets`); none for
- * a format that makes none.
- */
-const notesAcrossFileSetsOf = (
-  registry: NotesRegistry,
+/** The file sets of `fileSets` that were read, of `fileSet`'s format, other than `fileSet` itself. */
+const otherReadFileSetsOfFormat = (
   fileSets: readonly FileSet.Type[],
   fileSet: FileSet.Read
-): readonly FileSetNote.Type[] =>
-  pipe(
-    Option.fromNullable(registry[fileSet.origin.format].notesAcrossFileSets),
-    Option.map((notesAcrossFileSets) =>
-      notesAcrossFileSets(
-        resourcesOf(fileSet),
-        fileSets
-          .filter(FileSet.isRead)
-          .filter(
-            ({ origin }) =>
-              origin.format === fileSet.origin.format &&
-              !FileSetOrigin.equivalence(origin, fileSet.origin)
-          )
-          .map(resourcesOf)
-      )
-    ),
-    Option.getOrElse((): readonly FileSetNote.Type[] => [])
-  )
+): readonly FileSet.Read[] =>
+  fileSets
+    .filter(FileSet.isRead)
+    .filter(
+      ({ origin }) =>
+        origin.format === fileSet.origin.format &&
+        !FileSetOrigin.equivalence(origin, fileSet.origin)
+    )
 
 /**
  * Every note of `fileSet` in `batch`: those its decode left, then those its
- * format makes of the batch's file sets together (`notesAcrossFileSets`).
- * None for a file set that could not be read.
+ * format makes of it beside the batch's other file sets
+ * (`notesAcrossFileSets`; none for a format that states none). None for a
+ * file set that could not be read.
  *
  * @remarks
  * The one reader of a file set's notes. A note about several file sets is
@@ -100,10 +86,13 @@ const notesOf = (
   registry: NotesRegistry,
   batch: Pick<BatchAsRead, 'fileSets'>,
   fileSet: FileSet.Type
-): readonly FileSetNote.Type[] =>
-  FileSet.isRead(fileSet)
-    ? [...fileSet.notes, ...notesAcrossFileSetsOf(registry, batch.fileSets, fileSet)]
-    : []
+): readonly FileSetNote.Type[] => {
+  if (!FileSet.isRead(fileSet)) return []
+  const { notesAcrossFileSets = (): readonly FileSetNote.Type[] => [] } =
+    registry[fileSet.origin.format]
+  const others = otherReadFileSetsOfFormat(batch.fileSets, fileSet)
+  return [...fileSet.notes, ...notesAcrossFileSets(resourcesOf(fileSet), others.map(resourcesOf))]
+}
 
 export { copiesOf, notesOf }
 export type { BatchAsRead, NotesRegistry, PlannedBatch }
