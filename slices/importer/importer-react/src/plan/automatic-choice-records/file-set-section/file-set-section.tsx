@@ -1,5 +1,4 @@
-import type { ImportPlan } from '@wildflowerhealthio/importer-core/domain'
-import type { FormatSettings } from '@wildflowerhealthio/importer-core/formats'
+import { type ImportPlan, SettingsByOrigin } from '@wildflowerhealthio/importer-core/domain'
 import { FileSetNote } from '@wildflowerhealthio/importer-fundamentals'
 import type { DateTime } from 'effect'
 import { type JSX, useId } from 'react'
@@ -14,10 +13,10 @@ import styles from './file-set-section.module.css'
 
 /** What {@link FileSetSection} shows and does. */
 interface FileSetSectionProps {
-  /** The file set it is of: its origin, its rows by resource type, the notes it says, and how many file sets its format brings. */
+  /** The file set it is of: the file set as placed, its rows by resource type, and the notes it says. */
   readonly fileSet: AutomaticChoiceSections.FileSet
-  /** Every format's settings as the reviewer last set them. */
-  readonly settings: FormatSettings
+  /** Each file set's settings as the reviewer last set them. */
+  readonly settingsByOrigin: SettingsByOrigin.Type
   /** The instant a person's name in use is judged at. */
   readonly now: DateTime.DateTime
   /** The plan under review, which the existing-record picker shows a merge's differences in. */
@@ -29,12 +28,17 @@ interface FileSetSectionProps {
  * group per type of the records it brought that were decided automatically,
  * other than its people, each with a menu that sets every record of the
  * group at once (`SetEveryRecordMenu`), then each `AttentionNeeded` note as
- * a line, one line each, its format's Settings, and last its `Routine` notes
+ * a line, one line each, its Settings, and last its `Routine` notes
  * folded (`RoutineNotes`).
  */
-const FileSetSection = ({ fileSet, settings, now, plan }: FileSetSectionProps): JSX.Element => {
-  const { origin, rowsByResourceType, notes, formatFileSets } = fileSet
-  const { formatTitle, fileNames } = fileSetTitleOf(origin)
+const FileSetSection = ({
+  fileSet,
+  settingsByOrigin,
+  now,
+  plan,
+}: FileSetSectionProps): JSX.Element => {
+  const { placed, rowsByResourceType, notes } = fileSet
+  const { formatTitle, fileNames } = fileSetTitleOf(placed.origin)
   const lineNotes = notes.filter(FileSetNote.is('AttentionNeeded'))
   const foldedNotes = notes.filter(FileSetNote.is('Routine'))
   const headingDomId = useId()
@@ -70,7 +74,10 @@ const FileSetSection = ({ fileSet, settings, now, plan }: FileSetSectionProps): 
           ))}
         </ul>
       )}
-      <FileSettings format={origin.format} settings={settings} formatFileSets={formatFileSets} />
+      <FileSettings
+        fileSet={placed}
+        settings={SettingsByOrigin.settingsOf(settingsByOrigin, placed)}
+      />
       {foldedNotes.length === 0 ? null : <RoutineNotes notes={foldedNotes} />}
     </section>
   )

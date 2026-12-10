@@ -16,7 +16,7 @@ import type { FormatKind } from '../../formats/index.ts'
 /**
  * The origin of a file set of the one format `K`: the format, and the set's
  * picked files in pick order. What is held beside it can then be typed by
- * that format (`FileSetSettings.Of`).
+ * that format (`FileSet.Of`, `SettingsByOrigin`).
  */
 interface Of<K extends FormatKind> {
   readonly format: K
@@ -27,13 +27,13 @@ interface Of<K extends FormatKind> {
 type Type = Of<FormatKind>
 
 /** The origin of the file set of `pickedFiles`, in pick order, decoded by `format`. */
-const fromPickedFiles = (
-  format: FormatKind,
+const fromPickedFiles = <K extends FormatKind>(
+  format: K,
   pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>
-): Type => ({ format, pickedFiles })
+): Of<K> => ({ format, pickedFiles })
 
 /** The origin of `fileSet`, decoded by `format`. */
-const fromFileSet = (format: FormatKind, fileSet: DecodedFileSet.Type): Type =>
+const fromFileSet = <K extends FormatKind>(format: K, fileSet: DecodedFileSet.Type): Of<K> =>
   fromPickedFiles(
     format,
     Arr.map(fileSet.pickedFiles, ({ pickedFile }) => pickedFile)

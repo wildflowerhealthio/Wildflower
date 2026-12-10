@@ -1,93 +1,129 @@
 /**
- * A picked batch read into copies of records: each claimed format's decode
- * finished by Place for the import plan, with nothing planned.
+ * A picked batch read into file sets: each claimed format's decode
+ * finished by Place for the import plan, with nothing planned; and one
+ * file set read again under other settings.
  *
  * @packageDocumentation
  */
-import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, Effect, Option } from 'effect'
+import type { FormatDecode, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import { Array as Arr, Effect } from 'effect'
 
-import type { BatchCopies } from '../../domain/index.ts'
+import type { BatchAsRead, FileSet, FileSetOrigin } from '../../domain/index.ts'
 import type { FormatKind, FormatSettings } from '../../formats/index.ts'
 import { claimedEntries, claimPicks, type ReadRegistry, unrecognizedFileOf } from './claim-picks.ts'
-import { decodeFormat } from './decode-format.ts'
-import { fileCopiesOf } from './file-copies-of.ts'
+import { fileSetsOf } from './file-sets-of.ts'
 
 /**
- * Read `picks` as copies of records: each format that claims a pick decodes
- * its picks under its settings, and Place finishes what it
- * decoded as copies (`fileCopiesOf`).
- *
- * @param registry - The registered formats' `detect`s and `decode`s
- * @param settings - Every format's settings
- * @param picks - The batch, in pick order
- * @returns What each claimed format read and the unrecognized picks,
- *   requiring what the registry's decodes require
+ * The file sets of `files`, the picks the format `format` claimed, read
+ * under its `defaultSettings`, and the picks its `groupBy` put in no file
+ * set.
  *
  * @remarks
- * Formats decode concurrently. A file set Place cannot finish is
- * an unreadable row per picked file of its format (`fileCopiesOf`), and the
- * rest of the batch is read.
+ * Generic in `K`, so `registry[format]` is that format's importer: a caller
+ * holding a `format: FormatKind` could not call
+ * `registry[format].decode(files, registry[format].defaultSettings)`, since
+ * TypeScript does not correlate two union-indexed accesses.
+ */
+const readFormat = <K extends FormatKind, R>(
+  registry: ReadRegistry<R>,
+  format: K,
+  files: readonly PickedFile.Type[]
+): Effect.Effect<
+  {
+    readonly fileSets: readonly FileSet.Of<K>[]
+    readonly unreadableFiles: readonly FormatDecode.UnreadableFile[]
+  },
+  never,
+  R
+> => {
+  const { defaultSettings } = registry[format]
+  return Effect.flatMap(registry[format].decode(files, defaultSettings), (decoded) =>
+    Effect.map(fileSetsOf(registry[format], defaultSettings, decoded), (fileSets) => ({
+      fileSets,
+      unreadableFiles: decoded.unreadableFiles,
+    }))
+  )
+}
+
+/**
+ * Read `picks` as file sets: each format that claims a pick decodes its
+ * picks under its `defaultSettings`, and Place finishes each file set it
+ * decoded (`fileSetsOf`).
+ *
+ * @param registry - The registered formats' `detect`s, `defaultSettings`
+ *   and `decode`s
+ * @param picks - The batch, in pick order
+ * @returns Every file set, format by format in registry order, each
+ *   format's in the order of their first picked files; the picks a format
+ *   claimed that are in no file set; and the unrecognized picks. It requires
+ *   what the registry's decodes require.
+ *
+ * @remarks
+ * Formats decode concurrently. A file set its decode rejects, or Place
+ * cannot finish, is `Unreadable`, and the rest of the batch is read.
  */
 const readPickedFiles = <R>(
   registry: ReadRegistry<R>,
-  settings: FormatSettings,
   picks: readonly PickedFile.NamedBytes[]
-): Effect.Effect<BatchCopies, never, R> => {
+): Effect.Effect<Omit<BatchAsRead, 'readAt'>, never, R> => {
   const { claimed, unrecognized } = claimPicks(registry, picks)
   return Effect.map(
     Effect.forEach(
       claimedEntries(claimed),
-      ([format, files]) => decodeFormat(registry, settings, format, files, fileCopiesOf),
+      ([format, files]) => readFormat(registry, format, files),
       { concurrency: 'unbounded' }
     ),
-    (formats): BatchCopies => ({
-      formats,
+    (formats): Omit<BatchAsRead, 'readAt'> => ({
+      fileSets: formats.flatMap(({ fileSets }) => fileSets),
+      unreadableFiles: formats.flatMap(({ unreadableFiles }) => unreadableFiles),
       unrecognizedFiles: unrecognized.map(unrecognizedFileOf),
     })
   )
 }
 
 /**
- * Read one format of `batchCopies` again under `settings`: its claimed
- * picked files decoded again and finished as copies, every other format's
- * entry passed back as it was.
+ * The one file set of `decoded`, the decode of one file set's picked files
+ * again; a defect when it holds anything else.
+ */
+const onlyFileSetOf = <K extends FormatKind>(
+  decoded: FormatDecode.Decoded<K>,
+  fileSets: readonly FileSet.Of<K>[]
+): Effect.Effect<FileSet.Of<K>> =>
+  Arr.match(fileSets, {
+    onEmpty: () => Effect.dieMessage('A file set read again gave no file set'),
+    onNonEmpty: ([fileSet, ...others]) =>
+      others.length === 0 && decoded.unreadableFiles.length === 0
+        ? Effect.succeed(fileSet)
+        : Effect.dieMessage('A file set read again gave more than one file set'),
+  })
+
+/**
+ * The file set of `origin` read again under `settings`: its format's
+ * `decode` on its own picked files, then Place.
  *
  * @param registry - The registered formats' `decode`s
- * @param settings - Every format's settings, the changed one included
- * @param format - The format to read again
- * @param batchCopies - The batch as read
- * @returns The batch with `format`'s entry replaced in its place, requiring
- *   what the registry's decodes require; the batch itself when `format`
- *   claimed nothing
+ * @param origin - The file set to read again: its format and its picked files
+ * @param settings - Its format's settings to read it under
+ * @returns The file set, `Read` or `Unreadable`, requiring what the
+ *   registry's decodes require
  *
  * @remarks
- * Decoding is the cost (a PDF's text, a DICOM study's headers), so nothing
- * else is decoded. The format's entry holds the picked files it claimed
- * (`FormatCopies.files`), so the same picks are decoded, under the ids
- * `claimPicks` gave them, and each copy's importer-assigned key and record key are
- * built on them as before.
+ * A format's `decode` groups the files it is given, so given one file set's
+ * picked files it gives that file set back; its `groupBy` takes no
+ * settings, so it groups them as it did. The picked files keep the ids
+ * `claimPicks` gave them, so each copy's importer-assigned key and record
+ * key are built on them as before. Decoding is the cost (a PDF's text, a
+ * DICOM study's headers), so nothing else is decoded.
  */
-const readFormatAgain = <R>(
+const readFileSetAgain = <K extends FormatKind, R>(
   registry: ReadRegistry<R>,
-  settings: FormatSettings,
-  format: FormatKind,
-  batchCopies: BatchCopies
-): Effect.Effect<BatchCopies, never, R> =>
-  Arr.findFirst(batchCopies.formats, (formatCopies) => formatCopies.format === format).pipe(
-    Option.match({
-      onNone: () => Effect.succeed(batchCopies),
-      onSome: ({ files }) =>
-        Effect.map(
-          decodeFormat(registry, settings, format, files, fileCopiesOf),
-          (readAgain): BatchCopies => ({
-            ...batchCopies,
-            formats: batchCopies.formats.map((formatCopies) =>
-              formatCopies.format === format ? readAgain : formatCopies
-            ),
-          })
-        ),
-    })
+  origin: FileSetOrigin.Of<K>,
+  settings: FormatSettings[K]
+): Effect.Effect<FileSet.Of<K>, never, R> =>
+  Effect.flatMap(registry[origin.format].decode(origin.pickedFiles, settings), (decoded) =>
+    Effect.flatMap(fileSetsOf(registry[origin.format], settings, decoded), (fileSets) =>
+      onlyFileSetOf(decoded, fileSets)
+    )
   )
 
-export { readPickedFiles, readFormatAgain }
+export { readFileSetAgain, readPickedFiles }

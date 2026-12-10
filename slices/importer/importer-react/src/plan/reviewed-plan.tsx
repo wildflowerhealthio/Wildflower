@@ -3,7 +3,6 @@
  *
  * @packageDocumentation
  */
-import { type FormatSettings } from '@wildflowerhealthio/importer-core/formats'
 import {
   type ImportMachine,
   settingsStatusOf,
@@ -21,8 +20,6 @@ type PhaseHoldingReview = Data.TaggedEnum.Value<
 >
 
 interface ReviewedPlanProps {
-  /** Every format's settings as the reviewer last set them. */
-  readonly settings: FormatSettings
   /** The phase the import is at: Reviewing, Writing or Done. */
   readonly phase: PhaseHoldingReview
   /** The complete notice's Import more files, at Done. */
@@ -39,11 +36,12 @@ interface ReviewedPlanProps {
  * The components under it that call the import's actions read them with
  * `useImportActions`, so the screen provides them above it.
  */
-const ReviewedPlan = ({ settings, phase, onImportMoreFiles }: ReviewedPlanProps): JSX.Element =>
+const ReviewedPlan = ({ phase, onImportMoreFiles }: ReviewedPlanProps): JSX.Element =>
   Match.value(phase).pipe(
     Match.tagsExhaustive({
       Reviewing: ({
         reviewing: { review, choicesNotKept, editsNotKept },
+        settingsByOrigin,
         readAgain,
         lastReadAgainFailure,
         lastWriteFailure,
@@ -52,10 +50,10 @@ const ReviewedPlan = ({ settings, phase, onImportMoreFiles }: ReviewedPlanProps)
           review={review}
           writeFailure={lastWriteFailure}
           writeInFlight={false}
-          settings={settings}
+          settingsByOrigin={settingsByOrigin}
           settingsStatus={settingsStatusOf({
-            asSet: settings,
-            readUnder: review.settings,
+            settingsByOrigin,
+            fileSets: review.fileSets,
             isReadingAgain: Option.isSome(readAgain),
             lastReadAgainFailure,
           })}
@@ -63,15 +61,15 @@ const ReviewedPlan = ({ settings, phase, onImportMoreFiles }: ReviewedPlanProps)
           editsNotKept={editsNotKept.length}
         />
       ),
-      Writing: ({ review, lastReadAgainFailure }) => (
+      Writing: ({ review, settingsByOrigin, lastReadAgainFailure }) => (
         <ImportPlanPage
           review={review}
           writeFailure={Option.none()}
           writeInFlight
-          settings={settings}
+          settingsByOrigin={settingsByOrigin}
           settingsStatus={settingsStatusOf({
-            asSet: settings,
-            readUnder: review.settings,
+            settingsByOrigin,
+            fileSets: review.fileSets,
             isReadingAgain: false,
             lastReadAgainFailure,
           })}

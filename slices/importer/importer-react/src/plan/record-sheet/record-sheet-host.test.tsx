@@ -1,11 +1,9 @@
-// oxlint-disable import/max-dependencies -- the test renders the import plan page over the import's own values, each importer-core sub-path its own module, and counts the rows it renders by their choice
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
-import { RecordChoice } from '@wildflowerhealthio/importer-core/domain'
-import { defaultFormatSettings } from '@wildflowerhealthio/importer-core/formats'
+import { RecordChoice, SettingsByOrigin } from '@wildflowerhealthio/importer-core/domain'
 import { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
@@ -129,7 +127,7 @@ const renderPage = (initial: Review): ((step: (review: Review) => Review) => voi
           review={review}
           writeFailure={Option.none()}
           writeInFlight={false}
-          settings={defaultFormatSettings}
+          settingsByOrigin={SettingsByOrigin.empty}
           settingsStatus={SettingsStatus.Applied()}
           choicesNotKept={0}
           editsNotKept={0}

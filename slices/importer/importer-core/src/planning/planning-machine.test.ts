@@ -3,16 +3,24 @@ import { LoggingLayerTest } from '@wildflowerhealthio/kitchen-sink/test'
 import { DateTime, Effect, Option, TestClock, TestContext } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { type BatchCopies, copiesOf, type BatchAsRead, type PlannedBatch } from '../domain/index.ts'
-import { defaultFormatSettings } from '../formats/index.ts'
+import {
+  type BatchAsRead,
+  copiesOf,
+  FileSet,
+  FileSetOrigin,
+  type PlannedBatch,
+  SettingsByOrigin,
+} from '../domain/index.ts'
 import { SAMPLE_COPIES, storedTyra, tyraA } from '../testing/import-plan.test-helpers.ts'
 import { runAgainst } from '../testing/plan-import.test-helpers.ts'
 import {
   BATCH,
   BATCH_READ_AGAIN,
+  LIFELABS_DEFAULT,
+  LIFELABS_IN_VANCOUVER,
   plannedBatchOf,
   READ_AT,
-  SETTINGS_WITH_VANCOUVER,
+  SETTINGS_BY_ORIGIN_WITH_VANCOUVER,
 } from '../testing/planned-batch.test-helpers.ts'
 import {
   patientsPlannedIn,
@@ -35,20 +43,27 @@ import * as PlanningMachine from './planning-machine.ts'
 
 const { Event, SideEffect, State } = PlanningMachine
 
-/** The sample copies as one format's batch. */
-const SAMPLE_BATCH: BatchCopies = {
-  formats: [{ format: 'har', files: [], copies: SAMPLE_COPIES, notes: [], unreadableFiles: [] }],
+/** The sample copies as one HAR file set's records, a batch but for when it was read. */
+const SAMPLE_BATCH: Omit<BatchAsRead, 'readAt'> = {
+  fileSets: [
+    FileSet.read({
+      origin: FileSetOrigin.fromPickedFiles('har', [
+        { id: '0:a.har', fileName: 'a.har', bytes: new TextEncoder().encode('a.har') },
+      ]),
+      settings: null,
+      records: SAMPLE_COPIES,
+      notes: [],
+    }),
+  ],
+  unreadableFiles: [],
   unrecognizedFiles: [],
 }
 
-/** The read of the tests' pick under `settings`. */
-const readOf = (settings = defaultFormatSettings): PlanningMachine.ReadFiles =>
-  SideEffect.ReadFiles({ picks: REPORT_PICKS, settings })
+/** The read of the tests' pick. */
+const readOf = (): PlanningMachine.ReadFiles => SideEffect.ReadFiles({ picks: REPORT_PICKS })
 
-/** The plan of {@link SAMPLE_BATCH} to run, the batch read under the Vancouver settings at the tests' instant. */
-const PLAN_BATCH = SideEffect.PlanBatch({
-  batch: { batchCopies: SAMPLE_BATCH, settings: SETTINGS_WITH_VANCOUVER, readAt: READ_AT },
-})
+/** The plan of {@link SAMPLE_BATCH} to run, the batch read at the tests' instant. */
+const PLAN_BATCH = SideEffect.PlanBatch({ batch: { ...SAMPLE_BATCH, readAt: READ_AT } })
 
 /** The Planning machine waiting on `read`. */
 const readingFilesOn = (
@@ -59,18 +74,13 @@ const readingFilesOn = (
 const planningBatchOn = (planBatch: PlanningMachine.PlanBatch): PlanningMachine.State =>
   State.PlanningBatch({ waitingOn: planBatch })
 
-/** {@link BATCH} as first read, under the default settings at the tests' instant. */
-const BATCH_AS_READ: BatchAsRead = {
-  batchCopies: BATCH,
-  settings: defaultFormatSettings,
-  readAt: READ_AT,
-}
+/** {@link BATCH} as first read, at the tests' instant. */
+const BATCH_AS_READ: BatchAsRead = { ...BATCH, readAt: READ_AT }
 
-/** The read again of {@link BATCH_AS_READ}'s LifeLabs files under the Vancouver settings. */
+/** The read again of {@link BATCH_AS_READ}, its report's settings set to Vancouver. */
 const READ_AGAIN = SideEffect.ReadFilesAgain({
   batch: BATCH_AS_READ,
-  formats: ['lifelabs-pdf'],
-  settings: SETTINGS_WITH_VANCOUVER,
+  settings: SETTINGS_BY_ORIGIN_WITH_VANCOUVER,
 })
 
 /** The side effects an outcome gives, and the state it continues at; `None` for an outcome that does not continue. */
@@ -82,15 +92,12 @@ const continuing = (
     : Option.none()
 
 describe('PlanningMachine.startReadingFiles and startReadingFilesAgain', () => {
-  it('should start reading the picks under the settings it starts with, giving that read', () => {
+  it('should start reading the picks, giving that read', () => {
     // Arrange / Act
-    const { destination, sideEffects } = PlanningMachine.startReadingFiles(
-      SETTINGS_WITH_VANCOUVER,
-      REPORT_PICKS
-    )
+    const { destination, sideEffects } = PlanningMachine.startReadingFiles(REPORT_PICKS)
 
     // Assert
-    const read = SideEffect.ReadFiles({ picks: REPORT_PICKS, settings: SETTINGS_WITH_VANCOUVER })
+    const read = readOf()
     expect({
       destination,
       sideEffects,
@@ -102,19 +109,21 @@ describe('PlanningMachine.startReadingFiles and startReadingFilesAgain', () => {
     })
   })
 
-  it('should start again reading the formats whose settings differ from those the batch was read under, keeping the instant it was first read', () => {
+  it('should start again reading the batch under each file set’s settings as set, keeping the instant it was first read', () => {
     // Arrange
     const plannedBatch = plannedBatchOf(planOf([tyraA]))
 
     // Act
-    const changed = PlanningMachine.startReadingFilesAgain(SETTINGS_WITH_VANCOUVER, plannedBatch)
-    const unchanged = PlanningMachine.startReadingFilesAgain(defaultFormatSettings, plannedBatch)
+    const changed = PlanningMachine.startReadingFilesAgain(
+      SETTINGS_BY_ORIGIN_WITH_VANCOUVER,
+      plannedBatch
+    )
+    const unchanged = PlanningMachine.startReadingFilesAgain(SettingsByOrigin.empty, plannedBatch)
 
     // Assert
     const unchangedRead = SideEffect.ReadFilesAgain({
       batch: BATCH_AS_READ,
-      formats: [],
-      settings: defaultFormatSettings,
+      settings: SettingsByOrigin.empty,
     })
     expect([changed, unchanged]).toEqual([
       { destination: readingFilesOn(READ_AGAIN), sideEffects: [READ_AGAIN] },
@@ -127,8 +136,8 @@ describe('PlanningMachine.startReadingFiles and startReadingFilesAgain', () => {
 describe('PlanningMachine.apply', () => {
   it('should plan the batch the files were read as', () => {
     // Arrange
-    const read = readOf(SETTINGS_WITH_VANCOUVER)
-    const batch = { batchCopies: BATCH, settings: SETTINGS_WITH_VANCOUVER, readAt: READ_AT }
+    const read = readOf()
+    const batch = BATCH_AS_READ
 
     // Act
     const outcome = PlanningMachine.apply({
@@ -154,11 +163,7 @@ describe('PlanningMachine.apply', () => {
 
   it('should plan the batch the files were read again as', () => {
     // Arrange
-    const batch = {
-      batchCopies: BATCH_READ_AGAIN,
-      settings: SETTINGS_WITH_VANCOUVER,
-      readAt: READ_AT,
-    }
+    const batch = { ...BATCH_READ_AGAIN, readAt: READ_AT }
 
     // Act
     const outcome = PlanningMachine.apply({
@@ -189,12 +194,7 @@ describe('PlanningMachine.apply', () => {
     // Assert
     expect(outcome).toEqual(
       Machine.Outcome.Finished({
-        handedOn: {
-          batchCopies: SAMPLE_BATCH,
-          settings: SETTINGS_WITH_VANCOUVER,
-          readAt: READ_AT,
-          plan,
-        },
+        handedOn: { ...SAMPLE_BATCH, readAt: READ_AT, plan },
       })
     )
   })
@@ -238,7 +238,7 @@ describe('PlanningMachine.apply', () => {
       Event.ReadingFilesFailed({ answers: read }),
       Event.FilesWereReadAgain({
         answers: READ_AGAIN,
-        batch: { ...BATCH_AS_READ, batchCopies: BATCH_READ_AGAIN },
+        batch: { ...BATCH_READ_AGAIN, readAt: READ_AT },
       }),
       Event.ReadingFilesFailed({ answers: READ_AGAIN }),
       Event.BatchWasPlanned({ answers: PLAN_BATCH, plan: planOf([tyraA]) }),
@@ -291,7 +291,7 @@ describe('PlanningMachine.failedAnswerTo', () => {
 })
 
 describe('PlanningMachine.handleReadFilesSideEffect and handleReadFilesAgainSideEffect', () => {
-  it('should read the picks under the side effect’s settings, at the clock’s instant, answering that very side effect with the batch read under those settings', async () => {
+  it('should read the picks under their formats’ default settings, at the clock’s instant, answering that very side effect', async () => {
     // Arrange
     const sideEffect = readOf()
 
@@ -306,13 +306,16 @@ describe('PlanningMachine.handleReadFilesSideEffect and handleReadFilesAgainSide
     expect({
       tag: answer._tag,
       answers: answer.answers === sideEffect,
-      settings: answer._tag === 'FilesWereRead' ? answer.batch.settings : null,
+      readUnder:
+        answer._tag === 'FilesWereRead'
+          ? answer.batch.fileSets.map(({ settings }) => settings)
+          : null,
       readAt: answer._tag === 'FilesWereRead' ? answer.batch.readAt : null,
-      patients: answer._tag === 'FilesWereRead' ? patientsReadIn(answer.batch.batchCopies) : [],
+      patients: answer._tag === 'FilesWereRead' ? patientsReadIn(answer.batch) : [],
     }).toEqual({
       tag: 'FilesWereRead',
       answers: true,
-      settings: sideEffect.settings,
+      readUnder: [LIFELABS_DEFAULT],
       readAt: DateTime.unsafeMake(0),
       patients: ['America/Toronto'],
     })
@@ -335,16 +338,15 @@ describe('PlanningMachine.handleReadFilesSideEffect and handleReadFilesAgainSide
     )
   })
 
-  it('should read the formats asked again under the new settings, the rest of the batch as read, answering with the batch read under the new settings at the instant it was first read', async () => {
+  it('should read again the file sets whose settings changed, answering with the batch read again at the instant it was first read', async () => {
     // Arrange
     const read = await Effect.runPromise(
       PlanningMachine.handleReadFilesSideEffect(registry, readOf())
     )
-    const batchCopies = read._tag === 'FilesWereRead' ? read.batch.batchCopies : BATCH
+    const batch = read._tag === 'FilesWereRead' ? { ...read.batch, readAt: READ_AT } : BATCH_AS_READ
     const sideEffect = SideEffect.ReadFilesAgain({
-      batch: { batchCopies, settings: defaultFormatSettings, readAt: READ_AT },
-      formats: ['lifelabs-pdf'],
-      settings: SETTINGS_WITH_VANCOUVER,
+      batch,
+      settings: SETTINGS_BY_ORIGIN_WITH_VANCOUVER,
     })
 
     // Act
@@ -356,18 +358,20 @@ describe('PlanningMachine.handleReadFilesSideEffect and handleReadFilesAgainSide
     expect({
       tag: answer._tag,
       answers: answer.answers === sideEffect,
-      settings: answer._tag === 'FilesWereReadAgain' ? answer.batch.settings : null,
+      readUnder:
+        answer._tag === 'FilesWereReadAgain'
+          ? answer.batch.fileSets.map(({ settings }) => settings)
+          : null,
       readAt: answer._tag === 'FilesWereReadAgain' ? answer.batch.readAt : null,
-      patients:
-        answer._tag === 'FilesWereReadAgain' ? patientsReadIn(answer.batch.batchCopies) : [],
-      copies: answer._tag === 'FilesWereReadAgain' ? copiesOf(answer.batch.batchCopies).length : 0,
+      patients: answer._tag === 'FilesWereReadAgain' ? patientsReadIn(answer.batch) : [],
+      copies: answer._tag === 'FilesWereReadAgain' ? copiesOf(answer.batch).length : 0,
     }).toEqual({
       tag: 'FilesWereReadAgain',
       answers: true,
-      settings: SETTINGS_WITH_VANCOUVER,
+      readUnder: [LIFELABS_IN_VANCOUVER],
       readAt: READ_AT,
       patients: ['America/Vancouver'],
-      copies: copiesOf(batchCopies).length,
+      copies: copiesOf(batch).length,
     })
   })
 
@@ -382,8 +386,7 @@ describe('PlanningMachine.handleReadFilesSideEffect and handleReadFilesAgainSide
           Effect.map((answer) => (answer._tag === 'FilesWereRead' ? answer.batch : BATCH_AS_READ))
         )
       ),
-      formats: ['lifelabs-pdf'],
-      settings: SETTINGS_WITH_VANCOUVER,
+      settings: SETTINGS_BY_ORIGIN_WITH_VANCOUVER,
     })
     const { layer, logSink } = LoggingLayerTest.make()
 
@@ -479,15 +482,14 @@ describe('PlanningMachine.handleSideEffect', () => {
       PlanningMachine.handleReadFilesSideEffect(registry, readOf())
     )
     const plannedBatch: PlannedBatch = {
-      batchCopies: read._tag === 'FilesWereRead' ? read.batch.batchCopies : BATCH,
-      settings: defaultFormatSettings,
+      ...(read._tag === 'FilesWereRead' ? read.batch : BATCH_AS_READ),
       readAt: READ_AT,
       plan: planOf([]),
     }
     const {
       destination: readingFilesAgain,
       sideEffects: [readFilesAgain],
-    } = PlanningMachine.startReadingFilesAgain(SETTINGS_WITH_VANCOUVER, plannedBatch)
+    } = PlanningMachine.startReadingFilesAgain(SETTINGS_BY_ORIGIN_WITH_VANCOUVER, plannedBatch)
 
     // Act
     const finished = await Effect.runPromise(
@@ -517,7 +519,7 @@ describe('PlanningMachine.handleSideEffect', () => {
       Option.map(finished, (outcome) =>
         outcome._tag === 'Finished'
           ? {
-              settings: outcome.handedOn.settings,
+              readUnder: outcome.handedOn.fileSets.map(({ settings }) => settings),
               readAt: outcome.handedOn.readAt,
               patients: patientsPlannedIn(outcome.handedOn.plan),
             }
@@ -525,7 +527,7 @@ describe('PlanningMachine.handleSideEffect', () => {
       )
     ).toEqual(
       Option.some({
-        settings: SETTINGS_WITH_VANCOUVER,
+        readUnder: [LIFELABS_IN_VANCOUVER],
         readAt: READ_AT,
         patients: ['America/Vancouver'],
       })

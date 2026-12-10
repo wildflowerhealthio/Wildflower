@@ -1,14 +1,16 @@
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
-import { type DateTime, Option } from 'effect'
+import { Option } from 'effect'
 
 import {
+  FileSet,
   ImportPlan,
   type PlannedBatch,
   RecordChoice,
   PlacedResource,
   type RecordKey,
+  SettingsByOrigin,
 } from '../domain/index.ts'
-import { defaultFormatSettings } from '../formats/index.ts'
+import type { FormatKind, FormatSettings } from '../formats/index.ts'
 import { PlanningMachine } from '../planning/index.ts'
 import { type Review, ReviewMachine } from '../review/index.ts'
 import {
@@ -20,9 +22,9 @@ import {
 } from '../testing/import-plan.test-helpers.ts'
 import {
   BATCH,
-  BATCH_READ_AGAIN,
+  LIFELABS_IN_VANCOUVER,
   READ_AT,
-  VANCOUVER,
+  REPORT_ORIGIN,
 } from '../testing/planned-batch.test-helpers.ts'
 import { type WriteFailure, WritingMachine } from '../writing/index.ts'
 import { apply } from './apply.ts'
@@ -56,12 +58,11 @@ const reviewEvent = (event: ReviewMachine.Event): Event => Event.ReviewMachine({
 /** The Writing machine's `event`, as the import's. */
 const writingEvent = (event: WritingMachine.Event): Event => Event.WritingMachine({ event })
 
-/** A change to the LifeLabs settings: its time zone set to `timeZone`. */
-const lifeLabsZoneChanged = (timeZone: DateTime.TimeZone.Named = VANCOUVER): Event =>
-  Event.SettingsChanged({
-    format: 'lifelabs-pdf',
-    formatSettings: { ...defaultFormatSettings['lifelabs-pdf'], timeZone },
-  })
+/** A change to the report's settings: set to `formatSettings`, the time zone Vancouver unless given. */
+const lifeLabsZoneChanged = (
+  formatSettings: FormatSettings['lifelabs-pdf'] = LIFELABS_IN_VANCOUVER
+): Event =>
+  Event.SettingsChanged({ format: 'lifelabs-pdf', origins: [REPORT_ORIGIN], formatSettings })
 
 /** `state` after each of `events`, in order, and every side effect they gave. */
 const folded = (state: State, events: readonly Event[]): Transition =>
@@ -78,8 +79,7 @@ const afterEvents = (state: State, events: readonly Event[]): State =>
   folded(state, events).destination
 
 /** A new import under the default settings, after `events`. */
-const foldOf = (events: readonly Event[]): State =>
-  afterEvents(initial(defaultFormatSettings), events)
+const foldOf = (events: readonly Event[]): State => afterEvents(initial, events)
 
 /** The side effect the Planning machine waits on in `state`: at Planning, or the read again beside a review. */
 const planningWaitingOn = ({ phase }: State): Option.Option<PlanningMachine.SideEffect> =>
@@ -113,20 +113,32 @@ const answeredBy = (
     onSome: (event) => apply({ state, event: Event.PlanningMachine({ event }) }).destination,
   })
 
-/** `state` once the files it waits on are read as {@link BATCH}, under the read's settings, at {@link READ_AT}. */
+/** `state` once the files it waits on are read as {@link BATCH} at {@link READ_AT}. */
 const filesWereRead = (state: State): State =>
   answeredBy(state, (sideEffect) =>
     sideEffect._tag === 'ReadFiles'
       ? Option.some(
           PlanningMachine.Event.FilesWereRead({
             answers: sideEffect,
-            batch: { batchCopies: BATCH, settings: sideEffect.settings, readAt: READ_AT },
+            batch: { ...BATCH, readAt: READ_AT },
           })
         )
       : Option.none()
   )
 
-/** `state` once the files it waits on are read again as {@link BATCH_READ_AGAIN}, under the read again's settings, the batch keeping the instant it was first read. */
+/** `fileSet` as read under its settings in `settings`, bringing no record, as a read again gives it. */
+const readUnderSettingsIn = <K extends FormatKind>(
+  settings: SettingsByOrigin.Type,
+  fileSet: FileSet.Of<K>
+): FileSet.Of<K> =>
+  FileSet.read({
+    origin: fileSet.origin,
+    settings: SettingsByOrigin.settingsOf(settings, fileSet),
+    records: [],
+    notes: [],
+  })
+
+/** `state` once the files it waits on are read again, each file set under its settings in the read again's, the batch keeping the instant it was first read. */
 const filesWereReadAgain = (state: State): State =>
   answeredBy(state, (sideEffect) =>
     sideEffect._tag === 'ReadFilesAgain'
@@ -134,9 +146,10 @@ const filesWereReadAgain = (state: State): State =>
           PlanningMachine.Event.FilesWereReadAgain({
             answers: sideEffect,
             batch: {
-              batchCopies: BATCH_READ_AGAIN,
-              settings: sideEffect.settings,
-              readAt: sideEffect.batch.readAt,
+              ...sideEffect.batch,
+              fileSets: sideEffect.batch.fileSets.map((fileSet) =>
+                readUnderSettingsIn(sideEffect.settings, fileSet)
+              ),
             },
           })
         )
@@ -176,9 +189,10 @@ const reviewIn = ({ phase }: State): Option.Option<Review> =>
 
 /** The planned batch of the review `state`'s phase holds: its batch as read, and its plan; `None` at a phase that holds none. */
 const plannedBatchIn = (state: State): Option.Option<PlannedBatch> =>
-  Option.map(reviewIn(state), ({ batchCopies, settings, readAt, plan }) => ({
-    batchCopies,
-    settings,
+  Option.map(reviewIn(state), ({ fileSets, unreadableFiles, unrecognizedFiles, readAt, plan }) => ({
+    fileSets,
+    unreadableFiles,
+    unrecognizedFiles,
     readAt,
     plan,
   }))
@@ -187,10 +201,10 @@ const plannedBatchIn = (state: State): Option.Option<PlannedBatch> =>
 const settingsStatusIn = (state: State): Option.Option<SettingsStatus> => {
   const { phase } = state
   if (phase._tag !== 'Reviewing' && phase._tag !== 'Writing') return Option.none()
-  return Option.map(plannedBatchIn(state), ({ settings }) =>
+  return Option.map(plannedBatchIn(state), ({ fileSets }) =>
     settingsStatusOf({
-      asSet: state.settings,
-      readUnder: settings,
+      settingsByOrigin: phase.settingsByOrigin,
+      fileSets,
       isReadingAgain: phase._tag === 'Reviewing' && Option.isSome(phase.readAgain),
       lastReadAgainFailure: phase.lastReadAgainFailure,
     })
@@ -336,6 +350,7 @@ export {
   planningWaitingOn,
   readAgainPlannedAs,
   readAndPlannedAs,
+  readUnderSettingsIn,
   reviewAt,
   reviewEvent,
   reviewing,

@@ -1,36 +1,18 @@
 /**
  * The import's own events, each applied at a phase that takes it: files
- * picked, a format's settings changed, a read again asked, and starting
+ * picked, file sets' settings changed, a read again asked, and starting
  * over. The import's apply (`apply.ts`) decides which phases take each.
  *
  * @packageDocumentation
  */
 import { Array as Arr, type Data, Option } from 'effect'
 
-import type { FormatSettings } from '../formats/index.ts'
+import { SettingsByOrigin } from '../domain/index.ts'
 import { PlanningMachine } from '../planning/index.ts'
 import { ReviewMachine } from '../review/index.ts'
 import type { Event } from './import-event.ts'
 import { SideEffect } from './import-side-effect.ts'
-import { Phase, type State, type StateAt, type Transition } from './import-state.ts'
-
-/**
- * `state` with the settings of the event's `format` set to its
- * `formatSettings`. Every other format's settings stay, and so does the
- * phase.
- *
- * @example
- * The LifeLabs time zone was set to Vancouver. `settings['lifelabs-pdf']`
- * is the event's `formatSettings`. `settings.har` and `settings.dicom` are
- * `state`'s.
- */
-const withSettingsChanged = <S extends State>(
-  state: S,
-  { format, formatSettings }: Data.TaggedEnum.Value<Event, 'SettingsChanged'>
-): S => {
-  const settings: FormatSettings = { ...state.settings, [format]: formatSettings }
-  return { ...state, settings }
-}
+import { initial, Phase, type State, type StateAt, type Transition } from './import-state.ts'
 
 /** Files were picked: the import is at Planning, the Planning machine started on the picks. With no picks, nothing changes. */
 const applyFilesPicked = ({
@@ -42,7 +24,7 @@ const applyFilesPicked = ({
 }): Transition => {
   if (!Arr.isNonEmptyReadonlyArray(event.picks)) return { destination: state, sideEffects: [] }
   const { destination: planningDestination, sideEffects: planningSideEffects } =
-    PlanningMachine.startReadingFiles(state.settings, event.picks)
+    PlanningMachine.startReadingFiles(event.picks)
   return {
     destination: { ...state, phase: Phase.Planning({ planning: planningDestination }) },
     sideEffects: planningSideEffects.map((sideEffect) =>
@@ -51,24 +33,39 @@ const applyFilesPicked = ({
   }
 }
 
-/** A format's settings changed: they are set. Nothing is read again. */
-const applySettingsChanged = ({
+/**
+ * File sets' settings changed at Writing: they are set, for the review a
+ * failed write goes back to. Nothing is read again.
+ */
+const applySettingsChangedAtWriting = ({
   state,
   event,
 }: {
-  readonly state: State
+  readonly state: StateAt<'Writing'>
   readonly event: Data.TaggedEnum.Value<Event, 'SettingsChanged'>
-}): Transition => ({ destination: withSettingsChanged(state, event), sideEffects: [] })
+}): Transition => ({
+  destination: {
+    ...state,
+    phase: Phase.Writing({
+      ...state.phase,
+      settingsByOrigin: SettingsByOrigin.withSettingsChanged(state.phase.settingsByOrigin, event),
+    }),
+  },
+  sideEffects: [],
+})
 
 /**
- * A read again was asked at Reviewing: a read again starts under the
- * settings as set (`PlanningMachine.startReadingFilesAgain`). It overtakes
- * a read again under way, and clears the choices not kept and the last
- * read again's failure.
+ * A read again was asked at Reviewing: a read again starts under each file
+ * set's settings as last set (`PlanningMachine.startReadingFilesAgain`). It
+ * overtakes a read again under way, and clears the choices not kept and the
+ * last read again's failure.
  */
 const applyReadAgainAsked = ({ state }: { readonly state: StateAt<'Reviewing'> }): Transition => {
   const { destination: readAgainDestination, sideEffects: readAgainSideEffects } =
-    PlanningMachine.startReadingFilesAgain(state.settings, state.phase.reviewing.review)
+    PlanningMachine.startReadingFilesAgain(
+      state.phase.settingsByOrigin,
+      state.phase.reviewing.review
+    )
   return {
     destination: {
       ...state,
@@ -86,7 +83,7 @@ const applyReadAgainAsked = ({ state }: { readonly state: StateAt<'Reviewing'> }
 }
 
 /**
- * A format's settings changed at Reviewing: they are set, then a read
+ * File sets' settings changed at Reviewing: they are set, then a read
  * again starts under them, as when one is asked
  * ({@link applyReadAgainAsked}).
  */
@@ -96,20 +93,27 @@ const applySettingsChangedAtReviewing = ({
 }: {
   readonly state: StateAt<'Reviewing'>
   readonly event: Data.TaggedEnum.Value<Event, 'SettingsChanged'>
-}): Transition => applyReadAgainAsked({ state: withSettingsChanged(state, event) })
+}): Transition =>
+  applyReadAgainAsked({
+    state: {
+      ...state,
+      phase: Phase.Reviewing({
+        ...state.phase,
+        settingsByOrigin: SettingsByOrigin.withSettingsChanged(state.phase.settingsByOrigin, event),
+      }),
+    },
+  })
 
-/** The import started over: it is at Picking. Only the settings stay. */
-const applyStartedOver = ({
-  state,
-}: {
+/** The import started over: it is at Picking, with nothing kept. */
+const applyStartedOver = (_: {
   readonly state: State
   readonly event: Data.TaggedEnum.Value<Event, 'StartedOver'>
-}): Transition => ({ destination: { ...state, phase: Phase.Picking() }, sideEffects: [] })
+}): Transition => ({ destination: initial, sideEffects: [] })
 
 export {
   applyFilesPicked,
   applyReadAgainAsked,
-  applySettingsChanged,
   applySettingsChangedAtReviewing,
+  applySettingsChangedAtWriting,
   applyStartedOver,
 }

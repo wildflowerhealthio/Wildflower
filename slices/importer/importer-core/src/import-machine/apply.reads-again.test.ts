@@ -5,7 +5,6 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { ImportPlan, RecordChoice, type PlacedResource, type RecordKey } from '../domain/index.ts'
-import type { FormatSettings } from '../formats/index.ts'
 import type { PlanningMachine } from '../planning/index.ts'
 import { possibleMergeIntoPicked, ReviewMachine, type Review, reviewOf } from '../review/index.ts'
 import { keepChoices } from '../review/keep-choices.ts'
@@ -20,6 +19,7 @@ import {
   storedTyraUnder,
   tyraWire,
 } from '../testing/import-plan.test-helpers.ts'
+import { lifeLabsSettingsInZone } from '../testing/planned-batch.test-helpers.ts'
 import { planOf } from '../testing/resolve-plan.test-helpers.ts'
 import { apply } from './apply.ts'
 import { Event } from './import-event.ts'
@@ -177,7 +177,9 @@ const followMove = (followed: Followed, move: Move): Followed => {
   }
   const landedPlan = planOfCopies(move.copies)
   const state = readAgainPlannedAs(
-    afterEvents(followed.state, [lifeLabsZoneChanged(DateTime.zoneUnsafeMakeNamed(move.zone))]),
+    afterEvents(followed.state, [
+      lifeLabsZoneChanged(lifeLabsSettingsInZone(DateTime.zoneUnsafeMakeNamed(move.zone))),
+    ]),
     landedPlan
   )
   const { plan, keysNoLongerInPlan } = keepChoices({ from: followed.plan, onto: landedPlan })
@@ -200,7 +202,7 @@ const rebuiltOf = (firstPlan: ImportPlan.Type, followed: Followed): State => {
     onSome: ({ zone, plan }) =>
       readAgainPlannedAs(
         afterEvents(reviewing(firstPlan), [
-          lifeLabsZoneChanged(DateTime.zoneUnsafeMakeNamed(zone)),
+          lifeLabsZoneChanged(lifeLabsSettingsInZone(DateTime.zoneUnsafeMakeNamed(zone))),
         ]),
         plan
       ),
@@ -220,7 +222,6 @@ const rebuiltOf = (firstPlan: ImportPlan.Type, followed: Followed): State => {
 /** Every query's answer on a state, the choices not kept left out of its phase. */
 interface Answers {
   readonly phase: unknown
-  readonly settings: FormatSettings
   readonly waitingOn: Option.Option<PlanningMachine.SideEffect>
   readonly settingsStatus: Option.Option<SettingsStatus>
   readonly review: Option.Option<Review>
@@ -232,12 +233,12 @@ const answersOf = (state: State): Answers => ({
     state.phase._tag === 'Reviewing'
       ? Phase.Reviewing({
           reviewing: { ...state.phase.reviewing, choicesNotKept: [] },
+          settingsByOrigin: state.phase.settingsByOrigin,
           readAgain: state.phase.readAgain,
           lastReadAgainFailure: state.phase.lastReadAgainFailure,
           lastWriteFailure: state.phase.lastWriteFailure,
         })
       : state.phase,
-  settings: state.settings,
   waitingOn: planningWaitingOn(state),
   settingsStatus: settingsStatusIn(state),
   review: Option.map(plannedBatchIn(state), reviewOf),

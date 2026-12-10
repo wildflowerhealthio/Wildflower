@@ -1,6 +1,6 @@
 // oxlint-disable import/max-dependencies -- the test renders the two lists of the plan page over the import's own values and counts their memoised rows and cards
 import { cleanup, render, renderHook } from '@testing-library/react'
-import { defaultFormatSettings } from '@wildflowerhealthio/importer-core/formats'
+import { SettingsByOrigin } from '@wildflowerhealthio/importer-core/domain'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import { NoContextException } from '@wildflowerhealthio/react-kitchen-sink'
 import { createRef, type JSX } from 'react'
@@ -48,7 +48,7 @@ const listsUnder = (actions: ImportActions): JSX.Element => (
       review={review}
       referencedRecords={referencedRecords}
       writeInFlight={false}
-      settings={defaultFormatSettings}
+      settingsByOrigin={SettingsByOrigin.empty}
       headingRef={createRef()}
     />
   </PlanContexts>

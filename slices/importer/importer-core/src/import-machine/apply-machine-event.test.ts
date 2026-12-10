@@ -2,8 +2,7 @@
 import { DateTime, Equal, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { ImportPlan, RecordChoice } from '../domain/index.ts'
-import { defaultFormatSettings } from '../formats/index.ts'
+import { ImportPlan, RecordChoice, SettingsByOrigin } from '../domain/index.ts'
 import { PlanningMachine } from '../planning/index.ts'
 import { chooseExisting } from '../review/choose-existing.ts'
 import { ReviewMachine, reviewOf } from '../review/index.ts'
@@ -19,9 +18,13 @@ import {
 import {
   BATCH,
   BATCH_READ_AGAIN,
+  LIFELABS_DEFAULT,
+  LIFELABS_IN_VANCOUVER,
+  lifeLabsSettingsInZone,
   outcomeOf,
   READ_AT,
-  SETTINGS_WITH_VANCOUVER,
+  REPORT_ORIGIN,
+  SETTINGS_BY_ORIGIN_WITH_VANCOUVER,
 } from '../testing/planned-batch.test-helpers.ts'
 import { planOf } from '../testing/resolve-plan.test-helpers.ts'
 import { WriteFailure, WritingMachine } from '../writing/index.ts'
@@ -91,20 +94,19 @@ const refusal = (...outcomes: Parameters<typeof WriteFailure.fromOutcomes>[0]): 
   Option.getOrThrow(WriteFailure.fromOutcomes(outcomes))
 
 describe('ImportMachine: the Planning machine at Planning', () => {
-  it('should read the picks under the settings as set, plan the batch read, and review the batch once it is planned', () => {
+  it('should read the picks, plan the batch read, and review the batch once it is planned', () => {
     // Arrange
     const plan = planOf([tyraA, tyraB], sampleServer())
-    const changed = foldOf([lifeLabsZoneChanged()])
 
     // Act
-    const picked = apply({ state: changed, event: Event.FilesPicked({ picks: PICKS }) })
+    const picked = apply({ state: foldOf([]), event: Event.FilesPicked({ picks: PICKS }) })
     const readFiles = waitingOn(picked.destination, 'ReadFiles')
     const read = apply({
       state: picked.destination,
       event: planningEvent(
         PlanningMachine.Event.FilesWereRead({
           answers: readFiles,
-          batch: { batchCopies: BATCH, settings: readFiles.settings, readAt: READ_AT },
+          batch: { ...BATCH, readAt: READ_AT },
         })
       ),
     })
@@ -130,29 +132,21 @@ describe('ImportMachine: the Planning machine at Planning', () => {
     }).toEqual({
       readGiven: [
         SideEffect.PlanningMachine({
-          sideEffect: PlanningMachine.SideEffect.ReadFiles({
-            picks: PICKS,
-            settings: SETTINGS_WITH_VANCOUVER,
-          }),
+          sideEffect: PlanningMachine.SideEffect.ReadFiles({ picks: PICKS }),
         }),
       ],
       readPhase: 'Planning',
       matchGiven: [
         SideEffect.PlanningMachine({
           sideEffect: PlanningMachine.SideEffect.PlanBatch({
-            batch: { batchCopies: BATCH, settings: SETTINGS_WITH_VANCOUVER, readAt: READ_AT },
+            batch: { ...BATCH, readAt: READ_AT },
           }),
         }),
       ],
       matchPhase: 'Planning',
       planned: SETTLED,
       plannedGives: [],
-      plannedBatch: {
-        batchCopies: BATCH,
-        settings: SETTINGS_WITH_VANCOUVER,
-        readAt: READ_AT,
-        plan,
-      },
+      plannedBatch: { ...BATCH, readAt: READ_AT, plan },
     })
   })
 
@@ -189,7 +183,7 @@ describe('ImportMachine: the Planning machine at Planning', () => {
     ])
   })
 
-  it('should review the batch as read under the settings of its read, when the settings change while it is read or planned', () => {
+  it('should review the batch as read under the formats’ default settings, a settings change while it is read or planned changing nothing', () => {
     // Arrange
     const changedWhileReading = afterEvents(foldOf([Event.FilesPicked({ picks: PICKS })]), [
       lifeLabsZoneChanged(),
@@ -208,14 +202,12 @@ describe('ImportMachine: the Planning machine at Planning', () => {
     expect(
       landed.map((state) => ({
         settingsStatus: summaryOf(state).settingsStatus,
-        readUnder: plannedBatchOf(state).settings,
+        readUnder: plannedBatchOf(state).fileSets.map(({ settings }) => settings),
       }))
     ).toEqual(
       Array.from({ length: 2 }, () => ({
-        settingsStatus: Option.some(
-          SettingsStatus.NotApplied({ formats: ['lifelabs-pdf'], readAgainFailure: Option.none() })
-        ),
-        readUnder: defaultFormatSettings,
+        settingsStatus: Option.some(SettingsStatus.Applied()),
+        readUnder: [LIFELABS_DEFAULT],
       }))
     )
   })
@@ -257,7 +249,7 @@ describe('ImportMachine: an answer to a side effect no longer waited on', () => 
       planningEvent(
         PlanningMachine.Event.FilesWereRead({
           answers: overtaken,
-          batch: { batchCopies: BATCH, settings: overtaken.settings, readAt: READ_AT },
+          batch: { ...BATCH, readAt: READ_AT },
         })
       ),
       planningEvent(PlanningMachine.Event.ReadingFilesFailed({ answers: overtaken })),
@@ -308,7 +300,7 @@ describe('ImportMachine: an answer to a side effect no longer waited on', () => 
       planningEvent(
         PlanningMachine.Event.FilesWereRead({
           answers: read,
-          batch: { batchCopies: BATCH, settings: read.settings, readAt: READ_AT },
+          batch: { ...BATCH, readAt: READ_AT },
         })
       ),
       planningEvent(
@@ -471,18 +463,14 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
       event: planningEvent(
         PlanningMachine.Event.FilesWereReadAgain({
           answers: readFilesAgain,
-          batch: {
-            batchCopies: BATCH_READ_AGAIN,
-            settings: readFilesAgain.settings,
-            readAt: readFilesAgain.batch.readAt,
-          },
+          batch: { ...BATCH_READ_AGAIN, readAt: readFilesAgain.batch.readAt },
         })
       ),
     })
 
     // Assert
     const planBatch = PlanningMachine.SideEffect.PlanBatch({
-      batch: { batchCopies: BATCH_READ_AGAIN, settings: SETTINGS_WITH_VANCOUVER, readAt: READ_AT },
+      batch: { ...BATCH_READ_AGAIN, readAt: READ_AT },
     })
     expect({
       sideEffects: read.sideEffects,
@@ -497,14 +485,11 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
     })
   })
 
-  it('should overtake a read again with the settings changed back to those the batch was read under, reading no format again and planning the batch under them', () => {
+  it('should overtake a read again with the settings changed back to those the file set was read under, reading no file set again and planning the batch as read', () => {
     // Arrange — the settings change back to the default while the read again runs
     const readingAgain = afterEvents(reviewing(), [
       lifeLabsZoneChanged(),
-      Event.SettingsChanged({
-        format: 'lifelabs-pdf',
-        formatSettings: defaultFormatSettings['lifelabs-pdf'],
-      }),
+      lifeLabsZoneChanged(LIFELABS_DEFAULT),
     ])
 
     const readFilesAgain = waitingOn(readingAgain, 'ReadFilesAgain')
@@ -515,11 +500,7 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
       event: planningEvent(
         PlanningMachine.Event.FilesWereReadAgain({
           answers: readFilesAgain,
-          batch: {
-            batchCopies: BATCH_READ_AGAIN,
-            settings: readFilesAgain.settings,
-            readAt: readFilesAgain.batch.readAt,
-          },
+          batch: { ...BATCH_READ_AGAIN, readAt: readFilesAgain.batch.readAt },
         })
       ),
     })
@@ -530,18 +511,15 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
       planBatch: read.sideEffects.map(({ sideEffect }) => sideEffect),
     }).toEqual({
       readAgain: PlanningMachine.SideEffect.ReadFilesAgain({
-        batch: { batchCopies: BATCH, settings: defaultFormatSettings, readAt: READ_AT },
-        formats: [],
-        settings: defaultFormatSettings,
+        batch: { ...BATCH, readAt: READ_AT },
+        settings: SettingsByOrigin.withSettingsChanged(SETTINGS_BY_ORIGIN_WITH_VANCOUVER, {
+          format: 'lifelabs-pdf',
+          origins: [REPORT_ORIGIN],
+          formatSettings: LIFELABS_DEFAULT,
+        }),
       }),
       planBatch: [
-        PlanningMachine.SideEffect.PlanBatch({
-          batch: {
-            batchCopies: BATCH_READ_AGAIN,
-            settings: defaultFormatSettings,
-            readAt: READ_AT,
-          },
-        }),
+        PlanningMachine.SideEffect.PlanBatch({ batch: { ...BATCH_READ_AGAIN, readAt: READ_AT } }),
       ],
     })
   })
@@ -557,14 +535,12 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
     expect({
       chosen: chosenFor(landed, prescription),
       summary: summaryOf(landed),
-      batchCopies: plannedBatchOf(landed).batchCopies,
-      readUnder: plannedBatchOf(landed).settings,
+      fileSets: plannedBatchOf(landed).fileSets,
       readAt: plannedBatchOf(landed).readAt,
     }).toEqual({
       chosen: Option.some(RecordChoice.DontAdd()),
       summary: SETTLED,
-      batchCopies: BATCH_READ_AGAIN,
-      readUnder: SETTINGS_WITH_VANCOUVER,
+      fileSets: BATCH_READ_AGAIN.fileSets,
       readAt: READ_AT,
     })
   })
@@ -603,7 +579,7 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
       planningEvent(
         PlanningMachine.Event.FilesWereReadAgain({
           answers: overtaken,
-          batch: { batchCopies: BATCH, settings: overtaken.settings, readAt: READ_AT },
+          batch: { ...BATCH, readAt: READ_AT },
         })
       ),
       planningEvent(PlanningMachine.Event.ReadingFilesFailed({ answers: overtaken })),
@@ -618,13 +594,13 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
         afterOvertaken.destination === secondChange.destination &&
         afterOvertaken.sideEffects.length === 0,
       settingsStatus: summaryOf(landed).settingsStatus,
-      readUnder: plannedBatchOf(landed).settings,
+      readUnder: plannedBatchOf(landed).fileSets.map(({ settings }) => settings),
     }).toEqual({
       secondGave: [SideEffect.PlanningMachine({ sideEffect: overtaken })],
       equalSideEffects: overtaken,
       overtakenDropped: true,
       settingsStatus: Option.some(SettingsStatus.Applied()),
-      readUnder: SETTINGS_WITH_VANCOUVER,
+      readUnder: [LIFELABS_IN_VANCOUVER],
     })
   })
 
@@ -688,7 +664,7 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
       failedAgain.map((state) => ({
         summary: summaryOf(state),
         sameReview: reviewAt(state) === reviewAt(before),
-        settings: state.settings,
+        settingsByOrigin: state.phase._tag === 'Reviewing' ? state.phase.settingsByOrigin : null,
       }))
     ).toEqual(
       [
@@ -699,7 +675,7 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
           ...SETTLED,
           settingsStatus: Option.some(
             SettingsStatus.NotApplied({
-              formats: ['lifelabs-pdf'],
+              origins: [REPORT_ORIGIN],
               readAgainFailure: Option.some(why),
             })
           ),
@@ -707,7 +683,7 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
           lastWriteFailure: Option.some(WriteFailure.Unanswered()),
         },
         sameReview: true,
-        settings: SETTINGS_WITH_VANCOUVER,
+        settingsByOrigin: SETTINGS_BY_ORIGIN_WITH_VANCOUVER,
       }))
     )
   })
@@ -739,13 +715,13 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
 
     // Act
     const changedWhileWriting = afterEvents(whileWriting, [
-      lifeLabsZoneChanged(DateTime.zoneUnsafeMakeNamed('America/Halifax')),
+      lifeLabsZoneChanged(lifeLabsSettingsInZone(DateTime.zoneUnsafeMakeNamed('America/Halifax'))),
     ])
     const afterWriteFailed = writeFailed(changedWhileWriting, WriteFailure.Unanswered())
 
     // Assert — the failure is still held, and said of neither state
     const notApplied = Option.some(
-      SettingsStatus.NotApplied({ formats: ['lifelabs-pdf'], readAgainFailure: Option.none() })
+      SettingsStatus.NotApplied({ origins: [REPORT_ORIGIN], readAgainFailure: Option.none() })
     )
     expect([changedWhileWriting, afterWriteFailed].map(summaryOf)).toEqual([
       {
@@ -777,7 +753,7 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
     // Assert
     const notApplied = Option.some(
       SettingsStatus.NotApplied({
-        formats: ['lifelabs-pdf'],
+        origins: [REPORT_ORIGIN],
         readAgainFailure: Option.some(ReadAgainFailure.ReadingFilesFailed()),
       })
     )
@@ -835,7 +811,7 @@ describe('ImportMachine: the Review machine and the Writing machine: writing', (
     expect(summaryOf(afterWriteFailed)).toEqual({
       ...SETTLED,
       settingsStatus: Option.some(
-        SettingsStatus.NotApplied({ formats: ['lifelabs-pdf'], readAgainFailure: Option.none() })
+        SettingsStatus.NotApplied({ origins: [REPORT_ORIGIN], readAgainFailure: Option.none() })
       ),
       lastWriteFailure: Option.some(WriteFailure.Unanswered()),
     })

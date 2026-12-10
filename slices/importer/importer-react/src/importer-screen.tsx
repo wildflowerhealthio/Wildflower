@@ -132,11 +132,7 @@ const ImporterScreen = (): JSX.Element => {
     )),
     Match.tag('Reviewing', 'Writing', 'Done', (phase) => (
       <ImportActionsProvider actions={actions} plan={reviewOf(phase).plan}>
-        <ReviewedPlan
-          settings={state.settings}
-          phase={phase}
-          onImportMoreFiles={handleImportMoreFiles}
-        />
+        <ReviewedPlan phase={phase} onImportMoreFiles={handleImportMoreFiles} />
       </ImportActionsProvider>
     )),
     Match.exhaustive

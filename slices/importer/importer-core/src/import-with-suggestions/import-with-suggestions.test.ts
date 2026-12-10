@@ -14,11 +14,13 @@ import {
   Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
-import { Cause, Effect, Either, Exit, Option, Schema } from 'effect'
+import { Cause, Effect, Either, Exit, Option, Predicate, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
+  copiesOf,
   DifferencesMemo,
+  FileSet,
   MatchedExternalReference,
   MatchedRecord,
   ImportPlan,
@@ -26,7 +28,7 @@ import {
   RecordChoice,
   IncomingRecord,
 } from '../domain/index.ts'
-import { defaultFormatSettings } from '../formats/index.ts'
+import { formatRegistry } from '../formats/index.ts'
 import {
   groupPlacedResources,
   MatchedRecords,
@@ -108,6 +110,7 @@ const registry: ReadRegistry<never> = {
   har: {
     format: 'har',
     detect: (_bytes, name) => name.endsWith('.har'),
+    defaultSettings: null,
     decode: decodeHar,
     sourceFileFormat,
     linkToSourceFiles: (resource, sourceFiles) =>
@@ -122,8 +125,16 @@ const registry: ReadRegistry<never> = {
           )
         : Effect.succeed(resource),
   },
-  'lifelabs-pdf': { format: 'lifelabs-pdf', ...claimsNothing },
-  dicom: { format: 'dicom', ...claimsNothing },
+  'lifelabs-pdf': {
+    format: 'lifelabs-pdf',
+    defaultSettings: formatRegistry['lifelabs-pdf'].defaultSettings,
+    ...claimsNothing,
+  },
+  dicom: {
+    format: 'dicom',
+    defaultSettings: formatRegistry.dicom.defaultSettings,
+    ...claimsNothing,
+  },
 }
 
 const pick = (fileName: string): PickedFile.NamedBytes => ({
@@ -183,11 +194,9 @@ const undecidedTitlesOf = <A, E>(exit: Exit.Exit<A, E>): unknown =>
  * The plan is rebuilt from the resolved records' entries and their stored matches,
  * which is all a possible merge reads of what the server holds.
  */
-const reasonsAndDifferencesOf = ({ formats, resolution }: SuggestedImport): readonly unknown[] => {
-  const entries = resolution.map(({ entry }) => entry)
-  const recordReferences = groupPlacedResources(
-    formats.flatMap(({ copies }) => copies)
-  ).recordReferences
+const reasonsAndDifferencesOf = (imported: SuggestedImport): readonly unknown[] => {
+  const entries = imported.resolution.map(({ entry }) => entry)
+  const { recordReferences } = groupPlacedResources(copiesOf(imported))
   const plan = ImportPlan.make({
     entries,
     differencesMemo: DifferencesMemo.of(entries),
@@ -208,7 +217,7 @@ describe('importWithSuggestions', () => {
   it('should save every record as new with no server, writing each', async () => {
     // Arrange / Act
     const imported = await Effect.runPromise(
-      importWithSuggestions(registry, defaultFormatSettings, [pick('a.har')], noServer)
+      importWithSuggestions(registry, [pick('a.har')], noServer)
     )
 
     // Assert
@@ -224,29 +233,24 @@ describe('importWithSuggestions', () => {
   it('should fail naming a record two stored namesakes leave undecided, Tyra referenced by her result', async () => {
     // Arrange / Act
     const exit = await Effect.runPromiseExit(
-      importWithSuggestions(registry, defaultFormatSettings, [pick('a.har')], twoNamesakes)
+      importWithSuggestions(registry, [pick('a.har')], twoNamesakes)
     )
 
     // Assert
     expect(undecidedTitlesOf(exit)).toEqual([expect.stringMatching(/^Patient\//u)])
   })
 
-  it('should report a file set Place cannot finish as unreadable rows, the other sets written', async () => {
+  it('should read a file set Place cannot finish as unreadable, the other sets written', async () => {
     // Arrange / Act
     const imported = await Effect.runPromise(
-      importWithSuggestions(
-        registry,
-        defaultFormatSettings,
-        [pick('a.har'), pick('lost.har')],
-        noServer
-      )
+      importWithSuggestions(registry, [pick('a.har'), pick('lost.har')], noServer)
     )
 
     // Assert
     expect({
-      unreadable: imported.formats.flatMap(({ unreadableFiles }) =>
-        unreadableFiles.map(({ title }) => title)
-      ),
+      unreadable: imported.fileSets
+        .filter(Predicate.not(FileSet.isRead))
+        .flatMap(({ origin }) => origin.pickedFiles.map(({ fileName }) => fileName)),
       keys: imported.resolution.flatMap(({ entry }) => entry.record.importerAssignedKeys),
     }).toEqual({
       unreadable: ['lost.har'],
@@ -257,17 +261,12 @@ describe('importWithSuggestions', () => {
   it('should report the picks no format claimed beside what the claimed formats read', async () => {
     // Arrange / Act
     const imported = await Effect.runPromise(
-      importWithSuggestions(
-        registry,
-        defaultFormatSettings,
-        [pick('a.har'), pick('notes.txt')],
-        noServer
-      )
+      importWithSuggestions(registry, [pick('a.har'), pick('notes.txt')], noServer)
     )
 
     // Assert
     expect({
-      formats: imported.formats.map(({ format }) => format),
+      formats: imported.fileSets.map(({ origin }) => origin.format),
       unrecognized: imported.unrecognizedFiles.map(({ title }) => title),
     }).toEqual({ formats: ['har'], unrecognized: ['notes.txt'] })
   })
@@ -275,13 +274,11 @@ describe('importWithSuggestions', () => {
   it('should find every record the same as existing, results naming their Patient, when run again against a server holding the first run’s writes', async () => {
     // Arrange
     const picks = [pick('a.har'), pick('b.har')]
-    const first = await Effect.runPromise(
-      importWithSuggestions(registry, defaultFormatSettings, picks, noServer)
-    )
+    const first = await Effect.runPromise(importWithSuggestions(registry, picks, noServer))
 
     // Act
     const { result: again } = await runAgainst(
-      importWithSuggestions(registry, defaultFormatSettings, picks, matchAgainstServer),
+      importWithSuggestions(registry, picks, matchAgainstServer),
       first.resources
     )
 

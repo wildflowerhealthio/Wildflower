@@ -9,8 +9,9 @@
  * @packageDocumentation
  */
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
-import { Data } from 'effect'
+import { type Array as Arr, Data } from 'effect'
 
+import type { FileSetOrigin } from '../domain/index.ts'
 import type { FormatKind, FormatSettings } from '../formats/index.ts'
 import type { PlanningMachine } from '../planning/index.ts'
 import type { ReviewMachine } from '../review/index.ts'
@@ -19,9 +20,10 @@ import type { WritingMachine } from '../writing/index.ts'
 /**
  * What happened.
  *
- * The import's own: `FilesPicked`; `SettingsChanged`, the settings of
- * `format` set to `formatSettings`; `ReadAgainAsked`, the files asked to be read again under
- * the settings as set; `StartedOver`.
+ * The import's own: `FilesPicked`; `SettingsChanged`, the settings of the
+ * file sets of `origins`, each of `format`, set to `formatSettings`;
+ * `ReadAgainAsked`, the files asked to be read again under the settings as
+ * set; `StartedOver`.
  *
  * A machine's: `PlanningMachine`, `ReviewMachine` and `WritingMachine`,
  * each holding that machine's `event`.
@@ -30,6 +32,7 @@ type Event = Data.TaggedEnum<{
   FilesPicked: { readonly picks: readonly PickedFile.NamedBytes[] }
   SettingsChanged: {
     readonly format: FormatKind
+    readonly origins: Arr.NonEmptyReadonlyArray<FileSetOrigin.Type>
     readonly formatSettings: FormatSettings[FormatKind]
   }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
@@ -44,11 +47,14 @@ type Event = Data.TaggedEnum<{
 const taggedEnum = Data.taggedEnum<Event>()
 
 /**
- * `format`'s settings set to `formatSettings`: the one constructor of a
- * `SettingsChanged`, so a format's settings always have its own type.
+ * The settings of the file sets of `origins`, each of `format`, set to
+ * `formatSettings`: the one constructor of a `SettingsChanged`, so a file
+ * set's settings always have its own format's type.
  */
 const SettingsChanged = <K extends FormatKind>(change: {
   readonly format: K
+  /** One origin from a file set's picker; every origin of the format to set them all. */
+  readonly origins: Arr.NonEmptyReadonlyArray<FileSetOrigin.Of<K>>
   readonly formatSettings: FormatSettings[K]
 }): Event => taggedEnum.SettingsChanged(change)
 

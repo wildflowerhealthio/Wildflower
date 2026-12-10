@@ -1,7 +1,6 @@
 /**
- * The import's machine: every format's settings beside the phase the
- * import is at, changed only by events through one pure function. Beside
- * it: the handler of the side effects the events give, and the answer to
+ * The import's machine: the phase the import is at, changed only by events
+ * through one pure function. Beside it: the handler of the side effects the events give, and the answer to
  * a side effect that failed or never ran.
  *
  * @packageDocumentation

@@ -6,7 +6,6 @@ import {
   DecodeFunction,
   FileImporter,
   FileSetNote,
-  type FormatDecode,
   type PickedFile,
   Section,
   SectionedList,
@@ -14,15 +13,16 @@ import {
 import { Array as Arr, DateTime, Effect, Either, Option, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { type BatchCopies, copiesOf, type FileSetNotes } from '../../domain/index.ts'
-import { defaultFormatSettings, type FormatKind, type FormatSettings } from '../../formats/index.ts'
+import { copiesOf, FileSet } from '../../domain/index.ts'
+import { formatRegistry, type FormatKind, type FormatSettings } from '../../formats/index.ts'
 import type { ReadRegistry } from './claim-picks.ts'
-import { readPickedFiles, readFormatAgain } from './read-picked-files.ts'
+import { readFileSetAgain, readPickedFiles } from './read-picked-files.ts'
 
 /**
- * Covers a batch read into copies of records over a fake registry: what each
- * claimed format read, in registry order, its notes and its unreadable
- * files, the picks no format claimed, and every copy in plan order.
+ * Covers a batch read into file sets over a fake registry: each file set,
+ * format by format in registry order, read or unreadable, the picks in no
+ * file set, the picks no format claimed, every copy in plan order, and one
+ * file set read again under other settings.
  */
 
 const SOURCE = 'https://source.example/id'
@@ -78,6 +78,7 @@ const registry: ReadRegistry<never> = {
   har: {
     format: 'har',
     detect: (_bytes, name) => name.endsWith('.har'),
+    defaultSettings: null,
     decode: decodeOneEach('har'),
     sourceFileFormat: sourceFileFormatOf('har'),
     linkToSourceFiles: (resource, sourceFiles) =>
@@ -95,12 +96,14 @@ const registry: ReadRegistry<never> = {
   'lifelabs-pdf': {
     format: 'lifelabs-pdf',
     detect: (_bytes, name) => name.endsWith('.pdf'),
+    defaultSettings: formatRegistry['lifelabs-pdf'].defaultSettings,
     decode: decodeOneEach('lifelabs-pdf'),
     sourceFileFormat: sourceFileFormatOf('lifelabs-pdf'),
   },
   dicom: {
     format: 'dicom',
     detect: () => false,
+    defaultSettings: formatRegistry.dicom.defaultSettings,
     decode: () => Effect.die('never claimed'),
     sourceFileFormat: sourceFileFormatOf('dicom'),
   },
@@ -111,16 +114,17 @@ const pick = (fileName: string): PickedFile.NamedBytes => ({
   bytes: new TextEncoder().encode(fileName),
 })
 
-/** The titles of `unreadableFiles`, beside the tag of the error each failed with. */
-const unreadableOf = (unreadableFiles: readonly FormatDecode.UnreadableFile[]): readonly object[] =>
-  unreadableFiles.map(({ title, error }) => ({ title, error: error._tag }))
-
-/** Each file set's notes' texts beside the ids of its picked files. */
-const notesOf = (notes: readonly FileSetNotes[]): readonly object[] =>
-  notes.map(({ origin, notes: noted }) => [
-    origin.pickedFiles.map(({ id }) => id).join(','),
-    noted.map(({ text }) => text),
-  ])
+/** `fileSet` as these tests read it: its format, its picked files' ids, and its records' keys and notes' texts, or the tag of why it could not be read. */
+const fileSetOf = (fileSet: FileSet.Type): object => ({
+  format: fileSet.origin.format,
+  files: fileSet.origin.pickedFiles.map(({ id }) => id).join(','),
+  ...(FileSet.isRead(fileSet)
+    ? {
+        records: fileSet.records.map(({ importerAssignedKey }) => importerAssignedKey),
+        notes: fileSet.notes.map(({ text }) => text),
+      }
+    : { error: fileSet.error._tag }),
+})
 
 /** A LifeLabs settings' time zone the fake decode reads no report in. */
 const NOWHERE = 'Antarctica/Troll'
@@ -160,60 +164,64 @@ const zonedRegistry: ReadRegistry<never> = {
   'lifelabs-pdf': { ...registry['lifelabs-pdf'], decode: decodeInZone },
 }
 
-/** Every format's default settings, LifeLabs' time zone the one named `name`. */
-const settingsInZone = (name: string): FormatSettings => ({
-  ...defaultFormatSettings,
-  'lifelabs-pdf': {
-    ...defaultFormatSettings['lifelabs-pdf'],
-    timeZone: DateTime.zoneUnsafeMakeNamed(name),
-  },
+/** The LifeLabs default settings, the time zone the one named `name`. */
+const settingsInZone = (name: string): FormatSettings['lifelabs-pdf'] => ({
+  ...formatRegistry['lifelabs-pdf'].defaultSettings,
+  timeZone: DateTime.zoneUnsafeMakeNamed(name),
 })
 
 describe('readPickedFiles', () => {
-  it('should read a mixed batch into each claimed format’s copies, notes and unreadable files, in registry order, beside the picks no format claimed', async () => {
+  it('should read a mixed batch into file sets, format by format in registry order, read or unreadable, beside the picks no format claimed', async () => {
     // Arrange
     const picks = ['r.pdf', 'a.har', 'notes.txt', 'bad.pdf', 'lost.har'].map(pick)
 
     // Act
-    const read = await Effect.runPromise(readPickedFiles(registry, defaultFormatSettings, picks))
+    const read = await Effect.runPromise(readPickedFiles(registry, picks))
 
     // Assert
     expect({
-      formats: read.formats.map(({ format, files, copies, notes, unreadableFiles }) => ({
-        format,
-        files: files.map(({ fileName }) => fileName),
-        copies: copies.map(({ importerAssignedKey }) => importerAssignedKey),
-        notes: notesOf(notes),
-        unreadable: unreadableOf(unreadableFiles),
-      })),
+      fileSets: read.fileSets.map(fileSetOf),
+      unreadable: read.unreadableFiles,
       unrecognized: read.unrecognizedFiles.map(({ title }) => title),
     }).toEqual({
-      formats: [
+      fileSets: [
         {
           format: 'har',
-          files: ['a.har', 'lost.har'],
-          copies: ['1:a.har/source-file/a.har', '1:a.har/patient'],
-          notes: [['1:a.har', ['read a.har']]],
-          unreadable: [{ title: 'lost.har', error: 'SourceFileNotFound' }],
+          files: '1:a.har',
+          records: ['1:a.har/source-file/a.har', '1:a.har/patient'],
+          notes: ['read a.har'],
         },
+        { format: 'har', files: '4:lost.har', error: 'SourceFileNotFound' },
         {
           format: 'lifelabs-pdf',
-          files: ['r.pdf', 'bad.pdf'],
-          copies: ['0:r.pdf/source-file/r.pdf', '0:r.pdf/patient'],
-          notes: [['0:r.pdf', ['read r.pdf']]],
-          unreadable: [{ title: 'bad.pdf', error: 'ParseError' }],
+          files: '0:r.pdf',
+          records: ['0:r.pdf/source-file/r.pdf', '0:r.pdf/patient'],
+          notes: ['read r.pdf'],
         },
+        { format: 'lifelabs-pdf', files: '3:bad.pdf', error: 'ParseError' },
       ],
+      unreadable: [],
       unrecognized: ['notes.txt'],
     })
   })
 
-  it('should give every format’s copies, format by format in registry order, as the plan’s copies', async () => {
+  it('should read each file set under its format’s default settings', async () => {
+    // Arrange / Act
+    const read = await Effect.runPromise(readPickedFiles(registry, [pick('r.pdf'), pick('a.har')]))
+
+    // Assert
+    expect(read.fileSets.map(({ settings }) => settings)).toEqual([
+      null,
+      formatRegistry['lifelabs-pdf'].defaultSettings,
+    ])
+  })
+
+  it('should give every file set’s records, in plan order, as the plan’s copies', async () => {
     // Arrange
     const picks = ['r.pdf', 'a.har', 'b.har'].map(pick)
 
     // Act
-    const read = await Effect.runPromise(readPickedFiles(registry, defaultFormatSettings, picks))
+    const read = await Effect.runPromise(readPickedFiles(registry, picks))
 
     // Assert
     expect(copiesOf(read).map(({ importerAssignedKey }) => importerAssignedKey)).toEqual([
@@ -228,127 +236,55 @@ describe('readPickedFiles', () => {
 
   it('should read nothing from a batch no format claims', async () => {
     // Arrange / Act
-    const read = await Effect.runPromise(
-      readPickedFiles(registry, defaultFormatSettings, [pick('notes.txt')])
-    )
+    const read = await Effect.runPromise(readPickedFiles(registry, [pick('notes.txt')]))
 
     // Assert
     expect({
-      formats: read.formats,
+      fileSets: read.fileSets,
       copies: copiesOf(read),
       unrecognized: read.unrecognizedFiles.map(({ title }) => title),
-    }).toEqual({ formats: [], copies: [], unrecognized: ['notes.txt'] })
+    }).toEqual({ fileSets: [], copies: [], unrecognized: ['notes.txt'] })
   })
 })
 
-describe('readFormatAgain', () => {
-  it('should read one format again under new settings, its copies, notes and unreadable files changing with them', async () => {
+describe('readFileSetAgain', () => {
+  it('should read one file set again under new settings, its records and notes changing with them, unreadable under settings its decode rejects', async () => {
     // Arrange
-    const picks = ['r.pdf', 'a.har', 's.pdf'].map(pick)
     const read = await Effect.runPromise(
-      readPickedFiles(zonedRegistry, settingsInZone('America/Toronto'), picks)
+      readPickedFiles(zonedRegistry, ['r.pdf', 'a.har', 's.pdf'].map(pick))
+    )
+    const report = Option.getOrThrow(
+      Arr.findFirst(
+        read.fileSets,
+        (fileSet): fileSet is FileSet.Type & FileSet.Of<'lifelabs-pdf'> =>
+          fileSet.origin.format === 'lifelabs-pdf'
+      )
     )
 
     // Act
     const [inVancouver, nowhere] = await Effect.runPromise(
       Effect.all(
         [settingsInZone('America/Vancouver'), settingsInZone(NOWHERE)].map((settings) =>
-          readFormatAgain(zonedRegistry, settings, 'lifelabs-pdf', read)
+          readFileSetAgain(zonedRegistry, report.origin, settings)
         )
       )
     )
 
     // Assert
-    const lifeLabsOf = (batchCopies: BatchCopies): object =>
-      Option.getOrThrow(
-        Arr.findFirst(batchCopies.formats, ({ format }) => format === 'lifelabs-pdf').pipe(
-          Option.map(({ copies, notes, unreadableFiles }) => ({
-            copies: copies.map(({ importerAssignedKey }) => importerAssignedKey),
-            notes: notesOf(notes),
-            unreadable: unreadableOf(unreadableFiles),
-          }))
-        )
-      )
-    expect({
-      read: lifeLabsOf(read),
-      inVancouver: lifeLabsOf(inVancouver),
-      nowhere: lifeLabsOf(nowhere),
-    }).toEqual({
-      read: {
-        copies: [
-          '0:r.pdf/source-file/r.pdf',
-          '0:r.pdf/patient',
-          '2:s.pdf/source-file/s.pdf',
-          '2:s.pdf/patient',
-        ],
-        notes: [
-          ['0:r.pdf', ['read r.pdf in America/Toronto']],
-          ['2:s.pdf', ['read s.pdf in America/Toronto']],
-        ],
-        unreadable: [],
+    expect([report, inVancouver, nowhere].map(fileSetOf)).toEqual([
+      {
+        format: 'lifelabs-pdf',
+        files: '0:r.pdf',
+        records: ['0:r.pdf/source-file/r.pdf', '0:r.pdf/patient'],
+        notes: ['read r.pdf in America/Toronto'],
       },
-      inVancouver: {
-        copies: [
-          '0:r.pdf/source-file/r.pdf',
-          '0:r.pdf/patient',
-          '2:s.pdf/source-file/s.pdf',
-          '2:s.pdf/patient',
-        ],
-        notes: [
-          ['0:r.pdf', ['read r.pdf in America/Vancouver']],
-          ['2:s.pdf', ['read s.pdf in America/Vancouver']],
-        ],
-        unreadable: [],
+      {
+        format: 'lifelabs-pdf',
+        files: '0:r.pdf',
+        records: ['0:r.pdf/source-file/r.pdf', '0:r.pdf/patient'],
+        notes: ['read r.pdf in America/Vancouver'],
       },
-      nowhere: {
-        copies: [],
-        notes: [],
-        unreadable: [
-          { title: 'r.pdf', error: 'ParseError' },
-          { title: 's.pdf', error: 'ParseError' },
-        ],
-      },
-    })
-  })
-
-  it('should pass every other format’s entry back as it was, in registry order, beside the unrecognized picks', async () => {
-    // Arrange
-    const picks = ['r.pdf', 'a.har', 'notes.txt'].map(pick)
-    const read = await Effect.runPromise(
-      readPickedFiles(zonedRegistry, settingsInZone('America/Toronto'), picks)
-    )
-
-    // Act
-    const readAgain = await Effect.runPromise(
-      readFormatAgain(zonedRegistry, settingsInZone('America/Vancouver'), 'lifelabs-pdf', read)
-    )
-
-    // Assert
-    expect({
-      formats: readAgain.formats.map(({ format }) => format),
-      harIsAsRead: readAgain.formats[0] === read.formats[0],
-      lifeLabsIsAsRead: readAgain.formats[1] === read.formats[1],
-      unrecognizedIsAsRead: readAgain.unrecognizedFiles === read.unrecognizedFiles,
-    }).toEqual({
-      formats: ['har', 'lifelabs-pdf'],
-      harIsAsRead: true,
-      lifeLabsIsAsRead: false,
-      unrecognizedIsAsRead: true,
-    })
-  })
-
-  it('should give back the batch as read for a format that claimed nothing', async () => {
-    // Arrange
-    const read = await Effect.runPromise(
-      readPickedFiles(zonedRegistry, defaultFormatSettings, [pick('a.har')])
-    )
-
-    // Act
-    const readAgain = await Effect.runPromise(
-      readFormatAgain(zonedRegistry, settingsInZone('America/Vancouver'), 'lifelabs-pdf', read)
-    )
-
-    // Assert
-    expect(readAgain).toBe(read)
+      { format: 'lifelabs-pdf', files: '0:r.pdf', error: 'ParseError' },
+    ])
   })
 })

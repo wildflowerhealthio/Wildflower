@@ -5,9 +5,10 @@
  *
  * @packageDocumentation
  */
-import type { BatchCopies } from '@wildflowerhealthio/importer-core/domain'
+import { type BatchAsRead, FileSet } from '@wildflowerhealthio/importer-core/domain'
 import type { PlanTotals } from '@wildflowerhealthio/importer-core/review'
-import { Number as Num } from 'effect'
+import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
+import { Number as Num, Predicate } from 'effect'
 
 import { fileSetLinesOf } from '../file-set-lines.ts'
 import { NOT_RECOGNISED_LINE, UNREADABLE_LINE } from '../wording/plan-text.ts'
@@ -21,41 +22,49 @@ interface FileLine {
   readonly failed: boolean
 }
 
+/** One line per picked file that could not be read: those in no file set, then each picked file of each file set that could not be read. */
+const unreadableFileLinesOf = ({ fileSets, unreadableFiles }: BatchAsRead): readonly FileLine[] => [
+  ...unreadableFiles.map((file): FileLine => ({
+    key: file.id,
+    title: file.title,
+    line: UNREADABLE_LINE,
+    failed: true,
+  })),
+  ...fileSets.filter(Predicate.not(FileSet.isRead)).flatMap(({ origin }) =>
+    origin.pickedFiles.map((pickedFile): FileLine => ({
+      key: FormatDecode.makeFileId(origin.format, pickedFile),
+      title: pickedFile.fileName,
+      line: UNREADABLE_LINE,
+      failed: true,
+    }))
+  ),
+]
+
 /**
  * How many files were picked: those of every file set a record came from,
  * every file that could not be read, and every file no format recognised.
  */
-const pickedFileCountOf = (totals: PlanTotals.Type, batchCopies: BatchCopies): number =>
+const pickedFileCountOf = (totals: PlanTotals.Type, batch: BatchAsRead): number =>
   Num.sumAll([
     ...totals.fileSets.map(({ origin }) => origin.pickedFiles.length),
-    ...batchCopies.formats.map(({ unreadableFiles }) => unreadableFiles.length),
-    batchCopies.unrecognizedFiles.length,
+    unreadableFileLinesOf(batch).length,
+    batch.unrecognizedFiles.length,
   ])
 
 /**
  * The lines of the picked files: one per file set of `totals` with what its
- * records became, then one per file of `batchCopies` that could not be read,
+ * records became, then one per file of `batch` that could not be read,
  * then one per file no format recognised.
  */
-const fileLinesFromBatch = (
-  totals: PlanTotals.Type,
-  batchCopies: BatchCopies
-): readonly FileLine[] => [
+const fileLinesFromBatch = (totals: PlanTotals.Type, batch: BatchAsRead): readonly FileLine[] => [
   ...fileSetLinesOf(totals).map(({ key, title, line }): FileLine => ({
     key,
     title: title.fileNames,
     line,
     failed: false,
   })),
-  ...batchCopies.formats.flatMap(({ unreadableFiles }) =>
-    unreadableFiles.map((file): FileLine => ({
-      key: file.id,
-      title: file.title,
-      line: UNREADABLE_LINE,
-      failed: true,
-    }))
-  ),
-  ...batchCopies.unrecognizedFiles.map((file): FileLine => ({
+  ...unreadableFileLinesOf(batch),
+  ...batch.unrecognizedFiles.map((file): FileLine => ({
     key: file.id,
     title: file.title,
     line: NOT_RECOGNISED_LINE,

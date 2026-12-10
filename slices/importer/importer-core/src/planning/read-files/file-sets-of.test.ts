@@ -13,37 +13,38 @@ import {
 import { Effect, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import type { PlacedResource } from '../../domain/index.ts'
-import { defaultFormatSettings, formatRegistry } from '../../formats/index.ts'
+import { copiesOf, FileSet, type PlacedResource } from '../../domain/index.ts'
+import { formatRegistry } from '../../formats/index.ts'
 import {
   decodedOf,
   detached,
   NAMES,
+  placedCopiesOf,
   prescriptionWire,
   sourceFileFormat,
   tyraWire,
 } from '../../testing/plan-import.test-helpers.ts'
-import { fileCopiesOf } from './file-copies-of.ts'
+import { fileSetsOf } from './file-sets-of.ts'
 
 /**
- * Covers reading a format's decode as copies of records: each file set
- * placed, linked and stamped by Place's own steps, no reference
- * between its records resolved.
+ * Covers reading a format's decode as file sets: each file set placed,
+ * linked and stamped by Place's own steps, no reference between its
+ * records resolved.
  */
 
-describe('fileCopiesOf', () => {
+describe('fileSetsOf', () => {
   it('should carry its decode’s format, the format every copy’s file set came from', async () => {
     // Arrange
     const decoded = decodedOf([['tyra', detached(tyraWire)]])
 
     // Act
-    const { format, copies } = await Effect.runPromise(fileCopiesOf({ sourceFileFormat }, decoded))
+    const fileSets = await Effect.runPromise(fileSetsOf({ sourceFileFormat }, null, decoded))
 
     // Assert
-    expect({ format, origins: copies.map(({ origin }) => origin.format) }).toEqual({
-      format: 'har',
-      origins: ['har', 'har'],
-    })
+    expect({
+      formats: fileSets.map(({ origin }) => origin.format),
+      origins: copiesOf({ fileSets }).map(({ origin }) => origin.format),
+    }).toEqual({ formats: ['har'], origins: ['har', 'har'] })
   })
 
   it('should read a file set as its source file, then its records, then its placeholders, all detached', async () => {
@@ -54,7 +55,7 @@ describe('fileCopiesOf', () => {
     ])
 
     // Act
-    const { copies } = await Effect.runPromise(fileCopiesOf({ sourceFileFormat }, decoded))
+    const copies = await Effect.runPromise(placedCopiesOf({ sourceFileFormat }, decoded))
 
     // Assert
     expect(
@@ -105,7 +106,7 @@ describe('fileCopiesOf', () => {
     ])
 
     // Act
-    const { copies } = await Effect.runPromise(fileCopiesOf({ sourceFileFormat }, decoded))
+    const copies = await Effect.runPromise(placedCopiesOf({ sourceFileFormat }, decoded))
 
     // Assert
     const prescription = copies.find(
@@ -122,7 +123,7 @@ describe('fileCopiesOf', () => {
     })
   })
 
-  it('should report a set Place cannot finish as unreadable rows, keeping the other sets’ copies and notes', async () => {
+  it('should read a set Place cannot finish as unreadable, keeping the other sets’ copies and notes', async () => {
     // Arrange
     const goodFile: PickedFile.Type = {
       id: '0:good.test',
@@ -154,6 +155,7 @@ describe('fileCopiesOf', () => {
         setOf(badFile, 'rx-1', prescriptionWire, 'bad set'),
       ],
       unreadableFiles: [],
+      unreadableFileSets: [],
     }
     const missingFile = Schema.decodeUnknownSync(IdentifierAndReference.IdentifierSchema)({
       system: 'urn:ietf:rfc:3986',
@@ -170,25 +172,27 @@ describe('fileCopiesOf', () => {
     }
 
     // Act
-    const result = await Effect.runPromise(fileCopiesOf(failingOnPrescriptions, decoded))
+    const fileSets = await Effect.runPromise(fileSetsOf(failingOnPrescriptions, null, decoded))
 
     // Assert
-    expect({
-      copies: result.copies.map(({ importerAssignedKey }) => importerAssignedKey),
-      files: result.files,
-      notes: result.notes,
-      unreadable: result.unreadableFiles.map(({ title, error }) => [title, error._tag]),
-    }).toEqual({
-      copies: ['0:good.test/source-file/good.test', '0:good.test/tyra'],
-      files: [goodFile, badFile],
-      notes: [
-        {
-          origin: { format: 'har', pickedFiles: [goodFile] },
-          notes: [FileSetNote.routine('good set')],
-        },
-      ],
-      unreadable: [['bad.test', 'SourceFileNotFound']],
-    })
+    expect(
+      fileSets.map((fileSet) =>
+        FileSet.isRead(fileSet)
+          ? {
+              origin: fileSet.origin,
+              records: fileSet.records.map(({ importerAssignedKey }) => importerAssignedKey),
+              notes: fileSet.notes,
+            }
+          : { origin: fileSet.origin, error: fileSet.error._tag }
+      )
+    ).toEqual([
+      {
+        origin: { format: 'har', pickedFiles: [goodFile] },
+        records: ['0:good.test/source-file/good.test', '0:good.test/tyra'],
+        notes: [FileSetNote.routine('good set')],
+      },
+      { origin: { format: 'har', pickedFiles: [badFile] }, error: 'SourceFileNotFound' },
+    ])
   })
 })
 
@@ -218,16 +222,17 @@ const copyOfType = (
   return found
 }
 
-describe('fileCopiesOf over the DICOM importer', () => {
+describe('fileSetsOf over the DICOM importer', () => {
   it('should run the format’s hooks on the ids placing decided and stamp every record with the set’s smallest source file', async () => {
     // Arrange
     const dicom = formatRegistry.dicom
     const decoded = await Effect.runPromise(
-      dicom.decode([studyFile(1), studyFile(2)], defaultFormatSettings.dicom)
+      dicom.decode([studyFile(1), studyFile(2)], dicom.defaultSettings)
     )
 
     // Act
-    const { copies, unreadableFiles } = await Effect.runPromise(fileCopiesOf(dicom, decoded))
+    const fileSets = await Effect.runPromise(fileSetsOf(dicom, dicom.defaultSettings, decoded))
+    const copies = copiesOf({ fileSets })
 
     // Assert
     const sourceFiles = copies.filter(
@@ -237,7 +242,7 @@ describe('fileCopiesOf over the DICOM importer', () => {
     const study = copyOfType(copies, 'ImagingStudy')
     const sourceFileIds = sourceFiles.map(({ provisionalId }) => provisionalId.id)
     expect({
-      unreadableFiles,
+      read: fileSets.map(FileSet.isRead),
       sourceFiles: sourceFiles.map(({ resource }) =>
         resource.resourceType === 'DocumentReference'
           ? [
@@ -258,7 +263,7 @@ describe('fileCopiesOf over the DICOM importer', () => {
         ),
       ],
     }).toEqual({
-      unreadableFiles: [],
+      read: [true],
       sourceFiles: sourceFiles.map(() => [
         `Patient/${patient.provisionalId.id}`,
         [`ImagingStudy/${study.provisionalId.id}`],

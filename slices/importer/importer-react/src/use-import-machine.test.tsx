@@ -6,7 +6,7 @@ import { RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import type * as ImporterCoreImportMachine from '@wildflowerhealthio/importer-core/import-machine'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
-import { DateTime, Option } from 'effect'
+import { Option } from 'effect'
 import { Component, type JSX, type ReactNode, StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vite-plus/test'
 
@@ -187,11 +187,10 @@ describe('useImportMachine', () => {
     })
     await settledOtherThan(beforeChoice)
     const beforeSettings = settledReview()
+    const [capture] = Option.getOrThrow(beforeSettings).fileSets
+    if (capture === undefined) throw new Error('The batch has a file set')
     act(() => {
-      result.current.actions.changeSettings('lifelabs-pdf', {
-        ...result.current.state.settings['lifelabs-pdf'],
-        timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver'),
-      })
+      result.current.actions.changeSettings(capture.origin.format, [capture.origin], null)
     })
     await settledOtherThan(beforeSettings)
     const beforeReadAgain = settledReview()

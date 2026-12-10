@@ -1,5 +1,6 @@
 import { act, cleanup, screen, within } from '@testing-library/react'
 import {
+  FileSetOrigin,
   MatchedRecord,
   PlanEntry,
   RecordChoice,
@@ -11,7 +12,7 @@ import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import { Option } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { formatRegistry } from '../../registry.ts'
+import { fileSetTitleOf } from '../file-set-title.ts'
 import { renderInPlanContexts } from '../plan-contexts.test-helpers.tsx'
 import {
   incomingRecordOf,
@@ -59,6 +60,11 @@ const newObservation = PlanEntry.make(
 )
 
 const ready = reviewedPlanOf(planOfEntries([newObservation]))
+
+/** A capture whose settings were not applied. */
+const CAPTURE_ORIGIN = FileSetOrigin.fromPickedFiles('har', [
+  { id: '0:a.har', fileName: 'a.har', bytes: new Uint8Array() },
+])
 
 const blocked = reviewedPlanOf(
   planOfEntries([
@@ -272,13 +278,13 @@ describe('WriteSection', () => {
     const readAgainFailure = Option.some(ReadAgainFailure.ReadingFilesFailed())
     const said = [
       writeFailureMessage(failure),
-      settingsNotAppliedMessage([formatRegistry.har.display.title], readAgainFailure),
+      settingsNotAppliedMessage([fileSetTitleOf(CAPTURE_ORIGIN)], readAgainFailure),
       choicesNotKeptLine(2),
     ]
 
     const section = renderSection(ready, {
       writeFailure: Option.some(failure),
-      settingsStatus: SettingsStatus.NotApplied({ formats: ['har'], readAgainFailure }),
+      settingsStatus: SettingsStatus.NotApplied({ origins: [CAPTURE_ORIGIN], readAgainFailure }),
       choicesNotKept: 2,
     })
     const shown = said.map((text) => {

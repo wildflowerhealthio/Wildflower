@@ -1,5 +1,5 @@
 // oxlint-disable import/max-dependencies -- the page lays out its parts, each a file of its own, over the records titled once for them
-import type { FormatSettings } from '@wildflowerhealthio/importer-core/formats'
+import type { SettingsByOrigin } from '@wildflowerhealthio/importer-core/domain'
 import type { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import type { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
@@ -24,9 +24,9 @@ interface ImportPlanPageProps {
   readonly writeFailure: Option.Option<WriteFailure.Type>
   /** Whether the write is in flight: there is no way to leave the page until it settles. */
   readonly writeInFlight: boolean
-  /** Every format's settings as the reviewer last set them. */
-  readonly settings: FormatSettings
-  /** Whether the plan shown was read under `settings`: Import waits while it is read again. */
+  /** Each file set's settings as the reviewer last set them. */
+  readonly settingsByOrigin: SettingsByOrigin.Type
+  /** Whether the plan shown was read under `settingsByOrigin`: Import waits while it is read again. */
   readonly settingsStatus: SettingsStatus
   /** How many of the reviewer's choices the last read again could not keep. */
   readonly choicesNotKept: number
@@ -37,7 +37,7 @@ interface ImportPlanPageProps {
 /**
  * The import plan under review: the summary, the records that need a
  * decision, the Import these records section, the records decided
- * automatically with each file's Settings, and a way to cancel, in one
+ * automatically with each file set's Settings, and a way to cancel, in one
  * column. While the write is in flight there is no Cancel import, since the
  * write lands whatever the page shows. While the files are read again under
  * changed settings the plan under review stays and Import waits; a file
@@ -52,7 +52,7 @@ const ImportPlanPage = ({
   review,
   writeFailure,
   writeInFlight,
-  settings,
+  settingsByOrigin,
   settingsStatus,
   choicesNotKept,
   editsNotKept,
@@ -63,11 +63,7 @@ const ImportPlanPage = ({
   const isReadingAgain = settingsStatus._tag === 'ReadingAgain'
   return (
     <section aria-label="Import plan" className={styles['import-plan-page']}>
-      <SummaryCard
-        totals={review.totals}
-        batchCopies={review.batchCopies}
-        writeInFlight={writeInFlight}
-      />
+      <SummaryCard totals={review.totals} batch={review} writeInFlight={writeInFlight} />
       <ManualInspectionRecords review={review} writeInFlight={writeInFlight} />
       <WriteSection
         review={review}
@@ -88,7 +84,7 @@ const ImportPlanPage = ({
           review={review}
           referencedRecords={referencedRecords}
           writeInFlight={writeInFlight}
-          settings={settings}
+          settingsByOrigin={settingsByOrigin}
           headingRef={automaticChoiceRecordsHeadingRef}
         />
       </RecordSheetHost>

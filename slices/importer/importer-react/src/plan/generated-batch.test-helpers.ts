@@ -11,13 +11,12 @@ import {
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  type BatchCopies,
+  FileSetOrigin,
   MatchedExternalReference,
   MatchedRecord,
   type PlacedResource,
   type PlannedBatch,
 } from '@wildflowerhealthio/importer-core/domain'
-import { defaultFormatSettings } from '@wildflowerhealthio/importer-core/formats'
 import {
   groupPlacedResources,
   MatchedRecords,
@@ -25,7 +24,7 @@ import {
 } from '@wildflowerhealthio/importer-core/planning'
 import { Option, Schema } from 'effect'
 
-import { READ_AT } from './plan.test-helpers.ts'
+import { READ_AT, readUnderDefaultSettings } from './plan.test-helpers.ts'
 
 /** The one file the batch is read from. */
 const PICKED_FILE = { id: '0:a.har', fileName: 'a.har', bytes: new Uint8Array() }
@@ -277,19 +276,18 @@ const generatedBatchOf = (
     }),
     recordReferences
   )
-  const batchCopies: BatchCopies = {
-    formats: [
-      {
-        format: 'har',
-        files: [PICKED_FILE],
-        copies: copies.map(({ copy }) => copy),
-        notes: [],
-        unreadableFiles: [],
-      },
+  return {
+    fileSets: [
+      readUnderDefaultSettings(
+        FileSetOrigin.fromPickedFiles('har', [PICKED_FILE]),
+        copies.map(({ copy }) => copy)
+      ),
     ],
+    unreadableFiles: [],
     unrecognizedFiles: [],
+    readAt: READ_AT,
+    plan,
   }
-  return { batchCopies, settings: defaultFormatSettings, readAt: READ_AT, plan }
 }
 
 export { generatedBatchOf }

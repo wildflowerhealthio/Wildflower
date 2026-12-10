@@ -3,7 +3,7 @@ import { Notice } from '@wildflowerhealthio/react-tundraish'
 import { Match } from 'effect'
 import type { JSX } from 'react'
 
-import { formatRegistry } from '../../registry.ts'
+import { fileSetTitleOf } from '../file-set-title.ts'
 import { useImportActions } from '../import-actions-context.ts'
 import { settingsNotAppliedMessage, TRY_AGAIN_LABEL } from '../wording/plan-text.ts'
 
@@ -15,20 +15,17 @@ interface SettingsNotAppliedNoticeProps {
 
 /**
  * Above the write bar, while the reviewer's settings were not applied: by
- * format, and why the last read again failed, with Try again. Nothing
- * otherwise.
+ * file set, each titled as its section is (`fileSetTitleOf`), and why the
+ * last read again failed, with Try again. Nothing otherwise.
  */
 const SettingsNotAppliedNotice = ({
   settingsStatus,
 }: SettingsNotAppliedNoticeProps): JSX.Element | null => {
   const { askToReadAgain } = useImportActions()
   return Match.value(settingsStatus).pipe(
-    Match.tag('NotApplied', ({ formats, readAgainFailure }) => (
+    Match.tag('NotApplied', ({ origins, readAgainFailure }) => (
       <Notice tone="danger" action={{ label: TRY_AGAIN_LABEL, onClick: askToReadAgain }}>
-        {settingsNotAppliedMessage(
-          formats.map((format) => formatRegistry[format].display.title),
-          readAgainFailure
-        )}
+        {settingsNotAppliedMessage(origins.map(fileSetTitleOf), readAgainFailure)}
       </Notice>
     )),
     Match.orElse(() => null)

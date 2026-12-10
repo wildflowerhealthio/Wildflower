@@ -1,42 +1,71 @@
 import type { BatchEntryOutcome } from '@wildflowerhealthio/fhir-r4/clients'
 import { DateTime } from 'effect'
 
-import type { BatchCopies } from '../domain/batch/batch-copies.ts'
+import * as FileSet from '../domain/batch/file-set.ts'
+import * as SettingsByOrigin from '../domain/batch/settings-by-origin.ts'
 import type * as ImportPlan from '../domain/plan/import-plan.ts'
-import type { PlannedBatch } from '../domain/plan/planned-batch.ts'
-import { defaultFormatSettings, type FormatSettings } from '../formats/registry.ts'
+import type { BatchAsRead, PlannedBatch } from '../domain/plan/planned-batch.ts'
+import * as FileSetOrigin from '../domain/records/file-set-origin.ts'
+import { formatRegistry, type FormatSettings } from '../formats/registry.ts'
 
 /**
  * Builders for the tests of an import's machines and state: when the files
- * are read, a batch as read, a planned batch, settings that differ from
- * the default, and a server's outcome.
+ * are read, a batch as read of one LifeLabs report, a planned batch,
+ * settings that differ from the default, and a server's outcome.
  */
 
 /** The instant the tests' files are read at. */
 const READ_AT = DateTime.unsafeMake('2026-11-28T12:00:00Z')
 
-/** A batch as read: what a planned batch holds beside its plan, which no apply reads into. */
-const BATCH: BatchCopies = { formats: [], unrecognizedFiles: [] }
-
-/** Another batch as read, told apart from {@link BATCH} by identity alone. */
-const BATCH_READ_AGAIN: BatchCopies = { formats: [], unrecognizedFiles: [] }
+/** The origin of the tests' one file set: a LifeLabs report. */
+const REPORT_ORIGIN: FileSetOrigin.Of<'lifelabs-pdf'> = FileSetOrigin.fromPickedFiles(
+  'lifelabs-pdf',
+  [{ id: '0:report.pdf', fileName: 'report.pdf', bytes: new TextEncoder().encode('report') }]
+)
 
 /** The LifeLabs time zone, for a setting that differs from the default. */
 const VANCOUVER = DateTime.zoneUnsafeMakeNamed('America/Vancouver')
 
-/** Every format's settings with the LifeLabs time zone set to `timeZone`. */
-const settingsWithZone = (timeZone: DateTime.TimeZone.Named): FormatSettings => ({
-  ...defaultFormatSettings,
-  'lifelabs-pdf': { ...defaultFormatSettings['lifelabs-pdf'], timeZone },
-})
+/** The LifeLabs default settings, which the report is first read under. */
+const LIFELABS_DEFAULT: FormatSettings['lifelabs-pdf'] =
+  formatRegistry['lifelabs-pdf'].defaultSettings
 
-/** Every format's settings with the LifeLabs time zone set to Vancouver. */
-const SETTINGS_WITH_VANCOUVER: FormatSettings = settingsWithZone(VANCOUVER)
+/** The LifeLabs settings with the time zone `timeZone`. */
+const lifeLabsSettingsInZone = (
+  timeZone: DateTime.TimeZone.Named
+): FormatSettings['lifelabs-pdf'] => ({ ...LIFELABS_DEFAULT, timeZone })
 
-/** `plan`, planned from {@link BATCH} read under the default settings at {@link READ_AT}. */
+/** The LifeLabs settings with the time zone Vancouver. */
+const LIFELABS_IN_VANCOUVER = lifeLabsSettingsInZone(VANCOUVER)
+
+/** The report's settings set to {@link LIFELABS_IN_VANCOUVER}. */
+const SETTINGS_BY_ORIGIN_WITH_VANCOUVER: SettingsByOrigin.Type =
+  SettingsByOrigin.withSettingsChanged(SettingsByOrigin.empty, {
+    format: 'lifelabs-pdf',
+    origins: [REPORT_ORIGIN],
+    formatSettings: LIFELABS_IN_VANCOUVER,
+  })
+
+/** The report read under `settings`, bringing no record: no apply reads into its records. */
+const reportReadUnder = (settings: FormatSettings['lifelabs-pdf']): FileSet.Type =>
+  FileSet.read({ origin: REPORT_ORIGIN, settings, records: [], notes: [] })
+
+/** A batch as read, but for when: the report read under the default settings. */
+const BATCH: Omit<BatchAsRead, 'readAt'> = {
+  fileSets: [reportReadUnder(LIFELABS_DEFAULT)],
+  unreadableFiles: [],
+  unrecognizedFiles: [],
+}
+
+/** {@link BATCH} read again under {@link SETTINGS_BY_ORIGIN_WITH_VANCOUVER}. */
+const BATCH_READ_AGAIN: Omit<BatchAsRead, 'readAt'> = {
+  ...BATCH,
+  fileSets: [reportReadUnder(LIFELABS_IN_VANCOUVER)],
+}
+
+/** `plan`, planned from {@link BATCH} read at {@link READ_AT}. */
 const plannedBatchOf = (plan: ImportPlan.Type): PlannedBatch => ({
-  batchCopies: BATCH,
-  settings: defaultFormatSettings,
+  ...BATCH,
   readAt: READ_AT,
   plan,
 })
@@ -52,9 +81,14 @@ const outcomeOf = (status: string, ok: boolean): BatchEntryOutcome => ({
 export {
   BATCH,
   BATCH_READ_AGAIN,
+  LIFELABS_IN_VANCOUVER,
+  lifeLabsSettingsInZone,
   outcomeOf,
   plannedBatchOf,
   READ_AT,
-  SETTINGS_WITH_VANCOUVER,
+  REPORT_ORIGIN,
+  reportReadUnder,
+  SETTINGS_BY_ORIGIN_WITH_VANCOUVER,
+  LIFELABS_DEFAULT,
   VANCOUVER,
 }

@@ -60,20 +60,16 @@ describe('SummaryFiles', () => {
       probableMatch(storedOf({ ...tyraWire(), id: 's-1' })),
     ])
     const review = reviewedPlanOf(planOfEntries([newObservation, tyra]))
-    const batchCopies = {
-      ...review.batchCopies,
-      formats: review.batchCopies.formats.map((format, index) =>
-        index === 0
-          ? { ...format, unreadableFiles: [unreadableHar(pickedFile('broken.har'))] }
-          : format
-      ),
+    const batch = {
+      ...review,
+      unreadableFiles: [unreadableHar(pickedFile('broken.har'))],
       unrecognizedFiles: [{ id: 'n', title: 'notes.txt', files: [pickedFile('notes.txt')] }],
     }
 
-    const fileLines = SummaryFiles.fileLinesFromBatch(review.totals, batchCopies)
+    const fileLines = SummaryFiles.fileLinesFromBatch(review.totals, batch)
 
     expect({
-      pickedFileCount: SummaryFiles.pickedFileCountOf(review.totals, batchCopies),
+      pickedFileCount: SummaryFiles.pickedFileCountOf(review.totals, batch),
       fileLines: fileLines.map(({ title, line, failed }) => ({ title, failed, line })),
     }).toEqual({
       pickedFileCount: 3,

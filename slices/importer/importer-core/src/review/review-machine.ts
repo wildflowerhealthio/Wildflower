@@ -111,8 +111,8 @@ const applyReadAgainStarted = ({ state }: { readonly state: State }): State => (
  * {@link applyReadAgainStarted}, the import tells the review so, and it
  * gives the state.
  *
- * - The batch under review is `plannedBatch`: its batch, its settings and
- *   the instant the files were first read.
+ * - The batch under review is `plannedBatch`: its file sets, each with
+ *   its settings, and the instant the files were first read.
  * - The reviewer's choices are kept on its plan (`keepChoices`). A choice
  *   made while the read again ran is kept too.
  * - A choice for a record the new plan holds no entry for is not kept. Its

@@ -8,6 +8,7 @@ import { DateTime, Option } from 'effect'
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
+import type { FileSetTitle } from '../file-set-title.ts'
 import { storedOf } from '../plan.test-helpers.ts'
 import {
   CHOOSE_ANOTHER_EXISTING_LABEL,
@@ -36,7 +37,6 @@ import {
   TRY_AGAIN_LABEL,
   READING_AGAIN_MESSAGE,
   SETTINGS_LABEL,
-  settingsSummaryLine,
   createAllLabel,
   decidedAutomaticallyLine,
   identifierMatchTag,
@@ -117,6 +117,12 @@ const refusedOutcome = (status: string, texts: readonly string[]): BatchEntryOut
   ok: false,
   issues: texts.map((text) => ({ severity: 'error', code: 'processing', text })),
 })
+
+/** A DICOM study's title, as its section is headed. */
+const STUDY_TITLE: FileSetTitle = { formatTitle: 'DICOM image', fileNames: 'chest.dcm' }
+
+/** A LifeLabs report's title, as its section is headed. */
+const REPORT_TITLE: FileSetTitle = { formatTitle: 'LifeLabs report', fileNames: 'report.pdf' }
 
 describe('summaryTitle', () => {
   it('counts records and files, singular for one', () => {
@@ -527,18 +533,6 @@ describe('a file’s settings’ text', () => {
     ])
   })
 
-  it('says the settings are every file set’s of the format only when the import holds several', () => {
-    expect(
-      [1, 2].map((formatFileSets) =>
-        settingsSummaryLine({
-          statement: 'Pacific/Chatham',
-          formatTitle: 'DICOM image',
-          formatFileSets,
-        })
-      )
-    ).toEqual(['Pacific/Chatham', 'Pacific/Chatham · for every DICOM image in this import'])
-  })
-
   it('says why Import waits while the files are read again', () => {
     expect([SETTINGS_LABEL, READING_AGAIN_MESSAGE]).toEqual([
       'Settings',
@@ -546,31 +540,28 @@ describe('a file’s settings’ text', () => {
     ])
   })
 
-  it('says which formats’ settings were not applied and what Import writes, with its action', () => {
+  it('says which file sets’ settings were not applied and what Import writes, with its action', () => {
     expect([
-      settingsNotAppliedMessage(['DICOM image'], Option.none()),
-      settingsNotAppliedMessage(['LifeLabs report', 'DICOM image'], Option.none()),
+      settingsNotAppliedMessage([STUDY_TITLE], Option.none()),
+      settingsNotAppliedMessage([REPORT_TITLE, STUDY_TITLE], Option.none()),
       TRY_AGAIN_LABEL,
     ]).toEqual([
-      'The new DICOM image settings were not applied. The import plan shown was read under the settings before, and Import writes that plan.',
-      'The new LifeLabs report and DICOM image settings were not applied. The import plan shown was read under the settings before, and Import writes that plan.',
+      'The new DICOM image chest.dcm settings were not applied. The import plan shown was read under the settings before, and Import writes that plan.',
+      'The new LifeLabs report report.pdf and DICOM image chest.dcm settings were not applied. The import plan shown was read under the settings before, and Import writes that plan.',
       'Try again',
     ])
   })
 
   it('says why the settings were not applied when the last read again failed: the files not read again, or their records not matched', () => {
     expect([
+      settingsNotAppliedMessage([STUDY_TITLE], Option.some(ReadAgainFailure.ReadingFilesFailed())),
       settingsNotAppliedMessage(
-        ['DICOM image'],
-        Option.some(ReadAgainFailure.ReadingFilesFailed())
-      ),
-      settingsNotAppliedMessage(
-        ['LifeLabs report', 'DICOM image'],
+        [REPORT_TITLE, STUDY_TITLE],
         Option.some(ReadAgainFailure.PlanningBatchFailed())
       ),
     ]).toEqual([
-      'The files could not be read again under the new DICOM image settings. The import plan shown was read under the settings before, and Import writes that plan.',
-      'The files were read again under the new LifeLabs report and DICOM image settings, but their records could not be matched against the server. The import plan shown was read under the settings before, and Import writes that plan.',
+      'The files could not be read again under the new DICOM image chest.dcm settings. The import plan shown was read under the settings before, and Import writes that plan.',
+      'The files were read again under the new LifeLabs report report.pdf and DICOM image chest.dcm settings, but their records could not be matched against the server. The import plan shown was read under the settings before, and Import writes that plan.',
     ])
   })
 

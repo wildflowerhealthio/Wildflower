@@ -1,10 +1,14 @@
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { defaultFormatSettings } from '../formats/index.ts'
+import { SettingsByOrigin } from '../domain/index.ts'
 import { PlanningMachine } from '../planning/index.ts'
 import { prescription, sampleServer, tyraA } from '../testing/import-plan.test-helpers.ts'
-import { BATCH, READ_AT, SETTINGS_WITH_VANCOUVER } from '../testing/planned-batch.test-helpers.ts'
+import {
+  BATCH,
+  READ_AT,
+  SETTINGS_BY_ORIGIN_WITH_VANCOUVER,
+} from '../testing/planned-batch.test-helpers.ts'
 import { planOf } from '../testing/resolve-plan.test-helpers.ts'
 import { WritingMachine } from '../writing/index.ts'
 import { apply } from './apply.ts'
@@ -33,14 +37,14 @@ import { SettingsStatus } from './settings-status.ts'
 
 /**
  * Covers the import's own events, through the import's apply: files
- * picked, a format's settings changed, a read again asked, and starting
+ * picked, file sets' settings changed, a read again asked, and starting
  * over, at each phase that takes them, with no server.
  */
 
 describe('ImportMachine: files picked', () => {
   it('should change nothing and give no side effect when no files are picked', () => {
     // Arrange
-    const choosing = initial(defaultFormatSettings)
+    const choosing = initial
 
     // Act
     const picked = apply({ state: choosing, event: Event.FilesPicked({ picks: [] }) })
@@ -80,27 +84,22 @@ describe('ImportMachine: files picked', () => {
         sideEffects: sideEffects.map(({ sideEffect }) => sideEffect),
       }))
     ).toEqual(
-      states.map(({ settings }) => ({
+      states.map(() => ({
         phase: 'Planning',
-        sideEffects: [PlanningMachine.SideEffect.ReadFiles({ picks: PICKS, settings })],
+        sideEffects: [PlanningMachine.SideEffect.ReadFiles({ picks: PICKS })],
       }))
     )
   })
 })
 
 describe('ImportMachine: settings changed and a read again asked', () => {
-  it('should keep a settings change while choosing files, reading nothing again', () => {
+  it('should change nothing on a settings change while choosing files, there being no file set to set', () => {
     // Arrange / Act
-    const changed = apply({ state: initial(defaultFormatSettings), event: lifeLabsZoneChanged() })
+    const changed = apply({ state: initial, event: lifeLabsZoneChanged() })
 
     // Assert
-    expect({
-      settings: changed.destination.settings,
-      phase: changed.destination.phase,
-      sideEffects: changed.sideEffects,
-    }).toEqual({
-      settings: SETTINGS_WITH_VANCOUVER,
-      phase: Phase.Picking(),
+    expect({ same: changed.destination === initial, sideEffects: changed.sideEffects }).toEqual({
+      same: true,
       sideEffects: [],
     })
   })
@@ -113,18 +112,19 @@ describe('ImportMachine: settings changed and a read again asked', () => {
     const changed = apply({ state: whileWriting, event: lifeLabsZoneChanged() })
 
     // Assert
+    const { phase } = changed.destination
     expect({
-      settings: changed.destination.settings,
-      isSamePhase: changed.destination.phase === whileWriting.phase,
+      settingsByOrigin: phase._tag === 'Writing' ? phase.settingsByOrigin : null,
+      writing: phase._tag === 'Writing' ? phase.writing : null,
       sideEffects: changed.sideEffects,
     }).toEqual({
-      settings: SETTINGS_WITH_VANCOUVER,
-      isSamePhase: true,
+      settingsByOrigin: SETTINGS_BY_ORIGIN_WITH_VANCOUVER,
+      writing: whileWriting.phase._tag === 'Writing' ? whileWriting.phase.writing : null,
       sideEffects: [],
     })
   })
 
-  it('should read the changed format again while reviewing, the planned batch staying', () => {
+  it('should read the changed file set again while reviewing, the planned batch staying', () => {
     // Arrange
     const before = reviewing()
 
@@ -145,9 +145,8 @@ describe('ImportMachine: settings changed and a read again asked', () => {
       sideEffects: [
         SideEffect.PlanningMachine({
           sideEffect: PlanningMachine.SideEffect.ReadFilesAgain({
-            batch: { batchCopies: BATCH, settings: defaultFormatSettings, readAt: READ_AT },
-            formats: ['lifelabs-pdf'],
-            settings: SETTINGS_WITH_VANCOUVER,
+            batch: { ...BATCH, readAt: READ_AT },
+            settings: SETTINGS_BY_ORIGIN_WITH_VANCOUVER,
           }),
         }),
       ],
@@ -155,7 +154,7 @@ describe('ImportMachine: settings changed and a read again asked', () => {
     })
   })
 
-  it('should start a read again of no format when a read again is asked under the settings the batch was read under', () => {
+  it('should start a read again under no changed settings when one is asked under the settings the batch was read under', () => {
     // Arrange
     const before = reviewing()
 
@@ -172,9 +171,8 @@ describe('ImportMachine: settings changed and a read again asked', () => {
       sideEffects: [
         SideEffect.PlanningMachine({
           sideEffect: PlanningMachine.SideEffect.ReadFilesAgain({
-            batch: { batchCopies: BATCH, settings: defaultFormatSettings, readAt: READ_AT },
-            formats: [],
-            settings: defaultFormatSettings,
+            batch: { ...BATCH, readAt: READ_AT },
+            settings: SettingsByOrigin.empty,
           }),
         }),
       ],
@@ -205,7 +203,7 @@ describe('ImportMachine: settings changed and a read again asked', () => {
 })
 
 describe('ImportMachine: starting over', () => {
-  it('should drop everything but the settings, which the next read runs under', () => {
+  it('should drop everything, the settings set included, so the next read runs under the formats’ default settings', () => {
     // Arrange
     const reviewed = afterEvents(reviewing(), [lifeLabsZoneChanged()])
 
@@ -222,14 +220,11 @@ describe('ImportMachine: starting over', () => {
       sideEffects: startedOver.sideEffects,
       pickedAgain: pickedAgain.sideEffects,
     }).toEqual({
-      startedOver: { settings: SETTINGS_WITH_VANCOUVER, phase: Phase.Picking() },
+      startedOver: initial,
       sideEffects: [],
       pickedAgain: [
         SideEffect.PlanningMachine({
-          sideEffect: PlanningMachine.SideEffect.ReadFiles({
-            picks: PICKS,
-            settings: SETTINGS_WITH_VANCOUVER,
-          }),
+          sideEffect: PlanningMachine.SideEffect.ReadFiles({ picks: PICKS }),
         }),
       ],
     })
@@ -237,7 +232,7 @@ describe('ImportMachine: starting over', () => {
 
   it('should go back to Picking from every phase but Picking, which it leaves as it is', () => {
     // Arrange
-    const choosing = initial(defaultFormatSettings)
+    const choosing = initial
     const whileWriting = writing(reviewing())
     const states = [
       foldOf([Event.FilesPicked({ picks: PICKS })]),
