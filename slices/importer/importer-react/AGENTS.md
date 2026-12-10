@@ -310,8 +310,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     as wide as the screen it sits in, holding the summary, the records that need a
     decision, the Import these records section, the records decided automatically with each
     file's notes and Settings, and a centred **Cancel import**, which is
-    gone while the write is in flight (`startOver`), with room below it for
-    the write bar docked over the page's end. In the Import these records
+    gone while the write is in flight (`startOver`). In the Import these records
     section, before what it says of the write, settings, choices and edits,
     `action-required-notices.tsx` (`ActionRequiredNotices`) says each
     distinct `ActionRequired` note the batch's decodes left (`FileSetNote`)
@@ -693,7 +692,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     for files no record could be read from).
   - `write-bar/write-bar.tsx` — `WriteBar`, a card with the text that
     describes Import at its start and the Import button (`WriteButton`,
-    always "Import") at its end; when the two do not fit on one row,
+    always "Import", tundra's `button-3 filled`, 44px tall at every width
+    and, from 768px, wide enough for **Importing…**) at its end; when the two do not fit on one row,
     Import wraps below. The text, first that applies: while the files are
     read again under changed settings, "Reading the files again under the
     new settings…", and Import waits; while a record has no choice, how
@@ -711,8 +711,14 @@ The importer has no HTTP wire union to derive, so there is no separate
     window's bottom edge, as wide as the place and over the content, its
     background running to the window's sides with the docked bar's shadow
     cast upward (react-tundraish's `--docked-bar-filter`) and the home
-    indicator's inset kept clear below it, and the place keeps its size
-    (`ResizeObserver`), so nothing around it moves.
+    indicator's inset kept clear below it, never taller than half the
+    window (past that it scrolls within itself), and the place keeps its
+    size (`ResizeObserver`), so nothing around it moves. The card's height
+    is kept on the document's root (`--write-bar-card-height`) while the
+    bar is on the page: the document ends in room that tall, so the docked
+    card covers nothing after the page (the app's Show walkthrough again
+    included), and the root's `scroll-padding-bottom` keeps what is
+    focused or scrolled to clear of it.
   - `automatic-choice-records/automatic-choice-records.tsx` — `AutomaticChoiceRecords`, the **Decided automatically** section,
     only when it has a section: a divider, the kicker "Optional",
     the heading, "N records. Matched by identifier, or with no similar
@@ -1534,7 +1540,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   sets every record of a group from its menu, the rows not shown and those
   folded included;
   `plan/write-bar/write-section.test.tsx` renders what the Import these
-  records section, its bar and the lines above it say for each state, `plan/summary-card/summary-card.test.tsx`
+  records section, its bar and the lines above it say for each state, and that the card's height is kept on the document's root only while the bar is on the page, `plan/summary-card/summary-card.test.tsx`
   the summary's title and open count and `summary-files.test.ts` its file
   lines and picked-file count, and
   `plan/manual-inspection-records/manual-inspection-records.test.tsx` a card per
