@@ -207,6 +207,104 @@ describe('promoteMedicationRequest', () => {
     )
   })
 
+  it('should name every reference to the pharmacy location after the store, as the performer is named', () => {
+    fc.assert(
+      fc.property(storeIdArbitrary, (storeId) => {
+        // Arrange — the processor, its `medicationrecord-processor` duplicate,
+        // and the `prescription-order` stub, whose captured display stays.
+        const prescriptionOrder = extensionWith(CarebookExtension.PrescriptionOrder, {
+          valueReference: {
+            ...emptyReference,
+            reference: 'PrescriptionOrder/po-1',
+            display: 'todo',
+          },
+        })
+        const request = {
+          ...MedicationRequest.empty,
+          extension: [
+            extensionWith(CarebookExtension.RequestMedicationProcessor, {
+              valueReference: referenceTo('pharmacy-4821'),
+            }),
+            extensionWith(CarebookExtension.RequestMedicationRecordProcessor, {
+              valueReference: referenceTo('pharmacy-4821'),
+            }),
+            prescriptionOrder,
+            ...storeExtensions(CarebookExtension.RequestExternalStoreId, storeId),
+          ],
+          dispenseRequest: { ...emptyDispenseRequest },
+        }
+
+        // Act
+        const promoted = promoteMedicationRequest(request)
+
+        // Assert
+        expect(promoted.dispenseRequest?.performer?.display).toBe(`Rexall (store ${storeId})`)
+        expect(promoted.extension).toEqual([
+          extensionWith(CarebookExtension.RequestMedicationRecordProcessor, {
+            valueReference: {
+              ...referenceTo('pharmacy-4821'),
+              display: `Rexall (store ${storeId})`,
+            },
+          }),
+          prescriptionOrder,
+        ])
+      }),
+      { numRuns: numRunsFor({ base: 100 }) }
+    )
+  })
+
+  it('should name the processor it keeps for want of a dispenseRequest after the store', () => {
+    // Arrange
+    const request = {
+      ...MedicationRequest.empty,
+      extension: [
+        extensionWith(CarebookExtension.RequestMedicationProcessor, {
+          valueReference: referenceTo('pharmacy-4821'),
+        }),
+        ...storeExtensions(CarebookExtension.RequestExternalStoreId, '4821'),
+      ],
+      dispenseRequest: null,
+    }
+
+    // Act
+    const promoted = promoteMedicationRequest(request)
+
+    // Assert
+    expect(promoted.extension).toEqual([
+      extensionWith(CarebookExtension.RequestMedicationProcessor, {
+        valueReference: { ...referenceTo('pharmacy-4821'), display: 'Rexall (store 4821)' },
+      }),
+      ...storeExtensions(CarebookExtension.RequestExternalStoreId, '4821'),
+    ])
+  })
+
+  it('should leave a pharmacy location reference unnamed when the record numbers no store', () => {
+    // Arrange
+    const request = {
+      ...MedicationRequest.empty,
+      extension: [
+        extensionWith(CarebookExtension.RequestMedicationProcessor, {
+          valueReference: referenceTo('pharmacy-4821'),
+        }),
+        extensionWith(CarebookExtension.RequestMedicationRecordProcessor, {
+          valueReference: referenceTo('pharmacy-4821'),
+        }),
+      ],
+      dispenseRequest: { ...emptyDispenseRequest },
+    }
+
+    // Act
+    const promoted = promoteMedicationRequest(request)
+
+    // Assert
+    expect(promoted.dispenseRequest?.performer?.display).toBeNull()
+    expect(promoted.extension).toEqual([
+      extensionWith(CarebookExtension.RequestMedicationRecordProcessor, {
+        valueReference: referenceTo('pharmacy-4821'),
+      }),
+    ])
+  })
+
   it('should keep the store pair when there is no dispenseRequest to hold the link', () => {
     // Arrange
     const request = {
@@ -310,6 +408,33 @@ describe('promoteMedicationDispense', () => {
     // Assert
     expect(urlsOf(promoted.extension)).toEqual([
       CarebookExtension.DispenseMedicationRecordProcessor,
+    ])
+  })
+
+  it('should name the medicationrecord-processor duplicate after the store, as the location is named', () => {
+    // Arrange
+    const dispense = {
+      ...MedicationDispense.empty,
+      extension: [
+        extensionWith(CarebookExtension.DispenseMedicationProcessor, {
+          valueReference: referenceTo('pharmacy-4821'),
+        }),
+        extensionWith(CarebookExtension.DispenseMedicationRecordProcessor, {
+          valueReference: referenceTo('pharmacy-4821'),
+        }),
+        ...storeExtensions(CarebookExtension.DispenseExternalStoreId, '4821'),
+      ],
+    }
+
+    // Act
+    const promoted = promoteMedicationDispense(dispense)
+
+    // Assert
+    expect(promoted.location?.display).toBe('Rexall (store 4821)')
+    expect(promoted.extension).toEqual([
+      extensionWith(CarebookExtension.DispenseMedicationRecordProcessor, {
+        valueReference: { ...referenceTo('pharmacy-4821'), display: 'Rexall (store 4821)' },
+      }),
     ])
   })
 })

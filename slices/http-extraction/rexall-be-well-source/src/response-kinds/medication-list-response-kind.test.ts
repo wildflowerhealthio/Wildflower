@@ -182,6 +182,19 @@ describe('MedicationListResponseKind', () => {
         'https://www.rexall.ca/storelocator/store/4821'
       )
       expect(request.dispenseRequest?.performer?.identifier?.value).toBe('pharmacy-4821')
+      // The pharmacy location reference left in an extension says the store's name too.
+      expect(
+        request.extension.filter(
+          (e) => e.url === CarebookExtension.RequestMedicationRecordProcessor
+        )
+      ).toMatchObject([
+        {
+          valueReference: {
+            reference: 'rexall-pharmacy-location/pharmacy-4821',
+            display: 'Rexall (store 4821)',
+          },
+        },
+      ])
       const urls = request.extension.map((e) => e.url)
       expect(urls).not.toContain(CarebookExtension.RequestExternalStoreId)
       expect(urls).not.toContain(CarebookExtension.ExternalSystemSource)
