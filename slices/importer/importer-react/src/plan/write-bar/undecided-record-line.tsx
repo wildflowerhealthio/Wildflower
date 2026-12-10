@@ -3,45 +3,42 @@ import {
   IncomingRecord,
   type RecordKey,
 } from '@wildflowerhealthio/importer-core/domain'
-import type { PlanTotals } from '@wildflowerhealthio/importer-core/review'
 import { prefersReducedMotion } from '@wildflowerhealthio/react-kitchen-sink'
 import { LinkButton } from '@wildflowerhealthio/react-tundraish'
 import { type DateTime, Option } from 'effect'
-import { type JSX, useId } from 'react'
+import type { JSX } from 'react'
 
 import { manualInspectionRecordCardDomIdOf } from '../manual-inspection-record-card-ids.ts'
-import { GO_TO_RECORD_LABEL, writeButtonLabel, undecidedRecordLine } from '../wording/plan-text.ts'
+import { GO_TO_RECORD_LABEL, undecidedRecordLine } from '../wording/plan-text.ts'
 import * as RecordText from '../wording/record-text.ts'
-import { WriteButton } from './write-button.tsx'
-import styles from './undecided-record-action.module.css'
+import styles from './undecided-record-line.module.css'
 
-/** What {@link UndecidedRecordAction} shows and does. */
-interface UndecidedRecordActionProps {
+/** What {@link UndecidedRecordLine} shows and does. */
+interface UndecidedRecordLineProps {
   /** The plan under review, which holds the record and finds its card. */
   readonly plan: ImportPlan.Type
   /** When the plan was read: the instant a person's name in use is judged at. */
   readonly readAt: DateTime.DateTime
   /** The key of the first record that has no choice. */
   readonly undecidedKey: RecordKey.Type
-  /** The plan's counts, which the disabled Import says. */
-  readonly overall: PlanTotals.Counts
+  /** The sentence's DOM id: Import, after it, is described by it. */
+  readonly sentenceId: string
 }
 
 /**
- * The write bar while a record has no choice: the line naming it, "Select
- * a Patient record for Tyra Banks from a.har.", when the plan holds it; Go
- * to record, which scrolls its card into view, smoothly unless the reader
- * asked for reduced motion, and focuses its first radio without a second
- * scroll; and a disabled Import the line describes. They stick together
- * below 768px.
+ * The write bar's line while a record has no choice: the sentence naming
+ * it, "Select a Patient record for Tyra Banks from a.har.", empty when the
+ * plan does not hold it so Import's description still has its target, and
+ * Go to record, which scrolls its card into view, smoothly
+ * unless the reader asked for reduced motion, and focuses its first radio
+ * without a second scroll.
  */
-const UndecidedRecordAction = ({
+const UndecidedRecordLine = ({
   plan,
   readAt,
   undecidedKey,
-  overall,
-}: UndecidedRecordActionProps): JSX.Element => {
-  const sentenceId = useId()
+  sentenceId,
+}: UndecidedRecordLineProps): JSX.Element => {
   const undecidedLine = Option.map(ImportPlan.get(plan, undecidedKey), ({ record }) =>
     undecidedRecordLine({
       resourceType: IncomingRecord.resourceTypeOf(record),
@@ -64,30 +61,19 @@ const UndecidedRecordAction = ({
       ?.focus({ preventScroll: true })
   }
   return (
-    <div className={styles['undecided-record-action']}>
-      {undecidedLine.pipe(
-        Option.map((line) => (
-          <p
-            key="undecided"
-            id={sentenceId}
-            role="status"
-            className={styles['undecided-record-action__line']}
-          >
-            {line}
-          </p>
-        )),
-        Option.getOrNull
-      )}
+    <div className={styles['undecided-record-line']}>
+      <p id={sentenceId} role="status" className={styles['undecided-record-line__sentence']}>
+        {Option.getOrNull(undecidedLine)}
+      </p>
       <LinkButton
-        className={styles['undecided-record-action__go-to-record']}
+        className={styles['undecided-record-line__go-to-record']}
         onClick={handleGoToRecord}
       >
         {GO_TO_RECORD_LABEL}
       </LinkButton>
-      <WriteButton label={writeButtonLabel(overall)} disabled sentenceId={sentenceId} />
     </div>
   )
 }
 
-export { UndecidedRecordAction }
-export type { UndecidedRecordActionProps }
+export { UndecidedRecordLine }
+export type { UndecidedRecordLineProps }
