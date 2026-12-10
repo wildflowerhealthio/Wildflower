@@ -78,7 +78,7 @@ describe('DicomSettingsPicker', () => {
     expect(changes).toEqual([])
     wait(1)
 
-    // Each report re-decodes the whole batch, so the prefixes ('A', 'Am',
+    // Each report re-decodes the whole study, so the prefixes ('A', 'Am',
     // 'Ame', …) never reach the shell.
     expect(changes).toEqual([{ timeZone: 'America/Vancouver' }])
   })

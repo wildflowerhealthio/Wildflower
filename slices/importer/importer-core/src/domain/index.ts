@@ -1,8 +1,8 @@
 /**
- * The values two or more machines of an import know: the copies of records
- * a batch is read as, the records they make, what the server holds of
- * them, the differences between an incoming record and an existing one,
- * and the import plan.
+ * The values two or more machines of an import know: the file sets a batch
+ * is read as and the settings of each, the copies of records they bring,
+ * the records they make, what the server holds of them, the differences
+ * between an incoming record and an existing one, and the import plan.
  *
  * @packageDocumentation
  */
@@ -12,8 +12,8 @@ export * as RecordKey from './records/record-key.ts'
 export * as IncomingRecord from './records/incoming-record.ts'
 export * as RecordReferences from './records/record-references.ts'
 export type { UnrecognizedFile } from './batch/unrecognized-file.ts'
-export type { FileSetNotes, FormatCopies } from './batch/format-copies.ts'
-export { type BatchCopies, copiesOf } from './batch/batch-copies.ts'
+export * as FileSet from './batch/file-set.ts'
+export * as RequestedSettings from './batch/requested-settings.ts'
 export * as ExistingRecord from './matches/existing-record.ts'
 export * as MatchedExternalReference from './matches/matched-external-reference.ts'
 export * as MatchedRecord from './matches/matched-record.ts'
@@ -25,4 +25,10 @@ export * as EditStart from './plan/edit-start.ts'
 export * as Suggestion from './plan/suggestion.ts'
 export * as PlanEntry from './plan/plan-entry.ts'
 export * as ImportPlan from './plan/import-plan.ts'
-export type { BatchAsRead, PlannedBatch } from './plan/planned-batch.ts'
+export {
+  type BatchAsRead,
+  copiesOf,
+  notesOf,
+  type NotesRegistry,
+  type PlannedBatch,
+} from './plan/planned-batch.ts'

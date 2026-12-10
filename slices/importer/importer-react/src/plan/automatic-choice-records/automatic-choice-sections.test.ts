@@ -2,6 +2,7 @@ import { FhirResourceSchema, type FhirResourceWithId } from '@wildflowerhealthio
 import {
   ImportPlan,
   Difference,
+  FileSet,
   FileSetOrigin,
   type PlacedResource,
   IncomingRecord,
@@ -11,22 +12,19 @@ import {
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type FormatKind, formatKinds } from '@wildflowerhealthio/importer-core/formats'
-import {
-  FileSetNote,
-  FormatDecode,
-  type PickedFile,
-} from '@wildflowerhealthio/importer-fundamentals'
+import { FileSetNote, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, Equal, Option, ParseResult, Schema } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
+import { formatRegistry } from '../../registry.ts'
 import { recordKeyText } from '../manual-inspection-record-card-ids.ts'
 import {
   automaticChoiceSectionsOf,
-  batchCopiesOf,
   countingMinter,
   planOfEntries,
+  readUnderDefaultSettings,
   recordOfPlacedResources,
   reviewedPlanOf,
   storedOf,
@@ -246,12 +244,12 @@ describe('automaticChoiceSectionsOf', () => {
             expect(['Patient', 'Practitioner']).not.toContain(
               IncomingRecord.resourceTypeOf(row.entry.record)
             )
-            expect(FileSetOrigin.equivalence(row.entry.record.listedUnder, fileSet.origin)).toBe(
-              true
-            )
+            expect(
+              FileSetOrigin.equivalence(row.entry.record.listedUnder, fileSet.placed.origin)
+            ).toBe(true)
           }
         }
-        const origins = fileSets.map(({ origin }) => origin)
+        const origins = fileSets.map(({ placed }) => placed.origin)
         expect(Arr.dedupeWith(origins, FileSetOrigin.equivalence)).toEqual(origins)
       }),
       { numRuns: numRunsFor({ base: 50 }) }
@@ -488,47 +486,44 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
       observationOf('lifelabs-pdf', report, 'NameMatchReferenced'),
     ])
     const reviewed = reviewedPlanOf(plan)
-    const [har, lifeLabs] = batchCopiesOf(plan).formats
-    if (har === undefined || lifeLabs === undefined) throw new Error('Two formats are read')
-    const unreadable = (format: FormatKind, file: PickedFile.Type): FormatDecode.UnreadableFile =>
-      FormatDecode.makeUnreadableFile(
-        format,
-        file,
-        new ParseResult.ParseError({
-          issue: new ParseResult.Type(Schema.Unknown.ast, file.fileName, 'rejected'),
-        })
-      )
+    const [withRowSet, withNotesSet, withNothingSet, withActionOnlySet, reportSet] =
+      reviewed.fileSets
+    if (
+      withRowSet === undefined ||
+      withNotesSet === undefined ||
+      withNothingSet === undefined ||
+      withActionOnlySet === undefined ||
+      reportSet === undefined
+    )
+      throw new Error('Five file sets are read')
+    const noted = (fileSet: FileSet.Type, notes: readonly FileSetNote.Type[]): FileSet.Type =>
+      readUnderDefaultSettings(fileSet.origin, FileSet.recordsOf(fileSet), notes)
+    const rejected = new ParseResult.ParseError({
+      issue: new ParseResult.Type(Schema.Unknown.ast, 'unreadable', 'rejected'),
+    })
     return {
       ...reviewed,
-      batchCopies: {
-        formats: [
-          {
-            ...har,
-            files: [...har.files, unreadableHar],
-            notes: [
-              {
-                origin: FileSetOrigin.fromPickedFiles('har', [withNotes]),
-                notes: [routineNote, actionNote],
-              },
-              {
-                origin: FileSetOrigin.fromPickedFiles('har', [withActionOnly]),
-                notes: [actionNote],
-              },
-            ],
-            unreadableFiles: [unreadable('har', unreadableHar)],
-          },
-          {
-            ...lifeLabs,
-            files: [unreadableReport, ...lifeLabs.files],
-            unreadableFiles: [unreadable('lifelabs-pdf', unreadableReport)],
-          },
-        ],
-        unrecognizedFiles: [],
-      },
+      fileSets: [
+        withRowSet,
+        noted(withNotesSet, [routineNote, actionNote]),
+        withNothingSet,
+        FileSet.unreadable({
+          origin: FileSetOrigin.fromPickedFiles('har', [unreadableHar]),
+          settings: null,
+          error: rejected,
+        }),
+        noted(withActionOnlySet, [actionNote]),
+        FileSet.unreadable({
+          origin: FileSetOrigin.fromPickedFiles('lifelabs-pdf', [unreadableReport]),
+          settings: formatRegistry['lifelabs-pdf'].defaultSettings,
+          error: rejected,
+        }),
+        reportSet,
+      ],
     }
   }
 
-  it('gives a file set a section when it has a row, when its decode noted something but an action-required note, or when its format has settings, unreadable files of such a format included, in the order of their files', () => {
+  it('gives a file set a section when it has a row, when it has a note but an action-required one, or when its format has settings, an unreadable file set of such a format included, in the batch’s order', () => {
     // Arrange / Act
     const { people, fileSets } = automaticChoiceSectionsOf(review())
 
@@ -536,42 +531,62 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
     expect(people).toEqual([])
     expect(
       fileSets.map((fileSet) => ({
-        files: fileSet.origin.pickedFiles.map(({ fileName }) => fileName),
-        format: fileSet.origin.format,
+        files: fileSet.placed.origin.pickedFiles.map(({ fileName }) => fileName),
+        format: fileSet.placed.origin.format,
         resourceTypes: fileSet.rowsByResourceType.map(({ resourceType }) => resourceType),
-        notes: fileSet.notes,
-        formatFileSets: fileSet.formatFileSets,
+        notesSaidInSection: fileSet.notesSaidInSection,
       }))
     ).toEqual([
       {
         files: ['with-row.har'],
         format: 'har',
         resourceTypes: ['Observation'],
-        notes: [],
-        formatFileSets: 4,
+        notesSaidInSection: [],
       },
       {
         files: ['with-notes.har'],
         format: 'har',
         resourceTypes: [],
-        notes: [routineNote],
-        formatFileSets: 4,
+        notesSaidInSection: [routineNote],
       },
       {
         files: ['unreadable.pdf'],
         format: 'lifelabs-pdf',
         resourceTypes: [],
-        notes: [],
-        formatFileSets: 2,
+        notesSaidInSection: [],
       },
       {
         files: ['report.pdf'],
         format: 'lifelabs-pdf',
         resourceTypes: [],
-        notes: [],
-        formatFileSets: 2,
+        notesSaidInSection: [],
       },
     ])
+  })
+
+  it('gives a DICOM study that could not be read one section, whatever number of files it holds', () => {
+    // Arrange
+    const study = FileSet.unreadable({
+      origin: FileSetOrigin.fromPickedFiles('dicom', [
+        pickedFile(0, 'scan-1.dcm'),
+        pickedFile(1, 'scan-2.dcm'),
+      ]),
+      settings: formatRegistry.dicom.defaultSettings,
+      error: new ParseResult.ParseError({
+        issue: new ParseResult.Type(Schema.Unknown.ast, 'scan-1.dcm', 'rejected'),
+      }),
+    })
+
+    // Act
+    const { fileSets } = automaticChoiceSectionsOf({
+      ...reviewedPlanOf(planOfEntries([])),
+      fileSets: [study],
+    })
+
+    // Assert
+    expect(
+      fileSets.map(({ placed }) => placed.origin.pickedFiles.map(({ fileName }) => fileName))
+    ).toEqual([['scan-1.dcm', 'scan-2.dcm']])
   })
 
   it('says only a format with a settings picker has settings', () => {

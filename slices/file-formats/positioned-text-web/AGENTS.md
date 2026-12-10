@@ -23,7 +23,7 @@ positioned-text preview viewer is React and would land as a separate
   `extractPositionedText`, a rejection becoming `UnreadablePdf`.
   `importer-react` provides it to the import's side effects
   (`ImportMachine.handleSideEffect`, in `use-import-machine.ts`), whose
-  reads (`readPickedFiles`, `readFormatAgain`) require it.
+  reads (`readPickedFiles`, `readFileSetAgain`) require it.
 - `src/index.ts` — the package barrel.
 
 ## Layering

@@ -5,9 +5,9 @@
  *
  * @remarks
  * {@link make} groups a format's picks into file sets, decodes each set, and
- * folds a set that fails into `unreadableFiles` rows. It returns each set's
- * decode apart, with its picked files and its records under their local keys,
- * because `importer-core`'s Place step (`fileCopiesOf`) mints each set's
+ * keeps a set that fails apart, as an `unreadableFileSets` entry. It returns
+ * each set's decode apart, with its picked files and its records under their
+ * local keys, because `importer-core`'s Place step (`fileSetsOf`) mints each set's
  * source files, builds its importer-assigned keys and places its records under the ids
  * they are written under.
  *
@@ -121,8 +121,8 @@ const groupFiles = (
  *
  * @remarks
  * Sets are decoded concurrently and each is independent: one that rejects
- * yields an `unreadableFiles` row per picked file in it while the rest stay
- * reviewable.
+ * is an `unreadableFileSets` entry, its picked files and why, while the rest
+ * stay reviewable.
  */
 const make = <TFormat extends string, TSettings, R = never>(
   config: Config<TFormat, TSettings, R>
@@ -133,11 +133,9 @@ const make = <TFormat extends string, TSettings, R = never>(
     return Effect.partition(
       grouped.fileSets,
       (pickedFiles) =>
-        Effect.mapError(config.decodeFileSet(pickedFiles, settings), (error) =>
-          // A set is read as a whole, so a set that rejects rejects every
-          // picked file in it — each with its own row, naming the file the
-          // reviewer picked.
-          pickedFiles.map((file) => FormatDecode.makeUnreadableFile(config.format, file, error))
+        Effect.mapError(
+          config.decodeFileSet(pickedFiles, settings),
+          (error): FormatDecode.UnreadableFileSet => ({ pickedFiles, error })
         ),
       { concurrency: 'unbounded' }
     ).pipe(
@@ -145,14 +143,10 @@ const make = <TFormat extends string, TSettings, R = never>(
         format: config.format,
         files,
         fileSets,
-        // The picked files no set claimed come first, in the order they were
-        // picked, ahead of the sets that rejected.
-        unreadableFiles: [
-          ...grouped.unreadable.map((one) =>
-            FormatDecode.makeUnreadableFile(config.format, one.file, one.error)
-          ),
-          ...rejected.flat(),
-        ],
+        unreadableFiles: grouped.unreadable.map((one) =>
+          FormatDecode.makeUnreadableFile(config.format, one.file, one.error)
+        ),
+        unreadableFileSets: rejected,
       }))
     )
   }

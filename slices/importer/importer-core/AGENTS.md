@@ -41,7 +41,7 @@ machine runs. The values two or more machines know are in `domain/`.
 
 | Folder                         | Holds                                                                  | Imported as                             |
 | ------------------------------ | ---------------------------------------------------------------------- | --------------------------------------- |
-| `src/formats/`                 | which formats exist, and each format's settings                        | `importer-core/formats`                 |
+| `src/formats/`                 | which formats exist, and each format's settings type                   | `importer-core/formats`                 |
 | `src/domain/`                  | the values two or more machines know                                   | `importer-core/domain`                  |
 | `src/merging/`                 | what an incoming record contributes to an existing one, in merge order | not exported                            |
 | `src/planning/`                | the Planning machine and the pipeline steps it runs                    | `importer-core/planning`                |
@@ -127,19 +127,19 @@ person to pick files or start over.
 A step's operations are in the folder of the machine that runs them. The
 values it hands on are in `domain/` when another machine knows them:
 
-| Step    | Its operations                                                          | The values it hands on                                                                  |
-| ------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Batch   | `planning/read-files/claim-picks.ts`                                    | `UnrecognizedFile` (`domain/batch/`)                                                    |
-| Decode  | `planning/read-files/decode-format.ts`                                  | none of its own                                                                         |
-| Place   | `planning/read-files/place-decoded.ts`, `file-copies-of.ts`             | `FileSetOrigin`, `PlacedResource` (`domain/records/`), `FormatCopies` (`domain/batch/`) |
-| Group   | `planning/plan-batch/group-placed-resources.ts`, `locate-references.ts` | `RecordKey`, `IncomingRecord`, `RecordReferences` (`domain/records/`)                   |
-| Match   | `planning/plan-batch/match/`                                            | `MatchedRecord`, `MatchedExternalReference`, `ExistingRecord` (`domain/matches/`)       |
-| Suggest | `planning/plan-batch/suggest-plan.ts`, `suggest-record.ts`              | `Suggestion`, `PlanEntry`, `ImportPlan` (`domain/plan/`)                                |
-| Resolve | `review/resolve/`                                                       | `PlanResolution`, `ImportWrite`, `PlanTotals` (`review/resolve/`)                       |
-| Write   | the Writing machine's handler (`writing/writing-machine.ts`)            | `WriteFailure` (`writing/`)                                                             |
+| Step    | Its operations                                                          | The values it hands on                                                             |
+| ------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Batch   | `planning/read-files/claim-picks.ts`                                    | `UnrecognizedFile` (`domain/batch/`)                                               |
+| Decode  | `planning/read-files/read-picked-files.ts`                              | none of its own                                                                    |
+| Place   | `planning/read-files/place-decoded.ts`, `file-sets-of.ts`               | `FileSetOrigin`, `PlacedResource` (`domain/records/`), `FileSet` (`domain/batch/`) |
+| Group   | `planning/plan-batch/group-placed-resources.ts`, `locate-references.ts` | `RecordKey`, `IncomingRecord`, `RecordReferences` (`domain/records/`)              |
+| Match   | `planning/plan-batch/match/`                                            | `MatchedRecord`, `MatchedExternalReference`, `ExistingRecord` (`domain/matches/`)  |
+| Suggest | `planning/plan-batch/suggest-plan.ts`, `suggest-record.ts`              | `Suggestion`, `PlanEntry`, `ImportPlan` (`domain/plan/`)                           |
+| Resolve | `review/resolve/`                                                       | `PlanResolution`, `ImportWrite`, `PlanTotals` (`review/resolve/`)                  |
+| Write   | the Writing machine's handler (`writing/writing-machine.ts`)            | `WriteFailure` (`writing/`)                                                        |
 
 `planning/read-files/read-picked-files.ts` composes Batch, Decode and Place
-into the read of a batch (`BatchCopies`, `domain/batch/`), and
+into the read of a batch (`BatchAsRead`, `domain/plan/`), and
 `planning/plan-batch/plan-import.ts` composes Group, Match and Suggest into
 its plan.
 
@@ -188,11 +188,10 @@ it and import no machine.
 
 ### `src/formats/` — the formats
 
-Which formats exist, and each format's settings. It imports no other folder
-of the package. Exports `formatRegistry`, `formatKinds`,
-`defaultFormatSettings`, `isSourceFileOf`, `BoundFormat`,
-`DecodeRequirements`, `FormatKind` and `FormatSettings`, and
-`formatsChangedBetween`, which only `planning/` and `import-machine/` use.
+Which formats exist, and each format's settings type. It imports no other
+folder of the package. Exports `formatRegistry`, `formatKinds`,
+`isSourceFileOf`, `BoundFormat`, `DecodeRequirements`, `FormatKind` and
+`FormatSettings`.
 
 - `registry.ts` — the closed, compile-time **`formatRegistry`**:
   `{ har, 'lifelabs-pdf', dicom }`, each entry the format's `FileImporter`,
@@ -205,19 +204,16 @@ of the package. Exports `formatRegistry`, `formatKinds`,
   whether a resource is a format's own source file, the `DocumentReference`
   Place minted for a picked file (`PickedFile.isSourceFile` under
   the format's constants).
-  **`FormatSettings`** is the per-format settings record and the source of
-  truth, `null` for a format with no settings (HAR) — **`FormatKind`** is its
-  key union, **`defaultFormatSettings`** the seed a new import starts from,
-  and **`formatKinds`** the typed registry-order walk, _derived_ from
+  **`FormatSettings`** is each format's settings type by tag, `null` for a
+  format with no settings (HAR) — **`FormatKind`** is its key union, and
+  **`formatKinds`** the typed registry-order walk, _derived_ from
   `formatRegistry` rather than listed, because a hand-written
-  `readonly FormatKind[]` was the one slot a missing format could slip through silently.
-  `defaultFormatSettings`, by contrast, is written out per format on purpose:
-  `Object.fromEntries` erases the key-to-value correlation the record's type
-  states, so a derived version needs an `as FormatSettings` and checks nothing,
-  while the literal makes a missing format a compile error. Adding a format is
-  one `FormatSettings` entry, one registry entry, one default. All three are
-  mapped or exhaustive types over `FormatKind`, so missing any of them is a
-  compile error.
+  `readonly FormatKind[]` was the one slot a missing format could slip
+  through silently. A file set is first read under its format's
+  `defaultSettings`, read off its registry entry; a caller that needs
+  another default passes a registry whose entry says so. Adding a format is
+  one `FormatSettings` entry and one registry entry, both mapped or
+  exhaustive types over `FormatKind`, so missing either is a compile error.
 
 ### `src/domain/` — the values two or more machines know
 
@@ -334,22 +330,33 @@ folders of the package. No app names them.
   **`make`**; **`isReferenced`** (it has a referrer) and **`referrersOf`**
   (none when nothing references it). `locateReferences` computes it.
 
-#### `batch/` — a batch read as copies
+#### `batch/` — a batch read as file sets
 
 - **`UnrecognizedFile`** (`unrecognized-file.ts`) — a picked file no
   registered format claimed, as plain data: its `id`, its `title` and the
   one pick as `files`. Batch's `unrecognizedFileOf` makes one.
-- **`FormatCopies<TFormat>`** (`format-copies.ts`) — what one format's
-  decode brings to an import, as Place finished it: `{ format, files,
-  copies, notes, unreadableFiles }`. **`FileSetNotes`** `{ origin, notes }`
-  is the notes one file set's decode left, each a `FileSetNote` saying its
-  job. `fileCopiesOf` makes both (see
-  `planning/read-files/`).
-- **`BatchCopies`** (`batch-copies.ts`) — a picked batch read as copies:
-  each claimed format's `FormatCopies<FormatKind>` in registry order
-  (`formats`), and the picks no format claimed (`unrecognizedFiles`).
-  **`copiesOf(batchCopies)`** is every format's copies, format by format in
-  registry order: the plan's order. `readPickedFiles` makes one.
+- **`FileSet`** (`file-set.ts`) — one file set as Place gives it, and the
+  settings it was read under, of its own format's settings type. `Read`
+  holds its records (the copies it brings, its source files first, in plan
+  order) and the notes its decode left; `Unreadable` holds why: its
+  format's decode rejected it, or Place could not finish it. An unreadable
+  file set keeps its settings because a setting may be why. **`Of<K>`** is
+  a file set of a format among `K`, one member per format; **`Type`** is
+  `Of<FormatKind>`. A function that needs a file set's format and settings
+  to agree takes `Of<K>` for a generic `K`; a type predicate over it is
+  written `fileSet is FileSet.Type & FileSet.Of<K>`. **`read`** and
+  **`unreadable`** make one, **`isRead`** tells them apart, and
+  **`recordsOf`** is a file set's records, none when it could not be read.
+  `fileSetsOf` makes them (see `planning/read-files/`).
+- **`RequestedSettings`** (`requested-settings.ts`) — each file set's
+  settings as the reviewer last set them, by origin: per format, a
+  `TextKeyedMap` from origin to that format's settings. A file set it does
+  not hold has the settings it was read under. **`empty`**,
+  **`requestedSettingsOf`** (what the reviewer last set, else as read), **`hasSettingsChanged`**
+  (its requested settings are not those it was read under) and
+  **`withSettingsChanged`** (a `SettingsChanged`'s settings set on its
+  origins). The import holds one at Reviewing and Writing; the Planning
+  machine's `ReadFilesAgain` reads under one.
 
 #### `matches/` — what the server holds of a record
 
@@ -527,10 +534,22 @@ folders of the package. No app names them.
   edited in `before` whose edit `after`, the plan after a change, no
   longer holds: the edits a change removes, which the page asks about
   before it makes the change.
-- **`BatchAsRead`** (`planned-batch.ts`) — a batch as read:
-  its copies (`batchCopies`), the settings it was read under (`settings`),
-  and when it was first read (`readAt`). The Planning machine's side
-  effects take it and its reads answer with it.
+- **`BatchAsRead`** (`planned-batch.ts`) — a batch as read: its file sets,
+  read or unreadable, in plan order (`fileSets`), each holding the settings
+  it was read under; the picks a format claimed that are in no file set,
+  because its `groupBy` rejected them (`unreadableFiles`); the picks no
+  format claimed (`unrecognizedFiles`); and when it was first read
+  (`readAt`). The Planning machine's side effects take it and its reads
+  answer with it. **`copiesOf(batch)`** is every copy its file sets bring,
+  file set by file set: the plan's order. **`notesOf(registry, batch,
+  fileSet)`** is every note of a file set: those its decode left, then
+  those its format's `notesAcrossFileSets` makes of it beside the batch's
+  other read file sets of the format; none for a file set that could not be
+  read. A note about several file sets is held by none of them, so a file
+  set read again cannot leave another's stale; every reader of a file set's
+  notes goes through `notesOf`. Its registry is a **`NotesRegistry`**, each
+  format's `notesAcrossFileSets`, which `ReadRegistry` and both registries
+  satisfy.
 - **`PlannedBatch`** (`planned-batch.ts`) — a
   `BatchAsRead` and its plan. The Planning machine hands it on. Each
   choice of the reviewer gives a new one, under review as a `Review`
@@ -650,31 +669,32 @@ Merge vocabulary:
 
 ### `src/planning/` — the Planning machine
 
-A picked batch read as copies of records and planned against what the
-server holds, and the machine that waits on the files and the server's
-searches to do it. It imports `formats/`, `domain/` and `merging/`.
+A picked batch read as file sets and planned against what the server
+holds, and the machine that waits on the files and the server's searches to
+do it. It imports `formats/`, `domain/` and `merging/`.
 
 Exports `matchAgainstServer`, `noServer`, `Matcher`, `MatchFailure`,
-`fileCopiesOf` and `PlacingFormat`. `PlanningMachine` is exported for
+`fileSetsOf` and `PlacingFormat`. `PlanningMachine` is exported for
 `import-machine/`; the page names only its `Environment`, what the Planning
-machine's handlers run with. `readPickedFiles`, `ReadRegistry` and
-`planImport` are exported for `import-with-suggestions/`.
-`groupPlacedResources`, `suggestPlan` and `MatchedRecords` are exported for
-importer-react's test builder. `readFormatAgain`, `claimPicks`,
-`decodeFormat` and Match's three parts stay inside the folder.
+machine's handlers run with. `readPickedFiles`, `readFileSetAgain`,
+`ReadRegistry` and `planImport` are exported for
+`import-with-suggestions/` and headless callers. `groupPlacedResources`,
+`suggestPlan` and `MatchedRecords` are exported for importer-react's test
+builder. `claimPicks` and Match's three parts stay inside the folder.
 
 #### `PlanningMachine` (`planning-machine.ts`)
 
 Its state is `ReadingFiles { waitingOn }` (a `ReadFiles` or a
 `ReadFilesAgain`) or `PlanningBatch { waitingOn }` (a `PlanBatch`). Its
-starts are **`startReadingFiles(settings, picks)`**, a read, and
-**`startReadingFilesAgain(settings, plannedBatch)`**, a read again of
-every format whose settings differ from those the batch was read under
-(`formatsChangedBetween`). The batch keeps the instant it was first read.
-Its side effects are `ReadFiles { picks, settings }`: read `picks` under
-`settings`; `ReadFilesAgain { batch, formats, settings }`: read `formats`
-of `batch` again under `settings`; and `PlanBatch { batch }`: match
-`batch`'s copies against the server and plan them. Each `batch` is a
+starts are **`startReadingFiles(picks)`**, a read, and
+**`startReadingFilesAgain(settings, plannedBatch)`**, a read again under
+`settings`, each file set's requested settings (`RequestedSettings`). The
+batch keeps the instant it was first read. Its side effects are
+`ReadFiles { picks }`: read `picks`, each file set under its format's
+`defaultSettings`; `ReadFilesAgain { batch, settings }`: read again the
+file sets of `batch` whose settings in `settings` are not the ones they
+were read under; and `PlanBatch { batch }`: match `batch`'s copies against
+the server and plan them. Each `batch` is a
 `BatchAsRead`. `ReadFiles` and `ReadFilesAgain` run Batch, Decode and
 Place. `PlanBatch` runs Group, Match and Suggest, so in `PlanningBatch`
 the machine waits on the server's searches.
@@ -689,12 +709,12 @@ Its events:
   that failed.
 
 Its handlers: **`handleReadFilesSideEffect(registry, readFiles)`** reads the
-picks (`readPickedFiles`) and answers with the batch as read: its copies,
-the read's settings, and the clock's instant when the read starts.
-**`handleReadFilesAgainSideEffect(registry, readFilesAgain)`** reads each
-format asked again (`readFormatAgain`) and answers with the batch as read
-again: its copies, the read again's settings, and the instant the batch
-was first read.
+picks (`readPickedFiles`) and answers with the batch as read, at the
+clock's instant when the read starts.
+**`handleReadFilesAgainSideEffect(registry, readFilesAgain)`** reads again,
+concurrently, each file set whose settings changed (`readFileSetAgain`)
+and answers with the batch as read again: every other file set as it was,
+each in its place, and the instant the batch was first read.
 **`handlePlanBatchSideEffect(matcher, planBatch)`** matches the batch's
 copies against the server and plans them (`planImport`).
 **`handleSideEffect(environment, sideEffect)`** runs any of them. Its **`Environment<E, R>`**
@@ -707,31 +727,33 @@ require between them. **`failedAnswerTo`** answers `ReadFiles` and
 #### `read-files/` — Batch, Decode and Place
 
 The read of a batch, which `ReadFiles` and `ReadFilesAgain` run. It takes
-the registry, every format's settings and a picked batch, and gives a
-`BatchCopies`. Batch claims the picks, Decode runs each claimed format's
-decode, and Place finishes each file set.
+the registry and a picked batch, and gives a `BatchAsRead` but for when it
+was read. Batch claims the picks, Decode runs each claimed format's decode,
+and Place finishes each file set.
 
-- `read-picked-files.ts` — **`readPickedFiles(registry, settings,
-  picks)`** reads a picked batch as copies of records for the import plan,
-  planning nothing: it claims the picks (`claimPicks`) and decodes each
-  claimed format concurrently, reading it as copies (`decodeFormat` with
-  `fileCopiesOf`). It gives a `BatchCopies` (`domain/batch/`), the picks
-  no format claimed as `UnrecognizedFile`s (`unrecognizedFileOf`).
-  **`readFormatAgain(registry,
-  settings, format, batchCopies)`** reads one format of a read batch again
-  under new settings: the picked files its entry holds (`files`) decoded
-  again and read as copies (`decodeFormat` with `fileCopiesOf`), that
-  entry replaced in its place and every other format's passed back as it
-  was, since decoding a PDF's text or a study's headers is the cost; the
-  batch as it was for a format that claimed nothing. The picks keep the ids
-  `claimPicks` gave them, so every importer-assigned key, and every record key built
-  on one, comes out as before. The files live on the entry because it is the one value that says what the format read:
-  a caller re-claiming them from the original picks would hold the picks
-  beside the batch and claim them a second time.
+- `read-picked-files.ts` — **`readPickedFiles(registry, picks)`** reads a
+  picked batch as file sets for the import plan, planning nothing: it
+  claims the picks (`claimPicks`) and decodes each claimed format
+  concurrently under its `defaultSettings` (generic in `K`, so
+  `registry[format]` and its settings stay correlated with no per-format
+  `Match` branch), reading each decode as file sets (`fileSetsOf`). It
+  gives the file sets, format by format in registry order; the picks a
+  format's `groupBy` put in no file set (the decodes' `unreadableFiles`);
+  and the picks no format claimed as `UnrecognizedFile`s
+  (`unrecognizedFileOf`). **`readFileSetAgain(registry, origin,
+  settings)`** reads one file set again under `settings`: its format's
+  `decode` on its own picked files, then Place. A format's `decode` groups
+  the files it is given, and its `groupBy` takes no settings, so given one
+  file set's picked files it gives that file set back; anything else is a
+  defect. The picked files keep the ids `claimPicks` gave them, so every
+  importer-assigned key, and every record key built on one, comes out as
+  before. Decoding a PDF's text or a study's headers is the cost, so
+  nothing else is decoded.
 - `claim-picks.ts` — the read half's claiming, as pure functions over a
-  **`ReadRegistry<R>`** (`format`, `detect` and `decode` of each format's
-  `FileImporter`, its decodes requiring `R`, and the `sourceFileFormat`,
-  `linkSourceFile` and `linkToSourceFiles` Place reads — deliberately not the whole
+  **`ReadRegistry<R>`** (`format`, `detect`, `defaultSettings` and
+  `decode` of each format's `FileImporter`, its decodes requiring `R`, the
+  `sourceFileFormat`, `linkSourceFile` and `linkToSourceFiles` Place reads,
+  and the `notesAcrossFileSets` `notesOf` reads — deliberately not the whole
   `BoundFormat`, so a test can stand up a fake registry with just those
   fields). A decode requires the `R` of the registry it is handed:
   `DecodeRequirements` for `formatRegistry`, `never` for a fake whose
@@ -750,20 +772,12 @@ decode, and Place finishes each file set.
   `FormatDetector.claiming`) and `claimPicks` — are module-level exports
   for this package's own steps and tests and are **not** re-exported from
   `index.ts`: the shell drives the whole read, never a leg of it.
-- `decode-format.ts` — **`decodeFormat`** runs one format's `decode` on the
-  picks it claimed under its own settings (generic in `K` so `registry[kind]`
-  and `settings[kind]` stay correlated with no per-format `Match` branch),
-  then the import step it is handed: `fileCopiesOf` in `readPickedFiles` and
-  `readFormatAgain`. A module-level export for this package's own steps
-  and tests, **not** re-exported from `index.ts`: the shell drives the whole
-  read, never a leg of it.
-- `place-decoded.ts` — **Place**'s steps, which the import
-  plan's copies (`fileCopiesOf`) run over each file set of a format's
-  decode, reading the **`PlacingFormat`** off the format's importer
-  (`sourceFileFormat`, `linkSourceFile`, `linkToSourceFiles`).
-  **`mintSourceFiles`** mints a source file for **every** picked file
-  (`Schema.encode(PickedFile.FromDocumentReference)`, its
-  `masterIdentifier` what the picked file identified itself as).
+- `place-decoded.ts` — **Place**'s steps, which `fileSetsOf` runs over
+  each file set of a format's decode, reading the **`PlacingFormat`** off
+  the format's importer (`sourceFileFormat`, `linkSourceFile`,
+  `linkToSourceFiles`). **`mintSourceFiles`** mints a source file for
+  **every** picked file (`Schema.encode(PickedFile.FromDocumentReference)`,
+  its `masterIdentifier` what the picked file identified itself as).
   **`linkAndStamp`** runs `linkSourceFile` over each source file with the
   set's records, then `linkToSourceFiles` over every record with each picked
   file and its linked source file, then stamps every record's `meta.source`
@@ -772,37 +786,27 @@ decode, and Place finishes each file set.
   stamp is independent of the order the files were picked in,
   `MetaSource.stampAdopted`). The copies keep each set's records as they
   are; the copies of one record across sets and files are grouped into one
-  record by the plan (`planImport`). Every set goes through
-  **`finishEachFileSet(importer, decoded, finishFileSet)`**, which runs one
-  set's step over each set concurrently: a set whose source file cannot be
-  minted, or whose `linkToSourceFiles` fails with
-  `FileImporter.SourceFileNotFound`, becomes one `unreadableFiles` row per
-  picked file, after the decode's own, while the rest are kept. It provides
-  `PickedFile.Format` from the importer's `sourceFileFormat`, so what it
-  returns requires nothing.
-- `file-copies-of.ts` — **`fileCopiesOf(importer, decoded)`** reads one
-  format's decode as `PlacedResource`s, file set by file set, through Place's
-  steps: each set's source files minted (`mintSourceFiles`), its records placed
-  (`DecodedFileSet.placedRecordsOf`: placeholders added, dispenses filed) and
-  put in their rows under the ids placing decided with their references as
-  decoded (`DecodedFileSet.placedRowsOf`), then linked and stamped
-  (`linkAndStamp`), so a format's hooks see the ids they read and `meta.source`
-  is the set's representative. No reference between a set's records is resolved:
-  where it lands is the reviewer's choice of the record it names. The copies are
-  each set's source files (`PlacedResource.fromSourceFile`), then its records
-  (`PlacedResource.fromPlacedRow`). It never fails: its result,
-  **`FormatCopies<TFormat>`** `{ format, files, copies, notes,
-  unreadableFiles }`, its decode's format beside what it read, holds the
-  picked files the format claimed (`files`, as its decode's
-  `FormatDecode.Decoded` has them, every one whether it was read or not),
-  which reading the format again decodes, and its notes file set by file
-  set (**`FileSetNotes`** `{ origin, notes }`, one per set whose decode
-  noted something), so the page shows each set's notes by their jobs. It reports a set Place cannot
-  finish (`finishEachFileSet`: a source file that
-  cannot be minted, a placeholder its schema rejects,
-  `FileImporter.SourceFileNotFound` from a hook) as an unreadable row per
-  picked file of the set, after the decode's own, and keeps the other sets'
-  copies and notes.
+  record by the plan (`planImport`).
+- `file-sets-of.ts` — **`fileSetsOf(importer, settings, decoded)`** reads
+  one format's decode, run under `settings`, as `FileSet`s, in the order of
+  their first picked files. Each set it decoded goes through Place's steps,
+  concurrently and each on its own: its source files minted
+  (`mintSourceFiles`), its records placed (`DecodedFileSet.placedRecordsOf`:
+  placeholders added, dispenses filed) and put in their rows under the ids
+  placing decided with their references as decoded
+  (`DecodedFileSet.placedRowsOf`), then linked and stamped (`linkAndStamp`),
+  so a format's hooks see the ids they read and `meta.source` is the set's
+  representative. No reference between a set's records is resolved: where
+  it lands is the reviewer's choice of the record it names. A `Read` file
+  set's records are its source files (`PlacedResource.fromSourceFile`), then
+  its records (`PlacedResource.fromPlacedRow`), beside the notes its decode
+  left. A set Place cannot finish (a source file that cannot be minted, a
+  placeholder its schema rejects, `FileImporter.SourceFileNotFound` from a
+  hook) is `Unreadable`, and so is each set the decode rejected
+  (`unreadableFileSets`). It never fails. The picks the format's `groupBy`
+  put in no file set are in none of the file sets it gives: they are the
+  decode's `unreadableFiles`. It provides `PickedFile.Format` from the
+  importer's `sourceFileFormat`, so what it returns requires nothing.
 
 #### `plan-batch/` — Group, Match and Suggest
 
@@ -1415,7 +1419,7 @@ own. `landReferences` is a step of resolving.
   record two sets bring counts in each set's line, once however many
   copies it brings, the sets (one per `FileSetOrigin.idOf`) in the order
   they first bring a record.
-- `import-write-links.test.ts` runs two imports through `fileCopiesOf`,
+- `import-write-links.test.ts` runs two imports through `fileSetsOf`,
   `planImport`, `resolvePlan` and `ImportWrite.of`, the second against the
   server the first wrote: a server record's reference the first left
   unlinked (a stub for a record not added, or a reference to a record in no
@@ -1462,11 +1466,11 @@ write may have landed.
 
 The import is a machine too, the parent of the other three. It is the one
 place that knows the phases and more than one machine. It owns what is
-between and beyond the machines: the settings, starting over, the read
-again beside a review, and the failures of the last read again and the
-last write. It holds no list of picks: they ride in `FilesPicked` and in
-the Planning machine's `ReadFiles`, and once read, each format's copies
-hold the picks it claimed (`FormatCopies`' `files`).
+between and beyond the machines: each file set's requested settings,
+starting over, the read again beside a review, and the failures of the
+last read again and the last write. It holds no list of picks: they ride
+in `FilesPicked` and in the Planning machine's `ReadFiles`, and once read,
+each file set holds its picks (its `origin`).
 
 The package exports it as one namespace, **`ImportMachine`**, which names
 its parts as every machine names its own. `import-machine.ts` gathers them
@@ -1475,17 +1479,16 @@ from the files below. `index.ts` exports the namespace, and beside it
 imports `formats/`, `domain/` and the three machines' folders.
 From Reviewing to Done it holds the review the Review machine makes.
 
-- `import-state.ts` — what the import holds. **`State`** is
-  `{ settings, phase }`: every format's settings beside one phase. It is
-  a union with one member per phase (**`StateAt<K>`** is one), so
-  matching on `phase._tag` narrows the whole state. `settings` is every
-  format's settings as last set: what the next read runs under.
-  **`Phase`** is `Picking`, `Planning { planning }`, `Failed`,
-  `Reviewing { reviewing, readAgain, lastReadAgainFailure, lastWriteFailure }`,
-  `Writing { review, writing, lastReadAgainFailure }` or
-  `Done { review }`. `reviewing` is the Review machine's state, and
-  `review` the review it handed on.
-  **`initial(settings)`** is a new import at Picking. A
+- `import-state.ts` — what the import holds. **`State`** is `{ phase }`.
+  It is a union with one member per phase (**`StateAt<K>`** is one), so
+  matching on `phase._tag` narrows the whole state. **`Phase`** is
+  `Picking`, `Planning { planning }`, `Failed`,
+  `Reviewing { reviewing, requestedSettings, readAgain, lastReadAgainFailure, lastWriteFailure }`,
+  `Writing { review, writing, requestedSettings, lastReadAgainFailure }` or
+  `Done { review }`. `reviewing` is the Review machine's state, `review`
+  the review it handed on, and `requestedSettings` each file set's requested
+  settings (`RequestedSettings`), empty when the batch is first
+  reviewed. **`initial`** is a new import at Picking. A
   **`Transition`** is what an event does to it: the state it leads to
   and the side effects to run.
 - `apply.ts` — **`apply({ state, event })`**, the one function an event
@@ -1495,11 +1498,12 @@ From Reviewing to Done it holds the review the Review machine makes.
   phase changing nothing (`Match.orElse`): an event acts the same at most
   phases, so a new event must be decided but a new phase need not be.
 - `apply-import-event.ts` — the import's own events, at a phase that
-  takes them: `applyFilesPicked`, `applySettingsChanged`,
-  `applySettingsChangedAtReviewing`, `applyReadAgainAsked` and
-  `applyStartedOver`. A settings change at Reviewing sets the settings,
-  then starts the read again an ask starts. One function,
-  `withSettingsChanged`, sets a format's settings in a state.
+  takes them: `applyFilesPicked`, `applySettingsChangedAtReviewing`,
+  `applySettingsChangedAtWriting`, `applyReadAgainAsked` and
+  `applyStartedOver`. A settings change at Reviewing sets its file sets'
+  settings (`RequestedSettings.withSettingsChanged`), then starts the read
+  again an ask starts; at Writing it sets them for the review a failed
+  write goes back to.
 - `apply-machine-event.ts` — a machine's event, where the import runs
   that machine: `applyPlanningEventAtPlanning`,
   `applyPlanningEventAtReviewing` (to the read again under way, if any),
@@ -1513,9 +1517,11 @@ From Reviewing to Done it holds the review the Review machine makes.
   apply's: `transitionWhenFinished` and `transitionWhenFailed` each give
   the whole transition.
 - `import-event.ts` — **`Event`**: the import's own events,
-  `FilesPicked { picks }`, `SettingsChanged { format, formatSettings }`
-  (built by its generic constructor alone, so a format's settings have
-  its own type), `ReadAgainAsked` and `StartedOver`, beside each machine's events as
+  `FilesPicked { picks }`, `SettingsChanged { format, origins,
+  formatSettings }` (the settings of the file sets of `origins`, each of
+  `format`: one origin from a file set's picker; built by its generic
+  constructor alone, so the settings have their format's own type),
+  `ReadAgainAsked` and `StartedOver`, beside each machine's events as
   they are, each case named for its machine: `PlanningMachine { event }`,
   `ReviewMachine { event }` and `WritingMachine { event }`.
 - `import-side-effect.ts` — **`SideEffect`** (exported as a type only):
@@ -1523,10 +1529,11 @@ From Reviewing to Done it holds the review the Review machine makes.
   machine: `PlanningMachine { sideEffect }` and
   `WritingMachine { sideEffect }`.
 
-A `SettingsChanged` sets its format's settings at any phase. The movement
-between phases:
+A `SettingsChanged` sets its file sets' settings at Reviewing and Writing,
+the phases that hold them; at any other phase there is no file set to set,
+and it changes nothing. The movement between phases:
 
-- `StartedOver`: Picking, from any phase. Only the settings stay.
+- `StartedOver`: Picking, from any phase, with nothing kept.
 - `FilesPicked`: Planning, from any phase, the Planning machine giving
   its read. No files changes nothing.
 - `PlanningMachine` at Planning: to the Planning machine. When it hands on the
@@ -1544,7 +1551,9 @@ between phases:
 **The read again** is the Planning machine run a second time, at
 Reviewing, beside the Review machine. The import holds it in
 `readAgain`. It starts with `PlanningMachine.startReadingFilesAgain`,
-under the settings as set. A later change overtakes it. When it hands on
+under each file set's requested settings, and decodes again only the file
+sets whose requested settings are not those they were read under. A later
+change overtakes it. When it hands on
 its planned batch, the Review machine takes it
 (`ReviewMachine.applyReadAgainFinished`). When it fails, the review stays
 as it was, so the status reads not applied, and the import holds the
@@ -1556,7 +1565,7 @@ read (`ReadFilesAgain`) or the plan (`PlanBatch`). A read again that
 fails sets it. It stays through choices, a write and a write's failure,
 until the next read again starts. It is a fact about the settings that
 read again ran under: the settings status says it only while those are
-the settings as set.
+the requested settings.
 
 **The last write's failure** is `lastWriteFailure` at Reviewing. A write
 that fails sets it. It stays through choices and reads again, until the
@@ -1573,18 +1582,18 @@ next write.
   read again ends with the review as it was, and a write goes back to
   Reviewing as `Unanswered`.
 - **`SettingsStatus`** (`settings-status.ts`) — `Applied`,
-  `ReadingAgain` or `NotApplied { formats, readAgainFailure }`.
-  **`settingsStatusOf({ asSet, readUnder, isReadingAgain,
+  `ReadingAgain` or `NotApplied { origins, readAgainFailure }`.
+  **`settingsStatusOf({ requestedSettings, fileSets, isReadingAgain,
   lastReadAgainFailure })`** is `ReadingAgain` while the files are read
-  again. Else it says whether the plan read under `readUnder` was read
-  under every format's settings as set. `NotApplied` says why the last
+  again. Else it says whether each of the plan's file sets was read under
+  its requested settings; `NotApplied` names the file sets that were not, by
+  origin. It says why the last
   read again failed, as a **`ReadAgainFailure`**: `ReadingFilesFailed`
   (the files could not be read again) or `PlanningBatchFailed` (they were
   read again, and the batch could not be matched against the server and
-  planned). It says so only when that read again ran under the settings
-  as set. It is `None` when no read again failed under them: they were
-  set while the files were first read or while a write was sent, so none
-  was tried under them.
+  planned). It says so only when that read again ran under the requested
+  settings. It is `None` when no read again failed under them: they were
+  set while a write was sent, so none was tried under them.
 
 ### `src/import-with-suggestions/` — an import with no reviewer
 
@@ -1601,12 +1610,14 @@ indexes, and names no machine. Exports `importWithSuggestions`,
   (`resolvePlan`) at the clock's instant, read once, and writes it
   (`ImportWrite.of`), giving a
   **`SuggestedWrite`**, the resolution and the transaction's resources in
-  plan order. **`importWithSuggestions(registry, settings, picks,
-  matcher)`** reads the batch first (`readPickedFiles`) and imports its
-  copies (`copiesOf`) through it. Neither sends anything: a
-  **`SuggestedImport`** is the `BatchCopies` it read beside the
-  `SuggestedWrite`, so its `formats[].copies` are the copies the plan
-  was built from, the same resources the resolution's records hold; the
+  plan order. **`importWithSuggestions(registry, picks, matcher)`** reads
+  the batch first (`readPickedFiles`), each file set under its format's
+  `defaultSettings` in `registry`, and imports its copies (`copiesOf`)
+  through it. Neither sends anything: a **`SuggestedImport`** is the batch
+  it read (its file sets, the picks in none and the picks no format
+  claimed) beside the `SuggestedWrite`, so its file sets' records are the
+  copies the plan was built from, the same resources the resolution's
+  records hold; the
   caller persists the resources. A plan with records only a reviewer can
   decide fails either with **`UndecidedRecords`**, naming each
   **`UndecidedRecord`** by its key and title. A second run against a server holding the first run's writes
@@ -1614,10 +1625,11 @@ indexes, and names no machine. Exports `importWithSuggestions`,
   and is new on every import; its tests pin that the second run's every
   record is `OneIdentifierMatch` with no difference (`possibleMergeIntoPicked`)
   from the server record it merges into. The import golden pin in
-  `synthetic-data-core-js` runs `importWithSuggestions` with `noServer`; the
+  `synthetic-data-core-js` runs `importWithSuggestions` with `noServer`,
+  over a registry whose DICOM default time zone is fixed; the
   synthetic-data generators and their round-trip tests read one format's
-  decode with `fileCopiesOf` and run `importCopiesWithSuggestions` over it
-  with `noServer`.
+  decode with `fileSetsOf` and run `importCopiesWithSuggestions` over its
+  copies (`copiesOf`) with `noServer`.
 
 ### `src/testing/` and the tests
 

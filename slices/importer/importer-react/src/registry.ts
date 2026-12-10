@@ -85,8 +85,8 @@ const formatRegistry: { readonly [K in FormatKind]: FormatWithComponents<K> } = 
   }),
 }
 
-// Only what this module adds. `formatKinds`, `defaultFormatSettings`,
-// `FormatKind` and `FormatSettings` are `importer-core`'s and are imported
+// Only what this module adds. `formatKinds`, `FormatKind` and
+// `FormatSettings` are `importer-core`'s and are imported
 // from there directly — re-exporting them here gave the package two routes to
 // the same symbol, and it used both.
 export { formatRegistry, withComponents }

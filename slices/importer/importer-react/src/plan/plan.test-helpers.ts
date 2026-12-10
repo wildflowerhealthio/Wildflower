@@ -11,7 +11,9 @@ import {
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  type BatchCopies,
+  type BatchAsRead,
+  FileSet,
+  FileSetOrigin,
   type PlacedResource,
   type IncomingRecord,
   ImportPlan,
@@ -21,13 +23,18 @@ import {
   MatchedRecord,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
-import { defaultFormatSettings } from '@wildflowerhealthio/importer-core/formats'
+import {
+  type FormatKind,
+  formatRegistry,
+  type FormatSettings,
+} from '@wildflowerhealthio/importer-core/formats'
 import {
   groupPlacedResources,
   MatchedRecords,
   suggestPlan,
 } from '@wildflowerhealthio/importer-core/planning'
 import { type Review, reviewOf } from '@wildflowerhealthio/importer-core/review'
+import type { FileSetNote } from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, DateTime, Option, Schema } from 'effect'
 
@@ -167,36 +174,42 @@ const planOfEntries = (entries: readonly PlanEntry.Type[]): ImportPlan.Type => {
   return ImportPlan.withEntries(suggested, entries)
 }
 
+/** Each format's default settings, by tag, as the registry states them. */
+const DEFAULT_SETTINGS: {
+  readonly [K in FormatKind]: { readonly defaultSettings: FormatSettings[K] }
+} = formatRegistry
+
+/** The file set of `origin` read under its format's default settings, bringing `records` and noting `notes`, nothing unless given. */
+const readUnderDefaultSettings = <K extends FormatKind>(
+  origin: FileSetOrigin.Of<K>,
+  records: readonly PlacedResource.Type[],
+  notes: readonly FileSetNote.Type[] = []
+): FileSet.Of<K> =>
+  FileSet.read({
+    origin,
+    settings: DEFAULT_SETTINGS[origin.format].defaultSettings,
+    records,
+    notes,
+  })
+
 /**
- * The batch `plan`'s copies were read from: each format its copies' origins
- * name, in the order they first come, holding those copies, the files of
- * their sets, and nothing noted or unreadable.
+ * The batch `plan`'s copies were read from, but for when: a file set per
+ * origin its copies name, in the order they first come, each read under
+ * its format's default settings, holding those copies and noting nothing,
+ * and no file unread.
  */
-const batchCopiesOf = (plan: ImportPlan.Type): BatchCopies => ({
-  formats: groupInOrder(
+const batchOf = (plan: ImportPlan.Type): Omit<BatchAsRead, 'readAt'> => ({
+  fileSets: groupInOrder(
     placedResourcesOf(plan.entries.map(({ record }) => record)),
-    ({ origin }) => origin.format
-  ).map(({ key, items }) => ({
-    format: key,
-    files: Arr.dedupeWith(
-      items.flatMap(({ origin }) => origin.pickedFiles),
-      (left, right) => left.id === right.id
-    ),
-    copies: items,
-    notes: [],
-    unreadableFiles: [],
-  })),
+    ({ origin }) => FileSetOrigin.idOf(origin)
+  ).map(({ items }) => readUnderDefaultSettings(Arr.headNonEmpty(items).origin, items)),
+  unreadableFiles: [],
   unrecognizedFiles: [],
 })
 
-/** `plan` reviewed as the import's machine reviews it (`reviewOf`), read from {@link batchCopiesOf} under the default settings at {@link READ_AT}. */
+/** `plan` reviewed as the import's machine reviews it (`reviewOf`), read from {@link batchOf} at {@link READ_AT}. */
 const reviewedPlanOf = (plan: ImportPlan.Type): Review =>
-  reviewOf({
-    batchCopies: batchCopiesOf(plan),
-    settings: defaultFormatSettings,
-    readAt: READ_AT,
-    plan,
-  })
+  reviewOf({ ...batchOf(plan), readAt: READ_AT, plan })
 
 /** The sections of `review`'s automatic-choice records, each record titled as the plan page titles it (`referencedRecordsOf`). */
 const automaticChoiceSectionsOf = (
@@ -263,7 +276,7 @@ const automaticChoiceRowsOf = (
 export {
   automaticChoiceRowsOf,
   automaticChoiceSectionsOf,
-  batchCopiesOf,
+  batchOf,
   countingMinter,
   incomingRecordOf,
   needingDecision,
@@ -274,6 +287,7 @@ export {
   probableMatch,
   recordOfPlacedResources,
   READ_AT,
+  readUnderDefaultSettings,
   reviewedPlanOf,
   storedOf,
   tyraWire,
