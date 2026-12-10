@@ -1089,14 +1089,18 @@ The importer has no HTTP wire union to derive, so there is no separate
     identifier in mono ("No identifier"), any other record's resolved
     references as `field: display`, but those held in an extension
     (`extension`, `modifierExtension`: `isListedInRowDetail`), which are
-    counted last, "3 extension references" ("No references" for none), the display
-    being the title of the record of the import a reference names
+    counted last, "3 extension references" ("No references to these records" for none), the display
+    being what a reference shows a reader (`readableDisplayOf`): the title
+    of the record of the import it names
     (`PlanResolution.ResolvedReference`'s `namedRecordKey`, the plan's own
     naming, `namedRecordOf`), whatever its choice, with " (display only)"
     for a record not added or a reference that names nothing, else the
-    reference's own display, else its literal, else its identifier's value,
-    so a reference to an identifier several records carry, which the plan
-    names none of them by, still shows. `referencedRecordsOf` holds
+    reference's own display. A reference with neither has no part, and two
+    parts that read the same are one. A record's sheet shows such a
+    reference by its literal, else its identifier's value
+    (`referenceDisplayOf`), so a reference to an identifier several
+    records carry, which the plan names none of them by, still shows there.
+    `referencedRecordsOf` holds
     every record of the resolution by its key, each with its type, its
     title and how the plan counts it, which a record's sheet also reads.
   - `wording/describe-resource.ts` — a resource's one-line summary per type, read
