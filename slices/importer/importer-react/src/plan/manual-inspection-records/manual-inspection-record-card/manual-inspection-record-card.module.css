@@ -1,7 +1,7 @@
 /*
  * A record that needs a decision: a card holding its title and meta line
  * over its options (react-tundraish's RadioCardGroup). Its edge is the
- * warning colour while nothing is chosen. "Go to record" scrolls it into
+ * warning colour while nothing is chosen. The write bar's "2 records need a decision" scrolls the first into
  * view with room above it, below the status bar.
  */
 .manual-inspection-record-card {

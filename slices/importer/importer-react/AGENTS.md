@@ -672,11 +672,12 @@ The importer has no HTTP wire union to derive, so there is no separate
     `InlineSpinner`, **Importing…**). `ReadyToWriteSentence` is what the
     write does, before an Import that waits only while the files are read
     again. `UndecidedRecordLine` is a warning sentence naming the first
-    record with no choice, before a waiting Import with **Go to record**
-    (`GoToRecordButton`, which scrolls that record's card into view,
-    smoothly unless the reader asked for reduced motion, and focuses its
-    first radio) beside it in Import's card, so on a phone the way to
-    unblock Import sticks with it; the sentence is rendered empty when the
+    record with no choice, before a waiting Import with how many records
+    need a decision ("2 records need a decision", `GoToRecordButton`, which
+    scrolls the first one's card into view, smoothly unless the reader asked
+    for reduced motion, and focuses its first radio) beside it in Import's
+    card, so on a phone why Import waits, and the way to unblock it, stick
+    with it; the sentence is rendered empty when the
     plan does not hold the record, so Import's description keeps its
     target. `NothingToWriteSentence`, when nothing
     would be written, is a sentence alone, with no Import (one for a plan
@@ -703,9 +704,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     `EditsNotKeptLine` the edits it did not keep, as another ("1 edit was
     not kept: the files were read again under the new settings."): a read
     again keeps no edit. Below 768px the bar's own box goes (`display:
-    contents`), so the sentence, or the warning sentence and Go to record,
-    scroll with the page and only Import's own card (`write-bar__import`)
-    sticks.
+    contents`), so the sentence scrolls with the page and only Import's own
+    card (`write-bar__import`) sticks; from 768px the whole bar sticks.
+    While whichever sticks is stuck (react-kitchen-sink's `useIsStuck`), the
+    bar runs to the window's edges with the stuck bar's shadow
+    (react-tundraish's `--stuck-bar-filter`).
   - `automatic-choice-records/automatic-choice-records.tsx` — `AutomaticChoiceRecords`, the **Decided automatically** section,
     only when it has a section: a divider, the kicker "Optional",
     the heading, "N records. Matched by identifier, or with no similar
@@ -1374,7 +1377,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   `screen-fixtures.ts`' `tyraBanksHar` over `SERVER_A` and `SERVER_B`,
   offered the stored Patient already selected and written as one Patient
   carrying both servers' identifiers that both subjects name; two stored
-  namesakes left not selected, blocking Import, with Go to record focusing
+  namesakes left not selected, blocking Import, with its need-a-decision count focusing
   the card's first radio, and each of the namesake chosen, Save as a new
   record and Don't add written as chosen; the update checkbox partly
   checked, then taking every field, then none; every control of a card

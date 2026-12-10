@@ -42,7 +42,7 @@ import {
   DONT_ADD_LABEL,
   EXISTING_RECORDS_TITLE,
   EXISTING_SEARCH_FAILED_MESSAGE,
-  GO_TO_RECORD_LABEL,
+  needsADecisionLabel,
   identifierMatchTag,
   IMPORT_MORE_FILES_LABEL,
   IMPORTING_LABEL,
@@ -486,7 +486,7 @@ describe('ImporterScreen', () => {
       expect(writeButton().disabled).toBe(true)
 
       // Act
-      await userEvent.click(screen.getByRole('button', { name: GO_TO_RECORD_LABEL }))
+      await userEvent.click(screen.getByRole('button', { name: needsADecisionLabel(1) }))
 
       // Assert — the card scrolled to, its first radio focused
       expect(scrollIntoView.mock.contexts).toEqual([card])

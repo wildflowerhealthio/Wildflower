@@ -150,8 +150,12 @@ const selectRecordTitle = (record: RecordToSelect): string =>
  */
 const undecidedRecordLine = (record: RecordToSelect): string => `${selectRecordTitle(record)}.`
 
-/** The write bar's action that scrolls to the first record with no choice. */
-const GO_TO_RECORD_LABEL = 'Go to record'
+/**
+ * The write bar's action beside a waiting Import, which scrolls to the first
+ * record with no choice: "2 records need a decision".
+ */
+const needsADecisionLabel = (undecided: number): string =>
+  `${countOf(undecided, 'record')} ${undecided === 1 ? 'needs' : 'need'} a decision`
 
 /** The line under the Needs a decision heading: why these records are asked about. */
 const NEEDS_A_DECISION_LINE =
@@ -1102,7 +1106,6 @@ export {
   existingRecordsCutOffLine,
   fileSetLine,
   GAINS_WORD,
-  GO_TO_RECORD_LABEL,
   GRADED_ON_LINES,
   GRADE_LABELS,
   HIDE_LABEL,
@@ -1169,6 +1172,7 @@ export {
   summaryTitle,
   TRY_AGAIN_LABEL,
   undecidedRecordLine,
+  needsADecisionLabel,
   UNREADABLE_LINE,
   updatedOnText,
   updateWithImportLabel,

@@ -24,13 +24,13 @@ import {
 } from '../plan.test-helpers.ts'
 import {
   choicesNotKeptLine,
-  GO_TO_RECORD_LABEL,
   IMPORTING_LABEL,
   writeButtonLabel,
   NO_RECORDS_READ_SENTENCE,
   READING_AGAIN_MESSAGE,
   readySentence,
   settingsNotAppliedMessage,
+  needsADecisionLabel,
   undecidedRecordLine,
   writeFailureMessage,
 } from '../wording/plan-text.ts'
@@ -82,7 +82,7 @@ const writeButton = (review: Review): HTMLButtonElement =>
 afterEach(cleanup)
 
 describe('WriteBar', () => {
-  it('names the first record with no choice while one has none, with Go to record and Import disabled and described by it', () => {
+  it('names the first record with no choice while one has none, with how many need a decision and Import disabled and described by it', () => {
     const review = reviewedPlanOf(
       planOfEntries([
         needingDecision(incomingRecordOf(tyraWire(), 'Tyra'), [
@@ -96,7 +96,7 @@ describe('WriteBar', () => {
     const line = screen.getByRole('status')
     expect({
       line: line.textContent,
-      goToRecord: screen.getByRole('button', { name: GO_TO_RECORD_LABEL }) !== null,
+      goToRecord: screen.getByRole('button', { name: needsADecisionLabel(1) }) !== null,
       writeDisabled: writeButton(review).disabled,
       describedByLine: writeButton(review).getAttribute('aria-describedby') === line.id,
     }).toEqual({
