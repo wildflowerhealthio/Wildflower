@@ -1,15 +1,9 @@
 /*
- * The sentence naming the first record with no choice over Go to record:
- * below 768px in the page's flow, above Import's stuck card; from 768px in a
- * row beside Import in the write bar's one box.
+ * The warning sentence naming the first record with no choice, straight in
+ * the write bar: below 768px in the page's flow, above Import's stuck card;
+ * from 768px beside Go to record and Import in the bar's one box.
  */
 .undecided-record-line {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.undecided-record-line__sentence {
   margin: 0;
   font-size: var(--font-size-3);
   font-weight: var(--font-weight-2);
@@ -18,26 +12,9 @@
   text-wrap: pretty;
 }
 
-.undecided-record-line__go-to-record {
-  align-self: flex-start;
-}
-
 @media (min-width: 768px) {
   .undecided-record-line {
     flex: 1;
-    flex-direction: row;
-    align-items: center;
-    gap: var(--space-5) var(--space-8);
     min-width: 0;
-  }
-
-  .undecided-record-line__sentence {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .undecided-record-line__go-to-record {
-    align-self: center;
-    flex: none;
   }
 }

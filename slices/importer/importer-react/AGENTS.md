@@ -672,11 +672,13 @@ The importer has no HTTP wire union to derive, so there is no separate
     `InlineSpinner`, **Importing…**). `ReadyToWriteSentence` is what the
     write does, before an Import that waits only while the files are read
     again. `UndecidedRecordLine` is a warning sentence naming the first
-    record with no choice and **Go to record** (which scrolls that record's
-    card into view, smoothly unless the reader asked for reduced motion, and
-    focuses its first radio), before a waiting Import; the sentence is
-    rendered empty when the plan does not hold the record, so Import's
-    description keeps its target. `NothingToWriteSentence`, when nothing
+    record with no choice, before a waiting Import with **Go to record**
+    (`GoToRecordButton`, which scrolls that record's card into view,
+    smoothly unless the reader asked for reduced motion, and focuses its
+    first radio) beside it in Import's card, so on a phone the way to
+    unblock Import sticks with it; the sentence is rendered empty when the
+    plan does not hold the record, so Import's description keeps its
+    target. `NothingToWriteSentence`, when nothing
     would be written, is a sentence alone, with no Import (one for a plan
     whose records are all the same as existing ones, one for files no record
     could be read from). While the files are read again under changed settings the

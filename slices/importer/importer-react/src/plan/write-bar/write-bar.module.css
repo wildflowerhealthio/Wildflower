@@ -3,14 +3,16 @@
  *
  * Below 768px the bar's own box goes (`display: contents`), so its parts are
  * items of the page column: the sentence scrolls with the page, and Import
- * sits in its own card (`write-bar__import`) that sticks below the status
- * bar, the only part of the bar that does. With the bar's box gone the
+ * sits in its own card (`write-bar__import`), with Go to record before it
+ * while a record has no choice, that sticks below the status bar, the only
+ * part of the bar that does. When Go to record and a long Import label do
+ * not fit on one row, Import wraps below it. With the bar's box gone the
  * card's containing block is the page column, so the column's section gap
  * would set it far apart from its sentence: its negative top margin takes
  * most of that gap back.
  *
- * From 768px the bar is one stuck card with the sentence and Import side by
- * side, and Import's own card goes.
+ * From 768px the bar is one stuck card with the sentence, Go to record and
+ * Import side by side, and Import's own card goes.
  *
  * Both stick below the status bar, read through `--safe-area-inset-top` as
  * the page header reads it.
@@ -25,6 +27,9 @@
   top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
   z-index: 5;
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-5) var(--space-8);
   padding: var(--space-6) var(--space-7);
   border: 1px solid var(--card-color-border);
   border-radius: var(--radius-4);
