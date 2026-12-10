@@ -114,10 +114,10 @@ const SourceFileRowItem = ({
           {formatRegistry[row.format].display.title}
         </span>
         <span className={styles['server-source-file-rows__file-name']}>{fileName}</span>
-        {row.related.pipe(
-          Option.map((related) => (
+        {row.relatedReference.pipe(
+          Option.map(({ display }) => (
             <span key="source-of" className={styles['server-source-file-rows__related']}>
-              {sourceOfLine(related)}
+              {sourceOfLine(Option.fromNullable(display))}
             </span>
           )),
           Option.getOrNull
