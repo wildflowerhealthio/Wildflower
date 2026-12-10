@@ -102,25 +102,3 @@
   align-items: center;
   gap: var(--space-4);
 }
-
-.import-file-picker__spinner {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  border: 2px solid currentcolor;
-  border-right-color: transparent;
-  border-radius: 50%;
-  animation: import-file-picker-spin 0.7s linear infinite;
-}
-
-@keyframes import-file-picker-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .import-file-picker__spinner {
-    animation: none;
-  }
-}
