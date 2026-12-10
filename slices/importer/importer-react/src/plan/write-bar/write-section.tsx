@@ -1,0 +1,79 @@
+import type { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
+import { ImportWrite, type Review } from '@wildflowerhealthio/importer-core/review'
+import type { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
+import { Option } from 'effect'
+import { type JSX, useId } from 'react'
+
+import { ActionRequiredNotices } from '../action-required-notices.tsx'
+import { IMPORT_THESE_RECORDS_HEADING, IMPORT_THESE_RECORDS_LINE } from '../wording/plan-text.ts'
+import { ChoicesNotKeptLine } from './choices-not-kept-line.tsx'
+import { EditsNotKeptLine } from './edits-not-kept-line.tsx'
+import { NothingToWriteSentence } from './nothing-to-write-sentence.tsx'
+import { SettingsNotAppliedNotice } from './settings-not-applied-notice.tsx'
+import { WriteBar } from './write-bar.tsx'
+import { WriteFailureNotice } from './write-failure-notice.tsx'
+import styles from './write-section.module.css'
+
+/** What {@link WriteSection} shows and does. */
+interface WriteSectionProps {
+  readonly review: Review
+  /** Why the last write did not end in an import, when one was sent. */
+  readonly writeFailure: Option.Option<WriteFailure.Type>
+  /** Whether the write is in flight: Import is busy. */
+  readonly writeInFlight: boolean
+  /** Whether the plan shown was read under the reviewer's settings. */
+  readonly settingsStatus: SettingsStatus
+  /** How many of the reviewer's choices the last read again could not keep. */
+  readonly choicesNotKept: number
+  /** How many of the reviewer's edits the last read again did not keep. */
+  readonly editsNotKept: number
+}
+
+/**
+ * The **Import these records** section: its heading, and, while there is an
+ * Import, the line saying the records are written together or not at all;
+ * then the batch's
+ * action-required notes, why the last write failed, settings not applied, and choices and
+ * edits not kept, each only when it has something to say; then the
+ * {@link WriteBar}, or, when nothing would be written, a sentence saying so
+ * (`NothingToWriteSentence`) and no Import.
+ */
+const WriteSection = ({
+  review,
+  writeFailure,
+  writeInFlight,
+  settingsStatus,
+  choicesNotKept,
+  editsNotKept,
+}: WriteSectionProps): JSX.Element => {
+  const headingDomId = useId()
+  const isNothingToWrite = ImportWrite.isNothingToWrite(review.write)
+  return (
+    <section aria-labelledby={headingDomId} className={styles['write-section']}>
+      <div className={styles['write-section__heading']}>
+        <h2 id={headingDomId} className={styles['write-section__title']}>
+          {IMPORT_THESE_RECORDS_HEADING}
+        </h2>
+        {isNothingToWrite ? null : (
+          <p className={styles['write-section__line']}>{IMPORT_THESE_RECORDS_LINE}</p>
+        )}
+      </div>
+      <ActionRequiredNotices batchCopies={review.batchCopies} />
+      {writeFailure.pipe(
+        Option.map((failure) => <WriteFailureNotice key="write-failure" failure={failure} />),
+        Option.getOrNull
+      )}
+      <SettingsNotAppliedNotice settingsStatus={settingsStatus} />
+      <ChoicesNotKeptLine choicesNotKept={choicesNotKept} />
+      <EditsNotKeptLine editsNotKept={editsNotKept} />
+      {isNothingToWrite ? (
+        <NothingToWriteSentence overall={review.totals.overall} />
+      ) : (
+        <WriteBar review={review} writeInFlight={writeInFlight} settingsStatus={settingsStatus} />
+      )}
+    </section>
+  )
+}
+
+export { WriteSection }
+export type { WriteSectionProps }

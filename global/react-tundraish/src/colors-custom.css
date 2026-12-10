@@ -185,6 +185,15 @@
   --raised-chip-box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.04);
 
   /*
+   * Docked bar — a bar docked to the bottom of the window while the page
+   * scrolls under it (the importer's write bar): a `filter` drop shadow cast
+   * upward, wider and softer than a card's, so the bar reads as above the
+   * content passing beneath it. A filter, not a box shadow, so it follows
+   * what the bar paints outside its box when it runs to the window's edges.
+   */
+  --docked-bar-filter: drop-shadow(0 -6px 10px rgba(37, 37, 37, 0.14));
+
+  /*
    * Success tone (green) — re-harmonized to oklch hue 156°. The live-activity
    * dot, connection-path nodes, and the "Online" StatusBadge share it.
    */
@@ -345,6 +354,12 @@
    * and swaps the ink ring for a light one. */
   --raised-chip-box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.06);
 
+  /* The docked bar keeps its shadow in dark, deeper to read on near-black,
+   * and draws its top edge with the card's light hairline, since a shadow
+   * alone barely shows there. */
+  --docked-bar-filter: drop-shadow(0 -1px 0 rgba(231, 231, 231, 0.1))
+    drop-shadow(0 -6px 10px rgba(0, 0, 0, 0.6));
+
   --color-success: #3fc07c; /* dot / node / strong */
   --color-success-background: #0e3721;
   --color-success-foreground: #70d79a; /* badge text */
@@ -409,10 +424,13 @@ input[type='submit'].filled.accent-red {
 
 /*
  * Disabled filled buttons: tundra's default paints near-white text on a light
- * neutral fill (the control effectively vanishes). Repaint as a muted-grey fill
- * with crisp muted text so a disabled Save / Continue still reads as a button.
- * Semantic tokens keep it correct in dark mode and under a re-pointed neutral
- * ramp (the marketing site's warm neutrals resolve to a warm tan here).
+ * neutral fill (the control effectively vanishes). Repaint as an outline, no
+ * fill, a hairline ring and muted text, so a disabled Save / Continue still
+ * reads as a button but recedes behind what can be pressed, in both schemes,
+ * and turning filled is the sign it is ready. The ring is an inset shadow so
+ * the button keeps its size, and hover changes nothing (tundra fills a
+ * disabled one on hover). Semantic tokens keep it correct in dark mode and
+ * under a re-pointed neutral ramp (the marketing site's warm neutrals).
  */
 .button.filled:disabled,
 .button.filled[aria-disabled='true'],
@@ -423,9 +441,20 @@ input[type='button'].filled[aria-disabled='true'],
 input[type='submit'].filled:disabled,
 input[type='submit'].filled[aria-disabled='true'],
 input[type='reset'].filled:disabled,
-input[type='reset'].filled[aria-disabled='true'] {
-  --button-color-background: var(--color-neutral-6);
-  --button-color-foreground: var(--color-neutral-3);
+input[type='reset'].filled[aria-disabled='true'],
+.button.filled:disabled:hover,
+.button.filled[aria-disabled='true']:hover,
+button.filled:disabled:hover,
+button.filled[aria-disabled='true']:hover,
+input[type='button'].filled:disabled:hover,
+input[type='button'].filled[aria-disabled='true']:hover,
+input[type='submit'].filled:disabled:hover,
+input[type='submit'].filled[aria-disabled='true']:hover,
+input[type='reset'].filled:disabled:hover,
+input[type='reset'].filled[aria-disabled='true']:hover {
+  --button-color-background: transparent;
+  --button-color-foreground: var(--color-neutral-5);
+  box-shadow: inset 0 0 0 1.5px var(--color-neutral-7);
 }
 
 /*
