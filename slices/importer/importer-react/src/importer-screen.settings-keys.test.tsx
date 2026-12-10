@@ -172,7 +172,7 @@ describe('ImporterScreen, a settings change that changes a record’s key', () =
   })
 })
 
-/** The write bar's sentence. */
+/** The write bar's text beside Import: what the write holds, or that the files are read again; or the sentence in its place. */
 const statusLine = (): string | null =>
   within(screen.getByRole('region', { name: 'Import plan' })).getByRole('status').textContent
 
