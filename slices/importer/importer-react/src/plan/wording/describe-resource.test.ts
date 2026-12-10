@@ -1,5 +1,5 @@
 import { type FhirResource, FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
-import { Option, Schema } from 'effect'
+import { DateTime, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { summaryIfDescribed } from './describe-resource.ts'
@@ -14,6 +14,10 @@ import { summaryIfDescribed } from './describe-resource.ts'
 /** A resource as a decode hands it to the plan. */
 const decoded = Schema.decodeUnknownSync(FhirResourceSchema)
 
+/** `resource`'s summary as a reader in Toronto sees it. */
+const summaryOf = (resource: FhirResource): Option.Option<string> =>
+  summaryIfDescribed(DateTime.zoneUnsafeMakeNamed('America/Toronto'), resource)
+
 describe('summaryIfDescribed', () => {
   it('summarises a Patient by name and birthDate', () => {
     // Arrange
@@ -25,7 +29,7 @@ describe('summaryIfDescribed', () => {
     }
 
     // Act
-    const summary = summaryIfDescribed(decoded(patient))
+    const summary = summaryOf(decoded(patient))
 
     // Assert
     expect(summary).toEqual(Option.some('Alice Jones · 1990-01-01'))
@@ -43,7 +47,7 @@ describe('summaryIfDescribed', () => {
     }
 
     // Act
-    const summary = summaryIfDescribed(decoded(patient))
+    const summary = summaryOf(decoded(patient))
 
     // Assert
     expect(summary).toEqual(Option.some('Jane Doe'))
@@ -61,7 +65,7 @@ describe('summaryIfDescribed', () => {
     }
 
     // Act
-    const summary = summaryIfDescribed(decoded(request))
+    const summary = summaryOf(decoded(request))
 
     // Assert
     expect(summary).toEqual(Option.some('Aspirin 81 mg · active'))
@@ -86,7 +90,7 @@ describe('summaryIfDescribed', () => {
     }
 
     // Act
-    const summaries = [request, dispense].map((resource) => summaryIfDescribed(decoded(resource)))
+    const summaries = [request, dispense].map((resource) => summaryOf(decoded(resource)))
 
     // Assert
     expect(summaries).toEqual([
@@ -106,7 +110,7 @@ describe('summaryIfDescribed', () => {
     }
 
     // Act
-    const summary = summaryIfDescribed(decoded(observation))
+    const summary = summaryOf(decoded(observation))
 
     // Assert
     expect(summary).toEqual(Option.some('Weight · 70 kg'))
@@ -117,7 +121,7 @@ describe('summaryIfDescribed', () => {
     const bare = { resourceType: 'Patient', id: 'pat-3' }
 
     // Act
-    const summary = summaryIfDescribed(decoded(bare))
+    const summary = summaryOf(decoded(bare))
 
     // Assert
     expect(summary).toEqual(Option.none())
@@ -135,7 +139,7 @@ describe('summaryIfDescribed', () => {
     }
 
     // Act / Assert
-    expect(summaryIfDescribed(decoded(report))).toEqual(
+    expect(summaryOf(decoded(report))).toEqual(
       Option.some('Laboratory report · 2026-08-13T17:02:00.000Z · 2 results · final')
     )
   })
@@ -155,7 +159,7 @@ describe('summaryIfDescribed', () => {
     }
 
     // Act / Assert
-    expect(summaryIfDescribed(decoded(report))).toEqual(
+    expect(summaryOf(decoded(report))).toEqual(
       Option.some(
         'Laboratory report · 2026-08-13T08:00:00.000Z – 2026-08-13T17:00:00.000Z · 1 result · final'
       )
@@ -172,8 +176,96 @@ describe('summaryIfDescribed', () => {
     const bare = { resourceType: 'Practitioner', id: 'prac-2' }
 
     // Act / Assert
-    expect(summaryIfDescribed(decoded(named))).toEqual(Option.some('Dr. Okafor'))
-    expect(summaryIfDescribed(decoded(bare))).toEqual(Option.none())
+    expect(summaryOf(decoded(named))).toEqual(Option.some('Dr. Okafor'))
+    expect(summaryOf(decoded(bare))).toEqual(Option.none())
+  })
+
+  it('summarises an ImagingStudy by its modalities in series order and its description, then the day it started', () => {
+    // Arrange
+    const studyOf = (fields: object): FhirResource =>
+      decoded({
+        resourceType: 'ImagingStudy',
+        id: 'is-1',
+        status: 'available',
+        subject: { reference: 'Patient/pat-7' },
+        ...fields,
+      })
+    const ct = { system: 'http://dicom.nema.org/resources/ontology/DCM', code: 'CT' }
+    const pt = { system: 'http://dicom.nema.org/resources/ontology/DCM', code: 'PT' }
+    const studies = [
+      studyOf({ modality: [ct], description: 'Chest', started: '2024-03-02T15:30:22.000Z' }),
+      studyOf({ modality: [ct], started: '2024-03-02T15:30:22.000Z' }),
+      studyOf({ modality: [pt, ct], description: 'Whole body', started: '2024-03-02' }),
+      studyOf({}),
+    ]
+
+    // Act
+    const summaries = studies.map(summaryOf)
+
+    // Assert
+    expect(summaries).toEqual([
+      Option.some('CT Chest · 2024-03-02'),
+      Option.some('CT · 2024-03-02'),
+      Option.some('PT CT Whole body · 2024-03-02'),
+      Option.none(),
+    ])
+  })
+
+  it('dates an ImagingStudy by the day the instant it started falls on in the reader’s time zone', () => {
+    // Arrange — 1 am UTC on 3 March is 8 pm on 2 March in Toronto
+    const study = decoded({
+      resourceType: 'ImagingStudy',
+      id: 'is-2',
+      status: 'available',
+      subject: { reference: 'Patient/pat-7' },
+      modality: [{ code: 'CT' }],
+      description: 'Chest',
+      started: '2024-03-03T01:00:00.000Z',
+    })
+
+    // Act
+    const summary = summaryOf(study)
+
+    // Assert
+    expect(summary).toEqual(Option.some('CT Chest · 2024-03-02'))
+  })
+
+  it('summarises a ServiceRequest by its code, else by an identifier typed an accession number, whichever system it is in', () => {
+    // Arrange
+    const requestOf = (fields: object): FhirResource =>
+      decoded({
+        resourceType: 'ServiceRequest',
+        id: 'sr-1',
+        status: 'completed',
+        intent: 'order',
+        subject: { reference: 'Patient/pat-7' },
+        ...fields,
+      })
+    const accessionNumber = {
+      type: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/v2-0203', code: 'ACSN' }] },
+      system: 'https://hospital.example/accession',
+      value: '12345',
+    }
+    const placerNumber = {
+      type: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/v2-0203', code: 'PLAC' }] },
+      system: 'https://hospital.example/placer',
+      value: '678',
+    }
+    const requests = [
+      requestOf({ code: { text: 'Chest CT' }, identifier: [accessionNumber] }),
+      requestOf({ identifier: [placerNumber, accessionNumber] }),
+      requestOf({ identifier: [placerNumber] }),
+    ]
+
+    // Act
+    const summaries = requests.map(summaryOf)
+
+    // Assert
+    expect(summaries).toEqual([
+      Option.some('Chest CT'),
+      Option.some('Accession 12345'),
+      Option.none(),
+    ])
   })
 
   it('gives a DocumentReference no summary', () => {
@@ -186,7 +278,7 @@ describe('summaryIfDescribed', () => {
     }
 
     // Act / Assert
-    expect(summaryIfDescribed(decoded(document))).toEqual(Option.none())
+    expect(summaryOf(decoded(document))).toEqual(Option.none())
   })
 
   it('summarises a concept by a later coding’s display before an earlier coding’s code, and a quantity with its comparator', () => {
@@ -200,7 +292,7 @@ describe('summaryIfDescribed', () => {
     }
 
     // Act
-    const summary = summaryIfDescribed(decoded(observation))
+    const summary = summaryOf(decoded(observation))
 
     // Assert
     expect(summary).toEqual(Option.some('Body weight · <5 mg'))
@@ -217,7 +309,7 @@ describe('summaryIfDescribed', () => {
     }
 
     // Act
-    const summary = summaryIfDescribed(decoded(observation))
+    const summary = summaryOf(decoded(observation))
 
     // Assert
     expect(summary).toEqual(Option.some('29463-7 · 81 mg'))
@@ -233,11 +325,13 @@ describe('summaryIfDescribed', () => {
       { resourceType: 'MedicationDispense', id: 'md-9' },
       { resourceType: 'Observation', id: 'obs-9', valueString: 'positive' },
       { resourceType: 'DiagnosticReport', id: 'dr-9', status: 'final' },
+      { resourceType: 'ImagingStudy', id: 'is-9', description: 'Chest' },
+      { resourceType: 'ServiceRequest', id: 'sr-9' },
     ] as unknown as readonly FhirResource[]
     // oxlint-enable typescript/no-unsafe-type-assertion
 
     // Act
-    const summaries = undecoded.map(summaryIfDescribed)
+    const summaries = undecoded.map(summaryOf)
 
     // Assert
     expect(summaries).toEqual([
@@ -247,6 +341,8 @@ describe('summaryIfDescribed', () => {
       Option.none(),
       Option.some('positive'),
       Option.some('final'),
+      Option.some('Chest'),
+      Option.none(),
     ])
   })
 
@@ -260,6 +356,6 @@ describe('summaryIfDescribed', () => {
     })
 
     // Act / Assert
-    expect(summaryIfDescribed(patient)).toEqual(Option.some('Tyra Banks · 1990-01-02'))
+    expect(summaryOf(patient)).toEqual(Option.some('Tyra Banks · 1990-01-02'))
   })
 })
