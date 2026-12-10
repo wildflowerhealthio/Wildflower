@@ -817,6 +817,24 @@ const dicomSettingsLine = ({ timeZone }: DicomSettings): string => timeZone.id
 const lifeLabsSettingsLine = ({ timeZone, healthCardProvince }: LifeLabsPdfSettings): string =>
   `${timeZone.id} · ${HealthCardProvince.names[healthCardProvince]} health card`
 
+/** A HAR archive's format title in the plural. */
+const HAR_PLURAL_TITLE = 'HAR archives'
+
+/** A LifeLabs report's format title in the plural. */
+const LIFELABS_PLURAL_TITLE = 'LifeLabs reports'
+
+/** A DICOM image's format title in the plural. */
+const DICOM_PLURAL_TITLE = 'DICOM images'
+
+/**
+ * The action in a file set's Settings that sets every file set of its
+ * format to its settings: "Apply to all 3 groups of DICOM images", from how
+ * many file sets of the format there are and the format's title in the
+ * plural. "Groups of files" is the page's word for file sets.
+ */
+const applySettingsToAllLabel = (fileSets: number, pluralTitle: string): string =>
+  `Apply to all ${countOf(fileSets, 'group')} of ${pluralTitle}`
+
 /** Said while the files are read again under changed settings: why Import waits. */
 const READING_AGAIN_MESSAGE = 'Reading the files again under the new settings…'
 
@@ -1062,6 +1080,7 @@ const refusalMessagesOf = (outcomes: readonly BatchEntryOutcome[]): readonly str
 
 export {
   ADDS_IDENTIFIER_LEAD,
+  applySettingsToAllLabel,
   CANCEL_IMPORT_LABEL,
   CANCEL_LABEL,
   CHANGE_EXISTING_LABEL,
@@ -1108,6 +1127,7 @@ export {
   DIFFERENCES_HEADING,
   DONT_ADD_ANY_LABEL,
   DONT_ADD_LABEL,
+  DICOM_PLURAL_TITLE,
   dicomSettingsLine,
   dontAddConsequence,
   dontAddOutcome,
@@ -1121,6 +1141,7 @@ export {
   GAINS_WORD,
   GRADED_ON_LINES,
   GRADE_LABELS,
+  HAR_PLURAL_TITLE,
   HIDE_LABEL,
   IDENTIFIER_MATCH_ADDS_TAG,
   identifierMatchTag,
@@ -1132,6 +1153,7 @@ export {
   IMPORTING_PLAN_KICKER,
   IMPORTED_KICKER,
   KICKER_SEPARATOR,
+  LIFELABS_PLURAL_TITLE,
   lifeLabsSettingsLine,
   NEEDS_A_DECISION_LINE,
   NO_FIELDS_DIFFER,
