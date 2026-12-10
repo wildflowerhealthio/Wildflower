@@ -15,10 +15,10 @@ interface ActionRequiredNoticesProps {
 
 /**
  * Above the write bar, a warning `Notice` for each distinct action-required
- * note of the batch (`actionRequiredNotesOf`), titled by every file set that
- * carries it, one per line, as each set's section is: its format, then its
- * files. Nothing when there is none. A note says what to do and holds
- * nothing back: Import stays as it is.
+ * note of the batch (`actionRequiredNotesOf`): the note, then under it a list
+ * of every file set that carries it, each named as its section is: its
+ * format, then its files. Nothing when there is none. A note says what to do
+ * and holds nothing back: Import stays as it is.
  */
 const ActionRequiredNotices = ({ batchCopies }: ActionRequiredNoticesProps): JSX.Element | null => {
   const notes = actionRequiredNotesOf(batchCopies)
@@ -30,20 +30,21 @@ const ActionRequiredNotices = ({ batchCopies }: ActionRequiredNoticesProps): JSX
           // oxlint-disable-next-line react/no-array-index-key -- see above
           key={index}
           tone="warning"
+          details={
+            <ul className={styles['action-required-notices__file-sets']}>
+              {fileSets.map(({ format, origin }) => (
+                <li key={FormatDecode.makeId(format, origin.pickedFiles)}>
+                  <span className={styles['action-required-notices__format']}>
+                    {formatRegistry[format].display.title}
+                  </span>{' '}
+                  <span className={styles['action-required-notices__files']}>
+                    {FormatDecode.titleOf(origin.pickedFiles)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          }
         >
-          {fileSets.map(({ format, origin }) => (
-            <span
-              key={FormatDecode.makeId(format, origin.pickedFiles)}
-              className={styles['action-required-notices__file-set']}
-            >
-              <span className={styles['action-required-notices__format']}>
-                {formatRegistry[format].display.title}
-              </span>{' '}
-              <span className={styles['action-required-notices__files']}>
-                {FormatDecode.titleOf(origin.pickedFiles)}
-              </span>
-            </span>
-          ))}
           {note.text}
         </Notice>
       ))}
