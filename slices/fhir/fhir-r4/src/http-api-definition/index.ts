@@ -1,5 +1,6 @@
 // oxlint-disable import/max-dependencies -- the API is one group per resource type, each its own module
 import { HttpApi, type HttpApiError } from '@effect/platform'
+import * as AllergyIntolerance from './allergy-intolerance.ts'
 import * as Binary from './binary.ts'
 import * as Bundle from './bundle.ts'
 import * as CarePlan from './care-plan.ts'
@@ -40,6 +41,7 @@ const FhirResourcesApi: HttpApi.HttpApi<
   | typeof Immunization.httpApiGroup
   | typeof Location.httpApiGroup
   | typeof Condition.httpApiGroup
+  | typeof AllergyIntolerance.httpApiGroup
   | typeof Bundle.httpApiGroup,
   HttpApiError.HttpApiDecodeError
 > = HttpApi.make('FhirResourcesApi')
@@ -61,10 +63,12 @@ const FhirResourcesApi: HttpApi.HttpApi<
   .add(Immunization.httpApiGroup)
   .add(Location.httpApiGroup)
   .add(Condition.httpApiGroup)
+  .add(AllergyIntolerance.httpApiGroup)
   .add(Bundle.httpApiGroup)
 
 export {
   FhirResourcesApi,
+  AllergyIntolerance,
   Binary,
   Bundle,
   CarePlan,

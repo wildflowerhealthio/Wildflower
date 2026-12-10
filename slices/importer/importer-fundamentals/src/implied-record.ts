@@ -116,6 +116,8 @@ const IMPLIED_RECORD_MAKERS: {
   Location: Option.none(),
   // `subject`.
   Condition: Option.none(),
+  // `patient`.
+  AllergyIntolerance: Option.none(),
 }
 
 /** {@link IMPLIED_RECORD_MAKERS} read by any R4 type, a type it does not list answering nothing. */

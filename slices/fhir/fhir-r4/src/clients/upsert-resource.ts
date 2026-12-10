@@ -107,6 +107,9 @@ const upsertResource = (
       case 'Condition':
         yield* client.Condition.Update({ path, payload: { ...resource, id } })
         break
+      case 'AllergyIntolerance':
+        yield* client.AllergyIntolerance.Update({ path, payload: { ...resource, id } })
+        break
       default: {
         const unreachable: never = resource
         yield* Effect.fail(
