@@ -247,8 +247,14 @@ const printedDocumentOf = (bytes: Uint8Array): Document.Type =>
     new TextDecoder().decode(bytes).slice(PDF_HEADER.length)
   )
 
-/** The chest film re-identified as the person, taken a year before the as-of. */
-const dicomPick = (): Effect.Effect<PickedFile.NamedBytes> =>
+/**
+ * The chest film re-identified as the person, taken a year before the as-of,
+ * picked as `fileName`. Another `imageKey` makes another study of it.
+ */
+const dicomPick = (
+  fileName = 'chest-x-ray.dcm',
+  imageKey = 'chest-x-ray'
+): Effect.Effect<PickedFile.NamedBytes> =>
   Effect.map(
     Effect.orDie(
       DicomImage.reidentify(
@@ -259,11 +265,11 @@ const dicomPick = (): Effect.Effect<PickedFile.NamedBytes> =>
           patientId: 'MRN1',
           studyDay: -365,
           accessionNumber: 'ACC1',
-          imageKey: 'chest-x-ray',
+          imageKey,
         }
       )
     ),
-    (bytes): PickedFile.NamedBytes => ({ fileName: 'chest-x-ray.dcm', bytes })
+    (bytes): PickedFile.NamedBytes => ({ fileName, bytes })
   )
 
 export { AS_OF, dicomPick, LATER_AS_OF, lifeLabsPick, printedDocumentOf, rexallPick, shoppersPick }

@@ -564,6 +564,31 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
     ])
   })
 
+  it('gives a DICOM study that could not be read one section, whatever number of files it holds', () => {
+    // Arrange
+    const study = FileSet.unreadable({
+      origin: FileSetOrigin.fromPickedFiles('dicom', [
+        pickedFile(0, 'scan-1.dcm'),
+        pickedFile(1, 'scan-2.dcm'),
+      ]),
+      settings: formatRegistry.dicom.defaultSettings,
+      error: new ParseResult.ParseError({
+        issue: new ParseResult.Type(Schema.Unknown.ast, 'scan-1.dcm', 'rejected'),
+      }),
+    })
+
+    // Act
+    const { fileSets } = automaticChoiceSectionsOf({
+      ...reviewedPlanOf(planOfEntries([])),
+      fileSets: [study],
+    })
+
+    // Assert
+    expect(
+      fileSets.map(({ placed }) => placed.origin.pickedFiles.map(({ fileName }) => fileName))
+    ).toEqual([['scan-1.dcm', 'scan-2.dcm']])
+  })
+
   it('says only a format with a settings picker has settings', () => {
     expect(
       formatKinds.map((format) => [format, AutomaticChoiceSections.hasSettings(format)])

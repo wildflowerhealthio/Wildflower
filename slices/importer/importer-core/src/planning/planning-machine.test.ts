@@ -33,6 +33,7 @@ import { planOf } from '../testing/resolve-plan.test-helpers.ts'
 import { matchAgainstServer, type Matcher, noServer } from './plan-batch/match/matcher.ts'
 import { planImport } from './plan-batch/plan-import.ts'
 import * as PlanningMachine from './planning-machine.ts'
+import type { ReadRegistry } from './read-files/claim-picks.ts'
 
 /**
  * Covers the Planning machine: how it starts, its apply event by event, and
@@ -372,6 +373,58 @@ describe('PlanningMachine.handleReadFilesSideEffect and handleReadFilesAgainSide
       readAt: READ_AT,
       patients: ['America/Vancouver'],
       copies: copiesOf(batch).length,
+    })
+  })
+
+  it('should decode again the one file set whose settings changed, and give every other file set back as it was read', async () => {
+    // Arrange — two reports, each decode recording the files it was given
+    const decodedFiles: string[][] = []
+    const recording: ReadRegistry<never> = {
+      ...registry,
+      'lifelabs-pdf': {
+        ...registry['lifelabs-pdf'],
+        decode: (files, settings) =>
+          Effect.suspend(() => {
+            decodedFiles.push(files.map(({ fileName }) => fileName))
+            return registry['lifelabs-pdf'].decode(files, settings)
+          }),
+      },
+    }
+    const picks = [
+      { fileName: 'a.pdf', bytes: new TextEncoder().encode('a') },
+      { fileName: 'b.pdf', bytes: new TextEncoder().encode('b') },
+    ]
+    const read = await Effect.runPromise(
+      PlanningMachine.handleReadFilesSideEffect(recording, SideEffect.ReadFiles({ picks }))
+    )
+    const batch = read._tag === 'FilesWereRead' ? read.batch : BATCH_AS_READ
+    const [first, second] = batch.fileSets
+    if (first === undefined || second === undefined) throw new Error('Two file sets are read')
+    const settings = SettingsByOrigin.withSettingsChanged(SettingsByOrigin.empty, {
+      format: first.origin.format,
+      origins: [first.origin],
+      formatSettings: LIFELABS_IN_VANCOUVER,
+    })
+    decodedFiles.length = 0
+
+    // Act
+    const answer = await Effect.runPromise(
+      PlanningMachine.handleReadFilesAgainSideEffect(
+        recording,
+        SideEffect.ReadFilesAgain({ batch, settings })
+      )
+    )
+
+    // Assert
+    const readAgain = answer._tag === 'FilesWereReadAgain' ? answer.batch.fileSets : []
+    expect({
+      decodedFiles,
+      readUnder: readAgain.map(({ settings: readUnder }) => readUnder),
+      secondAsRead: readAgain[1] === second,
+    }).toEqual({
+      decodedFiles: [['a.pdf']],
+      readUnder: [LIFELABS_IN_VANCOUVER, LIFELABS_DEFAULT],
+      secondAsRead: true,
     })
   })
 

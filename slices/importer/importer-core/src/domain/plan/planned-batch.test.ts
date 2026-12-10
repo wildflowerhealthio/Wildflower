@@ -1,0 +1,114 @@
+import { sharedStudyNote } from '@wildflowerhealthio/dicom-importer-core'
+import { writeDicom } from '@wildflowerhealthio/dicom/test-helpers'
+import { FileSetNote, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import { PositionedTextExtractor } from '@wildflowerhealthio/positioned-text'
+import { Array as Arr, DateTime, Effect, Layer, ParseResult, Schema } from 'effect'
+import { describe, expect, it } from 'vite-plus/test'
+
+import { formatRegistry } from '../../formats/index.ts'
+import { readFileSetAgain, readPickedFiles } from '../../planning/index.ts'
+import * as FileSet from '../batch/file-set.ts'
+import { type BatchAsRead, notesOf } from './planned-batch.ts'
+
+/**
+ * Covers the notes of a file set (`notesOf`) over the real DICOM importer:
+ * two studies read apart under one Study Instance UID each carry the
+ * shared-study note, made from the batch's file sets as they stand.
+ */
+
+/** The study both files state. */
+const STUDY_INSTANCE_UID = '1.2.3.4.5'
+
+/** One `.dcm` of the study, its patient `patientId`. */
+const studyPick = (fileName: string, patientId: string): PickedFile.NamedBytes => ({
+  fileName,
+  bytes: writeDicom({
+    StudyInstanceUID: STUDY_INSTANCE_UID,
+    SeriesInstanceUID: '1.2.3.4.5.1',
+    SOPInstanceUID: `1.2.3.4.5.1.${fileName}`,
+    SOPClassUID: '1.2.840.10008.5.1.4.1.1.2',
+    PatientName: { family: 'Doe', given: 'John', text: 'Doe John' },
+    PatientID: patientId,
+    Modality: 'CT',
+  }),
+})
+
+/** The extractor no DICOM read asks for. */
+const noExtractor = Layer.succeed(PositionedTextExtractor, {
+  extract: () => Effect.dieMessage('No PDF is read here'),
+})
+
+/** One study stated under two patients: two DICOM file sets. */
+const twoSetsOfOneStudy = (): Promise<Omit<BatchAsRead, 'readAt'>> =>
+  Effect.runPromise(
+    readPickedFiles(formatRegistry, [
+      studyPick('p1.dcm', 'P001'),
+      studyPick('p2.dcm', 'P002'),
+    ]).pipe(Effect.provide(noExtractor))
+  )
+
+/** The DICOM file sets of `batch`, the first and the second. */
+const dicomFileSetsOf = (
+  batch: Pick<BatchAsRead, 'fileSets'>
+): readonly [FileSet.Type & FileSet.Of<'dicom'>, FileSet.Type & FileSet.Of<'dicom'>] => {
+  const [first, second] = Arr.filter(
+    batch.fileSets,
+    (fileSet): fileSet is FileSet.Type & FileSet.Of<'dicom'> => fileSet.origin.format === 'dicom'
+  )
+  if (first === undefined || second === undefined) throw new Error('Two DICOM file sets are read')
+  return [first, second]
+}
+
+/** Each of `batch`'s file sets' action-required notes. */
+const actionRequiredNotesOf = (
+  batch: Pick<BatchAsRead, 'fileSets'>
+): readonly (readonly FileSetNote.Type[])[] =>
+  batch.fileSets.map((fileSet) =>
+    notesOf(formatRegistry, batch, fileSet).filter(FileSetNote.is('ActionRequired'))
+  )
+
+describe('notesOf', () => {
+  it('should give each of two file sets stating one study the shared-study note, and still both after one is read again', async () => {
+    // Arrange
+    const read = await twoSetsOfOneStudy()
+    const [first, second] = dicomFileSetsOf(read)
+
+    // Act
+    const firstReadAgain = await Effect.runPromise(
+      readFileSetAgain(formatRegistry, first.origin, {
+        timeZone: DateTime.zoneUnsafeMakeNamed('Asia/Tokyo'),
+      }).pipe(Effect.provide(noExtractor))
+    )
+    const readAgain = { fileSets: [firstReadAgain, second] }
+
+    // Assert
+    const shared = [sharedStudyNote(STUDY_INSTANCE_UID)]
+    expect({
+      read: actionRequiredNotesOf(read),
+      readAgain: actionRequiredNotesOf(readAgain),
+      firstChanged: firstReadAgain !== first && FileSet.isRead(firstReadAgain),
+    }).toEqual({ read: [shared, shared], readAgain: [shared, shared], firstChanged: true })
+  })
+
+  it('should give no shared-study note for a study it shares with a file set that could not be read', async () => {
+    // Arrange
+    const read = await twoSetsOfOneStudy()
+    const [first, second] = dicomFileSetsOf(read)
+    const secondUnreadable = FileSet.unreadable({
+      origin: second.origin,
+      settings: second.settings,
+      error: new ParseResult.ParseError({
+        issue: new ParseResult.Type(Schema.Unknown.ast, 'p2.dcm', 'rejected'),
+      }),
+    })
+
+    // Act
+    const notes = actionRequiredNotesOf({ fileSets: [first, secondUnreadable] })
+
+    // Assert
+    expect({ notes, whileBothRead: actionRequiredNotesOf(read) }).toEqual({
+      notes: [[], []],
+      whileBothRead: Array.from({ length: 2 }, () => [sharedStudyNote(STUDY_INSTANCE_UID)]),
+    })
+  })
+})
