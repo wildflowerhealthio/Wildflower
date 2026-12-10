@@ -103,8 +103,8 @@ const handFocusToCard = (dockedBar: HTMLElement, card: HTMLElement | null): void
  * The write bar docked to the window's bottom edge while the page's card is
  * scrolled past: as wide as the card, over the content. It fades in as it
  * comes and out as it leaves; while it leaves it is inert, and it is gone
- * once its fade ends. Leaving or removed while it holds focus, it hands
- * focus to the same control in the card. Its height is kept on the
+ * once its fade ends. Leaving while it holds focus, it hands focus to the
+ * same control in the card. Its height is kept on the
  * document's root (`--write-bar-docked-height`) while it is on the page.
  */
 const DockedWriteBar = ({ isShown, card, children }: DockedWriteBarProps): JSX.Element | null => {
@@ -125,13 +125,11 @@ const DockedWriteBar = ({ isShown, card, children }: DockedWriteBarProps): JSX.E
       rootStyle.removeProperty(DOCKED_HEIGHT_PROPERTY)
     }
   }, [dockedHeight])
-  // A layout effect's cleanup runs before the browser moves focus off an
-  // inert bar, and before a removed one leaves the document.
+  // Before the browser moves focus off the inert bar, at its next frame.
+  // Not in a cleanup: React puts back after its commit the focus a cleanup
+  // moves.
   useLayoutEffect(() => {
-    if (dockedBar === null || isLeaving) return undefined
-    return () => {
-      handFocusToCard(dockedBar, card)
-    }
+    if (dockedBar !== null && isLeaving) handFocusToCard(dockedBar, card)
   }, [dockedBar, card, isLeaving])
   useEffect(() => {
     if (dockedBar === null || !isLeaving) return undefined
