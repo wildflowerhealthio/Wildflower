@@ -1,0 +1,6 @@
+/* Its own width, centred on Import, and keeping Import at the card's end. */
+.go-to-record-button {
+  flex: none;
+  align-self: center;
+  margin-inline-end: auto;
+}
