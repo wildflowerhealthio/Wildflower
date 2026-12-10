@@ -171,9 +171,9 @@ const settingsInZone = (name: string): FormatSettings['lifelabs-pdf'] => ({
 })
 
 describe('readPickedFiles', () => {
-  it('should read a mixed batch into file sets, format by format in registry order, read or unreadable, beside the picks no format claimed', async () => {
+  it('should read a mixed batch into file sets, format by format in registry order, each format’s read or unreadable in the order of their first picks, beside the picks no format claimed', async () => {
     // Arrange
-    const picks = ['r.pdf', 'a.har', 'notes.txt', 'bad.pdf', 'lost.har'].map(pick)
+    const picks = ['r.pdf', 'a.har', 'notes.txt', 'bad.pdf', 'lost.har', 's.pdf'].map(pick)
 
     // Act
     const read = await Effect.runPromise(readPickedFiles(registry, picks))
@@ -199,6 +199,12 @@ describe('readPickedFiles', () => {
           notes: ['read r.pdf'],
         },
         { format: 'lifelabs-pdf', files: '3:bad.pdf', error: 'ParseError' },
+        {
+          format: 'lifelabs-pdf',
+          files: '5:s.pdf',
+          records: ['5:s.pdf/source-file/s.pdf', '5:s.pdf/patient'],
+          notes: ['read s.pdf'],
+        },
       ],
       unreadable: [],
       unrecognized: ['notes.txt'],
