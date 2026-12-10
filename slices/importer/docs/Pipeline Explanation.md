@@ -32,7 +32,7 @@ flowchart LR
 
 - **Picking**: the person chooses files.
 - **Planning**: the Planning machine reads the files, then plans them against the server. It hands on a planned batch, and the import moves to Reviewing. If it fails, the import moves to Failed.
-- **Failed**: the files could not be planned. Nothing is held but the settings.
+- **Failed**: the files could not be planned. Nothing is held.
 - **Reviewing**: the Review machine waits on the reviewer's choices. Beside it, a read again may be under way. When a write is asked and it is ready, the import moves to Writing.
 - **Writing**: the Writing machine sends the review's write and waits on the server's answer. The import keeps the review. If every entry is written, the import moves to Done. If the write fails, the import goes back to Reviewing, at the same review, with the failure.
 - **Done**: the review's write is written. The import keeps the review.
@@ -40,16 +40,16 @@ flowchart LR
 The diagram leaves out two moves that every phase takes:
 
 - Picking files moves the import to Planning, from any phase. A pick of no files changes nothing.
-- Starting over moves the import to Picking, from any phase but Picking. Only the settings stay.
+- Starting over moves the import to Picking, from any phase but Picking. Nothing is kept.
 
 The import's own machine, `ImportMachine`, owns what is between and beyond the three machines:
 
-- every format's settings, as last set;
+- each file set's settings, as last set, at Reviewing and Writing;
 - the read again beside a review;
 - starting over;
 - the last read again's failure, and the last write's failure.
 
-Its state is the settings beside one phase (`ImportMachine.State`). Each phase holds its machine's state. So the import holds no list of picks: they ride in `FilesPicked` and in the Planning machine's `ReadFiles`, and after the read each format's copies hold the picks that format claimed.
+Its state is one phase (`ImportMachine.State`). Each phase holds its machine's state, and Reviewing and Writing hold each file set's settings as last set (`SettingsByOrigin`). So the import holds no list of picks: they ride in `FilesPicked` and in the Planning machine's `ReadFiles`, and after the read each file set holds its own picks (its origin).
 
 ## Words
 
@@ -64,15 +64,16 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 - A **transition** is what applying an event gives: the state it leads to, and the side effects to run (`Machine.Transition`).
 - An **outcome** is what one of the three machines gives the import when it applies an event (`Machine.Outcome`). The machine is `Unchanged`, `Continues`, is `Finished` and hands on a value, or `Failed`. The import decides what follows.
 - A **pipeline step**, a step for short, transforms: it takes a value and gives another. Steps run inside machines. The page sees phases and machines, never steps.
-- A **read again** is the Planning machine run a second time, at Reviewing, under changed settings. It reads again only the formats whose settings changed.
+- A **read again** is the Planning machine run a second time, at Reviewing, under changed settings. It reads again only the file sets whose settings changed.
 
 ### Files
 
 - A **pick** is one file the person picked: its name and its bytes (`PickedFile.NamedBytes`). Batch gives it an id (`PickedFile.Type`).
 - A **batch** is every pick of one go, across every format. It is planned together and written as one transaction.
-- A **file set** is the picks one format decodes together (`DecodedFileSet`). It is one file for HAR and LifeLabs, and a study's files for DICOM.
+- A **file set** is the picks one format decodes together (`DecodedFileSet`). It is one file for HAR and LifeLabs, and a study's files for DICOM. As Place gives it (`FileSet`), it is read, with its records and the notes its decode left, or unreadable, with why: its decode rejected it, or Place could not finish it. Either way it holds the settings it was read under, which are its own: two file sets of one format can be read under different settings. A file set is first read under its format's default settings (`defaultSettings`).
 - A **source file** is the `DocumentReference` Place makes for one picked file. It holds the file, and it is written like any other record.
-- An **unrecognized file** is a pick no format claimed (`UnrecognizedFile`). An **unreadable file** is a pick its format claimed but could not read, or whose file set Place could not finish (`FormatDecode.UnreadableFile`).
+- An **unrecognized file** is a pick no format claimed (`UnrecognizedFile`). An **unreadable file** is a pick its format claimed but put in no file set, because its `groupBy` rejected it (`FormatDecode.UnreadableFile`). A pick in a file set that could not be read is in an unreadable file set, not an unreadable file.
+- A **note** says one thing about a file set beside its records, by its job (`FileSetNote`). A file set holds the notes its own decode left. A note about several file sets, such as DICOM's that two file sets state one study, is held by none of them: it is made when asked for, from the batch's file sets as they stand (`notesAcrossFileSets`). `notesOf` gives every note of a file set, its decode's first.
 
 ### Records
 
@@ -106,7 +107,7 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 - A **possible merge** is an existing record an entry could merge into, how the plan knows of it, that record with what has accumulated into it applied, and the differences from it of the resource the entry brings to that merge: its edit when the merge keeps it, else its record's resource, since merging anywhere else removes the edit (`PossibleMerge`, `PlanEntry.reviewedResourceIfChosen`).
 - An edit **starts** from what its record writes (`editStartOf`, by `EditStart`): for a merge, the existing record with what has accumulated into it and the record's taken fields applied, under the existing record's id; with no choice, Save as new or Don't add, the record's own resource, which has no id. So an edit of a merge keeps every field only the existing record holds. An edit that decodes to where it started keeps nothing.
 - A reviewer's choice is **kept** across a read again when its record is still in the plan. A choice whose record is gone is not kept.
-- A **batch as read** is the batch's copies, the settings it was read under, and when its files were first read (`BatchAsRead`). A **planned batch** is a batch as read and its plan (`PlannedBatch`).
+- A **batch as read** is the batch's file sets, the unreadable files, the unrecognized files, and when its files were first read (`BatchAsRead`). A **planned batch** is a batch as read and its plan (`PlannedBatch`).
 - The **plan's resolution** is one resolved record per plan entry: its label, its id, its references once resolved, and what is written for it (`PlanResolution`). The **totals** count the resolved records by label, overall and per file set (`PlanTotals`).
 - The **write** is what Import sends (`ImportWrite`). It is `Ready`, with the resources of one transaction, or `Blocked`, naming the records with no choice.
 - The **review** is a planned batch with its plan's resolution, its totals, its write and its possible merges (`Review`). It also holds its resolution memo (see [What resolving gives back after a choice](#what-resolving-gives-back-after-a-choice)). It is what the plan page shows.
@@ -117,7 +118,7 @@ The Planning machine turns picks into a planned batch. It waits twice, so it has
 
 ```mermaid
 flowchart TB
-    picks[/"the picks, and every format's settings"/]
+    picks[/"the picks"/]
     subgraph readingFiles ["ReadingFiles: waits on the files"]
         direction TB
         batch("<b>Batch</b>")
@@ -127,7 +128,7 @@ flowchart TB
         decode -- "the format's decoded file sets" --> place
     end
     unrecognized[/"unrecognized files"/]
-    batchAsRead["<b>the batch as read</b><br/>batch copies: each format's placed resources,<br/>its notes and its unreadable files;<br/>the settings; when the files were first read"]
+    batchAsRead["<b>the batch as read</b><br/>its file sets, each read or unreadable,<br/>under the settings it was read under;<br/>the unreadable files; when the files were first read"]
     subgraph planningBatch ["PlanningBatch: waits on the server's searches"]
         direction TB
         group("<b>Group</b>")
@@ -160,7 +161,7 @@ When the files are read, the machine continues with `PlanBatch` on the batch as 
 
 The handlers run with an environment: the formats to read with, and the matcher to match with (`PlanningMachine.Environment`).
 
-A read again starts with `ReadFilesAgain` instead of `ReadFiles`. It decodes and places again only the formats whose settings changed, from the picks each format's copies hold. It keeps the rest of the batch as it was, and the instant the files were first read. Then it plans the whole batch.
+A read again starts with `ReadFilesAgain` instead of `ReadFiles`. It decodes and places again only the file sets whose settings as last set are not those they were read under, each through its format's decode on its own picks (`readFileSetAgain`): a decode groups the picks it is given, so given one file set's picks it gives that file set back. It keeps every other file set as it was, and the instant the files were first read. Then it plans the whole batch.
 
 ### Batch
 
@@ -171,17 +172,17 @@ A read again starts with `ReadFilesAgain` instead of `ReadFiles`. It decodes and
 
 ### Decode
 
-- **Takes**: one format's claimed picks, and that format's settings.
-- **Gives**: the format's decoded file sets, and the files it could not read (`FormatDecode.Decoded`).
-- **Folder**: `planning/read-files/`, `decodeFormat`. Each format writes its own decode in its binding.
-- **Rule**: what a file decodes to depends on its bytes and its format's settings alone. A decode never fails: a file it cannot read is an unreadable file. In a first read, formats decode concurrently. `decodeFormat` is handed Place as a function, so Decode knows nothing of Place.
+- **Takes**: one format's claimed picks, and settings of that format: its default settings in a first read, one file set's settings in a read again.
+- **Gives**: the format's decoded file sets, the file sets it rejected, and the picks its `groupBy` put in no file set (`FormatDecode.Decoded`).
+- **Folder**: `planning/read-files/`, `readPickedFiles` and `readFileSetAgain`. Each format writes its own decode in its binding.
+- **Rule**: what a file set decodes to depends on its bytes and its settings alone. A decode never fails: a file set it cannot read is kept apart, with why. In a first read, formats decode concurrently.
 
 ### Place
 
-- **Takes**: one format's decoded file sets.
-- **Gives**: the format's picks, its placed resources, its notes and its unreadable files (`FormatCopies`). The formats' results, with the unrecognized files, are the batch copies (`BatchCopies`).
-- **Folder**: `planning/read-files/`, `fileCopiesOf`. The placing of one file set is `importer-fundamentals`' (`DecodedFileSet.placedRecordsOf`).
-- **Rule**: Place finishes each file set without looking outside it. It makes the set's source files, gives every resource a provisional id, adds the placeholders, runs the format's links, and stamps every record's `meta.source`. It resolves no reference between the set's records: where a reference lands is the reviewer's choice of the record it names. A set Place cannot finish is an unreadable file per pick of the set, and the other sets keep their copies.
+- **Takes**: one format's decode, and the settings it ran under.
+- **Gives**: the format's file sets, in the order of their first picks, each read or unreadable and holding those settings (`FileSet`). The formats' file sets, with the unreadable and unrecognized files, are the batch as read.
+- **Folder**: `planning/read-files/`, `fileSetsOf`. The placing of one file set is `importer-fundamentals`' (`DecodedFileSet.placedRecordsOf`).
+- **Rule**: Place finishes each file set without looking outside it. It makes the set's source files, gives every resource a provisional id, adds the placeholders, runs the format's links, and stamps every record's `meta.source`. It resolves no reference between the set's records: where a reference lands is the reviewer's choice of the record it names. A set Place cannot finish is unreadable, and so is a set the decode rejected; the other sets keep their records.
 
 ### Group
 
@@ -358,14 +359,14 @@ A write failure takes the import back to Reviewing, at the review it left (`Revi
 
 ## A read again
 
-A settings change at Reviewing starts a read again (`SettingsChanged`). So does Try again (`ReadAgainAsked`), which the page offers while the settings shown are not applied. The Planning machine runs a second time, beside the Review machine. The reviewer can go on choosing while it runs, but Import waits.
+A settings change at Reviewing sets one file set's settings and starts a read again (`SettingsChanged`). So does Try again (`ReadAgainAsked`), which the page offers while the settings shown are not applied. The Planning machine runs a second time, beside the Review machine. The reviewer can go on choosing while it runs, but Import waits.
 
 ```mermaid
 flowchart TB
     asked(["a setting changed, or Try again"])
     subgraph reviewingPhase ["Reviewing"]
         direction TB
-        readAgain["<b>the Planning machine</b><br/>reads the changed formats again,<br/>then plans the whole batch"]
+        readAgain["<b>the Planning machine</b><br/>reads the changed file sets again,<br/>then plans the whole batch"]
         underReview["<b>the Review machine</b><br/>the review of the batch read again,<br/>with a new resolution memo,<br/>the reviewer's choices kept on its plan"]
         failedReadAgain["<b>the review as it was</b><br/>the import holds<br/>the last read again's failure"]
     end
@@ -386,19 +387,19 @@ Keeping choices has four rules:
 - A kept merge goes into its server record as the new plan found it. Of its fields taken, it keeps only those that still differ.
 - A choice whose record is no longer in the plan is not kept. Its key is among the choices not kept, and the page says how many there are. A setting that changes a record's key makes it another record.
 
-A settings change at any other phase sets the settings and reads nothing again.
+A settings change at Writing sets the file set's settings for the review a failed write goes back to, and reads nothing again. At any other phase there is no file set to set, and it changes nothing.
 
 Whether the plan shown was read under the settings as set is derived, never held (`SettingsStatus`, `settingsStatusOf`):
 
 - `Applied`: it was.
 - `ReadingAgain`: a read again is under way.
-- `NotApplied`: some formats' settings differ from those the plan was read under. It carries why the last read again failed, when that one ran under the settings as set. The page says the settings were not applied, and offers Try again.
+- `NotApplied`: some file sets' settings as last set are not those they were read under. It names those file sets. It carries why the last read again failed, when that one ran under the settings as set. The page says the settings were not applied, and offers Try again.
 
 ## The page
 
 `importer-react` holds the import in a kitchen-sink `Machine` over `ImportMachine`. `useImportMachine` gives `{ state, actions }`.
 
-- `state` is the import's state: every format's settings, beside one phase.
+- `state` is the import's state: one phase.
 - `actions` deliver events, one action per event (`ImportActions`). The import's own are `pickFiles`, `changeSettings`, `askToReadAgain` and `startOver`. The reviewer's are `makeChoice`, `resetChoices`, `pickExistingRecord` and `askToWrite`, delivered to the Review machine.
 - Each side effect runs through `ImportMachine.handleSideEffect`, and its answer goes back in as an event. When the run itself is rejected, the side effect is answered as failed (`ImportMachine.failedAnswerTo`).
 - The hook makes one machine for as long as the screen is mounted. The actions are one object while the authed runner and the query client stay the same.
@@ -434,7 +435,7 @@ The [importer-react AGENTS.md](../importer-react/AGENTS.md#module-layout) lists 
 
 `importer-core/src/` is grouped by the machine that runs each file. Each folder below but `merging/` is one sub-path of the package, through its `index.ts`. The folders are in an order, and a file imports only folders before its own:
 
-1. `formats/`: which formats exist, and each format's settings.
+1. `formats/`: which formats exist, and each format's settings type.
 2. `domain/`: the values two or more machines know.
 3. `merging/`: what an incoming record contributes to an existing one, in merge order.
 4. `planning/`, `review/` and `writing/`: one machine each, and the steps it runs.

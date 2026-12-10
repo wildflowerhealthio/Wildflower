@@ -29,17 +29,17 @@ files, with each file's notes. A format's whole review surface is what its
 note (`FileSetNote`) per thing the reviewer should hear of, each saying the job
 it does for them.
 
-| Piece           | Where                                          | Contract                                                      |
-| --------------- | ---------------------------------------------- | ------------------------------------------------------------- |
-| Decode dialect  | a pure dialect package (below both transports) | the format's document → structural records                    |
-| Response kinds  | `slices/http-extraction/*-source/`             | `HttpResponseKind` — recognize + parse (only if HTTP-shaped)  |
-| Importer        | `*-importer-core/src/<format>-importer.ts`     | one `FileImporter.Type` literal over `DecodeFunction.make`    |
-| Settings        | `*-importer-core/src/settings.ts`              | `TSettings` + `defaultSettings` (both `null` if none)         |
-| Persistence     | shell-owned                                    | one shared `persistTransactionBundle` — write no sink         |
-| Source file     | the `sourceFileFormat` you state               | minted by `importer-core`'s Place step                        |
-| Settings picker | `*-importer-react/src/settings-picker.tsx`     | `SettingsPickerProps<TSettings>` (only if it has settings)    |
-| Registry entry  | `importer-core/src/formats/registry.ts`        | `FormatSettings` + `formatRegistry` + `defaultFormatSettings` |
-| Picker entry    | `importer-react/src/registry.ts`               | the same key's `SettingsPicker`                               |
+| Piece           | Where                                          | Contract                                                     |
+| --------------- | ---------------------------------------------- | ------------------------------------------------------------ |
+| Decode dialect  | a pure dialect package (below both transports) | the format's document → structural records                   |
+| Response kinds  | `slices/http-extraction/*-source/`             | `HttpResponseKind` — recognize + parse (only if HTTP-shaped) |
+| Importer        | `*-importer-core/src/<format>-importer.ts`     | one `FileImporter.Type` literal over `DecodeFunction.make`   |
+| Settings        | `*-importer-core/src/settings.ts`              | `TSettings` + `defaultSettings` (both `null` if none)        |
+| Persistence     | shell-owned                                    | one shared `persistTransactionBundle` — write no sink        |
+| Source file     | the `sourceFileFormat` you state               | minted by `importer-core`'s Place step                       |
+| Settings picker | `*-importer-react/src/settings-picker.tsx`     | `SettingsPickerProps<TSettings>` (only if it has settings)   |
+| Registry entry  | `importer-core/src/formats/registry.ts`        | `FormatSettings` + `formatRegistry`                          |
+| Picker entry    | `importer-react/src/registry.ts`               | the same key's `SettingsPicker`                              |
 
 ## When a format is _not_ HTTP traffic
 
@@ -114,11 +114,11 @@ manifest naming its siblings, a DICOM study — states a `groupBy` instead (see
 `DecodeFunction.make` lifts that into the format's `decode(files, settings)`
 the shell runs across the picks the format claimed. That lifted decode:
 
-- folds a `ParseError` into one `unreadableFiles` row per picked file of the
-  failing set;
+- keeps a set that fails apart, as an `unreadableFileSets` entry: its picked
+  files and the `ParseError`;
 - returns each set apart, as your `decodeFileSet` returned it.
 
-`importer-core`'s Place step (`fileCopiesOf`, which `readPickedFiles` runs
+`importer-core`'s Place step (`fileSetsOf`, which `readPickedFiles` runs
 over every format's `decode`) then, per set:
 
 - mints a source file for **every** picked file, its `masterIdentifier` what
@@ -138,9 +138,12 @@ over every format's `decode`) then, per set:
 - stamps every extracted resource's `meta.source` with the set's representative
   source file — the one with the lexicographically smallest id, which is a content
   hash, so the stamp is the same however the files were picked;
-- reports every picked file of a set as an `unreadableFiles` row when its
-  source files cannot be built or `linkToSourceFiles` fails
-  (`FileImporter.SourceFileNotFound`), leaving the other sets in the plan.
+- reads a set as unreadable when its source files cannot be built or
+  `linkToSourceFiles` fails (`FileImporter.SourceFileNotFound`), leaving the
+  other sets in the plan.
+
+Every set comes out as a `FileSet`, read or unreadable, holding the settings
+it was read under; a set the decode rejected is an unreadable one too.
 
 The decode and Place **never fail**, require **nothing but what your
 `decodeFileSet` requires**, and write nothing — so reading a batch can never
@@ -225,11 +228,15 @@ Four obligations:
 
 ## 2. The settings
 
-`TSettings` is the format's per-import knobs; `defaultSettings` seeds
-`importer-core`'s `FormatSettings` record. Settings are **pre-decode input**: the
-shell mounts the format's `SettingsPicker` in each of its files' Settings on
-the import plan page, and a change re-runs `decode` on that format's files
-from their retained bytes, keeping the reviewer's choices (`keepChoices`).
+`TSettings` is the format's per-file-set knobs, and `importer-core`'s
+`FormatSettings` names it by tag; every file set of the format is first read
+under `defaultSettings`. Settings are **pre-decode input**, and each file set
+holds its own: the shell mounts the format's `SettingsPicker` in each file
+set's Settings on the import plan page, and a change re-runs `decode` on that
+file set's own picked files from their retained bytes, keeping the reviewer's
+choices (`keepChoices`). A file set a setting makes unreadable (a LifeLabs
+report whose health card is read as another province's) stays on the page,
+with its Settings, so the reviewer can put it right.
 Anything the user should be able to change about _how_ a file decodes is a
 setting — the LifeLabs report time zone and health card province, and DICOM's
 equipment time zone, live here. A time-zone setting is an `effect`
@@ -335,8 +342,7 @@ each `ImagingStudy` instance's `gridfsFileId` to the id of the source file
 whose `masterIdentifier` is the instance's SOP Instance UID, so the OHIF viewer
 can fetch the instance's image. A record that names a file no source file of
 the set identifies as fails with `FileImporter.SourceFileNotFound`, which
-reports that set's picked files as unreadable. Left out, every record is
-stored as it is.
+reads that set as unreadable. Left out, every record is stored as it is.
 
 ## 5. Assemble the importer
 
@@ -380,7 +386,7 @@ server list read it, so the two cannot disagree.
 **A format whose files are read together states a `groupBy`.** It is called per
 picked file and returns the key that file shares with its set-mates, or a `Left`
 when the file states none — which reports it as its own `unreadableFiles` row,
-ahead of any failing set, in the order the files were picked. Sets come out in
+in the order the files were picked, in no file set. Sets come out in
 the order the picked files that opened them arrived. Nothing else changes — the
 failure folding is the constructor's, and the key namespacing, the mint, the
 source file section and the `meta.source` stamp Place's, either way.
@@ -399,7 +405,16 @@ DICOM's `linkToSourceFiles` sets on each `ImagingStudy.instance` its own
 source file's id (`gridfsFileId`).
 
 Do not smuggle cross-file state through `settings`: `groupBy` is where "these
-files belong together" is said.
+files belong together" is said, and it takes no settings, so a file set read
+again under other settings groups as it did.
+
+**A note about several file sets is not your decode's.** A decode sees one
+file set; a note that only the batch's file sets together can earn (DICOM's,
+that two file sets state one study) is the optional `notesAcrossFileSets`:
+given one file set's records' resources and those of the batch's other read
+file sets of the format, it gives the notes that file set earns.
+`importer-core`'s `notesOf` asks it each time a file set's notes are read, so
+a file set read again cannot leave another's stale.
 
 The result is a plain record, not a class instance — which is what lets
 `importer-react`'s registry extend it with a `SettingsPicker` by spreading it,
@@ -416,14 +431,16 @@ a file without naming your settings type.
 ## 6. Register
 
 **The importer half, in `importer-core`.** Add the binding package as a
-dependency of `importer-core`, run `vp install`, and extend three constructs —
-all mapped or exhaustive types over `FormatKind`, so a format missed in any of
-them **fails to compile**:
+dependency of `importer-core`, run `vp install`, and extend two constructs —
+both mapped or exhaustive types over `FormatKind`, so a format missed in
+either **fails to compile**:
 
 1. **`FormatSettings`** (`registry.ts`) — the type-level map from format to
    settings type.
 2. **`formatRegistry`** (`registry.ts`) — the literal registry of importers.
-3. **`defaultFormatSettings`** (`registry.ts`) — the default settings record.
+
+`SettingsByOrigin.empty` (`domain/batch/settings-by-origin.ts`) is spelled per
+format too, and fails to compile until the new format has its entry.
 
 `formatKinds` does **not** need an entry — it is derived from `formatRegistry`.
 
@@ -447,7 +464,7 @@ const formatRegistry: { readonly [K in FormatKind]: BoundFormat<K> } = {
 settings, add the `*-importer-react` package as a dependency of
 `importer-react`, run `vp install`, and add its settings picker and the
 line that says what its settings are, worded in `plan/plan-text.ts`, which
-the import plan page shows beside a file's Settings:
+the import plan page shows beside a file set's Settings:
 
 ```ts
 const formatRegistry: { readonly [K in FormatKind]: BoundFormat<K> } = {
@@ -465,7 +482,7 @@ A format with no settings takes its core importer as it is
 against it everywhere else, so a format with settings that is missing its
 settings picker or its line **fails to compile** rather than at runtime. The read and write
 halves need no new branch: `importer-core` dispatches generically
-(`<K extends FormatKind>(kind: K)` keeps `registry[kind]` and `settings[kind]` correlated),
+(`<K extends FormatKind>` keeps `registry[format]` and a file set's settings correlated),
 and the confirm is format-blind.
 
 ## 7. Tests per layer

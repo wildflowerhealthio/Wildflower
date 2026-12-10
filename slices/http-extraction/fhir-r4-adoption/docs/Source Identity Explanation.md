@@ -484,7 +484,7 @@ model.
 
 Every file set of a batch is read as **copies** of records: its source files,
 then its records, placed but with no reference between them resolved
-(`importer-core`'s `fileCopiesOf`). Each copy is keyed (`RecordKey`): by its
+(`importer-core`'s `fileSetsOf`). Each copy is keyed (`RecordKey`): by its
 key identifier, its `identifier[0]` under its type, so every file's copy of
 one record is one record of the plan; else, for a keyless record a source
 served at a URL, by that URL; else by a key the importer gives that copy

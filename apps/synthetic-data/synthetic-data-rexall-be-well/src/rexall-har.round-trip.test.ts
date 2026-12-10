@@ -45,7 +45,7 @@ import { rexallAccountArbitrary } from './test-helpers.ts'
  * (`har-importer-core`'s `harImporter.decode`, which recognizes the traffic
  * through `rexall-be-well-source`, decodes the carebook STU3 dialect to R4,
  * promotes its extensions and detaches the resources) and the import plan
- * (`importer-core`'s `fileCopiesOf` and `importCopiesWithSuggestions`, every suggestion taken
+ * (`importer-core`'s `fileSetsOf` and `importCopiesWithSuggestions`, every suggestion taken
  * onto a server that holds nothing), then read the way the medication views
  * read them (`medication-core`).
  *

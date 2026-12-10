@@ -119,11 +119,14 @@ carrying the one `ImagingStudy` its files make up.
   decodes. **`studyKey(header)`** is `StudyInstanceUID` **plus** the
   `patientKeyOf` key: a patient the files disagree on splits the set rather
   than filing one patient's images in another's record. Both sets still key
-  one `ImagingStudy`, the UID, and **`withSharedStudyNotes`**, run over the
-  format's whole decode, adds **`sharedStudyNote(studyInstanceUid)`**, an
-  `ActionRequired` `FileSetNote` naming the shared UID, to each set whose
-  `ImagingStudy` key another set of the batch carries too: whichever is
-  imported last replaces the others' series and patient. The note names its
+  one `ImagingStudy`, the UID, and **`sharedStudyNotesOf(fileSet,
+  otherFileSets)`**, the importer's `notesAcrossFileSets`, gives
+  **`sharedStudyNote(studyInstanceUid)`**, an `ActionRequired`
+  `FileSetNote` naming the shared UID, to a file set whose `ImagingStudy`
+  key one of the batch's other read file sets carries too: whichever is
+  imported last replaces the others' series and patient. `importer-core`'s
+  `notesOf` asks it whenever a file set's notes are read, so a file set
+  read again under other settings leaves no note stale. The note names its
   study, so two such collisions in one pick are two notes, while the sets of
   one collision carry one note equal as a value (`fhir/to-fhir.ts`'s
   **`studyInstanceUidOf`** reads the UID back from an `ImagingStudy` key).
@@ -158,8 +161,8 @@ carrying the one `ImagingStudy` its files make up.
   `AccessionNumber` and — for a study of more than one file — what each file
   contributed. Every `started` it emits is resolved against `settings.timeZone`,
   which the settings type keeps to a zone the runtime resolves. A study that
-  fails to decode becomes one `unreadableFiles` row per file of it, leaving the
-  other studies reviewable.
+  fails to decode is one `unreadableFileSets` entry, its files and why,
+  leaving the other studies reviewable.
   **`linkToPatientAndStudy`**, the importer's `linkSourceFile`, links each
   source file to the study's own records:
   `subject` = the synthesized `Patient`, `context.related` = the study's
@@ -180,8 +183,8 @@ carrying the one `ImagingStudy` its files make up.
   literal for format `'dicom'`: the DICOM coding
   (`DICOM_SYSTEM|dicom-source-file`), content type `application/dicom`,
   `detectDicom`, the default settings, a `DecodeFunction.make` over
-  `studyGroupKey` and `decodeStudy` with `withSharedStudyNotes` over its
-  result, and `linkToPatientAndStudy` and
+  `studyGroupKey` and `decodeStudy`, `sharedStudyNotesOf` as its
+  `notesAcrossFileSets`, and `linkToPatientAndStudy` and
   `addGridfsFileIds` as its `linkSourceFile` and `linkToSourceFiles`.
   **`addGridfsFileIds`** sets each `ImagingStudy` instance's `gridfsFileId`
   extension (**`GRIDFS_FILE_ID_EXTENSION_URL`**, a `valueString` because the
@@ -191,7 +194,7 @@ carrying the one `ImagingStudy` its files make up.
   UID, looked up in a map of the set's source files built once per study —
   replacing any `gridfsFileId` already there and keeping other extensions; an
   instance no source file matches fails with `FileImporter.SourceFileNotFound`,
-  which Place reports as the study's files being unreadable. It
+  which Place reports as the study being unreadable. It
   reads only FHIR, no header. Per instance, so a study spanning files keeps
   per-file provenance that one `meta.source` could not. The one format so far
   that states a `groupBy`: decoding a study's files independently would yield
