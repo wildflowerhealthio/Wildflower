@@ -1,3 +1,4 @@
+import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { InlineSpinner } from '@wildflowerhealthio/react-tundraish'
 import type { JSX } from 'react'
 
@@ -25,7 +26,7 @@ const WriteButton = ({ disabled, writeInFlight, descriptionId }: WriteButtonProp
   return (
     <button
       type="button"
-      className={`button-2 filled ${styles['write-button']}`}
+      className={cn('button-3 filled', styles['write-button'])}
       aria-busy={writeInFlight}
       disabled={writeInFlight || disabled}
       aria-describedby={descriptionId}

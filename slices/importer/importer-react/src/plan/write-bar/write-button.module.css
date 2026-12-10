@@ -1,7 +1,10 @@
 /*
- * Below 768px, tall enough to tap and growing into the card's row, the full
- * width of the card when it wraps below the text; its own width from there.
- * Its label is centred, after the spinner while the write is in flight.
+ * The page's one primary action, at tundra's larger button size and tall
+ * enough to tap at every width. Below 768px it grows into the card's row,
+ * the full width of the card when it wraps below the text; from there it
+ * keeps its own width, wide enough for "Importing…" after the spinner, so
+ * it does not change width while the write is in flight. Its label is
+ * centred.
  */
 .write-button {
   display: inline-flex;
@@ -16,6 +19,6 @@
 @media (min-width: 768px) {
   .write-button {
     flex: none;
-    min-height: 0;
+    min-width: 9rem;
   }
 }
