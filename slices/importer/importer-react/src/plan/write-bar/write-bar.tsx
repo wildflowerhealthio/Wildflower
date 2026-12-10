@@ -41,6 +41,23 @@ interface DockedWriteBarProps {
  */
 const DOCKED_HEIGHT_PROPERTY = '--write-bar-docked-height'
 
+/** What {@link StatusLine} says, and whether it announces it. */
+interface StatusLineProps {
+  /** Its DOM id: Import, after it, is described by it. */
+  readonly id: string
+  /** Whether its text is announced as it changes. */
+  readonly announcesChanges: boolean
+  /** What it says of the write. */
+  readonly children: string
+}
+
+/** The write bar's text while nothing is left to decide: what the write holds, or that the files are read again. */
+const StatusLine = ({ id, announcesChanges, children }: StatusLineProps): JSX.Element => (
+  <p id={id} role={announcesChanges ? 'status' : undefined} className={styles['write-bar__status']}>
+    {children}
+  </p>
+)
+
 /**
  * The write bar's content, in the page's card and docked alike: what
  * describes Import, then Import. What describes Import, first that applies:
@@ -58,26 +75,25 @@ const WriteBarContent = ({
 }: WriteBarContentProps): JSX.Element => {
   const descriptionId = useId()
   const isReadingAgain = settingsStatus._tag === 'ReadingAgain'
-  const statusLine = (text: string): JSX.Element => (
-    <p
-      id={descriptionId}
-      role={announcesChanges ? 'status' : undefined}
-      className={styles['write-bar__status']}
-    >
-      {text}
-    </p>
-  )
   return (
     <>
-      {isReadingAgain
-        ? statusLine(READING_AGAIN_MESSAGE)
-        : Match.value(review.write).pipe(
-            Match.tag('Blocked', ({ undecided }) => (
-              <GoToRecordButton plan={review.plan} undecided={undecided} id={descriptionId} />
-            )),
-            Match.tag('Ready', () => statusLine(fileSetLine(review.totals.overall))),
-            Match.exhaustive
-          )}
+      {isReadingAgain ? (
+        <StatusLine id={descriptionId} announcesChanges={announcesChanges}>
+          {READING_AGAIN_MESSAGE}
+        </StatusLine>
+      ) : (
+        Match.value(review.write).pipe(
+          Match.tag('Blocked', ({ undecided }) => (
+            <GoToRecordButton plan={review.plan} undecided={undecided} id={descriptionId} />
+          )),
+          Match.tag('Ready', () => (
+            <StatusLine id={descriptionId} announcesChanges={announcesChanges}>
+              {fileSetLine(review.totals.overall)}
+            </StatusLine>
+          )),
+          Match.exhaustive
+        )
+      )}
       <WriteButton
         disabled={isReadingAgain || review.write._tag === 'Blocked'}
         writeInFlight={writeInFlight}
