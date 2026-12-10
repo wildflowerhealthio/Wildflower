@@ -16,8 +16,9 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   `format`, `display`, `detect`, `defaultSettings`, the format's `decode`,
   `sourceFileFormat` (the format's `PickedFile.FormatValue` — its `coding` /
   `contentType` / `securityLabel` / `descriptionPrefix`, the last spelled by
-  the binding, conventionally `` `${display.title}: ` ``), and the optional
-  `linkSourceFile` and `linkToSourceFiles` hooks. **An interface and nothing
+  the binding, conventionally `` `${display.title}: ` ``), the optional
+  `linkSourceFile` and `linkToSourceFiles` hooks, and the optional
+  `notesAcrossFileSets`. **An interface and nothing
   else**: a binding writes the value as a **literal**, because every
   field is either a constant it states or a function it already has, and
   `decode` comes from `DecodeFunction.make`. A `FileImporter` is a **plain
@@ -47,8 +48,14 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   record never saw a source file; DICOM sets each `ImagingStudy` instance's
   `gridfsFileId` there. A record naming a file no source file of the set
   identifies as fails with **`SourceFileNotFound`**, which Place
-  reports as an unreadable row per picked file of the set. An
-  `UnreadableFile`'s `error` is that or a decode's `ParseError`.
+  reports as the set being unreadable.
+  **`notesAcrossFileSets(fileSet, otherFileSets)`** gives the notes one
+  file set earns from the batch's other file sets of the format, each given
+  by its records' resources: a note about several file sets, which no file
+  set's decode sees alone (DICOM's: another file set states its study).
+  `importer-core`'s `notesOf` asks it each time a file set's notes are read,
+  with the file sets as they stand; left out, a file set has only the notes
+  its own decode left.
 
 - `src/format-detector.ts` — the **`FormatDetector`** namespace: **`Type`**
   (`{ format, detect }`, the two fields it takes to claim a picked file) and
@@ -66,8 +73,10 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   describes a _component_, not the importer value.
 - `src/format-decode.ts` — the **`FormatDecode`** namespace: **`Decoded<K>`**
   (what a format's `decode` returns: its files, its **`DecodedFileSet`**s
-  apart, and its **`UnreadableFile`** rows), **`makeUnreadableFile`** (the
-  row one pick is reported as), **`titleOf`** (the title a format's picks are
+  apart, its **`UnreadableFile`** rows for the picks its `groupBy` put in no
+  file set, and an **`UnreadableFileSet`** `{ pickedFiles, error }` for each
+  file set its decode rejected), **`makeUnreadableFile`** (the row one pick
+  is reported as), **`titleOf`** (the title a format's picks are
   reported under), and the identity derivations every id and importer-assigned key is
   built from.
   They all read a picked file's **`id`** — minted once, over the whole batch in
@@ -275,13 +284,13 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   its records in sections under their local keys; and its notes), and —
   optionally — a `groupBy`. **`groupBy`** is called per file and returns the key
   it shares with its set-mates, or a `Left` that reports it as its own
-  `unreadableFiles` row (in the order the files were picked, ahead of any
-  failing set); left out, every file is its own set, keyed by its own id. A
+  `unreadableFiles` row (in the order the files were picked); left out, every file is its own set, keyed by its own id. A
   format that needs a parse to state that key **parses twice** — once here, once
   in `decodeFileSet` — which is the deliberate price of a constructor with no
   parsed-value passthrough in it. Per set, concurrently across sets, `make` runs
-  `decodeFileSet` and folds a `ParseError` into one `unreadableFiles` row per
-  picked file of the failing set. It returns each set apart, with its picked
+  `decodeFileSet` and keeps a set that fails apart, as one
+  `unreadableFileSets` entry: its picked files and the `ParseError`, so the
+  import knows which picks were read together. It returns each set apart, with its picked
   files and its records under their local keys, because `importer-core`'s Place
   step builds each set's source files and importer-assigned keys and sets its records'
   `meta.source`.
@@ -376,11 +385,11 @@ but `fhir-r4-adoption`.
   second copy could hand the import constants that disagree with the ones a
   reader of the server list searches and recognizes by, and nothing would catch
   it.
-- **`decode` never fails.** Malformed input is an `unreadableFiles` entry, not
-  an error channel: a decode constructor folds the `ParseError` into the file
-  it belongs to (one row per pick of the failing set), so one bad file in a
-  batch leaves the rest reviewable and nothing above this
-  package needs a `catchAll`.
+- **`decode` never fails.** Malformed input is an `unreadableFileSets`
+  entry (or, for a pick `groupBy` puts in no set, an `unreadableFiles` row),
+  not an error channel: a decode constructor keeps the `ParseError` beside
+  the picks it belongs to, so one bad file in a batch leaves the rest
+  reviewable and nothing above this package needs a `catchAll`.
 - **Nothing here is re-exported twice.** A symbol has one route: `index.ts`
   exposes each module as its namespace, and a flat re-export beside it would
   give the same symbol a second spelling. Only modules that are _not_

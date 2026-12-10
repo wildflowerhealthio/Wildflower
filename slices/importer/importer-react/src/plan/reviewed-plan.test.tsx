@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
+import type { FileSet } from '@wildflowerhealthio/importer-core/domain'
 import { PlanEntry, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, DateTime, Match, Option } from 'effect'
@@ -10,7 +11,7 @@ import { type JSX, StrictMode } from 'react'
 import type * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { RECOGNIZED_HAR } from '../screen-fixtures.ts'
+import { dicomPick, RECOGNIZED_HAR } from '../screen-fixtures.ts'
 import { clearRecorded, routingServer } from '../screen-server.test-helpers.ts'
 import { useImportMachine } from '../use-import-machine.ts'
 import { ImportActionsContext } from './import-actions-context.ts'
@@ -73,16 +74,12 @@ const renderPage = (pages: ImportOnScreen[]): (() => void) => {
   const Page = (): JSX.Element => {
     const page = useImportMachine()
     pages.push(page)
-    const { phase, settings } = page.state
+    const { phase } = page.state
     return (
       <div>
         {phase._tag === 'Reviewing' || phase._tag === 'Writing' || phase._tag === 'Done' ? (
           <ImportActionsContext value={page.actions}>
-            <ReviewedPlan
-              settings={settings}
-              phase={phase}
-              onImportMoreFiles={page.actions.startOver}
-            />
+            <ReviewedPlan phase={phase} onImportMoreFiles={page.actions.startOver} />
           </ImportActionsContext>
         ) : null}
       </div>
@@ -101,6 +98,15 @@ const renderPage = (pages: ImportOnScreen[]): (() => void) => {
   }
 }
 
+/** The name the DICOM study's one file is picked under. */
+const STUDY_FILE_NAME = 'study.dcm'
+
+/** What the page says when the study's settings were set and not applied, with no read again's failure. */
+const STUDY_NOT_APPLIED = settingsNotAppliedMessage(
+  [{ formatTitle: 'DICOM image', fileNames: STUDY_FILE_NAME }],
+  Option.none()
+)
+
 /** The last answer of `useImportMachine`. */
 const lastOf = (pages: readonly ImportOnScreen[]): ImportOnScreen =>
   Option.getOrThrowWith(Arr.last(pages), () => new Error('The page has not rendered'))
@@ -113,12 +119,29 @@ const reviewIn = (pages: readonly ImportOnScreen[]): Option.Option<Review> =>
     Match.orElse(() => Option.none())
   )
 
-/** The page under review after reading the recognized HAR. It gives a function that renders the page again. */
+/** Set the study's time zone to Vancouver, through the last answer's actions. */
+const changeStudyZone = (pages: readonly ImportOnScreen[]): void => {
+  const study = Option.getOrThrow(
+    Option.flatMap(reviewIn(pages), ({ fileSets }) =>
+      Arr.findFirst(
+        fileSets,
+        (fileSet): fileSet is FileSet.Type & FileSet.Of<'dicom'> =>
+          fileSet.origin.format === 'dicom'
+      )
+    )
+  )
+  lastOf(pages).actions.changeSettings('dicom', [study.origin], {
+    timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver'),
+  })
+}
+
+/** The page under review after reading the recognized HAR and a DICOM study. It gives a function that renders the page again. */
 const reviewingPage = async (pages: ImportOnScreen[]): Promise<() => void> => {
   const renderAgain = renderPage(pages)
   act(() => {
     lastOf(pages).actions.pickFiles([
       { fileName: 'portal-session.har', bytes: new TextEncoder().encode(RECOGNIZED_HAR) },
+      dicomPick(STUDY_FILE_NAME, { SeriesInstanceUID: 'S1', SOPInstanceUID: 'I1' }),
     ])
   })
   await waitFor(() => {
@@ -138,10 +161,7 @@ describe('ReviewedPlan', () => {
     currentRunAuthed = () => new Promise<never>(() => {})
     renderAgain()
     act(() => {
-      lastOf(pages).actions.changeSettings('lifelabs-pdf', {
-        ...lastOf(pages).state.settings['lifelabs-pdf'],
-        timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver'),
-      })
+      changeStudyZone(pages)
     })
 
     // Assert
@@ -228,15 +248,10 @@ describe('ReviewedPlan', () => {
       expect(lastOf(pages).state.phase._tag).toBe('Writing')
     })
     act(() => {
-      lastOf(pages).actions.changeSettings('lifelabs-pdf', {
-        ...lastOf(pages).state.settings['lifelabs-pdf'],
-        timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver'),
-      })
+      changeStudyZone(pages)
     })
     await waitFor(() => {
-      expect(DateTime.zoneToString(lastOf(pages).state.settings['lifelabs-pdf'].timeZone)).toBe(
-        'America/Vancouver'
-      )
+      expect(screen.queryByText(STUDY_NOT_APPLIED)).not.toBeNull()
     })
 
     // Assert
@@ -245,8 +260,7 @@ describe('ReviewedPlan', () => {
       readAgainShown: screen
         .getAllByRole('status')
         .some(({ textContent }) => textContent === READING_AGAIN_MESSAGE),
-      notAppliedSaid:
-        screen.queryByText(settingsNotAppliedMessage(['LifeLabs report'], Option.none())) !== null,
+      notAppliedSaid: screen.queryByText(STUDY_NOT_APPLIED) !== null,
     }).toEqual({ phase: 'Writing', readAgainShown: false, notAppliedSaid: true })
     release()
     await waitFor(() => {
@@ -270,10 +284,7 @@ describe('ReviewedPlan', () => {
       expect(lastOf(pages).state.phase._tag).toBe('Writing')
     })
     act(() => {
-      lastOf(pages).actions.changeSettings('lifelabs-pdf', {
-        ...lastOf(pages).state.settings['lifelabs-pdf'],
-        timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver'),
-      })
+      changeStudyZone(pages)
     })
 
     // Act
@@ -283,9 +294,7 @@ describe('ReviewedPlan', () => {
     })
 
     // Assert
-    expect(
-      screen.queryByText(settingsNotAppliedMessage(['LifeLabs report'], Option.none())) !== null
-    ).toBe(true)
+    expect(screen.queryByText(STUDY_NOT_APPLIED) !== null).toBe(true)
   })
 
   it('should render no row, nor any other memoised component, again for a settings change at Reviewing', async () => {
@@ -301,10 +310,7 @@ describe('ReviewedPlan', () => {
     // Act — the read again the settings change starts never lands
     isHolding = true
     act(() => {
-      lastOf(pages).actions.changeSettings('lifelabs-pdf', {
-        ...lastOf(pages).state.settings['lifelabs-pdf'],
-        timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver'),
-      })
+      changeStudyZone(pages)
     })
     await waitFor(() => {
       const { phase } = lastOf(pages).state

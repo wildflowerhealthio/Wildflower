@@ -16,9 +16,8 @@ import type { Effect } from 'effect'
  * this record, for the formats that have settings.
  *
  * @remarks
- * Wiring a binding in is three edits *here* — the {@link FormatSettings} map,
- * the {@link formatRegistry} literal, and {@link defaultFormatSettings} — plus
- * the picker entry in
+ * Wiring a binding in is two edits *here* — the {@link FormatSettings} map
+ * and the {@link formatRegistry} literal — plus the picker entry in
  * `importer-react`'s registry. Every one of them is a mapped or exhaustive
  * type over {@link FormatKind}, so a format added to `FormatSettings` and
  * missed anywhere else **fails to compile**; none of them can drift silently.
@@ -33,9 +32,9 @@ import type { Effect } from 'effect'
 type FormatKind = keyof FormatSettings
 
 /**
- * The current settings of every registered format, indexed by tag — the
- * state the settings pickers edit and every decode reads. A format with no
+ * Each registered format's settings type, indexed by tag. A format with no
  * settings is `null` here, and the shell renders no settings form for it.
+ * A file set is first read under its format's `defaultSettings`.
  */
 type FormatSettings = {
   har: null
@@ -71,7 +70,7 @@ type FormatRequirements = {
 /**
  * What reading a batch requires of the host: the union of every registered
  * format's {@link FormatRequirements}. `readPickedFiles` and
- * `readFormatAgain` require it; the host provides it where it runs them.
+ * `readFileSetAgain` require it; the host provides it where it runs them.
  */
 type DecodeRequirements = FormatRequirements[FormatKind]
 
@@ -85,25 +84,6 @@ type BoundFormat<K extends FormatKind> = FileImporter.Type<
   K,
   FormatRequirements[K]
 >
-
-/**
- * The default settings of every registered format — the state a fresh import
- * seeds.
- *
- * @remarks
- * Spelled per format on purpose, though it looks like something
- * `Object.fromEntries` could derive. It cannot, soundly: `fromEntries` erases
- * the key-to-value correlation this record's type states, so the derived
- * version needs an `as FormatSettings` and checks nothing. Written out, a
- * format missing from here is a compile error — which is the whole reason this
- * slot exists rather than reading `defaultSettings` off the registry at each
- * use site.
- */
-const defaultFormatSettings: FormatSettings = {
-  har: formatRegistry.har.defaultSettings,
-  'lifelabs-pdf': formatRegistry['lifelabs-pdf'].defaultSettings,
-  dicom: formatRegistry.dicom.defaultSettings,
-}
 
 /** Whether a key is one the registry holds — the runtime check behind {@link formatKinds}. */
 const isFormatKind = (key: string): key is FormatKind => Object.hasOwn(formatRegistry, key)
@@ -120,12 +100,6 @@ const isFormatKind = (key: string): key is FormatKind => Object.hasOwn(formatReg
  */
 const formatKinds: readonly FormatKind[] = Object.keys(formatRegistry).filter(isFormatKind)
 
-/** The formats whose settings differ between `readUnder`, as a batch was read, and `settings`, in registry order. */
-const formatsChangedBetween = (
-  readUnder: FormatSettings,
-  settings: FormatSettings
-): readonly FormatKind[] => formatKinds.filter((format) => readUnder[format] !== settings[format])
-
 /**
  * Whether `resource` is `kind`'s own source file: the `DocumentReference` Place
  * minted for a picked file (`PickedFile.isSourceFile` under the format's
@@ -135,5 +109,5 @@ const isSourceFileOf = (kind: FormatKind, resource: FhirResourceWithId): boolean
   resource.resourceType === 'DocumentReference' &&
   PickedFile.isSourceFile(formatRegistry[kind].sourceFileFormat)(resource)
 
-export { defaultFormatSettings, formatKinds, formatRegistry, formatsChangedBetween, isSourceFileOf }
+export { formatKinds, formatRegistry, isSourceFileOf }
 export type { BoundFormat, DecodeRequirements, FormatKind, FormatSettings }

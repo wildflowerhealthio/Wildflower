@@ -82,8 +82,9 @@ that hands back a hand-written positioned-text document.
   `<Lab No>/<section>/<test name>/<ordinal>` (`observationKeyOf`).
   An `HC #` that is not the chosen province's shape fails the synthesis with
   the schema's `ParseError`, which names the shape expected, so the import
-  lists the file as unreadable rather than keying the Patient some other
-  way; an empty `HC #` is no card.
+  reads the file set as unreadable rather than keying the Patient some
+  other way, and reads it once its province is set; an empty `HC #` is no
+  card.
   The per-resource wire builders live in `wire/`:
   `wire/patient.ts`, `wire/observation.ts`,
   `wire/diagnostic-report.ts`, with shared helpers (`timingWire`,
@@ -119,8 +120,8 @@ that hands back a hand-written positioned-text document.
   (`Page 3 prints no Lab No, so it was skipped.`). Place
   adopts the records.
   Both extraction failure (`UnreadablePdf`) and an unrecognized LifeLabs
-  document surface as `ParseError` — the one error channel the format's decode folds into that file's
-  `unreadableFiles` entry. It reads only the picked file's name and bytes: this
+  document surface as `ParseError` — the one error channel the format's decode keeps as that
+  file's `unreadableFileSets` entry. It reads only the picked file's name and bytes: this
   format derives no id from its source file, and Place does the
   `meta.source` stamping.
 - `src/synthesis.ts` — **the FHIR synthesis without the PDF decoder**,
@@ -166,8 +167,8 @@ that hands back a hand-written positioned-text document.
   set's one picked file, beside `pickedFiles` each
   `DecodedFileSet.unidentified` — no
   `groupBy` (a report stands alone), and it states no `linkSourceFile`. Its
-  `R` is `PositionedTextExtractor`. The decode it returns folds a file
-  whose bytes yield no report into that file's `unreadableFiles` entry; Place
+  `R` is `PositionedTextExtractor`. The decode it returns keeps a file
+  whose bytes yield no report as that file's `unreadableFileSets` entry; Place
   mints every pick's source file `DocumentReference`, reviews it as its own
   "Source file" section, and stamps every synthesized resource's `meta.source`
   with it. What the import returns is what the user reviews — this format has no

@@ -22,12 +22,7 @@ import {
   tyraA,
   tyraWire,
 } from '../testing/import-plan.test-helpers.ts'
-import {
-  BATCH_READ_AGAIN,
-  plannedBatchOf,
-  READ_AT,
-  SETTINGS_WITH_VANCOUVER,
-} from '../testing/planned-batch.test-helpers.ts'
+import { BATCH_READ_AGAIN, plannedBatchOf, READ_AT } from '../testing/planned-batch.test-helpers.ts'
 import { planOf } from '../testing/resolve-plan.test-helpers.ts'
 import { chooseExisting } from './choose-existing.ts'
 import { keepChoices } from './keep-choices.ts'
@@ -97,8 +92,7 @@ describe('ReviewMachine.startReviewing, applyReadAgainStarted and applyReadAgain
       plannedBatchOf(ImportPlan.choose(samplePlan(), [keyOf(prescription)], RecordChoice.DontAdd()))
     )
     const finished: PlannedBatch = {
-      batchCopies: BATCH_READ_AGAIN,
-      settings: SETTINGS_WITH_VANCOUVER,
+      ...BATCH_READ_AGAIN,
       readAt: READ_AT,
       plan: planOf([tyraA], sampleServer()),
     }
@@ -124,8 +118,7 @@ describe('ReviewMachine.startReviewing, applyReadAgainStarted and applyReadAgain
       plannedBatchOf(ImportPlan.setEdit(samplePlan(), keyOf(tyraA), Option.some(tyraEdited)))
     )
     const finished: PlannedBatch = {
-      batchCopies: BATCH_READ_AGAIN,
-      settings: SETTINGS_WITH_VANCOUVER,
+      ...BATCH_READ_AGAIN,
       readAt: READ_AT,
       plan: samplePlan(),
     }

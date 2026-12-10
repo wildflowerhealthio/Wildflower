@@ -9,9 +9,10 @@ import {
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, DateTime, Effect, Either, Option } from 'effect'
 
-import { type BatchCopies, copiesOf } from '../domain/batch/batch-copies.ts'
 import type * as ImportPlan from '../domain/plan/import-plan.ts'
+import { type BatchAsRead, copiesOf } from '../domain/plan/planned-batch.ts'
 import * as IncomingRecord from '../domain/records/incoming-record.ts'
+import { formatRegistry } from '../formats/registry.ts'
 import type { ReadRegistry } from '../planning/read-files/claim-picks.ts'
 
 /**
@@ -59,9 +60,10 @@ const claimsNothing = {
  * wait on the test clock, a failure or a defect.
  */
 const registryDecodingAfter = (beforeDecoding: Effect.Effect<void>): ReadRegistry<never> => ({
-  har: { format: 'har', ...claimsNothing },
+  har: { format: 'har', defaultSettings: null, ...claimsNothing },
   'lifelabs-pdf': {
     format: 'lifelabs-pdf',
+    defaultSettings: formatRegistry['lifelabs-pdf'].defaultSettings,
     detect: (_bytes, name) => name.endsWith('.pdf'),
     decode: DecodeFunction.make({
       format: 'lifelabs-pdf',
@@ -87,7 +89,11 @@ const registryDecodingAfter = (beforeDecoding: Effect.Effect<void>): ReadRegistr
     }),
     sourceFileFormat,
   },
-  dicom: { format: 'dicom', ...claimsNothing },
+  dicom: {
+    format: 'dicom',
+    defaultSettings: formatRegistry.dicom.defaultSettings,
+    ...claimsNothing,
+  },
 })
 
 /** The fake registry, decoding at once. */
@@ -98,9 +104,9 @@ const REPORT_PICKS: readonly PickedFile.NamedBytes[] = [
   { fileName: 'report.pdf', bytes: new TextEncoder().encode('report') },
 ]
 
-/** The identifier values of the Patients `batchCopies` holds. */
-const patientsReadIn = (batchCopies: BatchCopies): readonly string[] =>
-  copiesOf(batchCopies).flatMap(({ resource }) =>
+/** The identifier values of the Patients `batch`'s file sets hold. */
+const patientsReadIn = (batch: Pick<BatchAsRead, 'fileSets'>): readonly string[] =>
+  copiesOf(batch).flatMap(({ resource }) =>
     resource.resourceType === 'Patient'
       ? (resource.identifier ?? []).map(({ value }) => value ?? '')
       : []

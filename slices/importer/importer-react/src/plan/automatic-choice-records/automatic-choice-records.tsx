@@ -1,6 +1,5 @@
-import type { FormatSettings } from '@wildflowerhealthio/importer-core/formats'
+import { FileSetOrigin, type RequestedSettings } from '@wildflowerhealthio/importer-core/domain'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
-import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import { type JSX, type RefObject, useId } from 'react'
 
 import {
@@ -22,8 +21,8 @@ interface AutomaticChoiceRecordsProps {
   readonly referencedRecords: ReferencedRecords
   /** Whether the write is in flight: nothing can be changed until it settles. */
   readonly writeInFlight: boolean
-  /** Every format's settings as the reviewer last set them. */
-  readonly settings: FormatSettings
+  /** Each file set's settings as the reviewer last set them. */
+  readonly requestedSettings: RequestedSettings.Type
   /** Put on the section's heading, which is focusable from script: where focus goes when a record's sheet closes and its row is no longer shown. */
   readonly headingRef: RefObject<HTMLHeadingElement | null>
 }
@@ -32,7 +31,7 @@ interface AutomaticChoiceRecordsProps {
  * The records that need no decision (`useAutomaticChoiceRecords`), under a
  * divider, the kicker, the heading and how many there are, when there are
  * any: the people, then one section per file set, with its notes and its
- * format's Settings. Nothing when there is no section. While the write is
+ * Settings. Nothing when there is no section. While the write is
  * in flight one `<fieldset disabled>` disables every control in it, the
  * settings among them.
  */
@@ -40,7 +39,7 @@ const AutomaticChoiceRecords = ({
   review,
   referencedRecords,
   writeInFlight,
-  settings,
+  requestedSettings,
   headingRef,
 }: AutomaticChoiceRecordsProps): JSX.Element | null => {
   const { sections, recordCount } = useAutomaticChoiceRecords(review, referencedRecords)
@@ -78,9 +77,9 @@ const AutomaticChoiceRecords = ({
         />
         {sections.fileSets.map((fileSet) => (
           <FileSetSection
-            key={FormatDecode.makeId(fileSet.origin.format, fileSet.origin.pickedFiles)}
+            key={FileSetOrigin.idOf(fileSet.placed.origin)}
             fileSet={fileSet}
-            settings={settings}
+            requestedSettings={requestedSettings}
             now={review.readAt}
             plan={review.plan}
           />

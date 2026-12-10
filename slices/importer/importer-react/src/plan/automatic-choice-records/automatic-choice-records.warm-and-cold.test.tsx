@@ -1,6 +1,5 @@
 import { act, cleanup, fireEvent } from '@testing-library/react'
-import { RecordChoice } from '@wildflowerhealthio/importer-core/domain'
-import { defaultFormatSettings } from '@wildflowerhealthio/importer-core/formats'
+import { RecordChoice, RequestedSettings } from '@wildflowerhealthio/importer-core/domain'
 import {
   possibleMergesOfRecord,
   type Review,
@@ -35,7 +34,7 @@ const pageOf = (review: Review): JSX.Element => (
       review={review}
       referencedRecords={referencedRecordsOf(review.readAt, review.resolution)}
       writeInFlight={false}
-      settings={defaultFormatSettings}
+      requestedSettings={RequestedSettings.empty}
       headingRef={createRef()}
     />
   </div>
@@ -165,8 +164,9 @@ const shownHtmlOf = (container: HTMLElement): string => {
 /** The page as it shows a review of `review`'s plan made through a new memo, rendered once. */
 const coldHtmlOf = (review: Review): string => {
   const cold = ReviewMachine.startReviewing({
-    batchCopies: review.batchCopies,
-    settings: review.settings,
+    fileSets: review.fileSets,
+    unreadableFiles: review.unreadableFiles,
+    unrecognizedFiles: review.unrecognizedFiles,
     readAt: review.readAt,
     plan: review.plan,
   }).review

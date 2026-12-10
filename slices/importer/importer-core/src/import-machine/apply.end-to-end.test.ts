@@ -1,4 +1,3 @@
-// oxlint-disable import/max-dependencies -- runs the real handlers end to end, over a fake registry and server
 import { HttpClient, HttpClientRequest, HttpClientResponse } from '@effect/platform'
 import { FhirR4ResourcesHttpApiClient } from '@wildflowerhealthio/fhir-r4/clients'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
@@ -6,7 +5,6 @@ import { Array as Arr, Deferred, Effect, Fiber, Layer, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { ImportPlan, RecordChoice, IncomingRecord, type RecordKey } from '../domain/index.ts'
-import { defaultFormatSettings } from '../formats/index.ts'
 import { matchAgainstServer } from '../planning/index.ts'
 import { ReviewMachine } from '../review/index.ts'
 import {
@@ -97,12 +95,12 @@ const handle = (
 const reviewedPlanOf = ({ phase }: State): Option.Option<ImportPlan.Type> =>
   phase._tag === 'Reviewing' ? Option.some(phase.reviewing.review.plan) : Option.none()
 
-/** A new import's machine under the default settings, each side effect run by `handleWith`. */
+/** A new import's machine, each side effect run by `handleWith`. */
 const machineOf = (
   handleWith: (sideEffect: SideEffect) => Effect.Effect<Event, never, FhirR4ResourcesHttpApiClient>
 ): Effect.Effect<Machine.Type<State, Event, FhirR4ResourcesHttpApiClient>> =>
   Machine.make({
-    initial: initial(defaultFormatSettings),
+    initial,
     apply,
     handle: handleWith,
   })
