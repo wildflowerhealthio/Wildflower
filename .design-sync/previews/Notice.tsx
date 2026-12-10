@@ -42,9 +42,17 @@ export const Warning = () => (
     <h2 className="text-heading-5" style={{ margin: 0 }}>
       Import plan
     </h2>
-    <Notice tone="warning">
-      Two of these studies state one StudyInstanceUID under different patients. Import only one of
-      them.
+    <Notice
+      tone="warning"
+      details={
+        <ul style={{ margin: 0, paddingLeft: 24 }}>
+          <li>DICOM image P1.dcm</li>
+          <li>DICOM image P2.dcm</li>
+        </ul>
+      }
+    >
+      These file sets state the same StudyInstanceUID, 1.2.3.4.5, under different PatientIDs.
+      Import only one of them.
     </Notice>
   </section>
 )

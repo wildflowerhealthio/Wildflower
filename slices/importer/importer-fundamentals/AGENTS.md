@@ -124,8 +124,9 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   and the job it does for the reviewer, a `Data.TaggedEnum`:
   **`ActionRequired`** (unless the reviewer acts, the import writes
   something wrong), **`AttentionNeeded`** (a record they may have expected
-  is not in the plan, or the decode chose between values the file disagrees
-  on) or **`Routine`** (how the decode ran). The format that writes a note
+  is not in the plan, the decode chose between values the file disagrees
+  on, or it keyed a value less precisely than the file states it) or
+  **`Routine`** (how the decode ran). The format that writes a note
   says its job with `actionRequired`, `attentionNeeded` or `routine`, since
   only the format knows what is normal for its files; the import plan page
   shows a note by its job alone, never by its text or format.

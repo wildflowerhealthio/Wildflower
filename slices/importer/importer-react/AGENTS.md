@@ -314,14 +314,19 @@ The importer has no HTTP wire union to derive, so there is no separate
     before what the bar says of the write, settings, choices and edits,
     `action-required-notices.tsx` (`ActionRequiredNotices`) says each
     distinct `ActionRequired` note the batch's decodes left (`FileSetNote`)
-    as one warning `Notice`, titled by every file set that carries it, one
-    per line, as each set's section is (the format's `display.title`, then
-    its files in mono), then the note once; the note is not said again in
+    as one warning `Notice`: the note once, then, as its `details`, a list of
+    every file set that carries it, one item each, named as each set's
+    section is (the format's `display.title`, then its files in mono); the
+    note is not said again in
     any file's section, and it disables nothing. `action-required-notes.ts`'s
     `actionRequiredNotesOf` gives them, pure: notes equal as values
     (`Equal`) once, in the order each is first met (formats in batch order,
-    file sets in order), each beside its file sets in that order. It never
-    reads a note's text. It gives the import
+    file sets in order), each beside its file sets in that order
+    (`groupInOrder`). It never reads a note's text. Where a note is said is
+    decided once, by its job, in `plan/note-place.ts`'s `notePlaceOf`, an
+    exhaustive `FileSetNote.match`: `ActionRequired` above the write bar,
+    `AttentionNeeded` a line in its section, `Routine` folded in its
+    section; the notices, the sections and each section read it. It gives the import
     bar the settings status and the choices and edits not kept, and the records
     decided automatically the settings. It puts the record sheet's host
     (`record-sheet/record-sheet-host.tsx`) around the records decided automatically and
@@ -718,9 +723,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     `file-set-section/file-set-section.tsx` (`FileSetSection`) is one file
     set (`fileSet`), under the format's
     `display.title` from the registry and the set's title in mono: a group
-    per type of its other records, then each `AttentionNeeded` note, one
-    plain line each (information, not a `Notice`), then its format's
-    Settings, and last its `Routine` notes, folded
+    per type of its other records, then each note `notePlaceOf` says as a
+    line (`AttentionNeeded`), one plain line each (information, not a
+    `Notice`), then its format's Settings, and last the notes it folds
+    (`Routine`)
     (`file-set-section/routine-notes.tsx`, `RoutineNotes`: a card whose fold
     line reads "6 routine notes · Show", the notes in the DOM only while it
     is open, which is its own state). It reads a note's job alone, never its
@@ -754,7 +760,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     Practitioners that need no decision by resource type (Patient, then
     Practitioner, `PEOPLE_TYPES`; empty when there are none), and the
     `fileSets`, each a `FileSet` (by its origin and format, the notes its
-    section says, every one but an `ActionRequired` note, and
+    section says, every one `notePlaceOf` does not say above the write bar,
+    and
     how many file sets its format brings) holding its `rowsByResourceType`
     in the order the types first come. `isEmpty` is whether there are
     neither, and `rowsByResourceTypeOf` every section's rows in order. The file sets are the batch's as read,
@@ -1423,7 +1430,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   a study's routine notes folded after its Settings, and no Settings for a
   capture), two DICOM file sets stating one StudyInstanceUID under two
   PatientIDs saying their shared note as one warning above the write bar,
-  naming both files, not in either section, Import still enabled, the red lines of an unreadable and an unrecognised file with no record read
+  listing both files apart under it, not in either section, Import still
+  enabled, two such studies in one pick as two warnings, each naming its
+  own files, the red lines of an unreadable and an unrecognised file with no record read
   from either, Continue busy while a read is in flight, a failed search
   and a runner that rejects the read each keeping the batch to send
   again, Import busy, the plan saying it is importing and no way to leave

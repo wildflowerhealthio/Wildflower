@@ -113,10 +113,13 @@ carrying the one `ImagingStudy` its files make up.
   `patientKeyOf` key: a patient the files disagree on splits the set rather
   than filing one patient's images in another's record. Both sets still key
   one `ImagingStudy`, the UID, and **`withSharedStudyNotes`**, run over the
-  format's whole decode, adds **`SHARED_STUDY_NOTE`**, an `ActionRequired`
-  `FileSetNote`, to each set whose
+  format's whole decode, adds **`sharedStudyNote(studyInstanceUid)`**, an
+  `ActionRequired` `FileSetNote` naming the shared UID, to each set whose
   `ImagingStudy` key another set of the batch carries too: whichever is
-  imported last replaces the other's series and patient.
+  imported last replaces the others' series and patient. The note names its
+  study, so two such collisions in one pick are two notes, while the sets of
+  one collision carry one note equal as a value (`fhir/to-fhir.ts`'s
+  **`studyInstanceUidOf`** reads the UID back from an `ImagingStudy` key).
   **`studyGroupKey`** is the `groupBy` the importer states: it parses the picked file's
   header (headers only, cheap) and returns `studyKey(header)`, or a `Left` —
   a file `dicom-parser` rejects states no study to belong to, and folding it
@@ -137,12 +140,13 @@ carrying the one `ImagingStudy` its files make up.
   <StudyDate>` off the study's representative header, with stable local keys
   `patient`, `service-request`, `imaging-study`, fixed _within one study_ and
   namespaced by Place outside it. Notes, each by its job (`FileSetNote`):
-  `AttentionNeeded` for missing patient identity and an `AccessionNumber` the
-  files disagree on (number or issuer); `Routine` for an issuer sequence whose
-  text cannot be decoded (read as absent), a stated issuer of the Patient ID
-  or the Accession Number that names no URI (its number keyed under the
-  fallback), an absent `AccessionNumber`, and — for a study of more than one
-  file — what each file contributed. Every `started` it emits is resolved against `settings.timeZone`,
+  `AttentionNeeded` for missing patient identity, an `AccessionNumber` the
+  files disagree on (number or issuer), an issuer sequence whose text cannot
+  be decoded (read as absent), and a stated issuer of the Patient ID or the
+  Accession Number that names no URI (its number keyed under the fallback,
+  where it may match another issuer's number); `Routine` for an absent
+  `AccessionNumber` and — for a study of more than one file — what each file
+  contributed. Every `started` it emits is resolved against `settings.timeZone`,
   which the settings type keeps to a zone the runtime resolves. A study that
   fails to decode becomes one `unreadableFiles` row per file of it, leaving the
   other studies reviewable.
