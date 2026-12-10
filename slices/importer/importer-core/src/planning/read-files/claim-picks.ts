@@ -21,10 +21,9 @@ import { type FormatKind, formatKinds, type FormatSettings } from '../../formats
 /**
  * The registry surface the read half needs: each format's `format` and
  * `detect` (to identify a pick), `defaultSettings` and `decode` (to read
- * it), its source-file
- * constants and hooks (to import it), and the notes it makes across file
- * sets (`notesOf`). Not the whole `BoundFormat`, so a test can stand up a
- * fake registry with just these fields.
+ * it), its source-file constants and hooks (to import it), and the notes it
+ * makes across file sets (`notesOf`). Not the whole `BoundFormat`, so a test
+ * can stand up a fake registry with just these fields.
  *
  * @typeParam R - What the registry's decodes require, together: the real
  *   registry's is `DecodeRequirements`, a fake's that reads its bytes itself
