@@ -1,19 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 /**
- * The entry module's half of the GitHub Pages 404 contract: it must complete a
- * `?redirect=` landing before anything reads the URL. The assertions are on the
- * address bar after import — `main.tsx` mounts React only when `#root` exists,
- * and these tests deliberately leave the document empty, so importing it runs
- * the restoration and nothing else.
- */
-/**
  * The test's first import loads the entry's whole module graph cold, which
  * takes several seconds alone and well past Vitest's 5 s default beside other
  * suites: generous, so a loaded runner fits.
  */
 const IMPORT_TIMEOUT_MILLIS = 30_000
 
+/**
+ * The entry module's half of the GitHub Pages 404 contract: it must complete a
+ * `?redirect=` landing before anything reads the URL. The assertions are on the
+ * address bar after import — `main.tsx` mounts React only when `#root` exists,
+ * and these tests deliberately leave the document empty, so importing it runs
+ * the restoration and nothing else.
+ */
 const importEntry = async (url: string): Promise<void> => {
   window.history.replaceState(null, '', url)
   await import('./main.tsx')
