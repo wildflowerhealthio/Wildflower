@@ -4,7 +4,6 @@
  *
  * @packageDocumentation
  */
-import { MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
 import { HumanName } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResource,
@@ -221,16 +220,19 @@ const detailOf = (
 }
 
 /**
- * The detail under an existing person's title in the existing-record
- * picker, read off the stored resource as {@link detailOf} reads a row's: a
- * Patient's birthDate and gender ("No birthDate" when it states none); a
- * Practitioner's first qualified identifier, in mono ("No identifier" when
- * it has none).
+ * The detail under an existing Patient's title in the existing-record
+ * picker, read off the stored resource as {@link detailOf} reads a row's:
+ * its birthDate and gender ("No birthDate" when it states none). `None` for
+ * any other record: the picker lists a Practitioner's identifiers on their
+ * own line, and has nothing more to say of it.
  */
-const existingDetailOf = (now: DateTime.DateTime, existing: FhirResourceWithId): RowDetail =>
+const existingDetailIfPatient = (
+  now: DateTime.DateTime,
+  existing: FhirResourceWithId
+): Option.Option<string> =>
   existing.resourceType === 'Patient'
-    ? RowDetail.Text({
-        text: patientDetail({
+    ? Option.some(
+        patientDetail({
           birthDate: Option.map(
             FieldValueText.shownValueOf(now, existing, 'birthDate'),
             ({ text }) => text
@@ -239,16 +241,13 @@ const existingDetailOf = (now: DateTime.DateTime, existing: FhirResourceWithId):
             FieldValueText.shownValueOf(now, existing, 'gender'),
             ({ text }) => text
           ),
-        }),
-      })
-    : Option.match(Arr.head(MatchQuery.qualifiedIdentifiersOf(existing)), {
-        onNone: () => RowDetail.Text({ text: NO_IDENTIFIER }),
-        onSome: ({ value }) => RowDetail.Identifier({ value }),
-      })
+        })
+      )
+    : Option.none()
 
 export {
   detailOf,
-  existingDetailOf,
+  existingDetailIfPatient,
   existingRecordTitleOf,
   namedRecordOf,
   referenceDisplayOf,
