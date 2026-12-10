@@ -1,5 +1,6 @@
 import { cleanup, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
+import { makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import { FileSet, FileSetOrigin, RequestedSettings } from '@wildflowerhealthio/importer-core/domain'
 import { DateTime, ParseResult, Schema } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -37,13 +38,20 @@ const CAPTURE = readUnderDefaultSettings(
   []
 )
 
-const CHATHAM = { timeZone: DateTime.zoneUnsafeMakeNamed('Pacific/Chatham') }
+const CHATHAM = makeDicomSettings({ timeZone: DateTime.zoneUnsafeMakeNamed('Pacific/Chatham') })
 
 /** The first study set to Chatham, the others as read. */
 const FIRST_STUDY_IN_CHATHAM = RequestedSettings.withSettingsChanged(RequestedSettings.empty, {
   format: 'dicom',
   origins: [FIRST_STUDY.origin],
   formatSettings: CHATHAM,
+})
+
+/** Both studies set to Chatham one at a time: equal settings, each its own value. */
+const BOTH_STUDIES_IN_CHATHAM = RequestedSettings.withSettingsChanged(FIRST_STUDY_IN_CHATHAM, {
+  format: 'dicom',
+  origins: [SECOND_STUDY.origin],
+  formatSettings: makeDicomSettings({ timeZone: DateTime.zoneUnsafeMakeNamed('Pacific/Chatham') }),
 })
 
 const APPLY_TO_ALL = /^Apply to all/u
@@ -72,7 +80,7 @@ describe('FileSettings', () => {
     ])
   })
 
-  it('offers nothing while every study’s requested settings are the same, and nothing for a study alone', () => {
+  it('offers nothing while every study’s requested settings are equal, held as one value or as two, and nothing for a study alone', () => {
     // Arrange
     const { rerender } = renderInPlanContexts(
       <FileSettings
@@ -91,7 +99,15 @@ describe('FileSettings', () => {
         requestedSettings={RequestedSettings.empty}
       />
     )
-    const whenSettingsAreTheSame = screen.queryAllByRole('button', { name: APPLY_TO_ALL }).length
+    const whenEveryStudyIsAsRead = screen.queryAllByRole('button', { name: APPLY_TO_ALL }).length
+    rerender(
+      <FileSettings
+        fileSet={FIRST_STUDY}
+        batchFileSets={[FIRST_STUDY, SECOND_STUDY]}
+        requestedSettings={BOTH_STUDIES_IN_CHATHAM}
+      />
+    )
+    const whenSetToEqualSettings = screen.queryAllByRole('button', { name: APPLY_TO_ALL }).length
     rerender(
       <FileSettings
         fileSet={FIRST_STUDY}
@@ -102,9 +118,15 @@ describe('FileSettings', () => {
     const whenAlone = screen.queryAllByRole('button', { name: APPLY_TO_ALL }).length
 
     // Assert
-    expect({ whenSettingsDiffer, whenSettingsAreTheSame, whenAlone }).toEqual({
+    expect({
+      whenSettingsDiffer,
+      whenEveryStudyIsAsRead,
+      whenSetToEqualSettings,
+      whenAlone,
+    }).toEqual({
       whenSettingsDiffer: 1,
-      whenSettingsAreTheSame: 0,
+      whenEveryStudyIsAsRead: 0,
+      whenSetToEqualSettings: 0,
       whenAlone: 0,
     })
   })

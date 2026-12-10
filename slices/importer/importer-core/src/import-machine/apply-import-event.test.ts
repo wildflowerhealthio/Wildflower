@@ -6,6 +6,8 @@ import { PlanningMachine } from '../planning/index.ts'
 import { prescription, sampleServer, tyraA } from '../testing/import-plan.test-helpers.ts'
 import {
   BATCH,
+  LIFELABS_DEFAULT,
+  lifeLabsSettingsInZone,
   READ_AT,
   SETTINGS_BY_ORIGIN_WITH_VANCOUVER,
 } from '../testing/planned-batch.test-helpers.ts'
@@ -151,6 +153,27 @@ describe('ImportMachine: settings changed and a read again asked', () => {
         }),
       ],
       sameReview: true,
+    })
+  })
+
+  it('should read nothing again when a file set is set to settings equal to those it was read under, dropping a read again under way', () => {
+    // Arrange — the default settings made again: equal, not the same object
+    const setBack = lifeLabsSettingsInZone(LIFELABS_DEFAULT.timeZone)
+    const states = [reviewing(), afterEvents(reviewing(), [lifeLabsZoneChanged()])]
+
+    // Act
+    const changed = states.map((state) => apply({ state, event: lifeLabsZoneChanged(setBack) }))
+
+    // Assert
+    expect({
+      sameObject: setBack === LIFELABS_DEFAULT,
+      changed: changed.map(({ destination, sideEffects }) => ({
+        summary: summaryOf(destination),
+        sideEffects,
+      })),
+    }).toEqual({
+      sameObject: false,
+      changed: states.map(() => ({ summary: SETTLED, sideEffects: [] })),
     })
   })
 

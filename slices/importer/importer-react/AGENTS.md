@@ -789,15 +789,14 @@ The importer has no HTTP wire union to derive, so there is no separate
     zone and health card province); its panel holds the format's registered
     picker, wired to `changeSettings` with this file set's origin alone.
     Below the picker, while another file set of the format in the batch,
-    unreadable ones counted, has other requested settings (compared by
-    reference, as `RequestedSettings.hasSettingsChanged` compares), a
+    unreadable ones counted, has other requested settings
+    (`RequestedSettings.settingsAreEqual`, by value), a
     `LinkButton`, "Apply to all 3 groups of DICOM images"
     (`applySettingsToAllLabel`: how many file sets of the format, this one
     among them, and the registry's `pluralTitle`), makes one
     `changeSettings` call naming every file set of the format with this
     file set's requested settings; otherwise nothing is rendered. A file
-    set already read under those settings, the same object, is not read
-    again. It takes the file set (`FileSet.Of<K>`), the batch's file sets
+    set already read under equal settings is not read again. It takes the file set (`FileSet.Of<K>`), the batch's file sets
     and the requested settings, and shows this file set's requested
     settings, else as read (`RequestedSettings.requestedSettingsOf`). The summary says the settings
     as the reviewer set them; whether the plan shown was read under them is

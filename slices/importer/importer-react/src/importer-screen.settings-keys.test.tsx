@@ -270,15 +270,47 @@ describe('ImporterScreen, one study’s settings applied to every study', () => 
   })
 })
 
+describe('ImporterScreen, two studies set one at a time to one time zone', () => {
+  it('offers neither of them Apply to all, their settings being equal', async () => {
+    // Arrange
+    currentRunAuthed = routingServer({})
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+    await userEvent.upload(screen.getByLabelText('Import file'), [
+      dicomFile('I1.dcm', {}),
+      dicomFile('I2.dcm', {}),
+    ])
+    await userEvent.click(await screen.findByRole('button', { name: continueLabel(2) }))
+    await screen.findAllByRole('combobox', { name: onImportLabel('Zone reading') })
+    await setTimeZone('Pacific/Chatham', 'I1.dcm')
+    const applyToAllShownWhileTheyDiffer = screen.queryAllByRole('button', {
+      name: /^Apply to all/u,
+    }).length
+
+    // Act
+    await setTimeZone('Pacific/Chatham', 'I2.dcm')
+
+    // Assert
+    expect({
+      applyToAllShownWhileTheyDiffer,
+      settingsLines: ['I1.dcm', 'I2.dcm'].map(settingsLineOf),
+      applyToAllShown: screen.queryAllByRole('button', { name: /^Apply to all/u }).length,
+    }).toEqual({
+      applyToAllShownWhileTheyDiffer: 2,
+      settingsLines: [`${SETTINGS_LABEL}Pacific/Chatham`, `${SETTINGS_LABEL}Pacific/Chatham`],
+      applyToAllShown: 0,
+    })
+  })
+})
+
 /** The Settings summary of the study of the one file `fileName`: "Settings" and what its settings say. */
 const settingsLineOf = (fileName: string): string | null =>
   within(screen.getByRole('region', { name: `DICOM image ${fileName}` }))
     .getByText(SETTINGS_LABEL)
     .closest('summary')?.textContent ?? null
 
-/** The study's time zone set to `timeZone` in its Settings, once the plan read again under it is up. */
-const setTimeZone = async (timeZone: string): Promise<void> => {
-  const section = screen.getByRole('region', { name: 'DICOM image I1.dcm' })
+/** The time zone of the study of the one file `fileName`, I1.dcm by default, set to `timeZone` in its Settings, once the plan read again under it is up. */
+const setTimeZone = async (timeZone: string, fileName = 'I1.dcm'): Promise<void> => {
+  const section = screen.getByRole('region', { name: `DICOM image ${fileName}` })
   const details = within(section).getByText(SETTINGS_LABEL).closest('details')
   if (details?.open !== true) await userEvent.click(within(section).getByText(SETTINGS_LABEL))
   const zoneInput = within(section).getByLabelText('Equipment time zone')
