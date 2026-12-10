@@ -405,7 +405,7 @@ describe('ImporterScreen', () => {
     const summary = await screen.findByRole('region', { name: 'Summary' })
     expect(countsIn(summary)['Needs a decision']).toEqual(['1', '1 open'])
     expect(fileLinesIn(summary)).toEqual([['a.har', '4 records · 3 new · 1 open']])
-    expect(statusLine()).toBe('Select a Patient record for Tyra Banks from a.har.')
+    expect(screen.getByRole('button', { name: needsADecisionLabel(1) })).toBeDefined()
     expect(writeButton().disabled).toBe(true)
   })
 
@@ -2505,13 +2505,13 @@ const fileLinesIn = (summary: HTMLElement): readonly (readonly string[])[] =>
 const statusLine = (): string | null =>
   within(screen.getByRole('region', { name: 'Import plan' })).getByRole('status').textContent
 
-/** The Import button, once the plan is up. */
+/** The Import button, once the plan is up: "Import · 4 new, …", or "Import" while it waits on a decision. */
 const findWriteButton = (): Promise<HTMLButtonElement> =>
-  screen.findByRole<HTMLButtonElement>('button', { name: /^Import ·/ })
+  screen.findByRole<HTMLButtonElement>('button', { name: /^Import( ·|$)/ })
 
 /** The Import button. */
 const writeButton = (): HTMLButtonElement =>
-  screen.getByRole<HTMLButtonElement>('button', { name: /^Import ·/ })
+  screen.getByRole<HTMLButtonElement>('button', { name: /^Import( ·|$)/ })
 
 const withQueryClient = ({ children }: { readonly children: ReactNode }): JSX.Element => (
   <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>

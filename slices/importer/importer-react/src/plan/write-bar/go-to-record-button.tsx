@@ -14,15 +14,18 @@ interface GoToRecordButtonProps {
   readonly plan: ImportPlan.Type
   /** The keys of the records that have no choice, in plan order. */
   readonly undecided: Arr.NonEmptyReadonlyArray<RecordKey.Type>
+  /** Its DOM id: Import, after it, is described by it. */
+  readonly id: string
 }
 
 /**
  * "2 records need a decision", beside a waiting Import while a record has no
- * choice: why Import waits, and a way to the first such record. Scrolls its
+ * choice: why Import waits, which describes Import, and a way to the first
+ * such record. Scrolls its
  * card into view, smoothly unless the reader asked for reduced motion, and
  * focuses its first radio without a second scroll.
  */
-const GoToRecordButton = ({ plan, undecided }: GoToRecordButtonProps): JSX.Element => {
+const GoToRecordButton = ({ plan, undecided, id }: GoToRecordButtonProps): JSX.Element => {
   const handleGoToRecord = (): void => {
     const card = Option.flatMapNullable(
       manualInspectionRecordCardDomIdOf(plan, undecided[0]),
@@ -38,7 +41,7 @@ const GoToRecordButton = ({ plan, undecided }: GoToRecordButtonProps): JSX.Eleme
       ?.focus({ preventScroll: true })
   }
   return (
-    <LinkButton className={styles['go-to-record-button']} onClick={handleGoToRecord}>
+    <LinkButton id={id} className={styles['go-to-record-button']} onClick={handleGoToRecord}>
       {needsADecisionLabel(undecided.length)}
     </LinkButton>
   )

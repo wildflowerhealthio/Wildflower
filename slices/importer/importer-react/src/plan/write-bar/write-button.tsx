@@ -13,8 +13,8 @@ interface WriteButtonProps {
   readonly disabled: boolean
   /** Whether the write is in flight: Import is busy. */
   readonly writeInFlight: boolean
-  /** The id of the sentence beside it, which describes it. */
-  readonly sentenceId: string
+  /** The id of what describes it: the sentence or count before it. */
+  readonly descriptionId: string
 }
 
 /**
@@ -26,7 +26,7 @@ const WriteButton = ({
   label,
   disabled,
   writeInFlight,
-  sentenceId,
+  descriptionId,
 }: WriteButtonProps): JSX.Element => {
   const { askToWrite } = useImportActions()
   return (
@@ -35,7 +35,7 @@ const WriteButton = ({
       className={`button-2 filled ${styles['write-button']}`}
       aria-busy={writeInFlight}
       disabled={writeInFlight || disabled}
-      aria-describedby={sentenceId}
+      aria-describedby={descriptionId}
       onClick={askToWrite}
     >
       {writeInFlight ? (

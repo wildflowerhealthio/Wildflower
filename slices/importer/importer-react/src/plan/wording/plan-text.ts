@@ -111,6 +111,13 @@ const writtenCounts = (counts: PlanTotals.Counts): string =>
 /** The Import button's label: "Import · 47 new, 2 updated, 65 linked". */
 const writeButtonLabel = (counts: PlanTotals.Counts): string => `Import · ${writtenCounts(counts)}`
 
+/**
+ * The Import button's label while a record has no choice: no counts, which
+ * the choices still to make would change, so it fits beside how many need a
+ * decision.
+ */
+const WAITING_WRITE_BUTTON_LABEL = 'Import'
+
 /** The Import button's label while the write is in flight. */
 const IMPORTING_LABEL = 'Importing…'
 
@@ -143,12 +150,6 @@ const selectRecordLead = ({ resourceType, title }: Omit<RecordToSelect, 'fileTit
 /** A Needs a decision card's title: "Select a Patient record for Tyra Banks from a.har". */
 const selectRecordTitle = (record: RecordToSelect): string =>
   `${selectRecordLead(record)} ${record.fileTitle}`
-
-/**
- * The write bar's line while a record has no choice: "Select a Patient
- * record for Tyra Banks from a.har.", the title of its card as a sentence.
- */
-const undecidedRecordLine = (record: RecordToSelect): string => `${selectRecordTitle(record)}.`
 
 /**
  * The write bar's action beside a waiting Import, which scrolls to the first
@@ -1115,6 +1116,7 @@ export {
   IMPORT_PLAN_KICKER,
   writeButtonLabel,
   IMPORTING_LABEL,
+  WAITING_WRITE_BUTTON_LABEL,
   IMPORTING_PLAN_KICKER,
   IMPORTED_KICKER,
   KICKER_SEPARATOR,
@@ -1171,7 +1173,6 @@ export {
   SUGGESTED_CHIP,
   summaryTitle,
   TRY_AGAIN_LABEL,
-  undecidedRecordLine,
   needsADecisionLabel,
   UNREADABLE_LINE,
   updatedOnText,

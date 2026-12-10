@@ -31,7 +31,7 @@ import {
   readySentence,
   settingsNotAppliedMessage,
   needsADecisionLabel,
-  undecidedRecordLine,
+  WAITING_WRITE_BUTTON_LABEL,
   writeFailureMessage,
 } from '../wording/plan-text.ts'
 import { ChoicesNotKeptLine } from './choices-not-kept-line.tsx'
@@ -82,7 +82,7 @@ const writeButton = (review: Review): HTMLButtonElement =>
 afterEach(cleanup)
 
 describe('WriteBar', () => {
-  it('names the first record with no choice while one has none, with how many need a decision and Import disabled and described by it', () => {
+  it('says how many records need a decision while one has none, beside Import waiting, unlabelled by counts and described by it', () => {
     const review = reviewedPlanOf(
       planOfEntries([
         needingDecision(incomingRecordOf(tyraWire(), 'Tyra'), [
@@ -93,22 +93,14 @@ describe('WriteBar', () => {
 
     renderBar(review)
 
-    const line = screen.getByRole('status')
-    expect({
-      line: line.textContent,
-      goToRecord: screen.getByRole('button', { name: needsADecisionLabel(1) }) !== null,
-      writeDisabled: writeButton(review).disabled,
-      describedByLine: writeButton(review).getAttribute('aria-describedby') === line.id,
-    }).toEqual({
-      line: undecidedRecordLine({
-        resourceType: 'Patient',
-        title: 'Tyra Banks',
-        fileTitle: 'a.har',
-      }),
-      goToRecord: true,
-      writeDisabled: true,
-      describedByLine: true,
+    const count = screen.getByRole('button', { name: needsADecisionLabel(1) })
+    const write = screen.getByRole<HTMLButtonElement>('button', {
+      name: WAITING_WRITE_BUTTON_LABEL,
     })
+    expect({
+      writeDisabled: write.disabled,
+      describedByCount: write.getAttribute('aria-describedby') === count.id,
+    }).toEqual({ writeDisabled: true, describedByCount: true })
   })
 
   it('says what the write does and lets it be sent, and waits while the files are read again', () => {

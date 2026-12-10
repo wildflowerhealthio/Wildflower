@@ -4,11 +4,10 @@ import { useIsStuck } from '@wildflowerhealthio/react-kitchen-sink'
 import { Match } from 'effect'
 import { type JSX, useId, useState } from 'react'
 
-import { writeButtonLabel } from '../wording/plan-text.ts'
+import { WAITING_WRITE_BUTTON_LABEL, writeButtonLabel } from '../wording/plan-text.ts'
 import { GoToRecordButton } from './go-to-record-button.tsx'
 import { NothingToWriteSentence } from './nothing-to-write-sentence.tsx'
 import { ReadyToWriteSentence } from './ready-to-write-sentence.tsx'
-import { UndecidedRecordLine } from './undecided-record-line.tsx'
 import { WriteButton } from './write-button.tsx'
 import styles from './write-bar.module.css'
 
@@ -22,19 +21,18 @@ interface WriteBarProps {
 }
 
 /**
- * The write bar, by the review's write: while a record has no choice, the
- * sentence naming the first such record (`UndecidedRecordLine`), then Go to
- * record and Import waiting; when nothing would be written, a sentence saying
- * so (`NothingToWriteSentence`) and no Import; else what the write does
+ * The write bar, by the review's write: while a record has no choice, how many
+ * need a decision (`GoToRecordButton`, which goes to the first) and Import
+ * waiting, labelled without counts; when nothing would be written, a sentence
+ * saying so (`NothingToWriteSentence`) and no Import; else what the write does
  * (`ReadyToWriteSentence`) and Import, waiting while the files are read
- * again. Import is described by the sentence before it, whose id the bar
- * makes, and sits in its own card, the count needing a decision beside it,
- * which sticks below 768px; from 768px the whole bar sticks. While whichever
- * sticks is stuck, the bar says so (`write-bar--stuck`) and runs to the
- * window's edges.
+ * again. Import is described by the sentence or count before it, whose id
+ * the bar makes, and sits in its own card, which sticks below 768px; from
+ * 768px the whole bar sticks. While whichever sticks is stuck, the bar says
+ * so (`write-bar--stuck`) and runs to the window's edges.
  */
 const WriteBar = ({ review, writeInFlight, settingsStatus }: WriteBarProps): JSX.Element => {
-  const sentenceId = useId()
+  const descriptionId = useId()
   const [bar, setBar] = useState<HTMLDivElement | null>(null)
   const [importCard, setImportCard] = useState<HTMLDivElement | null>(null)
   const isBarStuck = useIsStuck(bar)
@@ -50,23 +48,15 @@ const WriteBar = ({ review, writeInFlight, settingsStatus }: WriteBarProps): JSX
     >
       {Match.value(review.write).pipe(
         Match.tag('Blocked', ({ undecided }) => (
-          <>
-            <UndecidedRecordLine
-              plan={review.plan}
-              readAt={review.readAt}
-              undecidedKey={undecided[0]}
-              sentenceId={sentenceId}
+          <div ref={setImportCard} className={styles['write-bar__import']}>
+            <GoToRecordButton plan={review.plan} undecided={undecided} id={descriptionId} />
+            <WriteButton
+              label={WAITING_WRITE_BUTTON_LABEL}
+              disabled
+              writeInFlight={writeInFlight}
+              descriptionId={descriptionId}
             />
-            <div ref={setImportCard} className={styles['write-bar__import']}>
-              <GoToRecordButton plan={review.plan} undecided={undecided} />
-              <WriteButton
-                label={writeButtonLabel(review.totals.overall)}
-                disabled
-                writeInFlight={writeInFlight}
-                sentenceId={sentenceId}
-              />
-            </div>
-          </>
+          </div>
         )),
         Match.tag('Ready', (ready) => {
           if (ImportWrite.isNothingToWrite(ready)) {
@@ -78,14 +68,14 @@ const WriteBar = ({ review, writeInFlight, settingsStatus }: WriteBarProps): JSX
               <ReadyToWriteSentence
                 overall={review.totals.overall}
                 isReadingAgain={isReadingAgain}
-                sentenceId={sentenceId}
+                sentenceId={descriptionId}
               />
               <div ref={setImportCard} className={styles['write-bar__import']}>
                 <WriteButton
                   label={writeButtonLabel(review.totals.overall)}
                   disabled={isReadingAgain}
                   writeInFlight={writeInFlight}
-                  sentenceId={sentenceId}
+                  descriptionId={descriptionId}
                 />
               </div>
             </>

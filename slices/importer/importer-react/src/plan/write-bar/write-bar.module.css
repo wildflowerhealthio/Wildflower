@@ -1,18 +1,20 @@
 /*
- * The write bar: a sentence (or the undecided record's line), then Import.
+ * The write bar: a sentence then Import, or, while a record has no choice,
+ * how many need a decision then Import, in Import's card alone.
  *
  * Below 768px the bar's own box goes (`display: contents`), so its parts are
  * items of the page column: the sentence scrolls with the page, and Import
- * sits in its own card (`write-bar__import`), with how many records need a
- * decision before it while one has no choice, that sticks below the status
- * bar, the only part of the bar that does. When that count and a long Import
- * label do not fit on one row, Import wraps below it. With the bar's box gone the
- * card's containing block is the page column, so the column's section gap
- * would set it far apart from its sentence: its negative top margin takes
- * most of that gap back.
+ * sits in its own card (`write-bar__import`), after the count while a record
+ * has no choice, that sticks below the status bar, the only part of the bar
+ * that does. When the count and Import do not fit on one row, Import wraps
+ * below it. With the bar's box gone the card's containing block is the page
+ * column, so the column's section gap would set it far apart from the
+ * sentence before it: its negative top margin takes most of that gap back,
+ * unless no sentence comes first.
  *
- * From 768px the bar is one stuck card with the sentence, the count and
- * Import side by side, and Import's own card goes.
+ * From 768px the bar is one stuck card with its parts side by side, and
+ * Import's own card goes; alone in the bar it fills it, the count at its
+ * start and Import at its end.
  *
  * Both stick below the status bar, read through `--safe-area-inset-top` as
  * the page header reads it. While stuck (`write-bar--stuck`, which the bar
@@ -34,12 +36,16 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-5) var(--space-8);
+  gap: var(--space-5);
   padding: var(--space-6) var(--space-7);
   border: 1px solid var(--card-color-border);
   border-radius: var(--radius-4);
   background: var(--color-background);
   box-shadow: var(--card-box-shadow);
+}
+
+.write-bar__import:first-child {
+  margin-top: 0;
 }
 
 .write-bar--stuck .write-bar__import {
@@ -69,10 +75,15 @@
     margin-top: 0;
     position: static;
     flex: none;
+    gap: var(--space-8);
     padding: 0;
     border: 0;
     background: none;
     box-shadow: none;
+  }
+
+  .write-bar__import:only-child {
+    flex: 1;
   }
 
   .write-bar--stuck {

@@ -664,22 +664,21 @@ The importer has no HTTP wire union to derive, so there is no separate
     parent of the per-field list #1469 adds.
   - `write-bar/write-bar.tsx` — `WriteBar`, the sticky bar, over the
     review, whether the write is in flight and the settings' status. One
-    exhaustive match over the review's write renders its sentence, then,
-    when there is something to write,
-    the Import button (`WriteButton`, "Import · 47 new, 2 updated, 65
-    linked") once, described by the sentence through the id the bar makes,
-    busy while the write is in flight (`aria-busy`, react-tundraish's
-    `InlineSpinner`, **Importing…**). `ReadyToWriteSentence` is what the
-    write does, before an Import that waits only while the files are read
-    again. `UndecidedRecordLine` is a warning sentence naming the first
-    record with no choice, before a waiting Import with how many records
-    need a decision ("2 records need a decision", `GoToRecordButton`, which
-    scrolls the first one's card into view, smoothly unless the reader asked
-    for reduced motion, and focuses its first radio) beside it in Import's
-    card, so on a phone why Import waits, and the way to unblock it, stick
-    with it; the sentence is rendered empty when the
-    plan does not hold the record, so Import's description keeps its
-    target. `NothingToWriteSentence`, when nothing
+    exhaustive match over the review's write renders what describes Import,
+    then, when there is something to write, the Import button
+    (`WriteButton`, "Import · 47 new, 2 updated, 65 linked") once,
+    described through the id the bar makes, busy while the write is in
+    flight (`aria-busy`, react-tundraish's `InlineSpinner`, **Importing…**).
+    `ReadyToWriteSentence` is what the write does, before an Import that
+    waits only while the files are read again. While a record has no
+    choice the bar holds only Import's card: how many records need a
+    decision ("2 records need a decision", `GoToRecordButton`, which
+    scrolls the first one's card into view, smoothly unless the reader
+    asked for reduced motion, and focuses its first radio) and a waiting
+    Import labelled plainly "Import", since the choices still to make would
+    change its counts; the count says why Import waits, and on a phone it
+    sticks with it. The record's own card carries its title.
+    `NothingToWriteSentence`, when nothing
     would be written, is a sentence alone, with no Import (one for a plan
     whose records are all the same as existing ones, one for files no record
     could be read from). While the files are read again under changed settings the
