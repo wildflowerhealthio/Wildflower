@@ -12,7 +12,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { IncomingRecord, PlanEntry, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import { type PlanResolution } from '@wildflowerhealthio/importer-core/review'
-import { Array as Arr, Data, type DateTime, HashMap, Match, Option, pipe } from 'effect'
+import { Array as Arr, Data, DateTime, HashMap, Match, Option, pipe } from 'effect'
 
 import { summaryIfDescribed } from './describe-resource.ts'
 import * as FieldValueText from './field-value-text.ts'
@@ -31,15 +31,17 @@ const RowDetail = Data.taggedEnum<RowDetail>()
 
 /**
  * The name `resource` goes by in a row: the name a Patient or Practitioner
- * goes by at `now`, else its one-line summary (`summaryIfDescribed`); `None`
- * when it has neither.
+ * goes by at `now`, else its one-line summary (`summaryIfDescribed`), dated
+ * in the reader's own time zone, which is the zone a DICOM import reads its
+ * files' dates in unless its settings say another; `None` when it has
+ * neither.
  */
 const nameIfAny = (now: DateTime.DateTime, resource: FhirResource): Option.Option<string> => {
   const personName =
     resource.resourceType === 'Patient' || resource.resourceType === 'Practitioner'
       ? Option.fromNullable(HumanName.displayName(resource.name, now))
       : Option.none()
-  return Option.orElse(personName, () => summaryIfDescribed(resource))
+  return Option.orElse(personName, () => summaryIfDescribed(DateTime.zoneMakeLocal(), resource))
 }
 
 /**

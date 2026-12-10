@@ -61,7 +61,9 @@ carrying the one `ImagingStudy` its files make up.
 - `src/fhir/to-fhir.ts` — **`toFhirResources`**: synthesizes `Patient`
   (name, identifier, birthDate, gender from M/F/O), `ServiceRequest` (emitted
   only when `AccessionNumber` is present: status completed, intent order,
-  identifier = the accession typed `ACSN` (v2-0203), code from RequestedProcedureDescription or
+  identifier = the accession typed `ACSN` (v2-0203, `fhir-r4`'s
+  `IdentifierTypeCoding.AccessionNumber`, which the import plan recognises an
+  accession number by), code from RequestedProcedureDescription or
   StudyDescription, requester from ReferringPhysicianName:
   `Practitioner.tryReferenceWireFromName` in `DICOM_PRACTITIONER_NAME_SYSTEM`
   (`<DICOM_SYSTEM>/practitioner-name`) of the physician's given names, then
@@ -98,7 +100,12 @@ carrying the one `ImagingStudy` its files make up.
   `assigner.display` — read off the first file in study order stating an
   accession; the `ImagingStudy` its Study Instance UID
   (**`imagingStudyKeyOf`**). `subject` and `basedOn` name the others by those
-  keys (`DetachedResource.logicalReferenceWire`, system and value only). The
+  keys (`DetachedResource.logicalReferenceWire`), each with a `display`: a
+  `subject` the name the synthesized `Patient` goes by
+  (`HumanName.displayName`, its PN `text`; none when the file states no
+  name), `basedOn` the order's procedure, its `code` text, else
+  `Accession <number>`, the title the import plan gives a ServiceRequest. A
+  display is no part of a key, so it changes no record's id. The
   same study picked twice, or from two discs, keys the same records.
   **Every ordering is a function of the
   headers** (`compareInstances`: `InstanceNumber`, `SOPInstanceUID`, then
@@ -136,15 +143,18 @@ carrying the one `ImagingStudy` its files make up.
   `linkToPatientAndStudy` and `addGridfsFileIds`, and its `pickedFiles`, each picked file paired with its SOP Instance UID
   (**`sopInstanceIdentifier`**: `{ system: 'urn:ietf:rfc:3986', value:
   'urn:oid:<SOPInstanceUID>' }`, FHIR's OID convention), which Place writes as
-  its source file's `masterIdentifier`. Titled `<Modality> <StudyDescription> ·
-  <StudyDate>` off the study's representative header, with stable local keys
+  its source file's `masterIdentifier`. Titled `<Modalities> <StudyDescription> ·
+  <StudyDate>`, every modality its files state in study order (`PT CT`) and
+  the rest off the study's representative header, with stable local keys
   `patient`, `service-request`, `imaging-study`, fixed _within one study_ and
   namespaced by Place outside it. Notes, each by its job (`FileSetNote`):
   `AttentionNeeded` for missing patient identity, an `AccessionNumber` the
   files disagree on (number or issuer), an issuer sequence whose text cannot
   be decoded (read as absent), and a stated issuer of the Patient ID or the
   Accession Number that names no URI (its number keyed under the fallback,
-  where it may match another issuer's number); `Routine` for an absent
+  where it may match another issuer's number), and a study no file of which
+  states a StudyDescription ("No StudyDescription — the study is named by its
+  modality and date alone."); `Routine` for an absent
   `AccessionNumber` and — for a study of more than one file — what each file
   contributed. Every `started` it emits is resolved against `settings.timeZone`,
   which the settings type keeps to a zone the runtime resolves. A study that
