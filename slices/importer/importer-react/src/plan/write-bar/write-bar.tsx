@@ -1,10 +1,10 @@
 import type { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
-import { cn, useElementSize, useIsAboveViewport } from '@wildflowerhealthio/react-kitchen-sink'
+import { cn, useElementSize, useIsTopAboveViewport } from '@wildflowerhealthio/react-kitchen-sink'
 import { Match, Option } from 'effect'
 import { type JSX, type ReactNode, useEffect, useId, useLayoutEffect, useState } from 'react'
 
-import { fileSetLine, READING_AGAIN_MESSAGE } from '../wording/plan-text.ts'
+import { READING_AGAIN_MESSAGE, recordCountLine, recordGroupLine } from '../wording/plan-text.ts'
 import { GoToRecordButton } from './go-to-record-button.tsx'
 import { WriteButton } from './write-button.tsx'
 import styles from './write-bar.module.css'
@@ -48,7 +48,7 @@ interface StatusLineProps {
   /** Whether its text is announced as it changes. */
   readonly announcesChanges: boolean
   /** What it says of the write. */
-  readonly children: string
+  readonly children: ReactNode
 }
 
 /** The write bar's text while nothing is left to decide: what the write holds, or that the files are read again. */
@@ -64,7 +64,8 @@ const StatusLine = ({ id, announcesChanges, children }: StatusLineProps): JSX.El
  * while the files are read again under changed settings, that they are, and
  * Import waits; while a record has no choice, how many need a decision
  * (`GoToRecordButton`, which goes to the first), and Import waits; else what
- * the write holds, in the words of a file set's line. Import is described by
+ * the write holds, how many records on one line and what becomes of them
+ * on the next. Import is described by
  * it through an id each rendering makes.
  */
 const WriteBarContent = ({
@@ -88,7 +89,12 @@ const WriteBarContent = ({
           )),
           Match.tag('Ready', () => (
             <StatusLine id={descriptionId} announcesChanges={announcesChanges}>
-              {fileSetLine(review.totals.overall)}
+              <span className={styles['write-bar__record-count']}>
+                {recordCountLine(review.totals.overall)}
+              </span>{' '}
+              <span className={styles['write-bar__record-labels']}>
+                {recordGroupLine(review.totals.overall)}
+              </span>
             </StatusLine>
           )),
           Match.exhaustive
@@ -177,15 +183,15 @@ const DockedWriteBar = ({ isShown, card, children }: DockedWriteBarProps): JSX.E
 /**
  * The write bar: a card in the page with {@link WriteBarContent}, what
  * describes Import at its start and Import at its end, which wraps below it
- * when the two do not fit on one row. The card stays where it is. Once it
- * is scrolled past, wholly above the window, the same content docks to the
+ * when the two do not fit on one row. The card stays where it is. Once its
+ * top edge is scrolled past the window's, the same content docks to the
  * window's bottom edge ({@link DockedWriteBar}), after the card in the
- * document, and leaves once the card is back in the window. Only the card's
+ * document, and leaves once all of the card is back in the window. Only the card's
  * text is announced as it changes.
  */
 const WriteBar = ({ review, writeInFlight, settingsStatus }: WriteBarProps): JSX.Element => {
   const [card, setCard] = useState<HTMLDivElement | null>(null)
-  const isCardScrolledPast = useIsAboveViewport(card)
+  const isCardTopScrolledPast = useIsTopAboveViewport(card)
   return (
     <>
       <div ref={setCard} className={styles['write-bar']}>
@@ -196,7 +202,7 @@ const WriteBar = ({ review, writeInFlight, settingsStatus }: WriteBarProps): JSX
           announcesChanges
         />
       </div>
-      <DockedWriteBar isShown={isCardScrolledPast} card={card}>
+      <DockedWriteBar isShown={isCardTopScrolledPast} card={card}>
         <WriteBarContent
           review={review}
           writeInFlight={writeInFlight}

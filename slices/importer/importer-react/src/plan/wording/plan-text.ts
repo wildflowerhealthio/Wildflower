@@ -96,13 +96,17 @@ const labelPartsOf = (counts: PlanTotals.Counts): readonly string[] => {
   return parts.filter(([count]) => count > 0).map(([count, word]) => `${count} ${word}`)
 }
 
+/** How many records `counts` counts: "69 records". The write bar's first line, over the plan's counts. */
+const recordCountLine = (counts: PlanTotals.Counts): string =>
+  countOf(PlanTotals.recordsOf(counts), 'record')
+
 /**
- * A file set's status line, or, over the plan's counts, the write bar's:
- * "69 records · 12 new · 2 updated · 55 linked", then what is not added, not
- * needed and open, each part only when it counts a record.
+ * A file set's status line: "69 records · 12 new · 2 updated · 55 linked",
+ * then what is not added, not needed and open, each part only when it counts
+ * a record.
  */
 const fileSetLine = (counts: PlanTotals.Counts): string =>
-  [countOf(PlanTotals.recordsOf(counts), 'record'), ...labelPartsOf(counts)].join(' · ')
+  [recordCountLine(counts), ...labelPartsOf(counts)].join(' · ')
 
 /** What a write creates, updates and links: "47 new, 2 updated, 65 linked". */
 const writtenCounts = (counts: PlanTotals.Counts): string =>
@@ -361,7 +365,10 @@ const PEOPLE_LINE = 'Other records reference these.'
 const recordGroupHeading = (resourceType: string, records: number): string =>
   `${resourceType} · ${records}`
 
-/** A group's status line: "2 new · 7 linked", each part only when it counts a record. */
+/**
+ * A group's status line, or, over the plan's counts, the write bar's second
+ * line: "2 new · 7 linked", each part only when it counts a record.
+ */
 const recordGroupLine = (counts: PlanTotals.Counts): string => labelPartsOf(counts).join(' · ')
 
 /** The name of a group's menu: "Set every MedicationRequest". */
@@ -1139,6 +1146,7 @@ export {
   PEOPLE_LINE,
   personReasonLine,
   recordGroupHeading,
+  recordCountLine,
   recordGroupLine,
   recordReasonLine,
   referencePart,

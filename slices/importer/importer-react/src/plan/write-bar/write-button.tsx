@@ -26,7 +26,7 @@ const WriteButton = ({ disabled, writeInFlight, descriptionId }: WriteButtonProp
   return (
     <button
       type="button"
-      className={cn('button-3 filled', styles['write-button'])}
+      className={cn('button-2 filled', styles['write-button'])}
       aria-busy={writeInFlight}
       disabled={writeInFlight || disabled}
       aria-describedby={descriptionId}

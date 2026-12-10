@@ -24,7 +24,8 @@ import {
 } from '../plan.test-helpers.ts'
 import {
   choicesNotKeptLine,
-  fileSetLine,
+  recordCountLine,
+  recordGroupLine,
   IMPORT_THESE_RECORDS_HEADING,
   IMPORT_THESE_RECORDS_LINE,
   IMPORTING_LABEL,
@@ -108,8 +109,11 @@ interface ReportedSize {
   readonly borderBoxSize: readonly { readonly inlineSize: number; readonly blockSize: number }[]
 }
 
-/** Report the card's box to the write bar's `IntersectionObserver`, its bottom at `bottom`. */
-let reportCardBottom: (bottom: number) => void = () => {}
+/** The write bar's two lines over the ready plan's counts, as its text reads. */
+const writeTally = `${recordCountLine(ready.totals.overall)} ${recordGroupLine(ready.totals.overall)}`
+
+/** Report the card's box to the write bar's `IntersectionObserver`, its top at `top`. */
+let reportCardTop: (top: number) => void = () => {}
 
 /** Settle the docked bar's fade out, once it has started one. */
 let endFade: () => void = () => {}
@@ -127,9 +131,9 @@ const stubLayout = (): void => {
       constructor(
         report: (entries: readonly { readonly boundingClientRect: DOMRectReadOnly }[]) => void
       ) {
-        reportCardBottom = (bottom) => {
+        reportCardTop = (top) => {
           act(() => {
-            report([{ boundingClientRect: new DOMRect(0, bottom - 90, 600, 90) }])
+            report([{ boundingClientRect: new DOMRect(0, top, 600, 90) }])
           })
         }
       }
@@ -215,7 +219,7 @@ describe('WriteSection', () => {
 
     expect(cases).toEqual([
       {
-        status: fileSetLine(ready.totals.overall),
+        status: writeTally,
         describedByStatus: true,
         writeDisabled: false,
         goToRecord: null,
@@ -246,7 +250,7 @@ describe('WriteSection', () => {
       busy: busy.getAttribute('aria-busy'),
       describedByStatus: descriptionOf(busy) === status,
     }).toEqual({
-      status: fileSetLine(ready.totals.overall),
+      status: writeTally,
       disabled: true,
       busy: 'true',
       describedByStatus: true,
@@ -296,19 +300,19 @@ describe('WriteSection', () => {
     stubLayout()
     renderSection(ready)
 
-    const docked = [1600, 400, 40, 0].map((bottom) => {
-      reportCardBottom(bottom)
+    const docked = [1600, 400, 40, 0].map((top) => {
+      reportCardTop(top)
       return { imports: writeButtons().length, dockedHeight: dockedHeight() }
     })
 
     expect(docked).toEqual(docked.map(() => ({ imports: 1, dockedHeight: '' })))
   })
 
-  it('docks the same content once the card is scrolled past, each Import described by its own text, announced from the card only', () => {
+  it("docks the same content once the card's top edge is scrolled past, each Import described by its own text, announced from the card only", () => {
     stubLayout()
     renderSection(ready)
 
-    reportCardBottom(-1)
+    reportCardTop(-1)
 
     const descriptions = writeButtons().map(descriptionOf)
     expect({
@@ -317,7 +321,7 @@ describe('WriteSection', () => {
       statuses: screen.getAllByRole('status').map((status) => descriptions.indexOf(status)),
       dockedHeight: dockedHeight(),
     }).toEqual({
-      descriptions: Array(2).fill(fileSetLine(ready.totals.overall)),
+      descriptions: Array(2).fill(writeTally),
       distinctDescriptions: 2,
       statuses: [0],
       dockedHeight: '90px',
@@ -328,7 +332,7 @@ describe('WriteSection', () => {
     stubLayout()
     renderSection(blocked)
 
-    reportCardBottom(-1)
+    reportCardTop(-1)
 
     expect(writeButtons().map(descriptionOf)).toEqual(
       screen.getAllByRole('button', { name: needsADecisionLabel(1) })
@@ -338,9 +342,9 @@ describe('WriteSection', () => {
   it('keeps the docked bar inert while it fades out once the card is back, and gone with its height once the fade ends', async () => {
     stubLayout()
     renderSection(ready)
-    reportCardBottom(-1)
+    reportCardTop(-1)
 
-    reportCardBottom(40)
+    reportCardTop(40)
     const fading = {
       imports: writeButtons().length,
       inert: writeButtons()[1]?.closest('[inert]') !== null,
@@ -360,10 +364,10 @@ describe('WriteSection', () => {
   it("hands focus to the card's Import when the docked bar leaves holding it", () => {
     stubLayout()
     renderSection(ready)
-    reportCardBottom(-1)
+    reportCardTop(-1)
     writeButtons()[1]?.focus()
 
-    reportCardBottom(40)
+    reportCardTop(40)
 
     expect(document.activeElement).toBe(writeButtons()[0])
   })

@@ -692,7 +692,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     for files no record could be read from).
   - `write-bar/write-bar.tsx` — `WriteBar`, a card with the text that
     describes Import at its start and the Import button (`WriteButton`,
-    always "Import", tundra's `button-3 filled`, 44px tall at every width
+    always "Import", tundra's `button-2 filled`, 44px tall below 768px
     and, from 768px, wide enough for **Importing…**) at its end; when the two do not fit on one row,
     Import wraps below. The text, first that applies: while the files are
     read again under changed settings, "Reading the files again under the
@@ -700,14 +700,15 @@ The importer has no HTTP wire union to derive, so there is no separate
     many need a decision ("2 records need a decision", `GoToRecordButton`,
     which scrolls the first one's card into view, smoothly unless the
     reader asked for reduced motion, and focuses its first radio), and
-    Import waits; else what the write holds, in a file set's line's words
-    over the plan's counts (`fileSetLine`: "62 records · 11 new · 2
-    updated · 49 linked"). Import is described by the text through the id
+    Import waits; else what the write holds, over the plan's counts, on two
+    lines: how many records (`recordCountLine`: "62 records"), then,
+    quieter, what becomes of them (`recordGroupLine`: "11 new · 2 updated ·
+    49 linked"). Import is described by the text through the id
     the bar makes, and is busy while the write is in flight (`aria-busy`,
     react-tundraish's `InlineSpinner`, **Importing…**). The record's own
     card carries its title. The card stays where it is in the page. Once
-    it is scrolled past, wholly above the window (react-kitchen-sink's
-    `useIsAboveViewport`), the same content (`WriteBarContent`, rendered
+    its top edge is scrolled past the window's (react-kitchen-sink's
+    `useIsTopAboveViewport`), the same content (`WriteBarContent`, rendered
     in both places, each Import described by its own text, and only the
     card's text a live region) docks to the window's bottom edge
     (`DockedWriteBar`, after the card in the document and in the tab
@@ -716,7 +717,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     with the docked bar's shadow cast upward (react-tundraish's
     `--docked-bar-filter`) and the home indicator's inset kept clear below
     it, never taller than half the window (past that it scrolls within
-    itself). It fades in as it comes; once the card is back in the window
+    itself). It fades in as it comes; once all of the card is back in the window
     it fades out, inert, and is gone when the fade ends, handing focus to
     the same control in the card if it held it; under reduced motion it
     comes and goes at once. Nothing is docked while the card is in the

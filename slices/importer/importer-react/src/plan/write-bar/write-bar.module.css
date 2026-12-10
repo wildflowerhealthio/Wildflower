@@ -74,7 +74,7 @@
   }
 }
 
-/* What the write holds, or that the files are read again. */
+/* What the write holds, on two lines, or that the files are read again. */
 .write-bar__status {
   flex: 1 1 auto;
   min-width: 0;
@@ -83,4 +83,18 @@
   line-height: var(--line-height-4);
   color: var(--color-neutral-2);
   text-wrap: pretty;
+}
+
+/* How many records the write holds, then, quieter, what becomes of them. */
+.write-bar__record-count,
+.write-bar__record-labels {
+  display: block;
+}
+
+.write-bar__record-count {
+  color: var(--color-neutral-1);
+}
+
+.write-bar__record-labels {
+  color: var(--color-neutral-3);
 }

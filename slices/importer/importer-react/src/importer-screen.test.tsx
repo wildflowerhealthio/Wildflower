@@ -224,7 +224,7 @@ describe('ImporterScreen', () => {
       'Needs a decision': ['0'],
     })
     expect(fileLinesIn(summary)).toEqual([['portal-session.har', '4 records · 4 new']])
-    expect(statusLine()).toBe('4 records · 4 new')
+    expect(statusLine()).toBe('4 records 4 new')
     expect(writeButton().textContent).toBe('Import')
     // The picker's source list, one identifier search per type, and one
     // batch reading the record under each id the import would write.
