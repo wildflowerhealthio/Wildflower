@@ -713,7 +713,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     cast upward (react-tundraish's `--docked-bar-filter`) and the home
     indicator's inset kept clear below it, never taller than half the
     window (past that it scrolls within itself), and the place keeps its
-    size (`ResizeObserver`), so nothing around it moves. The card's height
+    size (react-kitchen-sink's `useElementSize`), so nothing around it moves. The card's height
     is kept on the document's root (`--write-bar-card-height`) while the
     bar is on the page: the document ends in room that tall, so the docked
     card covers nothing after the page (the app's Show walkthrough again

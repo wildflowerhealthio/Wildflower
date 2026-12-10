@@ -104,8 +104,7 @@ const descriptionOf = (button: HTMLButtonElement): HTMLElement | null =>
 
 /** What the fake `ResizeObserver` reports of an element: the sizes the write bar reads. */
 interface ReportedSize {
-  readonly contentRect: { readonly width: number; readonly height: number }
-  readonly borderBoxSize: readonly { readonly blockSize: number }[]
+  readonly borderBoxSize: readonly { readonly inlineSize: number; readonly blockSize: number }[]
 }
 
 afterEach(() => {
@@ -240,9 +239,7 @@ describe('WriteSection', () => {
           this.report = report
         }
         observe(): void {
-          this.report([
-            { contentRect: { width: 600, height: 90 }, borderBoxSize: [{ blockSize: 90 }] },
-          ])
+          this.report([{ borderBoxSize: [{ inlineSize: 600, blockSize: 90 }] }])
         }
         disconnect(): void {}
       }
