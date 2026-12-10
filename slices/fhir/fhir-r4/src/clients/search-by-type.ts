@@ -14,6 +14,7 @@ import { type FhirResourceWithId, literalReferenceOf } from '../resources/index.
 import { SearchParams as LocationSearchParams } from '../resources/location/search-params.ts'
 import { SearchParams as MedicationDispenseSearchParams } from '../resources/medication-dispense/search-params.ts'
 import { SearchParams as MedicationRequestSearchParams } from '../resources/medication-request/search-params.ts'
+import { SearchParams as MedicationStatementSearchParams } from '../resources/medication-statement/search-params.ts'
 import { SearchParams as ObservationSearchParams } from '../resources/observation/search-params.ts'
 import { SearchParams as OrganizationSearchParams } from '../resources/organization/search-params.ts'
 import { SearchParams as PatientSearchParams } from '../resources/patient/search-params.ts'
@@ -155,6 +156,10 @@ const searchesByType: {
   MedicationRequest: {
     searchParams: MedicationRequestSearchParams,
     search: (client, payload) => client.MedicationRequest.Search({ payload }),
+  },
+  MedicationStatement: {
+    searchParams: MedicationStatementSearchParams,
+    search: (client, payload) => client.MedicationStatement.Search({ payload }),
   },
   Observation: {
     searchParams: ObservationSearchParams,

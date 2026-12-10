@@ -13,6 +13,7 @@ import * as Immunization from './immunization/immunization.ts'
 import * as Location from './location/location.ts'
 import * as MedicationDispense from './medication-dispense/medication-dispense.ts'
 import * as MedicationRequest from './medication-request/medication-request.ts'
+import * as MedicationStatement from './medication-statement/medication-statement.ts'
 import * as Observation from './observation/observation.ts'
 import * as Organization from './organization/organization.ts'
 import * as Patient from './patient/patient.ts'
@@ -40,6 +41,7 @@ const FhirResourceSchema = Schema.Union(
   Observation.Schema,
   MedicationRequest.Schema,
   MedicationDispense.Schema,
+  MedicationStatement.Schema,
   DocumentReference.Schema,
   DiagnosticReport.Schema,
   Practitioner.Schema,
