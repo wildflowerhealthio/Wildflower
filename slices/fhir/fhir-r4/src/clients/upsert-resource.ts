@@ -104,6 +104,9 @@ const upsertResource = (
       case 'Location':
         yield* client.Location.Update({ path, payload: { ...resource, id } })
         break
+      case 'Condition':
+        yield* client.Condition.Update({ path, payload: { ...resource, id } })
+        break
       default: {
         const unreachable: never = resource
         yield* Effect.fail(
