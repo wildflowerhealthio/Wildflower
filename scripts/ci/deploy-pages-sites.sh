@@ -1,20 +1,22 @@
 #!/usr/bin/env bash
-# Builds and publishes a list of Pages sites one after another, or removes a
-# PR's previews from them, for the deploy-pages-sites composite action and
-# pr-preview.yml's teardown:
+# Builds and publishes a list of Pages sites one after another, or removes
+# previews from them, for the deploy-pages-sites composite action,
+# pr-preview.yml's teardown and sweep-pr-previews.yml:
 #
 #   deploy-pages-sites.sh build      # build every site in SITES
 #   deploy-pages-sites.sh publish    # publish every site in SITES
 #   deploy-pages-sites.sh teardown   # remove pr-<TARGET>/ from every site in SITES
+#   deploy-pages-sites.sh sweep      # remove every closed PR's preview from every site in SITES
 #
 # `SITES` is a JSON array of planned sites (`scripts/ci/pages-sites.ts plan
-# …`), and `TARGET` is `production` or the PR number whose preview this is.
+# …`), and `TARGET` is `production` or the PR number whose preview this is;
+# `sweep` takes no `TARGET`.
 # Each site is built or published in a process of its own, so one site's
 # failure, or its Sentry DSN, never reaches the next: a failed site is
 # reported and the rest carry on. `build` and `publish` write the names of
 # the sites that failed to `failed` in `GITHUB_OUTPUT` and leave failing the
-# job to the caller, once every site has had its turn; `teardown` fails at
-# the end itself.
+# job to the caller, once every site has had its turn; `teardown` and `sweep`
+# fail at the end themselves.
 #
 # `build` also writes, for the sites that built: `built`, their JSON array,
 # for `publish`; and `repositories`, their Pages repositories
@@ -24,9 +26,11 @@
 # source maps to its own Sentry project with upload-sentry-sourcemaps.sh,
 # given `SENTRY_AUTH_TOKEN` and `SENTRY_ORG`.
 #
-# `publish` and `teardown` push with `PAGES_TOKEN`, an App installation token
-# covering every site's Pages repository under wildflowerhealthio. `publish`
-# reads `RELEASE` for its commit message, as does `GITHUB_REPOSITORY`.
+# `publish`, `teardown` and `sweep` push with `PAGES_TOKEN`, an App
+# installation token covering every site's Pages repository under
+# wildflowerhealthio. `publish` reads `RELEASE` for its commit message, as
+# does `GITHUB_REPOSITORY`. `sweep` asks `gh` for the open PRs of
+# `GITHUB_REPOSITORY`, so it needs a `GH_TOKEN` that can read them.
 # `PAGES_REMOTE_BASE` replaces the github.com URL the Pages repositories are
 # pushed to, for tests.
 set -euo pipefail
@@ -38,16 +42,21 @@ set -euo pipefail
 not_found_page=slices/branding/branding-core/github-pages/404.html
 
 usage() {
-  sed -n '6,8p' "$0" >&2
+  sed -n '6,9p' "$0" >&2
   exit 2
 }
 
+mode=${1:-}
 : "${SITES:?SITES must hold the planned sites as JSON}"
-: "${TARGET:?TARGET must be production or a PR number}"
-[[ $TARGET == production || $TARGET =~ ^[0-9]+$ ]] || {
-  echo "::error::Not production or a PR number: $TARGET" >&2
-  exit 1
-}
+if [[ $mode == sweep* ]]; then
+  TARGET=
+else
+  : "${TARGET:?TARGET must be production or a PR number}"
+  [[ $TARGET == production || $TARGET =~ ^[0-9]+$ ]] || {
+    echo "::error::Not production or a PR number: $TARGET" >&2
+    exit 1
+  }
+fi
 
 environment=$([[ $TARGET == production ]] && echo production || echo staging)
 variables=${VARIABLES:-}
@@ -140,18 +149,40 @@ teardown_site() {
   scripts/ci/publish-pages-branch.sh teardown "$TARGET"
 }
 
+# Removes the preview of every PR no longer open from the one site $site's
+# Pages branch, in one commit. The open PRs are read after the branch's
+# previews, so a PR opened in between is never taken for a closed one: every
+# preview listed belongs to a PR that already existed when the open ones were
+# read.
+sweep_site() {
+  local previews open closed
+  PAGES_REMOTE=$(pages_remote "$(field pagesRepository)")
+  PAGES_BRANCH=$(field pagesBranch)
+  PAGES_COMMIT_MESSAGE="Remove the previews of closed $GITHUB_REPOSITORY PRs"
+  export PAGES_REMOTE PAGES_BRANCH PAGES_COMMIT_MESSAGE
+  previews=$(scripts/ci/publish-pages-branch.sh previews)
+  open=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 1000 --json number --jq '.[].number')
+  closed=$(comm -23 <(sort <<< "$previews") <(sort <<< "$open"))
+  if [[ -z $closed ]]; then
+    echo 'Every preview belongs to an open PR'
+    return 0
+  fi
+  # Unquoted: one argument per PR number.
+  # shellcheck disable=SC2086
+  scripts/ci/publish-pages-branch.sh teardown $closed
+}
+
 # The per-site steps run as a child of this script (`build-site`,
-# `publish-site`, `teardown-site`), so `set -e` holds inside each, which it
-# would not in a function called from an `if`, and nothing one site exports
-# reaches the next.
-mode=${1:-}
+# `publish-site`, `teardown-site`, `sweep-site`), so `set -e` holds inside
+# each, which it would not in a function called from an `if`, and nothing one
+# site exports reaches the next.
 case "$mode" in
-  build-site | publish-site | teardown-site)
+  build-site | publish-site | teardown-site | sweep-site)
     site=${2:?}
     "${mode%-site}_site"
     exit 0
     ;;
-  build | publish | teardown) ;;
+  build | publish | teardown | sweep) ;;
   *) usage ;;
 esac
 
@@ -161,6 +192,7 @@ case "$mode" in
   build) action=Build ;;
   publish) action=Publish ;;
   teardown) action='Remove the preview of' ;;
+  sweep) action='Sweep the previews of' ;;
 esac
 count=$(jq length <<< "$SITES")
 for ((i = 0; i < count; i++)); do
@@ -176,7 +208,7 @@ for ((i = 0; i < count; i++)); do
   echo '::endgroup::'
 done
 
-if [[ $mode == teardown ]]; then
+if [[ $mode == teardown || $mode == sweep ]]; then
   if ((${#failed[@]} > 0)); then
     echo "::error::Could not remove the previews of: ${failed[*]}"
     exit 1

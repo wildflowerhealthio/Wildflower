@@ -121,7 +121,8 @@ deploy adds two builds of other packages under `dist/`: the code index at
 A PR that changes this site gets a preview at
 `https://wildflowerhealthio.github.io/staging/pr-<n>/`, published by
 `pr-preview.yml` to `pr-<n>/` of `wildflowerhealthio/staging` and removed
-when the PR closes. The preview carries the book too, and a PR that changes
+when the PR closes (`sweep-pr-previews.yml` removes, daily, any a close left
+behind). The preview carries the book too, and a PR that changes
 only the book previews this site for it.
 
 One-time setup: repo Settings → Pages → Source = "GitHub Actions", then set the

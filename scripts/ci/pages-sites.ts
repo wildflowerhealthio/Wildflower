@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url'
 //
 //   node scripts/ci/pages-sites.ts plan production   # every app (the apex deploys on its own)
 //   node scripts/ci/pages-sites.ts plan preview      # the sites a branch's changes can affect
-//   node scripts/ci/pages-sites.ts plan teardown     # every site with previews
+//   node scripts/ci/pages-sites.ts plan teardown     # every site with previews (a close's teardown, and the sweep)
 //   node scripts/ci/pages-sites.ts groups preview    # the preview plan, split for its jobs
 //   node scripts/ci/pages-sites.ts groups teardown   # the teardown plan, split for its jobs
 //   node scripts/ci/pages-sites.ts check <name>      # fail unless its build holds its required files

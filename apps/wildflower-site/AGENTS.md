@@ -39,7 +39,8 @@ repository, `wildflowerhealthio/<slug>-web`, through the reusable
 repository's Pages. `pr-preview.yml` previews each site a PR affects in
 `pr-<n>/` of the same branch (`https://<slug>.wildflowerhealth.io/pr-<n>/`;
 this site's in `pr-<n>/` of `wildflowerhealthio/staging`) and removes the
-previews when the PR closes. `scripts/ci/pages-sites.ts` names the sites,
+previews when the PR closes; `sweep-pr-previews.yml` removes, daily, any a
+close left behind. `scripts/ci/pages-sites.ts` names the sites,
 and `scripts/ci/publish-pages-branch.sh` writes a branch without touching the
 other deploys' parts of it. The `404.html` every site serves is
 `branding-core`'s `github-pages/404.html`.

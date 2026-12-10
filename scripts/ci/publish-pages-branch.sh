@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Publishes one site to a GitHub Pages branch, or removes a PR preview from it,
-# for deploy-pages-sites.sh:
+# Publishes one site to a GitHub Pages branch, removes PR previews from it, or
+# lists the previews it holds, for deploy-pages-sites.sh:
 #
 #   publish-pages-branch.sh production <build-dir> <custom-domain> <404-page>
 #   publish-pages-branch.sh preview <pr-number> <build-dir> <404-page>
-#   publish-pages-branch.sh teardown <pr-number>
+#   publish-pages-branch.sh teardown <pr-number>...
+#   publish-pages-branch.sh previews
 #
 # The branch (`PAGES_BRANCH`) of the repository at `PAGES_REMOTE` (a URL
 # carrying its push token, or a local path) holds a site at its root and the
@@ -20,7 +21,10 @@
 #   yet, leaving it to the production deploy to keep current; on a branch that
 #   only holds previews, such as the marketing site's staging branch, every
 #   preview refreshes it.
-# - teardown removes `pr-<n>/`.
+# - teardown removes the `pr-<n>/` of every PR number given, in one commit.
+#
+# `previews` changes nothing: it prints the PR number of every `pr-<n>/` on
+# the branch, one a line.
 #
 # The branch is a build output with no history worth keeping, so every publish
 # replaces it with a single parentless commit. It is pushed with a lease on the
@@ -32,7 +36,7 @@
 set -euo pipefail
 
 usage() {
-  sed -n '2,8p' "$0" >&2
+  sed -n '2,9p' "$0" >&2
   exit 2
 }
 
@@ -49,7 +53,7 @@ mode=${1:-}
 build_dir=
 custom_domain=
 not_found_page=
-preview_dir=
+preview_dirs=()
 case "$mode" in
   production)
     [[ $# -eq 4 ]] || usage
@@ -57,11 +61,15 @@ case "$mode" in
     ;;
   preview)
     [[ $# -eq 4 ]] || usage
-    preview_dir="pr-$2" build_dir=$3 not_found_page=$4
+    preview_dirs=("pr-$2") build_dir=$3 not_found_page=$4
     ;;
   teardown)
-    [[ $# -eq 2 ]] || usage
-    preview_dir="pr-$2"
+    [[ $# -ge 2 ]] || usage
+    preview_dirs=("${@:2}")
+    preview_dirs=("${preview_dirs[@]/#/pr-}")
+    ;;
+  previews)
+    [[ $# -eq 1 ]] || usage
     ;;
   *) usage ;;
 esac
@@ -72,9 +80,9 @@ is_preview_dir() {
   [[ $1 =~ ^pr-[0-9]+$ ]]
 }
 
-if [[ -n $preview_dir ]] && ! is_preview_dir "$preview_dir"; then
-  fail "Not a PR number: ${preview_dir#pr-}"
-fi
+for preview_dir in "${preview_dirs[@]}"; do
+  is_preview_dir "$preview_dir" || fail "Not a PR number: ${preview_dir#pr-}"
+done
 if [[ -n $build_dir ]]; then
   [[ -f $build_dir/index.html ]] || fail "No site build at $build_dir: it has no index.html"
   build_dir=$(cd "$build_dir" && pwd)
@@ -96,7 +104,7 @@ fi
 
 # Rewrites the checkout at $1 for this mode.
 stage() {
-  local site=$1 entry name
+  local site=$1 entry name preview_dir=${preview_dirs[0]:-}
   case "$mode" in
     production)
       shopt -s nullglob dotglob
@@ -124,7 +132,9 @@ stage() {
       fi
       ;;
     teardown)
-      rm -rf "${site:?}/$preview_dir"
+      for preview_dir in "${preview_dirs[@]}"; do
+        rm -rf "${site:?}/$preview_dir"
+      done
       ;;
   esac
 }
@@ -135,7 +145,7 @@ check_staged() {
   local required=()
   case "$mode" in
     production) required=(index.html 404.html CNAME .nojekyll) ;;
-    preview) required=("$preview_dir/index.html" 404.html .nojekyll) ;;
+    preview) required=("${preview_dirs[0]}/index.html" 404.html .nojekyll) ;;
     teardown) return 0 ;;
   esac
   for file in "${required[@]}"; do
@@ -145,6 +155,20 @@ check_staged() {
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+
+if [[ $mode == previews ]]; then
+  status=0
+  git ls-remote --exit-code --heads "$PAGES_REMOTE" "$PAGES_BRANCH" > /dev/null || status=$?
+  # No branch holds no previews.
+  [[ $status -ne 2 ]] || exit 0
+  [[ $status -eq 0 ]] || fail "Could not read the $PAGES_BRANCH branch"
+  git -c init.defaultBranch=pages init -q "$work/site"
+  git -C "$work/site" fetch -q --depth 1 "$PAGES_REMOTE" "refs/heads/$PAGES_BRANCH"
+  git -C "$work/site" ls-tree -d --name-only FETCH_HEAD | while read -r name; do
+    if is_preview_dir "$name"; then echo "${name#pr-}"; fi
+  done
+  exit 0
+fi
 
 export GIT_AUTHOR_NAME='github-actions[bot]'
 export GIT_AUTHOR_EMAIL='41898282+github-actions[bot]@users.noreply.github.com'
@@ -171,7 +195,7 @@ publish_once() {
       ;;
     2)
       if [[ $mode == teardown ]]; then
-        echo "No $PAGES_BRANCH branch, so no $preview_dir to remove"
+        echo "No $PAGES_BRANCH branch, so no ${preview_dirs[*]} to remove"
         return 0
       fi
       echo "No $PAGES_BRANCH branch yet; creating it"
@@ -190,7 +214,7 @@ publish_once() {
   commit=$(git -C "$site" commit-tree "$tree" -m "$commit_message")
   if output=$(git -C "$site" push -q --force-with-lease="refs/heads/$PAGES_BRANCH:$tip" \
     "$PAGES_REMOTE" "$commit:refs/heads/$PAGES_BRANCH" 2>&1); then
-    echo "Published $mode${preview_dir:+ ($preview_dir)} to $PAGES_BRANCH as $commit"
+    echo "Published $mode${preview_dirs[*]:+ (${preview_dirs[*]})} to $PAGES_BRANCH as $commit"
     return 0
   fi
   echo "$output" >&2

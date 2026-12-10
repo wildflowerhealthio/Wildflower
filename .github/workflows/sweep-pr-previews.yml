@@ -1,0 +1,83 @@
+name: Sweep PR previews
+
+# Removes the preview of every PR that is no longer open from every Pages
+# branch (scripts/ci/deploy-pages-sites.sh, `sweep`). pr-preview.yml removes a
+# PR's previews when the PR closes, but a close does not always get that far:
+# GitHub runs no `pull_request` workflow for a PR closed with a merge conflict
+# or by the deletion of its base branch, a run Dependabot triggers has no
+# access to the App secrets, and a teardown's push can fail. This sweep
+# catches what those leave behind.
+#
+# One job for every site: a site's sweep is one small fetch and, only when it
+# holds a closed PR's preview, one push. It never touches an open PR's
+# preview, so it needs none of pr-preview.yml's per-PR locks. A PR reopened in
+# the seconds between a site's sweep reading the open PRs and pushing loses
+# its fresh preview there until its next push.
+on:
+  schedule:
+    - cron: '23 7 * * *' # Daily, 07:23 UTC
+  workflow_dispatch:
+
+# `pull-requests: read` lets the sweep list this repository's open PRs.
+# Contents write on the Pages repositories comes from an App installation
+# token, as in pr-preview.yml.
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: sweep-pr-previews
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    name: Remove closed PRs' previews
+    runs-on: ubuntu-latest
+    steps:
+      # persist-credentials:false, as in deploy-pages-site.yml: the persisted
+      # GITHUB_TOKEN extraheader would override the App token on the push.
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1.22.0
+        with:
+          cache: true
+          cache-save: false
+
+      - name: Install dependencies
+        run: vp install
+
+      # Every site with previews, as pr-preview.yml's teardown plans.
+      # Assigned first, then written: a failure inside `echo "...$(...)"`
+      # would not fail the step.
+      - name: Plan the sites
+        id: plan
+        run: |
+          sites=$(node scripts/ci/pages-sites.ts plan teardown)
+          echo "sites=$sites" >> "$GITHUB_OUTPUT"
+          repositories=$(jq -r '[.[].pagesRepository] | unique | join(",")' <<< "$sites")
+          echo "repositories=$repositories" >> "$GITHUB_OUTPUT"
+
+      # One token for every site's repository, as in the deploy-pages-sites
+      # action.
+      - name: Mint the Pages repository App token
+        id: pages-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.STAGING_APP_ID }}
+          private-key: ${{ secrets.STAGING_APP_PRIVATE_KEY }}
+          owner: wildflowerhealthio
+          repositories: ${{ steps.plan.outputs.repositories }}
+          permission-contents: write
+
+      # Every site has its turn; the step fails at the end, naming the sites
+      # it could not sweep.
+      - name: Remove closed PRs' previews
+        env:
+          SITES: ${{ steps.plan.outputs.sites }}
+          PAGES_TOKEN: ${{ steps.pages-token.outputs.token }}
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci/deploy-pages-sites.sh sweep
