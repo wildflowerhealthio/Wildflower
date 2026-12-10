@@ -421,10 +421,13 @@ input[type='submit'].filled.accent-red {
 
 /*
  * Disabled filled buttons: tundra's default paints near-white text on a light
- * neutral fill (the control effectively vanishes). Repaint as a muted-grey fill
- * with crisp muted text so a disabled Save / Continue still reads as a button.
- * Semantic tokens keep it correct in dark mode and under a re-pointed neutral
- * ramp (the marketing site's warm neutrals resolve to a warm tan here).
+ * neutral fill (the control effectively vanishes). Repaint as an outline, no
+ * fill, a hairline ring and muted text, so a disabled Save / Continue still
+ * reads as a button but recedes behind what can be pressed, in both schemes,
+ * and turning filled is the sign it is ready. The ring is an inset shadow so
+ * the button keeps its size, and hover changes nothing (tundra fills a
+ * disabled one on hover). Semantic tokens keep it correct in dark mode and
+ * under a re-pointed neutral ramp (the marketing site's warm neutrals).
  */
 .button.filled:disabled,
 .button.filled[aria-disabled='true'],
@@ -435,9 +438,20 @@ input[type='button'].filled[aria-disabled='true'],
 input[type='submit'].filled:disabled,
 input[type='submit'].filled[aria-disabled='true'],
 input[type='reset'].filled:disabled,
-input[type='reset'].filled[aria-disabled='true'] {
-  --button-color-background: var(--color-neutral-6);
-  --button-color-foreground: var(--color-neutral-3);
+input[type='reset'].filled[aria-disabled='true'],
+.button.filled:disabled:hover,
+.button.filled[aria-disabled='true']:hover,
+button.filled:disabled:hover,
+button.filled[aria-disabled='true']:hover,
+input[type='button'].filled:disabled:hover,
+input[type='button'].filled[aria-disabled='true']:hover,
+input[type='submit'].filled:disabled:hover,
+input[type='submit'].filled[aria-disabled='true']:hover,
+input[type='reset'].filled:disabled:hover,
+input[type='reset'].filled[aria-disabled='true']:hover {
+  --button-color-background: transparent;
+  --button-color-foreground: var(--color-neutral-5);
+  box-shadow: inset 0 0 0 1.5px var(--color-neutral-7);
 }
 
 /*
