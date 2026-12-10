@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import * as DecodeFunction from './decode-function.ts'
 import * as DecodedFileSet from './decoded-file-set.ts'
+import * as FileSetNote from './file-set-note.ts'
 import type * as PickedFile from './picked-file.ts'
 import * as Section from './section.ts'
 import * as SectionedList from './sectioned-list.ts'
@@ -51,7 +52,7 @@ const decode = DecodeFunction.make({
               }))
             ),
           ]),
-          notes: [`${pickedFiles.length} files`],
+          notes: [FileSetNote.routine(`${pickedFiles.length} files`)],
         }),
 })
 
@@ -80,7 +81,7 @@ describe('DecodeFunction.make', () => {
               }))
             ),
           ]),
-          notes: ['2 files'],
+          notes: [FileSetNote.routine('2 files')],
         },
         {
           pickedFiles: [b1].map(DecodedFileSet.unidentified),
@@ -89,7 +90,7 @@ describe('DecodeFunction.make', () => {
               { localKey: 'b-1.bin', resource: fakeResource('2'), sourceUrl: Option.none() },
             ]),
           ]),
-          notes: ['1 files'],
+          notes: [FileSetNote.routine('1 files')],
         },
       ],
       unreadableFiles: [],

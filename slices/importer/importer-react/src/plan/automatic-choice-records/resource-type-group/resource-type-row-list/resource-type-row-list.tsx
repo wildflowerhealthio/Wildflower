@@ -2,14 +2,10 @@ import type { RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import { type JSX, useState } from 'react'
 
 import { recordKeyText } from '../../../manual-inspection-record-card-ids.ts'
-import {
-  HIDE_LABEL,
-  sameAsExistingLine,
-  SHOW_LABEL,
-  showMoreLabel,
-} from '../../../wording/plan-text.ts'
+import { sameAsExistingLine, showMoreLabel } from '../../../wording/plan-text.ts'
 import { AutomaticChoiceRecordRow } from '../../automatic-choice-record-row/automatic-choice-record-row.tsx'
 import type * as AutomaticChoiceRecordRows from '../../automatic-choice-record-row/automatic-choice-record-rows.ts'
+import { FoldLine } from '../../fold-line.tsx'
 import * as ResourceTypeRows from '../resource-type-rows.ts'
 import styles from './resource-type-row-list.module.css'
 
@@ -23,8 +19,8 @@ interface ResourceTypeRowListProps {
 /**
  * The rows of one resource type, in one card: the first
  * `ResourceTypeRows.FIRST_PAGE_SIZE` listed rows and more on "Show more",
- * then a line that shows and hides the rows the same as existing ones,
- * folded under it.
+ * then a fold line (`FoldLine`) that shows and hides the rows the same as
+ * existing ones, folded under it.
  *
  * @remarks
  * How many listed rows are shown and whether the fold is open are this
@@ -67,19 +63,11 @@ const ResourceTypeRowList = ({
   )
   const foldItem = (
     <li key="fold" className={styles['resource-type-row-list__item']}>
-      <button
-        type="button"
-        className={styles['resource-type-row-list__fold']}
-        aria-expanded={isUnfolded}
-        onClick={handleToggleFold}
-      >
-        <span className={styles['resource-type-row-list__fold-line']}>
-          {sameAsExistingLine(rows.folded.length)}
-        </span>
-        <span className={styles['resource-type-row-list__fold-action']}>
-          {isUnfolded ? HIDE_LABEL : SHOW_LABEL}
-        </span>
-      </button>
+      <FoldLine
+        line={sameAsExistingLine(rows.folded.length)}
+        isUnfolded={isUnfolded}
+        onToggle={handleToggleFold}
+      />
     </li>
   )
   // One keyed array, not {listed}{…}{folded}: a row a choice moves between

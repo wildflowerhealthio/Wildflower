@@ -5,6 +5,7 @@ import {
   DecodedFileSet,
   DecodeFunction,
   FileImporter,
+  FileSetNote,
   type FormatDecode,
   type PickedFile,
   Section,
@@ -64,7 +65,7 @@ const decodeOneEach = <K extends FormatKind>(kind: K): DecodeFunction.Type<unkno
                 },
               ]),
             ]),
-            notes: [`read ${file.fileName}`],
+            notes: [FileSetNote.routine(`read ${file.fileName}`)],
           }),
   })
 
@@ -114,9 +115,12 @@ const pick = (fileName: string): PickedFile.NamedBytes => ({
 const unreadableOf = (unreadableFiles: readonly FormatDecode.UnreadableFile[]): readonly object[] =>
   unreadableFiles.map(({ title, error }) => ({ title, error: error._tag }))
 
-/** Each file set's notes beside the ids of its picked files. */
+/** Each file set's notes' texts beside the ids of its picked files. */
 const notesOf = (notes: readonly FileSetNotes[]): readonly object[] =>
-  notes.map(({ origin, notes: noted }) => [origin.pickedFiles.map(({ id }) => id).join(','), noted])
+  notes.map(({ origin, notes: noted }) => [
+    origin.pickedFiles.map(({ id }) => id).join(','),
+    noted.map(({ text }) => text),
+  ])
 
 /** A LifeLabs settings' time zone the fake decode reads no report in. */
 const NOWHERE = 'Antarctica/Troll'
@@ -146,7 +150,7 @@ const decodeInZone = DecodeFunction.make({
               },
             ]),
           ]),
-          notes: [`read ${file.fileName} in ${settings.timeZone.id}`],
+          notes: [FileSetNote.routine(`read ${file.fileName} in ${settings.timeZone.id}`)],
         }),
 })
 

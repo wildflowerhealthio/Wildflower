@@ -118,7 +118,7 @@ saved as new), and compared byte for byte with the goldens in `__golden__/`
 alone). A golden holds what the transaction writes (`written`), the plan it
 is written from (`plan`: each record's copies' importer-assigned keys, its title, its
 suggestion's reason, its resolved label, whether it is a placeholder, and what is
-written for it), each format's decode notes, and each written source file's
+written for it), each format's decode notes with their jobs, and each written source file's
 id beside the ids it mints when picked again. A LifeLabs pick is `%PDF-` and the
 positioned text it prints, as JSON, which the test's fake
 `PositionedTextExtractor` reads back. A keyless record's id is random outside

@@ -1,8 +1,14 @@
 {
   "notes": {
     "har": [
-      "Matched no importer: https://letsbewell.ca/sign-in",
-      "Matched no importer: https://app.letsbewell.ca/health/prescriptions"
+      {
+        "_tag": "Routine",
+        "text": "Matched no importer: https://letsbewell.ca/sign-in"
+      },
+      {
+        "_tag": "Routine",
+        "text": "Matched no importer: https://app.letsbewell.ca/health/prescriptions"
+      }
     ]
   },
   "plan": [

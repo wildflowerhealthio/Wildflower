@@ -380,10 +380,13 @@ const showMoreLabel = (more: number): string => `Show ${more} more`
 /** The line of a group's rows folded away: "12 same as existing". */
 const sameAsExistingLine = (records: number): string => `${records} same as existing`
 
-/** The action that unfolds the rows the same as existing ones. */
+/** The line of a file set's routine notes folded away: "6 routine notes". */
+const routineNotesLine = (notes: number): string => countOf(notes, 'routine note')
+
+/** The action that unfolds what a fold line folds. */
 const SHOW_LABEL = 'Show'
 
-/** The action that folds them away again. */
+/** The action that folds it away again. */
 const HIDE_LABEL = 'Hide'
 
 /** The chip of a row whose choice the reviewer changed from its suggestion. */
@@ -1144,6 +1147,7 @@ export {
   refusalMessagesOf,
   RESET_LABEL,
   RESET_TO_SUGGESTED_LABEL,
+  routineNotesLine,
   sameAsExistingLine,
   SAVE_AS_NEW_LABEL,
   saveAsNewConsequence,

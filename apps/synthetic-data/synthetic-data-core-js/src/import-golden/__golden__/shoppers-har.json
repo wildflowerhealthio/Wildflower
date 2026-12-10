@@ -1,10 +1,22 @@
 {
   "notes": {
     "har": [
-      "Matched no importer: https://mypharmacy.shoppersdrugmart.ca/en/login",
-      "Matched no importer: https://mypharmacy.shoppersdrugmart.ca/en/healthdashboard/",
-      "Matched no importer: https://mypharmacy.shoppersdrugmart.ca/en/prescription-dashboard/?nav=featured-services/prescription-icon",
-      "Matched no importer: https://mypharmacy.shoppersdrugmart.ca/en/prescription-history"
+      {
+        "_tag": "Routine",
+        "text": "Matched no importer: https://mypharmacy.shoppersdrugmart.ca/en/login"
+      },
+      {
+        "_tag": "Routine",
+        "text": "Matched no importer: https://mypharmacy.shoppersdrugmart.ca/en/healthdashboard/"
+      },
+      {
+        "_tag": "Routine",
+        "text": "Matched no importer: https://mypharmacy.shoppersdrugmart.ca/en/prescription-dashboard/?nav=featured-services/prescription-icon"
+      },
+      {
+        "_tag": "Routine",
+        "text": "Matched no importer: https://mypharmacy.shoppersdrugmart.ca/en/prescription-history"
+      }
     ]
   },
   "plan": [

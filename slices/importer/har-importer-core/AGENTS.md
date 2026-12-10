@@ -63,8 +63,10 @@ shell's shared `persistTransactionBundle`.
   (`withRepeatedRecordsAsDuplicates`, after `mergeSharedResources`), so a Binary
   read twice is one record, and a response left with none is noted as a
   duplicate of the one that held it — plus one diagnostic note per response that
-  yielded nothing (no kind matched, parse failure, body absent, duplicate, or a
-  `Binary` read served as its raw content, which parses to no record). Place
+  yielded nothing, each by its job for the reviewer (`FileSetNote`): no kind
+  matched and a duplicate are `Routine`; a parse failure, an absent body and
+  a `Binary` read served as its raw content, which parses to no record, are
+  `AttentionNeeded`. Place
   adopts the records and puts them under the source-file section described
   above. Never fails: a malformed source file comes back as that file's
   `unreadableFiles` entry, leaving the batch's other files reviewable. Local

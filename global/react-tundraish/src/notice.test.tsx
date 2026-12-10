@@ -20,6 +20,16 @@ describe('Notice', () => {
     expect(screen.queryByRole('status')).toBeNull()
   })
 
+  it('says a warning message in a status region, after a hidden glyph and the word Warning', () => {
+    render(<Notice tone="warning">Import only one of them.</Notice>)
+
+    const status = screen.getByRole('status')
+    expect(within(status).getByText('Import only one of them.')).toBeDefined()
+    expect(status.querySelector('.sr-only')?.textContent).toBe('Warning: ')
+    expect(status.querySelector('[aria-hidden="true"]')?.textContent).toBe('!')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('says a success message in a status region, after a hidden glyph and the word Success', () => {
     render(<Notice tone="success">4 new, 0 updated, 0 linked.</Notice>)
 
