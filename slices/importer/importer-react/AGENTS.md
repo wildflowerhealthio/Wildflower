@@ -583,9 +583,11 @@ The importer has no HTTP wire union to derive, so there is no separate
       `ErrorBanner`. The editor holds one `Option<EditRefusal>`.
   - `summary-card/summary-card.tsx` — `SummaryCard`, over the totals and
     the batch: the kicker ("Import plan · not imported yet", "Import plan ·
-    importing…" while the write is in flight), "N records from M files" (M counts every
-    picked file, those nothing was read from included; `summary-files.ts`'
-    `pickedFileCountOf`), the four counts
+    importing…" while the write is in flight; `aria-live="polite"`, so a screen
+    reader hears the write start after the disabled Import drops focus),
+    "N records from M files" (M counts every picked file, those nothing was
+    read from included; `summary-files.ts`' `pickedFileCountOf`), the four
+    counts
     (Create, Update, Link to existing, Needs a decision, the last
     warning-coloured with "N open" while any record has no choice; two
     columns below 768px, four from it), one line per file set, and one red
@@ -646,8 +648,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     parent of the per-field list #1469 adds.
   - `write-bar/write-bar.tsx` — `WriteBar`, the sticky bar, over the
     review, whether the write is in flight and the settings' status. One
-    exhaustive match over the review's write gives its sentence and whether
-    there is an Import and if it waits; the bar renders the sentence, then
+    exhaustive match over the review's write renders its sentence, then,
+    when there is something to write,
     the Import button (`WriteButton`, "Import · 47 new, 2 updated, 65
     linked") once, described by the sentence through the id the bar makes,
     busy while the write is in flight (`aria-busy`, react-tundraish's
@@ -656,10 +658,12 @@ The importer has no HTTP wire union to derive, so there is no separate
     again. `UndecidedRecordLine` is a warning sentence naming the first
     record with no choice and **Go to record** (which scrolls that record's
     card into view, smoothly unless the reader asked for reduced motion, and
-    focuses its first radio), before a waiting Import. `NothingToWriteSentence`, when
-    nothing would be written, is a sentence alone, with no Import (one for a plan whose
-    records are all the same as existing ones, one for files no record could
-    be read from). While the files are read again under changed settings the
+    focuses its first radio), before a waiting Import; the sentence is
+    rendered empty when the plan does not hold the record, so Import's
+    description keeps its target. `NothingToWriteSentence`, when nothing
+    would be written, is a sentence alone, with no Import (one for a plan
+    whose records are all the same as existing ones, one for files no record
+    could be read from). While the files are read again under changed settings the
     ready sentence is "Reading the files again under the new settings…" and
     the button is disabled. Above it, full width, the page renders three
     lines, each in its own file in `write-bar/` and each only when it has
@@ -1090,8 +1094,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     ticked source files (`fetchSourceFiles`, in the order the selection
     holds them) and calls `onContinue` with the
     recognised files from this device, then those, as one batch. It is busy
-    (`aria-busy`, react-tundraish's `InlineSpinner`, **Reading…**) while it fetches and while
-    `readStatus` is `Reading`, and disabled while the batch would send
+    (`aria-busy`, react-tundraish's `InlineSpinner`, **Reading…**) while it
+    fetches and while `readStatus` is `Reading`, and disabled while the batch would send
     nothing. A fetch that fails keeps the batch, and the rows say so under
     their heading. A folder is the same batch path: a DICOM study arrives
     as a directory of hundreds of `.dcm` files.

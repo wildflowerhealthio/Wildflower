@@ -45,20 +45,19 @@ describe('SummaryCard', () => {
     ])
   })
 
-  it('says the plan is not imported yet, and importing while its write is in flight', () => {
+  it('says aloud that the plan is not imported yet, and importing while its write is in flight', () => {
     const { totals, batchCopies } = reviewedPlanOf(planOfEntries([newObservationOf(0)]))
 
     const kickers = [false, true].map((writeInFlight) => {
-      const { container } = render(
+      render(
         <SummaryCard totals={totals} batchCopies={batchCopies} writeInFlight={writeInFlight} />
       )
-      const said = [IMPORT_PLAN_KICKER, IMPORTING_PLAN_KICKER].filter((kicker) =>
-        container.textContent.includes(kicker)
-      )
+      const kicker = screen.getByText(writeInFlight ? IMPORTING_PLAN_KICKER : IMPORT_PLAN_KICKER)
+      const live = kicker.getAttribute('aria-live')
       cleanup()
-      return said
+      return live
     })
 
-    expect(kickers).toEqual([[IMPORT_PLAN_KICKER], [IMPORTING_PLAN_KICKER]])
+    expect(kickers).toEqual(['polite', 'polite'])
   })
 })
