@@ -197,7 +197,8 @@ const referenceDisplayOf = (
  * resolved, each that shows a reader something ({@link readableDisplayOf})
  * as `field: display`, two that read the same printed once, but those held
  * in an extension ({@link isListedInRowDetail}), which are counted last, "3
- * extension references"; "No references" when it has nothing to show.
+ * extension references"; "No references to these records" when it has
+ * nothing to show.
  */
 const detailOf = (
   now: DateTime.DateTime,

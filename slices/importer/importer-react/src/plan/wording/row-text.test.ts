@@ -262,7 +262,7 @@ describe('RowText.detailOf', () => {
       RowText.RowDetail.Text({
         text: 'basedOn: ServiceRequest/order · performer: Brown (display only) · performer: Nurse Joy (display only) · subject: Tyra Banks',
       }),
-      RowText.RowDetail.Text({ text: 'No references' }),
+      RowText.RowDetail.Text({ text: 'No references to these records' }),
     ])
   })
 

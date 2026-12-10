@@ -1089,7 +1089,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     identifier in mono ("No identifier"), any other record's resolved
     references as `field: display`, but those held in an extension
     (`extension`, `modifierExtension`: `isListedInRowDetail`), which are
-    counted last, "3 extension references" ("No references" for none), the display
+    counted last, "3 extension references" ("No references to these records" for none), the display
     being what a reference shows a reader (`readableDisplayOf`): the title
     of the record of the import it names
     (`PlanResolution.ResolvedReference`'s `namedRecordKey`, the plan's own
