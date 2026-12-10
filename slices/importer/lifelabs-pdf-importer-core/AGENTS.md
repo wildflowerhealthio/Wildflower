@@ -176,7 +176,10 @@ that hands back a hand-written positioned-text document.
   `persistTransactionBundle`, not an importer field.
 - `src/settings.ts` — **`LifeLabsPdfSettings`** `{ timeZone,
   healthCardProvince }`, the zone an `effect` `DateTime.TimeZone.Named`, so
-  a settings value holds only a zone the runtime resolves; default
+  a settings value holds only a zone the runtime resolves. Every value is
+  built by `makeLifeLabsPdfSettings` (`Data.case`), so two with the same
+  zone and province are `Equal.equals` and the importer shell reads a
+  report set back to the settings it was read under as unchanged. Default
   `America/Toronto`
   (`DateTime.zoneUnsafeMakeNamed`, a name every runtime's zone data carries)
   and Ontario (`'ON'`): the

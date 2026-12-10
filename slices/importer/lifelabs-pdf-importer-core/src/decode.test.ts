@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- drives the decode from printed documents and reads back each part of what it yields
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import {
   type AdoptedFileSet,
@@ -19,6 +20,7 @@ import * as LabNumber from './entities/lab-number.ts'
 import { arbitrary as reportArbitrary } from './entities/report-arbitrary.ts'
 import type * as Report from './entities/report.ts'
 import { patientKeyOf } from './fhir/to-fhir.ts'
+import { makeLifeLabsPdfSettings } from './settings.ts'
 import { LifeLabsIdentifierSystem } from './source-system.ts'
 import { reportSectionTitle } from './synthesis.ts'
 import { layoutDocument } from './test-helpers.ts'
@@ -32,10 +34,10 @@ import { layoutDocument } from './test-helpers.ts'
  * inverse, and `decodeLifeLabsPdf` under a fake extractor.
  */
 
-const SETTINGS = {
+const SETTINGS = makeLifeLabsPdfSettings({
   timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver'),
   healthCardProvince: 'ON',
-} as const
+})
 
 /** A one-page report with no results: its header is all a page-level test reads. */
 const headerOnly: Report.Type = {

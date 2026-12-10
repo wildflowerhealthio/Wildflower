@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import { arbitrary as reportArbitrary } from './entities/report-arbitrary.ts'
 import type * as Report from './entities/report.ts'
 import { lifeLabsPdfImporter } from './lifelabs-pdf-importer.ts'
-import { defaultLifeLabsPdfSettings } from './settings.ts'
+import { defaultLifeLabsPdfSettings, makeLifeLabsPdfSettings } from './settings.ts'
 import {
   LIFELABS_PDF_SOURCE_FILE_CODE,
   LIFELABS_PDF_SOURCE_FILE_CONTENT_TYPE,
@@ -45,10 +45,10 @@ describe('lifeLabsPdfImporter', () => {
   })
 })
 
-const SETTINGS = {
+const SETTINGS = makeLifeLabsPdfSettings({
   timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver'),
   healthCardProvince: 'ON',
-} as const
+})
 
 /** An extractor that reads any PDF as `reports` printed. */
 const extractorPrinting = (reports: readonly Report.Type[]): Layer.Layer<PositionedTextExtractor> =>
@@ -159,7 +159,10 @@ describe('lifeLabsPdfImporter decode', () => {
 
         const decoded = await Effect.runPromise(
           lifeLabsPdfImporter
-            .decode([pickedReport], { ...SETTINGS, healthCardProvince: card.province })
+            .decode(
+              [pickedReport],
+              makeLifeLabsPdfSettings({ ...SETTINGS, healthCardProvince: card.province })
+            )
             .pipe(Effect.provide(extractorPrinting([report])))
         )
 
@@ -204,7 +207,10 @@ describe('lifeLabsPdfImporter decode', () => {
 
           const decoded = await Effect.runPromise(
             lifeLabsPdfImporter
-              .decode([pickedReport], { ...SETTINGS, healthCardProvince: 'BC' })
+              .decode(
+                [pickedReport],
+                makeLifeLabsPdfSettings({ ...SETTINGS, healthCardProvince: 'BC' })
+              )
               .pipe(Effect.provide(extractorPrinting([report])))
           )
 

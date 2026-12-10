@@ -1,9 +1,11 @@
+import { makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import { type BatchEntryOutcome, NO_RESPONSE_STATUS } from '@wildflowerhealthio/fhir-r4/clients'
 import { ExistingRecord, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import { ReadAgainFailure } from '@wildflowerhealthio/importer-core/import-machine'
 import { PlanResolution, PlanTotals } from '@wildflowerhealthio/importer-core/review'
 import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
+import { makeLifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
 import { DateTime, Option } from 'effect'
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
@@ -521,15 +523,21 @@ describe('a row’s text', () => {
 describe('a file’s settings’ text', () => {
   it('says a DICOM image’s time zone, and a LifeLabs report’s time zone and health card province', () => {
     expect([
-      dicomSettingsLine({ timeZone: DateTime.zoneUnsafeMakeNamed('Pacific/Chatham') }),
-      lifeLabsSettingsLine({
-        timeZone: DateTime.zoneUnsafeMakeNamed('America/Toronto'),
-        healthCardProvince: 'ON',
-      }),
-      lifeLabsSettingsLine({
-        timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver'),
-        healthCardProvince: 'Other',
-      }),
+      dicomSettingsLine(
+        makeDicomSettings({ timeZone: DateTime.zoneUnsafeMakeNamed('Pacific/Chatham') })
+      ),
+      lifeLabsSettingsLine(
+        makeLifeLabsPdfSettings({
+          timeZone: DateTime.zoneUnsafeMakeNamed('America/Toronto'),
+          healthCardProvince: 'ON',
+        })
+      ),
+      lifeLabsSettingsLine(
+        makeLifeLabsPdfSettings({
+          timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver'),
+          healthCardProvince: 'Other',
+        })
+      ),
     ]).toEqual([
       'Pacific/Chatham',
       'America/Toronto · Ontario health card',

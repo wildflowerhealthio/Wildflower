@@ -42,6 +42,9 @@ carrying the one `ImagingStudy` its files make up.
 - `src/settings.ts` — `DicomSettings`: the one knob, `timeZone`, the zone
   the acquiring equipment's clock was set to, as an `effect`
   `DateTime.TimeZone.Named`, so it is always one the runtime resolves.
+  Every value is built by `makeDicomSettings` (`Data.case`), so two with
+  the same zone are `Equal.equals` and the importer shell reads a study
+  set back to the settings it was read under as unchanged.
   `defaultDicomSettings` seeds it from `runtimeTimeZone()` — this runtime's
   own zone via `Intl` (`UTC` if the runtime reports one `effect/DateTime`
   cannot resolve), since a study is usually imported near where it was

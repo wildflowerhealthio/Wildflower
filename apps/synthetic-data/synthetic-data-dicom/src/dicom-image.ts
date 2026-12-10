@@ -1,5 +1,5 @@
 import { DataElement, Part10 } from '@wildflowerhealthio/dicom'
-import { dicomImporter } from '@wildflowerhealthio/dicom-importer-core'
+import { dicomImporter, makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResource, withSubject } from '@wildflowerhealthio/fhir-r4/resources'
 import { copiesOf } from '@wildflowerhealthio/importer-core/domain'
@@ -415,7 +415,7 @@ const importWithSubject = (
   subject: ReferenceType
 ): Effect.Effect<readonly FhirResource[], UnreadableReidentifiedFile | UndecidedRecords> =>
   Effect.gen(function* () {
-    const settings = { timeZone: EQUIPMENT_TIME_ZONE }
+    const settings = makeDicomSettings({ timeZone: EQUIPMENT_TIME_ZONE })
     const decoded = yield* dicomImporter.decode(
       [{ id: `0:${fileName}`, fileName, bytes: reidentifiedFile }],
       settings
