@@ -88,14 +88,16 @@ const effectiveText = (
   )
 
 /**
- * A FHIR `dateTime` as the day it names: a date as written, an instant as its
- * day in UTC (`YYYY-MM-DD`); empty for none.
+ * A FHIR `dateTime` as the day it names: a date as written, an instant as the
+ * day it falls on in `timeZone` (`YYYY-MM-DD`); empty for none.
  */
-const dayText = (dateTime: NullishOr<string>): string =>
+const dayText = (timeZone: DateTime.TimeZone, dateTime: NullishOr<string>): string =>
   Option.fromNullable(dateTime).pipe(
     Option.flatMap((text) =>
       text.includes('T')
-        ? Option.map(DateTime.make(text), DateTime.formatIsoDateUtc)
+        ? Option.map(DateTime.make(text), (instant) =>
+            DateTime.formatIsoDate(DateTime.setZone(instant, timeZone))
+          )
         : Option.some(text)
     ),
     Option.getOrElse(() => '')
@@ -142,10 +144,14 @@ const medicationSummary = (
   ])
 
 /**
- * `resource`'s one-line summary; `None` for a type with no summary, or one
- * whose summary fields say nothing.
+ * `resource`'s one-line summary, an instant it dates by read as its day in
+ * `timeZone`; `None` for a type with no summary, or one whose summary fields
+ * say nothing.
  */
-const summaryIfDescribed = (resource: FhirResource): Option.Option<string> =>
+const summaryIfDescribed = (
+  timeZone: DateTime.TimeZone,
+  resource: FhirResource
+): Option.Option<string> =>
   Match.value(resource).pipe(
     Match.discriminators('resourceType')({
       Patient: ({ name, birthDate }) =>
@@ -180,7 +186,7 @@ const summaryIfDescribed = (resource: FhirResource): Option.Option<string> =>
             ...listOrEmpty(modality).map(({ code }) => textOrEmpty(code)),
             textOrEmpty(description),
           ]),
-          dayText(started),
+          dayText(timeZone, started),
         ]),
       ServiceRequest: ({ code, identifier }) =>
         Option.fromNullable(code).pipe(
