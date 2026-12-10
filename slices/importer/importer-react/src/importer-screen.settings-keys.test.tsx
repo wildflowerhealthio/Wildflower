@@ -15,7 +15,7 @@ import {
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
 import type { DateTime } from 'effect'
-import { Effect, Option, Schema } from 'effect'
+import { Effect, Option, ParseResult, Schema } from 'effect'
 import type { JSX, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -27,6 +27,8 @@ import {
   READING_AGAIN_MESSAGE,
   SAVE_AS_NEW_LABEL,
   SETTINGS_LABEL,
+  summaryTitle,
+  UNREADABLE_LINE,
 } from './plan/wording/plan-text.ts'
 import type * as Registry from './registry.ts'
 import { dicomFile } from './screen-fixtures.ts'
@@ -40,12 +42,17 @@ import { clearRecorded, routingServer } from './screen-server.test-helpers.ts'
 /**
  * The import plan page when a settings change changes a record's key, as the
  * LifeLabs health card province changes a Patient's identifier: the
- * reviewer's choice on it is not kept, and the page says so. No real format
- * a jsdom test can read does that, so the DICOM decode is replaced by one
- * that reads each file as one Patient keyed by the equipment time zone and
- * one Observation keyed by the file, through the real Place, page
- * hook and settings picker.
+ * reviewer's choice on it is not kept, and the page says so; and when it
+ * makes a file set unreadable, as the wrong province makes a LifeLabs
+ * report. No real format a jsdom test can read does that, so the DICOM
+ * decode is replaced by one that reads each file as one Patient keyed by the
+ * equipment time zone and one Observation keyed by the file, and rejects it
+ * in {@link REJECTING_ZONE}, through the real Place, page hook and settings
+ * picker.
  */
+
+/** The equipment time zone the replaced DICOM decode rejects every file in. */
+const REJECTING_ZONE = 'Antarctica/Troll'
 
 vi.mock('./registry.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof Registry>()
@@ -88,33 +95,41 @@ function decodeKeyedByZone(): DecodeFunction.Type<
   return DecodeFunction.make({
     format: 'dicom',
     decodeFileSet: ([file], settings: { readonly timeZone: DateTime.TimeZone.Named }) =>
-      Effect.succeed({
-        pickedFiles: [DecodedFileSet.unidentified(file)],
-        sectionedList: SectionedList.make([
-          Section.make('records', [
-            {
-              localKey: 'patient',
-              resource: detached({
-                resourceType: 'Patient',
-                identifier: [{ system: 'https://zone.example/id', value: settings.timeZone.id }],
-                name: [{ text: 'Zone Patient' }],
-              }),
-              sourceUrl: Option.none(),
-            },
-            {
-              localKey: 'observation',
-              resource: detached({
-                resourceType: 'Observation',
-                identifier: [{ system: 'https://zone.example/obs', value: file.fileName }],
-                status: 'final',
-                code: { text: 'Zone reading' },
-              }),
-              sourceUrl: Option.none(),
-            },
-          ]),
-        ]),
-        notes: [],
-      }),
+      settings.timeZone.id === REJECTING_ZONE
+        ? Effect.fail(
+            new ParseResult.ParseError({
+              issue: new ParseResult.Type(Schema.Unknown.ast, file.fileName, 'rejected'),
+            })
+          )
+        : Effect.succeed({
+            pickedFiles: [DecodedFileSet.unidentified(file)],
+            sectionedList: SectionedList.make([
+              Section.make('records', [
+                {
+                  localKey: 'patient',
+                  resource: detached({
+                    resourceType: 'Patient',
+                    identifier: [
+                      { system: 'https://zone.example/id', value: settings.timeZone.id },
+                    ],
+                    name: [{ text: 'Zone Patient' }],
+                  }),
+                  sourceUrl: Option.none(),
+                },
+                {
+                  localKey: 'observation',
+                  resource: detached({
+                    resourceType: 'Observation',
+                    identifier: [{ system: 'https://zone.example/obs', value: file.fileName }],
+                    status: 'final',
+                    code: { text: 'Zone reading' },
+                  }),
+                  sourceUrl: Option.none(),
+                },
+              ]),
+            ]),
+            notes: [],
+          }),
   })
 }
 
@@ -170,6 +185,77 @@ describe('ImporterScreen, a settings change that changes a record’s key', () =
     // Assert
     expect(screen.queryByText(choicesNotKeptLine(1))).toBeNull()
   })
+})
+
+describe('ImporterScreen, a settings change that makes a file set unreadable', () => {
+  it('keeps the study its section and its Settings, says its file could not be read, and reads it once its settings are put right', async () => {
+    // Arrange
+    currentRunAuthed = routingServer({})
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+    await userEvent.upload(screen.getByLabelText('Import file'), dicomFile('I1.dcm', {}))
+    await userEvent.click(await screen.findByRole('button', { name: continueLabel(1) }))
+    await screen.findByRole('combobox', { name: onImportLabel('Zone reading') })
+    const summary = screen.getByRole('region', { name: 'Summary' })
+
+    // Act — a time zone the study is rejected in
+    await setTimeZone(REJECTING_ZONE)
+    const unreadable = pageNow(summary)
+
+    // Act — a time zone it is read in
+    await setTimeZone('Pacific/Chatham')
+    const readAgain = pageNow(summary)
+
+    // Assert
+    expect({ unreadable, readAgain }).toEqual({
+      unreadable: {
+        title: summaryTitle(0, 1),
+        fileLines: [['I1.dcm', UNREADABLE_LINE]],
+        settings: `${SETTINGS_LABEL}${REJECTING_ZONE}`,
+        observationShown: false,
+      },
+      readAgain: {
+        title: summaryTitle(3, 1),
+        fileLines: [['I1.dcm', readAgain.fileLines[0]?.[1]]],
+        settings: `${SETTINGS_LABEL}Pacific/Chatham`,
+        observationShown: true,
+      },
+    })
+    expect(readAgain.fileLines[0]?.[1]).not.toBe(UNREADABLE_LINE)
+  })
+})
+
+/** The study's time zone set to `timeZone` in its Settings, once the plan read again under it is up. */
+const setTimeZone = async (timeZone: string): Promise<void> => {
+  const section = screen.getByRole('region', { name: 'DICOM image I1.dcm' })
+  const details = within(section).getByText(SETTINGS_LABEL).closest('details')
+  if (details?.open !== true) await userEvent.click(within(section).getByText(SETTINGS_LABEL))
+  const zoneInput = within(section).getByLabelText('Equipment time zone')
+  await userEvent.clear(zoneInput)
+  await userEvent.type(zoneInput, `${timeZone}{Enter}`)
+  await waitFor(() => {
+    expect(statusLine()).not.toBe(READING_AGAIN_MESSAGE)
+  })
+}
+
+/** What the page says of the study: the summary's title and file lines, its section's Settings line, and whether its Observation is listed. */
+const pageNow = (
+  summary: HTMLElement
+): {
+  readonly title: string | null
+  readonly fileLines: readonly (readonly (string | null)[])[]
+  readonly settings: string | null
+  readonly observationShown: boolean
+} => ({
+  title: within(summary).getByRole('heading').textContent,
+  fileLines: within(summary)
+    .getAllByRole('listitem')
+    .map((item) => [...item.children].map((child) => child.textContent)),
+  settings:
+    within(screen.getByRole('region', { name: 'DICOM image I1.dcm' }))
+      .getByText(SETTINGS_LABEL)
+      .closest('summary')?.textContent ?? null,
+  observationShown:
+    screen.queryByRole('combobox', { name: onImportLabel('Zone reading') }) !== null,
 })
 
 /** The write bar's text beside Import: what the write holds, or that the files are read again; or the sentence in its place. */

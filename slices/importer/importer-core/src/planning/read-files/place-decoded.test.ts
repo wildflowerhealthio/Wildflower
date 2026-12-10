@@ -22,13 +22,13 @@ import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, Effect, Either, FastCheck as fc, Option, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import type { FormatCopies, PlacedResource } from '../../domain/index.ts'
-import { fileCopiesOf } from './file-copies-of.ts'
+import { copiesOf, FileSet, type FileSetOrigin, type PlacedResource } from '../../domain/index.ts'
+import { fileSetsOf } from './file-sets-of.ts'
 import type { PlacingFormat } from './place-decoded.ts'
 
 // The source file schema itself — the mint, the encode, the read-back — is
 // `importer-fundamentals`' `picked-file.ts`'s and is tested there. What this
-// file covers is Place's own steps, as `fileCopiesOf` runs them
+// file covers is Place's own steps, as `fileSetsOf` runs them
 // over a decode: what each set contributes, the source files it mints, the
 // links and stamps, and what a rejecting set does to its neighbours.
 
@@ -91,11 +91,51 @@ const sourceFileFormat: PickedFile.FormatValue = {
   descriptionPrefix: 'Example: ',
 }
 
+/**
+ * What a format's decode and Place over it bring, as these tests read it:
+ * every copy, in plan order; the notes of each file set read; and a row per
+ * picked file in no file set or in a file set that could not be read, those
+ * in no file set first.
+ */
+interface Placed {
+  readonly copies: readonly PlacedResource.Type[]
+  readonly notes: readonly {
+    readonly origin: FileSetOrigin.Type
+    readonly notes: readonly FileSetNote.Type[]
+  }[]
+  readonly unreadableFiles: readonly UnreadableRow[]
+}
+
+/** One picked file nothing was read from, by its id and title, and why. */
+interface UnreadableRow {
+  readonly id: string
+  readonly title: string
+  readonly error: ParseResult.ParseError | FileImporter.SourceFileNotFound
+}
+
+/** `decoded` and the file sets Place made of it, read as {@link Placed}. */
+const placedOf = (
+  decoded: FormatDecode.Decoded<typeof testFormat>,
+  fileSets: readonly FileSet.Type[]
+): Placed => ({
+  copies: copiesOf({ fileSets }),
+  notes: fileSets.filter(FileSet.isRead).map(({ origin, notes }) => ({ origin, notes })),
+  unreadableFiles: [
+    ...decoded.unreadableFiles,
+    ...fileSets.flatMap((fileSet) =>
+      FileSet.isRead(fileSet)
+        ? []
+        : fileSet.origin.pickedFiles.map((file): UnreadableRow => ({
+            id: FormatDecode.makeFileId(testFormat, file),
+            title: file.fileName,
+            error: fileSet.error,
+          }))
+    ),
+  ],
+})
+
 /** A format's decode, then Place over it, as `readPickedFiles` runs them. */
-type DecodeAndImport = (
-  files: readonly PickedFile.Type[],
-  settings: null
-) => Effect.Effect<FormatCopies<typeof testFormat>>
+type DecodeAndImport = (files: readonly PickedFile.Type[], settings: null) => Effect.Effect<Placed>
 
 const decodeAndImport =
   (
@@ -103,7 +143,9 @@ const decodeAndImport =
     decode: DecodeFunction.Type<null, typeof testFormat>
   ): DecodeAndImport =>
   (files, settings) =>
-    Effect.flatMap(decode(files, settings), (decoded) => fileCopiesOf(importer, decoded))
+    Effect.flatMap(decode(files, settings), (decoded) =>
+      Effect.map(fileSetsOf(importer, settings, decoded), (fileSets) => placedOf(decoded, fileSets))
+    )
 
 const decodeEachByte = DecodeFunction.make({
   format: testFormat,
@@ -139,15 +181,15 @@ const sourceFileOf = ({ resource, provisionalId }: PlacedResource.Type): PickedF
 }
 
 /** The copies of `result` that are source files, in copy order. */
-const sourceFileCopiesOf = (result: FormatCopies<string>): readonly PlacedResource.Type[] =>
+const sourceFileCopiesOf = (result: Pick<Placed, 'copies'>): readonly PlacedResource.Type[] =>
   result.copies.filter(({ resource }) => resource.resourceType === 'DocumentReference')
 
 /** The copies of `result` read out of its files, the source files left out. */
-const recordCopiesOf = (result: FormatCopies<string>): readonly PlacedResource.Type[] =>
+const recordCopiesOf = (result: Pick<Placed, 'copies'>): readonly PlacedResource.Type[] =>
   result.copies.filter(({ resource }) => resource.resourceType !== 'DocumentReference')
 
 /** Every note's text of `result`, set by set. */
-const notesOf = (result: FormatCopies<string>): readonly string[] =>
+const notesOf = (result: Pick<Placed, 'notes'>): readonly string[] =>
   result.notes.flatMap(({ notes }) => notes.map(({ text }) => text))
 
 /** The source file a single-pick decode leads with. */
@@ -491,7 +533,7 @@ const groupedDecode = decodeAndImport(
   DecodeFunction.make({ format: testFormat, groupBy: groupByName, decodeFileSet: decodeGroup })
 )
 
-const stampsOf = (result: FormatCopies<string>): ReadonlySet<string> =>
+const stampsOf = (result: Pick<Placed, 'copies'>): ReadonlySet<string> =>
   new Set(
     result.copies.flatMap(({ resource }) => {
       const source = resource.meta?.source
@@ -500,7 +542,7 @@ const stampsOf = (result: FormatCopies<string>): ReadonlySet<string> =>
   )
 
 /** The key namespaces the *extracted* resources carry — one per set. */
-const keyNamespacesOf = (result: FormatCopies<string>): ReadonlySet<string> =>
+const keyNamespacesOf = (result: Pick<Placed, 'copies'>): ReadonlySet<string> =>
   new Set(
     recordCopiesOf(result).map(
       ({ importerAssignedKey }) => importerAssignedKey.split('/')[0] ?? importerAssignedKey
@@ -684,6 +726,7 @@ const decodedOf = (
     },
   ],
   unreadableFiles: [],
+  unreadableFileSets: [],
 })
 
 describe('the ids Place places records under', () => {
@@ -695,8 +738,9 @@ describe('the ids Place places records under', () => {
     const imported = await Promise.all(
       [1, 2].map(() =>
         Effect.runPromise(
-          fileCopiesOf(
+          fileSetsOf(
             { sourceFileFormat },
+            null,
             decodedOf([
               {
                 title: 'records',
@@ -704,7 +748,7 @@ describe('the ids Place places records under', () => {
               },
             ])
           )
-        ).then(recordCopiesOf)
+        ).then((fileSets) => recordCopiesOf({ copies: copiesOf({ fileSets }) }))
       )
     )
     const [[first], [second]] = imported

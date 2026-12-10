@@ -1,5 +1,4 @@
 import { cleanup } from '@testing-library/react'
-import { defaultFormatSettings } from '@wildflowerhealthio/importer-core/formats'
 import { reviewOf } from '@wildflowerhealthio/importer-core/review'
 import type { JSX } from 'react'
 import type * as React from 'react'
@@ -8,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { manualInspectionRecordCardDomId } from '../manual-inspection-record-card-ids.ts'
 import { renderInPlanContexts } from '../plan-contexts.test-helpers.tsx'
 import {
-  batchCopiesOf,
+  batchOf,
   incomingRecordOf,
   needingDecision,
   newObservationOf,
@@ -46,12 +45,7 @@ describe('ManualInspectionRecords', () => {
         probableMatch(storedOf({ ...tyraWire(), id: 's-2' })),
       ]),
     ])
-    const review = reviewOf({
-      batchCopies: batchCopiesOf(plan),
-      settings: defaultFormatSettings,
-      readAt: READ_AT,
-      plan,
-    })
+    const review = reviewOf({ ...batchOf(plan), readAt: READ_AT, plan })
     /** The list as its parent renders it, each time a new element with the same props. */
     const list = (): JSX.Element => (
       <ManualInspectionRecords review={review} writeInFlight={false} />

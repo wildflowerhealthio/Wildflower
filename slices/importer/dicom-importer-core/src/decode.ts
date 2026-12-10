@@ -14,7 +14,6 @@ import {
   type DecodedFileSet,
   FileSetNote,
   type FileSetRecord,
-  type FormatDecode,
   type PickedFile,
   Section,
   SectionedList,
@@ -94,7 +93,7 @@ const headerOf = (
  * patient's images in another's record — so a differing patient splits the set
  * instead, and the reviewer sees two sets with the same UID rather than one
  * silently merged. Both sets key one `ImagingStudy`, its Study Instance UID
- * (accepted), and {@link withSharedStudyNotes} says so on each. The patient is
+ * (accepted), and {@link sharedStudyNotesOf} says so on each. The patient is
  * the key the synthesis gives the `Patient` (Patient ID under its issuer, else
  * name and birth date), not the raw tag, so two spellings that key one
  * `Patient` stay one set.
@@ -380,45 +379,34 @@ const sharedStudyNote = (studyInstanceUid: string): FileSetNote.Type =>
     `These file sets state the same StudyInstanceUID, ${studyInstanceUid}, under different PatientIDs or issuers — they are read apart but key one ImagingStudy, so whichever is imported last replaces the others' series and patient. Import only one of them.`
   )
 
-/** The Study Instance UIDs a set's `ImagingStudy` records are keyed by: one per study, so at most one. */
-const studyInstanceUidsOf = (fileSet: DecodedFileSet.Type): readonly string[] =>
-  Arr.filterMap(SectionedList.rows(fileSet.sectionedList), ({ resource }) =>
+/** The Study Instance UIDs a file set's `ImagingStudy` records are keyed by: one per study, so at most one. */
+const studyInstanceUidsOf = (resources: readonly DetachedResource.Type[]): readonly string[] =>
+  Arr.filterMap(resources, (resource) =>
     resource.resourceType === 'ImagingStudy'
       ? Option.flatMap(DetachedResource.keyOf(resource), studyInstanceUidOf)
       : Option.none()
   )
 
 /**
- * The format's decode with a {@link sharedStudyNote} on each set whose
- * `ImagingStudy` another set of the batch keys too, naming that study.
+ * A {@link sharedStudyNote} for each `ImagingStudy` of `fileSet` that one of
+ * `otherFileSets` keys too, each file set given by its resources: DICOM's
+ * `notesAcrossFileSets`.
  *
  * @remarks
  * Files stating one Study Instance UID under two patient keys — two people,
  * or one Patient ID whose issuer the files spell differently — decode as two
  * sets ({@link studyKey}), and both key one `ImagingStudy` by that UID: the import
- * files them as one study (accepted). Only the format's whole decode sees both sets, so
- * the note is added here rather than in {@link decodeStudy}.
+ * files them as one study (accepted). No decode of one set sees the other, so
+ * the note is made from the file sets together rather than in {@link decodeStudy}.
  */
-const withSharedStudyNotes = <TFormat extends string>(
-  decoded: FormatDecode.Decoded<TFormat>
-): FormatDecode.Decoded<TFormat> => {
-  const studyUidsBySet = decoded.fileSets.map(studyInstanceUidsOf)
-  const setCountByStudyUid = Arr.reduce(
-    studyUidsBySet.flat(),
-    new Map<string, number>(),
-    (counts, uid) => counts.set(uid, (counts.get(uid) ?? 0) + 1)
-  )
-  return {
-    ...decoded,
-    fileSets: Arr.zipWith(decoded.fileSets, studyUidsBySet, (fileSet, studyUids) => {
-      const sharedStudyNotes = studyUids
-        .filter((uid) => (setCountByStudyUid.get(uid) ?? 0) > 1)
-        .map(sharedStudyNote)
-      return sharedStudyNotes.length === 0
-        ? fileSet
-        : { ...fileSet, notes: [...fileSet.notes, ...sharedStudyNotes] }
-    }),
-  }
+const sharedStudyNotesOf = (
+  fileSet: readonly DetachedResource.Type[],
+  otherFileSets: readonly (readonly DetachedResource.Type[])[]
+): readonly FileSetNote.Type[] => {
+  const otherStudyUids = new Set(otherFileSets.flatMap(studyInstanceUidsOf))
+  return studyInstanceUidsOf(fileSet)
+    .filter((uid) => otherStudyUids.has(uid))
+    .map(sharedStudyNote)
 }
 
 export {
@@ -426,9 +414,9 @@ export {
   linkToPatientAndStudy,
   sectionTitle,
   sharedStudyNote,
+  sharedStudyNotesOf,
   sopInstanceIdentifier,
   studyGroupKey,
   studyKey,
-  withSharedStudyNotes,
 }
 export type { StudyFile }

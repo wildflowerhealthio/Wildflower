@@ -433,7 +433,7 @@ const fileDispenses = (
  * section of their own, last ({@link placeholderSectionOf}); and, with the
  * literal reference map over every record in force ({@link literalReferenceMapOf}), file
  * each dispense with no `subject` ({@link fileDispenses}). Both {@link adopt}
- * and the import plan's copies (`importer-core`'s `fileCopiesOf`) read a set's
+ * and the import plan's file sets (`importer-core`'s `fileSetsOf`) read a set's
  * records through it.
  */
 const placedRecordsOf = (

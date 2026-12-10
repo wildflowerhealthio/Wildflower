@@ -46,7 +46,7 @@ each format's React package for its settings picker only
 (`lifelabs-pdf-importer-react`, `dicom-importer-react`; HAR has no settings and
 no React package), the settings types of `lifelabs-pdf-importer-core` and
 `dicom-importer-core` and `fhir-ca-infoway`'s province names, which the line
-beside a file's Settings words, `fhir-r4` (the typed client,
+beside a file set's Settings words, `fhir-r4` (the typed client,
 `HumanName` and `FhirResourceSchema`, which the JSON editor encodes and decodes through), `fhir-r4-react` (the authed runner and the slice runtime layer),
 `positioned-text-web` (the pdfjs `PositionedTextExtractor` layer the read runs
 under), `react-kitchen-sink` (`cn`, `prefersReducedMotion`, and
@@ -89,8 +89,8 @@ forbidden for a format whose `FormatSettings` entry is `null`, required for
 every other, so a format with settings that is missing its picker or its line
 fails to compile too. `har`, `lifelabs-pdf`, and `dicom` are registered; `har` has no
 settings, so its entry is `importer-core`'s importer as it is.
-This module exports **only what it adds**: `defaultFormatSettings`,
-`formatKinds`, `FormatKind` and `FormatSettings` are `importer-core`'s and are
+This module exports **only what it adds**: `formatKinds`, `FormatKind`
+and `FormatSettings` are `importer-core`'s and are
 imported from there directly, since re-exporting them here gave the package two
 routes to the same symbol and it used both. There is no format-specific review UI slot: the
 import plan page shows every format the same way, from its records.
@@ -135,7 +135,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   `ImportMachine` in a kitchen-sink `Machine`. What every event does at
   every phase is `ImportMachine.apply`'s, described in importer-core's
   AGENTS.md. The hook makes one machine for as long as the screen is
-  mounted, from `defaultFormatSettings`, in a lazy `useState`. Making it
+  mounted, from `ImportMachine.initial`, in a lazy `useState`. Making it
   runs nothing, so StrictMode's second call of the initialiser handles no
   side effect. It reads the state with `useSubscribable(machine.state)`.
   - **Actions** (`ImportActions`). Each is named for the event it
@@ -152,7 +152,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     confirm. A control the change takes away moves focus on `Changed`;
     every other caller ignores it with `void`. The rest
     deliver the import's own: `pickFiles(picks)` `FilesPicked`,
-    `changeSettings(format, formatSettings)` `SettingsChanged`,
+    `changeSettings(format, origins, formatSettings)` `SettingsChanged`
+    (the settings of the file sets of `origins`, each of `format`; a
+    section's picker passes its own file set's origin alone),
     `askToReadAgain()` (the not-applied notice's Try again)
     `ReadAgainAsked` and `startOver()` `StartedOver`. The screen provides
     them to the review on screen through `plan/import-actions-provider.tsx`'s
@@ -162,7 +164,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     component of the review that calls an action reads it there with
     `useImportActions()`, which throws outside the screen's review: a row,
     a card, a group's menu, the existing-record picker's pick, the record
-    sheet's choice, the write bar, a file's Settings and the page's Cancel
+    sheet's choice, the write bar, a file set's Settings and the page's Cancel
     import. What changes with a
     choice or a phase stays a prop: the review, the plan, the rows, groups
     and entries, the possible merges, the settings, their status, the
@@ -209,8 +211,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     lands, and the source-file list and the server records are
     invalidated.
   - The hook returns `{ state, actions }`: the state itself
-    (`ImportMachine.State`: its `phase` and `settings`, every format's as
-    last set), and the actions, one object while the authed runner and
+    (`ImportMachine.State`: its `phase`), and the actions, one object while the authed runner and
     the query client stay the same from render to render, so the context
     that holds them gives a memoised row or card nothing new. A choice
     still renders every row and card again, since it gives a new plan. It builds no review. Its tests, under
@@ -254,13 +255,13 @@ The importer has no HTTP wire union to derive, so there is no separate
   - `reviewed-plan.tsx` — `ReviewedPlan`, the review on screen.
     The screen renders it for the `Reviewing`, `Writing` and `Done`
     phases, at the same place, so it stays mounted from Reviewing to
-    Writing to Done. It takes that phase and the settings as set; the
-    components under it read the actions from the screen's context. Each
+    Writing to Done. It takes that phase; the components under it read the
+    actions from the screen's context. Each
     phase's case reads the `Review` the phase holds:
     Reviewing's `reviewing.review`, and Writing's and Done's `review`. The import's machine makes the review, so the page resolves
     nothing: a settings change, a write failure or the move to Writing
-    keeps the same review. The `Review` holds the batch as read, the settings it
-    was read under, `readAt`, the `plan`, its `resolution`, `totals` and
+    keeps the same review. The `Review` holds the batch as read (its file
+    sets, each with the settings it was read under), `readAt`, the `plan`, its `resolution`, `totals` and
     `write`, and its `possibleMerges`. The components read these off it
     and derive none of them. It renders the `ImportPlanPage` at Reviewing
     and Writing, and the `WriteCompleteNotice` at Done, with the screen's
@@ -268,9 +269,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     page's `writeFailure` is the phase's `lastWriteFailure` and its
     `choicesNotKept` the count of the Review machine's `choicesNotKept`,
     and its `editsNotKept` the count of the machine's `editsNotKept`.
-    `settingsStatusOf({ asSet, readUnder, isReadingAgain,
+    `settingsStatusOf({ requestedSettings, fileSets, isReadingAgain,
     lastReadAgainFailure })` gives the page's `SettingsStatus`:
-    `ReadingAgain`, `Applied` or `NotApplied { formats, readAgainFailure }`.
+    `ReadingAgain`, `Applied` or `NotApplied { origins, readAgainFailure }`,
+    from the phase's `requestedSettings`, each file set's settings as last
+    set, which the page also hands down to each section's Settings.
     It is `ReadingAgain` at Reviewing while a read again is under way, and
     never at Writing. `lastReadAgainFailure` is the phase's, at Reviewing
     and at Writing. It is derived, never held. Its tests render it under
@@ -621,7 +624,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`file-set-lines.ts`' `fileSetLinesOf`: the set's title and
     `fileSetLine`, which Import complete lists too; the card shows the
     title's file names), and one red line per
-    unreadable or unrecognised file (`fileLinesFromBatch`).
+    unreadable or unrecognised file (`fileLinesFromBatch`): each pick in no
+    file set, then each picked file of a file set that could not be read.
   - `manual-inspection-records/manual-inspection-records.tsx` — `ManualInspectionRecords`, the **Needs a decision** section, only when a
     record needs one (`PlanEntry.needsDecision`, read off its
     suggestion, so a decided record stays listed): the heading, why these
@@ -689,14 +693,15 @@ The importer has no HTTP wire union to derive, so there is no separate
     as it mounts (a stable callback ref, `tabIndex={-1}`), scrolled into
     view, and its live region is off (`aria-live="off"`) so focus announces
     it once. `SettingsNotAppliedNotice` is settings not applied to the plan
-    shown, by format, once, in a danger `Notice` with **Try again**
-    (`settingsNotAppliedMessage`). The notice opens with why: "The files
-    could not be read again under the new DICOM image settings." when the
-    last read again failed in its read; "The files were read again under
-    the new DICOM image settings, but their records could not be matched
-    against the server." when it failed in its plan; "The new DICOM image
-    settings were not applied." when none failed under the settings as
-    set. It ends "The import plan
+    shown, once, in a danger `Notice` with **Try again**
+    (`settingsNotAppliedMessage`). It names one file set by its files,
+    "chest.dcm", and several by their number, "2 groups of files", the
+    page's word for file sets. The notice opens with why: "The files could
+    not be read again under the new settings for chest.dcm." when the last
+    read again failed in its read; "The files were read again under the new
+    settings for chest.dcm, but their records could not be matched against
+    the server." when it failed in its plan; "The new settings for chest.dcm
+    were not applied." when none failed under the requested settings. It ends "The import plan
     shown was read under the settings before, and Import writes that
     plan.". `ChoicesNotKeptLine` is the choices the last
     read again could not keep, as a plain muted line ("2 choices were not
@@ -765,30 +770,29 @@ The importer has no HTTP wire union to derive, so there is no separate
     and the files' names in mono: a group
     per type of its other records, then each `AttentionNeeded` note as a
     line, one plain line each (information, not a
-    `Notice`), then its format's Settings, and last the notes it folds
+    `Notice`), then its Settings, and last the notes it folds
     (`Routine`)
     (`file-set-section/routine-notes.tsx`, `RoutineNotes`: a card whose fold
     line reads "6 routine notes · Show", the notes in the DOM only while it
     is open, which is its own state). It reads a note's job alone, never its
     text or format.
-    A section is keyed by its set's id (`FormatDecode.makeId`), which a
+    A section is keyed by its set's id (`FileSetOrigin.idOf`), which a
     read again under other settings keeps, so it and its groups' paging,
     folds and open Settings survive one.
-  - `file-set-section/file-settings.tsx` — a file's Settings, at the end of its section, for
-    a format with a settings picker in the registry: a `<details>`, its
-    marker hidden, whose summary reads "Settings" in the accent and, muted,
-    what the settings say (the registry's `settingsLineOf`: a DICOM image's
-    time zone, a LifeLabs report's time zone and health card province),
-    with " · for every DICOM image in this import" when the format brings
-    several file sets, since settings are a format's while sections are
-    file sets'; its panel holds the format's registered picker, wired to
-    `changeSettings`. The summary says the settings as the reviewer set them;
-    whether the plan shown was read under them is said once, above the import
-    bar. Whether it is open is the element's own state. Every section of
-    the format shows a change made in one, and the picker being typed in
-    keeps its element, focus and draft: both are `react-tundraish`'s
-    `TimeZoneField`'s own rule, which takes a zone set from outside and
-    leaves its own report echoing back alone. The panel is a card whose gap
+  - `file-set-section/file-settings.tsx` — a file set's Settings, at the end
+    of its section, for a format with a settings picker in the registry: a
+    `<details>`, its marker hidden, whose summary reads "Settings" in the
+    accent and, muted, what the file set's settings say (the registry's
+    `settingsLineOf`: a DICOM image's time zone, a LifeLabs report's time
+    zone and health card province); its panel holds the format's registered
+    picker, wired to `changeSettings` with this file set's origin alone. It
+    takes the file set (`FileSet.Of<K>`) and its requested settings, else
+    as read (`RequestedSettings.requestedSettingsOf`). The summary says the settings
+    as the reviewer set them; whether the plan shown was read under them is
+    said once, above the import bar. Whether it is open is the element's own
+    state. The picker being typed in keeps its element, focus and draft:
+    that is `react-tundraish`'s `TimeZoneField`'s own rule, which takes a
+    zone set from outside and leaves its own report echoing back alone. The panel is a card whose gap
     spaces the picker's fields (`file-settings.module.css`).
   - `automatic-choice-records/automatic-choice-sections.ts` — the
     `AutomaticChoiceSections` namespace, pure: the sections of the
@@ -799,19 +803,19 @@ The importer has no HTTP wire union to derive, so there is no separate
     is never also a row. `Sections` holds the `people`, the Patients and
     Practitioners that need no decision by resource type (Patient, then
     Practitioner, `PEOPLE_TYPES`; empty when there are none), and the
-    `fileSets`, each a `FileSet` (by its origin, the notes its
-    section says, every one but an `ActionRequired` note, which is said
-    above the write bar, and
-    how many file sets its format brings) holding its `rowsByResourceType`
-    in the order the types first come. `isEmpty` is whether there are
-    neither, and `rowsByResourceTypeOf` every section's rows in order. The file sets are the batch's as read,
-    format by format in registry order, each format's in the order of their
-    first picked files among those it claimed (so a section keeps its place
-    when a format is read again): each set Place finished and,
-    for a format with settings (`hasSettings`), each file it could not read
-    as a set of its own, since a setting may be why and its settings are
-    where that is put right. A set has a section when it has a row, a note
-    its section says, or settings. A record several sets bring is under the set it is listed
+    `fileSets`, each a `FileSet` (the file set as placed, `placed`, read or
+    not, with the settings it was read under, and the notes its section
+    says, every one of `notesOf` but an `ActionRequired` note, which is said
+    above the write bar) holding its `rowsByResourceType` in the order the
+    types first come. `isEmpty` is whether there are neither, and
+    `rowsByResourceTypeOf` every section's rows in order. The file sets are
+    the batch's as read, in plan order: format by format in registry order,
+    each format's in the order of their first picked files (so a section
+    keeps its place when a file set is read again). A file set that could
+    not be read is one section however many files it holds, since a
+    setting may be why and its Settings are where that is put right. A set
+    has a section when it has a row, a note its section says, or settings
+    (`hasSettings`). A record several sets bring is under the set it is listed
     under (`IncomingRecord.Type`'s `listedUnder`). Its rows come from
     `automatic-choice-record-row/automatic-choice-record-rows.ts`, the
     `AutomaticChoiceRecordRows` namespace: a `Row` is the record's plan entry, its
@@ -1315,7 +1319,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   list next to the control the reviewer just used, and never sent. The
   full parse still runs in that format's `decode` one step downstream, so a
   file staged as recognised whose bytes are malformed lands in the import
-  plan as its own unreadable file rather than a batch-wide error.
+  plan as an unreadable file set of its own rather than a batch-wide error.
 - **`fhir-r4/clients`' `nextPageToken` reads a present-but-empty
   `_cursor=` as token-less.** `''` is not `null`, so TanStack Query would
   take it for a real cursor and re-request page one forever.
@@ -1331,7 +1335,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   the bytes verbatim.** `fetchSourceFile` decodes
   `PickedFile.FromDocumentReference` with the row's format's
   `sourceFileFormat` provided as the `PickedFile.Format` service, as
-  `importer-core`'s Place step (`fileCopiesOf`) provides it to build each
+  `importer-core`'s Place step (`fileSetsOf`) provides it to build each
   pick's source file — so a
   resource that is not a source file of that format fails as a `ParseError`,
   never yields nonsense. It hands on the stored file's own name and bytes and
@@ -1483,14 +1487,14 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   taken at once and kept on the plan read again; what merging would change
   shown before it is used, and only the field that fills a gap written,
   the stored phone number kept; Escape as a `cancel` event closing it), a
-  file's Settings (a DICOM study read again when its time zone
+  file set's Settings (a DICOM study read again when its time zone
   changes, the plan read before kept on screen and Import disabled until
   the read lands, the settings field keeping its element and focus, a
   capture's row keeping its Don't add, a choice made while the read is in
   flight kept, and the plan read again written; a field a merge took that
-  no longer differs dropped, so the update becomes a link, and the time
-  zone kept for the next files; a second study's field showing a change
-  made in the first's, both summaries saying it is every study's; a read
+  no longer differs dropped, so the update becomes a link; a change made
+  in one study's Settings setting that study alone, the other study's
+  summary and field as they were; a read
   again whose search fails keeping the plan and saying once, above
   Import, that the records could not be matched; one whose read is
   rejected saying that the files could not be read again; still saying
@@ -1553,7 +1557,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   exactly the Patients and Practitioners and each file set's section its
   own records, and that changed rows come first and the fold holds exactly the unchanged identifier matches with nothing to merge, and as examples the order by label, an edited record listed first, out of the fold as an update, its row not equal to its row before the edit, and a file set
   with a row, with notes alone, or of a format with settings (an unreadable
-  file of one included) getting a section, in the order of its files, one
+  file set of one included, a DICOM study of two files one section) getting
+  a section, in the batch's order, one
   with none of them, or with an action-required note alone, not, and an
   action-required note left out of its section's notes; `plan/wording/reason-tag.test.ts` and
   `plan/wording/row-text.test.ts` pin the tags, titles and details whole (a

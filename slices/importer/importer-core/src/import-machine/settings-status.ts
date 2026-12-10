@@ -4,13 +4,13 @@
  *
  * @packageDocumentation
  */
-import { Data, Option } from 'effect'
+import { Array as Arr, Data, Option } from 'effect'
 
-import { type FormatKind, formatsChangedBetween, type FormatSettings } from '../formats/index.ts'
+import { type FileSet, type FileSetOrigin, RequestedSettings } from '../domain/index.ts'
 import { PlanningMachine } from '../planning/index.ts'
 
 /**
- * Why a read again did not end in a plan read under the settings as set.
+ * Why a read again did not end in a plan read under the requested settings.
  *
  * - `ReadingFilesFailed`: the files could not be read again.
  * - `PlanningBatchFailed`: the files were read again, and the batch could
@@ -33,38 +33,41 @@ const readAgainFailureOf = (failedSideEffect: PlanningMachine.SideEffect): ReadA
     PlanBatch: () => ReadAgainFailure.PlanningBatchFailed(),
   })
 
-/** Every format's settings `sideEffect` ran under: a read's own, and for a plan those its batch was read under. */
-const settingsOf = (sideEffect: PlanningMachine.SideEffect): FormatSettings =>
-  PlanningMachine.SideEffect.$match(sideEffect, {
-    ReadFiles: ({ settings }) => settings,
-    ReadFilesAgain: ({ settings }) => settings,
-    PlanBatch: ({ batch }) => batch.settings,
-  })
-
 /**
- * Why a read again failed under `asSet`, every format's settings as set,
- * from `failedSideEffect`. `None` when it ran under other settings: they
- * were changed since, and nothing was tried under them.
+ * Whether `failedSideEffect` ran under `asSet`, each file set's settings as
+ * last set: a read again whose settings give every file set of its batch
+ * the settings `asSet` gives it, or a plan of a batch whose file sets were
+ * each read under its settings in `asSet`. A first read sets no file set's
+ * settings, so it ran under them.
  */
-const readAgainFailureUnder =
-  (asSet: FormatSettings) =>
-  (failedSideEffect: PlanningMachine.SideEffect): Option.Option<ReadAgainFailure> =>
-    formatsChangedBetween(settingsOf(failedSideEffect), asSet).length === 0
-      ? Option.some(readAgainFailureOf(failedSideEffect))
-      : Option.none()
+const ranUnder = (
+  asSet: RequestedSettings.Type,
+  failedSideEffect: PlanningMachine.SideEffect
+): boolean =>
+  PlanningMachine.SideEffect.$match(failedSideEffect, {
+    ReadFiles: () => true,
+    ReadFilesAgain: ({ batch, settings }) =>
+      batch.fileSets.every(
+        (fileSet) =>
+          RequestedSettings.requestedSettingsOf(settings, fileSet) ===
+          RequestedSettings.requestedSettingsOf(asSet, fileSet)
+      ),
+    PlanBatch: ({ batch }) =>
+      !batch.fileSets.some((fileSet) => RequestedSettings.hasSettingsChanged(asSet, fileSet)),
+  })
 
 /**
  * Whether the plan shown was read under the reviewer's settings.
  *
- * - `Applied`: it was read under every format's settings as set.
+ * - `Applied`: each file set was read under its requested settings.
  * - `ReadingAgain`: the files are read again under them. The plan shown
  *   stays, and Import waits until the read again finishes.
- * - `NotApplied`: `formats` have settings that differ from those the plan
- *   was read under. The plan shown, and what Import writes, is the one
- *   read before. `readAgainFailure` is why the last read again failed,
- *   when it ran under the settings as set. It is `None` when no read again
- *   failed under them: they were set while the files were first read or
- *   while a write was sent, so none was tried under them.
+ * - `NotApplied`: the file sets of `origins` have requested settings that are
+ *   not the ones they were read under. The plan shown, and what Import
+ *   writes, is the one read before. `readAgainFailure` is why the last read
+ *   again failed, when it ran under the requested settings. It is `None` when
+ *   no read again failed under them: they were set while a write was sent,
+ *   so none was tried under them.
  *
  * Derived, never held: {@link settingsStatusOf}.
  */
@@ -74,7 +77,7 @@ type SettingsStatus = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   ReadingAgain: Record<never, never>
   NotApplied: {
-    readonly formats: readonly FormatKind[]
+    readonly origins: Arr.NonEmptyReadonlyArray<FileSetOrigin.Type>
     readonly readAgainFailure: Option.Option<ReadAgainFailure>
   }
 }>
@@ -82,37 +85,43 @@ type SettingsStatus = Data.TaggedEnum<{
 const SettingsStatus = Data.taggedEnum<SettingsStatus>()
 
 /**
- * Whether a plan read under `readUnder` was read under `asSet`, every
- * format's settings as set. `ReadingAgain` while the files are read again.
- * Else `Applied`, or `NotApplied` for the formats whose settings differ,
- * with why the last read again failed (`lastReadAgainFailure`) when it ran
- * under `asSet`.
+ * Whether `fileSets`, a plan's file sets as read, were read under
+ * `requestedSettings`, each file set's requested settings. `ReadingAgain` while
+ * the files are read again. Else `Applied`, or `NotApplied` for the file
+ * sets whose requested settings are not those they were read under, with why
+ * the last read again failed (`lastReadAgainFailure`) when it ran under the
+ * requested settings.
  *
- * @param of.asSet - Every format's settings, as set
- * @param of.readUnder - Every format's settings, as the plan was read under them
+ * @param of.requestedSettings - Each file set's settings, as set
+ * @param of.fileSets - The plan's file sets, each with the settings it was read under
  * @param of.isReadingAgain - Whether the files are read again
  * @param of.lastReadAgainFailure - The side effect of the last read again
  *   that failed, as the import holds it at Reviewing and Writing
  */
 const settingsStatusOf = ({
-  asSet,
-  readUnder,
+  requestedSettings,
+  fileSets,
   isReadingAgain,
   lastReadAgainFailure,
 }: {
-  readonly asSet: FormatSettings
-  readonly readUnder: FormatSettings
+  readonly requestedSettings: RequestedSettings.Type
+  readonly fileSets: readonly FileSet.Type[]
   readonly isReadingAgain: boolean
   readonly lastReadAgainFailure: Option.Option<PlanningMachine.SideEffect>
 }): SettingsStatus => {
   if (isReadingAgain) return SettingsStatus.ReadingAgain()
-  const formats = formatsChangedBetween(readUnder, asSet)
-  return formats.length === 0
-    ? SettingsStatus.Applied()
-    : SettingsStatus.NotApplied({
-        formats,
-        readAgainFailure: Option.flatMap(lastReadAgainFailure, readAgainFailureUnder(asSet)),
+  const origins = fileSets
+    .filter((fileSet) => RequestedSettings.hasSettingsChanged(requestedSettings, fileSet))
+    .map(({ origin }) => origin)
+  return Arr.isNonEmptyReadonlyArray(origins)
+    ? SettingsStatus.NotApplied({
+        origins,
+        readAgainFailure: lastReadAgainFailure.pipe(
+          Option.filter((failedSideEffect) => ranUnder(requestedSettings, failedSideEffect)),
+          Option.map(readAgainFailureOf)
+        ),
       })
+    : SettingsStatus.Applied()
 }
 
 export { ReadAgainFailure, SettingsStatus, settingsStatusOf }

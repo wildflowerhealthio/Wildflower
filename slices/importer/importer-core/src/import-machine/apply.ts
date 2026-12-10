@@ -12,8 +12,8 @@ import { Match, Predicate } from 'effect'
 import {
   applyFilesPicked,
   applyReadAgainAsked,
-  applySettingsChanged,
   applySettingsChangedAtReviewing,
+  applySettingsChangedAtWriting,
   applyStartedOver,
 } from './apply-import-event.ts'
 import {
@@ -53,8 +53,9 @@ const whenPhaseTagIs = <R extends State, K extends Phase['_tag'], Ret>(
  *
  * @remarks
  * Every phase takes `FilesPicked`, and every phase but Picking
- * `StartedOver`. A `SettingsChanged` sets its format's settings at every
- * phase; at Reviewing it starts a read again, as `ReadAgainAsked` does. A
+ * `StartedOver`. A `SettingsChanged` sets its file sets' settings at the
+ * phases that hold file sets' settings, Reviewing and Writing; at
+ * Reviewing it starts a read again, as `ReadAgainAsked` does. A
  * machine's event goes to that machine where the import runs it: the
  * Planning machine at Planning, and at Reviewing as the read again. Any
  * other event changes nothing.
@@ -67,7 +68,8 @@ const apply = ({ state, event }: { readonly state: State; readonly event: Event 
     SettingsChanged: (event) =>
       Match.value(state).pipe(
         whenPhaseTagIs('Reviewing', (state) => applySettingsChangedAtReviewing({ state, event })),
-        Match.orElse((state) => applySettingsChanged({ state, event }))
+        whenPhaseTagIs('Writing', (state) => applySettingsChangedAtWriting({ state, event })),
+        Match.orElse(unchanged)
       ),
     ReadAgainAsked: () =>
       Match.value(state).pipe(

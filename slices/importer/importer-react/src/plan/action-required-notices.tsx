@@ -1,4 +1,4 @@
-import { type BatchCopies, FileSetOrigin } from '@wildflowerhealthio/importer-core/domain'
+import { type BatchAsRead, FileSetOrigin } from '@wildflowerhealthio/importer-core/domain'
 import { Notice } from '@wildflowerhealthio/react-tundraish'
 import type { JSX } from 'react'
 
@@ -8,8 +8,8 @@ import styles from './action-required-notices.module.css'
 
 /** What {@link ActionRequiredNotices} reads. */
 interface ActionRequiredNoticesProps {
-  /** The batch as read: each format's file sets' notes. */
-  readonly batchCopies: BatchCopies
+  /** The batch as read, whose file sets' notes these are. */
+  readonly batch: Pick<BatchAsRead, 'fileSets'>
 }
 
 /**
@@ -19,8 +19,8 @@ interface ActionRequiredNoticesProps {
  * (`fileSetTitleOf`): its format, then its files. Nothing when there is none. A note says what to do
  * and holds nothing back: Import stays as it is.
  */
-const ActionRequiredNotices = ({ batchCopies }: ActionRequiredNoticesProps): JSX.Element | null => {
-  const notes = actionRequiredNotesOf(batchCopies)
+const ActionRequiredNotices = ({ batch }: ActionRequiredNoticesProps): JSX.Element | null => {
+  const notes = actionRequiredNotesOf(batch)
   return notes.length === 0 ? null : (
     <div className={styles['action-required-notices']}>
       {notes.map(({ note, fileSets }, index) => (

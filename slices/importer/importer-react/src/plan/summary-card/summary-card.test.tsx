@@ -29,8 +29,8 @@ describe('SummaryCard', () => {
     const withOpen = reviewedPlanOf(planOfEntries([newObservationOf(0), tyra]))
     const withNoneOpen = reviewedPlanOf(planOfEntries([newObservationOf(0)]))
 
-    const shown = [withOpen, withNoneOpen].map(({ totals, batchCopies }) => {
-      render(<SummaryCard totals={totals} batchCopies={batchCopies} writeInFlight={false} />)
+    const shown = [withOpen, withNoneOpen].map((review) => {
+      render(<SummaryCard totals={review.totals} batch={review} writeInFlight={false} />)
       const read = {
         title: screen.getByRole('heading').textContent,
         open: screen.queryByText(openLine(1)) !== null,
@@ -46,12 +46,10 @@ describe('SummaryCard', () => {
   })
 
   it('says aloud that the plan is not imported yet, and importing while its write is in flight', () => {
-    const { totals, batchCopies } = reviewedPlanOf(planOfEntries([newObservationOf(0)]))
+    const review = reviewedPlanOf(planOfEntries([newObservationOf(0)]))
 
     const kickers = [false, true].map((writeInFlight) => {
-      render(
-        <SummaryCard totals={totals} batchCopies={batchCopies} writeInFlight={writeInFlight} />
-      )
+      render(<SummaryCard totals={review.totals} batch={review} writeInFlight={writeInFlight} />)
       const kicker = screen.getByText(writeInFlight ? IMPORTING_PLAN_KICKER : IMPORT_PLAN_KICKER)
       const live = kicker.getAttribute('aria-live')
       cleanup()

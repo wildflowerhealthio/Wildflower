@@ -50,6 +50,12 @@ const dicomFile = (name: string, tags: DicomTagMap): File =>
     { type: 'application/dicom' }
   )
 
+/** One `.dcm` of the canonical study, as a pick: its name and bytes ({@link dicomFile}'s). */
+const dicomPick = (name: string, tags: DicomTagMap): PickedFile.NamedBytes => ({
+  fileName: name,
+  bytes: new Uint8Array(writeDicom({ ...STUDY_TAGS, ...tags })),
+})
+
 /** A stored FHIR-JSON body, as the capture side would hold it. */
 const storedJson = (value: unknown): TraceBody => ({
   _tag: 'StoredBody',
@@ -222,6 +228,7 @@ const storedSourceFile = async (
 
 export {
   dicomFile,
+  dicomPick,
   NAMED_PATIENT_HAR,
   RECOGNIZED_HAR,
   SERVER_A,

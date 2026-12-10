@@ -15,7 +15,10 @@ import {
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Effect, Either, type Exit, Layer, Option, Schema } from 'effect'
+import { copiesOf } from '../domain/plan/planned-batch.ts'
 import type * as PlacedResource from '../domain/records/placed-resource.ts'
+import { fileSetsOf } from '../planning/read-files/file-sets-of.ts'
+import type { PlacingFormat } from '../planning/read-files/place-decoded.ts'
 
 /**
  * Builders for the tests of building the import plan: the test format, its one
@@ -271,7 +274,15 @@ const decodedOf = (
     },
   ],
   unreadableFiles: [],
+  unreadableFileSets: [],
 })
+
+/** Every copy of `decoded`'s file sets, a decode of the test format, as Place finishes them (`fileSetsOf`), in plan order. */
+const placedCopiesOf = (
+  importer: PlacingFormat,
+  decoded: FormatDecode.Decoded<'har'>
+): Effect.Effect<readonly PlacedResource.Type[]> =>
+  Effect.map(fileSetsOf(importer, null, decoded), (fileSets) => copiesOf({ fileSets }))
 
 export {
   ANSWERS_AT_ONCE,
@@ -283,6 +294,7 @@ export {
   NAMES,
   observationWire,
   PICKED_FILE,
+  placedCopiesOf,
   prescriptionWire,
   runAgainst,
   SOURCE,

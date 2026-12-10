@@ -1,4 +1,4 @@
-import type { BatchCopies } from '@wildflowerhealthio/importer-core/domain'
+import type { BatchAsRead } from '@wildflowerhealthio/importer-core/domain'
 import { PlanTotals } from '@wildflowerhealthio/importer-core/review'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import type { JSX } from 'react'
@@ -18,7 +18,7 @@ interface SummaryCardProps {
   /** The plan's counts, overall and per file set. */
   readonly totals: PlanTotals.Type
   /** The picked files as read, for the files no record came from. */
-  readonly batchCopies: BatchCopies
+  readonly batch: BatchAsRead
   /** Whether the plan's write is in flight, which the kicker says. */
   readonly writeInFlight: boolean
 }
@@ -53,12 +53,12 @@ const FileLine = ({ title, line, failed }: Omit<SummaryFiles.FileLine, 'key'>): 
  * (Create, Update, Link to existing, Needs a decision), and one line per
  * file set, then one per picked file nothing was read from.
  */
-const SummaryCard = ({ totals, batchCopies, writeInFlight }: SummaryCardProps): JSX.Element => {
+const SummaryCard = ({ totals, batch, writeInFlight }: SummaryCardProps): JSX.Element => {
   const { overall } = totals
   const openCount = overall.byLabel.Open
   const title = summaryTitle(
     PlanTotals.recordsOf(overall),
-    SummaryFiles.pickedFileCountOf(totals, batchCopies)
+    SummaryFiles.pickedFileCountOf(totals, batch)
   )
   return (
     <section aria-label="Summary" className={styles['summary-card']}>
@@ -86,7 +86,7 @@ const SummaryCard = ({ totals, batchCopies, writeInFlight }: SummaryCardProps): 
         </div>
       </dl>
       <ul className={styles['summary-card__files']}>
-        {SummaryFiles.fileLinesFromBatch(totals, batchCopies).map(({ key, ...file }) => (
+        {SummaryFiles.fileLinesFromBatch(totals, batch).map(({ key, ...file }) => (
           <FileLine key={key} {...file} />
         ))}
       </ul>

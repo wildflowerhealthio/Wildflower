@@ -94,17 +94,23 @@ describe('DecodeFunction.make', () => {
         },
       ],
       unreadableFiles: [],
+      unreadableFileSets: [],
     })
   })
 
-  it('reports every file of a set that rejects, leaving its neighbours decoded', async () => {
+  it('keeps a set that rejects apart, every file of it, leaving its neighbours decoded', async () => {
     const decoded = await Effect.runPromise(
       decode([pickedFile(0, 'a-1.bin', [1]), pickedFile(1, 'b-1.bin', [])], null)
     )
     expect(
       decoded.fileSets.map((fileSet) => fileSet.pickedFiles.map((one) => one.pickedFile.id))
     ).toEqual([['0:a-1.bin']])
-    expect(decoded.unreadableFiles.map((one) => one.id)).toEqual(['test/1:b-1.bin'])
+    expect({
+      unreadableFiles: decoded.unreadableFiles,
+      unreadableFileSets: decoded.unreadableFileSets.map(({ pickedFiles }) =>
+        pickedFiles.map(({ id }) => id)
+      ),
+    }).toEqual({ unreadableFiles: [], unreadableFileSets: [['1:b-1.bin']] })
   })
 
   it('keeps each picked file beside what its decode says it identifies itself as', async () => {

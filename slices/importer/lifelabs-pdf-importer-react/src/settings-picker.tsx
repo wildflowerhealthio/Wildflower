@@ -13,10 +13,10 @@ import { SUGGESTED_TIME_ZONES } from './time-zones.ts'
  * @remarks
  * The zone is a `react-tundraish` `TimeZoneField` over the two LifeLabs
  * provinces' zones. It reports only a zone the runtime recognizes, after a
- * short wait (flushed on blur or Enter): each report re-reads every LifeLabs
- * file under the new settings, and a half-typed name would make each report
- * unreadable, dropping its records from the import plan and the reviewer's
- * choices on them. A zone set from outside while it is mounted replaces
+ * short wait (flushed on blur or Enter): each zone it reports re-reads the
+ * LifeLabs report under the new settings, and a half-typed name would make
+ * it unreadable, dropping its records from the import plan and the
+ * reviewer's choices on them. A zone set from outside while it is mounted replaces
  * what it shows.
  *
  * The province is a `<select>` of `fhir-ca-infoway`'s `HealthCardProvince`s:

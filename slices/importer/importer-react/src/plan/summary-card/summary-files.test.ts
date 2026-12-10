@@ -1,9 +1,12 @@
 import {
+  FileSet,
+  FileSetOrigin,
   MatchedRecord,
   PlanEntry,
   RecordChoice,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
+import { formatRegistry } from '@wildflowerhealthio/importer-core/formats'
 import { FormatDecode, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Option, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -44,42 +47,51 @@ const pickedFile = (fileName: string): PickedFile.Type => ({
   bytes: new Uint8Array(),
 })
 
+/** Why the test's unreadable files could not be read. */
+const rejected = (fileName: string): ParseResult.ParseError =>
+  new ParseResult.ParseError({
+    issue: new ParseResult.Type(Schema.Unknown.ast, fileName, 'rejected'),
+  })
+
 /** `file` as a HAR file that could not be read. */
 const unreadableHar = (file: PickedFile.Type): FormatDecode.UnreadableFile =>
-  FormatDecode.makeUnreadableFile(
-    'har',
-    file,
-    new ParseResult.ParseError({
-      issue: new ParseResult.Type(Schema.Unknown.ast, file.fileName, 'rejected'),
-    })
-  )
+  FormatDecode.makeUnreadableFile('har', file, rejected(file.fileName))
+
+/** A DICOM study of two files that could not be read. */
+const unreadableStudy = FileSet.unreadable({
+  origin: FileSetOrigin.fromPickedFiles('dicom', [
+    pickedFile('scan-1.dcm'),
+    pickedFile('scan-2.dcm'),
+  ]),
+  settings: formatRegistry.dicom.defaultSettings,
+  error: rejected('scan-1.dcm'),
+})
 
 describe('SummaryFiles', () => {
-  it('lists the file set, then the files nothing was read from, and counts every picked file', () => {
+  it('lists the file set, then the files nothing was read from, each file of a file set that could not be read among them, and counts every picked file', () => {
     const tyra = needingDecision(incomingRecordOf(tyraWire(), 'Tyra'), [
       probableMatch(storedOf({ ...tyraWire(), id: 's-1' })),
     ])
     const review = reviewedPlanOf(planOfEntries([newObservation, tyra]))
-    const batchCopies = {
-      ...review.batchCopies,
-      formats: review.batchCopies.formats.map((format, index) =>
-        index === 0
-          ? { ...format, unreadableFiles: [unreadableHar(pickedFile('broken.har'))] }
-          : format
-      ),
+    const batch = {
+      ...review,
+      fileSets: [...review.fileSets, unreadableStudy],
+      unreadableFiles: [unreadableHar(pickedFile('broken.har'))],
       unrecognizedFiles: [{ id: 'n', title: 'notes.txt', files: [pickedFile('notes.txt')] }],
     }
 
-    const fileLines = SummaryFiles.fileLinesFromBatch(review.totals, batchCopies)
+    const fileLines = SummaryFiles.fileLinesFromBatch(review.totals, batch)
 
     expect({
-      pickedFileCount: SummaryFiles.pickedFileCountOf(review.totals, batchCopies),
+      pickedFileCount: SummaryFiles.pickedFileCountOf(review.totals, batch),
       fileLines: fileLines.map(({ title, line, failed }) => ({ title, failed, line })),
     }).toEqual({
-      pickedFileCount: 3,
+      pickedFileCount: 5,
       fileLines: [
         { title: 'a.har', failed: false, line: fileLines[0]?.line },
         { title: 'broken.har', failed: true, line: UNREADABLE_LINE },
+        { title: 'scan-1.dcm', failed: true, line: UNREADABLE_LINE },
+        { title: 'scan-2.dcm', failed: true, line: UNREADABLE_LINE },
         { title: 'notes.txt', failed: true, line: NOT_RECOGNISED_LINE },
       ],
     })

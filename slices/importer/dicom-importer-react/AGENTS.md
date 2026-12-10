@@ -17,10 +17,10 @@ package's `src/fhir/dates.ts`.
   `suggestedTimeZones()`, so any IANA name can be typed and the common ones
   need no typing. The field keeps what is typed as its own draft and reports
   only a zone the runtime recognizes, 400ms after the last keystroke (flushed
-  on blur or Enter), because each report re-decodes every DICOM file in the
-  batch and re-runs the server comparison: every half-typed prefix of
+  on blur or Enter), because each report re-decodes every file of the study
+  and re-runs the server comparison: every half-typed prefix of
   `America/Toronto` is itself a name the runtime rejects, and reporting those
-  would flip each file to "could not be read" and back on the way through. An
+  would flip the study to "could not be read" and back on the way through. An
   unrecognized name is flagged inline instead, and the decode carries on under
   the last zone that was recognized. A zone set from outside while the picker
   is mounted replaces what it shows; its own report echoing back does not.
