@@ -218,7 +218,7 @@ The importer has no HTTP wire union to derive, so there is no separate
 - **`src/plan/`** — the import plan page. Its files sit in a folder per part
   of the page, each named for what it holds: `summary-card/`,
   `manual-inspection-records/` (the records a person inspects, as cards: those with no choice, or a choice that needs their eyes, one
-  `manual-inspection-record-card/` each), `write-bar/`, `automatic-choice-records/` (the records the importer chose
+  `manual-inspection-record-card/` each), `write-bar/` (the Import these records section and its write bar), `automatic-choice-records/` (the records the importer chose
   for, as rows: `people-section/`, `file-set-section/`,
   `resource-type-group/` and `automatic-choice-record-row/`), `record-sheet/`
   (one folder per section of the sheet, `details/` among them),
@@ -308,10 +308,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     reverses whether it takes one field (`mergeReversingTake`).
   - `import-plan-page.tsx` — the Reviewing / Writing view: one column,
     as wide as the screen it sits in, holding the summary, the records that need a
-    decision, the write bar, the records decided automatically with each
+    decision, the Import these records section, the records decided automatically with each
     file's notes and Settings, and a centred **Cancel import**, which is
-    gone while the write is in flight (`startOver`). Above the write bar,
-    before what the bar says of the write, settings, choices and edits,
+    gone while the write is in flight (`startOver`), with room below it for
+    the write bar docked over the page's end. In the Import these records
+    section, before what it says of the write, settings, choices and edits,
     `action-required-notices.tsx` (`ActionRequiredNotices`) says each
     distinct `ActionRequired` note the batch's decodes left (`FileSetNote`)
     as one warning `Notice`: the note once, then, as its `details`, a list of
@@ -323,11 +324,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`Equal`) once, in the order each is first met (formats in batch order,
     file sets in order), each beside its file sets in that order
     (`groupInOrder`). It never reads a note's text. Where a note is said
-    follows its job: `ActionRequired` above the write bar,
+    follows its job: `ActionRequired` in the Import these records section,
     `AttentionNeeded` a line in its section, `Routine` folded in its
     section; the notices, the sections and each section filter the notes
-    by it (`FileSetNote.is`). It gives the import
-    bar the settings status and the choices and edits not kept, and the records
+    by it (`FileSetNote.is`). It gives the Import these
+    records section the write's failure, the settings status and the choices and edits not kept, and the records
     decided automatically the settings. It puts the record sheet's host
     (`record-sheet/record-sheet-host.tsx`) around the records decided automatically and
     gives the host and them the ref of their heading.
@@ -662,33 +663,17 @@ The importer has no HTTP wire union to derive, so there is no separate
     none is, partly checked otherwise. A click
     takes none when every one is taken (a link), else every one. It is the
     parent of the per-field list #1469 adds.
-  - `write-bar/write-bar.tsx` — `WriteBar`, the sticky bar, over the
-    review, whether the write is in flight and the settings' status. One
-    exhaustive match over the review's write renders what describes Import,
-    then, when there is something to write, the Import button
-    (`WriteButton`, "Import · 47 new, 2 updated, 65 linked") once,
-    described through the id the bar makes, busy while the write is in
-    flight (`aria-busy`, react-tundraish's `InlineSpinner`, **Importing…**).
-    `ReadyToWriteSentence` is what the write does, before an Import that
-    waits only while the files are read again. While a record has no
-    choice the bar holds only Import's card: how many records need a
-    decision ("2 records need a decision", `GoToRecordButton`, which
-    scrolls the first one's card into view, smoothly unless the reader
-    asked for reduced motion, and focuses its first radio) and a waiting
-    Import labelled plainly "Import", since the choices still to make would
-    change its counts; the count says why Import waits, and on a phone it
-    sticks with it. The record's own card carries its title.
-    `NothingToWriteSentence`, when nothing
-    would be written, is a sentence alone, with no Import (one for a plan
-    whose records are all the same as existing ones, one for files no record
-    could be read from). While the files are read again under changed settings the
-    ready sentence is "Reading the files again under the new settings…" and
-    the button is disabled. Above it, full width, the page renders three
-    lines, each in its own file in `write-bar/` and each only when it has
-    something to say. `WriteFailureNotice` is why the last write did not end
-    in an import, in a danger `Notice` listing each distinct refusal.
-    `SettingsNotAppliedNotice` is settings not applied to the plan shown, by
-    format, once, in a danger `Notice` with **Try again**
+  - `write-bar/write-section.tsx` — `WriteSection`, the **Import these
+    records** section, over the review, the write's failure, whether the
+    write is in flight, the settings' status and the choices and edits not
+    kept. Its heading, then, while there is an Import, its line ("The
+    records are written to the server together. If the server refuses any
+    one of them, none are written."); then, full width, four lines, each in
+    its own file in `write-bar/` and each only when it has something to
+    say; then the write bar. `WriteFailureNotice` is why the last write did
+    not end in an import, in a danger `Notice` listing each distinct
+    refusal. `SettingsNotAppliedNotice` is settings not applied to the plan
+    shown, by format, once, in a danger `Notice` with **Try again**
     (`settingsNotAppliedMessage`). The notice opens with why: "The files
     could not be read again under the new DICOM image settings." when the
     last read again failed in its read; "The files were read again under
@@ -702,12 +687,32 @@ The importer has no HTTP wire union to derive, so there is no separate
     kept: their records changed under the new settings."), and
     `EditsNotKeptLine` the edits it did not keep, as another ("1 edit was
     not kept: the files were read again under the new settings."): a read
-    again keeps no edit. Below 768px the bar's own box goes (`display:
-    contents`), so the sentence scrolls with the page and only Import's own
-    card (`write-bar__import`) sticks; from 768px the whole bar sticks.
-    While whichever sticks is stuck (react-kitchen-sink's `useIsStuck`), the
-    bar runs to the window's edges with the stuck bar's shadow
-    (react-tundraish's `--stuck-bar-filter`).
+    again keeps no edit. When nothing would be written the section ends in
+    `NothingToWriteSentence`, a sentence alone with no Import and no bar
+    (one for a plan whose records are all the same as existing ones, one
+    for files no record could be read from).
+  - `write-bar/write-bar.tsx` — `WriteBar`, a card with the text that
+    describes Import at its start and the Import button (`WriteButton`,
+    always "Import") at its end; when the two do not fit on one row,
+    Import wraps below. The text, first that applies: while the files are
+    read again under changed settings, "Reading the files again under the
+    new settings…", and Import waits; while a record has no choice, how
+    many need a decision ("2 records need a decision", `GoToRecordButton`,
+    which scrolls the first one's card into view, smoothly unless the
+    reader asked for reduced motion, and focuses its first radio), and
+    Import waits; else what the write holds, in a file set's line's words
+    over the plan's counts (`fileSetLine`: "62 records · 11 new · 2
+    updated · 49 linked"). Import is described by the text through the id
+    the bar makes, and is busy while the write is in flight (`aria-busy`,
+    react-tundraish's `InlineSpinner`, **Importing…**). The record's own
+    card carries its title. The bar holds a place in the page; while that
+    place is not wholly in view, above the window or below it
+    (react-kitchen-sink's `useIsWhollyInView`), the card docks to the
+    window's bottom edge, as wide as the place and over the content, its
+    background running to the window's sides with the docked bar's shadow
+    cast upward (react-tundraish's `--docked-bar-filter`) and the home
+    indicator's inset kept clear below it, and the place keeps its size
+    (`ResizeObserver`), so nothing around it moves.
   - `automatic-choice-records/automatic-choice-records.tsx` — `AutomaticChoiceRecords`, the **Decided automatically** section,
     only when it has a section: a divider, the kicker "Optional",
     the heading, "N records. Matched by identifier, or with no similar
@@ -1528,8 +1533,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   `plan/automatic-choice-records/file-set-section/set-every-record-menu.test.tsx`
   sets every record of a group from its menu, the rows not shown and those
   folded included;
-  `plan/write-bar/write-bar.test.tsx` renders what the bar and the
-  lines above it say for each state, `plan/summary-card/summary-card.test.tsx`
+  `plan/write-bar/write-section.test.tsx` renders what the Import these
+  records section, its bar and the lines above it say for each state, `plan/summary-card/summary-card.test.tsx`
   the summary's title and open count and `summary-files.test.ts` its file
   lines and picked-file count, and
   `plan/manual-inspection-records/manual-inspection-records.test.tsx` a card per
