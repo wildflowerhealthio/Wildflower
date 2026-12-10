@@ -74,21 +74,22 @@ reimplements none.
 ## The registry
 
 `src/registry.ts` is `importer-core`'s closed `format → FileImporter` registry
-with the React part a format contributes — its `SettingsPicker` and
-`settingsLineOf`, what its settings say on one line (worded in
-`plan/wording/plan-text.ts`), for a format that has settings — attached to each entry by `withComponents`, a
+with the React part a format contributes — its title in the plural
+(`pluralTitle`, "DICOM images"), and its `SettingsPicker` and
+`settingsLineOf`, what its settings say on one line, for a format that has
+settings (both words in `plan/wording/plan-text.ts`) — attached to each entry by `withComponents`, a
 **spread**, not a subclass: a
 `FileImporter` is a plain record with no prototype, so the spread is total and
 a field added to it cannot be silently dropped on the way through. The importer
 half is registered in `importer-core/src/formats/registry.ts`; this file is the single
 edit point for a format's UI. **`FormatWithComponents<K>`** — named for what it
-adds, and defined as `importer-core`'s `BoundFormat<K>` intersected with the settings slot rather than restating it — keeps per-format concrete types against
+adds, and defined as `importer-core`'s `BoundFormat<K>` intersected with its plural title and the settings slot rather than restating it — keeps per-format concrete types against
 `FormatSettings[K]`, so a picker typed against another format's settings fails
 to compile here. The slot is conditional per format (`SettingsSlot<K>`):
 forbidden for a format whose `FormatSettings` entry is `null`, required for
 every other, so a format with settings that is missing its picker or its line
 fails to compile too. `har`, `lifelabs-pdf`, and `dicom` are registered; `har` has no
-settings, so its entry is `importer-core`'s importer as it is.
+settings, so its entry adds its plural title alone.
 This module exports **only what it adds**: `formatKinds`, `FormatKind`
 and `FormatSettings` are `importer-core`'s and are
 imported from there directly, since re-exporting them here gave the package two
@@ -766,7 +767,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     "Other records reference these.", a group per type, no menu), and
     nothing when there are none;
     `file-set-section/file-set-section.tsx` (`FileSetSection`) is one file
-    set (`fileSet`), under its title (`fileSetTitleOf`), the format's title
+    set (`fileSet`, given the batch's file sets, `batchFileSets`, for its
+    Settings), under its title (`fileSetTitleOf`), the format's title
     and the files' names in mono: a group
     per type of its other records, then each `AttentionNeeded` note as a
     line, one plain line each (information, not a
@@ -785,9 +787,19 @@ The importer has no HTTP wire union to derive, so there is no separate
     accent and, muted, what the file set's settings say (the registry's
     `settingsLineOf`: a DICOM image's time zone, a LifeLabs report's time
     zone and health card province); its panel holds the format's registered
-    picker, wired to `changeSettings` with this file set's origin alone. It
-    takes the file set (`FileSet.Of<K>`) and its requested settings, else
-    as read (`RequestedSettings.requestedSettingsOf`). The summary says the settings
+    picker, wired to `changeSettings` with this file set's origin alone.
+    Below the picker, while another file set of the format in the batch,
+    unreadable ones counted, has other requested settings (compared by
+    reference, as `RequestedSettings.hasSettingsChanged` compares), a
+    `LinkButton`, "Apply to all 3 groups of DICOM images"
+    (`applySettingsToAllLabel`: how many file sets of the format, this one
+    among them, and the registry's `pluralTitle`), makes one
+    `changeSettings` call naming every file set of the format with this
+    file set's requested settings; otherwise nothing is rendered. A file
+    set already read under those settings, the same object, is not read
+    again. It takes the file set (`FileSet.Of<K>`), the batch's file sets
+    and the requested settings, and shows this file set's requested
+    settings, else as read (`RequestedSettings.requestedSettingsOf`). The summary says the settings
     as the reviewer set them; whether the plan shown was read under them is
     said once, above the import bar. Whether it is open is the element's own
     state. The picker being typed in keeps its element, focus and draft:

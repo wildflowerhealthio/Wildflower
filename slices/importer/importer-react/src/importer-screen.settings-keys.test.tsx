@@ -21,7 +21,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { ImporterScreen } from './importer-screen.tsx'
 import {
+  applySettingsToAllLabel,
   choicesNotKeptLine,
+  DICOM_PLURAL_TITLE,
   DONT_ADD_LABEL,
   onImportLabel,
   READING_AGAIN_MESSAGE,
@@ -53,6 +55,9 @@ import { clearRecorded, routingServer } from './screen-server.test-helpers.ts'
 
 /** The equipment time zone the replaced DICOM decode rejects every file in. */
 const REJECTING_ZONE = 'Antarctica/Troll'
+
+/** Each file the replaced DICOM decode read, and the time zone it read it under, in order: "I1.dcm in Pacific/Chatham". */
+const decodedFiles: string[] = []
 
 vi.mock('./registry.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof Registry>()
@@ -94,8 +99,9 @@ function decodeKeyedByZone(): DecodeFunction.Type<
 > {
   return DecodeFunction.make({
     format: 'dicom',
-    decodeFileSet: ([file], settings: { readonly timeZone: DateTime.TimeZone.Named }) =>
-      settings.timeZone.id === REJECTING_ZONE
+    decodeFileSet: ([file], settings: { readonly timeZone: DateTime.TimeZone.Named }) => {
+      decodedFiles.push(`${file.fileName} in ${settings.timeZone.id}`)
+      return settings.timeZone.id === REJECTING_ZONE
         ? Effect.fail(
             new ParseResult.ParseError({
               issue: new ParseResult.Type(Schema.Unknown.ast, file.fileName, 'rejected'),
@@ -129,12 +135,14 @@ function decodeKeyedByZone(): DecodeFunction.Type<
               ]),
             ]),
             notes: [],
-          }),
+          })
+    },
   })
 }
 
 beforeEach(() => {
   clearRecorded()
+  decodedFiles.length = 0
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 })
 
@@ -223,6 +231,50 @@ describe('ImporterScreen, a settings change that makes a file set unreadable', (
     expect(readAgain.fileLines[0]?.[1]).not.toBe(UNREADABLE_LINE)
   })
 })
+
+describe('ImporterScreen, one study’s settings applied to every study', () => {
+  it('reads again, in one read again, only the study not yet read under them, and then offers them no more', async () => {
+    // Arrange — two studies, the first set to Chatham
+    currentRunAuthed = routingServer({})
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+    await userEvent.upload(screen.getByLabelText('Import file'), [
+      dicomFile('I1.dcm', {}),
+      dicomFile('I2.dcm', {}),
+    ])
+    await userEvent.click(await screen.findByRole('button', { name: continueLabel(2) }))
+    await screen.findAllByRole('combobox', { name: onImportLabel('Zone reading') })
+    await setTimeZone('Pacific/Chatham')
+    const decodedBefore = decodedFiles.length
+    const firstStudy = screen.getByRole('region', { name: 'DICOM image I1.dcm' })
+
+    // Act
+    await userEvent.click(
+      within(firstStudy).getByRole('button', {
+        name: applySettingsToAllLabel(2, DICOM_PLURAL_TITLE),
+      })
+    )
+    await waitFor(() => {
+      expect(statusLine()).not.toBe(READING_AGAIN_MESSAGE)
+    })
+
+    // Assert
+    expect({
+      decodedByApplyToAll: decodedFiles.slice(decodedBefore),
+      settingsLines: ['I1.dcm', 'I2.dcm'].map(settingsLineOf),
+      applyToAllShown: screen.queryAllByRole('button', { name: /^Apply to all/u }).length,
+    }).toEqual({
+      decodedByApplyToAll: ['I2.dcm in Pacific/Chatham'],
+      settingsLines: [`${SETTINGS_LABEL}Pacific/Chatham`, `${SETTINGS_LABEL}Pacific/Chatham`],
+      applyToAllShown: 0,
+    })
+  })
+})
+
+/** The Settings summary of the study of the one file `fileName`: "Settings" and what its settings say. */
+const settingsLineOf = (fileName: string): string | null =>
+  within(screen.getByRole('region', { name: `DICOM image ${fileName}` }))
+    .getByText(SETTINGS_LABEL)
+    .closest('summary')?.textContent ?? null
 
 /** The study's time zone set to `timeZone` in its Settings, once the plan read again under it is up. */
 const setTimeZone = async (timeZone: string): Promise<void> => {

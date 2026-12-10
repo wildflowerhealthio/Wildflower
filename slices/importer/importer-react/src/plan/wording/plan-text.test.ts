@@ -24,6 +24,10 @@ import {
   SEARCH_PLACEHOLDERS,
   updatedOnText,
   USE_EXISTING_LINK_LABEL,
+  applySettingsToAllLabel,
+  DICOM_PLURAL_TITLE,
+  HAR_PLURAL_TITLE,
+  LIFELABS_PLURAL_TITLE,
   dicomSettingsLine,
   lifeLabsSettingsLine,
   choicesNotKeptLine,
@@ -530,6 +534,18 @@ describe('a file’s settings’ text', () => {
       'Pacific/Chatham',
       'America/Toronto · Ontario health card',
       'America/Vancouver · Other province health card',
+    ])
+  })
+
+  it('offers to apply a file set’s settings to every group of files of its format, counted, by the format’s title in the plural', () => {
+    expect([
+      applySettingsToAllLabel(3, DICOM_PLURAL_TITLE),
+      applySettingsToAllLabel(2, LIFELABS_PLURAL_TITLE),
+      applySettingsToAllLabel(2, HAR_PLURAL_TITLE),
+    ]).toEqual([
+      'Apply to all 3 groups of DICOM images',
+      'Apply to all 2 groups of LifeLabs reports',
+      'Apply to all 2 groups of HAR archives',
     ])
   })
 
