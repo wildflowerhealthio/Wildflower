@@ -164,6 +164,30 @@ describe('RowText.existingRecordTitleOf', () => {
   })
 })
 
+describe('RowText.existingDetailIfPatient', () => {
+  it('says a stored Patient’s birthDate and gender, and that one states no birthDate, and gives a Practitioner none', () => {
+    expect([
+      RowText.existingDetailIfPatient(
+        READ_AT,
+        storedOf({ ...tyraWire({ gender: 'female' }), id: 's-1' })
+      ),
+      RowText.existingDetailIfPatient(
+        READ_AT,
+        storedOf({ resourceType: 'Patient', id: 's-2', name: [{ family: 'Banks' }] })
+      ),
+      RowText.existingDetailIfPatient(
+        READ_AT,
+        storedOf({
+          resourceType: 'Practitioner',
+          id: 'pr-1',
+          name: [{ family: 'Brown', prefix: ['Dr.'] }],
+          identifier: [CPSO],
+        })
+      ),
+    ]).toEqual([Option.some('1990-01-02 · female'), Option.some('No birthDate'), Option.none()])
+  })
+})
+
 describe('RowText.referenceDisplayOf', () => {
   it('shows the identifier value of a reference that names no record of the import and keeps no display or literal', () => {
     // Arrange — as a reference to an identifier two records of the import carry, which the plan names neither by

@@ -990,11 +990,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     grade), filtered by the search's words over their title, detail and
     identifiers; and **Other existing records**, the server records of the
     type the search finds, those already listed left out. A row shows the
-    record's title (`existingRecordTitleOf`), its detail
-    (`existingDetailOf`: a Patient's birthDate and gender, a Practitioner's
-    first identifier, any other record's references as they show by
-    themselves), its qualified identifiers' values in mono, and "updated
-    YYYY-MM-DD" when it says. Under the groups, never inside one, so it is
+    record's title (`existingRecordTitleOf`), a Patient's birthDate and
+    gender (`existingDetailIfPatient`), its qualified identifiers' values in
+    mono, and "updated YYYY-MM-DD" when it says. Under the groups, never inside one, so it is
     there when a group lists none: the list's end, which reads the next
     page as it scrolls into view (infinite scroll) or says the page limit
     cut the list off; one status line, always mounted so it is announced,
@@ -1076,14 +1074,14 @@ The importer has no HTTP wire union to derive, so there is no separate
     `Suggestion.needsDecision` does not list under Needs a decision, so a
     row's tag is exhaustive over what a row can have. A person's last line adds its file and its
     referrers; a record that is `Unneeded` adds that it is not written.
-  - `row-detail-text.tsx` — `RowDetailText`, a row's or an existing
-    record's detail as shown: its text, or an identifier's value in mono.
+  - `row-detail-text.tsx` — `RowDetailText`, a row's detail as shown: its
+    text, or an identifier's value in mono.
   - `wording/row-text.ts` — a row's title (a person's name, else the resource's
     one-line summary, `wording/describe-resource.ts`' `summaryIfDescribed`, else
     the plan's title for it), an existing record's title in an option (the
-    same, else its literal reference), an existing record's detail in
-    the existing-record picker (`existingDetailOf`, read off the stored
-    resource, its references as they show by themselves), and a row's
+    same, else its literal reference), an existing Patient's detail in
+    the existing-record picker (`existingDetailIfPatient`, read off the
+    stored resource), and a row's
     detail (`RowDetail`): a
     Patient's birthDate and gender ("No birthDate"), a Practitioner's key
     identifier in mono ("No identifier"), any other record's resolved
