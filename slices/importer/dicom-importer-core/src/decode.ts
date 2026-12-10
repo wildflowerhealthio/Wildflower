@@ -199,6 +199,13 @@ const studyNotes = (ordered: readonly StudyFile[]): readonly FileSetNote.Type[] 
       )
     )
   }
+  if (ordered.every(({ header }) => header.studyDescription === undefined)) {
+    notes.push(
+      FileSetNote.attentionNeeded(
+        'No StudyDescription — the study is named by its modality and date alone.'
+      )
+    )
+  }
   // A one-file study's contribution is its whole section; only a study spread
   // across files needs each file's place in it spelled out.
   if (ordered.length > 1) {
