@@ -7,6 +7,13 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
  * and these tests deliberately leave the document empty, so importing it runs
  * the restoration and nothing else.
  */
+/**
+ * The test's first import loads the entry's whole module graph cold, which
+ * takes several seconds alone and well past Vitest's 5 s default beside other
+ * suites: generous, so a loaded runner fits.
+ */
+const IMPORT_TIMEOUT_MILLIS = 30_000
+
 const importEntry = async (url: string): Promise<void> => {
   window.history.replaceState(null, '', url)
   await import('./main.tsx')
@@ -32,11 +39,15 @@ describe('main.tsx', () => {
     stubMatchMedia()
   })
 
-  it('should restore a 404 redirect into the address bar, dropping the redirect parameter', async () => {
-    await importEntry('/importer/?redirect=/files&iss=https%3A%2F%2Fexample.com')
+  it(
+    'should restore a 404 redirect into the address bar, dropping the redirect parameter',
+    async () => {
+      await importEntry('/importer/?redirect=/files&iss=https%3A%2F%2Fexample.com')
 
-    expect(window.location.pathname).toBe('/importer/files')
-    expect(new URLSearchParams(window.location.search).has('redirect')).toBe(false)
-    expect(new URLSearchParams(window.location.search).get('iss')).toBe('https://example.com')
-  })
+      expect(window.location.pathname).toBe('/importer/files')
+      expect(new URLSearchParams(window.location.search).has('redirect')).toBe(false)
+      expect(new URLSearchParams(window.location.search).get('iss')).toBe('https://example.com')
+    },
+    IMPORT_TIMEOUT_MILLIS
+  )
 })
