@@ -3,7 +3,6 @@ import {
   type DecodedFileSet,
   type FileImporter,
   type FileSetRow,
-  FormatDecode,
   MetaSource,
   PickedFile,
   SectionedList,
@@ -11,10 +10,9 @@ import {
 import { Array as Arr, Effect, Function, Option, Order, type ParseResult, Schema } from 'effect'
 
 /**
- * The parts of Place that the import plan's copies (`fileCopiesOf`)
- * run over each file set of a format's decode: mint a source file for every
- * picked file, link and stamp `meta.source`, and read a set it cannot finish
- * as unreadable rows.
+ * The parts of Place that the import plan's file sets (`fileSetsOf`) run
+ * over each file set of a format's decode: mint a source file for every
+ * picked file, and link and stamp `meta.source`.
  *
  * @remarks
  * Per set, {@link mintSourceFiles} mints a source file for every picked file
@@ -23,8 +21,6 @@ import { Array as Arr, Effect, Function, Option, Order, type ParseResult, Schema
  * format's `linkSourceFile` over every source file and its
  * `linkToSourceFiles` over every record, then stamps every record's
  * `meta.source` with the set's representative source file.
- * {@link finishEachFileSet} runs a step over every set of a decode, each on
- * its own.
  *
  * @packageDocumentation
  */
@@ -114,57 +110,5 @@ const linkAndStamp = <TRow extends FileSetRow.Type>(
     return { sourceFiles: linked, records: stamped }
   })
 
-/**
- * The file sets of one format's decode Place finished, and a row
- * per picked file it could not read.
- */
-interface FinishedFileSets<TFinished> {
-  /** What `finishFileSet` made of each set it finished, in decode order. */
-  readonly finished: readonly TFinished[]
-  /** The rows the decode reported, then a row per picked file of each set it could not finish. */
-  readonly unreadableFiles: readonly FormatDecode.UnreadableFile[]
-}
-
-/**
- * Finish every file set of one format's decode with `finishFileSet`,
- * concurrently and each on its own.
- *
- * @param importer - The format's importer, whose `sourceFileFormat` is the
- *   `PickedFile.Format` provided to `finishFileSet`
- * @param decoded - The format's decode, as its `decode` returned it
- * @param finishFileSet - What Place makes of one set
- * @returns The sets finished, never failing: a set `finishFileSet` fails on
- *   (a source file that cannot be built, a record naming a file none of its
- *   picked files identifies as) is an `unreadableFiles` row per picked file,
- *   after the rows the decode already reported, while the rest are finished
- */
-const finishEachFileSet = <TFormat extends string, TFinished>(
-  importer: PlacingFormat,
-  decoded: FormatDecode.Decoded<TFormat>,
-  finishFileSet: (
-    fileSet: DecodedFileSet.Type
-  ) => Effect.Effect<
-    TFinished,
-    ParseResult.ParseError | FileImporter.SourceFileNotFound,
-    PickedFile.Format
-  >
-): Effect.Effect<FinishedFileSets<TFinished>> =>
-  Effect.partition(
-    decoded.fileSets,
-    (fileSet) =>
-      Effect.mapError(finishFileSet(fileSet), (error) =>
-        fileSet.pickedFiles.map(({ pickedFile }) =>
-          FormatDecode.makeUnreadableFile(decoded.format, pickedFile, error)
-        )
-      ),
-    { concurrency: 'unbounded' }
-  ).pipe(
-    Effect.map(([rejected, finished]): FinishedFileSets<TFinished> => ({
-      finished,
-      unreadableFiles: [...decoded.unreadableFiles, ...rejected.flat()],
-    })),
-    Effect.provideService(PickedFile.Format, importer.sourceFileFormat)
-  )
-
-export { finishEachFileSet, linkAndStamp, mintSourceFiles }
+export { linkAndStamp, mintSourceFiles }
 export type { PlacingFormat }

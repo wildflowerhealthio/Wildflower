@@ -3,13 +3,17 @@ import {
   type FhirResourceWithId,
   literalReferenceOf,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { IncomingRecord, type Suggestion } from '@wildflowerhealthio/importer-core/domain'
+import {
+  FileSet,
+  IncomingRecord,
+  notesOf,
+  type Suggestion,
+} from '@wildflowerhealthio/importer-core/domain'
 import {
   type DecodeRequirements,
-  defaultFormatSettings,
   type FormatKind,
+  formatKinds,
   formatRegistry,
-  type FormatSettings,
   isSourceFileOf,
 } from '@wildflowerhealthio/importer-core/formats'
 import {
@@ -19,7 +23,7 @@ import {
 import { noServer } from '@wildflowerhealthio/importer-core/planning'
 import { type PlanResolution } from '@wildflowerhealthio/importer-core/review'
 import { type FileSetNote, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
-import { DateTime, Effect, Option, Order, Schema } from 'effect'
+import { DateTime, Effect, Option, Order, Predicate, Schema } from 'effect'
 
 /**
  * A picked batch imported headless through `importer-core` with every
@@ -59,19 +63,22 @@ interface EmptyServerImport {
   readonly written: readonly unknown[]
   /** Every resolved record of the plan as a row, in plan order. */
   readonly plan: readonly ResolvedRecordRow[]
-  /** Every claimed format's decode notes, each by its job, by format. */
+  /** Every note of each claimed format's file sets (`notesOf`), each by its job, by format. */
   readonly notes: Readonly<Record<string, readonly FileSetNote.Type[]>>
   /** Every written source file, picked again as the server's source-file list picks it. */
   readonly sourceFileRePicks: readonly SourceFileRePick[]
 }
 
 /**
- * Every format's default settings, the DICOM time zone fixed: its default is
+ * The format registry with DICOM's default time zone fixed: its default is
  * the runtime's own zone, which would make a golden depend on the machine.
  */
-const SETTINGS: FormatSettings = {
-  ...defaultFormatSettings,
-  dicom: { timeZone: DateTime.zoneUnsafeMakeNamed('America/Toronto') },
+const REGISTRY = {
+  ...formatRegistry,
+  dicom: {
+    ...formatRegistry.dicom,
+    defaultSettings: { timeZone: DateTime.zoneUnsafeMakeNamed('America/Toronto') },
+  },
 }
 
 const encodeResource = Schema.encodeSync(FhirResourceSchema)
@@ -80,13 +87,17 @@ const encodeResource = Schema.encodeSync(FhirResourceSchema)
 const suggestedImportOf = (
   picks: readonly PickedFile.NamedBytes[]
 ): Effect.Effect<SuggestedImport, unknown, DecodeRequirements> =>
-  importWithSuggestions(formatRegistry, SETTINGS, picks, noServer)
+  importWithSuggestions(REGISTRY, picks, noServer)
+
+/** Every format that read a file set of `imported`, in registry order. */
+const claimedFormatsOf = (imported: SuggestedImport): readonly FormatKind[] =>
+  formatKinds.filter((format) => imported.fileSets.some(({ origin }) => origin.format === format))
 
 /** Every source file among `imported`'s resources, beside the claimed format it is a source file of. */
 const sourceFilesOf = (
   imported: SuggestedImport
 ): readonly (readonly [FormatKind, FhirResourceWithId])[] =>
-  imported.formats.flatMap(({ format }) =>
+  claimedFormatsOf(imported).flatMap((format) =>
     imported.resources
       .filter((resource) => isSourceFileOf(format, resource))
       .map((resource) => [format, resource] as const)
@@ -138,9 +149,10 @@ const importOntoEmptyServer = (
     const imported = yield* suggestedImportOf(picks)
     const unread = [
       ...imported.unrecognizedFiles.map(({ title }) => title),
-      ...imported.formats.flatMap(({ unreadableFiles }) =>
-        unreadableFiles.map(({ title }) => title)
-      ),
+      ...imported.unreadableFiles.map(({ title }) => title),
+      ...imported.fileSets
+        .filter(Predicate.not(FileSet.isRead))
+        .flatMap(({ origin }) => origin.pickedFiles.map(({ fileName }) => fileName)),
     ]
     if (unread.length > 0) return yield* Effect.fail(`Not read: ${unread.join(', ')}`)
 
@@ -156,9 +168,11 @@ const importOntoEmptyServer = (
         .map((resource) => encodeResource(resource)),
       plan: resolvedRecordRowsOf(imported),
       notes: Object.fromEntries(
-        imported.formats.map(({ format, notes }) => [
+        claimedFormatsOf(imported).map((format) => [
           format,
-          notes.flatMap((fileSet) => fileSet.notes),
+          imported.fileSets
+            .filter(({ origin }) => origin.format === format)
+            .flatMap((fileSet) => notesOf(REGISTRY, imported, fileSet)),
         ])
       ),
       sourceFileRePicks,

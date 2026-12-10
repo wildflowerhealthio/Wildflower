@@ -24,6 +24,7 @@ import {
   detached,
   observationWire,
   PICKED_FILE,
+  placedCopiesOf,
   prescriptionWire,
   runAgainst,
   SOURCE,
@@ -31,7 +32,6 @@ import {
   stored,
   tyraWire,
 } from '../../testing/plan-import.test-helpers.ts'
-import { fileCopiesOf } from '../read-files/file-copies-of.ts'
 import * as MatchedRecords from './match/matched-records.ts'
 import { matchAgainstServer, type Matcher, noServer } from './match/matcher.ts'
 import { planImport } from './plan-import.ts'
@@ -84,6 +84,7 @@ const decodedOfFileSets = (fileSets: readonly TestFileSet[]): FormatDecode.Decod
       })
     ),
     unreadableFiles: [],
+    unreadableFileSets: [],
   }
 }
 
@@ -146,8 +147,8 @@ const ehrAndLabFile = (): FormatDecode.Decoded<'har'> =>
 describe('planImport', () => {
   it('should find a re-imported source file and record the same as existing under their derived ids', async () => {
     // Arrange
-    const { copies } = await Effect.runPromise(
-      fileCopiesOf({ sourceFileFormat }, decodedOf([['tyra', detached(tyraWire)]]))
+    const copies = await Effect.runPromise(
+      placedCopiesOf({ sourceFileFormat }, decodedOf([['tyra', detached(tyraWire)]]))
     )
     const storedSourceFile = await Effect.runPromise(
       Schema.encode(PickedFile.FromDocumentReference)(PICKED_FILE).pipe(
@@ -177,8 +178,8 @@ describe('planImport', () => {
 
   it('should give an entry a server record sits under the provisional id of another id if saved as new, and every other entry its provisional id', async () => {
     // Arrange
-    const { copies } = await Effect.runPromise(
-      fileCopiesOf(
+    const copies = await Effect.runPromise(
+      placedCopiesOf(
         { sourceFileFormat },
         decodedOf([
           ['tyra', detached(tyraWire)],
@@ -204,8 +205,8 @@ describe('planImport', () => {
 
   it('should plan one Binary record, not two, when two file sets bring the same DocumentReference and the same Binary at one URL', async () => {
     // Arrange
-    const { copies } = await Effect.runPromise(
-      fileCopiesOf({ sourceFileFormat }, twoCapturesOfOneBinary())
+    const copies = await Effect.runPromise(
+      placedCopiesOf({ sourceFileFormat }, twoCapturesOfOneBinary())
     )
 
     // Act
@@ -230,7 +231,7 @@ describe('planImport', () => {
 
   it('should reference the EHR file’s Patient carrying a health card number, not the placeholder Patient the lab file’s reference to it names', async () => {
     // Arrange
-    const { copies } = await Effect.runPromise(fileCopiesOf({ sourceFileFormat }, ehrAndLabFile()))
+    const copies = await Effect.runPromise(placedCopiesOf({ sourceFileFormat }, ehrAndLabFile()))
 
     // Act
     const { result } = await runAgainst(planImport(copies, matchAgainstServer), [])
@@ -257,7 +258,7 @@ describe('planImport', () => {
       ['tyra', detached(tyraWire)],
       ['rx-1', detached(prescriptionWire)],
     ])
-    const { copies } = await Effect.runPromise(fileCopiesOf({ sourceFileFormat }, decoded))
+    const copies = await Effect.runPromise(placedCopiesOf({ sourceFileFormat }, decoded))
     const { resources: written } = await Effect.runPromise(
       importCopiesWithSuggestions(copies, noServer)
     )
@@ -280,8 +281,8 @@ describe('planImport', () => {
 
   it('should suggest saving every record as new with no server, sending nothing', async () => {
     // Arrange
-    const { copies } = await Effect.runPromise(
-      fileCopiesOf(
+    const copies = await Effect.runPromise(
+      placedCopiesOf(
         { sourceFileFormat },
         decodedOf([
           ['tyra', detached(tyraWire)],
@@ -302,8 +303,8 @@ describe('planImport', () => {
 
   it('should die when its matcher answers about other records than the ones asked', async () => {
     // Arrange
-    const { copies } = await Effect.runPromise(
-      fileCopiesOf(
+    const copies = await Effect.runPromise(
+      placedCopiesOf(
         { sourceFileFormat },
         decodedOf([
           ['tyra', detached(tyraWire)],

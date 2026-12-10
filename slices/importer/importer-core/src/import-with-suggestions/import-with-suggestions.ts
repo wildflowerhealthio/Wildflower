@@ -10,14 +10,13 @@ import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Data, DateTime, Effect, Option } from 'effect'
 
 import {
-  type BatchCopies,
+  type BatchAsRead,
   copiesOf,
   ImportPlan,
   IncomingRecord,
   type PlacedResource,
   type RecordKey,
 } from '../domain/index.ts'
-import type { FormatSettings } from '../formats/index.ts'
 import { type Matcher, planImport, type ReadRegistry, readPickedFiles } from '../planning/index.ts'
 import { ImportWrite, type PlanResolution, resolvePlan } from '../review/index.ts'
 
@@ -51,14 +50,14 @@ interface SuggestedWrite {
 }
 
 /**
- * A run's result: the batch as read (`readPickedFiles`), each claimed
- * format's `FormatCopies` (its format, copies, notes and unreadable files)
- * in registry order and the picks no format claimed, beside the plan
- * resolved and the resources of the one transaction that writes it
- * ({@link SuggestedWrite}). `formats[].copies` are the copies the plan was
- * built from, the same resources the resolution's records hold.
+ * A run's result: the batch as read (`readPickedFiles`), its file sets in
+ * plan order, the picks a format claimed that are in no file set and the
+ * picks no format claimed, beside the plan resolved and the resources of
+ * the one transaction that writes it ({@link SuggestedWrite}). The file
+ * sets' copies are the copies the plan was built from, the same resources
+ * the resolution's records hold.
  */
-interface SuggestedImport extends BatchCopies, SuggestedWrite {}
+interface SuggestedImport extends Omit<BatchAsRead, 'readAt'>, SuggestedWrite {}
 
 /** The records of `plan` under `keys`, each named by its key and its title. */
 const undecidedRecordsOf = (
@@ -78,8 +77,7 @@ const undecidedRecordsOf = (
  * (`resolvePlan`) at the clock's instant, read once, and written
  * (`ImportWrite.of`).
  *
- * @param copies - Every copy of the import, in plan order (`copiesOf`, or
- *   one format's `fileCopiesOf`)
+ * @param copies - Every copy of the import, in plan order (`copiesOf`)
  * @param matcher - `matchAgainstServer` to match against the FHIR
  *   server, or `noServer` for an import with no server, every record then
  *   saved as new
@@ -108,8 +106,8 @@ const importCopiesWithSuggestions = <E, R>(
  * read as copies of records (`readPickedFiles`) and its copies imported
  * ({@link importCopiesWithSuggestions}).
  *
- * @param registry - The registered formats
- * @param settings - Every format's settings
+ * @param registry - The registered formats, each file set read under its
+ *   format's `defaultSettings`
  * @param picks - The batch, in pick order
  * @param matcher - `matchAgainstServer` to match against the FHIR
  *   server, or `noServer` for an import with no server, every record then
@@ -119,20 +117,18 @@ const importCopiesWithSuggestions = <E, R>(
  *   has to decide, and with whatever `matcher` fails with
  *
  * @remarks
- * A file set Place cannot finish is reported as an unreadable row
- * per picked file of its format, as `readPickedFiles` reports it, and the
- * rest of the batch is imported.
+ * A file set its decode rejects, or Place cannot finish, is `Unreadable`,
+ * as `readPickedFiles` reads it, and the rest of the batch is imported.
  */
 const importWithSuggestions = <E, R, RMatch>(
   registry: ReadRegistry<R>,
-  settings: FormatSettings,
   picks: readonly PickedFile.NamedBytes[],
   matcher: Matcher<E, RMatch>
 ): Effect.Effect<SuggestedImport, E | UndecidedRecords, R | RMatch> =>
   Effect.gen(function* () {
-    const batchCopies = yield* readPickedFiles(registry, settings, picks)
-    const suggestedWrite = yield* importCopiesWithSuggestions(copiesOf(batchCopies), matcher)
-    return { ...batchCopies, ...suggestedWrite }
+    const read = yield* readPickedFiles(registry, picks)
+    const suggestedWrite = yield* importCopiesWithSuggestions(copiesOf(read), matcher)
+    return { ...read, ...suggestedWrite }
   })
 
 export { importCopiesWithSuggestions, importWithSuggestions, UndecidedRecords }

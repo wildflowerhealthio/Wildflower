@@ -12,16 +12,17 @@ import { type FormatKind, formatKinds, type FormatSettings } from '../../formats
 /**
  * The first step of the read half of an import, as pure functions over the
  * registry: split a picked batch by the format that claims each file.
- * `readPickedFiles` and `readFormatAgain` are built from it, with
- * `decodeFormat`. No writes, and no services.
+ * `readPickedFiles` is built from it, with `fileSetsOf`. No writes, and no
+ * services.
  *
  * @packageDocumentation
  */
 
 /**
  * The registry surface the read half needs: each format's `format` and
- * `detect` (to identify a pick), `decode` (to read it), and its source-file
- * constants and hooks (to import it). Not the whole `BoundFormat`, so a test
+ * `detect` (to identify a pick), `defaultSettings` and `decode` (to read
+ * it), its source-file constants and hooks (to import it), and the notes it
+ * makes across file sets (`notesOf`). Not the whole `BoundFormat`, so a test
  * can stand up a fake registry with just these fields.
  *
  * @typeParam R - What the registry's decodes require, together: the real
@@ -31,7 +32,14 @@ import { type FormatKind, formatKinds, type FormatSettings } from '../../formats
 type ReadRegistry<out R = unknown> = {
   readonly [K in FormatKind]: Pick<
     FileImporter.Type<FormatSettings[K], K, R>,
-    'format' | 'detect' | 'decode' | 'sourceFileFormat' | 'linkSourceFile' | 'linkToSourceFiles'
+    | 'format'
+    | 'detect'
+    | 'defaultSettings'
+    | 'decode'
+    | 'sourceFileFormat'
+    | 'linkSourceFile'
+    | 'linkToSourceFiles'
+    | 'notesAcrossFileSets'
   >
 }
 

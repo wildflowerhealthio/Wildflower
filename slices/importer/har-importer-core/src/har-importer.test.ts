@@ -133,9 +133,9 @@ const pickedHar = (): PickedFile.Type => ({
 const decodeOne = async (file: PickedFile.Type): Promise<DecodedFileSet.Type> => {
   const result = await Effect.runPromise(harImporter.decode([file], null))
   const [fileSet] = result.fileSets
-  if (result.unreadableFiles.length > 0 || fileSet === undefined) {
+  if (result.unreadableFileSets.length > 0 || fileSet === undefined) {
     throw new Error(
-      `Expected a readable result, got ${result.unreadableFiles.length} unreadable files`
+      `Expected a readable result, got ${result.unreadableFileSets.length} unreadable file sets`
     )
   }
   return fileSet
@@ -294,7 +294,7 @@ describe('harImporter.decode', () => {
     ])
   })
 
-  it('should report bytes that are not a well-formed HAR as one unreadable file', async () => {
+  it('should report bytes that are not a well-formed HAR as one unreadable file set', async () => {
     const file: PickedFile.Type = {
       id: '0:archive.har',
       fileName: 'archive.har',
@@ -303,9 +303,13 @@ describe('harImporter.decode', () => {
     const result = await Effect.runPromise(harImporter.decode([file], null))
 
     expect(result.fileSets).toHaveLength(0)
-    expect(result.unreadableFiles).toHaveLength(1)
-    expect(result.unreadableFiles[0]?.title).toBe('archive.har')
-    expect(result.unreadableFiles[0]?.error._tag).toBe('ParseError')
+    expect(result.unreadableFiles).toEqual([])
+    expect(
+      result.unreadableFileSets.map(({ pickedFiles, error }) => [
+        pickedFiles.map(({ fileName }) => fileName),
+        error._tag,
+      ])
+    ).toEqual([[['archive.har'], 'ParseError']])
   })
 })
 

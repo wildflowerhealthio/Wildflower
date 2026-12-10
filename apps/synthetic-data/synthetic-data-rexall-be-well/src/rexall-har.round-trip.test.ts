@@ -10,9 +10,10 @@ import type {
   Patient,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { harImporter } from '@wildflowerhealthio/har-importer-core'
-import { isSourceFileOf } from '@wildflowerhealthio/importer-core/formats'
+import { copiesOf, FileSet, notesOf } from '@wildflowerhealthio/importer-core/domain'
+import { formatRegistry, isSourceFileOf } from '@wildflowerhealthio/importer-core/formats'
 import { importCopiesWithSuggestions } from '@wildflowerhealthio/importer-core/import-with-suggestions'
-import { fileCopiesOf, noServer } from '@wildflowerhealthio/importer-core/planning'
+import { fileSetsOf, noServer } from '@wildflowerhealthio/importer-core/planning'
 import { FileSetNote, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import {
@@ -31,7 +32,7 @@ import {
   type StoryCase,
   storyCaseArbitrary,
 } from '@wildflowerhealthio/synthetic-data-fundamentals/test-helpers'
-import { DateTime, Effect, Option, Schema } from 'effect'
+import { DateTime, Effect, Option, Predicate, Schema } from 'effect'
 import * as fc from 'fast-check'
 import { describe, expect, test } from 'vite-plus/test'
 
@@ -44,7 +45,7 @@ import { rexallAccountArbitrary } from './test-helpers.ts'
  * (`har-importer-core`'s `harImporter.decode`, which recognizes the traffic
  * through `rexall-be-well-source`, decodes the carebook STU3 dialect to R4,
  * promotes its extensions and detaches the resources) and the import plan
- * (`importer-core`'s `fileCopiesOf` and `importCopiesWithSuggestions`, every suggestion taken
+ * (`importer-core`'s `fileSetsOf` and `importCopiesWithSuggestions`, every suggestion taken
  * onto a server that holds nothing), then read the way the medication views
  * read them (`medication-core`).
  *
@@ -82,18 +83,18 @@ const importHar = async (har: string): Promise<Imported> => {
     fileName: 'rexall.har',
     bytes: new TextEncoder().encode(har),
   }
-  const formatCopies = await Effect.runPromise(
-    harImporter
-      .decode([picked], null)
-      .pipe(Effect.flatMap((decoded) => fileCopiesOf(harImporter, decoded)))
-  )
+  const decoded = await Effect.runPromise(harImporter.decode([picked], null))
+  const fileSets = await Effect.runPromise(fileSetsOf(harImporter, null, decoded))
   const { resources: written } = await Effect.runPromise(
-    importCopiesWithSuggestions(formatCopies.copies, noServer)
+    importCopiesWithSuggestions(copiesOf({ fileSets }), noServer)
   )
   const resources = written.filter((resource) => !isSourceFileOf('har', resource))
   return {
-    notes: formatCopies.notes.flatMap((fileSet) => fileSet.notes),
-    unreadableFiles: formatCopies.unreadableFiles,
+    notes: fileSets.flatMap((fileSet) => notesOf(formatRegistry, { fileSets }, fileSet)),
+    unreadableFiles: [
+      ...decoded.unreadableFiles,
+      ...fileSets.filter(Predicate.not(FileSet.isRead)),
+    ],
     resources,
     requests: resources.flatMap((resource) =>
       resource.resourceType === 'MedicationRequest' && resource.id !== null

@@ -16,6 +16,7 @@ import type { LifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-impor
 import { Array as Arr, Data, Match, Option } from 'effect'
 
 import type * as ExistingRecordQuery from '../existing-picker/existing-record-query.ts'
+import type { FileSetTitle } from '../file-set-title.ts'
 
 /** The kicker over the summary card's title: the plan is not written yet. */
 const IMPORT_PLAN_KICKER = 'Import plan · not imported yet'
@@ -816,25 +817,6 @@ const dicomSettingsLine = ({ timeZone }: DicomSettings): string => timeZone.id
 const lifeLabsSettingsLine = ({ timeZone, healthCardProvince }: LifeLabsPdfSettings): string =>
   `${timeZone.id} · ${HealthCardProvince.names[healthCardProvince]} health card`
 
-/**
- * The muted line beside Settings: what the settings say, then, when the
- * format brings several file sets, that they are one format's, "America/Toronto
- * · for every DICOM image in this import".
- */
-const settingsSummaryLine = ({
-  statement,
-  formatTitle,
-  formatFileSets,
-}: {
-  /** What the settings say (`dicomSettingsLine`, `lifeLabsSettingsLine`). */
-  readonly statement: string
-  /** The format's display title, as each of its sections is headed. */
-  readonly formatTitle: string
-  /** How many file sets of the format the import holds. */
-  readonly formatFileSets: number
-}): string =>
-  formatFileSets > 1 ? `${statement} · for every ${formatTitle} in this import` : statement
-
 /** Said while the files are read again under changed settings: why Import waits. */
 const READING_AGAIN_MESSAGE = 'Reading the files again under the new settings…'
 
@@ -843,31 +825,42 @@ const PLAN_READ_BEFORE_SENTENCE =
   'The import plan shown was read under the settings before, and Import writes that plan.'
 
 /**
- * Said, above the write bar, when the settings of the formats titled
- * `formatTitles` were not applied. It opens with why, then says which plan
- * is shown ({@link PLAN_READ_BEFORE_SENTENCE}).
+ * Whose settings a settings-not-applied message is about: the one file
+ * set's file names, "chest.dcm", or how many file sets, "2 groups of
+ * files". "Groups of files" is the page's word for file sets.
+ */
+const settingsNotAppliedTo = (fileSetTitles: Arr.NonEmptyReadonlyArray<FileSetTitle>): string =>
+  fileSetTitles.length === 1
+    ? Arr.headNonEmpty(fileSetTitles).fileNames
+    : `${fileSetTitles.length} groups of files`
+
+/**
+ * Said, above the write bar, when the settings of the file sets titled
+ * `fileSetTitles` were not applied. It opens with why, naming whose
+ * settings ({@link settingsNotAppliedTo}), then says which plan is shown
+ * ({@link PLAN_READ_BEFORE_SENTENCE}).
  *
  * - The files could not be read again (`ReadingFilesFailed`): "The files
- *   could not be read again under the new DICOM image settings."
+ *   could not be read again under the new settings for chest.dcm."
  * - They were read again, and the batch could not be planned against the
  *   server (`PlanningBatchFailed`): "The files were read again under the
- *   new DICOM image settings, but their records could not be matched
+ *   new settings for chest.dcm, but their records could not be matched
  *   against the server."
- * - No read again failed under the settings as set: "The new DICOM image
- *   settings were not applied."
+ * - No read again failed under the requested settings: "The new settings
+ *   for chest.dcm were not applied."
  */
 const settingsNotAppliedMessage = (
-  formatTitles: readonly string[],
+  fileSetTitles: Arr.NonEmptyReadonlyArray<FileSetTitle>,
   readAgainFailure: Option.Option<ReadAgainFailure>
 ): string => {
-  const titles = formatTitles.join(' and ')
+  const appliedTo = settingsNotAppliedTo(fileSetTitles)
   const why = Option.match(readAgainFailure, {
-    onNone: () => `The new ${titles} settings were not applied.`,
+    onNone: () => `The new settings for ${appliedTo} were not applied.`,
     onSome: ReadAgainFailure.$match({
       ReadingFilesFailed: () =>
-        `The files could not be read again under the new ${titles} settings.`,
+        `The files could not be read again under the new settings for ${appliedTo}.`,
       PlanningBatchFailed: () =>
-        `The files were read again under the new ${titles} settings, but their records could not be matched against the server.`,
+        `The files were read again under the new settings for ${appliedTo}, but their records could not be matched against the server.`,
     }),
   })
   return `${why} ${PLAN_READ_BEFORE_SENTENCE}`
@@ -1185,7 +1178,6 @@ export {
   setEveryLabel,
   SETTINGS_LABEL,
   settingsNotAppliedMessage,
-  settingsSummaryLine,
   SHOW_LABEL,
   showMoreLabel,
   SIMILAR_RECORDS_HEADING,

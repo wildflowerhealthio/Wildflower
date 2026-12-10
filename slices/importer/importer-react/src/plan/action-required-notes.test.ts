@@ -1,9 +1,9 @@
-import { type BatchCopies, FileSetOrigin } from '@wildflowerhealthio/importer-core/domain'
-import type { FormatKind } from '@wildflowerhealthio/importer-core/formats'
+import { type BatchAsRead, FileSetOrigin } from '@wildflowerhealthio/importer-core/domain'
 import { FileSetNote, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { actionRequiredNotesOf } from './action-required-notes.ts'
+import { readUnderDefaultSettings } from './plan.test-helpers.ts'
 
 /** A picked file of `fileName` at batch position `position`. */
 const pickedFile = (position: number, fileName: string): PickedFile.Type => ({
@@ -17,24 +17,14 @@ const p2 = FileSetOrigin.fromPickedFiles('dicom', [pickedFile(1, 'P2.dcm')])
 const p3 = FileSetOrigin.fromPickedFiles('dicom', [pickedFile(2, 'P3.dcm')])
 const capture = FileSetOrigin.fromPickedFiles('har', [pickedFile(3, 'a.har')])
 
-/** A batch of each format's file sets' notes, in order, and nothing else. */
+/** A batch of file sets, each read with no record and noting `notes`, in order. */
 const batchOf = (
-  formats: readonly {
-    readonly format: FormatKind
-    readonly notes: readonly {
-      readonly origin: FileSetOrigin.Type
-      readonly notes: readonly [FileSetNote.Type, ...FileSetNote.Type[]]
-    }[]
+  fileSets: readonly {
+    readonly origin: FileSetOrigin.Type
+    readonly notes: readonly FileSetNote.Type[]
   }[]
-): BatchCopies => ({
-  formats: formats.map(({ format, notes }) => ({
-    format,
-    files: [],
-    copies: [],
-    notes,
-    unreadableFiles: [],
-  })),
-  unrecognizedFiles: [],
+): Pick<BatchAsRead, 'fileSets'> => ({
+  fileSets: fileSets.map(({ origin, notes }) => readUnderDefaultSettings(origin, [], notes)),
 })
 
 const shared = (): FileSetNote.Type => FileSetNote.actionRequired('Import only one of them.')
@@ -45,13 +35,8 @@ describe('actionRequiredNotesOf', () => {
     expect(
       actionRequiredNotesOf(
         batchOf([
-          {
-            format: 'dicom',
-            notes: [
-              { origin: p1, notes: [FileSetNote.routine('a.dcm: series 1.'), shared()] },
-              { origin: p2, notes: [shared()] },
-            ],
-          },
+          { origin: p1, notes: [FileSetNote.routine('a.dcm: series 1.'), shared()] },
+          { origin: p2, notes: [shared()] },
         ])
       )
     ).toEqual([
@@ -66,18 +51,10 @@ describe('actionRequiredNotesOf', () => {
     expect(
       actionRequiredNotesOf(
         batchOf([
-          {
-            format: 'har',
-            notes: [{ origin: capture, notes: [FileSetNote.attentionNeeded('Could not parse.')] }],
-          },
-          {
-            format: 'dicom',
-            notes: [
-              { origin: p1, notes: [other()] },
-              { origin: p2, notes: [shared()] },
-              { origin: p3, notes: [other()] },
-            ],
-          },
+          { origin: capture, notes: [FileSetNote.attentionNeeded('Could not parse.')] },
+          { origin: p1, notes: [other()] },
+          { origin: p2, notes: [shared()] },
+          { origin: p3, notes: [other()] },
         ])
       )
     ).toEqual([

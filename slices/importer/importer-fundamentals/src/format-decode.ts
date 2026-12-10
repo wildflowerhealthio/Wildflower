@@ -22,9 +22,9 @@
  * @packageDocumentation
  */
 
-import { type ParseResult } from 'effect'
+import type { Array as Arr, ParseResult } from 'effect'
+
 import type * as DecodedFileSet from './decoded-file-set.ts'
-import type * as FileImporter from './file-importer.ts'
 import type * as PickedFile from './picked-file.ts'
 
 /** The id of one format's files — deterministic in its files and their order. */
@@ -47,25 +47,34 @@ const sourceFileKey = (file: PickedFile.Type): string =>
 
 /**
  * One format's decode, file set by file set, as its `decode` returns it:
- * `importer-core`'s `fileCopiesOf` reads it as the format's copies of records.
+ * `importer-core`'s `fileSetsOf` reads it as the format's file sets.
  */
 interface Decoded<TFormat extends string> {
   readonly format: TFormat
   readonly files: readonly PickedFile.Type[]
+  /** The file sets its decode read, in the order of their first picked files. */
   readonly fileSets: readonly DecodedFileSet.Type[]
+  /** The picked files its `groupBy` put in no file set, in pick order. */
   readonly unreadableFiles: readonly UnreadableFile[]
+  /** The file sets its decode rejected, in the order of their first picked files. */
+  readonly unreadableFileSets: readonly UnreadableFileSet[]
+}
+
+/** One file set its format's decode rejected: its picked files, in pick order, and why. */
+interface UnreadableFileSet {
+  readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>
+  readonly error: ParseResult.ParseError
 }
 
 /**
- * One picked file that yielded nothing reviewable, and why: its decode
- * rejected it (`ParseError`), or a record read out of its set named a file no
- * picked file identifies as (`FileImporter.SourceFileNotFound`).
+ * One picked file its format's `groupBy` put in no file set, because it
+ * states no key to group it by, and why (`ParseError`).
  */
 interface UnreadableFile {
   readonly id: string
   readonly title: string
   readonly pickedFile: PickedFile.Type
-  readonly error: ParseResult.ParseError | FileImporter.SourceFileNotFound
+  readonly error: ParseResult.ParseError
 }
 
 /** The {@link UnreadableFile} row one picked file of `format` is reported as. */
@@ -81,4 +90,4 @@ const makeUnreadableFile = (
 })
 
 export { keyPrefix, makeFileId, makeId, makeUnreadableFile, sourceFileKey, titleOf }
-export type { Decoded, UnreadableFile }
+export type { Decoded, UnreadableFile, UnreadableFileSet }

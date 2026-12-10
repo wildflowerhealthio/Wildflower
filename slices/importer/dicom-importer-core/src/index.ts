@@ -11,9 +11,9 @@ export {
   decodeStudy,
   sectionTitle,
   sharedStudyNote,
+  sharedStudyNotesOf,
   studyGroupKey,
   studyKey,
-  withSharedStudyNotes,
   type StudyFile,
 } from './decode.ts'
 export { detectDicom } from './detect.ts'

@@ -2,8 +2,8 @@
 
 The **LifeLabs PDF format's UI** for the importer slice: the
 `LifeLabsPdfSettingsPicker` (the report's time zone and health card
-province), mounted by the shell in its per-format settings form — a change
-re-decodes the batch's LifeLabs files under the new settings. Presentation and interaction only — nothing here decodes
+province), mounted by the shell in each LifeLabs report's Settings — a change
+re-decodes that report under the new settings. Presentation and interaction only — nothing here decodes
 a report, recognizes it, or writes resources. The format has no review UI of
 its own; the shell's generalized sectioned review (per-report sections,
 per-resource include/edit) covers it.
@@ -16,10 +16,10 @@ per-resource include/edit) covers it.
   `America/Vancouver`) suggested. The field keeps what is typed as its own
   draft and reports only a zone the runtime makes of it, as the
   `DateTime.TimeZone.Named` the settings hold, 400ms after
-  the last keystroke (flushed on blur or Enter): each report re-reads every
-  LifeLabs file, and a half-typed zone would make each report unreadable,
-  dropping its records from the import plan and the reviewer's choices on
-  them. An unrecognized name is flagged inline instead, and the import keeps
+  the last keystroke (flushed on blur or Enter): each zone it reports
+  re-reads the LifeLabs report, and a half-typed zone would make it
+  unreadable, dropping its records from the import plan and the reviewer's
+  choices on them. An unrecognized name is flagged inline instead, and the import keeps
   the last zone that was recognized. A zone set from outside while the picker
   is mounted replaces what it shows; its own report echoing back does not.
   Beside it, a `<select>` (tundra's `input-3`, the field's size) of

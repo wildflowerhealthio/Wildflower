@@ -11,10 +11,11 @@ import { Array as Arr, DateTime, Effect, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { ImportPlan, RecordChoice } from '../../domain/index.ts'
-import { matchAgainstServer, planImport, fileCopiesOf } from '../../planning/index.ts'
+import { matchAgainstServer, planImport } from '../../planning/index.ts'
 import {
   detached,
   observationWire,
+  placedCopiesOf,
   prescriptionWire,
   runAgainst,
   SOURCE,
@@ -29,7 +30,7 @@ import { resolvePlan } from './resolve-plan.ts'
  * Covers a server record linked by a later import: a reference the server
  * holds by type and identifier alone, a stub "don't add" left or a reference
  * whose target no file held, gains its link when a later import brings its
- * target, through `fileCopiesOf`, `planImport`, `resolvePlan` and
+ * target, through `fileSetsOf`, `planImport`, `resolvePlan` and
  * `ImportWrite.of` against the server the first import wrote.
  */
 
@@ -64,6 +65,7 @@ const decodedOf = (
       })
     ),
     unreadableFiles: [],
+    unreadableFileSets: [],
   }
 }
 
@@ -76,7 +78,7 @@ const importOnto = async (
   readonly resolution: PlanResolution.Type
   readonly written: readonly FhirResourceWithId[]
 }> => {
-  const { copies } = await Effect.runPromise(fileCopiesOf({ sourceFileFormat }, decoded))
+  const copies = await Effect.runPromise(placedCopiesOf({ sourceFileFormat }, decoded))
   const { result: resolution } = await runAgainst(
     Effect.flatMap(planImport(copies, matchAgainstServer), (plan) =>
       Effect.map(DateTime.now, (now) => resolvePlan(now, choose(plan)))

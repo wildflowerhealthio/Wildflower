@@ -2,15 +2,16 @@ import { DataElement, Part10 } from '@wildflowerhealthio/dicom'
 import { dicomImporter } from '@wildflowerhealthio/dicom-importer-core'
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResource, withSubject } from '@wildflowerhealthio/fhir-r4/resources'
+import { copiesOf } from '@wildflowerhealthio/importer-core/domain'
 import {
   importCopiesWithSuggestions,
   type UndecidedRecords,
 } from '@wildflowerhealthio/importer-core/import-with-suggestions'
-import { fileCopiesOf, noServer } from '@wildflowerhealthio/importer-core/planning'
-import type { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
+import { fileSetsOf, noServer } from '@wildflowerhealthio/importer-core/planning'
+import type { FileImporter } from '@wildflowerhealthio/importer-fundamentals'
 import * as Seeding from '@wildflowerhealthio/synthetic-data-fundamentals/seeding'
 import { Person, StoryDay } from '@wildflowerhealthio/synthetic-data-fundamentals/story'
-import { Data, DateTime, Effect, Either } from 'effect'
+import { Data, DateTime, Effect, Either, type ParseResult } from 'effect'
 
 /**
  * The DICOM generator: a real, already de-identified image re-identified as a
@@ -58,7 +59,7 @@ class UnencodableValue extends Data.TaggedError('UnencodableValue')<{
 
 /** A re-identification the DICOM importer could not read back. */
 class UnreadableReidentifiedFile extends Data.TaggedError('UnreadableReidentifiedFile')<{
-  readonly error: FormatDecode.UnreadableFile['error']
+  readonly error: ParseResult.ParseError | FileImporter.SourceFileNotFound
 }> {}
 
 /** Who and when a de-identified image is re-identified as. */
@@ -385,7 +386,7 @@ const reidentify = (
 /**
  * Read a re-identified file as an import of it does, through the DICOM
  * importer and the import plan with every suggestion taken onto a server that
- * holds nothing (`importer-core`'s `fileCopiesOf`, then
+ * holds nothing (`importer-core`'s `fileSetsOf`, then
  * `importCopiesWithSuggestions` with `noServer`), and file what it makes on a
  * Patient another source's import made for the person.
  *
@@ -414,16 +415,20 @@ const importWithSubject = (
   subject: ReferenceType
 ): Effect.Effect<readonly FhirResource[], UnreadableReidentifiedFile | UndecidedRecords> =>
   Effect.gen(function* () {
-    const formatCopies = yield* dicomImporter
-      .decode([{ id: `0:${fileName}`, fileName, bytes: reidentifiedFile }], {
-        timeZone: EQUIPMENT_TIME_ZONE,
-      })
-      .pipe(Effect.flatMap((decoded) => fileCopiesOf(dicomImporter, decoded)))
-    const [unreadable] = formatCopies.unreadableFiles
+    const settings = { timeZone: EQUIPMENT_TIME_ZONE }
+    const decoded = yield* dicomImporter.decode(
+      [{ id: `0:${fileName}`, fileName, bytes: reidentifiedFile }],
+      settings
+    )
+    const fileSets = yield* fileSetsOf(dicomImporter, settings, decoded)
+    const [unreadable] = [
+      ...decoded.unreadableFiles,
+      ...fileSets.filter((fileSet) => fileSet._tag === 'Unreadable'),
+    ]
     if (unreadable !== undefined) {
       return yield* new UnreadableReidentifiedFile({ error: unreadable.error })
     }
-    const { resources } = yield* importCopiesWithSuggestions(formatCopies.copies, noServer)
+    const { resources } = yield* importCopiesWithSuggestions(copiesOf({ fileSets }), noServer)
     return resources
       .filter((resource) => resource.resourceType !== 'Patient')
       .map(withSubject(subject))

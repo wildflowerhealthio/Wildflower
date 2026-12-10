@@ -69,7 +69,7 @@ shell's shared `persistTransactionBundle`.
   `AttentionNeeded`. Place
   adopts the records and puts them under the source-file section described
   above. Never fails: a malformed source file comes back as that file's
-  `unreadableFiles` entry, leaving the batch's other files reviewable. Local
+  `unreadableFileSets` entry, leaving the batch's other files reviewable. Local
   keys are `responseId:index`, unique **within one decode of one source file**;
   Place prefixes each set's keys with its slot in the batch, so two source files
   in one pick cannot collide on `responseId:index`.

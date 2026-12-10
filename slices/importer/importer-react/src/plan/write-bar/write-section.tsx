@@ -58,7 +58,7 @@ const WriteSection = ({
           <p className={styles['write-section__line']}>{IMPORT_THESE_RECORDS_LINE}</p>
         )}
       </div>
-      <ActionRequiredNotices batchCopies={review.batchCopies} />
+      <ActionRequiredNotices batch={review} />
       {writeFailure.pipe(
         Option.map((failure) => <WriteFailureNotice key="write-failure" failure={failure} />),
         Option.getOrNull

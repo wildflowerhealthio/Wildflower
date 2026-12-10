@@ -1,9 +1,10 @@
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import type { FhirResource, Patient } from '@wildflowerhealthio/fhir-r4/resources'
 import { harImporter } from '@wildflowerhealthio/har-importer-core'
+import { copiesOf } from '@wildflowerhealthio/importer-core/domain'
 import { isSourceFileOf } from '@wildflowerhealthio/importer-core/formats'
 import { importCopiesWithSuggestions } from '@wildflowerhealthio/importer-core/import-with-suggestions'
-import { fileCopiesOf, noServer } from '@wildflowerhealthio/importer-core/planning'
+import { fileSetsOf, noServer } from '@wildflowerhealthio/importer-core/planning'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import type { Story } from '@wildflowerhealthio/synthetic-data-fundamentals/story'
@@ -65,13 +66,10 @@ const importHar = async (har: string): Promise<readonly FhirResource[]> => {
     fileName: 'pharmacy.har',
     bytes: new TextEncoder().encode(har),
   }
-  const formatCopies = await Effect.runPromise(
-    harImporter
-      .decode([picked], null)
-      .pipe(Effect.flatMap((decoded) => fileCopiesOf(harImporter, decoded)))
-  )
+  const decoded = await Effect.runPromise(harImporter.decode([picked], null))
+  const fileSets = await Effect.runPromise(fileSetsOf(harImporter, null, decoded))
   const { resources: written } = await Effect.runPromise(
-    importCopiesWithSuggestions(formatCopies.copies, noServer)
+    importCopiesWithSuggestions(copiesOf({ fileSets }), noServer)
   )
   const resources = written.filter((resource) => !isSourceFileOf('har', resource))
   return resources

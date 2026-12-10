@@ -11,24 +11,28 @@ import {
 } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { PositionedTextExtractor } from '@wildflowerhealthio/positioned-text'
-import { DateTime, Effect, Layer, Option, ParseResult, Schema } from 'effect'
+import {
+  Array as Arr,
+  DateTime,
+  Effect,
+  Layer,
+  Option,
+  ParseResult,
+  Predicate,
+  Schema,
+} from 'effect'
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import type { BatchCopies, FormatCopies, PlacedResource } from '../../domain/index.ts'
-import {
-  defaultFormatSettings,
-  type FormatKind,
-  formatKinds,
-  formatRegistry,
-} from '../../formats/index.ts'
+import { type BatchAsRead, FileSet, type PlacedResource } from '../../domain/index.ts'
+import { type FormatKind, formatKinds, formatRegistry } from '../../formats/index.ts'
 import { claimPicks, type ReadRegistry } from './claim-picks.ts'
-import { readPickedFiles, readFormatAgain } from './read-picked-files.ts'
+import { readFileSetAgain, readPickedFiles } from './read-picked-files.ts'
 
 /**
  * The batch read over a fake registry whose formats claim files by name
  * prefix and decode by a settings-driven rule — enough to pin the claiming,
- * the deterministic ids, and the settings re-read without any real
+ * the deterministic ids, and a file set read again without any real
  * format — plus one pass over the real registry to show the claiming holds
  * with a genuine DICOM file and a PDF beside an unrecognized one.
  */
@@ -57,30 +61,25 @@ const kindOf = (fileName: string): FormatKind | undefined => {
   return undefined
 }
 
-/** What `kind` read of `batch`, or `undefined` when the format took no part. */
-const formatCopiesIfRead = (
-  batch: BatchCopies,
+/** The file sets of `kind` in `batch`, in plan order. */
+const fileSetsOfFormat = (
+  batch: Pick<BatchAsRead, 'fileSets'>,
   kind: FormatKind
-): FormatCopies<FormatKind> | undefined => batch.formats.find(({ format }) => format === kind)
+): readonly FileSet.Type[] => batch.fileSets.filter(({ origin }) => origin.format === kind)
 
-/** What `kind` read of `batch`, failing the test when the format took no part. */
-const formatCopiesOf = (batch: BatchCopies, kind: FormatKind): FormatCopies<FormatKind> => {
-  const formatCopies = formatCopiesIfRead(batch, kind)
-  if (formatCopies === undefined) throw expect.fail(`expected ${kind} to take part`)
-  return formatCopies
-}
+/** Every importer-assigned key `fileSets`' records carry, in plan order. */
+const importerAssignedKeys = (fileSets: readonly FileSet.Type[]): readonly string[] =>
+  fileSets.flatMap(FileSet.recordsOf).map(({ importerAssignedKey }) => importerAssignedKey)
 
-/** Every importer-assigned key a format's copies carry, in plan order. */
-const importerAssignedKeys = (formatCopies: FormatCopies<FormatKind>): readonly string[] =>
-  formatCopies.copies.map(({ importerAssignedKey }) => importerAssignedKey)
+/** The records `fileSets` read out of their files, their source files left out. */
+const recordCopiesOf = (fileSets: readonly FileSet.Type[]): readonly PlacedResource.Type[] =>
+  fileSets
+    .flatMap(FileSet.recordsOf)
+    .filter(({ resource }) => resource.resourceType !== 'DocumentReference')
 
-/** The copies a format's decode read out of its files, its source files left out. */
-const recordCopiesOf = (formatCopies: FormatCopies<FormatKind>): readonly PlacedResource.Type[] =>
-  formatCopies.copies.filter(({ resource }) => resource.resourceType !== 'DocumentReference')
-
-/** Every note's text a format's file sets left, set by set. */
-const notesOf = (formatCopies: FormatCopies<FormatKind>): readonly string[] =>
-  formatCopies.notes.flatMap(({ notes }) => notes.map(({ text }) => text))
+/** Every note's text `fileSets` left, set by set. */
+const notesOf = (fileSets: readonly FileSet.Type[]): readonly string[] =>
+  fileSets.filter(FileSet.isRead).flatMap(({ notes }) => notes.map(({ text }) => text))
 
 /** A Patient its source calls `id`, detached as a decoder hands it over. */
 const fakeResource = (id: string): DetachedResource.Type =>
@@ -125,18 +124,21 @@ const fakeRegistry: ReadRegistry<never> = {
   har: {
     format: 'har',
     detect: (_b: Uint8Array, name: string) => kindOf(name) === 'har',
+    defaultSettings: null,
     decode: fakeDecode('har'),
     sourceFileFormat: sourceFileFormatOf('har'),
   },
   'lifelabs-pdf': {
     format: 'lifelabs-pdf',
     detect: (_b: Uint8Array, name: string) => kindOf(name) === 'lifelabs-pdf',
+    defaultSettings: formatRegistry['lifelabs-pdf'].defaultSettings,
     decode: fakeDecode('lifelabs-pdf'),
     sourceFileFormat: sourceFileFormatOf('lifelabs-pdf'),
   },
   dicom: {
     format: 'dicom',
     detect: (_b: Uint8Array, name: string) => kindOf(name) === 'dicom',
+    defaultSettings: formatRegistry.dicom.defaultSettings,
     decode: fakeDecode('dicom'),
     sourceFileFormat: sourceFileFormatOf('dicom'),
   },
@@ -179,24 +181,20 @@ describe('readPickedFiles', () => {
   it('property: every format gets its claimed files, unreadable files separate from decoded, unrecognized files collected', async () => {
     await fc.assert(
       fc.asyncProperty(batchArbitrary(8), async (picks) => {
-        const batch = await Effect.runPromise(
-          readPickedFiles(fakeRegistry, defaultFormatSettings, picks)
-        )
+        const batch = await Effect.runPromise(readPickedFiles(fakeRegistry, picks))
         const stamped = withIds(picks)
         for (const kind of formatKinds) {
           const expectedFiles = stamped.filter((pick) => kindOf(pick.fileName) === kind)
-          expect(formatCopiesIfRead(batch, kind) === undefined).toBe(expectedFiles.length === 0)
-        }
-        for (const formatCopies of batch.formats) {
-          const expectedFiles = stamped.filter(
-            (pick) => kindOf(pick.fileName) === formatCopies.format
-          )
-          expect(formatCopies.files).toEqual(expectedFiles)
+          const fileSets = fileSetsOfFormat(batch, kind)
+          expect(fileSets.flatMap(({ origin }) => origin.pickedFiles)).toEqual(expectedFiles)
           const expectedReadable = expectedFiles.filter((f) => f.bytes[0] !== 0)
           const expectedUnreadable = expectedFiles.filter((f) => f.bytes[0] === 0)
-          expect(recordCopiesOf(formatCopies).length).toBe(expectedReadable.length)
-          expect(formatCopies.unreadableFiles.length).toBe(expectedUnreadable.length)
+          expect(recordCopiesOf(fileSets).length).toBe(expectedReadable.length)
+          expect(fileSets.filter(Predicate.not(FileSet.isRead)).length).toBe(
+            expectedUnreadable.length
+          )
         }
+        expect(batch.unreadableFiles).toEqual([])
         const expectedUnrecognized = picks.filter((pick) => kindOf(pick.fileName) === undefined)
         expect(batch.unrecognizedFiles.length).toBe(expectedUnrecognized.length)
         for (const [index, file] of batch.unrecognizedFiles.entries()) {
@@ -207,62 +205,45 @@ describe('readPickedFiles', () => {
     )
   })
 
-  it('should decode each format under its own settings', async () => {
-    const settings = {
-      ...defaultFormatSettings,
-      'lifelabs-pdf': {
-        ...defaultFormatSettings['lifelabs-pdf'],
-        timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver'),
-      },
+  it('should decode each format under its own default settings', async () => {
+    const inVancouver = {
+      ...formatRegistry['lifelabs-pdf'].defaultSettings,
+      timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver'),
+    }
+    const registry: ReadRegistry<never> = {
+      ...fakeRegistry,
+      'lifelabs-pdf': { ...fakeRegistry['lifelabs-pdf'], defaultSettings: inVancouver },
     }
     const batch = await Effect.runPromise(
-      readPickedFiles(fakeRegistry, settings, [{ fileName: 'pdf-a', bytes: new Uint8Array([1]) }])
+      readPickedFiles(registry, [{ fileName: 'pdf-a', bytes: new Uint8Array([1]) }])
     )
-    expect(notesOf(formatCopiesOf(batch, 'lifelabs-pdf'))).toEqual([
-      `lifelabs-pdf:${JSON.stringify(settings['lifelabs-pdf'])}`,
+    expect(notesOf(fileSetsOfFormat(batch, 'lifelabs-pdf'))).toEqual([
+      `lifelabs-pdf:${JSON.stringify(inVancouver)}`,
     ])
   })
 })
 
-describe('readFormatAgain', () => {
-  it('property: only the changed format is read again, under its new settings and its old ids; every other format keeps its reference', async () => {
+/** `fileSet` read again under the settings it was read under (`readFileSetAgain`). */
+const readAgainUnderItsOwn = <K extends FormatKind>(
+  fileSet: FileSet.Of<K>
+): Effect.Effect<FileSet.Of<K>> => readFileSetAgain(fakeRegistry, fileSet.origin, fileSet.settings)
+
+describe('readFileSetAgain', () => {
+  it('property: a file set read again keeps its picked files’ ids and its records’ importer-assigned keys', async () => {
     await fc.assert(
-      fc.asyncProperty(
-        batchArbitrary(8),
-        fc.constantFrom(...formatKinds),
-        async (picks, changed) => {
-          const before = await Effect.runPromise(
-            readPickedFiles(fakeRegistry, defaultFormatSettings, picks)
-          )
-          const settings = { ...defaultFormatSettings, [changed]: { marker: 'changed' } }
-          const after = await Effect.runPromise(
-            readFormatAgain(fakeRegistry, settings, changed, before)
-          )
-          for (const kind of formatKinds) {
-            if (kind !== changed) {
-              expect(formatCopiesIfRead(after, kind)).toBe(formatCopiesIfRead(before, kind))
-              continue
-            }
-            const copiesAfter = formatCopiesIfRead(after, kind)
-            const copiesBefore = formatCopiesIfRead(before, kind)
-            if (copiesBefore === undefined) {
-              expect(after).toBe(before)
-              continue
-            }
-            if (copiesAfter === undefined) throw expect.fail(`expected ${kind} to keep its copies`)
-            // The ids the reviewer's choices are keyed by survive the re-read.
-            expect(copiesAfter.files).toBe(copiesBefore.files)
-            expect(copiesAfter.unreadableFiles.map((file) => file.id)).toEqual(
-              copiesBefore.unreadableFiles.map((file) => file.id)
-            )
-            expect(importerAssignedKeys(copiesAfter)).toEqual(importerAssignedKeys(copiesBefore))
-            for (const note of notesOf(copiesAfter)) {
-              expect(note).toBe(`${changed}:${JSON.stringify(settings[changed])}`)
-            }
-          }
-          expect(after.unrecognizedFiles).toBe(before.unrecognizedFiles)
-        }
-      ),
+      fc.asyncProperty(batchArbitrary(8), async (picks) => {
+        const before = await Effect.runPromise(readPickedFiles(fakeRegistry, picks))
+        const after = await Effect.runPromise(Effect.forEach(before.fileSets, readAgainUnderItsOwn))
+        expect({
+          files: after.map(({ origin }) => origin.pickedFiles),
+          keys: importerAssignedKeys(after),
+          read: after.map(FileSet.isRead),
+        }).toEqual({
+          files: before.fileSets.map(({ origin }) => origin.pickedFiles),
+          keys: importerAssignedKeys(before.fileSets),
+          read: before.fileSets.map(FileSet.isRead),
+        })
+      }),
       { numRuns: numRunsFor({ base: 60 }) }
     )
   })
@@ -295,16 +276,17 @@ describe('readPickedFiles over the real registry', () => {
       { fileName: 'blank.pdf', bytes: new TextEncoder().encode('%PDF-1.7 stand-in') },
     ]
     const batch = await Effect.runPromise(
-      readPickedFiles(formatRegistry, defaultFormatSettings, picks).pipe(
-        Effect.provide(extractorReadingBlankPage)
-      )
+      readPickedFiles(formatRegistry, picks).pipe(Effect.provide(extractorReadingBlankPage))
     )
-    const dicom = formatCopiesOf(batch, 'dicom')
-    const lifeLabs = formatCopiesOf(batch, 'lifelabs-pdf')
-    expect(lifeLabs.files.map((file) => file.fileName)).toEqual(['blank.pdf'])
-    expect(lifeLabs.unreadableFiles.map((file) => file.title)).toEqual(['blank.pdf'])
-    expect(dicom.files.length).toBe(1)
-    expect(dicom.copies[0]?.resource.resourceType).toBe('DocumentReference')
+    const dicom = fileSetsOfFormat(batch, 'dicom')
+    const lifeLabs = fileSetsOfFormat(batch, 'lifelabs-pdf')
+    expect(
+      lifeLabs.map(({ _tag, origin }) => [_tag, origin.pickedFiles.map(({ fileName }) => fileName)])
+    ).toEqual([['Unreadable', ['blank.pdf']]])
+    expect(dicom.map(({ _tag, origin }) => [_tag, origin.pickedFiles.length])).toEqual([
+      ['Read', 1],
+    ])
+    expect(dicom.flatMap(FileSet.recordsOf)[0]?.resource.resourceType).toBe('DocumentReference')
     expect(recordCopiesOf(dicom).length).toBeGreaterThan(0)
     expect(batch.unrecognizedFiles.length).toBe(1)
     expect(batch.unrecognizedFiles[0]?.title).toBe('notes.txt')
@@ -332,12 +314,13 @@ describe('a DICOM study read over the real registry', () => {
       picks: readonly PickedFile.NamedBytes[]
     ): Promise<readonly FhirResourceWithId[]> => {
       const batch = await Effect.runPromise(
-        readPickedFiles(formatRegistry, defaultFormatSettings, picks).pipe(
-          Effect.provide(extractorReadingBlankPage)
-        )
+        readPickedFiles(formatRegistry, picks).pipe(Effect.provide(extractorReadingBlankPage))
       )
-      const dicom = formatCopiesOf(batch, 'dicom')
-      expect(dicom.unreadableFiles).toEqual([])
+      const dicom = fileSetsOfFormat(batch, 'dicom')
+      expect({ unreadable: batch.unreadableFiles, read: dicom.map(FileSet.isRead) }).toEqual({
+        unreadable: [],
+        read: [true],
+      })
       return recordCopiesOf(dicom).map(({ resource, provisionalId }) => ({
         ...resource,
         id: provisionalId.id,
@@ -353,13 +336,11 @@ describe('readPickedFiles, the formats that take part', () => {
   it('property: reads exactly the formats a pick gave files to, in registry order', async () => {
     await fc.assert(
       fc.asyncProperty(batchArbitrary(6), async (picks) => {
-        const batch = await Effect.runPromise(
-          readPickedFiles(fakeRegistry, defaultFormatSettings, picks)
-        )
+        const batch = await Effect.runPromise(readPickedFiles(fakeRegistry, picks))
         const expected = formatKinds.filter((kind) =>
           picks.some((pick) => kindOf(pick.fileName) === kind)
         )
-        expect(batch.formats.map(({ format }) => format)).toEqual(expected)
+        expect(Arr.dedupe(batch.fileSets.map(({ origin }) => origin.format))).toEqual(expected)
       }),
       { numRuns: numRunsFor({ base: 40 }) }
     )
@@ -367,11 +348,9 @@ describe('readPickedFiles, the formats that take part', () => {
 
   it('reads no format for a batch of unrecognized picks only', async () => {
     const batch = await Effect.runPromise(
-      readPickedFiles(fakeRegistry, defaultFormatSettings, [
-        { fileName: 'txt-a', bytes: new Uint8Array([1]) },
-      ])
+      readPickedFiles(fakeRegistry, [{ fileName: 'txt-a', bytes: new Uint8Array([1]) }])
     )
-    expect(batch.formats).toEqual([])
+    expect(batch.fileSets).toEqual([])
   })
 })
 
@@ -381,9 +360,7 @@ describe('unrecognized picks', () => {
       fileName: 'txt-same',
       bytes: new Uint8Array([1]),
     })
-    const batch = await Effect.runPromise(
-      readPickedFiles(fakeRegistry, defaultFormatSettings, [pick(), pick()])
-    )
+    const batch = await Effect.runPromise(readPickedFiles(fakeRegistry, [pick(), pick()]))
     const ids = batch.unrecognizedFiles.map((file) => file.id)
     expect(ids.length).toBe(2)
     expect(new Set(ids).size).toBe(2)

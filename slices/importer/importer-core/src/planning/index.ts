@@ -1,5 +1,5 @@
 /**
- * Planning: a picked batch read as copies of records and planned against
+ * Planning: a picked batch read as file sets and planned against
  * what the server holds, and the machine that waits on the files and the
  * server's searches to do it.
  *
@@ -7,8 +7,8 @@
  */
 export type { PlacingFormat } from './read-files/place-decoded.ts'
 export type { ReadRegistry } from './read-files/claim-picks.ts'
-export { fileCopiesOf } from './read-files/file-copies-of.ts'
-export { readPickedFiles } from './read-files/read-picked-files.ts'
+export { fileSetsOf } from './read-files/file-sets-of.ts'
+export { readFileSetAgain, readPickedFiles } from './read-files/read-picked-files.ts'
 export { groupPlacedResources } from './plan-batch/group-placed-resources.ts'
 export * as MatchedRecords from './plan-batch/match/matched-records.ts'
 export type { MatchFailure } from './plan-batch/match/ask-server.ts'

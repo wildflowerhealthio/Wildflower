@@ -132,7 +132,7 @@ describe('lifeLabsPdfImporter decode', () => {
               .pipe(Effect.provide(extractorPrinting(reports)))
           )
 
-          expect(decoded.unreadableFiles).toEqual([])
+          expect(decoded.unreadableFileSets).toEqual([])
           expect(decoded.fileSets.map((fileSet) => fileSet.pickedFiles)).toEqual([
             [{ pickedFile: file, identifiedAs: Option.none() }],
           ])
@@ -209,7 +209,7 @@ describe('lifeLabsPdfImporter decode', () => {
           )
 
           expect(decoded.fileSets).toEqual([])
-          expect(decoded.unreadableFiles.map(({ error }) => error.message)).toEqual([
+          expect(decoded.unreadableFileSets.map(({ error }) => error.message)).toEqual([
             expect.stringContaining('not a British Columbia PHN: expected exactly ten digits'),
           ])
         }
@@ -218,7 +218,7 @@ describe('lifeLabsPdfImporter decode', () => {
     )
   })
 
-  it('collects an unreadable file for bytes the extractor cannot open', async () => {
+  it('collects an unreadable file set for bytes the extractor cannot open', async () => {
     const file: PickedFile.Type = {
       id: '0:not-a-report.pdf',
       fileName: 'not-a-report.pdf',
@@ -232,10 +232,9 @@ describe('lifeLabsPdfImporter decode', () => {
     )
 
     expect(result.fileSets).toHaveLength(0)
-    expect(result.unreadableFiles).toHaveLength(1)
-    const [unreadable] = result.unreadableFiles
-    expect(unreadable?.title).toBe(file.fileName)
-    expect(unreadable?.pickedFile).toEqual(file)
+    expect(result.unreadableFiles).toEqual([])
+    const [unreadable] = result.unreadableFileSets
+    expect(unreadable?.pickedFiles).toEqual([file])
     expect(ParseResult.isParseError(unreadable?.error)).toBe(true)
   })
 })

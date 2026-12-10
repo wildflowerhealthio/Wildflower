@@ -2027,7 +2027,7 @@ describe('ImporterScreen', () => {
       ])
     })
 
-    it('drops a field a merge took once it no longer differs from the existing record, and keeps the time zone for the next files', async () => {
+    it('drops a field a merge took once it no longer differs from the existing record', async () => {
       // Arrange — the study imported once on Chatham's clock, then stored
       // twice, so it needs a decision when it is picked again
       currentRunAuthed = routingServer({})
@@ -2048,17 +2048,13 @@ describe('ImporterScreen', () => {
       const card = await screen.findByRole('region', { name: /^Select an ImagingStudy record/u })
       const summary = screen.getByRole('region', { name: 'Summary' })
 
-      // Assert — the next files were read on Chatham's clock
-      expect(settingsSummaryOf(screen.getByRole('region', { name: 'DICOM image I1.dcm' }))).toBe(
-        `${SETTINGS_LABEL}${CHATHAM}`
-      )
-
-      // Act — use the first stored study, read the study on another clock,
-      // and take its start
+      // Act — use the first stored study, read the study on Chatham's clock
+      // as before, then on another clock, and take its start
       const [firstStored] = within(card).getAllByRole<HTMLInputElement>('radio', {
         name: USE_EXISTING_LABEL,
       })
       await userEvent.click(firstStored ?? document.body)
+      await setTimeZone('DICOM image I1.dcm', CHATHAM)
       await setTimeZone('DICOM image I1.dcm', OTHER_ZONE)
       await userEvent.click(
         within(card).getByRole('checkbox', { name: /^Update with import details/u })
@@ -2078,7 +2074,7 @@ describe('ImporterScreen', () => {
       expect(countsIn(summary)['Update']).toEqual(['0'])
     })
 
-    it('shows every DICOM study the time zone one changes, applying to each', async () => {
+    it('sets the time zone of the one DICOM study whose Settings change it, the other study keeping its own', async () => {
       // Arrange — two studies
       currentRunAuthed = routingServer({})
       render(<ImporterScreen />, { wrapper: withQueryClient })
@@ -2090,16 +2086,17 @@ describe('ImporterScreen', () => {
       const second = screen.getByRole('region', { name: 'DICOM image J1.dcm' })
       const firstZone = await openZoneField(first)
       const secondZone = await openZoneField(second)
+      const secondBefore = { summary: settingsSummaryOf(second), zone: secondZone.value }
 
       // Act
       await setTimeZone('DICOM image I1.dcm', CHATHAM)
 
-      // Assert — both sections say it, the second's field shows it in place, the first keeps its focus
-      expect([settingsSummaryOf(first), settingsSummaryOf(second)]).toEqual([
-        `${SETTINGS_LABEL}${CHATHAM} · for every DICOM image in this import`,
-        `${SETTINGS_LABEL}${CHATHAM} · for every DICOM image in this import`,
-      ])
-      expect(secondZone.value).toBe(CHATHAM)
+      // Assert — the first section says it, the second keeps its own, the first keeps its focus
+      expect({
+        first: settingsSummaryOf(first),
+        second: { summary: settingsSummaryOf(second), zone: secondZone.value },
+      }).toEqual({ first: `${SETTINGS_LABEL}${CHATHAM}`, second: secondBefore })
+      expect(secondBefore.zone).not.toBe(CHATHAM)
       expect(within(second).getByLabelText('Equipment time zone')).toBe(secondZone)
       expect(within(first).getByLabelText('Equipment time zone')).toBe(firstZone)
       expect(document.activeElement).toBe(firstZone)
@@ -2347,13 +2344,13 @@ const STUDY_AT_NOON = {
 
 /** What the page says when the DICOM study was read again under new settings and its records could not be matched against the server. */
 const STUDY_NOT_MATCHED_AGAIN = settingsNotAppliedMessage(
-  ['DICOM image'],
+  [{ formatTitle: 'DICOM image', fileNames: 'I1.dcm' }],
   Option.some(ReadAgainFailure.PlanningBatchFailed())
 )
 
 /** What the page says when the DICOM study could not be read again under new settings. */
 const STUDY_NOT_READ_AGAIN = settingsNotAppliedMessage(
-  ['DICOM image'],
+  [{ formatTitle: 'DICOM image', fileNames: 'I1.dcm' }],
   Option.some(ReadAgainFailure.ReadingFilesFailed())
 )
 

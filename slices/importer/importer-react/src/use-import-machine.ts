@@ -11,10 +11,13 @@ import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import { type RunAuthed, useRunAuthed } from '@wildflowerhealthio/fhir-r4-react'
 import type { FhirR4ResourcesHttpApiClient } from '@wildflowerhealthio/fhir-r4/clients'
 import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import { type RecordChoice, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
+import {
+  type FileSetOrigin,
+  type RecordChoice,
+  type RecordKey,
+} from '@wildflowerhealthio/importer-core/domain'
 import {
   type DecodeRequirements,
-  defaultFormatSettings,
   type FormatKind,
   type FormatSettings,
 } from '@wildflowerhealthio/importer-core/formats'
@@ -85,20 +88,21 @@ interface ImportActions {
    */
   readonly resetChoices: (keys: Iterable<RecordKey.Type>) => Promise<ChoiceChangeOutcome>
   /**
-   * Deliver `SettingsChanged`: make `formatSettings` the settings of
-   * `format`, at any phase. At Reviewing it also starts a read again: every
-   * format whose settings differ from those the batch was read under is
-   * read again, and the batch is planned again. The reviewer's choices are
-   * kept for the records the new plan still has; the page shows how many
-   * were not kept.
+   * Deliver `SettingsChanged`: make `formatSettings` the settings of the
+   * file sets of `origins`, each of `format`, at Reviewing and Writing. At
+   * Reviewing it also starts a read again: every file set whose settings
+   * are not those it was read under is read again, and the batch is
+   * planned again. The reviewer's choices are kept for the records the new
+   * plan still has; the page shows how many were not kept.
    */
   readonly changeSettings: <K extends FormatKind>(
     format: K,
+    origins: Arr.NonEmptyReadonlyArray<FileSetOrigin.Of<K>>,
     formatSettings: FormatSettings[K]
   ) => void
   /**
    * Deliver `ReadAgainAsked`: at Reviewing, start a read again under the
-   * settings as set, as a settings change does. At any other phase it
+   * requested settings, as a settings change does. At any other phase it
    * changes nothing.
    */
   readonly askToReadAgain: () => void
@@ -109,7 +113,7 @@ interface ImportActions {
    */
   readonly askToWrite: () => void
   /**
-   * Deliver `StartedOver`: go back to choosing files, keeping the settings.
+   * Deliver `StartedOver`: go back to choosing files.
    * What is read or planned is dropped. A write under way still lands and
    * the queries it changes are invalidated; only its answer is not taken.
    */
@@ -252,8 +256,8 @@ const actionsOf = (
       deliverToReview(ReviewMachine.Event.ChoicesReset({ keys: Arr.fromIterable(keys) }))
       return CHANGED
     },
-    changeSettings: (format, formatSettings) => {
-      deliver(ImportMachine.Event.SettingsChanged({ format, formatSettings }))
+    changeSettings: (format, origins, formatSettings) => {
+      deliver(ImportMachine.Event.SettingsChanged({ format, origins, formatSettings }))
     },
     askToReadAgain: () => {
       deliver(ImportMachine.Event.ReadAgainAsked())
@@ -311,9 +315,7 @@ const actionsOf = (
  */
 const useImportMachine = (): {
   /**
-   * The import's state: the phase it is at (`phase`), and every format's
-   * settings as the reviewer last set them (`settings`), what the next
-   * read runs under.
+   * The import's state: the phase it is at (`phase`).
    */
   readonly state: ImportMachine.State
   /**
@@ -334,7 +336,7 @@ const useImportMachine = (): {
   const [machine] = useState(() =>
     Effect.runSync(
       Machine.make({
-        initial: ImportMachine.initial(defaultFormatSettings),
+        initial: ImportMachine.initial,
         apply: ImportMachine.apply,
         handle: handleSideEffectThroughAuthedRunner,
       })
