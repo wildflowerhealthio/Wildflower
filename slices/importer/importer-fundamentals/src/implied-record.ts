@@ -114,6 +114,8 @@ const IMPLIED_RECORD_MAKERS: {
   Immunization: Option.none(),
   // The pharmacy sources name a store by a literal reference.
   Location: Option.none(),
+  // `subject`.
+  Condition: Option.none(),
 }
 
 /** {@link IMPLIED_RECORD_MAKERS} read by any R4 type, a type it does not list answering nothing. */
