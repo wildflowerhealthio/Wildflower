@@ -8009,6 +8009,1556 @@
         }
       }
     },
+    "/MedicationStatement": {
+      "get": {
+        "tags": [
+          "MedicationStatement"
+        ],
+        "operationId": "MedicationStatement.SearchByGet",
+        "parameters": [
+          {
+            "name": "_count",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "a string to be decoded into a number"
+            },
+            "required": false,
+            "description": "a string to be decoded into a number"
+          },
+          {
+            "name": "_cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "identifier",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "completed",
+                "entered-in-error",
+                "intended",
+                "stopped",
+                "on-hold",
+                "unknown",
+                "not-taken"
+              ]
+            },
+            "required": false
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "medication",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "subject",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "patient",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "effective",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/FhirDateSearch"
+            },
+            "required": false
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Bundle",
+                  "description": "A container for a collection of resources.",
+                  "required": [
+                    "resourceType",
+                    "type"
+                  ],
+                  "properties": {
+                    "resourceType": {
+                      "type": "string",
+                      "enum": [
+                        "Bundle"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Logical id of this artifact."
+                    },
+                    "meta": {
+                      "type": "object",
+                      "description": "Metadata about the resource."
+                    },
+                    "implicitRules": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "language": {
+                      "type": "string",
+                      "description": "Language of the resource content."
+                    },
+                    "identifier": {
+                      "type": "object",
+                      "description": "A persistent identifier for the bundle that will not change as a bundle is copied from server to server."
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "document",
+                        "message",
+                        "transaction",
+                        "transaction-response",
+                        "batch",
+                        "batch-response",
+                        "history",
+                        "searchset",
+                        "collection"
+                      ],
+                      "description": "Indicates the purpose of this bundle - how it is intended to be used."
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "The date/time that the bundle was assembled."
+                    },
+                    "total": {
+                      "type": "integer",
+                      "description": "If a set of search matches, this is the (potentially estimated) total number of entries of type \"match\" across all pages in the search."
+                    },
+                    "link": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "A series of links that provide context to this bundle."
+                    },
+                    "entry": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "description": "An entry in a bundle resource - will either contain a resource or information about a resource (transactions and history only).",
+                        "properties": {
+                          "fullUrl": {
+                            "type": "string"
+                          },
+                          "link": {
+                            "type": "array",
+                            "items": {
+                              "type": "object"
+                            }
+                          },
+                          "request": {
+                            "type": "object"
+                          },
+                          "resource": {
+                            "type": "object"
+                          },
+                          "response": {
+                            "type": "object"
+                          },
+                          "search": {
+                            "type": "object"
+                          }
+                        }
+                      },
+                      "description": "An entry in a bundle resource."
+                    },
+                    "signature": {
+                      "type": "object",
+                      "description": "Digital Signature - base64 encoded. XML-DSig or a JWT."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "503": {
+            "description": "ServiceUnavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "MedicationStatement"
+        ],
+        "operationId": "MedicationStatement.Create",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "MedicationStatement",
+                  "description": "A record of a medication that is being consumed by a patient. The medication may be taken now, in the past or in the future, as reported by the patient, a relative or a clinician.",
+                  "required": [
+                    "resourceType",
+                    "status",
+                    "subject"
+                  ],
+                  "properties": {
+                    "resourceType": {
+                      "type": "string",
+                      "enum": [
+                        "MedicationStatement"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Logical id of this artifact."
+                    },
+                    "meta": {
+                      "type": "object",
+                      "description": "Metadata about the resource."
+                    },
+                    "implicitRules": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "A set of rules under which this content was created."
+                    },
+                    "language": {
+                      "type": "string",
+                      "description": "Language of the resource content."
+                    },
+                    "text": {
+                      "type": "object",
+                      "description": "Human-readable summary of the resource."
+                    },
+                    "contained": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "extension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "modifierExtension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "identifier": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "External identifier."
+                    },
+                    "basedOn": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Fulfils plan, proposal or order."
+                    },
+                    "partOf": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Part of referenced event."
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "completed",
+                        "entered-in-error",
+                        "intended",
+                        "stopped",
+                        "on-hold",
+                        "unknown",
+                        "not-taken"
+                      ],
+                      "description": "The state of the intake, as the patient or other source judges it."
+                    },
+                    "statusReason": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Reason for current status."
+                    },
+                    "category": {
+                      "type": "object",
+                      "description": "Type of medication usage."
+                    },
+                    "medicationCodeableConcept": {
+                      "type": "object",
+                      "description": "What medication was taken."
+                    },
+                    "medicationReference": {
+                      "type": "object"
+                    },
+                    "subject": {
+                      "type": "object",
+                      "description": "Who is/was taking the medication."
+                    },
+                    "context": {
+                      "type": "object",
+                      "description": "Encounter / Episode associated with MedicationStatement."
+                    },
+                    "effectiveDateTime": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "The date/time or interval when the medication is/was/will be taken."
+                    },
+                    "effectivePeriod": {
+                      "type": "object"
+                    },
+                    "dateAsserted": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When the statement was asserted."
+                    },
+                    "informationSource": {
+                      "type": "object",
+                      "description": "Person or organization that provided the information about the taking of this medication."
+                    },
+                    "derivedFrom": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Additional supporting information."
+                    },
+                    "reasonCode": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Reason for why the medication is being/was taken."
+                    },
+                    "reasonReference": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Condition or observation that supports why the medication is being/was taken."
+                    },
+                    "note": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Further information about the statement."
+                    },
+                    "dosage": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Details of how medication is/was taken or should be taken."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailable"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "title": "MedicationStatement",
+                "description": "A record of a medication that is being consumed by a patient. The medication may be taken now, in the past or in the future, as reported by the patient, a relative or a clinician.",
+                "required": [
+                  "resourceType",
+                  "status",
+                  "subject"
+                ],
+                "properties": {
+                  "resourceType": {
+                    "type": "string",
+                    "enum": [
+                      "MedicationStatement"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "Logical id of this artifact."
+                  },
+                  "meta": {
+                    "type": "object",
+                    "description": "Metadata about the resource."
+                  },
+                  "implicitRules": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "A set of rules under which this content was created."
+                  },
+                  "language": {
+                    "type": "string",
+                    "description": "Language of the resource content."
+                  },
+                  "text": {
+                    "type": "object",
+                    "description": "Human-readable summary of the resource."
+                  },
+                  "contained": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "extension": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "modifierExtension": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "identifier": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "External identifier."
+                  },
+                  "basedOn": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Fulfils plan, proposal or order."
+                  },
+                  "partOf": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Part of referenced event."
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "completed",
+                      "entered-in-error",
+                      "intended",
+                      "stopped",
+                      "on-hold",
+                      "unknown",
+                      "not-taken"
+                    ],
+                    "description": "The state of the intake, as the patient or other source judges it."
+                  },
+                  "statusReason": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Reason for current status."
+                  },
+                  "category": {
+                    "type": "object",
+                    "description": "Type of medication usage."
+                  },
+                  "medicationCodeableConcept": {
+                    "type": "object",
+                    "description": "What medication was taken."
+                  },
+                  "medicationReference": {
+                    "type": "object"
+                  },
+                  "subject": {
+                    "type": "object",
+                    "description": "Who is/was taking the medication."
+                  },
+                  "context": {
+                    "type": "object",
+                    "description": "Encounter / Episode associated with MedicationStatement."
+                  },
+                  "effectiveDateTime": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "The date/time or interval when the medication is/was/will be taken."
+                  },
+                  "effectivePeriod": {
+                    "type": "object"
+                  },
+                  "dateAsserted": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "When the statement was asserted."
+                  },
+                  "informationSource": {
+                    "type": "object",
+                    "description": "Person or organization that provided the information about the taking of this medication."
+                  },
+                  "derivedFrom": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Additional supporting information."
+                  },
+                  "reasonCode": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Reason for why the medication is being/was taken."
+                  },
+                  "reasonReference": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Condition or observation that supports why the medication is being/was taken."
+                  },
+                  "note": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Further information about the statement."
+                  },
+                  "dosage": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Details of how medication is/was taken or should be taken."
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/MedicationStatement/{id}": {
+      "get": {
+        "tags": [
+          "MedicationStatement"
+        ],
+        "operationId": "MedicationStatement.GetById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "MedicationStatement",
+                  "description": "A record of a medication that is being consumed by a patient. The medication may be taken now, in the past or in the future, as reported by the patient, a relative or a clinician.",
+                  "required": [
+                    "resourceType",
+                    "status",
+                    "subject"
+                  ],
+                  "properties": {
+                    "resourceType": {
+                      "type": "string",
+                      "enum": [
+                        "MedicationStatement"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Logical id of this artifact."
+                    },
+                    "meta": {
+                      "type": "object",
+                      "description": "Metadata about the resource."
+                    },
+                    "implicitRules": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "A set of rules under which this content was created."
+                    },
+                    "language": {
+                      "type": "string",
+                      "description": "Language of the resource content."
+                    },
+                    "text": {
+                      "type": "object",
+                      "description": "Human-readable summary of the resource."
+                    },
+                    "contained": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "extension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "modifierExtension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "identifier": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "External identifier."
+                    },
+                    "basedOn": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Fulfils plan, proposal or order."
+                    },
+                    "partOf": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Part of referenced event."
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "completed",
+                        "entered-in-error",
+                        "intended",
+                        "stopped",
+                        "on-hold",
+                        "unknown",
+                        "not-taken"
+                      ],
+                      "description": "The state of the intake, as the patient or other source judges it."
+                    },
+                    "statusReason": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Reason for current status."
+                    },
+                    "category": {
+                      "type": "object",
+                      "description": "Type of medication usage."
+                    },
+                    "medicationCodeableConcept": {
+                      "type": "object",
+                      "description": "What medication was taken."
+                    },
+                    "medicationReference": {
+                      "type": "object"
+                    },
+                    "subject": {
+                      "type": "object",
+                      "description": "Who is/was taking the medication."
+                    },
+                    "context": {
+                      "type": "object",
+                      "description": "Encounter / Episode associated with MedicationStatement."
+                    },
+                    "effectiveDateTime": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "The date/time or interval when the medication is/was/will be taken."
+                    },
+                    "effectivePeriod": {
+                      "type": "object"
+                    },
+                    "dateAsserted": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When the statement was asserted."
+                    },
+                    "informationSource": {
+                      "type": "object",
+                      "description": "Person or organization that provided the information about the taking of this medication."
+                    },
+                    "derivedFrom": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Additional supporting information."
+                    },
+                    "reasonCode": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Reason for why the medication is being/was taken."
+                    },
+                    "reasonReference": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Condition or observation that supports why the medication is being/was taken."
+                    },
+                    "note": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Further information about the statement."
+                    },
+                    "dosage": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Details of how medication is/was taken or should be taken."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound"
+          },
+          "503": {
+            "description": "ServiceUnavailable"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "MedicationStatement"
+        ],
+        "operationId": "MedicationStatement.Update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "MedicationStatement",
+                  "description": "A record of a medication that is being consumed by a patient. The medication may be taken now, in the past or in the future, as reported by the patient, a relative or a clinician.",
+                  "required": [
+                    "resourceType",
+                    "status",
+                    "subject"
+                  ],
+                  "properties": {
+                    "resourceType": {
+                      "type": "string",
+                      "enum": [
+                        "MedicationStatement"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Logical id of this artifact."
+                    },
+                    "meta": {
+                      "type": "object",
+                      "description": "Metadata about the resource."
+                    },
+                    "implicitRules": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "A set of rules under which this content was created."
+                    },
+                    "language": {
+                      "type": "string",
+                      "description": "Language of the resource content."
+                    },
+                    "text": {
+                      "type": "object",
+                      "description": "Human-readable summary of the resource."
+                    },
+                    "contained": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "extension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "modifierExtension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "identifier": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "External identifier."
+                    },
+                    "basedOn": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Fulfils plan, proposal or order."
+                    },
+                    "partOf": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Part of referenced event."
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "completed",
+                        "entered-in-error",
+                        "intended",
+                        "stopped",
+                        "on-hold",
+                        "unknown",
+                        "not-taken"
+                      ],
+                      "description": "The state of the intake, as the patient or other source judges it."
+                    },
+                    "statusReason": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Reason for current status."
+                    },
+                    "category": {
+                      "type": "object",
+                      "description": "Type of medication usage."
+                    },
+                    "medicationCodeableConcept": {
+                      "type": "object",
+                      "description": "What medication was taken."
+                    },
+                    "medicationReference": {
+                      "type": "object"
+                    },
+                    "subject": {
+                      "type": "object",
+                      "description": "Who is/was taking the medication."
+                    },
+                    "context": {
+                      "type": "object",
+                      "description": "Encounter / Episode associated with MedicationStatement."
+                    },
+                    "effectiveDateTime": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "The date/time or interval when the medication is/was/will be taken."
+                    },
+                    "effectivePeriod": {
+                      "type": "object"
+                    },
+                    "dateAsserted": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When the statement was asserted."
+                    },
+                    "informationSource": {
+                      "type": "object",
+                      "description": "Person or organization that provided the information about the taking of this medication."
+                    },
+                    "derivedFrom": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Additional supporting information."
+                    },
+                    "reasonCode": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Reason for why the medication is being/was taken."
+                    },
+                    "reasonReference": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Condition or observation that supports why the medication is being/was taken."
+                    },
+                    "note": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Further information about the statement."
+                    },
+                    "dosage": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Details of how medication is/was taken or should be taken."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "MedicationStatement",
+                  "description": "A record of a medication that is being consumed by a patient. The medication may be taken now, in the past or in the future, as reported by the patient, a relative or a clinician.",
+                  "required": [
+                    "resourceType",
+                    "status",
+                    "subject"
+                  ],
+                  "properties": {
+                    "resourceType": {
+                      "type": "string",
+                      "enum": [
+                        "MedicationStatement"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Logical id of this artifact."
+                    },
+                    "meta": {
+                      "type": "object",
+                      "description": "Metadata about the resource."
+                    },
+                    "implicitRules": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "A set of rules under which this content was created."
+                    },
+                    "language": {
+                      "type": "string",
+                      "description": "Language of the resource content."
+                    },
+                    "text": {
+                      "type": "object",
+                      "description": "Human-readable summary of the resource."
+                    },
+                    "contained": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "extension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "modifierExtension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "identifier": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "External identifier."
+                    },
+                    "basedOn": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Fulfils plan, proposal or order."
+                    },
+                    "partOf": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Part of referenced event."
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "completed",
+                        "entered-in-error",
+                        "intended",
+                        "stopped",
+                        "on-hold",
+                        "unknown",
+                        "not-taken"
+                      ],
+                      "description": "The state of the intake, as the patient or other source judges it."
+                    },
+                    "statusReason": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Reason for current status."
+                    },
+                    "category": {
+                      "type": "object",
+                      "description": "Type of medication usage."
+                    },
+                    "medicationCodeableConcept": {
+                      "type": "object",
+                      "description": "What medication was taken."
+                    },
+                    "medicationReference": {
+                      "type": "object"
+                    },
+                    "subject": {
+                      "type": "object",
+                      "description": "Who is/was taking the medication."
+                    },
+                    "context": {
+                      "type": "object",
+                      "description": "Encounter / Episode associated with MedicationStatement."
+                    },
+                    "effectiveDateTime": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "The date/time or interval when the medication is/was/will be taken."
+                    },
+                    "effectivePeriod": {
+                      "type": "object"
+                    },
+                    "dateAsserted": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When the statement was asserted."
+                    },
+                    "informationSource": {
+                      "type": "object",
+                      "description": "Person or organization that provided the information about the taking of this medication."
+                    },
+                    "derivedFrom": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Additional supporting information."
+                    },
+                    "reasonCode": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Reason for why the medication is being/was taken."
+                    },
+                    "reasonReference": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Condition or observation that supports why the medication is being/was taken."
+                    },
+                    "note": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Further information about the statement."
+                    },
+                    "dosage": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Details of how medication is/was taken or should be taken."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailable"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "title": "MedicationStatement",
+                "description": "A record of a medication that is being consumed by a patient. The medication may be taken now, in the past or in the future, as reported by the patient, a relative or a clinician.",
+                "required": [
+                  "resourceType",
+                  "status",
+                  "subject"
+                ],
+                "properties": {
+                  "resourceType": {
+                    "type": "string",
+                    "enum": [
+                      "MedicationStatement"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "Logical id of this artifact."
+                  },
+                  "meta": {
+                    "type": "object",
+                    "description": "Metadata about the resource."
+                  },
+                  "implicitRules": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "A set of rules under which this content was created."
+                  },
+                  "language": {
+                    "type": "string",
+                    "description": "Language of the resource content."
+                  },
+                  "text": {
+                    "type": "object",
+                    "description": "Human-readable summary of the resource."
+                  },
+                  "contained": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "extension": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "modifierExtension": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "identifier": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "External identifier."
+                  },
+                  "basedOn": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Fulfils plan, proposal or order."
+                  },
+                  "partOf": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Part of referenced event."
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "completed",
+                      "entered-in-error",
+                      "intended",
+                      "stopped",
+                      "on-hold",
+                      "unknown",
+                      "not-taken"
+                    ],
+                    "description": "The state of the intake, as the patient or other source judges it."
+                  },
+                  "statusReason": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Reason for current status."
+                  },
+                  "category": {
+                    "type": "object",
+                    "description": "Type of medication usage."
+                  },
+                  "medicationCodeableConcept": {
+                    "type": "object",
+                    "description": "What medication was taken."
+                  },
+                  "medicationReference": {
+                    "type": "object"
+                  },
+                  "subject": {
+                    "type": "object",
+                    "description": "Who is/was taking the medication."
+                  },
+                  "context": {
+                    "type": "object",
+                    "description": "Encounter / Episode associated with MedicationStatement."
+                  },
+                  "effectiveDateTime": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "The date/time or interval when the medication is/was/will be taken."
+                  },
+                  "effectivePeriod": {
+                    "type": "object"
+                  },
+                  "dateAsserted": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "When the statement was asserted."
+                  },
+                  "informationSource": {
+                    "type": "object",
+                    "description": "Person or organization that provided the information about the taking of this medication."
+                  },
+                  "derivedFrom": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Additional supporting information."
+                  },
+                  "reasonCode": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Reason for why the medication is being/was taken."
+                  },
+                  "reasonReference": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Condition or observation that supports why the medication is being/was taken."
+                  },
+                  "note": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Further information about the statement."
+                  },
+                  "dosage": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Details of how medication is/was taken or should be taken."
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/MedicationStatement/_search": {
+      "post": {
+        "tags": [
+          "MedicationStatement"
+        ],
+        "operationId": "MedicationStatement.Search",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Bundle",
+                  "description": "A container for a collection of resources.",
+                  "required": [
+                    "resourceType",
+                    "type"
+                  ],
+                  "properties": {
+                    "resourceType": {
+                      "type": "string",
+                      "enum": [
+                        "Bundle"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Logical id of this artifact."
+                    },
+                    "meta": {
+                      "type": "object",
+                      "description": "Metadata about the resource."
+                    },
+                    "implicitRules": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "language": {
+                      "type": "string",
+                      "description": "Language of the resource content."
+                    },
+                    "identifier": {
+                      "type": "object",
+                      "description": "A persistent identifier for the bundle that will not change as a bundle is copied from server to server."
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "document",
+                        "message",
+                        "transaction",
+                        "transaction-response",
+                        "batch",
+                        "batch-response",
+                        "history",
+                        "searchset",
+                        "collection"
+                      ],
+                      "description": "Indicates the purpose of this bundle - how it is intended to be used."
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "The date/time that the bundle was assembled."
+                    },
+                    "total": {
+                      "type": "integer",
+                      "description": "If a set of search matches, this is the (potentially estimated) total number of entries of type \"match\" across all pages in the search."
+                    },
+                    "link": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "A series of links that provide context to this bundle."
+                    },
+                    "entry": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "description": "An entry in a bundle resource - will either contain a resource or information about a resource (transactions and history only).",
+                        "properties": {
+                          "fullUrl": {
+                            "type": "string"
+                          },
+                          "link": {
+                            "type": "array",
+                            "items": {
+                              "type": "object"
+                            }
+                          },
+                          "request": {
+                            "type": "object"
+                          },
+                          "resource": {
+                            "type": "object"
+                          },
+                          "response": {
+                            "type": "object"
+                          },
+                          "search": {
+                            "type": "object"
+                          }
+                        }
+                      },
+                      "description": "An entry in a bundle resource."
+                    },
+                    "signature": {
+                      "type": "object",
+                      "description": "Digital Signature - base64 encoded. XML-DSig or a JWT."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "503": {
+            "description": "ServiceUnavailable"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "_count": {
+                    "type": "string",
+                    "description": "a string to be decoded into a number"
+                  },
+                  "_cursor": {
+                    "type": "string"
+                  },
+                  "_id": {
+                    "type": "string"
+                  },
+                  "identifier": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "completed",
+                      "entered-in-error",
+                      "intended",
+                      "stopped",
+                      "on-hold",
+                      "unknown",
+                      "not-taken"
+                    ]
+                  },
+                  "category": {
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "medication": {
+                    "type": "string"
+                  },
+                  "subject": {
+                    "type": "string"
+                  },
+                  "patient": {
+                    "type": "string"
+                  },
+                  "effective": {
+                    "$ref": "#/components/schemas/FhirDateSearch"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
     "/DocumentReference": {
       "get": {
         "tags": [
@@ -30588,6 +32138,9 @@
     },
     {
       "name": "MedicationDispense"
+    },
+    {
+      "name": "MedicationStatement"
     },
     {
       "name": "DocumentReference"
