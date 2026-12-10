@@ -11,20 +11,22 @@ import {
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Equivalence } from 'effect'
 
-/** The format that decoded a file set, and the set's picked files in pick order. */
+import type { FormatKind } from '../../formats/index.ts'
+
+/** The registered format that decoded a file set, and the set's picked files in pick order. */
 interface Type {
-  readonly format: string
+  readonly format: FormatKind
   readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>
 }
 
 /** The origin of the file set of `pickedFiles`, in pick order, decoded by `format`. */
 const fromPickedFiles = (
-  format: string,
+  format: FormatKind,
   pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>
 ): Type => ({ format, pickedFiles })
 
 /** The origin of `fileSet`, decoded by `format`. */
-const fromFileSet = (format: string, fileSet: DecodedFileSet.Type): Type =>
+const fromFileSet = (format: FormatKind, fileSet: DecodedFileSet.Type): Type =>
   fromPickedFiles(
     format,
     Arr.map(fileSet.pickedFiles, ({ pickedFile }) => pickedFile)

@@ -21,11 +21,7 @@ import {
   MatchedRecord,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
-import {
-  defaultFormatSettings,
-  type FormatKind,
-  formatKinds,
-} from '@wildflowerhealthio/importer-core/formats'
+import { defaultFormatSettings } from '@wildflowerhealthio/importer-core/formats'
 import {
   groupPlacedResources,
   MatchedRecords,
@@ -139,10 +135,6 @@ const tyraWire = (fields: object = {}): object => ({
 /** When the tests' plans are read: the instant a person's name in use is judged at. */
 const READ_AT = DateTime.unsafeMake('2026-11-27T12:00:00Z')
 
-/** The registered format named `format`; a test's copies are only ever of one. */
-const formatKindOf = (format: string): FormatKind =>
-  Option.getOrThrow(Arr.findFirst(formatKinds, (kind) => kind === format))
-
 /** A minter that counts: `minted-1`, `minted-2`, …. */
 const countingMinter = (): (() => string) => {
   let minted = 0
@@ -185,7 +177,7 @@ const batchCopiesOf = (plan: ImportPlan.Type): BatchCopies => ({
     placedResourcesOf(plan.entries.map(({ record }) => record)),
     ({ origin }) => origin.format
   ).map(({ key, items }) => ({
-    format: formatKindOf(key),
+    format: key,
     files: Arr.dedupeWith(
       items.flatMap(({ origin }) => origin.pickedFiles),
       (left, right) => left.id === right.id

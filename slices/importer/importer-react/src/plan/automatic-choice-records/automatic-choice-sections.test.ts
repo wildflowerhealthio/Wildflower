@@ -537,7 +537,7 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
     expect(
       fileSets.map((fileSet) => ({
         files: fileSet.origin.pickedFiles.map(({ fileName }) => fileName),
-        format: fileSet.format,
+        format: fileSet.origin.format,
         resourceTypes: fileSet.rowsByResourceType.map(({ resourceType }) => resourceType),
         notes: fileSet.notes,
         formatFileSets: fileSet.formatFileSets,

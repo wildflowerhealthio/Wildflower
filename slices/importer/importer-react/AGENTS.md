@@ -104,7 +104,17 @@ The importer has no HTTP wire union to derive, so there is no separate
   react-tundraish's `StepIndicator`, which marks the step the phase is a
   part of (`stepOf`, one exhaustive match: Picking, Planning and Failed are
   Choose files, Reviewing is Plan, Writing and Done are Import). Its words
-  are `src/importer-screen-text.ts`'s.
+  are `src/importer-screen-text.ts`'s. When the step changes, and not on
+  first render, focus moves to the current step (the indicator's
+  `currentStepRef`, through react-kitchen-sink's `useValueChangeEffect`),
+  so a screen reader announces it and focus is not left on the Continue
+  or Import that the change took away or disabled. Focusing it scrolls it
+  into view when it is out of view. Back at the plan from a write that
+  failed (Reviewing holding `lastWriteFailure`, `isBackFromFailedWrite`)
+  the step is not focused: the write failure notice takes focus as it
+  mounts. The plan page otherwise moves no focus and scrolls nowhere of its
+  own on arrival: it opens at the window's scroll position from Choose
+  files.
   Picking, Planning and Failed are one `ImportFilePicker`, Choose files,
   told where the read of its batch is (`readStatusOf`: `NotAsked`,
   `Reading` or `Failed`): while reading, its Continue is busy; a failed
@@ -226,6 +236,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   the hook three parts open it with) and `wording/` (the words shared across
   them). Logic or a component more than one folder reads sits in the nearest
   folder over them, so `merge-differences.ts`, `manual-inspection-record-card-ids.ts`,
+  `file-set-lines.ts`, `file-set-title.ts`,
   `use-referenced-records.ts`, `differences-tray.tsx`, `field-value.tsx`
   and `row-detail-text.tsx` sit in `plan/`. A big part splits into small
   components, each owning its piece, and a small component keeps its UI
@@ -316,7 +327,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     distinct `ActionRequired` note the batch's decodes left (`FileSetNote`)
     as one warning `Notice`: the note once, then, as its `details`, a list of
     every file set that carries it, one item each, named as each set's
-    section is (the format's `display.title`, then its files in mono); the
+    section is (`fileSetTitleOf`: the format's title, then its files in mono); the
     note is not said again in
     any file's section, and it disables nothing. `action-required-notes.ts`'s
     `actionRequiredNotesOf` gives them, pure: notes equal as values
@@ -606,8 +617,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     counts
     (Create, Update, Link to existing, Needs a decision, the last
     warning-coloured with "N open" while any record has no choice; two
-    columns below 768px, four from it), one line per file set, and one red
-    line per unreadable or unrecognised file (`fileLinesFromBatch`).
+    columns below 768px, four from it), one line per file set
+    (`file-set-lines.ts`' `fileSetLinesOf`: the set's title and
+    `fileSetLine`, which Import complete lists too; the card shows the
+    title's file names), and one red line per
+    unreadable or unrecognised file (`fileLinesFromBatch`).
   - `manual-inspection-records/manual-inspection-records.tsx` — `ManualInspectionRecords`, the **Needs a decision** section, only when a
     record needs one (`PlanEntry.needsDecision`, read off its
     suggestion, so a decided record stays listed): the heading, why these
@@ -671,7 +685,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     its own file in `write-bar/` and each only when it has something to
     say; then the write bar. `WriteFailureNotice` is why the last write did
     not end in an import, in a danger `Notice` listing each distinct
-    refusal. `SettingsNotAppliedNotice` is settings not applied to the plan
+    refusal. It mounts only when a write has just failed, so it takes focus
+    as it mounts (a stable callback ref, `tabIndex={-1}`), scrolled into
+    view, and its live region is off (`aria-live="off"`) so focus announces
+    it once. `SettingsNotAppliedNotice` is settings not applied to the plan
     shown, by format, once, in a danger `Notice` with **Try again**
     (`settingsNotAppliedMessage`). The notice opens with why: "The files
     could not be read again under the new DICOM image settings." when the
@@ -744,8 +761,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     "Other records reference these.", a group per type, no menu), and
     nothing when there are none;
     `file-set-section/file-set-section.tsx` (`FileSetSection`) is one file
-    set (`fileSet`), under the format's
-    `display.title` from the registry and the set's title in mono: a group
+    set (`fileSet`), under its title (`fileSetTitleOf`), the format's title
+    and the files' names in mono: a group
     per type of its other records, then each `AttentionNeeded` note as a
     line, one plain line each (information, not a
     `Notice`), then its format's Settings, and last the notes it folds
@@ -782,7 +799,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     is never also a row. `Sections` holds the `people`, the Patients and
     Practitioners that need no decision by resource type (Patient, then
     Practitioner, `PEOPLE_TYPES`; empty when there are none), and the
-    `fileSets`, each a `FileSet` (by its origin and format, the notes its
+    `fileSets`, each a `FileSet` (by its origin, the notes its
     section says, every one but an `ActionRequired` note, which is said
     above the write bar, and
     how many file sets its format brings) holding its `rowsByResourceType`
@@ -1097,7 +1114,15 @@ The importer has no HTTP wire union to derive, so there is no separate
     **Import complete**, then a success `Notice` of what was created,
     updated and linked, with **Import more files** as its action, which the
     screen passes in (`onImportMoreFiles`): it empties the staged batch and
-    starts over.
+    starts over. Under the notice, react-tundraish's `ItemList` lists the
+    results by file: one item per file set of the review written, titled by
+    its format's display title, with its file names over the summary card's
+    line for it (`fileSetLinesOf`).
+  - `file-set-title.ts` — `fileSetTitleOf`, how the plan titles a file set
+    from its origin: its format's display title (the origin's `format` is
+    a `FormatKind`, so the registry always has it) and its files' names
+    (`FormatDecode.titleOf`). A file set's section, an action-required
+    notice's list and Import complete all title a set through it.
   - `wording/plan-text.ts` — every sentence, label and plural the page shows.
     `wording/record-text.ts` — how a record or resource is named in a sentence:
     `titleOf` (a record: a Patient's or Practitioner's name, else the plan's
@@ -1464,7 +1489,10 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   from either, Continue busy while a read is in flight, a failed search
   and a runner that rejects the read each keeping the batch to send
   again, Import busy, the plan saying it is importing and no way to leave
-  while a held transaction is in flight, Cancel
+  while a held transaction is in flight, Import complete listing each
+  file's results, focus moving to the current step after Continue reaches
+  the plan and Import reaches Import complete but not on first render, and
+  to the write failure notice when a refused write comes back to the plan, Cancel
   import coming back to the batch, Import more files coming back to an
   empty one, and a batch of
   several files with a DICOM study among them. It

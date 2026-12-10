@@ -238,7 +238,8 @@ folders of the package. No app names them.
 #### `records/` — a copy of a record, and the record its copies make
 
 - **`FileSetOrigin`** (`file-set-origin.ts`) — `{ format, pickedFiles }`, the file set a copy came
-  from. **`fromFileSet(format, fileSet)`** and
+  from; its `format` is a `FormatKind`, so whatever holds an origin can read
+  its format's registry entry. **`fromFileSet(format, fileSet)`** and
   **`fromPickedFiles(format, pickedFiles)`** (the origin of the set of
   those picked files, which the import plan page gives a file its format
   could not read); **`equivalence`**, two origins

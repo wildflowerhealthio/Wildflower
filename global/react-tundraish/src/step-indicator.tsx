@@ -1,5 +1,5 @@
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
-import type { ComponentProps, JSX } from 'react'
+import type { ComponentProps, JSX, Ref } from 'react'
 
 import styles from './step-indicator.module.css'
 
@@ -29,6 +29,12 @@ interface StepIndicatorProps<T extends string> extends Omit<
   readonly current: NoInfer<T>
   /** Accessible name announced for the list (e.g. "Steps"). */
   readonly 'aria-label': string
+  /**
+   * Given the current step's item, which is focusable from script, so a
+   * caller can move focus to it when the step changes: a screen reader then
+   * announces it, "2 Plan".
+   */
+  readonly currentStepRef?: Ref<HTMLLIElement>
 }
 
 /**
@@ -36,12 +42,15 @@ interface StepIndicatorProps<T extends string> extends Omit<
  * step its number then its label, the current one marked
  * `aria-current="step"` and drawn in the foreground ink at the heavier
  * weight, the rest neutral. It only shows the way through; the steps are
- * not links or buttons, and the screen under it moves the reader on.
+ * not links or buttons, and the screen under it moves the reader on. The
+ * current step's item is focusable from script (`tabIndex={-1}`), never by
+ * Tab, and is given to `currentStepRef`.
  */
 const StepIndicator = <const T extends string>({
   steps,
   current,
   'aria-label': ariaLabel,
+  currentStepRef,
   className,
   ...rootProps
 }: StepIndicatorProps<T>): JSX.Element => (
@@ -51,15 +60,20 @@ const StepIndicator = <const T extends string>({
     role="list"
     aria-label={ariaLabel}
   >
-    {steps.map((step, index) => (
-      <li
-        key={step.value}
-        className={styles['step-indicator__step']}
-        aria-current={step.value === current ? 'step' : undefined}
-      >
-        <span className={styles['step-indicator__number']}>{index + 1}</span> {step.label}
-      </li>
-    ))}
+    {steps.map((step, index) => {
+      const isCurrent = step.value === current
+      return (
+        <li
+          key={step.value}
+          ref={isCurrent ? currentStepRef : undefined}
+          className={styles['step-indicator__step']}
+          aria-current={isCurrent ? 'step' : undefined}
+          tabIndex={isCurrent ? -1 : undefined}
+        >
+          <span className={styles['step-indicator__number']}>{index + 1}</span> {step.label}
+        </li>
+      )
+    })}
   </ol>
 )
 
