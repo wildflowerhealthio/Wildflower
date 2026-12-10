@@ -599,10 +599,7 @@ describe('a grouped decode', () => {
         null
       )
     )
-    expect(result.unreadableFiles.map((one) => one.id)).toEqual([
-      'har/1:b-1.bin',
-      'har/2:b-2.bin',
-    ])
+    expect(result.unreadableFiles.map((one) => one.id)).toEqual(['har/1:b-1.bin', 'har/2:b-2.bin'])
     expect(notesOf(result)).toEqual(['a: 2 files'])
   })
 
