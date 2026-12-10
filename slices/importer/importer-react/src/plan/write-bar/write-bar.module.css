@@ -1,15 +1,35 @@
 /*
- * The write bar. Below 768px the bar's own box goes (`display: contents`),
- * so a sentence sits above in the page's flow and only the part holding the
- * full-width button sticks (`ReadyToWriteAction`, `UndecidedRecordAction`).
- * From 768px the bar is one stuck box with the sentence and the button side
- * by side.
+ * The write bar: a sentence (or the undecided record's line), then Import.
  *
- * It sticks below the status bar, read through `--safe-area-inset-top` as
+ * Below 768px the bar's own box goes (`display: contents`), so its parts are
+ * items of the page column: the sentence scrolls with the page, and Import
+ * sits in its own card (`write-bar__import`) that sticks below the status
+ * bar, the only part of the bar that does. With the bar's box gone the
+ * card's containing block is the page column, so the column's section gap
+ * would set it far apart from its sentence: its negative top margin takes
+ * most of that gap back.
+ *
+ * From 768px the bar is one stuck card with the sentence and Import side by
+ * side, and Import's own card goes.
+ *
+ * Both stick below the status bar, read through `--safe-area-inset-top` as
  * the page header reads it.
  */
 .write-bar {
   display: contents;
+}
+
+.write-bar__import {
+  margin-top: calc(-1 * var(--space-7));
+  position: sticky;
+  top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  z-index: 5;
+  display: flex;
+  padding: var(--space-6) var(--space-7);
+  border: 1px solid var(--card-color-border);
+  border-radius: var(--radius-4);
+  background: var(--color-background);
+  box-shadow: var(--card-box-shadow);
 }
 
 @media (min-width: 768px) {
@@ -25,5 +45,15 @@
     border-radius: var(--radius-4);
     background: var(--color-background);
     box-shadow: var(--card-box-shadow);
+  }
+
+  .write-bar__import {
+    margin-top: 0;
+    position: static;
+    flex: none;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
   }
 }
