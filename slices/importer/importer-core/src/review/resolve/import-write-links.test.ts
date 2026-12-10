@@ -36,14 +36,14 @@ import { resolvePlan } from './resolve-plan.ts'
 /** A decode of the test format holding one file set per entry, each from its own picked file. */
 const decodedOf = (
   fileSets: readonly (readonly [string, readonly (readonly [string, object])[]])[]
-): FormatDecode.Decoded<string> => {
+): FormatDecode.Decoded<'har'> => {
   const pickedFiles = fileSets.map(([fileName], index): PickedFile.Type => ({
     id: `${index}:${fileName}`,
     fileName,
     bytes: new TextEncoder().encode(fileName),
   }))
   return {
-    format: 'test',
+    format: 'har',
     files: pickedFiles,
     fileSets: Arr.zipWith(
       pickedFiles,
@@ -69,7 +69,7 @@ const decodedOf = (
 
 /** One import: its plan against `stored`, the reviewer's `choose` over it, resolved, and what it writes. */
 const importOnto = async (
-  decoded: FormatDecode.Decoded<string>,
+  decoded: FormatDecode.Decoded<'har'>,
   stored: readonly FhirResourceWithId[],
   choose: (plan: ImportPlan.Type) => ImportPlan.Type = (plan) => plan
 ): Promise<{

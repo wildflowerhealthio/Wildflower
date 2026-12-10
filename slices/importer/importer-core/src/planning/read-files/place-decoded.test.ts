@@ -84,7 +84,7 @@ const decodeBytes = (
         notes: [],
       })
 
-const testFormat = 'test'
+const testFormat = 'har'
 const sourceFileFormat: PickedFile.FormatValue = {
   coding: { system: SYSTEM, code: 'example' },
   contentType: 'application/octet-stream',
@@ -424,8 +424,8 @@ describe("decode and import (across a format's files)", () => {
       decode(asBatch([oneFile('same.bin', empty), oneFile('same.bin', empty)]), null)
     )
     expect(result.unreadableFiles.map((file) => file.id)).toEqual([
-      'test/0:same.bin',
-      'test/1:same.bin',
+      'har/0:same.bin',
+      'har/1:same.bin',
     ])
   })
 
@@ -598,10 +598,7 @@ describe('a grouped decode', () => {
         null
       )
     )
-    expect(result.unreadableFiles.map((one) => one.id)).toEqual([
-      'test/1:b-1.bin',
-      'test/2:b-2.bin',
-    ])
+    expect(result.unreadableFiles.map((one) => one.id)).toEqual(['har/1:b-1.bin', 'har/2:b-2.bin'])
     expect(notesOf(result)).toEqual(['a: 2 files'])
   })
 
@@ -633,8 +630,8 @@ describe('a grouped decode', () => {
       )
     )
     expect(result.unreadableFiles.map((one) => [one.id, one.error])).toEqual([
-      ['test/1:b-1.bin', notFound],
-      ['test/2:b-2.bin', notFound],
+      ['har/1:b-1.bin', notFound],
+      ['har/2:b-2.bin', notFound],
     ])
     expect(notesOf(result)).toEqual(['a: 1 files'])
   })
