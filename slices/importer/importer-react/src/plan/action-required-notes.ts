@@ -5,21 +5,14 @@
  * @packageDocumentation
  */
 import type { BatchCopies, FileSetOrigin } from '@wildflowerhealthio/importer-core/domain'
-import type { FormatKind } from '@wildflowerhealthio/importer-core/formats'
 import { FileSetNote } from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr } from 'effect'
 
-/** A file set a note is on: the registered format that read it, and its origin. */
-interface NotedFileSet {
-  readonly format: FormatKind
-  readonly origin: FileSetOrigin.Type
-}
-
 /** One action-required note, and every file set whose decode left it. */
 interface ActionRequiredNote {
   readonly note: FileSetNote.Type
-  readonly fileSets: Arr.NonEmptyReadonlyArray<NotedFileSet>
+  readonly fileSets: Arr.NonEmptyReadonlyArray<FileSetOrigin.Type>
 }
 
 /**
@@ -34,15 +27,15 @@ interface ActionRequiredNote {
  */
 const actionRequiredNotesOf = (batchCopies: BatchCopies): readonly ActionRequiredNote[] =>
   groupInOrder(
-    batchCopies.formats.flatMap(({ format, notes }) =>
+    batchCopies.formats.flatMap(({ notes }) =>
       notes.flatMap(({ origin, notes: fileSetNotes }) =>
         fileSetNotes
           .filter(FileSetNote.is('ActionRequired'))
-          .map((note) => ({ note, fileSet: { format, origin } }))
+          .map((note) => ({ note, fileSet: origin }))
       )
     ),
     ({ note }) => note
   ).map(({ key, items }) => ({ note: key, fileSets: Arr.map(items, ({ fileSet }) => fileSet) }))
 
 export { actionRequiredNotesOf }
-export type { ActionRequiredNote, NotedFileSet }
+export type { ActionRequiredNote }
