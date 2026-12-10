@@ -8,6 +8,7 @@ import * as DocumentReference from './document-reference/document-reference.ts'
 import * as Goal from './goal/goal.ts'
 import * as ImagingStudy from './imaging-study/imaging-study.ts'
 import * as Immunization from './immunization/immunization.ts'
+import * as Location from './location/location.ts'
 import * as MedicationDispense from './medication-dispense/medication-dispense.ts'
 import * as MedicationRequest from './medication-request/medication-request.ts'
 import * as Observation from './observation/observation.ts'
@@ -47,7 +48,8 @@ const FhirResourceSchema = Schema.Union(
   PlanDefinition.Schema,
   Procedure.Schema,
   Organization.Schema,
-  Immunization.Schema
+  Immunization.Schema,
+  Location.Schema
 )
 
 /**

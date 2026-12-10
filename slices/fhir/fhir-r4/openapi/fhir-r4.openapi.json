@@ -25945,6 +25945,1383 @@
         }
       }
     },
+    "/Location": {
+      "get": {
+        "tags": [
+          "Location"
+        ],
+        "operationId": "Location.SearchByGet",
+        "parameters": [
+          {
+            "name": "_count",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "a string to be decoded into a number"
+            },
+            "required": false,
+            "description": "a string to be decoded into a number"
+          },
+          {
+            "name": "_cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "identifier",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "address",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "address-city",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "address-postalcode",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Bundle",
+                  "description": "A container for a collection of resources.",
+                  "required": [
+                    "resourceType",
+                    "type"
+                  ],
+                  "properties": {
+                    "resourceType": {
+                      "type": "string",
+                      "enum": [
+                        "Bundle"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Logical id of this artifact."
+                    },
+                    "meta": {
+                      "type": "object",
+                      "description": "Metadata about the resource."
+                    },
+                    "implicitRules": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "language": {
+                      "type": "string",
+                      "description": "Language of the resource content."
+                    },
+                    "identifier": {
+                      "type": "object",
+                      "description": "A persistent identifier for the bundle that will not change as a bundle is copied from server to server."
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "document",
+                        "message",
+                        "transaction",
+                        "transaction-response",
+                        "batch",
+                        "batch-response",
+                        "history",
+                        "searchset",
+                        "collection"
+                      ],
+                      "description": "Indicates the purpose of this bundle - how it is intended to be used."
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "The date/time that the bundle was assembled."
+                    },
+                    "total": {
+                      "type": "integer",
+                      "description": "If a set of search matches, this is the (potentially estimated) total number of entries of type \"match\" across all pages in the search."
+                    },
+                    "link": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "A series of links that provide context to this bundle."
+                    },
+                    "entry": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "description": "An entry in a bundle resource - will either contain a resource or information about a resource (transactions and history only).",
+                        "properties": {
+                          "fullUrl": {
+                            "type": "string"
+                          },
+                          "link": {
+                            "type": "array",
+                            "items": {
+                              "type": "object"
+                            }
+                          },
+                          "request": {
+                            "type": "object"
+                          },
+                          "resource": {
+                            "type": "object"
+                          },
+                          "response": {
+                            "type": "object"
+                          },
+                          "search": {
+                            "type": "object"
+                          }
+                        }
+                      },
+                      "description": "An entry in a bundle resource."
+                    },
+                    "signature": {
+                      "type": "object",
+                      "description": "Digital Signature - base64 encoded. XML-DSig or a JWT."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "503": {
+            "description": "ServiceUnavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Location"
+        ],
+        "operationId": "Location.Create",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Location",
+                  "description": "Details and position information for a physical place where services are provided and resources and participants may be stored, found, contained, or accommodated.",
+                  "required": [
+                    "resourceType"
+                  ],
+                  "properties": {
+                    "resourceType": {
+                      "type": "string",
+                      "enum": [
+                        "Location"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Logical id of this artifact."
+                    },
+                    "meta": {
+                      "type": "object",
+                      "description": "Metadata about the resource."
+                    },
+                    "implicitRules": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "A set of rules under which this content was created."
+                    },
+                    "language": {
+                      "type": "string",
+                      "description": "Language of the resource content."
+                    },
+                    "text": {
+                      "type": "object",
+                      "description": "Human-readable summary of the resource."
+                    },
+                    "contained": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "extension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "modifierExtension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "identifier": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Unique code or number identifying the location to its users."
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "suspended",
+                        "inactive"
+                      ],
+                      "description": "The status property covers the general availability of the resource."
+                    },
+                    "operationalStatus": {
+                      "type": "object",
+                      "description": "The operational status of the location (typically only for a bed/room)."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "Name of the location as used by humans."
+                    },
+                    "alias": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "A list of alternate names that the location is known as, or was known as, in the past."
+                    },
+                    "description": {
+                      "type": "string",
+                      "description": "Additional details about the location that could be displayed as further information to identify the location beyond its name."
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "instance",
+                        "kind"
+                      ],
+                      "description": "Indicates whether a resource instance represents a specific location or a class of locations."
+                    },
+                    "type": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Indicates the type of function performed at the location."
+                    },
+                    "telecom": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "The contact details of communication devices available at the location."
+                    },
+                    "address": {
+                      "type": "object",
+                      "description": "Physical location."
+                    },
+                    "physicalType": {
+                      "type": "object",
+                      "description": "Physical form of the location, e.g. building, room, vehicle, road."
+                    },
+                    "position": {
+                      "type": "object",
+                      "description": "The absolute geographic location of the Location, on the WGS84 datum."
+                    },
+                    "managingOrganization": {
+                      "type": "object",
+                      "description": "The organization responsible for the provisioning and upkeep of the location."
+                    },
+                    "partOf": {
+                      "type": "object",
+                      "description": "Another Location of which this Location is physically a part of."
+                    },
+                    "hoursOfOperation": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "What days/times during a week is this location usually open."
+                    },
+                    "availabilityExceptions": {
+                      "type": "string",
+                      "description": "A description of when the location's opening hours are different to normal, e.g. public holiday availability."
+                    },
+                    "endpoint": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Technical endpoints providing access to services operated for the location."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailable"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "title": "Location",
+                "description": "Details and position information for a physical place where services are provided and resources and participants may be stored, found, contained, or accommodated.",
+                "required": [
+                  "resourceType"
+                ],
+                "properties": {
+                  "resourceType": {
+                    "type": "string",
+                    "enum": [
+                      "Location"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "Logical id of this artifact."
+                  },
+                  "meta": {
+                    "type": "object",
+                    "description": "Metadata about the resource."
+                  },
+                  "implicitRules": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "A set of rules under which this content was created."
+                  },
+                  "language": {
+                    "type": "string",
+                    "description": "Language of the resource content."
+                  },
+                  "text": {
+                    "type": "object",
+                    "description": "Human-readable summary of the resource."
+                  },
+                  "contained": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "extension": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "modifierExtension": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "identifier": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Unique code or number identifying the location to its users."
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "suspended",
+                      "inactive"
+                    ],
+                    "description": "The status property covers the general availability of the resource."
+                  },
+                  "operationalStatus": {
+                    "type": "object",
+                    "description": "The operational status of the location (typically only for a bed/room)."
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Name of the location as used by humans."
+                  },
+                  "alias": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "A list of alternate names that the location is known as, or was known as, in the past."
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Additional details about the location that could be displayed as further information to identify the location beyond its name."
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "instance",
+                      "kind"
+                    ],
+                    "description": "Indicates whether a resource instance represents a specific location or a class of locations."
+                  },
+                  "type": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Indicates the type of function performed at the location."
+                  },
+                  "telecom": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "The contact details of communication devices available at the location."
+                  },
+                  "address": {
+                    "type": "object",
+                    "description": "Physical location."
+                  },
+                  "physicalType": {
+                    "type": "object",
+                    "description": "Physical form of the location, e.g. building, room, vehicle, road."
+                  },
+                  "position": {
+                    "type": "object",
+                    "description": "The absolute geographic location of the Location, on the WGS84 datum."
+                  },
+                  "managingOrganization": {
+                    "type": "object",
+                    "description": "The organization responsible for the provisioning and upkeep of the location."
+                  },
+                  "partOf": {
+                    "type": "object",
+                    "description": "Another Location of which this Location is physically a part of."
+                  },
+                  "hoursOfOperation": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "What days/times during a week is this location usually open."
+                  },
+                  "availabilityExceptions": {
+                    "type": "string",
+                    "description": "A description of when the location's opening hours are different to normal, e.g. public holiday availability."
+                  },
+                  "endpoint": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Technical endpoints providing access to services operated for the location."
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/Location/{id}": {
+      "get": {
+        "tags": [
+          "Location"
+        ],
+        "operationId": "Location.GetById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Location",
+                  "description": "Details and position information for a physical place where services are provided and resources and participants may be stored, found, contained, or accommodated.",
+                  "required": [
+                    "resourceType"
+                  ],
+                  "properties": {
+                    "resourceType": {
+                      "type": "string",
+                      "enum": [
+                        "Location"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Logical id of this artifact."
+                    },
+                    "meta": {
+                      "type": "object",
+                      "description": "Metadata about the resource."
+                    },
+                    "implicitRules": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "A set of rules under which this content was created."
+                    },
+                    "language": {
+                      "type": "string",
+                      "description": "Language of the resource content."
+                    },
+                    "text": {
+                      "type": "object",
+                      "description": "Human-readable summary of the resource."
+                    },
+                    "contained": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "extension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "modifierExtension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "identifier": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Unique code or number identifying the location to its users."
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "suspended",
+                        "inactive"
+                      ],
+                      "description": "The status property covers the general availability of the resource."
+                    },
+                    "operationalStatus": {
+                      "type": "object",
+                      "description": "The operational status of the location (typically only for a bed/room)."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "Name of the location as used by humans."
+                    },
+                    "alias": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "A list of alternate names that the location is known as, or was known as, in the past."
+                    },
+                    "description": {
+                      "type": "string",
+                      "description": "Additional details about the location that could be displayed as further information to identify the location beyond its name."
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "instance",
+                        "kind"
+                      ],
+                      "description": "Indicates whether a resource instance represents a specific location or a class of locations."
+                    },
+                    "type": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Indicates the type of function performed at the location."
+                    },
+                    "telecom": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "The contact details of communication devices available at the location."
+                    },
+                    "address": {
+                      "type": "object",
+                      "description": "Physical location."
+                    },
+                    "physicalType": {
+                      "type": "object",
+                      "description": "Physical form of the location, e.g. building, room, vehicle, road."
+                    },
+                    "position": {
+                      "type": "object",
+                      "description": "The absolute geographic location of the Location, on the WGS84 datum."
+                    },
+                    "managingOrganization": {
+                      "type": "object",
+                      "description": "The organization responsible for the provisioning and upkeep of the location."
+                    },
+                    "partOf": {
+                      "type": "object",
+                      "description": "Another Location of which this Location is physically a part of."
+                    },
+                    "hoursOfOperation": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "What days/times during a week is this location usually open."
+                    },
+                    "availabilityExceptions": {
+                      "type": "string",
+                      "description": "A description of when the location's opening hours are different to normal, e.g. public holiday availability."
+                    },
+                    "endpoint": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Technical endpoints providing access to services operated for the location."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound"
+          },
+          "503": {
+            "description": "ServiceUnavailable"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Location"
+        ],
+        "operationId": "Location.Update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Location",
+                  "description": "Details and position information for a physical place where services are provided and resources and participants may be stored, found, contained, or accommodated.",
+                  "required": [
+                    "resourceType"
+                  ],
+                  "properties": {
+                    "resourceType": {
+                      "type": "string",
+                      "enum": [
+                        "Location"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Logical id of this artifact."
+                    },
+                    "meta": {
+                      "type": "object",
+                      "description": "Metadata about the resource."
+                    },
+                    "implicitRules": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "A set of rules under which this content was created."
+                    },
+                    "language": {
+                      "type": "string",
+                      "description": "Language of the resource content."
+                    },
+                    "text": {
+                      "type": "object",
+                      "description": "Human-readable summary of the resource."
+                    },
+                    "contained": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "extension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "modifierExtension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "identifier": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Unique code or number identifying the location to its users."
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "suspended",
+                        "inactive"
+                      ],
+                      "description": "The status property covers the general availability of the resource."
+                    },
+                    "operationalStatus": {
+                      "type": "object",
+                      "description": "The operational status of the location (typically only for a bed/room)."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "Name of the location as used by humans."
+                    },
+                    "alias": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "A list of alternate names that the location is known as, or was known as, in the past."
+                    },
+                    "description": {
+                      "type": "string",
+                      "description": "Additional details about the location that could be displayed as further information to identify the location beyond its name."
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "instance",
+                        "kind"
+                      ],
+                      "description": "Indicates whether a resource instance represents a specific location or a class of locations."
+                    },
+                    "type": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Indicates the type of function performed at the location."
+                    },
+                    "telecom": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "The contact details of communication devices available at the location."
+                    },
+                    "address": {
+                      "type": "object",
+                      "description": "Physical location."
+                    },
+                    "physicalType": {
+                      "type": "object",
+                      "description": "Physical form of the location, e.g. building, room, vehicle, road."
+                    },
+                    "position": {
+                      "type": "object",
+                      "description": "The absolute geographic location of the Location, on the WGS84 datum."
+                    },
+                    "managingOrganization": {
+                      "type": "object",
+                      "description": "The organization responsible for the provisioning and upkeep of the location."
+                    },
+                    "partOf": {
+                      "type": "object",
+                      "description": "Another Location of which this Location is physically a part of."
+                    },
+                    "hoursOfOperation": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "What days/times during a week is this location usually open."
+                    },
+                    "availabilityExceptions": {
+                      "type": "string",
+                      "description": "A description of when the location's opening hours are different to normal, e.g. public holiday availability."
+                    },
+                    "endpoint": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Technical endpoints providing access to services operated for the location."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Location",
+                  "description": "Details and position information for a physical place where services are provided and resources and participants may be stored, found, contained, or accommodated.",
+                  "required": [
+                    "resourceType"
+                  ],
+                  "properties": {
+                    "resourceType": {
+                      "type": "string",
+                      "enum": [
+                        "Location"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Logical id of this artifact."
+                    },
+                    "meta": {
+                      "type": "object",
+                      "description": "Metadata about the resource."
+                    },
+                    "implicitRules": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "A set of rules under which this content was created."
+                    },
+                    "language": {
+                      "type": "string",
+                      "description": "Language of the resource content."
+                    },
+                    "text": {
+                      "type": "object",
+                      "description": "Human-readable summary of the resource."
+                    },
+                    "contained": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "extension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "modifierExtension": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "identifier": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Unique code or number identifying the location to its users."
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "suspended",
+                        "inactive"
+                      ],
+                      "description": "The status property covers the general availability of the resource."
+                    },
+                    "operationalStatus": {
+                      "type": "object",
+                      "description": "The operational status of the location (typically only for a bed/room)."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "Name of the location as used by humans."
+                    },
+                    "alias": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "A list of alternate names that the location is known as, or was known as, in the past."
+                    },
+                    "description": {
+                      "type": "string",
+                      "description": "Additional details about the location that could be displayed as further information to identify the location beyond its name."
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "instance",
+                        "kind"
+                      ],
+                      "description": "Indicates whether a resource instance represents a specific location or a class of locations."
+                    },
+                    "type": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Indicates the type of function performed at the location."
+                    },
+                    "telecom": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "The contact details of communication devices available at the location."
+                    },
+                    "address": {
+                      "type": "object",
+                      "description": "Physical location."
+                    },
+                    "physicalType": {
+                      "type": "object",
+                      "description": "Physical form of the location, e.g. building, room, vehicle, road."
+                    },
+                    "position": {
+                      "type": "object",
+                      "description": "The absolute geographic location of the Location, on the WGS84 datum."
+                    },
+                    "managingOrganization": {
+                      "type": "object",
+                      "description": "The organization responsible for the provisioning and upkeep of the location."
+                    },
+                    "partOf": {
+                      "type": "object",
+                      "description": "Another Location of which this Location is physically a part of."
+                    },
+                    "hoursOfOperation": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "What days/times during a week is this location usually open."
+                    },
+                    "availabilityExceptions": {
+                      "type": "string",
+                      "description": "A description of when the location's opening hours are different to normal, e.g. public holiday availability."
+                    },
+                    "endpoint": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Technical endpoints providing access to services operated for the location."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailable"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "title": "Location",
+                "description": "Details and position information for a physical place where services are provided and resources and participants may be stored, found, contained, or accommodated.",
+                "required": [
+                  "resourceType"
+                ],
+                "properties": {
+                  "resourceType": {
+                    "type": "string",
+                    "enum": [
+                      "Location"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "Logical id of this artifact."
+                  },
+                  "meta": {
+                    "type": "object",
+                    "description": "Metadata about the resource."
+                  },
+                  "implicitRules": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "A set of rules under which this content was created."
+                  },
+                  "language": {
+                    "type": "string",
+                    "description": "Language of the resource content."
+                  },
+                  "text": {
+                    "type": "object",
+                    "description": "Human-readable summary of the resource."
+                  },
+                  "contained": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "extension": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "modifierExtension": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "identifier": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Unique code or number identifying the location to its users."
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "suspended",
+                      "inactive"
+                    ],
+                    "description": "The status property covers the general availability of the resource."
+                  },
+                  "operationalStatus": {
+                    "type": "object",
+                    "description": "The operational status of the location (typically only for a bed/room)."
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Name of the location as used by humans."
+                  },
+                  "alias": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "A list of alternate names that the location is known as, or was known as, in the past."
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Additional details about the location that could be displayed as further information to identify the location beyond its name."
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "instance",
+                      "kind"
+                    ],
+                    "description": "Indicates whether a resource instance represents a specific location or a class of locations."
+                  },
+                  "type": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Indicates the type of function performed at the location."
+                  },
+                  "telecom": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "The contact details of communication devices available at the location."
+                  },
+                  "address": {
+                    "type": "object",
+                    "description": "Physical location."
+                  },
+                  "physicalType": {
+                    "type": "object",
+                    "description": "Physical form of the location, e.g. building, room, vehicle, road."
+                  },
+                  "position": {
+                    "type": "object",
+                    "description": "The absolute geographic location of the Location, on the WGS84 datum."
+                  },
+                  "managingOrganization": {
+                    "type": "object",
+                    "description": "The organization responsible for the provisioning and upkeep of the location."
+                  },
+                  "partOf": {
+                    "type": "object",
+                    "description": "Another Location of which this Location is physically a part of."
+                  },
+                  "hoursOfOperation": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "What days/times during a week is this location usually open."
+                  },
+                  "availabilityExceptions": {
+                    "type": "string",
+                    "description": "A description of when the location's opening hours are different to normal, e.g. public holiday availability."
+                  },
+                  "endpoint": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Technical endpoints providing access to services operated for the location."
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/Location/_search": {
+      "post": {
+        "tags": [
+          "Location"
+        ],
+        "operationId": "Location.Search",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Bundle",
+                  "description": "A container for a collection of resources.",
+                  "required": [
+                    "resourceType",
+                    "type"
+                  ],
+                  "properties": {
+                    "resourceType": {
+                      "type": "string",
+                      "enum": [
+                        "Bundle"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Logical id of this artifact."
+                    },
+                    "meta": {
+                      "type": "object",
+                      "description": "Metadata about the resource."
+                    },
+                    "implicitRules": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "language": {
+                      "type": "string",
+                      "description": "Language of the resource content."
+                    },
+                    "identifier": {
+                      "type": "object",
+                      "description": "A persistent identifier for the bundle that will not change as a bundle is copied from server to server."
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "document",
+                        "message",
+                        "transaction",
+                        "transaction-response",
+                        "batch",
+                        "batch-response",
+                        "history",
+                        "searchset",
+                        "collection"
+                      ],
+                      "description": "Indicates the purpose of this bundle - how it is intended to be used."
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "The date/time that the bundle was assembled."
+                    },
+                    "total": {
+                      "type": "integer",
+                      "description": "If a set of search matches, this is the (potentially estimated) total number of entries of type \"match\" across all pages in the search."
+                    },
+                    "link": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "A series of links that provide context to this bundle."
+                    },
+                    "entry": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "description": "An entry in a bundle resource - will either contain a resource or information about a resource (transactions and history only).",
+                        "properties": {
+                          "fullUrl": {
+                            "type": "string"
+                          },
+                          "link": {
+                            "type": "array",
+                            "items": {
+                              "type": "object"
+                            }
+                          },
+                          "request": {
+                            "type": "object"
+                          },
+                          "resource": {
+                            "type": "object"
+                          },
+                          "response": {
+                            "type": "object"
+                          },
+                          "search": {
+                            "type": "object"
+                          }
+                        }
+                      },
+                      "description": "An entry in a bundle resource."
+                    },
+                    "signature": {
+                      "type": "object",
+                      "description": "Digital Signature - base64 encoded. XML-DSig or a JWT."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "503": {
+            "description": "ServiceUnavailable"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "_count": {
+                    "type": "string",
+                    "description": "a string to be decoded into a number"
+                  },
+                  "_cursor": {
+                    "type": "string"
+                  },
+                  "_id": {
+                    "type": "string"
+                  },
+                  "identifier": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "address": {
+                    "type": "string"
+                  },
+                  "address-city": {
+                    "type": "string"
+                  },
+                  "address-postalcode": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
     "/": {
       "post": {
         "tags": [
@@ -26256,6 +27633,9 @@
     },
     {
       "name": "Immunization"
+    },
+    {
+      "name": "Location"
     },
     {
       "name": "Bundle"

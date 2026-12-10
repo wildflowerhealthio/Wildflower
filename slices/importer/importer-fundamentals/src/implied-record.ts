@@ -65,10 +65,11 @@ const decodePractitioner = DetachedResource.decodeUnknownEither(Practitioner.Sch
 /**
  * The maker of the record a reference to each type `fhir-r4` models implies:
  * a Patient named by its display, a Practitioner named by its display and
- * the parts it reads as ({@link practitionerNameOf}), and none for a type
- * whose record needs more than a reference can say, each with the elements R4
- * requires that a reference does not carry, or for an Organization, which no
- * source references by identifier.
+ * the parts it reads as ({@link practitionerNameOf}), and none for a
+ * Location, which the pharmacy sources name by a literal reference, or for a
+ * type whose record needs more than a reference can say, each with the
+ * elements R4 requires that a reference does not carry, or for an
+ * Organization, which no source references by identifier.
  *
  * @remarks
  * Exhaustive over `FhirResource`, so a type added to it states here whether
@@ -111,6 +112,8 @@ const IMPLIED_RECORD_MAKERS: {
   Organization: Option.none(),
   // `status`, `vaccineCode` and `patient`.
   Immunization: Option.none(),
+  // The pharmacy sources name a store by a literal reference.
+  Location: Option.none(),
 }
 
 /** {@link IMPLIED_RECORD_MAKERS} read by any R4 type, a type it does not list answering nothing. */
