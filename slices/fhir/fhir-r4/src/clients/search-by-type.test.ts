@@ -209,6 +209,7 @@ const TEST_ORIGIN = 'http://fhir-r4.test'
 
 /** Every searchable type, keyed so the list cannot miss one or name another. */
 const EVERY_SEARCHABLE_TYPE = {
+  AllergyIntolerance: true,
   CarePlan: true,
   Condition: true,
   DiagnosticReport: true,
