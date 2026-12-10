@@ -14,8 +14,8 @@ const ZONE_OPTIONS = suggestedTimeZones()
  * @remarks
  * A `react-tundraish` `TimeZoneField` over the likely zones. It reports only
  * a zone the runtime recognizes, after a short wait (flushed on blur or
- * Enter), because each report re-decodes every DICOM file in the batch and
- * re-runs the server comparison, and a half-typed name would flip each file to
+ * Enter), because each report re-decodes every file of the study and re-runs
+ * the server comparison, and a half-typed name would flip the study to
  * "could not be read" and back on the way through. A zone set from outside
  * while it is mounted replaces what it shows.
  */

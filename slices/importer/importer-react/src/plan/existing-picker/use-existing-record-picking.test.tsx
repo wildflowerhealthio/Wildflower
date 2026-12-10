@@ -8,8 +8,8 @@ import {
   IncomingRecord,
   type PlanEntry,
   RecordChoice,
+  RequestedSettings,
 } from '@wildflowerhealthio/importer-core/domain'
-import { defaultFormatSettings } from '@wildflowerhealthio/importer-core/formats'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
 import { createRef, type JSX, type ReactNode, StrictMode, useState } from 'react'
@@ -123,7 +123,7 @@ const renderPage = (initial: Review): ((step: (review: Review) => Review) => voi
             review={review}
             referencedRecords={referencedRecords}
             writeInFlight={false}
-            settings={defaultFormatSettings}
+            requestedSettings={RequestedSettings.empty}
             headingRef={createRef()}
           />
         </div>
