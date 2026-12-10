@@ -224,8 +224,8 @@ describe('ImporterScreen', () => {
       'Needs a decision': ['0'],
     })
     expect(fileLinesIn(summary)).toEqual([['portal-session.har', '4 records · 4 new']])
-    expect(statusLine()).toBe('Written as one transaction: all records or none.')
-    expect(writeButton().textContent).toBe('Import · 4 new, 0 updated, 0 linked')
+    expect(statusLine()).toBe('4 records · 4 new')
+    expect(writeButton().textContent).toBe('Import')
     // The picker's source list, one identifier search per type, and one
     // batch reading the record under each id the import would write.
     expect(writes()).toHaveLength(0)
@@ -348,7 +348,7 @@ describe('ImporterScreen', () => {
     const summary = await screen.findByRole('region', { name: 'Summary' })
     expect(fileLinesIn(summary)).toEqual([['portal-session.har', '4 records · 4 linked']])
     expect(statusLine()).toBe(NOTHING_TO_WRITE_SENTENCE)
-    expect(screen.queryByRole('button', { name: /^Import ·/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Import' })).toBeNull()
     expect(writes()).toHaveLength(written)
   })
 
@@ -748,7 +748,7 @@ describe('ImporterScreen', () => {
       ['notes.txt', NOT_RECOGNISED_LINE],
     ])
     expect(statusLine()).toBe(NO_RECORDS_READ_SENTENCE)
-    expect(screen.queryByRole('button', { name: /^Import ·/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Import' })).toBeNull()
   })
 
   it('says the files could not be planned when the runner rejects the read, keeping them to try again', async () => {
@@ -921,7 +921,7 @@ describe('ImporterScreen', () => {
         'true',
         'true',
       ])
-      expect(screen.queryByRole('button', { name: /^Import ·/u })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Import' })).toBeNull()
       expect(writes()).toHaveLength(written)
     })
 
@@ -2501,17 +2501,17 @@ const fileLinesIn = (summary: HTMLElement): readonly (readonly string[])[] =>
     .getAllByRole('listitem')
     .map((item) => [...item.children].map((child) => child.textContent))
 
-/** The write bar's sentence. */
+/** The write bar's text beside Import: what the write holds, or that the files are read again; or the sentence in its place. */
 const statusLine = (): string | null =>
   within(screen.getByRole('region', { name: 'Import plan' })).getByRole('status').textContent
 
-/** The Import button, once the plan is up: "Import · 4 new, …", or "Import" while it waits on a decision. */
+/** The Import button, once the plan is up. */
 const findWriteButton = (): Promise<HTMLButtonElement> =>
-  screen.findByRole<HTMLButtonElement>('button', { name: /^Import( ·|$)/ })
+  screen.findByRole<HTMLButtonElement>('button', { name: 'Import' })
 
 /** The Import button. */
 const writeButton = (): HTMLButtonElement =>
-  screen.getByRole<HTMLButtonElement>('button', { name: /^Import( ·|$)/ })
+  screen.getByRole<HTMLButtonElement>('button', { name: 'Import' })
 
 const withQueryClient = ({ children }: { readonly children: ReactNode }): JSX.Element => (
   <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
