@@ -13,6 +13,7 @@ const SUBJECT_RESOURCE_TYPES = [
   'DocumentReference',
   'Goal',
   'ImagingStudy',
+  'MedicationAdministration',
   'MedicationDispense',
   'MedicationRequest',
   'MedicationStatement',
