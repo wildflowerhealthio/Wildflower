@@ -44,6 +44,8 @@ import {
   GO_TO_RECORD_LABEL,
   identifierMatchTag,
   IMPORT_MORE_FILES_LABEL,
+  IMPORTING_LABEL,
+  IMPORTING_PLAN_KICKER,
   NO_MATCH_TAG,
   NO_RECORDS_READ_SENTENCE,
   NOT_RECOGNISED_LINE,
@@ -780,7 +782,7 @@ describe('ImporterScreen', () => {
     expect(reading).toHaveProperty('disabled', true)
   })
 
-  it('offers no way to leave while the transaction is in flight, and completes once it lands', async () => {
+  it('shows Import busy and offers no way to leave while the transaction is in flight, and completes once it lands', async () => {
     // Arrange — the server holds the transaction until released
     let release = (): void => {}
     const held = new Promise<void>((resolve) => {
@@ -793,9 +795,14 @@ describe('ImporterScreen', () => {
     // Act
     await userEvent.click(await findWriteButton())
 
-    // Assert — the button is disabled and there is no Cancel import
-    expect(writeButton().disabled).toBe(true)
-    expect(screen.queryByRole('button', { name: CANCEL_IMPORT_LABEL })).toBeNull()
+    // Assert — the button is busy, the plan says it is importing, and there is no Cancel import
+    const importing = screen.getByRole<HTMLButtonElement>('button', { name: IMPORTING_LABEL })
+    expect({
+      disabled: importing.disabled,
+      busy: importing.getAttribute('aria-busy'),
+      kicker: screen.queryByText(IMPORTING_PLAN_KICKER) !== null,
+      cancel: screen.queryByRole('button', { name: CANCEL_IMPORT_LABEL }),
+    }).toEqual({ disabled: true, busy: 'true', kicker: true, cancel: null })
 
     // Act
     release()

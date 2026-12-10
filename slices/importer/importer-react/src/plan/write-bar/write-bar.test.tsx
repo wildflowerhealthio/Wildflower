@@ -25,6 +25,7 @@ import {
 import {
   choicesNotKeptLine,
   GO_TO_RECORD_LABEL,
+  IMPORTING_LABEL,
   writeButtonLabel,
   NO_RECORDS_READ_SENTENCE,
   READING_AGAIN_MESSAGE,
@@ -41,8 +42,9 @@ import { WriteFailureNotice } from './write-failure-notice.tsx'
 /**
  * Covers what the write bar shows: the line naming the first record with
  * no choice, the sentence and button of a plan ready to write, waiting
- * while the files are read again or the write is in flight, nothing to
- * import, and the lines above it, each only when it has something to say.
+ * while the files are read again and busy while the write is in flight,
+ * nothing to import, and the lines above it, each only when it has
+ * something to say.
  */
 
 /** A new Observation, suggested to be saved as new. */
@@ -80,7 +82,7 @@ const writeButton = (review: Review): HTMLButtonElement =>
 afterEach(cleanup)
 
 describe('WriteBar', () => {
-  it('names the first record with no choice while one has none, with Go to record and Import disabled', () => {
+  it('names the first record with no choice while one has none, with Go to record and Import disabled and described by it', () => {
     const review = reviewedPlanOf(
       planOfEntries([
         needingDecision(incomingRecordOf(tyraWire(), 'Tyra'), [
@@ -91,10 +93,12 @@ describe('WriteBar', () => {
 
     renderBar(review)
 
+    const line = screen.getByRole('status')
     expect({
-      line: screen.getByRole('status').textContent,
+      line: line.textContent,
       goToRecord: screen.getByRole('button', { name: GO_TO_RECORD_LABEL }) !== null,
       writeDisabled: writeButton(review).disabled,
+      describedByLine: writeButton(review).getAttribute('aria-describedby') === line.id,
     }).toEqual({
       line: undecidedRecordLine({
         resourceType: 'Patient',
@@ -103,15 +107,12 @@ describe('WriteBar', () => {
       }),
       goToRecord: true,
       writeDisabled: true,
+      describedByLine: true,
     })
   })
 
-  it('says what the write does and lets it be sent, and waits while the files are read again or the write is in flight', () => {
-    const cases = [
-      {},
-      { settingsStatus: SettingsStatus.ReadingAgain() },
-      { writeInFlight: true },
-    ].map((over) => {
+  it('says what the write does and lets it be sent, and waits while the files are read again', () => {
+    const cases = [{}, { settingsStatus: SettingsStatus.ReadingAgain() }].map((over) => {
       renderBar(ready, over)
       const shown = {
         sentence: screen.getByRole('status').textContent,
@@ -124,8 +125,25 @@ describe('WriteBar', () => {
     expect(cases).toEqual([
       { sentence: readySentence(ready.totals.overall), writeDisabled: false },
       { sentence: READING_AGAIN_MESSAGE, writeDisabled: true },
-      { sentence: readySentence(ready.totals.overall), writeDisabled: true },
     ])
+  })
+
+  it('shows Import busy while the write is in flight, still described by the sentence', () => {
+    renderBar(ready, { writeInFlight: true })
+
+    const sentence = screen.getByRole('status')
+    const busy = screen.getByRole<HTMLButtonElement>('button', { name: IMPORTING_LABEL })
+    expect({
+      sentence: sentence.textContent,
+      disabled: busy.disabled,
+      busy: busy.getAttribute('aria-busy'),
+      describedBySentence: busy.getAttribute('aria-describedby') === sentence.id,
+    }).toEqual({
+      sentence: readySentence(ready.totals.overall),
+      disabled: true,
+      busy: 'true',
+      describedBySentence: true,
+    })
   })
 
   it('says no records were read when there is nothing to import, with no Import', () => {

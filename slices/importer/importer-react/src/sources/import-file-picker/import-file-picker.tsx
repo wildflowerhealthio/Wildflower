@@ -2,7 +2,7 @@
 import { useRunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
-import { Notice } from '@wildflowerhealthio/react-tundraish'
+import { InlineSpinner, Notice } from '@wildflowerhealthio/react-tundraish'
 import { walkthroughAnchor } from '@wildflowerhealthio/walkthrough-core'
 import { Effect, Match, Option } from 'effect'
 import {
@@ -260,11 +260,13 @@ const ImportFilePicker = ({
         disabled={isBusy || countToRead === 0}
         onClick={handleContinue}
       >
-        {isBusy ? (
-          <span aria-hidden="true" className={styles['import-file-picker__spinner']} />
-        ) : null}
         {Match.value({ isBusy, countToRead }).pipe(
-          Match.when({ isBusy: true }, () => READING_LABEL),
+          Match.when({ isBusy: true }, () => (
+            <>
+              <InlineSpinner />
+              {READING_LABEL}
+            </>
+          )),
           Match.when({ countToRead: 0 }, () => NOTHING_TO_CONTINUE_LABEL),
           Match.orElse(() => continueLabel(countToRead))
         )}
