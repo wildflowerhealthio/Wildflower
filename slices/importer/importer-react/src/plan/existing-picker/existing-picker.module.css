@@ -96,7 +96,7 @@
   overflow-wrap: anywhere;
 }
 
-.existing-picker__record-detail {
+.existing-picker__record-subtitle {
   color: var(--color-neutral-3);
   font-size: var(--font-size-3);
   overflow-wrap: anywhere;

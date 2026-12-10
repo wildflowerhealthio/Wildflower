@@ -30,7 +30,6 @@ import { type JSX, useCallback, useId, useLayoutEffect, useMemo, useState } from
 import type { ChoiceChangeOutcome } from '../../use-import-machine.ts'
 import { DifferenceList } from '../differences-tray.tsx'
 import * as MergeDifferences from '../merge-differences.ts'
-import { RowDetailText } from '../row-detail-text.tsx'
 import {
   ADDS_IDENTIFIER_LEAD,
   CANCEL_LABEL,
@@ -56,9 +55,8 @@ import {
 } from '../wording/plan-text.ts'
 import * as RecordText from '../wording/record-text.ts'
 import {
-  existingDetailOf,
+  existingRecordSubtitleIfAny,
   existingRecordTitleOf,
-  RowDetail,
   rowTitleOf,
 } from '../wording/row-text.ts'
 import * as ExistingRecordQuery from './existing-record-query.ts'
@@ -128,18 +126,15 @@ const listedOf = ({ resource, knownBy }: ExistingRecord.Type): ListedRecord => (
 const identifierValuesOf = (resource: FhirResourceWithId): readonly string[] =>
   MatchQuery.qualifiedIdentifiersOf(resource).map(({ value }) => value)
 
-/** The text a listed record is searched in: its title, its detail and its identifiers' values. */
+/** The text a listed record is searched in: its title, its subtitle if any and its identifiers' values. */
 const searchedTextOf = (now: DateTime.DateTime, resource: FhirResourceWithId): string =>
   [
     existingRecordTitleOf(now, resource),
-    RowDetail.$match(existingDetailOf(now, resource), {
-      Text: ({ text }) => text,
-      Identifier: ({ value }) => value,
-    }),
+    ...Option.toArray(existingRecordSubtitleIfAny(now, resource)),
     ...identifierValuesOf(resource),
   ].join(' ')
 
-/** One existing record's radio: its title, its grade, its detail, its identifiers and when it was updated. */
+/** One existing record's radio: its title, its grade, its subtitle if any, its identifiers and when it was updated. */
 const RecordOption = ({
   now,
   name,
@@ -176,9 +171,14 @@ const RecordOption = ({
             Option.getOrNull
           )}
         </span>
-        <span className={styles['existing-picker__record-detail']}>
-          <RowDetailText detail={existingDetailOf(now, listed.resource)} />
-        </span>
+        {existingRecordSubtitleIfAny(now, listed.resource).pipe(
+          Option.map((subtitle) => (
+            <span key="subtitle" className={styles['existing-picker__record-subtitle']}>
+              {subtitle}
+            </span>
+          )),
+          Option.getOrNull
+        )}
         {identifiers.length === 0 ? null : (
           <span className={styles['existing-picker__record-identifiers']}>
             {identifiers.map((value) => (

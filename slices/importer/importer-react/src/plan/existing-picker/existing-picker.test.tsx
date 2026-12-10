@@ -46,6 +46,17 @@ const tyra = PlanEntry.make(
   Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
 )
 
+/** Dr. Brown as `a.har` brings him, matched to nothing and suggested new. */
+const brown = PlanEntry.make(
+  MatchedRecord.unmatched(
+    incomingRecordOf(
+      { resourceType: 'Practitioner', name: [{ family: 'Brown', prefix: ['Dr.'] }] },
+      'Dr. Brown'
+    )
+  ),
+  Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
+)
+
 /** A stored Patient under `p-{index}`. */
 const storedPatient = (index: number): object => ({
   resourceType: 'Patient',
@@ -57,16 +68,22 @@ const withQueryClient = ({ children }: { readonly children: ReactNode }): JSX.El
   <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
 )
 
-/** The picker for Tyra, alone in her plan, reading {@link SHORT_PAGING}, picking by `onPick`. */
-const renderPicker = (onPick: ComponentProps<typeof ExistingPicker>['onPick'] = vi.fn()): void => {
-  const entry = tyra
+/**
+ * The picker for `entry` (Tyra unless given), alone in its plan, a record of
+ * `resourceType`, reading {@link SHORT_PAGING}, picking by `onPick`.
+ */
+const renderPicker = (
+  onPick: ComponentProps<typeof ExistingPicker>['onPick'] = vi.fn(),
+  entry: PlanEntry.Type = tyra,
+  resourceType: ComponentProps<typeof ExistingPicker>['resourceType'] = 'Patient'
+): void => {
   render(
     <ExistingPicker
       paging={SHORT_PAGING}
       now={READ_AT}
       plan={planOfEntries([entry])}
       entry={entry}
-      resourceType="Patient"
+      resourceType={resourceType}
       onPick={onPick}
       onClosed={vi.fn()}
     />,
@@ -150,6 +167,30 @@ describe('ExistingPicker', () => {
       `⚠Error: ${EXISTING_SEARCH_FAILED_MESSAGE}`
     )
     expect(screen.queryByText(noExistingRecords('Patient'))).toBeNull()
+  })
+
+  it('lists a stored Practitioner by its name, its identifiers and when it was updated, with no line of detail', async () => {
+    currentRunAuthed = routingServer({
+      stored: [
+        {
+          resourceType: 'Practitioner',
+          id: 's-grey',
+          meta: { lastUpdated: '2026-06-02T10:00:00Z' },
+          name: [{ family: 'Grey', given: ['Meredith'] }],
+          identifier: [
+            { system: 'https://cpso.example/licence', value: '0083412' },
+            { system: 'http://hl7.org/fhir/sid/us-npi', value: '1234567893' },
+          ],
+        },
+      ],
+    })
+
+    renderPicker(vi.fn(), brown, 'Practitioner')
+
+    const grey = await screen.findByRole('radio', { name: /Meredith Grey/u })
+    expect(grey.closest('label')?.textContent).toBe(
+      'Meredith Grey00834121234567893updated 2026-06-02'
+    )
   })
 
   it('reads the next page as the list’s end comes into view, and says the page limit cut it off', async () => {
