@@ -207,21 +207,37 @@ const studyNotes = (ordered: readonly StudyFile[]): readonly FileSetNote.Type[] 
   return notes
 }
 
-/** The reference to an adopted resource of the given type, when the decode produced one. */
-const referenceTo = (
-  adopted: AdoptedFileSet.Type,
-  resourceType: 'Patient' | 'ImagingStudy'
-): Option.Option<string> =>
-  Arr.findFirst(
-    SectionedList.rows(adopted.sectionedList),
-    (row) => row.resource.resourceType === resourceType
-  ).pipe(Option.map((row) => `${resourceType}/${row.resource.id}`))
-
 /** A `Reference` naming one resource, built through the resource schema's own value. */
 const referenceValue = (reference: string): typeof IdentifierAndReference.ReferenceSchema.Type => ({
   ...IdentifierAndReference.emptyReference,
   reference,
 })
+
+/** The reference to the adopted `Patient`, when the decode produced one. */
+const patientReferenceOf = (
+  adopted: AdoptedFileSet.Type
+): Option.Option<typeof IdentifierAndReference.ReferenceSchema.Type> =>
+  Arr.findFirst(
+    SectionedList.rows(adopted.sectionedList),
+    ({ resource }) => resource.resourceType === 'Patient'
+  ).pipe(Option.map(({ resource }) => referenceValue(`Patient/${resource.id}`)))
+
+/**
+ * The reference to the adopted `ImagingStudy`, when the decode produced one,
+ * displayed as the title of the study's section ({@link sectionTitle}):
+ * `CT Chest · 2024-03-02`.
+ */
+const studyReferenceOf = (
+  adopted: AdoptedFileSet.Type
+): Option.Option<typeof IdentifierAndReference.ReferenceSchema.Type> =>
+  Arr.findFirst(adopted.sectionedList.sections, ({ title, rows }) =>
+    Arr.findFirst(rows, ({ resource }) => resource.resourceType === 'ImagingStudy').pipe(
+      Option.map(({ resource }) => ({
+        ...referenceValue(`ImagingStudy/${resource.id}`),
+        display: title,
+      }))
+    )
+  )
 
 const emptyContext = Schema.decodeSync(DocumentReferenceContext.Schema)({})
 
@@ -238,7 +254,8 @@ const emptyContext = Schema.decodeSync(DocumentReferenceContext.Schema)({})
  * `subject` is the epic's deliberate departure from the HAR/PDF source file
  * convention — a DICOM file is a clinical document and belongs in
  * `Patient/$everything`. `context.related` is what separates two studies of one
- * patient, whose `subject` is the same `Patient`.
+ * patient, whose `subject` is the same `Patient`; its `display` is what the
+ * server's source-file list names the study by.
  *
  * Read off the decode's *own* resources rather than re-derived from the
  * headers, so a source file names exactly the resources this decode is about to
@@ -250,19 +267,16 @@ const linkToPatientAndStudy = (
   sourceFile: PickedFile.SourceFile,
   adopted: AdoptedFileSet.Type
 ): PickedFile.SourceFile => {
-  const subject = referenceTo(adopted, 'Patient')
-  const study = referenceTo(adopted, 'ImagingStudy')
+  const patientReference = patientReferenceOf(adopted)
+  const studyReference = studyReferenceOf(adopted)
   return {
     ...sourceFile,
-    subject: Option.match(subject, {
-      onNone: () => sourceFile.subject,
-      onSome: (reference) => referenceValue(reference),
-    }),
-    context: Option.match(study, {
+    subject: Option.getOrElse(patientReference, () => sourceFile.subject),
+    context: Option.match(studyReference, {
       onNone: () => sourceFile.context,
       onSome: (reference) => ({
         ...(sourceFile.context ?? emptyContext),
-        related: [referenceValue(reference)],
+        related: [reference],
       }),
     }),
   }

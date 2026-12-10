@@ -13,7 +13,7 @@ const rowOf = (id: string): SourceFileRow => ({
   format: 'har',
   title: Option.none(),
   lastUpdated: Option.none(),
-  related: Option.none(),
+  relatedReference: Option.none(),
 })
 
 const [a, b, c] = [rowOf('a'), rowOf('b'), rowOf('c')]

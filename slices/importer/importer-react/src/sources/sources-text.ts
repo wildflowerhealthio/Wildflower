@@ -4,6 +4,8 @@
  *
  * @packageDocumentation
  */
+import { Option } from 'effect'
+
 import { NOT_RECOGNISED_LINE as PLAN_NOT_RECOGNISED_LINE } from '../plan/wording/plan-text.ts'
 
 /** The name of the import file picker's section, for a screen reader. */
@@ -83,8 +85,13 @@ const previewRowLabel = (title: string): string => `Preview ${title}`
 /** A row's Preview button. */
 const PREVIEW_LABEL = 'Preview'
 
-/** The line naming the resource a source file is one source of. */
-const sourceOfLine = (related: string): string => `source of ${related}`
+/**
+ * The line naming the resource a source file is one source of, by its
+ * reference's `display`. A reference with none names it by kind: the one
+ * resource a source file is a source of is an imaging study.
+ */
+const sourceOfLine = (relatedDisplay: Option.Option<string>): string =>
+  `source of ${Option.getOrElse(relatedDisplay, () => 'an imaging study')}`
 
 /** The action that takes the selection, when the host takes exactly one file. */
 const USE_AS_SOURCE_LABEL = 'Use as source'

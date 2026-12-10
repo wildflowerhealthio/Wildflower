@@ -541,10 +541,21 @@ describe('the DICOM decode', () => {
     const [patient] = of(result, 'Patient')
     for (const sourceFile of linkedSourceFilesOf(result)) {
       expect(sourceFile.subject?.reference).toBe(`Patient/${patient.id}`)
-      expect(sourceFile.context?.related.map((one) => one.reference)).toEqual([
+      expect(sourceFile.context?.related.map(({ reference }) => reference)).toEqual([
         `ImagingStudy/${study.id}`,
       ])
     }
+  })
+
+  it("displays a source file's study reference as the study's section title", async () => {
+    const result = await run([
+      file('1', { SOPInstanceUID: 'I1', StudyDescription: 'Chest', StudyDate: '20240302' }),
+    ])
+    expect(
+      linkedSourceFilesOf(result).map((sourceFile) =>
+        sourceFile.context?.related.map(({ display }) => display)
+      )
+    ).toEqual([['CT Chest · 2024-03-02']])
   })
 
   it('splits a pick spanning two studies into two file sets', async () => {
