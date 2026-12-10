@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vite-plus/test'
 
 import type { ReferenceType } from '../data-types/complex/identifier-and-reference.ts'
 import {
+  AllergyIntolerance,
   Binary,
   CarePlan,
   Condition,
@@ -52,6 +53,7 @@ const SAMPLES = {
   Immunization: sample(Immunization.Schema, 16),
   Location: sample(Location.Schema, 17),
   Condition: sample(Condition.Schema, 18),
+  AllergyIntolerance: sample(AllergyIntolerance.Schema, 19),
 } satisfies Record<FhirResource['resourceType'], FhirResource>
 
 const resources: readonly FhirResource[] = Object.values(SAMPLES)

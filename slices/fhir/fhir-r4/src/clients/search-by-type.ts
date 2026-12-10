@@ -2,6 +2,7 @@
 import { Array, Effect, Option, type Schema } from 'effect'
 
 import type { IdentifierAndReference } from '../data-types/index.ts'
+import { SearchParams as AllergyIntoleranceSearchParams } from '../resources/allergy-intolerance/search-params.ts'
 import { SearchParams as CarePlanSearchParams } from '../resources/care-plan/search-params.ts'
 import { SearchParams as ConditionSearchParams } from '../resources/condition/search-params.ts'
 import { SearchParams as DiagnosticReportSearchParams } from '../resources/diagnostic-report/search-params.ts'
@@ -111,6 +112,10 @@ interface TypeSearch<ResourceType extends SearchableResourceType> {
 const searchesByType: {
   readonly [ResourceType in SearchableResourceType]: TypeSearch<ResourceType>
 } = {
+  AllergyIntolerance: {
+    searchParams: AllergyIntoleranceSearchParams,
+    search: (client, payload) => client.AllergyIntolerance.Search({ payload }),
+  },
   CarePlan: {
     searchParams: CarePlanSearchParams,
     search: (client, payload) => client.CarePlan.Search({ payload }),
