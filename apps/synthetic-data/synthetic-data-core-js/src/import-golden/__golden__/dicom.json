@@ -127,6 +127,7 @@
     {
       "basedOn": [
         {
+          "display": "CHEST PA",
           "extension": [],
           "identifier": {
             "extension": [],
@@ -214,6 +215,7 @@
       "started": "2025-10-31T21:50:54.000Z",
       "status": "available",
       "subject": {
+        "display": "Okafor Avery",
         "extension": [],
         "identifier": {
           "extension": [],
@@ -317,6 +319,7 @@
       "resourceType": "ServiceRequest",
       "status": "completed",
       "subject": {
+        "display": "Okafor Avery",
         "extension": [],
         "identifier": {
           "extension": [],

@@ -248,6 +248,40 @@ describe('decodeStudy', () => {
     expect(localKeysOf(result)).not.toContain('service-request')
   })
 
+  it('notes that a study no file of which states a StudyDescription is named by its modality and date', async () => {
+    // Act
+    const result = await Effect.runPromise(
+      decodeStudy(sample({ StudyDescription: undefined }), defaultDicomSettings)
+    )
+
+    // Assert
+    expect(result.notes).toEqual([
+      FileSetNote.attentionNeeded(
+        'No StudyDescription — the study is named by its modality and date alone.'
+      ),
+    ])
+  })
+
+  it('notes no missing StudyDescription when any file of the study states one', async () => {
+    // Arrange — the representative file states none, the other does
+    const files: Arr.NonEmptyReadonlyArray<PickedFile.Type> = [
+      studyFile({ ...SAMPLE_TAGS, StudyDescription: undefined }, { fileName: 'a.dcm' }),
+      studyFile(
+        { ...SAMPLE_TAGS, SOPInstanceUID: '1.2.3.4.5.1.2' },
+        { fileName: 'b.dcm', index: 1 }
+      ),
+    ]
+
+    // Act
+    const result = await Effect.runPromise(decodeStudy(files, defaultDicomSettings))
+
+    // Assert
+    expect(result.notes).toEqual([
+      FileSetNote.routine('a.dcm: series 1.2.3.4.5.1, instance 1.2.3.4.5.1.1.'),
+      FileSetNote.routine('b.dcm: series 1.2.3.4.5.1, instance 1.2.3.4.5.1.2.'),
+    ])
+  })
+
   it('yields zero sections and a note when no patient identity', async () => {
     const result = await Effect.runPromise(
       decodeStudy(
@@ -407,6 +441,39 @@ describe('sectionTitle', () => {
       )
     )
     expect(result.sectionedList.sections[0].title).toBe('CT')
+  })
+
+  it('names every modality the study’s files state, in study order, picked in any order', async () => {
+    const result = await Effect.runPromise(
+      decodeStudy(
+        [
+          studyFile(
+            {
+              ...SAMPLE_TAGS,
+              Modality: 'CT',
+              StudyDescription: 'Whole body',
+              SeriesInstanceUID: '1.2.3.4.5.2',
+              SeriesNumber: 2,
+              SOPInstanceUID: 'I2',
+            },
+            { fileName: 'ct.dcm', index: 0 }
+          ),
+          studyFile(
+            {
+              ...SAMPLE_TAGS,
+              Modality: 'PT',
+              StudyDescription: 'Whole body',
+              SeriesInstanceUID: '1.2.3.4.5.1',
+              SeriesNumber: 1,
+              SOPInstanceUID: 'I1',
+            },
+            { fileName: 'pt.dcm', index: 1 }
+          ),
+        ],
+        defaultDicomSettings
+      )
+    )
+    expect(result.sectionedList.sections[0].title).toBe('PT CT Whole body · 2024-03-15')
   })
 
   it('includes modality and date when available', async () => {

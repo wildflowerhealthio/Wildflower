@@ -123,14 +123,18 @@ const studyGroupKey = (file: PickedFile.Type): Either.Either<string, ParseResult
   Either.map(headerOf(file), studyKey)
 
 /**
- * Build the section title from the study's representative header:
- * `<Modality> <StudyDescription> · <StudyDate>`, the date read as
+ * Build the section title of a study from its files, in study order:
+ * `<Modalities> <StudyDescription> · <StudyDate>`, as the import plan titles
+ * the study's `ImagingStudy`. Every modality its files state comes first, in
+ * study order (`PT CT` for a PET/CT); the description and date are its
+ * representative header's, the first file's, the date read as
  * `dicomCalendarDate` reads it and left out when it names no real day.
  * Modality is required of every header, so a study always names at least
  * that.
  */
-const sectionTitle = (header: DicomHeader.Type): string => {
-  const parts: string[] = [header.modality]
+const sectionTitle = (ordered: Arr.NonEmptyReadonlyArray<StudyFile>): string => {
+  const { header } = Arr.headNonEmpty(ordered)
+  const parts: string[] = Arr.dedupe(ordered.map((file) => file.header.modality))
   if (header.studyDescription !== undefined) parts.push(header.studyDescription)
   const prefix = parts.join(' ')
   return Option.match(dicomCalendarDate(header.studyDate), {
@@ -196,6 +200,13 @@ const studyNotes = (ordered: readonly StudyFile[]): readonly FileSetNote.Type[] 
     notes.push(
       FileSetNote.attentionNeeded(
         `Files disagree on AccessionNumber (${accessions.map(accessionDisplay).join(', ')}) — the ServiceRequest uses ${accessionDisplay(accessions[0])}.`
+      )
+    )
+  }
+  if (ordered.every(({ header }) => header.studyDescription === undefined)) {
+    notes.push(
+      FileSetNote.attentionNeeded(
+        'No StudyDescription — the study is named by its modality and date alone.'
       )
     )
   }
@@ -324,14 +335,14 @@ const decodeStudy = (
       identifiedAs: Option.some(sopInstanceIdentifier(header.sopInstanceUid)),
     }))
     const ordered = orderedInstances(files)
-    const head = ordered[0]
-    if (head === undefined) {
+    if (!Arr.isNonEmptyReadonlyArray(ordered)) {
       return {
         pickedFiles: identifiedPickedFiles,
         sectionedList: SectionedList.empty(),
         notes: [],
       }
     }
+    const head = Arr.headNonEmpty(ordered)
 
     if (Option.isNone(patientKeyOf(head.header))) {
       return {
@@ -350,7 +361,7 @@ const decodeStudy = (
     const resources = yield* toFhirResources(ordered, settings)
     const sectionedList = SectionedList.make(
       resources.length > 0
-        ? [Section.make(sectionTitle(head.header), resources.map(studyRecordOf))]
+        ? [Section.make(sectionTitle(ordered), resources.map(studyRecordOf))]
         : []
     )
 
