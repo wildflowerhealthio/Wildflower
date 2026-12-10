@@ -76,7 +76,7 @@ const FileSetSection = ({
       )}
       <FileSettings
         fileSet={placed}
-        settings={SettingsByOrigin.settingsOf(settingsByOrigin, placed)}
+        settings={SettingsByOrigin.lastSetSettingsOf(settingsByOrigin, placed)}
       />
       {foldedNotes.length === 0 ? null : <RoutineNotes notes={foldedNotes} />}
     </section>

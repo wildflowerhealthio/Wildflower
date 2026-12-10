@@ -352,7 +352,7 @@ folders of the package. No app names them.
   settings as the reviewer last set them, by origin: per format, a
   `TextKeyedMap` from origin to that format's settings. A file set it does
   not hold has the settings it was read under. **`empty`**,
-  **`settingsOf`** (as last set, else as read), **`hasSettingsChanged`**
+  **`lastSetSettingsOf`** (as last set, else as read), **`hasSettingsChanged`**
   (its settings as last set are not those it was read under) and
   **`withSettingsChanged`** (a `SettingsChanged`'s settings set on its
   origins). The import holds one at Reviewing and Writing; the Planning

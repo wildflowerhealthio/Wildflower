@@ -133,7 +133,7 @@ const readUnderSettingsIn = <K extends FormatKind>(
 ): FileSet.Of<K> =>
   FileSet.read({
     origin: fileSet.origin,
-    settings: SettingsByOrigin.settingsOf(settings, fileSet),
+    settings: SettingsByOrigin.lastSetSettingsOf(settings, fileSet),
     records: [],
     notes: [],
   })

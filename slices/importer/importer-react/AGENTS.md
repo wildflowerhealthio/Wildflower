@@ -787,7 +787,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     zone and health card province); its panel holds the format's registered
     picker, wired to `changeSettings` with this file set's origin alone. It
     takes the file set (`FileSet.Of<K>`) and its settings as last set, else
-    as read (`SettingsByOrigin.settingsOf`). The summary says the settings
+    as read (`SettingsByOrigin.lastSetSettingsOf`). The summary says the settings
     as the reviewer set them; whether the plan shown was read under them is
     said once, above the import bar. Whether it is open is the element's own
     state. The picker being typed in keeps its element, focus and draft:

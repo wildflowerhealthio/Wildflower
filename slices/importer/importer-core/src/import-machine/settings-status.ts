@@ -49,8 +49,8 @@ const ranUnder = (
     ReadFilesAgain: ({ batch, settings }) =>
       batch.fileSets.every(
         (fileSet) =>
-          SettingsByOrigin.settingsOf(settings, fileSet) ===
-          SettingsByOrigin.settingsOf(asSet, fileSet)
+          SettingsByOrigin.lastSetSettingsOf(settings, fileSet) ===
+          SettingsByOrigin.lastSetSettingsOf(asSet, fileSet)
       ),
     PlanBatch: ({ batch }) =>
       !batch.fileSets.some((fileSet) => SettingsByOrigin.hasSettingsChanged(asSet, fileSet)),

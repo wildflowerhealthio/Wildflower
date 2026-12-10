@@ -18,9 +18,15 @@ import * as FileSetOrigin from '../records/file-set-origin.ts'
 import type * as FileSet from './file-set.ts'
 
 /**
- * Each format's file sets' settings as last set, keyed by origin
- * (`FileSetOrigin.idOf`). A file set it does not hold has the settings it
- * was read under.
+ * Each format's file sets' settings as the reviewer last set them, keyed by
+ * origin (`FileSetOrigin.idOf`). It holds only the file sets whose settings
+ * were set since they were read.
+ *
+ * @remarks
+ * A file set holds the settings its records were read under
+ * (`FileSet.Type`'s `settings`). The two differ only until the plan shown
+ * catches up: while a read again is under way, after a read again failed,
+ * and after a change made while a write was sent.
  */
 type Type = {
   readonly [K in FormatKind]: TextKeyedMap.Type<FileSetOrigin.Of<K>, FormatSettings[K]>
@@ -39,8 +45,8 @@ const empty: Type = {
   dicom: TextKeyedMap.empty(FileSetOrigin.idOf),
 }
 
-/** `fileSet`'s settings as last set in `settingsByOrigin`, else those it was read under. */
-const settingsOf = <K extends FormatKind>(
+/** The settings the reviewer last set for `fileSet`: those in `settingsByOrigin`, else those it was read under, which nothing has changed. */
+const lastSetSettingsOf = <K extends FormatKind>(
   settingsByOrigin: Type,
   fileSet: FileSet.Of<K>
 ): FormatSettings[K] =>
@@ -53,7 +59,7 @@ const settingsOf = <K extends FormatKind>(
 const hasSettingsChanged = <K extends FormatKind>(
   settingsByOrigin: Type,
   fileSet: FileSet.Of<K>
-): boolean => settingsOf(settingsByOrigin, fileSet) !== fileSet.settings
+): boolean => lastSetSettingsOf(settingsByOrigin, fileSet) !== fileSet.settings
 
 /** What a settings change sets: the settings of the file sets of `origins`, each of `format`, to `formatSettings`. */
 interface SettingsChange<K extends FormatKind> {
@@ -62,28 +68,27 @@ interface SettingsChange<K extends FormatKind> {
   readonly formatSettings: FormatSettings[K]
 }
 
-/** The settings of `change`'s format's file sets in `settingsByOrigin`, with `change` made. */
-const settingsOfFormatChanged = <K extends FormatKind>(
-  settingsByOrigin: Type,
-  { format, origins, formatSettings }: SettingsChange<K>
-): TextKeyedMap.Type<FileSetOrigin.Of<K>, FormatSettings[K]> => {
-  const settingsOfFormat: TextKeyedMap.Type<
-    FileSetOrigin.Of<K>,
-    FormatSettings[K]
-  > = settingsByOrigin[format]
-  return Arr.reduce(origins, settingsOfFormat, (settingsSoFar, origin) =>
-    TextKeyedMap.modifyAt(settingsSoFar, origin, () => Option.some(formatSettings))
-  )
-}
-
 /**
  * `settingsByOrigin` with the settings of the file sets of `change`'s
  * origins set to its settings. Every other file set's stay.
  */
-const withSettingsChanged = (settingsByOrigin: Type, change: SettingsChange<FormatKind>): Type => ({
-  ...settingsByOrigin,
-  [change.format]: settingsOfFormatChanged(settingsByOrigin, change),
-})
+const withSettingsChanged = <K extends FormatKind>(
+  settingsByOrigin: Type,
+  { format, origins, formatSettings }: SettingsChange<K>
+): Type => {
+  // Annotated: the compiler reads `Type[K]` as this map, but will not take
+  // this map back as `Type[K]` while `K` is generic.
+  const settingsOfFormat: TextKeyedMap.Type<
+    FileSetOrigin.Of<K>,
+    FormatSettings[K]
+  > = settingsByOrigin[format]
+  return {
+    ...settingsByOrigin,
+    [format]: Arr.reduce(origins, settingsOfFormat, (settingsSoFar, origin) =>
+      TextKeyedMap.modifyAt(settingsSoFar, origin, () => Option.some(formatSettings))
+    ),
+  }
+}
 
-export { empty, hasSettingsChanged, settingsOf, withSettingsChanged }
+export { empty, hasSettingsChanged, lastSetSettingsOf, withSettingsChanged }
 export type { Type }
