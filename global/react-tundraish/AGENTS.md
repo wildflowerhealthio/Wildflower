@@ -37,14 +37,19 @@ than the component dropping it.
 
 ## Notices
 
-`Notice` is the one inline callout for a message: its `tone` (`danger` or
-`success`, a union that takes a new tone by adding a row to `toneLook` and
-a `.notice--<tone>` rule to its CSS module) sets
-the live-region role (`alert` for danger, `status` for success), the leading
-`aria-hidden` glyph (⚠, ✓), the screen-reader-only word before the message
-("Error: ", "Success: ", the words `StatusBadge` uses), and four custom
+`Notice` is the one inline callout for a message: its `tone` (`danger`,
+`warning` or `success`, a union that takes a new tone by adding a row to
+`toneLook` and a `.notice--<tone>` rule to its CSS module) sets
+the live-region role (`alert` for danger; `status` for warning and success,
+since a warning says what to know before acting, often from the moment its
+screen appears, and nothing has failed), the leading `aria-hidden` glyph
+(⚠, !, ✓), the screen-reader-only word before the message ("Error: ",
+"Warning: ", "Success: ", the words `StatusBadge` uses), and four custom
 properties in `notice.module.css` that the skin reads. Danger reads the
-`--color-red-*` ramp; success reads `--color-success-tint` (the fill),
+`--color-red-*` ramp; warning reads the `--color-warning-*` tokens
+`PartialBanner` and the yellow `StatusBadge` read (`--color-warning-background`
+the fill, `--color-warning-border`, `--color-warning` the glyph and
+`--color-warning-foreground` the text); success reads `--color-success-tint` (the fill),
 `--color-success-border`, `--color-success` (the glyph) and
 `--color-success-foreground` (the text), all of which follow the scheme. The
 message is `children`, `details` render under it, and an `action` is a

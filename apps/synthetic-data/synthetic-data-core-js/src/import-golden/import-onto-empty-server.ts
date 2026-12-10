@@ -18,7 +18,7 @@ import {
 } from '@wildflowerhealthio/importer-core/import-with-suggestions'
 import { noServer } from '@wildflowerhealthio/importer-core/planning'
 import { type PlanResolution } from '@wildflowerhealthio/importer-core/review'
-import { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import { type FileSetNote, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { DateTime, Effect, Option, Order, Schema } from 'effect'
 
 /**
@@ -59,8 +59,8 @@ interface EmptyServerImport {
   readonly written: readonly unknown[]
   /** Every resolved record of the plan as a row, in plan order. */
   readonly plan: readonly ResolvedRecordRow[]
-  /** Every claimed format's decode notes, by format. */
-  readonly notes: Readonly<Record<string, readonly string[]>>
+  /** Every claimed format's decode notes, each by its job, by format. */
+  readonly notes: Readonly<Record<string, readonly FileSetNote.Type[]>>
   /** Every written source file, picked again as the server's source-file list picks it. */
   readonly sourceFileRePicks: readonly SourceFileRePick[]
 }

@@ -294,6 +294,9 @@ interface StudySeries<T extends StudyInstance = StudyInstance> {
   readonly instances: readonly T[]
 }
 
+/** How FHIR spells a DICOM UID as a URI: `urn:oid:<uid>`. */
+const URN_OID_PREFIX = 'urn:oid:'
+
 /**
  * The key a study's `ImagingStudy` is stored under: its Study Instance UID as
  * FHIR spells a DICOM UID, `urn:oid:<uid>` in `urn:dicom:uid`.
@@ -304,8 +307,17 @@ interface StudySeries<T extends StudyInstance = StudyInstance> {
  */
 const imagingStudyKeyOf = (header: DicomHeader.Type): DetachedResource.Key => ({
   system: DicomIdentifierSystem.Uid,
-  value: `urn:oid:${header.studyInstanceUid}`,
+  value: `${URN_OID_PREFIX}${header.studyInstanceUid}`,
 })
+
+/**
+ * The Study Instance UID an `ImagingStudy` key states ({@link imagingStudyKeyOf}),
+ * or none for a key it does not spell.
+ */
+const studyInstanceUidOf = ({ system, value }: DetachedResource.Key): Option.Option<string> =>
+  system === DicomIdentifierSystem.Uid && Str.startsWith(URN_OID_PREFIX)(value)
+    ? Option.some(value.slice(URN_OID_PREFIX.length))
+    : Option.none()
 
 /**
  * Where an absent `SeriesNumber` / `InstanceNumber` sorts: after every stated
@@ -613,6 +625,7 @@ export {
   orderedInstances,
   patientKeyOf,
   studyIdentifiersOf,
+  studyInstanceUidOf,
   studySeries,
   toFhirResources,
 }

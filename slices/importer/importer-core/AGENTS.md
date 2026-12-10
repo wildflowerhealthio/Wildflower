@@ -341,7 +341,8 @@ folders of the package. No app names them.
 - **`FormatCopies<TFormat>`** (`format-copies.ts`) — what one format's
   decode brings to an import, as Place finished it: `{ format, files,
   copies, notes, unreadableFiles }`. **`FileSetNotes`** `{ origin, notes }`
-  is the notes one file set's decode left. `fileCopiesOf` makes both (see
+  is the notes one file set's decode left, each a `FileSetNote` saying its
+  job. `fileCopiesOf` makes both (see
   `planning/read-files/`).
 - **`BatchCopies`** (`batch-copies.ts`) — a picked batch read as copies:
   each claimed format's `FormatCopies<FormatKind>` in registry order
@@ -795,8 +796,7 @@ decode, and Place finishes each file set.
   `FormatDecode.Decoded` has them, every one whether it was read or not),
   which reading the format again decodes, and its notes file set by file
   set (**`FileSetNotes`** `{ origin, notes }`, one per set whose decode
-  noted something), so the page shows each set's notes in its own
-  section. It reports a set Place cannot
+  noted something), so the page shows each set's notes by their jobs. It reports a set Place cannot
   finish (`finishEachFileSet`: a source file that
   cannot be minted, a placeholder its schema rejects,
   `FileImporter.SourceFileNotFound` from a hook) as an unreadable row per

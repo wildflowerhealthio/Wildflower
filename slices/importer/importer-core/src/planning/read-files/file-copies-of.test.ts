@@ -4,6 +4,7 @@ import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   DecodedFileSet,
   FileImporter,
+  FileSetNote,
   type FormatDecode,
   type PickedFile,
   Section,
@@ -143,7 +144,7 @@ describe('fileCopiesOf', () => {
       sectionedList: SectionedList.make([
         Section.make('records', [{ localKey, resource: detached(wire), sourceUrl: Option.none() }]),
       ]),
-      notes: [note],
+      notes: [FileSetNote.routine(note)],
     })
     const decoded: FormatDecode.Decoded<string> = {
       format: 'test',
@@ -180,7 +181,12 @@ describe('fileCopiesOf', () => {
     }).toEqual({
       copies: ['0:good.test/source-file/good.test', '0:good.test/tyra'],
       files: [goodFile, badFile],
-      notes: [{ origin: { format: 'test', pickedFiles: [goodFile] }, notes: ['good set'] }],
+      notes: [
+        {
+          origin: { format: 'test', pickedFiles: [goodFile] },
+          notes: [FileSetNote.routine('good set')],
+        },
+      ],
       unreadable: [['bad.test', 'SourceFileNotFound']],
     })
   })

@@ -1,4 +1,8 @@
-import type { DecodedFileSet, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import {
+  type DecodedFileSet,
+  FileSetNote,
+  type PickedFile,
+} from '@wildflowerhealthio/importer-fundamentals'
 import {
   type Document,
   PositionedTextExtractor,
@@ -26,8 +30,8 @@ const asParseError = (
   })
 
 /** The note a page that prints no `Lab No` earns: it belongs to no report. */
-const pageWithoutLabNoNote = (pageNumber: number): string =>
-  `Page ${pageNumber} prints no Lab No, so it was skipped.`
+const pageWithoutLabNoNote = (pageNumber: number): FileSetNote.Type =>
+  FileSetNote.attentionNeeded(`Page ${pageNumber} prints no Lab No, so it was skipped.`)
 
 /**
  * Decode a positioned-text document into per-report sections of labeled,
