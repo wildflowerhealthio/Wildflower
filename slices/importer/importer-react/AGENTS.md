@@ -987,7 +987,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     grade as a badge in a tone no screen reader announces as a success or a
     warning, Certain and Probable info, Possible neutral, then
     the record under its derived id and the one the reviewer chose, with no
-    grade), filtered by the search's words over their title, detail and
+    grade), filtered by the search's words over their title, subtitle and
     identifiers; and **Other existing records**, the server records of the
     type the search finds, those already listed left out. A row shows the
     record's title (`existingRecordTitleOf`), a Patient's birthDate and
