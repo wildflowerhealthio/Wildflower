@@ -15,7 +15,7 @@ import { WriteCompleteNotice } from './write-complete-notice.tsx'
 
 /** A phase that holds a review: Reviewing, Writing or Done. */
 type PhaseHoldingReview = Data.TaggedEnum.Value<
-  ImportMachine.Phase,
+  ImportMachine.State,
   'Reviewing' | 'Writing' | 'Done'
 >
 

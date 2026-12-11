@@ -315,7 +315,7 @@ const actionsOf = (
  */
 const useImportMachine = (): {
   /**
-   * The import's state: the phase it is at (`phase`).
+   * The import's state: the phase it is at.
    */
   readonly state: ImportMachine.State
   /**

@@ -100,7 +100,7 @@ The importer has no HTTP wire union to derive, so there is no separate
 ## Module layout
 
 - **`src/importer-screen.tsx`** — the flow, top to bottom: one exhaustive
-  `Match` over the phase of the import's state (`useImportMachine`), under
+  `Match` over the import's state, its phase (`useImportMachine`), under
   react-tundraish's `StepIndicator`, which marks the step the phase is a
   part of (`stepOf`, one exhaustive match: Picking, Planning and Failed are
   Choose files, Reviewing is Plan, Writing and Done are Import). Its words
@@ -211,7 +211,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     lands, and the source-file list and the server records are
     invalidated.
   - The hook returns `{ state, actions }`: the state itself
-    (`ImportMachine.State`: its `phase`), and the actions, one object while the authed runner and
+    (`ImportMachine.State`: its phase), and the actions, one object while the authed runner and
     the query client stay the same from render to render, so the context
     that holds them gives a memoised row or card nothing new. A choice
     still renders every row and card again, since it gives a new plan. It builds no review. Its tests, under

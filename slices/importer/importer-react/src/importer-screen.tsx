@@ -41,7 +41,7 @@ import styles from './importer-screen.module.css'
 type ImportStep = 'ChooseFiles' | 'Plan' | 'Import'
 
 /** The step each phase is a part of. */
-const stepOf: (phase: ImportMachine.Phase) => ImportStep = Match.type<ImportMachine.Phase>().pipe(
+const stepOf: (phase: ImportMachine.State) => ImportStep = Match.type<ImportMachine.State>().pipe(
   Match.tagsExhaustive({
     Picking: (): ImportStep => 'ChooseFiles',
     Planning: (): ImportStep => 'ChooseFiles',
@@ -56,12 +56,12 @@ const stepOf: (phase: ImportMachine.Phase) => ImportStep = Match.type<ImportMach
  * Whether the phase is the plan come back from a write that failed: its
  * write failure notice takes focus as it mounts, so the step does not.
  */
-const isBackFromFailedWrite = (phase: ImportMachine.Phase): boolean =>
+const isBackFromFailedWrite = (phase: ImportMachine.State): boolean =>
   phase._tag === 'Reviewing' && Option.isSome(phase.lastWriteFailure)
 
 /** A phase that shows Choose files: Picking, Planning or Failed. */
 type PhaseChoosingFiles = Data.TaggedEnum.Value<
-  ImportMachine.Phase,
+  ImportMachine.State,
   'Picking' | 'Planning' | 'Failed'
 >
 
@@ -110,10 +110,10 @@ const reviewOf: (phase: PhaseHoldingReview) => Review = Match.type<PhaseHoldingR
  */
 const ImporterScreen = (): JSX.Element => {
   const { state, actions } = useImportMachine()
-  const step = stepOf(state.phase)
+  const step = stepOf(state)
   const currentStepRef = useRef<HTMLLIElement>(null)
   useValueChangeEffect(step, () => {
-    if (isBackFromFailedWrite(state.phase)) return
+    if (isBackFromFailedWrite(state)) return
     currentStepRef.current?.focus()
   })
   const [stagedBatch, setStagedBatch] = useState<StagedBatch.Type>(StagedBatch.empty)
@@ -121,7 +121,7 @@ const ImporterScreen = (): JSX.Element => {
     setStagedBatch(StagedBatch.empty)
     actions.startOver()
   }
-  const body = Match.value(state.phase).pipe(
+  const body = Match.value(state).pipe(
     Match.tag('Picking', 'Planning', 'Failed', (phase) => (
       <ImportFilePicker
         batch={stagedBatch}

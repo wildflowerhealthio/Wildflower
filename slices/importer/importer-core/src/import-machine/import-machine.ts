@@ -6,8 +6,8 @@
  * @packageDocumentation
  */
 export { apply } from './apply.ts'
-export { initial, Phase } from './import-state.ts'
-export type { State, Transition } from './import-state.ts'
+export { initial, State } from './import-state.ts'
+export type { Transition } from './import-state.ts'
 export { Event } from './import-event.ts'
 export type { SideEffect } from './import-side-effect.ts'
 export { failedAnswerTo, handleSideEffect } from './handle-side-effect.ts'
