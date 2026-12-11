@@ -108,7 +108,7 @@ follows.
 
 A **pipeline step** transforms: Batch, Decode, Place, Group, Match,
 Suggest, Resolve and Write each take a value and give another. A
-**phase** is where the import is: each of the six (`ImportMachine.Phase`,
+**phase** is where the import is: each of the six (`ImportMachine.State`,
 see `src/import-machine/`) exists because the import waits on something outside
 it. A **machine** waits too: it has its own state, events, side effects
 and apply. The import runs a machine at a phase. A machine runs pipeline
@@ -1484,9 +1484,7 @@ from the files below. `index.ts` exports the namespace, and beside it
 imports `formats/`, `domain/` and the three machines' folders.
 From Reviewing to Done it holds the review the Review machine makes.
 
-- `import-state.ts` — what the import holds. **`State`** is `{ phase }`.
-  It is a union with one member per phase (**`StateAt<K>`** is one), so
-  matching on `phase._tag` narrows the whole state. **`Phase`** is
+- `import-state.ts` — what the import holds. **`State`** is its phase:
   `Picking`, `Planning { planning }`, `Failed`,
   `Reviewing { reviewing, requestedSettings, readAgain, lastReadAgainFailure, lastWriteFailure }`,
   `Writing { review, writing, requestedSettings, lastReadAgainFailure }` or
@@ -1499,7 +1497,7 @@ From Reviewing to Done it holds the review the Review machine makes.
 - `apply.ts` — **`apply({ state, event })`**, the one function an event
   changes an import through. Its transition's destination is `state`
   itself when nothing changes. It routes by event first, exhaustively,
-  then by the phases that event acts at (`whenPhaseTagIs`), every other
+  then by the phases that event acts at (`Match.tag`), every other
   phase changing nothing (`Match.orElse`): an event acts the same at most
   phases, so a new event must be decided but a new phase need not be.
 - `apply-import-event.ts` — the import's own events, at a phase that

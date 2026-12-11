@@ -92,8 +92,8 @@ const handle = (
   handleSideEffect({ registry, matcher: matchAgainstServer }, sideEffect)
 
 /** The plan under review at `state`'s phase, while it reviews. */
-const reviewedPlanOf = ({ phase }: State): Option.Option<ImportPlan.Type> =>
-  phase._tag === 'Reviewing' ? Option.some(phase.reviewing.review.plan) : Option.none()
+const reviewedPlanOf = (state: State): Option.Option<ImportPlan.Type> =>
+  state._tag === 'Reviewing' ? Option.some(state.reviewing.review.plan) : Option.none()
 
 /** A new import's machine, each side effect run by `handleWith`. */
 const machineOf = (
@@ -136,9 +136,9 @@ describe('ImportMachine in a Machine, with the real handlers', () => {
 
     // Assert
     expect({
-      reviewed: reviewed.phase._tag,
+      reviewed: reviewed._tag,
       patients: Option.map(reviewedPlanOf(reviewed), patientsPlannedIn),
-      done: done.phase._tag,
+      done: done._tag,
       writes: server.requests.filter((request) => request.startsWith('write')).length,
     }).toEqual({
       reviewed: 'Reviewing',
@@ -190,8 +190,8 @@ describe('ImportMachine in a Machine, with the real handlers', () => {
 
     // Assert
     expect({
-      readingAgain: during.phase._tag === 'Reviewing' && Option.isSome(during.phase.readAgain),
-      landed: landed.phase._tag === 'Reviewing' && Option.isNone(landed.phase.readAgain),
+      readingAgain: during._tag === 'Reviewing' && Option.isSome(during.readAgain),
+      landed: landed._tag === 'Reviewing' && Option.isNone(landed.readAgain),
       patients: Option.map(reviewedPlanOf(landed), patientsPlannedIn),
       chosen: Option.flatMap(reviewedPlanOf(landed), (plan) => choiceIn(plan, key)),
     }).toEqual({

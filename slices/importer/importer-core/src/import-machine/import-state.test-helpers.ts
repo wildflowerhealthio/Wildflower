@@ -29,7 +29,7 @@ import {
 import { type WriteFailure, WritingMachine } from '../writing/index.ts'
 import { apply } from './apply.ts'
 import { Event } from './import-event.ts'
-import { initial, Phase, type State, type Transition } from './import-state.ts'
+import { initial, State, type Transition } from './import-state.ts'
 import { SettingsStatus, settingsStatusOf } from './settings-status.ts'
 
 /**
@@ -82,8 +82,8 @@ const afterEvents = (state: State, events: readonly Event[]): State =>
 const foldOf = (events: readonly Event[]): State => afterEvents(initial, events)
 
 /** The side effect the Planning machine waits on in `state`: at Planning, or the read again beside a review. */
-const planningWaitingOn = ({ phase }: State): Option.Option<PlanningMachine.SideEffect> =>
-  Phase.$match(phase, {
+const planningWaitingOn = (state: State): Option.Option<PlanningMachine.SideEffect> =>
+  State.$match(state, {
     Picking: () => Option.none(),
     Planning: ({ planning }) => Option.some(planning.waitingOn),
     Failed: () => Option.none(),
@@ -93,8 +93,8 @@ const planningWaitingOn = ({ phase }: State): Option.Option<PlanningMachine.Side
   })
 
 /** The write `state` waits on, at Writing. */
-const writingWaitingOn = ({ phase }: State): Option.Option<WritingMachine.WriteResources> =>
-  phase._tag === 'Writing' ? Option.some(phase.writing.waitingOn) : Option.none()
+const writingWaitingOn = (state: State): Option.Option<WritingMachine.WriteResources> =>
+  state._tag === 'Writing' ? Option.some(state.writing.waitingOn) : Option.none()
 
 /** The tag of the side effect `state` waits on, if any. */
 const waitingOnTagOf = (state: State): Option.Option<string> =>
@@ -177,9 +177,9 @@ const readAgainPlannedAs = (state: State, plan: ImportPlan.Type): State =>
 const reviewing = (plan: ImportPlan.Type = samplePlan()): State =>
   readAndPlannedAs(foldOf([Event.FilesPicked({ picks: PICKS })]), plan)
 
-/** The review `state`'s phase holds; `None` at a phase that holds none. */
-const reviewIn = ({ phase }: State): Option.Option<Review> =>
-  Phase.$match(phase, {
+/** The review `state` holds; `None` at a phase that holds none. */
+const reviewIn = (state: State): Option.Option<Review> =>
+  State.$match(state, {
     Picking: () => Option.none(),
     Planning: () => Option.none(),
     Failed: () => Option.none(),
@@ -188,7 +188,7 @@ const reviewIn = ({ phase }: State): Option.Option<Review> =>
     Done: ({ review }) => Option.some(review),
   })
 
-/** The planned batch of the review `state`'s phase holds: its batch as read, and its plan; `None` at a phase that holds none. */
+/** The planned batch of the review `state` holds: its batch as read, and its plan; `None` at a phase that holds none. */
 const plannedBatchIn = (state: State): Option.Option<PlannedBatch> =>
   Option.map(reviewIn(state), ({ fileSets, unreadableFiles, unrecognizedFiles, readAt, plan }) => ({
     fileSets,
@@ -200,14 +200,13 @@ const plannedBatchIn = (state: State): Option.Option<PlannedBatch> =>
 
 /** Whether `state`'s planned batch was read under its requested settings; `None` at a phase that shows no settings. */
 const settingsStatusIn = (state: State): Option.Option<SettingsStatus> => {
-  const { phase } = state
-  if (phase._tag !== 'Reviewing' && phase._tag !== 'Writing') return Option.none()
+  if (state._tag !== 'Reviewing' && state._tag !== 'Writing') return Option.none()
   return Option.map(plannedBatchIn(state), ({ fileSets }) =>
     settingsStatusOf({
-      requestedSettings: phase.requestedSettings,
+      requestedSettings: state.requestedSettings,
       fileSets,
-      isReadingAgain: phase._tag === 'Reviewing' && Option.isSome(phase.readAgain),
-      lastReadAgainFailure: phase.lastReadAgainFailure,
+      isReadingAgain: state._tag === 'Reviewing' && Option.isSome(state.readAgain),
+      lastReadAgainFailure: state.lastReadAgainFailure,
     })
   )
 }
@@ -292,7 +291,7 @@ const chosenFor = (state: State, copy: PlacedResource.Type): Option.Option<Recor
 
 /** What a state says of where it is, apart from the planned batch. */
 interface Summary {
-  readonly phase: Phase['_tag']
+  readonly phase: State['_tag']
   readonly settingsStatus: Option.Option<SettingsStatus>
   readonly lastReadAgainFailure: Option.Option<PlanningMachine.SideEffect>
   readonly lastWriteFailure: Option.Option<WriteFailure.Type>
@@ -305,20 +304,17 @@ interface Summary {
  * tests compare on their own. A field a phase does not hold is `None` or
  * empty.
  */
-const summaryOf = (state: State): Summary => {
-  const { phase } = state
-  return {
-    phase: phase._tag,
-    settingsStatus: settingsStatusIn(state),
-    lastReadAgainFailure:
-      phase._tag === 'Reviewing' || phase._tag === 'Writing'
-        ? phase.lastReadAgainFailure
-        : Option.none(),
-    lastWriteFailure: phase._tag === 'Reviewing' ? phase.lastWriteFailure : Option.none(),
-    choicesNotKept: phase._tag === 'Reviewing' ? phase.reviewing.choicesNotKept : [],
-    waitingOn: waitingOnTagOf(state),
-  }
-}
+const summaryOf = (state: State): Summary => ({
+  phase: state._tag,
+  settingsStatus: settingsStatusIn(state),
+  lastReadAgainFailure:
+    state._tag === 'Reviewing' || state._tag === 'Writing'
+      ? state.lastReadAgainFailure
+      : Option.none(),
+  lastWriteFailure: state._tag === 'Reviewing' ? state.lastWriteFailure : Option.none(),
+  choicesNotKept: state._tag === 'Reviewing' ? state.reviewing.choicesNotKept : [],
+  waitingOn: waitingOnTagOf(state),
+})
 
 /** A summary of a state reviewing, with nothing else to say. */
 const SETTLED: Summary = {

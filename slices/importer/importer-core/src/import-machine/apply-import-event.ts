@@ -12,7 +12,7 @@ import { PlanningMachine } from '../planning/index.ts'
 import { ReviewMachine } from '../review/index.ts'
 import type { Event } from './import-event.ts'
 import { SideEffect } from './import-side-effect.ts'
-import { initial, Phase, type State, type StateAt, type Transition } from './import-state.ts'
+import { initial, State, type Transition } from './import-state.ts'
 
 /** Files were picked: the import is at Planning, the Planning machine started on the picks. With no picks, nothing changes. */
 const applyFilesPicked = ({
@@ -26,7 +26,7 @@ const applyFilesPicked = ({
   const { destination: planningDestination, sideEffects: planningSideEffects } =
     PlanningMachine.startReadingFiles(event.picks)
   return {
-    destination: { ...state, phase: Phase.Planning({ planning: planningDestination }) },
+    destination: State.Planning({ planning: planningDestination }),
     sideEffects: planningSideEffects.map((sideEffect) =>
       SideEffect.PlanningMachine({ sideEffect })
     ),
@@ -41,19 +41,13 @@ const applySettingsChangedAtWriting = ({
   state,
   event,
 }: {
-  readonly state: StateAt<'Writing'>
+  readonly state: Data.TaggedEnum.Value<State, 'Writing'>
   readonly event: Data.TaggedEnum.Value<Event, 'SettingsChanged'>
 }): Transition => ({
-  destination: {
+  destination: State.Writing({
     ...state,
-    phase: Phase.Writing({
-      ...state.phase,
-      requestedSettings: RequestedSettings.withSettingsChanged(
-        state.phase.requestedSettings,
-        event
-      ),
-    }),
-  },
+    requestedSettings: RequestedSettings.withSettingsChanged(state.requestedSettings, event),
+  }),
   sideEffects: [],
 })
 
@@ -63,22 +57,20 @@ const applySettingsChangedAtWriting = ({
  * overtakes a read again under way, and clears the choices not kept and the
  * last read again's failure.
  */
-const applyReadAgainAsked = ({ state }: { readonly state: StateAt<'Reviewing'> }): Transition => {
+const applyReadAgainAsked = ({
+  state,
+}: {
+  readonly state: Data.TaggedEnum.Value<State, 'Reviewing'>
+}): Transition => {
   const { destination: readAgainDestination, sideEffects: readAgainSideEffects } =
-    PlanningMachine.startReadingFilesAgain(
-      state.phase.requestedSettings,
-      state.phase.reviewing.review
-    )
+    PlanningMachine.startReadingFilesAgain(state.requestedSettings, state.reviewing.review)
   return {
-    destination: {
+    destination: State.Reviewing({
       ...state,
-      phase: Phase.Reviewing({
-        ...state.phase,
-        reviewing: ReviewMachine.applyReadAgainStarted({ state: state.phase.reviewing }),
-        readAgain: Option.some(readAgainDestination),
-        lastReadAgainFailure: Option.none(),
-      }),
-    },
+      reviewing: ReviewMachine.applyReadAgainStarted({ state: state.reviewing }),
+      readAgain: Option.some(readAgainDestination),
+      lastReadAgainFailure: Option.none(),
+    }),
     sideEffects: readAgainSideEffects.map((sideEffect) =>
       SideEffect.PlanningMachine({ sideEffect })
     ),
@@ -97,30 +89,24 @@ const applySettingsChangedAtReviewing = ({
   state,
   event,
 }: {
-  readonly state: StateAt<'Reviewing'>
+  readonly state: Data.TaggedEnum.Value<State, 'Reviewing'>
   readonly event: Data.TaggedEnum.Value<Event, 'SettingsChanged'>
 }): Transition => {
-  const requestedSettings = RequestedSettings.withSettingsChanged(
-    state.phase.requestedSettings,
-    event
-  )
-  const anySettingsChanged = state.phase.reviewing.review.fileSets.some((fileSet) =>
+  const requestedSettings = RequestedSettings.withSettingsChanged(state.requestedSettings, event)
+  const anySettingsChanged = state.reviewing.review.fileSets.some((fileSet) =>
     RequestedSettings.hasSettingsChanged(requestedSettings, fileSet)
   )
   return anySettingsChanged
     ? applyReadAgainAsked({
-        state: { ...state, phase: Phase.Reviewing({ ...state.phase, requestedSettings }) },
+        state: State.Reviewing({ ...state, requestedSettings }),
       })
     : {
-        destination: {
+        destination: State.Reviewing({
           ...state,
-          phase: Phase.Reviewing({
-            ...state.phase,
-            requestedSettings,
-            readAgain: Option.none(),
-            lastReadAgainFailure: Option.none(),
-          }),
-        },
+          requestedSettings,
+          readAgain: Option.none(),
+          lastReadAgainFailure: Option.none(),
+        }),
         sideEffects: [],
       }
 }

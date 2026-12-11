@@ -34,7 +34,7 @@ import {
   writing,
   writingEvent,
 } from './import-state.test-helpers.ts'
-import { initial, Phase } from './import-state.ts'
+import { initial, State } from './import-state.ts'
 import { SettingsStatus } from './settings-status.ts'
 
 /**
@@ -82,7 +82,7 @@ describe('ImportMachine: files picked', () => {
     // Assert
     expect(
       picked.map(({ destination, sideEffects }) => ({
-        phase: destination.phase._tag,
+        phase: destination._tag,
         sideEffects: sideEffects.map(({ sideEffect }) => sideEffect),
       }))
     ).toEqual(
@@ -114,14 +114,14 @@ describe('ImportMachine: settings changed and a read again asked', () => {
     const changed = apply({ state: whileWriting, event: lifeLabsZoneChanged() })
 
     // Assert
-    const { phase } = changed.destination
+    const { destination } = changed
     expect({
-      requestedSettings: phase._tag === 'Writing' ? phase.requestedSettings : null,
-      writing: phase._tag === 'Writing' ? phase.writing : null,
+      requestedSettings: destination._tag === 'Writing' ? destination.requestedSettings : null,
+      writing: destination._tag === 'Writing' ? destination.writing : null,
       sideEffects: changed.sideEffects,
     }).toEqual({
       requestedSettings: SETTINGS_BY_ID_WITH_VANCOUVER,
-      writing: whileWriting.phase._tag === 'Writing' ? whileWriting.phase.writing : null,
+      writing: whileWriting._tag === 'Writing' ? whileWriting.writing : null,
       sideEffects: [],
     })
   })
@@ -276,16 +276,16 @@ describe('ImportMachine: starting over', () => {
 
     // Assert
     expect({
-      from: states.map(({ phase }) => phase._tag),
+      from: states.map(({ _tag }) => _tag),
       to: startedOver.map(({ destination, sideEffects }) => ({
-        phase: destination.phase,
+        phase: destination,
         sideEffects,
       })),
       atPickingUnchanged: atPicking.destination === choosing,
     }).toEqual({
       from: ['Planning', 'Failed', 'Reviewing', 'Writing', 'Done'],
       to: Array.from({ length: 5 }, () => ({
-        phase: Phase.Picking(),
+        phase: State.Picking(),
         sideEffects: [],
       })),
       atPickingUnchanged: true,
