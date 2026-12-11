@@ -94,7 +94,7 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 
 ### The plan
 
-- The **import plan** is one **plan entry** per incoming record, in plan order (`ImportPlan`, `PlanEntry`). It also holds the record references, the external references with candidates and the plan's differences memo.
+- The **import plan** is one **plan entry** per incoming record, in plan order (`ImportPlan`, `PlanEntry`). It also holds the record references, the external reference candidates and the plan's differences memo.
 - A **choice** is what the import does with one entry's record (`RecordChoice`): merge it into an existing record, save it as a new record, or don't add it. An entry with no choice is undecided.
 - A **suggestion** is the import's own choice for a record, or none, and the reason for it (`Suggestion`). The reviewer's choice, else the suggestion's, is the entry's **effective choice**.
 - An **edit** is the reviewer's own resource for an entry, in place of the record's. The entry's **resource as reviewed** is its edit, else its record's resource.
@@ -195,7 +195,7 @@ A read again starts with `ReadFilesAgain` instead of `ReadFiles`. It decodes and
 ### Find candidates
 
 - **Takes**: the incoming records, and the external references.
-- **Gives**: the records with candidates: one record with candidates per incoming record, and one external reference with candidates per external reference (`RecordsWithCandidates`). A failed search or read fails the Planning machine: it is never read as "no match".
+- **Gives**: the records with candidates: one record with candidates per incoming record, and the candidates of each external reference (`RecordsWithCandidates`, `ExternalReferenceCandidates`). A failed search or read fails the Planning machine: it is never read as "no match".
 - **Folder**: `planning/plan-batch/find-candidates/`. `buildCandidateQueries` builds the queries: a search for each record and for each external reference, and a read of each derived provisional id. A `FindCandidates` is any function from the queries to their answers (`CandidateAnswers`), one answer per query, in the queries' order. `findCandidatesOnServer` is the one that asks the server. `noServer` is Find candidates with no server: nothing is found for any query. `attributeAnswers` gives each answer to the record or the external reference whose query it answers.
 - **Rule**: Find candidates decides each record's `idIfSavedAsNew`. It is the record's provisional id, unless a server record already sits under that id. Then it is a new random id.
 

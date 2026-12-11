@@ -11,7 +11,7 @@ import fc from 'fast-check'
 import {
   ImportPlan,
   IncomingRecord,
-  ExternalReferenceWithCandidates,
+  ExternalReferenceCandidates,
   RecordWithCandidates,
   PlacedResource,
   RecordChoice,
@@ -326,13 +326,13 @@ const candidatesByGenerated =
               : Option.none(),
         })
       ),
-      externalReferences: externalReferences.map((externalReference) =>
-        server.elsewhereFound && LogicalReference.key(externalReference) === elsewhereKey
-          ? ExternalReferenceWithCandidates.make({
-              externalReference,
-              candidates: [candidate(storedElsewhere, 'certain', 'identifier')],
-            })
-          : ExternalReferenceWithCandidates.nothingFound(externalReference)
+      externalReferences: ExternalReferenceCandidates.fromEntries(
+        externalReferences.map((externalReference) => [
+          externalReference,
+          server.elsewhereFound && LogicalReference.key(externalReference) === elsewhereKey
+            ? [candidate(storedElsewhere, 'certain', 'identifier')]
+            : [],
+        ])
       ),
     })
   }

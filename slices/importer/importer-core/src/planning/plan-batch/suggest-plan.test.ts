@@ -8,7 +8,7 @@ import * as ComparableReferences from '../../domain/differences/comparable-refer
 import { differencesOf } from '../../domain/differences/differences-of.ts'
 import {
   Difference,
-  ExternalReferenceWithCandidates,
+  ExternalReferenceCandidates,
   RecordWithCandidates,
   ImportPlan,
   PlanEntry,
@@ -315,15 +315,13 @@ describe('suggestPlan', () => {
     const plan = planOf([prescription], (records) =>
       RecordsWithCandidates.make({
         records: records.map(RecordWithCandidates.nothingFound),
-        externalReferences: [
-          ExternalReferenceWithCandidates.make({ externalReference: tyraReference, candidates }),
-        ],
+        externalReferences: ExternalReferenceCandidates.fromEntries([[tyraReference, candidates]]),
       })
     )
 
     // Assert
-    expect(plan.externalReferencesWithCandidates).toEqual([
-      { externalReference: tyraReference, candidates },
-    ])
+    expect(plan.externalReferenceCandidates).toEqual(
+      ExternalReferenceCandidates.fromEntries([[tyraReference, candidates]])
+    )
   })
 })

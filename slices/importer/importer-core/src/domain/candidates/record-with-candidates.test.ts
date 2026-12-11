@@ -15,13 +15,13 @@ import {
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
 import * as IncomingRecord from '../records/incoming-record.ts'
-import * as ExternalReferenceWithCandidates from './external-reference-with-candidates.ts'
+import * as ExternalReferenceCandidates from './external-reference-candidates.ts'
 import * as RecordWithCandidates from './record-with-candidates.ts'
 
 /**
- * Covers a record with candidates and a external reference with candidates: nothing found
+ * Covers a record with candidates and external reference candidates: nothing found
  * for either, a record's id if saved as new, a record's server copies, the
- * look-alikes a suggestion counts, and an external reference's server
+ * look-alikes a suggestion counts, and each external reference's server
  * copies.
  */
 
@@ -63,7 +63,7 @@ describe('RecordsWithCandidates.nothingFound', () => {
           idIfSavedAsNew: IncomingRecord.provisionalIdOf(tyraRecord).id,
         },
       ],
-      externalReferences: [{ externalReference: TYRA_REFERENCE, candidates: [] }],
+      externalReferences: ExternalReferenceCandidates.fromEntries([[TYRA_REFERENCE, []]]),
     })
   })
 })
@@ -144,22 +144,31 @@ describe('RecordWithCandidates.serverCopiesOf', () => {
   })
 })
 
-describe('ExternalReferenceWithCandidates.serverCopiesOf', () => {
-  it('should give the server records found by identifier for an external reference, and no look-alike', () => {
+describe('ExternalReferenceCandidates.serverCopiesOfEach', () => {
+  it('should give each external reference beside the server records found for it by identifier, and no look-alike', () => {
     // Arrange
-    const withCandidates: ExternalReferenceWithCandidates.Type = {
-      externalReference: TYRA_REFERENCE,
-      candidates: [
-        candidate(storedTyra, 'certain', 'identifier'),
-        candidate(storedBrown, 'probable', 'name'),
+    const externalReferenceCandidates = ExternalReferenceCandidates.fromEntries([
+      [
+        TYRA_REFERENCE,
+        [
+          candidate(storedTyra, 'certain', 'identifier'),
+          candidate(storedBrown, 'probable', 'name'),
+        ],
       ],
-    }
+    ])
 
     // Act
-    const serverCopies = ExternalReferenceWithCandidates.serverCopiesOf(withCandidates)
+    const serverCopiesOfEach = ExternalReferenceCandidates.serverCopiesOfEach(
+      externalReferenceCandidates
+    )
 
     // Assert
-    expect(serverCopies.map(literalReferenceOf)).toEqual(['Patient/p-1'])
+    expect(
+      serverCopiesOfEach.map(([externalReference, serverCopies]) => [
+        externalReference,
+        serverCopies.map(literalReferenceOf),
+      ])
+    ).toEqual([[TYRA_REFERENCE, ['Patient/p-1']]])
   })
 })
 

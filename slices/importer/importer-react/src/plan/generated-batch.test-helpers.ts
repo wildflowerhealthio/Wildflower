@@ -11,7 +11,7 @@ import {
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  ExternalReferenceWithCandidates,
+  ExternalReferenceCandidates,
   RecordWithCandidates,
   type PlacedResource,
   type PlannedBatch,
@@ -271,9 +271,7 @@ const generatedBatchOf = (
   const plan = suggestPlan(
     RecordsWithCandidates.make({
       records: recordsWithCandidates,
-      externalReferences: recordReferences.external.map(
-        ExternalReferenceWithCandidates.nothingFound
-      ),
+      externalReferences: ExternalReferenceCandidates.nothingFound(recordReferences.external),
     }),
     recordReferences
   )

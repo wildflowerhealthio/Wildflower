@@ -21,7 +21,7 @@ import {
   copiesOf,
   DifferencesMemo,
   FileSet,
-  ExternalReferenceWithCandidates,
+  ExternalReferenceCandidates,
   ImportPlan,
   PlanEntry,
   RecordChoice,
@@ -200,8 +200,8 @@ const reasonsAndDifferencesOf = (imported: SuggestedImport): readonly unknown[] 
     entries,
     differencesMemo: DifferencesMemo.of(entries),
     recordReferences,
-    externalReferencesWithCandidates: recordReferences.external.map(
-      ExternalReferenceWithCandidates.nothingFound
+    externalReferenceCandidates: ExternalReferenceCandidates.nothingFound(
+      recordReferences.external
     ),
   })
   return entries.map((entry) => ({

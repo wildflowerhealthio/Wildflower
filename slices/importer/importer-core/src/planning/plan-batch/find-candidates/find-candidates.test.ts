@@ -48,7 +48,7 @@ const summaryOf = (recordsWithCandidates: RecordsWithCandidates.Type): unknown =
     })
   ),
   externalReferences: recordsWithCandidates.externalReferences.map(
-    ({ externalReference, candidates }) => ({
+    ([externalReference, candidates]) => ({
       externalReference: LogicalReference.key(externalReference),
       candidates: candidates.map(({ resource }) => literalReferenceOf(resource)),
     })

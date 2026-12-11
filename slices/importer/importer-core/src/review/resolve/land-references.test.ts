@@ -5,7 +5,7 @@ import { DateTime, HashMap, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
-  ExternalReferenceWithCandidates,
+  ExternalReferenceCandidates,
   RecordWithCandidates,
   type ImportPlan,
   RecordChoice,
@@ -281,9 +281,7 @@ describe('landReferences, a logical reference naming no record of the import', (
     const plan = planWith([prescription], [], (records) =>
       RecordsWithCandidates.make({
         records: records.map(RecordWithCandidates.nothingFound),
-        externalReferences: [
-          ExternalReferenceWithCandidates.make({ externalReference: tyraReference, candidates }),
-        ],
+        externalReferences: ExternalReferenceCandidates.fromEntries([[tyraReference, candidates]]),
       })
     )
 

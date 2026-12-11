@@ -127,16 +127,16 @@ person to pick files or start over.
 A step's operations are in the folder of the machine that runs them. The
 values it hands on are in `domain/` when another machine knows them:
 
-| Step            | Its operations                                                          | The values it hands on                                                                             |
-| --------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Batch           | `planning/read-files/claim-picks.ts`                                    | none of its own                                                                                    |
-| Decode          | `planning/read-files/read-picked-files.ts`                              | none of its own                                                                                    |
-| Place           | `planning/read-files/place-decoded.ts`, `file-sets-of.ts`               | `PlacedResource` (`domain/records/`), `FileSet` (`domain/batch/`)                                  |
-| Group           | `planning/plan-batch/group-placed-resources.ts`, `locate-references.ts` | `RecordKey`, `IncomingRecord`, `RecordReferences` (`domain/records/`)                              |
-| Find candidates | `planning/plan-batch/find-candidates/`                                  | `RecordWithCandidates`, `ExternalReferenceWithCandidates`, `ExistingRecord` (`domain/candidates/`) |
-| Suggest         | `planning/plan-batch/suggest-plan.ts`, `suggest-record.ts`              | `Suggestion`, `PlanEntry`, `ImportPlan` (`domain/plan/`)                                           |
-| Resolve         | `review/resolve/`                                                       | `PlanResolution`, `ImportWrite`, `PlanTotals` (`review/resolve/`)                                  |
-| Write           | the Writing machine's handler (`writing/writing-machine.ts`)            | `WriteFailure` (`writing/`)                                                                        |
+| Step            | Its operations                                                          | The values it hands on                                                                         |
+| --------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Batch           | `planning/read-files/claim-picks.ts`                                    | none of its own                                                                                |
+| Decode          | `planning/read-files/read-picked-files.ts`                              | none of its own                                                                                |
+| Place           | `planning/read-files/place-decoded.ts`, `file-sets-of.ts`               | `PlacedResource` (`domain/records/`), `FileSet` (`domain/batch/`)                              |
+| Group           | `planning/plan-batch/group-placed-resources.ts`, `locate-references.ts` | `RecordKey`, `IncomingRecord`, `RecordReferences` (`domain/records/`)                          |
+| Find candidates | `planning/plan-batch/find-candidates/`                                  | `RecordWithCandidates`, `ExternalReferenceCandidates`, `ExistingRecord` (`domain/candidates/`) |
+| Suggest         | `planning/plan-batch/suggest-plan.ts`, `suggest-record.ts`              | `Suggestion`, `PlanEntry`, `ImportPlan` (`domain/plan/`)                                       |
+| Resolve         | `review/resolve/`                                                       | `PlanResolution`, `ImportWrite`, `PlanTotals` (`review/resolve/`)                              |
+| Write           | the Writing machine's handler (`writing/writing-machine.ts`)            | `WriteFailure` (`writing/`)                                                                    |
 
 `planning/read-files/read-picked-files.ts` composes Batch, Decode and Place
 into the read of a batch (`BatchAsRead`, `domain/plan/`), and
@@ -380,10 +380,12 @@ the page.
   look-alikes `suggestRecord` counts: the server records found by name
   graded `MatchGrade.mayNotNeedAdditionalReview`; a `possible` match is not
   one.
-- **`ExternalReferenceWithCandidates`** (`external-reference-with-candidates.ts`) —
-  **`Type`** `{ externalReference, candidates }`; **`make`**,
-  **`nothingFound`**; **`serverCopiesOf`**, its candidates found by
-  identifier.
+- **`ExternalReferenceCandidates`** (`external-reference-candidates.ts`) —
+  **`Type`**, the candidates of each external reference of an import, in the
+  references' order; an **`Entry`** is `[externalReference, candidates]`.
+  **`fromEntries(entries)`**; **`nothingFound(externalReferences)`**;
+  **`serverCopiesOfEach`**, each external reference beside its candidates
+  found by identifier.
 - **`ExistingRecord`** (`existing-record.ts`) — an existing record an incoming record could merge
   into: **`Type`** `{ resource, knownBy }`, its server resource and how the
   plan knows of it, a **`KnownBy`**: **`FoundBySearch`**
@@ -912,7 +914,7 @@ Find candidates (`find-candidates/`) is three parts, and only the
   pairs a shorter list.
 - **`RecordsWithCandidates`** (`records-with-candidates.ts`) — **`Type`** `{ records,
   externalReferences }`: one `RecordWithCandidates` per incoming record, in plan
-  order, and one `ExternalReferenceWithCandidates` per external reference, in its
+  order, and the `ExternalReferenceCandidates`, one entry per external reference, in its
   order, so no record's candidates are looked up by key. **`make`**;
   **`nothingFound(records, externalReferences)`**.
 
@@ -933,10 +935,10 @@ Suggest:
 - **`suggestPlan(recordsWithCandidates, recordReferences)`** (`suggest-plan.ts`)
   is a function of data alone. `recordsWithCandidates` is what Find candidates gives
   (`RecordsWithCandidates.Type`): the records with candidates, in plan order, and the
-  external references with candidates. It makes the differences memo of the records with candidates
+  external reference candidates. It makes the differences memo of the records with candidates
   (`DifferencesMemo.of`) and suggests every record in merge order with it.
   It returns the plan (`ImportPlan.make`): its entries in plan order, the
-  record references, that same memo, and the external references with candidates.
+  record references, that same memo, and the external reference candidates.
   So the plan's first possible merges read the differences Suggest found. Its
   `suggestNext` decides each entry in merge order (`decideEntriesInMergeOrder`).
   Each suggestion reads `accumulatedIntoExisting`. Say a record merges
@@ -1383,8 +1385,8 @@ own. `landReferences` is a step of resolving.
   lands nowhere), by the provisional literal of each of its copies, and by the
   URL a source served it at, so a `Binary` not added goes back to its
   source URL. An external reference lands on the one
-  server record found for it by identifier, read off the plan's matched
-  external references (`ExternalReferenceWithCandidates.serverCopiesOf`).
+  server record found for it by identifier, read off the plan's external
+  reference candidates (`ExternalReferenceCandidates.serverCopiesOfEach`).
 - **`resolvePlanThrough(memo, plan)`** (`resolve-plan.ts`) — the plan
   resolved through `memo`. It resolves at the memo's instant, the instant
   a stub's name is read at. What it gives depends on that instant and the
