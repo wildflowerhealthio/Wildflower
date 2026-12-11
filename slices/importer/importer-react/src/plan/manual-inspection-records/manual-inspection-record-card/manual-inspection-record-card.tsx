@@ -6,7 +6,7 @@ import {
   RecordChoice,
   type RecordKey,
 } from '@wildflowerhealthio/importer-core/domain'
-import { type PossibleMerge } from '@wildflowerhealthio/importer-core/review'
+import { type RecordReview } from '@wildflowerhealthio/importer-core/review'
 import { cn, propsAreEffectTsEqual } from '@wildflowerhealthio/react-kitchen-sink'
 import { LinkButton, RadioCardGroup } from '@wildflowerhealthio/react-tundraish'
 import { type DateTime, Option } from 'effect'
@@ -34,16 +34,12 @@ const SAVE_AS_NEW = RecordChoice.SaveAsNewRecord()
 
 /** What {@link ManualInspectionRecordCard} shows and does. */
 interface ManualInspectionRecordCardProps {
-  /** The entry of the record that needs a decision. */
-  readonly entry: PlanEntry.Type
+  /** What the review says of the record that needs a decision (`recordReviewOf`). */
+  readonly recordReview: RecordReview
   /** The instant a person's name in use is judged at. */
   readonly now: DateTime.DateTime
   /** The title of the file the record is listed under (`RecordText.fileTitleOf`). */
   readonly fileTitle: string
-  /** How many records of the import reference it. */
-  readonly referrers: number
-  /** The existing records it could merge into, with what merging into each would change. */
-  readonly possibleMerges: readonly PossibleMerge[]
   /** The card's DOM id, which the write bar scrolls to. */
   readonly domId: string
   /** Whether the write is in flight: every control is disabled until it settles. */
@@ -71,22 +67,21 @@ interface ManualInspectionRecordCardProps {
  * in it and none that overwrite one.
  *
  * Exported memoised ({@link ManualInspectionRecordCard}): it renders again only when
- * one of its props changes in value (`propsAreEffectTsEqual`). Its possible
- * merges are a `Data` list, equal while each is, and its list's
+ * one of its props changes in value (`propsAreEffectTsEqual`). Its record
+ * review is a `Data` value, equal while its parts are, and its list's
  * `openExistingRecordPicker` is the same function on every render. It reads the import's
  * actions from context (`useImportActions`), the same on every render, and
  * calls them, as `openExistingRecordPicker`, with its record's key.
  */
 const UnmemoisedManualInspectionRecordCard = ({
-  entry,
+  recordReview,
   now,
   fileTitle,
-  referrers,
-  possibleMerges,
   domId,
   writeInFlight,
   openExistingRecordPicker,
 }: ManualInspectionRecordCardProps): JSX.Element => {
+  const { entry, referrers, possibleMerges } = recordReview
   const { makeChoice } = useImportActions()
   const radioName = useId()
   const titleDomId = useId()
