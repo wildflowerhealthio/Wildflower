@@ -8,7 +8,7 @@
  *
  * @remarks
  * For callers that build `Report` values themselves rather than reading them
- * off a PDF, such as `synthetic-data-lifelabs`. Only the synthesis: the
+ * off a PDF, such as `synthetic-data-lifelabs`, which generates them. Only the synthesis: the
  * importer's settings and source-system constants are the main entry's (and
  * the source-file ones also `/source-file`'s).
  *
@@ -50,10 +50,7 @@ const reportSectionTitle = (report: Report.Type): string => {
  * @remarks
  * The decode's own last leg, after the PDF's text is read into reports, one
  * per `Lab No` (`Report.tryFromDocument`), so every record of the set has its
- * own key. A caller that builds reports itself, such as
- * `synthetic-data-lifelabs`' render, gives each its own `Lab No` too, and
- * adopts this with `DecodedFileSet.adopt`, under a key prefix of its own, to
- * get the records an import of their print writes.
+ * own key.
  */
 const decodedReportsOf = (
   reports: readonly Report.Type[],
