@@ -143,7 +143,7 @@ describe('RecordWithCandidates.serverCopiesOf', () => {
   })
 })
 
-describe('RecordWithCandidates.foundByIdentifier', () => {
+describe('RecordWithCandidates.resourceFoundByIdentifier', () => {
   it('should give the server records found by identifier, and no look-alike', () => {
     // Arrange
     const candidates = [
@@ -152,10 +152,10 @@ describe('RecordWithCandidates.foundByIdentifier', () => {
     ]
 
     // Act
-    const foundByIdentifier = RecordWithCandidates.foundByIdentifier(candidates)
+    const resourceFoundByIdentifier = RecordWithCandidates.resourceFoundByIdentifier(candidates)
 
     // Assert
-    expect(foundByIdentifier.map(literalReferenceOf)).toEqual(['Patient/p-1'])
+    expect(resourceFoundByIdentifier.map(literalReferenceOf)).toEqual(['Patient/p-1'])
   })
 })
 

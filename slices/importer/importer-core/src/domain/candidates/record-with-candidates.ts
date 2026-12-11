@@ -70,7 +70,7 @@ const nothingFound = (record: IncomingRecord.Type): Type => ({
 })
 
 /** The server records among `candidates` found by identifier: each carries an identifier of the record. */
-const foundByIdentifier = (
+const resourceFoundByIdentifier = (
   candidates: readonly ResourceMatch.Candidate[]
 ): readonly FhirResourceWithId[] =>
   candidates.filter(({ by }) => by === 'identifier').map(({ resource }) => resource)
@@ -83,7 +83,7 @@ const foundByIdentifier = (
 const serverCopiesOf = (recordWithCandidates: Type): readonly FhirResourceWithId[] =>
   dedupeInOrderBy(
     [
-      ...foundByIdentifier(recordWithCandidates.candidates),
+      ...resourceFoundByIdentifier(recordWithCandidates.candidates),
       ...Option.toArray(recordWithCandidates.serverRecordUnderDerivedId),
     ],
     literalReferenceOf
@@ -100,5 +100,5 @@ const probableLookAlikesOf = (recordWithCandidates: Type): readonly FhirResource
     .filter(({ by, grade }) => by === 'name' && MatchGrade.mayNotNeedAdditionalReview(grade))
     .map(({ resource }) => resource)
 
-export { foundByIdentifier, make, probableLookAlikesOf, serverCopiesOf, nothingFound }
+export { resourceFoundByIdentifier, make, probableLookAlikesOf, serverCopiesOf, nothingFound }
 export type { Type }

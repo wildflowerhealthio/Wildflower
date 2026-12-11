@@ -1388,7 +1388,7 @@ own. `landReferences` is a step of resolving.
   URL a source served it at, so a `Binary` not added goes back to its
   source URL. An external reference lands on the one
   server record found for it by identifier, read off the plan's external
-  reference candidates (`RecordWithCandidates.foundByIdentifier`).
+  reference candidates (`RecordWithCandidates.resourceFoundByIdentifier`).
 - **`resolvePlanThrough(memo, plan)`** (`resolve-plan.ts`) — the plan
   resolved through `memo`. It resolves at the memo's instant, the instant
   a stub's name is read at. What it gives depends on that instant and the

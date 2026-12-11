@@ -121,17 +121,20 @@ const namedTargetsOf = (
 /**
  * The target of each external reference: a literal to the one server copy of
  * the record it names, its one candidate found by identifier
- * (`RecordWithCandidates.foundByIdentifier`), none when there are several or
+ * (`RecordWithCandidates.resourceFoundByIdentifier`), none when there are several or
  * none.
  */
 const externalTargetsOf = (
   externalReferenceCandidates: ExternalReferenceCandidates.Type
 ): readonly LogicalReferenceTarget[] =>
   Arr.filterMap(externalReferenceCandidates, ([externalReference, candidates]) =>
-    Option.map(onlyElement(RecordWithCandidates.foundByIdentifier(candidates)), (serverCopy) => ({
-      logicalReference: externalReference,
-      target: ReferenceTable.Literal({ literalReference: literalReferenceOf(serverCopy) }),
-    }))
+    Option.map(
+      onlyElement(RecordWithCandidates.resourceFoundByIdentifier(candidates)),
+      (serverCopy) => ({
+        logicalReference: externalReference,
+        target: ReferenceTable.Literal({ literalReference: literalReferenceOf(serverCopy) }),
+      })
+    )
   )
 
 /**
