@@ -61,7 +61,10 @@ const make = (resource: DetachedResource.Type, mintId: () => string): Type =>
   })
 
 /** The literal reference a resource of `resourceType` is written under, `<Type>/<id>`. */
-const literalReference = (resourceType: string, { id }: Type): string => `${resourceType}/${id}`
+const literalReference = (
+  resourceType: DetachedResource.Type['resourceType'],
+  { id }: Type
+): string => `${resourceType}/${id}`
 
 export { Derived, derived, literalReference, make, match, Minted }
 export type { Type }

@@ -32,7 +32,7 @@ import * as SectionedList from './sectioned-list.ts'
  * @param importerAssignedKey - The record's importer-assigned key
  */
 const writtenReferenceTitle = (
-  resourceType: string,
+  resourceType: DetachedResource.Type['resourceType'],
   provisionalId: ProvisionalId.Type,
   importerAssignedKey: string
 ): string =>

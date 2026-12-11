@@ -84,7 +84,7 @@ const fromSourceFile = (
 
 /** The literal reference Place gives `copy`, `<Type>/<id>` under its provisional id. */
 const provisionalLiteralOf = ({ resource, provisionalId }: Type): string =>
-  `${resource.resourceType}/${provisionalId.id}`
+  ProvisionalId.literalReference(resource.resourceType, provisionalId)
 
 /** The key of the record `copy` is a copy of (`RecordKey.make`). */
 const recordKeyOf = ({ resource, sourceUrl, importerAssignedKey }: Type): RecordKey.Type =>
