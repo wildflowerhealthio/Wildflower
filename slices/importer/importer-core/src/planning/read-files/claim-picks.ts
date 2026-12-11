@@ -1,12 +1,10 @@
 import {
   type FileImporter,
-  FormatDecode,
   FormatDetector,
   type PickedFile,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Option } from 'effect'
 
-import type { UnrecognizedFile } from '../../domain/index.ts'
 import { type FormatKind, formatKinds, type FormatSettings } from '../../formats/index.ts'
 
 /**
@@ -113,11 +111,4 @@ const claimedEntries = (
     Option.map(Option.fromNullable(claimed[kind]), (files) => [kind, files] as const)
   )
 
-/** The row a pick no format claimed is reported as. */
-const unrecognizedFileOf = (pick: PickedFile.Type): UnrecognizedFile => ({
-  id: FormatDecode.makeFileId('unrecognized', pick),
-  title: pick.fileName,
-  files: [pick],
-})
-
-export { claimedEntries, claimPicks, type ClaimedPicks, type ReadRegistry, unrecognizedFileOf }
+export { claimedEntries, claimPicks, type ClaimedPicks, type ReadRegistry }
