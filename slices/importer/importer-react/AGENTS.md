@@ -397,7 +397,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       own dialog so the picker opens over the sheet), the editor of its JSON
       the same way (`openResourceEditor`, and `resourceEditor`, props the
       sheet renders after its own dialog, over where an edit of the record
-      starts (`editStartOf`): its edit, so an edit is changed from where it
+      starts (`resourceEditStartsFrom`): its edit, so an edit is changed from where it
       stands; else, for a merge, what the merge writes, under the existing
       record's id; else the record's resource, which has no id. The editor's
       line is the merge's or the new record's by the record's effective
@@ -948,7 +948,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     `ImporterScreen` puts around the review on screen with the screen's
     actions and the plan under review. A record's edit is made over where it starts, so a choice,
     a reset or a pick that moves where an edited record's edit starts
-    removes the edit (importer-core's `PlanEntry.withChoice`, `EditStart`):
+    removes the edit (importer-core's `PlanEntry.withChoice`, `PlanEntry.keepsEdit`):
     one into, out of, or between merges into different existing records.
     One among no choice, Save as new and Don't add, which each start from
     the record's own resource, keeps it. The provider provides the import's
