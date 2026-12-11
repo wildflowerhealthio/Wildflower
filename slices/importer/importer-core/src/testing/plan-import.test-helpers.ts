@@ -9,6 +9,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   DecodedFileSet,
+  type FileSetRecord,
   type FormatDecode,
   type PickedFile,
   Section,
@@ -256,27 +257,28 @@ const runAgainst = async <A, E>(
   return { result, requests: server.requests }
 }
 
-/** A one-set decode of the test format holding `records` under their local keys, from {@link PICKED_FILE}. */
-const decodedOf = (
-  records: readonly (readonly [string, DetachedResource.Type])[]
-): FormatDecode.Decoded<'har'> => ({
+/** A one-set decode of the test format holding `records`, one section, from {@link PICKED_FILE}. */
+const decodedOfRecords = (records: readonly FileSetRecord.Type[]): FormatDecode.Decoded<'har'> => ({
   format: 'har',
   files: [PICKED_FILE],
   fileSets: [
     {
       pickedFiles: [DecodedFileSet.unidentified(PICKED_FILE)],
-      sectionedList: SectionedList.make([
-        Section.make(
-          'records',
-          records.map(([localKey, resource]) => ({ localKey, resource, sourceUrl: Option.none() }))
-        ),
-      ]),
+      sectionedList: SectionedList.make([Section.make('records', records)]),
       notes: [],
     },
   ],
   unreadableFiles: [],
   unreadableFileSets: [],
 })
+
+/** A one-set decode of the test format holding `records` under their local keys, from {@link PICKED_FILE}. */
+const decodedOf = (
+  records: readonly (readonly [string, DetachedResource.Type])[]
+): FormatDecode.Decoded<'har'> =>
+  decodedOfRecords(
+    records.map(([localKey, resource]) => ({ localKey, resource, sourceUrl: Option.none() }))
+  )
 
 /** Every copy of `decoded`'s file sets, a decode of the test format, as Place finishes them (`fileSetsOf`), in plan order. */
 const placedCopiesOf = (
@@ -289,6 +291,7 @@ export {
   ANSWERS_AT_ONCE,
   copyOf,
   decodedOf,
+  decodedOfRecords,
   derivedId,
   detached,
   exitAgainst,
