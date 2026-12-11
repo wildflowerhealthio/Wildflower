@@ -1,4 +1,3 @@
-import { FileSetOrigin } from '@wildflowerhealthio/importer-core/domain'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -14,12 +13,9 @@ const pickedFile = (fileName: string): PickedFile.Type => ({
 
 describe('fileSetTitleOf', () => {
   it('titles a file set by its format over its files’ names, in pick order', () => {
-    const origin = FileSetOrigin.fromPickedFiles('dicom', [
-      pickedFile('I1.dcm'),
-      pickedFile('I2.dcm'),
-    ])
-
-    expect(fileSetTitleOf(origin)).toEqual({
+    expect(
+      fileSetTitleOf({ format: 'dicom', pickedFiles: [pickedFile('I1.dcm'), pickedFile('I2.dcm')] })
+    ).toEqual({
       formatTitle: formatRegistry.dicom.display.title,
       fileNames: 'I1.dcm, I2.dcm',
     })

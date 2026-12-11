@@ -127,16 +127,16 @@ person to pick files or start over.
 A step's operations are in the folder of the machine that runs them. The
 values it hands on are in `domain/` when another machine knows them:
 
-| Step    | Its operations                                                          | The values it hands on                                                             |
-| ------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Batch   | `planning/read-files/claim-picks.ts`                                    | `UnrecognizedFile` (`domain/batch/`)                                               |
-| Decode  | `planning/read-files/read-picked-files.ts`                              | none of its own                                                                    |
-| Place   | `planning/read-files/place-decoded.ts`, `file-sets-of.ts`               | `FileSetOrigin`, `PlacedResource` (`domain/records/`), `FileSet` (`domain/batch/`) |
-| Group   | `planning/plan-batch/group-placed-resources.ts`, `locate-references.ts` | `RecordKey`, `IncomingRecord`, `RecordReferences` (`domain/records/`)              |
-| Match   | `planning/plan-batch/match/`                                            | `MatchedRecord`, `MatchedExternalReference`, `ExistingRecord` (`domain/matches/`)  |
-| Suggest | `planning/plan-batch/suggest-plan.ts`, `suggest-record.ts`              | `Suggestion`, `PlanEntry`, `ImportPlan` (`domain/plan/`)                           |
-| Resolve | `review/resolve/`                                                       | `PlanResolution`, `ImportWrite`, `PlanTotals` (`review/resolve/`)                  |
-| Write   | the Writing machine's handler (`writing/writing-machine.ts`)            | `WriteFailure` (`writing/`)                                                        |
+| Step    | Its operations                                                          | The values it hands on                                                            |
+| ------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Batch   | `planning/read-files/claim-picks.ts`                                    | `UnrecognizedFile` (`domain/batch/`)                                              |
+| Decode  | `planning/read-files/read-picked-files.ts`                              | none of its own                                                                   |
+| Place   | `planning/read-files/place-decoded.ts`, `file-sets-of.ts`               | `PlacedResource` (`domain/records/`), `FileSet` (`domain/batch/`)                 |
+| Group   | `planning/plan-batch/group-placed-resources.ts`, `locate-references.ts` | `RecordKey`, `IncomingRecord`, `RecordReferences` (`domain/records/`)             |
+| Match   | `planning/plan-batch/match/`                                            | `MatchedRecord`, `MatchedExternalReference`, `ExistingRecord` (`domain/matches/`) |
+| Suggest | `planning/plan-batch/suggest-plan.ts`, `suggest-record.ts`              | `Suggestion`, `PlanEntry`, `ImportPlan` (`domain/plan/`)                          |
+| Resolve | `review/resolve/`                                                       | `PlanResolution`, `ImportWrite`, `PlanTotals` (`review/resolve/`)                 |
+| Write   | the Writing machine's handler (`writing/writing-machine.ts`)            | `WriteFailure` (`writing/`)                                                       |
 
 `planning/read-files/read-picked-files.ts` composes Batch, Decode and Place
 into the read of a batch (`BatchAsRead`, `domain/plan/`), and
@@ -229,21 +229,15 @@ Exports every entity below as its namespace, and the batch's types flat.
 `differences/`: other folders read differences through `DifferencesMemo`.
 `fieldsRemovedBy` is exported for the page.
 `copiesOf`, `BatchAsRead` and `DifferencesMemo` are exported for the other
-folders of the package. No app names them.
+folders of the package. No app names them. `fileSetWithId` is exported for
+the page.
 
 #### `records/` — a copy of a record, and the record its copies make
 
-- **`FileSetOrigin`** (`file-set-origin.ts`) — `{ format, pickedFiles }`, the file set a copy came
-  from; its `format` is a `FormatKind`, so whatever holds an origin can read
-  its format's registry entry. **`fromFileSet(format, fileSet)`** and
-  **`fromPickedFiles(format, pickedFiles)`** (the origin of the set of
-  those picked files, which the import plan page gives a file its format
-  could not read); **`equivalence`**, two origins
-  being one set when `FormatDecode.makeId` gives their format and picked
-  files one id; **`keyPrefixOf`**, the prefix every importer-assigned key of the set
-  starts with (`FormatDecode.keyPrefix` of its first picked file).
 - **`PlacedResource`** (`placed-resource.ts`) — one copy of a record from one
-  file set, as Place finished it: its `origin`, importer-assigned key, title,
+  file set, as Place finished it: its file set's id (`fileSetId`, a
+  `FileSet.Id`, spelled `FormatDecode.Id` here since `records/` comes before
+  `batch/`), importer-assigned key, title,
   `isPlaceholder`, the resource detached, `sourceUrl` and its **`ProvisionalId`**, the
   id Place gave it: **`Derived`**, the same on every import,
   from the key of a record keyed by identifier or from a source file's content,
@@ -254,8 +248,8 @@ folders of the package. No app names them.
   identifier yet is as stable as the id of a record keyed by identifier; a
   decoded record's `PlacedResource.ProvisionalId` is its fundamentals
   `ProvisionalId` without the key.
-  **`fromPlacedRow(origin, row)`** (a `DecodedFileSet.PlacedRow`, linked
-  and stamped) and **`fromSourceFile(origin, pickedSourceFile)`** build
+  **`fromPlacedRow(fileSetId, row)`** (a `DecodedFileSet.PlacedRow`, linked
+  and stamped) and **`fromSourceFile(fileSetId, pickedSourceFile)`** build
   one, composing its importer-assigned key, which is unique within the batch;
   **`hasDerivedProvisionalId`**; **`provisionalLiteralOf`**, `<Type>/<id>` under its
   provisional id; **`recordKeyOf`**, from its resource, `sourceUrl` and importer-assigned
@@ -291,11 +285,11 @@ folders of the package. No app names them.
   one in plan order (one a file brought), else the last when every one is
   a placeholder. It gives
   `isPlaceholder`, `provisionalId`, `title`, `sourceUrl`, `listedUnder`
-  (the `FileSetOrigin` the plan lists the record under) and `resource`,
+  (the id of the file set the plan lists the record under) and `resource`,
   which carries as well every qualified identifier of every decoded
   placed resource (`fhir-r4`'s `IdentifierUnion.union`). Three
-  fields hold what they all say: `broughtBy`, every file set that brought
-  the record, each once (the per-set totals); `provisionalLiterals`,
+  fields hold what they all say: `broughtBy`, the id of every file set that
+  brought the record, each once (the per-set totals); `provisionalLiterals`,
   `<Type>/<id>` under each one's provisional id, how each file set's
   resources and a format's hooks name the record (a record keyed by its
   source URL has an id minted in each set); and `importerAssignedKeys`.
@@ -335,30 +329,40 @@ folders of the package. No app names them.
 - **`UnrecognizedFile`** (`unrecognized-file.ts`) — a picked file no
   registered format claimed, as plain data: its `id`, its `title` and the
   one pick as `files`. Batch's `unrecognizedFileOf` makes one.
-- **`FileSet`** (`file-set.ts`) — one file set as Place gives it, and the
-  settings it was read under, of its own format's settings type. `Read`
+- **`FileSet`** (`file-set.ts`) — one file set as Place gives it: its
+  `id`, its `format`, its `pickedFiles` in pick order, and the settings it
+  was read under, of its own format's settings type. Its id is
+  **`Id<K>`**, the text `FormatDecode.makeId` gives over its format and
+  picked files, typed as the template literal `` `${K}/${string}` ``, so
+  it is the same before and after a settings change and what is keyed by
+  it can be typed by its format. **`idOf(format, pickedFiles)`** is the
+  one place an id is built and **`keyPrefixOf(pickedFiles)`** the prefix
+  every importer-assigned key of the set starts with (`FormatDecode.keyPrefix`
+  of its first picked file); Place reads both before the file set exists.
+  `Read`
   holds its records (the copies it brings, its source files first, in plan
   order) and the notes its decode left; `Unreadable` holds why: its
   format's decode rejected it, or Place could not finish it. An unreadable
   file set keeps its settings because a setting may be why. **`Of<K>`** is
   a file set of a format among `K`, one member per format; **`Type`** is
   `Of<FormatKind>`. A function that needs a file set's format and settings
-  to agree takes `Of<K>` for a generic `K`; a type predicate over it is
-  written `fileSet is FileSet.Type & FileSet.Of<K>`. **`read`** and
-  **`unreadable`** make one, **`isRead`** tells them apart, and
+  to agree takes `Of<K>` for a generic `K`; comparing a `Type`'s `format`
+  narrows it to one format's. **`read`** and **`unreadable`** make one from
+  its format and picked files, its id built by `idOf`, **`isRead`** tells
+  them apart, and
   **`recordsOf`** is a file set's records, none when it could not be read.
   `fileSetsOf` makes them (see `planning/read-files/`).
 - **`RequestedSettings`** (`requested-settings.ts`) — each file set's
-  settings as the reviewer last set them, by origin: per format, a
-  `TextKeyedMap` from origin to that format's settings. A file set it does
+  settings as the reviewer last set them, by file set id: per format, a
+  `HashMap` from that format's `FileSet.Id` to its settings. A file set it does
   not hold has the settings it was read under. **`empty`**,
   **`requestedSettingsOf`** (what the reviewer last set, else as read),
   **`settingsAreEqual`** (two settings values are the same settings:
   `Equal.equals`, which compares a format's settings by value because its
   settings module builds every value as `Data`), **`hasSettingsChanged`**
   (its requested settings are not equal to those it was read under) and
-  **`withSettingsChanged`** (a `SettingsChanged`'s settings set on its
-  origins). The import holds one at Reviewing and Writing; the Planning
+  **`withSettingsChanged`** (a `SettingsChanged`'s settings set on the
+  file sets of its ids). The import holds one at Reviewing and Writing; the Planning
   machine's `ReadFilesAgain` reads under one.
 
 #### `matches/` — what the server holds of a record
@@ -552,7 +556,12 @@ folders of the package. No app names them.
   set read again cannot leave another's stale; every reader of a file set's
   notes goes through `notesOf`. Its registry is a **`NotesRegistry`**, each
   format's `notesAcrossFileSets`, which `ReadRegistry` and both registries
-  satisfy.
+  satisfy. **`fileSetWithId(batch, fileSetId)`** is the one lookup from a
+  file set's id to the file set of the batch, for whatever names a file set
+  by its id (a record's `listedUnder`, a per-file-set count, the settings
+  status). It throws for an id that names no file set of the batch, a
+  defect: every such id is read off the batch's own file sets, and a read
+  again gives each file set back under its id.
 - **`PlannedBatch`** (`planned-batch.ts`) — a
   `BatchAsRead` and its plan. The Planning machine hands it on. Each
   choice of the reviewer gives a new one, under review as a `Review`
@@ -743,7 +752,7 @@ and Place finishes each file set.
   gives the file sets, format by format in registry order; the picks a
   format's `groupBy` put in no file set (the decodes' `unreadableFiles`);
   and the picks no format claimed as `UnrecognizedFile`s
-  (`unrecognizedFileOf`). **`readFileSetAgain(registry, origin,
+  (`unrecognizedFileOf`). **`readFileSetAgain(registry, fileSet,
   settings)`** reads one file set again under `settings`: its format's
   `decode` on its own picked files, then Place. A format's `decode` groups
   the files it is given, and its `groupBy` takes no settings, so given one
@@ -1351,8 +1360,8 @@ own. `landReferences` is a step of resolving.
   **`recordsOf`** (their sum) and how many are open the count under `Open`.
   A record nothing is written for though its choice would write something
   counts under `Unneeded`, never `Create` or `Update`. **`makeCounts`** fills a
-  label no record has with zero. **`FileSetCounts`** `{ origin, counts }`,
-  built by **`makeFileSetCounts`**; **`Type`** `{ overall, fileSets }`,
+  label no record has with zero. **`FileSetCounts`** `{ fileSetId, counts }`,
+  the counts of the file set of that id, built by **`makeFileSetCounts`**; **`Type`** `{ overall, fileSets }`,
   built by **`make`**.
 - **`landReferences(now, plan, ids)`** (`land-references.ts`) —
   where a reference lands for each choice, as a `ReferenceTable`; a plain
@@ -1420,8 +1429,8 @@ own. `landReferences` is a step of resolving.
 - **`countTotals(resolution)`** (`count-totals.ts`) — the counts
   overall and per file set, grouping the resolved records by label; a
   record two sets bring counts in each set's line, once however many
-  copies it brings, the sets (one per `FileSetOrigin.idOf`) in the order
-  they first bring a record.
+  copies it brings, the sets (one per id in the records' `broughtBy`) in
+  the order they first bring a record.
 - `import-write-links.test.ts` runs two imports through `fileSetsOf`,
   `planImport`, `resolvePlan` and `ImportWrite.of`, the second against the
   server the first wrote: a server record's reference the first left
@@ -1473,7 +1482,7 @@ between and beyond the machines: each file set's requested settings,
 starting over, the read again beside a review, and the failures of the
 last read again and the last write. It holds no list of picks: they ride
 in `FilesPicked` and in the Planning machine's `ReadFiles`, and once read,
-each file set holds its picks (its `origin`).
+each file set holds its picks (its `pickedFiles`).
 
 The package exports it as one namespace, **`ImportMachine`**, which names
 its parts as every machine names its own. `import-machine.ts` gathers them
@@ -1523,10 +1532,10 @@ From Reviewing to Done it holds the review the Review machine makes.
   apply's: `transitionWhenFinished` and `transitionWhenFailed` each give
   the whole transition.
 - `import-event.ts` — **`Event`**: the import's own events,
-  `FilesPicked { picks }`, `SettingsChanged { format, origins,
-  formatSettings }` (the settings of the file sets of `origins`, each of
-  `format`: one origin from a file set's picker; built by its generic
-  constructor alone, so the settings have their format's own type),
+  `FilesPicked { picks }`, `SettingsChanged { format, fileSetIds,
+  formatSettings }` (the settings of the file sets of `fileSetIds`, each
+  of `format`: one id from a file set's picker; built by its generic
+  constructor alone, so the ids and the settings are of one format),
   `ReadAgainAsked` and `StartedOver`, beside each machine's events as
   they are, each case named for its machine: `PlanningMachine { event }`,
   `ReviewMachine { event }` and `WritingMachine { event }`.
@@ -1591,12 +1600,12 @@ next write.
   read again ends with the review as it was, and a write goes back to
   Reviewing as `Unanswered`.
 - **`SettingsStatus`** (`settings-status.ts`) — `Applied`,
-  `ReadingAgain` or `NotApplied { origins, readAgainFailure }`.
+  `ReadingAgain` or `NotApplied { fileSetIds, readAgainFailure }`.
   **`settingsStatusOf({ requestedSettings, fileSets, isReadingAgain,
   lastReadAgainFailure })`** is `ReadingAgain` while the files are read
   again. Else it says whether each of the plan's file sets was read under
   its requested settings; `NotApplied` names the file sets that were not, by
-  origin. It says why the last
+  id. It says why the last
   read again failed, as a **`ReadAgainFailure`**: `ReadingFilesFailed`
   (the files could not be read again) or `PlanningBatchFailed` (they were
   read again, and the batch could not be matched against the server and

@@ -6,7 +6,8 @@
  */
 import { Number as Num, Record, Schema } from 'effect'
 
-import type { FileSetOrigin } from '../../domain/index.ts'
+import type { FileSet } from '../../domain/index.ts'
+import type { FormatKind } from '../../formats/index.ts'
 import * as PlanResolution from './plan-resolution.ts'
 
 /** How many records carry each label, every label present. */
@@ -33,7 +34,7 @@ interface Counts {
 
 /** The counts of the records one file set brought. */
 interface FileSetCounts {
-  readonly origin: FileSetOrigin.Type
+  readonly fileSetId: FileSet.Id<FormatKind>
   readonly counts: Counts
 }
 
@@ -65,9 +66,9 @@ const makeCounts = (
   needsDecision,
 })
 
-/** The counts of the records the file set `origin` names brought. */
-const makeFileSetCounts = (origin: FileSetOrigin.Type, counts: Counts): FileSetCounts => ({
-  origin,
+/** The counts of the records the file set of `fileSetId` brought. */
+const makeFileSetCounts = (fileSetId: FileSet.Id<FormatKind>, counts: Counts): FileSetCounts => ({
+  fileSetId,
   counts,
 })
 

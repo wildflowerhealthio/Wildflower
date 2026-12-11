@@ -85,6 +85,7 @@ const useRecordSheetModel = (
   const { openExistingRecordPicker, existingRecordPicker } = useExistingRecordPicking(
     titleRef,
     readAt,
+    review,
     plan,
     [entry]
   )

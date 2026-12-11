@@ -1,4 +1,4 @@
-import { type BatchAsRead, FileSetOrigin } from '@wildflowerhealthio/importer-core/domain'
+import type { BatchAsRead } from '@wildflowerhealthio/importer-core/domain'
 import { Notice } from '@wildflowerhealthio/react-tundraish'
 import type { JSX } from 'react'
 
@@ -31,10 +31,10 @@ const ActionRequiredNotices = ({ batch }: ActionRequiredNoticesProps): JSX.Eleme
           tone="warning"
           details={
             <ul className={styles['action-required-notices__file-sets']}>
-              {fileSets.map((origin) => {
-                const { formatTitle, fileNames } = fileSetTitleOf(origin)
+              {fileSets.map((fileSet) => {
+                const { formatTitle, fileNames } = fileSetTitleOf(fileSet)
                 return (
-                  <li key={FileSetOrigin.idOf(origin)}>
+                  <li key={fileSet.id}>
                     <span className={styles['action-required-notices__format']}>{formatTitle}</span>{' '}
                     <span className={styles['action-required-notices__files']}>{fileNames}</span>
                   </li>

@@ -1,4 +1,4 @@
-import { FileSetOrigin, type RequestedSettings } from '@wildflowerhealthio/importer-core/domain'
+import type { RequestedSettings } from '@wildflowerhealthio/importer-core/domain'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { type JSX, type RefObject, useId } from 'react'
 
@@ -73,15 +73,16 @@ const AutomaticChoiceRecords = ({
         <PeopleSection
           rowsByResourceType={sections.people}
           now={review.readAt}
+          batch={review}
           plan={review.plan}
         />
         {sections.fileSets.map((fileSet) => (
           <FileSetSection
-            key={FileSetOrigin.idOf(fileSet.placed.origin)}
+            key={fileSet.placed.id}
             fileSet={fileSet}
-            batchFileSets={review.fileSets}
             requestedSettings={requestedSettings}
             now={review.readAt}
+            batch={review}
             plan={review.plan}
           />
         ))}

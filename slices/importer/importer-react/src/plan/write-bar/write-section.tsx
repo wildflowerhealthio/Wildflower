@@ -63,7 +63,7 @@ const WriteSection = ({
         Option.map((failure) => <WriteFailureNotice key="write-failure" failure={failure} />),
         Option.getOrNull
       )}
-      <SettingsNotAppliedNotice settingsStatus={settingsStatus} />
+      <SettingsNotAppliedNotice batch={review} settingsStatus={settingsStatus} />
       <ChoicesNotKeptLine choicesNotKept={choicesNotKept} />
       <EditsNotKeptLine editsNotKept={editsNotKept} />
       {isNothingToWrite ? (

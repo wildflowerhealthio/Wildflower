@@ -49,7 +49,7 @@ The import's own machine, `ImportMachine`, owns what is between and beyond the t
 - starting over;
 - the last read again's failure, and the last write's failure.
 
-Its state is one phase (`ImportMachine.State`). Each phase holds its machine's state, and Reviewing and Writing hold each file set's requested settings (`RequestedSettings`). So the import holds no list of picks: they ride in `FilesPicked` and in the Planning machine's `ReadFiles`, and after the read each file set holds its own picks (its origin).
+Its state is one phase (`ImportMachine.State`). Each phase holds its machine's state, and Reviewing and Writing hold each file set's requested settings (`RequestedSettings`). So the import holds no list of picks: they ride in `FilesPicked` and in the Planning machine's `ReadFiles`, and after the read each file set holds its own picks (its `pickedFiles`).
 
 ## Words
 

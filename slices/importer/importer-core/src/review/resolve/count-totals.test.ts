@@ -7,6 +7,7 @@ import { ImportPlan, RecordChoice, PlacedResource } from '../../domain/index.ts'
 import {
   afterSteps,
   copyOf,
+  fileSetIdOf,
   detached,
   drBrown,
   NAMES,
@@ -37,10 +38,7 @@ describe('countTotals', () => {
     // Assert
     expect({
       overall: totals.overall,
-      fileSets: totals.fileSets.map(({ origin, counts }) => [
-        origin.pickedFiles[0].fileName,
-        counts,
-      ]),
+      fileSets: totals.fileSets.map(({ fileSetId, counts }) => [fileSetId, counts]),
     }).toEqual({
       overall: {
         byLabel: { Create: 1, Update: 2, LinkToExisting: 0, DontAdd: 0, Open: 0, Unneeded: 0 },
@@ -48,14 +46,14 @@ describe('countTotals', () => {
       },
       fileSets: [
         [
-          'a.har',
+          fileSetIdOf('a.har'),
           {
             byLabel: { Create: 1, Update: 2, LinkToExisting: 0, DontAdd: 0, Open: 0, Unneeded: 0 },
             needsDecision: 1,
           },
         ],
         [
-          'b.pdf',
+          fileSetIdOf('b.pdf'),
           {
             byLabel: { Create: 0, Update: 1, LinkToExisting: 0, DontAdd: 0, Open: 0, Unneeded: 0 },
             needsDecision: 0,
@@ -83,13 +81,10 @@ describe('countTotals', () => {
 
     // Assert
     expect(
-      totals.fileSets.map(({ origin, counts }) => [
-        origin.pickedFiles[0].fileName,
-        PlanTotals.recordsOf(counts),
-      ])
+      totals.fileSets.map(({ fileSetId, counts }) => [fileSetId, PlanTotals.recordsOf(counts)])
     ).toEqual([
-      ['b.pdf', 1],
-      ['a.har', 2],
+      [fileSetIdOf('b.pdf'), 1],
+      [fileSetIdOf('a.har'), 2],
     ])
   })
 

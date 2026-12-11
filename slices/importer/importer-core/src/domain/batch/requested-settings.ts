@@ -1,26 +1,24 @@
 /**
  * The requested settings: what the reviewer last set each file set's
- * settings to, by the file set's origin.
+ * settings to, by the file set's id.
  *
  * @remarks
  * It holds one settings value per file set of each format, of that
- * format's own settings type (`FormatSettings`). Indexing
- * by an origin's format gives a map whose values are that format's own
- * settings type, so reading a file set's settings needs no cast.
+ * format's own settings type (`FormatSettings`). A file set's id names its
+ * format (`FileSet.Id`), so indexing by a file set's format gives a map
+ * keyed by that format's ids whose values are that format's own settings
+ * type, and reading a file set's settings needs no cast.
  *
  * @packageDocumentation
  */
-import { TextKeyedMap } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Equal, Option } from 'effect'
+import { Array as Arr, Equal, HashMap, Option } from 'effect'
 
 import type { FormatKind, FormatSettings } from '../../formats/index.ts'
-import * as FileSetOrigin from '../records/file-set-origin.ts'
 import type * as FileSet from './file-set.ts'
 
 /**
- * Each format's file sets' requested settings, keyed by
- * origin (`FileSetOrigin.idOf`). It holds only the file sets whose settings
- * were set since they were read.
+ * Each format's file sets' requested settings, keyed by file set id. It
+ * holds only the file sets whose settings were set since they were read.
  *
  * @remarks
  * A file set holds the settings its records were read under
@@ -29,7 +27,7 @@ import type * as FileSet from './file-set.ts'
  * and after a change made while a write was sent.
  */
 type Type = {
-  readonly [K in FormatKind]: TextKeyedMap.Type<FileSetOrigin.Of<K>, FormatSettings[K]>
+  readonly [K in FormatKind]: HashMap.HashMap<FileSet.Id<K>, FormatSettings[K]>
 }
 
 /**
@@ -40,9 +38,9 @@ type Type = {
  * Spelled per format, so a format missing from here fails to compile.
  */
 const empty: Type = {
-  har: TextKeyedMap.empty(FileSetOrigin.idOf),
-  'lifelabs-pdf': TextKeyedMap.empty(FileSetOrigin.idOf),
-  dicom: TextKeyedMap.empty(FileSetOrigin.idOf),
+  har: HashMap.empty(),
+  'lifelabs-pdf': HashMap.empty(),
+  dicom: HashMap.empty(),
 }
 
 /** `fileSet`'s requested settings: those in `requestedSettings`, else those it was read under, which the reviewer has not changed. */
@@ -51,7 +49,7 @@ const requestedSettingsOf = <K extends FormatKind>(
   fileSet: FileSet.Of<K>
 ): FormatSettings[K] =>
   Option.getOrElse(
-    TextKeyedMap.get(requestedSettings[fileSet.origin.format], fileSet.origin),
+    HashMap.get(requestedSettings[fileSet.format], fileSet.id),
     () => fileSet.settings
   )
 
@@ -71,31 +69,30 @@ const hasSettingsChanged = <K extends FormatKind>(
   fileSet: FileSet.Of<K>
 ): boolean => !settingsAreEqual(requestedSettingsOf(requestedSettings, fileSet), fileSet.settings)
 
-/** What a settings change sets: the settings of the file sets of `origins`, each of `format`, to `formatSettings`. */
+/** What a settings change sets: the settings of the file sets of `fileSetIds`, each of `format`, to `formatSettings`. */
 interface SettingsChange<K extends FormatKind> {
   readonly format: K
-  readonly origins: Arr.NonEmptyReadonlyArray<FileSetOrigin.Of<K>>
+  readonly fileSetIds: Arr.NonEmptyReadonlyArray<FileSet.Id<K>>
   readonly formatSettings: FormatSettings[K]
 }
 
 /**
  * `requestedSettings` with the settings of the file sets of `change`'s
- * origins set to its settings. Every other file set's stay.
+ * ids set to its settings. Every other file set's stay.
  */
 const withSettingsChanged = <K extends FormatKind>(
   requestedSettings: Type,
-  { format, origins, formatSettings }: SettingsChange<K>
+  { format, fileSetIds, formatSettings }: SettingsChange<K>
 ): Type => {
   // Annotated: the compiler reads `Type[K]` as this map, but will not take
   // this map back as `Type[K]` while `K` is generic.
-  const settingsOfFormat: TextKeyedMap.Type<
-    FileSetOrigin.Of<K>,
-    FormatSettings[K]
-  > = requestedSettings[format]
+  const settingsOfFormat: HashMap.HashMap<FileSet.Id<K>, FormatSettings[K]> = requestedSettings[
+    format
+  ]
   return {
     ...requestedSettings,
-    [format]: Arr.reduce(origins, settingsOfFormat, (settingsSoFar, origin) =>
-      TextKeyedMap.modifyAt(settingsSoFar, origin, () => Option.some(formatSettings))
+    [format]: Arr.reduce(fileSetIds, settingsOfFormat, (settingsSoFar, fileSetId) =>
+      HashMap.set(settingsSoFar, fileSetId, formatSettings)
     ),
   }
 }

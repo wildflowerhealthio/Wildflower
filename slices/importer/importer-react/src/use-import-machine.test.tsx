@@ -189,11 +189,10 @@ describe('useImportMachine', () => {
     const beforeSettings = settledReview()
     const [capture] = Option.getOrThrow(beforeSettings).fileSets
     if (capture === undefined) throw new Error('The batch has a file set')
-    const { origin: captureOrigin } = capture
-    if (captureOrigin.format !== 'har') throw new Error("The batch's file set is a HAR capture")
+    if (capture.format !== 'har') throw new Error("The batch's file set is a HAR capture")
     // A HAR capture's settings are `null`, those it was read under, so nothing is read again.
     act(() => {
-      result.current.actions.changeSettings('har', [captureOrigin], null)
+      result.current.actions.changeSettings('har', [capture.id], null)
     })
     const beforeReadAgain = settledReview()
     act(() => {

@@ -5,12 +5,18 @@
  *
  * @packageDocumentation
  */
-import type { ImportPlan, PlanEntry, RecordKey } from '@wildflowerhealthio/importer-core/domain'
+import type {
+  BatchAsRead,
+  ImportPlan,
+  PlanEntry,
+  RecordKey,
+} from '@wildflowerhealthio/importer-core/domain'
 import { type DateTime, Option } from 'effect'
 import type { RefObject } from 'react'
 
 import { useImportActions } from '../import-actions-context.ts'
 import { useRecordDialog } from '../use-record-dialog.ts'
+import * as RecordText from '../wording/record-text.ts'
 import type { ExistingPickerProps } from './existing-picker.tsx'
 import * as ExistingRecordQuery from './existing-record-query.ts'
 
@@ -47,12 +53,14 @@ interface ExistingRecordPicking {
  *
  * @param heading - The list's heading, focusable from script (`tabIndex={-1}`)
  * @param now - The instant a person's name in use is judged at
+ * @param batch - The batch as read, whose file set the picker names the record's file by
  * @param plan - The plan under review, which the picker shows a merge's differences in
  * @param entries - The entries of the list's own records, shown or not
  */
 const useExistingRecordPicking = (
   heading: RefObject<HTMLElement | null>,
   now: DateTime.DateTime,
+  batch: Pick<BatchAsRead, 'fileSets'>,
   plan: ImportPlan.Type,
   entries: readonly PlanEntry.Type[]
 ): ExistingRecordPicking => {
@@ -70,6 +78,7 @@ const useExistingRecordPicking = (
           now,
           plan,
           entry,
+          fileTitle: RecordText.fileTitleOf(batch, entry.record),
           resourceType,
           onPick: (existing) => pickExistingRecord(entry.record.key, existing),
           onClosed: closeExistingRecordPicker,

@@ -10,7 +10,7 @@ import {
   Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
-import { Effect, Option, Schema } from 'effect'
+import { Array as Arr, Effect, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { copiesOf, FileSet, type PlacedResource } from '../../domain/index.ts'
@@ -19,6 +19,7 @@ import {
   decodedOf,
   detached,
   NAMES,
+  PICKED_FILE,
   placedCopiesOf,
   prescriptionWire,
   sourceFileFormat,
@@ -33,7 +34,7 @@ import { fileSetsOf } from './file-sets-of.ts'
  */
 
 describe('fileSetsOf', () => {
-  it('should carry its decode’s format, the format every copy’s file set came from', async () => {
+  it('should carry its decode’s format, and every copy should name its file set by its id', async () => {
     // Arrange
     const decoded = decodedOf([['tyra', detached(tyraWire)]])
 
@@ -42,9 +43,12 @@ describe('fileSetsOf', () => {
 
     // Assert
     expect({
-      formats: fileSets.map(({ origin }) => origin.format),
-      origins: copiesOf({ fileSets }).map(({ origin }) => origin.format),
-    }).toEqual({ formats: ['har'], origins: ['har', 'har'] })
+      formats: fileSets.map(({ format }) => format),
+      fileSetIds: copiesOf({ fileSets }).map(({ fileSetId }) => fileSetId),
+    }).toEqual({
+      formats: ['har'],
+      fileSetIds: Arr.replicate(FileSet.idOf('har', [PICKED_FILE]), 2),
+    })
   })
 
   it('should read a file set as its source file, then its records, then its placeholders, all detached', async () => {
@@ -179,19 +183,21 @@ describe('fileSetsOf', () => {
       fileSets.map((fileSet) =>
         FileSet.isRead(fileSet)
           ? {
-              origin: fileSet.origin,
+              format: fileSet.format,
+              pickedFiles: fileSet.pickedFiles,
               records: fileSet.records.map(({ importerAssignedKey }) => importerAssignedKey),
               notes: fileSet.notes,
             }
-          : { origin: fileSet.origin, error: fileSet.error._tag }
+          : { format: fileSet.format, pickedFiles: fileSet.pickedFiles, error: fileSet.error._tag }
       )
     ).toEqual([
       {
-        origin: { format: 'har', pickedFiles: [goodFile] },
+        format: 'har',
+        pickedFiles: [goodFile],
         records: ['0:good.test/source-file/good.test', '0:good.test/tyra'],
         notes: [FileSetNote.routine('good set')],
       },
-      { origin: { format: 'har', pickedFiles: [badFile] }, error: 'SourceFileNotFound' },
+      { format: 'har', pickedFiles: [badFile], error: 'SourceFileNotFound' },
     ])
   })
 })
