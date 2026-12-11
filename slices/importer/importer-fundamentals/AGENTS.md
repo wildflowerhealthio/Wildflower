@@ -222,8 +222,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   A dispense that has a `subject` keeps it, whatever it names: it is the
   source's own statement of who received the fill. It is how a source that
   knows who a prescription is for, but not who a fill was for, files the
-  fill. The LifeLabs synthetic-data generator (`synthetic-data-lifelabs`)
-  and the format decode tests adopt through it.
+  fill. The format decode tests adopt through it.
   **`placedRowsOf(placed, keyPrefix)`** is each placed record in the same
   row, a **`PlacedRow`** (the `FileSetRow` beside its `PlacedRecord`), under
   its provisional id with its references as decoded: no reference is
