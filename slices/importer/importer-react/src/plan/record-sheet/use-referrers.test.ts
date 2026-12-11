@@ -134,8 +134,8 @@ describe('referrersOf', () => {
     })
   })
 
-  it('counts no referrer for a record that carries an identifier the plan names another record by', () => {
-    // Arrange — Ann, first in plan order, carries Bea's key identifier as her second
+  it('counts no referrer by an identifier two records carry, for the record keyed by it or the other', () => {
+    // Arrange — Ann carries `bea`, Bea's key identifier, as her second; the weight's focus names `bea`, its other references `bea-chart`
     const review = reviewOfSharedIdentifier()
 
     expect({
@@ -148,7 +148,13 @@ describe('referrersOf', () => {
         keyOf(review, 'Bea')
       ).length,
       referrersOfAnn: shownReferrersOf(review, 'Ann'),
-    }).toEqual({ planCountsForAnn: 0, planCountsForBea: 1, referrersOfAnn: [] })
+      referrersOfBea: shownReferrersOf(review, 'Bea'),
+    }).toEqual({
+      planCountsForAnn: 0,
+      planCountsForBea: 1,
+      referrersOfAnn: [],
+      referrersOfBea: [{ title: 'Weight', type: 'Observation', fields: ['performer', 'subject'] }],
+    })
   })
 })
 
