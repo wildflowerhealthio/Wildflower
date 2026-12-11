@@ -152,9 +152,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     confirm. A control the change takes away moves focus on `Changed`;
     every other caller ignores it with `void`. The rest
     deliver the import's own: `pickFiles(picks)` `FilesPicked`,
-    `changeSettings(format, origins, formatSettings)` `SettingsChanged`
-    (the settings of the file sets of `origins`, each of `format`; a
-    section's picker passes its own file set's origin alone),
+    `changeSettings(format, fileSetIds, formatSettings)` `SettingsChanged`
+    (the settings of the file sets of `fileSetIds`, each of `format`; a
+    section's picker passes its own file set's id alone),
     `askToReadAgain()` (the not-applied notice's Try again)
     `ReadAgainAsked` and `startOver()` `StartedOver`. The screen provides
     them to the review on screen through `plan/import-actions-provider.tsx`'s
@@ -271,7 +271,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     and its `editsNotKept` the count of the machine's `editsNotKept`.
     `settingsStatusOf({ requestedSettings, fileSets, isReadingAgain,
     lastReadAgainFailure })` gives the page's `SettingsStatus`:
-    `ReadingAgain`, `Applied` or `NotApplied { origins, readAgainFailure }`,
+    `ReadingAgain`, `Applied` or `NotApplied { fileSetIds, readAgainFailure }`,
     from the phase's `requestedSettings`, each file set's settings as last
     set, which the page also hands down to each section's Settings.
     It is `ReadingAgain` at Reviewing while a read again is under way, and
@@ -392,7 +392,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       only: the title's ref and text, the literal its Details show, the
       record's referrers (`useReferrers`), which three sections read, the
       existing-record picker its choice opens (`useExistingRecordPicking`
-      over its one record: `openExistingRecordPicker`, and
+      over its one record and the review, which names its file: `openExistingRecordPicker`, and
       `existingRecordPicker`, props the sheet renders after its
       own dialog so the picker opens over the sheet), the editor of its JSON
       the same way (`openResourceEditor`, and `resourceEditor`, props the
@@ -621,7 +621,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     (Create, Update, Link to existing, Needs a decision, the last
     warning-coloured with "N open" while any record has no choice; two
     columns below 768px, four from it), one line per file set
-    (`file-set-lines.ts`' `fileSetLinesOf`: the set's title and
+    (`file-set-lines.ts`' `fileSetLinesOf`: each count's file set, looked
+    up in the batch by its id (`fileSetWithId`), titled, beside
     `fileSetLine`, which Import complete lists too; the card shows the
     title's file names), and one red line per
     unreadable or unrecognised file (`fileLinesFromBatch`): each pick in no
@@ -694,7 +695,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     view, and its live region is off (`aria-live="off"`) so focus announces
     it once. `SettingsNotAppliedNotice` is settings not applied to the plan
     shown, once, in a danger `Notice` with **Try again**
-    (`settingsNotAppliedMessage`). It names one file set by its files,
+    (`settingsNotAppliedMessage`), each file set the status names by id
+    looked up in the batch (`fileSetWithId`). It names one file set by its files,
     "chest.dcm", and several by their number, "2 groups of files", the
     page's word for file sets. The notice opens with why: "The files could
     not be read again under the new settings for chest.dcm." when the last
@@ -766,8 +768,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     "Other records reference these.", a group per type, no menu), and
     nothing when there are none;
     `file-set-section/file-set-section.tsx` (`FileSetSection`) is one file
-    set (`fileSet`, given the batch's file sets, `batchFileSets`, for its
-    Settings), under its title (`fileSetTitleOf`), the format's title
+    set (`fileSet`, given the batch as read, `batch`, whose file sets its
+    Settings and the existing-record picker use), under its title (`fileSetTitleOf`), the format's title
     and the files' names in mono: a group
     per type of its other records, then each `AttentionNeeded` note as a
     line, one plain line each (information, not a
@@ -777,7 +779,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     line reads "6 routine notes · Show", the notes in the DOM only while it
     is open, which is its own state). It reads a note's job alone, never its
     text or format.
-    A section is keyed by its set's id (`FileSetOrigin.idOf`), which a
+    A section is keyed by its set's id (`FileSet.Type`'s `id`), which a
     read again under other settings keeps, so it and its groups' paging,
     folds and open Settings survive one.
   - `file-set-section/file-settings.tsx` — a file set's Settings, at the end
@@ -786,7 +788,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     accent and, muted, what the file set's settings say (the registry's
     `settingsLineOf`: a DICOM image's time zone, a LifeLabs report's time
     zone and health card province); its panel holds the format's registered
-    picker, wired to `changeSettings` with this file set's origin alone.
+    picker, wired to `changeSettings` with this file set's id alone.
     Below the picker, while another file set of the format in the batch,
     unreadable ones counted, has other requested settings
     (`RequestedSettings.settingsAreEqual`, by value), a
@@ -870,7 +872,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     Don't add any, the last destructive); the people's section passes none.
     The group holds which of its records the existing-record picker is open
     for (`existing-picker/use-existing-record-picking.ts`, over
-    `useRecordDialog`): each row gets
+    `useRecordDialog`, handed the batch, whose file sets name the record's
+    file): each row gets
     the one stable `openExistingRecordPicker`, and the group shows the
     picker itself, after its rows, from what the hook gives while it is open
     (`existingRecordPicker`, the picker's props, never markup).
@@ -994,7 +997,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     row's link, its card's link or its sheet. It is react-tundraish's
     `Dialog`, titled "Existing records", and opens over the record sheet
     when the sheet opens it. It heads "Choose an existing Patient record", "For Tyra
-    Banks from a.har", then a search field ("Search", its placeholder what
+    Banks from a.har" (the file the hook that opens it names, `fileTitle`), then a search field ("Search", its placeholder what
     a search of the type looks at), then the records as radio rows in two
     groups: **Similar records**, the record's existing records
     (`PlanEntry.existingRecordsOf`: the search's matches, each with its
@@ -1145,8 +1148,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     its format's display title, with its file names over the summary card's
     line for it (`fileSetLinesOf`).
   - `file-set-title.ts` — `fileSetTitleOf`, how the plan titles a file set
-    from its origin: its format's display title (the origin's `format` is
-    a `FormatKind`, so the registry always has it) and its files' names
+    from its format and picked files: its format's display title (its
+    `format` is a `FormatKind`, so the registry always has it) and its files' names
     (`FormatDecode.titleOf`). A file set's section, an action-required
     notice's list and Import complete all title a set through it.
   - `wording/plan-text.ts` — every sentence, label and plural the page shows.
@@ -1154,7 +1157,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     `titleOf` (a record: a Patient's or Practitioner's name, else the plan's
     title for it), `titleOfResource` (a stored resource: a person's name,
     else its literal reference), `updatedOnOf` (when a stored resource was
-    last updated), `fileTitleOf` (the file set it is listed under) and `statedIdentityFieldsOf` (name, birthDate, gender for a
+    last updated), `fileTitleOf` (the names of the files of the file set a
+    record is listed under, looked up in the batch by its id with
+    `fileSetWithId`; a list computes it and hands it to a memoised card, the
+    record sheet's heading and the existing-record picker as `fileTitle`) and `statedIdentityFieldsOf` (name, birthDate, gender for a
     Patient; name for a Practitioner). `wording/field-value-text.ts` — a top-level
     field's value as shown (`ShownValue`: its text, and the whole of it
     when cut short): each name as shown, an address as its lines,

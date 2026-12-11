@@ -88,8 +88,8 @@ describe('groupPlacedResources, what a record holds', () => {
       title: 'Tyra from b.pdf',
       provisionalId: { _tag: 'Derived', id: 'p-b' },
       isPlaceholder: false,
-      listedUnder: fromB.origin,
-      broughtBy: [fromA.origin, fromB.origin],
+      listedUnder: fromB.fileSetId,
+      broughtBy: [fromA.fileSetId, fromB.fileSetId],
       provisionalLiterals: ['Patient/p', 'Patient/p-b', 'Patient/p'],
       importerAssignedKeys: ['a.har/tyra', 'b.pdf/tyra', 'b.pdf/tyra'],
       resourceOfIsHeld: true,
@@ -306,12 +306,15 @@ describe('IncomingRecord, the file set it is listed under', () => {
     const fromB = copyOf(detached(tyraWire('tyra')), 'tyra', 'b.pdf')
 
     // Act
-    const origins = {
+    const fileSetIds = {
       decoded: recordOf([fromA, fromB, placeholderIn('c.har')]).listedUnder,
       placeholder: recordOf([placeholderIn('c.har'), placeholderIn('d.har')]).listedUnder,
     }
 
     // Assert
-    expect(origins).toEqual({ decoded: fromB.origin, placeholder: placeholderIn('d.har').origin })
+    expect(fileSetIds).toEqual({
+      decoded: fromB.fileSetId,
+      placeholder: placeholderIn('d.har').fileSetId,
+    })
   })
 })

@@ -4,7 +4,6 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
-import type { FileSet } from '@wildflowerhealthio/importer-core/domain'
 import { PlanEntry, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, DateTime, Match, Option } from 'effect'
@@ -124,16 +123,12 @@ const reviewIn = (pages: readonly ImportOnScreen[]): Option.Option<Review> =>
 const changeStudyZone = (pages: readonly ImportOnScreen[]): void => {
   const study = Option.getOrThrow(
     Option.flatMap(reviewIn(pages), ({ fileSets }) =>
-      Arr.findFirst(
-        fileSets,
-        (fileSet): fileSet is FileSet.Type & FileSet.Of<'dicom'> =>
-          fileSet.origin.format === 'dicom'
-      )
+      Arr.findFirst(fileSets, (fileSet) => fileSet.format === 'dicom')
     )
   )
   lastOf(pages).actions.changeSettings(
     'dicom',
-    [study.origin],
+    [study.id],
     makeDicomSettings({ timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver') })
   )
 }

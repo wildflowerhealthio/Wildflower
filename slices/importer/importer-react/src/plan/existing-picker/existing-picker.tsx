@@ -82,6 +82,8 @@ interface ExistingPickerProps {
   readonly plan: ImportPlan.Type
   /** The entry an existing record is picked for, one of `plan`'s. */
   readonly entry: PlanEntry.Type
+  /** The title of the file its record is listed under (`RecordText.fileTitleOf`). */
+  readonly fileTitle: string
   /** Its type, one an existing-record query can be made for. */
   readonly resourceType: ExistingRecordQuery.QueriableResourceType
   /** Merge the record into `existing`, the record picked; `Cancelled` when the reviewer cancelled the page's confirm. */
@@ -375,6 +377,7 @@ const ExistingPicker = ({
   now,
   plan,
   entry,
+  fileTitle,
   resourceType,
   onPick,
   onClosed,
@@ -456,7 +459,7 @@ const ExistingPicker = ({
         <p className={styles['existing-picker__for']}>
           {chooseExistingForLine({
             title: rowTitleOf(now, entry),
-            fileTitle: RecordText.fileTitleOf(entry.record),
+            fileTitle,
           })}
         </p>
       </div>

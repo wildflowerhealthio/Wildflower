@@ -1,7 +1,7 @@
 import { DateTime, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { FileSet, FileSetOrigin, RequestedSettings } from '../domain/index.ts'
+import { FileSet, RequestedSettings } from '../domain/index.ts'
 import { PlanningMachine } from '../planning/index.ts'
 import {
   LIFELABS_DEFAULT,
@@ -16,28 +16,34 @@ import { ReadAgainFailure, SettingsStatus, settingsStatusOf } from './settings-s
  * (`settingsStatusOf`), over a batch of two LifeLabs reports.
  */
 
-/** The origin of the LifeLabs report picked `position`th as `fileName`. */
-const reportOrigin = (position: number, fileName: string): FileSetOrigin.Of<'lifelabs-pdf'> =>
-  FileSetOrigin.fromPickedFiles('lifelabs-pdf', [
-    { id: `${position}:${fileName}`, fileName, bytes: new TextEncoder().encode(fileName) },
-  ])
+/** The LifeLabs report picked `position`th as `fileName`, read under the default settings, bringing no record. */
+const reportReadUnderDefaults = (position: number, fileName: string): FileSet.Of<'lifelabs-pdf'> =>
+  FileSet.read({
+    format: 'lifelabs-pdf',
+    pickedFiles: [
+      { id: `${position}:${fileName}`, fileName, bytes: new TextEncoder().encode(fileName) },
+    ],
+    settings: LIFELABS_DEFAULT,
+    records: [],
+    notes: [],
+  })
 
-const FIRST_REPORT = reportOrigin(0, 'a.pdf')
-const SECOND_REPORT = reportOrigin(1, 'b.pdf')
+const FIRST_REPORT_READ = reportReadUnderDefaults(0, 'a.pdf')
+const SECOND_REPORT_READ = reportReadUnderDefaults(1, 'b.pdf')
+const FIRST_REPORT = FIRST_REPORT_READ.id
+const SECOND_REPORT = SECOND_REPORT_READ.id
 
 /** Both reports read under the default settings, bringing no record. */
-const FILE_SETS: readonly FileSet.Type[] = [FIRST_REPORT, SECOND_REPORT].map((origin) =>
-  FileSet.read({ origin, settings: LIFELABS_DEFAULT, records: [], notes: [] })
-)
+const FILE_SETS: readonly FileSet.Type[] = [FIRST_REPORT_READ, SECOND_REPORT_READ]
 
-/** The requested settings: the reports of `origins` set to `formatSettings`. */
+/** The requested settings: the reports of `fileSetIds` set to `formatSettings`. */
 const settingsSetOn = (
-  origins: readonly [FileSetOrigin.Of<'lifelabs-pdf'>, ...FileSetOrigin.Of<'lifelabs-pdf'>[]],
+  fileSetIds: readonly [FileSet.Id<'lifelabs-pdf'>, ...FileSet.Id<'lifelabs-pdf'>[]],
   formatSettings = LIFELABS_IN_VANCOUVER
 ): RequestedSettings.Type =>
   RequestedSettings.withSettingsChanged(RequestedSettings.empty, {
     format: 'lifelabs-pdf',
-    origins,
+    fileSetIds,
     formatSettings,
   })
 
@@ -74,9 +80,9 @@ describe('settingsStatusOf', () => {
     // Assert
     expect(statuses).toEqual([
       SettingsStatus.Applied(),
-      SettingsStatus.NotApplied({ origins: [SECOND_REPORT], readAgainFailure: Option.none() }),
+      SettingsStatus.NotApplied({ fileSetIds: [SECOND_REPORT], readAgainFailure: Option.none() }),
       SettingsStatus.NotApplied({
-        origins: [FIRST_REPORT, SECOND_REPORT],
+        fileSetIds: [FIRST_REPORT, SECOND_REPORT],
         readAgainFailure: Option.none(),
       }),
       SettingsStatus.Applied(),
@@ -96,12 +102,12 @@ describe('settingsStatusOf', () => {
       })
     const thenSecondSet = RequestedSettings.withSettingsChanged(ranUnder, {
       format: 'lifelabs-pdf',
-      origins: [SECOND_REPORT],
+      fileSetIds: [SECOND_REPORT],
       formatSettings: LIFELABS_IN_VANCOUVER,
     })
     const thenFirstSetAgain = RequestedSettings.withSettingsChanged(ranUnder, {
       format: 'lifelabs-pdf',
-      origins: [FIRST_REPORT],
+      fileSetIds: [FIRST_REPORT],
       formatSettings: lifeLabsSettingsInZone(DateTime.zoneUnsafeMakeNamed('America/Edmonton')),
     })
 
@@ -111,14 +117,14 @@ describe('settingsStatusOf', () => {
     // Assert
     expect(statuses).toEqual([
       SettingsStatus.NotApplied({
-        origins: [FIRST_REPORT],
+        fileSetIds: [FIRST_REPORT],
         readAgainFailure: Option.some(ReadAgainFailure.ReadingFilesFailed()),
       }),
       SettingsStatus.NotApplied({
-        origins: [FIRST_REPORT, SECOND_REPORT],
+        fileSetIds: [FIRST_REPORT, SECOND_REPORT],
         readAgainFailure: Option.none(),
       }),
-      SettingsStatus.NotApplied({ origins: [FIRST_REPORT], readAgainFailure: Option.none() }),
+      SettingsStatus.NotApplied({ fileSetIds: [FIRST_REPORT], readAgainFailure: Option.none() }),
     ])
   })
 

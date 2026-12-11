@@ -10,6 +10,7 @@ import { type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Either, Equal, HashSet, Option, Order, Schema } from 'effect'
 import fc from 'fast-check'
 
+import * as FileSet from '../domain/batch/file-set.ts'
 import * as DifferencesMemo from '../domain/differences/differences-memo.ts'
 import {
   type IncomingRecord,
@@ -50,6 +51,10 @@ const pickedFile = (fileName: string): PickedFile.Type => ({
   bytes: new Uint8Array(),
 })
 
+/** The id of the HAR file set of the one file `fileName`, which {@link copyOf}'s copies name. */
+const fileSetIdOf = (fileName: string): FileSet.Id<'har'> =>
+  FileSet.idOf('har', [pickedFile(fileName)])
+
 /** The copy of `resource` the file `fileName` brings under `importerAssignedKey`. */
 const copyOf = (
   resource: DetachedResource.Type,
@@ -57,7 +62,7 @@ const copyOf = (
   fileName = 'a.har',
   overrides: Partial<PlacedResource.Type> = {}
 ): PlacedResource.Type => ({
-  origin: { format: 'har', pickedFiles: [pickedFile(fileName)] },
+  fileSetId: fileSetIdOf(fileName),
   importerAssignedKey: `${fileName}/${importerAssignedKey}`,
   title: importerAssignedKey,
   isPlaceholder: false,
@@ -322,6 +327,7 @@ export {
   afterSteps,
   candidate,
   copyOf,
+  fileSetIdOf,
   countingMinter,
   detached,
   drBrown,

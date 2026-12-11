@@ -4,16 +4,47 @@
  *
  * @packageDocumentation
  */
-import type { FileImporter, FileSetNote } from '@wildflowerhealthio/importer-fundamentals'
-import { Data, type ParseResult } from 'effect'
+import {
+  type FileImporter,
+  type FileSetNote,
+  FormatDecode,
+  type PickedFile,
+} from '@wildflowerhealthio/importer-fundamentals'
+import { Array as Arr, Data, type ParseResult } from 'effect'
 
 import type { FormatKind, FormatSettings } from '../../formats/index.ts'
-import type * as FileSetOrigin from '../records/file-set-origin.ts'
 import type * as PlacedResource from '../records/placed-resource.ts'
 
 /**
- * A file set of the one format `K`, and the settings it was read under, of
- * that format's own settings type.
+ * A file set's id, over its format and every picked file, in order: the
+ * same before and after a settings change. It starts with its format's
+ * tag, so a file set of the format `K` has an `Id<K>`, and what is keyed by
+ * it can be typed by that format (`RequestedSettings`).
+ */
+type Id<K extends FormatKind> = FormatDecode.Id<K>
+
+/**
+ * The id of the file set of `pickedFiles`, decoded by `format`
+ * (`FormatDecode.makeId`): every record of the set names its file set by
+ * it.
+ */
+const idOf = <K extends FormatKind>(
+  format: K,
+  pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>
+): Id<K> => FormatDecode.makeId(format, pickedFiles)
+
+/**
+ * What every importer-assigned key of the file set of `pickedFiles` starts
+ * with: its first picked file's prefix (`FormatDecode.keyPrefix`), as Place
+ * keys the set's rows.
+ */
+const keyPrefixOf = (pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>): string =>
+  FormatDecode.keyPrefix(Arr.headNonEmpty(pickedFiles))
+
+/**
+ * A file set of the one format `K`: its id, its format, its picked files in
+ * pick order, and the settings it was read under, of that format's own
+ * settings type.
  *
  * - `Read`: its records, its source files first, in plan order, and the
  *   notes its decode left.
@@ -24,13 +55,17 @@ import type * as PlacedResource from '../records/placed-resource.ts'
  */
 type OfOneFormat<K extends FormatKind> = Data.TaggedEnum<{
   Read: {
-    readonly origin: FileSetOrigin.Of<K>
+    readonly id: Id<K>
+    readonly format: K
+    readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>
     readonly settings: FormatSettings[K]
     readonly records: readonly PlacedResource.Type[]
     readonly notes: readonly FileSetNote.Type[]
   }
   Unreadable: {
-    readonly origin: FileSetOrigin.Of<K>
+    readonly id: Id<K>
+    readonly format: K
+    readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>
     readonly settings: FormatSettings[K]
     readonly error: ParseResult.ParseError | FileImporter.SourceFileNotFound
   }
@@ -56,26 +91,44 @@ type Type = Of<FormatKind>
 /** A file set that was read. */
 type Read = Extract<Type, { readonly _tag: 'Read' }>
 
-/** The file set of `origin`, read under `settings`: its records, in plan order, and the notes its decode left. */
-const read = <K extends FormatKind>(fields: {
-  readonly origin: FileSetOrigin.Of<K>
+/**
+ * The file set of `pickedFiles`, decoded by `format` and read under
+ * `settings`: its records, in plan order, and the notes its decode left.
+ */
+const read = <K extends FormatKind>({
+  format,
+  pickedFiles,
+  settings,
+  records,
+  notes,
+}: {
+  readonly format: K
+  readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>
   readonly settings: FormatSettings[K]
   readonly records: readonly PlacedResource.Type[]
   readonly notes: readonly FileSetNote.Type[]
 }): Of<K> => {
-  const fileSet: OfOneFormat<K> =
-    Data.tagged<Data.TaggedEnum.Value<OfOneFormat<K>, 'Read'>>('Read')(fields)
+  const fileSet: OfOneFormat<K> = Data.tagged<Data.TaggedEnum.Value<OfOneFormat<K>, 'Read'>>(
+    'Read'
+  )({ id: idOf(format, pickedFiles), format, pickedFiles, settings, records, notes })
   return fileSet
 }
 
-/** The file set of `origin` that could not be read under `settings`, and why. */
-const unreadable = <K extends FormatKind>(fields: {
-  readonly origin: FileSetOrigin.Of<K>
+/** The file set of `pickedFiles`, decoded by `format`, that could not be read under `settings`, and why. */
+const unreadable = <K extends FormatKind>({
+  format,
+  pickedFiles,
+  settings,
+  error,
+}: {
+  readonly format: K
+  readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>
   readonly settings: FormatSettings[K]
   readonly error: ParseResult.ParseError | FileImporter.SourceFileNotFound
 }): Of<K> => {
-  const fileSet: OfOneFormat<K> =
-    Data.tagged<Data.TaggedEnum.Value<OfOneFormat<K>, 'Unreadable'>>('Unreadable')(fields)
+  const fileSet: OfOneFormat<K> = Data.tagged<Data.TaggedEnum.Value<OfOneFormat<K>, 'Unreadable'>>(
+    'Unreadable'
+  )({ id: idOf(format, pickedFiles), format, pickedFiles, settings, error })
   return fileSet
 }
 
@@ -86,5 +139,5 @@ const isRead = (fileSet: Type): fileSet is Read => fileSet._tag === 'Read'
 const recordsOf = (fileSet: Type): readonly PlacedResource.Type[] =>
   isRead(fileSet) ? fileSet.records : []
 
-export { isRead, read, recordsOf, unreadable }
-export type { Of, Read, Type }
+export { idOf, isRead, keyPrefixOf, read, recordsOf, unreadable }
+export type { Id, Of, Read, Type }

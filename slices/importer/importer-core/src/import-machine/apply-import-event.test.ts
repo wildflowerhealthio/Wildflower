@@ -9,7 +9,7 @@ import {
   LIFELABS_DEFAULT,
   lifeLabsSettingsInZone,
   READ_AT,
-  SETTINGS_BY_ORIGIN_WITH_VANCOUVER,
+  SETTINGS_BY_ID_WITH_VANCOUVER,
 } from '../testing/planned-batch.test-helpers.ts'
 import { planOf } from '../testing/resolve-plan.test-helpers.ts'
 import { WritingMachine } from '../writing/index.ts'
@@ -120,7 +120,7 @@ describe('ImportMachine: settings changed and a read again asked', () => {
       writing: phase._tag === 'Writing' ? phase.writing : null,
       sideEffects: changed.sideEffects,
     }).toEqual({
-      requestedSettings: SETTINGS_BY_ORIGIN_WITH_VANCOUVER,
+      requestedSettings: SETTINGS_BY_ID_WITH_VANCOUVER,
       writing: whileWriting.phase._tag === 'Writing' ? whileWriting.phase.writing : null,
       sideEffects: [],
     })
@@ -148,7 +148,7 @@ describe('ImportMachine: settings changed and a read again asked', () => {
         SideEffect.PlanningMachine({
           sideEffect: PlanningMachine.SideEffect.ReadFilesAgain({
             batch: { ...BATCH, readAt: READ_AT },
-            settings: SETTINGS_BY_ORIGIN_WITH_VANCOUVER,
+            settings: SETTINGS_BY_ID_WITH_VANCOUVER,
           }),
         }),
       ],
