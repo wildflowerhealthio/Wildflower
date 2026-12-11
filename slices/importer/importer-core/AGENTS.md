@@ -503,7 +503,7 @@ the page.
   Last comes the existing record the reviewer's own choice (`chosen`)
   merges into, when none of those is it: `ChosenByReviewer`.
 - **`ImportPlan`** (`import-plan.ts`) — **`Type`** `{ entries,
-  recordReferences, differencesMemo, externalReferencesWithCandidates }`.
+  recordReferences, differencesMemo, externalReferenceCandidates }`.
   `entries` are in plan order, one per incoming record. `recordReferences`
   are the references between their records, the `RecordReferences` they
   were suggested with. They
@@ -512,8 +512,8 @@ the page.
   suggested with. It depends on what Find candidates gave alone, so every difference
   in the plan is measured by its comparable references. Every copy of a
   plan shares it, and a read again makes a new one.
-  `externalReferencesWithCandidates` hold each external reference beside the
-  server records found for its target, one per `recordReferences`'
+  `externalReferenceCandidates` holds each external reference beside the
+  server records found for its target, one entry per `recordReferences`'
   external reference, as Find candidates gave them. **`make(plan)`** takes the whole
   `Type`. Its caller keeps one rule: `differencesMemo` is the memo made from
   the records with candidates the entries were suggested from (`DifferencesMemo.of`).
