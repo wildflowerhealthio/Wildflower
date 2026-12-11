@@ -456,7 +456,9 @@ the page.
 
 - **`RecordChoice`** (`record-choice.ts`) — **`MergeIntoExistingRecord`** `{ existing,
   fieldsTaken }` (the top-level fields taken from the import; none taken
-  links), **`SaveAsNewRecord`** or **`DontAdd`**; **`takesNoField`** (a
+  links), **`SaveAsNewRecord`** or **`DontAdd`**; **`existingIfMerge`**
+  (the existing record a choice merges into, `None` for Save as new and Don't
+  add), **`takesNoField`** (a
   merge taking no field; an edit can still replace the content) and an
   **`equivalence`** (one server record by `fhir-r4`'s `sameStoredResource`,
   the same fields). Undecided is the absence of a choice. The three merges
@@ -465,16 +467,6 @@ the page.
   gap, as `suggestRecord` suggests), **`mergeTakingEveryField(existing,
   differences)`** (every differing field) and
   **`mergeTakingNoField(existing)`** (a link).
-- **`EditStart`** (`edit-start.ts`) — where a reviewer's edit of a record
-  starts, by its choice: **`MergedResult`** `{ merge }`, what a merge
-  writes into its existing record, or **`OwnResource`**, the record's own
-  resource, with no choice, Save as new or Don't add. **`ofChoice(choice)`**
-  reads it off an `Option` of a choice, and **`match`** matches it. Its
-  **`equivalence`** holds two starts as one when both are the record's own
-  resource, or both merge into one existing record (`sameStoredResource`)
-  whatever fields each takes, since an edited record's own fields taken
-  are not laid over its edit (`MergeSequence`). `review/`'s `editStartOf`
-  reads the resource itself.
 - **`Suggestion`** (`suggestion.ts`) — **`Type`** `{ choice, reason }`, the choice `None`
   when the record is left undecided; **`Reason`**, a closed tagged enum
   with one reason per rule of `suggestRecord`, in rule order
@@ -504,11 +496,14 @@ the page.
   it, else the record's resource; what a choice on offer reads its values
   and differences off), **`existingRecordsOf`** and its transitions
   **`withChoice`**, **`withChoiceCleared`** and **`withEdit`**. An edit is
-  made over where it starts, so `withChoice` and `withChoiceCleared` remove
-  it when they move where an edit of the entry starts (`EditStart.ofChoice`
-  of its effective choice, compared by `EditStart.equivalence`), and keep
-  it otherwise: among no choice, Save as new and Don't add, or into the
-  same existing record whatever fields it takes.
+  made over where it starts, so `withChoice` and `withChoiceCleared` keep
+  it only where it still stands: **`keepsEdit(before, after)`**, when the
+  two entries' effective choices both merge into the same existing record
+  (`RecordChoice.existingIfMerge`, by `sameStoredResource`) or neither
+  merges. A move among no choice, Save as new and Don't add keeps it, and
+  so does one into the same existing record whatever fields it takes,
+  since an edited record's own fields taken are not laid over its edit
+  (`MergeSequence`).
   **`existingRecordsOf(entry)`** is every `ExistingRecord` the entry's
   record could merge into, each stored resource once (`sameStoredResource`, the
   first one listed). First come its candidates in the search's order, best
@@ -623,7 +618,7 @@ Merge vocabulary:
   **`fromEntryIfMerge(entry, incomingResource)`** reads the effective
   choice itself, and gives `None` when it is not a
   merge. **`MergeChoice`** is the choice that merges a record into an
-  existing record, which `editStartOf` reads too.
+  existing record, which `resourceEditStartsFrom` reads too.
 - **`MergeSequence`** (`merge-sequence.ts`) — **`Type`**: the contributions
   to one existing record, a non-empty list in merge order, one per
   incoming record that merges into it. It is built on the first one's
@@ -971,8 +966,8 @@ and Resolve. It imports `domain/` and `merging/`.
 Exports `ReviewMachine`, `reviewOf`, `Review`, `PlanResolution`,
 `PlanTotals`, `ImportWrite`, `PossibleMerge`, `PossibleMerges`,
 `possibleMergesOf`, `possibleMergesOfRecord`, `possibleMergeInto`,
-`possibleMergeIntoPicked`, `suggestedDifferencesOf`, `editStartOf` and
-`chooseExisting`, which the picker reads to know whether a pick removes an
+`possibleMergeIntoPicked`, `suggestedDifferencesOf`,
+`resourceEditStartsFrom` and `chooseExisting`, which the picker reads to know whether a pick removes an
 edit. The page builds the reviewer's events with
 `ReviewMachine`. `resolvePlan` is exported for `import-with-suggestions/`.
 `keepChoices`, `reviewWithPlan`, `writeToSendOf`,
@@ -1140,11 +1135,10 @@ Beside it:
   becomes once picked. It reads what has accumulated into existing at that
   one record's turn. It is `None` when the plan holds no entry for a record under `key`. Then
   `chooseExisting` gives `None` and the picker previews nothing.
-  **`editStartOf(possibleMerges, entry)`** is the resource an edit of the
-  entry starts from, which the page's JSON editor opens on: its edit, when
-  it has one; else where an edit starts by its effective choice
-  (`EditStart.ofChoice`): for a merge into an existing
-  record, what that merge writes before any edit, under the existing
+  **`resourceEditStartsFrom(possibleMerges, entry)`** is the resource an
+  edit of the entry starts from, which the page's JSON editor opens on:
+  its edit, when it has one; else, when its effective choice is a merge
+  into an existing record, what that merge writes before any edit, under the existing
   record's id: the possible merge's `existingWithContributionsApplied`
   with the entry's own contribution, its taken fields and identifiers,
   applied by `MergeSequence`; else the record's own resource, which has no id.
