@@ -49,7 +49,7 @@ const recordCountOf = (change: ChoiceChangeEvent): number =>
  * A ref that holds `value` as of the latest render, for a callback that is
  * made once and must read the value as it is when called.
  */
-const useLatest = <Value,>(value: Value): RefObject<Value> => {
+const useLatestAsRef = <Value,>(value: Value): RefObject<Value> => {
   const latest = useRef(value)
   useLayoutEffect(() => {
     latest.current = value
@@ -98,7 +98,7 @@ const ImportActionsProvider = ({
   children,
 }: ImportActionsProviderProps): JSX.Element => {
   const [asked, setAsked] = useState<Option.Option<AskedChoiceChange>>(Option.none())
-  const latestReviewMachineState = useLatest(reviewMachineState)
+  const latestReviewMachineState = useLatestAsRef(reviewMachineState)
   const confirmingActions = useMemo((): ImportActions => {
     /** Deliver `change` (`actions.changeChoices`), at once when it removes no edit, else on the reviewer's yes. */
     const changeChoices = (change: ChoiceChangeEvent): Promise<ChoiceChangeOutcome> => {
