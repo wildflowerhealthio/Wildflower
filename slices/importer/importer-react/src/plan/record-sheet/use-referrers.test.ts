@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react'
 import {
   type IncomingRecord,
-  MatchedRecord,
+  RecordWithCandidates,
   PlanEntry,
   RecordChoice,
   RecordReferences,
@@ -46,7 +46,7 @@ const shownReferrersOf = (review: Review, title: string): readonly unknown[] =>
 /** A plan entry of `record`, its suggested choice `choice`. */
 const entryOf = (record: IncomingRecord.Type, choice: RecordChoice.Type): PlanEntry.Type =>
   PlanEntry.make(
-    MatchedRecord.make(countingMinter(), {
+    RecordWithCandidates.make(countingMinter(), {
       record,
       candidates: [],
       serverRecordUnderDerivedId: Option.none(),

@@ -155,7 +155,7 @@ const batchAnswer = (storedWires: readonly Wire[], urls: readonly string[]): obj
   }),
 })
 
-/** The two kinds of request Match sends: a search, or a batch of reads. */
+/** The two kinds of request Find candidates sends: a search, or a batch of reads. */
 type RequestKind = 'search' | 'read'
 
 /** How the in-memory server treats a request before it answers. */

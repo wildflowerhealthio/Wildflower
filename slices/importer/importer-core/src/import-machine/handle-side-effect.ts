@@ -20,7 +20,7 @@ import { SideEffect } from './import-side-effect.ts'
  * It never fails. Each handler logs a failure and answers with the side
  * effect's failed answer ({@link failedAnswerTo}).
  *
- * @param environment - The formats to read with and the matcher to match with
+ * @param environment - The formats to read with and how candidates are found
  * @param sideEffect - The side effect to run
  */
 const handleSideEffect = <E, R>(

@@ -42,12 +42,12 @@ const TESTING = 'testing'
  * order: each imports, of its own folder, only those before it. The
  * folder's own files come after them all. For `planning/` and `review/`
  * the order is the pipeline's: a batch is read before it is planned, its
- * records are matched before they are suggested, and a plan is resolved
+ * records are given candidates before they are suggested, and a plan is resolved
  * before it is reviewed.
  */
 const SUB_FOLDER_ORDER: Readonly<Record<string, readonly string[]>> = {
-  domain: ['records', 'batch', 'matches', 'differences', 'plan'],
-  planning: ['read-files', 'plan-batch/match', 'plan-batch'],
+  domain: ['records', 'batch', 'candidates', 'differences', 'plan'],
+  planning: ['read-files', 'plan-batch/find-candidates', 'plan-batch'],
   review: ['resolve'],
 }
 
@@ -378,11 +378,11 @@ describe('violationsOf', () => {
       ],
     },
     {
-      name: 'suggesting a plan, from matching its records',
-      file: 'planning/plan-batch/match/matcher.ts',
+      name: 'suggesting a plan, from finding its records’ candidates',
+      file: 'planning/plan-batch/find-candidates/find-candidates.ts',
       source: "import { suggestPlan } from '../suggest-plan.ts'\n",
       violations: [
-        'planning/plan-batch/match/matcher.ts imports ../suggest-plan.ts: planning/plan-batch/ does not come before planning/plan-batch/match/',
+        'planning/plan-batch/find-candidates/find-candidates.ts imports ../suggest-plan.ts: planning/plan-batch/ does not come before planning/plan-batch/find-candidates/',
       ],
     },
     {
@@ -530,9 +530,9 @@ describe('violationsOf', () => {
       source: "import * as RecordKey from '../records/record-key.ts'\n",
     },
     {
-      name: 'matching records, from planning a batch',
+      name: 'finding records’ candidates, from planning a batch',
       file: 'planning/plan-batch/plan-import.ts',
-      source: "import type { Matcher } from './match/matcher.ts'\n",
+      source: "import type { FindCandidates } from './find-candidates/find-candidates.ts'\n",
     },
     {
       name: "each of a folder's sub-folders, from its own file",

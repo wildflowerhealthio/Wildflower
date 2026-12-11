@@ -6,11 +6,16 @@
  * @packageDocumentation
  */
 import { diffJson, normalizedFieldsOf } from '@wildflowerhealthio/fhir-r4/clients'
-import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
-import { HashSet, Option, type Record } from 'effect'
+import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
+import {
+  type FhirResource,
+  LogicalReference,
+  ResourceReferences,
+} from '@wildflowerhealthio/fhir-r4/resources'
+import { Array as Arr, HashSet, Option, Order, pipe, type Record } from 'effect'
 
-import * as ComparableReferences from './comparable-references.ts'
 import * as Difference from './difference.ts'
+import * as EquivalentLiteralReferences from './equivalent-literal-references.ts'
 
 /**
  * The top-level wire keys that are never a difference: no field a reviewer
@@ -40,6 +45,64 @@ const fieldsOf = (resource: FhirResource): Record.ReadonlyRecord<string, unknown
     () => new Error(`A decoded ${resource.resourceType} does not encode through its schema`)
   )
 
+/** Whether `heldReference` names its target by a type and a qualified identifier. */
+const namesByIdentifier = (heldReference: ReferenceType): boolean =>
+  Option.isSome(LogicalReference.tryFromReference({ ...heldReference, reference: null }))
+
+/** The one spelling every literal of `equivalents` is compared under: the first of them in string order. */
+const unifiedSpellingOf = (equivalents: HashSet.HashSet<string>): Option.Option<string> =>
+  Arr.match(Arr.fromIterable(equivalents), {
+    onEmpty: () => Option.none(),
+    onNonEmpty: (literals) => Option.some(Arr.min(literals, Order.string)),
+  })
+
+/**
+ * `heldReference` with its spelling unified, so two references naming one
+ * record are equal:
+ * - one naming its target by a type and a qualified identifier, without its
+ *   literal and its `display`, so a stored copy's and an import record's
+ *   agree;
+ * - one that is only a `display`, as it is;
+ * - one naming its target by a literal alone, under the one spelling of the
+ *   literals equivalent to it (`EquivalentLiteralReferences.equivalentsOf`,
+ *   {@link unifiedSpellingOf}), without its `display`.
+ *
+ * @remarks
+ * FHIR's `display` is a text alternative to the reference, not what it points
+ * at, so a stub written with a display the import's copy lacks is the same
+ * reference.
+ */
+const withSpellingUnified = (
+  equivalentLiteralReferences: EquivalentLiteralReferences.Type,
+  heldReference: ReferenceType
+): ReferenceType => {
+  if (namesByIdentifier(heldReference)) {
+    return { ...heldReference, reference: null, display: null }
+  }
+  const literal = heldReference.reference
+  if (literal === null) {
+    return heldReference
+  }
+  return {
+    ...heldReference,
+    reference: pipe(
+      EquivalentLiteralReferences.equivalentsOf(equivalentLiteralReferences, literal),
+      unifiedSpellingOf,
+      Option.getOrElse(() => literal)
+    ),
+    display: null,
+  }
+}
+
+/** `resource` with the spelling of every reference it holds unified ({@link withSpellingUnified}). */
+const withReferenceSpellingsUnified = <TResource extends FhirResource>(
+  equivalentLiteralReferences: EquivalentLiteralReferences.Type,
+  resource: TResource
+): TResource =>
+  ResourceReferences.mapReferences(resource, (heldReference) =>
+    withSpellingUnified(equivalentLiteralReferences, heldReference)
+  )
+
 /** Whether a wire value says something: neither absent nor an empty list. */
 const hasValue = (value: unknown): boolean =>
   value !== undefined && value !== null && !(Array.isArray(value) && value.length === 0)
@@ -53,8 +116,9 @@ const hasValue = (value: unknown): boolean =>
  *
  * @param incoming - The incoming record merged in
  * @param existing - The existing record it merges into, as it stands
- * @param comparable - How the references of both are compared
- *   (`ComparableReferences`): by what they name, not by their literal
+ * @param equivalentLiteralReferences - The literals that name one record:
+ *   the references of both are compared by what they name, not by how they
+ *   are spelt ({@link withSpellingUnified})
  *
  * @remarks
  * `resourceType`, `id`, `meta`, `identifier` and `text` are never a
@@ -65,10 +129,14 @@ const hasValue = (value: unknown): boolean =>
 const differencesOf = (
   incoming: FhirResource,
   existing: FhirResource,
-  comparable: ComparableReferences.Type
+  equivalentLiteralReferences: EquivalentLiteralReferences.Type
 ): readonly Difference.Type[] => {
-  const incomingFields = fieldsOf(ComparableReferences.comparableResourceOf(comparable, incoming))
-  const existingFields = fieldsOf(ComparableReferences.comparableResourceOf(comparable, existing))
+  const incomingFields = fieldsOf(
+    withReferenceSpellingsUnified(equivalentLiteralReferences, incoming)
+  )
+  const existingFields = fieldsOf(
+    withReferenceSpellingsUnified(equivalentLiteralReferences, existing)
+  )
   const differing = HashSet.fromIterable(
     diffJson(existingFields, incomingFields).flatMap(({ path: [field] }) =>
       typeof field === 'string' ? [field] : []

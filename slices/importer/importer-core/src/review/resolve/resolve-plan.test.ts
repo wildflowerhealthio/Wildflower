@@ -10,15 +10,20 @@ import { Equal, HashSet, Option, Schema } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { MatchedRecord, ImportPlan, RecordChoice, PlacedResource } from '../../domain/index.ts'
-import { MatchedRecords } from '../../planning/index.ts'
+import {
+  RecordWithCandidates,
+  ImportPlan,
+  RecordChoice,
+  PlacedResource,
+} from '../../domain/index.ts'
+import { RecordsWithCandidates } from '../../planning/index.ts'
 import {
   candidate,
   copyOf,
   countingMinter,
   detached,
   drBrown,
-  type MatchedBy,
+  type CandidatesBy,
   OTHER_SOURCE,
   prescription,
   prescriptionWire,
@@ -46,26 +51,26 @@ import * as ImportWrite from './import-write.ts'
  * when a placeholder is written.
  */
 
-/** Match against a server holding `underDerivedId` under `copy`'s derived id and finding `candidates` for it, nothing for any other record. */
+/** Find candidates on a server holding `underDerivedId` under `copy`'s derived id and finding `candidates` for it, nothing for any other record. */
 const serverUnder =
   (
     copy: PlacedResource.Type,
     underDerivedId: FhirResourceWithId,
     candidates: readonly ResourceMatch.Candidate[] = []
-  ): MatchedBy =>
+  ): CandidatesBy =>
   (records, externalReferences) => {
-    const unmatched = MatchedRecords.unmatched(records, externalReferences)
+    const nothingFound = RecordsWithCandidates.nothingFound(records, externalReferences)
     const mintId = countingMinter()
-    return MatchedRecords.make({
-      ...unmatched,
-      records: unmatched.records.map((matchedRecord) =>
-        Equal.equals(matchedRecord.record.key, PlacedResource.recordKeyOf(copy))
-          ? MatchedRecord.make(mintId, {
-              record: matchedRecord.record,
+    return RecordsWithCandidates.make({
+      ...nothingFound,
+      records: nothingFound.records.map((recordWithCandidates) =>
+        Equal.equals(recordWithCandidates.record.key, PlacedResource.recordKeyOf(copy))
+          ? RecordWithCandidates.make(mintId, {
+              record: recordWithCandidates.record,
               candidates,
               serverRecordUnderDerivedId: Option.some(underDerivedId),
             })
-          : matchedRecord
+          : recordWithCandidates
       ),
     })
   }
