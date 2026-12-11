@@ -7,7 +7,7 @@
  */
 import { type BatchAsRead, FileSet, fileSetWithId } from '@wildflowerhealthio/importer-core/domain'
 import type { PlanTotals } from '@wildflowerhealthio/importer-core/review'
-import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
+import { FormatDecode, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Number as Num, Predicate } from 'effect'
 
 import { fileSetLinesOf } from '../file-set-lines.ts'
@@ -22,22 +22,24 @@ interface FileLine {
   readonly failed: boolean
 }
 
+/** The line of `pickedFile`, under `format`, that nothing could be read from: `line` says why. */
+const failedFileLineOf = (line: string, format: string, pickedFile: PickedFile.Type): FileLine => ({
+  key: FormatDecode.makeFileId(format, pickedFile),
+  title: pickedFile.fileName,
+  line,
+  failed: true,
+})
+
 /** One line per picked file that could not be read: those in no file set, then each picked file of each file set that could not be read. */
 const unreadableFileLinesOf = ({ fileSets, unreadableFiles }: BatchAsRead): readonly FileLine[] => [
-  ...unreadableFiles.map((file): FileLine => ({
-    key: file.id,
-    title: file.title,
-    line: UNREADABLE_LINE,
-    failed: true,
-  })),
-  ...fileSets.filter(Predicate.not(FileSet.isRead)).flatMap(({ format, pickedFiles }) =>
-    pickedFiles.map((pickedFile): FileLine => ({
-      key: FormatDecode.makeFileId(format, pickedFile),
-      title: pickedFile.fileName,
-      line: UNREADABLE_LINE,
-      failed: true,
-    }))
+  ...unreadableFiles.map(({ format, pickedFile }) =>
+    failedFileLineOf(UNREADABLE_LINE, format, pickedFile)
   ),
+  ...fileSets
+    .filter(Predicate.not(FileSet.isRead))
+    .flatMap(({ format, pickedFiles }) =>
+      pickedFiles.map((pickedFile) => failedFileLineOf(UNREADABLE_LINE, format, pickedFile))
+    ),
 ]
 
 /**
@@ -64,12 +66,9 @@ const fileLinesFromBatch = (totals: PlanTotals.Type, batch: BatchAsRead): readon
     failed: false,
   })),
   ...unreadableFileLinesOf(batch),
-  ...batch.unrecognizedFiles.map((file): FileLine => ({
-    key: file.id,
-    title: file.title,
-    line: NOT_RECOGNISED_LINE,
-    failed: true,
-  })),
+  ...batch.unrecognizedFiles.map((pickedFile) =>
+    failedFileLineOf(NOT_RECOGNISED_LINE, 'unrecognized', pickedFile)
+  ),
 ]
 
 export { fileLinesFromBatch, pickedFileCountOf }

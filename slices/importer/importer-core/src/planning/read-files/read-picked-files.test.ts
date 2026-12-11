@@ -184,7 +184,7 @@ describe('readPickedFiles', () => {
     expect({
       fileSets: read.fileSets.map(fileSetOf),
       unreadable: read.unreadableFiles,
-      unrecognized: read.unrecognizedFiles.map(({ title }) => title),
+      unrecognized: read.unrecognizedFiles.map(({ fileName }) => fileName),
     }).toEqual({
       fileSets: [
         {
@@ -250,7 +250,7 @@ describe('readPickedFiles', () => {
     expect({
       fileSets: read.fileSets,
       copies: copiesOf(read),
-      unrecognized: read.unrecognizedFiles.map(({ title }) => title),
+      unrecognized: read.unrecognizedFiles.map(({ fileName }) => fileName),
     }).toEqual({ fileSets: [], copies: [], unrecognized: ['notes.txt'] })
   })
 })

@@ -267,7 +267,7 @@ describe('importWithSuggestions', () => {
     // Assert
     expect({
       formats: imported.fileSets.map(({ format }) => format),
-      unrecognized: imported.unrecognizedFiles.map(({ title }) => title),
+      unrecognized: imported.unrecognizedFiles.map(({ fileName }) => fileName),
     }).toEqual({ formats: ['har'], unrecognized: ['notes.txt'] })
   })
 
