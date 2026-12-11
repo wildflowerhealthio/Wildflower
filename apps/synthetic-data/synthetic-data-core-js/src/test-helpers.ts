@@ -1,12 +1,13 @@
 // oxlint-disable import/max-dependencies -- every source's generator, through its importer and the import plan
-import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
+import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
+import { type FhirResource, hasId } from '@wildflowerhealthio/fhir-r4/resources'
 import { harImporter } from '@wildflowerhealthio/har-importer-core'
 import { copiesOf } from '@wildflowerhealthio/importer-core/domain'
 import { importCopiesWithSuggestions } from '@wildflowerhealthio/importer-core/import-with-suggestions'
 import { fileSetsOf, noServer } from '@wildflowerhealthio/importer-core/planning'
 import { sha256Base64 } from '@wildflowerhealthio/importer-fundamentals'
 import type { DateTime } from 'effect'
-import { Effect, Either } from 'effect'
+import { Array, Effect, Either, Option } from 'effect'
 import * as fc from 'fast-check'
 
 import { DicomImage } from '@wildflowerhealthio/synthetic-data-dicom'
@@ -16,11 +17,7 @@ import {
   asOfArbitrary,
   storyCaseArbitrary,
 } from '@wildflowerhealthio/synthetic-data-fundamentals/test-helpers'
-import {
-  type RexallAccount,
-  RexallHar,
-  rexallPatientReferenceOf,
-} from '@wildflowerhealthio/synthetic-data-rexall-be-well'
+import { type RexallAccount, RexallHar } from '@wildflowerhealthio/synthetic-data-rexall-be-well'
 import { rexallAccountArbitrary } from '@wildflowerhealthio/synthetic-data-rexall-be-well/test-helpers'
 import {
   type ShoppersAccount,
@@ -81,7 +78,8 @@ const IMAGE_FILE_NAME = 'chest-x-ray.dcm'
 
 /**
  * The person's Rexall HAR through the HAR importer, then the image,
- * re-identified as them, through the DICOM importer onto their Rexall Patient.
+ * re-identified as them, through the DICOM importer onto the Patient the HAR's
+ * import made.
  */
 const importRexallPerson = async (personCase: RexallPersonCase): Promise<ImportedPerson> => {
   const { asOf, story, account } = personCase
@@ -97,10 +95,19 @@ const importRexallPerson = async (personCase: RexallPersonCase): Promise<Importe
       imageKey: 'chest-x-ray',
     })
   )
+  const pharmacyResources = await importHar(har, HAR_FILE_NAME)
+  const patient = Array.findFirst(
+    pharmacyResources.filter(hasId),
+    (resource) => resource.resourceType === 'Patient'
+  ).pipe(Option.getOrThrow)
   const imaging = await Effect.runPromise(
-    DicomImage.importWithSubject(image, IMAGE_FILE_NAME, rexallPatientReferenceOf(account))
+    DicomImage.importWithSubject(
+      image,
+      IMAGE_FILE_NAME,
+      IdentifierAndReference.referenceTo(patient)
+    )
   )
-  return { resources: [...(await importHar(har, HAR_FILE_NAME)), ...imaging], har, image }
+  return { resources: [...pharmacyResources, ...imaging], har, image }
 }
 
 /** A generated Shoppers family account. */
