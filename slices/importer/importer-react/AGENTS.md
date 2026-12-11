@@ -1713,14 +1713,15 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   `outgoing-references/use-outgoing-references.test.ts` the references a
   record makes, to a record of the import and to none (a literal that
   spells no R4 type stating none, a versioned literal its type), each with its state whatever the named
-  record's choice, a reference by an identifier two records carry read as
-  the plan names it, and none for a record that makes no reference.
+  record's choice, a reference by an identifier two records carry, one
+  keyed by it, naming neither, and none for a record that makes no
+  reference.
   `record-sheet/use-referrers.test.ts` pins the referrers with their
   fields, a referrer by provisional literal the plan counts none by, the
   display each field keeps (a person's name, none for a record keyed by
   identifier), a referrer listed once whatever fields and however
-  many references name the record, and no referrer for a record that
-  carries an identifier the plan names another record by, and that
+  many references name the record, and no referrer by an identifier two
+  records carry, for the one keyed by it or the other, and that
   `useReferrers` gives the same list again while nothing it reads changes.
   `record-sheet/record-sheet.test-helpers.ts` holds the reviews of records
   that reference each other these share.

@@ -268,10 +268,9 @@ the page.
   within its file), unique within the batch, meaningless outside it, and
   shared by no other copy. A `Data` tagged enum, so it keys a `HashMap`.
   The constructors are not exported: **`make({ resource, sourceUrl,
-  importerAssignedKey })`** and **`fromLogicalReference`**, the key of the
-  record keyed by a logical reference's type and identifier, are the two
-  ways to build one; **`isKeyedByIdentifier`** (`ByIdentifier`: the record
-  has a key identifier); **`logicalReferenceIfKeyedByIdentifier(resource)`**,
+  importerAssignedKey })`** is the one way to build one;
+  **`isKeyedByIdentifier`** (`ByIdentifier`: the record has a key
+  identifier); **`logicalReferenceIfKeyedByIdentifier(resource)`**,
   the logical reference a record keyed by identifier is keyed by, `None`
   for one with no key identifier.
 - **`IncomingRecord`** (`incoming-record.ts`) — what the import says of
@@ -855,9 +854,9 @@ plan entry.
   beside the placed resources that are it (`GroupedRecord`); only
   `groupPlacedResources` calls it. It decides once per
   identifier which record carrying it the identifier names (a decoded
-  record beats a placeholder; among those
-  left, the record keyed by that identifier wins; else the only one left;
-  else none), which gives `named`; groups the logical references the
+  record beats a placeholder; then the one left is named, and several
+  left name none, even when one of them is keyed by that identifier),
+  which gives `named`; groups the logical references the
   records hold so each distinct one appears once (its first-seen value,
   as `kitchen-sink`'s `groupInOrder` groups); and gives each an outcome:
   **in the import** (one record named),
@@ -1807,9 +1806,9 @@ Planning's and Review's steps and names no machine.
 
 - **A logical reference several incoming records match and none is named
   by stays logical.** When the records left by `locateReferences`' rule are
-  several decoded records carrying the identifier, none keyed by it, the
-  reference names none of them, links to nothing and asks the server for
-  nothing, until two incoming records can be merged (#1470).
+  several decoded records carrying the identifier, whether or not one is
+  keyed by it, the reference names none of them, links to nothing and asks
+  the server for nothing, until two incoming records can be merged (#1470).
 - **Server-record matching across imports has three gaps.** A
   DICOM source file's `gridfsFileId` extension does not follow the source
   file to another id; a `Binary`, which has no key identifier, is minted new
