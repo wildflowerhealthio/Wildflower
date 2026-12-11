@@ -27,16 +27,18 @@ import * as SectionedList from './sectioned-list.ts'
  * minted id changes on every re-decode, its type and its importer-assigned key, `<Type>
  * (<importerAssignedKey>)`.
  *
+ * @param resourceType - The record's type
  * @param provisionalId - The provisional id of the record
  * @param importerAssignedKey - The record's importer-assigned key
  */
 const writtenReferenceTitle = (
+  resourceType: string,
   provisionalId: ProvisionalId.Type,
   importerAssignedKey: string
 ): string =>
   ProvisionalId.match(provisionalId, {
-    Derived: ProvisionalId.literalReference,
-    Minted: ({ resourceType }) => `${resourceType} (${importerAssignedKey})`,
+    Derived: (derived) => ProvisionalId.literalReference(resourceType, derived),
+    Minted: () => `${resourceType} (${importerAssignedKey})`,
   })
 
 /**
@@ -104,8 +106,8 @@ const literalReferenceEntriesOf = (
         ? resource.identifier
             .filter(IdentifierAndReference.isQualifiedIdentifier)
             .map((identifier) => ({
-              logicalReference: LogicalReference.make(derived.resourceType, identifier),
-              literalReference: ProvisionalId.literalReference(derived),
+              logicalReference: LogicalReference.make(resource.resourceType, identifier),
+              literalReference: ProvisionalId.literalReference(resource.resourceType, derived),
             }))
         : [],
     Minted: () => [],
@@ -136,7 +138,7 @@ const sourceUrlEntryOf = ({
     Minted: (minted) =>
       Option.map(record.sourceUrl, (sourceUrl) => ({
         sourceUrl,
-        literalReference: ProvisionalId.literalReference(minted),
+        literalReference: ProvisionalId.literalReference(record.resource.resourceType, minted),
       })),
   })
 
@@ -323,7 +325,7 @@ const prescriptionSubjectsOf = (
       if (resource.resourceType !== 'MedicationRequest' || provisionalId._tag !== 'Derived') {
         return Effect.succeed(prescriptionSubjects)
       }
-      const literalReference = ProvisionalId.literalReference(provisionalId)
+      const literalReference = ProvisionalId.literalReference(resource.resourceType, provisionalId)
       const { subject } = resource
       return Effect.map(patientReferenceIfInSet(subject), (patient) =>
         prescriptionSubjects.set(literalReference, [
@@ -471,7 +473,11 @@ const placedRowsOf = (
     const importerAssignedKey = FormatDecode.importerAssignedKey(keyPrefix, placed.record.localKey)
     return {
       importerAssignedKey,
-      title: writtenReferenceTitle(placed.provisionalId, importerAssignedKey),
+      title: writtenReferenceTitle(
+        placed.record.resource.resourceType,
+        placed.provisionalId,
+        importerAssignedKey
+      ),
       isPlaceholder: placed.isPlaceholder,
       resource: { ...placed.record.resource, id: placed.provisionalId.id },
       placed,

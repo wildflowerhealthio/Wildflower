@@ -1,49 +1,38 @@
 /**
- * A provisional id: where one decoded record is written, decided by Place
- * before anything is chosen for any record of its set.
+ * A provisional id: where one resource of a file set is written, decided by
+ * Place before anything is chosen for any record of its set.
  *
  * @remarks
- * This is a decoded record's provisional id, made from its key
- * identifier, which a `Derived` one carries. `importer-core`'s
- * `PlacedResource.ProvisionalId` is the provisional id of any placed resource, a source
- * file included: a decoded record's is this one without its key.
- *
  * As a FHIR server processes a transaction bundle: it first decides the id
  * every entry is stored under, then rewrites each reference between entries
  * to the id its target got. A keyed record's id is the one its key derives,
- * so a re-import lands on the same id; a keyless one's is minted.
+ * and a source file's the one its content derives, so a re-import lands on
+ * the same id; a keyless record's is minted.
  *
  * @packageDocumentation
  */
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
-import type { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { Data, Option } from 'effect'
 
 /**
- * A keyed record's provisional id: the id its key derives,
- * `localResourceId(key.system, Type, key.value)`, the same on every import.
- *
- * @remarks
- * Its `resourceType` and `identifier` are the logical reference to the
- * record by its key (`LogicalReference.Type`), so a `Derived` provisional id is one.
+ * A provisional id the same on every import: derived from a record's key,
+ * `localResourceId(key.system, Type, key.value)`, or from a source file's
+ * bytes and name.
  */
-interface Derived extends LogicalReference.Type<DetachedResource.Type['resourceType']> {
+interface Derived {
   readonly _tag: 'Derived'
   readonly id: string
-  /** The record's key, its `identifier[0]`, alone. */
-  readonly identifier: readonly [IdentifierAndReference.QualifiedIdentifierType]
 }
 
 /** A keyless record's provisional id: an id minted for it, a new one on every import. */
 interface Minted {
   readonly _tag: 'Minted'
-  readonly resourceType: DetachedResource.Type['resourceType']
   readonly id: string
 }
 
-/** Where one record is written: its type and id, derived from its key or minted. */
+/** Where one resource is written: its id, derived or minted. */
 type Type = Derived | Minted
 
 const { Derived, Minted, $match: match } = Data.taggedEnum<Type>()
@@ -57,11 +46,7 @@ const derived = (
   resourceType: DetachedResource.Type['resourceType'],
   identifier: IdentifierAndReference.QualifiedIdentifierType
 ): Derived =>
-  Derived({
-    resourceType,
-    id: localResourceId(identifier.system.href, resourceType, identifier.value),
-    identifier: [identifier],
-  })
+  Derived({ id: localResourceId(identifier.system.href, resourceType, identifier.value) })
 
 /**
  * The provisional id of `resource`: {@link derived} from its key when it is keyed;
@@ -72,11 +57,11 @@ const derived = (
 const make = (resource: DetachedResource.Type, mintId: () => string): Type =>
   Option.match(DetachedResource.keyIdentifierOf(resource), {
     onSome: (identifier) => derived(resource.resourceType, identifier),
-    onNone: () => Minted({ resourceType: resource.resourceType, id: mintId() }),
+    onNone: () => Minted({ id: mintId() }),
   })
 
-/** The literal reference the record is written under, `<Type>/<id>`. */
-const literalReference = ({ resourceType, id }: Type): string => `${resourceType}/${id}`
+/** The literal reference a resource of `resourceType` is written under, `<Type>/<id>`. */
+const literalReference = (resourceType: string, { id }: Type): string => `${resourceType}/${id}`
 
 export { Derived, derived, literalReference, make, match, Minted }
 export type { Type }
