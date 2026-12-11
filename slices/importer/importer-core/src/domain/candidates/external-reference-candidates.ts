@@ -10,10 +10,8 @@
  * @packageDocumentation
  */
 import type { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
-import type { FhirResourceWithId, LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
+import type { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr } from 'effect'
-
-import * as RecordWithCandidates from './record-with-candidates.ts'
 
 /** One external reference beside the server records found for its target, best grade first. */
 type Entry = readonly [
@@ -27,24 +25,5 @@ type Type = readonly Entry[]
 /** The external reference candidates of `entries`: each external reference beside its candidates. */
 const fromEntries = (entries: Iterable<Entry>): Type => Arr.fromIterable(entries)
 
-/** Each of `externalReferences` with nothing found for its target. */
-const nothingFound = (externalReferences: readonly LogicalReference.Type[]): Type =>
-  fromEntries(externalReferences.map((externalReference) => [externalReference, []]))
-
-/**
- * Each external reference beside the server copies of the record it names:
- * its candidates found by identifier.
- */
-const serverCopiesOfEach = (
-  externalReferenceCandidates: Type
-): readonly (readonly [
-  externalReference: LogicalReference.Type,
-  serverCopies: readonly FhirResourceWithId[],
-])[] =>
-  externalReferenceCandidates.map(([externalReference, candidates]) => [
-    externalReference,
-    RecordWithCandidates.foundByIdentifier(candidates),
-  ])
-
-export { fromEntries, nothingFound, serverCopiesOfEach }
+export { fromEntries }
 export type { Entry, Type }

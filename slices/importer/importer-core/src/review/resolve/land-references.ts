@@ -10,12 +10,13 @@ import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, type DateTime, HashMap, Match, Option } from 'effect'
 
 import {
-  ExternalReferenceCandidates,
+  type ExternalReferenceCandidates,
   type ImportPlan,
   PlanEntry,
   IncomingRecord,
   type RecordKey,
   type RecordReferences,
+  RecordWithCandidates,
 } from '../../domain/index.ts'
 import * as ReferenceTable from './reference-table.ts'
 
@@ -119,19 +120,18 @@ const namedTargetsOf = (
 
 /**
  * The target of each external reference: a literal to the one server copy of
- * the record it names (`ExternalReferenceCandidates.serverCopiesOfEach`),
- * none when there are several or none.
+ * the record it names, its one candidate found by identifier
+ * (`RecordWithCandidates.foundByIdentifier`), none when there are several or
+ * none.
  */
 const externalTargetsOf = (
   externalReferenceCandidates: ExternalReferenceCandidates.Type
 ): readonly LogicalReferenceTarget[] =>
-  Arr.filterMap(
-    ExternalReferenceCandidates.serverCopiesOfEach(externalReferenceCandidates),
-    ([externalReference, serverCopies]) =>
-      Option.map(onlyElement(serverCopies), (serverCopy) => ({
-        logicalReference: externalReference,
-        target: ReferenceTable.Literal({ literalReference: literalReferenceOf(serverCopy) }),
-      }))
+  Arr.filterMap(externalReferenceCandidates, ([externalReference, candidates]) =>
+    Option.map(onlyElement(RecordWithCandidates.foundByIdentifier(candidates)), (serverCopy) => ({
+      logicalReference: externalReference,
+      target: ReferenceTable.Literal({ literalReference: literalReferenceOf(serverCopy) }),
+    }))
   )
 
 /**

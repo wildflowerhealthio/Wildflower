@@ -200,7 +200,9 @@ const planOfEntries = (entries: readonly PlanEntry.Type[]): ImportPlan.Type => {
   const suggested = suggestPlan(
     RecordsWithCandidates.make({
       records: entries,
-      externalReferences: ExternalReferenceCandidates.nothingFound(recordReferences.external),
+      externalReferences: ExternalReferenceCandidates.fromEntries(
+        recordReferences.external.map((externalReference) => [externalReference, []])
+      ),
     }),
     recordReferences
   )

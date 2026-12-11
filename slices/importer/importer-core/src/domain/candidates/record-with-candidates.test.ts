@@ -21,8 +21,7 @@ import * as RecordWithCandidates from './record-with-candidates.ts'
 /**
  * Covers a record with candidates and external reference candidates: nothing found
  * for either, a record's id if saved as new, a record's server copies, the
- * look-alikes a suggestion counts, and each external reference's server
- * copies.
+ * candidates found by identifier, and the look-alikes a suggestion counts.
  */
 
 /** A minter that draws `drawn-1`, `drawn-2`, … and counts its calls in `calls`. */
@@ -144,31 +143,19 @@ describe('RecordWithCandidates.serverCopiesOf', () => {
   })
 })
 
-describe('ExternalReferenceCandidates.serverCopiesOfEach', () => {
-  it('should give each external reference beside the server records found for it by identifier, and no look-alike', () => {
+describe('RecordWithCandidates.foundByIdentifier', () => {
+  it('should give the server records found by identifier, and no look-alike', () => {
     // Arrange
-    const externalReferenceCandidates = ExternalReferenceCandidates.fromEntries([
-      [
-        TYRA_REFERENCE,
-        [
-          candidate(storedTyra, 'certain', 'identifier'),
-          candidate(storedBrown, 'probable', 'name'),
-        ],
-      ],
-    ])
+    const candidates = [
+      candidate(storedTyra, 'certain', 'identifier'),
+      candidate(storedBrown, 'probable', 'name'),
+    ]
 
     // Act
-    const serverCopiesOfEach = ExternalReferenceCandidates.serverCopiesOfEach(
-      externalReferenceCandidates
-    )
+    const foundByIdentifier = RecordWithCandidates.foundByIdentifier(candidates)
 
     // Assert
-    expect(
-      serverCopiesOfEach.map(([externalReference, serverCopies]) => [
-        externalReference,
-        serverCopies.map(literalReferenceOf),
-      ])
-    ).toEqual([[TYRA_REFERENCE, ['Patient/p-1']]])
+    expect(foundByIdentifier.map(literalReferenceOf)).toEqual(['Patient/p-1'])
   })
 })
 

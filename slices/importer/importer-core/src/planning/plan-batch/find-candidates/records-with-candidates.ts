@@ -32,7 +32,9 @@ const nothingFound = (
 ): Type =>
   make({
     records: records.map(RecordWithCandidates.nothingFound),
-    externalReferences: ExternalReferenceCandidates.nothingFound(externalReferences),
+    externalReferences: ExternalReferenceCandidates.fromEntries(
+      externalReferences.map((externalReference) => [externalReference, []])
+    ),
   })
 
 export { make, nothingFound }

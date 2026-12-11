@@ -156,7 +156,9 @@ const serverHolding =
           serverRecordUnderDerivedId: Option.none(),
         })
       ),
-      externalReferences: ExternalReferenceCandidates.nothingFound(externalReferences),
+      externalReferences: ExternalReferenceCandidates.fromEntries(
+        externalReferences.map((externalReference) => [externalReference, []])
+      ),
     })
   }
 
@@ -249,8 +251,8 @@ const samplePlan = (): ImportPlan.Type => {
     entries,
     differencesMemo: DifferencesMemo.of(entries),
     recordReferences,
-    externalReferenceCandidates: ExternalReferenceCandidates.nothingFound(
-      recordReferences.external
+    externalReferenceCandidates: ExternalReferenceCandidates.fromEntries(
+      recordReferences.external.map((externalReference) => [externalReference, []])
     ),
   })
 }

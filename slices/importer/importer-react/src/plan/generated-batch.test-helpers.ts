@@ -271,7 +271,9 @@ const generatedBatchOf = (
   const plan = suggestPlan(
     RecordsWithCandidates.make({
       records: recordsWithCandidates,
-      externalReferences: ExternalReferenceCandidates.nothingFound(recordReferences.external),
+      externalReferences: ExternalReferenceCandidates.fromEntries(
+        recordReferences.external.map((externalReference) => [externalReference, []])
+      ),
     }),
     recordReferences
   )

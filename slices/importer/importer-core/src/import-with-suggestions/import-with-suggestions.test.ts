@@ -200,8 +200,8 @@ const reasonsAndDifferencesOf = (imported: SuggestedImport): readonly unknown[] 
     entries,
     differencesMemo: DifferencesMemo.of(entries),
     recordReferences,
-    externalReferenceCandidates: ExternalReferenceCandidates.nothingFound(
-      recordReferences.external
+    externalReferenceCandidates: ExternalReferenceCandidates.fromEntries(
+      recordReferences.external.map((externalReference) => [externalReference, []])
     ),
   })
   return entries.map((entry) => ({
