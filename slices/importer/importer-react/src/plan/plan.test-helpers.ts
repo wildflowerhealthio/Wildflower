@@ -16,10 +16,10 @@ import {
   type PlacedResource,
   type IncomingRecord,
   ImportPlan,
-  MatchedExternalReference,
+  ExternalReferenceCandidates,
   PlanEntry,
   RecordChoice,
-  MatchedRecord,
+  RecordWithCandidates,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
@@ -29,7 +29,7 @@ import {
 } from '@wildflowerhealthio/importer-core/formats'
 import {
   groupPlacedResources,
-  MatchedRecords,
+  RecordsWithCandidates,
   suggestPlan,
 } from '@wildflowerhealthio/importer-core/planning'
 import { type Review, reviewOf } from '@wildflowerhealthio/importer-core/review'
@@ -156,7 +156,7 @@ const needingDecision = (
   suggested: Option.Option<RecordChoice.Type> = Option.none()
 ): PlanEntry.Type =>
   PlanEntry.make(
-    MatchedRecord.make(countingMinter(), {
+    RecordWithCandidates.make(countingMinter(), {
       record: record,
       candidates: candidates,
       serverRecordUnderDerivedId: Option.none(),
@@ -189,8 +189,8 @@ const countingMinter = (): (() => string) => {
  * records (`groupPlacedResources`), nothing found for any external reference.
  *
  * @remarks
- * Built as `planImport` builds a plan (`suggestPlan` over the records as
- * matched), then holding `entries` themselves, each with the suggestion and
+ * Built as `planImport` builds a plan (`suggestPlan` over the records with
+ * their candidates), then holding `entries` themselves, each with the suggestion and
  * the id if saved as new a test gave it.
  */
 const planOfEntries = (entries: readonly PlanEntry.Type[]): ImportPlan.Type => {
@@ -198,9 +198,11 @@ const planOfEntries = (entries: readonly PlanEntry.Type[]): ImportPlan.Type => {
     placedResourcesOf(entries.map(({ record }) => record))
   ).recordReferences
   const suggested = suggestPlan(
-    MatchedRecords.make({
+    RecordsWithCandidates.make({
       records: entries,
-      externalReferences: recordReferences.external.map(MatchedExternalReference.unmatched),
+      externalReferences: ExternalReferenceCandidates.fromEntries(
+        recordReferences.external.map((externalReference) => [externalReference, []])
+      ),
     }),
     recordReferences
   )
@@ -264,7 +266,9 @@ const observationWire = (index: number): object => ({
 /** The `index`th new Observation, suggested to be saved as new. */
 const newObservationOf = (index: number): PlanEntry.Type =>
   PlanEntry.make(
-    MatchedRecord.unmatched(incomingRecordOf(observationWire(index), `Observation/new-${index}`)),
+    RecordWithCandidates.nothingFound(
+      incomingRecordOf(observationWire(index), `Observation/new-${index}`)
+    ),
     Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
   )
 
@@ -272,7 +276,7 @@ const newObservationOf = (index: number): PlanEntry.Type =>
 const storedObservationOf = (index: number): PlanEntry.Type => {
   const stored = storedOf({ ...observationWire(index), id: `s-${index}` })
   return PlanEntry.make(
-    MatchedRecord.make(countingMinter(), {
+    RecordWithCandidates.make(countingMinter(), {
       record: incomingRecordOf(observationWire(index), `Observation/same-${index}`),
       candidates: [{ resource: stored, grade: 'certain', by: 'identifier' }],
       serverRecordUnderDerivedId: Option.none(),

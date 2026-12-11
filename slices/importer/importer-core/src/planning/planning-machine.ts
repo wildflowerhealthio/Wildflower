@@ -8,7 +8,7 @@
  * again.
  *
  * Reading the files runs Batch, Decode and Place. Planning the batch runs
- * Group, Match and Suggest. The machine takes an answer only when it
+ * Group, Find candidates and Suggest. The machine takes an answer only when it
  * answers the very side effect it waits on. It hands on the planned batch,
  * or fails with the side effect that failed.
  *
@@ -27,7 +27,7 @@ import {
   RequestedSettings,
 } from '../domain/index.ts'
 import type { FormatKind } from '../formats/index.ts'
-import type { Matcher } from './plan-batch/match/matcher.ts'
+import type { FindCandidates } from './plan-batch/find-candidates/find-candidates.ts'
 import { planImport } from './plan-batch/plan-import.ts'
 import type { ReadRegistry } from './read-files/claim-picks.ts'
 import { readFileSetAgain, readPickedFiles } from './read-files/read-picked-files.ts'
@@ -54,7 +54,7 @@ type SideEffect = Data.TaggedEnum<{
 type ReadFiles = Data.TaggedEnum.Value<SideEffect, 'ReadFiles'>
 /** A read again of some file sets of a batch. */
 type ReadFilesAgain = Data.TaggedEnum.Value<SideEffect, 'ReadFilesAgain'>
-/** A batch to match against the server and plan. */
+/** A batch to find candidates for on the server and plan. */
 type PlanBatch = Data.TaggedEnum.Value<SideEffect, 'PlanBatch'>
 
 const SideEffect = Data.taggedEnum<SideEffect>()
@@ -67,7 +67,7 @@ const SideEffect = Data.taggedEnum<SideEffect>()
  * - `FilesWereReadAgain`: the batch read again as `batch`.
  * - `ReadingFilesFailed`: a read or a read again failed.
  * - `BatchWasPlanned`: the batch planned as `plan`.
- * - `PlanningBatchFailed`: matching or planning the batch failed.
+ * - `PlanningBatchFailed`: finding candidates for the batch or planning it failed.
  */
 type Event = Data.TaggedEnum<{
   FilesWereRead: { readonly answers: ReadFiles; readonly batch: BatchAsRead }
@@ -83,8 +83,8 @@ const Event = Data.taggedEnum<Event>()
  * Where the Planning machine is, and the side effect it waits on.
  *
  * - `ReadingFiles`: the files are read, or read again.
- * - `PlanningBatch`: the batch as read is matched against the server and
- *   planned.
+ * - `PlanningBatch`: candidates for the batch as read are found on the server and
+ *   it is planned.
  */
 type State = Data.TaggedEnum<{
   ReadingFiles: { readonly waitingOn: ReadFiles | ReadFilesAgain }
@@ -292,21 +292,21 @@ const handleReadFilesAgainSideEffect = <R>(
 }
 
 /**
- * The answer to `planBatch`: its batch's copies matched against the
- * server by `matcher` and planned (`planImport`).
+ * The answer to `planBatch`: its batch's copies given their candidates
+ * by `findCandidates` and planned (`planImport`).
  *
  * @remarks
  * It never fails. A failure, a defect or an interruption raised inside
  * the run is logged and answered with `PlanningBatchFailed`.
  *
- * @param matcher - How the plan finds what the server holds
+ * @param findCandidates - How the plan finds what the server holds
  * @param planBatch - The batch to plan
  */
 const handlePlanBatchSideEffect = <E, R>(
-  matcher: Matcher<E, R>,
+  findCandidates: FindCandidates<E, R>,
   planBatch: PlanBatch
 ): Effect.Effect<Event, never, R> =>
-  planImport(copiesOf(planBatch.batch), matcher).pipe(
+  planImport(copiesOf(planBatch.batch), findCandidates).pipe(
     Effect.map((plan) => Event.BatchWasPlanned({ answers: planBatch, plan })),
     answeredOrLoggedAs(
       "The files' records could not be matched against the server",
@@ -316,21 +316,21 @@ const handlePlanBatchSideEffect = <E, R>(
 
 /**
  * What the Planning machine's handlers run with: the formats they read
- * with, and how they find what the server holds (`matchAgainstServer` on
+ * with, and how they find what the server holds (`findCandidatesOnServer` on
  * the page).
  *
- * @typeParam E - What `matcher` fails with
- * @typeParam R - What `registry`'s decodes and `matcher` require between them
+ * @typeParam E - What `findCandidates` fails with
+ * @typeParam R - What `registry`'s decodes and `findCandidates` require between them
  */
 interface Environment<E, R> {
   readonly registry: ReadRegistry<R>
-  readonly matcher: Matcher<E, R>
+  readonly findCandidates: FindCandidates<E, R>
 }
 
 /**
  * The answer to `sideEffect`, from its own handler. It never fails.
  *
- * @param environment - The formats to read with and the matcher to match with
+ * @param environment - The formats to read with and how candidates are found
  * @param sideEffect - The side effect to run
  */
 const handleSideEffect = <E, R>(
@@ -341,7 +341,7 @@ const handleSideEffect = <E, R>(
     ReadFiles: (readFiles) => handleReadFilesSideEffect(environment.registry, readFiles),
     ReadFilesAgain: (readFilesAgain) =>
       handleReadFilesAgainSideEffect(environment.registry, readFilesAgain),
-    PlanBatch: (planBatch) => handlePlanBatchSideEffect(environment.matcher, planBatch),
+    PlanBatch: (planBatch) => handlePlanBatchSideEffect(environment.findCandidates, planBatch),
   })
 
 export {

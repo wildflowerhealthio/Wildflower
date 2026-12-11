@@ -1,5 +1,5 @@
 /**
- * Build the match queries: the first part of Match, what to ask the server
+ * Build the candidate queries: the first part of Find candidates, what to ask the server
  * about an import's records and its external references.
  *
  * @packageDocumentation
@@ -8,7 +8,7 @@ import { MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
 import type { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 
 import { IncomingRecord } from '../../../domain/index.ts'
-import * as MatchQueries from './match-queries.ts'
+import * as CandidateQueries from './candidate-queries.ts'
 
 /**
  * The queries of `records` and `externalReferences`: for each record, a
@@ -21,24 +21,24 @@ import * as MatchQueries from './match-queries.ts'
  * @param externalReferences - The references that point outside the import
  *   (`RecordReferences.Type`'s `external`)
  */
-const buildMatchQueries = (
+const buildCandidateQueries = (
   records: readonly IncomingRecord.Type[],
   externalReferences: readonly LogicalReference.Type[]
-): MatchQueries.Type =>
-  MatchQueries.make({
+): CandidateQueries.Type =>
+  CandidateQueries.make({
     records: records.map((record) =>
-      MatchQueries.makeRecordQuery({
+      CandidateQueries.makeRecordQuery({
         record,
         search: MatchQuery.fromResource(IncomingRecord.resourceOf(record)),
-        derivedIdRead: IncomingRecord.literalReferenceIfDerived(record),
+        derivedLiteralReference: IncomingRecord.literalReferenceIfDerived(record),
       })
     ),
     externalReferences: externalReferences.map((externalReference) =>
-      MatchQueries.makeExternalReferenceQuery({
+      CandidateQueries.makeExternalReferenceQuery({
         externalReference,
         search: MatchQuery.fromLogicalReference(externalReference),
       })
     ),
   })
 
-export { buildMatchQueries }
+export { buildCandidateQueries }

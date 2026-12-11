@@ -11,14 +11,14 @@ import {
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  MatchedExternalReference,
-  MatchedRecord,
+  ExternalReferenceCandidates,
+  RecordWithCandidates,
   type PlacedResource,
   type PlannedBatch,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
   groupPlacedResources,
-  MatchedRecords,
+  RecordsWithCandidates,
   suggestPlan,
 } from '@wildflowerhealthio/importer-core/planning'
 import { Option, Schema } from 'effect'
@@ -249,9 +249,9 @@ const generatedBatchOf = (
   const copies = allCopies.filter(({ copy }) => !leftOut.includes(copy.title))
   const { records, recordReferences } = groupPlacedResources(copies.map(({ copy }) => copy))
   const foundByTitle = new Map(copies.map(({ copy, found }) => [copy.title, found]))
-  const matched = records.map((record, index) => {
+  const recordsWithCandidates = records.map((record, index) => {
     const found = foundByTitle.get(record.title) ?? { byIdentifier: [], byName: [] }
-    return MatchedRecord.make(() => `minted-${index}`, {
+    return RecordWithCandidates.make(() => `minted-${index}`, {
       record,
       candidates: [
         ...found.byIdentifier.map((resource) => ({
@@ -269,9 +269,11 @@ const generatedBatchOf = (
     })
   })
   const plan = suggestPlan(
-    MatchedRecords.make({
-      records: matched,
-      externalReferences: recordReferences.external.map(MatchedExternalReference.unmatched),
+    RecordsWithCandidates.make({
+      records: recordsWithCandidates,
+      externalReferences: ExternalReferenceCandidates.fromEntries(
+        recordReferences.external.map((externalReference) => [externalReference, []])
+      ),
     }),
     recordReferences
   )

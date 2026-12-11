@@ -1,38 +1,43 @@
 /**
- * Building the import plan: an import's copies matched as the caller names
- * and suggested from what the server holds.
+ * Building the import plan: an import's copies given candidates as the
+ * caller names, and suggested from what the server holds.
  *
  * @packageDocumentation
  */
+import { randomResourceId } from '@wildflowerhealthio/fhir-r4-adoption'
 import { Effect } from 'effect'
 
 import type { ImportPlan, PlacedResource } from '../../domain/index.ts'
+import { attributeAnswers } from './find-candidates/attribute-answers.ts'
+import { buildCandidateQueries } from './find-candidates/build-candidate-queries.ts'
+import type { FindCandidates } from './find-candidates/find-candidates.ts'
 import { groupPlacedResources } from './group-placed-resources.ts'
-import type { Matcher } from './match/matcher.ts'
-import { thatThrowsIfAnswersDifferFromInput } from './match/that-throws-if-answers-differ-from-input.ts'
 import { suggestPlan } from './suggest-plan.ts'
 
 /**
- * The import plan of `copies`. Their records (`groupPlacedResources`) are
- * matched by `matcher`, which gives each its id if saved as new. The
- * records are then suggested from what `matcher` found ({@link suggestPlan}).
+ * The import plan of `copies`. Their records (`groupPlacedResources`) and
+ * external references are asked about (`buildCandidateQueries`), `findCandidates`
+ * answers, and each answer is given to the record or the reference that
+ * asked it (`attributeAnswers`), each record with its id if saved as new, a
+ * random one (`randomResourceId`) when a server record sits under its
+ * provisional id. The records are then suggested from what was found
+ * ({@link suggestPlan}).
  *
  * @param copies - Every copy of every record of the import, in plan order
- * @param matcher - `matchAgainstServer` to match against the FHIR
+ * @param findCandidates - `findCandidatesOnServer` to find candidates on the FHIR
  *   server, or `noServer` for an import with no server
- * @returns The plan; fails with whatever `matcher` fails with, and dies
- *   when the matcher answers about other records or external references
- *   than the ones it was asked about
- *   (`thatThrowsIfAnswersDifferFromInput`): a plan is of the records it was
- *   asked to plan
+ * @returns The plan; fails with whatever `findCandidates` fails with, and dies
+ *   when `findCandidates` gives more or fewer answers than it was asked queries
  */
 const planImport = <E, R>(
   copies: readonly PlacedResource.Type[],
-  matcher: Matcher<E, R>
+  findCandidates: FindCandidates<E, R>
 ): Effect.Effect<ImportPlan.Type, E, R> => {
   const { records, recordReferences } = groupPlacedResources(copies)
-  return thatThrowsIfAnswersDifferFromInput(matcher)(records, recordReferences.external).pipe(
-    Effect.map((matchedRecords) => suggestPlan(matchedRecords, recordReferences))
+  const queries = buildCandidateQueries(records, recordReferences.external)
+  return findCandidates(queries).pipe(
+    Effect.flatMap((answers) => attributeAnswers(randomResourceId, queries, answers)),
+    Effect.map((recordsWithCandidates) => suggestPlan(recordsWithCandidates, recordReferences))
   )
 }
 
