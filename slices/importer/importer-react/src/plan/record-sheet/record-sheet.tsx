@@ -28,8 +28,6 @@ interface RecordSheetProps {
   readonly referencedRecords: ReferencedRecords
   /** The record the sheet is open for, as `review` resolves it. */
   readonly resolved: PlanResolution.ResolvedRecord
-  /** Whether the write is in flight: no choice can be made until it settles. */
-  readonly writeInFlight: boolean
   /** Whether the files are read again under changed settings: no edit can be started until that settles. */
   readonly isReadingAgain: boolean
   /** Make the record under `key` the sheet's active record, in place of this one. */
@@ -62,7 +60,6 @@ const RecordSheet = ({
   review,
   referencedRecords,
   resolved,
-  writeInFlight,
   isReadingAgain,
   switchActiveRecord,
   onClosed,
@@ -92,13 +89,11 @@ const RecordSheet = ({
             review={review}
             resolved={resolved}
             title={recordSheetTitle}
-            writeInFlight={writeInFlight}
             openExistingRecordPicker={openExistingRecordPicker}
           />
           <ChangedFieldsSection
             review={review}
             resolved={resolved}
-            writeInFlight={writeInFlight}
             titleRef={recordSheetTitleRef}
           />
           <StubbedReferrersSection resolved={resolved} referrers={recordReferrers} />
@@ -110,7 +105,6 @@ const RecordSheet = ({
           />
           <RecordEditLinks
             entry={resolved.entry}
-            writeInFlight={writeInFlight}
             isReadingAgain={isReadingAgain}
             openResourceEditor={openResourceEditor}
             titleRef={recordSheetTitleRef}

@@ -4,6 +4,7 @@ import { Option } from 'effect'
 import { type JSX, useRef } from 'react'
 
 import { CHANGE_EDIT_LABEL, EDIT_JSON_LABEL } from '../../wording/plan-text.ts'
+import { useWriteInFlight } from '../../write-in-flight-context.ts'
 import { RemoveEditButton } from './remove-edit-button.tsx'
 import styles from './record-edit-links.module.css'
 
@@ -11,8 +12,6 @@ import styles from './record-edit-links.module.css'
 interface RecordEditLinksProps {
   /** The record's entry in the plan, edited or not. */
   readonly entry: PlanEntry.Type
-  /** Whether the write is in flight: no edit can be made until it settles. */
-  readonly writeInFlight: boolean
   /**
    * Whether the files are read again under changed settings: the read
    * again keeps no edit, so none is started or changed until it settles.
@@ -36,11 +35,11 @@ interface RecordEditLinksProps {
  */
 const RecordEditLinks = ({
   entry,
-  writeInFlight,
   isReadingAgain,
   openResourceEditor,
   titleRef,
 }: RecordEditLinksProps): JSX.Element => {
+  const writeInFlight = useWriteInFlight()
   const editLinkRef = useRef<HTMLButtonElement>(null)
   const isEdited = Option.isSome(entry.edit)
   return (
