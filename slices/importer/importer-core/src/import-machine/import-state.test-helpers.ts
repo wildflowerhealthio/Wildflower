@@ -184,8 +184,8 @@ const reviewIn = (state: State): Option.Option<Review> =>
     Planning: () => Option.none(),
     Failed: () => Option.none(),
     Reviewing: ({ reviewing: { review } }) => Option.some(review),
-    Writing: ({ review }) => Option.some(review),
-    Done: ({ review }) => Option.some(review),
+    Writing: ({ reviewing: { review } }) => Option.some(review),
+    Done: ({ reviewing: { review } }) => Option.some(review),
   })
 
 /** The planned batch of the review `state` holds: its batch as read, and its plan; `None` at a phase that holds none. */
@@ -312,7 +312,10 @@ const summaryOf = (state: State): Summary => ({
       ? state.lastReadAgainFailure
       : Option.none(),
   lastWriteFailure: state._tag === 'Reviewing' ? state.lastWriteFailure : Option.none(),
-  choicesNotKept: state._tag === 'Reviewing' ? state.reviewing.choicesNotKept : [],
+  choicesNotKept:
+    state._tag === 'Reviewing' || state._tag === 'Writing' || state._tag === 'Done'
+      ? state.reviewing.choicesNotKept
+      : [],
   waitingOn: waitingOnTagOf(state),
 })
 

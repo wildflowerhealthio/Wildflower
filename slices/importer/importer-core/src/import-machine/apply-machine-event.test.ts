@@ -833,7 +833,9 @@ describe('ImportMachine: the Review machine and the Writing machine: writing', (
       ],
       phase: 'Writing',
       sameReview: true,
-      done: State.Done({ review: reviewAt(before) }),
+      done: State.Done({
+        reviewing: { review: reviewAt(before), choicesNotKept: [], editsNotKept: [] },
+      }),
       doneGives: [],
     })
   })

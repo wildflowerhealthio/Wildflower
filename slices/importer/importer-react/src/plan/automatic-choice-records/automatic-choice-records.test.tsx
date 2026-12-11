@@ -227,7 +227,7 @@ describe('the plan page after one step', () => {
   })
 
   it('renders every card and no row when a write that failed settles back at the review it was sent from', () => {
-    // Arrange — a failed write goes back to the review it was handed on from, as it was
+    // Arrange — a failed write goes back to the review it was asked from, as it was
     const review = reviewAsRead()
 
     // Act
