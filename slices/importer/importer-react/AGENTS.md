@@ -39,8 +39,8 @@ the import and its machines, `ImportMachine`, `ReviewMachine`,
 write's
 `WriteFailure`, and the import
 plan the components read: `ImportPlan`, `PlanTotals`, `ImportWrite`,
-`IncomingRecord`, `RecordChoice`, `possibleMergesOfRecord`,
-`possibleMergeInto`, `possibleMergeIntoPicked`), `importer-fundamentals` (the `PickedFile` vocabulary and
+`IncomingRecord`, `RecordChoice`, `RecordReview` and `recordReviewOf`,
+`possibleMergesOfRecord`, `possibleMergeInto`, `possibleMergeIntoPicked`), `importer-fundamentals` (the `PickedFile` vocabulary and
 `FormatDecode`),
 each format's React package for its settings picker only
 (`lifelabs-pdf-importer-react`, `dicom-importer-react`; HAR has no settings and
@@ -434,10 +434,10 @@ The importer has no HTTP wire union to derive, so there is no separate
       sits under a `RecordSheetSection` (`record-sheet-section.tsx`, a
       region named by its small heading).
     - `record-choice/` — **On import**, the record's `RecordChoice`, always
-      shown: `recordChoiceFactsOf` reads the `RecordChoiceFacts`, how many
-      records reference the record, its possible merges, and why its
-      suggestion was made (`ReasonTag.suggestionReasonOf`);
-      `RecordChoiceSection` hands them to `RecordChoiceRadioGroup`.
+      shown: `RecordChoiceSection` hands `RecordChoiceRadioGroup` what the
+      review says of the record (importer-core's `recordReviewOf`): how many
+      records reference it and its possible merges, and, through
+      `ReasonTag.suggestionReasonOf`, why its suggestion was made.
     - `record-choice/record-choice-radio-group.tsx` —
       `RecordChoiceRadioGroup`, a record's choice in its sheet: one radio
       group named "On import", a card of stacked options, the chosen one
@@ -633,8 +633,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     record needs one (`PlanEntry.needsDecision`, read off its
     suggestion, so a decided record stays listed): the heading, why these
     records are asked about, and one `ManualInspectionRecordCard` per record in plan
-    order, rendered inline, each given how many records reference
-    it (`RecordReferences.referrersOf`), its possible merges, its DOM id (its
+    order, rendered inline, each given what the review says of its record
+    (importer-core's `recordReviewOf`: its entry, how many records
+    reference it, its possible merges), its DOM id (its
     index in the plan's entries, which a choice never changes;
     `manual-inspection-record-card-ids.ts`, which also gives its React key, its record key
     as text) and whether the write is in flight.
@@ -832,14 +833,14 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`hasSettings`). A record several sets bring is under the set it is listed
     under (`IncomingRecord.Type`'s `listedUnder`). Its rows come from
     `automatic-choice-record-row/automatic-choice-record-rows.ts`, the
-    `AutomaticChoiceRecordRows` namespace: a `Row` is the record's plan entry, its
-    label (`RowLabel`, never `Open`, since a record decided automatically
-    always has a choice), the differences of the merge its suggestion makes
-    (`suggestedDifferences`, importer-core's `suggestedDifferencesOf` over
-    the review's possible merges), its title and detail (`wording/row-text.ts`,
-    over the records the page titled once),
-    how many records reference it, its possible merges, each with the title
-    its option names it by, and its reason line (`reasonLineOf`): its
+    `AutomaticChoiceRecordRows` namespace: a `Row` is what the review says
+    of the record (importer-core's `RecordReview`, from `recordReviewOf`:
+    its plan entry, its label, how many records reference it and the
+    differences of the merge its suggestion makes), its label a `RowLabel`,
+    never `Open`, since a record decided automatically always has a choice,
+    its possible merges each with the title its option names it by, its
+    title and detail (`wording/row-text.ts`, over the records the page
+    titled once), and its reason line (`reasonLineOf`): its
     reason tag, for a Patient or Practitioner (`isPerson`) also its file and
     how many records reference it, then whether it is not needed. A row is
     made by `rowFromResolved`, for each record of the resolution that is
@@ -897,9 +898,9 @@ The importer has no HTTP wire union to derive, so there is no separate
   - `automatic-choice-record-row.tsx` and `manual-inspection-record-card.tsx` are `React.memo` over
     `propsAreEffectTsEqual` (react-kitchen-sink): a row or card renders again only
     when a prop changes in value (`Equal.equals`). The row is a `Data`
-    value, a card's possible merges a `Data` list (importer-core;
-    `possibleMergesOfRecord` answers a record with none with the same
-    empty list each time), and `openExistingRecordPicker` the same function on every
+    value, a card's record review a `Data` value whose possible merges are a
+    `Data` list (importer-core; `possibleMergesOfRecord` answers a record
+    with none with the same empty list each time), and `openExistingRecordPicker` the same function on every
     render. The actions and `openRecord` they read from context are the
     same on every render too, so opening or closing the record sheet renders
     no row again. So after
@@ -1083,7 +1084,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     `GRADED_ON_LINES`) is keyed by it.
   - `wording/reason-tag.ts` — why a record is suggested what it is: what a card's
     meta line counts (`decisionMatchesOf`), either kind of record's reason in
-    one line, as its sheet says it (`suggestionReasonOf`), and a row's tag,
+    one line, as its sheet says it (`suggestionReasonOf`, from the record's
+    `RecordReview`), and a row's tag,
     the suggestion's whatever the reviewer
     chose since: "Identifier match · same as existing", "Identifier match ·
     N field(s) differ" (`suggestedDifferences`), or, with no field differing
@@ -1578,7 +1580,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   with none of them, or with an action-required note alone, not, and an
   action-required note left out of its section's notes; `plan/wording/reason-tag.test.ts` and
   `plan/wording/row-text.test.ts` pin the tags, titles and details whole (a
-  reference to a record with no choice yet titled by that record);
+  reference to a record with no choice yet titled by that record), and the
+  suggestion reason a sheet says for a record that needs a decision and
+  one decided automatically;
   `plan/automatic-choice-records/automatic-choice-record-row/row-choice-select/row-choices.test.ts` pins the choice each effective choice selects, ", updated"
   exactly when the merge a choice stands for takes a current difference,
   and a choice's merge filling that possible merge's gaps, and
@@ -1693,8 +1697,6 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   kept anyway or gone back from, and a long value kept whole where its
   placeholder moved. Each
   section's folder holds its reading's test:
-  `record-choice/use-record-choice-facts.test.ts` pins the referrer count,
-  possible merges and suggestion reason On import reads;
   `changed-fields/use-chosen-contribution.test.ts` each changed field's
   values, whether it is taken or overwritten and the choice reversing its
   take, an

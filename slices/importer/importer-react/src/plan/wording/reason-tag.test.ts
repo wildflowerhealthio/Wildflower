@@ -1,6 +1,8 @@
 import { Difference, Suggestion } from '@wildflowerhealthio/importer-core/domain'
+import { recordReviewOf } from '@wildflowerhealthio/importer-core/review'
 import { describe, expect, it } from 'vite-plus/test'
 
+import { asRead, resolvedOf } from '../record-sheet/record-sheet.test-helpers.ts'
 import * as ReasonTag from './reason-tag.ts'
 
 /** Every reason a suggestion can give. */
@@ -48,6 +50,19 @@ describe('ReasonTag.reasonTagOf', () => {
       'Identifier match · 2 fields differ',
       'New · no match',
       'New · not referenced',
+    ])
+  })
+})
+
+describe('ReasonTag.suggestionReasonOf', () => {
+  it('says what a card counts for a record that needs a decision, and a row’s tag for one decided automatically', () => {
+    const review = asRead()
+    const reasonOf = (title: string): string =>
+      ReasonTag.suggestionReasonOf(recordReviewOf(review, resolvedOf(review, title)))
+
+    expect([reasonOf('U0'), reasonOf('Dr Bell')]).toEqual([
+      '2 possible matches · referenced by 1 record · same birthDate',
+      'New · no match',
     ])
   })
 })
