@@ -1,4 +1,4 @@
-import { DetachedResource, randomResourceId } from '@wildflowerhealthio/fhir-r4-adoption'
+import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
@@ -21,8 +21,7 @@ import {
   copiesOf,
   DifferencesMemo,
   FileSet,
-  MatchedExternalReference,
-  MatchedRecord,
+  ExternalReferenceCandidates,
   ImportPlan,
   PlanEntry,
   RecordChoice,
@@ -31,9 +30,9 @@ import {
 import { formatRegistry } from '../formats/index.ts'
 import {
   groupPlacedResources,
-  MatchedRecords,
-  matchAgainstServer,
-  type Matcher,
+  CandidateAnswers,
+  findCandidatesOnServer,
+  type FindCandidates,
   noServer,
   type ReadRegistry,
 } from '../planning/index.ts'
@@ -155,18 +154,18 @@ const namesake = (id: string): ResourceMatch.Candidate => ({
 })
 
 /** A server in which two Patients match every Patient of the import by name, and nothing else matches. */
-const twoNamesakes: Matcher<never, never> = (records, externalReferences) =>
+const twoNamesakes: FindCandidates<never, never> = (queries) =>
   Effect.succeed(
-    MatchedRecords.make({
-      externalReferences: externalReferences.map(MatchedExternalReference.unmatched),
-      records: records.map((record) =>
-        IncomingRecord.resourceOf(record).resourceType === 'Patient'
-          ? MatchedRecord.make(randomResourceId, {
-              record,
-              candidates: [namesake('p-1'), namesake('p-2')],
-              serverRecordUnderDerivedId: Option.none(),
-            })
-          : MatchedRecord.unmatched(record)
+    CandidateAnswers.make({
+      externalReferences: queries.externalReferences.map(() => []),
+      records: queries.records.map(({ record }) =>
+        CandidateAnswers.makeRecordAnswer({
+          candidates:
+            IncomingRecord.resourceOf(record).resourceType === 'Patient'
+              ? [namesake('p-1'), namesake('p-2')]
+              : [],
+          serverRecordUnderDerivedId: Option.none(),
+        })
       ),
     })
   )
@@ -199,9 +198,11 @@ const reasonsAndDifferencesOf = (imported: SuggestedImport): readonly unknown[] 
   const { recordReferences } = groupPlacedResources(copiesOf(imported))
   const plan = ImportPlan.make({
     entries,
-    differencesMemo: DifferencesMemo.of(entries),
+    differencesMemo: DifferencesMemo.make(entries),
     recordReferences,
-    matchedExternalReferences: recordReferences.external.map(MatchedExternalReference.unmatched),
+    externalReferenceCandidates: ExternalReferenceCandidates.fromEntries(
+      recordReferences.external.map((externalReference) => [externalReference, []])
+    ),
   })
   return entries.map((entry) => ({
     reason: entry.suggestion.reason._tag,
@@ -278,7 +279,7 @@ describe('importWithSuggestions', () => {
 
     // Act
     const { result: again } = await runAgainst(
-      importWithSuggestions(registry, picks, matchAgainstServer),
+      importWithSuggestions(registry, picks, findCandidatesOnServer),
       first.resources
     )
 

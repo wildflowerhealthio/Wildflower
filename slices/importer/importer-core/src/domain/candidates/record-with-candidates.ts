@@ -1,6 +1,6 @@
 /**
- * A matched record: an incoming record beside what the server holds of it,
- * and the id its record is written under if it is saved as new. Match
+ * A record with candidates: an incoming record beside what the server holds of it,
+ * and the id its record is written under if it is saved as new. Find candidates
  * decides that id.
  *
  * @packageDocumentation
@@ -32,7 +32,7 @@ interface Type {
 }
 
 /**
- * `record` matched: its `candidates`, the server record under its derived
+ * `record` beside what was found for it: its `candidates`, the server record under its derived
  * id, and its id if saved as new.
  *
  * @param mintId - Draws one id each time it is called; `randomResourceId`
@@ -62,7 +62,7 @@ const make = (
  * id. Nothing sits under its provisional id, so that is its id if saved as
  * new ({@link make}'s rule), and no id is drawn.
  */
-const unmatched = (record: IncomingRecord.Type): Type => ({
+const nothingFound = (record: IncomingRecord.Type): Type => ({
   record,
   candidates: [],
   serverRecordUnderDerivedId: Option.none(),
@@ -70,7 +70,7 @@ const unmatched = (record: IncomingRecord.Type): Type => ({
 })
 
 /** The server records among `candidates` found by identifier: each carries an identifier of the record. */
-const foundByIdentifier = (
+const resourceFoundByIdentifier = (
   candidates: readonly ResourceMatch.Candidate[]
 ): readonly FhirResourceWithId[] =>
   candidates.filter(({ by }) => by === 'identifier').map(({ resource }) => resource)
@@ -80,11 +80,11 @@ const foundByIdentifier = (
  * found by identifier and the one under its derived id, each once by literal
  * reference.
  */
-const serverCopiesOf = (matchedRecord: Type): readonly FhirResourceWithId[] =>
+const candidateServerResources = (recordWithCandidates: Type): readonly FhirResourceWithId[] =>
   dedupeInOrderBy(
     [
-      ...foundByIdentifier(matchedRecord.candidates),
-      ...Option.toArray(matchedRecord.serverRecordUnderDerivedId),
+      ...resourceFoundByIdentifier(recordWithCandidates.candidates),
+      ...Option.toArray(recordWithCandidates.serverRecordUnderDerivedId),
     ],
     literalReferenceOf
   )
@@ -95,10 +95,16 @@ const serverCopiesOf = (matchedRecord: Type): readonly FhirResourceWithId[] =>
  * (`MatchGrade.mayNotNeedAdditionalReview`), best grade first. A `possible`
  * match is not one.
  */
-const probableLookAlikesOf = (matchedRecord: Type): readonly FhirResourceWithId[] =>
-  matchedRecord.candidates
+const probableLookAlikesOf = (recordWithCandidates: Type): readonly FhirResourceWithId[] =>
+  recordWithCandidates.candidates
     .filter(({ by, grade }) => by === 'name' && MatchGrade.mayNotNeedAdditionalReview(grade))
     .map(({ resource }) => resource)
 
-export { foundByIdentifier, make, probableLookAlikesOf, serverCopiesOf, unmatched }
+export {
+  resourceFoundByIdentifier,
+  make,
+  probableLookAlikesOf,
+  candidateServerResources,
+  nothingFound,
+}
 export type { Type }

@@ -11,7 +11,7 @@ import { Option } from 'effect'
 import {
   type Difference,
   DifferencesMemo,
-  MatchedRecord,
+  RecordWithCandidates,
   RecordChoice,
   Suggestion,
   IncomingRecord,
@@ -21,7 +21,7 @@ import { MergeSequencesByExistingRecord } from '../../merging/index.ts'
 /** The facts a record's suggestion is read from. */
 interface SuggestionFacts {
   /** The record beside what the server holds of it. */
-  readonly matchedRecord: MatchedRecord.Type
+  readonly recordWithCandidates: RecordWithCandidates.Type
   /** Whether another incoming record references it. */
   readonly isReferenced: boolean
   /** What has accumulated into existing when this record's turn comes. */
@@ -41,7 +41,7 @@ const differencesFor = (
 ): readonly Difference.Type[] =>
   DifferencesMemo.differencesOf(
     facts.differencesMemo,
-    IncomingRecord.resourceOf(facts.matchedRecord.record),
+    IncomingRecord.resourceOf(facts.recordWithCandidates.record),
     MergeSequencesByExistingRecord.applyTo(facts.mergeSequencesSoFar, existing)
   )
 
@@ -73,7 +73,7 @@ const saveAsNew = (reason: Suggestion.Reason): Suggestion.Type =>
 
 /**
  * The suggestion for one record, from its server copies
- * (`MatchedRecord.serverCopiesOf`):
+ * (`RecordWithCandidates.candidateServerResources`):
  *
  * 1. Several server copies: Needs a decision, undecided, whether or not
  *    anything references it. That is several server records found by
@@ -88,13 +88,13 @@ const saveAsNew = (reason: Suggestion.Reason): Suggestion.Type =>
  *    referenced).
  */
 const suggestRecord = (facts: SuggestionFacts): Suggestion.Type => {
-  const serverCopies = MatchedRecord.serverCopiesOf(facts.matchedRecord)
+  const serverCopies = RecordWithCandidates.candidateServerResources(facts.recordWithCandidates)
   if (serverCopies.length > 1) {
     return Suggestion.make(Option.none(), Suggestion.SeveralIdentifierMatches())
   }
   const serverCopy = onlyElement(serverCopies)
   if (Option.isSome(serverCopy)) return suggestIdentifierMatch(facts, serverCopy.value)
-  const probableLookAlikes = MatchedRecord.probableLookAlikesOf(facts.matchedRecord)
+  const probableLookAlikes = RecordWithCandidates.probableLookAlikesOf(facts.recordWithCandidates)
   if (probableLookAlikes.length === 0) return saveAsNew(Suggestion.NoMatch())
   return facts.isReferenced
     ? suggestNameMatchReferenced(facts, probableLookAlikes)

@@ -1,6 +1,6 @@
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  MatchedRecord,
+  RecordWithCandidates,
   PlanEntry,
   RecordChoice,
   type RecordKey,
@@ -46,7 +46,7 @@ const reviewOfTyra = (choice: RecordChoice.Type): Review =>
   reviewedPlanOf(
     planOfEntries([
       PlanEntry.make(
-        MatchedRecord.make(countingMinter(), {
+        RecordWithCandidates.make(countingMinter(), {
           record: tyra,
           candidates: [{ resource: storedTyra, grade: 'certain', by: 'identifier' }],
           serverRecordUnderDerivedId: Option.none(),

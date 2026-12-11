@@ -5,7 +5,7 @@ import {
   PlanEntry,
   RecordChoice,
   type RecordKey,
-  MatchedRecord,
+  RecordWithCandidates,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { Array as Arr, Option } from 'effect'
@@ -43,7 +43,7 @@ const stored = storedOf({ ...tyraWire(), id: 's-1' })
 /** Tyra suggested `suggestion`, found by identifier as `stored` when `isFound`. */
 const entryOf = (suggestion: Suggestion.Type, isFound: boolean): PlanEntry.Type =>
   PlanEntry.make(
-    MatchedRecord.make(countingMinter(), {
+    RecordWithCandidates.make(countingMinter(), {
       record: tyra,
       candidates: isFound ? [{ resource: stored, grade: 'certain', by: 'identifier' }] : [],
       serverRecordUnderDerivedId: Option.none(),

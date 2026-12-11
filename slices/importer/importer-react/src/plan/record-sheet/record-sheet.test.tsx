@@ -7,7 +7,7 @@ import {
   Difference,
   ImportPlan,
   IncomingRecord,
-  MatchedRecord,
+  RecordWithCandidates,
   PlanEntry,
   RecordChoice,
   type RecordKey,
@@ -229,7 +229,7 @@ const reviewOfMatch = (
   reviewedPlanOf(
     planOfEntries([
       PlanEntry.make(
-        MatchedRecord.make(countingMinter(), {
+        RecordWithCandidates.make(countingMinter(), {
           record,
           candidates: [{ resource: stored, grade: 'certain', by: 'identifier' }],
           serverRecordUnderDerivedId: Option.none(),
@@ -249,7 +249,7 @@ const lookAlikeTyra = storedOf({ ...tyraWire({ birthDate: '1985-05-06' }), id: '
  */
 const reviewOfTyraUnderDerivedId = (chosen: Option.Option<RecordChoice.Type>): Review => {
   const suggested = PlanEntry.make(
-    MatchedRecord.make(countingMinter(), {
+    RecordWithCandidates.make(countingMinter(), {
       record: tyra,
       candidates: [{ resource: lookAlikeTyra, grade: 'possible', by: 'name' }],
       serverRecordUnderDerivedId: Option.some(storedTyra),
@@ -451,7 +451,7 @@ describe('RecordSheet', () => {
       reviewedPlanOf(
         planOfEntries([
           PlanEntry.make(
-            MatchedRecord.make(countingMinter(), {
+            RecordWithCandidates.make(countingMinter(), {
               record: tyra,
               candidates: [probableMatch(storedTyra)],
               serverRecordUnderDerivedId: Option.none(),
@@ -838,7 +838,7 @@ describe('RecordSheet references', () => {
     const review = reviewedPlanOf(
       planOfEntries([
         PlanEntry.make(
-          MatchedRecord.make(countingMinter(), {
+          RecordWithCandidates.make(countingMinter(), {
             record: incomingRecordOf(
               {
                 resourceType: 'Observation',

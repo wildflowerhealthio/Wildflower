@@ -71,11 +71,11 @@ const afterStep = (review: Review, step: Step): Review => {
     if (entry === undefined) throw new Error('The plan has entries')
     if (step._tag === 'Reset') return ReviewMachine.Event.ChoicesReset({ keys: [entry.record.key] })
     if (step._tag === 'ExistingPicked') {
-      const matched = entries.flatMap(({ candidates }) =>
+      const candidateRecords = entries.flatMap(({ candidates }) =>
         candidates.map(({ resource }) => resource)
       )
-      const existing = matched[step.existing % matched.length]
-      if (existing === undefined) throw new Error('The plan has matched records')
+      const existing = candidateRecords[step.existing % candidateRecords.length]
+      if (existing === undefined) throw new Error('The plan has records with candidates')
       return ReviewMachine.Event.ExistingRecordPicked({ key: entry.record.key, existing })
     }
     const choices: readonly RecordChoice.Type[] = [

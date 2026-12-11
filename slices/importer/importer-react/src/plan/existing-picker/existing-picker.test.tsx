@@ -6,7 +6,7 @@ import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import {
   PlanEntry,
   RecordChoice,
-  MatchedRecord,
+  RecordWithCandidates,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { Array as Arr, Option } from 'effect'
@@ -49,13 +49,13 @@ let queryClient: QueryClient
 
 /** Tyra Banks as `a.har` brings her, matched to nothing and suggested new. */
 const tyra = PlanEntry.make(
-  MatchedRecord.unmatched(incomingRecordOf(tyraWire(), 'Tyra Banks')),
+  RecordWithCandidates.nothingFound(incomingRecordOf(tyraWire(), 'Tyra Banks')),
   Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
 )
 
 /** Dr. Brown as `a.har` brings him, matched to nothing and suggested new. */
 const brown = PlanEntry.make(
-  MatchedRecord.unmatched(
+  RecordWithCandidates.nothingFound(
     incomingRecordOf(
       { resourceType: 'Practitioner', name: [{ family: 'Brown', prefix: ['Dr.'] }] },
       'Dr. Brown'

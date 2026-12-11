@@ -1,5 +1,5 @@
 import {
-  MatchedRecord,
+  RecordWithCandidates,
   PlanEntry,
   RecordChoice,
   Suggestion,
@@ -20,7 +20,7 @@ import * as AutomaticChoiceRecordRows from './automatic-choice-record-rows.ts'
 describe('AutomaticChoiceRecordRows.rowFromResolved', () => {
   it('gives a person’s row a reason line that names its file, and another record’s row one that does not', () => {
     const newTyra = PlanEntry.make(
-      MatchedRecord.unmatched(incomingRecordOf(tyraWire(), 'Tyra')),
+      RecordWithCandidates.nothingFound(incomingRecordOf(tyraWire(), 'Tyra')),
       Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
     )
 
