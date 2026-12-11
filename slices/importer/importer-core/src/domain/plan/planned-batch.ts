@@ -10,12 +10,12 @@ import type {
   FileImporter,
   FileSetNote,
   FormatDecode,
+  PickedFile,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, type DateTime, Option } from 'effect'
 
 import type { FormatKind } from '../../formats/index.ts'
 import * as FileSet from '../batch/file-set.ts'
-import type { UnrecognizedFile } from '../batch/unrecognized-file.ts'
 import type * as PlacedResource from '../records/placed-resource.ts'
 import type * as ImportPlan from './import-plan.ts'
 
@@ -26,7 +26,7 @@ interface BatchAsRead {
   /** The picks a format claimed that are in no file set (its `groupBy` rejected them), in pick order. */
   readonly unreadableFiles: readonly FormatDecode.UnreadableFile[]
   /** The picks no registered format claimed, in pick order. */
-  readonly unrecognizedFiles: readonly UnrecognizedFile[]
+  readonly unrecognizedFiles: readonly PickedFile.Type[]
   /**
    * When the files were first read. A person's name in use is judged at
    * this instant, so the page names a person the same way after a read

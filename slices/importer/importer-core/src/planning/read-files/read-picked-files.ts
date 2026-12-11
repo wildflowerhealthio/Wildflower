@@ -10,7 +10,7 @@ import { Array as Arr, Effect } from 'effect'
 
 import type { BatchAsRead, FileSet } from '../../domain/index.ts'
 import type { FormatKind, FormatSettings } from '../../formats/index.ts'
-import { claimedEntries, claimPicks, type ReadRegistry, unrecognizedFileOf } from './claim-picks.ts'
+import { claimedEntries, claimPicks, type ReadRegistry } from './claim-picks.ts'
 import { fileSetsOf } from './file-sets-of.ts'
 
 /**
@@ -76,7 +76,7 @@ const readPickedFiles = <R>(
     (formats): Omit<BatchAsRead, 'readAt'> => ({
       fileSets: formats.flatMap(({ fileSets }) => fileSets),
       unreadableFiles: formats.flatMap(({ unreadableFiles }) => unreadableFiles),
-      unrecognizedFiles: unrecognized.map(unrecognizedFileOf),
+      unrecognizedFiles: unrecognized,
     })
   )
 }

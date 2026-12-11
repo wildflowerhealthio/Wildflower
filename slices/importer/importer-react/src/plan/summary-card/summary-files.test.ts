@@ -65,7 +65,7 @@ const unreadableStudy = FileSet.unreadable({
 })
 
 describe('SummaryFiles', () => {
-  it('lists the file set, then the files nothing was read from, each file of a file set that could not be read among them, and counts every picked file', () => {
+  it('lists the file set, then the files nothing was read from, each file of a file set that could not be read among them, each keyed by its format and pick, and counts every picked file', () => {
     const tyra = needingDecision(incomingRecordOf(tyraWire(), 'Tyra'), [
       probableMatch(storedOf({ ...tyraWire(), id: 's-1' })),
     ])
@@ -74,22 +74,27 @@ describe('SummaryFiles', () => {
       ...review,
       fileSets: [...review.fileSets, unreadableStudy],
       unreadableFiles: [unreadableHar(pickedFile('broken.har'))],
-      unrecognizedFiles: [{ id: 'n', title: 'notes.txt', files: [pickedFile('notes.txt')] }],
+      unrecognizedFiles: [pickedFile('notes.txt')],
     }
 
     const fileLines = SummaryFiles.fileLinesFromBatch(review.totals, batch)
 
     expect({
       pickedFileCount: SummaryFiles.pickedFileCountOf(review.totals, batch),
-      fileLines: fileLines.map(({ title, line, failed }) => ({ title, failed, line })),
+      fileLines,
     }).toEqual({
       pickedFileCount: 5,
       fileLines: [
-        { title: 'a.har', failed: false, line: fileLines[0]?.line },
-        { title: 'broken.har', failed: true, line: UNREADABLE_LINE },
-        { title: 'scan-1.dcm', failed: true, line: UNREADABLE_LINE },
-        { title: 'scan-2.dcm', failed: true, line: UNREADABLE_LINE },
-        { title: 'notes.txt', failed: true, line: NOT_RECOGNISED_LINE },
+        { key: fileLines[0]?.key, title: 'a.har', failed: false, line: fileLines[0]?.line },
+        { key: 'har/0:broken.har', title: 'broken.har', failed: true, line: UNREADABLE_LINE },
+        { key: 'dicom/0:scan-1.dcm', title: 'scan-1.dcm', failed: true, line: UNREADABLE_LINE },
+        { key: 'dicom/0:scan-2.dcm', title: 'scan-2.dcm', failed: true, line: UNREADABLE_LINE },
+        {
+          key: 'unrecognized/0:notes.txt',
+          title: 'notes.txt',
+          failed: true,
+          line: NOT_RECOGNISED_LINE,
+        },
       ],
     })
   })
