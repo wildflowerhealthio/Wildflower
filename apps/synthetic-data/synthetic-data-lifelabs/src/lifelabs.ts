@@ -1,8 +1,4 @@
-import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
-import { type FhirResource, withSubject } from '@wildflowerhealthio/fhir-r4/resources'
-import { DecodedFileSet, SectionedList } from '@wildflowerhealthio/importer-fundamentals'
 import {
-  decodedReportsOf,
   LabNumber,
   type LifeLabsReport,
   type ReportPatient,
@@ -17,13 +13,13 @@ import {
   type Story,
   StoryDay,
 } from '@wildflowerhealthio/synthetic-data-fundamentals/story'
-import { Data, DateTime, Effect, type ParseResult } from 'effect'
+import { Data, DateTime, Effect } from 'effect'
 
 import { type LabRequisition, Laboratory, PrintedRange } from './story/index.ts'
 
 /**
- * The LifeLabs generator: a story's lab draws as the FHIR resources the LifeLabs
- * PDF import makes of them, filed on the person's pharmacy Patient.
+ * The LifeLabs generator: a story's lab draws as the reports a LifeLabs
+ * laboratory prints.
  *
  * @remarks
  * Each day's draws are one report ({@link reportsOf}) — a `Report` as
@@ -33,18 +29,6 @@ import { type LabRequisition, Laboratory, PrintedRange } from './story/index.ts'
  * result, `HI`/`LO` flag, reference range, unit, lab licence and comments, as
  * the {@link Laboratory.Laboratory} prints them. Nothing here names a person or
  * a value: the story, laboratory and requisition carry them.
- * {@link render} runs those reports through the importer's own synthesis
- * (`decodedReportsOf`, what its decode yields of their print) and adopts them
- * with `DecodedFileSet.adopt` (each record under the id its key derives, its
- * references to the set's other records resolved), then:
- *
- * - drops the `Patient` the report's patient block makes — the person already
- *   has one, from their pharmacy — and points every `Observation` and
- *   `DiagnosticReport` `subject` at that pharmacy Patient instead;
- * - keeps the `Practitioner`s the requisition names.
- *
- * Nothing is PDF-shaped: no PDF is printed, so there is no source-file
- * `DocumentReference` and no `meta.source`.
  *
  * Specimens are collected in the morning (fasting) and reported the same
  * evening, at minutes hashed from the person and day; the report's printed
@@ -76,12 +60,6 @@ const LATEST_COLLECTION_MINUTE = 10 * 60 + 45
 /** Minutes from collection to the report: five to ten hours, the same evening. */
 const EARLIEST_REPORT_AFTER_MINUTES = 5 * 60
 const LATEST_REPORT_AFTER_MINUTES = 10 * 60
-
-/**
- * The key prefix {@link render} adopts the reports' records under: no PDF is
- * printed, so no picked file gives one, and nothing reads the importer-assigned keys.
- */
-const IMPORTER_ASSIGNED_KEY_PREFIX = 'unprinted-lifelabs-report/'
 
 /**
  * The province that issued every person's health card: the `HC #` a report
@@ -302,43 +280,4 @@ const reportsOf = (
       )
   )
 
-/**
- * The story's lab results as the LifeLabs import makes them, on the person's
- * pharmacy Patient.
- *
- * @param asOf - The as-of instant every story day is dated from; only its UTC
- *   calendar day matters
- * @param story - Whose draws are reported
- * @param laboratory - The lab the specimens go to, and how it prints each test
- * @param requisition - The clinicians the reports name
- * @param pharmacyPatient - A reference to the Patient the person's pharmacy
- *   import makes (`rexallPatientReferenceOf`, `shoppersPatientReferenceOf`),
- *   which every result's `subject` is
- * @returns The adopted resources in the order a writer persists them — each
- *   report's newly named `Practitioner`s, then its `Observation`s and its
- *   `DiagnosticReport` — with no `Patient`; the same for the same inputs.
- *   Fails with {@link UncataloguedLabTest} when a draw names a test the
- *   laboratory does not print, or a `ParseError` when the synthesis does not
- *   satisfy its `fhir-r4` schema
- */
-const render = (
-  asOf: DateTime.Utc,
-  story: Story.Story,
-  laboratory: Laboratory.Laboratory,
-  requisition: LabRequisition.LabRequisition,
-  pharmacyPatient: ReferenceType
-): Effect.Effect<readonly FhirResource[], UncataloguedLabTest | ParseResult.ParseError> =>
-  Effect.gen(function* () {
-    const reports = yield* reportsOf(asOf, story, laboratory, requisition)
-    const decoded = yield* decodedReportsOf(reports, {
-      timeZone: laboratory.timeZone,
-      healthCardProvince: HEALTH_CARD_PROVINCE,
-    })
-    const adopted = yield* DecodedFileSet.adopt(decoded, IMPORTER_ASSIGNED_KEY_PREFIX)
-    return SectionedList.rows(adopted.sectionedList)
-      .map((row) => row.resource)
-      .filter((resource) => resource.resourceType !== 'Patient')
-      .map(withSubject(pharmacyPatient))
-  })
-
-export { HEALTH_CARD_PROVINCE, render, reportsOf, UncataloguedLabTest }
+export { HEALTH_CARD_PROVINCE, reportsOf, UncataloguedLabTest }
