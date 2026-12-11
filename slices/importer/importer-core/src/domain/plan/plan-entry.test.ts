@@ -21,7 +21,8 @@ import * as Suggestion from './suggestion.ts'
 
 /**
  * Covers what a plan entry says of itself: its effective choice, its
- * label, whether it needs a decision, and whether the reviewer changed it.
+ * label, whether it needs a decision, whether the reviewer changed it, and
+ * whether an edit stands under another choice.
  */
 
 const prescriptionKey = PlacedResource.recordKeyOf(prescription)
@@ -150,6 +151,43 @@ describe('PlanEntry.reviewedResourceOf', () => {
 
     // Assert
     expect(reviewed).toEqual([IncomingRecord.resourceOf(suggested.record), edit])
+  })
+})
+
+describe('PlanEntry.keepsEdit', () => {
+  it('should keep an edit between two choices when neither merges, or both merge into one existing record whatever fields each takes', () => {
+    // Arrange — Dr. Brown with no suggestion, under each choice beside where its edit stands
+    const undecided = entryOf(
+      [drBrown],
+      Suggestion.make(Option.none(), Suggestion.NameMatchReferenced())
+    )
+    const choices: readonly (readonly [Option.Option<RecordChoice.Type>, string])[] = [
+      [Option.none(), 'no merge'],
+      [Option.some(RecordChoice.SaveAsNewRecord()), 'no merge'],
+      [Option.some(RecordChoice.DontAdd()), 'no merge'],
+      [Option.some(RecordChoice.mergeTakingNoField(storedBrown)), 'Dr. Brown merged'],
+      [
+        Option.some(
+          RecordChoice.MergeIntoExistingRecord({
+            existing: storedBrown,
+            fieldsTaken: HashSet.make('gender'),
+          })
+        ),
+        'Dr. Brown merged',
+      ],
+      [Option.some(RecordChoice.mergeTakingNoField(storedTyra)), 'Tyra merged'],
+    ]
+    const entries = choices.map(([chosen]) => ({ ...undecided, chosen }))
+
+    // Act
+    const keepsEdit = entries.map((before) =>
+      entries.map((after) => PlanEntry.keepsEdit(before, after))
+    )
+
+    // Assert
+    expect(keepsEdit).toEqual(
+      choices.map(([, beforePlace]) => choices.map(([, afterPlace]) => beforePlace === afterPlace))
+    )
   })
 })
 
