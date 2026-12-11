@@ -1,6 +1,6 @@
 import { cleanup, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { FileSetOrigin, RequestedSettings } from '@wildflowerhealthio/importer-core/domain'
+import { RequestedSettings } from '@wildflowerhealthio/importer-core/domain'
 import { FileSetNote } from '@wildflowerhealthio/importer-fundamentals'
 import { DateTime } from 'effect'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
@@ -16,9 +16,7 @@ afterEach(cleanup)
 /** A capture with no rows, whose decode noted a response it could not read and two pages no importer reads. */
 const NOTED_CAPTURE: AutomaticChoiceSections.FileSet = {
   placed: readUnderDefaultSettings(
-    FileSetOrigin.fromPickedFiles('har', [
-      { id: '0:a.har', fileName: 'a.har', bytes: new Uint8Array() },
-    ]),
+    { format: 'har', pickedFiles: [{ id: '0:a.har', fileName: 'a.har', bytes: new Uint8Array() }] },
     []
   ),
   rowsByResourceType: [],
@@ -35,9 +33,9 @@ describe('FileSetSection', () => {
     renderInPlanContexts(
       <FileSetSection
         fileSet={NOTED_CAPTURE}
-        batchFileSets={[NOTED_CAPTURE.placed]}
         requestedSettings={RequestedSettings.empty}
         now={DateTime.unsafeMake('2026-12-09T12:00:00Z')}
+        batch={{ fileSets: [NOTED_CAPTURE.placed] }}
         plan={planOfEntries([])}
       />
     )

@@ -1,8 +1,5 @@
-import type {
-  FileSet,
-  ImportPlan,
-  RequestedSettings,
-} from '@wildflowerhealthio/importer-core/domain'
+import type { RequestedSettings } from '@wildflowerhealthio/importer-core/domain'
+import { type BatchAsRead, type ImportPlan } from '@wildflowerhealthio/importer-core/domain'
 import { FileSetNote } from '@wildflowerhealthio/importer-fundamentals'
 import type { DateTime } from 'effect'
 import { type JSX, useId } from 'react'
@@ -19,12 +16,12 @@ import styles from './file-set-section.module.css'
 interface FileSetSectionProps {
   /** The file set it is of: the file set as placed, its rows by resource type, and the notes it says. */
   readonly fileSet: AutomaticChoiceSections.FileSet
-  /** Every file set of the batch, read or not, which its Settings can set to its own. */
-  readonly batchFileSets: readonly FileSet.Type[]
   /** Each file set's settings as the reviewer last set them. */
   readonly requestedSettings: RequestedSettings.Type
   /** The instant a person's name in use is judged at. */
   readonly now: DateTime.DateTime
+  /** The batch as read: the existing-record picker names a record's file by its file sets, and its Settings can set them, read or not, to its own. */
+  readonly batch: Pick<BatchAsRead, 'fileSets'>
   /** The plan under review, which the existing-record picker shows a merge's differences in. */
   readonly plan: ImportPlan.Type
 }
@@ -39,13 +36,13 @@ interface FileSetSectionProps {
  */
 const FileSetSection = ({
   fileSet,
-  batchFileSets,
   requestedSettings,
   now,
+  batch,
   plan,
 }: FileSetSectionProps): JSX.Element => {
   const { placed, rowsByResourceType, notesSaidInSection } = fileSet
-  const { formatTitle, fileNames } = fileSetTitleOf(placed.origin)
+  const { formatTitle, fileNames } = fileSetTitleOf(placed)
   const lineNotes = notesSaidInSection.filter(FileSetNote.is('AttentionNeeded'))
   const foldedNotes = notesSaidInSection.filter(FileSetNote.is('Routine'))
   const headingDomId = useId()
@@ -69,6 +66,7 @@ const FileSetSection = ({
           rows={rows}
           menu={<SetEveryRecordMenu rows={rows} />}
           now={now}
+          batch={batch}
           plan={plan}
         />
       ))}
@@ -83,7 +81,7 @@ const FileSetSection = ({
       )}
       <FileSettings
         fileSet={placed}
-        batchFileSets={batchFileSets}
+        batchFileSets={batch.fileSets}
         requestedSettings={requestedSettings}
       />
       {foldedNotes.length === 0 ? null : <RoutineNotes notes={foldedNotes} />}

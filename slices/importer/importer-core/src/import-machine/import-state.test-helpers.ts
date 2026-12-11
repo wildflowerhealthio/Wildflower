@@ -24,7 +24,7 @@ import {
   BATCH,
   LIFELABS_IN_VANCOUVER,
   READ_AT,
-  REPORT_ORIGIN,
+  REPORT_ID,
 } from '../testing/planned-batch.test-helpers.ts'
 import { type WriteFailure, WritingMachine } from '../writing/index.ts'
 import { apply } from './apply.ts'
@@ -62,7 +62,7 @@ const writingEvent = (event: WritingMachine.Event): Event => Event.WritingMachin
 const lifeLabsZoneChanged = (
   formatSettings: FormatSettings['lifelabs-pdf'] = LIFELABS_IN_VANCOUVER
 ): Event =>
-  Event.SettingsChanged({ format: 'lifelabs-pdf', origins: [REPORT_ORIGIN], formatSettings })
+  Event.SettingsChanged({ format: 'lifelabs-pdf', fileSetIds: [REPORT_ID], formatSettings })
 
 /** `state` after each of `events`, in order, and every side effect they gave. */
 const folded = (state: State, events: readonly Event[]): Transition =>
@@ -132,7 +132,8 @@ const readUnderSettingsIn = <K extends FormatKind>(
   fileSet: FileSet.Of<K>
 ): FileSet.Of<K> =>
   FileSet.read({
-    origin: fileSet.origin,
+    format: fileSet.format,
+    pickedFiles: fileSet.pickedFiles,
     settings: RequestedSettings.requestedSettingsOf(settings, fileSet),
     records: [],
     notes: [],

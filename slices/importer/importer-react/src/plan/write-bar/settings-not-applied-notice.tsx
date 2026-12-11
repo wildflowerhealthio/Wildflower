@@ -1,3 +1,4 @@
+import { type BatchAsRead, fileSetWithId } from '@wildflowerhealthio/importer-core/domain'
 import type { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
 import { Notice } from '@wildflowerhealthio/react-tundraish'
 import { Array as Arr, Match } from 'effect'
@@ -9,6 +10,8 @@ import { settingsNotAppliedMessage, TRY_AGAIN_LABEL } from '../wording/plan-text
 
 /** What {@link SettingsNotAppliedNotice} reads. */
 interface SettingsNotAppliedNoticeProps {
+  /** The batch as read, whose file sets the notice names. */
+  readonly batch: Pick<BatchAsRead, 'fileSets'>
   /** Whether the plan shown was read under the reviewer's settings. */
   readonly settingsStatus: SettingsStatus
 }
@@ -19,13 +22,17 @@ interface SettingsNotAppliedNoticeProps {
  * last read again failed, with Try again. Nothing otherwise.
  */
 const SettingsNotAppliedNotice = ({
+  batch,
   settingsStatus,
 }: SettingsNotAppliedNoticeProps): JSX.Element | null => {
   const { askToReadAgain } = useImportActions()
   return Match.value(settingsStatus).pipe(
-    Match.tag('NotApplied', ({ origins, readAgainFailure }) => (
+    Match.tag('NotApplied', ({ fileSetIds, readAgainFailure }) => (
       <Notice tone="danger" action={{ label: TRY_AGAIN_LABEL, onClick: askToReadAgain }}>
-        {settingsNotAppliedMessage(Arr.map(origins, fileSetTitleOf), readAgainFailure)}
+        {settingsNotAppliedMessage(
+          Arr.map(fileSetIds, (fileSetId) => fileSetTitleOf(fileSetWithId(batch, fileSetId))),
+          readAgainFailure
+        )}
       </Notice>
     )),
     Match.orElse(() => null)

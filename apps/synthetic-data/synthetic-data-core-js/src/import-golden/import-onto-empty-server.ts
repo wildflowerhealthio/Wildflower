@@ -94,7 +94,7 @@ const suggestedImportOf = (
 
 /** Every format that read a file set of `imported`, in registry order. */
 const claimedFormatsOf = (imported: SuggestedImport): readonly FormatKind[] =>
-  formatKinds.filter((format) => imported.fileSets.some(({ origin }) => origin.format === format))
+  formatKinds.filter((format) => imported.fileSets.some((fileSet) => fileSet.format === format))
 
 /** Every source file among `imported`'s resources, beside the claimed format it is a source file of. */
 const sourceFilesOf = (
@@ -155,7 +155,7 @@ const importOntoEmptyServer = (
       ...imported.unreadableFiles.map(({ title }) => title),
       ...imported.fileSets
         .filter(Predicate.not(FileSet.isRead))
-        .flatMap(({ origin }) => origin.pickedFiles.map(({ fileName }) => fileName)),
+        .flatMap(({ pickedFiles }) => pickedFiles.map(({ fileName }) => fileName)),
     ]
     if (unread.length > 0) return yield* Effect.fail(`Not read: ${unread.join(', ')}`)
 
@@ -174,7 +174,7 @@ const importOntoEmptyServer = (
         claimedFormatsOf(imported).map((format) => [
           format,
           imported.fileSets
-            .filter(({ origin }) => origin.format === format)
+            .filter((fileSet) => fileSet.format === format)
             .flatMap((fileSet) => notesOf(REGISTRY, imported, fileSet)),
         ])
       ),

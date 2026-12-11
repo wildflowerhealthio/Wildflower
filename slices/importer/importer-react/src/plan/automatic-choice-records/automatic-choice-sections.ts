@@ -7,11 +7,7 @@
  *
  * @packageDocumentation
  */
-import {
-  FileSetOrigin,
-  notesOf,
-  type FileSet as PlacedFileSet,
-} from '@wildflowerhealthio/importer-core/domain'
+import { notesOf, type FileSet as PlacedFileSet } from '@wildflowerhealthio/importer-core/domain'
 import { type FormatKind } from '@wildflowerhealthio/importer-core/formats'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { FileSetNote } from '@wildflowerhealthio/importer-fundamentals'
@@ -59,8 +55,8 @@ interface Sections {
  */
 type ReviewedPlan = Pick<Review, 'fileSets' | 'plan' | 'resolution' | 'possibleMerges' | 'readAt'>
 
-/** The file set a row's record is listed under, by its id. */
-const fileSetIdOf = (row: Row): string => FileSetOrigin.idOf(row.entry.record.listedUnder)
+/** The id of the file set a row's record is listed under. */
+const fileSetIdOf = (row: Row): PlacedFileSet.Id<FormatKind> => row.entry.record.listedUnder
 
 /** Whether `format` has settings a reviewer can change: a settings picker in the registry. */
 const hasSettings = (format: FormatKind): boolean =>
@@ -113,14 +109,14 @@ const sectionsFromReview = (
     groupInOrder(others, fileSetIdOf).map(({ key, items }) => [key, items] as const)
   )
   const fileSets = Arr.filterMap(review.fileSets, (placed) => {
-    const rows = HashMap.get(rowsByFileSet, FileSetOrigin.idOf(placed.origin)).pipe(
+    const rows = HashMap.get(rowsByFileSet, placed.id).pipe(
       Option.getOrElse((): readonly Row[] => [])
     )
     const notesSaidInSection = notesOf(formatRegistry, review, placed).filter(
       Predicate.not(FileSetNote.is('ActionRequired'))
     )
     const hasSomethingToShow =
-      rows.length > 0 || notesSaidInSection.length > 0 || hasSettings(placed.origin.format)
+      rows.length > 0 || notesSaidInSection.length > 0 || hasSettings(placed.format)
     return hasSomethingToShow
       ? Option.some({
           placed,

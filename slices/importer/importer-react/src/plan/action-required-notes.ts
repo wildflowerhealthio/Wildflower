@@ -4,11 +4,7 @@
  *
  * @packageDocumentation
  */
-import {
-  type BatchAsRead,
-  type FileSetOrigin,
-  notesOf,
-} from '@wildflowerhealthio/importer-core/domain'
+import { type BatchAsRead, type FileSet, notesOf } from '@wildflowerhealthio/importer-core/domain'
 import { FileSetNote } from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr } from 'effect'
@@ -18,7 +14,7 @@ import { formatRegistry } from '../registry.ts'
 /** One action-required note, and every file set it is a note of. */
 interface ActionRequiredNote {
   readonly note: FileSetNote.Type
-  readonly fileSets: Arr.NonEmptyReadonlyArray<FileSetOrigin.Type>
+  readonly fileSets: Arr.NonEmptyReadonlyArray<FileSet.Type>
 }
 
 /**
@@ -38,7 +34,7 @@ const actionRequiredNotesOf = (
     batch.fileSets.flatMap((fileSet) =>
       notesOf(formatRegistry, batch, fileSet)
         .filter(FileSetNote.is('ActionRequired'))
-        .map((note) => ({ note, fileSet: fileSet.origin }))
+        .map((note) => ({ note, fileSet }))
     ),
     ({ note }) => note
   ).map(({ key, items }) => ({ note: key, fileSets: Arr.map(items, ({ fileSet }) => fileSet) }))

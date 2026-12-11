@@ -1,7 +1,14 @@
 import { DateTime } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { incomingRecordOf, storedOf, tyraWire } from '../plan.test-helpers.ts'
+import {
+  batchOf,
+  incomingRecordOf,
+  needingDecision,
+  planOfEntries,
+  storedOf,
+  tyraWire,
+} from '../plan.test-helpers.ts'
 import * as RecordText from './record-text.ts'
 
 const NOW = DateTime.unsafeMake('2026-11-27T12:00:00Z')
@@ -66,9 +73,10 @@ describe('RecordText.titleOfResource', () => {
 
 describe('RecordText.fileTitleOf', () => {
   it('is the name of the file the record came from', () => {
-    expect(RecordText.fileTitleOf(incomingRecordOf(tyraWire(), 'Patient/p-1', 'b.har'))).toBe(
-      'b.har'
-    )
+    const record = incomingRecordOf(tyraWire(), 'Patient/p-1', 'b.har')
+    const batch = batchOf(planOfEntries([needingDecision(record, [])]))
+
+    expect(RecordText.fileTitleOf(batch, record)).toBe('b.har')
   })
 })
 

@@ -7,7 +7,6 @@ import {
   type BatchAsRead,
   copiesOf,
   FileSet,
-  FileSetOrigin,
   type PlannedBatch,
   RequestedSettings,
 } from '../domain/index.ts'
@@ -20,7 +19,7 @@ import {
   LIFELABS_IN_VANCOUVER,
   plannedBatchOf,
   READ_AT,
-  SETTINGS_BY_ORIGIN_WITH_VANCOUVER,
+  SETTINGS_BY_ID_WITH_VANCOUVER,
 } from '../testing/planned-batch.test-helpers.ts'
 import {
   patientsPlannedIn,
@@ -48,9 +47,8 @@ const { Event, SideEffect, State } = PlanningMachine
 const SAMPLE_BATCH: Omit<BatchAsRead, 'readAt'> = {
   fileSets: [
     FileSet.read({
-      origin: FileSetOrigin.fromPickedFiles('har', [
-        { id: '0:a.har', fileName: 'a.har', bytes: new TextEncoder().encode('a.har') },
-      ]),
+      format: 'har',
+      pickedFiles: [{ id: '0:a.har', fileName: 'a.har', bytes: new TextEncoder().encode('a.har') }],
       settings: null,
       records: SAMPLE_COPIES,
       notes: [],
@@ -81,7 +79,7 @@ const BATCH_AS_READ: BatchAsRead = { ...BATCH, readAt: READ_AT }
 /** The read again of {@link BATCH_AS_READ}, its report's settings set to Vancouver. */
 const READ_AGAIN = SideEffect.ReadFilesAgain({
   batch: BATCH_AS_READ,
-  settings: SETTINGS_BY_ORIGIN_WITH_VANCOUVER,
+  settings: SETTINGS_BY_ID_WITH_VANCOUVER,
 })
 
 /** The side effects an outcome gives, and the state it continues at; `None` for an outcome that does not continue. */
@@ -116,7 +114,7 @@ describe('PlanningMachine.startReadingFiles and startReadingFilesAgain', () => {
 
     // Act
     const changed = PlanningMachine.startReadingFilesAgain(
-      SETTINGS_BY_ORIGIN_WITH_VANCOUVER,
+      SETTINGS_BY_ID_WITH_VANCOUVER,
       plannedBatch
     )
     const unchanged = PlanningMachine.startReadingFilesAgain(RequestedSettings.empty, plannedBatch)
@@ -347,7 +345,7 @@ describe('PlanningMachine.handleReadFilesSideEffect and handleReadFilesAgainSide
     const batch = read._tag === 'FilesWereRead' ? { ...read.batch, readAt: READ_AT } : BATCH_AS_READ
     const sideEffect = SideEffect.ReadFilesAgain({
       batch,
-      settings: SETTINGS_BY_ORIGIN_WITH_VANCOUVER,
+      settings: SETTINGS_BY_ID_WITH_VANCOUVER,
     })
 
     // Act
@@ -401,8 +399,8 @@ describe('PlanningMachine.handleReadFilesSideEffect and handleReadFilesAgainSide
     const [first, second] = batch.fileSets
     if (first === undefined || second === undefined) throw new Error('Two file sets are read')
     const settings = RequestedSettings.withSettingsChanged(RequestedSettings.empty, {
-      format: first.origin.format,
-      origins: [first.origin],
+      format: first.format,
+      fileSetIds: [first.id],
       formatSettings: LIFELABS_IN_VANCOUVER,
     })
     decodedFiles.length = 0
@@ -439,7 +437,7 @@ describe('PlanningMachine.handleReadFilesSideEffect and handleReadFilesAgainSide
           Effect.map((answer) => (answer._tag === 'FilesWereRead' ? answer.batch : BATCH_AS_READ))
         )
       ),
-      settings: SETTINGS_BY_ORIGIN_WITH_VANCOUVER,
+      settings: SETTINGS_BY_ID_WITH_VANCOUVER,
     })
     const { layer, logSink } = LoggingLayerTest.make()
 
@@ -542,7 +540,7 @@ describe('PlanningMachine.handleSideEffect', () => {
     const {
       destination: readingFilesAgain,
       sideEffects: [readFilesAgain],
-    } = PlanningMachine.startReadingFilesAgain(SETTINGS_BY_ORIGIN_WITH_VANCOUVER, plannedBatch)
+    } = PlanningMachine.startReadingFilesAgain(SETTINGS_BY_ID_WITH_VANCOUVER, plannedBatch)
 
     // Act
     const finished = await Effect.runPromise(

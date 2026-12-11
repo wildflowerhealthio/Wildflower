@@ -6,7 +6,6 @@
  *
  * @packageDocumentation
  */
-export * as FileSetOrigin from './records/file-set-origin.ts'
 export * as PlacedResource from './records/placed-resource.ts'
 export * as RecordKey from './records/record-key.ts'
 export * as IncomingRecord from './records/incoming-record.ts'
@@ -28,6 +27,7 @@ export * as ImportPlan from './plan/import-plan.ts'
 export {
   type BatchAsRead,
   copiesOf,
+  fileSetWithId,
   notesOf,
   type NotesRegistry,
   type PlannedBatch,

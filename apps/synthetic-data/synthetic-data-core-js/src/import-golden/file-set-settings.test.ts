@@ -100,8 +100,8 @@ describe('file sets of one format read under different settings', () => {
     )
     const fileSetOf = (fileName: string): FileSet.Type =>
       Option.getOrThrow(
-        Arr.findFirst(read.fileSets, ({ origin }) =>
-          origin.pickedFiles.some((pickedFile) => pickedFile.fileName === fileName)
+        Arr.findFirst(read.fileSets, ({ pickedFiles }) =>
+          pickedFiles.some((pickedFile) => pickedFile.fileName === fileName)
         )
       )
     const [studyA, studyB, reportA, reportB] = [
@@ -112,17 +112,17 @@ describe('file sets of one format read under different settings', () => {
     ].map(fileSetOf)
     if (
       studyA === undefined ||
-      studyB?.origin.format !== 'dicom' ||
+      studyB?.format !== 'dicom' ||
       reportA === undefined ||
-      reportB?.origin.format !== 'lifelabs-pdf'
+      reportB?.format !== 'lifelabs-pdf'
     )
       throw new Error('Two studies and two reports are read')
 
     // Act — study b read again under Tokyo, report b under another province
     const [studyBInTokyo, reportBOther] = await run(
       Effect.all([
-        readFileSetAgain(registry, studyB.origin, makeDicomSettings({ timeZone: TOKYO })),
-        readFileSetAgain(registry, reportB.origin, lifeLabsSettingsIn('Other')),
+        readFileSetAgain(registry, studyB, makeDicomSettings({ timeZone: TOKYO })),
+        readFileSetAgain(registry, reportB, lifeLabsSettingsIn('Other')),
       ])
     )
     const fileSets = [studyA, studyBInTokyo, reportA, reportBOther]
@@ -169,12 +169,10 @@ describe('file sets of one format read under different settings', () => {
       Effect.flatMap(reportPick('report.pdf'), (pick) => readPickedFiles(registry, [pick]))
     )
     const [report] = read.fileSets
-    if (report?.origin.format !== 'lifelabs-pdf') throw new Error('One report is read')
+    if (report?.format !== 'lifelabs-pdf') throw new Error('One report is read')
 
     // Act
-    const readUnderOntario = await run(
-      readFileSetAgain(registry, report.origin, lifeLabsSettingsIn('ON'))
-    )
+    const readUnderOntario = await run(readFileSetAgain(registry, report, lifeLabsSettingsIn('ON')))
 
     // Assert
     expect({

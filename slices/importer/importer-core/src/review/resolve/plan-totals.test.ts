@@ -52,15 +52,17 @@ describe('PlanTotals.recordsOf', () => {
 })
 
 describe('PlanTotals.make and makeFileSetCounts', () => {
-  it('should hold the overall counts beside each file set’s line, its origin and its counts', () => {
+  it('should hold the overall counts beside each file set’s line, its file set’s id and its counts', () => {
     // Arrange
     const overall = PlanTotals.makeCounts((label) => (label === 'Create' ? 2 : 0), 0)
     const fileSet = PlanTotals.makeCounts((label) => (label === 'Create' ? 1 : 0), 0)
 
     // Act
-    const totals = PlanTotals.make(overall, [PlanTotals.makeFileSetCounts(tyraA.origin, fileSet)])
+    const totals = PlanTotals.make(overall, [
+      PlanTotals.makeFileSetCounts(tyraA.fileSetId, fileSet),
+    ])
 
     // Assert
-    expect(totals).toEqual({ overall, fileSets: [{ origin: tyraA.origin, counts: fileSet }] })
+    expect(totals).toEqual({ overall, fileSets: [{ fileSetId: tyraA.fileSetId, counts: fileSet }] })
   })
 })

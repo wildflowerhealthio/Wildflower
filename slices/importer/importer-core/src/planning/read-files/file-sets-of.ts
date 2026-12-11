@@ -16,7 +16,7 @@ import {
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Effect, Order, type ParseResult } from 'effect'
 
-import { FileSet, FileSetOrigin, PlacedResource } from '../../domain/index.ts'
+import { FileSet, PlacedResource } from '../../domain/index.ts'
 import type { FormatKind, FormatSettings } from '../../formats/index.ts'
 import { linkAndStamp, mintSourceFiles, type PlacingFormat } from './place-decoded.ts'
 
@@ -36,7 +36,8 @@ import { linkAndStamp, mintSourceFiles, type PlacingFormat } from './place-decod
 const placeFileSet = <K extends FormatKind>(
   importer: PlacingFormat,
   settings: FormatSettings[K],
-  origin: FileSetOrigin.Of<K>,
+  format: K,
+  pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>,
   fileSet: DecodedFileSet.Type
 ): Effect.Effect<
   FileSet.Of<K>,
@@ -47,16 +48,18 @@ const placeFileSet = <K extends FormatKind>(
     const sourceFiles = yield* mintSourceFiles(fileSet)
     const placed = yield* DecodedFileSet.placedRecordsOf(fileSet.sectionedList, randomResourceId)
     const { sourceFiles: linked, records } = yield* linkAndStamp(importer, sourceFiles, {
-      sectionedList: DecodedFileSet.placedRowsOf(placed, FileSetOrigin.keyPrefixOf(origin)),
+      sectionedList: DecodedFileSet.placedRowsOf(placed, FileSet.keyPrefixOf(pickedFiles)),
       notes: fileSet.notes,
     })
+    const fileSetId = FileSet.idOf(format, pickedFiles)
     return FileSet.read({
-      origin,
+      format,
+      pickedFiles,
       settings,
       records: [
-        ...linked.map((sourceFile) => PlacedResource.fromSourceFile(origin, sourceFile)),
+        ...linked.map((sourceFile) => PlacedResource.fromSourceFile(fileSetId, sourceFile)),
         ...SectionedList.rows(records.sectionedList).map((row) =>
-          PlacedResource.fromPlacedRow(origin, row)
+          PlacedResource.fromPlacedRow(fileSetId, row)
         ),
       ],
       notes: records.notes,
@@ -76,9 +79,11 @@ const finishedFileSetOf = <K extends FormatKind>(
   format: K,
   fileSet: DecodedFileSet.Type
 ): Effect.Effect<FileSet.Of<K>> => {
-  const origin = FileSetOrigin.fromFileSet(format, fileSet)
-  return placeFileSet(importer, settings, origin, fileSet).pipe(
-    Effect.catchAll((error) => Effect.succeed(FileSet.unreadable({ origin, settings, error }))),
+  const pickedFiles = Arr.map(fileSet.pickedFiles, ({ pickedFile }) => pickedFile)
+  return placeFileSet(importer, settings, format, pickedFiles, fileSet).pipe(
+    Effect.catchAll((error) =>
+      Effect.succeed(FileSet.unreadable({ format, pickedFiles, settings, error }))
+    ),
     Effect.provideService(PickedFile.Format, importer.sourceFileFormat)
   )
 }
@@ -87,8 +92,8 @@ const finishedFileSetOf = <K extends FormatKind>(
 const firstPickedFileOrder = <K extends FormatKind>(
   files: readonly PickedFile.Type[]
 ): Order.Order<FileSet.Of<K>> =>
-  Order.mapInput(Order.number, ({ origin }: FileSet.Of<K>) => {
-    const { id } = Arr.headNonEmpty(origin.pickedFiles)
+  Order.mapInput(Order.number, ({ pickedFiles }: FileSet.Of<K>) => {
+    const { id } = Arr.headNonEmpty(pickedFiles)
     return files.findIndex((file) => file.id === id)
   })
 
@@ -125,11 +130,7 @@ const fileSetsOf = <K extends FormatKind>(
         [
           ...finished,
           ...decoded.unreadableFileSets.map(({ pickedFiles, error }) =>
-            FileSet.unreadable({
-              origin: FileSetOrigin.fromPickedFiles(decoded.format, pickedFiles),
-              settings,
-              error,
-            })
+            FileSet.unreadable({ format: decoded.format, pickedFiles, settings, error })
           ),
         ],
         firstPickedFileOrder<K>(decoded.files)

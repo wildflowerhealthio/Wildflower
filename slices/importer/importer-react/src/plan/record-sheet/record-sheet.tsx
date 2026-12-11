@@ -6,6 +6,7 @@ import { Option } from 'effect'
 import type { JSX } from 'react'
 
 import { ExistingPicker } from '../existing-picker/existing-picker.tsx'
+import * as RecordText from '../wording/record-text.ts'
 import type { ReferencedRecords } from '../wording/row-text.ts'
 import { ChangedFieldsSection } from './changed-fields/changed-fields-section.tsx'
 import { WrittenReferenceDetails } from './details/written-reference-details.tsx'
@@ -85,6 +86,7 @@ const RecordSheet = ({
             ref={recordSheetTitleRef}
             title={recordSheetTitle}
             entry={resolved.entry}
+            fileTitle={RecordText.fileTitleOf(review, resolved.entry.record)}
           />
           <RecordChoiceSection
             review={review}

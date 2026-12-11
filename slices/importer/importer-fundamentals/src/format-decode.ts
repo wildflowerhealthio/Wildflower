@@ -27,9 +27,14 @@ import type { Array as Arr, ParseResult } from 'effect'
 import type * as DecodedFileSet from './decoded-file-set.ts'
 import type * as PickedFile from './picked-file.ts'
 
+/** The id of one format's files: its format's tag, a slash, then text over the files, so its type names its format. */
+type Id<TFormat extends string> = `${TFormat}/${string}`
+
 /** The id of one format's files — deterministic in its files and their order. */
-const makeId = (format: string, files: readonly PickedFile.Type[]): string =>
-  `${format}/${files.map((file) => file.id).join(',')}`
+const makeId = <TFormat extends string>(
+  format: TFormat,
+  files: readonly PickedFile.Type[]
+): Id<TFormat> => `${format}/${files.map((file) => file.id).join(',')}`
 
 /** The title one format's files are reported under: their names, in pick order. */
 const titleOf = (files: readonly PickedFile.Type[]): string =>
@@ -90,4 +95,4 @@ const makeUnreadableFile = (
 })
 
 export { keyPrefix, makeFileId, makeId, makeUnreadableFile, sourceFileKey, titleOf }
-export type { Decoded, UnreadableFile, UnreadableFileSet }
+export type { Decoded, Id, UnreadableFile, UnreadableFileSet }

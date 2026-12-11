@@ -7,7 +7,8 @@
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Option, Record } from 'effect'
 
-import { PlanEntry, FileSetOrigin } from '../../domain/index.ts'
+import { type FileSet, PlanEntry } from '../../domain/index.ts'
+import type { FormatKind } from '../../formats/index.ts'
 import type * as PlanResolution from './plan-resolution.ts'
 import * as PlanTotals from './plan-totals.ts'
 
@@ -28,13 +29,13 @@ const countsOf = (records: readonly PlanResolution.ResolvedRecord[]): PlanTotals
 
 /** A resolved record beside one file set that brought it. */
 interface BroughtRecord {
-  readonly origin: FileSetOrigin.Type
+  readonly fileSetId: FileSet.Id<FormatKind>
   readonly resolved: PlanResolution.ResolvedRecord
 }
 
 /** `resolved` beside each file set that brought its record (`IncomingRecord.Type`'s `broughtBy`). */
 const broughtBy = (resolved: PlanResolution.ResolvedRecord): readonly BroughtRecord[] =>
-  resolved.entry.record.broughtBy.map((origin) => ({ origin, resolved }))
+  resolved.entry.record.broughtBy.map((fileSetId) => ({ fileSetId, resolved }))
 
 /**
  * `resolution`'s counts: overall, and for each file set the records it
@@ -44,10 +45,10 @@ const broughtBy = (resolved: PlanResolution.ResolvedRecord): readonly BroughtRec
 const countTotals = (resolution: PlanResolution.Type): PlanTotals.Type =>
   PlanTotals.make(
     countsOf(resolution),
-    groupInOrder(resolution.flatMap(broughtBy), ({ origin }) => FileSetOrigin.idOf(origin)).map(
+    groupInOrder(resolution.flatMap(broughtBy), ({ fileSetId }) => fileSetId).map(
       ({ items: brought }) =>
         PlanTotals.makeFileSetCounts(
-          Arr.headNonEmpty(brought).origin,
+          Arr.headNonEmpty(brought).fileSetId,
           countsOf(brought.map(({ resolved }) => resolved))
         )
     )

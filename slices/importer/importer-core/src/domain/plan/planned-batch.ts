@@ -11,12 +11,11 @@ import type {
   FileSetNote,
   FormatDecode,
 } from '@wildflowerhealthio/importer-fundamentals'
-import type { DateTime } from 'effect'
+import { Array as Arr, type DateTime, Option } from 'effect'
 
 import type { FormatKind } from '../../formats/index.ts'
 import * as FileSet from '../batch/file-set.ts'
 import type { UnrecognizedFile } from '../batch/unrecognized-file.ts'
-import * as FileSetOrigin from '../records/file-set-origin.ts'
 import type * as PlacedResource from '../records/placed-resource.ts'
 import type * as ImportPlan from './import-plan.ts'
 
@@ -65,11 +64,7 @@ const otherReadFileSetsOfFormat = (
 ): readonly FileSet.Read[] =>
   fileSets
     .filter(FileSet.isRead)
-    .filter(
-      ({ origin }) =>
-        origin.format === fileSet.origin.format &&
-        !FileSetOrigin.equivalence(origin, fileSet.origin)
-    )
+    .filter(({ id, format }) => format === fileSet.format && id !== fileSet.id)
 
 /**
  * Every note of `fileSet` in `batch`: those its decode left, then those its
@@ -88,11 +83,25 @@ const notesOf = (
   fileSet: FileSet.Type
 ): readonly FileSetNote.Type[] => {
   if (!FileSet.isRead(fileSet)) return []
-  const { notesAcrossFileSets = (): readonly FileSetNote.Type[] => [] } =
-    registry[fileSet.origin.format]
+  const { notesAcrossFileSets = (): readonly FileSetNote.Type[] => [] } = registry[fileSet.format]
   const others = otherReadFileSetsOfFormat(batch.fileSets, fileSet)
   return [...fileSet.notes, ...notesAcrossFileSets(resourcesOf(fileSet), others.map(resourcesOf))]
 }
 
-export { copiesOf, notesOf }
+/**
+ * The file set of `batch` whose id is `fileSetId`.
+ *
+ * @throws When `batch` holds no file set of that id, a defect: every id a
+ *   batch's records, totals and settings status name is one of its file
+ *   sets', and a read again gives each file set back under its id.
+ */
+const fileSetWithId = (
+  batch: Pick<BatchAsRead, 'fileSets'>,
+  fileSetId: FileSet.Id<FormatKind>
+): FileSet.Type =>
+  Arr.findFirst(batch.fileSets, ({ id }) => id === fileSetId).pipe(
+    Option.getOrThrowWith(() => new Error(`The batch holds no file set ${fileSetId}`))
+  )
+
+export { copiesOf, fileSetWithId, notesOf }
 export type { BatchAsRead, NotesRegistry, PlannedBatch }

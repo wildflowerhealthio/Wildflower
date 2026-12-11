@@ -10,6 +10,7 @@ import {
   recordKeyText,
 } from '../manual-inspection-record-card-ids.ts'
 import { CountLabel, NEEDS_A_DECISION_LINE } from '../wording/plan-text.ts'
+import * as RecordText from '../wording/record-text.ts'
 import { ManualInspectionRecordCard } from './manual-inspection-record-card/manual-inspection-record-card.tsx'
 import styles from './manual-inspection-records.module.css'
 
@@ -39,6 +40,7 @@ const ManualInspectionRecords = ({
   const { openExistingRecordPicker, existingRecordPicker } = useExistingRecordPicking(
     headingRef,
     review.readAt,
+    review,
     review.plan,
     entriesNeedingDecision
   )
@@ -57,6 +59,7 @@ const ManualInspectionRecords = ({
             key={recordKeyText(entry.record.key)}
             entry={entry}
             now={review.readAt}
+            fileTitle={RecordText.fileTitleOf(review, entry.record)}
             referrers={
               RecordReferences.referrersOf(review.plan.recordReferences, entry.record.key).length
             }

@@ -38,6 +38,8 @@ interface ManualInspectionRecordCardProps {
   readonly entry: PlanEntry.Type
   /** The instant a person's name in use is judged at. */
   readonly now: DateTime.DateTime
+  /** The title of the file the record is listed under (`RecordText.fileTitleOf`). */
+  readonly fileTitle: string
   /** How many records of the import reference it. */
   readonly referrers: number
   /** The existing records it could merge into, with what merging into each would change. */
@@ -78,6 +80,7 @@ interface ManualInspectionRecordCardProps {
 const UnmemoisedManualInspectionRecordCard = ({
   entry,
   now,
+  fileTitle,
   referrers,
   possibleMerges,
   domId,
@@ -91,7 +94,6 @@ const UnmemoisedManualInspectionRecordCard = ({
   const choice = PlanEntry.effectiveChoice(entry)
   const isOpen = Option.isNone(choice)
   const title = RecordText.titleOf(now, record)
-  const fileTitle = RecordText.fileTitleOf(record)
   const resourceType = IncomingRecord.resourceTypeOf(record)
   const fields = MergeDifferences.differingFieldsOf(possibleMerges).filter(
     (field) => field !== 'name'

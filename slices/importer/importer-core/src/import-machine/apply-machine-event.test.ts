@@ -23,8 +23,8 @@ import {
   lifeLabsSettingsInZone,
   outcomeOf,
   READ_AT,
-  REPORT_ORIGIN,
-  SETTINGS_BY_ORIGIN_WITH_VANCOUVER,
+  REPORT_ID,
+  SETTINGS_BY_ID_WITH_VANCOUVER,
 } from '../testing/planned-batch.test-helpers.ts'
 import { planOf } from '../testing/resolve-plan.test-helpers.ts'
 import { WriteFailure, WritingMachine } from '../writing/index.ts'
@@ -661,7 +661,7 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
           ...SETTLED,
           settingsStatus: Option.some(
             SettingsStatus.NotApplied({
-              origins: [REPORT_ORIGIN],
+              fileSetIds: [REPORT_ID],
               readAgainFailure: Option.some(why),
             })
           ),
@@ -669,7 +669,7 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
           lastWriteFailure: Option.some(WriteFailure.Unanswered()),
         },
         sameReview: true,
-        requestedSettings: SETTINGS_BY_ORIGIN_WITH_VANCOUVER,
+        requestedSettings: SETTINGS_BY_ID_WITH_VANCOUVER,
       }))
     )
   })
@@ -707,7 +707,7 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
 
     // Assert — the failure is still held, and said of neither state
     const notApplied = Option.some(
-      SettingsStatus.NotApplied({ origins: [REPORT_ORIGIN], readAgainFailure: Option.none() })
+      SettingsStatus.NotApplied({ fileSetIds: [REPORT_ID], readAgainFailure: Option.none() })
     )
     expect([changedWhileWriting, afterWriteFailed].map(summaryOf)).toEqual([
       {
@@ -739,7 +739,7 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
     // Assert
     const notApplied = Option.some(
       SettingsStatus.NotApplied({
-        origins: [REPORT_ORIGIN],
+        fileSetIds: [REPORT_ID],
         readAgainFailure: Option.some(ReadAgainFailure.ReadingFilesFailed()),
       })
     )
@@ -797,7 +797,7 @@ describe('ImportMachine: the Review machine and the Writing machine: writing', (
     expect(summaryOf(afterWriteFailed)).toEqual({
       ...SETTLED,
       settingsStatus: Option.some(
-        SettingsStatus.NotApplied({ origins: [REPORT_ORIGIN], readAgainFailure: Option.none() })
+        SettingsStatus.NotApplied({ fileSetIds: [REPORT_ID], readAgainFailure: Option.none() })
       ),
       lastWriteFailure: Option.some(WriteFailure.Unanswered()),
     })

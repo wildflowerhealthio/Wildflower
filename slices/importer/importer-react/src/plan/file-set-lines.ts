@@ -5,8 +5,8 @@
  *
  * @packageDocumentation
  */
+import { type BatchAsRead, fileSetWithId } from '@wildflowerhealthio/importer-core/domain'
 import type { PlanTotals } from '@wildflowerhealthio/importer-core/review'
-import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 
 import { type FileSetTitle, fileSetTitleOf } from './file-set-title.ts'
 import { fileSetLine } from './wording/plan-text.ts'
@@ -20,11 +20,14 @@ interface FileSetLine {
   readonly line: string
 }
 
-/** The line of each file set of `totals`, in its order. */
-const fileSetLinesOf = (totals: PlanTotals.Type): readonly FileSetLine[] =>
-  totals.fileSets.map(({ origin, counts }) => ({
-    key: FormatDecode.makeId(origin.format, origin.pickedFiles),
-    title: fileSetTitleOf(origin),
+/** The line of each file set of `totals`, in its order, titled from its file set in `batch`. */
+const fileSetLinesOf = (
+  totals: PlanTotals.Type,
+  batch: Pick<BatchAsRead, 'fileSets'>
+): readonly FileSetLine[] =>
+  totals.fileSets.map(({ fileSetId, counts }) => ({
+    key: fileSetId,
+    title: fileSetTitleOf(fileSetWithId(batch, fileSetId)),
     line: fileSetLine(counts),
   }))
 

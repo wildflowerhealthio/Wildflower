@@ -12,7 +12,7 @@ import { type RunAuthed, useRunAuthed } from '@wildflowerhealthio/fhir-r4-react'
 import type { FhirR4ResourcesHttpApiClient } from '@wildflowerhealthio/fhir-r4/clients'
 import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  type FileSetOrigin,
+  type FileSet,
   type RecordChoice,
   type RecordKey,
 } from '@wildflowerhealthio/importer-core/domain'
@@ -89,7 +89,7 @@ interface ImportActions {
   readonly resetChoices: (keys: Iterable<RecordKey.Type>) => Promise<ChoiceChangeOutcome>
   /**
    * Deliver `SettingsChanged`: make `formatSettings` the settings of the
-   * file sets of `origins`, each of `format`, at Reviewing and Writing. At
+   * file sets of `fileSetIds`, each of `format`, at Reviewing and Writing. At
    * Reviewing it also starts a read again: every file set whose settings
    * are not those it was read under is read again, and the batch is
    * planned again. The reviewer's choices are kept for the records the new
@@ -97,7 +97,7 @@ interface ImportActions {
    */
   readonly changeSettings: <K extends FormatKind>(
     format: K,
-    origins: Arr.NonEmptyReadonlyArray<FileSetOrigin.Of<K>>,
+    fileSetIds: Arr.NonEmptyReadonlyArray<FileSet.Id<K>>,
     formatSettings: FormatSettings[K]
   ) => void
   /**
@@ -256,8 +256,8 @@ const actionsOf = (
       deliverToReview(ReviewMachine.Event.ChoicesReset({ keys: Arr.fromIterable(keys) }))
       return CHANGED
     },
-    changeSettings: (format, origins, formatSettings) => {
-      deliver(ImportMachine.Event.SettingsChanged({ format, origins, formatSettings }))
+    changeSettings: (format, fileSetIds, formatSettings) => {
+      deliver(ImportMachine.Event.SettingsChanged({ format, fileSetIds, formatSettings }))
     },
     askToReadAgain: () => {
       deliver(ImportMachine.Event.ReadAgainAsked())
