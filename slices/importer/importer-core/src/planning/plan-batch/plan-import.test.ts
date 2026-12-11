@@ -32,6 +32,7 @@ import {
   stored,
   tyraWire,
 } from '../../testing/plan-import.test-helpers.ts'
+import { resolutionOf } from '../../testing/resolve-plan.test-helpers.ts'
 import * as MatchAnswers from './match/match-answers.ts'
 import type * as MatchQueries from './match/match-queries.ts'
 import { matchAgainstServer, type Matcher, noServer } from './match/matcher.ts'
@@ -147,7 +148,7 @@ const ehrAndLabFile = (): FormatDecode.Decoded<'har'> =>
 
 describe('planImport', () => {
   it('should find a re-imported source file and record the same as existing under their derived ids', async () => {
-    // Arrange
+    // Arrange — the server's Tyra lacks her identifier, so her merge adds it
     const copies = await Effect.runPromise(
       placedCopiesOf({ sourceFileFormat }, decodedOf([['tyra', detached(tyraWire)]]))
     )
@@ -166,10 +167,10 @@ describe('planImport', () => {
 
     // Assert
     expect({
-      labels: result.entries.map(PlanEntry.labelOf),
+      labels: resolutionOf(result).map(({ label }) => label),
       records: reasonsAndDifferencesOf(result),
     }).toEqual({
-      labels: ['LinkToExisting', 'LinkToExisting'],
+      labels: ['LinkToExisting', 'Update'],
       records: Array.from({ length: 2 }, () => ({
         reason: 'OneIdentifierMatch',
         differences: Option.some([]),

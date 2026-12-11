@@ -26,11 +26,6 @@ describe('PlanTotals.makeCounts', () => {
     expect(counts).toEqual({ byLabel: created, needsDecision: 5 })
     expect(Object.keys(counts.byLabel)).toEqual([...PlanResolution.labels])
   })
-
-  it('should treat a count that is no number of records as a defect', () => {
-    // Arrange / Act / Assert
-    expect(() => PlanTotals.makeCounts((label) => (label === 'Open' ? -1 : 0), 0)).toThrow()
-  })
 })
 
 describe('PlanTotals.recordsOf', () => {

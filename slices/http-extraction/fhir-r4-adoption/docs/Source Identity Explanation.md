@@ -325,7 +325,7 @@ import (to build a source-server URL, say) reads it there, never off
 `resource.id`. `adoptedReferenceOf(system, Type, id)` is the literal
 reference the import stores the record with that key under, spelled as
 `adopt` resolves one, for a resource written outside that source that must point at what
-its import stores (a synthetic lab result filed on the Patient a
+its import stores (a synthetic DICOM image filed on the Patient a
 pharmacy import made); `fhir-r4/resources`' `withSubject` files such a
 resource on it.
 

@@ -20,8 +20,9 @@ import * as RecordChoice from './record-choice.ts'
 import * as Suggestion from './suggestion.ts'
 
 /**
- * Covers what a plan entry says of itself: its effective choice, its
- * label, whether it needs a decision, and whether the reviewer changed it.
+ * Covers what a plan entry says of itself: its effective choice, whether
+ * it needs a decision, whether the reviewer changed it, and whether an
+ * edit stands under another choice.
  */
 
 const prescriptionKey = PlacedResource.recordKeyOf(prescription)
@@ -30,46 +31,6 @@ const drBrownKey = PlacedResource.recordKeyOf(drBrown)
 /** The entry of the record under `key` in `plan`. */
 const entryUnder = (plan: ImportPlan.Type, key: RecordKey.Type): PlanEntry.Type =>
   Option.getOrThrow(ImportPlan.get(plan, key))
-
-describe('PlanEntry.labelOf', () => {
-  it('should label each suggested entry by its effective choice', () => {
-    // Arrange / Act
-    const labels = samplePlan().entries.map(PlanEntry.labelOf)
-
-    // Assert
-    expect(labels).toEqual(['Update', 'Create', 'LinkToExisting'])
-  })
-
-  it('should label a record the reviewer does not add DontAdd', () => {
-    // Arrange / Act
-    const chosen = ImportPlan.choose(samplePlan(), [prescriptionKey], RecordChoice.DontAdd())
-
-    // Assert
-    expect(PlanEntry.labelOf(entryUnder(chosen, prescriptionKey))).toBe('DontAdd')
-  })
-
-  it('should label a linking entry Update once it is edited', () => {
-    // Arrange / Act
-    const edited = ImportPlan.setEdit(samplePlan(), drBrownKey, Option.some(drBrown.resource))
-
-    // Assert
-    expect(PlanEntry.labelOf(entryUnder(edited, drBrownKey))).toBe('Update')
-  })
-
-  it('should label an entry whose choice is undecided Open', () => {
-    // Arrange
-    const undecided = entryOf(
-      [drBrown],
-      Suggestion.make(Option.none(), Suggestion.NameMatchReferenced())
-    )
-
-    // Act
-    const label = PlanEntry.labelOf(undecided)
-
-    // Assert
-    expect(label).toBe('Open')
-  })
-})
 
 describe('PlanEntry.needsDecision', () => {
   it('should list an entry under Needs a decision by its suggestion’s reason alone', () => {
@@ -150,6 +111,43 @@ describe('PlanEntry.reviewedResourceOf', () => {
 
     // Assert
     expect(reviewed).toEqual([IncomingRecord.resourceOf(suggested.record), edit])
+  })
+})
+
+describe('PlanEntry.keepsEdit', () => {
+  it('should keep an edit between two choices when neither merges, or both merge into one existing record whatever fields each takes', () => {
+    // Arrange — Dr. Brown with no suggestion, under each choice beside where its edit stands
+    const undecided = entryOf(
+      [drBrown],
+      Suggestion.make(Option.none(), Suggestion.NameMatchReferenced())
+    )
+    const choices: readonly (readonly [Option.Option<RecordChoice.Type>, string])[] = [
+      [Option.none(), 'no merge'],
+      [Option.some(RecordChoice.SaveAsNewRecord()), 'no merge'],
+      [Option.some(RecordChoice.DontAdd()), 'no merge'],
+      [Option.some(RecordChoice.mergeTakingNoField(storedBrown)), 'Dr. Brown merged'],
+      [
+        Option.some(
+          RecordChoice.MergeIntoExistingRecord({
+            existing: storedBrown,
+            fieldsTaken: HashSet.make('gender'),
+          })
+        ),
+        'Dr. Brown merged',
+      ],
+      [Option.some(RecordChoice.mergeTakingNoField(storedTyra)), 'Tyra merged'],
+    ]
+    const entries = choices.map(([chosen]) => ({ ...undecided, chosen }))
+
+    // Act
+    const keepsEdit = entries.map((before) =>
+      entries.map((after) => PlanEntry.keepsEdit(before, after))
+    )
+
+    // Assert
+    expect(keepsEdit).toEqual(
+      choices.map(([, beforePlace]) => choices.map(([, afterPlace]) => beforePlace === afterPlace))
+    )
   })
 })
 

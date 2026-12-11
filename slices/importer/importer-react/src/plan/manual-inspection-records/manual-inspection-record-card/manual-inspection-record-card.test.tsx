@@ -7,8 +7,8 @@ import {
   MatchedRecord,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
-import { possibleMergesOf, possibleMergesOfRecord } from '@wildflowerhealthio/importer-core/review'
-import { DateTime, Option } from 'effect'
+import { recordReviewOf } from '@wildflowerhealthio/importer-core/review'
+import { Array as Arr, Data, DateTime, Option } from 'effect'
 import type * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -20,6 +20,7 @@ import {
   incomingRecordOf,
   planOfEntries,
   needingDecision,
+  reviewedPlanOf,
   tyraWire,
   probableMatch,
   storedOf,
@@ -75,8 +76,8 @@ const renderCard = (
 }
 
 /**
- * The card of `entry`, referenced by `referrers` records, alone in its
- * plan, rendered under the page's contexts. It gives the `makeChoice` those
+ * The card of `entry`, alone in its plan but counted as referenced by
+ * `referrers` records, rendered under the page's contexts. It gives the `makeChoice` those
  * hold, its props, and a function that renders it again with `props` under
  * the same contexts.
  */
@@ -89,13 +90,15 @@ const renderEntry = (
   readonly renderAgain: (props: ManualInspectionRecordCardProps) => void
 } => {
   const plan = planOfEntries([entry])
+  const review = reviewedPlanOf(plan)
   const makeChoice = vi.fn<ImportActions['makeChoice']>()
   const props: ManualInspectionRecordCardProps = {
-    entry,
+    recordReview: Data.struct({
+      ...recordReviewOf(review, Option.getOrThrow(Arr.head(review.resolution))),
+      referrers,
+    }),
     now: NOW,
     fileTitle: RecordText.fileTitleOf(batchOf(plan), entry.record),
-    referrers,
-    possibleMerges: possibleMergesOfRecord(possibleMergesOf(plan), entry.record.key),
     domId: 'import-plan-record-0',
     writeInFlight: false,
     openExistingRecordPicker: vi.fn(),
@@ -207,6 +210,23 @@ describe('ManualInspectionRecordCard', () => {
       screen.getByText('· 2 records keep the display “Tyra Banks” with no reference')
     ).toBeDefined()
     expect(screen.queryByText(/will reference/u)).toBeNull()
+  })
+
+  it('titles a record and an existing record by their summaries, as their rows do', () => {
+    // Arrange — an Observation the plan titles by its literal, matched to a stored one alike but for its id
+    const wire = { resourceType: 'Observation', status: 'final', code: { text: 'Weight' } }
+    const weight = incomingRecordOf(wire, 'Observation/o-1')
+    const storedWeight = storedOf({ ...wire, id: 's-5' })
+
+    // Act
+    renderEntry(needingDecision(weight, [probableMatch(storedWeight)]), 0)
+
+    // Assert
+    const card = screen.getByRole('region', {
+      name: 'Select an Observation record for Weight from a.har',
+    })
+    const existing = within(card).getByRole('radio', { name: 'Use this existing record' })
+    expect(within(optionOf(existing)).getByText('Weight')).toBeDefined()
   })
 
   it('counts the existing records that carry its identifier, with no fields agreed on, for a record several carry the identifier of', () => {

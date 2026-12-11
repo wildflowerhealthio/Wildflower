@@ -4,7 +4,7 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
-import { PlanEntry, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
+import { RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, DateTime, Match, Option } from 'effect'
 import { type JSX, StrictMode } from 'react'
@@ -74,12 +74,12 @@ const renderPage = (pages: ImportOnScreen[]): (() => void) => {
   const Page = (): JSX.Element => {
     const page = useImportMachine()
     pages.push(page)
-    const { phase } = page.state
+    const { state } = page
     return (
       <div>
-        {phase._tag === 'Reviewing' || phase._tag === 'Writing' || phase._tag === 'Done' ? (
+        {state._tag === 'Reviewing' || state._tag === 'Writing' || state._tag === 'Done' ? (
           <ImportActionsContext value={page.actions}>
-            <ReviewedPlan phase={phase} onImportMoreFiles={page.actions.startOver} />
+            <ReviewedPlan phase={state} onImportMoreFiles={page.actions.startOver} />
           </ImportActionsContext>
         ) : null}
       </div>
@@ -113,7 +113,7 @@ const lastOf = (pages: readonly ImportOnScreen[]): ImportOnScreen =>
 
 /** The review the last answer of `useImportMachine` holds; `None` at a phase that holds none. */
 const reviewIn = (pages: readonly ImportOnScreen[]): Option.Option<Review> =>
-  Match.value(lastOf(pages).state.phase).pipe(
+  Match.value(lastOf(pages).state).pipe(
     Match.tag('Reviewing', ({ reviewing }) => Option.some(reviewing.review)),
     Match.tag('Writing', 'Done', ({ review }) => Option.some(review)),
     Match.orElse(() => Option.none())
@@ -143,7 +143,7 @@ const reviewingPage = async (pages: ImportOnScreen[]): Promise<() => void> => {
     ])
   })
   await waitFor(() => {
-    expect(lastOf(pages).state.phase._tag).toBe('Reviewing')
+    expect(lastOf(pages).state._tag).toBe('Reviewing')
   })
   return renderAgain
 }
@@ -164,8 +164,8 @@ describe('ReviewedPlan', () => {
 
     // Assert
     await waitFor(() => {
-      const { phase } = lastOf(pages).state
-      expect(phase._tag === 'Reviewing' && Option.isSome(phase.readAgain)).toBe(true)
+      const { state } = lastOf(pages)
+      expect(state._tag === 'Reviewing' && Option.isSome(state.readAgain)).toBe(true)
     })
     expect(Option.getOrNull(reviewIn(pages))).toBe(Option.getOrNull(before))
   })
@@ -186,12 +186,12 @@ describe('ReviewedPlan', () => {
       lastOf(pages).actions.askToWrite()
     })
     await waitFor(() => {
-      expect(lastOf(pages).state.phase._tag).toBe('Writing')
+      expect(lastOf(pages).state._tag).toBe('Writing')
     })
     const atWriting = reviewIn(pages)
     release()
     await waitFor(() => {
-      expect(lastOf(pages).state.phase._tag).toBe('Done')
+      expect(lastOf(pages).state._tag).toBe('Done')
     })
 
     // Assert
@@ -219,13 +219,7 @@ describe('ReviewedPlan', () => {
       expect(Option.getOrNull(reviewIn(pages))).not.toBe(before)
     })
     const underReview = Option.getOrThrow(reviewIn(pages))
-    expect({
-      labels: underReview.plan.entries.map(PlanEntry.labelOf),
-      resolutionLabels: underReview.resolution.map(({ label }) => label),
-    }).toEqual({
-      labels: keys.map(() => 'DontAdd'),
-      resolutionLabels: keys.map(() => 'DontAdd'),
-    })
+    expect(underReview.resolution.map(({ label }) => label)).toEqual(keys.map(() => 'DontAdd'))
   })
 
   it('should never show the settings as read again at Writing, the settings changed while writing included, which it says were not applied', async () => {
@@ -243,7 +237,7 @@ describe('ReviewedPlan', () => {
       lastOf(pages).actions.askToWrite()
     })
     await waitFor(() => {
-      expect(lastOf(pages).state.phase._tag).toBe('Writing')
+      expect(lastOf(pages).state._tag).toBe('Writing')
     })
     act(() => {
       changeStudyZone(pages)
@@ -254,7 +248,7 @@ describe('ReviewedPlan', () => {
 
     // Assert
     expect({
-      phase: lastOf(pages).state.phase._tag,
+      phase: lastOf(pages).state._tag,
       readAgainShown: screen
         .getAllByRole('status')
         .some(({ textContent }) => textContent === READING_AGAIN_MESSAGE),
@@ -262,7 +256,7 @@ describe('ReviewedPlan', () => {
     }).toEqual({ phase: 'Writing', readAgainShown: false, notAppliedSaid: true })
     release()
     await waitFor(() => {
-      expect(lastOf(pages).state.phase._tag).toBe('Done')
+      expect(lastOf(pages).state._tag).toBe('Done')
     })
   })
 
@@ -279,7 +273,7 @@ describe('ReviewedPlan', () => {
       lastOf(pages).actions.askToWrite()
     })
     await waitFor(() => {
-      expect(lastOf(pages).state.phase._tag).toBe('Writing')
+      expect(lastOf(pages).state._tag).toBe('Writing')
     })
     act(() => {
       changeStudyZone(pages)
@@ -288,7 +282,7 @@ describe('ReviewedPlan', () => {
     // Act
     release()
     await waitFor(() => {
-      expect(lastOf(pages).state.phase._tag).toBe('Reviewing')
+      expect(lastOf(pages).state._tag).toBe('Reviewing')
     })
 
     // Assert
@@ -311,8 +305,8 @@ describe('ReviewedPlan', () => {
       changeStudyZone(pages)
     })
     await waitFor(() => {
-      const { phase } = lastOf(pages).state
-      expect(phase._tag === 'Reviewing' && Option.isSome(phase.readAgain)).toBe(true)
+      const { state } = lastOf(pages)
+      expect(state._tag === 'Reviewing' && Option.isSome(state.readAgain)).toBe(true)
     })
 
     // Assert
@@ -334,7 +328,7 @@ describe('ReviewedPlan', () => {
       lastOf(pages).actions.askToWrite()
     })
     await waitFor(() => {
-      expect(lastOf(pages).state.phase._tag).toBe('Writing')
+      expect(lastOf(pages).state._tag).toBe('Writing')
     })
 
     // Assert

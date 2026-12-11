@@ -39,8 +39,8 @@ the import and its machines, `ImportMachine`, `ReviewMachine`,
 write's
 `WriteFailure`, and the import
 plan the components read: `ImportPlan`, `PlanTotals`, `ImportWrite`,
-`IncomingRecord`, `RecordChoice`, `possibleMergesOfRecord`,
-`possibleMergeInto`, `possibleMergeIntoPicked`), `importer-fundamentals` (the `PickedFile` vocabulary and
+`IncomingRecord`, `RecordChoice`, `RecordReview` and `recordReviewOf`,
+`possibleMergesOfRecord`, `possibleMergeInto`, `possibleMergeIntoPicked`), `importer-fundamentals` (the `PickedFile` vocabulary and
 `FormatDecode`),
 each format's React package for its settings picker only
 (`lifelabs-pdf-importer-react`, `dicom-importer-react`; HAR has no settings and
@@ -100,7 +100,7 @@ The importer has no HTTP wire union to derive, so there is no separate
 ## Module layout
 
 - **`src/importer-screen.tsx`** — the flow, top to bottom: one exhaustive
-  `Match` over the phase of the import's state (`useImportMachine`), under
+  `Match` over the import's state, its phase (`useImportMachine`), under
   react-tundraish's `StepIndicator`, which marks the step the phase is a
   part of (`stepOf`, one exhaustive match: Picking, Planning and Failed are
   Choose files, Reviewing is Plan, Writing and Done are Import). Its words
@@ -211,7 +211,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     lands, and the source-file list and the server records are
     invalidated.
   - The hook returns `{ state, actions }`: the state itself
-    (`ImportMachine.State`: its `phase`), and the actions, one object while the authed runner and
+    (`ImportMachine.State`: its phase), and the actions, one object while the authed runner and
     the query client stay the same from render to render, so the context
     that holds them gives a memoised row or card nothing new. A choice
     still renders every row and card again, since it gives a new plan. It builds no review. Its tests, under
@@ -397,7 +397,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       own dialog so the picker opens over the sheet), the editor of its JSON
       the same way (`openResourceEditor`, and `resourceEditor`, props the
       sheet renders after its own dialog, over where an edit of the record
-      starts (`editStartOf`): its edit, so an edit is changed from where it
+      starts (`resourceEditStartsFrom`): its edit, so an edit is changed from where it
       stands; else, for a merge, what the merge writes, under the existing
       record's id; else the record's resource, which has no id. The editor's
       line is the merge's or the new record's by the record's effective
@@ -434,10 +434,10 @@ The importer has no HTTP wire union to derive, so there is no separate
       sits under a `RecordSheetSection` (`record-sheet-section.tsx`, a
       region named by its small heading).
     - `record-choice/` — **On import**, the record's `RecordChoice`, always
-      shown: `recordChoiceFactsOf` reads the `RecordChoiceFacts`, how many
-      records reference the record, its possible merges, and why its
-      suggestion was made (`ReasonTag.suggestionReasonOf`);
-      `RecordChoiceSection` hands them to `RecordChoiceRadioGroup`.
+      shown: `RecordChoiceSection` hands `RecordChoiceRadioGroup` what the
+      review says of the record (importer-core's `recordReviewOf`): how many
+      records reference it and its possible merges, and, through
+      `ReasonTag.suggestionReasonOf`, why its suggestion was made.
     - `record-choice/record-choice-radio-group.tsx` —
       `RecordChoiceRadioGroup`, a record's choice in its sheet: one radio
       group named "On import", a card of stacked options, the chosen one
@@ -626,13 +626,16 @@ The importer has no HTTP wire union to derive, so there is no separate
     `fileSetLine`, which Import complete lists too; the card shows the
     title's file names), and one red line per
     unreadable or unrecognised file (`fileLinesFromBatch`): each pick in no
-    file set, then each picked file of a file set that could not be read.
+    file set, then each picked file of a file set that could not be read,
+    then each pick no format claimed, each keyed by `FormatDecode.makeFileId`
+    under its format (`unrecognized` for the last) and titled by its file name.
   - `manual-inspection-records/manual-inspection-records.tsx` — `ManualInspectionRecords`, the **Needs a decision** section, only when a
     record needs one (`PlanEntry.needsDecision`, read off its
     suggestion, so a decided record stays listed): the heading, why these
     records are asked about, and one `ManualInspectionRecordCard` per record in plan
-    order, rendered inline, each given how many records reference
-    it (`RecordReferences.referrersOf`), its possible merges, its DOM id (its
+    order, rendered inline, each given what the review says of its record
+    (importer-core's `recordReviewOf`: its entry, how many records
+    reference it, its possible merges), its DOM id (its
     index in the plan's entries, which a choice never changes;
     `manual-inspection-record-card-ids.ts`, which also gives its React key, its record key
     as text) and whether the write is in flight.
@@ -830,14 +833,14 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`hasSettings`). A record several sets bring is under the set it is listed
     under (`IncomingRecord.Type`'s `listedUnder`). Its rows come from
     `automatic-choice-record-row/automatic-choice-record-rows.ts`, the
-    `AutomaticChoiceRecordRows` namespace: a `Row` is the record's plan entry, its
-    label (`RowLabel`, never `Open`, since a record decided automatically
-    always has a choice), the differences of the merge its suggestion makes
-    (`suggestedDifferences`, importer-core's `suggestedDifferencesOf` over
-    the review's possible merges), its title and detail (`wording/row-text.ts`,
-    over the records the page titled once),
-    how many records reference it, its possible merges, each with the title
-    its option names it by, and its reason line (`reasonLineOf`): its
+    `AutomaticChoiceRecordRows` namespace: a `Row` is what the review says
+    of the record (importer-core's `RecordReview`, from `recordReviewOf`:
+    its plan entry, its label, how many records reference it and the
+    differences of the merge its suggestion makes), its label a `RowLabel`,
+    never `Open`, since a record decided automatically always has a choice,
+    its possible merges each with the title its option names it by, its
+    title and detail (`wording/row-text.ts`, over the records the page
+    titled once), and its reason line (`reasonLineOf`): its
     reason tag, for a Patient or Practitioner (`isPerson`) also its file and
     how many records reference it, then whether it is not needed. A row is
     made by `rowFromResolved`, for each record of the resolution that is
@@ -895,9 +898,9 @@ The importer has no HTTP wire union to derive, so there is no separate
   - `automatic-choice-record-row.tsx` and `manual-inspection-record-card.tsx` are `React.memo` over
     `propsAreEffectTsEqual` (react-kitchen-sink): a row or card renders again only
     when a prop changes in value (`Equal.equals`). The row is a `Data`
-    value, a card's possible merges a `Data` list (importer-core;
-    `possibleMergesOfRecord` answers a record with none with the same
-    empty list each time), and `openExistingRecordPicker` the same function on every
+    value, a card's record review a `Data` value whose possible merges are a
+    `Data` list (importer-core; `possibleMergesOfRecord` answers a record
+    with none with the same empty list each time), and `openExistingRecordPicker` the same function on every
     render. The actions and `openRecord` they read from context are the
     same on every render too, so opening or closing the record sheet renders
     no row again. So after
@@ -948,7 +951,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     `ImporterScreen` puts around the review on screen with the screen's
     actions and the plan under review. A record's edit is made over where it starts, so a choice,
     a reset or a pick that moves where an edited record's edit starts
-    removes the edit (importer-core's `PlanEntry.withChoice`, `EditStart`):
+    removes the edit (importer-core's `PlanEntry.withChoice`, `PlanEntry.keepsEdit`):
     one into, out of, or between merges into different existing records.
     One among no choice, Save as new and Don't add, which each start from
     the record's own resource, keeps it. The provider provides the import's
@@ -1081,7 +1084,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     `GRADED_ON_LINES`) is keyed by it.
   - `wording/reason-tag.ts` — why a record is suggested what it is: what a card's
     meta line counts (`decisionMatchesOf`), either kind of record's reason in
-    one line, as its sheet says it (`suggestionReasonOf`), and a row's tag,
+    one line, as its sheet says it (`suggestionReasonOf`, from the record's
+    `RecordReview`), and a row's tag,
     the suggestion's whatever the reviewer
     chose since: "Identifier match · same as existing", "Identifier match ·
     N field(s) differ" (`suggestedDifferences`), or, with no field differing
@@ -1093,10 +1097,12 @@ The importer has no HTTP wire union to derive, so there is no separate
     referrers; a record that is `Unneeded` adds that it is not written.
   - `row-detail-text.tsx` — `RowDetailText`, a row's detail as shown: its
     text, or an identifier's value in mono.
-  - `wording/row-text.ts` — a row's title (a person's name, else the resource's
-    one-line summary, `wording/describe-resource.ts`' `summaryIfDescribed`, else
-    the plan's title for it), an existing record's title in an option (the
-    same, else its literal reference), an existing record's subtitle in
+  - `wording/row-text.ts` — a record's title, which its row, its Needs a
+    decision card and its sheet all show (`rowTitleOf`, read off its resource
+    as reviewed: a person's name, else the resource's one-line summary,
+    `wording/describe-resource.ts`' `summaryIfDescribed`, else the plan's title
+    for it), an existing record's title in an option (`existingRecordTitleOf`:
+    the same, else its literal reference), an existing record's subtitle in
     the existing-record picker (`existingRecordSubtitleIfAny`, read off the
     stored resource), and a row's
     detail (`RowDetail`): a
@@ -1153,10 +1159,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`FormatDecode.titleOf`). A file set's section, an action-required
     notice's list and Import complete all title a set through it.
   - `wording/plan-text.ts` — every sentence, label and plural the page shows.
-    `wording/record-text.ts` — how a record or resource is named in a sentence:
-    `titleOf` (a record: a Patient's or Practitioner's name, else the plan's
-    title for it), `titleOfResource` (a stored resource: a person's name,
-    else its literal reference), `updatedOnOf` (when a stored resource was
+    `wording/record-text.ts` — `updatedOnOf` (when a stored resource was
     last updated), `fileTitleOf` (the names of the files of the file set a
     record is listed under, looked up in the batch by its id with
     `fileSetWithId`; a list computes it and hands it to a memoised card, the
@@ -1552,9 +1555,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   zone change says the choice it could not keep above the write bar, keeps
   the other, and stops saying so at the next choice.
 - `plan/wording/plan-text.test.ts` pins the page's sentences as whole values (the editor's refusals, both write failures' and a file's settings' among them), and as a property that a file set's line
-  leaves out exactly its zero parts and its parts sum to its records; `plan/wording/record-text.test.ts` pins a record's
-  and a stored resource's title in a sentence and the identity fields it
-  states; `plan/wording/field-value-text.test.ts` pins each field's text, and as
+  leaves out exactly its zero parts and its parts sum to its records; `plan/wording/record-text.test.ts` pins the file title
+  a record is listed under and the identity fields a resource states; `plan/wording/field-value-text.test.ts` pins each field's text, and as
   properties that a scalar reads as itself and a value of no common shape as
   compact JSON cut short at 80 characters, and the two sides of a difference
   that would read alike shown as JSON;
@@ -1578,7 +1580,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   with none of them, or with an action-required note alone, not, and an
   action-required note left out of its section's notes; `plan/wording/reason-tag.test.ts` and
   `plan/wording/row-text.test.ts` pin the tags, titles and details whole (a
-  reference to a record with no choice yet titled by that record);
+  reference to a record with no choice yet titled by that record), and the
+  suggestion reason a sheet says for a record that needs a decision and
+  one decided automatically;
   `plan/automatic-choice-records/automatic-choice-record-row/row-choice-select/row-choices.test.ts` pins the choice each effective choice selects, ", updated"
   exactly when the merge a choice stands for takes a current difference,
   and a choice's merge filling that possible merge's gaps, and
@@ -1630,8 +1634,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   chip, with Reset only for a changed choice;
   `plan/manual-inspection-records/manual-inspection-record-card/manual-inspection-record-card.test.tsx` renders a
   card not selected, with an existing record selected, with Don't add
-  selected, and for a record several existing records carry the identifier
-  of. Both pin that a row or card is not rendered again when its parent
+  selected, for a record several existing records carry the identifier
+  of, and for an Observation, which the card and its existing record's
+  option title by their summaries, as their rows do. Both pin that a row or card is not rendered again when its parent
   renders it with the same props, and is rendered again once a prop
   changes. `plan/manual-inspection-records/manual-inspection-records.test.tsx` pins that the list, rendered
   again with the same review under the same actions, renders no card again.
@@ -1692,8 +1697,6 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   kept anyway or gone back from, and a long value kept whole where its
   placeholder moved. Each
   section's folder holds its reading's test:
-  `record-choice/use-record-choice-facts.test.ts` pins the referrer count,
-  possible merges and suggestion reason On import reads;
   `changed-fields/use-chosen-contribution.test.ts` each changed field's
   values, whether it is taken or overwritten and the choice reversing its
   take, an
@@ -1713,14 +1716,15 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   `outgoing-references/use-outgoing-references.test.ts` the references a
   record makes, to a record of the import and to none (a literal that
   spells no R4 type stating none, a versioned literal its type), each with its state whatever the named
-  record's choice, a reference by an identifier two records carry read as
-  the plan names it, and none for a record that makes no reference.
+  record's choice, a reference by an identifier two records carry, one
+  keyed by it, naming neither, and none for a record that makes no
+  reference.
   `record-sheet/use-referrers.test.ts` pins the referrers with their
   fields, a referrer by provisional literal the plan counts none by, the
   display each field keeps (a person's name, none for a record keyed by
   identifier), a referrer listed once whatever fields and however
-  many references name the record, and no referrer for a record that
-  carries an identifier the plan names another record by, and that
+  many references name the record, and no referrer by an identifier two
+  records carry, for the one keyed by it or the other, and that
   `useReferrers` gives the same list again while nothing it reads changes.
   `record-sheet/record-sheet.test-helpers.ts` holds the reviews of records
   that reference each other these share.

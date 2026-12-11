@@ -93,8 +93,8 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   are read together — the key they share (`groupBy`). Back comes one
   `FormatDecode.Decoded` per format: each file set apart (`DecodedFileSet`:
   its picked files, its records in sections (`SectionedList`) under local keys
-  unique within the set, and its notes), plus an `unreadableFiles` row per
-  picked file that rejected. `DecodedFileSet.placedRecordsOf` is the part of Place
+  unique within the set, and its notes), plus an `unreadableFiles` entry
+  per picked file its `groupBy` rejected: its format, the file and why. `DecodedFileSet.placedRecordsOf` is the part of Place
   that gives each record its id and adds the placeholders the set's references
   call for; its row (`FileSetRow`) is keyed by the set's key prefix before
   its local key, so one set's keys cannot collide with another's
@@ -136,7 +136,7 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   importer registry (`FormatKind`, `FormatSettings`, `BoundFormat<K>`,
   `formatRegistry`, and `formatKinds` derived from the registry) and the
   batch machinery over it. `readPickedFiles` reads a picked batch into
-  file sets and the `UnrecognizedFile`s: it splits the picks by the first
+  file sets, the picks in none and the picks no format claimed: it splits the picks by the first
   claiming `detect`, runs each format's `decode` under its
   `defaultSettings`, and reads each file set with `fileSetsOf`, through the
   parts of Place (minting each set's source files, placing its records,
@@ -164,9 +164,9 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   outside the import: the Planning machine on the files and the server's searches,
   the Review machine on a person, the Writing machine on the server's
   write. The import is itself a machine, their parent
-  (`ImportMachine`): the phase the import is at (Picking, Planning,
-  Failed, Reviewing, Writing, Done), each file set's requested settings
-  beside the review, changed by
+  (`ImportMachine`): its state is the phase the import is at (Picking,
+  Planning, Failed, Reviewing, Writing, Done), which holds each file set's
+  requested settings beside the review, changed by
   events through one pure function. That function gives side effects
   (`ImportMachine.SideEffect`), and `ImportMachine.handleSideEffect` runs
   each with its machine's handler: reading the files, planning the batch,

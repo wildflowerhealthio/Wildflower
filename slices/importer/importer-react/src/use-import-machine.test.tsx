@@ -138,7 +138,7 @@ const renderReviewing = async (): Promise<
     rendered.result.current.actions.pickFiles(harPicks())
   })
   await waitFor(() => {
-    expect(rendered.result.current.state.phase._tag).toBe('Reviewing')
+    expect(rendered.result.current.state._tag).toBe('Reviewing')
   })
   return rendered
 }
@@ -157,9 +157,9 @@ describe('useImportMachine', () => {
     )
     /** The review the Reviewing phase holds, or `None` at any other phase or while the batch is read again. */
     const settledReview = (): Option.Option<Review> => {
-      const { phase } = result.current.state
-      return phase._tag === 'Reviewing' && Option.isNone(phase.readAgain)
-        ? Option.some(phase.reviewing.review)
+      const { state } = result.current
+      return state._tag === 'Reviewing' && Option.isNone(state.readAgain)
+        ? Option.some(state.reviewing.review)
         : Option.none()
     }
     /** Wait until the phase holds a review other than `before`, no read again under way. */
@@ -203,7 +203,7 @@ describe('useImportMachine', () => {
       result.current.actions.askToWrite()
     })
     await waitFor(() => {
-      expect(result.current.state.phase._tag).toBe('Done')
+      expect(result.current.state._tag).toBe('Done')
     })
 
     // Assert
@@ -215,13 +215,13 @@ describe('useImportMachine', () => {
     const { result } = await renderReviewing()
     /** The edit of each entry of the plan under review. */
     const edits = (): readonly Option.Option<unknown>[] => {
-      const { phase } = result.current.state
-      return phase._tag === 'Reviewing'
-        ? phase.reviewing.review.plan.entries.map(({ edit }) => edit)
+      const { state } = result.current
+      return state._tag === 'Reviewing'
+        ? state.reviewing.review.plan.entries.map(({ edit }) => edit)
         : []
     }
     const [first, ...rest] = Option.getOrThrow(
-      Option.liftPredicate(result.current.state.phase, (phase) => phase._tag === 'Reviewing')
+      Option.liftPredicate(result.current.state, (state) => state._tag === 'Reviewing')
     ).reviewing.review.plan.entries
     if (first === undefined) throw new Error('The plan has an entry')
     const edit = Option.some(first.record.resource)
@@ -263,7 +263,7 @@ describe('useImportMachine', () => {
     rerender()
     release()
     await waitFor(() => {
-      expect(result.current.state.phase._tag).toBe('Done')
+      expect(result.current.state._tag).toBe('Done')
     })
 
     // Assert
@@ -286,7 +286,7 @@ describe('useImportMachine', () => {
       result.current.actions.askToWrite()
     })
     await waitFor(() => {
-      expect(result.current.state.phase._tag).toBe('Done')
+      expect(result.current.state._tag).toBe('Done')
     })
 
     // Assert — the write
@@ -306,7 +306,7 @@ describe('useImportMachine', () => {
       result.current.actions.askToWrite()
     })
     await waitFor(() => {
-      expect(result.current.state.phase._tag).toBe('Done')
+      expect(result.current.state._tag).toBe('Done')
     })
 
     // Assert
@@ -369,7 +369,7 @@ describe('useImportMachine', () => {
 
     // Assert
     await waitFor(() => {
-      expect(result.current.state.phase._tag).toBe('Failed')
+      expect(result.current.state._tag).toBe('Failed')
     })
     expect(invalidatedKeys(invalidate)).toEqual([])
   })
@@ -377,7 +377,7 @@ describe('useImportMachine', () => {
   it('should leave the import at Reviewing with the review as it was when the runner rejects a read again', async () => {
     // Arrange
     const { result, rerender } = await renderReviewing()
-    const { phase: before } = result.current.state
+    const { state: before } = result.current
     let rejected = false
     currentRunAuthed = (effect, options) => {
       rejected = true
@@ -392,10 +392,10 @@ describe('useImportMachine', () => {
 
     // Assert — the read again was rejected, then ended
     await waitFor(() => {
-      const { phase } = result.current.state
-      expect(rejected && phase._tag === 'Reviewing' && Option.isNone(phase.readAgain)).toBe(true)
+      const { state } = result.current
+      expect(rejected && state._tag === 'Reviewing' && Option.isNone(state.readAgain)).toBe(true)
     })
-    const { phase: after } = result.current.state
+    const { state: after } = result.current
     expect({
       phase: after._tag,
       sameReview:
@@ -425,14 +425,14 @@ describe('useImportMachine', () => {
         SERVER_RESOURCES_QUERY_KEY,
       ])
     })
-    const { phase } = result.current.state
+    const { state } = result.current
     expect(
-      phase._tag === 'Reviewing'
-        ? phase.lastWriteFailure.pipe(
+      state._tag === 'Reviewing'
+        ? state.lastWriteFailure.pipe(
             Option.map(({ _tag }) => _tag),
             Option.getOrNull
           )
-        : phase._tag
+        : state._tag
     ).toBe('Unanswered')
   })
 
@@ -446,7 +446,7 @@ describe('useImportMachine', () => {
       result.current.actions.askToWrite()
     })
     await waitFor(() => {
-      expect(result.current.state.phase._tag).toBe('Done')
+      expect(result.current.state._tag).toBe('Done')
     })
 
     // Assert

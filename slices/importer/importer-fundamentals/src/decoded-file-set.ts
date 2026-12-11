@@ -516,8 +516,7 @@ const placedRowsOf = (
  * one transaction of it alone would write it, each record under its
  * provisional id and its references to records of the set resolved. The import
  * plan reads a set through {@link placedRecordsOf} instead and lands its
- * references across the whole batch; a set adopted here is one read outside
- * an import (the LifeLabs synthetic-data generator's reports).
+ * references across the whole batch.
  *
  * @param decoded - The set's records and notes, as its format decoded them
  * @param keyPrefix - What every importer-assigned key of the set starts with

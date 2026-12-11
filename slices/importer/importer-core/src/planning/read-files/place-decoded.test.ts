@@ -114,6 +114,13 @@ interface UnreadableRow {
   readonly error: ParseResult.ParseError | FileImporter.SourceFileNotFound
 }
 
+/** The {@link UnreadableRow} of `file`, claimed by `format` and not read because of `error`. */
+const unreadableRowOf = (
+  format: string,
+  file: PickedFile.Type,
+  error: UnreadableRow['error']
+): UnreadableRow => ({ id: FormatDecode.makeFileId(format, file), title: file.fileName, error })
+
 /** `decoded` and the file sets Place made of it, read as {@link Placed}. */
 const placedOf = (
   decoded: FormatDecode.Decoded<typeof testFormat>,
@@ -122,15 +129,13 @@ const placedOf = (
   copies: copiesOf({ fileSets }),
   notes: fileSets.filter(FileSet.isRead).map(({ id: fileSetId, notes }) => ({ fileSetId, notes })),
   unreadableFiles: [
-    ...decoded.unreadableFiles,
+    ...decoded.unreadableFiles.map(({ format, pickedFile: file, error }) =>
+      unreadableRowOf(format, file, error)
+    ),
     ...fileSets.flatMap((fileSet) =>
       FileSet.isRead(fileSet)
         ? []
-        : fileSet.pickedFiles.map((file): UnreadableRow => ({
-            id: FormatDecode.makeFileId(testFormat, file),
-            title: file.fileName,
-            error: fileSet.error,
-          }))
+        : fileSet.pickedFiles.map((file) => unreadableRowOf(testFormat, file, fileSet.error))
     ),
   ],
 })

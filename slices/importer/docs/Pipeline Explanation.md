@@ -49,7 +49,7 @@ The import's own machine, `ImportMachine`, owns what is between and beyond the t
 - starting over;
 - the last read again's failure, and the last write's failure.
 
-Its state is one phase (`ImportMachine.State`). Each phase holds its machine's state, and Reviewing and Writing hold each file set's requested settings (`RequestedSettings`). So the import holds no list of picks: they ride in `FilesPicked` and in the Planning machine's `ReadFiles`, and after the read each file set holds its own picks (its `pickedFiles`).
+Its state is its phase (`ImportMachine.State`). Each phase holds its machine's state, and Reviewing and Writing hold each file set's requested settings (`RequestedSettings`). So the import holds no list of picks: they ride in `FilesPicked` and in the Planning machine's `ReadFiles`, and after the read each file set holds its own picks (its `pickedFiles`).
 
 ## Words
 
@@ -57,7 +57,7 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 
 ### How the import runs
 
-- A **phase** is where the import is: Picking, Planning, Failed, Reviewing, Writing or Done (`ImportMachine.Phase`).
+- A **phase** is where the import is: Picking, Planning, Failed, Reviewing, Writing or Done (`ImportMachine.State`, the import's state).
 - A **machine** waits on something outside the import. It has its own state, its own events and its own side effects. The import runs at most one machine at a phase, but two at Reviewing during a read again.
 - An **event** is something that happened, delivered to a machine. It is a person's act, such as `ChoiceMade`, or the answer to a side effect, such as `FilesWereRead`.
 - A **side effect** is work a machine asks for outside itself, such as `ReadFiles` or `WriteResources`. A handler runs it and answers with an event. The answer names the side effect it answers (`answers`). A machine takes an answer only when that is the very side effect it waits on (`waitingOn`), compared by reference. Any other answer changes nothing.
@@ -72,7 +72,7 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 - A **batch** is every pick of one go, across every format. It is planned together and written as one transaction.
 - A **file set** is the picks one format decodes together (`DecodedFileSet`). It is one file for HAR and LifeLabs, and a study's files for DICOM. As Place gives it (`FileSet`), it is read, with its records and the notes its decode left, or unreadable, with why: its decode rejected it, or Place could not finish it. Either way it holds the settings it was read under, which are its own: two file sets of one format can be read under different settings. A file set is first read under its format's default settings (`defaultSettings`).
 - A **source file** is the `DocumentReference` Place makes for one picked file. It holds the file, and it is written like any other record.
-- An **unrecognized file** is a pick no format claimed (`UnrecognizedFile`). An **unreadable file** is a pick its format claimed but put in no file set, because its `groupBy` rejected it (`FormatDecode.UnreadableFile`). A pick in a file set that could not be read is in an unreadable file set, not an unreadable file.
+- An **unrecognized file** is a pick no format claimed; the batch holds the picked file itself. An **unreadable file** is a pick its format claimed but put in no file set, because its `groupBy` rejected it (`FormatDecode.UnreadableFile`). A pick in a file set that could not be read is in an unreadable file set, not an unreadable file.
 - A **note** says one thing about a file set beside its records, by its job (`FileSetNote`). A file set holds the notes its own decode left. A note about several file sets, such as DICOM's that two file sets state one study, is held by none of them: it is made when asked for, from the batch's file sets as they stand (`notesAcrossFileSets`). `notesOf` gives every note of a file set, its decode's first.
 
 ### Records
@@ -105,12 +105,13 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 - A **merge sequence** is the contributions to one existing record, in merge order (`MergeSequence`). A later contribution's taken fields win over an earlier one's. An edit replaces the existing record's content whole.
 - Records merge one at a time, in merge order. What has **accumulated into existing** when a record's turn comes is, for each existing record, the merge sequence of the records that merged into it first (`accumulatedIntoExisting`). The record's own contribution is in none of them.
 - A **possible merge** is an existing record an entry could merge into, how the plan knows of it, that record with what has accumulated into it applied, and the differences from it of the resource the entry brings to that merge: its edit when the merge keeps it, else its record's resource, since merging anywhere else removes the edit (`PossibleMerge`, `PlanEntry.reviewedResourceIfChosen`).
-- An edit **starts** from what its record writes (`editStartOf`, by `EditStart`): for a merge, the existing record with what has accumulated into it and the record's taken fields applied, under the existing record's id; with no choice, Save as new or Don't add, the record's own resource, which has no id. So an edit of a merge keeps every field only the existing record holds. An edit that decodes to where it started keeps nothing.
+- An edit **starts** from what its record writes (`resourceEditStartsFrom`): for a merge, the existing record with what has accumulated into it and the record's taken fields applied, under the existing record's id; with no choice, Save as new or Don't add, the record's own resource, which has no id. So an edit of a merge keeps every field only the existing record holds. An edit that decodes to where it started keeps nothing.
 - A reviewer's choice is **kept** across a read again when its record is still in the plan. A choice whose record is gone is not kept.
 - A **batch as read** is the batch's file sets, the unreadable files, the unrecognized files, and when its files were first read (`BatchAsRead`). A **planned batch** is a batch as read and its plan (`PlannedBatch`).
 - The **plan's resolution** is one resolved record per plan entry: its label, its id, its references once resolved, and what is written for it (`PlanResolution`). The **totals** count the resolved records by label, overall and per file set (`PlanTotals`).
 - The **write** is what Import sends (`ImportWrite`). It is `Ready`, with the resources of one transaction, or `Blocked`, naming the records with no choice.
 - The **review** is a planned batch with its plan's resolution, its totals, its write and its possible merges (`Review`). It also holds its resolution memo (see [What resolving gives back after a choice](#what-resolving-gives-back-after-a-choice)). It is what the plan page shows.
+- A **record review** is what the review says of one record (`RecordReview`, `recordReviewOf`): its plan entry, its resolved record's label, how many records of the import reference it, its possible merges, and the differences of the merge its suggestion makes.
 
 ## Planning
 
@@ -256,7 +257,7 @@ The reviewer's events:
 - `RecordEditSet`: one record edited to the reviewer's own resource, or its edit removed (`ImportPlan.setEdit`). It changes nothing when the plan holds no entry for the record.
 - `WriteAsked`: Write asked.
 
-A choice, a reset or a pick that moves where a record's edit starts removes its edit: the edit was made over where it started (`PlanEntry.withChoice`, `EditStart`). An edit with no choice, Save as new or Don't add starts from the record's own resource, so a move among those keeps it; one of a merge starts from that merge's result, so a move into, out of or between merges into different existing records removes it. The page asks the reviewer before any choice that removes an edit.
+A choice, a reset or a pick that moves where a record's edit starts removes its edit: the edit was made over where it started (`PlanEntry.withChoice`, `PlanEntry.keepsEdit`). An edit with no choice, Save as new or Don't add starts from the record's own resource, so a move among those keeps it; one of a merge starts from that merge's result, so a move into, out of or between merges into different existing records removes it. The page asks the reviewer before any choice that removes an edit.
 
 The first four each give a plan. The machine continues with the review of the same batch with that plan (`reviewWithPlan`), and clears the choices and edits not kept.
 
@@ -297,7 +298,7 @@ What is written for a record:
 - Merged into existing: the existing record with its merge sequence applied, and each of its own unlinked references linked where the table lands it. Every record that merges into one existing record shares that one write. Nothing is written when no contribution takes a field, edits it or adds an identifier, and no reference gains its link.
 - Not added, or undecided: nothing.
 
-A resolved record's label says how the plan counts it (`PlanResolution.Label`): `Create`, `Update`, `LinkToExisting`, `DontAdd`, `Open` or `Unneeded`. A merge is `Update` when something is written for its existing record, and `LinkToExisting` when nothing is. A placeholder that is left out is `Unneeded` when its choice, made alone, would have written something. `Open` is a record with no choice.
+A resolved record's label says how the plan counts it (`PlanResolution.Label`): `Create`, `Update`, `LinkToExisting`, `DontAdd`, `Open` or `Unneeded`. It is read off the record's choice and what is written for it: save as new is `Create`; a merge is `Update` when something is written for its existing record, and `LinkToExisting` when nothing is; don't add is `DontAdd`; a record with no choice is `Open`. A placeholder that is left out is `Unneeded` when its choice, made alone, would have written something.
 
 The write is `Blocked` while any record is `Open`. Otherwise it is `Ready`, with each written resource once, in plan order.
 
@@ -399,7 +400,7 @@ Whether the plan shown was read under the requested settings is derived, never h
 
 `importer-react` holds the import in a kitchen-sink `Machine` over `ImportMachine`. `useImportMachine` gives `{ state, actions }`.
 
-- `state` is the import's state: one phase.
+- `state` is the import's state: its phase.
 - `actions` deliver events, one action per event (`ImportActions`). The import's own are `pickFiles`, `changeSettings`, `askToReadAgain` and `startOver`. The reviewer's are `makeChoice`, `resetChoices`, `pickExistingRecord` and `askToWrite`, delivered to the Review machine.
 - Each side effect runs through `ImportMachine.handleSideEffect`, and its answer goes back in as an event. When the run itself is rejected, the side effect is answered as failed (`ImportMachine.failedAnswerTo`).
 - The hook makes one machine for as long as the screen is mounted. The actions are one object while the authed runner and the query client stay the same.
@@ -412,11 +413,11 @@ Whether the plan shown was read under the requested settings is derived, never h
 - **Failed**: a notice that the files could not be planned, with Choose other files.
 - **Reviewing**, **Writing** and **Done**: the review (`ReviewedPlan`), at one place, so it stays mounted from Reviewing to Done. At Reviewing and Writing it is the plan page (`ImportPlanPage`). At Done it is the totals written, with Import more files.
 
-The plan page shows the review. Its summary reads the totals. Its cards and rows read the plan entries, their resolved records and their possible merges. Its write bar reads the write. `ReviewedPlan` takes the phase, which holds the review, so the page resolves nothing.
+The plan page shows the review. Its summary reads the totals. Its cards, rows and record sheet read each record's record review. Its write bar reads the write. `ReviewedPlan` takes the phase, which holds the review, so the page resolves nothing.
 
 After a choice, a row or a card renders again only when what it shows changes:
 
-- A row is a value of what it shows (`AutomaticChoiceRecordRows.Row`). A possible merge is a value too.
+- A row is a value of what it shows (`AutomaticChoiceRecordRows.Row`). A record review, which a card takes, is a value too, and so is a possible merge.
 - Rows and cards compare their props by value (`propsAreEffectTsEqual`).
 - A record the choice leaves alone resolves to the same objects. So its row is equal, and it is left alone.
 - A record whose possible merges are new on every review has a row or card that renders again on every choice.
@@ -458,7 +459,7 @@ The contract a format implements, and the placing of one file set, are in `impor
 - **Minted ids are drawn again on every read.** A read again of its file set gives a resource with no key identifier a new provisional id. A record that only sits under its derived provisional id counts as an identifier match (#1467).
 - **A file picked twice is read twice** (#1555).
 - **A merge takes fields three ways only**: those that fill a gap, every differing field, or none. Choosing field by field is #1469.
-- **Two incoming records that are the same thing cannot be merged.** A reference several of them match names none, stays as it is, and the server is not asked about it (#1470).
+- **Two incoming records that are the same thing cannot be merged.** A reference by an identifier several of them carry names none, even when one of them is keyed by it, stays as it is, and the server is not asked about it (#1470).
 - **The server is read at Match and not checked again at Write.** A server that changes during the review is not noticed.
 
 ## Further Reading

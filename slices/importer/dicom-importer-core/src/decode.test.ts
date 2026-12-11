@@ -757,7 +757,9 @@ describe('the DICOM decode', () => {
       file('1', { SOPInstanceUID: 'I1' }),
       { fileName: 'junk.dcm', bytes: new Uint8Array([0x00, 0x01, 0x02]) },
     ])
-    expect(result.unreadableFiles.map((one) => one.title)).toEqual(['junk.dcm'])
+    expect(result.unreadableFiles.map(({ pickedFile }) => pickedFile.fileName)).toEqual([
+      'junk.dcm',
+    ])
     expect(studiesOf(result)).toHaveLength(1)
   })
 
@@ -806,7 +808,9 @@ describe('the DICOM decode', () => {
       file('1', { SOPInstanceUID: 'I1' }),
       { fileName: 'yamada.dcm', bytes: yamada },
     ])
-    expect(result.unreadableFiles.map((one) => one.title)).toEqual(['yamada.dcm'])
+    expect(result.unreadableFiles.map(({ pickedFile }) => pickedFile.fileName)).toEqual([
+      'yamada.dcm',
+    ])
     expect(result.unreadableFiles[0]?.error.message).toContain('ISO 2022')
     expect(studiesOf(result)).toHaveLength(1)
   })

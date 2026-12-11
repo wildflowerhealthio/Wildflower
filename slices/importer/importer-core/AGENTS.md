@@ -108,7 +108,7 @@ follows.
 
 A **pipeline step** transforms: Batch, Decode, Place, Group, Match,
 Suggest, Resolve and Write each take a value and give another. A
-**phase** is where the import is: each of the six (`ImportMachine.Phase`,
+**phase** is where the import is: each of the six (`ImportMachine.State`,
 see `src/import-machine/`) exists because the import waits on something outside
 it. A **machine** waits too: it has its own state, events, side effects
 and apply. The import runs a machine at a phase. A machine runs pipeline
@@ -129,7 +129,7 @@ values it hands on are in `domain/` when another machine knows them:
 
 | Step    | Its operations                                                          | The values it hands on                                                            |
 | ------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Batch   | `planning/read-files/claim-picks.ts`                                    | `UnrecognizedFile` (`domain/batch/`)                                              |
+| Batch   | `planning/read-files/claim-picks.ts`                                    | none of its own                                                                   |
 | Decode  | `planning/read-files/read-picked-files.ts`                              | none of its own                                                                   |
 | Place   | `planning/read-files/place-decoded.ts`, `file-sets-of.ts`               | `PlacedResource` (`domain/records/`), `FileSet` (`domain/batch/`)                 |
 | Group   | `planning/plan-batch/group-placed-resources.ts`, `locate-references.ts` | `RecordKey`, `IncomingRecord`, `RecordReferences` (`domain/records/`)             |
@@ -268,10 +268,9 @@ the page.
   within its file), unique within the batch, meaningless outside it, and
   shared by no other copy. A `Data` tagged enum, so it keys a `HashMap`.
   The constructors are not exported: **`make({ resource, sourceUrl,
-  importerAssignedKey })`** and **`fromLogicalReference`**, the key of the
-  record keyed by a logical reference's type and identifier, are the two
-  ways to build one; **`isKeyedByIdentifier`** (`ByIdentifier`: the record
-  has a key identifier); **`logicalReferenceIfKeyedByIdentifier(resource)`**,
+  importerAssignedKey })`** is the one way to build one;
+  **`isKeyedByIdentifier`** (`ByIdentifier`: the record has a key
+  identifier); **`logicalReferenceIfKeyedByIdentifier(resource)`**,
   the logical reference a record keyed by identifier is keyed by, `None`
   for one with no key identifier.
 - **`IncomingRecord`** (`incoming-record.ts`) — what the import says of
@@ -326,9 +325,6 @@ the page.
 
 #### `batch/` — a batch read as file sets
 
-- **`UnrecognizedFile`** (`unrecognized-file.ts`) — a picked file no
-  registered format claimed, as plain data: its `id`, its `title` and the
-  one pick as `files`. Batch's `unrecognizedFileOf` makes one.
 - **`FileSet`** (`file-set.ts`) — one file set as Place gives it: its
   `id`, its `format`, its `pickedFiles` in pick order, and the settings it
   was read under, of its own format's settings type. Its id is
@@ -455,26 +451,17 @@ the page.
 #### `plan/` — the import plan and the batch it plans
 
 - **`RecordChoice`** (`record-choice.ts`) — **`MergeIntoExistingRecord`** `{ existing,
-  fieldsTaken }` (the top-level fields taken from the import; none taken
-  links), **`SaveAsNewRecord`** or **`DontAdd`**; **`takesNoField`** (a
-  merge taking no field; an edit can still replace the content) and an
+  fieldsTaken }` (the top-level fields taken from the import),
+  **`SaveAsNewRecord`** or **`DontAdd`**; **`existingIfMerge`**
+  (the existing record a choice merges into, `None` for Save as new and Don't
+  add) and an
   **`equivalence`** (one server record by `fhir-r4`'s `sameStoredResource`,
   the same fields). Undecided is the absence of a choice. The three merges
   a reviewer moves between, from a record's `Difference`s with `existing`:
   **`mergeFillingGaps(existing, differences)`** (the fields that fill a
   gap, as `suggestRecord` suggests), **`mergeTakingEveryField(existing,
   differences)`** (every differing field) and
-  **`mergeTakingNoField(existing)`** (a link).
-- **`EditStart`** (`edit-start.ts`) — where a reviewer's edit of a record
-  starts, by its choice: **`MergedResult`** `{ merge }`, what a merge
-  writes into its existing record, or **`OwnResource`**, the record's own
-  resource, with no choice, Save as new or Don't add. **`ofChoice(choice)`**
-  reads it off an `Option` of a choice, and **`match`** matches it. Its
-  **`equivalence`** holds two starts as one when both are the record's own
-  resource, or both merge into one existing record (`sameStoredResource`)
-  whatever fields each takes, since an edited record's own fields taken
-  are not laid over its edit (`MergeSequence`). `review/`'s `editStartOf`
-  reads the resource itself.
+  **`mergeTakingNoField(existing)`** (none).
 - **`Suggestion`** (`suggestion.ts`) — **`Type`** `{ choice, reason }`, the choice `None`
   when the record is left undecided; **`Reason`**, a closed tagged enum
   with one reason per rule of `suggestRecord`, in rule order
@@ -492,11 +479,8 @@ the page.
   `idIfSavedAsNew`, as Match gave them. **`make(matchedRecord,
   suggestion)`** takes a `MatchedRecord.Type`, with nothing chosen or
   edited. **`effectiveChoice`** is the reviewer's choice, else
-  the suggestion's. **`labelOf`** gives a **`Label`**, the label the choice
-  alone gives: `Create`, `Update` (a field taken or an edit),
-  `LinkToExisting`, `DontAdd` or `Open`. It is defined once as
-  **`LabelSchema`**, a `Schema.Literal`. `Update` and `LinkToExisting` are
-  both merges; the label says whether content is taken. It also has
+  the suggestion's; how the plan counts the entry is
+  `PlanResolution.Label`. It also has
   **`needsDecision`**, **`isChanged`** (a choice that differs from the
   suggestion's), **`reviewedResourceOf`** (the reviewer's edit, else the
   record's resource), **`reviewedResourceIfChosen(entry, choice)`** (the
@@ -504,11 +488,14 @@ the page.
   it, else the record's resource; what a choice on offer reads its values
   and differences off), **`existingRecordsOf`** and its transitions
   **`withChoice`**, **`withChoiceCleared`** and **`withEdit`**. An edit is
-  made over where it starts, so `withChoice` and `withChoiceCleared` remove
-  it when they move where an edit of the entry starts (`EditStart.ofChoice`
-  of its effective choice, compared by `EditStart.equivalence`), and keep
-  it otherwise: among no choice, Save as new and Don't add, or into the
-  same existing record whatever fields it takes.
+  made over where it starts, so `withChoice` and `withChoiceCleared` keep
+  it only where it still stands: **`keepsEdit(before, after)`**, when the
+  two entries' effective choices both merge into the same existing record
+  (`RecordChoice.existingIfMerge`, by `sameStoredResource`) or neither
+  merges. A move among no choice, Save as new and Don't add keeps it, and
+  so does one into the same existing record whatever fields it takes,
+  since an edited record's own fields taken are not laid over its edit
+  (`MergeSequence`).
   **`existingRecordsOf(entry)`** is every `ExistingRecord` the entry's
   record could merge into, each stored resource once (`sameStoredResource`, the
   first one listed). First come its candidates in the search's order, best
@@ -545,7 +532,7 @@ the page.
   read or unreadable, in plan order (`fileSets`), each holding the settings
   it was read under; the picks a format claimed that are in no file set,
   because its `groupBy` rejected them (`unreadableFiles`); the picks no
-  format claimed (`unrecognizedFiles`); and when it was first read
+  format claimed, the picked files themselves (`unrecognizedFiles`); and when it was first read
   (`readAt`). The Planning machine's side effects take it and its reads
   answer with it. **`copiesOf(batch)`** is every copy its file sets bring,
   file set by file set: the plan's order. **`notesOf(registry, batch,
@@ -623,7 +610,7 @@ Merge vocabulary:
   **`fromEntryIfMerge(entry, incomingResource)`** reads the effective
   choice itself, and gives `None` when it is not a
   merge. **`MergeChoice`** is the choice that merges a record into an
-  existing record, which `editStartOf` reads too.
+  existing record, which `resourceEditStartsFrom` reads too.
 - **`MergeSequence`** (`merge-sequence.ts`) — **`Type`**: the contributions
   to one existing record, a non-empty list in merge order, one per
   incoming record that merges into it. It is built on the first one's
@@ -751,8 +738,7 @@ and Place finishes each file set.
   `Match` branch), reading each decode as file sets (`fileSetsOf`). It
   gives the file sets, format by format in registry order; the picks a
   format's `groupBy` put in no file set (the decodes' `unreadableFiles`);
-  and the picks no format claimed as `UnrecognizedFile`s
-  (`unrecognizedFileOf`). **`readFileSetAgain(registry, fileSet,
+  and the picks no format claimed. **`readFileSetAgain(registry, fileSet,
   settings)`** reads one file set again under `settings`: its format's
   `decode` on its own picked files, then Place. A format's `decode` groups
   the files it is given, and its `groupBy` takes no settings, so given one
@@ -772,9 +758,8 @@ and Place finishes each file set.
   decodes read their bytes themselves. **`claimPicks`** splits the picker's
   `PickedFile.NamedBytes` by the format that claims each, a
   **`ClaimedPicks`**: the picks each format `claimed`, keyed by format, and
-  the `unrecognized` ones; **`claimedEntries`** walks the claimed formats in
-  registry order, and **`unrecognizedFileOf`** reports a pick no `detect`
-  claimed as an **`UnrecognizedFile`**, plain data.
+  the `unrecognized` ones; and **`claimedEntries`** walks the claimed formats in
+  registry order.
   **`claimPicks` is the one place a pick's id is minted** — its position in
   the whole batch and its file name, so two `report.pdf`s out of two folders
   stay distinct and a settings re-decode, which hands the same files back,
@@ -859,9 +844,9 @@ plan entry.
   beside the placed resources that are it (`GroupedRecord`); only
   `groupPlacedResources` calls it. It decides once per
   identifier which record carrying it the identifier names (a decoded
-  record beats a placeholder; among those
-  left, the record keyed by that identifier wins; else the only one left;
-  else none), which gives `named`; groups the logical references the
+  record beats a placeholder; then the one left is named, and several
+  left name none, even when one of them is keyed by that identifier),
+  which gives `named`; groups the logical references the
   records hold so each distinct one appears once (its first-seen value,
   as `kitchen-sink`'s `groupInOrder` groups); and gives each an outcome:
   **in the import** (one record named),
@@ -974,8 +959,8 @@ and Resolve. It imports `domain/` and `merging/`.
 Exports `ReviewMachine`, `reviewOf`, `Review`, `PlanResolution`,
 `PlanTotals`, `ImportWrite`, `PossibleMerge`, `PossibleMerges`,
 `possibleMergesOf`, `possibleMergesOfRecord`, `possibleMergeInto`,
-`possibleMergeIntoPicked`, `suggestedDifferencesOf`, `editStartOf` and
-`chooseExisting`, which the picker reads to know whether a pick removes an
+`possibleMergeIntoPicked`, `suggestedDifferencesOf`,
+`resourceEditStartsFrom`, `RecordReview` and `recordReviewOf`, and `chooseExisting`, which the picker reads to know whether a pick removes an
 edit. The page builds the reviewer's events with
 `ReviewMachine`. `resolvePlan` is exported for `import-with-suggestions/`.
 `keepChoices`, `reviewWithPlan`, `writeToSendOf`,
@@ -1133,8 +1118,7 @@ Beside it:
   per part of each possible merge a row or card holds.
   **`possibleMergeInto(possibleMerges, key, existing)`** finds the one into a server record the plan lists for
   the record. **`suggestedDifferencesOf(possibleMerges, entry)`** gives the
-  differences of the merge the entry's suggestion makes, the page's rows
-  and record sheet read: none when the suggestion is no merge, or a merge
+  differences of the merge the entry's suggestion makes: none when the suggestion is no merge, or a merge
   into an existing record the entry has no possible merge into, and the
   same empty list for each, so a value holding it compares equal by
   reference. **`possibleMergeIntoPicked(plan, key, picked)`** makes the
@@ -1143,11 +1127,10 @@ Beside it:
   becomes once picked. It reads what has accumulated into existing at that
   one record's turn. It is `None` when the plan holds no entry for a record under `key`. Then
   `chooseExisting` gives `None` and the picker previews nothing.
-  **`editStartOf(possibleMerges, entry)`** is the resource an edit of the
-  entry starts from, which the page's JSON editor opens on: its edit, when
-  it has one; else where an edit starts by its effective choice
-  (`EditStart.ofChoice`): for a merge into an existing
-  record, what that merge writes before any edit, under the existing
+  **`resourceEditStartsFrom(possibleMerges, entry)`** is the resource an
+  edit of the entry starts from, which the page's JSON editor opens on:
+  its edit, when it has one; else, when its effective choice is a merge
+  into an existing record, what that merge writes before any edit, under the existing
   record's id: the possible merge's `existingWithContributionsApplied`
   with the entry's own contribution, its taken fields and identifiers,
   applied by `MergeSequence`; else the record's own resource, which has no id.
@@ -1175,6 +1158,21 @@ Beside it:
   existing record has none. The possible merge into a given server record
   is found, and for the second of two records into one it is compared with
   the first one's contribution applied.
+- **`recordReviewOf(review, resolved)`** (`record-review.ts`) — what a
+  review says of one of its resolved records, which the page's rows,
+  cards and record sheet each read: a **`RecordReview`** `{ entry, label,
+  referrers, possibleMerges, suggestedDifferences }`, its entry and label
+  the resolved record's, how many records of the import reference it
+  (`RecordReferences.referrersOf`), its possible merges
+  (`possibleMergesOfRecord`) and the differences of its suggested merge
+  (`suggestedDifferencesOf`). It is a `Data` value, so after a choice the
+  record review of a record the choice changes nothing for is equal to the
+  one before, and a memoised row or card handed it renders nothing again.
+  It costs two map lookups and a search of the record's possible merges,
+  so it is made where it is read, not held on the review. Its tests pin each
+  part for a record suggested a merge and one that matches nothing, and an
+  equal value after another record's choice and an unequal one after the
+  record's own.
 
 #### `resolve/` — Resolve
 
@@ -1324,17 +1322,18 @@ own. `landReferences` is a step of resolving.
   record of the import it names as the record holds it,
   `namedRecordKey`, from `RecordKeyIndex.namedRecordKeysIn`) and what is `written` for it
   (records merging into one server record share its one write). Totals and the
-  write map over that list; nothing joins it by key. Its **`Label`**
-  (**`LabelSchema`**, whose literals are **`labels`**) is
-  `PlanEntry.Label` plus **`Unneeded`**: a placeholder that
+  write map over that list; nothing joins it by key. Its **`Label`**, the
+  type of the `as const` tuple **`labels`**, is `Create`, `Update`,
+  `LinkToExisting`, `DontAdd`, `Open` or **`Unneeded`**: a placeholder that
   nothing written names, whose choice would otherwise have
   written something (saved it as new, or added a field, an edit, an
   identifier or a link to the server record it merges into), so nothing is
   written for it. **`makeResolvedRecord(landed, written)`** labels a
-  record by what happens to it: one that merges into a server record is `Update`
-  when something is written for that server record (a taken field, an
-  edit, an identifier or a link it gains) and `LinkToExisting` when
-  nothing is, any other by its choice; **`makeUnneededRecord(landed)`** labels it
+  record by one exhaustive match on its entry's effective choice: save as
+  new is `Create`; merge into existing is `Update` when something is
+  written for that server record (a taken field, an edit, an identifier or
+  a link it gains) and `LinkToExisting` when nothing is; don't add is
+  `DontAdd`; no choice is `Open`. **`makeUnneededRecord(landed)`** labels it
   `Unneeded` and writes nothing, each from a **`LandedRecord`**
   `{ entry, references, landedChoice }`, a record of the plan once its
   references have landed, beside what its resolved resource gives: its
@@ -1349,8 +1348,7 @@ own. `landReferences` is a step of resolving.
   **`contributionIfMerged(landed)`** and **`isSavedAsNew(landed)`** read
   its landed choice, and **`idIfAdded(landed)`** reads off it the id the
   record is written under or links to: the existing record's, the new
-  record's, or none when it is not added. A resolved record's label reads
-  whether it merges off the landed choice too.
+  record's, or none when it is not added.
 - **`ImportWrite`** (`import-write.ts`) — **`Ready`** `{ resources }`, one transaction, each
   resource once in plan order (the first written under its literal
   reference), or **`Blocked`** `{ undecided }`, the keys
@@ -1362,8 +1360,8 @@ own. `landReferences` is a step of resolving.
   and those listed under Needs a decision; how many records there are is
   **`recordsOf`** (their sum) and how many are open the count under `Open`.
   A record nothing is written for though its choice would write something
-  counts under `Unneeded`, never `Create` or `Update`. **`makeCounts`** fills a
-  label no record has with zero. **`FileSetCounts`** `{ fileSetId, counts }`,
+  counts under `Unneeded`, never `Create` or `Update`. **`makeCounts`** holds
+  a count under every label, in `PlanResolution.labels` order. **`FileSetCounts`** `{ fileSetId, counts }`,
   the counts of the file set of that id, built by **`makeFileSetCounts`**; **`Type`** `{ overall, fileSets }`,
   built by **`make`**.
 - **`landReferences(now, plan, ids)`** (`land-references.ts`) —
@@ -1494,9 +1492,7 @@ from the files below. `index.ts` exports the namespace, and beside it
 imports `formats/`, `domain/` and the three machines' folders.
 From Reviewing to Done it holds the review the Review machine makes.
 
-- `import-state.ts` — what the import holds. **`State`** is `{ phase }`.
-  It is a union with one member per phase (**`StateAt<K>`** is one), so
-  matching on `phase._tag` narrows the whole state. **`Phase`** is
+- `import-state.ts` — what the import holds. **`State`** is its phase:
   `Picking`, `Planning { planning }`, `Failed`,
   `Reviewing { reviewing, requestedSettings, readAgain, lastReadAgainFailure, lastWriteFailure }`,
   `Writing { review, writing, requestedSettings, lastReadAgainFailure }` or
@@ -1509,7 +1505,7 @@ From Reviewing to Done it holds the review the Review machine makes.
 - `apply.ts` — **`apply({ state, event })`**, the one function an event
   changes an import through. Its transition's destination is `state`
   itself when nothing changes. It routes by event first, exhaustively,
-  then by the phases that event acts at (`whenPhaseTagIs`), every other
+  then by the phases that event acts at (`Match.tag`), every other
   phase changing nothing (`Match.orElse`): an event acts the same at most
   phases, so a new event must be decided but a new phase need not be.
 - `apply-import-event.ts` — the import's own events, at a phase that
@@ -1810,9 +1806,9 @@ Planning's and Review's steps and names no machine.
 
 - **A logical reference several incoming records match and none is named
   by stays logical.** When the records left by `locateReferences`' rule are
-  several decoded records carrying the identifier, none keyed by it, the
-  reference names none of them, links to nothing and asks the server for
-  nothing, until two incoming records can be merged (#1470).
+  several decoded records carrying the identifier, whether or not one is
+  keyed by it, the reference names none of them, links to nothing and asks
+  the server for nothing, until two incoming records can be merged (#1470).
 - **Server-record matching across imports has three gaps.** A
   DICOM source file's `gridfsFileId` extension does not follow the source
   file to another id; a `Binary`, which has no key identifier, is minted new

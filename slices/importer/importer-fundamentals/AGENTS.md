@@ -73,10 +73,10 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   describes a _component_, not the importer value.
 - `src/format-decode.ts` — the **`FormatDecode`** namespace: **`Decoded<K>`**
   (what a format's `decode` returns: its files, its **`DecodedFileSet`**s
-  apart, its **`UnreadableFile`** rows for the picks its `groupBy` put in no
-  file set, and an **`UnreadableFileSet`** `{ pickedFiles, error }` for each
-  file set its decode rejected), **`makeUnreadableFile`** (the row one pick
-  is reported as), **`titleOf`** (the title a format's picks are
+  apart, an **`UnreadableFile`** `{ format, pickedFile, error }` for each
+  pick its `groupBy` put in no file set, and an **`UnreadableFileSet`**
+  `{ pickedFiles, error }` for each file set its decode rejected),
+  **`makeUnreadableFile`** (its constructor), **`titleOf`** (the title a format's picks are
   reported under), and the identity derivations every id and importer-assigned key is
   built from.
   They all read a picked file's **`id`** — minted once, over the whole batch in
@@ -222,8 +222,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   A dispense that has a `subject` keeps it, whatever it names: it is the
   source's own statement of who received the fill. It is how a source that
   knows who a prescription is for, but not who a fill was for, files the
-  fill. The LifeLabs synthetic-data generator (`synthetic-data-lifelabs`)
-  and the format decode tests adopt through it.
+  fill. The format decode tests adopt through it.
   **`placedRowsOf(placed, keyPrefix)`** is each placed record in the same
   row, a **`PlacedRow`** (the `FileSetRow` beside its `PlacedRecord`), under
   its provisional id with its references as decoded: no reference is

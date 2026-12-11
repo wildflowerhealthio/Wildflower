@@ -23,6 +23,8 @@ import {
   prescription,
   prescriptionWire,
   NAMES,
+  samplePlan,
+  serverHolding,
   SOURCE,
   stored,
   storedBrown,
@@ -210,6 +212,68 @@ describe('resolvePlan, the id each record is written under', () => {
     expect(written.toSorted()).toEqual(
       ['Patient/minted-1', `Patient/${tyra.provisionalId.id}`].toSorted()
     )
+  })
+})
+
+describe('resolvePlan, each record’s label', () => {
+  it('should label each suggested record by its effective choice and what is written for it, Dr. Brown Update for the identifier he adds though he takes no field', () => {
+    // Arrange / Act
+    const labels = resolutionOf(samplePlan()).map(({ label }) => label)
+
+    // Assert
+    expect(labels).toEqual(['Update', 'Create', 'Update'])
+  })
+
+  it('should label a record the reviewer does not add DontAdd', () => {
+    // Arrange
+    const plan = ImportPlan.choose(
+      samplePlan(),
+      [PlacedResource.recordKeyOf(prescription)],
+      RecordChoice.DontAdd()
+    )
+
+    // Act
+    const { label } = resolvedOf(resolutionOf(plan), prescription)
+
+    // Assert
+    expect(label).toBe('DontAdd')
+  })
+
+  it('should label a record that links to a server record and adds nothing Update once it is edited', () => {
+    // Arrange
+    const plan = ImportPlan.setEdit(
+      planWith([tyra], [[tyra, useStoredTyra()]]),
+      PlacedResource.recordKeyOf(tyra),
+      Option.some(detached(tyraWire('tyra', { gender: 'other' })))
+    )
+
+    // Act
+    const { label } = resolvedOf(resolutionOf(plan), tyra)
+
+    // Assert
+    expect(label).toBe('Update')
+  })
+
+  it('should label a record with no choice Open', () => {
+    // Arrange — Tyra matches two server records by identifier, so nothing is suggested
+    const plan = planOf(
+      [tyra],
+      serverHolding([
+        [
+          PlacedResource.recordKeyOf(tyra),
+          [
+            candidate(storedTyra, 'certain', 'identifier'),
+            candidate({ ...storedTyra, id: 'p-2' }, 'certain', 'identifier'),
+          ],
+        ],
+      ])
+    )
+
+    // Act
+    const { label } = resolvedOf(resolutionOf(plan), tyra)
+
+    // Assert
+    expect(label).toBe('Open')
   })
 })
 

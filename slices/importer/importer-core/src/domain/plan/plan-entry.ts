@@ -6,12 +6,11 @@
  * @packageDocumentation
  */
 import { type FhirResource, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Match, Option, Schema } from 'effect'
+import { Array as Arr, Option } from 'effect'
 
 import * as ExistingRecord from '../matches/existing-record.ts'
 import type * as MatchedRecord from '../matches/matched-record.ts'
 import * as IncomingRecord from '../records/incoming-record.ts'
-import * as EditStart from './edit-start.ts'
 import * as RecordChoice from './record-choice.ts'
 import * as Suggestion from './suggestion.ts'
 
@@ -33,15 +32,6 @@ interface Type extends MatchedRecord.Type {
   readonly edit: Option.Option<FhirResource>
 }
 
-/**
- * An entry's label by its choice: `Create`, `Update`, `LinkToExisting`,
- * `DontAdd` or `Open` (no choice yet). The plan's totals count a resolved
- * record by `PlanResolution.Label`, which adds what resolving alone knows.
- */
-const LabelSchema = Schema.Literal('Create', 'Update', 'LinkToExisting', 'DontAdd', 'Open')
-
-type Label = typeof LabelSchema.Type
-
 /** The entry of `matchedRecord` as suggested `suggestion`: nothing chosen and nothing edited. */
 const make = (
   { record, candidates, serverRecordUnderDerivedId, idIfSavedAsNew }: MatchedRecord.Type,
@@ -57,15 +47,15 @@ const make = (
 })
 
 /**
- * Whether an edit of `left` and of `right`, one entry under two choices,
- * starts in the same place ({@link EditStart.equivalence} of each effective
- * choice's {@link EditStart.ofChoice}): both from the record's own
- * resource, or both from a merge into the same existing record.
+ * Whether an edit made under `before`'s effective choice still stands under
+ * `after`'s, one entry under two choices: it does when both merge into the
+ * same existing record (`sameStoredResource`), whatever fields each takes,
+ * or neither merges.
  */
-const haveSameEditStart = (left: Type, right: Type): boolean =>
-  EditStart.equivalence(
-    EditStart.ofChoice(effectiveChoice(left)),
-    EditStart.ofChoice(effectiveChoice(right))
+const keepsEdit = (before: Type, after: Type): boolean =>
+  Option.getEquivalence(sameStoredResource)(
+    Option.flatMap(effectiveChoice(before), RecordChoice.existingIfMerge),
+    Option.flatMap(effectiveChoice(after), RecordChoice.existingIfMerge)
   )
 
 /**
@@ -73,24 +63,24 @@ const haveSameEditStart = (left: Type, right: Type): boolean =>
  *
  * @remarks
  * An edit only means something over the resource it was made from, so a
- * choice that moves where an edit starts ({@link haveSameEditStart}
- * false) removes the edit.
+ * choice it does not stand under ({@link keepsEdit} false) removes the
+ * edit.
  */
 const withChoice = (entry: Type, choice: RecordChoice.Type): Type => {
   const chosen: Type = { ...entry, chosen: Option.some(choice) }
-  return haveSameEditStart(entry, chosen) ? chosen : withEdit(chosen, Option.none())
+  return keepsEdit(entry, chosen) ? chosen : withEdit(chosen, Option.none())
 }
 
 /**
  * `entry` with the reviewer's choice cleared, back to its suggestion.
  *
  * @remarks
- * As for {@link withChoice}: a reset that moves where an edit starts
- * ({@link haveSameEditStart} false) removes the edit.
+ * As for {@link withChoice}: a reset the edit does not stand under
+ * ({@link keepsEdit} false) removes the edit.
  */
 const withChoiceCleared = (entry: Type): Type => {
   const cleared: Type = { ...entry, chosen: Option.none() }
-  return haveSameEditStart(entry, cleared) ? cleared : withEdit(cleared, Option.none())
+  return keepsEdit(entry, cleared) ? cleared : withEdit(cleared, Option.none())
 }
 
 /** `entry` edited to `edit`, or with its edit cleared by `None`. */
@@ -147,32 +137,6 @@ const existingRecordsOf = (entry: Type): readonly ExistingRecord.Type[] =>
     (left, right) => sameStoredResource(left.resource, right.resource)
   )
 
-/**
- * `entry`'s label, by its effective choice: save as new is `Create`; merge
- * into existing is `Update` when it takes a field or the entry is edited,
- * else `LinkToExisting`; don't add is `DontAdd`; no choice is `Open`.
- *
- * @remarks
- * `Update` and `LinkToExisting` are both merges: the record's identity goes
- * into the existing record either way, and the label says whether content
- * is taken too.
- */
-const labelOf = (entry: Type): Label =>
-  Option.match(effectiveChoice(entry), {
-    onNone: (): Label => 'Open',
-    onSome: (choice) =>
-      Match.value(choice).pipe(
-        Match.tagsExhaustive({
-          SaveAsNewRecord: (): Label => 'Create',
-          DontAdd: (): Label => 'DontAdd',
-          MergeIntoExistingRecord: (merge): Label =>
-            RecordChoice.takesNoField(merge) && Option.isNone(entry.edit)
-              ? 'LinkToExisting'
-              : 'Update',
-        })
-      ),
-  })
-
 /** Whether `entry` is listed under Needs a decision, by its suggestion's reason. */
 const needsDecision = (entry: Type): boolean => Suggestion.needsDecision(entry.suggestion.reason)
 
@@ -190,8 +154,7 @@ export {
   effectiveChoice,
   existingRecordsOf,
   isChanged,
-  LabelSchema,
-  labelOf,
+  keepsEdit,
   make,
   needsDecision,
   reviewedResourceIfChosen,
@@ -200,4 +163,4 @@ export {
   withChoiceCleared,
   withEdit,
 }
-export type { Label, Type }
+export type { Type }

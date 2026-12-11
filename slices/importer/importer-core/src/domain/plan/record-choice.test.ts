@@ -1,5 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { HashSet } from 'effect'
+import { HashSet, Option } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -13,26 +13,25 @@ import * as Difference from '../differences/difference.ts'
 import * as RecordChoice from './record-choice.ts'
 
 /**
- * Covers what a record choice says of itself: whether it takes no field, and
- * when two are one; and the three merges a reviewer moves between.
+ * Covers what a record choice says of itself: the existing record it merges
+ * into, and when two are one; and the three merges a reviewer moves between.
  */
 
 /** Merge into `existing`, taking `fields`. */
 const mergeInto = (existing: typeof storedTyra, ...fields: readonly string[]): RecordChoice.Type =>
   RecordChoice.MergeIntoExistingRecord({ existing, fieldsTaken: HashSet.fromIterable(fields) })
 
-describe('RecordChoice.takesNoField', () => {
-  it('should hold only a merge into an existing record that takes no field to take no field', () => {
+describe('RecordChoice.existingIfMerge', () => {
+  it('should give a merge’s existing record, and none for Save as new and Don’t add', () => {
     // Arrange / Act
-    const takesNoField = [
-      mergeInto(storedTyra),
-      mergeInto(storedTyra, 'gender'),
+    const existing = [
+      mergeInto(storedBrown, 'gender'),
       RecordChoice.SaveAsNewRecord(),
       RecordChoice.DontAdd(),
-    ].map(RecordChoice.takesNoField)
+    ].map(RecordChoice.existingIfMerge)
 
     // Assert
-    expect(takesNoField).toEqual([true, false, false, false])
+    expect(existing).toEqual([Option.some(storedBrown), Option.none(), Option.none()])
   })
 })
 
@@ -126,13 +125,15 @@ describe('RecordChoice.mergeFillingGaps, mergeTakingEveryField and mergeTakingNo
 
   it('should take no field from no gap-filling difference, no difference, or by itself', () => {
     // Arrange / Act
-    const takesNoField = [
+    const merges = [
       RecordChoice.mergeFillingGaps(storedTyra, [Difference.Overwrites({ field: 'gender' })]),
       RecordChoice.mergeTakingEveryField(storedTyra, []),
       RecordChoice.mergeTakingNoField(storedTyra),
-    ].map(RecordChoice.takesNoField)
+    ].map(mergeSummaryOf)
 
     // Assert
-    expect(takesNoField).toEqual([true, true, true])
+    expect(merges).toEqual(
+      Array.from({ length: 3 }, () => ({ existing: storedTyra, fieldsTaken: [] }))
+    )
   })
 })
