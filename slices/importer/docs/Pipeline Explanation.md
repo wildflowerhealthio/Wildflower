@@ -297,7 +297,7 @@ What is written for a record:
 - Merged into existing: the existing record with its merge sequence applied, and each of its own unlinked references linked where the table lands it. Every record that merges into one existing record shares that one write. Nothing is written when no contribution takes a field, edits it or adds an identifier, and no reference gains its link.
 - Not added, or undecided: nothing.
 
-A resolved record's label says how the plan counts it (`PlanResolution.Label`): `Create`, `Update`, `LinkToExisting`, `DontAdd`, `Open` or `Unneeded`. A merge is `Update` when something is written for its existing record, and `LinkToExisting` when nothing is. A placeholder that is left out is `Unneeded` when its choice, made alone, would have written something. `Open` is a record with no choice.
+A resolved record's label says how the plan counts it (`PlanResolution.Label`): `Create`, `Update`, `LinkToExisting`, `DontAdd`, `Open` or `Unneeded`. It is read off the record's choice and what is written for it: save as new is `Create`; a merge is `Update` when something is written for its existing record, and `LinkToExisting` when nothing is; don't add is `DontAdd`; a record with no choice is `Open`. A placeholder that is left out is `Unneeded` when its choice, made alone, would have written something.
 
 The write is `Blocked` while any record is `Open`. Otherwise it is `Ready`, with each written resource once, in plan order.
 
