@@ -23,7 +23,7 @@ import type { WriteFailure, WritingMachine } from '../writing/index.ts'
 import type { SideEffect } from './import-side-effect.ts'
 
 /**
- * The phase an import is at, and what each holds.
+ * An import's state: the phase it is at, and what each holds.
  *
  * - `Picking`: the files are chosen.
  * - `Planning`: the picks are read and planned, by the Planning machine.
@@ -39,7 +39,7 @@ import type { SideEffect } from './import-side-effect.ts'
  *   the review a failed write goes back to.
  * - `Done`: the review's write is written. It keeps the review.
  */
-type Phase = Data.TaggedEnum<{
+type State = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   Picking: Record<never, never>
   Planning: { readonly planning: PlanningMachine.State }
@@ -61,23 +61,13 @@ type Phase = Data.TaggedEnum<{
   Done: { readonly review: Review }
 }>
 
-const Phase = Data.taggedEnum<Phase>()
-
-/** An import's state: one member per phase. */
-type State = {
-  [K in Phase['_tag']]: {
-    readonly phase: Data.TaggedEnum.Value<Phase, K>
-  }
-}[Phase['_tag']]
-
-/** The import at phase `K`. */
-type StateAt<K extends Phase['_tag']> = Extract<State, { readonly phase: { readonly _tag: K } }>
+const State = Data.taggedEnum<State>()
 
 /** The transition an event makes in an import: the state it leads to, and the side effects to run. */
 type Transition = Machine.Transition<State, SideEffect>
 
 /** A new import, choosing files. */
-const initial: State = { phase: Phase.Picking() }
+const initial: State = State.Picking()
 
-export { initial, Phase }
-export type { State, StateAt, Transition }
+export { initial, State }
+export type { Transition }
