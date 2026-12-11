@@ -1192,33 +1192,46 @@ own. `landReferences` is a step of resolving.
 - **`RecordKeyIndex`** (`record-key-index.ts`) — the keys of a plan's
   records by everything a resource can name one by, which records a
   resource can reach, and which record each of its references names.
-  **`Type`** holds the keys by provisional literal (the record Place
-  wrote under it, then those its key identifier names), by identifier and
-  by source URL, each a kitchen-sink
-  `TextKeyedMap` of lists, and the key of the record each logical
-  reference names (`byLogicalReference`, the plan's record references'
-  `named`). A caller hands one an index key (a literal, an identifier, a
-  `URL`) and never the text it is held under, and an index key that names
-  no record gives no keys. **`fromPlan(plan)`** makes one.
+  **`Type`** holds the keys by provisional literal (the records Place
+  wrote under it), by identifier and by source URL, each a kitchen-sink
+  `TextKeyedMap` of lists, the key of the record each logical reference
+  names (`byLogicalReference`, the plan's record references' `named`), and
+  each record's key identifier by its key (`keyIdentifiers`). A caller
+  hands one an index key (a literal, an identifier, a `URL`) and never the
+  text it is held under, and an index key that names no record gives no
+  keys. **`fromPlan(plan)`** makes one.
+
+  Three reads give what a reference names, and both the record sheet's
+  rule below and the reference table (`ReferenceTable`) read them:
+  **`recordKeysUnderProvisionalLiteral(recordKeyIndex, provisionalLiteral)`**,
+  the records Place wrote under it in plan order (one, unless one file was
+  picked twice, #1555); **`recordKeysUnderSourceUrl(recordKeyIndex,
+  literal)`**, the records read from it as a source URL, none when it is
+  not an absolute URL; and **`recordKeyNamedByLogicalReference(recordKeyIndex,
+  unlinkedReference)`**, the one record the plan names by it.
 
   **`reachableFrom(recordKeyIndex, resource)`** is the keys of the
   records `resource` can reach. A resource can reach a record when
   resolving the resource can read where a reference to that record lands.
-  Its references can reach records, by their literal or their identifier.
-  Its attachments' URLs can (`ResourceAttachments.collectUrls`), and so
-  can its `meta.source`. A resource can reach more records than it names
-  (`RecordReferences.Type`'s `named`).
+  Its references can reach records, by their literal or their identifier,
+  and a provisional literal also reaches the records its record's key
+  identifier names, whatever their type. Its attachments' URLs can
+  (`ResourceAttachments.collectUrls`), and so can its `meta.source`. A
+  resource can reach more records than it names (`RecordReferences.Type`'s
+  `named`).
 
   **`namedRecordKeysIn(recordKeyIndex, resource)`** is the key of the
   record of the import each reference of `resource` names, by the
   reference's path (**`NamedRecordKeys`**), read off the reference as the
   record holds it, before it is resolved. By its literal, a reference
-  names the record written under that provisional literal, else the record
-  read from that source URL; else, by its logical reference, the one
-  record the plan names by it, so where several records carry one
-  identifier the plan's naming decides. It follows where resolving lands a
-  reference (`landReferences`). A reference that names none of them is
-  absent.
+  names the first record written under that provisional literal, else the
+  first record read from that source URL; else, by its logical reference,
+  the one record the plan names by it, so where several records carry one
+  identifier the plan's naming decides. It reads the index as the
+  reference table does when it lands a reference, so a reference names
+  the record it lands on, but where two records share a provisional
+  literal it names the first, and the table lands on the last with a
+  target. A reference that names none of them is absent.
 
 - **`ResolutionMemo`** (`resolution-memo.ts`) — what resolving a plan
   found for each record, held by the objects it was found from. A review
@@ -1251,8 +1264,8 @@ own. `landReferences` is a step of resolving.
     key.
 
   Resolve reads the last four through the memo for one plan,
-  **`ForPlan`**: the memo beside one plan's reference table and its
-  entries by their records' keys. The memo is made once per read; a
+  **`ForPlan`**: the memo beside one plan's reference table, which reads
+  the memo's record key index, and its entries by their records' keys. The memo is made once per read; a
   `ForPlan` is made once per resolving, by
   **`forPlan(memo, plan, table)`**, for the plan with its choices and
   edits as they now stand. Resolve decides the ids and lands the
@@ -1273,29 +1286,36 @@ own. `landReferences` is a step of resolving.
   from the whole plan's writes, and an unneeded record is another object
   than the same record when something names it.
 
-- **`ReferenceTable`** (`reference-table.ts`) — where a reference to each record lands, by
-  everything the plan's copies name a record by. A **`Target`** is
-  **`Literal`** `{ literalReference }` or a name-only **`Stub`**
-  `{ resourceType, keyIdentifier, display }` (its `type`, `identifier`
-  and `display`, no literal; `keyIdentifier` is `None` for a record with
-  no key identifier, and `display` is `None` when there is nothing to
-  show). **`make({ logicalReferences, provisionalLiterals,
-  sourceUrls })`** builds the table from each of them beside its target,
-  as labelled entries (`{ logicalReference, target }`,
-  `{ provisionalLiteral, target }`, `{ sourceUrl, target }`), the literal ones
-  of logical references and source URLs as a `fhir-r4-adoption`
-  `LiteralReferenceMap`. **`literalReferenceFor(table, logicalReference)`** is
-  the literal a logical reference lands on, `None` for a stub or no
-  target. **`resolve(table, resource)`**, a plain function: a
-  reference by a record's provisional literal lands on the target's literal, or
-  becomes a stub by the record's type and key identifier (by its type
-  and display alone when it has none, so no literal to a record not
-  written survives); a logical reference to a stub gets the stub's display, when
-  there is one, if it has none of its own; a logical reference, an
-  `Attachment.url` or a literal that is a source URL with a literal target
-  is made literal (`resolveReferences`); `meta.source`, read and stamped
-  through `MetaSource` (`sourceOf`, `stamp`), follows its source file to a
-  literal; every other reference stays.
+- **`ReferenceTable`** (`reference-table.ts`) — where a reference to each
+  record lands. A **`Target`** is **`Literal`** `{ literalReference }` or
+  a name-only **`Stub`** `{ resourceType, keyIdentifier, display }` (its
+  `type`, `identifier` and `display`, no literal; `keyIdentifier` is
+  `None` for a record with no key identifier, and `display` is `None` when
+  there is nothing to show). **`Type`** `{ recordKeyIndex, targets,
+  externalLinks }`: the plan's record key index, which says which record
+  a reference names and is the same for every plan of one read; the
+  target of each record with a choice, by its key (a record with no choice
+  has none, so a reference to it stays as it is); and the literal of the
+  one server record found for each external reference, by
+  `LogicalReference.key`. `landReferences` builds one. Landing a reference
+  is a read of the index, then of `targets`.
+  **`literalReferenceFor(table, logicalReference)`** is the literal a
+  logical reference lands on: the literal target of the record it names,
+  else its external link; `None` for a stub or no target.
+  **`resolve(table, resource)`**, a plain function, in four passes: a
+  reference by a provisional literal lands on the target of the last
+  record written under it that has one, its literal, or a stub by the
+  record's type and key identifier (by its type and display alone when it
+  has none, so no literal to a record not written survives), the
+  reference's own `type`, `identifier` and `display` kept; a logical
+  reference to a stub gets the stub's display, when there is one, if it
+  has none of its own; a logical reference, an `Attachment.url` or a
+  literal that is a source URL is made literal where it lands on one
+  (`ReferenceRewrite`, `ResourceAttachments.mapUrls`; a source URL whose
+  records land on several literals stays), so a reference the first pass
+  made a stub is looked up again by its identifier; `meta.source`, read
+  and stamped through `MetaSource` (`sourceOf`, `stamp`), follows its
+  source file to a literal. Every other reference stays.
 - **`ExistingWrites`** (`existing-writes.ts`) — what is written for the
   existing records an import contributes to. **`Type`** is the write of
   each existing record that is written, a `TextKeyedMap` keyed by the
@@ -1371,9 +1391,11 @@ own. `landReferences` is a step of resolving.
   a count under every label, in `PlanResolution.labels` order. **`FileSetCounts`** `{ fileSetId, counts }`,
   the counts of the file set of that id, built by **`makeFileSetCounts`**; **`Type`** `{ overall, fileSets }`,
   built by **`make`**.
-- **`landReferences(now, plan, ids)`** (`land-references.ts`) —
-  where a reference lands for each choice, as a `ReferenceTable`; a plain
-  function of the instant it is given. A record saved as new or merged
+- **`landReferences(now, recordKeyIndex, plan, ids)`** (`land-references.ts`) —
+  where a reference lands for each choice, as a `ReferenceTable` over
+  the plan's record key index (the resolution memo's); a plain function of
+  the instant it is given. It builds what a choice changes: each record's
+  target, and each external reference's link. A record saved as new or merged
   into a server record lands on a literal to it under its id (`ids`); one
   not added on a stub, shown by the reference's own display, else, for a
   Patient or a Practitioner, the name the person goes by at `now`
@@ -1707,6 +1729,7 @@ identifier with no system and a resource naming no record of the plan
 reach nothing, and that a record reached several ways is given once. It
 pins which record each reference names (`namedRecordKeysIn`): the record
 written under a provisional literal and none its key identifier names,
+the first of two records written under one provisional literal,
 the record read from a source URL however it is spelt, by a logical
 reference the one record of its type the plan names, a literal before an
 identifier the reference also states, and nothing by an identifier no
@@ -1760,8 +1783,7 @@ decode and its placing), the three `*-importer-core` bindings (the importers the
 registry lists), `fhir-r4` (the `FhirResource` types, and from `fhir-r4/resources`
 `LogicalReference`, `ResourceReferences` and `literalReferenceOf`, which the
 import plan keys, walks and names records by), `fhir-r4-adoption`
-(`DetachedResource`, `LiteralReferenceMap` and `resolveReferences` for the
-import plan's `ReferenceTable`, and `randomResourceId` for Place's minted
+(`DetachedResource`, and `randomResourceId` for Place's minted
 ids and the ids `planImport` draws for records saved as new),
 `kitchen-sink` (`onlyElement`, `groupInOrder`, `dedupeInOrderBy`, `WeakTupleMap`, `TextKeyedMap`, `Machine`, and its test helpers), and
 `effect`. The import plan reads `fhir-r4/clients` for its match and diff
