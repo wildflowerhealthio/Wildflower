@@ -62,7 +62,7 @@ import {
   writing,
   writingEvent,
 } from './import-state.test-helpers.ts'
-import { Phase } from './import-state.ts'
+import { State } from './import-state.ts'
 import { ReadAgainFailure, SettingsStatus } from './settings-status.ts'
 
 /**
@@ -123,9 +123,9 @@ describe('ImportMachine: the Planning machine at Planning', () => {
     // Assert
     expect({
       readGiven: picked.sideEffects,
-      readPhase: picked.destination.phase._tag,
+      readPhase: picked.destination._tag,
       matchGiven: read.sideEffects,
-      matchPhase: read.destination.phase._tag,
+      matchPhase: read.destination._tag,
       planned: summaryOf(planned.destination),
       plannedGives: planned.sideEffects,
       plannedBatch: plannedBatchOf(planned.destination),
@@ -174,12 +174,12 @@ describe('ImportMachine: the Planning machine at Planning', () => {
     // Assert
     expect(
       [readingFilesFailed, planningBatchFailed].map(({ destination, sideEffects }) => ({
-        phase: destination.phase,
+        phase: destination,
         sideEffects,
       }))
     ).toEqual([
-      { phase: Phase.Failed(), sideEffects: [] },
-      { phase: Phase.Failed(), sideEffects: [] },
+      { phase: State.Failed(), sideEffects: [] },
+      { phase: State.Failed(), sideEffects: [] },
     ])
   })
 
@@ -227,9 +227,7 @@ describe('ImportMachine: a phase its machine continues at', () => {
     ]
 
     // Assert
-    expect(
-      continued.map(({ phase }) => ({ tag: phase._tag, isData: Equal.isEqual(phase) }))
-    ).toEqual([
+    expect(continued.map((state) => ({ tag: state._tag, isData: Equal.isEqual(state) }))).toEqual([
       { tag: 'Planning', isData: true },
       { tag: 'Reviewing', isData: true },
       { tag: 'Reviewing', isData: true },
@@ -338,7 +336,7 @@ describe('ImportMachine: an answer to a side effect no longer waited on', () => 
 
     // Assert
     expect({
-      phase: startedOver.phase._tag,
+      phase: startedOver._tag,
       unchanged: answered.destination === startedOver,
       sideEffects: answered.sideEffects,
     }).toEqual({ phase: 'Picking', unchanged: true, sideEffects: [] })
@@ -650,7 +648,7 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
       failedAgain.map((state) => ({
         summary: summaryOf(state),
         sameReview: reviewAt(state) === reviewAt(before),
-        requestedSettings: state.phase._tag === 'Reviewing' ? state.phase.requestedSettings : null,
+        requestedSettings: state._tag === 'Reviewing' ? state.requestedSettings : null,
       }))
     ).toEqual(
       [
@@ -821,9 +819,9 @@ describe('ImportMachine: the Review machine and the Writing machine: writing', (
     // Assert
     expect({
       sideEffects: asked.sideEffects,
-      phase: asked.destination.phase._tag,
+      phase: asked.destination._tag,
       sameReview: reviewAt(asked.destination) === reviewAt(before),
-      done: finished.destination.phase,
+      done: finished.destination,
       doneGives: finished.sideEffects,
     }).toEqual({
       sideEffects: [
@@ -835,7 +833,7 @@ describe('ImportMachine: the Review machine and the Writing machine: writing', (
       ],
       phase: 'Writing',
       sameReview: true,
-      done: Phase.Done({ review: reviewAt(before) }),
+      done: State.Done({ review: reviewAt(before) }),
       doneGives: [],
     })
   })

@@ -49,7 +49,7 @@ The import's own machine, `ImportMachine`, owns what is between and beyond the t
 - starting over;
 - the last read again's failure, and the last write's failure.
 
-Its state is one phase (`ImportMachine.State`). Each phase holds its machine's state, and Reviewing and Writing hold each file set's requested settings (`RequestedSettings`). So the import holds no list of picks: they ride in `FilesPicked` and in the Planning machine's `ReadFiles`, and after the read each file set holds its own picks (its `pickedFiles`).
+Its state is its phase (`ImportMachine.State`). Each phase holds its machine's state, and Reviewing and Writing hold each file set's requested settings (`RequestedSettings`). So the import holds no list of picks: they ride in `FilesPicked` and in the Planning machine's `ReadFiles`, and after the read each file set holds its own picks (its `pickedFiles`).
 
 ## Words
 
@@ -57,7 +57,7 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 
 ### How the import runs
 
-- A **phase** is where the import is: Picking, Planning, Failed, Reviewing, Writing or Done (`ImportMachine.Phase`).
+- A **phase** is where the import is: Picking, Planning, Failed, Reviewing, Writing or Done (`ImportMachine.State`, the import's state).
 - A **machine** waits on something outside the import. It has its own state, its own events and its own side effects. The import runs at most one machine at a phase, but two at Reviewing during a read again.
 - An **event** is something that happened, delivered to a machine. It is a person's act, such as `ChoiceMade`, or the answer to a side effect, such as `FilesWereRead`.
 - A **side effect** is work a machine asks for outside itself, such as `ReadFiles` or `WriteResources`. A handler runs it and answers with an event. The answer names the side effect it answers (`answers`). A machine takes an answer only when that is the very side effect it waits on (`waitingOn`), compared by reference. Any other answer changes nothing.
@@ -399,7 +399,7 @@ Whether the plan shown was read under the requested settings is derived, never h
 
 `importer-react` holds the import in a kitchen-sink `Machine` over `ImportMachine`. `useImportMachine` gives `{ state, actions }`.
 
-- `state` is the import's state: one phase.
+- `state` is the import's state: its phase.
 - `actions` deliver events, one action per event (`ImportActions`). The import's own are `pickFiles`, `changeSettings`, `askToReadAgain` and `startOver`. The reviewer's are `makeChoice`, `resetChoices`, `pickExistingRecord` and `askToWrite`, delivered to the Review machine.
 - Each side effect runs through `ImportMachine.handleSideEffect`, and its answer goes back in as an event. When the run itself is rejected, the side effect is answered as failed (`ImportMachine.failedAnswerTo`).
 - The hook makes one machine for as long as the screen is mounted. The actions are one object while the authed runner and the query client stay the same.

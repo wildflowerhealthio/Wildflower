@@ -32,7 +32,7 @@ import {
   reviewing,
   settingsStatusIn,
 } from './import-state.test-helpers.ts'
-import { Phase, type State } from './import-state.ts'
+import { State } from './import-state.ts'
 import type { SettingsStatus } from './settings-status.ts'
 
 /**
@@ -234,23 +234,23 @@ interface Answers {
 /** Every query's answer on `state`, and the review of its planned batch, the choices not kept left out of its phase. */
 const answersOf = (state: State): Answers => ({
   phase:
-    state.phase._tag === 'Reviewing'
-      ? Phase.Reviewing({
-          reviewing: { ...state.phase.reviewing, choicesNotKept: [] },
-          requestedSettings: state.phase.requestedSettings,
-          readAgain: state.phase.readAgain,
-          lastReadAgainFailure: state.phase.lastReadAgainFailure,
-          lastWriteFailure: state.phase.lastWriteFailure,
+    state._tag === 'Reviewing'
+      ? State.Reviewing({
+          reviewing: { ...state.reviewing, choicesNotKept: [] },
+          requestedSettings: state.requestedSettings,
+          readAgain: state.readAgain,
+          lastReadAgainFailure: state.lastReadAgainFailure,
+          lastWriteFailure: state.lastWriteFailure,
         })
-      : state.phase,
+      : state,
   waitingOn: planningWaitingOn(state),
   settingsStatus: settingsStatusIn(state),
   review: Option.map(plannedBatchIn(state), reviewOf),
 })
 
 /** The keys of the choices the last read again could not keep, while reviewing; else none. */
-const choicesNotKeptOf = ({ phase }: State): readonly RecordKey.Type[] =>
-  phase._tag === 'Reviewing' ? phase.reviewing.choicesNotKept : []
+const choicesNotKeptOf = (state: State): readonly RecordKey.Type[] =>
+  state._tag === 'Reviewing' ? state.reviewing.choicesNotKept : []
 
 describe('ImportMachine reads again', () => {
   it('should answer every query after choices and reads again as on the last plan read with the choices in force kept, and not keep the choices keeping drops', () => {

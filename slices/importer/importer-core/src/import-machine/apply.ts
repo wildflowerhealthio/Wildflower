@@ -7,7 +7,7 @@
  *
  * @packageDocumentation
  */
-import { Match, Predicate } from 'effect'
+import { Match } from 'effect'
 
 import {
   applyFilesPicked,
@@ -23,29 +23,7 @@ import {
   applyWritingEventAtWriting,
 } from './apply-machine-event.ts'
 import { Event } from './import-event.ts'
-import type { Phase, State, StateAt, Transition } from './import-state.ts'
-
-/** Whether a value is at phase `K`: the pattern {@link whenPhaseTagIs} matches with. */
-type IsAtPhase<K extends Phase['_tag']> = Predicate.Refinement<State, StateAt<K>>
-
-/**
- * `Match.when` for the state at phase `tag`: `fn` gets the state narrowed
- * to that phase, and the phase is excluded from the cases after it.
- *
- * @remarks
- * The pattern is a refinement rather than `{ phase: { _tag: tag } }`, since
- * an object pattern cannot be checked against `Match.when`'s
- * `PatternBase<R>` while `R` is still a type parameter. A refinement from
- * `unknown` is a predicate on any `R`.
- */
-const whenPhaseTagIs = <R extends State, K extends Phase['_tag'], Ret>(
-  tag: K,
-  fn: (state: Match.Types.WhenMatch<R, IsAtPhase<K>>) => Ret
-): ReturnType<typeof Match.when<R, IsAtPhase<K>, Ret, typeof fn>> =>
-  Match.when<R, IsAtPhase<K>, Ret, typeof fn>(
-    (value: State): value is StateAt<K> => Predicate.isTagged(value.phase, tag),
-    fn
-  )
+import type { State, Transition } from './import-state.ts'
 
 /**
  * `state` after `event`, and the side effects to run. `state` itself and
@@ -67,34 +45,34 @@ const apply = ({ state, event }: { readonly state: State; readonly event: Event 
     FilesPicked: (event) => applyFilesPicked({ state, event }),
     SettingsChanged: (event) =>
       Match.value(state).pipe(
-        whenPhaseTagIs('Reviewing', (state) => applySettingsChangedAtReviewing({ state, event })),
-        whenPhaseTagIs('Writing', (state) => applySettingsChangedAtWriting({ state, event })),
+        Match.tag('Reviewing', (state) => applySettingsChangedAtReviewing({ state, event })),
+        Match.tag('Writing', (state) => applySettingsChangedAtWriting({ state, event })),
         Match.orElse(unchanged)
       ),
     ReadAgainAsked: () =>
       Match.value(state).pipe(
-        whenPhaseTagIs('Reviewing', (state) => applyReadAgainAsked({ state })),
+        Match.tag('Reviewing', (state) => applyReadAgainAsked({ state })),
         Match.orElse(unchanged)
       ),
     StartedOver: (event) =>
       Match.value(state).pipe(
-        whenPhaseTagIs('Picking', unchanged),
+        Match.tag('Picking', unchanged),
         Match.orElse((state) => applyStartedOver({ state, event }))
       ),
     PlanningMachine: (event) =>
       Match.value(state).pipe(
-        whenPhaseTagIs('Planning', (state) => applyPlanningEventAtPlanning({ state, event })),
-        whenPhaseTagIs('Reviewing', (state) => applyPlanningEventAtReviewing({ state, event })),
+        Match.tag('Planning', (state) => applyPlanningEventAtPlanning({ state, event })),
+        Match.tag('Reviewing', (state) => applyPlanningEventAtReviewing({ state, event })),
         Match.orElse(unchanged)
       ),
     ReviewMachine: (event) =>
       Match.value(state).pipe(
-        whenPhaseTagIs('Reviewing', (state) => applyReviewEventAtReviewing({ state, event })),
+        Match.tag('Reviewing', (state) => applyReviewEventAtReviewing({ state, event })),
         Match.orElse(unchanged)
       ),
     WritingMachine: (event) =>
       Match.value(state).pipe(
-        whenPhaseTagIs('Writing', (state) => applyWritingEventAtWriting({ state, event })),
+        Match.tag('Writing', (state) => applyWritingEventAtWriting({ state, event })),
         Match.orElse(unchanged)
       ),
   })
