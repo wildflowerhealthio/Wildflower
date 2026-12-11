@@ -40,7 +40,7 @@ const makeId = <TFormat extends string>(
 const titleOf = (files: readonly PickedFile.Type[]): string =>
   files.map((file) => file.fileName).join(', ')
 
-/** The id of one file among the picks its format claimed — an {@link UnreadableFile} row's, and an unrecognized picked file's. */
+/** The id of one picked file under `format`: an {@link UnreadableFile}'s, or an unrecognized picked file's under `unrecognized`. */
 const makeFileId = (format: string, file: PickedFile.Type): string => `${format}/${file.id}`
 
 /** The namespace every importer-assigned key decoded out of one file set carries — see the module remarks. */
@@ -76,23 +76,18 @@ interface UnreadableFileSet {
  * states no key to group it by, and why (`ParseError`).
  */
 interface UnreadableFile {
-  readonly id: string
-  readonly title: string
+  /** The format that claimed it. */
+  readonly format: string
   readonly pickedFile: PickedFile.Type
   readonly error: ParseResult.ParseError
 }
 
-/** The {@link UnreadableFile} row one picked file of `format` is reported as. */
+/** The {@link UnreadableFile} of `pickedFile`, which `format` claimed and its `groupBy` rejected with `error`. */
 const makeUnreadableFile = (
   format: string,
-  file: PickedFile.Type,
-  error: UnreadableFile['error']
-): UnreadableFile => ({
-  id: makeFileId(format, file),
-  title: file.fileName,
-  pickedFile: file,
-  error,
-})
+  pickedFile: PickedFile.Type,
+  error: ParseResult.ParseError
+): UnreadableFile => ({ format, pickedFile, error })
 
 export { keyPrefix, makeFileId, makeId, makeUnreadableFile, sourceFileKey, titleOf }
 export type { Decoded, Id, UnreadableFile, UnreadableFileSet }
