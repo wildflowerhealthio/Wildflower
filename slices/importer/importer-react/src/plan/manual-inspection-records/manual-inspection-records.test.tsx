@@ -47,9 +47,7 @@ describe('ManualInspectionRecords', () => {
     ])
     const review = reviewOf({ ...batchOf(plan), readAt: READ_AT, plan })
     /** The list as its parent renders it, each time a new element with the same props. */
-    const list = (): JSX.Element => (
-      <ManualInspectionRecords review={review} writeInFlight={false} />
-    )
+    const list = (): JSX.Element => <ManualInspectionRecords review={review} />
     const { rerender } = renderInPlanContexts(list())
     const before = rendersOf(ManualInspectionRecordCard)
 
@@ -72,7 +70,7 @@ describe('ManualInspectionRecords', () => {
     ])
     const review = reviewedPlanOf(planOfEntries([newObservationOf(0), tyra]))
 
-    renderInPlanContexts(<ManualInspectionRecords review={review} writeInFlight={false} />)
+    renderInPlanContexts(<ManualInspectionRecords review={review} />)
 
     expect(
       [0, 1].map(

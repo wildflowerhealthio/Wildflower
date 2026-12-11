@@ -94,11 +94,11 @@ const renderSection = (
     <WriteSection
       review={review}
       writeFailure={writeFailure}
-      writeInFlight={writeInFlight}
       settingsStatus={settingsStatus}
       choicesNotKept={choicesNotKept}
       editsNotKept={0}
-    />
+    />,
+    { writeInFlight }
   )
   return screen.getByRole('region', { name: IMPORT_THESE_RECORDS_HEADING })
 }
