@@ -10,6 +10,7 @@ import {
   Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
+import { makeLifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
 import { Array as Arr, DateTime, Effect, Either, Option, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -165,10 +166,11 @@ const zonedRegistry: ReadRegistry<never> = {
 }
 
 /** The LifeLabs default settings, the time zone the one named `name`. */
-const settingsInZone = (name: string): FormatSettings['lifelabs-pdf'] => ({
-  ...formatRegistry['lifelabs-pdf'].defaultSettings,
-  timeZone: DateTime.zoneUnsafeMakeNamed(name),
-})
+const settingsInZone = (name: string): FormatSettings['lifelabs-pdf'] =>
+  makeLifeLabsPdfSettings({
+    ...formatRegistry['lifelabs-pdf'].defaultSettings,
+    timeZone: DateTime.zoneUnsafeMakeNamed(name),
+  })
 
 describe('readPickedFiles', () => {
   it('should read a mixed batch into file sets, format by format in registry order, each format’s read or unreadable in the order of their first picks, beside the picks no format claimed', async () => {
