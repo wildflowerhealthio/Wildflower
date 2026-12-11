@@ -256,7 +256,7 @@ The reviewer's events:
 - `RecordEditSet`: one record edited to the reviewer's own resource, or its edit removed (`ImportPlan.setEdit`). It changes nothing when the plan holds no entry for the record.
 - `WriteAsked`: Write asked.
 
-A choice, a reset or a pick that moves where a record's edit starts removes its edit: the edit was made over where it started (`PlanEntry.withChoice`, `PlanEntry.keepsEdit`). An edit with no choice, Save as new or Don't add starts from the record's own resource, so a move among those keeps it; one of a merge starts from that merge's result, so a move into, out of or between merges into different existing records removes it. The page asks the reviewer before any choice that removes an edit.
+A choice, a reset or a pick that moves where a record's edit starts removes its edit: the edit was made over where it started (`PlanEntry.withChoice`, `PlanEntry.keepsEdit`). An edit with no choice, Save as new or Don't add starts from the record's own resource, so a move among those keeps it; one of a merge starts from that merge's result, so a move into, out of or between merges into different existing records removes it. The page asks the reviewer before any choice that removes an edit. It learns which edits an event removes from the machine itself (`editsRemovedBy`), which applies the event as it would and compares the plans before and after (`ImportPlan.keysWithEditRemoved`), and then delivers that same event.
 
 The first four each give a plan. The machine continues with the review of the same batch with that plan (`reviewWithPlan`), and clears the choices and edits not kept.
 

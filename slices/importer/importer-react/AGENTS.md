@@ -146,7 +146,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     `ChoicesReset`, `pickExistingRecord(key, existing)`
     `ExistingRecordPicked`, `setRecordEdit(key, edit)` `RecordEditSet` (an
     edit, or `None` to take the record's edit away) and `askToWrite()`
-    `WriteAsked`. The three choice actions return a
+    `WriteAsked`. The three choice actions are `choiceActionsOf`'s, the
+    one place their arguments become an event (`ChoiceChange`): each
+    builds its event and delivers it through `changeChoices(change)`,
+    which the actions also expose so the provider can deliver the event it
+    asked about. They return a
     `Promise<ChoiceChangeOutcome>`: `Changed` once the change is
     delivered, or `Cancelled` when the reviewer cancelled the page's
     confirm. A control the change takes away moves focus on `Changed`;
@@ -948,17 +952,20 @@ The importer has no HTTP wire union to derive, so there is no separate
     its element when the row moves among the changed rows.
   - `import-actions-provider.tsx` — `ImportActionsProvider`, which
     `ImporterScreen` puts around the review on screen with the screen's
-    actions and the plan under review. A record's edit is made over where it starts, so a choice,
+    actions and the Review machine at that review (its own at Reviewing,
+    `ReviewMachine.resumeReviewing` of the review at Writing and Done). A record's edit is made over where it starts, so a choice,
     a reset or a pick that moves where an edited record's edit starts
     removes the edit (importer-core's `PlanEntry.withChoice`, `PlanEntry.keepsEdit`):
     one into, out of, or between merges into different existing records.
     One among no choice, Save as new and Don't add, which each start from
     the record's own resource, keeps it. The provider provides the import's
-    actions (`ImportActionsContext`), its `makeChoice`,
-    `resetChoices` and `pickExistingRecord` each working out the plan its
-    change gives (`ImportPlan.choose`, `reset`, `chooseExisting`) and the
-    edits that removes (`ImportPlan.keysWithEditRemoved`). None, and the
-    change is made at once; else the one `ChoiceChangeConfirmDialog`
+    actions (`ImportActionsContext`), its `makeChoice`, `resetChoices`
+    and `pickExistingRecord` built by `choiceActionsOf` over its own
+    `changeChoices`. That builds no event: it takes the one the action
+    built, asks the Review machine which edits it removes
+    (importer-core's `ReviewMachine.editsRemovedBy`) and delivers that same
+    event through the screen's `changeChoices`. None, and the
+    event is delivered at once; else the one `ChoiceChangeConfirmDialog`
     (`choice-change-confirm-dialog.tsx`) after the review asks first, worded by `choiceChangeConfirmWording` for a change
     of one record ("Remove your edits to this record?", "Your edits were made
     for this record's current choice, so changing it removes them. What
@@ -974,9 +981,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     and the picker's **Use this record** call the actions as they always
     did. Reset focuses the row's select on `Changed`, and the picker
     closes itself on `Changed`, so on Cancel it stays open. The actions are
-    one object while the screen's are, each reading the plan as it is when
-    called (a ref), so a memoised row or card is not rendered again by a
-    new plan or by the confirm. Its test pins a change asked about and
+    one object while the screen's are, each reading the Review machine as
+    it is when called (a ref), so a memoised row or card is not rendered
+    again by a new plan or by the confirm. Its test pins a change asked about and
     not, Cancel and yes with the outcome each resolves,
     the wording for one record and several, a reset and a pick, and the
     one actions object.
