@@ -9,11 +9,10 @@
  *
  * @packageDocumentation
  */
-export {
-  type ShoppersAccount,
-  type ShoppersAddress,
-  type ShoppersPatient,
-  type ShoppersStore,
-  shoppersPatientReferenceOf,
+export type {
+  ShoppersAccount,
+  ShoppersAddress,
+  ShoppersPatient,
+  ShoppersStore,
 } from './shoppers-account.ts'
 export * as ShoppersHar from './shoppers-har.ts'

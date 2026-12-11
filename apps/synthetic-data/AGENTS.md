@@ -109,9 +109,6 @@ A generator for a source is a `synthetic-data-<source>` package on top of
 `synthetic-data-fundamentals`: it reads `Story` values, plus the person's
 account on that source, and writes the source's own wire shape, spelled from
 that source package's constants.
-A pharmacy generator also names the Patient its import makes of a person
-(`rexallPatientReferenceOf`, `shoppersPatientReferenceOf`), so another
-source's records — a DICOM image — are filed on the same Patient.
 
 ## Rules
 

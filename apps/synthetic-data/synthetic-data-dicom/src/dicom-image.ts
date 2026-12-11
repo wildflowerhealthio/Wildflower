@@ -394,8 +394,7 @@ const reidentify = (
  * @param fileName - The name the file is picked under, which the source-file
  *   `DocumentReference` records
  * @param subject - A reference to the person's Patient from another source's
- *   import (`rexallPatientReferenceOf`, `shoppersPatientReferenceOf`); every
- *   resource is filed on it
+ *   import; every resource is filed on it
  * @returns What the import writes of the file — the source-file
  *   `DocumentReference` carrying its bytes, the `ImagingStudy` and, when an
  *   accession number was written, the `ServiceRequest` — under the ids the
