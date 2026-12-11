@@ -257,10 +257,37 @@ const apply = ({ state, event }: { readonly state: State; readonly event: Event 
   })
 // oxlint-enable no-shadow
 
+/**
+ * The keys of the records whose edit `event` removes from `state`'s plan.
+ *
+ * @remarks
+ * `event` is applied to `state` ({@link apply}). When the machine
+ * continues, they are the records edited in `state`'s plan whose edit the
+ * plan it continues with no longer holds (`ImportPlan.keysWithEditRemoved`):
+ * a choice removes an edit when it moves where the edit starts. When the
+ * machine is unchanged or finishes, there are none.
+ */
+const editsRemovedBy = ({
+  state,
+  event,
+}: {
+  readonly state: State
+  readonly event: Event
+}): readonly RecordKey.Type[] => {
+  const outcome = apply({ state, event })
+  return outcome._tag === 'Continues'
+    ? ImportPlan.keysWithEditRemoved({
+        before: state.review.plan,
+        after: outcome.destination.review.plan,
+      })
+    : []
+}
+
 export {
   apply,
   applyReadAgainFinished,
   applyReadAgainStarted,
+  editsRemovedBy,
   Event,
   resumeReviewing,
   startReviewing,

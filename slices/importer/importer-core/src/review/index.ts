@@ -18,6 +18,5 @@ export {
   suggestedDifferencesOf,
 } from './possible-merges.ts'
 export type { PossibleMerge, PossibleMerges } from './possible-merges.ts'
-export { chooseExisting } from './choose-existing.ts'
 export { reviewOf, type Review } from './review.ts'
 export * as ReviewMachine from './review-machine.ts'

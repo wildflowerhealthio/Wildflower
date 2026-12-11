@@ -32,7 +32,7 @@ import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
 import { positionedTextExtractorPdfjs } from '@wildflowerhealthio/positioned-text-web'
 import { useSubscribable } from '@wildflowerhealthio/react-kitchen-sink'
-import { Array as Arr, Cause, Context, Effect, Option } from 'effect'
+import { Array as Arr, Cause, Context, type Data, Effect, Option } from 'effect'
 import { useMemo, useState } from 'react'
 
 import { SERVER_RESOURCES_QUERY_KEY, SOURCE_FILES_QUERY_KEY } from './queries/keys.ts'
@@ -49,6 +49,12 @@ import { formatRegistry } from './registry.ts'
  * on `Changed`; every other caller ignores it.
  */
 type ChoiceChangeOutcome = 'Changed' | 'Cancelled'
+
+/** A Review machine event that changes choices: a choice made, choices reset, or an existing record picked. */
+type ChoiceChange = Data.TaggedEnum.Value<
+  ReviewMachine.Event,
+  'ChoiceMade' | 'ChoicesReset' | 'ExistingRecordPicked'
+>
 
 interface ImportActions {
   /** Deliver `FilesPicked`: read `picks` into a plan to review, at any phase. No picks change nothing. */
@@ -87,6 +93,13 @@ interface ImportActions {
    * Taken only at Reviewing. The last write's failure stays.
    */
   readonly resetChoices: (keys: Iterable<RecordKey.Type>) => Promise<ChoiceChangeOutcome>
+  /**
+   * Deliver `change`, one of the Review machine's choice events:
+   * `makeChoice`, `pickExistingRecord` and `resetChoices` each build theirs
+   * ({@link choiceActionsOf}) and deliver it through this one. Taken only
+   * at Reviewing.
+   */
+  readonly changeChoices: (change: ChoiceChange) => Promise<ChoiceChangeOutcome>
   /**
    * Deliver `SettingsChanged`: make `formatSettings` the settings of the
    * file sets of `fileSetIds`, each of `format`, at Reviewing and Writing. At
@@ -203,6 +216,21 @@ const handleSideEffectThroughAuthedRunner = (
     )
   )
 
+/**
+ * The choice actions, each building its Review machine event from its
+ * arguments and delivering it with `changeChoices`.
+ */
+const choiceActionsOf = (
+  changeChoices: ImportActions['changeChoices']
+): Pick<ImportActions, 'makeChoice' | 'pickExistingRecord' | 'resetChoices'> => ({
+  makeChoice: (keys, choice) =>
+    changeChoices(ReviewMachine.Event.ChoiceMade({ keys: Arr.fromIterable(keys), choice })),
+  pickExistingRecord: (key, existing) =>
+    changeChoices(ReviewMachine.Event.ExistingRecordPicked({ key, existing })),
+  resetChoices: (keys) =>
+    changeChoices(ReviewMachine.Event.ChoicesReset({ keys: Arr.fromIterable(keys) })),
+})
+
 /** A choice action's outcome once its event is delivered: the screen asks nothing, so every choice change is made. */
 const CHANGED: Promise<ChoiceChangeOutcome> = Promise.resolve('Changed')
 
@@ -237,24 +265,18 @@ const actionsOf = (
   const deliverToReview = (event: ReviewMachine.Event): void => {
     deliver(ImportMachine.Event.ReviewMachine({ event }))
   }
+  const changeChoices = (change: ChoiceChange): Promise<ChoiceChangeOutcome> => {
+    deliverToReview(change)
+    return CHANGED
+  }
   return {
     pickFiles: (picks) => {
       deliver(ImportMachine.Event.FilesPicked({ picks }))
     },
-    makeChoice: (keys, choice) => {
-      deliverToReview(ReviewMachine.Event.ChoiceMade({ keys: Arr.fromIterable(keys), choice }))
-      return CHANGED
-    },
-    pickExistingRecord: (key, existing) => {
-      deliverToReview(ReviewMachine.Event.ExistingRecordPicked({ key, existing }))
-      return CHANGED
-    },
+    ...choiceActionsOf(changeChoices),
+    changeChoices,
     setRecordEdit: (key, edit) => {
       deliverToReview(ReviewMachine.Event.RecordEditSet({ key, edit }))
-    },
-    resetChoices: (keys) => {
-      deliverToReview(ReviewMachine.Event.ChoicesReset({ keys: Arr.fromIterable(keys) }))
-      return CHANGED
     },
     changeSettings: (format, fileSetIds, formatSettings) => {
       deliver(ImportMachine.Event.SettingsChanged({ format, fileSetIds, formatSettings }))
@@ -359,5 +381,5 @@ const useImportMachine = (): {
   return { state, actions }
 }
 
-export { useImportMachine }
-export type { ChoiceChangeOutcome, ImportActions }
+export { choiceActionsOf, useImportMachine }
+export type { ChoiceChange, ChoiceChangeOutcome, ImportActions }

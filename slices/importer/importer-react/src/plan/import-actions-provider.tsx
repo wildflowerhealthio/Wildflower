@@ -5,14 +5,17 @@
  *
  * @packageDocumentation
  */
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import { ImportPlan } from '@wildflowerhealthio/importer-core/domain'
-import { chooseExisting } from '@wildflowerhealthio/importer-core/review'
-import { Array as Arr, Option } from 'effect'
+import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
+import { Match, Option } from 'effect'
 import { type JSX, type ReactNode, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 
-import type { ChoiceChangeOutcome, ImportActions } from '../use-import-machine.ts'
+import {
+  type ChoiceChange,
+  type ChoiceChangeOutcome,
+  choiceActionsOf,
+  type ImportActions,
+} from '../use-import-machine.ts'
 import { ChoiceChangeConfirmDialog } from './choice-change-confirm-dialog.tsx'
 import { ImportActionsContext } from './import-actions-context.ts'
 import { type ChoiceChangeConfirmWording, choiceChangeConfirmWording } from './wording/plan-text.ts'
@@ -26,12 +29,20 @@ interface AskedChoiceChange {
   readonly cancel: () => void
 }
 
-/** What {@link ImportActionsProvider} provides, and over which plan. */
+/** How many records `change` names: its keys, or the one an existing record is picked for. */
+const recordCountOf = (change: ChoiceChange): number =>
+  Match.valueTags(change, {
+    ChoiceMade: ({ keys }) => keys.length,
+    ChoicesReset: ({ keys }) => keys.length,
+    ExistingRecordPicked: () => 1,
+  })
+
+/** What {@link ImportActionsProvider} provides, and over which review. */
 interface ImportActionsProviderProps {
   /** The screen's actions (`useImportMachine`), which deliver each event as it is asked. */
   readonly actions: ImportActions
-  /** The plan under review, whose edits a choice change may remove. */
-  readonly plan: ImportPlan.Type
+  /** The Review machine at the review on screen, whose plan's edits a choice change may remove. */
+  readonly reviewing: ReviewMachine.State
   /** The review on screen, whose components read the actions with `useImportActions`. */
   readonly children: ReactNode
 }
@@ -45,56 +56,49 @@ interface ImportActionsProviderProps {
  * @remarks
  * An edit is made over where it starts, so a choice change that moves that
  * start removes it (`PlanEntry.withChoice`). `makeChoice`, `resetChoices`
- * and `pickExistingRecord` each work out the plan their change gives and
- * the edits it removes (`ImportPlan.keysWithEditRemoved`). One that removes
- * none is made at once. One that removes some opens the confirm, worded
- * for one record or several by how many records the change names
- * (`choiceChangeConfirmWording`), and is made only on the reviewer's yes: the
- * confirm closes first, so the page is no longer inert and the caller can
- * move focus once the action resolves `Changed`. Cancel changes nothing,
- * and the action resolves `Cancelled`.
+ * and `pickExistingRecord` each build their Review machine event
+ * (`choiceActionsOf`) and hand it to `changeChoices`, which asks the
+ * Review machine which edits that event removes
+ * (`ReviewMachine.editsRemovedBy`) and delivers that same event. One that
+ * removes none is delivered at once. One that removes some opens the
+ * confirm, worded for one record or several by how many records the event
+ * names (`choiceChangeConfirmWording`), and is delivered only on the
+ * reviewer's yes: the confirm closes first, so the page is no longer inert
+ * and the caller can move focus once the action resolves `Changed`.
+ * Cancel changes nothing, and the action resolves `Cancelled`.
  *
- * The actions are one object while the screen's are: each reads the plan
- * as it is when called, so a memoised row or card is not rendered again by
- * a new plan, nor by the confirm opening or closing. Every other action is
- * `actions`' own.
+ * The actions are one object while the screen's are: each reads the
+ * Review machine as it is when called, so a memoised row or card is not
+ * rendered again by a new plan, nor by the confirm opening or closing.
+ * Every other action is `actions`' own.
  */
 const ImportActionsProvider = ({
   actions,
-  plan,
+  reviewing,
   children,
 }: ImportActionsProviderProps): JSX.Element => {
   const [asked, setAsked] = useState<Option.Option<AskedChoiceChange>>(Option.none())
-  const planRef = useRef(plan)
+  const reviewingRef = useRef(reviewing)
   useLayoutEffect(() => {
-    planRef.current = plan
-  }, [plan])
+    reviewingRef.current = reviewing
+  }, [reviewing])
   const confirmingActions = useMemo((): ImportActions => {
-    /** Make the change of `recordCount` records (`makeChange`), at once when the plan it gives (`planAfterChange`) keeps every edit, else on the reviewer's yes. */
-    const askBeforeRemovingEdits = ({
-      recordCount,
-      planAfterChange,
-      makeChange,
-    }: {
-      readonly recordCount: number
-      readonly planAfterChange: (plan: ImportPlan.Type) => ImportPlan.Type
-      readonly makeChange: () => Promise<ChoiceChangeOutcome>
-    }): Promise<ChoiceChangeOutcome> => {
-      const before = planRef.current
-      const editsRemoved = ImportPlan.keysWithEditRemoved({
-        before,
-        after: planAfterChange(before),
+    /** Deliver `change` (`actions.changeChoices`), at once when it removes no edit, else on the reviewer's yes. */
+    const changeChoices = (change: ChoiceChange): Promise<ChoiceChangeOutcome> => {
+      const editsRemoved = ReviewMachine.editsRemovedBy({
+        state: reviewingRef.current,
+        event: change,
       })
-      if (editsRemoved.length === 0) return makeChange()
+      if (editsRemoved.length === 0) return actions.changeChoices(change)
       return new Promise((resolve) => {
         setAsked(
           Option.some({
             wording: choiceChangeConfirmWording(
-              recordCount === 1 ? 'Record' : 'Records',
+              recordCountOf(change) === 1 ? 'Record' : 'Records',
               editsRemoved.length
             ),
             confirm: () => {
-              void makeChange().then(resolve)
+              void actions.changeChoices(change).then(resolve)
             },
             cancel: () => {
               resolve('Cancelled')
@@ -103,32 +107,8 @@ const ImportActionsProvider = ({
         )
       })
     }
-    return {
-      ...actions,
-      makeChoice: (keys, choice) => {
-        const recordKeys = Arr.fromIterable(keys)
-        return askBeforeRemovingEdits({
-          recordCount: recordKeys.length,
-          planAfterChange: (before) => ImportPlan.choose(before, recordKeys, choice),
-          makeChange: () => actions.makeChoice(recordKeys, choice),
-        })
-      },
-      resetChoices: (keys) => {
-        const recordKeys = Arr.fromIterable(keys)
-        return askBeforeRemovingEdits({
-          recordCount: recordKeys.length,
-          planAfterChange: (before) => ImportPlan.reset(before, recordKeys),
-          makeChange: () => actions.resetChoices(recordKeys),
-        })
-      },
-      pickExistingRecord: (key, existing: FhirResourceWithId) =>
-        askBeforeRemovingEdits({
-          recordCount: 1,
-          planAfterChange: (before) =>
-            Option.getOrElse(chooseExisting(before, key, existing), () => before),
-          makeChange: () => actions.pickExistingRecord(key, existing),
-        }),
-    }
+    // oxlint-disable-next-line react/refs -- choiceActionsOf only wraps changeChoices, which reads the ref when an action is called, never during render
+    return { ...actions, ...choiceActionsOf(changeChoices), changeChoices }
   }, [actions])
   return (
     <ImportActionsContext value={confirmingActions}>
