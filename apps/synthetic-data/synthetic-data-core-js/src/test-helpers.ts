@@ -7,7 +7,7 @@ import { importCopiesWithSuggestions } from '@wildflowerhealthio/importer-core/i
 import { fileSetsOf, noServer } from '@wildflowerhealthio/importer-core/planning'
 import { sha256Base64 } from '@wildflowerhealthio/importer-fundamentals'
 import type { DateTime } from 'effect'
-import { Array, Effect, Either, Option } from 'effect'
+import { Array as Arr, Effect, Either, Option, pipe } from 'effect'
 import * as fc from 'fast-check'
 
 import { DicomImage } from '@wildflowerhealthio/synthetic-data-dicom'
@@ -96,10 +96,12 @@ const importRexallPerson = async (personCase: RexallPersonCase): Promise<Importe
     })
   )
   const pharmacyResources = await importHar(har, HAR_FILE_NAME)
-  const patient = Array.findFirst(
-    pharmacyResources.filter(hasId),
-    (resource) => resource.resourceType === 'Patient'
-  ).pipe(Option.getOrThrow)
+  const patient = pipe(
+    pharmacyResources,
+    Arr.filter(hasId),
+    Arr.findFirst((resource) => resource.resourceType === 'Patient'),
+    Option.getOrThrow
+  )
   const imaging = await Effect.runPromise(
     DicomImage.importWithSubject(
       image,
