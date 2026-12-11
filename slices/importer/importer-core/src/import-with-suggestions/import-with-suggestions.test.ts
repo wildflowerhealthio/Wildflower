@@ -1,5 +1,5 @@
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
-import type { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   FhirResourceSchema,
@@ -21,7 +21,7 @@ import {
   copiesOf,
   DifferencesMemo,
   FileSet,
-  ExternalReferenceCandidates,
+  ExternalReferenceMatches,
   ImportPlan,
   PlanEntry,
   RecordChoice,
@@ -142,7 +142,7 @@ const pick = (fileName: string): PickedFile.NamedBytes => ({
 })
 
 /** A stored Patient that matches Tyra by name, under `id`. */
-const namesake = (id: string): ResourceMatch.Candidate => ({
+const namesake = (id: string): ResourceMatch.FuzzyMatch => ({
   resource: Schema.decodeUnknownSync(StoredResourceSchema)({
     resourceType: 'Patient',
     id,
@@ -150,25 +150,22 @@ const namesake = (id: string): ResourceMatch.Candidate => ({
     birthDate: '1990-01-02',
   }),
   grade: 'probable',
-  by: 'name',
 })
 
 /** A server in which two Patients match every Patient of the import by name, and nothing else matches. */
-const twoNamesakes: FindCandidates<never, never> = (queries) =>
-  Effect.succeed(
-    CandidateAnswers.make({
-      externalReferences: queries.externalReferences.map(() => []),
-      records: queries.records.map(({ record }) =>
-        CandidateAnswers.makeRecordAnswer({
-          candidates:
-            IncomingRecord.resourceOf(record).resourceType === 'Patient'
-              ? [namesake('p-1'), namesake('p-2')]
-              : [],
-          serverRecordUnderDerivedId: Option.none(),
-        })
-      ),
-    })
-  )
+const twoNamesakes: FindCandidates<never, never> = (candidateQueries, externalReferenceQueries) =>
+  Effect.succeed({
+    candidateAnswers: candidateQueries.map(({ record }) =>
+      CandidateAnswers.makeRecordAnswer({
+        searchResult:
+          IncomingRecord.resourceOf(record).resourceType === 'Patient'
+            ? ResourceMatch.FuzzyMatches({ matches: [namesake('p-1'), namesake('p-2')] })
+            : ResourceMatch.NothingFound(),
+        serverRecordUnderDerivedId: Option.none(),
+      })
+    ),
+    externalReferenceAnswers: externalReferenceQueries.map(() => []),
+  })
 
 /** The title of every record `exit`'s failure names, or how else it ended. */
 const undecidedTitlesOf = <A, E>(exit: Exit.Exit<A, E>): unknown =>
@@ -200,7 +197,7 @@ const reasonsAndDifferencesOf = (imported: SuggestedImport): readonly unknown[] 
     entries,
     differencesMemo: DifferencesMemo.make(entries),
     recordReferences,
-    externalReferenceCandidates: ExternalReferenceCandidates.fromEntries(
+    externalReferenceMatches: ExternalReferenceMatches.fromEntries(
       recordReferences.external.map((externalReference) => [externalReference, []])
     ),
   })

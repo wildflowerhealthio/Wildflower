@@ -1,4 +1,4 @@
-import type { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   FhirResourceSchema,
   type FhirResourceWithId,
@@ -18,7 +18,7 @@ import {
 } from '../../domain/index.ts'
 import { RecordsWithCandidates } from '../../planning/index.ts'
 import {
-  candidate,
+  exactMatches,
   copyOf,
   countingMinter,
   detached,
@@ -51,12 +51,12 @@ import * as ImportWrite from './import-write.ts'
  * when a placeholder is written.
  */
 
-/** Find candidates on a server holding `underDerivedId` under `copy`'s derived id and finding `candidates` for it, nothing for any other record. */
+/** Find candidates on a server holding `underDerivedId` under `copy`'s derived id and finding `searchResult` for it, nothing for any other record. */
 const serverUnder =
   (
     copy: PlacedResource.Type,
     underDerivedId: FhirResourceWithId,
-    candidates: readonly ResourceMatch.Candidate[] = []
+    searchResult: ResourceMatch.SearchResult = ResourceMatch.NothingFound()
   ): CandidatesBy =>
   (records, externalReferences) => {
     const nothingFound = RecordsWithCandidates.nothingFound(records, externalReferences)
@@ -67,7 +67,7 @@ const serverUnder =
         Equal.equals(recordWithCandidates.record.key, PlacedResource.recordKeyOf(copy))
           ? RecordWithCandidates.make(mintId, {
               record: recordWithCandidates.record,
-              candidates,
+              searchResult,
               serverRecordUnderDerivedId: Option.some(underDerivedId),
             })
           : recordWithCandidates
@@ -161,26 +161,22 @@ describe('resolvePlan, the id each record is written under', () => {
   it.each([
     {
       name: 'found by identifier and sitting under its derived id',
-      candidates: (underDerivedId: FhirResourceWithId) => [
-        candidate(underDerivedId, 'certain', 'identifier'),
-      ],
+      searchResultOf: (underDerivedId: FhirResourceWithId) => exactMatches(underDerivedId),
     },
     {
       name: 'among several found by identifier, one under its derived id',
-      candidates: (underDerivedId: FhirResourceWithId) => [
-        candidate(underDerivedId, 'probable', 'identifier'),
-        candidate(stored({ ...tyraWire('tyra'), id: 'p-2' }), 'probable', 'identifier'),
-      ],
+      searchResultOf: (underDerivedId: FhirResourceWithId) =>
+        exactMatches(underDerivedId, stored({ ...tyraWire('tyra'), id: 'p-2' })),
     },
   ])(
     'should mint an id for a record saved as new over a server record $name, and write nothing under the server record’s id',
-    ({ candidates }) => {
+    ({ searchResultOf }) => {
       // Arrange
       const underDerivedId = stored({ ...tyraWire('tyra'), id: tyra.provisionalId.id })
       const plan = planWith(
         [tyra],
         [[tyra, RecordChoice.SaveAsNewRecord()]],
-        serverUnder(tyra, underDerivedId, candidates(underDerivedId))
+        serverUnder(tyra, underDerivedId, searchResultOf(underDerivedId))
       )
 
       // Act
@@ -264,13 +260,7 @@ describe('resolvePlan, each record’s label', () => {
     const plan = planOf(
       [tyra],
       serverHolding([
-        [
-          PlacedResource.recordKeyOf(tyra),
-          [
-            candidate(storedTyra, 'certain', 'identifier'),
-            candidate({ ...storedTyra, id: 'p-2' }, 'certain', 'identifier'),
-          ],
-        ],
+        [PlacedResource.recordKeyOf(tyra), exactMatches(storedTyra, { ...storedTyra, id: 'p-2' })],
       ])
     )
 

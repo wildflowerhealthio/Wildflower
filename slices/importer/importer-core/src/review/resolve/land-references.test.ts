@@ -1,11 +1,10 @@
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
-import type { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { LogicalReference, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
 import { DateTime, HashMap, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
-  ExternalReferenceCandidates,
+  ExternalReferenceMatches,
   RecordWithCandidates,
   type ImportPlan,
   RecordChoice,
@@ -14,7 +13,7 @@ import {
 } from '../../domain/index.ts'
 import { RecordsWithCandidates } from '../../planning/index.ts'
 import {
-  candidate,
+  fuzzyMatches,
   serverHolding,
   copyOf,
   detached,
@@ -191,10 +190,7 @@ describe('landReferences, a logical reference to a record of the import', () => 
       serverHolding([
         [
           PlacedResource.recordKeyOf(drBrown),
-          [
-            candidate(storedBrown, 'probable', 'name'),
-            candidate({ ...storedBrown, id: 'pr-2' }, 'probable', 'name'),
-          ],
+          fuzzyMatches([storedBrown, 'probable'], [{ ...storedBrown, id: 'pr-2' }, 'probable']),
         ],
       ])
     )
@@ -280,14 +276,16 @@ describe('landReferences, a logical reference naming no record of the import', (
       'Patient',
       Option.getOrThrow(DetachedResource.keyIdentifierOf(tyra.resource))
     )
-    const candidates: readonly ResourceMatch.Candidate[] = [
-      candidate(storedTyra, count > 1 ? 'probable' : 'certain', 'identifier'),
-      candidate({ ...storedTyra, id: 'p-2' }, 'probable', 'identifier'),
-    ].slice(0, count)
+    const resourcesFoundExactlyByIdentifier = [storedTyra, { ...storedTyra, id: 'p-2' }].slice(
+      0,
+      count
+    )
     const plan = planWith([prescription], [], (records) =>
       RecordsWithCandidates.make({
         records: records.map(RecordWithCandidates.nothingFound),
-        externalReferences: ExternalReferenceCandidates.fromEntries([[tyraReference, candidates]]),
+        externalReferenceMatches: ExternalReferenceMatches.fromEntries([
+          [tyraReference, resourcesFoundExactlyByIdentifier],
+        ]),
       })
     )
 
@@ -420,10 +418,10 @@ describe('landReferences, a record’s provisional literal, source URL and meta.
     const twoLookAlikes = serverHolding([
       [
         PlacedResource.recordKeyOf(pickedAgain),
-        [
-          candidate(stored({ ...sourceFile.resource, id: 'f-1' }), 'probable', 'name'),
-          candidate(stored({ ...sourceFile.resource, id: 'f-2' }), 'probable', 'name'),
-        ],
+        fuzzyMatches(
+          [stored({ ...sourceFile.resource, id: 'f-1' }), 'probable'],
+          [stored({ ...sourceFile.resource, id: 'f-2' }), 'probable']
+        ),
       ],
     ])
     const saveFirst = [sourceFile, RecordChoice.SaveAsNewRecord()] as const

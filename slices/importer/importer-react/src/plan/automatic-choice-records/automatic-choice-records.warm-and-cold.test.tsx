@@ -1,4 +1,6 @@
 import { act, cleanup, fireEvent } from '@testing-library/react'
+import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { RecordChoice, RequestedSettings } from '@wildflowerhealthio/importer-core/domain'
 import {
   possibleMergesOfRecord,
@@ -62,6 +64,14 @@ const stepArbitrary: fc.Arbitrary<Step> = fc.oneof(
   fc.record({ _tag: fc.constant('ReadAgain' as const), nameSuffix: fc.constantFrom('', ' Jr') })
 )
 
+/** The server resources `searchResult` found, exactly or by name, in its order. */
+const resourcesFoundBy = (
+  searchResult: ResourceMatch.SearchResult
+): readonly FhirResourceWithId[] => [
+  ...ResourceMatch.resourcesFoundExactlyByIdentifierOf(searchResult),
+  ...ResourceMatch.fuzzyMatchesOf(searchResult).map(({ resource }) => resource),
+]
+
 /** `review` after `step`, as the Review machine gives it. */
 const afterStep = (review: Review, step: Step): Review => {
   const entries = review.plan.entries
@@ -71,10 +81,8 @@ const afterStep = (review: Review, step: Step): Review => {
     if (entry === undefined) throw new Error('The plan has entries')
     if (step._tag === 'Reset') return ReviewMachine.Event.ChoicesReset({ keys: [entry.record.key] })
     if (step._tag === 'ExistingPicked') {
-      const candidateRecords = entries.flatMap(({ candidates }) =>
-        candidates.map(({ resource }) => resource)
-      )
-      const existing = candidateRecords[step.existing % candidateRecords.length]
+      const resourcesFound = entries.flatMap(({ searchResult }) => resourcesFoundBy(searchResult))
+      const existing = resourcesFound[step.existing % resourcesFound.length]
       if (existing === undefined) throw new Error('The plan has records with candidates')
       return ReviewMachine.Event.ExistingRecordPicked({ key: entry.record.key, existing })
     }
@@ -82,7 +90,7 @@ const afterStep = (review: Review, step: Step): Review => {
       RecordChoice.SaveAsNewRecord(),
       RecordChoice.DontAdd(),
       ...Option.toArray(
-        Option.map(Arr.head(entry.candidates), ({ resource }) =>
+        Option.map(Arr.head(resourcesFoundBy(entry.searchResult)), (resource) =>
           RecordChoice.mergeTakingNoField(resource)
         )
       ),

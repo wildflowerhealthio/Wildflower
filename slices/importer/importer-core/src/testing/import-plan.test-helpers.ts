@@ -1,5 +1,5 @@
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
-import { MatchGrade, type ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { MatchGrade, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   FhirResourceSchema,
   type FhirResourceWithId,
@@ -7,7 +7,7 @@ import {
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, Either, Equal, HashSet, Option, Order, Schema } from 'effect'
+import { Array as Arr, Either, Equal, HashSet, Option, Schema } from 'effect'
 import fc from 'fast-check'
 
 import * as FileSet from '../domain/batch/file-set.ts'
@@ -15,7 +15,7 @@ import * as DifferencesMemo from '../domain/differences/differences-memo.ts'
 import {
   type IncomingRecord,
   RecordKey,
-  ExternalReferenceCandidates,
+  ExternalReferenceMatches,
   RecordWithCandidates,
 } from '../domain/index.ts'
 import * as ImportPlan from '../domain/plan/import-plan.ts'
@@ -83,12 +83,18 @@ const keyByImporterAssignedKey = (importerAssignedKey: string): RecordKey.Type =
     importerAssignedKey,
   })
 
-/** `resource` as a candidate of `grade`, found `by`. */
-const candidate = (
-  resource: FhirResourceWithId,
-  grade: MatchGrade.Type,
-  by: ResourceMatch.Evidence
-): ResourceMatch.Candidate => ({ resource, grade, by })
+/** A search that found `resources` exactly, by identifier, in that order. */
+const exactMatches = (
+  ...resources: Arr.NonEmptyReadonlyArray<FhirResourceWithId>
+): ResourceMatch.SearchResult => ResourceMatch.ExactMatches({ resources })
+
+/** A search that found each of `matches`, a resource and its grade, by name, in that order. */
+const fuzzyMatches = (
+  ...matches: Arr.NonEmptyReadonlyArray<readonly [FhirResourceWithId, MatchGrade.Type]>
+): ResourceMatch.SearchResult =>
+  ResourceMatch.FuzzyMatches({
+    matches: Arr.map(matches, ([resource, grade]) => ({ resource, grade })),
+  })
 
 /** Tyra's Patient wire, keyed by `value` under `system`, with `fields` over it. */
 const tyraWire = (value: string, fields: object = {}, system: string = SOURCE): object => ({
@@ -142,7 +148,7 @@ type CandidatesBy = (
  */
 const serverHolding =
   (
-    candidatesByKey: readonly (readonly [RecordKey.Type, readonly ResourceMatch.Candidate[]])[]
+    searchResultsByKey: readonly (readonly [RecordKey.Type, ResourceMatch.SearchResult])[]
   ): CandidatesBy =>
   (records, externalReferences) => {
     const mintId = countingMinter()
@@ -150,13 +156,18 @@ const serverHolding =
       records: records.map((record) =>
         RecordWithCandidates.make(mintId, {
           record,
-          candidates: Arr.findFirst(candidatesByKey, ([key]) => Equal.equals(key, record.key)).pipe(
-            Option.match({ onNone: () => [], onSome: ([, candidates]) => candidates })
+          searchResult: Arr.findFirst(searchResultsByKey, ([key]) =>
+            Equal.equals(key, record.key)
+          ).pipe(
+            Option.match({
+              onNone: () => ResourceMatch.NothingFound(),
+              onSome: ([, searchResult]) => searchResult,
+            })
           ),
           serverRecordUnderDerivedId: Option.none(),
         })
       ),
-      externalReferences: ExternalReferenceCandidates.fromEntries(
+      externalReferenceMatches: ExternalReferenceMatches.fromEntries(
         externalReferences.map((externalReference) => [externalReference, []])
       ),
     })
@@ -194,8 +205,8 @@ const SAMPLE_COPIES: readonly PlacedResource.Type[] = [tyraA, prescription, drBr
 /** Find candidates on what the server holds of the sample import: Tyra by identifier, Dr. Brown by name. */
 const sampleServer = (): CandidatesBy =>
   serverHolding([
-    [PlacedResource.recordKeyOf(tyraA), [candidate(storedTyra, 'certain', 'identifier')]],
-    [PlacedResource.recordKeyOf(drBrown), [candidate(storedBrown, 'probable', 'name')]],
+    [PlacedResource.recordKeyOf(tyraA), exactMatches(storedTyra)],
+    [PlacedResource.recordKeyOf(drBrown), fuzzyMatches([storedBrown, 'probable'])],
   ])
 
 /** The entry of `copies`, one record's copies, suggested `suggestion`. */
@@ -251,7 +262,7 @@ const samplePlan = (): ImportPlan.Type => {
     entries,
     differencesMemo: DifferencesMemo.make(entries),
     recordReferences,
-    externalReferenceCandidates: ExternalReferenceCandidates.fromEntries(
+    externalReferenceMatches: ExternalReferenceMatches.fromEntries(
       recordReferences.external.map((externalReference) => [externalReference, []])
     ),
   })
@@ -260,36 +271,60 @@ const samplePlan = (): ImportPlan.Type => {
 /** Tyra as the server holds her under `id`, so several server resources can match one incoming record. */
 const storedTyraUnder = (id: string): FhirResourceWithId => ({ ...storedTyra, id })
 
-/** A candidate from a few server Tyras, some under one id, found by either evidence at any grade a search gives. */
-const tyraCandidateArbitrary: fc.Arbitrary<ResourceMatch.Candidate> = fc
-  .record({
-    id: fc.constantFrom('p-1', 'p-2', 'p-3'),
-    grade: fc.constantFrom<MatchGrade.Type>('certain', 'probable', 'possible'),
-    by: fc.constantFrom<ResourceMatch.Evidence>('identifier', 'name'),
-  })
-  .map(({ id, grade, by }) => candidate(storedTyraUnder(id), grade, by))
+/** Between one and `maxLength` values of `arbitrary`. */
+const nonEmptyArrayOf = <A>(
+  arbitrary: fc.Arbitrary<A>,
+  maxLength: number
+): fc.Arbitrary<Arr.NonEmptyReadonlyArray<A>> =>
+  fc
+    .tuple(arbitrary, fc.array(arbitrary, { maxLength: maxLength - 1 }))
+    .map(([head, tail]) => Arr.prepend(tail, head))
+
+/** A server Tyra under one of a few ids, so several can match one incoming record and one can be found twice. */
+const storedTyraArbitrary: fc.Arbitrary<FhirResourceWithId> = fc
+  .constantFrom('p-1', 'p-2', 'p-3')
+  .map(storedTyraUnder)
 
 /**
- * Tyra's record from `a.har` with candidates: any candidates of a few server Tyras
- * sorted best grade first, and maybe a server Tyra under her derived id, one
- * of the candidates' or another. It includes shapes no one search gives,
- * such as one server resource found twice by different evidence or grade,
- * so a property holds over more than `findCandidates` yields.
+ * What a search of a few server Tyras finds: nothing, some exactly, or some
+ * by name at any grade, best grade first. It includes shapes no one search
+ * gives, such as one server resource found twice, so a property holds over
+ * more than `findCandidates` yields.
+ */
+const tyraSearchResultArbitrary: fc.Arbitrary<ResourceMatch.SearchResult> = fc.oneof(
+  fc.constant(ResourceMatch.NothingFound()),
+  nonEmptyArrayOf(storedTyraArbitrary, 3).map((resources) =>
+    ResourceMatch.ExactMatches({ resources })
+  ),
+  nonEmptyArrayOf(
+    fc.record({
+      resource: storedTyraArbitrary,
+      grade: fc.constantFrom<MatchGrade.Type>('certain', 'probable', 'possible'),
+    }),
+    5
+  ).map((matches) =>
+    ResourceMatch.FuzzyMatches({
+      matches: Arr.sortWith(matches, ({ grade }) => grade, MatchGrade.bestFirst),
+    })
+  )
+)
+
+/**
+ * Tyra's record from `a.har` with candidates: any search result of a few
+ * server Tyras ({@link tyraSearchResultArbitrary}), and maybe a server Tyra
+ * under her derived id, one the search found or another.
  */
 const tyraWithCandidatesArbitrary: fc.Arbitrary<RecordWithCandidates.Type> = fc
   .record({
-    candidates: fc.array(tyraCandidateArbitrary, { maxLength: 5 }),
+    searchResult: tyraSearchResultArbitrary,
     serverRecordUnderDerivedId: fc.option(fc.constantFrom('p-1', 'p-4').map(storedTyraUnder), {
       nil: undefined,
     }),
   })
-  .map(({ candidates, serverRecordUnderDerivedId }) =>
+  .map(({ searchResult, serverRecordUnderDerivedId }) =>
     RecordWithCandidates.make(countingMinter(), {
       record: tyraRecord,
-      candidates: Arr.sort(
-        candidates,
-        Order.mapInput(MatchGrade.bestFirst, ({ grade }: ResourceMatch.Candidate) => grade)
-      ),
+      searchResult,
       serverRecordUnderDerivedId: Option.fromNullable(serverRecordUnderDerivedId),
     })
   )
@@ -329,7 +364,6 @@ const afterSteps = (plan: ImportPlan.Type, steps: readonly ReviewerStep[]): Impo
 
 export {
   afterSteps,
-  candidate,
   copyOf,
   fileSetIdOf,
   countingMinter,
@@ -337,6 +371,8 @@ export {
   drBrown,
   drBrownWire,
   entryOf,
+  exactMatches,
+  fuzzyMatches,
   keyByImporterAssignedKey,
   NAMES,
   OTHER_SOURCE,

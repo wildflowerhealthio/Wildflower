@@ -17,7 +17,8 @@ import {
 } from '../domain/index.ts'
 import { Contribution, MergeSequencesByExistingRecord } from '../merging/index.ts'
 import {
-  candidate,
+  exactMatches,
+  fuzzyMatches,
   copyOf,
   detached,
   serverHolding,
@@ -81,8 +82,8 @@ const twoRecordsIntoOne = (): ImportPlan.Type =>
   planOf(
     [first, second],
     serverHolding([
-      [PlacedResource.recordKeyOf(first), [candidate(sharedStored, 'certain', 'identifier')]],
-      [PlacedResource.recordKeyOf(second), [candidate(sharedStored, 'certain', 'identifier')]],
+      [PlacedResource.recordKeyOf(first), exactMatches(sharedStored)],
+      [PlacedResource.recordKeyOf(second), exactMatches(sharedStored)],
     ])
   )
 
@@ -95,9 +96,7 @@ describe('possibleMergeIntoPicked', () => {
     )
     const plan = planOf(
       [tyra],
-      serverHolding([
-        [PlacedResource.recordKeyOf(tyra), [candidate(storedTyra, 'certain', 'identifier')]],
-      ])
+      serverHolding([[PlacedResource.recordKeyOf(tyra), exactMatches(storedTyra)]])
     )
 
     // Act
@@ -160,12 +159,7 @@ describe('possibleMergeIntoPicked', () => {
     const tyra = copyOf(detached(tyraWire('tyra')), 'tyra')
     const edit = detached(tyraWire('tyra', { birthDate: '1990-01-03' }))
     const plan = ImportPlan.setEdit(
-      planOf(
-        [tyra],
-        serverHolding([
-          [PlacedResource.recordKeyOf(tyra), [candidate(storedTyra, 'certain', 'identifier')]],
-        ])
-      ),
+      planOf([tyra], serverHolding([[PlacedResource.recordKeyOf(tyra), exactMatches(storedTyra)]])),
       PlacedResource.recordKeyOf(tyra),
       Option.some(edit)
     )
@@ -181,10 +175,7 @@ describe('possibleMergeIntoPicked', () => {
     // Arrange — Tyra, suggested a merge into her stored record, edited to another birth date
     const tyra = copyOf(detached(tyraWire('tyra')), 'tyra')
     const key = PlacedResource.recordKeyOf(tyra)
-    const unedited = planOf(
-      [tyra],
-      serverHolding([[key, [candidate(storedTyra, 'certain', 'identifier')]]])
-    )
+    const unedited = planOf([tyra], serverHolding([[key, exactMatches(storedTyra)]]))
     const edited = ImportPlan.setEdit(
       unedited,
       key,
@@ -256,20 +247,20 @@ const unmatchedPrescription = copyOf(
   'rx-1'
 )
 
-/** The plan of Tyra's placeholder, `first`, a prescription and `second`, every Tyra found by identifier as `sharedStored` and the placeholder also by name as `storedTyra`. */
+/** The plan of Tyra's placeholder, `first`, a prescription and `second`: `first` and `second` found exactly as `sharedStored`, the placeholder by name as `sharedStored`, probable, and another stored Tyra, possible. */
 const fourRecords = (): ImportPlan.Type =>
   planOf(
     [placeholderTyra, first, unmatchedPrescription, second],
     serverHolding([
       [
         PlacedResource.recordKeyOf(placeholderTyra),
-        [
-          candidate(sharedStored, 'certain', 'identifier'),
-          candidate(stored({ ...tyraWire('tyra'), id: 'p-2' }), 'probable', 'name'),
-        ],
+        fuzzyMatches(
+          [sharedStored, 'probable'],
+          [stored({ ...tyraWire('tyra'), id: 'p-2' }), 'possible']
+        ),
       ],
-      [PlacedResource.recordKeyOf(first), [candidate(sharedStored, 'certain', 'identifier')]],
-      [PlacedResource.recordKeyOf(second), [candidate(sharedStored, 'certain', 'identifier')]],
+      [PlacedResource.recordKeyOf(first), exactMatches(sharedStored)],
+      [PlacedResource.recordKeyOf(second), exactMatches(sharedStored)],
     ])
   )
 
@@ -521,14 +512,16 @@ const storedBare = stored({ ...tyraWire('tyra'), id: 's-2' })
 /** A stored Tyra stating her gender as {@link tyraWithPhone} does, which no search finds. */
 const storedPicked = stored({ ...tyraWire('tyra', { gender: 'female' }), id: 's-3' })
 
-/** The plan of `tyraWithPhone` alone, matched by name, as probable, to each of `lookAlikes`. */
-const planOfTyraMatchedByName = (...lookAlikes: readonly FhirResourceWithId[]): ImportPlan.Type =>
+/** The plan of `tyraWithPhone` alone, matched by name, as probable, to each of `matchedByName`. */
+const planOfTyraMatchedByName = (
+  ...matchedByName: Arr.NonEmptyReadonlyArray<FhirResourceWithId>
+): ImportPlan.Type =>
   planOf(
     [tyraWithPhone],
     serverHolding([
       [
         PlacedResource.recordKeyOf(tyraWithPhone),
-        lookAlikes.map((lookAlike) => candidate(lookAlike, 'probable', 'name')),
+        fuzzyMatches(...Arr.map(matchedByName, (resource) => [resource, 'probable'] as const)),
       ],
     ])
   )
@@ -602,7 +595,7 @@ describe('possibleMergeInto', () => {
       serverHolding(
         [tyraWithPhone, tyraFromB].map((copy) => [
           PlacedResource.recordKeyOf(copy),
-          [candidate(storedBare, 'probable', 'name')],
+          fuzzyMatches([storedBare, 'probable']),
         ])
       )
     )
@@ -638,18 +631,7 @@ describe('possibleMergeIntoPicked, a server record the reviewer chose', () => {
     // Arrange — two server Tyras found by identifier leave her undecided; the reviewer picks a third
     const key = PlacedResource.recordKeyOf(tyraWithPhone)
     const plan = ImportPlan.choose(
-      planOf(
-        [tyraWithPhone],
-        serverHolding([
-          [
-            key,
-            [
-              candidate(storedWithPhone, 'certain', 'identifier'),
-              candidate(storedBare, 'certain', 'identifier'),
-            ],
-          ],
-        ])
-      ),
+      planOf([tyraWithPhone], serverHolding([[key, exactMatches(storedWithPhone, storedBare)]])),
       [key],
       RecordChoice.mergeTakingNoField(storedPicked)
     )
@@ -684,9 +666,7 @@ describe('suggestedDifferencesOf', () => {
     ]
     const plan = planOf(
       [tyra, ...prescriptions],
-      serverHolding([
-        [PlacedResource.recordKeyOf(tyra), [candidate(storedTyra, 'certain', 'identifier')]],
-      ])
+      serverHolding([[PlacedResource.recordKeyOf(tyra), exactMatches(storedTyra)]])
     )
     const possibleMerges = possibleMergesOf(plan)
     const differencesOfCopy = (copy: PlacedResource.Type): readonly Difference.Type[] =>
@@ -733,12 +713,7 @@ const tyraWithGender = copyOf(detached(tyraWire('tyra', { gender: 'female' })), 
 const planOfTyraWithGender = (): ImportPlan.Type =>
   planOf(
     [tyraWithGender],
-    serverHolding([
-      [
-        PlacedResource.recordKeyOf(tyraWithGender),
-        [candidate(storedTyraWithPhone, 'certain', 'identifier')],
-      ],
-    ])
+    serverHolding([[PlacedResource.recordKeyOf(tyraWithGender), exactMatches(storedTyraWithPhone)]])
   )
 
 /** The entry of `copy`'s record in `plan`. */

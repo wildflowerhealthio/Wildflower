@@ -1,3 +1,4 @@
+import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   RecordWithCandidates,
   PlanEntry,
@@ -100,7 +101,7 @@ describe('outgoingReferencesOf', () => {
         PlanEntry.make(
           RecordWithCandidates.make(countingMinter(), {
             record: weight,
-            candidates: [],
+            searchResult: ResourceMatch.NothingFound(),
             serverRecordUnderDerivedId: Option.none(),
           }),
           Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
