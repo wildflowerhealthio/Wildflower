@@ -5,14 +5,14 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
-  MatchedRecord,
+  RecordWithCandidates,
   ImportPlan,
   PlanEntry,
   RecordChoice,
   IncomingRecord,
   PlacedResource,
 } from '../domain/index.ts'
-import { MatchedRecords } from '../planning/index.ts'
+import { RecordsWithCandidates } from '../planning/index.ts'
 import {
   candidate,
   copyOf,
@@ -105,7 +105,7 @@ const COPIES_AND_READ_AGAIN: readonly (readonly [PlacedResource.Type, PlacedReso
 ]
 
 /** What the server holds of the batch: each Tyra by identifier as the shared Tyra, Dr. Brown by name. */
-const MATCH = serverHolding([
+const SERVER = serverHolding([
   ...[placeholderTyra, first, second].map(
     (copy) =>
       [PlacedResource.recordKeyOf(copy), [candidate(sharedTyra, 'certain', 'identifier')]] as const
@@ -113,9 +113,9 @@ const MATCH = serverHolding([
   [PlacedResource.recordKeyOf(drBrown), [candidate(storedBrown, 'probable', 'name')]],
 ])
 
-/** The plan of `copies` as `planImport` suggests it against {@link MATCH}. */
+/** The plan of `copies` as `planImport` suggests it against {@link SERVER}. */
 const planOfCopies = (copies: readonly PlacedResource.Type[]): ImportPlan.Type =>
-  planOf(copies, MATCH)
+  planOf(copies, SERVER)
 
 /** A choice as text a test can compare whole: its tag, a merge's existing record and its fields in order. */
 const choiceText = (choice: RecordChoice.Type): string =>
@@ -480,7 +480,7 @@ describe('keepChoices', () => {
     }).toEqual({
       choice: Option.some('Merge into p-9 taking [gender]'),
       knownBy: [
-        ['p-1', 'MatchedBySearch'],
+        ['p-1', 'FoundBySearch'],
         ['p-9', 'ChosenByReviewer'],
       ],
     })
@@ -527,13 +527,13 @@ describe('keepChoices, the plan read again', () => {
       RecordChoice.SaveAsNewRecord()
     )
     const onto = planOf([first], (records, externalReferences) => {
-      const matched = MATCH(records, externalReferences)
+      const recordsWithCandidates = SERVER(records, externalReferences)
       const mintId = countingMinter()
-      return MatchedRecords.make({
-        ...matched,
-        records: matched.records.map((matchedRecord) =>
-          MatchedRecord.make(mintId, {
-            ...matchedRecord,
+      return RecordsWithCandidates.make({
+        ...recordsWithCandidates,
+        records: recordsWithCandidates.records.map((recordWithCandidates) =>
+          RecordWithCandidates.make(mintId, {
+            ...recordWithCandidates,
             serverRecordUnderDerivedId: Option.some(sharedTyra),
           })
         ),

@@ -136,7 +136,7 @@ system/ImagingStudy.cruds
 SMART v2 letter granularity: `.cruds` (create + read + update + delete + search)
 on every handled type. The app searches for existing archives and reads one back
 by id (`DocumentReference`), searches the server's records of every type the
-import plan matches against (by `identifier`, and Patients and Practitioners
+import plan finds candidates among (by `identifier`, and Patients and Practitioners
 by name), and
 every write is a `PUT /{type}/{uuid}`
 update-as-create; `create` and `delete` are granted too even though the flow

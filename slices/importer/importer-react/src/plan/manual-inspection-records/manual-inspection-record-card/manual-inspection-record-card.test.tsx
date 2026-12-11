@@ -4,7 +4,7 @@ import {
   Difference,
   PlanEntry,
   RecordChoice,
-  MatchedRecord,
+  RecordWithCandidates,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { recordReviewOf } from '@wildflowerhealthio/importer-core/review'
@@ -237,7 +237,7 @@ describe('ManualInspectionRecordCard', () => {
         id,
       })
     const entry = PlanEntry.make(
-      MatchedRecord.make(countingMinter(), {
+      RecordWithCandidates.make(countingMinter(), {
         record: tyra,
         candidates: [carrying('s-3'), carrying('s-4')].map((resource) => ({
           resource,

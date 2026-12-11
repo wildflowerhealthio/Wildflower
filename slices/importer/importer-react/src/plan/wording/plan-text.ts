@@ -240,7 +240,7 @@ const existingKicker = ({
   'Existing',
   ...Option.toArray(Option.map(updatedOn, updatedOnText)),
   ...Match.value(knownBy).pipe(
-    Match.tag('MatchedBySearch', ({ grade }) => [`${grade} match`]),
+    Match.tag('FoundBySearch', ({ grade }) => [`${grade} match`]),
     Match.tag('FoundUnderDerivedId', 'ChosenByReviewer', (): readonly string[] => []),
     Match.exhaustive
   ),

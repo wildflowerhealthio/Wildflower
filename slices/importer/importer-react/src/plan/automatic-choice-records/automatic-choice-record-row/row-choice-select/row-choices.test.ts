@@ -3,7 +3,7 @@ import {
   Difference,
   PlanEntry,
   RecordChoice,
-  MatchedRecord,
+  RecordWithCandidates,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
@@ -50,7 +50,7 @@ const elsewhere = storedOf({ ...tyraWire(), id: 's-3' })
 /** Tyra's entry, matched by identifier to `withPhone` and `same`, suggested to link to `same`, with `chosen` made. */
 const tyraEntryWithChosen = (chosen: Option.Option<RecordChoice.Type>): PlanEntry.Type => {
   const suggested = PlanEntry.make(
-    MatchedRecord.make(countingMinter(), {
+    RecordWithCandidates.make(countingMinter(), {
       record: tyra,
       candidates: [withPhone, same].map(
         (resource) => ({ resource, grade: 'certain', by: 'identifier' }) as const

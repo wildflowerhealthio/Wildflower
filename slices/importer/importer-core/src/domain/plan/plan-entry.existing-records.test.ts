@@ -10,11 +10,11 @@ import {
   candidate,
   storedTyraUnder,
   countingMinter,
-  tyraMatchedArbitrary,
+  tyraWithCandidatesArbitrary,
   tyraRecord,
 } from '../../testing/import-plan.test-helpers.ts'
-import type * as ExistingRecord from '../matches/existing-record.ts'
-import * as MatchedRecord from '../matches/matched-record.ts'
+import type * as ExistingRecord from '../candidates/existing-record.ts'
+import * as RecordWithCandidates from '../candidates/record-with-candidates.ts'
 import * as PlanEntry from './plan-entry.ts'
 import * as RecordChoice from './record-choice.ts'
 import * as Suggestion from './suggestion.ts'
@@ -25,24 +25,24 @@ import * as Suggestion from './suggestion.ts'
  * choice, each stored resource once.
  */
 
-/** Tyra's record matched with `candidates` and `serverRecordUnderDerivedId`. */
-const matchedTyra = (
+/** Tyra's record with `candidates` and `serverRecordUnderDerivedId`. */
+const tyraWithCandidates = (
   candidates: readonly ResourceMatch.Candidate[],
   serverRecordUnderDerivedId: Option.Option<FhirResourceWithId>
-): MatchedRecord.Type =>
-  MatchedRecord.make(countingMinter(), {
+): RecordWithCandidates.Type =>
+  RecordWithCandidates.make(countingMinter(), {
     record: tyraRecord,
     candidates,
     serverRecordUnderDerivedId,
   })
 
-/** The entry of `matched`, saved as new by its suggestion, and the reviewer's `chosen` choice if any. */
+/** The entry of `withCandidates`, saved as new by its suggestion, and the reviewer's `chosen` choice if any. */
 const tyraEntry = (
-  matched: MatchedRecord.Type,
+  withCandidates: RecordWithCandidates.Type,
   chosen: Option.Option<RecordChoice.Type> = Option.none()
 ): PlanEntry.Type => {
   const entry = PlanEntry.make(
-    matched,
+    withCandidates,
     Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
   )
   return Option.match(chosen, {
@@ -56,7 +56,7 @@ const summaryOf = ({ resource, knownBy }: ExistingRecord.Type): unknown => ({
   resource: literalReferenceOf(resource),
   knownBy: Match.value(knownBy).pipe(
     Match.tagsExhaustive({
-      MatchedBySearch: ({ grade, evidence }) => `${grade} by ${evidence}`,
+      FoundBySearch: ({ grade, evidence }) => `${grade} by ${evidence}`,
       FoundUnderDerivedId: () => 'under derived id',
       ChosenByReviewer: () => 'chosen',
     })
@@ -70,7 +70,7 @@ const mergeInto = (existing: FhirResourceWithId): Option.Option<RecordChoice.Typ
 describe('PlanEntry.existingRecordsOf', () => {
   it('should list the search’s candidates, then the record under the derived id, then the reviewer’s choice nothing else lists', () => {
     // Arrange
-    const matched = matchedTyra(
+    const withCandidates = tyraWithCandidates(
       [
         candidate(storedTyraUnder('p-1'), 'certain', 'identifier'),
         candidate(storedTyraUnder('p-2'), 'possible', 'name'),
@@ -80,7 +80,7 @@ describe('PlanEntry.existingRecordsOf', () => {
 
     // Act
     const existingRecords = PlanEntry.existingRecordsOf(
-      tyraEntry(matched, mergeInto(storedTyraUnder('p-4')))
+      tyraEntry(withCandidates, mergeInto(storedTyraUnder('p-4')))
     )
 
     // Assert
@@ -92,9 +92,9 @@ describe('PlanEntry.existingRecordsOf', () => {
     ])
   })
 
-  it('should list a candidate that is also the record under the derived id, or the reviewer’s choice, once, as matched by search', () => {
+  it('should list a candidate that is also the record under the derived id, or the reviewer’s choice, once, as found by search', () => {
     // Arrange
-    const matched = matchedTyra(
+    const withCandidates = tyraWithCandidates(
       [
         candidate(storedTyraUnder('p-1'), 'probable', 'name'),
         candidate(storedTyraUnder('p-2'), 'possible', 'name'),
@@ -104,7 +104,7 @@ describe('PlanEntry.existingRecordsOf', () => {
 
     // Act
     const existingRecords = PlanEntry.existingRecordsOf(
-      tyraEntry(matched, mergeInto(storedTyraUnder('p-2')))
+      tyraEntry(withCandidates, mergeInto(storedTyraUnder('p-2')))
     )
 
     // Assert
@@ -117,17 +117,17 @@ describe('PlanEntry.existingRecordsOf', () => {
   it('should list each stored resource once, in the order search, derived id, reviewer’s choice, a searched one with the best grade any of its candidates has, found by that candidate’s evidence', () => {
     fc.assert(
       fc.property(
-        tyraMatchedArbitrary,
+        tyraWithCandidatesArbitrary,
         fc.option(fc.constantFrom('p-1', 'p-3', 'p-4', 'p-9').map(storedTyraUnder), {
           nil: undefined,
         }),
-        (matched, chosenExisting) => {
+        (withCandidates, chosenExisting) => {
           // Arrange
           const literalsOf = (resources: readonly FhirResourceWithId[]): readonly string[] =>
             Arr.dedupe(resources.map(literalReferenceOf))
-          const searched = literalsOf(matched.candidates.map(({ resource }) => resource))
+          const searched = literalsOf(withCandidates.candidates.map(({ resource }) => resource))
           const underDerivedId = literalsOf(
-            Option.toArray(matched.serverRecordUnderDerivedId)
+            Option.toArray(withCandidates.serverRecordUnderDerivedId)
           ).filter((literal) => !searched.includes(literal))
           const chosen = literalsOf(Option.toArray(Option.fromNullable(chosenExisting))).filter(
             (literal) => !searched.includes(literal) && !underDerivedId.includes(literal)
@@ -136,7 +136,7 @@ describe('PlanEntry.existingRecordsOf', () => {
             Option.getOrThrow(
               Arr.head(
                 Arr.sort(
-                  matched.candidates
+                  withCandidates.candidates
                     .filter(({ resource }) => literalReferenceOf(resource) === literal)
                     .map(({ grade }) => grade),
                   MatchGrade.bestFirst
@@ -146,7 +146,7 @@ describe('PlanEntry.existingRecordsOf', () => {
 
           const evidenceOfBestOf = (literal: string): readonly string[] =>
             Arr.dedupe(
-              matched.candidates
+              withCandidates.candidates
                 .filter(
                   ({ resource, grade }) =>
                     literalReferenceOf(resource) === literal && grade === bestGradeOf(literal)
@@ -156,7 +156,10 @@ describe('PlanEntry.existingRecordsOf', () => {
 
           // Act
           const existingRecords = PlanEntry.existingRecordsOf(
-            tyraEntry(matched, Option.flatMap(Option.fromNullable(chosenExisting), mergeInto))
+            tyraEntry(
+              withCandidates,
+              Option.flatMap(Option.fromNullable(chosenExisting), mergeInto)
+            )
           )
 
           // Assert
@@ -164,7 +167,7 @@ describe('PlanEntry.existingRecordsOf', () => {
             existingRecords.map(({ resource, knownBy }) => ({
               resource: literalReferenceOf(resource),
               knownBy:
-                knownBy._tag === 'MatchedBySearch'
+                knownBy._tag === 'FoundBySearch'
                   ? {
                       grade: knownBy.grade,
                       evidenceOfABestCandidate: evidenceOfBestOf(

@@ -11,7 +11,7 @@ import { Array as Arr, DateTime, Effect, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { ImportPlan, RecordChoice } from '../../domain/index.ts'
-import { matchAgainstServer, planImport } from '../../planning/index.ts'
+import { findCandidatesOnServer, planImport } from '../../planning/index.ts'
 import {
   detached,
   observationWire,
@@ -80,7 +80,7 @@ const importOnto = async (
 }> => {
   const copies = await Effect.runPromise(placedCopiesOf({ sourceFileFormat }, decoded))
   const { result: resolution } = await runAgainst(
-    Effect.flatMap(planImport(copies, matchAgainstServer), (plan) =>
+    Effect.flatMap(planImport(copies, findCandidatesOnServer), (plan) =>
       Effect.map(DateTime.now, (now) => resolvePlan(now, choose(plan)))
     ),
     stored

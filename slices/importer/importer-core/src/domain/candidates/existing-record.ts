@@ -11,7 +11,7 @@ import { Data } from 'effect'
 /** How the plan comes to know of an existing record. */
 type KnownBy = Data.TaggedEnum<{
   /** A search matched it: the search's grade and what it was found by. */
-  MatchedBySearch: {
+  FoundBySearch: {
     readonly grade: MatchGrade.Type
     readonly evidence: ResourceMatch.Evidence
   }
@@ -23,7 +23,7 @@ type KnownBy = Data.TaggedEnum<{
   ChosenByReviewer: Record<never, never>
 }>
 
-const { MatchedBySearch, FoundUnderDerivedId, ChosenByReviewer } = Data.taggedEnum<KnownBy>()
+const { FoundBySearch, FoundUnderDerivedId, ChosenByReviewer } = Data.taggedEnum<KnownBy>()
 
 /** An existing record an incoming record could merge into: its server resource, and how the plan knows of it. */
 interface Type {
@@ -31,5 +31,5 @@ interface Type {
   readonly knownBy: KnownBy
 }
 
-export { ChosenByReviewer, MatchedBySearch, FoundUnderDerivedId }
+export { ChosenByReviewer, FoundBySearch, FoundUnderDerivedId }
 export type { KnownBy, Type }

@@ -1,7 +1,7 @@
 import { act, cleanup, screen, within } from '@testing-library/react'
 import {
   FileSet,
-  MatchedRecord,
+  RecordWithCandidates,
   PlanEntry,
   RecordChoice,
   Suggestion,
@@ -51,7 +51,7 @@ import { WriteSection } from './write-section.tsx'
 
 /** A new Observation, suggested to be saved as new. */
 const newObservation = PlanEntry.make(
-  MatchedRecord.unmatched(
+  RecordWithCandidates.nothingFound(
     incomingRecordOf(
       { resourceType: 'Observation', status: 'final', code: { text: 'Weight' } },
       'Weight'
