@@ -35,6 +35,7 @@ describe('FileSetSection', () => {
     renderInPlanContexts(
       <FileSetSection
         fileSet={NOTED_CAPTURE}
+        batchFileSets={[NOTED_CAPTURE.placed]}
         requestedSettings={RequestedSettings.empty}
         now={DateTime.unsafeMake('2026-12-09T12:00:00Z')}
         plan={planOfEntries([])}

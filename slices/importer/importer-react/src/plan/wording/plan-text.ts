@@ -817,6 +817,15 @@ const dicomSettingsLine = ({ timeZone }: DicomSettings): string => timeZone.id
 const lifeLabsSettingsLine = ({ timeZone, healthCardProvince }: LifeLabsPdfSettings): string =>
   `${timeZone.id} · ${HealthCardProvince.names[healthCardProvince]} health card`
 
+/**
+ * The action in a file set's Settings that sets every file set of its
+ * format to its settings: "Apply to all 3 groups of DICOM images", from how
+ * many file sets of the format there are and the format's title in the
+ * plural (`display.pluralTitle`). "Groups of files" is the page's word for file sets.
+ */
+const applySettingsToAllLabel = (fileSets: number, pluralTitle: string): string =>
+  `Apply to all ${countOf(fileSets, 'group')} of ${pluralTitle}`
+
 /** Said while the files are read again under changed settings: why Import waits. */
 const READING_AGAIN_MESSAGE = 'Reading the files again under the new settings…'
 
@@ -1062,6 +1071,7 @@ const refusalMessagesOf = (outcomes: readonly BatchEntryOutcome[]): readonly str
 
 export {
   ADDS_IDENTIFIER_LEAD,
+  applySettingsToAllLabel,
   CANCEL_IMPORT_LABEL,
   CANCEL_LABEL,
   CHANGE_EXISTING_LABEL,
