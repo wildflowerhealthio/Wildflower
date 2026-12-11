@@ -21,7 +21,7 @@ import {
   copiesOf,
   DifferencesMemo,
   FileSet,
-  MatchedExternalReference,
+  ExternalReferenceWithCandidates,
   ImportPlan,
   PlanEntry,
   RecordChoice,
@@ -30,9 +30,9 @@ import {
 import { formatRegistry } from '../formats/index.ts'
 import {
   groupPlacedResources,
-  MatchAnswers,
-  matchAgainstServer,
-  type Matcher,
+  CandidateAnswers,
+  findCandidatesOnServer,
+  type FindCandidates,
   noServer,
   type ReadRegistry,
 } from '../planning/index.ts'
@@ -154,12 +154,12 @@ const namesake = (id: string): ResourceMatch.Candidate => ({
 })
 
 /** A server in which two Patients match every Patient of the import by name, and nothing else matches. */
-const twoNamesakes: Matcher<never, never> = (queries) =>
+const twoNamesakes: FindCandidates<never, never> = (queries) =>
   Effect.succeed(
-    MatchAnswers.make({
+    CandidateAnswers.make({
       externalReferences: queries.externalReferences.map(() => []),
       records: queries.records.map(({ record }) =>
-        MatchAnswers.makeRecordAnswer({
+        CandidateAnswers.makeRecordAnswer({
           candidates:
             IncomingRecord.resourceOf(record).resourceType === 'Patient'
               ? [namesake('p-1'), namesake('p-2')]
@@ -200,7 +200,9 @@ const reasonsAndDifferencesOf = (imported: SuggestedImport): readonly unknown[] 
     entries,
     differencesMemo: DifferencesMemo.of(entries),
     recordReferences,
-    matchedExternalReferences: recordReferences.external.map(MatchedExternalReference.unmatched),
+    externalReferencesWithCandidates: recordReferences.external.map(
+      ExternalReferenceWithCandidates.nothingFound
+    ),
   })
   return entries.map((entry) => ({
     reason: entry.suggestion.reason._tag,
@@ -277,7 +279,7 @@ describe('importWithSuggestions', () => {
 
     // Act
     const { result: again } = await runAgainst(
-      importWithSuggestions(registry, picks, matchAgainstServer),
+      importWithSuggestions(registry, picks, findCandidatesOnServer),
       first.resources
     )
 

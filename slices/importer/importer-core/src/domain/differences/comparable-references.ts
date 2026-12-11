@@ -15,7 +15,7 @@ import {
 import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, HashMap, Option, pipe, Record } from 'effect'
 
-import * as MatchedRecord from '../matches/matched-record.ts'
+import * as RecordWithCandidates from '../candidates/record-with-candidates.ts'
 import * as IncomingRecord from '../records/incoming-record.ts'
 
 /**
@@ -28,19 +28,19 @@ import * as IncomingRecord from '../records/incoming-record.ts'
  * it in each file set that brought it; a record keyed by its source URL has
  * one per file set)
  * and by the literal of each of its server copies
- * (`MatchedRecord.serverCopiesOf`). A literal several records claim names none
+ * (`RecordWithCandidates.serverCopiesOf`). A literal several records claim names none
  * of them.
  */
 type Type = HashMap.HashMap<string, string>
 
-/** The comparable references of `matchedRecords`, each named by its copies and its server copies. */
-const of = (matchedRecords: readonly MatchedRecord.Type[]): Type =>
+/** The comparable references of `recordsWithCandidates`, each named by its copies and its server copies. */
+const of = (recordsWithCandidates: readonly RecordWithCandidates.Type[]): Type =>
   pipe(
-    matchedRecords.flatMap((matchedRecord) => {
-      const recordLiteral = IncomingRecord.provisionalLiteralOf(matchedRecord.record)
+    recordsWithCandidates.flatMap((recordWithCandidates) => {
+      const recordLiteral = IncomingRecord.provisionalLiteralOf(recordWithCandidates.record)
       return [
-        ...matchedRecord.record.provisionalLiterals,
-        ...MatchedRecord.serverCopiesOf(matchedRecord).map(literalReferenceOf),
+        ...recordWithCandidates.record.provisionalLiterals,
+        ...RecordWithCandidates.serverCopiesOf(recordWithCandidates).map(literalReferenceOf),
       ].map((literal) => [literal, recordLiteral] as const)
     }),
     Arr.groupBy(([literal]) => literal),

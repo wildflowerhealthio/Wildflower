@@ -1,15 +1,15 @@
 /**
- * Attribute the answers: each of a matcher's answers given to the record or
+ * Attribute the answers: each of a `FindCandidates`' answers given to the record or
  * the external reference whose query it answers.
  *
  * @packageDocumentation
  */
 import { Array as Arr, Effect } from 'effect'
 
-import { MatchedExternalReference, MatchedRecord } from '../../../domain/index.ts'
-import type * as MatchAnswers from './match-answers.ts'
-import type * as MatchQueries from './match-queries.ts'
-import * as MatchedRecords from './matched-records.ts'
+import { ExternalReferenceWithCandidates, RecordWithCandidates } from '../../../domain/index.ts'
+import type * as CandidateAnswers from './candidate-answers.ts'
+import type * as CandidateQueries from './candidate-queries.ts'
+import * as RecordsWithCandidates from './records-with-candidates.ts'
 
 /**
  * Each of `queriesOfList` beside the answer at its position by `attribute`,
@@ -25,44 +25,44 @@ const attributeInOrder = <Query, Answer, Matched>(
   queriesOfList.length === answersOfList.length
     ? Effect.sync(() => Arr.zipWith(queriesOfList, answersOfList, attribute))
     : Effect.dieMessage(
-        `The matcher gave the wrong number of answers to the ${listName} queries: ${queriesOfList.length} asked, ${answersOfList.length} answered`
+        `Find candidates gave the wrong number of answers to the ${listName} queries: ${queriesOfList.length} asked, ${answersOfList.length} answered`
       )
 
 /**
- * The matched records of `queries` from a matcher's `answers`: each record
+ * The records with candidates of `queries` from a `FindCandidates`' `answers`: each record
  * beside its answer's candidates, the server record under its derived id
- * and its id if saved as new (`MatchedRecord.make`), each external reference
+ * and its id if saved as new (`RecordWithCandidates.make`), each external reference
  * beside its answer's candidates.
  *
  * @param mintId - Draws the id of each record a server record sits under
  *   the provisional id of, in plan order; `randomResourceId` outside tests
- * @param queries - What was asked (`buildMatchQueries`)
- * @param answers - What the matcher found, one answer per query, in the
+ * @param queries - What was asked (`buildCandidateQueries`)
+ * @param answers - What the `FindCandidates` found, one answer per query, in the
  *   queries' order
- * @returns The matched records; dies when a matcher gives more or fewer
+ * @returns The records with candidates; dies when a `FindCandidates` gives more or fewer
  *   answers than its queries, for the records or for the external
- *   references, since only a matcher with a mistake in it does
+ *   references, since only a `FindCandidates` with a mistake in it does
  */
 const attributeAnswers = (
   mintId: () => string,
-  queries: MatchQueries.Type,
-  answers: MatchAnswers.Type
-): Effect.Effect<MatchedRecords.Type> =>
+  queries: CandidateQueries.Type,
+  answers: CandidateAnswers.Type
+): Effect.Effect<RecordsWithCandidates.Type> =>
   Effect.all({
     records: attributeInOrder(
       'record',
       queries.records,
       answers.records,
       ({ record }, { candidates, serverRecordUnderDerivedId }) =>
-        MatchedRecord.make(mintId, { record, candidates, serverRecordUnderDerivedId })
+        RecordWithCandidates.make(mintId, { record, candidates, serverRecordUnderDerivedId })
     ),
     externalReferences: attributeInOrder(
       'external reference',
       queries.externalReferences,
       answers.externalReferences,
       ({ externalReference }, candidates) =>
-        MatchedExternalReference.make({ externalReference, candidates })
+        ExternalReferenceWithCandidates.make({ externalReference, candidates })
     ),
-  }).pipe(Effect.map(MatchedRecords.make))
+  }).pipe(Effect.map(RecordsWithCandidates.make))
 
 export { attributeAnswers }

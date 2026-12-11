@@ -5,14 +5,14 @@ import { DateTime, HashMap, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
-  MatchedExternalReference,
-  MatchedRecord,
+  ExternalReferenceWithCandidates,
+  RecordWithCandidates,
   type ImportPlan,
   RecordChoice,
   PlacedResource,
   type RecordKey,
 } from '../../domain/index.ts'
-import { MatchedRecords } from '../../planning/index.ts'
+import { RecordsWithCandidates } from '../../planning/index.ts'
 import {
   candidate,
   serverHolding,
@@ -279,10 +279,10 @@ describe('landReferences, a logical reference naming no record of the import', (
       candidate({ ...storedTyra, id: 'p-2' }, 'probable', 'identifier'),
     ].slice(0, count)
     const plan = planWith([prescription], [], (records) =>
-      MatchedRecords.make({
-        records: records.map(MatchedRecord.unmatched),
+      RecordsWithCandidates.make({
+        records: records.map(RecordWithCandidates.nothingFound),
         externalReferences: [
-          MatchedExternalReference.make({ externalReference: tyraReference, candidates }),
+          ExternalReferenceWithCandidates.make({ externalReference: tyraReference, candidates }),
         ],
       })
     )

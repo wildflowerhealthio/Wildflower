@@ -8,8 +8,8 @@
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Equal, HashSet, Option } from 'effect'
 
+import type * as ExternalReferenceWithCandidates from '../candidates/external-reference-with-candidates.ts'
 import type * as DifferencesMemo from '../differences/differences-memo.ts'
-import type * as MatchedExternalReference from '../matches/matched-external-reference.ts'
 import type * as RecordKey from '../records/record-key.ts'
 import type * as RecordReferences from '../records/record-references.ts'
 import * as PlanEntry from './plan-entry.ts'
@@ -25,10 +25,10 @@ import type * as RecordChoice from './record-choice.ts'
  * @remarks
  * Plan order is the order the records' first copies came in. The record
  * references depend on the records alone. The differences memo depends on
- * what Match gave. Neither depends on a choice.
+ * what Find candidates gave. Neither depends on a choice.
  *
  * The one rule a caller of {@link make} keeps: `differencesMemo` is the memo
- * made from the matched records its entries were suggested from
+ * made from the records with candidates its entries were suggested from
  * (`DifferencesMemo.of`). Every difference in the plan is measured by it.
  * Outside tests, `suggestPlan` is where a plan is made, and it keeps that
  * rule. Every copy of a plan (`choose`, `reset`, `setEdit`, `withEntries`)
@@ -39,19 +39,19 @@ interface Type {
   readonly entries: readonly PlanEntry.Type[]
   readonly recordReferences: RecordReferences.Type
   readonly differencesMemo: DifferencesMemo.Type
-  readonly matchedExternalReferences: readonly MatchedExternalReference.Type[]
+  readonly externalReferencesWithCandidates: readonly ExternalReferenceWithCandidates.Type[]
 }
 
 /**
  * The plan of `entries`, in plan order, beside the references between their
  * records (`recordReferences`), the differences memo their differences are
  * measured by (`differencesMemo`) and the import's
- * `matchedExternalReferences`, one per `recordReferences`' external
+ * `externalReferencesWithCandidates`, one per `recordReferences`' external
  * reference.
  *
  * @remarks
  * The caller keeps one rule: `differencesMemo` is the memo made from the
- * matched records these entries were suggested from (`DifferencesMemo.of`).
+ * records with candidates these entries were suggested from (`DifferencesMemo.of`).
  * A memo made from other records gives wrong differences. Outside tests,
  * `suggestPlan` is where a plan is made.
  */
@@ -59,18 +59,18 @@ const make = ({
   entries,
   recordReferences,
   differencesMemo,
-  matchedExternalReferences,
+  externalReferencesWithCandidates,
 }: Type): Type => ({
   entries,
   recordReferences,
   differencesMemo,
-  matchedExternalReferences,
+  externalReferencesWithCandidates,
 })
 
 /**
  * `plan` with `entries` in place of its own, each the entry of `plan` for
  * the same record, in plan order, maybe with another choice. Its references,
- * differences memo and matched external references stay as they are.
+ * differences memo and external references with candidates stay as they are.
  */
 const withEntries = (plan: Type, entries: readonly PlanEntry.Type[]): Type => ({
   ...plan,

@@ -100,7 +100,7 @@ interface ExistingPickerProps {
  * A grade's badge tone, none of them one `StatusBadge` announces as a
  * success or a warning: a grade says how alike two records are, not that
  * something went well. `certainly-not` is in the grade's value set, so the
- * table holds it, though the matcher never gives it.
+ * table holds it, though Find candidates never gives it.
  */
 const GRADE_TONES: Readonly<Record<MatchGrade.Type, StatusTone>> = {
   certain: 'info',
@@ -119,7 +119,7 @@ interface ListedRecord {
 const listedOf = ({ resource, knownBy }: ExistingRecord.Type): ListedRecord => ({
   resource,
   grade: Match.value(knownBy).pipe(
-    Match.tag('MatchedBySearch', ({ grade }) => Option.some(grade)),
+    Match.tag('FoundBySearch', ({ grade }) => Option.some(grade)),
     Match.orElse(() => Option.none())
   ),
 })

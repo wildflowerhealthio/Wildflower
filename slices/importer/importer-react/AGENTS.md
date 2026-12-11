@@ -12,7 +12,7 @@ runner out of router context:
   review the plan on the import plan page, and write it as one transaction.
 
 The read and the plan — splitting a batch by the format that claims each
-pick, running each format's `decode`, matching the records against the server,
+pick, running each format's `decode`, finding the records' candidates on the server,
 suggesting a choice per record and resolving the plan — are `importer-core`'s,
 and pure but for the server's searches and reads. This
 package is the React state, the views, and the write around them.
@@ -32,10 +32,10 @@ walkthrough itself is the host's.
 
 `importer-react` is an adapter and follows the rule in
 [slices/AGENTS.md](../../../slices/AGENTS.md): it depends on its sources, never the reverse.
-It depends on `importer-core` (the importer registry, `matchAgainstServer`,
+It depends on `importer-core` (the importer registry, `findCandidatesOnServer`,
 the import and its machines, `ImportMachine`, `ReviewMachine`,
 `PlanningMachine.Environment`, `Review` (and `reviewOf`, for its tests),
-`SettingsStatus` and `settingsStatusOf`, the match's `MatchFailure`, the
+`SettingsStatus` and `settingsStatusOf`, the match's `FindCandidatesFailure`, the
 write's
 `WriteFailure`, and the import
 plan the components read: `ImportPlan`, `PlanTotals`, `ImportWrite`,
@@ -195,7 +195,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     chain of side effects runs on the services of the action that began
     it. The handler runs each side effect with
     `ImportMachine.handleSideEffect` over this package's `formatRegistry`
-    and `matchAgainstServer` (`PLANNING_ENVIRONMENT`), under the pdfjs
+    and `findCandidatesOnServer` (`PLANNING_ENVIRONMENT`), under the pdfjs
     layer, through `runAuthed`. The machine gives each side effect once,
     so each is run once. When the runner's promise rejects, the rejection
     is logged as the cause (`Effect.logError`) and the side effect is
@@ -994,7 +994,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     unpacking it under its own names (`openRecordSheet`,
     `openExistingRecordPicker`).
   - `existing-picker/existing-picker.tsx` — the **existing-record picker**: point an
-    incoming Patient or Practitioner at an existing record the matcher did
+    incoming Patient or Practitioner at an existing record Find candidates did
     not offer. It opens for a record of a type an existing-record query can
     be made for (`ExistingRecordQuery.queriableResourceTypeOf`), from its
     row's link, its card's link or its sheet. It is react-tundraish's

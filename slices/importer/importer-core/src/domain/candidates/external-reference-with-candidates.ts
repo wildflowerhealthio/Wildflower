@@ -1,5 +1,5 @@
 /**
- * A matched external reference: a reference pointing outside the import
+ * A external reference with candidates: a reference pointing outside the import
  * beside the server records found for its target.
  *
  * @remarks
@@ -12,7 +12,7 @@
 import type { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import type { FhirResourceWithId, LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 
-import * as MatchedRecord from './matched-record.ts'
+import * as RecordWithCandidates from './record-with-candidates.ts'
 
 /** One external reference and the server records found for its target, best grade first. */
 interface Type {
@@ -20,16 +20,16 @@ interface Type {
   readonly candidates: readonly ResourceMatch.Candidate[]
 }
 
-/** `externalReference` matched: the `candidates` found for its target. */
+/** `externalReference` beside the `candidates` found for its target. */
 const make = ({ externalReference, candidates }: Type): Type => ({ externalReference, candidates })
 
 /** `externalReference` with nothing found for its target. */
-const unmatched = (externalReference: LogicalReference.Type): Type =>
+const nothingFound = (externalReference: LogicalReference.Type): Type =>
   make({ externalReference, candidates: [] })
 
 /** The server copies of the record the reference names: its candidates found by identifier. */
-const serverCopiesOf = (matchedExternalReference: Type): readonly FhirResourceWithId[] =>
-  MatchedRecord.foundByIdentifier(matchedExternalReference.candidates)
+const serverCopiesOf = (externalReferenceWithCandidates: Type): readonly FhirResourceWithId[] =>
+  RecordWithCandidates.foundByIdentifier(externalReferenceWithCandidates.candidates)
 
-export { make, serverCopiesOf, unmatched }
+export { make, serverCopiesOf, nothingFound }
 export type { Type }

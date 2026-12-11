@@ -51,7 +51,7 @@ Part of the offline FHIR HAR importer epic (#489).
   its file set's prefix before the decoder's local key
   (`importerAssignedKey`, `RecordKey.ByImporterAssignedKey`).
 - **Plan entry**: the import plan's entry for one incoming record
-  (`PlanEntry`). It holds the record as Match found it, the suggested
+  (`PlanEntry`). It holds the record as Find candidates found it, the suggested
   choice, and the reviewer's choice and edit.
 - **Incoming / existing**: the two sides of a merge, always this pair. The
   incoming record is the one merged in; the existing record is the server
@@ -69,7 +69,7 @@ Part of the offline FHIR HAR importer epic (#489).
   how the plan knows of it, the existing record with what has accumulated
   into it applied, and the differences of the entry's resource from it
   (`PossibleMerge`).
-  A search's candidates are something else: the server records Match found.
+  A search's candidates are something else: the server records Find candidates found.
 - **Keeping choices**: the reviewer's choices on a plan kept on the plan of
   the same batch read again under other settings (`keepChoices`).
 
@@ -142,14 +142,14 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   parts of Place (minting each set's source files, placing its records,
   linking and stamping `meta.source`) with no reference between a set's
   records resolved. `readFileSetAgain` reads one file set again under
-  other settings. The steps they run stay inside `planning/`. `matchAgainstServer`
-  answers an import's match queries once against the server, `noServer`
-  against none; `planImport` builds the queries, attributes the matcher's
+  other settings. The steps they run stay inside `planning/`. `findCandidatesOnServer`
+  answers an import's candidate queries once against the server, `noServer`
+  against none; `planImport` builds the queries, attributes the
   answers and builds its `ImportPlan`; `importWithSuggestions` imports a
   picked batch with no reviewer, every suggestion taken, and gives back the
   resources of one transaction for the caller to persist. No DOM and no React; the one
   client it asks is the server's (`FhirR4ResourcesHttpApiClient`), which
-  `matchAgainstServer` requires, and `planImport` and `importWithSuggestions`
+  `findCandidatesOnServer` requires, and `planImport` and `importWithSuggestions`
   when handed it. It also holds the **import plan** (`ImportPlan`: one
   entry per record across files, each holding a choice suggested from what
   the server holds of the record, resolved by those choices into a `PlanResolution` and written as one
@@ -178,7 +178,7 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   `ImporterScreen`, the whole flow a host app mounts: choose files, read them
   into an import plan against the existing records (a `Machine` over
   `ImportMachine` the screen holds through `useImportMachine`, its side
-  effects handled with `matchAgainstServer`), review the plan on the
+  effects handled with `findCandidatesOnServer`), review the plan on the
   import plan page (its summary, its Needs a decision cards, its import
   bar, the records decided automatically and each file set's notes and
   Settings, a settings change reading again the one file set it sets),
@@ -226,7 +226,7 @@ sits above `http-extraction` and below every binding.
   particular not `FhirR4ResourcesHttpApiClient` — so what a file decodes to
   is a pure function of its bytes and its format's settings, and the write
   client is unreachable from it by construction. Planning the decoded records
-  only searches and reads the server (`matchAgainstServer`). Writing is
+  only searches and reads the server (`findCandidatesOnServer`). Writing is
   `importer-core`'s Write step, one `persistTransactionBundle` of the
   resolved plan's write (`ImportWrite.of`), sent only when the reviewer
   presses Import, with no re-parse. This split is the whole point; do not collapse it. A settings
@@ -237,7 +237,7 @@ sits above `http-extraction` and below every binding.
   still the read half.
 - **Identity is decided by the import plan, never by a format.** The copies
   of one record that several files bring are one record, with one entry in
-  the plan. It is matched once against the server (`matchAgainstServer`),
+  the plan. Its candidates are found once on the server (`findCandidatesOnServer`),
   and its entry holds one choice (save as new, merge into an existing
   record, or don't add) that every reference to it lands on when the plan
   is resolved. No format links

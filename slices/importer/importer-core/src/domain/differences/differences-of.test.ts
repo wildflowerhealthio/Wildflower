@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import * as Contribution from '../../merging/contribution.ts'
 import * as MergeSequence from '../../merging/merge-sequence.ts'
-import { groupPlacedResources, MatchedRecords } from '../../planning/index.ts'
+import { groupPlacedResources, RecordsWithCandidates } from '../../planning/index.ts'
 import {
   candidate,
   copyOf,
@@ -17,7 +17,7 @@ import {
   stored,
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
-import * as MatchedRecord from '../matches/matched-record.ts'
+import * as RecordWithCandidates from '../candidates/record-with-candidates.ts'
 import * as ComparableReferences from './comparable-references.ts'
 import * as Difference from './difference.ts'
 import { differencesOf, fieldsRemovedBy } from './differences-of.ts'
@@ -274,7 +274,7 @@ describe('differencesOf', () => {
     const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
     const comparable = ComparableReferences.of(
       groupPlacedResources([tyra]).records.map((record) =>
-        MatchedRecord.make(countingMinter(), {
+        RecordWithCandidates.make(countingMinter(), {
           record,
           candidates: [candidate(storedTyra, 'certain', 'identifier')],
           serverRecordUnderDerivedId: Option.none(),
@@ -309,7 +309,7 @@ describe('differencesOf', () => {
     const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
     const namingTyraAsHerServerCopy = ComparableReferences.of(
       groupPlacedResources([tyra]).records.map((record) =>
-        MatchedRecord.make(countingMinter(), {
+        RecordWithCandidates.make(countingMinter(), {
           record,
           candidates: [candidate(storedTyra, 'certain', 'identifier')],
           serverRecordUnderDerivedId: Option.none(),
@@ -348,7 +348,7 @@ describe('differencesOf', () => {
         sourceUrl: Option.some(new URL('https://fhir.example/r4/Binary/report-1')),
       })
     const comparable = ComparableReferences.of(
-      MatchedRecords.unmatched(
+      RecordsWithCandidates.nothingFound(
         groupPlacedResources([binaryCopy('a.har'), binaryCopy('b.har')]).records,
         []
       ).records

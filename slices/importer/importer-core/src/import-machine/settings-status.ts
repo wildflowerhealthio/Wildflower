@@ -14,8 +14,8 @@ import { PlanningMachine } from '../planning/index.ts'
  * Why a read again did not end in a plan read under the requested settings.
  *
  * - `ReadingFilesFailed`: the files could not be read again.
- * - `PlanningBatchFailed`: the files were read again, and the batch could
- *   not be matched against the server and planned.
+ * - `PlanningBatchFailed`: the files were read again, and candidates for
+ *   the batch could not be found on the server, so it was not planned.
  */
 type ReadAgainFailure = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant

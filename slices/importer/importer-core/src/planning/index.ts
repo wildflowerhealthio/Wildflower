@@ -10,10 +10,14 @@ export type { ReadRegistry } from './read-files/claim-picks.ts'
 export { fileSetsOf } from './read-files/file-sets-of.ts'
 export { readFileSetAgain, readPickedFiles } from './read-files/read-picked-files.ts'
 export { groupPlacedResources } from './plan-batch/group-placed-resources.ts'
-export * as MatchAnswers from './plan-batch/match/match-answers.ts'
-export * as MatchedRecords from './plan-batch/match/matched-records.ts'
-export type { MatchFailure } from './plan-batch/match/ask-server.ts'
-export { matchAgainstServer, type Matcher, noServer } from './plan-batch/match/matcher.ts'
+export * as CandidateAnswers from './plan-batch/find-candidates/candidate-answers.ts'
+export * as RecordsWithCandidates from './plan-batch/find-candidates/records-with-candidates.ts'
+export {
+  findCandidatesOnServer,
+  type FindCandidates,
+  type FindCandidatesFailure,
+  noServer,
+} from './plan-batch/find-candidates/find-candidates.ts'
 export { suggestPlan } from './plan-batch/suggest-plan.ts'
 export { planImport } from './plan-batch/plan-import.ts'
 export * as PlanningMachine from './planning-machine.ts'

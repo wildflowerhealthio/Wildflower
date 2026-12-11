@@ -10,7 +10,7 @@ import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, type DateTime, HashMap, Match, Option } from 'effect'
 
 import {
-  MatchedExternalReference,
+  ExternalReferenceWithCandidates,
   type ImportPlan,
   PlanEntry,
   IncomingRecord,
@@ -118,18 +118,18 @@ const namedTargetsOf = (
 }
 
 /**
- * The target of each matched external reference: a literal to the one server
- * copy of the record it names (`MatchedExternalReference.serverCopiesOf`),
+ * The target of each external reference with candidates: a literal to the one server
+ * copy of the record it names (`ExternalReferenceWithCandidates.serverCopiesOf`),
  * none when there are several or none.
  */
 const externalTargetsOf = (
-  matchedExternalReferences: readonly MatchedExternalReference.Type[]
+  externalReferencesWithCandidates: readonly ExternalReferenceWithCandidates.Type[]
 ): readonly LogicalReferenceTarget[] =>
-  Arr.filterMap(matchedExternalReferences, (matchedExternalReference) =>
+  Arr.filterMap(externalReferencesWithCandidates, (externalReferenceWithCandidates) =>
     Option.map(
-      onlyElement(MatchedExternalReference.serverCopiesOf(matchedExternalReference)),
+      onlyElement(ExternalReferenceWithCandidates.serverCopiesOf(externalReferenceWithCandidates)),
       (serverCopy) => ({
-        logicalReference: matchedExternalReference.externalReference,
+        logicalReference: externalReferenceWithCandidates.externalReference,
         target: ReferenceTable.Literal({ literalReference: literalReferenceOf(serverCopy) }),
       })
     )
@@ -153,7 +153,7 @@ const externalTargetsOf = (
  *   holds, for a record a source served (a `Binary`); a record not added
  *   keeps the source's URL.
  *
- * An external reference (the plan's matched external references) lands
+ * An external reference (the plan's external references with candidates) lands
  * on the one server record found for it by identifier.
  */
 const landReferences = (
@@ -170,7 +170,7 @@ const landReferences = (
   return ReferenceTable.make({
     logicalReferences: [
       ...namedTargetsOf(plan.recordReferences, recordTargets),
-      ...externalTargetsOf(plan.matchedExternalReferences),
+      ...externalTargetsOf(plan.externalReferencesWithCandidates),
     ],
     provisionalLiterals: recordTargets.flatMap(({ record, target }) =>
       record.provisionalLiterals.map((provisionalLiteral) => ({ provisionalLiteral, target }))

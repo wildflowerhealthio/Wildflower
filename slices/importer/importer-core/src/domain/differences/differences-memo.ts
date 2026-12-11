@@ -8,7 +8,7 @@
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { WeakTupleMap } from '@wildflowerhealthio/kitchen-sink'
 
-import type * as MatchedRecord from '../matches/matched-record.ts'
+import type * as RecordWithCandidates from '../candidates/record-with-candidates.ts'
 import * as ComparableReferences from './comparable-references.ts'
 import type * as Difference from './difference.ts'
 import * as DifferencesOf from './differences-of.ts'
@@ -35,9 +35,9 @@ interface Type {
   readonly differencesFound: WeakTupleMap.Type<ComparedResources, readonly Difference.Type[]>
 }
 
-/** The memo of `matchedRecords`: their comparable references (`ComparableReferences.of`), no differences found yet. */
-const of = (matchedRecords: readonly MatchedRecord.Type[]): Type => ({
-  comparableReferences: ComparableReferences.of(matchedRecords),
+/** The memo of `recordsWithCandidates`: their comparable references (`ComparableReferences.of`), no differences found yet. */
+const of = (recordsWithCandidates: readonly RecordWithCandidates.Type[]): Type => ({
+  comparableReferences: ComparableReferences.of(recordsWithCandidates),
   differencesFound: WeakTupleMap.make(),
 })
 

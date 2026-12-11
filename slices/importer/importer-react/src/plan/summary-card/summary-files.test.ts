@@ -1,6 +1,6 @@
 import {
   FileSet,
-  MatchedRecord,
+  RecordWithCandidates,
   PlanEntry,
   RecordChoice,
   Suggestion,
@@ -30,7 +30,7 @@ import * as SummaryFiles from './summary-files.ts'
 
 /** A new Observation, suggested to be saved as new. */
 const newObservation = PlanEntry.make(
-  MatchedRecord.unmatched(
+  RecordWithCandidates.nothingFound(
     incomingRecordOf(
       { resourceType: 'Observation', status: 'final', code: { text: 'Weight' } },
       'Weight'

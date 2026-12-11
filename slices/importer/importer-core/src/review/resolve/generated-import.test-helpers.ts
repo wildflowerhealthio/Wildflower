@@ -11,19 +11,19 @@ import fc from 'fast-check'
 import {
   ImportPlan,
   IncomingRecord,
-  MatchedExternalReference,
-  MatchedRecord,
+  ExternalReferenceWithCandidates,
+  RecordWithCandidates,
   PlacedResource,
   RecordChoice,
 } from '../../domain/index.ts'
-import { MatchedRecords } from '../../planning/index.ts'
+import { RecordsWithCandidates } from '../../planning/index.ts'
 import {
   candidate,
   copyOf,
   countingMinter,
   detached,
   drBrownWire,
-  type MatchedBy,
+  type CandidatesBy,
   NAMES,
   OTHER_SOURCE,
   prescriptionWire,
@@ -310,14 +310,14 @@ const elsewhereKey = LogicalReference.key(
   )
 )
 
-/** Match against `server`. */
-const matchedByGenerated =
-  (server: GeneratedServer): MatchedBy =>
+/** Find candidates on `server`. */
+const candidatesByGenerated =
+  (server: GeneratedServer): CandidatesBy =>
   (records, externalReferences) => {
     const mintId = countingMinter()
-    return MatchedRecords.make({
+    return RecordsWithCandidates.make({
       records: records.map((record) =>
-        MatchedRecord.make(mintId, {
+        RecordWithCandidates.make(mintId, {
           record,
           candidates: candidatesFor(server, record),
           serverRecordUnderDerivedId:
@@ -328,11 +328,11 @@ const matchedByGenerated =
       ),
       externalReferences: externalReferences.map((externalReference) =>
         server.elsewhereFound && LogicalReference.key(externalReference) === elsewhereKey
-          ? MatchedExternalReference.make({
+          ? ExternalReferenceWithCandidates.make({
               externalReference,
               candidates: [candidate(storedElsewhere, 'certain', 'identifier')],
             })
-          : MatchedExternalReference.unmatched(externalReference)
+          : ExternalReferenceWithCandidates.nothingFound(externalReference)
       ),
     })
   }
@@ -356,7 +356,7 @@ const generatedImportArbitrary: fc.Arbitrary<GeneratedImport> = fc.record({
 
 /** The plan of `generated`, as suggested. */
 const generatedPlanOf = ({ copies, server }: GeneratedImport): ImportPlan.Type =>
-  planOf(copies, matchedByGenerated(server))
+  planOf(copies, candidatesByGenerated(server))
 
 /**
  * One reviewer's step over a generated plan: a choice for the record at

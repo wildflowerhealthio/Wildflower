@@ -1,5 +1,5 @@
 import {
-  MatchedRecord,
+  RecordWithCandidates,
   PlanEntry,
   RecordChoice,
   Suggestion,
@@ -98,7 +98,7 @@ describe('outgoingReferencesOf', () => {
     const review = reviewedPlanOf(
       planOfEntries([
         PlanEntry.make(
-          MatchedRecord.make(countingMinter(), {
+          RecordWithCandidates.make(countingMinter(), {
             record: weight,
             candidates: [],
             serverRecordUnderDerivedId: Option.none(),

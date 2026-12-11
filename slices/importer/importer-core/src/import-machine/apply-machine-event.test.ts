@@ -124,8 +124,8 @@ describe('ImportMachine: the Planning machine at Planning', () => {
     expect({
       readGiven: picked.sideEffects,
       readPhase: picked.destination._tag,
-      matchGiven: read.sideEffects,
-      matchPhase: read.destination._tag,
+      planBatchGiven: read.sideEffects,
+      planBatchPhase: read.destination._tag,
       planned: summaryOf(planned.destination),
       plannedGives: planned.sideEffects,
       plannedBatch: plannedBatchOf(planned.destination),
@@ -136,14 +136,14 @@ describe('ImportMachine: the Planning machine at Planning', () => {
         }),
       ],
       readPhase: 'Planning',
-      matchGiven: [
+      planBatchGiven: [
         SideEffect.PlanningMachine({
           sideEffect: PlanningMachine.SideEffect.PlanBatch({
             batch: { ...BATCH, readAt: READ_AT },
           }),
         }),
       ],
-      matchPhase: 'Planning',
+      planBatchPhase: 'Planning',
       planned: SETTLED,
       plannedGives: [],
       plannedBatch: { ...BATCH, readAt: READ_AT, plan },
@@ -188,13 +188,13 @@ describe('ImportMachine: the Planning machine at Planning', () => {
     const changedWhileReading = afterEvents(foldOf([Event.FilesPicked({ picks: PICKS })]), [
       lifeLabsZoneChanged(),
     ])
-    const changedWhileMatching = afterEvents(
+    const changedWhilePlanning = afterEvents(
       filesWereRead(foldOf([Event.FilesPicked({ picks: PICKS })])),
       [lifeLabsZoneChanged()]
     )
 
     // Act
-    const landed = [changedWhileReading, changedWhileMatching].map((state) =>
+    const landed = [changedWhileReading, changedWhilePlanning].map((state) =>
       readAndPlannedAs(state, planOf([tyraA, tyraB]))
     )
 

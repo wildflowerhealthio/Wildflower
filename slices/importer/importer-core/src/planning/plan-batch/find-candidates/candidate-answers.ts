@@ -1,5 +1,5 @@
 /**
- * Match answers: what a matcher found for an import's match queries, one
+ * Candidate answers: what a `FindCandidates` found for an import's candidate queries, one
  * answer per query, in the queries' order.
  *
  * @packageDocumentation
@@ -8,7 +8,7 @@ import type { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Option } from 'effect'
 
-import type * as MatchQueries from './match-queries.ts'
+import type * as CandidateQueries from './candidate-queries.ts'
 
 /** What was found for one record query. */
 interface RecordAnswer {
@@ -20,7 +20,7 @@ interface RecordAnswer {
 
 /**
  * One answer per record query and one per external reference query, each in
- * its queries' order (`MatchQueries.Type`). An external reference query's
+ * its queries' order (`CandidateQueries.Type`). An external reference query's
  * answer is the server records its search found, best grade first.
  */
 interface Type {
@@ -38,7 +38,7 @@ const makeRecordAnswer = ({
 const make = ({ records, externalReferences }: Type): Type => ({ records, externalReferences })
 
 /** The answers to `queries` with nothing found for any of them: no candidate, and nothing under any derived id. */
-const nothingFound = (queries: MatchQueries.Type): Type =>
+const nothingFound = (queries: CandidateQueries.Type): Type =>
   make({
     records: queries.records.map(() =>
       makeRecordAnswer({ candidates: [], serverRecordUnderDerivedId: Option.none() })

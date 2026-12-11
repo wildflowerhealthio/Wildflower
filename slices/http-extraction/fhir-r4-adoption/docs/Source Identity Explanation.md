@@ -351,7 +351,7 @@ placeholder
   `Practitioner` is the reference's identifier and one `name` whose `text` is
   the display, a `Practitioner`'s name with the `family`, `given`, `prefix`
   and `suffix` the display reads as (`HumanName.partsOfText`; "OSEI DR.
-  KWAME MD" is family `OSEI`, given `KWAME`, prefix `DR.`, suffix `MD`), so the matcher's `name` search for its family finds
+  KWAME MD" is family `OSEI`, given `KWAME`, prefix `DR.`, suffix `MD`), so the importer's `name` search for its family finds
   it once stored; every other type has none,
   since R4 requires elements a reference cannot carry (a
   `MedicationRequest`'s `subject`, `status`, `intent` and `medication[x]`,
@@ -507,16 +507,16 @@ from the parsed PN, given names first and then family, because the PN text
 prints the family name first and would not read as a prescription's "Jane
 Smith".
 
-### Matching against the server
+### Finding candidates on the server
 
 The plan's records, and the references that name a record outside the
-import, are matched once against the server (`importer-core`'s
-`planImport` with `matchAgainstServer`), in three parts: the queries are
+import, have their candidates found once on the server (`importer-core`'s
+`planImport` with `findCandidatesOnServer`), in three parts: the queries are
 built, one search per record and per such reference and one read per record
 whose id is derived; the server answers them, one `fhir-r4/clients`
 `ResourceMatch` search over every query and one batch of reads under the
 derived ids, sent at once; and each answer is given to the record or
-reference that asked it, so every record comes out a **matched record**. A server record found by identifier, or
+reference that asked it, so every record comes out a **record with candidates**. A server record found by identifier, or
 sitting under the id the record's key derives, is a **server copy** of it.
 
 No identifier is minted from a person's name and birth date. A record with

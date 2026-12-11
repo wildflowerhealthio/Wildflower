@@ -7,7 +7,7 @@ import {
   IncomingRecord,
   PlanEntry,
   RecordChoice,
-  MatchedRecord,
+  RecordWithCandidates,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type FormatKind, formatKinds } from '@wildflowerhealthio/importer-core/formats'
@@ -176,7 +176,7 @@ const entryOf = (shape: RecordShape, index: number): PlanEntry.Type => {
     },
   }[shape.reason]
   const entry = PlanEntry.make(
-    MatchedRecord.make(countingMinter(), {
+    RecordWithCandidates.make(countingMinter(), {
       record: record,
       candidates: candidates,
       serverRecordUnderDerivedId: Option.none(),
@@ -448,7 +448,7 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
       provisionalId: { _tag: 'Minted', id: `stage-${file.id}` },
     }
     return PlanEntry.make(
-      MatchedRecord.unmatched(recordOfPlacedResources([copy])),
+      RecordWithCandidates.nothingFound(recordOfPlacedResources([copy])),
       reason === 'NoMatch'
         ? Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
         : Suggestion.make(Option.none(), Suggestion.NameMatchReferenced())

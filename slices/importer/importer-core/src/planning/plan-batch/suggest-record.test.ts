@@ -9,7 +9,12 @@ import { HashSet, Match, Option } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { DifferencesMemo, MatchedRecord, RecordChoice, Suggestion } from '../../domain/index.ts'
+import {
+  DifferencesMemo,
+  RecordWithCandidates,
+  RecordChoice,
+  Suggestion,
+} from '../../domain/index.ts'
 import { Contribution, MergeSequencesByExistingRecord } from '../../merging/index.ts'
 import {
   candidate,
@@ -18,7 +23,7 @@ import {
   detached,
   drBrownWire,
   stored,
-  tyraMatchedArbitrary,
+  tyraWithCandidatesArbitrary,
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
 import { groupPlacedResources } from './group-placed-resources.ts'
@@ -31,14 +36,14 @@ const factsFor = (
   {
     serverRecordUnderDerivedId = Option.none(),
     ...overrides
-  }: Partial<Omit<SuggestionFacts, 'matchedRecord'>> & {
+  }: Partial<Omit<SuggestionFacts, 'recordWithCandidates'>> & {
     readonly serverRecordUnderDerivedId?: Option.Option<FhirResourceWithId>
   } = {}
 ): SuggestionFacts => {
   const [record] = groupPlacedResources([copyOf(resource, 'record')]).records
   if (record === undefined) throw new Error('A resource makes a record')
   return {
-    matchedRecord: MatchedRecord.make(countingMinter(), {
+    recordWithCandidates: RecordWithCandidates.make(countingMinter(), {
       record,
       candidates,
       serverRecordUnderDerivedId,
@@ -374,17 +379,17 @@ describe('suggestRecord, one reason per rule', () => {
 })
 
 describe('suggestRecord, merging into an existing record', () => {
-  it('should only suggest merging into one of the matched record’s candidates or its record under the derived id', () => {
+  it('should only suggest merging into one of the record with candidates’s candidates or its record under the derived id', () => {
     fc.assert(
-      fc.property(tyraMatchedArbitrary, fc.boolean(), (matched, isReferenced) => {
+      fc.property(tyraWithCandidatesArbitrary, fc.boolean(), (withCandidates, isReferenced) => {
         // Arrange
-        const facts = factsFor(tyra, matched.candidates, {
-          serverRecordUnderDerivedId: matched.serverRecordUnderDerivedId,
+        const facts = factsFor(tyra, withCandidates.candidates, {
+          serverRecordUnderDerivedId: withCandidates.serverRecordUnderDerivedId,
           isReferenced,
         })
         const held = [
-          ...matched.candidates.map(({ resource }) => resource),
-          ...Option.toArray(matched.serverRecordUnderDerivedId),
+          ...withCandidates.candidates.map(({ resource }) => resource),
+          ...Option.toArray(withCandidates.serverRecordUnderDerivedId),
         ]
 
         // Act

@@ -7,7 +7,7 @@
  */
 import {
   DifferencesMemo,
-  type MatchedRecord,
+  type RecordWithCandidates,
   ImportPlan,
   PlanEntry,
   RecordReferences,
@@ -16,11 +16,11 @@ import {
   type MergeSequencesByExistingRecord,
   decideEntriesInMergeOrder,
 } from '../../merging/index.ts'
-import type * as MatchedRecords from './match/matched-records.ts'
+import type * as RecordsWithCandidates from './find-candidates/records-with-candidates.ts'
 import { suggestRecord } from './suggest-record.ts'
 
 /**
- * The plan's entry for `matchedRecord`: the matched record and its
+ * The plan's entry for `recordWithCandidates`: the record with candidates and its
  * suggestion, with nothing chosen and nothing edited. Its differences are
  * measured with `accumulatedIntoExisting` applied: what has accumulated
  * into existing when its record's turn comes.
@@ -29,27 +29,30 @@ const suggestedEntryOf = (
   recordReferences: RecordReferences.Type,
   differencesMemo: DifferencesMemo.Type,
   accumulatedIntoExisting: MergeSequencesByExistingRecord.Type,
-  matchedRecord: MatchedRecord.Type
+  recordWithCandidates: RecordWithCandidates.Type
 ): PlanEntry.Type =>
   PlanEntry.make(
-    matchedRecord,
+    recordWithCandidates,
     suggestRecord({
-      matchedRecord,
-      isReferenced: RecordReferences.isReferenced(recordReferences, matchedRecord.record.key),
+      recordWithCandidates,
+      isReferenced: RecordReferences.isReferenced(
+        recordReferences,
+        recordWithCandidates.record.key
+      ),
       mergeSequencesSoFar: accumulatedIntoExisting,
       differencesMemo,
     })
   )
 
 /**
- * The plan of `matchedRecords`. Every record is suggested from what the
+ * The plan of `recordsWithCandidates`. Every record is suggested from what the
  * server holds of it, with nothing chosen and nothing edited. The entries
- * are in plan order, beside the matched external references and
- * `recordReferences`. The plan holds the differences memo of the matched
+ * are in plan order, beside the external references with candidates and
+ * `recordReferences`. The plan holds the differences memo of those
  * records (`DifferencesMemo.of`), the one every suggestion was measured
  * with.
  *
- * @param matchedRecords - What Match gives: the import's records, in plan
+ * @param recordsWithCandidates - What Find candidates gives: the import's records, in plan
  *   order, each beside what the server holds of it and the id it is written
  *   under if it is saved as new; and the import's external references, each
  *   beside the server records found for its target
@@ -69,21 +72,26 @@ const suggestedEntryOf = (
  * Suggest found.
  */
 const suggestPlan = (
-  matchedRecords: MatchedRecords.Type,
+  recordsWithCandidates: RecordsWithCandidates.Type,
   recordReferences: RecordReferences.Type
 ): ImportPlan.Type => {
-  const differencesMemo = DifferencesMemo.of(matchedRecords.records)
+  const differencesMemo = DifferencesMemo.of(recordsWithCandidates.records)
   /** The entry made for the next record in merge order, suggested with what has accumulated into existing. */
   const suggestNext = (
     accumulatedIntoExisting: MergeSequencesByExistingRecord.Type,
-    matchedRecord: MatchedRecord.Type
+    recordWithCandidates: RecordWithCandidates.Type
   ): PlanEntry.Type =>
-    suggestedEntryOf(recordReferences, differencesMemo, accumulatedIntoExisting, matchedRecord)
+    suggestedEntryOf(
+      recordReferences,
+      differencesMemo,
+      accumulatedIntoExisting,
+      recordWithCandidates
+    )
   return ImportPlan.make({
-    entries: decideEntriesInMergeOrder(matchedRecords.records, suggestNext),
+    entries: decideEntriesInMergeOrder(recordsWithCandidates.records, suggestNext),
     recordReferences,
     differencesMemo,
-    matchedExternalReferences: matchedRecords.externalReferences,
+    externalReferencesWithCandidates: recordsWithCandidates.externalReferences,
   })
 }
 
