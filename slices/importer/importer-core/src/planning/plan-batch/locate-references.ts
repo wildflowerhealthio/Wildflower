@@ -7,7 +7,7 @@
 import { MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
 import { LogicalReference, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
 import { dedupeInOrderBy, groupInOrder, onlyElement } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Data, Equal, HashMap, identity, Option, pipe } from 'effect'
+import { Array as Arr, Data, Equal, HashMap, identity, Option } from 'effect'
 
 import {
   IncomingRecord,
@@ -112,10 +112,10 @@ const carriedBy = ({ record, placedResources }: GroupedRecord): readonly Carried
  * @remarks
  * A decoded record beats a placeholder: when any record carrying it is
  * decoded, the placeholders are out
- * (`IncomingRecord.isPlaceholder`). Among those left, the record keyed by that
- * identifier wins; else the one left is named. Several left, none keyed by
- * that identifier, name none: a reference to it stays logical until two
- * incoming records can be merged (#1470).
+ * (`IncomingRecord.isPlaceholder`). Then the one left is named, and several
+ * left name none, even when one of them is keyed by that identifier: a
+ * reference to it stays logical until two incoming records can be merged
+ * (#1470).
  */
 const namedRecordKeyOf = (
   carrying: Arr.NonEmptyReadonlyArray<Carried>
@@ -127,14 +127,7 @@ const namedRecordKeyOf = (
   const decodedRecords = records.filter((record) => !IncomingRecord.isPlaceholder(record))
   const placeholders = records.filter(IncomingRecord.isPlaceholder)
   const contenders = decodedRecords.length > 0 ? decodedRecords : placeholders
-  const keyedByIdentifier = RecordKey.fromLogicalReference(
-    Arr.headNonEmpty(carrying).logicalReference
-  )
-  return pipe(
-    Arr.findFirst(contenders, ({ key }) => Equal.equals(key, keyedByIdentifier)),
-    Option.orElse(() => onlyElement(contenders)),
-    Option.map(({ key }) => key)
-  )
+  return Option.map(onlyElement(contenders), ({ key }) => key)
 }
 
 /** Every unlinked reference the placed resources of `record` hold, at any depth, beside the record's key. */
