@@ -10,11 +10,11 @@ export * as PlanResolution from './resolve/plan-resolution.ts'
 export * as ImportWrite from './resolve/import-write.ts'
 export { resolvePlan } from './resolve/resolve-plan.ts'
 export {
-  editStartOf,
   possibleMergeInto,
   possibleMergeIntoPicked,
   possibleMergesOf,
   possibleMergesOfRecord,
+  resourceEditStartsFrom,
   suggestedDifferencesOf,
 } from './possible-merges.ts'
 export type { PossibleMerge, PossibleMerges } from './possible-merges.ts'

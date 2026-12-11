@@ -10,8 +10,8 @@
  */
 import { IncomingRecord, PlanEntry, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import {
-  editStartOf,
   type PlanResolution,
+  resourceEditStartsFrom,
   type Review,
 } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
@@ -59,11 +59,12 @@ interface RecordSheetModel {
  * The picker is over this one record (`useExistingRecordPicking`). When it
  * closes and what opened it is gone, focus goes to the title too.
  *
- * The editor edits what an edit of the record starts from (`editStartOf`):
- * its edit, so an edit is changed from where it stands; else, for a merge,
- * what the merge writes; else the record's resource. It says which of a
- * merge's and a new record's it writes over. A kept edit replaces the
- * record's resource (the import's `setRecordEdit`, `useImportActions`).
+ * The editor edits what an edit of the record starts from
+ * (`resourceEditStartsFrom`): its edit, so an edit is changed from where it
+ * stands; else, for a merge, what the merge writes; else the record's
+ * resource. It says which of a merge's and a new record's it writes over. A
+ * kept edit replaces the record's resource (the import's `setRecordEdit`,
+ * `useImportActions`).
  *
  * @param switchActiveRecord - Make the record under a key the sheet's active record
  * @param review - The review the record is read off
@@ -95,7 +96,7 @@ const useRecordSheetModel = (
     ? Option.some({
         title,
         consequence: editConsequenceOf(PlanEntry.effectiveChoice(entry)),
-        resource: editStartOf(possibleMerges, entry),
+        resource: resourceEditStartsFrom(possibleMerges, entry),
         onEdit: (edit) => {
           setRecordEdit(entry.record.key, Option.some(edit))
         },
