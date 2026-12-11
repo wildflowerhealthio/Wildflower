@@ -73,7 +73,7 @@ const saveAsNew = (reason: Suggestion.Reason): Suggestion.Type =>
 
 /**
  * The suggestion for one record, from its server copies
- * (`RecordWithCandidates.serverCopiesOf`):
+ * (`RecordWithCandidates.candidateServerResources`):
  *
  * 1. Several server copies: Needs a decision, undecided, whether or not
  *    anything references it. That is several server records found by
@@ -88,7 +88,7 @@ const saveAsNew = (reason: Suggestion.Reason): Suggestion.Type =>
  *    referenced).
  */
 const suggestRecord = (facts: SuggestionFacts): Suggestion.Type => {
-  const serverCopies = RecordWithCandidates.serverCopiesOf(facts.recordWithCandidates)
+  const serverCopies = RecordWithCandidates.candidateServerResources(facts.recordWithCandidates)
   if (serverCopies.length > 1) {
     return Suggestion.make(Option.none(), Suggestion.SeveralIdentifierMatches())
   }

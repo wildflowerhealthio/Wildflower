@@ -25,7 +25,7 @@ import type * as RecordChoice from './record-choice.ts'
  *   incoming record references it.
  *
  * A server record is the record when it is one of its server copies
- * (`RecordWithCandidates.serverCopiesOf`): found by identifier or, for both
+ * (`RecordWithCandidates.candidateServerResources`): found by identifier or, for both
  * identifier reasons, sitting under the id Place derived for the
  * record, which counts as an identifier match as well until #1467. Whether
  * the import's fields differ from the server record's is no part of the

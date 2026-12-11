@@ -94,7 +94,7 @@ const reasonTagOf = (
 /**
  * Why `entry` needs a decision, counted for its card's meta line: the
  * existing records that carry its identifier
- * (`RecordWithCandidates.serverCopiesOf`) when several do, else the search's
+ * (`RecordWithCandidates.candidateServerResources`) when several do, else the search's
  * candidates and the identity fields none of `possibleMerges` differs on.
  */
 const decisionMatchesOf = (
@@ -104,7 +104,7 @@ const decisionMatchesOf = (
   Match.value(entry.suggestion.reason).pipe(
     Match.tag('SeveralIdentifierMatches', () =>
       DecisionMatches.IdentifierMatches({
-        count: RecordWithCandidates.serverCopiesOf(entry).length,
+        count: RecordWithCandidates.candidateServerResources(entry).length,
       })
     ),
     Match.orElse(() =>

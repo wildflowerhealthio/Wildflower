@@ -374,7 +374,7 @@ the page.
   server record sits under that id (`serverRecordUnderDerivedId`), it is an
   id drawn from `mintId` instead, called once. **`nothingFound(record)`** is
   the nothing-found case: no candidate, nothing under the provisional id,
-  so the provisional id and no id drawn. **`serverCopiesOf`** is the one answer to which server records
+  so the provisional id and no id drawn. **`candidateServerResources`** is the one answer to which server records
   are the record: those found by identifier and the one under its derived
   id, each once by literal reference. **`probableLookAlikesOf`** is the
   look-alikes `suggestRecord` counts: the server records found by name
@@ -432,7 +432,7 @@ the page.
   the import to the one literal that record is compared by, its
   provisional literal. A record is named by any of its copies' provisional
   literals and by a server copy's literal
-  (`RecordWithCandidates.serverCopiesOf`). A literal several records claim names
+  (`RecordWithCandidates.candidateServerResources`). A literal several records claim names
   none. **`of(recordsWithCandidates)`**;
   **`representativeLiteralOf(map, literal)`**, the literal itself when it
   names no one record. `RepresentativeLiteralMap` is not exported from the folder.

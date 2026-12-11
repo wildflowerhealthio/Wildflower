@@ -89,7 +89,7 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 - **Plan order** is the order of the placed resources: format by format in registry order, file set by file set, each set's source files before its records. Records are in the order of their first copies. **Merge order** is the decoded records, then the placeholders, each group in plan order (`IncomingRecord.mergeOrder`).
 - A search's **candidates** are the server records it found for a record, each found by identifier or by name, and graded certain, probable or possible.
 - A **record with candidates** is an incoming record beside what the server holds of it (`RecordWithCandidates`): its candidates, the server record under its derived provisional id, and its `idIfSavedAsNew`.
-- A **server copy** is a server record that is the incoming record: found by an identifier, or sitting under its derived provisional id (`serverCopiesOf`). A **look-alike** only resembles it by name, graded certain or probable (`probableLookAlikesOf`).
+- A **server copy** is a server record that is the incoming record: found by an identifier, or sitting under its derived provisional id (`candidateServerResources`). A **look-alike** only resembles it by name, graded certain or probable (`probableLookAlikesOf`).
 - An **existing record** is a server record an incoming record could merge into, and how the plan knows of it (`ExistingRecord`): a search found it, it sits under the record's derived provisional id, or the reviewer chose it.
 
 ### The plan

@@ -23,7 +23,7 @@ import * as IncomingRecord from '../records/incoming-record.ts'
  * it in each file set that brought it; a record keyed by its source URL has
  * one per file set)
  * and by the literal of each of its server copies
- * (`RecordWithCandidates.serverCopiesOf`). A literal several records claim names none
+ * (`RecordWithCandidates.candidateServerResources`). A literal several records claim names none
  * of them, so the map holds nothing under it.
  */
 type Type = TextKeyedMap.Type<string, string>
@@ -31,7 +31,7 @@ type Type = TextKeyedMap.Type<string, string>
 /** Every literal reference that names `recordWithCandidates`' record: its provisional literals, then its server copies' literals. */
 const literalsNaming = (recordWithCandidates: RecordWithCandidates.Type): readonly string[] => [
   ...recordWithCandidates.record.provisionalLiterals,
-  ...RecordWithCandidates.serverCopiesOf(recordWithCandidates).map(literalReferenceOf),
+  ...RecordWithCandidates.candidateServerResources(recordWithCandidates).map(literalReferenceOf),
 ]
 
 /** The representative literal map of `recordsWithCandidates`, each record named by its copies and its server copies. */

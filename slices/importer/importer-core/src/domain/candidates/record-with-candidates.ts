@@ -80,7 +80,7 @@ const resourceFoundByIdentifier = (
  * found by identifier and the one under its derived id, each once by literal
  * reference.
  */
-const serverCopiesOf = (recordWithCandidates: Type): readonly FhirResourceWithId[] =>
+const candidateServerResources = (recordWithCandidates: Type): readonly FhirResourceWithId[] =>
   dedupeInOrderBy(
     [
       ...resourceFoundByIdentifier(recordWithCandidates.candidates),
@@ -100,5 +100,11 @@ const probableLookAlikesOf = (recordWithCandidates: Type): readonly FhirResource
     .filter(({ by, grade }) => by === 'name' && MatchGrade.mayNotNeedAdditionalReview(grade))
     .map(({ resource }) => resource)
 
-export { resourceFoundByIdentifier, make, probableLookAlikesOf, serverCopiesOf, nothingFound }
+export {
+  resourceFoundByIdentifier,
+  make,
+  probableLookAlikesOf,
+  candidateServerResources,
+  nothingFound,
+}
 export type { Type }

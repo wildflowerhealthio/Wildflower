@@ -113,7 +113,7 @@ describe('RecordWithCandidates.make, the id if saved as new', () => {
   })
 })
 
-describe('RecordWithCandidates.serverCopiesOf', () => {
+describe('RecordWithCandidates.candidateServerResources', () => {
   it('should give the server records found by identifier and the one under the derived id, each once, and no look-alike', () => {
     // Arrange
     const otherTyra = { ...storedTyra, id: 'p-2' }
@@ -133,9 +133,10 @@ describe('RecordWithCandidates.serverCopiesOf', () => {
 
     // Act / Assert
     expect({
-      sameRecordTwice: RecordWithCandidates.serverCopiesOf(withCandidates).map(literalReferenceOf),
+      sameRecordTwice:
+        RecordWithCandidates.candidateServerResources(withCandidates).map(literalReferenceOf),
       anotherUnderDerivedId:
-        RecordWithCandidates.serverCopiesOf(withAnother).map(literalReferenceOf),
+        RecordWithCandidates.candidateServerResources(withAnother).map(literalReferenceOf),
     }).toEqual({
       sameRecordTwice: ['Patient/p-1'],
       anotherUnderDerivedId: ['Patient/p-1', 'Patient/p-2'],
