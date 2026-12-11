@@ -6,11 +6,16 @@
  * @packageDocumentation
  */
 import { diffJson, normalizedFieldsOf } from '@wildflowerhealthio/fhir-r4/clients'
-import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
+import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
+import {
+  type FhirResource,
+  LogicalReference,
+  ResourceReferences,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { HashSet, Option, type Record } from 'effect'
 
-import * as ComparableReferences from './comparable-references.ts'
 import * as Difference from './difference.ts'
+import * as RepresentativeLiteralMap from './representative-literal-map.ts'
 
 /**
  * The top-level wire keys that are never a difference: no field a reviewer
@@ -40,6 +45,55 @@ const fieldsOf = (resource: FhirResource): Record.ReadonlyRecord<string, unknown
     () => new Error(`A decoded ${resource.resourceType} does not encode through its schema`)
   )
 
+/** Whether `heldReference` names its target by a type and a qualified identifier. */
+const namesByIdentifier = (heldReference: ReferenceType): boolean =>
+  Option.isSome(LogicalReference.tryFromReference({ ...heldReference, reference: null }))
+
+/**
+ * `heldReference` as it is compared, so two references naming one record
+ * compare equal:
+ * - one naming its target by a type and a qualified identifier, without its
+ *   literal and its `display`, so a stored copy's and an import record's
+ *   agree;
+ * - one that is only a `display`, as it is;
+ * - one naming its target by a literal alone, by that literal's
+ *   representative (`RepresentativeLiteralMap.representativeLiteralOf`),
+ *   without its `display`.
+ *
+ * @remarks
+ * FHIR's `display` is a text alternative to the reference, not what it points
+ * at, so a stub written with a display the import's copy lacks is the same
+ * reference.
+ */
+const referenceAsCompared = (
+  representativeLiteralMap: RepresentativeLiteralMap.Type,
+  heldReference: ReferenceType
+): ReferenceType => {
+  if (namesByIdentifier(heldReference)) {
+    return { ...heldReference, reference: null, display: null }
+  }
+  if (heldReference.reference === null) {
+    return heldReference
+  }
+  return {
+    ...heldReference,
+    reference: RepresentativeLiteralMap.representativeLiteralOf(
+      representativeLiteralMap,
+      heldReference.reference
+    ),
+    display: null,
+  }
+}
+
+/** `resource` with every reference it holds as it is compared ({@link referenceAsCompared}). */
+const resourceAsCompared = <TResource extends FhirResource>(
+  representativeLiteralMap: RepresentativeLiteralMap.Type,
+  resource: TResource
+): TResource =>
+  ResourceReferences.mapReferences(resource, (heldReference) =>
+    referenceAsCompared(representativeLiteralMap, heldReference)
+  )
+
 /** Whether a wire value says something: neither absent nor an empty list. */
 const hasValue = (value: unknown): boolean =>
   value !== undefined && value !== null && !(Array.isArray(value) && value.length === 0)
@@ -53,8 +107,9 @@ const hasValue = (value: unknown): boolean =>
  *
  * @param incoming - The incoming record merged in
  * @param existing - The existing record it merges into, as it stands
- * @param comparable - How the references of both are compared
- *   (`ComparableReferences`): by what they name, not by their literal
+ * @param representativeLiteralMap - What the references of both are
+ *   compared by ({@link referenceAsCompared}): what they name, not their
+ *   literal
  *
  * @remarks
  * `resourceType`, `id`, `meta`, `identifier` and `text` are never a
@@ -65,10 +120,10 @@ const hasValue = (value: unknown): boolean =>
 const differencesOf = (
   incoming: FhirResource,
   existing: FhirResource,
-  comparable: ComparableReferences.Type
+  representativeLiteralMap: RepresentativeLiteralMap.Type
 ): readonly Difference.Type[] => {
-  const incomingFields = fieldsOf(ComparableReferences.comparableResourceOf(comparable, incoming))
-  const existingFields = fieldsOf(ComparableReferences.comparableResourceOf(comparable, existing))
+  const incomingFields = fieldsOf(resourceAsCompared(representativeLiteralMap, incoming))
+  const existingFields = fieldsOf(resourceAsCompared(representativeLiteralMap, existing))
   const differing = HashSet.fromIterable(
     diffJson(existingFields, incomingFields).flatMap(({ path: [field] }) =>
       typeof field === 'string' ? [field] : []

@@ -67,7 +67,7 @@ const suggestedEntryOf = (
  * (`MergeSequencesByExistingRecord.applyTo`). So two suggestions never take
  * one field twice, and a decoded record never leaves a field to a
  * placeholder the write may drop. References compare by what they name
- * (`ComparableReferences`), not by their literal. The plan holds the memo
+ * (`RepresentativeLiteralMap`), not by their literal. The plan holds the memo
  * its suggestions filled, so its first possible merges read the differences
  * Suggest found.
  */
