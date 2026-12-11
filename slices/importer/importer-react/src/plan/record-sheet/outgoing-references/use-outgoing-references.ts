@@ -10,7 +10,7 @@ import type { PlanResolution } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Option } from 'effect'
 import { useMemo } from 'react'
 
-import { DISPLAY_ONLY_STATE, REFERENCED_RECORD_STATES } from '../../wording/plan-text.ts'
+import { DISPLAY_ONLY_STATE, LABEL_WORDING } from '../../wording/plan-text.ts'
 import * as RowText from '../../wording/row-text.ts'
 
 /**
@@ -27,8 +27,8 @@ interface OutgoingReference {
   readonly display: string
   /**
    * What the import does with what it names: the label of the record of
-   * the import it names (`REFERENCED_RECORD_STATES`); "Display only" when it
-   * names none and keeps its display alone; `None` otherwise.
+   * the import it names (`LABEL_WORDING`'s `referencedState`); "Display
+   * only" when it names none and keeps its display alone; `None` otherwise.
    */
   readonly state: Option.Option<string>
   readonly record: Option.Option<RowText.ReferencedRecord>
@@ -69,7 +69,7 @@ const outgoingReferenceOf = (
       ),
       display,
       state: record.pipe(
-        Option.map(({ label }) => REFERENCED_RECORD_STATES[label]),
+        Option.map(({ label }) => LABEL_WORDING[label].referencedState),
         Option.orElse(() => (isDisplayOnly ? Option.some(DISPLAY_ONLY_STATE) : Option.none()))
       ),
       record,

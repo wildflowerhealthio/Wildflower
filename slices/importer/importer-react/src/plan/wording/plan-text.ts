@@ -13,7 +13,7 @@ import { ReadAgainFailure } from '@wildflowerhealthio/importer-core/import-machi
 import { type PlanResolution, PlanTotals } from '@wildflowerhealthio/importer-core/review'
 import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import type { LifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
-import { Array as Arr, Data, Match, Option } from 'effect'
+import { Array as Arr, Data, Match, Option, Struct } from 'effect'
 
 import type * as ExistingRecordQuery from '../existing-picker/existing-record-query.ts'
 import type { FileSetTitle } from '../file-set-title.ts'
@@ -60,13 +60,11 @@ const writeFailureMessage = (failure: WriteFailure.Type): string =>
     Unanswered: () => UNANSWERED_MESSAGE,
   })
 
-/** The summary card's count labels, in the order the card shows them. */
-const CountLabel = {
-  Create: 'Create',
-  Update: 'Update',
-  LinkToExisting: 'Link to existing',
-  NeedsDecision: 'Needs a decision',
-} as const
+/**
+ * The heading over the records a reviewer decides: the summary card's count
+ * of them and their section. It counts by `needsDecision`, not by a label.
+ */
+const NEEDS_A_DECISION_HEADING = 'Needs a decision'
 
 /** `count` beside `noun`, singular for one, else `nouns` (`noun` + "s" by default). */
 const countOf = (count: number, noun: string, nouns = `${noun}s`): string =>
@@ -79,23 +77,19 @@ const summaryTitle = (records: number, files: number): string =>
 /** Under the Needs a decision count: how many records still have no choice. */
 const openLine = (open: number): string => `${open} open`
 
+/** How many records of `counts` carry `label`, and its count word ({@link LABEL_WORDING}): "12 new". */
+const labelPartOf = (counts: PlanTotals.Counts, label: PlanResolution.Label): string =>
+  `${counts.byLabel[label]} ${LABEL_WORDING[label].countWord}`
+
 /**
  * What `counts` says of each label: "12 new", "2 updated", "55 linked", then
  * what is not added, not needed and open, each part only when it counts a
  * record.
  */
-const labelPartsOf = (counts: PlanTotals.Counts): readonly string[] => {
-  const { Create, Update, LinkToExisting, DontAdd, Unneeded, Open } = counts.byLabel
-  const parts: readonly (readonly [number, string])[] = [
-    [Create, 'new'],
-    [Update, 'updated'],
-    [LinkToExisting, 'linked'],
-    [DontAdd, 'not added'],
-    [Unneeded, 'not needed'],
-    [Open, 'open'],
-  ]
-  return parts.filter(([count]) => count > 0).map(([count, word]) => `${count} ${word}`)
-}
+const labelPartsOf = (counts: PlanTotals.Counts): readonly string[] =>
+  Struct.keys(LABEL_WORDING)
+    .filter((label) => counts.byLabel[label] > 0)
+    .map((label) => labelPartOf(counts, label))
 
 /** How many records `counts` counts: "69 records". The write bar's first line, over the plan's counts. */
 const recordCountLine = (counts: PlanTotals.Counts): string =>
@@ -111,7 +105,11 @@ const fileSetLine = (counts: PlanTotals.Counts): string =>
 
 /** What a write creates, updates and links: "47 new, 2 updated, 65 linked". */
 const writtenCounts = (counts: PlanTotals.Counts): string =>
-  `${counts.byLabel.Create} new, ${counts.byLabel.Update} updated, ${counts.byLabel.LinkToExisting} linked`
+  [
+    labelPartOf(counts, 'Create'),
+    labelPartOf(counts, 'Update'),
+    labelPartOf(counts, 'LinkToExisting'),
+  ].join(', ')
 
 /** The Import these records section's heading. */
 const IMPORT_THESE_RECORDS_HEADING = 'Import these records'
@@ -412,6 +410,46 @@ const RESET_LABEL = 'Reset'
  */
 const SELECT_PLACEHOLDER = 'Select…'
 
+/** What the page calls the records that carry one label of the plan (`PlanResolution.Label`). */
+interface LabelWording {
+  /** The summary card's heading over how many records carry it; `None` for a label the card does not count. */
+  readonly summaryHeading: Option.Option<string>
+  /** The word after how many records carry it, in a line of counts and in what a write did: "12 new". */
+  readonly countWord: string
+  /** What a record's sheet says the import does with a record it references that carries it. */
+  readonly referencedState: string
+}
+
+/** How the page words each label of the plan, in the order the summary card and a line of counts list them. */
+const LABEL_WORDING: { readonly [Label in PlanResolution.Label]: LabelWording } = {
+  Create: {
+    summaryHeading: Option.some('Create'),
+    countWord: 'new',
+    referencedState: SAVE_AS_NEW_LABEL,
+  },
+  Update: {
+    summaryHeading: Option.some('Update'),
+    countWord: 'updated',
+    referencedState: 'Use existing, updated',
+  },
+  LinkToExisting: {
+    summaryHeading: Option.some('Link to existing'),
+    countWord: 'linked',
+    referencedState: 'Use existing',
+  },
+  DontAdd: {
+    summaryHeading: Option.none(),
+    countWord: 'not added',
+    referencedState: DONT_ADD_LABEL,
+  },
+  Unneeded: {
+    summaryHeading: Option.none(),
+    countWord: 'not needed',
+    referencedState: 'Not needed',
+  },
+  Open: { summaryHeading: Option.none(), countWord: 'open', referencedState: SELECT_PLACEHOLDER },
+}
+
 /**
  * A row's option that merges into an existing record: "Use Tyra Banks",
  * then ", updated" when the merge writes something to it.
@@ -711,19 +749,6 @@ const referenceFieldLabel = ({
   readonly field: string
   readonly referencedType: Option.Option<string>
 }): string => [field, ...Option.toArray(referencedType)].join(' → ')
-
-/**
- * What a record's sheet says the import does with a record it references,
- * by how the plan counts that record.
- */
-const REFERENCED_RECORD_STATES: Readonly<Record<PlanResolution.Label, string>> = {
-  Create: SAVE_AS_NEW_LABEL,
-  Update: 'Use existing, updated',
-  LinkToExisting: 'Use existing',
-  DontAdd: DONT_ADD_LABEL,
-  Unneeded: 'Not needed',
-  Open: SELECT_PLACEHOLDER,
-}
 
 /** What a record's sheet says of a reference that keeps its display alone. */
 const DISPLAY_ONLY_STATE = 'Display only'
@@ -1107,7 +1132,6 @@ export {
   editsNotKeptLine,
   COMPLETE_HEADING,
   completeLine,
-  CountLabel,
   createAllLabel,
   DECIDED_AUTOMATICALLY_HEADING,
   DECIDED_AUTOMATICALLY_KICKER,
@@ -1142,7 +1166,9 @@ export {
   IMPORTING_PLAN_KICKER,
   IMPORTED_KICKER,
   KICKER_SEPARATOR,
+  LABEL_WORDING,
   lifeLabsSettingsLine,
+  NEEDS_A_DECISION_HEADING,
   NEEDS_A_DECISION_LINE,
   NO_FIELDS_DIFFER,
   NO_IDENTIFIER,
@@ -1220,7 +1246,6 @@ export {
   referencedByField,
   REFERENCES_HEADING,
   referenceFieldLabel,
-  REFERENCED_RECORD_STATES,
   DISPLAY_ONLY_STATE,
 }
 export type { ChoiceChangeConfirmWording, RecordToSelect }
