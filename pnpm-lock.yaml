@@ -3147,9 +3147,6 @@ importers:
       '@wildflowerhealthio/fhir-r4':
         specifier: workspace:*
         version: link:../../../slices/fhir/fhir-r4
-      '@wildflowerhealthio/fhir-r4-adoption':
-        specifier: workspace:*
-        version: link:../../../slices/http-extraction/fhir-r4-adoption
       '@wildflowerhealthio/fhir-stu3-as-r4':
         specifier: workspace:*
         version: link:../../../slices/fhir/fhir-stu3-as-r4
@@ -3204,9 +3201,6 @@ importers:
       '@wildflowerhealthio/fhir-r4':
         specifier: workspace:*
         version: link:../../../slices/fhir/fhir-r4
-      '@wildflowerhealthio/fhir-r4-adoption':
-        specifier: workspace:*
-        version: link:../../../slices/http-extraction/fhir-r4-adoption
       '@wildflowerhealthio/har-importer-core':
         specifier: workspace:*
         version: link:../../../slices/importer/har-importer-core
