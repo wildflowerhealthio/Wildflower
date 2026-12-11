@@ -107,8 +107,16 @@ const ImportActionsProvider = ({
         )
       })
     }
-    // oxlint-disable-next-line react/refs -- choiceActionsOf only wraps changeChoices, which reads the ref when an action is called, never during render
-    return { ...actions, ...choiceActionsOf(changeChoices), changeChoices }
+    // Each choice action builds its event when called (`choiceActionsOf`), not
+    // during render, as `changeChoices` reads the latest review from a ref.
+    return {
+      ...actions,
+      makeChoice: (keys, choice) => choiceActionsOf(changeChoices).makeChoice(keys, choice),
+      pickExistingRecord: (key, existing) =>
+        choiceActionsOf(changeChoices).pickExistingRecord(key, existing),
+      resetChoices: (keys) => choiceActionsOf(changeChoices).resetChoices(keys),
+      changeChoices,
+    }
   }, [actions])
   return (
     <ImportActionsContext value={confirmingActions}>
