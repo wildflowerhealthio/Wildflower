@@ -960,8 +960,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     One among no choice, Save as new and Don't add, which each start from
     the record's own resource, keeps it. The provider provides the import's
     actions (`ImportActionsContext`), its `makeChoice`, `resetChoices`
-    and `pickExistingRecord` built by `choiceActionsOf` over its own
-    `changeChoices`. That builds no event: it takes the one the action
+    and `pickExistingRecord` each built, when called, by `choiceActionsOf`
+    over its own `changeChoices` (built during render, they would hand the
+    ref's reader to `choiceActionsOf` there). That builds no event: it takes the one the action
     built, asks the Review machine which edits it removes
     (importer-core's `ReviewMachine.editsRemovedBy`) and delivers that same
     event through the screen's `changeChoices`. None, and the

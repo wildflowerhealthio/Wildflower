@@ -1001,22 +1001,25 @@ Its events:
   edited to `edit`, a resource that replaces the record's as decoded, or
   with its edit removed by `None` (`ImportPlan.setEdit`). Nothing changes
   when the plan holds no record under the key.
-- Each of the four ends in `applyPlanChanged({ state, plan })`, private
-  to the file: the review of the same batch with the plan, through the
-  same resolution memo (`reviewWithPlan`), the choices and edits not kept
-  cleared.
+- The plan each of the four changes to is the machine's own
+  `planChangedBy({ state, event })`, private to the file, `None` for an
+  event that changes no plan (Write asked, and
+  a pick or an edit for a record the plan does not hold). `apply` takes
+  that plan to `applyPlanChanged({ state, plan })`, private to the file:
+  the review of the same batch with the plan, through the same resolution
+  memo (`reviewWithPlan`), the choices and edits not kept cleared. `None`
+  changes nothing.
 - `WriteAsked`: hand on the review and its write's resources, when the
   write is ready and writes something (`writeToSendOf`). Else nothing
   changes. The write is the one the review holds: nothing is resolved
   again.
 
 **`editsRemovedBy({ state, event })`** is the keys of the records whose
-edit `event` removes: it applies `event` to `state` with the machine's own
-`apply`, and when the machine continues gives the records edited in
-`state`'s plan whose edit the plan it continues with no longer holds
-(`ImportPlan.keysWithEditRemoved`); when it is unchanged or finishes, none.
-The page asks it before delivering a choice change, so what an event does
-to the plan is the machine's alone.
+edit `event` removes: those edited in `state`'s plan whose edit the plan
+`planChangedBy` gives no longer holds (`ImportPlan.keysWithEditRemoved`),
+none when it gives `None`. It resolves nothing. The page asks it before
+delivering a choice change, so what an event does to the plan is written
+once, in `planChangedBy`, for both `apply` and the page.
 
 Beside it:
 
