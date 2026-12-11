@@ -93,8 +93,8 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   are read together — the key they share (`groupBy`). Back comes one
   `FormatDecode.Decoded` per format: each file set apart (`DecodedFileSet`:
   its picked files, its records in sections (`SectionedList`) under local keys
-  unique within the set, and its notes), plus an `unreadableFiles` row per
-  picked file that rejected. `DecodedFileSet.placedRecordsOf` is the part of Place
+  unique within the set, and its notes), plus an `unreadableFiles` entry
+  per picked file its `groupBy` rejected: its format, the file and why. `DecodedFileSet.placedRecordsOf` is the part of Place
   that gives each record its id and adds the placeholders the set's references
   call for; its row (`FileSetRow`) is keyed by the set's key prefix before
   its local key, so one set's keys cannot collide with another's
@@ -136,7 +136,7 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   importer registry (`FormatKind`, `FormatSettings`, `BoundFormat<K>`,
   `formatRegistry`, and `formatKinds` derived from the registry) and the
   batch machinery over it. `readPickedFiles` reads a picked batch into
-  file sets and the `UnrecognizedFile`s: it splits the picks by the first
+  file sets, the picks in none and the picks no format claimed: it splits the picks by the first
   claiming `detect`, runs each format's `decode` under its
   `defaultSettings`, and reads each file set with `fileSetsOf`, through the
   parts of Place (minting each set's source files, placing its records,

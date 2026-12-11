@@ -151,8 +151,8 @@ const importOntoEmptyServer = (
   Effect.gen(function* () {
     const imported = yield* suggestedImportOf(picks)
     const unread = [
-      ...imported.unrecognizedFiles.map(({ title }) => title),
-      ...imported.unreadableFiles.map(({ title }) => title),
+      ...imported.unrecognizedFiles.map(({ fileName }) => fileName),
+      ...imported.unreadableFiles.map(({ pickedFile }) => pickedFile.fileName),
       ...imported.fileSets
         .filter(Predicate.not(FileSet.isRead))
         .flatMap(({ pickedFiles }) => pickedFiles.map(({ fileName }) => fileName)),

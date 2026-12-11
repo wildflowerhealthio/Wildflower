@@ -73,10 +73,10 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   describes a _component_, not the importer value.
 - `src/format-decode.ts` — the **`FormatDecode`** namespace: **`Decoded<K>`**
   (what a format's `decode` returns: its files, its **`DecodedFileSet`**s
-  apart, its **`UnreadableFile`** rows for the picks its `groupBy` put in no
-  file set, and an **`UnreadableFileSet`** `{ pickedFiles, error }` for each
-  file set its decode rejected), **`makeUnreadableFile`** (the row one pick
-  is reported as), **`titleOf`** (the title a format's picks are
+  apart, an **`UnreadableFile`** `{ format, pickedFile, error }` for each
+  pick its `groupBy` put in no file set, and an **`UnreadableFileSet`**
+  `{ pickedFiles, error }` for each file set its decode rejected),
+  **`makeUnreadableFile`** (its constructor), **`titleOf`** (the title a format's picks are
   reported under), and the identity derivations every id and importer-assigned key is
   built from.
   They all read a picked file's **`id`** — minted once, over the whole batch in

@@ -626,7 +626,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     `fileSetLine`, which Import complete lists too; the card shows the
     title's file names), and one red line per
     unreadable or unrecognised file (`fileLinesFromBatch`): each pick in no
-    file set, then each picked file of a file set that could not be read.
+    file set, then each picked file of a file set that could not be read,
+    then each pick no format claimed, each keyed by `FormatDecode.makeFileId`
+    under its format (`unrecognized` for the last) and titled by its file name.
   - `manual-inspection-records/manual-inspection-records.tsx` — `ManualInspectionRecords`, the **Needs a decision** section, only when a
     record needs one (`PlanEntry.needsDecision`, read off its
     suggestion, so a decided record stays listed): the heading, why these
