@@ -8,7 +8,7 @@
 import type { FormatDecode, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Effect } from 'effect'
 
-import type { BatchAsRead, FileSet, FileSetOrigin } from '../../domain/index.ts'
+import type { BatchAsRead, FileSet } from '../../domain/index.ts'
 import type { FormatKind, FormatSettings } from '../../formats/index.ts'
 import { claimedEntries, claimPicks, type ReadRegistry, unrecognizedFileOf } from './claim-picks.ts'
 import { fileSetsOf } from './file-sets-of.ts'
@@ -98,11 +98,11 @@ const onlyFileSetOf = <K extends FormatKind>(
   })
 
 /**
- * The file set of `origin` read again under `settings`: its format's
- * `decode` on its own picked files, then Place.
+ * `fileSet` read again under `settings`: its format's `decode` on its own
+ * picked files, then Place.
  *
  * @param registry - The registered formats' `decode`s
- * @param origin - The file set to read again: its format and its picked files
+ * @param fileSet - The file set to read again, whose format and picked files are read
  * @param settings - Its format's settings to read it under
  * @returns The file set, `Read` or `Unreadable`, requiring what the
  *   registry's decodes require
@@ -117,11 +117,11 @@ const onlyFileSetOf = <K extends FormatKind>(
  */
 const readFileSetAgain = <K extends FormatKind, R>(
   registry: ReadRegistry<R>,
-  origin: FileSetOrigin.Of<K>,
+  { format, pickedFiles }: FileSet.Of<K>,
   settings: FormatSettings[K]
 ): Effect.Effect<FileSet.Of<K>, never, R> =>
-  Effect.flatMap(registry[origin.format].decode(origin.pickedFiles, settings), (decoded) =>
-    Effect.flatMap(fileSetsOf(registry[origin.format], settings, decoded), (fileSets) =>
+  Effect.flatMap(registry[format].decode(pickedFiles, settings), (decoded) =>
+    Effect.flatMap(fileSetsOf(registry[format], settings, decoded), (fileSets) =>
       onlyFileSetOf(decoded, fileSets)
     )
   )

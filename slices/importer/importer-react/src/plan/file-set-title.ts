@@ -4,7 +4,7 @@
  *
  * @packageDocumentation
  */
-import type { FileSetOrigin } from '@wildflowerhealthio/importer-core/domain'
+import type { FileSet } from '@wildflowerhealthio/importer-core/domain'
 import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 
 import { formatRegistry } from '../registry.ts'
@@ -17,8 +17,11 @@ interface FileSetTitle {
   readonly fileNames: string
 }
 
-/** The title of the file set `origin` names. */
-const fileSetTitleOf = ({ format, pickedFiles }: FileSetOrigin.Type): FileSetTitle => ({
+/** The title of the file set of `format` and `pickedFiles`. */
+const fileSetTitleOf = ({
+  format,
+  pickedFiles,
+}: Pick<FileSet.Type, 'format' | 'pickedFiles'>): FileSetTitle => ({
   formatTitle: formatRegistry[format].display.title,
   fileNames: FormatDecode.titleOf(pickedFiles),
 })

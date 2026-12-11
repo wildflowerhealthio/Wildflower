@@ -1,12 +1,12 @@
 import type { BatchEntryOutcome } from '@wildflowerhealthio/fhir-r4/clients'
+import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { makeLifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
-import { DateTime } from 'effect'
+import { type Array as Arr, DateTime } from 'effect'
 
 import * as FileSet from '../domain/batch/file-set.ts'
 import * as RequestedSettings from '../domain/batch/requested-settings.ts'
 import type * as ImportPlan from '../domain/plan/import-plan.ts'
 import type { BatchAsRead, PlannedBatch } from '../domain/plan/planned-batch.ts'
-import * as FileSetOrigin from '../domain/records/file-set-origin.ts'
 import { formatRegistry, type FormatSettings } from '../formats/registry.ts'
 
 /**
@@ -18,11 +18,13 @@ import { formatRegistry, type FormatSettings } from '../formats/registry.ts'
 /** The instant the tests' files are read at. */
 const READ_AT = DateTime.unsafeMake('2026-11-28T12:00:00Z')
 
-/** The origin of the tests' one file set: a LifeLabs report. */
-const REPORT_ORIGIN: FileSetOrigin.Of<'lifelabs-pdf'> = FileSetOrigin.fromPickedFiles(
-  'lifelabs-pdf',
-  [{ id: '0:report.pdf', fileName: 'report.pdf', bytes: new TextEncoder().encode('report') }]
-)
+/** The picked files of the tests' one file set: a LifeLabs report. */
+const REPORT_PICKED_FILES: Arr.NonEmptyReadonlyArray<PickedFile.Type> = [
+  { id: '0:report.pdf', fileName: 'report.pdf', bytes: new TextEncoder().encode('report') },
+]
+
+/** The id of the tests' one file set. */
+const REPORT_ID: FileSet.Id<'lifelabs-pdf'> = FileSet.idOf('lifelabs-pdf', REPORT_PICKED_FILES)
 
 /** The LifeLabs time zone, for a setting that differs from the default. */
 const VANCOUVER = DateTime.zoneUnsafeMakeNamed('America/Vancouver')
@@ -40,16 +42,24 @@ const lifeLabsSettingsInZone = (
 const LIFELABS_IN_VANCOUVER = lifeLabsSettingsInZone(VANCOUVER)
 
 /** The report's settings set to {@link LIFELABS_IN_VANCOUVER}. */
-const SETTINGS_BY_ORIGIN_WITH_VANCOUVER: RequestedSettings.Type =
-  RequestedSettings.withSettingsChanged(RequestedSettings.empty, {
+const SETTINGS_BY_ID_WITH_VANCOUVER: RequestedSettings.Type = RequestedSettings.withSettingsChanged(
+  RequestedSettings.empty,
+  {
     format: 'lifelabs-pdf',
-    origins: [REPORT_ORIGIN],
+    fileSetIds: [REPORT_ID],
     formatSettings: LIFELABS_IN_VANCOUVER,
-  })
+  }
+)
 
 /** The report read under `settings`, bringing no record: no apply reads into its records. */
 const reportReadUnder = (settings: FormatSettings['lifelabs-pdf']): FileSet.Type =>
-  FileSet.read({ origin: REPORT_ORIGIN, settings, records: [], notes: [] })
+  FileSet.read({
+    format: 'lifelabs-pdf',
+    pickedFiles: REPORT_PICKED_FILES,
+    settings,
+    records: [],
+    notes: [],
+  })
 
 /** A batch as read, but for when: the report read under the default settings. */
 const BATCH: Omit<BatchAsRead, 'readAt'> = {
@@ -58,7 +68,7 @@ const BATCH: Omit<BatchAsRead, 'readAt'> = {
   unrecognizedFiles: [],
 }
 
-/** {@link BATCH} read again under {@link SETTINGS_BY_ORIGIN_WITH_VANCOUVER}. */
+/** {@link BATCH} read again under {@link SETTINGS_BY_ID_WITH_VANCOUVER}. */
 const BATCH_READ_AGAIN: Omit<BatchAsRead, 'readAt'> = {
   ...BATCH,
   fileSets: [reportReadUnder(LIFELABS_IN_VANCOUVER)],
@@ -87,9 +97,10 @@ export {
   outcomeOf,
   plannedBatchOf,
   READ_AT,
-  REPORT_ORIGIN,
+  REPORT_ID,
+  REPORT_PICKED_FILES,
   reportReadUnder,
-  SETTINGS_BY_ORIGIN_WITH_VANCOUVER,
+  SETTINGS_BY_ID_WITH_VANCOUVER,
   LIFELABS_DEFAULT,
   VANCOUVER,
 }

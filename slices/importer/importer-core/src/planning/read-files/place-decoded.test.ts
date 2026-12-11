@@ -22,7 +22,7 @@ import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, Effect, Either, FastCheck as fc, Option, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { copiesOf, FileSet, type FileSetOrigin, type PlacedResource } from '../../domain/index.ts'
+import { copiesOf, FileSet, type PlacedResource } from '../../domain/index.ts'
 import { fileSetsOf } from './file-sets-of.ts'
 import type { PlacingFormat } from './place-decoded.ts'
 
@@ -100,7 +100,7 @@ const sourceFileFormat: PickedFile.FormatValue = {
 interface Placed {
   readonly copies: readonly PlacedResource.Type[]
   readonly notes: readonly {
-    readonly origin: FileSetOrigin.Type
+    readonly fileSetId: FileSet.Type['id']
     readonly notes: readonly FileSetNote.Type[]
   }[]
   readonly unreadableFiles: readonly UnreadableRow[]
@@ -119,13 +119,13 @@ const placedOf = (
   fileSets: readonly FileSet.Type[]
 ): Placed => ({
   copies: copiesOf({ fileSets }),
-  notes: fileSets.filter(FileSet.isRead).map(({ origin, notes }) => ({ origin, notes })),
+  notes: fileSets.filter(FileSet.isRead).map(({ id: fileSetId, notes }) => ({ fileSetId, notes })),
   unreadableFiles: [
     ...decoded.unreadableFiles,
     ...fileSets.flatMap((fileSet) =>
       FileSet.isRead(fileSet)
         ? []
-        : fileSet.origin.pickedFiles.map((file): UnreadableRow => ({
+        : fileSet.pickedFiles.map((file): UnreadableRow => ({
             id: FormatDecode.makeFileId(testFormat, file),
             title: file.fileName,
             error: fileSet.error,

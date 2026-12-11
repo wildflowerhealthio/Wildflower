@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 import {
+  type BatchAsRead,
   type Difference,
   IncomingRecord,
   PlanEntry,
@@ -89,15 +90,18 @@ const isPerson = (row: Pick<Row, 'entry'>): boolean => PEOPLE_TYPES.includes(res
 
 /**
  * A row's last line: its reason tag (`ReasonTag.reasonTagOf`), for a person
- * also its file and how many records reference it, then whether it is not
- * needed.
+ * also its file in `batch` and how many records reference it, then whether
+ * it is not needed.
  */
-const reasonLineOf = (row: Omit<Row, 'reasonLine'>): string => {
+const reasonLineOf = (
+  batch: Pick<BatchAsRead, 'fileSets'>,
+  row: Omit<Row, 'reasonLine'>
+): string => {
   const tag = ReasonTag.reasonTagOf(reasonOf(row), row.suggestedDifferences, row.label)
   const isUnneeded = row.label === 'Unneeded'
   return isPerson(row)
     ? personReasonLine({
-        fileTitle: RecordText.fileTitleOf(row.entry.record),
+        fileTitle: RecordText.fileTitleOf(batch, row.entry.record),
         tag,
         referrers: row.referrers,
         isUnneeded,
@@ -105,8 +109,11 @@ const reasonLineOf = (row: Omit<Row, 'reasonLine'>): string => {
     : recordReasonLine({ tag, isUnneeded })
 }
 
-/** What the rows are read from: a review's plan, resolution and possible merges, and when it was read. */
-type ReviewedRecords = Pick<Review, 'plan' | 'resolution' | 'possibleMerges' | 'readAt'>
+/** What the rows are read from: a review's file sets, plan, resolution and possible merges, and when it was read. */
+type ReviewedRecords = Pick<
+  Review,
+  'fileSets' | 'plan' | 'resolution' | 'possibleMerges' | 'readAt'
+>
 
 /**
  * `label` as a row's.
@@ -154,7 +161,7 @@ const rowFromResolved = (
       )
     ),
   }
-  return Data.struct({ ...shown, reasonLine: reasonLineOf(shown) })
+  return Data.struct({ ...shown, reasonLine: reasonLineOf(review, shown) })
 }
 
 export {

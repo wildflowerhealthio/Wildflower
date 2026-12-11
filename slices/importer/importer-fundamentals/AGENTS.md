@@ -82,7 +82,9 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   They all read a picked file's **`id`** — minted once, over the whole batch in
   pick order, by `importer-core`'s `claimPicks`, so two picks of the same name
   (two `report.pdf`s out of two folders) stay distinct and a settings re-decode
-  yields the same ids. **`makeId`** names one format's picks, **`makeFileId`**
+  yields the same ids. **`makeId`** names one format's picks, an
+  **`Id<TFormat>`**, the template literal `` `${TFormat}/${string}` `` its
+  text is, so what is keyed by it can be typed by its format; **`makeFileId`**
   one pick among them, and **`keyPrefix`** is the namespace every importer-assigned key of
   one file set carries: Place builds each row's importer-assigned key as the
   prefix of the set's first picked file before the record's local key, which

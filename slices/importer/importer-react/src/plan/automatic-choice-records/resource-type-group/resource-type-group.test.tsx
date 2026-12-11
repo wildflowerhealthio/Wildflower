@@ -2,7 +2,7 @@ import { cleanup, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { renderInPlanContexts } from '../../plan-contexts.test-helpers.tsx'
-import { observationPlanOf, observationRowsOf, READ_AT } from '../../plan.test-helpers.ts'
+import { batchOf, observationPlanOf, observationRowsOf, READ_AT } from '../../plan.test-helpers.ts'
 import { recordGroupHeading, recordGroupLine } from '../../wording/plan-text.ts'
 import { ResourceTypeGroup } from './resource-type-group.tsx'
 
@@ -20,11 +20,12 @@ describe('ResourceTypeGroup', () => {
         rows={rows}
         menu={<button type="button">Menu</button>}
         now={READ_AT}
+        batch={batchOf(plan)}
         plan={plan}
       />
     )
     const { container: withoutMenu } = renderInPlanContexts(
-      <ResourceTypeGroup rows={rows} now={READ_AT} plan={plan} />
+      <ResourceTypeGroup rows={rows} now={READ_AT} batch={batchOf(plan)} plan={plan} />
     )
 
     // Assert

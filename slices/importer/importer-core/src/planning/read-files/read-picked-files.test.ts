@@ -117,8 +117,8 @@ const pick = (fileName: string): PickedFile.NamedBytes => ({
 
 /** `fileSet` as these tests read it: its format, its picked files' ids, and its records' keys and notes' texts, or the tag of why it could not be read. */
 const fileSetOf = (fileSet: FileSet.Type): object => ({
-  format: fileSet.origin.format,
-  files: fileSet.origin.pickedFiles.map(({ id }) => id).join(','),
+  format: fileSet.format,
+  files: fileSet.pickedFiles.map(({ id }) => id).join(','),
   ...(FileSet.isRead(fileSet)
     ? {
         records: fileSet.records.map(({ importerAssignedKey }) => importerAssignedKey),
@@ -262,18 +262,14 @@ describe('readFileSetAgain', () => {
       readPickedFiles(zonedRegistry, ['r.pdf', 'a.har', 's.pdf'].map(pick))
     )
     const report = Option.getOrThrow(
-      Arr.findFirst(
-        read.fileSets,
-        (fileSet): fileSet is FileSet.Type & FileSet.Of<'lifelabs-pdf'> =>
-          fileSet.origin.format === 'lifelabs-pdf'
-      )
+      Arr.findFirst(read.fileSets, (fileSet) => fileSet.format === 'lifelabs-pdf')
     )
 
     // Act
     const [inVancouver, nowhere] = await Effect.runPromise(
       Effect.all(
         [settingsInZone('America/Vancouver'), settingsInZone(NOWHERE)].map((settings) =>
-          readFileSetAgain(zonedRegistry, report.origin, settings)
+          readFileSetAgain(zonedRegistry, report, settings)
         )
       )
     )
