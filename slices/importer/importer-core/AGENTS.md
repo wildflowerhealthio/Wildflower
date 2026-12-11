@@ -441,7 +441,7 @@ the page.
   literal map of an import's records, beside the differences found under
   it. `differencesFound` is a kitchen-sink `WeakTupleMap` from
   `ComparedResources`, `[incoming, existing]`, to differences, each
-  resource by identity. **`of(recordsWithCandidates)`**
+  resource by identity. **`make(recordsWithCandidates)`**
   is the one place a memo is made. It makes both parts together, since
   differences found under another representative literal map would be wrong.
   **`differencesOf(memo, incoming, existing)`** reads the differences the
@@ -520,7 +520,7 @@ the page.
   server records found for its target, one entry per `recordReferences`'
   external reference, as Find candidates gave them. **`make(plan)`** takes the whole
   `Type`. Its caller keeps one rule: `differencesMemo` is the memo made from
-  the records with candidates the entries were suggested from (`DifferencesMemo.of`).
+  the records with candidates the entries were suggested from (`DifferencesMemo.make`).
   Outside tests, `suggestPlan` is where a plan is made.
   **`withEntries(plan, entries)`** puts its entries in place, maybe
   with other choices, and keeps the rest (`keepChoices`). **`get`** reads
@@ -938,7 +938,7 @@ Suggest:
   is a function of data alone. `recordsWithCandidates` is what Find candidates gives
   (`RecordsWithCandidates.Type`): the records with candidates, in plan order, and the
   external reference candidates. It makes the differences memo of the records with candidates
-  (`DifferencesMemo.of`) and suggests every record in merge order with it.
+  (`DifferencesMemo.make`) and suggests every record in merge order with it.
   It returns the plan (`ImportPlan.make`): its entries in plan order, the
   record references, that same memo, and the external reference candidates.
   So the plan's first possible merges read the differences Suggest found. Its

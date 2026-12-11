@@ -27,7 +27,7 @@ type ComparedResources = readonly [incoming: FhirResource, existing: FhirResourc
  * resources are never changed once made. And the same two resources under
  * the same representative literal map always give the same differences. So a
  * value found once stays right. The two parts are made together
- * ({@link of}), since differences found under another representative literal map
+ * ({@link make}), since differences found under another representative literal map
  * would be wrong answers.
  */
 interface Type {
@@ -36,7 +36,7 @@ interface Type {
 }
 
 /** The memo of `recordsWithCandidates`: their representative literal map (`RepresentativeLiteralMap.of`), no differences found yet. */
-const of = (recordsWithCandidates: readonly RecordWithCandidates.Type[]): Type => ({
+const make = (recordsWithCandidates: readonly RecordWithCandidates.Type[]): Type => ({
   representativeLiteralMap: RepresentativeLiteralMap.of(recordsWithCandidates),
   differencesFound: WeakTupleMap.make(),
 })
@@ -56,5 +56,5 @@ const differencesOf = (
     DifferencesOf.differencesOf(incoming, existing, memo.representativeLiteralMap)
   )
 
-export { differencesOf, of }
+export { differencesOf, make }
 export type { Type }

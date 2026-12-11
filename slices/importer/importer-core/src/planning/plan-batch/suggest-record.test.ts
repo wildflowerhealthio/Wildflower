@@ -50,7 +50,7 @@ const factsFor = (
     }),
     isReferenced: false,
     mergeSequencesSoFar: MergeSequencesByExistingRecord.empty,
-    differencesMemo: DifferencesMemo.of([]),
+    differencesMemo: DifferencesMemo.make([]),
     ...overrides,
   }
 }

@@ -29,7 +29,7 @@ import type * as RecordChoice from './record-choice.ts'
  *
  * The one rule a caller of {@link make} keeps: `differencesMemo` is the memo
  * made from the records with candidates its entries were suggested from
- * (`DifferencesMemo.of`). Every difference in the plan is measured by it.
+ * (`DifferencesMemo.make`). Every difference in the plan is measured by it.
  * Outside tests, `suggestPlan` is where a plan is made, and it keeps that
  * rule. Every copy of a plan (`choose`, `reset`, `setEdit`, `withEntries`)
  * shares the memo, and a read again makes a new one. It is the one mutable
@@ -51,7 +51,7 @@ interface Type {
  *
  * @remarks
  * The caller keeps one rule: `differencesMemo` is the memo made from the
- * records with candidates these entries were suggested from (`DifferencesMemo.of`).
+ * records with candidates these entries were suggested from (`DifferencesMemo.make`).
  * A memo made from other records gives wrong differences. Outside tests,
  * `suggestPlan` is where a plan is made.
  */

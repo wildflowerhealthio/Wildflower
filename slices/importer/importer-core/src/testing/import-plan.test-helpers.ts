@@ -249,7 +249,7 @@ const samplePlan = (): ImportPlan.Type => {
   const recordReferences = groupPlacedResources(SAMPLE_COPIES).recordReferences
   return ImportPlan.make({
     entries,
-    differencesMemo: DifferencesMemo.of(entries),
+    differencesMemo: DifferencesMemo.make(entries),
     recordReferences,
     externalReferenceCandidates: ExternalReferenceCandidates.fromEntries(
       recordReferences.external.map((externalReference) => [externalReference, []])

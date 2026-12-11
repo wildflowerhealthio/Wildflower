@@ -49,7 +49,7 @@ const suggestedEntryOf = (
  * server holds of it, with nothing chosen and nothing edited. The entries
  * are in plan order, beside the external reference candidates and
  * `recordReferences`. The plan holds the differences memo of those
- * records (`DifferencesMemo.of`), the one every suggestion was measured
+ * records (`DifferencesMemo.make`), the one every suggestion was measured
  * with.
  *
  * @param recordsWithCandidates - What Find candidates gives: the import's records, in plan
@@ -75,7 +75,7 @@ const suggestPlan = (
   recordsWithCandidates: RecordsWithCandidates.Type,
   recordReferences: RecordReferences.Type
 ): ImportPlan.Type => {
-  const differencesMemo = DifferencesMemo.of(recordsWithCandidates.records)
+  const differencesMemo = DifferencesMemo.make(recordsWithCandidates.records)
   /** The entry made for the next record in merge order, suggested with what has accumulated into existing. */
   const suggestNext = (
     accumulatedIntoExisting: MergeSequencesByExistingRecord.Type,

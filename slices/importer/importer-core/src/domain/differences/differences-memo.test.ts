@@ -12,7 +12,7 @@ import { differencesOf } from './differences-of.ts'
 describe('DifferencesMemo.differencesOf', () => {
   it('should give back the same list for the same two resources, the differences its representative literal map finds', () => {
     // Arrange
-    const memo = DifferencesMemo.of([])
+    const memo = DifferencesMemo.make([])
     const incoming = detached(tyraWire('tyra', { gender: 'female' }))
     const existing = stored({ ...tyraWire('tyra'), id: 'p-1' })
 
@@ -30,14 +30,14 @@ describe('DifferencesMemo.differencesOf', () => {
 
   it('should find the differences again for another memo, or another copy of a resource', () => {
     // Arrange
-    const memo = DifferencesMemo.of([])
+    const memo = DifferencesMemo.make([])
     const incoming = detached(tyraWire('tyra', { gender: 'female' }))
     const existing = stored({ ...tyraWire('tyra'), id: 'p-1' })
     const existingAgain = stored({ ...tyraWire('tyra'), id: 'p-1' })
     const held = DifferencesMemo.differencesOf(memo, incoming, existing)
 
     // Act
-    const ofOtherMemo = DifferencesMemo.differencesOf(DifferencesMemo.of([]), incoming, existing)
+    const ofOtherMemo = DifferencesMemo.differencesOf(DifferencesMemo.make([]), incoming, existing)
     const ofOtherCopy = DifferencesMemo.differencesOf(memo, incoming, existingAgain)
 
     // Assert

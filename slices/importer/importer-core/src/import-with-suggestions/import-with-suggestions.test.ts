@@ -198,7 +198,7 @@ const reasonsAndDifferencesOf = (imported: SuggestedImport): readonly unknown[] 
   const { recordReferences } = groupPlacedResources(copiesOf(imported))
   const plan = ImportPlan.make({
     entries,
-    differencesMemo: DifferencesMemo.of(entries),
+    differencesMemo: DifferencesMemo.make(entries),
     recordReferences,
     externalReferenceCandidates: ExternalReferenceCandidates.fromEntries(
       recordReferences.external.map((externalReference) => [externalReference, []])
