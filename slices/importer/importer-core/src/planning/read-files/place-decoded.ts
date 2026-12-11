@@ -63,18 +63,15 @@ const mintSourceFiles = (
   )
 
 /**
- * One placed record beside its resource under its provisional id: what the
- * format's hooks read and link.
+ * The resource of `placed` under its provisional id, every reference as
+ * decoded: what the format's hooks read and link.
  */
-interface RecordUnderProvisionalId {
-  readonly placed: DecodedFileSet.PlacedRecord
-  readonly resource: FhirResourceWithId
-}
-
-/** `placed` beside its resource under its provisional id, every reference as decoded. */
-const underProvisionalId = (placed: DecodedFileSet.PlacedRecord): RecordUnderProvisionalId => ({
-  placed,
-  resource: { ...placed.record.resource, id: placed.provisionalId.id },
+const resourceUnderProvisionalId = ({
+  record,
+  provisionalId,
+}: DecodedFileSet.PlacedRecord): FhirResourceWithId => ({
+  ...record.resource,
+  id: provisionalId.id,
 })
 
 /**
@@ -111,11 +108,7 @@ const linkAndStamp = (
   placedRecords: SectionedList.Type<DecodedFileSet.PlacedRecord>
 ): Effect.Effect<readonly PlacedResource.Type[], FileImporter.SourceFileNotFound> =>
   Effect.gen(function* () {
-    const recordsUnderProvisionalIds = SectionedList.map(placedRecords, underProvisionalId)
-    const fileSetResources = SectionedList.map(
-      recordsUnderProvisionalIds,
-      ({ resource }) => resource
-    )
+    const fileSetResources = SectionedList.map(placedRecords, resourceUnderProvisionalId)
     const linkSourceFile = importer.linkSourceFile ?? Function.identity
     const linked = Arr.map(sourceFiles, ({ pickedFile, sourceFile }) => ({
       pickedFile,
@@ -129,17 +122,15 @@ const linkAndStamp = (
       )
     )
     const linkToSourceFiles = importer.linkToSourceFiles ?? Effect.succeed
-    const recordCopies = yield* Effect.forEach(
-      SectionedList.rows(recordsUnderProvisionalIds),
-      ({ placed, resource }) =>
-        Effect.map(linkToSourceFiles(resource, linked), (linkedResource) =>
-          PlacedResource.fromPlacedRecord(
-            fileSetId,
-            keyPrefix,
-            placed,
-            MetaSource.stamp(linkedResource, representative)
-          )
+    const recordCopies = yield* Effect.forEach(SectionedList.rows(placedRecords), (placed) =>
+      Effect.map(linkToSourceFiles(resourceUnderProvisionalId(placed), linked), (linkedResource) =>
+        PlacedResource.fromPlacedRecord(
+          fileSetId,
+          keyPrefix,
+          placed,
+          MetaSource.stamp(linkedResource, representative)
         )
+      )
     )
     return [
       ...linked.map((sourceFile) => PlacedResource.fromSourceFile(fileSetId, sourceFile)),
