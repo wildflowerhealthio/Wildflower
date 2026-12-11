@@ -29,12 +29,12 @@ import {
 } from '../testing/import-plan.test-helpers.ts'
 import { planOf, resolutionOf, resolvedOf } from '../testing/resolve-plan.test-helpers.ts'
 import {
-  editStartOf,
   type PossibleMerge,
   possibleMergeInto,
   possibleMergeIntoPicked,
   possibleMergesOf,
   possibleMergesOfRecord,
+  resourceEditStartsFrom,
   suggestedDifferencesOf,
 } from './possible-merges.ts'
 
@@ -745,7 +745,7 @@ const planOfTyraWithGender = (): ImportPlan.Type =>
 const entryOf = (plan: ImportPlan.Type, copy: PlacedResource.Type): PlanEntry.Type =>
   Option.getOrThrow(ImportPlan.get(plan, PlacedResource.recordKeyOf(copy)))
 
-describe('editStartOf', () => {
+describe('resourceEditStartsFrom', () => {
   it('should start an edit of a merge from what the merge writes: the existing record with the fields taken, under its id', () => {
     // Arrange
     const plan = ImportPlan.choose(
@@ -758,7 +758,7 @@ describe('editStartOf', () => {
     )
 
     // Act
-    const start = editStartOf(possibleMergesOf(plan), entryOf(plan, tyraWithGender))
+    const start = resourceEditStartsFrom(possibleMergesOf(plan), entryOf(plan, tyraWithGender))
 
     // Assert
     expect(start).toEqual(
@@ -784,7 +784,7 @@ describe('editStartOf', () => {
     )
 
     // Act
-    const start = editStartOf(possibleMergesOf(plan), entryOf(plan, second))
+    const start = resourceEditStartsFrom(possibleMergesOf(plan), entryOf(plan, second))
 
     // Assert
     expect(start).toEqual({ ...sharedStored, gender: 'female' })
@@ -795,7 +795,7 @@ describe('editStartOf', () => {
     const plan = planOf([tyraWithGender])
 
     // Act
-    const start = editStartOf(possibleMergesOf(plan), entryOf(plan, tyraWithGender))
+    const start = resourceEditStartsFrom(possibleMergesOf(plan), entryOf(plan, tyraWithGender))
 
     // Assert
     expect(start).toEqual(IncomingRecord.resourceOf(entryOf(plan, tyraWithGender).record))
@@ -811,7 +811,7 @@ describe('editStartOf', () => {
     )
 
     // Act
-    const start = editStartOf(possibleMergesOf(plan), entryOf(plan, tyraWithGender))
+    const start = resourceEditStartsFrom(possibleMergesOf(plan), entryOf(plan, tyraWithGender))
 
     // Assert
     expect(start).toBe(edit)
@@ -828,7 +828,7 @@ describe('editStartOf', () => {
     }
     const editWire = { ...startWire, birthDate: '1990-01-03' }
     const plan = planOfTyraWithGender()
-    const start = editStartOf(possibleMergesOf(plan), entryOf(plan, tyraWithGender))
+    const start = resourceEditStartsFrom(possibleMergesOf(plan), entryOf(plan, tyraWithGender))
     const edited = ImportPlan.setEdit(
       plan,
       PlacedResource.recordKeyOf(tyraWithGender),
