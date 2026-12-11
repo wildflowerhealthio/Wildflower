@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
-import { Data, Equal, type Equivalence, HashSet } from 'effect'
+import { Data, Equal, type Equivalence, HashSet, Option } from 'effect'
 
 import * as Difference from '../differences/difference.ts'
 
@@ -66,6 +66,12 @@ const mergeTakingNoField = (existing: FhirResourceWithId): Type =>
 const takesNoField = (choice: Type): boolean =>
   is('MergeIntoExistingRecord')(choice) && HashSet.size(choice.fieldsTaken) === 0
 
+/** The existing record `choice` merges into; `None` for Save as new and Don't add. */
+const existingIfMerge = (choice: Type): Option.Option<FhirResourceWithId> =>
+  Option.liftPredicate(choice, is('MergeIntoExistingRecord')).pipe(
+    Option.map(({ existing }) => existing)
+  )
+
 /**
  * Two choices are one when they have one tag and, for a merge into an
  * existing record, name one server record (by literal reference) and take
@@ -80,6 +86,7 @@ const equivalence: Equivalence.Equivalence<Type> = (left, right) =>
 export {
   DontAdd,
   equivalence,
+  existingIfMerge,
   is,
   match,
   MergeIntoExistingRecord,

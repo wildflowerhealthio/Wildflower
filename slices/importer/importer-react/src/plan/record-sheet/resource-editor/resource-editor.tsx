@@ -25,7 +25,7 @@ interface ResourceEditorProps {
   readonly title: string
   /** What keeping an edit does to the record, and what an edit cannot change: said under its title. */
   readonly consequence: string
-  /** The resource edited: what an edit of the record starts from (`editStartOf`). */
+  /** The resource edited: what an edit of the record starts from (`resourceEditStartsFrom`). */
   readonly resource: FhirResource
   /** Keep `edit`, the resource the reviewer's text decoded to, in place of the record's. */
   readonly onEdit: (edit: FhirResource) => void

@@ -11,7 +11,6 @@ import { Array as Arr, Match, Option, Schema } from 'effect'
 import * as ExistingRecord from '../matches/existing-record.ts'
 import type * as MatchedRecord from '../matches/matched-record.ts'
 import * as IncomingRecord from '../records/incoming-record.ts'
-import * as EditStart from './edit-start.ts'
 import * as RecordChoice from './record-choice.ts'
 import * as Suggestion from './suggestion.ts'
 
@@ -57,15 +56,15 @@ const make = (
 })
 
 /**
- * Whether an edit of `left` and of `right`, one entry under two choices,
- * starts in the same place ({@link EditStart.equivalence} of each effective
- * choice's {@link EditStart.ofChoice}): both from the record's own
- * resource, or both from a merge into the same existing record.
+ * Whether an edit made under `before`'s effective choice still stands under
+ * `after`'s, one entry under two choices: it does when both merge into the
+ * same existing record (`sameStoredResource`), whatever fields each takes,
+ * or neither merges.
  */
-const haveSameEditStart = (left: Type, right: Type): boolean =>
-  EditStart.equivalence(
-    EditStart.ofChoice(effectiveChoice(left)),
-    EditStart.ofChoice(effectiveChoice(right))
+const keepsEdit = (before: Type, after: Type): boolean =>
+  Option.getEquivalence(sameStoredResource)(
+    Option.flatMap(effectiveChoice(before), RecordChoice.existingIfMerge),
+    Option.flatMap(effectiveChoice(after), RecordChoice.existingIfMerge)
   )
 
 /**
@@ -73,24 +72,24 @@ const haveSameEditStart = (left: Type, right: Type): boolean =>
  *
  * @remarks
  * An edit only means something over the resource it was made from, so a
- * choice that moves where an edit starts ({@link haveSameEditStart}
- * false) removes the edit.
+ * choice it does not stand under ({@link keepsEdit} false) removes the
+ * edit.
  */
 const withChoice = (entry: Type, choice: RecordChoice.Type): Type => {
   const chosen: Type = { ...entry, chosen: Option.some(choice) }
-  return haveSameEditStart(entry, chosen) ? chosen : withEdit(chosen, Option.none())
+  return keepsEdit(entry, chosen) ? chosen : withEdit(chosen, Option.none())
 }
 
 /**
  * `entry` with the reviewer's choice cleared, back to its suggestion.
  *
  * @remarks
- * As for {@link withChoice}: a reset that moves where an edit starts
- * ({@link haveSameEditStart} false) removes the edit.
+ * As for {@link withChoice}: a reset the edit does not stand under
+ * ({@link keepsEdit} false) removes the edit.
  */
 const withChoiceCleared = (entry: Type): Type => {
   const cleared: Type = { ...entry, chosen: Option.none() }
-  return haveSameEditStart(entry, cleared) ? cleared : withEdit(cleared, Option.none())
+  return keepsEdit(entry, cleared) ? cleared : withEdit(cleared, Option.none())
 }
 
 /** `entry` edited to `edit`, or with its edit cleared by `None`. */
@@ -190,6 +189,7 @@ export {
   effectiveChoice,
   existingRecordsOf,
   isChanged,
+  keepsEdit,
   LabelSchema,
   labelOf,
   make,
