@@ -94,12 +94,12 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   its picked files, its records in sections (`SectionedList`) under local keys
   unique within the set, and its notes), plus an `unreadableFiles` entry
   per picked file its `groupBy` rejected: its format, the file and why. `DecodedFileSet.placedRecordsOf` is the part of Place
-  that gives each record its id and adds the placeholders the set's references
-  call for; its row (`FileSetRow`) is keyed by the set's key prefix before
-  its local key, so one set's keys cannot collide with another's. No
-  reference is resolved there: the import plan's Resolve lands each. Also the
-  `PickedFile` vocabulary and the codec that stores a pick as a source file
-  and reads it back, the `FormatDetector` seam the picker sniffs with.
+  that gives each record its provisional id and adds the placeholders the
+  set's references call for: what this package gives `importer-core`, each
+  record a `PlacedRecord`, in sections. No reference is resolved there: the
+  import plan's Resolve lands each. Also the `PickedFile` vocabulary and the codec that stores a
+  pick as a source file and reads it back, the `FormatDetector` seam the picker
+  sniffs with.
 - **[`har-importer-core`](./har-importer-core/AGENTS.md)** (the HAR binding) —
   `harImporter` for format `'har'`: HAR decode through the
   FHIR response-kind pool into per-URL sections of detached records (with a
@@ -138,8 +138,11 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   claiming `detect`, runs each format's `decode` under its
   `defaultSettings`, and reads each file set with `fileSetsOf`, through the
   parts of Place (minting each set's source files, placing its records,
-  linking and stamping `meta.source`) with no reference between a set's
-  records resolved. `readFileSetAgain` reads one file set again under
+  linking and stamping `meta.source`, and giving each record its copy, its
+  importer-assigned key the set's key prefix before its local key
+  (`FormatDecode.importerAssignedKey`), so one set's keys cannot collide with
+  another's) with no reference between a set's records resolved.
+  `readFileSetAgain` reads one file set again under
   other settings. The steps they run stay inside `planning/`. `findCandidatesOnServer`
   answers an import's candidate queries once against the server, `noServer`
   against none; `planImport` builds the queries, attributes the

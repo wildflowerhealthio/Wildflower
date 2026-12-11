@@ -361,8 +361,8 @@ placeholder
 - The placeholder's local key is
   `<referencing local key>#placeholder:<Type>|<system>|<value>`, a stable key and
   nothing more. The placeholders come in a section of their own,
-  `Placeholders`, after the set's decoded sections, and each row says
-  it is a placeholder by its `isPlaceholder` (`FileSetRow`).
+  `Placeholders`, after the set's decoded sections, and each placed record
+  says it is a placeholder by its `isPlaceholder` (`DecodedFileSet.PlacedRecord`).
 
 It is keyed by the identifier of the reference that calls for it, so its provisional id
 is `Derived` (`ProvisionalId.derived`) and every reference to it resolves to
