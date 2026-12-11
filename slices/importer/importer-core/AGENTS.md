@@ -129,7 +129,7 @@ values it hands on are in `domain/` when another machine knows them:
 
 | Step    | Its operations                                                          | The values it hands on                                                            |
 | ------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Batch   | `planning/read-files/claim-picks.ts`                                    | `UnrecognizedFile` (`domain/batch/`)                                              |
+| Batch   | `planning/read-files/claim-picks.ts`                                    | none of its own                                                                   |
 | Decode  | `planning/read-files/read-picked-files.ts`                              | none of its own                                                                   |
 | Place   | `planning/read-files/place-decoded.ts`, `file-sets-of.ts`               | `PlacedResource` (`domain/records/`), `FileSet` (`domain/batch/`)                 |
 | Group   | `planning/plan-batch/group-placed-resources.ts`, `locate-references.ts` | `RecordKey`, `IncomingRecord`, `RecordReferences` (`domain/records/`)             |
@@ -326,9 +326,6 @@ the page.
 
 #### `batch/` — a batch read as file sets
 
-- **`UnrecognizedFile`** (`unrecognized-file.ts`) — a picked file no
-  registered format claimed, as plain data: its `id`, its `title` and the
-  one pick as `files`. Batch's `unrecognizedFileOf` makes one.
 - **`FileSet`** (`file-set.ts`) — one file set as Place gives it: its
   `id`, its `format`, its `pickedFiles` in pick order, and the settings it
   was read under, of its own format's settings type. Its id is
@@ -545,7 +542,7 @@ the page.
   read or unreadable, in plan order (`fileSets`), each holding the settings
   it was read under; the picks a format claimed that are in no file set,
   because its `groupBy` rejected them (`unreadableFiles`); the picks no
-  format claimed (`unrecognizedFiles`); and when it was first read
+  format claimed, the picked files themselves (`unrecognizedFiles`); and when it was first read
   (`readAt`). The Planning machine's side effects take it and its reads
   answer with it. **`copiesOf(batch)`** is every copy its file sets bring,
   file set by file set: the plan's order. **`notesOf(registry, batch,
@@ -751,8 +748,7 @@ and Place finishes each file set.
   `Match` branch), reading each decode as file sets (`fileSetsOf`). It
   gives the file sets, format by format in registry order; the picks a
   format's `groupBy` put in no file set (the decodes' `unreadableFiles`);
-  and the picks no format claimed as `UnrecognizedFile`s
-  (`unrecognizedFileOf`). **`readFileSetAgain(registry, fileSet,
+  and the picks no format claimed. **`readFileSetAgain(registry, fileSet,
   settings)`** reads one file set again under `settings`: its format's
   `decode` on its own picked files, then Place. A format's `decode` groups
   the files it is given, and its `groupBy` takes no settings, so given one
@@ -772,9 +768,8 @@ and Place finishes each file set.
   decodes read their bytes themselves. **`claimPicks`** splits the picker's
   `PickedFile.NamedBytes` by the format that claims each, a
   **`ClaimedPicks`**: the picks each format `claimed`, keyed by format, and
-  the `unrecognized` ones; **`claimedEntries`** walks the claimed formats in
-  registry order, and **`unrecognizedFileOf`** reports a pick no `detect`
-  claimed as an **`UnrecognizedFile`**, plain data.
+  the `unrecognized` ones; and **`claimedEntries`** walks the claimed formats in
+  registry order.
   **`claimPicks` is the one place a pick's id is minted** — its position in
   the whole batch and its file name, so two `report.pdf`s out of two folders
   stay distinct and a settings re-decode, which hands the same files back,
