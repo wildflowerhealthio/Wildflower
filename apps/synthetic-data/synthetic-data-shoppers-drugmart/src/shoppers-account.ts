@@ -1,9 +1,4 @@
-import { adoptedReferenceOf } from '@wildflowerhealthio/fhir-r4-adoption'
-import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
-import {
-  ShoppersIdentifierSystem,
-  type SourcePatient,
-} from '@wildflowerhealthio/shoppers-drugmart-source'
+import type { SourcePatient } from '@wildflowerhealthio/shoppers-drugmart-source'
 import type { Story } from '@wildflowerhealthio/synthetic-data-fundamentals/story'
 
 /**
@@ -59,15 +54,4 @@ interface ShoppersAccount {
   readonly patients: readonly [ShoppersPatient, ...ShoppersPatient[]]
 }
 
-/**
- * A reference to the Patient the Shoppers import makes of one person the
- * account manages, as that import spells its own: the logical reference by
- * the Patient's key, their `patientId` in the portal's
- * `ShoppersIdentifierSystem.PatientId`, resolved to the id that key derives.
- * What a result from another source is filed on.
- */
-const shoppersPatientReferenceOf = (patient: ShoppersPatient): ReferenceType =>
-  adoptedReferenceOf(ShoppersIdentifierSystem.PatientId, 'Patient', patient.patientId)
-
-export { shoppersPatientReferenceOf }
 export type { ShoppersAccount, ShoppersAddress, ShoppersPatient, ShoppersStore }

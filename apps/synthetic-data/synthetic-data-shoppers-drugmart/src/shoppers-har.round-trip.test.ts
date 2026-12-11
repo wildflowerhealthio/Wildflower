@@ -28,7 +28,6 @@ import {
 import { DateTime, Effect, FastCheck as fc, Predicate } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
-import { shoppersPatientReferenceOf } from './shoppers-account.ts'
 import * as ShoppersHar from './shoppers-har.ts'
 import { type ShoppersCase, shoppersCaseArbitrary } from './test-helpers.ts'
 
@@ -295,19 +294,6 @@ describe(
             [],
           ])
         )
-      })
-    })
-
-    test("property: shoppersPatientReferenceOf spells the subject of every request of that person's", async () => {
-      await assertRoundTrip(({ asOf, shoppersCase }, imported) => {
-        for (const each of prescriptionsOf(shoppersCase)) {
-          const managed = shoppersCase.account.patients[each.patientIndex]
-          const expected = managed === undefined ? null : shoppersPatientReferenceOf(managed)
-          expect(expected?.reference).toBe(
-            `Patient/${imported.personPatients[each.patientIndex]?.id}`
-          )
-          expect(requestFor(asOf, imported, each)?.subject, each.expected.key).toEqual(expected)
-        }
       })
     })
 

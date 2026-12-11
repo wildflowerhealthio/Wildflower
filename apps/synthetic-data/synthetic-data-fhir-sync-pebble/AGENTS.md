@@ -54,8 +54,7 @@ imports a `-react`, `-node` or `-tauri` package.
   sample encoding are the core's.
 - **The subject is a stored Patient id.** `patientId` is what the phone's
   settings name; to put the watch's data on the Patient a pharmacy import
-  made, pass that Patient's stored id (the one in
-  `rexallPatientReferenceOf` / `shoppersPatientReferenceOf`'s `reference`).
+  made, pass that Patient's stored id.
 - **Values do not move with the as-of date.** Minutes are counted on the
   story's local clock, so the wobble and every value depend only on the
   physiology and the watch; moving the as-of date moves only the timestamps.
