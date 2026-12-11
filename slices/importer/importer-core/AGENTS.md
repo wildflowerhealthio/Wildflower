@@ -531,8 +531,8 @@ the page.
   transition on the entries of the records they name.
   **`keysWithEditRemoved({ before, after })`** is the key of each record
   edited in `before` whose edit `after`, the plan after a change, no
-  longer holds: the edits a change removes, which the page asks about
-  before it makes the change.
+  longer holds: the edits a change removes
+  (`ReviewMachine.editsRemovedBy`).
 - **`BatchAsRead`** (`planned-batch.ts`) — a batch as read: its file sets,
   read or unreadable, in plan order (`fileSets`), each holding the settings
   it was read under; the picks a format claimed that are in no file set,
@@ -967,10 +967,11 @@ Exports `ReviewMachine`, `reviewOf`, `Review`, `PlanResolution`,
 `PlanTotals`, `ImportWrite`, `PossibleMerge`, `PossibleMerges`,
 `possibleMergesOf`, `possibleMergesOfRecord`, `possibleMergeInto`,
 `possibleMergeIntoPicked`, `suggestedDifferencesOf`,
-`resourceEditStartsFrom`, `RecordReview` and `recordReviewOf`, and `chooseExisting`, which the picker reads to know whether a pick removes an
-edit. The page builds the reviewer's events with
-`ReviewMachine`. `resolvePlan` is exported for `import-with-suggestions/`.
-`keepChoices`, `reviewWithPlan`, `writeToSendOf`,
+`resourceEditStartsFrom`, `RecordReview` and `recordReviewOf`.
+The page builds the reviewer's events with `ReviewMachine`, and asks it
+which edits one removes (`ReviewMachine.editsRemovedBy`). `resolvePlan` is
+exported for `import-with-suggestions/`. `chooseExisting`, `keepChoices`,
+`reviewWithPlan`, `writeToSendOf`,
 `countTotals`, `ResolutionMemo`, `resolvePlanThrough`, `ReferenceTable`,
 `ExistingWrites` and `landReferences` stay inside the folder.
 
@@ -1007,14 +1008,25 @@ Its events:
   edited to `edit`, a resource that replaces the record's as decoded, or
   with its edit removed by `None` (`ImportPlan.setEdit`). Nothing changes
   when the plan holds no record under the key.
-- Each of the four ends in `applyPlanChanged({ state, plan })`, private
-  to the file: the review of the same batch with the plan, through the
-  same resolution memo (`reviewWithPlan`), the choices and edits not kept
-  cleared.
+- The plan each of the four changes to is the machine's own
+  `planChangedBy({ state, event })`, private to the file, `None` for an
+  event that changes no plan (Write asked, and
+  a pick or an edit for a record the plan does not hold). `apply` takes
+  that plan to `applyPlanChanged({ state, plan })`, private to the file:
+  the review of the same batch with the plan, through the same resolution
+  memo (`reviewWithPlan`), the choices and edits not kept cleared. `None`
+  changes nothing.
 - `WriteAsked`: hand on the review and its write's resources, when the
   write is ready and writes something (`writeToSendOf`). Else nothing
   changes. The write is the one the review holds: nothing is resolved
   again.
+
+**`editsRemovedBy({ state, event })`** is the keys of the records whose
+edit `event` removes: those edited in `state`'s plan whose edit the plan
+`planChangedBy` gives no longer holds (`ImportPlan.keysWithEditRemoved`),
+none when it gives `None`. It resolves nothing. The page asks it before
+delivering a choice change, so what an event does to the plan is written
+once, in `planChangedBy`, for both `apply` and the page.
 
 Beside it:
 
@@ -1681,7 +1693,12 @@ the Review machine's starts and apply event by event, an edit put on the
 plan and removed, a merge into the existing record
 an edited record already merges into made as chosen with the edit kept,
 and a read again keeping no edit
-and giving the keys of the records edited. It pins a record a
+and giving the keys of the records edited. It pins `editsRemovedBy`
+through the machine: an edited record's key for a choice into another
+merge or out of its merge, for a reset back into its merge and for a pick
+of another existing record, and none for a merge into the same existing
+record, a move between Save as new and Don't add, a pick of the record it
+merges into, an event the machine is unchanged by and Write asked. It pins a record a
 choice does not touch kept as the same object, so a review after a choice
 shares its memo. It pins Import handing on the resources of the write the
 review holds, and a review resumed as it was.
