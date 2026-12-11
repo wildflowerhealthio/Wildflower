@@ -15,6 +15,7 @@ import {
   USE_EXISTING_LABEL,
 } from '../../wording/plan-text.ts'
 import * as RecordText from '../../wording/record-text.ts'
+import * as RowText from '../../wording/row-text.ts'
 import { Code } from './code.tsx'
 import { type FieldRow, OptionBody } from './option-body.tsx'
 import styles from './merge-into-this-existing-option-card.module.css'
@@ -100,7 +101,7 @@ const MergeIntoThisExistingOptionCard = ({
     >
       <OptionBody
         kicker={existingKicker({ updatedOn: RecordText.updatedOnOf(existing), knownBy })}
-        title={RecordText.titleOfResource(now, existingWithContributionsApplied)}
+        title={RowText.existingRecordTitleOf(now, existingWithContributionsApplied)}
         rows={existingRowsFromPossibleMerge(now, fields, incoming, possibleMerge)}
         notes={MergeDifferences.identifiersAddedBy(incoming, possibleMerge).map(
           ({ system, value }) => (
