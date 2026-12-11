@@ -692,10 +692,11 @@ describe('harImporter.decode over a Rexall capture', () => {
     const prescriber = SectionedList.rows(result.sectionedList).find(
       ({ resource }) => resource.resourceType === 'Practitioner'
     )?.resource
-    expect([logicalKeyOfHeld(requesterIn(result)), requesterIn(result)?.display]).toEqual([
-      logicalKeyOfResource(prescriber),
-      'DR PATEL',
-    ])
+    const requester = requesterIn(result)
+    expect({ named: logicalKeyOfHeld(requester), display: requester?.display }).toEqual({
+      named: logicalKeyOfResource(prescriber),
+      display: 'DR PATEL',
+    })
   })
 })
 

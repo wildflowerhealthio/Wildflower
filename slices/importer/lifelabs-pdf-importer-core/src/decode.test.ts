@@ -11,7 +11,7 @@ import {
 } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { PositionedTextExtractor, UnreadablePdf } from '@wildflowerhealthio/positioned-text'
-import { DateTime, Effect, Either, Layer, Option, ParseResult, pipe } from 'effect'
+import { DateTime, Effect, Either, Layer, Option, ParseResult } from 'effect'
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -235,16 +235,15 @@ describe('decodeLifeLabsPdfDocument', () => {
         for (const { resource } of placed) {
           if (resource.resourceType !== 'DiagnosticReport') continue
           for (const interpreter of resource.resultsInterpreter) {
-            // Each interpreter is a logical reference, as the decode wrote it,
-            // naming a placeholder by its key.
             const named = Option.getOrThrow(LogicalReference.tryFromReference(interpreter))
-            const practitioner = practitioners.find(({ identifier: [key] }) =>
-              pipe(
-                Option.fromNullable(key),
-                Option.flatMap((identifier) =>
-                  LogicalReference.tryFromIdentifier('Practitioner', identifier)
-                ),
-                Option.exists((keyReference) => LogicalReference.equivalence(keyReference, named))
+            const practitioner = practitioners.find((candidate) =>
+              Option.exists(
+                DetachedResource.keyIdentifierOf({ ...candidate, id: null }),
+                (keyIdentifier) =>
+                  LogicalReference.equivalence(
+                    LogicalReference.make('Practitioner', keyIdentifier),
+                    named
+                  )
               )
             )
             // Named by the display of the first report naming it.
