@@ -111,6 +111,7 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 - The **plan's resolution** is one resolved record per plan entry: its label, its id, its references once resolved, and what is written for it (`PlanResolution`). The **totals** count the resolved records by label, overall and per file set (`PlanTotals`).
 - The **write** is what Import sends (`ImportWrite`). It is `Ready`, with the resources of one transaction, or `Blocked`, naming the records with no choice.
 - The **review** is a planned batch with its plan's resolution, its totals, its write and its possible merges (`Review`). It also holds its resolution memo (see [What resolving gives back after a choice](#what-resolving-gives-back-after-a-choice)). It is what the plan page shows.
+- A **record review** is what the review says of one record (`RecordReview`, `recordReviewOf`): its plan entry, its resolved record's label, how many records of the import reference it, its possible merges, and the differences of the merge its suggestion makes.
 
 ## Planning
 
@@ -412,11 +413,11 @@ Whether the plan shown was read under the requested settings is derived, never h
 - **Failed**: a notice that the files could not be planned, with Choose other files.
 - **Reviewing**, **Writing** and **Done**: the review (`ReviewedPlan`), at one place, so it stays mounted from Reviewing to Done. At Reviewing and Writing it is the plan page (`ImportPlanPage`). At Done it is the totals written, with Import more files.
 
-The plan page shows the review. Its summary reads the totals. Its cards and rows read the plan entries, their resolved records and their possible merges. Its write bar reads the write. `ReviewedPlan` takes the phase, which holds the review, so the page resolves nothing.
+The plan page shows the review. Its summary reads the totals. Its cards, rows and record sheet read each record's record review. Its write bar reads the write. `ReviewedPlan` takes the phase, which holds the review, so the page resolves nothing.
 
 After a choice, a row or a card renders again only when what it shows changes:
 
-- A row is a value of what it shows (`AutomaticChoiceRecordRows.Row`). A possible merge is a value too.
+- A row is a value of what it shows (`AutomaticChoiceRecordRows.Row`). A record review, which a card takes, is a value too, and so is a possible merge.
 - Rows and cards compare their props by value (`propsAreEffectTsEqual`).
 - A record the choice leaves alone resolves to the same objects. So its row is equal, and it is left alone.
 - A record whose possible merges are new on every review has a row or card that renders again on every choice.

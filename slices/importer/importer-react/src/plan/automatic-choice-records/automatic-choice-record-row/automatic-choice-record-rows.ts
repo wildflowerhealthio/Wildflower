@@ -6,17 +6,15 @@
  */
 import {
   type BatchAsRead,
-  type Difference,
   IncomingRecord,
   PlanEntry,
-  RecordReferences,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
   type PlanResolution,
   type PossibleMerge,
-  possibleMergesOfRecord,
+  type RecordReview,
+  recordReviewOf,
   type Review,
-  suggestedDifferencesOf,
 } from '@wildflowerhealthio/importer-core/review'
 import { Data, Option } from 'effect'
 
@@ -26,16 +24,23 @@ import * as RecordText from '../../wording/record-text.ts'
 import * as RowText from '../../wording/row-text.ts'
 
 /**
- * One record decided automatically, as its row shows it.
+ * What the review says of a record decided automatically
+ * (`recordReviewOf`): its entry suggested for a reason a row shows, and its
+ * label, which is never `Open`.
+ */
+type DecidedRecordReview = RecordReview & {
+  readonly entry: ReasonTag.DecidedEntry
+  readonly label: RowLabel
+}
+
+/**
+ * One record decided automatically, as its row shows it: what the review
+ * says of it, each of its possible merges titled, and the row's own text.
  *
  * @remarks
  * `reason` and `suggestedDifferences` are the suggestion's, whatever the
- * reviewer chose since: `suggestedDifferences` is what merging into the
- * existing record the suggestion merges into would change, given the plan's
- * choices, and none when the suggestion merges into none.
- *
- * The suggestion's reason is read off the entry (`reasonOf`), not held
- * beside it.
+ * reviewer chose since. The suggestion's reason is read off the entry
+ * (`reasonOf`), not held beside it.
  *
  * A row is a `Data` value: it is `Equal.equals` to another when each of its
  * parts is, its entry and its differences the same objects, its text the
@@ -43,19 +48,12 @@ import * as RowText from '../../wording/row-text.ts'
  * the record's resolution, so a choice that resolves a record again but
  * changes nothing its row shows gives an equal row.
  */
-interface Row {
-  /** The plan entry of the record, suggested for a reason a row shows. */
-  readonly entry: ReasonTag.DecidedEntry
-  /** How the plan counts it (its resolution's `label`), never `Open`: a record decided automatically always has a choice. */
-  readonly label: RowLabel
-  readonly suggestedDifferences: readonly Difference.Type[]
+interface Row extends Omit<DecidedRecordReview, 'possibleMerges'> {
   /** The name the row lists the record under (`RowText.rowTitleOf`). */
   readonly title: string
   readonly detail: RowText.RowDetail
   /** Its last line: its reason tag, and, for a person, its file and how many records reference it ({@link reasonLineOf}). */
   readonly reasonLine: string
-  /** How many records of the import reference it. */
-  readonly referrers: number
   /** The existing records it could merge into, each with the title its option names it by. */
   readonly possibleMerges: readonly RowPossibleMerge[]
 }
@@ -89,21 +87,21 @@ const PEOPLE_TYPES: readonly string[] = ['Patient', 'Practitioner']
 const isPerson = (row: Pick<Row, 'entry'>): boolean => PEOPLE_TYPES.includes(resourceTypeOf(row))
 
 /**
- * A row's last line: its reason tag (`ReasonTag.reasonTagOf`), for a person
- * also its file in `batch` and how many records reference it, then whether
- * it is not needed.
+ * The last line of `decided`'s row: its reason tag (`ReasonTag.reasonTagOf`),
+ * for a person also its file in `batch` and how many records reference it,
+ * then whether it is not needed.
  */
 const reasonLineOf = (
   batch: Pick<BatchAsRead, 'fileSets'>,
-  row: Omit<Row, 'reasonLine'>
+  decided: DecidedRecordReview
 ): string => {
-  const tag = ReasonTag.reasonTagOf(reasonOf(row), row.suggestedDifferences, row.label)
-  const isUnneeded = row.label === 'Unneeded'
-  return isPerson(row)
+  const tag = ReasonTag.reasonTagOf(reasonOf(decided), decided.suggestedDifferences, decided.label)
+  const isUnneeded = decided.label === 'Unneeded'
+  return isPerson(decided)
     ? personReasonLine({
-        fileTitle: RecordText.fileTitleOf(batch, row.entry.record),
+        fileTitle: RecordText.fileTitleOf(batch, decided.entry.record),
         tag,
-        referrers: row.referrers,
+        referrers: decided.referrers,
         isUnneeded,
       })
     : recordReasonLine({ tag, isUnneeded })
@@ -134,34 +132,35 @@ const isDecidedRecord = (resolved: PlanResolution.ResolvedRecord): resolved is D
   ReasonTag.isDecidedEntry(resolved.entry)
 
 /**
- * The row of `decided`, a record of `review` decided automatically, titled
- * as `referencedRecords` titles it, each existing record it could merge
- * into titled once.
+ * The row of `decided`, a record of `review` decided automatically: what
+ * `review` says of it (`recordReviewOf`), titled as `referencedRecords`
+ * titles it, each existing record it could merge into titled once.
  */
 const rowFromResolved = (
   review: ReviewedRecords,
   referencedRecords: RowText.ReferencedRecords,
   decided: DecidedRecord
 ): Row => {
-  const { entry } = decided
-  const { key } = entry.record
-  const shown = {
-    entry,
+  const decidedReview: DecidedRecordReview = {
+    ...recordReviewOf(review, decided),
+    entry: decided.entry,
     label: rowLabelOf(decided.label),
-    suggestedDifferences: suggestedDifferencesOf(review.possibleMerges, entry),
+  }
+  const { key } = decided.entry.record
+  return Data.struct({
+    ...decidedReview,
     title: RowText.titleOf(referencedRecords, key),
     detail: RowText.detailOf(review.readAt, referencedRecords, decided),
-    referrers: RecordReferences.referrersOf(review.plan.recordReferences, key).length,
+    reasonLine: reasonLineOf(review, decidedReview),
     possibleMerges: Data.array(
-      possibleMergesOfRecord(review.possibleMerges, key).map((possibleMerge) =>
+      decidedReview.possibleMerges.map((possibleMerge) =>
         Data.struct({
           possibleMerge,
           title: RowText.existingRecordTitleOf(review.readAt, possibleMerge.existing),
         })
       )
     ),
-  }
-  return Data.struct({ ...shown, reasonLine: reasonLineOf(review, shown) })
+  })
 }
 
 export {

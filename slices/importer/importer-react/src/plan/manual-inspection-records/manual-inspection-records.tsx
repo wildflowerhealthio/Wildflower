@@ -1,5 +1,5 @@
-import { PlanEntry, RecordReferences } from '@wildflowerhealthio/importer-core/domain'
-import { possibleMergesOfRecord, type Review } from '@wildflowerhealthio/importer-core/review'
+import { PlanEntry } from '@wildflowerhealthio/importer-core/domain'
+import { recordReviewOf, type Review } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
 import { type JSX, useRef } from 'react'
 
@@ -24,6 +24,7 @@ interface ManualInspectionRecordsProps {
 /**
  * The records that need a decision, one card each in plan order, under the
  * heading and why they are asked about; nothing when no record needs one.
+ * Each card is given what the review says of its record (`recordReviewOf`).
  * A record stays listed once it is decided: `PlanEntry.needsDecision` reads
  * its suggestion.
  * The list holds which of its records the existing-record picker is open
@@ -53,17 +54,13 @@ const ManualInspectionRecords = ({
         </h2>
         <p className={styles['manual-inspection-records__line']}>{NEEDS_A_DECISION_LINE}</p>
       </div>
-      {review.plan.entries.map((entry, index) =>
-        PlanEntry.needsDecision(entry) ? (
+      {review.resolution.map((resolved, index) =>
+        PlanEntry.needsDecision(resolved.entry) ? (
           <ManualInspectionRecordCard
-            key={recordKeyText(entry.record.key)}
-            entry={entry}
+            key={recordKeyText(resolved.entry.record.key)}
+            recordReview={recordReviewOf(review, resolved)}
             now={review.readAt}
-            fileTitle={RecordText.fileTitleOf(review, entry.record)}
-            referrers={
-              RecordReferences.referrersOf(review.plan.recordReferences, entry.record.key).length
-            }
-            possibleMerges={possibleMergesOfRecord(review.possibleMerges, entry.record.key)}
+            fileTitle={RecordText.fileTitleOf(review, resolved.entry.record)}
             domId={manualInspectionRecordCardDomId(index)}
             writeInFlight={writeInFlight}
             openExistingRecordPicker={openExistingRecordPicker}

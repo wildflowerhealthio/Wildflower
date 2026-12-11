@@ -957,7 +957,7 @@ Exports `ReviewMachine`, `reviewOf`, `Review`, `PlanResolution`,
 `PlanTotals`, `ImportWrite`, `PossibleMerge`, `PossibleMerges`,
 `possibleMergesOf`, `possibleMergesOfRecord`, `possibleMergeInto`,
 `possibleMergeIntoPicked`, `suggestedDifferencesOf`,
-`resourceEditStartsFrom` and `chooseExisting`, which the picker reads to know whether a pick removes an
+`resourceEditStartsFrom`, `RecordReview` and `recordReviewOf`, and `chooseExisting`, which the picker reads to know whether a pick removes an
 edit. The page builds the reviewer's events with
 `ReviewMachine`. `resolvePlan` is exported for `import-with-suggestions/`.
 `keepChoices`, `reviewWithPlan`, `writeToSendOf`,
@@ -1115,8 +1115,7 @@ Beside it:
   per part of each possible merge a row or card holds.
   **`possibleMergeInto(possibleMerges, key, existing)`** finds the one into a server record the plan lists for
   the record. **`suggestedDifferencesOf(possibleMerges, entry)`** gives the
-  differences of the merge the entry's suggestion makes, the page's rows
-  and record sheet read: none when the suggestion is no merge, or a merge
+  differences of the merge the entry's suggestion makes: none when the suggestion is no merge, or a merge
   into an existing record the entry has no possible merge into, and the
   same empty list for each, so a value holding it compares equal by
   reference. **`possibleMergeIntoPicked(plan, key, picked)`** makes the
@@ -1156,6 +1155,21 @@ Beside it:
   existing record has none. The possible merge into a given server record
   is found, and for the second of two records into one it is compared with
   the first one's contribution applied.
+- **`recordReviewOf(review, resolved)`** (`record-review.ts`) — what a
+  review says of one of its resolved records, which the page's rows,
+  cards and record sheet each read: a **`RecordReview`** `{ entry, label,
+  referrers, possibleMerges, suggestedDifferences }`, its entry and label
+  the resolved record's, how many records of the import reference it
+  (`RecordReferences.referrersOf`), its possible merges
+  (`possibleMergesOfRecord`) and the differences of its suggested merge
+  (`suggestedDifferencesOf`). It is a `Data` value, so after a choice the
+  record review of a record the choice changes nothing for is equal to the
+  one before, and a memoised row or card handed it renders nothing again.
+  It costs two map lookups and a search of the record's possible merges,
+  so it is made where it is read, not held on the review. Its tests pin each
+  part for a record suggested a merge and one that matches nothing, and an
+  equal value after another record's choice and an unequal one after the
+  record's own.
 
 #### `resolve/` — Resolve
 
