@@ -209,6 +209,23 @@ describe('ManualInspectionRecordCard', () => {
     expect(screen.queryByText(/will reference/u)).toBeNull()
   })
 
+  it('titles a record and an existing record by their summaries, as their rows do', () => {
+    // Arrange — an Observation the plan titles by its literal, matched to a stored one alike but for its id
+    const wire = { resourceType: 'Observation', status: 'final', code: { text: 'Weight' } }
+    const weight = incomingRecordOf(wire, 'Observation/o-1')
+    const storedWeight = storedOf({ ...wire, id: 's-5' })
+
+    // Act
+    renderEntry(needingDecision(weight, [probableMatch(storedWeight)]), 0)
+
+    // Assert
+    const card = screen.getByRole('region', {
+      name: 'Select an Observation record for Weight from a.har',
+    })
+    const existing = within(card).getByRole('radio', { name: 'Use this existing record' })
+    expect(within(optionOf(existing)).getByText('Weight')).toBeDefined()
+  })
+
   it('counts the existing records that carry its identifier, with no fields agreed on, for a record several carry the identifier of', () => {
     // Arrange — two stored Tyras carrying the incoming record's identifier, nothing referencing it
     const carrying = (id: string): ReturnType<typeof storedOf> =>
