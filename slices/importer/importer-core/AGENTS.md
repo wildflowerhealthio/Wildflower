@@ -685,7 +685,7 @@ A picked batch read as file sets and planned against what the server
 holds, and the machine that waits on the files and the server's searches to
 do it. It imports `formats/`, `domain/` and `merging/`.
 
-Exports `matchAgainstServer`, `noServer`, `Matcher`, `MatchFailure`,
+Exports `matchAgainstServer`, `noServer`, `Matcher`, `MatchAnswers`, `MatchFailure`,
 `fileSetsOf` and `PlacingFormat`. `PlanningMachine` is exported for
 `import-machine/`; the page names only its `Environment`, what the Planning
 machine's handlers run with. `readPickedFiles`, `readFileSetAgain`,
@@ -832,11 +832,15 @@ plan entry.
   copies into records and finds the references between them once
   (`groupPlacedResources`, by `RecordKey`). So two file sets bringing one
   record by its key identifier, or one `Binary` at one source URL, plan it
-  once. It matches them with `matcher` (`matchAgainstServer` or
-  `noServer`), which gives each record its id if saved as new. Then it
-  suggests the plan from what the matcher gives (`suggestPlan`). The plan is of the records it was asked about: it
-  runs the matcher through `thatThrowsIfAnswersDifferFromInput`, so a
-  matcher that answers about other records is a defect. Its tests pin that
+  once. It builds their queries (`buildMatchQueries`), has `matcher`
+  (`matchAgainstServer` or `noServer`) answer them, and gives each answer
+  to the record or reference that asked it (`attributeAnswers`, with
+  `randomResourceId` as the minter), each record with its id if saved as
+  new. Then it suggests the plan from the matched records (`suggestPlan`).
+  A matcher never handles the records, so the plan is of the records it
+  was asked about. Its tests pin that a matcher giving more or fewer
+  answers than queries, for the records or for the external references,
+  dies. They pin that
   an entry a server record sits under the provisional id of has another id
   if saved as new, and every other entry its provisional id. They pin that
   a re-import is the same as existing.
@@ -868,7 +872,8 @@ plan entry.
   other than itself, in plan order, each once, however many of its
   references name it, so one that only names itself is not referenced.
 
-Match (`match/`) is three parts, and only the second sends anything:
+Match (`match/`) is three parts, and only the matcher in the middle
+sends anything:
 
 - **`buildMatchQueries(records, externalReferences)`**
   (`build-match-queries.ts`) — takes the records and the external
@@ -883,44 +888,42 @@ Match (`match/`) is three parts, and only the second sends anything:
   (`MatchQuery.fromLogicalReference`). Pure. **`searchesOf`** lists every
   search, the records' first; **`derivedIdReadsOf`** every read, in record
   order.
-- **`askServer(queries)`** (`ask-server.ts`) — takes the queries; gives the
-  server's **`ServerAnswers`** `{ candidates, serverRecordsUnderDerivedIds }`, each in
-  the order asked: one `ResourceMatch.findCandidates` over every search,
-  every grade, and one `readInBatch` of every derived id, sent at once
-  (`Effect.all`, unbounded), since neither needs the other's answer. The
-  grading, certain, probable or possible, is `fhir-r4`'s
-  `findCandidates`' own: by identifier, then by name for a Patient or a
-  Practitioner nothing was found for by identifier. Any failed search or
-  read fails it (**`MatchFailure`**): a failed search is not "no match".
-  The only Effect of the step.
+- **`Matcher`** (`matcher.ts`) — how an import finds what the server
+  holds of its records: takes the queries, gives their
+  **`MatchAnswers`** (`match-answers.ts`), one answer per query, in the
+  queries' order: for each record query a **`RecordAnswer`**, its search's
+  `candidates` and the `serverRecordUnderDerivedId` (`None` when its id is
+  minted or nothing sits there), and for each external reference query its
+  search's candidates. **`make`**, **`makeRecordAnswer`**, and
+  **`nothingFound(queries)`**, an empty answer to every query. A matcher
+  never sees the records themselves. `planImport` and the imports with no
+  reviewer take one. There are two:
+  - **`matchAgainstServer`** is **`askServer(queries)`**
+    (`ask-server.ts`): one `ResourceMatch.findCandidates` over every
+    search (`MatchQueries.searchesOf`), every grade, and one `readInBatch`
+    of every derived id (`MatchQueries.derivedIdReadsOf`), sent at once
+    (`Effect.all`, unbounded), since neither needs the other's answer. It
+    splits the searches' answers at the number of records, and gives each
+    record with a derived id the next read's answer. The answers are one
+    per search and one per read by `fhir-r4`'s contract: `findCandidates`
+    answers every query, and `readInBatch` every read, failing with
+    `BatchReadRejected` for a read the batch-response holds no entry for.
+    The grading, certain, probable or possible, is `fhir-r4`'s
+    `findCandidates`' own: by identifier, then by name for a Patient or a
+    Practitioner nothing was found for by identifier. Any failed search or
+    read fails it (**`MatchFailure`**): a failed search is not "no match".
+  - **`noServer`** is Match with no server: `MatchAnswers.nothingFound`,
+    and nothing is sent.
 - **`attributeAnswers(mintId, queries, answers)`** (`attribute-answers.ts`)
-  — takes a minter, the queries and the answers; gives the
-  `MatchedRecords`: the searches' answers split at the number of records,
-  each record beside its candidates and, when it has a derived id, the
-  next read's answer, each external reference beside its candidates. Each
-  record gets its id if saved as new (`MatchedRecord.make`). One id is
-  drawn from `mintId` for each record a server record sits under the
-  provisional id of, in plan order. The answers are one per search
-  and one per read by `fhir-r4`'s contract: `findCandidates` answers every
-  query, and `readInBatch` every read, failing with `BatchReadRejected`
-  for a read the batch-response holds no entry for. Pure.
-
-- **`matchAgainstServer(records, externalReferences)`** (`matcher.ts`)
-  composes the three. It attributes the answers with `randomResourceId` as
-  the minter. **`noServer`** is Match with no server: every record
-  `MatchedRecord.unmatched` and every external reference
-  `MatchedExternalReference.unmatched`, and nothing is sent. Both are a
-  **`Matcher`**, how an import finds what the server holds of its records;
-  `planImport` and the
-  imports with no reviewer take one.
-- **`thatThrowsIfAnswersDifferFromInput(matcher)`**
-  (`that-throws-if-answers-differ-from-input.ts`) — takes any `Matcher`;
-  gives a `Matcher` that answers as it does, and throws (dies,
-  `Effect.dieMessage`), naming the first that differs, when its matched
-  records or matched external references are not the ones asked, in
-  order, by key. Verifying an answer is this function's alone: only a
-  matcher with a mistake in it answers about other records, so it is a
-  defect, not a `MatchFailure`.
+  — takes a minter, the queries and a matcher's answers; gives the
+  `MatchedRecords`: each record beside its answer, each external reference
+  beside its candidates, by position. Each record gets its id if saved as
+  new (`MatchedRecord.make`). One id is drawn from `mintId` for each record
+  a server record sits under the provisional id of, in plan order. A
+  matcher that gives more or fewer answers than queries, for the records
+  or for the external references, is a defect, not a `MatchFailure`: it
+  dies (`Effect.dieMessage`) naming the list and the two counts, and never
+  pairs a shorter list.
 - **`MatchedRecords`** (`matched-records.ts`) — **`Type`** `{ records,
   externalReferences }`: one `MatchedRecord` per incoming record, in plan
   order, and one `MatchedExternalReference` per external reference, in its
@@ -1756,7 +1759,7 @@ registry lists), `fhir-r4` (the `FhirResource` types, and from `fhir-r4/resource
 import plan keys, walks and names records by), `fhir-r4-adoption`
 (`DetachedResource`, `LiteralReferenceMap` and `resolveReferences` for the
 import plan's `ReferenceTable`, and `randomResourceId` for Place's minted
-ids and the ids `matchAgainstServer` draws for records saved as new),
+ids and the ids `planImport` draws for records saved as new),
 `kitchen-sink` (`onlyElement`, `groupInOrder`, `dedupeInOrderBy`, `WeakTupleMap`, `TextKeyedMap`, `Machine`, and its test helpers), and
 `effect`. The import plan reads `fhir-r4/clients` for its match and diff
 vocabulary (`ResourceMatch`, `MatchGrade`, `MatchQuery`, `IdentifierUnion`,

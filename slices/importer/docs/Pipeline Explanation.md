@@ -195,10 +195,10 @@ A read again starts with `ReadFilesAgain` instead of `ReadFiles`. It decodes and
 
 - **Takes**: the incoming records, and the external references.
 - **Gives**: the matched records: one matched record per incoming record, and one matched external reference per external reference (`MatchedRecords`). A failed search or read fails the Planning machine: it is never read as "no match".
-- **Folder**: `planning/plan-batch/match/`. A `Matcher` is any function from the two inputs to the matched records. `matchAgainstServer` is the one that asks the server: it builds the queries (`buildMatchQueries`), asks the server (`askServer`) and attributes the answers (`attributeAnswers`). `noServer` is Match with no server.
+- **Folder**: `planning/plan-batch/match/`. `buildMatchQueries` builds the queries: a search for each record and for each external reference, and a read of each derived provisional id. A `Matcher` is any function from the queries to their answers (`MatchAnswers`), one answer per query, in the queries' order. `matchAgainstServer` is the one that asks the server (`askServer`). `noServer` is Match with no server: nothing is found for any query. `attributeAnswers` gives each answer to the record or the external reference whose query it answers.
 - **Rule**: Match decides each record's `idIfSavedAsNew`. It is the record's provisional id, unless a server record already sits under that id. Then it is a new random id.
 
-Match asks two things of the server, at once: a search for each record and for each external reference, and a read of each derived provisional id. A matcher answers about the records it was asked about, in order. `planImport` checks that (`thatThrowsIfAnswersDifferFromInput`): an answer about other records is a defect, not a failure.
+`planImport` builds the queries, runs the matcher and attributes its answers, so a matcher never handles the records: the answer at each position is the answer to the query at that position. `matchAgainstServer` sends its searches and its reads at once. A matcher that gives more or fewer answers than it was asked queries is a defect, not a failure: `attributeAnswers` dies naming the list and the two counts.
 
 ### Suggest
 

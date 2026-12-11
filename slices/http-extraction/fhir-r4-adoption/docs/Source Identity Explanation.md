@@ -511,12 +511,12 @@ Smith".
 
 The plan's records, and the references that name a record outside the
 import, are matched once against the server (`importer-core`'s
-`matchAgainstServer`), in three parts: the queries are built, one search per
-record and per such reference and one read per record whose id is derived;
-the server is asked, one `fhir-r4/clients` `ResourceMatch` search over every
-query and one batch of reads under the derived ids, sent at once; and each
-answer is given to the record or reference that asked it, so every record
-comes out a **matched record**. A server record found by identifier, or
+`planImport` with `matchAgainstServer`), in three parts: the queries are
+built, one search per record and per such reference and one read per record
+whose id is derived; the server answers them, one `fhir-r4/clients`
+`ResourceMatch` search over every query and one batch of reads under the
+derived ids, sent at once; and each answer is given to the record or
+reference that asked it, so every record comes out a **matched record**. A server record found by identifier, or
 sitting under the id the record's key derives, is a **server copy** of it.
 
 No identifier is minted from a person's name and birth date. A record with

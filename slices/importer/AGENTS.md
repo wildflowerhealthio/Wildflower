@@ -143,9 +143,9 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   linking and stamping `meta.source`) with no reference between a set's
   records resolved. `readFileSetAgain` reads one file set again under
   other settings. The steps they run stay inside `planning/`. `matchAgainstServer`
-  matches an import once against the server (building its queries, asking
-  the server, attributing the answers), `noServer` against none;
-  `planImport` builds its `ImportPlan`; `importWithSuggestions` imports a
+  answers an import's match queries once against the server, `noServer`
+  against none; `planImport` builds the queries, attributes the matcher's
+  answers and builds its `ImportPlan`; `importWithSuggestions` imports a
   picked batch with no reviewer, every suggestion taken, and gives back the
   resources of one transaction for the caller to persist. No DOM and no React; the one
   client it asks is the server's (`FhirR4ResourcesHttpApiClient`), which
