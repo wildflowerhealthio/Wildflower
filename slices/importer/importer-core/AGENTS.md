@@ -1206,8 +1206,8 @@ own. `landReferences` is a step of resolving.
   **`recordKeysUnderProvisionalLiteral(recordKeyIndex, provisionalLiteral)`**,
   the records Place wrote under it in plan order (one, unless one file was
   picked twice, #1555); **`recordKeysUnderSourceUrl(recordKeyIndex,
-  literal)`**, the records read from it as a source URL, none when it is
-  not an absolute URL; and **`recordKeyNamedByLogicalReference(recordKeyIndex,
+  url)`**, the records read from a literal or an `Attachment.url` as
+  their source URL, none when it is not an absolute URL; and **`recordKeyNamedByLogicalReference(recordKeyIndex,
   unlinkedReference)`**, the one record the plan names by it.
 
   **`reachableFrom(recordKeyIndex, resource)`** is the keys of the

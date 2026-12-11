@@ -132,14 +132,12 @@ const recordKeysUnderProvisionalLiteral = (
 ): readonly RecordKey.Type[] => TextKeyedMap.listAt(byProvisionalLiteral, provisionalLiteral)
 
 /**
- * The keys of the records read from `literal` as a source URL, in plan
- * order; none when it is not an absolute URL.
+ * The keys of the records read from `url`, a literal or an
+ * `Attachment.url`, as their source URL, in plan order; none when it is
+ * not an absolute URL.
  */
-const recordKeysUnderSourceUrl = (
-  { bySourceUrl }: Type,
-  literal: string
-): readonly RecordKey.Type[] =>
-  Option.fromNullable(URL.parse(literal)).pipe(
+const recordKeysUnderSourceUrl = ({ bySourceUrl }: Type, url: string): readonly RecordKey.Type[] =>
+  Option.fromNullable(URL.parse(url)).pipe(
     Option.map((sourceUrl) => TextKeyedMap.listAt(bySourceUrl, sourceUrl)),
     Option.getOrElse(() => [])
   )
