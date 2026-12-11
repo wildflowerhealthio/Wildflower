@@ -260,9 +260,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     The screen renders it for the `Reviewing`, `Writing` and `Done`
     phases, at the same place, so it stays mounted from Reviewing to
     Writing to Done. It takes that phase; the components under it read the
-    actions from the screen's context. Each
-    phase's case reads the `Review` the phase holds:
-    Reviewing's `reviewing.review`, and Writing's and Done's `review`. The import's machine makes the review, so the page resolves
+    actions from the screen's context. Each of the three
+    phases holds the Review machine's state alike, as `reviewing`, and the
+    page reads the `Review` off it (`reviewing.review`). The import's machine makes the review, so the page resolves
     nothing: a settings change, a write failure or the move to Writing
     keeps the same review. The `Review` holds the batch as read (its file
     sets, each with the settings it was read under), `readAt`, the `plan`, its `resolution`, `totals` and
@@ -272,7 +272,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     Import more files (`onImportMoreFiles`). At Reviewing the
     page's `writeFailure` is the phase's `lastWriteFailure` and its
     `choicesNotKept` the count of the Review machine's `choicesNotKept`,
-    and its `editsNotKept` the count of the machine's `editsNotKept`.
+    and its `editsNotKept` the count of the machine's `editsNotKept`. At
+    Writing it has no write failure and no choices or edits not kept,
+    whatever the Review machine's state the write was asked from holds.
     `settingsStatusOf({ requestedSettings, fileSets, isReadingAgain,
     lastReadAgainFailure })` gives the page's `SettingsStatus`:
     `ReadingAgain`, `Applied` or `NotApplied { fileSetIds, readAgainFailure }`,

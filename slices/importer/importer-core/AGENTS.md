@@ -118,7 +118,7 @@ phases and the machines, not the steps inside them.
 | Machine           | File                           | Run at                               | Waits on                         | Pipeline steps inside it                              | Hands on                                                    |
 | ----------------- | ------------------------------ | ------------------------------------ | -------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------- |
 | `PlanningMachine` | `planning/planning-machine.ts` | Planning; Reviewing, as a read again | the files, the server's searches | Batch, Decode, Place; Group, Find candidates, Suggest | a `PlannedBatch`, or fails with the side effect that failed |
-| `ReviewMachine`   | `review/review-machine.ts`     | Reviewing                            | a person                         | Resolve (`reviewOf`)                                  | the review and its write's resources                        |
+| `ReviewMachine`   | `review/review-machine.ts`     | Reviewing                            | a person                         | Resolve (`reviewOf`)                                  | its write's resources                                       |
 | `WritingMachine`  | `writing/writing-machine.ts`   | Writing                              | the server's write               | Write                                                 | nothing, or fails with a `WriteFailure`                     |
 
 At Picking, Failed and Done the import runs no machine: it waits on a
@@ -984,8 +984,9 @@ choice the last read again could not keep, and `editsNotKept` the keys of
 the records whose edit it did not keep: a read again keeps no edit. It has no side effect and no handler, and never
 fails. Its start is **`startReviewing(plannedBatch)`**, which reviews the
 batch as read (`reviewOf`). **`resumeReviewing(review)`** is the machine
-back at a review it handed on, as it was: a write that fails goes back to
-it without resolving anything. A read again is the import's, and no
+back at the review a write was asked from, as it was, with no choices or
+edits not kept: a write that fails goes back to it without resolving
+anything. A read again is the import's, and no
 event of the reviewer's, so the import tells the review of it through two
 applies that give the state, not an outcome:
 **`applyReadAgainStarted({ state })`**, which clears the choices and
@@ -1016,7 +1017,7 @@ Its events:
   the review of the same batch with the plan, through the same resolution
   memo (`reviewWithPlan`), the choices and edits not kept cleared. `None`
   changes nothing.
-- `WriteAsked`: hand on the review and its write's resources, when the
+- `WriteAsked`: hand on its write's resources, when the
   write is ready and writes something (`writeToSendOf`). Else nothing
   changes. The write is the one the review holds: nothing is resolved
   again.
@@ -1531,14 +1532,16 @@ its parts as every machine names its own. `import-machine.ts` gathers them
 from the files below. `index.ts` exports the namespace, and beside it
 `SettingsStatus`, `settingsStatusOf` and `ReadAgainFailure`. The folder
 imports `formats/`, `domain/` and the three machines' folders.
-From Reviewing to Done it holds the review the Review machine makes.
+From Reviewing to Done it holds the Review machine's state, under
+`reviewing` at each of the three phases.
 
 - `import-state.ts` — what the import holds. **`State`** is its phase:
   `Picking`, `Planning { planning }`, `Failed`,
   `Reviewing { reviewing, requestedSettings, readAgain, lastReadAgainFailure, lastWriteFailure }`,
-  `Writing { review, writing, requestedSettings, lastReadAgainFailure }` or
-  `Done { review }`. `reviewing` is the Review machine's state, `review`
-  the review it handed on, and `requestedSettings` each file set's requested
+  `Writing { reviewing, writing, requestedSettings, lastReadAgainFailure }` or
+  `Done { reviewing }`. `reviewing` is the Review machine's state, kept at
+  Writing and Done as it was when the write was asked, and
+  `requestedSettings` each file set's requested
   settings (`RequestedSettings`), empty when the batch is first
   reviewed. **`initial`** is a new import at Picking. A
   **`Transition`** is what an event does to it: the state it leads to
@@ -1599,7 +1602,8 @@ and it changes nothing. The movement between phases:
 - `ReadAgainAsked` at Reviewing: a read again starts.
 - `PlanningMachine` at Reviewing: to the read again under way, if any.
 - `ReviewMachine` at Reviewing: to the Review machine. When it hands on the
-  review ready to write, Writing, the Writing machine giving its write.
+  resources of a write, Writing, keeping the Review machine's state, the
+  Writing machine giving its write.
   `WriteAsked` while a read again is under way changes nothing.
 - `WritingMachine` at Writing: to the Writing machine. When it finishes, Done.
   When it fails, Reviewing, at the review it left, with the failure
