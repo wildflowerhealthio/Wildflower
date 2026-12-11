@@ -111,12 +111,14 @@ const reviewOfReferenced = (
 
 /**
  * Two Patients and a weight, each saved as new: Ann, keyed by `ann`, also
- * carries `bea`, the identifier Bea is keyed by. The weight names its
- * subject and both of its performers by `bea`.
+ * carries `bea`, the identifier Bea is keyed by, and only Bea carries
+ * `bea-chart`. The weight names its subject and both of its performers by
+ * `bea-chart`, and its focus by `bea`.
  */
 const reviewOfSharedIdentifier = (): Review => {
   const minter = countingMinter()
   const byBea = { type: 'Patient', identifier: { system: SYSTEM, value: 'bea' } }
+  const byBeaChart = { type: 'Patient', identifier: { system: SYSTEM, value: 'bea-chart' } }
   return reviewedPlanOf(
     planOfEntries(
       [
@@ -134,7 +136,10 @@ const reviewOfSharedIdentifier = (): Review => {
         incomingRecordOf(
           {
             resourceType: 'Patient',
-            identifier: [{ system: SYSTEM, value: 'bea' }],
+            identifier: [
+              { system: SYSTEM, value: 'bea' },
+              { system: SYSTEM, value: 'bea-chart' },
+            ],
             name: [{ family: 'Bell', given: ['Bea'] }],
           },
           'Bea'
@@ -144,8 +149,9 @@ const reviewOfSharedIdentifier = (): Review => {
             resourceType: 'Observation',
             status: 'final',
             code: { text: 'Weight' },
-            subject: byBea,
-            performer: [byBea, byBea],
+            subject: byBeaChart,
+            performer: [byBeaChart, byBeaChart],
+            focus: [byBea],
           },
           'Weight'
         ),

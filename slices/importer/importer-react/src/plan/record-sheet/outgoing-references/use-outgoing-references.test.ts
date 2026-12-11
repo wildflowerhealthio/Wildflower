@@ -152,11 +152,12 @@ describe('outgoingReferencesOf', () => {
     ])
   })
 
-  it('reads a reference by an identifier two records carry as naming the record the plan names by it', () => {
-    // Arrange — Ann, first in plan order, carries Bea's key identifier as her second
+  it('reads a reference by an identifier two records carry as naming neither, though one is keyed by it, and one by an identifier one record carries as naming it', () => {
+    // Arrange — Ann carries `bea`, Bea's key identifier, as her second; only Bea carries `bea-chart`
     const review = reviewOfSharedIdentifier()
 
     expect(referencesShownOf(review, 'Weight')).toMatchObject([
+      { path: 'focus[0]', display: 'bea', state: null, record: null },
       { path: 'performer[0]', record: { title: 'Bea Bell' } },
       { path: 'performer[1]', record: { title: 'Bea Bell' } },
       { path: 'subject', record: { title: 'Bea Bell' } },

@@ -40,10 +40,6 @@ const { ByIdentifier, BySourceUrl, ByImporterAssignedKey, $is: is } = Data.tagge
 /** Whether `key` keys a record by identifier, one with a key identifier: `ByIdentifier`. */
 const isKeyedByIdentifier = is('ByIdentifier')
 
-/** The key of the record keyed by `logicalReference`'s type and identifier. */
-const fromLogicalReference = (logicalReference: LogicalReference.Type): Type =>
-  ByIdentifier({ logicalReferenceKey: LogicalReference.key(logicalReference) })
-
 /**
  * The logical reference the record `resource` is of is keyed by:
  * its key identifier (`DetachedResource.keyIdentifierOf`) under its type;
@@ -74,7 +70,8 @@ const make = ({
   readonly importerAssignedKey: string
 }): Type =>
   Option.match(logicalReferenceIfKeyedByIdentifier(resource), {
-    onSome: fromLogicalReference,
+    onSome: (logicalReference) =>
+      ByIdentifier({ logicalReferenceKey: LogicalReference.key(logicalReference) }),
     onNone: () =>
       Option.match(sourceUrl, {
         onSome: ({ href }) => BySourceUrl({ sourceUrl: href }),
@@ -82,5 +79,5 @@ const make = ({
       }),
   })
 
-export { fromLogicalReference, isKeyedByIdentifier, logicalReferenceIfKeyedByIdentifier, make }
+export { isKeyedByIdentifier, logicalReferenceIfKeyedByIdentifier, make }
 export type { Type }
