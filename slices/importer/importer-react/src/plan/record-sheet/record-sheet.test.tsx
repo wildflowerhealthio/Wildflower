@@ -810,8 +810,8 @@ describe('RecordSheet references', () => {
     renderSheet(asRead(), 'Rx 1')
 
     expect(itemsOf('References')).toEqual([
-      'subject → PatientTyra BanksUse existing, updated',
-      'requester → PractitionerBo BellSave as a new record',
+      'subject → PatientTyra BanksUpdated',
+      'requester → PractitionerBo BellNew',
     ])
   })
 

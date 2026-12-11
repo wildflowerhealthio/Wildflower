@@ -74,6 +74,7 @@ import {
   saveAsNewOutcome,
   selectRecordLead,
   selectRecordTitle,
+  summaryHeadingOf,
   summaryTitle,
   updateWithImportLabel,
   writeFailureMessage,
@@ -137,12 +138,12 @@ describe('summaryTitle', () => {
   })
 })
 
-describe('LABEL_WORDING', () => {
+describe('summaryHeadingOf', () => {
   it('heads the summary card’s counts of new, updated and linked records, and of no other label', () => {
-    expect(Rec.map(LABEL_WORDING, ({ summaryHeading }) => summaryHeading)).toEqual({
-      Create: Option.some('Create'),
-      Update: Option.some('Update'),
-      LinkToExisting: Option.some('Link to existing'),
+    expect(Rec.map(LABEL_WORDING, (_, label) => summaryHeadingOf(label))).toEqual({
+      Create: Option.some('New'),
+      Update: Option.some('Updated'),
+      LinkToExisting: Option.some('Linked'),
       DontAdd: Option.none(),
       Unneeded: Option.none(),
       Open: Option.none(),
@@ -791,10 +792,10 @@ describe('a record’s sheet on the references it makes', () => {
       ...Rec.map(LABEL_WORDING, ({ referencedState }) => referencedState),
       displayOnly: DISPLAY_ONLY_STATE,
     }).toEqual({
-      Create: 'Save as a new record',
-      Update: 'Use existing, updated',
-      LinkToExisting: 'Use existing',
-      DontAdd: "Don't add",
+      Create: 'New',
+      Update: 'Updated',
+      LinkToExisting: 'Linked',
+      DontAdd: 'Not added',
       Unneeded: 'Not needed',
       Open: 'Select…',
       displayOnly: 'Display only',
