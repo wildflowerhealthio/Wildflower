@@ -32,8 +32,14 @@ import {
   stored,
   tyraWire,
 } from '../../testing/plan-import.test-helpers.ts'
-import * as MatchedRecords from './match/matched-records.ts'
-import { matchAgainstServer, type Matcher, noServer } from './match/matcher.ts'
+import { resolutionOf } from '../../testing/resolve-plan.test-helpers.ts'
+import * as CandidateAnswers from './find-candidates/candidate-answers.ts'
+import type * as CandidateQueries from './find-candidates/candidate-queries.ts'
+import {
+  findCandidatesOnServer,
+  type FindCandidates,
+  noServer,
+} from './find-candidates/find-candidates.ts'
 import { planImport } from './plan-import.ts'
 
 /**
@@ -146,7 +152,7 @@ const ehrAndLabFile = (): FormatDecode.Decoded<'har'> =>
 
 describe('planImport', () => {
   it('should find a re-imported source file and record the same as existing under their derived ids', async () => {
-    // Arrange
+    // Arrange — the server's Tyra lacks her identifier, so her merge adds it
     const copies = await Effect.runPromise(
       placedCopiesOf({ sourceFileFormat }, decodedOf([['tyra', detached(tyraWire)]]))
     )
@@ -158,17 +164,17 @@ describe('planImport', () => {
     const storedTyra = stored({ ...tyraWire, identifier: [], id: derivedId('Patient', 'tyra') })
 
     // Act
-    const { result } = await runAgainst(planImport(copies, matchAgainstServer), [
+    const { result } = await runAgainst(planImport(copies, findCandidatesOnServer), [
       storedSourceFile,
       storedTyra,
     ])
 
     // Assert
     expect({
-      labels: result.entries.map(PlanEntry.labelOf),
+      labels: resolutionOf(result).map(({ label }) => label),
       records: reasonsAndDifferencesOf(result),
     }).toEqual({
-      labels: ['LinkToExisting', 'LinkToExisting'],
+      labels: ['LinkToExisting', 'Update'],
       records: Array.from({ length: 2 }, () => ({
         reason: 'OneIdentifierMatch',
         differences: Option.some([]),
@@ -190,7 +196,7 @@ describe('planImport', () => {
     const storedTyra = stored({ ...tyraWire, identifier: [], id: derivedId('Patient', 'tyra') })
 
     // Act
-    const { result } = await runAgainst(planImport(copies, matchAgainstServer), [storedTyra])
+    const { result } = await runAgainst(planImport(copies, findCandidatesOnServer), [storedTyra])
 
     // Assert
     expect(
@@ -210,7 +216,7 @@ describe('planImport', () => {
     )
 
     // Act
-    const { result } = await runAgainst(planImport(copies, matchAgainstServer), [])
+    const { result } = await runAgainst(planImport(copies, findCandidatesOnServer), [])
 
     // Assert
     expect(
@@ -234,7 +240,7 @@ describe('planImport', () => {
     const copies = await Effect.runPromise(placedCopiesOf({ sourceFileFormat }, ehrAndLabFile()))
 
     // Act
-    const { result } = await runAgainst(planImport(copies, matchAgainstServer), [])
+    const { result } = await runAgainst(planImport(copies, findCandidatesOnServer), [])
 
     // Assert
     const records = result.entries.map(({ record }) => record)
@@ -264,7 +270,7 @@ describe('planImport', () => {
     )
 
     // Act
-    const { result } = await runAgainst(planImport(copies, matchAgainstServer), written)
+    const { result } = await runAgainst(planImport(copies, findCandidatesOnServer), written)
 
     // Assert
     expect({
@@ -301,7 +307,36 @@ describe('planImport', () => {
     }).toEqual({ requests: [], reasons: Array.from({ length: 4 }, () => 'NoMatch') })
   })
 
-  it('should die when its matcher answers about other records than the ones asked', async () => {
+  it.each<{
+    readonly miscounted: string
+    readonly answersOf: (queries: CandidateQueries.Type) => CandidateAnswers.Type
+    readonly defect: string
+  }>([
+    {
+      miscounted: 'one answer too few to its record queries',
+      answersOf: (queries) => {
+        const nothingFound = CandidateAnswers.nothingFound(queries)
+        return CandidateAnswers.make({
+          ...nothingFound,
+          records: nothingFound.records.slice(0, -1),
+        })
+      },
+      defect:
+        'Find candidates gave the wrong number of answers to the record queries: 4 asked, 3 answered',
+    },
+    {
+      miscounted: 'one answer too many to its external reference queries',
+      answersOf: (queries) => {
+        const nothingFound = CandidateAnswers.nothingFound(queries)
+        return CandidateAnswers.make({
+          ...nothingFound,
+          externalReferences: [...nothingFound.externalReferences, []],
+        })
+      },
+      defect:
+        'Find candidates gave the wrong number of answers to the external reference queries: 0 asked, 1 answered',
+    },
+  ])('should die when its findCandidates gives $miscounted', async ({ answersOf, defect }) => {
     // Arrange
     const copies = await Effect.runPromise(
       placedCopiesOf(
@@ -312,13 +347,11 @@ describe('planImport', () => {
         ])
       )
     )
-    const withoutLastRecord: Matcher<never, never> = (records, externalReferences) =>
-      Effect.map(noServer(records, externalReferences), (matched) =>
-        MatchedRecords.make({ ...matched, records: matched.records.slice(0, -1) })
-      )
+    const miscounting: FindCandidates<never, never> = (queries) =>
+      Effect.succeed(answersOf(queries))
 
     // Act
-    const exit = await Effect.runPromiseExit(planImport(copies, withoutLastRecord))
+    const exit = await Effect.runPromiseExit(planImport(copies, miscounting))
 
     // Assert
     expect(
@@ -327,9 +360,9 @@ describe('planImport', () => {
         onFailure: (cause) =>
           Option.match(Cause.dieOption(cause), {
             onNone: () => 'another ending',
-            onSome: (defect) => (defect instanceof Error ? defect.message : 'not an Error'),
+            onSome: (died) => (died instanceof Error ? died.message : 'not an Error'),
           }),
       })
-    ).toMatch(/^The matcher's records are not the ones asked: /u)
+    ).toEqual(defect)
   })
 })

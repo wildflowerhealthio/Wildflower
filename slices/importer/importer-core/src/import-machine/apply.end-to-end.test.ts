@@ -5,7 +5,7 @@ import { Array as Arr, Deferred, Effect, Fiber, Layer, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { ImportPlan, RecordChoice, IncomingRecord, type RecordKey } from '../domain/index.ts'
-import { matchAgainstServer } from '../planning/index.ts'
+import { findCandidatesOnServer } from '../planning/index.ts'
 import { ReviewMachine } from '../review/index.ts'
 import {
   patientsPlannedIn,
@@ -22,7 +22,7 @@ import { initial, type State } from './import-state.ts'
 /**
  * Covers an import end to end, its state in a `Machine` with the real
  * handlers, over a fake registry and a server that holds nothing and
- * accepts every write: picks read, matched and reviewed; a write sent and
+ * accepts every write: picks read, given candidates and reviewed; a write sent and
  * done; and a choice made while a read again is under way, kept when it
  * finishes.
  */
@@ -85,11 +85,11 @@ const emptyServer = (): {
   return { layer: FhirR4ResourcesHttpApiClient.layer.pipe(Layer.provide(httpClient)), requests }
 }
 
-/** The handlers of the machine: the registry's formats, matched against the server. */
+/** The handlers of the machine: the registry's formats, and candidates found on the server. */
 const handle = (
   sideEffect: SideEffect
 ): Effect.Effect<Event, never, FhirR4ResourcesHttpApiClient> =>
-  handleSideEffect({ registry, matcher: matchAgainstServer }, sideEffect)
+  handleSideEffect({ registry, findCandidates: findCandidatesOnServer }, sideEffect)
 
 /** The plan under review at `state`'s phase, while it reviews. */
 const reviewedPlanOf = (state: State): Option.Option<ImportPlan.Type> =>

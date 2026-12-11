@@ -15,15 +15,15 @@ import * as DifferencesMemo from '../domain/differences/differences-memo.ts'
 import {
   type IncomingRecord,
   RecordKey,
-  MatchedExternalReference,
-  MatchedRecord,
+  ExternalReferenceCandidates,
+  RecordWithCandidates,
 } from '../domain/index.ts'
 import * as ImportPlan from '../domain/plan/import-plan.ts'
 import * as PlanEntry from '../domain/plan/plan-entry.ts'
 import * as RecordChoice from '../domain/plan/record-choice.ts'
 import * as Suggestion from '../domain/plan/suggestion.ts'
 import * as PlacedResource from '../domain/records/placed-resource.ts'
-import { groupPlacedResources, MatchedRecords } from '../planning/index.ts'
+import { groupPlacedResources, RecordsWithCandidates } from '../planning/index.ts'
 
 /**
  * Builders for the import plan's tests, entities and operations alike:
@@ -129,26 +129,26 @@ const countingMinter = (): (() => string) => {
   }
 }
 
-/** What Match gives for an import's records and external references, read without a server. */
-type MatchedBy = (
+/** What Find candidates gives for an import's records and external references, read without a server. */
+type CandidatesBy = (
   records: readonly IncomingRecord.Type[],
   externalReferences: readonly LogicalReference.Type[]
-) => MatchedRecords.Type
+) => RecordsWithCandidates.Type
 
 /**
- * Match against a server holding `candidatesByKey`: each record under one of
+ * Find candidates on a server holding `candidatesByKey`: each record under one of
  * their keys with its candidates and nothing under its derived id, every other
  * record and every external reference nothing found.
  */
 const serverHolding =
   (
     candidatesByKey: readonly (readonly [RecordKey.Type, readonly ResourceMatch.Candidate[]])[]
-  ): MatchedBy =>
+  ): CandidatesBy =>
   (records, externalReferences) => {
     const mintId = countingMinter()
-    return MatchedRecords.make({
+    return RecordsWithCandidates.make({
       records: records.map((record) =>
-        MatchedRecord.make(mintId, {
+        RecordWithCandidates.make(mintId, {
           record,
           candidates: Arr.findFirst(candidatesByKey, ([key]) => Equal.equals(key, record.key)).pipe(
             Option.match({ onNone: () => [], onSome: ([, candidates]) => candidates })
@@ -156,7 +156,9 @@ const serverHolding =
           serverRecordUnderDerivedId: Option.none(),
         })
       ),
-      externalReferences: externalReferences.map(MatchedExternalReference.unmatched),
+      externalReferences: ExternalReferenceCandidates.fromEntries(
+        externalReferences.map((externalReference) => [externalReference, []])
+      ),
     })
   }
 
@@ -189,8 +191,8 @@ const storedBrown = stored({
 /** The sample import's copies, in plan order: Tyra from two files, a prescription, and the placeholder Dr. Brown it names. */
 const SAMPLE_COPIES: readonly PlacedResource.Type[] = [tyraA, prescription, drBrown, tyraB]
 
-/** Match against what the server holds of the sample import: Tyra by identifier, Dr. Brown by name. */
-const sampleServer = (): MatchedBy =>
+/** Find candidates on what the server holds of the sample import: Tyra by identifier, Dr. Brown by name. */
+const sampleServer = (): CandidatesBy =>
   serverHolding([
     [PlacedResource.recordKeyOf(tyraA), [candidate(storedTyra, 'certain', 'identifier')]],
     [PlacedResource.recordKeyOf(drBrown), [candidate(storedBrown, 'probable', 'name')]],
@@ -201,9 +203,9 @@ const entryOf = (
   copies: readonly PlacedResource.Type[],
   suggestion: Suggestion.Type
 ): PlanEntry.Type => {
-  const [matchedRecord] = sampleServer()(groupPlacedResources(copies).records, []).records
-  if (matchedRecord === undefined) throw new Error('An entry needs a copy')
-  return PlanEntry.make(matchedRecord, suggestion)
+  const [recordWithCandidates] = sampleServer()(groupPlacedResources(copies).records, []).records
+  if (recordWithCandidates === undefined) throw new Error('An entry needs a copy')
+  return PlanEntry.make(recordWithCandidates, suggestion)
 }
 
 /**
@@ -247,9 +249,11 @@ const samplePlan = (): ImportPlan.Type => {
   const recordReferences = groupPlacedResources(SAMPLE_COPIES).recordReferences
   return ImportPlan.make({
     entries,
-    differencesMemo: DifferencesMemo.of(entries),
+    differencesMemo: DifferencesMemo.make(entries),
     recordReferences,
-    matchedExternalReferences: recordReferences.external.map(MatchedExternalReference.unmatched),
+    externalReferenceCandidates: ExternalReferenceCandidates.fromEntries(
+      recordReferences.external.map((externalReference) => [externalReference, []])
+    ),
   })
 }
 
@@ -266,13 +270,13 @@ const tyraCandidateArbitrary: fc.Arbitrary<ResourceMatch.Candidate> = fc
   .map(({ id, grade, by }) => candidate(storedTyraUnder(id), grade, by))
 
 /**
- * Tyra's record from `a.har` matched: any candidates of a few server Tyras
+ * Tyra's record from `a.har` with candidates: any candidates of a few server Tyras
  * sorted best grade first, and maybe a server Tyra under her derived id, one
  * of the candidates' or another. It includes shapes no one search gives,
  * such as one server resource found twice by different evidence or grade,
  * so a property holds over more than `findCandidates` yields.
  */
-const tyraMatchedArbitrary: fc.Arbitrary<MatchedRecord.Type> = fc
+const tyraWithCandidatesArbitrary: fc.Arbitrary<RecordWithCandidates.Type> = fc
   .record({
     candidates: fc.array(tyraCandidateArbitrary, { maxLength: 5 }),
     serverRecordUnderDerivedId: fc.option(fc.constantFrom('p-1', 'p-4').map(storedTyraUnder), {
@@ -280,7 +284,7 @@ const tyraMatchedArbitrary: fc.Arbitrary<MatchedRecord.Type> = fc
     }),
   })
   .map(({ candidates, serverRecordUnderDerivedId }) =>
-    MatchedRecord.make(countingMinter(), {
+    RecordWithCandidates.make(countingMinter(), {
       record: tyraRecord,
       candidates: Arr.sort(
         candidates,
@@ -349,8 +353,8 @@ export {
   storedTyra,
   storedTyraUnder,
   tyraA,
-  tyraMatchedArbitrary,
+  tyraWithCandidatesArbitrary,
   tyraRecord,
   tyraWire,
 }
-export type { MatchedBy }
+export type { CandidatesBy }

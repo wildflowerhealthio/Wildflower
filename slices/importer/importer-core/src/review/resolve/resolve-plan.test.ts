@@ -10,19 +10,26 @@ import { Equal, HashSet, Option, Schema } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { MatchedRecord, ImportPlan, RecordChoice, PlacedResource } from '../../domain/index.ts'
-import { MatchedRecords } from '../../planning/index.ts'
+import {
+  RecordWithCandidates,
+  ImportPlan,
+  RecordChoice,
+  PlacedResource,
+} from '../../domain/index.ts'
+import { RecordsWithCandidates } from '../../planning/index.ts'
 import {
   candidate,
   copyOf,
   countingMinter,
   detached,
   drBrown,
-  type MatchedBy,
+  type CandidatesBy,
   OTHER_SOURCE,
   prescription,
   prescriptionWire,
   NAMES,
+  samplePlan,
+  serverHolding,
   SOURCE,
   stored,
   storedBrown,
@@ -44,26 +51,26 @@ import * as ImportWrite from './import-write.ts'
  * when a placeholder is written.
  */
 
-/** Match against a server holding `underDerivedId` under `copy`'s derived id and finding `candidates` for it, nothing for any other record. */
+/** Find candidates on a server holding `underDerivedId` under `copy`'s derived id and finding `candidates` for it, nothing for any other record. */
 const serverUnder =
   (
     copy: PlacedResource.Type,
     underDerivedId: FhirResourceWithId,
     candidates: readonly ResourceMatch.Candidate[] = []
-  ): MatchedBy =>
+  ): CandidatesBy =>
   (records, externalReferences) => {
-    const unmatched = MatchedRecords.unmatched(records, externalReferences)
+    const nothingFound = RecordsWithCandidates.nothingFound(records, externalReferences)
     const mintId = countingMinter()
-    return MatchedRecords.make({
-      ...unmatched,
-      records: unmatched.records.map((matchedRecord) =>
-        Equal.equals(matchedRecord.record.key, PlacedResource.recordKeyOf(copy))
-          ? MatchedRecord.make(mintId, {
-              record: matchedRecord.record,
+    return RecordsWithCandidates.make({
+      ...nothingFound,
+      records: nothingFound.records.map((recordWithCandidates) =>
+        Equal.equals(recordWithCandidates.record.key, PlacedResource.recordKeyOf(copy))
+          ? RecordWithCandidates.make(mintId, {
+              record: recordWithCandidates.record,
               candidates,
               serverRecordUnderDerivedId: Option.some(underDerivedId),
             })
-          : matchedRecord
+          : recordWithCandidates
       ),
     })
   }
@@ -210,6 +217,68 @@ describe('resolvePlan, the id each record is written under', () => {
     expect(written.toSorted()).toEqual(
       ['Patient/minted-1', `Patient/${tyra.provisionalId.id}`].toSorted()
     )
+  })
+})
+
+describe('resolvePlan, each record’s label', () => {
+  it('should label each suggested record by its effective choice and what is written for it, Dr. Brown Update for the identifier he adds though he takes no field', () => {
+    // Arrange / Act
+    const labels = resolutionOf(samplePlan()).map(({ label }) => label)
+
+    // Assert
+    expect(labels).toEqual(['Update', 'Create', 'Update'])
+  })
+
+  it('should label a record the reviewer does not add DontAdd', () => {
+    // Arrange
+    const plan = ImportPlan.choose(
+      samplePlan(),
+      [PlacedResource.recordKeyOf(prescription)],
+      RecordChoice.DontAdd()
+    )
+
+    // Act
+    const { label } = resolvedOf(resolutionOf(plan), prescription)
+
+    // Assert
+    expect(label).toBe('DontAdd')
+  })
+
+  it('should label a record that links to a server record and adds nothing Update once it is edited', () => {
+    // Arrange
+    const plan = ImportPlan.setEdit(
+      planWith([tyra], [[tyra, useStoredTyra()]]),
+      PlacedResource.recordKeyOf(tyra),
+      Option.some(detached(tyraWire('tyra', { gender: 'other' })))
+    )
+
+    // Act
+    const { label } = resolvedOf(resolutionOf(plan), tyra)
+
+    // Assert
+    expect(label).toBe('Update')
+  })
+
+  it('should label a record with no choice Open', () => {
+    // Arrange — Tyra matches two server records by identifier, so nothing is suggested
+    const plan = planOf(
+      [tyra],
+      serverHolding([
+        [
+          PlacedResource.recordKeyOf(tyra),
+          [
+            candidate(storedTyra, 'certain', 'identifier'),
+            candidate({ ...storedTyra, id: 'p-2' }, 'certain', 'identifier'),
+          ],
+        ],
+      ])
+    )
+
+    // Act
+    const { label } = resolvedOf(resolutionOf(plan), tyra)
+
+    // Assert
+    expect(label).toBe('Open')
   })
 })
 

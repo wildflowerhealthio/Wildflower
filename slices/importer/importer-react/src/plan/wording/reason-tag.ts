@@ -8,11 +8,15 @@
  */
 import {
   type Difference,
-  MatchedRecord,
+  RecordWithCandidates,
   PlanEntry,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
-import { type PlanResolution, type PossibleMerge } from '@wildflowerhealthio/importer-core/review'
+import {
+  type PlanResolution,
+  type PossibleMerge,
+  type RecordReview,
+} from '@wildflowerhealthio/importer-core/review'
 import { Match } from 'effect'
 
 import * as MergeDifferences from '../merge-differences.ts'
@@ -90,7 +94,7 @@ const reasonTagOf = (
 /**
  * Why `entry` needs a decision, counted for its card's meta line: the
  * existing records that carry its identifier
- * (`MatchedRecord.serverCopiesOf`) when several do, else the search's
+ * (`RecordWithCandidates.candidateServerResources`) when several do, else the search's
  * candidates and the identity fields none of `possibleMerges` differs on.
  */
 const decisionMatchesOf = (
@@ -100,7 +104,7 @@ const decisionMatchesOf = (
   Match.value(entry.suggestion.reason).pipe(
     Match.tag('SeveralIdentifierMatches', () =>
       DecisionMatches.IdentifierMatches({
-        count: MatchedRecord.serverCopiesOf(entry).length,
+        count: RecordWithCandidates.candidateServerResources(entry).length,
       })
     ),
     Match.orElse(() =>
@@ -114,24 +118,11 @@ const decisionMatchesOf = (
     )
   )
 
-/** What {@link suggestionReasonOf} reads of a record. */
-interface SuggestedRecord {
-  readonly entry: PlanEntry.Type
-  /** The existing records it could merge into. */
-  readonly possibleMerges: readonly PossibleMerge[]
-  /** What merging into the existing record its suggestion merges into would change. */
-  readonly suggestedDifferences: readonly Difference.Type[]
-  /** How the plan counts it now. */
-  readonly label: PlanResolution.Label
-  /** How many records of the import reference it. */
-  readonly referrers: number
-}
-
 /**
- * Why a record is suggested what it is, in one line: its row's tag
- * ({@link reasonTagOf}) for a record decided automatically, and what its
- * card's meta line counts (`decisionMetaLine`, never "Not selected") for
- * one that needs a decision.
+ * Why a record is suggested what it is, in one line, from what the review
+ * says of it (`recordReviewOf`): its row's tag ({@link reasonTagOf}) for a
+ * record decided automatically, and what its card's meta line counts
+ * (`decisionMetaLine`, never "Not selected") for one that needs a decision.
  */
 const suggestionReasonOf = ({
   entry,
@@ -139,7 +130,7 @@ const suggestionReasonOf = ({
   suggestedDifferences,
   label,
   referrers,
-}: SuggestedRecord): string => {
+}: RecordReview): string => {
   const { reason } = entry.suggestion
   return isDecided(reason)
     ? reasonTagOf(reason, suggestedDifferences, label)

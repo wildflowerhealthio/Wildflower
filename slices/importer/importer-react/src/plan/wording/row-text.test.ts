@@ -3,7 +3,7 @@ import { FhirResourceSchema, ResourceReferences } from '@wildflowerhealthio/fhir
 import {
   PlanEntry,
   RecordChoice,
-  MatchedRecord,
+  RecordWithCandidates,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type PlanResolution } from '@wildflowerhealthio/importer-core/review'
@@ -16,7 +16,7 @@ import * as RowText from './row-text.ts'
 /** `fields` as a record `a.har` brings, suggested to be saved as new. */
 const entryOf = (fields: object, title: string): PlanEntry.Type =>
   PlanEntry.make(
-    MatchedRecord.unmatched(incomingRecordOf(fields, title)),
+    RecordWithCandidates.nothingFound(incomingRecordOf(fields, title)),
     Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
   )
 
