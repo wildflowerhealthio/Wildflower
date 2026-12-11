@@ -4,8 +4,8 @@ import { WeakTupleMap } from '@wildflowerhealthio/kitchen-sink'
 import { HashMap, HashSet, Match, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ComparableReferences from '../../domain/differences/comparable-references.ts'
 import { differencesOf } from '../../domain/differences/differences-of.ts'
+import * as RepresentativeLiteralMap from '../../domain/differences/representative-literal-map.ts'
 import {
   Difference,
   ExternalReferenceCandidates,
@@ -113,7 +113,7 @@ describe('suggestPlan', () => {
     expect(suggestionsOf(plan)).toEqual(suggestionsOf(samplePlan()))
   })
 
-  it('should hold each record with its candidates, and a differences memo of the comparable references of those records', () => {
+  it('should hold each record with its candidates, and a differences memo of the representative literal map of those records', () => {
     // Arrange
     const { records, recordReferences } = groupPlacedResources(SAMPLE_COPIES)
     const recordsWithCandidates = sampleServer()(records, recordReferences.external)
@@ -131,10 +131,10 @@ describe('suggestPlan', () => {
           idIfSavedAsNew,
         })
       ),
-      comparableReferences: plan.differencesMemo.comparableReferences,
+      representativeLiteralMap: plan.differencesMemo.representativeLiteralMap,
     }).toEqual({
       records: recordsWithCandidates.records,
-      comparableReferences: ComparableReferences.of(recordsWithCandidates.records),
+      representativeLiteralMap: RepresentativeLiteralMap.of(recordsWithCandidates.records),
     })
   })
 
@@ -164,7 +164,7 @@ describe('suggestPlan', () => {
       held: differencesOf(
         IncomingRecord.resourceOf(tyra.record),
         storedTyra,
-        ComparableReferences.of(recordsWithCandidates.records)
+        RepresentativeLiteralMap.of(recordsWithCandidates.records)
       ),
       readByPossibleMerge: true,
     })

@@ -18,9 +18,9 @@ import {
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
 import * as RecordWithCandidates from '../candidates/record-with-candidates.ts'
-import * as ComparableReferences from './comparable-references.ts'
 import * as Difference from './difference.ts'
 import { differencesOf, fieldsRemovedBy } from './differences-of.ts'
+import * as RepresentativeLiteralMap from './representative-literal-map.ts'
 
 /** The differences' fields, those that fill a gap and those that overwrite one, for a whole-value assertion. */
 interface DifferencesSummary {
@@ -39,7 +39,7 @@ const appliedAfter = (
   ])
 
 /** No record of an import to compare references by: each compared as it is, or by its identifier. */
-const NO_RECORDS = ComparableReferences.of([])
+const NO_RECORDS = RepresentativeLiteralMap.of([])
 
 const summaryOf = (differences: readonly Difference.Type[]): DifferencesSummary => ({
   gapFilling: differences.filter(({ _tag }) => _tag === 'FillsGap').map(({ field }) => field),
@@ -272,7 +272,7 @@ describe('differencesOf', () => {
       provisionalId: { _tag: 'Derived', id: 'p-derived' },
     })
     const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
-    const comparable = ComparableReferences.of(
+    const representativeLiteralMap = RepresentativeLiteralMap.of(
       groupPlacedResources([tyra]).records.map((record) =>
         RecordWithCandidates.make(countingMinter(), {
           record,
@@ -295,19 +295,19 @@ describe('differencesOf', () => {
     })
 
     // Act
-    const differences = differencesOf(incoming, existing, comparable)
+    const differences = differencesOf(incoming, existing, representativeLiteralMap)
 
     // Assert
     expect(summaryOf(differences)).toEqual({ gapFilling: [], overwriting: [] })
   })
 
-  it('should give the same two resources other differences under other comparable references', () => {
+  it('should give the same two resources other differences under another representative literal map', () => {
     // Arrange — an Observation naming Tyra by her provisional literal, and its server copy by her server literal
     const tyra = copyOf(detached(tyraWire('tyra')), 'tyra', 'a.har', {
       provisionalId: { _tag: 'Derived', id: 'p-derived' },
     })
     const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
-    const namingTyraAsHerServerCopy = ComparableReferences.of(
+    const namingTyraAsHerServerCopy = RepresentativeLiteralMap.of(
       groupPlacedResources([tyra]).records.map((record) =>
         RecordWithCandidates.make(countingMinter(), {
           record,
@@ -330,8 +330,8 @@ describe('differencesOf', () => {
     })
 
     // Act
-    const differences = [namingTyraAsHerServerCopy, NO_RECORDS].map((comparable) =>
-      summaryOf(differencesOf(incoming, existing, comparable))
+    const differences = [namingTyraAsHerServerCopy, NO_RECORDS].map((representativeLiteralMap) =>
+      summaryOf(differencesOf(incoming, existing, representativeLiteralMap))
     )
 
     // Assert
@@ -347,7 +347,7 @@ describe('differencesOf', () => {
       copyOf(detached({ resourceType: 'Binary', contentType: 'text/plain' }), 'binary', fileName, {
         sourceUrl: Option.some(new URL('https://fhir.example/r4/Binary/report-1')),
       })
-    const comparable = ComparableReferences.of(
+    const representativeLiteralMap = RepresentativeLiteralMap.of(
       RecordsWithCandidates.nothingFound(
         groupPlacedResources([binaryCopy('a.har'), binaryCopy('b.har')]).records,
         []
@@ -370,7 +370,7 @@ describe('differencesOf', () => {
     })
 
     // Act
-    const differences = differencesOf(incoming, existing, comparable)
+    const differences = differencesOf(incoming, existing, representativeLiteralMap)
 
     // Assert
     expect(summaryOf(differences)).toEqual({ gapFilling: [], overwriting: [] })

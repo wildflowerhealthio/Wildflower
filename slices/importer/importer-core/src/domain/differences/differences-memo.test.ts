@@ -6,11 +6,11 @@ import { differencesOf } from './differences-of.ts'
 
 /**
  * Covers the differences memo: the differences of two resources found once
- * per memo, as its comparable references compare them.
+ * per memo, as its representative literal map compares them.
  */
 
 describe('DifferencesMemo.differencesOf', () => {
-  it('should give back the same list for the same two resources, the differences its comparable references find', () => {
+  it('should give back the same list for the same two resources, the differences its representative literal map finds', () => {
     // Arrange
     const memo = DifferencesMemo.of([])
     const incoming = detached(tyraWire('tyra', { gender: 'female' }))
@@ -24,7 +24,7 @@ describe('DifferencesMemo.differencesOf', () => {
     // Assert
     expect({ isSame: first === again, differences: first }).toEqual({
       isSame: true,
-      differences: differencesOf(incoming, existing, memo.comparableReferences),
+      differences: differencesOf(incoming, existing, memo.representativeLiteralMap),
     })
   })
 
