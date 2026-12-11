@@ -47,7 +47,7 @@ const suggestedEntryOf = (
 /**
  * The plan of `recordsWithCandidates`. Every record is suggested from what the
  * server holds of it, with nothing chosen and nothing edited. The entries
- * are in plan order, beside the external references with candidates and
+ * are in plan order, beside the external reference candidates and
  * `recordReferences`. The plan holds the differences memo of those
  * records (`DifferencesMemo.of`), the one every suggestion was measured
  * with.
@@ -91,7 +91,7 @@ const suggestPlan = (
     entries: decideEntriesInMergeOrder(recordsWithCandidates.records, suggestNext),
     recordReferences,
     differencesMemo,
-    externalReferencesWithCandidates: recordsWithCandidates.externalReferences,
+    externalReferenceCandidates: recordsWithCandidates.externalReferences,
   })
 }
 

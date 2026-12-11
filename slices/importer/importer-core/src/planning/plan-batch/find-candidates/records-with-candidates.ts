@@ -7,22 +7,22 @@
 import type { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 
 import {
-  ExternalReferenceWithCandidates,
+  ExternalReferenceCandidates,
   RecordWithCandidates,
   type IncomingRecord,
 } from '../../../domain/index.ts'
 
 /**
- * One record with candidates per incoming record, in plan order, and one external
- * reference with candidates per external reference (`RecordReferences.Type`'s
+ * One record with candidates per incoming record, in plan order, and the
+ * candidates of each external reference (`RecordReferences.Type`'s
  * `external`), in its order.
  */
 interface Type {
   readonly records: readonly RecordWithCandidates.Type[]
-  readonly externalReferences: readonly ExternalReferenceWithCandidates.Type[]
+  readonly externalReferences: ExternalReferenceCandidates.Type
 }
 
-/** The `records` and `externalReferences` with their candidates, one for each record and each external reference of an import. */
+/** The `records` with their candidates, one for each record of an import, beside the candidates of its `externalReferences`. */
 const make = ({ records, externalReferences }: Type): Type => ({ records, externalReferences })
 
 /** `records` and `externalReferences` with nothing found for any of them. */
@@ -32,7 +32,7 @@ const nothingFound = (
 ): Type =>
   make({
     records: records.map(RecordWithCandidates.nothingFound),
-    externalReferences: externalReferences.map(ExternalReferenceWithCandidates.nothingFound),
+    externalReferences: ExternalReferenceCandidates.nothingFound(externalReferences),
   })
 
 export { make, nothingFound }

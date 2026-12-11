@@ -10,7 +10,7 @@ import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, type DateTime, HashMap, Match, Option } from 'effect'
 
 import {
-  ExternalReferenceWithCandidates,
+  ExternalReferenceCandidates,
   type ImportPlan,
   PlanEntry,
   IncomingRecord,
@@ -118,21 +118,20 @@ const namedTargetsOf = (
 }
 
 /**
- * The target of each external reference with candidates: a literal to the one server
- * copy of the record it names (`ExternalReferenceWithCandidates.serverCopiesOf`),
+ * The target of each external reference: a literal to the one server copy of
+ * the record it names (`ExternalReferenceCandidates.serverCopiesOfEach`),
  * none when there are several or none.
  */
 const externalTargetsOf = (
-  externalReferencesWithCandidates: readonly ExternalReferenceWithCandidates.Type[]
+  externalReferenceCandidates: ExternalReferenceCandidates.Type
 ): readonly LogicalReferenceTarget[] =>
-  Arr.filterMap(externalReferencesWithCandidates, (externalReferenceWithCandidates) =>
-    Option.map(
-      onlyElement(ExternalReferenceWithCandidates.serverCopiesOf(externalReferenceWithCandidates)),
-      (serverCopy) => ({
-        logicalReference: externalReferenceWithCandidates.externalReference,
+  Arr.filterMap(
+    ExternalReferenceCandidates.serverCopiesOfEach(externalReferenceCandidates),
+    ([externalReference, serverCopies]) =>
+      Option.map(onlyElement(serverCopies), (serverCopy) => ({
+        logicalReference: externalReference,
         target: ReferenceTable.Literal({ literalReference: literalReferenceOf(serverCopy) }),
-      })
-    )
+      }))
   )
 
 /**
@@ -153,7 +152,7 @@ const externalTargetsOf = (
  *   holds, for a record a source served (a `Binary`); a record not added
  *   keeps the source's URL.
  *
- * An external reference (the plan's external references with candidates) lands
+ * An external reference (the plan's external reference candidates) lands
  * on the one server record found for it by identifier.
  */
 const landReferences = (
@@ -170,7 +169,7 @@ const landReferences = (
   return ReferenceTable.make({
     logicalReferences: [
       ...namedTargetsOf(plan.recordReferences, recordTargets),
-      ...externalTargetsOf(plan.externalReferencesWithCandidates),
+      ...externalTargetsOf(plan.externalReferenceCandidates),
     ],
     provisionalLiterals: recordTargets.flatMap(({ record, target }) =>
       record.provisionalLiterals.map((provisionalLiteral) => ({ provisionalLiteral, target }))

@@ -6,7 +6,7 @@
  */
 import { Array as Arr, Effect } from 'effect'
 
-import { ExternalReferenceWithCandidates, RecordWithCandidates } from '../../../domain/index.ts'
+import { ExternalReferenceCandidates, RecordWithCandidates } from '../../../domain/index.ts'
 import type * as CandidateAnswers from './candidate-answers.ts'
 import type * as CandidateQueries from './candidate-queries.ts'
 import * as RecordsWithCandidates from './records-with-candidates.ts'
@@ -60,9 +60,8 @@ const attributeAnswers = (
       'external reference',
       queries.externalReferences,
       answers.externalReferences,
-      ({ externalReference }, candidates) =>
-        ExternalReferenceWithCandidates.make({ externalReference, candidates })
-    ),
+      ({ externalReference }, candidates) => [externalReference, candidates] as const
+    ).pipe(Effect.map(ExternalReferenceCandidates.fromEntries)),
   }).pipe(Effect.map(RecordsWithCandidates.make))
 
 export { attributeAnswers }
