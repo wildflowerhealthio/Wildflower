@@ -1353,9 +1353,12 @@ own. `landReferences` is a step of resolving.
   reference of the resolved resource beside the record `namedRecordKeys`
   holds under its path.
   **`contributionIfMerged(landed)`** and **`isSavedAsNew(landed)`** read
-  its landed choice, and **`idIfAdded(landed)`** reads off it the id the
-  record is written under or links to: the existing record's, the new
-  record's, or none when it is not added.
+  its landed choice. **`idIfAdded(entry)`** is the id a record is written
+  under or links to, by the entry's effective choice: the existing
+  record's for a merge, the entry's `idIfSavedAsNew` for save as new, none
+  for don't add and for no choice. It reads the entry alone, so resolving
+  has every id before any record lands, and a resolved record's `id` is
+  the same one.
 - **`ImportWrite`** (`import-write.ts`) — **`Ready`** `{ resources }`, one transaction, each
   resource once in plan order (the first written under its literal
   reference), or **`Blocked`** `{ undecided }`, the keys
@@ -1398,10 +1401,9 @@ own. `landReferences` is a step of resolving.
   always gives the same resolution. **`resolvePlan(now, plan)`** resolves
   through a memo of its own, for a caller that resolves a plan once.
   In order:
-  1. Each record that is written or linked gets its id, read off its
-     entry, since the reference table needs every id before any record
-     lands. A merge into existing takes the server record's id. Save as
-     new takes the entry's `idIfSavedAsNew`.
+  1. Each record that is written or linked gets its id
+     (`PlanResolution.idIfAdded`), read off its entry, since the reference
+     table needs every id before any record lands.
   2. `landReferences` says where a reference to each record lands.
   3. Each entry's resource as reviewed (`PlanEntry.reviewedResourceOf`),
      its edit or its record's resource, is resolved by that table (a
