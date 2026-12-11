@@ -1,5 +1,5 @@
 import type { ImportMachine } from '@wildflowerhealthio/importer-core/import-machine'
-import type { Review } from '@wildflowerhealthio/importer-core/review'
+import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import { useValueChangeEffect } from '@wildflowerhealthio/react-kitchen-sink'
 import { StepIndicator } from '@wildflowerhealthio/react-tundraish'
 import { type Data, Match, Option } from 'effect'
@@ -75,14 +75,17 @@ const readStatusOf: (phase: PhaseChoosingFiles) => ReadStatus =
     })
   )
 
-/** The review a phase that holds one holds: Reviewing's under review, Writing's sent, Done's written. */
-const reviewOf: (phase: PhaseHoldingReview) => Review = Match.type<PhaseHoldingReview>().pipe(
-  Match.tagsExhaustive({
-    Reviewing: ({ reviewing }) => reviewing.review,
-    Writing: ({ review }) => review,
-    Done: ({ review }) => review,
-  })
-)
+/**
+ * The Review machine at the review a phase that holds one holds:
+ * Reviewing's own, and at Writing and Done the machine back at the review
+ * sent or written (`ReviewMachine.resumeReviewing`).
+ */
+const reviewMachineStateOf: (phase: PhaseHoldingReview) => ReviewMachine.State =
+  Match.type<PhaseHoldingReview>().pipe(
+    Match.tag('Reviewing', ({ reviewing }) => reviewing),
+    Match.tag('Writing', 'Done', ({ review }) => ReviewMachine.resumeReviewing(review)),
+    Match.exhaustive
+  )
 
 /**
  * The importer flow. Takes no props — it reads everything from router context.
@@ -131,7 +134,7 @@ const ImporterScreen = (): JSX.Element => {
       />
     )),
     Match.tag('Reviewing', 'Writing', 'Done', (phase) => (
-      <ImportActionsProvider actions={actions} plan={reviewOf(phase).plan}>
+      <ImportActionsProvider actions={actions} reviewMachineState={reviewMachineStateOf(phase)}>
         <ReviewedPlan phase={phase} onImportMoreFiles={handleImportMoreFiles} />
       </ImportActionsProvider>
     )),

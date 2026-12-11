@@ -147,7 +147,7 @@ const applyReadAgainFinished = ({
  *
  * @remarks
  * No event of its own: each event of the reviewer's that changes the plan
- * ends here, with the plan it gives.
+ * ends here, with the plan it changes to ({@link planChangedBy}).
  */
 const applyPlanChanged = ({
   state,
@@ -165,57 +165,37 @@ const applyPlanChanged = ({
     sideEffects: [],
   })
 
-/** A choice was made: the plan with it (`ImportPlan.choose`, {@link applyPlanChanged}). */
-const applyChoiceMade = ({
-  state,
-  event: { keys, choice },
-}: {
-  readonly state: State
-  readonly event: Data.TaggedEnum.Value<Event, 'ChoiceMade'>
-}): Outcome => applyPlanChanged({ state, plan: ImportPlan.choose(state.review.plan, keys, choice) })
-
-/** Choices were reset: the plan with the reset (`ImportPlan.reset`, {@link applyPlanChanged}). */
-const applyChoicesReset = ({
-  state,
-  event: { keys },
-}: {
-  readonly state: State
-  readonly event: Data.TaggedEnum.Value<Event, 'ChoicesReset'>
-}): Outcome => applyPlanChanged({ state, plan: ImportPlan.reset(state.review.plan, keys) })
-
 /**
- * An existing record was picked: the plan with the record merged into it
- * (`chooseExisting`, {@link applyPlanChanged}). Nothing changes when the
- * plan holds no entry for the record.
+ * The plan `event` changes `state`'s plan to.
+ *
+ * - `ChoiceMade`: the plan with the choice (`ImportPlan.choose`).
+ * - `ChoicesReset`: the plan with the reset (`ImportPlan.reset`).
+ * - `ExistingRecordPicked`: the plan with the record merged into the
+ *   existing record picked (`chooseExisting`).
+ * - `RecordEditSet`: the plan with the record edited, or its edit removed
+ *   (`ImportPlan.setEdit`).
+ *
+ * @returns `None` when `event` changes no plan: Write asked, and an
+ *   existing record picked or an edit for a record the plan holds no entry
+ *   for.
  */
-const applyExistingRecordPicked = ({
-  state,
-  event: { key, existing },
+const planChangedBy = ({
+  state: {
+    review: { plan },
+  },
+  event,
 }: {
   readonly state: State
-  readonly event: Data.TaggedEnum.Value<Event, 'ExistingRecordPicked'>
-}): Outcome =>
-  pipe(
-    chooseExisting(state.review.plan, key, existing),
-    Option.map((plan) => applyPlanChanged({ state, plan })),
-    Option.getOrElse(() => Machine.Outcome.Unchanged())
-  )
-
-/**
- * A record was edited, or its edit removed: the plan with it
- * (`ImportPlan.setEdit`, {@link applyPlanChanged}). Nothing changes when
- * the plan holds no entry for the record.
- */
-const applyRecordEditSet = ({
-  state,
-  event: { key, edit },
-}: {
-  readonly state: State
-  readonly event: Data.TaggedEnum.Value<Event, 'RecordEditSet'>
-}): Outcome =>
-  ImportPlan.has(state.review.plan, key)
-    ? applyPlanChanged({ state, plan: ImportPlan.setEdit(state.review.plan, key, edit) })
-    : Machine.Outcome.Unchanged()
+  readonly event: Event
+}): Option.Option<ImportPlan.Type> =>
+  Event.$match(event, {
+    ChoiceMade: ({ keys, choice }) => Option.some(ImportPlan.choose(plan, keys, choice)),
+    ChoicesReset: ({ keys }) => Option.some(ImportPlan.reset(plan, keys)),
+    ExistingRecordPicked: ({ key, existing }) => chooseExisting(plan, key, existing),
+    RecordEditSet: ({ key, edit }) =>
+      ImportPlan.has(plan, key) ? Option.some(ImportPlan.setEdit(plan, key, edit)) : Option.none(),
+    WriteAsked: () => Option.none(),
+  })
 
 /**
  * A write was asked: hand on the review and its write's resources when the
@@ -241,26 +221,49 @@ const applyWriteAsked = ({
  * `state` after `event`.
  *
  * - A choice, a reset, an existing record picked or a record edited: the
- *   plan with it, the choices and edits not kept cleared. An existing
- *   record picked, or an edit, for a record the plan holds no entry for
+ *   plan it changes to ({@link planChangedBy}), the choices and edits not
+ *   kept cleared ({@link applyPlanChanged}). One that changes no plan
  *   changes nothing.
  * - Write asked: hand on the batch ready to write, when it is.
  */
-// oxlint-disable no-shadow -- each match case's `event` is the outer one, narrowed
 const apply = ({ state, event }: { readonly state: State; readonly event: Event }): Outcome =>
-  Event.$match(event, {
-    ChoiceMade: (event) => applyChoiceMade({ state, event }),
-    ChoicesReset: (event) => applyChoicesReset({ state, event }),
-    ExistingRecordPicked: (event) => applyExistingRecordPicked({ state, event }),
-    RecordEditSet: (event) => applyRecordEditSet({ state, event }),
-    WriteAsked: (event) => applyWriteAsked({ state, event }),
-  })
-// oxlint-enable no-shadow
+  event._tag === 'WriteAsked'
+    ? applyWriteAsked({ state, event })
+    : pipe(
+        planChangedBy({ state, event }),
+        Option.map((plan) => applyPlanChanged({ state, plan })),
+        Option.getOrElse(() => Machine.Outcome.Unchanged())
+      )
+
+/**
+ * The keys of the records whose edit `event` removes from `state`'s plan:
+ * those edited in it whose edit the plan `event` changes it to
+ * ({@link planChangedBy}) no longer holds (`ImportPlan.keysWithEditRemoved`).
+ * None when `event` changes no plan. Nothing is resolved.
+ *
+ * @remarks
+ * A choice removes an edit when it moves where the edit starts.
+ */
+const editsRemovedBy = ({
+  state,
+  event,
+}: {
+  readonly state: State
+  readonly event: Event
+}): readonly RecordKey.Type[] =>
+  pipe(
+    planChangedBy({ state, event }),
+    Option.match({
+      onNone: () => [],
+      onSome: (after) => ImportPlan.keysWithEditRemoved({ before: state.review.plan, after }),
+    })
+  )
 
 export {
   apply,
   applyReadAgainFinished,
   applyReadAgainStarted,
+  editsRemovedBy,
   Event,
   resumeReviewing,
   startReviewing,
