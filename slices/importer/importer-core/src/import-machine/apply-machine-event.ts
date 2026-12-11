@@ -20,7 +20,7 @@ import { ReviewMachine } from '../review/index.ts'
 import { WritingMachine } from '../writing/index.ts'
 import type { Event } from './import-event.ts'
 import { SideEffect } from './import-side-effect.ts'
-import { Phase, type State, type StateAt, type Transition } from './import-state.ts'
+import { State, type Transition } from './import-state.ts'
 
 /**
  * `state` after a machine's `outcome`.
@@ -63,29 +63,26 @@ const applyPlanningEventAtPlanning = ({
   state,
   event: { event: planningEvent },
 }: {
-  readonly state: StateAt<'Planning'>
+  readonly state: Data.TaggedEnum.Value<State, 'Planning'>
   readonly event: Data.TaggedEnum.Value<Event, 'PlanningMachine'>
 }): Transition =>
   applyMachineOutcome({
     state,
-    outcome: PlanningMachine.apply({ state: state.phase.planning, event: planningEvent }),
-    destinationWhenContinues: (planning) => ({ ...state, phase: Phase.Planning({ planning }) }),
+    outcome: PlanningMachine.apply({ state: state.planning, event: planningEvent }),
+    destinationWhenContinues: (planning) => State.Planning({ planning }),
     sideEffectWrapper: SideEffect.PlanningMachine,
     transitionWhenFinished: (plannedBatch) => ({
-      destination: {
-        ...state,
-        phase: Phase.Reviewing({
-          reviewing: ReviewMachine.startReviewing(plannedBatch),
-          requestedSettings: RequestedSettings.empty,
-          readAgain: Option.none(),
-          lastReadAgainFailure: Option.none(),
-          lastWriteFailure: Option.none(),
-        }),
-      },
+      destination: State.Reviewing({
+        reviewing: ReviewMachine.startReviewing(plannedBatch),
+        requestedSettings: RequestedSettings.empty,
+        readAgain: Option.none(),
+        lastReadAgainFailure: Option.none(),
+        lastWriteFailure: Option.none(),
+      }),
       sideEffects: [],
     }),
     transitionWhenFailed: () => ({
-      destination: { ...state, phase: Phase.Failed() },
+      destination: State.Failed(),
       sideEffects: [],
     }),
   })
@@ -100,43 +97,35 @@ const applyPlanningEventAtReviewing = ({
   state,
   event: { event: planningEvent },
 }: {
-  readonly state: StateAt<'Reviewing'>
+  readonly state: Data.TaggedEnum.Value<State, 'Reviewing'>
   readonly event: Data.TaggedEnum.Value<Event, 'PlanningMachine'>
 }): Transition =>
-  Option.match(state.phase.readAgain, {
+  Option.match(state.readAgain, {
     onNone: () => ({ destination: state, sideEffects: [] }),
     onSome: (readAgain) =>
       applyMachineOutcome({
         state,
         outcome: PlanningMachine.apply({ state: readAgain, event: planningEvent }),
-        destinationWhenContinues: (continuedReadAgain) => ({
-          ...state,
-          phase: Phase.Reviewing({ ...state.phase, readAgain: Option.some(continuedReadAgain) }),
-        }),
+        destinationWhenContinues: (continuedReadAgain) =>
+          State.Reviewing({ ...state, readAgain: Option.some(continuedReadAgain) }),
         sideEffectWrapper: SideEffect.PlanningMachine,
         transitionWhenFinished: (plannedBatch) => ({
-          destination: {
+          destination: State.Reviewing({
             ...state,
-            phase: Phase.Reviewing({
-              ...state.phase,
-              reviewing: ReviewMachine.applyReadAgainFinished({
-                state: state.phase.reviewing,
-                plannedBatch,
-              }),
-              readAgain: Option.none(),
+            reviewing: ReviewMachine.applyReadAgainFinished({
+              state: state.reviewing,
+              plannedBatch,
             }),
-          },
+            readAgain: Option.none(),
+          }),
           sideEffects: [],
         }),
         transitionWhenFailed: (failedSideEffect) => ({
-          destination: {
+          destination: State.Reviewing({
             ...state,
-            phase: Phase.Reviewing({
-              ...state.phase,
-              readAgain: Option.none(),
-              lastReadAgainFailure: Option.some(failedSideEffect),
-            }),
-          },
+            readAgain: Option.none(),
+            lastReadAgainFailure: Option.some(failedSideEffect),
+          }),
           sideEffects: [],
         }),
       }),
@@ -152,33 +141,27 @@ const applyReviewEventAtReviewing = ({
   state,
   event: { event: reviewEvent },
 }: {
-  readonly state: StateAt<'Reviewing'>
+  readonly state: Data.TaggedEnum.Value<State, 'Reviewing'>
   readonly event: Data.TaggedEnum.Value<Event, 'ReviewMachine'>
 }): Transition =>
-  reviewEvent._tag === 'WriteAsked' && Option.isSome(state.phase.readAgain)
+  reviewEvent._tag === 'WriteAsked' && Option.isSome(state.readAgain)
     ? { destination: state, sideEffects: [] }
     : applyMachineOutcome({
         state,
-        outcome: ReviewMachine.apply({ state: state.phase.reviewing, event: reviewEvent }),
-        destinationWhenContinues: (reviewing) => ({
-          ...state,
-          phase: Phase.Reviewing({ ...state.phase, reviewing }),
-        }),
+        outcome: ReviewMachine.apply({ state: state.reviewing, event: reviewEvent }),
+        destinationWhenContinues: (reviewing) => State.Reviewing({ ...state, reviewing }),
         sideEffectWrapper: ({ sideEffect }: { readonly sideEffect: never }) =>
           Function.absurd(sideEffect),
         transitionWhenFinished: ({ review, resources }) => {
           const { destination: writingDestination, sideEffects: writingSideEffects } =
             WritingMachine.startWritingResources(resources)
           return {
-            destination: {
-              ...state,
-              phase: Phase.Writing({
-                review,
-                writing: writingDestination,
-                requestedSettings: state.phase.requestedSettings,
-                lastReadAgainFailure: state.phase.lastReadAgainFailure,
-              }),
-            },
+            destination: State.Writing({
+              review,
+              writing: writingDestination,
+              requestedSettings: state.requestedSettings,
+              lastReadAgainFailure: state.lastReadAgainFailure,
+            }),
             sideEffects: writingSideEffects.map((sideEffect) =>
               SideEffect.WritingMachine({ sideEffect })
             ),
@@ -192,32 +175,26 @@ const applyWritingEventAtWriting = ({
   state,
   event: { event: writingEvent },
 }: {
-  readonly state: StateAt<'Writing'>
+  readonly state: Data.TaggedEnum.Value<State, 'Writing'>
   readonly event: Data.TaggedEnum.Value<Event, 'WritingMachine'>
 }): Transition =>
   applyMachineOutcome({
     state,
-    outcome: WritingMachine.apply({ state: state.phase.writing, event: writingEvent }),
-    destinationWhenContinues: (writing) => ({
-      ...state,
-      phase: Phase.Writing({ ...state.phase, writing }),
-    }),
+    outcome: WritingMachine.apply({ state: state.writing, event: writingEvent }),
+    destinationWhenContinues: (writing) => State.Writing({ ...state, writing }),
     sideEffectWrapper: SideEffect.WritingMachine,
     transitionWhenFinished: () => ({
-      destination: { ...state, phase: Phase.Done({ review: state.phase.review }) },
+      destination: State.Done({ review: state.review }),
       sideEffects: [],
     }),
     transitionWhenFailed: (failure) => ({
-      destination: {
-        ...state,
-        phase: Phase.Reviewing({
-          reviewing: ReviewMachine.resumeReviewing(state.phase.review),
-          requestedSettings: state.phase.requestedSettings,
-          readAgain: Option.none(),
-          lastReadAgainFailure: state.phase.lastReadAgainFailure,
-          lastWriteFailure: Option.some(failure),
-        }),
-      },
+      destination: State.Reviewing({
+        reviewing: ReviewMachine.resumeReviewing(state.review),
+        requestedSettings: state.requestedSettings,
+        readAgain: Option.none(),
+        lastReadAgainFailure: state.lastReadAgainFailure,
+        lastWriteFailure: Option.some(failure),
+      }),
       sideEffects: [],
     }),
   })
