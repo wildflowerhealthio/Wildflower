@@ -7,6 +7,7 @@ import {
   type PlanEntry,
   RecordChoice,
 } from '@wildflowerhealthio/importer-core/domain'
+import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
 import type { JSX } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -16,7 +17,7 @@ import { useImportActions } from './import-actions-context.ts'
 import { ImportActionsProvider } from './import-actions-provider.tsx'
 import { stubNativeDialogPerTest } from './native-dialog.test-helpers.ts'
 import { importActionsOf } from './plan-contexts.test-helpers.tsx'
-import { observationPlanOf } from './plan.test-helpers.ts'
+import { batchOf, observationPlanOf, READ_AT } from './plan.test-helpers.ts'
 
 stubNativeDialogPerTest()
 
@@ -50,9 +51,14 @@ const editedPlan = (): {
   return { plan, newEntry, storedEntry }
 }
 
+/** The Review machine started reviewing `plan`, read from the batch {@link batchOf} gives at {@link READ_AT}. */
+const reviewingOf = (plan: ImportPlan.Type): ReviewMachine.State =>
+  ReviewMachine.startReviewing({ ...batchOf(plan), readAt: READ_AT, plan })
+
 /**
- * The provider over `plan` and the screen's actions `screenActions`; the
- * actions it provides are read through the returned getter.
+ * The provider over the Review machine reviewing `plan` and the screen's
+ * actions `screenActions`; the actions it provides are read through the
+ * returned getter.
  */
 const renderHost = (
   plan: ImportPlan.Type,
@@ -67,7 +73,7 @@ const renderHost = (
     return null
   }
   const ui = (over: ImportPlan.Type): JSX.Element => (
-    <ImportActionsProvider actions={screenActions} plan={over}>
+    <ImportActionsProvider actions={screenActions} reviewing={reviewingOf(over)}>
       <Probe />
     </ImportActionsProvider>
   )
@@ -83,16 +89,16 @@ const renderHost = (
   }
 }
 
-/** The screen's `makeChoice`, resolving `Changed` as the screen's does once it delivers. */
-const makeChoiceChanging = (): ReturnType<typeof vi.fn<ImportActions['makeChoice']>> =>
-  vi.fn<ImportActions['makeChoice']>(() => Promise.resolve('Changed'))
+/** The screen's `changeChoices`, resolving `Changed` as the screen's does once it delivers. */
+const changeChoicesChanging = (): ReturnType<typeof vi.fn<ImportActions['changeChoices']>> =>
+  vi.fn<ImportActions['changeChoices']>(() => Promise.resolve('Changed'))
 
 describe('ImportActionsProvider', () => {
   it('makes a change that removes no edit at once, asking nothing, and resolves Changed', async () => {
     // Arrange
     const { plan, newEntry } = editedPlan()
-    const makeChoice = makeChoiceChanging()
-    const { providedActions } = renderHost(plan, importActionsOf({ makeChoice }))
+    const changeChoices = changeChoicesChanging()
+    const { providedActions } = renderHost(plan, importActionsOf({ changeChoices }))
 
     // Act
     const outcome = providedActions().makeChoice([newEntry.record.key], RecordChoice.DontAdd())
@@ -100,11 +106,18 @@ describe('ImportActionsProvider', () => {
     // Assert
     expect({
       outcome: await outcome,
-      made: makeChoice.mock.calls,
+      made: changeChoices.mock.calls,
       asked: screen.queryByRole('dialog') !== null,
     }).toEqual({
       outcome: 'Changed',
-      made: [[[newEntry.record.key], RecordChoice.DontAdd()]],
+      made: [
+        [
+          ReviewMachine.Event.ChoiceMade({
+            keys: [newEntry.record.key],
+            choice: RecordChoice.DontAdd(),
+          }),
+        ],
+      ],
       asked: false,
     })
   })
@@ -112,8 +125,8 @@ describe('ImportActionsProvider', () => {
   it('asks before a change of one record that removes its edit, resolving Cancelled and making nothing on Cancel, and Changed once made on Change and remove edits', async () => {
     // Arrange
     const { plan, storedEntry } = editedPlan()
-    const makeChoice = makeChoiceChanging()
-    const { providedActions } = renderHost(plan, importActionsOf({ makeChoice }))
+    const changeChoices = changeChoicesChanging()
+    const { providedActions } = renderHost(plan, importActionsOf({ changeChoices }))
     const confirm = (): HTMLElement =>
       screen.getByRole('dialog', { name: 'Remove your edits to this record?' })
     const dontAddStored = (): Promise<ChoiceChangeOutcome> => {
@@ -128,7 +141,7 @@ describe('ImportActionsProvider', () => {
     const cancelled = dontAddStored()
     const line = within(confirm()).getByText(/^Your edits were made/u).textContent
     await userEvent.click(within(confirm()).getByRole('button', { name: 'Cancel' }))
-    const afterCancel = { outcome: await cancelled, made: makeChoice.mock.calls.length }
+    const afterCancel = { outcome: await cancelled, made: changeChoices.mock.calls.length }
     const confirmed = dontAddStored()
     await userEvent.click(
       within(confirm()).getByRole('button', { name: 'Change and remove edits' })
@@ -139,13 +152,20 @@ describe('ImportActionsProvider', () => {
       line,
       afterCancel,
       outcome: await confirmed,
-      made: makeChoice.mock.calls,
+      made: changeChoices.mock.calls,
       stillAsked: screen.queryByRole('dialog') !== null,
     }).toEqual({
       line: "Your edits were made for this record's current choice, so changing it removes them. What you typed will be lost.",
       afterCancel: { outcome: 'Cancelled', made: 0 },
       outcome: 'Changed',
-      made: [[[storedEntry.record.key], RecordChoice.DontAdd()]],
+      made: [
+        [
+          ReviewMachine.Event.ChoiceMade({
+            keys: [storedEntry.record.key],
+            choice: RecordChoice.DontAdd(),
+          }),
+        ],
+      ],
       stillAsked: false,
     })
   })
@@ -183,12 +203,8 @@ describe('ImportActionsProvider', () => {
       ...IncomingRecord.resourceOf(storedEntry.record),
       id: 'other-stored',
     }
-    const resetChoices = vi.fn<ImportActions['resetChoices']>()
-    const pickExistingRecord = vi.fn<ImportActions['pickExistingRecord']>()
-    const { providedActions } = renderHost(
-      notAddedThenEdited,
-      importActionsOf({ resetChoices, pickExistingRecord })
-    )
+    const changeChoices = vi.fn<ImportActions['changeChoices']>()
+    const { providedActions } = renderHost(notAddedThenEdited, importActionsOf({ changeChoices }))
     const cancel = async (): Promise<void> => {
       await userEvent.click(
         within(screen.getByRole('dialog', { name: 'Remove your edits to this record?' })).getByRole(
@@ -213,17 +229,16 @@ describe('ImportActionsProvider', () => {
     // Assert
     expect({
       outcomes: [await reset, await pick],
-      resets: resetChoices.mock.calls.length,
-      picks: pickExistingRecord.mock.calls.length,
-    }).toEqual({ outcomes: ['Cancelled', 'Cancelled'], resets: 0, picks: 0 })
+      changes: changeChoices.mock.calls.length,
+    }).toEqual({ outcomes: ['Cancelled', 'Cancelled'], changes: 0 })
   })
 
   it('provides one actions object while the screen’s stay the same, reading the plan as it is when called', () => {
     // Arrange — the plan given first has no edit, so only the plan given after can ask
     const { plan, storedEntry } = editedPlan()
     const unedited = ImportPlan.setEdit(plan, storedEntry.record.key, Option.none())
-    const makeChoice = makeChoiceChanging()
-    const { providedActions, renderOver } = renderHost(unedited, importActionsOf({ makeChoice }))
+    const changeChoices = changeChoicesChanging()
+    const { providedActions, renderOver } = renderHost(unedited, importActionsOf({ changeChoices }))
     const first = providedActions()
 
     // Act
@@ -236,7 +251,7 @@ describe('ImportActionsProvider', () => {
     expect({
       same: providedActions() === first,
       asked: screen.queryByRole('dialog', { name: 'Remove your edits to this record?' }) !== null,
-      made: makeChoice.mock.calls.length,
+      made: changeChoices.mock.calls.length,
     }).toEqual({ same: true, asked: true, made: 0 })
   })
 })
