@@ -79,7 +79,7 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 
 - A **resource** is a FHIR value in hand. A **record** is the identity several resources are copies of. The plan is about records.
 - A **copy** is one record as one file set brought it. Its value is a **placed resource** (`PlacedResource`): its resource, its file set, its importer-assigned key, its provisional id, its title, and whether it is a placeholder.
-- A **provisional id** is the id Place gives a resource before it is written (`PlacedResource.ProvisionalId`). A `Derived` one comes from the record's key identifier, or from a source file's bytes and name, and is the same on every import. A `Minted` one is random, and new on every read.
+- A **provisional id** is the id Place gives a resource before it is written (`importer-fundamentals`' `ProvisionalId`). A `Derived` one comes from the record's key identifier, or from a source file's bytes and name, and is the same on every import. A `Minted` one is random, and new on every read.
 - A record's **key identifier** is its first identifier, when that one has both a system and a value.
 - An **importer-assigned key** is the key the importer gives each copy in a batch (`importerAssignedKey`): its file set's prefix before the decoder's own key for the record. It is unique within the batch and means nothing outside it.
 - A **placeholder** is a record only a reference names. Place adds it to the file set from what the reference says of it. A **decoded record** is one a file brought.
