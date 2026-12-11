@@ -34,7 +34,9 @@ interface ReviewedPlanProps {
  * It exists only while the phase holds a review, so it always has one to
  * show. The import's machine makes the review: the page resolves nothing.
  * The components under it that call the import's actions read them with
- * `useImportActions`, so the screen provides them above it.
+ * `useImportActions`, so the screen provides them above it. At Writing
+ * the page says no choices or edits not kept, whatever the Review
+ * machine's state the write was asked from holds.
  */
 const ReviewedPlan = ({ phase, onImportMoreFiles }: ReviewedPlanProps): JSX.Element =>
   Match.value(phase).pipe(
@@ -61,7 +63,7 @@ const ReviewedPlan = ({ phase, onImportMoreFiles }: ReviewedPlanProps): JSX.Elem
           editsNotKept={editsNotKept.length}
         />
       ),
-      Writing: ({ review, requestedSettings, lastReadAgainFailure }) => (
+      Writing: ({ reviewing: { review }, requestedSettings, lastReadAgainFailure }) => (
         <ImportPlanPage
           review={review}
           writeFailure={Option.none()}
@@ -77,7 +79,7 @@ const ReviewedPlan = ({ phase, onImportMoreFiles }: ReviewedPlanProps): JSX.Elem
           editsNotKept={0}
         />
       ),
-      Done: ({ review }) => (
+      Done: ({ reviewing: { review } }) => (
         <WriteCompleteNotice
           totals={review.totals}
           batch={review}
@@ -88,4 +90,3 @@ const ReviewedPlan = ({ phase, onImportMoreFiles }: ReviewedPlanProps): JSX.Elem
   )
 
 export { ReviewedPlan }
-export type { PhaseHoldingReview }
