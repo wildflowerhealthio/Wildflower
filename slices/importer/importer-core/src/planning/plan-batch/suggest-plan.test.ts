@@ -8,7 +8,7 @@ import { differencesOf } from '../../domain/differences/differences-of.ts'
 import * as EquivalentLiteralReferences from '../../domain/differences/equivalent-literal-references.ts'
 import {
   Difference,
-  ExternalReferenceCandidates,
+  ExternalReferenceMatches,
   RecordWithCandidates,
   ImportPlan,
   PlanEntry,
@@ -18,7 +18,7 @@ import {
 } from '../../domain/index.ts'
 import { possibleMergeIntoPicked, possibleMergesOf } from '../../review/index.ts'
 import {
-  candidate,
+  exactMatches,
   copyOf,
   detached,
   drBrownWire,
@@ -124,9 +124,9 @@ describe('suggestPlan', () => {
     // Assert
     expect({
       records: plan.entries.map(
-        ({ record, candidates, serverRecordUnderDerivedId, idIfSavedAsNew }) => ({
+        ({ record, searchResult, serverRecordUnderDerivedId, idIfSavedAsNew }) => ({
           record,
-          candidates,
+          searchResult,
           serverRecordUnderDerivedId,
           idIfSavedAsNew,
         })
@@ -179,10 +179,7 @@ describe('suggestPlan', () => {
     const key = PlacedResource.recordKeyOf(tyra)
 
     // Act
-    const plan = planOf(
-      [tyra],
-      serverHolding([[key, [candidate(storedTyra, 'certain', 'identifier')]]])
-    )
+    const plan = planOf([tyra], serverHolding([[key, exactMatches(storedTyra)]]))
 
     // Assert
     const differences = Option.match(possibleMergeIntoPicked(plan, key, storedTyra), {
@@ -225,8 +222,8 @@ describe('suggestPlan', () => {
       'b.pdf'
     )
     const match = serverHolding([
-      [PlacedResource.recordKeyOf(first), [candidate(sharedStored, 'certain', 'identifier')]],
-      [PlacedResource.recordKeyOf(second), [candidate(sharedStored, 'certain', 'identifier')]],
+      [PlacedResource.recordKeyOf(first), exactMatches(sharedStored)],
+      [PlacedResource.recordKeyOf(second), exactMatches(sharedStored)],
     ])
 
     // Act
@@ -268,11 +265,8 @@ describe('suggestPlan', () => {
       'b.pdf'
     )
     const match = serverHolding([
-      [
-        PlacedResource.recordKeyOf(placeholder),
-        [candidate(namelessStored, 'certain', 'identifier')],
-      ],
-      [PlacedResource.recordKeyOf(decoded), [candidate(namelessStored, 'certain', 'identifier')]],
+      [PlacedResource.recordKeyOf(placeholder), exactMatches(namelessStored)],
+      [PlacedResource.recordKeyOf(decoded), exactMatches(namelessStored)],
     ])
 
     // Act
@@ -303,25 +297,27 @@ describe('suggestPlan', () => {
     ])
   })
 
-  it('should keep the stored candidates of each reference no record of the import resolves', () => {
+  it('should keep the exact matches of each reference no record of the import resolves', () => {
     // Arrange
     const tyraReference = LogicalReference.make(
       'Patient',
       Option.getOrThrow(DetachedResource.keyIdentifierOf(tyraA.resource))
     )
-    const candidates = [candidate(storedTyra, 'certain', 'identifier')]
+    const resourcesFoundExactlyByIdentifier = [storedTyra]
 
     // Act
     const plan = planOf([prescription], (records) =>
       RecordsWithCandidates.make({
         records: records.map(RecordWithCandidates.nothingFound),
-        externalReferences: ExternalReferenceCandidates.fromEntries([[tyraReference, candidates]]),
+        externalReferenceMatches: ExternalReferenceMatches.fromEntries([
+          [tyraReference, resourcesFoundExactlyByIdentifier],
+        ]),
       })
     )
 
     // Assert
-    expect(plan.externalReferenceCandidates).toEqual(
-      ExternalReferenceCandidates.fromEntries([[tyraReference, candidates]])
+    expect(plan.externalReferenceMatches).toEqual(
+      ExternalReferenceMatches.fromEntries([[tyraReference, resourcesFoundExactlyByIdentifier]])
     )
   })
 })

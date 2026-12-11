@@ -1,11 +1,13 @@
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { LogicalReference, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
-import { Option } from 'effect'
+import { Option, Record } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { groupPlacedResources, RecordsWithCandidates } from '../../planning/index.ts'
 import {
-  candidate,
+  exactMatches,
+  fuzzyMatches,
   countingMinter,
   detached,
   storedBrown,
@@ -15,13 +17,13 @@ import {
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
 import * as IncomingRecord from '../records/incoming-record.ts'
-import * as ExternalReferenceCandidates from './external-reference-candidates.ts'
+import * as ExternalReferenceMatches from './external-reference-matches.ts'
 import * as RecordWithCandidates from './record-with-candidates.ts'
 
 /**
- * Covers a record with candidates and external reference candidates: nothing found
+ * Covers a record with candidates and external reference matches: nothing found
  * for either, a record's id if saved as new, a record's server copies, the
- * candidates found by identifier, and the look-alikes a suggestion counts.
+ * resources found exactly by identifier, and the fuzzy matches a suggestion counts.
  */
 
 /** A minter that draws `drawn-1`, `drawn-2`, … and counts its calls in `calls`. */
@@ -57,12 +59,12 @@ describe('RecordsWithCandidates.nothingFound', () => {
       records: [
         {
           record: tyraRecord,
-          candidates: [],
+          searchResult: ResourceMatch.NothingFound(),
           serverRecordUnderDerivedId: Option.none(),
           idIfSavedAsNew: IncomingRecord.provisionalIdOf(tyraRecord).id,
         },
       ],
-      externalReferences: ExternalReferenceCandidates.fromEntries([[TYRA_REFERENCE, []]]),
+      externalReferenceMatches: ExternalReferenceMatches.fromEntries([[TYRA_REFERENCE, []]]),
     })
   })
 })
@@ -75,7 +77,7 @@ describe('RecordWithCandidates.make, the id if saved as new', () => {
     // Act
     const withCandidates = RecordWithCandidates.make(mintId, {
       record: tyraRecord,
-      candidates: [candidate(storedTyra, 'certain', 'identifier')],
+      searchResult: exactMatches(storedTyra),
       serverRecordUnderDerivedId: Option.none(),
     })
 
@@ -93,7 +95,7 @@ describe('RecordWithCandidates.make, the id if saved as new', () => {
     // Act
     const withCandidates = RecordWithCandidates.make(mintId, {
       record: tyraRecord,
-      candidates: [],
+      searchResult: ResourceMatch.NothingFound(),
       serverRecordUnderDerivedId: Option.some(storedTyra),
     })
 
@@ -113,71 +115,97 @@ describe('RecordWithCandidates.make, the id if saved as new', () => {
   })
 })
 
+/** Tyra's record with `searchResult` and nothing under her derived id. */
+const tyraFound = (searchResult: ResourceMatch.SearchResult): RecordWithCandidates.Type =>
+  RecordWithCandidates.make(countingMinter(), {
+    record: tyraRecord,
+    searchResult,
+    serverRecordUnderDerivedId: Option.none(),
+  })
+
 describe('RecordWithCandidates.candidateServerResources', () => {
-  it('should give the server records found by identifier and the one under the derived id, each once, and no look-alike', () => {
+  it('should give the server records found exactly and the one under the derived id, each once, and no fuzzy match', () => {
     // Arrange
     const otherTyra = { ...storedTyra, id: 'p-2' }
-    const withCandidates = RecordWithCandidates.make(countingMinter(), {
+    const sameRecordTwice = RecordWithCandidates.make(countingMinter(), {
       record: tyraRecord,
-      candidates: [
-        candidate(storedTyra, 'certain', 'identifier'),
-        candidate(storedBrown, 'probable', 'name'),
-      ],
+      searchResult: exactMatches(storedTyra),
       serverRecordUnderDerivedId: Option.some(storedTyra),
     })
-    const withAnother = RecordWithCandidates.make(countingMinter(), {
+    const anotherUnderDerivedId = RecordWithCandidates.make(countingMinter(), {
       record: tyraRecord,
-      candidates: [candidate(storedTyra, 'certain', 'identifier')],
+      searchResult: exactMatches(storedTyra),
       serverRecordUnderDerivedId: Option.some(otherTyra),
     })
+    const fuzzyMatchOnly = tyraFound(fuzzyMatches([storedBrown, 'probable']))
 
     // Act / Assert
     expect({
       sameRecordTwice:
-        RecordWithCandidates.candidateServerResources(withCandidates).map(literalReferenceOf),
+        RecordWithCandidates.candidateServerResources(sameRecordTwice).map(literalReferenceOf),
       anotherUnderDerivedId:
-        RecordWithCandidates.candidateServerResources(withAnother).map(literalReferenceOf),
+        RecordWithCandidates.candidateServerResources(anotherUnderDerivedId).map(
+          literalReferenceOf
+        ),
+      fuzzyMatchOnly:
+        RecordWithCandidates.candidateServerResources(fuzzyMatchOnly).map(literalReferenceOf),
     }).toEqual({
       sameRecordTwice: ['Patient/p-1'],
       anotherUnderDerivedId: ['Patient/p-1', 'Patient/p-2'],
+      fuzzyMatchOnly: [],
     })
   })
 })
 
-describe('RecordWithCandidates.resourceFoundByIdentifier', () => {
-  it('should give the server records found by identifier, and no look-alike', () => {
+describe('RecordWithCandidates.resourcesFoundExactlyByIdentifier', () => {
+  it('should give the server records found exactly, in order, and none for fuzzy matches or nothing found', () => {
     // Arrange
-    const candidates = [
-      candidate(storedTyra, 'certain', 'identifier'),
-      candidate(storedBrown, 'probable', 'name'),
-    ]
+    const found = {
+      exactly: tyraFound(exactMatches(storedTyra, storedTyraUnder('p-2'))),
+      byName: tyraFound(fuzzyMatches([storedBrown, 'probable'])),
+      nothing: tyraFound(ResourceMatch.NothingFound()),
+    }
 
     // Act
-    const resourceFoundByIdentifier = RecordWithCandidates.resourceFoundByIdentifier(candidates)
+    const resourcesFound = Record.map(found, (withCandidates) =>
+      RecordWithCandidates.resourcesFoundExactlyByIdentifier(withCandidates).map(literalReferenceOf)
+    )
 
     // Assert
-    expect(resourceFoundByIdentifier.map(literalReferenceOf)).toEqual(['Patient/p-1'])
+    expect(resourcesFound).toEqual({
+      exactly: ['Patient/p-1', 'Patient/p-2'],
+      byName: [],
+      nothing: [],
+    })
   })
 })
 
-describe('RecordWithCandidates.probableLookAlikesOf', () => {
-  it('should give the server records found by name graded certain or probable, best first, and neither one found by identifier nor a possible one', () => {
+describe('RecordWithCandidates.probableFuzzyMatchesOf', () => {
+  it('should give the fuzzy matches graded certain or probable, best first, and no possible one', () => {
     // Arrange
-    const withCandidates = RecordWithCandidates.make(countingMinter(), {
-      record: tyraRecord,
-      candidates: [
-        candidate(storedTyra, 'certain', 'identifier'),
-        candidate(storedTyraUnder('p-2'), 'certain', 'name'),
-        candidate(storedTyraUnder('p-3'), 'probable', 'name'),
-        candidate(storedTyraUnder('p-4'), 'possible', 'name'),
-      ],
-      serverRecordUnderDerivedId: Option.none(),
-    })
+    const withCandidates = tyraFound(
+      fuzzyMatches(
+        [storedTyraUnder('p-2'), 'certain'],
+        [storedTyraUnder('p-3'), 'probable'],
+        [storedTyraUnder('p-4'), 'possible']
+      )
+    )
 
     // Act
-    const lookAlikes = RecordWithCandidates.probableLookAlikesOf(withCandidates)
+    const probableFuzzyMatches = RecordWithCandidates.probableFuzzyMatchesOf(withCandidates)
 
     // Assert
-    expect(lookAlikes.map(literalReferenceOf)).toEqual(['Patient/p-2', 'Patient/p-3'])
+    expect(probableFuzzyMatches.map(literalReferenceOf)).toEqual(['Patient/p-2', 'Patient/p-3'])
+  })
+
+  it('should give none for exact matches', () => {
+    // Arrange
+    const withCandidates = tyraFound(exactMatches(storedTyra))
+
+    // Act
+    const probableFuzzyMatches = RecordWithCandidates.probableFuzzyMatchesOf(withCandidates)
+
+    // Assert
+    expect(probableFuzzyMatches).toEqual([])
   })
 })

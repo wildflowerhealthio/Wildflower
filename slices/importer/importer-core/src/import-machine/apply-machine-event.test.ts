@@ -7,7 +7,7 @@ import { PlanningMachine } from '../planning/index.ts'
 import { chooseExisting } from '../review/choose-existing.ts'
 import { ReviewMachine, reviewOf } from '../review/index.ts'
 import {
-  candidate,
+  exactMatches,
   prescription,
   sampleServer,
   serverHolding,
@@ -78,15 +78,7 @@ import { ReadAgainFailure, SettingsStatus } from './settings-status.ts'
 const undecidedTyraPlan = (): ImportPlan.Type =>
   planOf(
     [tyraA, tyraB],
-    serverHolding([
-      [
-        keyOf(tyraA),
-        [
-          candidate(storedTyraUnder('p-1'), 'certain', 'identifier'),
-          candidate(storedTyraUnder('p-2'), 'certain', 'identifier'),
-        ],
-      ],
-    ])
+    serverHolding([[keyOf(tyraA), exactMatches(storedTyraUnder('p-1'), storedTyraUnder('p-2'))]])
   )
 
 /** The write failure the server's refusal `outcomes` say. */

@@ -10,7 +10,7 @@ import {
   PlacedResource,
 } from '../domain/index.ts'
 import {
-  candidate,
+  exactMatches,
   copyOf,
   detached,
   prescription,
@@ -56,15 +56,7 @@ const tyraEdited = detached(tyraWire('tyra', { gender: 'female' }))
 const undecidedTyraPlan = (): ImportPlan.Type =>
   planOf(
     [tyraA, tyraB],
-    serverHolding([
-      [
-        keyOf(tyraA),
-        [
-          candidate(storedTyraUnder('p-1'), 'certain', 'identifier'),
-          candidate(storedTyraUnder('p-2'), 'certain', 'identifier'),
-        ],
-      ],
-    ])
+    serverHolding([[keyOf(tyraA), exactMatches(storedTyraUnder('p-1'), storedTyraUnder('p-2'))]])
   )
 
 /** `state` continuing at `next`, with no side effect. */

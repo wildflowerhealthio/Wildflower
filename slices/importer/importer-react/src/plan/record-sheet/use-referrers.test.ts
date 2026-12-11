@@ -1,4 +1,5 @@
 import { renderHook } from '@testing-library/react'
+import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   type IncomingRecord,
   RecordWithCandidates,
@@ -48,7 +49,7 @@ const entryOf = (record: IncomingRecord.Type, choice: RecordChoice.Type): PlanEn
   PlanEntry.make(
     RecordWithCandidates.make(countingMinter(), {
       record,
-      candidates: [],
+      searchResult: ResourceMatch.NothingFound(),
       serverRecordUnderDerivedId: Option.none(),
     }),
     Suggestion.make(Option.some(choice), Suggestion.NoMatch())

@@ -1,4 +1,4 @@
-import type { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   type FhirResourceWithId,
   literalReferenceOf,
@@ -17,7 +17,8 @@ import {
 } from '../../domain/index.ts'
 import { Contribution, MergeSequencesByExistingRecord } from '../../merging/index.ts'
 import {
-  candidate,
+  exactMatches,
+  fuzzyMatches,
   copyOf,
   countingMinter,
   detached,
@@ -29,10 +30,10 @@ import {
 import { groupPlacedResources } from './group-placed-resources.ts'
 import { type SuggestionFacts, suggestRecord } from './suggest-record.ts'
 
-/** The facts of the record of `resource` with `candidates`, nothing under its derived id unless given, nothing taken earlier. */
+/** The facts of the record of `resource` with `searchResult`, nothing under its derived id unless given, nothing taken earlier. */
 const factsFor = (
   resource: Parameters<typeof copyOf>[0],
-  candidates: readonly ResourceMatch.Candidate[],
+  searchResult: ResourceMatch.SearchResult,
   {
     serverRecordUnderDerivedId = Option.none(),
     ...overrides
@@ -45,7 +46,7 @@ const factsFor = (
   return {
     recordWithCandidates: RecordWithCandidates.make(countingMinter(), {
       record,
-      candidates,
+      searchResult,
       serverRecordUnderDerivedId,
     }),
     isReferenced: false,
@@ -82,9 +83,7 @@ describe('suggestRecord', () => {
     const sameTyra = detached(tyraWire('tyra'))
 
     // Act
-    const suggestion = suggestRecord(
-      factsFor(sameTyra, [candidate(storedTyra, 'certain', 'identifier')])
-    )
+    const suggestion = suggestRecord(factsFor(sameTyra, exactMatches(storedTyra)))
 
     // Assert
     expect(summaryOf(suggestion)).toEqual({
@@ -99,9 +98,7 @@ describe('suggestRecord', () => {
     const differingTyra = detached(tyraWire('tyra', { gender: 'female', birthDate: '1990-01-03' }))
 
     // Act
-    const suggestion = suggestRecord(
-      factsFor(differingTyra, [candidate(storedTyra, 'certain', 'identifier')])
-    )
+    const suggestion = suggestRecord(factsFor(differingTyra, exactMatches(storedTyra)))
 
     // Assert
     expect(summaryOf(suggestion)).toEqual({
@@ -114,7 +111,9 @@ describe('suggestRecord', () => {
   it('should merge into the server record under the derived id when nothing was found by identifier', () => {
     // Arrange / Act
     const suggestion = suggestRecord(
-      factsFor(tyra, [], { serverRecordUnderDerivedId: Option.some(storedTyra) })
+      factsFor(tyra, ResourceMatch.NothingFound(), {
+        serverRecordUnderDerivedId: Option.some(storedTyra),
+      })
     )
 
     // Assert
@@ -127,7 +126,9 @@ describe('suggestRecord', () => {
 
   it('should save a record nothing stored matches as new', () => {
     // Arrange / Act
-    const suggestion = suggestRecord(factsFor(tyra, [], { isReferenced: true }))
+    const suggestion = suggestRecord(
+      factsFor(tyra, ResourceMatch.NothingFound(), { isReferenced: true })
+    )
 
     // Assert
     expect(summaryOf(suggestion)).toEqual({
@@ -140,7 +141,7 @@ describe('suggestRecord', () => {
   it('should save a record with only possible matches as new, as though nothing matched', () => {
     // Arrange / Act
     const suggestion = suggestRecord(
-      factsFor(tyra, [candidate(storedTyra, 'possible', 'name')], { isReferenced: true })
+      factsFor(tyra, fuzzyMatches([storedTyra, 'possible']), { isReferenced: true })
     )
 
     // Assert
@@ -162,7 +163,7 @@ describe('suggestRecord', () => {
 
     // Act
     const suggestion = suggestRecord(
-      factsFor(drBrown, [candidate(storedBrown, 'probable', 'name')], { isReferenced: true })
+      factsFor(drBrown, fuzzyMatches([storedBrown, 'probable']), { isReferenced: true })
     )
 
     // Assert
@@ -173,16 +174,16 @@ describe('suggestRecord', () => {
     })
   })
 
-  it('should leave a referenced record with two probable candidates undecided in Needs a decision', () => {
+  it('should leave a referenced record with two probable fuzzy matches undecided in Needs a decision', () => {
     // Arrange
-    const candidates = [
-      candidate(stored({ ...tyraWire('a'), id: 'p-a' }), 'probable', 'name'),
-      candidate(stored({ ...tyraWire('b'), id: 'p-b' }), 'probable', 'name'),
-      candidate(stored({ ...tyraWire('c'), id: 'p-c' }), 'possible', 'name'),
-    ]
+    const searchResult = fuzzyMatches(
+      [stored({ ...tyraWire('a'), id: 'p-a' }), 'probable'],
+      [stored({ ...tyraWire('b'), id: 'p-b' }), 'probable'],
+      [stored({ ...tyraWire('c'), id: 'p-c' }), 'possible']
+    )
 
     // Act
-    const suggestion = suggestRecord(factsFor(tyra, candidates, { isReferenced: true }))
+    const suggestion = suggestRecord(factsFor(tyra, searchResult, { isReferenced: true }))
 
     // Assert
     expect(summaryOf(suggestion)).toEqual({
@@ -194,13 +195,13 @@ describe('suggestRecord', () => {
 
   it('should pre-select the one probable candidate, a possible one beside it not counting', () => {
     // Arrange
-    const candidates = [
-      candidate(storedTyra, 'probable', 'name'),
-      candidate(stored({ ...tyraWire('c'), id: 'p-c' }), 'possible', 'name'),
-    ]
+    const searchResult = fuzzyMatches(
+      [storedTyra, 'probable'],
+      [stored({ ...tyraWire('c'), id: 'p-c' }), 'possible']
+    )
 
     // Act
-    const suggestion = suggestRecord(factsFor(tyra, candidates, { isReferenced: true }))
+    const suggestion = suggestRecord(factsFor(tyra, searchResult, { isReferenced: true }))
 
     // Assert
     expect(summaryOf(suggestion)).toEqual({
@@ -210,9 +211,9 @@ describe('suggestRecord', () => {
     })
   })
 
-  it('should save a record with only look-alikes that nothing references as new', () => {
+  it('should save a record with only fuzzy matches that nothing references as new', () => {
     // Arrange / Act
-    const suggestion = suggestRecord(factsFor(tyra, [candidate(storedTyra, 'probable', 'name')]))
+    const suggestion = suggestRecord(factsFor(tyra, fuzzyMatches([storedTyra, 'probable'])))
 
     // Assert
     expect(summaryOf(suggestion)).toEqual({
@@ -226,14 +227,11 @@ describe('suggestRecord', () => {
     'should leave a record several server records carry the identifiers of undecided in Needs a decision (referenced: %s)',
     (isReferenced) => {
       // Arrange
-      const candidates = [
-        candidate(storedTyra, 'probable', 'identifier'),
-        candidate(stored({ ...tyraWire('tyra'), id: 'p-2' }), 'probable', 'identifier'),
-      ]
+      const searchResult = exactMatches(storedTyra, stored({ ...tyraWire('tyra'), id: 'p-2' }))
 
       // Act
       const suggestion = suggestRecord(
-        factsFor(tyra, candidates, {
+        factsFor(tyra, searchResult, {
           isReferenced,
           serverRecordUnderDerivedId: Option.some(storedTyra),
         })
@@ -254,7 +252,7 @@ describe('suggestRecord', () => {
 
     // Act
     const suggestion = suggestRecord(
-      factsFor(tyra, [candidate(storedTyra, 'certain', 'identifier')], {
+      factsFor(tyra, exactMatches(storedTyra), {
         serverRecordUnderDerivedId: Option.some(underDerivedId),
       })
     )
@@ -270,7 +268,7 @@ describe('suggestRecord', () => {
   it('should merge into the server record found by identifier that also sits under the derived id', () => {
     // Arrange / Act
     const suggestion = suggestRecord(
-      factsFor(tyra, [candidate(storedTyra, 'certain', 'identifier')], {
+      factsFor(tyra, exactMatches(storedTyra), {
         serverRecordUnderDerivedId: Option.some(storedTyra),
       })
     )
@@ -297,7 +295,7 @@ describe('suggestRecord', () => {
 
     // Act
     const suggestion = suggestRecord(
-      factsFor(tyra, [candidate(storedTyra, 'certain', 'identifier')], { mergeSequencesSoFar })
+      factsFor(tyra, exactMatches(storedTyra), { mergeSequencesSoFar })
     )
 
     // Assert
@@ -310,11 +308,11 @@ describe('suggestRecord', () => {
 })
 
 describe('suggestRecord, one reason per rule', () => {
-  const lookAlike = candidate(storedTyra, 'probable', 'name')
+  const probableFuzzyMatch = fuzzyMatches([storedTyra, 'probable'])
 
   it('should give rule 1, several server copies, the reason SeveralIdentifierMatches', () => {
     // Arrange
-    const facts = factsFor(tyra, [candidate(storedTyra, 'certain', 'identifier')], {
+    const facts = factsFor(tyra, exactMatches(storedTyra), {
       serverRecordUnderDerivedId: Option.some(stored({ ...tyraWire('tyra'), id: 'p-derived' })),
     })
 
@@ -332,7 +330,7 @@ describe('suggestRecord, one reason per rule', () => {
     'should give rule 2, one server copy, the reason OneIdentifierMatch when %s',
     (_, resource) => {
       // Arrange
-      const facts = factsFor(resource, [candidate(storedTyra, 'certain', 'identifier')])
+      const facts = factsFor(resource, exactMatches(storedTyra))
 
       // Act
       const { reason } = suggestRecord(facts)
@@ -342,9 +340,9 @@ describe('suggestRecord, one reason per rule', () => {
     }
   )
 
-  it('should give rule 3, no look-alike that counts, the reason NoMatch', () => {
+  it('should give rule 3, no fuzzy match that counts, the reason NoMatch', () => {
     // Arrange
-    const facts = factsFor(tyra, [candidate(storedTyra, 'possible', 'name')], {
+    const facts = factsFor(tyra, fuzzyMatches([storedTyra, 'possible']), {
       isReferenced: true,
     })
 
@@ -355,9 +353,9 @@ describe('suggestRecord, one reason per rule', () => {
     expect(reason).toEqual(Suggestion.NoMatch())
   })
 
-  it('should give rule 4, a look-alike of a referenced record, the reason NameMatchReferenced', () => {
+  it('should give rule 4, a fuzzy match of a referenced record, the reason NameMatchReferenced', () => {
     // Arrange
-    const facts = factsFor(tyra, [lookAlike], { isReferenced: true })
+    const facts = factsFor(tyra, probableFuzzyMatch, { isReferenced: true })
 
     // Act
     const { reason } = suggestRecord(facts)
@@ -366,9 +364,9 @@ describe('suggestRecord, one reason per rule', () => {
     expect(reason).toEqual(Suggestion.NameMatchReferenced())
   })
 
-  it('should give rule 5, a look-alike of a record nothing references, the reason NameMatchNotReferenced', () => {
+  it('should give rule 5, a fuzzy match of a record nothing references, the reason NameMatchNotReferenced', () => {
     // Arrange
-    const facts = factsFor(tyra, [lookAlike], { isReferenced: false })
+    const facts = factsFor(tyra, probableFuzzyMatch, { isReferenced: false })
 
     // Act
     const { reason } = suggestRecord(facts)
@@ -379,16 +377,19 @@ describe('suggestRecord, one reason per rule', () => {
 })
 
 describe('suggestRecord, merging into an existing record', () => {
-  it('should only suggest merging into one of the record with candidates’s candidates or its record under the derived id', () => {
+  it('should only suggest merging into a server record the search found or the one under the derived id', () => {
     fc.assert(
       fc.property(tyraWithCandidatesArbitrary, fc.boolean(), (withCandidates, isReferenced) => {
         // Arrange
-        const facts = factsFor(tyra, withCandidates.candidates, {
+        const facts = factsFor(tyra, withCandidates.searchResult, {
           serverRecordUnderDerivedId: withCandidates.serverRecordUnderDerivedId,
           isReferenced,
         })
         const held = [
-          ...withCandidates.candidates.map(({ resource }) => resource),
+          ...ResourceMatch.resourcesFoundExactlyByIdentifierOf(withCandidates.searchResult),
+          ...ResourceMatch.fuzzyMatchesOf(withCandidates.searchResult).map(
+            ({ resource }) => resource
+          ),
           ...Option.toArray(withCandidates.serverRecordUnderDerivedId),
         ]
 
