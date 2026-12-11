@@ -11,7 +11,7 @@ import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { DateTime, Effect, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import type { DicomSettings } from '../settings.ts'
+import { type DicomSettings, makeDicomSettings } from '../settings.ts'
 import { DICOM_PRACTITIONER_NAME_SYSTEM, DicomIdentifierSystem } from '../source-system.ts'
 import {
   fhirDate,
@@ -35,7 +35,7 @@ import {
 const zone = DateTime.zoneUnsafeMakeNamed
 const TORONTO = zone('America/Toronto')
 const VANCOUVER = zone('America/Vancouver')
-const SETTINGS: DicomSettings = { timeZone: TORONTO }
+const SETTINGS: DicomSettings = makeDicomSettings({ timeZone: TORONTO })
 
 const minimalHeader = (overrides: Partial<DicomHeader.Type> = {}): DicomHeader.Type => ({
   patientName: { family: 'Doe', given: 'John', text: 'Doe John' },

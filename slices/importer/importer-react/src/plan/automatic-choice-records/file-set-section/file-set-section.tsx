@@ -1,4 +1,8 @@
-import { type ImportPlan, RequestedSettings } from '@wildflowerhealthio/importer-core/domain'
+import type {
+  FileSet,
+  ImportPlan,
+  RequestedSettings,
+} from '@wildflowerhealthio/importer-core/domain'
 import { FileSetNote } from '@wildflowerhealthio/importer-fundamentals'
 import type { DateTime } from 'effect'
 import { type JSX, useId } from 'react'
@@ -15,6 +19,8 @@ import styles from './file-set-section.module.css'
 interface FileSetSectionProps {
   /** The file set it is of: the file set as placed, its rows by resource type, and the notes it says. */
   readonly fileSet: AutomaticChoiceSections.FileSet
+  /** Every file set of the batch, read or not, which its Settings can set to its own. */
+  readonly batchFileSets: readonly FileSet.Type[]
   /** Each file set's settings as the reviewer last set them. */
   readonly requestedSettings: RequestedSettings.Type
   /** The instant a person's name in use is judged at. */
@@ -33,6 +39,7 @@ interface FileSetSectionProps {
  */
 const FileSetSection = ({
   fileSet,
+  batchFileSets,
   requestedSettings,
   now,
   plan,
@@ -76,7 +83,8 @@ const FileSetSection = ({
       )}
       <FileSettings
         fileSet={placed}
-        settings={RequestedSettings.requestedSettingsOf(requestedSettings, placed)}
+        batchFileSets={batchFileSets}
+        requestedSettings={requestedSettings}
       />
       {foldedNotes.length === 0 ? null : <RoutineNotes notes={foldedNotes} />}
     </section>

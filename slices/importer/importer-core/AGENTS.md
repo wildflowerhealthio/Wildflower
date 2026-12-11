@@ -352,8 +352,11 @@ folders of the package. No app names them.
   settings as the reviewer last set them, by origin: per format, a
   `TextKeyedMap` from origin to that format's settings. A file set it does
   not hold has the settings it was read under. **`empty`**,
-  **`requestedSettingsOf`** (what the reviewer last set, else as read), **`hasSettingsChanged`**
-  (its requested settings are not those it was read under) and
+  **`requestedSettingsOf`** (what the reviewer last set, else as read),
+  **`settingsAreEqual`** (two settings values are the same settings:
+  `Equal.equals`, which compares a format's settings by value because its
+  settings module builds every value as `Data`), **`hasSettingsChanged`**
+  (its requested settings are not equal to those it was read under) and
   **`withSettingsChanged`** (a `SettingsChanged`'s settings set on its
   origins). The import holds one at Reviewing and Writing; the Planning
   machine's `ReadFilesAgain` reads under one.
@@ -1502,8 +1505,11 @@ From Reviewing to Done it holds the review the Review machine makes.
   `applySettingsChangedAtWriting`, `applyReadAgainAsked` and
   `applyStartedOver`. A settings change at Reviewing sets its file sets'
   settings (`RequestedSettings.withSettingsChanged`), then starts the read
-  again an ask starts; at Writing it sets them for the review a failed
-  write goes back to.
+  again an ask starts while a file set's settings are not those it was
+  read under; when every file set's are, as when a setting is put back,
+  it starts none, drops a read again under way and its failure, and the
+  settings status is `Applied`. At Writing it sets them for the review a
+  failed write goes back to.
 - `apply-machine-event.ts` — a machine's event, where the import runs
   that machine: `applyPlanningEventAtPlanning`,
   `applyPlanningEventAtReviewing` (to the read again under way, if any),
@@ -1538,7 +1544,10 @@ and it changes nothing. The movement between phases:
   its read. No files changes nothing.
 - `PlanningMachine` at Planning: to the Planning machine. When it hands on the
   planned batch, Reviewing. When it fails, Failed.
-- `SettingsChanged`, `ReadAgainAsked` at Reviewing: a read again starts.
+- `SettingsChanged` at Reviewing: a read again starts while a file set's
+  settings are not those it was read under; otherwise none, and a read
+  again under way is dropped.
+- `ReadAgainAsked` at Reviewing: a read again starts.
 - `PlanningMachine` at Reviewing: to the read again under way, if any.
 - `ReviewMachine` at Reviewing: to the Review machine. When it hands on the
   review ready to write, Writing, the Writing machine giving its write.

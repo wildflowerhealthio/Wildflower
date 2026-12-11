@@ -10,6 +10,7 @@ import {
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
+import { makeLifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
 import { PositionedTextExtractor } from '@wildflowerhealthio/positioned-text'
 import {
   Array as Arr,
@@ -206,10 +207,10 @@ describe('readPickedFiles', () => {
   })
 
   it('should decode each format under its own default settings', async () => {
-    const inVancouver = {
+    const inVancouver = makeLifeLabsPdfSettings({
       ...formatRegistry['lifelabs-pdf'].defaultSettings,
       timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver'),
-    }
+    })
     const registry: ReadRegistry<never> = {
       ...fakeRegistry,
       'lifelabs-pdf': { ...fakeRegistry['lifelabs-pdf'], defaultSettings: inVancouver },

@@ -19,7 +19,7 @@ import {
   storedTyraUnder,
   tyraWire,
 } from '../testing/import-plan.test-helpers.ts'
-import { lifeLabsSettingsInZone } from '../testing/planned-batch.test-helpers.ts'
+import { LIFELABS_DEFAULT, lifeLabsSettingsInZone } from '../testing/planned-batch.test-helpers.ts'
 import { planOf } from '../testing/resolve-plan.test-helpers.ts'
 import { apply } from './apply.ts'
 import { Event } from './import-event.ts'
@@ -175,13 +175,17 @@ const followMove = (followed: Followed, move: Move): Followed => {
       onSome: (plan) => ({ ...followed, state: destination, plan, notKept: [] }),
     })
   }
+  const zoneChanged = afterEvents(followed.state, [
+    lifeLabsZoneChanged(lifeLabsSettingsInZone(DateTime.zoneUnsafeMakeNamed(move.zone))),
+  ])
+  const zoneReadUnder = Option.match(followed.lastRead, {
+    onNone: () => LIFELABS_DEFAULT.timeZone.id,
+    onSome: ({ zone }) => zone,
+  })
+  // Set to the zone the batch was read under, nothing is read again.
+  if (move.zone === zoneReadUnder) return { ...followed, state: zoneChanged }
   const landedPlan = planOfCopies(move.copies)
-  const state = readAgainPlannedAs(
-    afterEvents(followed.state, [
-      lifeLabsZoneChanged(lifeLabsSettingsInZone(DateTime.zoneUnsafeMakeNamed(move.zone))),
-    ]),
-    landedPlan
-  )
+  const state = readAgainPlannedAs(zoneChanged, landedPlan)
   const { plan, keysNoLongerInPlan } = keepChoices({ from: followed.plan, onto: landedPlan })
   return {
     state,

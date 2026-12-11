@@ -47,10 +47,11 @@ const ranUnder = (
   PlanningMachine.SideEffect.$match(failedSideEffect, {
     ReadFiles: () => true,
     ReadFilesAgain: ({ batch, settings }) =>
-      batch.fileSets.every(
-        (fileSet) =>
-          RequestedSettings.requestedSettingsOf(settings, fileSet) ===
+      batch.fileSets.every((fileSet) =>
+        RequestedSettings.settingsAreEqual(
+          RequestedSettings.requestedSettingsOf(settings, fileSet),
           RequestedSettings.requestedSettingsOf(asSet, fileSet)
+        )
       ),
     PlanBatch: ({ batch }) =>
       !batch.fileSets.some((fileSet) => RequestedSettings.hasSettingsChanged(asSet, fileSet)),

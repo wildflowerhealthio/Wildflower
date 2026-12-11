@@ -1,6 +1,9 @@
 import { HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
 import type { SettingsPickerProps } from '@wildflowerhealthio/importer-fundamentals'
-import type { LifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
+import {
+  type LifeLabsPdfSettings,
+  makeLifeLabsPdfSettings,
+} from '@wildflowerhealthio/lifelabs-pdf-importer-core'
 import { Field, TimeZoneField } from '@wildflowerhealthio/react-tundraish'
 import { type JSX, useId } from 'react'
 
@@ -35,7 +38,7 @@ const LifeLabsPdfSettingsPicker = ({
         label="Report time zone"
         value={settings.timeZone}
         suggestions={SUGGESTED_TIME_ZONES}
-        onChange={(timeZone) => onChange({ ...settings, timeZone })}
+        onChange={(timeZone) => onChange(makeLifeLabsPdfSettings({ ...settings, timeZone }))}
       />
       <Field label="Health card province" htmlFor={provinceId}>
         <select
@@ -45,7 +48,7 @@ const LifeLabsPdfSettingsPicker = ({
           onChange={(event) => {
             const healthCardProvince = event.currentTarget.value
             if (HealthCardProvince.is(healthCardProvince))
-              onChange({ ...settings, healthCardProvince })
+              onChange(makeLifeLabsPdfSettings({ ...settings, healthCardProvince }))
           }}
         >
           {HealthCardProvince.all.map((province) => (

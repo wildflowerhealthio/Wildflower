@@ -1,3 +1,4 @@
+import { makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import {
   FhirResourceSchema,
   type FhirResourceWithId,
@@ -77,7 +78,9 @@ const REGISTRY = {
   ...formatRegistry,
   dicom: {
     ...formatRegistry.dicom,
-    defaultSettings: { timeZone: DateTime.zoneUnsafeMakeNamed('America/Toronto') },
+    defaultSettings: makeDicomSettings({
+      timeZone: DateTime.zoneUnsafeMakeNamed('America/Toronto'),
+    }),
   },
 }
 

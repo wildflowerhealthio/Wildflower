@@ -13,7 +13,8 @@ per-resource include/edit) covers it.
 - `src/settings-picker.tsx` — **`LifeLabsPdfSettingsPicker`** against
   `SettingsPickerProps<LifeLabsPdfSettings>`: `react-tundraish`'s
   `TimeZoneField` with the two LifeLabs provinces' zones (`America/Toronto`,
-  `America/Vancouver`) suggested. The field keeps what is typed as its own
+  `America/Vancouver`) suggested. It reports settings built by
+  `makeLifeLabsPdfSettings`, so they compare by value. The field keeps what is typed as its own
   draft and reports only a zone the runtime makes of it, as the
   `DateTime.TimeZone.Named` the settings hold, 400ms after
   the last keystroke (flushed on blur or Enter): each zone it reports

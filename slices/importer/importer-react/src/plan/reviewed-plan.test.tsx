@@ -1,6 +1,7 @@
 // oxlint-disable import/max-dependencies -- the test renders the review under the import's own machine and its actions, against a stub server, and counts the memoised renders
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
 import type { FileSet } from '@wildflowerhealthio/importer-core/domain'
@@ -130,9 +131,11 @@ const changeStudyZone = (pages: readonly ImportOnScreen[]): void => {
       )
     )
   )
-  lastOf(pages).actions.changeSettings('dicom', [study.origin], {
-    timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver'),
-  })
+  lastOf(pages).actions.changeSettings(
+    'dicom',
+    [study.origin],
+    makeDicomSettings({ timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver') })
+  )
 }
 
 /** The page under review after reading the recognized HAR and a DICOM study. It gives a function that renders the page again. */

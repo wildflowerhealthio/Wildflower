@@ -1,4 +1,4 @@
-import type { DicomSettings } from '@wildflowerhealthio/dicom-importer-core'
+import { type DicomSettings, makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import type { SettingsPickerProps } from '@wildflowerhealthio/importer-fundamentals'
 import { TimeZoneField } from '@wildflowerhealthio/react-tundraish'
 import type { JSX } from 'react'
@@ -27,7 +27,7 @@ const DicomSettingsPicker = ({
     label="Equipment time zone"
     value={settings.timeZone}
     suggestions={ZONE_OPTIONS}
-    onChange={(timeZone) => onChange({ ...settings, timeZone })}
+    onChange={(timeZone) => onChange(makeDicomSettings({ ...settings, timeZone }))}
   />
 )
 

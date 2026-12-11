@@ -15,7 +15,8 @@ package's `src/fhir/dates.ts`.
 
 - `src/settings-picker.tsx` — `react-tundraish`'s `TimeZoneField` over
   `suggestedTimeZones()`, so any IANA name can be typed and the common ones
-  need no typing. The field keeps what is typed as its own draft and reports
+  need no typing. It reports settings built by `makeDicomSettings`, so
+  they compare by value. The field keeps what is typed as its own draft and reports
   only a zone the runtime recognizes, 400ms after the last keystroke (flushed
   on blur or Enter), because each report re-decodes every file of the study
   and re-runs the server comparison: every half-typed prefix of
