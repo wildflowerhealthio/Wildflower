@@ -1,5 +1,6 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
-import { type FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
+import { DetachedResource, randomResourceId } from '@wildflowerhealthio/fhir-r4-adoption'
+import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
+import { type FhirResource, LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { HarFromJson, HttpArchive, emitHar } from '@wildflowerhealthio/http-archive'
 import type { AdoptedFileSet } from '@wildflowerhealthio/importer-fundamentals'
 import {
@@ -34,7 +35,7 @@ import {
   jsonBody,
   traceExchange,
 } from '@wildflowerhealthio/web-trace-core/test-helpers'
-import { Array as Arr, Effect, Option, Schema } from 'effect'
+import { Array as Arr, Effect, Option, pipe, Schema } from 'effect'
 import * as fc from 'fast-check'
 import { describe, expect, it, test } from 'vite-plus/test'
 
@@ -143,10 +144,18 @@ const decodeOne = async (file: PickedFile.Type): Promise<DecodedFileSet.Type> =>
 
 /**
  * Decode one pick into its one file set's sections and notes, every record
- * adopted as Place adopts it.
+ * placed in its row under its provisional id as Place places it
+ * (`DecodedFileSet.placedRecordsOf`, `placedRowsOf`), its references as
+ * decoded.
  */
-const readOne = async (file: PickedFile.Type): Promise<AdoptedFileSet.Type> =>
-  Effect.runSync(DecodedFileSet.adopt(await decodeOne(file), FormatDecode.keyPrefix(file)))
+const readOne = async (file: PickedFile.Type): Promise<AdoptedFileSet.Type> => {
+  const { sectionedList, notes } = await decodeOne(file)
+  const placed = Effect.runSync(DecodedFileSet.placedRecordsOf(sectionedList, randomResourceId))
+  return {
+    sectionedList: DecodedFileSet.placedRowsOf(placed, FormatDecode.keyPrefix(file)),
+    notes,
+  }
+}
 
 describe('harImporter.decode', () => {
   it('should fold a recognized source file into one section per URL, in first-seen order', async () => {
@@ -382,6 +391,33 @@ const shoppersResourcesOf = async (
 const BINARY_URL = `${ROOT}/Binary/bin-1`
 
 /**
+ * The key of the logical reference `heldReference` is, as the decode wrote it
+ * (`LogicalReference.tryFromReference`, `LogicalReference.key`); `null` for a
+ * literal reference, or none.
+ */
+const logicalKeyOfHeld = (heldReference: ReferenceType | null | undefined): string | null =>
+  pipe(
+    Option.fromNullable(heldReference),
+    Option.flatMap(LogicalReference.tryFromReference),
+    Option.map(LogicalReference.key),
+    Option.getOrNull
+  )
+
+/**
+ * The key of the logical reference naming `resource` by its key identifier
+ * (`DetachedResource.keyIdentifierOf`); throws for no resource or a keyless
+ * one, so a comparison with {@link logicalKeyOfHeld} cannot pass empty.
+ */
+const logicalKeyOfResource = (resource: FhirResource | undefined): string => {
+  if (resource === undefined) throw new Error('expected a resource')
+  const keyIdentifier = Option.getOrThrowWith(
+    DetachedResource.keyIdentifierOf({ ...resource, id: null }),
+    () => new Error(`expected a ${resource.resourceType} keyed by identifier`)
+  )
+  return LogicalReference.key(LogicalReference.make(resource.resourceType, keyIdentifier))
+}
+
+/**
  * A capture of a DocumentReference whose attachments name the Binary
  * `bin-1`, read twice (with and without a query string), and `bin-9`, never
  * read; its `context.related` names `bin-1` too.
@@ -447,22 +483,20 @@ describe('harImporter.decode over a capture of a DocumentReference and its Binar
     ])
   })
 
-  it('should point the attachment and the reference at the imported Binary, and a Binary it never read at the server', async () => {
-    const resources = SectionedList.rows(
+  it("should name a Binary in the attachment and the reference by the server's URL for it, read or not", async () => {
+    const document = SectionedList.rows(
       (await readOne(pickedDocumentWithBinary())).sectionedList
-    ).map(({ resource }) => resource)
-    const binary = resources.find((resource) => resource.resourceType === 'Binary')
-    const document = resources.find((resource) => resource.resourceType === 'DocumentReference')
-    if (binary === undefined || document?.resourceType !== 'DocumentReference') {
-      throw new Error('expected a Binary and a DocumentReference')
+    ).find(({ resource }) => resource.resourceType === 'DocumentReference')?.resource
+    if (document?.resourceType !== 'DocumentReference') {
+      throw new Error('expected a DocumentReference')
     }
 
     expect({
       attachments: document.content.map(({ attachment }) => attachment.url),
       related: document.context?.related.map(({ reference }) => reference),
     }).toEqual({
-      attachments: [`Binary/${binary.id}`, `${ROOT}/Binary/bin-9`],
-      related: [`Binary/${binary.id}`],
+      attachments: [BINARY_URL, `${ROOT}/Binary/bin-9`],
+      related: [BINARY_URL],
     })
   })
 })
@@ -516,10 +550,10 @@ describe('harImporter.decode over a Shoppers capture', () => {
 
       expect(
         dispenses.map((dispense) => ({
-          subject: dispense.subject?.reference,
+          subject: logicalKeyOfHeld(dispense.subject),
           store: dispense.location?.display,
         }))
-      ).toEqual([{ subject: `Patient/${person?.id}`, store: SHOPPERS_STORE_NAME }])
+      ).toEqual([{ subject: logicalKeyOfResource(person), store: SHOPPERS_STORE_NAME }])
     }
   )
 
@@ -530,9 +564,9 @@ describe('harImporter.decode over a Shoppers capture', () => {
 
     expect(
       resources.flatMap((resource) =>
-        resource.resourceType === 'MedicationDispense' ? [resource.subject?.reference] : []
+        resource.resourceType === 'MedicationDispense' ? [logicalKeyOfHeld(resource.subject)] : []
       )
-    ).toEqual([`Patient/${person?.id}`, `Patient/${person?.id}`])
+    ).toEqual([logicalKeyOfResource(person), logicalKeyOfResource(person)])
   })
 })
 
@@ -636,7 +670,7 @@ const personKeysOf = (result: AdoptedFileSet.Type): readonly (readonly string[])
   )
 
 /** The `requester` of `result`'s MedicationRequest. */
-const requesterIn = (result: AdoptedFileSet.Type): unknown => {
+const requesterIn = (result: AdoptedFileSet.Type): ReferenceType | null | undefined => {
   const request = SectionedList.rows(result.sectionedList).find(
     ({ resource }) => resource.resourceType === 'MedicationRequest'
   )?.resource
@@ -658,10 +692,10 @@ describe('harImporter.decode over a Rexall capture', () => {
     const prescriber = SectionedList.rows(result.sectionedList).find(
       ({ resource }) => resource.resourceType === 'Practitioner'
     )?.resource
-    expect(requesterIn(result)).toMatchObject({
-      reference: `Practitioner/${prescriber?.id}`,
-      display: 'DR PATEL',
-    })
+    expect([logicalKeyOfHeld(requesterIn(result)), requesterIn(result)?.display]).toEqual([
+      logicalKeyOfResource(prescriber),
+      'DR PATEL',
+    ])
   })
 })
 
@@ -685,7 +719,7 @@ describe('harImporter.decode over a Rexall capture naming a prescriber carebook 
     expect(
       prescriber?.resourceType === 'Practitioner' ? prescriber.name.map(({ text }) => text) : []
     ).toEqual(['Dr. Jonathan Brown'])
-    expect(requesterIn(result)).toMatchObject({ reference: `Practitioner/${prescriber?.id}` })
+    expect(logicalKeyOfHeld(requesterIn(result))).toEqual(logicalKeyOfResource(prescriber))
     expect(personKeysOf(result)).toEqual([
       ['Patient', REXALL_STU3_PATIENT_SYSTEM, REXALL_PROFILE_UID],
       ['Practitioner', `${REXALL_STU3_BASE_URL}/Practitioner`, 'dr-1'],

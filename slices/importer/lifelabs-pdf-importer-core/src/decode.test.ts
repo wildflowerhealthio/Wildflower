@@ -1,7 +1,7 @@
 // oxlint-disable import/max-dependencies -- drives the decode from printed documents and reads back each part of what it yields
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import { DetachedResource, randomResourceId } from '@wildflowerhealthio/fhir-r4-adoption'
+import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  type AdoptedFileSet,
   DecodedFileSet,
   FileSetNote,
   type FileSetRecord,
@@ -11,7 +11,7 @@ import {
 } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { PositionedTextExtractor, UnreadablePdf } from '@wildflowerhealthio/positioned-text'
-import { DateTime, Effect, Either, Layer, Option, ParseResult } from 'effect'
+import { DateTime, Effect, Either, Layer, Option, ParseResult, pipe } from 'effect'
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -91,9 +91,18 @@ const PICKED_PDF: PickedFile.Type = {
   bytes: new Uint8Array(),
 }
 
-/** A document's decode adopted as Place adopts a picked PDF's. */
-const adoptedOf = (decoded: DocumentDecode): AdoptedFileSet.Type =>
-  Effect.runSync(DecodedFileSet.adopt(decoded, FormatDecode.keyPrefix(PICKED_PDF)))
+/**
+ * A document's decode placed in its rows as Place places a picked PDF's
+ * (`DecodedFileSet.placedRecordsOf`, `placedRowsOf`): each record under its
+ * provisional id, its references as decoded.
+ */
+const placedRowsOf = (decoded: DocumentDecode): readonly DecodedFileSet.PlacedRow[] =>
+  SectionedList.rows(
+    DecodedFileSet.placedRowsOf(
+      Effect.runSync(DecodedFileSet.placedRecordsOf(decoded.sectionedList, randomResourceId)),
+      FormatDecode.keyPrefix(PICKED_PDF)
+    )
+  )
 
 /** One or two reports, each printing its own Lab No. */
 const reportsArbitrary = fc.uniqueArray(reportArbitrary, {
@@ -136,9 +145,9 @@ describe('decodeLifeLabsPdfDocument', () => {
             )
           )
         )
-        const written = SectionedList.rows(adoptedOf(decoded).sectionedList)
-        expect(written.map(({ title }) => title)).toEqual(
-          written.map(({ importerAssignedKey, resource }) =>
+        const placed = placedRowsOf(decoded)
+        expect(placed.map(({ title }) => title)).toEqual(
+          placed.map(({ importerAssignedKey, resource }) =>
             Option.isSome(DetachedResource.keyOf({ ...resource, id: null }))
               ? `${resource.resourceType}/${resource.id}`
               : `${resource.resourceType} (${importerAssignedKey})`
@@ -166,7 +175,7 @@ describe('decodeLifeLabsPdfDocument', () => {
     )
   })
 
-  it('property: each keyed record adopts under the id its key derives', () => {
+  it('property: each keyed record is placed under the id its key derives', () => {
     fc.assert(
       fc.property(reportsArbitrary, (reports) => {
         const document = layoutDocument(reports)
@@ -180,12 +189,12 @@ describe('decodeLifeLabsPdfDocument', () => {
           )
         )
 
-        const adoptedReferences = SectionedList.rows(adoptedOf(decoded).sectionedList).map(
+        const placedReferences = placedRowsOf(decoded).map(
           ({ resource }) => `${resource.resourceType}/${resource.id}`
         )
         for (const reference of keyedReferences) {
           expect(reference).toMatch(/^[A-Za-z]+\/wf-[0-9a-f]{32}$/)
-          expect(adoptedReferences).toContain(reference)
+          expect(placedReferences).toContain(reference)
         }
       }),
       { numRuns: numRunsFor({ base: 30 }) }
@@ -218,28 +227,34 @@ describe('decodeLifeLabsPdfDocument', () => {
         ]
 
         const decoded = Effect.runSync(decodeLifeLabsPdfDocument(document, SETTINGS))
-        const adopted = adoptedOf(decoded)
+        const placed = placedRowsOf(decoded)
 
-        const practitioners = SectionedList.rows(adopted.sectionedList).flatMap(({ resource }) =>
+        const practitioners = placed.flatMap(({ resource }) =>
           resource.resourceType === 'Practitioner' ? [resource] : []
         )
-        for (const { resource } of SectionedList.rows(adopted.sectionedList)) {
+        for (const { resource } of placed) {
           if (resource.resourceType !== 'DiagnosticReport') continue
           for (const interpreter of resource.resultsInterpreter) {
-            const practitioner = practitioners.find(
-              ({ id }) => interpreter.reference === `Practitioner/${id}`
+            // Each interpreter is a logical reference, as the decode wrote it,
+            // naming a placeholder by its key.
+            const named = Option.getOrThrow(LogicalReference.tryFromReference(interpreter))
+            const practitioner = practitioners.find(({ identifier: [key] }) =>
+              pipe(
+                Option.fromNullable(key),
+                Option.flatMap((identifier) =>
+                  LogicalReference.tryFromIdentifier('Practitioner', identifier)
+                ),
+                Option.exists((keyReference) => LogicalReference.equivalence(keyReference, named))
+              )
             )
             // Named by the display of the first report naming it.
-            expect([practitioner?.identifier[0]?.value, practitioner?.name.length]).toEqual([
-              interpreter.identifier?.value,
-              1,
-            ])
+            expect(practitioner?.name).toHaveLength(1)
           }
         }
         expect(
           [
             ...new Set(
-              SectionedList.rows(adopted.sectionedList).flatMap(({ resource }) =>
+              placed.flatMap(({ resource }) =>
                 resource.resourceType === 'Patient' || resource.resourceType === 'Practitioner'
                   ? [
                       `${resource.resourceType}|${resource.identifier[0]?.system?.href}|${resource.identifier[0]?.value}`,
