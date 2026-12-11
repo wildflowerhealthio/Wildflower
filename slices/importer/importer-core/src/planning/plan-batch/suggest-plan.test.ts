@@ -36,6 +36,7 @@ import {
   tyraA,
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
+import { resolutionOf } from '../../testing/resolve-plan.test-helpers.ts'
 import { groupPlacedResources } from './group-placed-resources.ts'
 import * as MatchedRecords from './match/matched-records.ts'
 import { suggestPlan } from './suggest-plan.ts'
@@ -54,12 +55,12 @@ const planOf = (copies: readonly PlacedResource.Type[], matchedBy: MatchedBy): I
   return suggestPlan(matchedRecords, recordReferences)
 }
 
-/** A plan's entries by what a reviewer sees of their suggestion. */
+/** A plan's entries by what a reviewer sees of their suggestion, labelled as the plan resolves. */
 const suggestionsOf = (plan: ImportPlan.Type): unknown =>
-  plan.entries.map((entry) => ({
+  resolutionOf(plan).map(({ entry, label }) => ({
     reason: entry.suggestion.reason._tag,
     needsDecision: PlanEntry.needsDecision(entry),
-    label: PlanEntry.labelOf(entry),
+    label,
   }))
 
 describe('suggestPlan', () => {

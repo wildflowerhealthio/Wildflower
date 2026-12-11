@@ -12,6 +12,7 @@ import {
   samplePlan,
   tyraA,
 } from '../../testing/import-plan.test-helpers.ts'
+import { resolutionOf } from '../../testing/resolve-plan.test-helpers.ts'
 import * as PlacedResource from '../records/placed-resource.ts'
 import type * as RecordKey from '../records/record-key.ts'
 import * as ImportPlan from './import-plan.ts'
@@ -29,6 +30,10 @@ const drBrownKey = PlacedResource.recordKeyOf(drBrown)
 /** The entry of the record under `key`, which the test's plan holds. */
 const entryUnder = (plan: ImportPlan.Type, key: RecordKey.Type): PlanEntry.Type =>
   Option.getOrThrow(ImportPlan.get(plan, key))
+
+/** The label of each record of `plan` once resolved, in plan order. */
+const labelsOf = (plan: ImportPlan.Type): readonly string[] =>
+  resolutionOf(plan).map(({ label }) => label)
 
 describe('ImportPlan.get', () => {
   it('should read an entry by its record’s key, and nothing for a key the plan does not hold', () => {
@@ -160,10 +165,10 @@ describe('ImportPlan properties', () => {
             (entry, index) =>
               Option.isNone(entry.chosen) &&
               !PlanEntry.isChanged(entry) &&
-              Equal.equals(entry.record.key, suggested.entries[index]?.record.key) &&
-              PlanEntry.labelOf(entry) === PlanEntry.labelOf(suggested.entries[index] ?? entry)
+              Equal.equals(entry.record.key, suggested.entries[index]?.record.key)
           )
         ).toBe(true)
+        expect(labelsOf(reset)).toEqual(labelsOf(suggested))
       }),
       { numRuns: numRunsFor({ base: 50 }) }
     )

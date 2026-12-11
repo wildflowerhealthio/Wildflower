@@ -29,7 +29,7 @@ import {
   storedBrown,
   tyraWire,
 } from '../testing/import-plan.test-helpers.ts'
-import { planOf } from '../testing/resolve-plan.test-helpers.ts'
+import { planOf, resolutionOf, resolvedOf } from '../testing/resolve-plan.test-helpers.ts'
 import { keepChoices } from './keep-choices.ts'
 import { possibleMergeIntoPicked } from './possible-merges.ts'
 
@@ -302,10 +302,9 @@ describe('keepChoices', () => {
     })
 
     // Assert
-    const entry = entryOfCopy(withChoicesKept, firstWithoutGender)
     expect({
       choices: reviewerChoicesOf(withChoicesKept),
-      label: PlanEntry.labelOf(entry),
+      label: resolvedOf(resolutionOf(withChoicesKept), firstWithoutGender).label,
     }).toEqual({
       choices: [['a.har/tyra', 'Merge into p-1 taking []']],
       label: 'LinkToExisting',

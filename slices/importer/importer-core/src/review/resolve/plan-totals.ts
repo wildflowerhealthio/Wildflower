@@ -4,17 +4,11 @@
  *
  * @packageDocumentation
  */
-import { Number as Num, Record, Schema } from 'effect'
+import { Number as Num, Record } from 'effect'
 
 import type { FileSet } from '../../domain/index.ts'
 import type { FormatKind } from '../../formats/index.ts'
-import * as PlanResolution from './plan-resolution.ts'
-
-/** How many records carry each label, every label present. */
-const CountsByLabelSchema = Schema.Record({
-  key: PlanResolution.LabelSchema,
-  value: Schema.NonNegativeInt,
-})
+import type * as PlanResolution from './plan-resolution.ts'
 
 /**
  * Counts over some records of a plan.
@@ -28,7 +22,7 @@ const CountsByLabelSchema = Schema.Record({
  * whatever their label; every `Open` record is one of them.
  */
 interface Counts {
-  readonly byLabel: typeof CountsByLabelSchema.Type
+  readonly byLabel: Record.ReadonlyRecord<PlanResolution.Label, number>
   readonly needsDecision: number
 }
 
@@ -44,25 +38,23 @@ interface Type {
   readonly fileSets: readonly FileSetCounts[]
 }
 
-const decodeCountsByLabel = Schema.decodeUnknownSync(CountsByLabelSchema)
-
 /**
  * The counts of some records: `recordsLabelled(label)` under each label of
- * `PlanResolution.labels`, every label present, and `needsDecision`.
- *
- * @throws When a count is not a non-negative integer, a defect, since
- *   every count is a number of records.
+ * `PlanResolution.labels`, every label present and in that order, and
+ * `needsDecision`.
  */
 const makeCounts = (
   recordsLabelled: (label: PlanResolution.Label) => number,
   needsDecision: number
 ): Counts => ({
-  byLabel: decodeCountsByLabel(
-    Record.fromIterableWith(
-      PlanResolution.labels,
-      (label) => [label, recordsLabelled(label)] as const
-    )
-  ),
+  byLabel: {
+    Create: recordsLabelled('Create'),
+    Update: recordsLabelled('Update'),
+    LinkToExisting: recordsLabelled('LinkToExisting'),
+    DontAdd: recordsLabelled('DontAdd'),
+    Open: recordsLabelled('Open'),
+    Unneeded: recordsLabelled('Unneeded'),
+  },
   needsDecision,
 })
 
