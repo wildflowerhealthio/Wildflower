@@ -17,8 +17,7 @@ import * as Difference from '../differences/difference.ts'
  * existing record keeps its id, the incoming record's identifiers are added to it,
  * and references to the incoming record land on it. Identity always merges;
  * content merges only by the fields taken. `fieldsTaken` holds top-level
- * FHIR field names, so `identifier` is never one. A merge that takes no
- * field links to the existing record, unless the reviewer edits the record.
+ * FHIR field names, so `identifier` is never one.
  */
 type Type = Data.TaggedEnum<{
   MergeIntoExistingRecord: {
@@ -58,13 +57,9 @@ const mergeFillingGaps = (
   differences: readonly Difference.Type[]
 ): Type => mergeTakingEveryField(existing, differences.filter(Difference.is('FillsGap')))
 
-/** Merge into `existing`, taking none of the import's fields: a link, unless the reviewer edits the record. */
+/** Merge into `existing`, taking none of the import's fields. */
 const mergeTakingNoField = (existing: FhirResourceWithId): Type =>
   MergeIntoExistingRecord({ existing, fieldsTaken: HashSet.empty() })
-
-/** Whether `choice` merges into an existing record and takes none of the import's fields. */
-const takesNoField = (choice: Type): boolean =>
-  is('MergeIntoExistingRecord')(choice) && HashSet.size(choice.fieldsTaken) === 0
 
 /** The existing record `choice` merges into; `None` for Save as new and Don't add. */
 const existingIfMerge = (choice: Type): Option.Option<FhirResourceWithId> =>
@@ -94,6 +89,5 @@ export {
   mergeTakingEveryField,
   mergeTakingNoField,
   SaveAsNewRecord,
-  takesNoField,
 }
 export type { Type }

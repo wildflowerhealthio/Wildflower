@@ -20,9 +20,9 @@ import * as RecordChoice from './record-choice.ts'
 import * as Suggestion from './suggestion.ts'
 
 /**
- * Covers what a plan entry says of itself: its effective choice, its
- * label, whether it needs a decision, whether the reviewer changed it, and
- * whether an edit stands under another choice.
+ * Covers what a plan entry says of itself: its effective choice, whether
+ * it needs a decision, whether the reviewer changed it, and whether an
+ * edit stands under another choice.
  */
 
 const prescriptionKey = PlacedResource.recordKeyOf(prescription)
@@ -31,46 +31,6 @@ const drBrownKey = PlacedResource.recordKeyOf(drBrown)
 /** The entry of the record under `key` in `plan`. */
 const entryUnder = (plan: ImportPlan.Type, key: RecordKey.Type): PlanEntry.Type =>
   Option.getOrThrow(ImportPlan.get(plan, key))
-
-describe('PlanEntry.labelOf', () => {
-  it('should label each suggested entry by its effective choice', () => {
-    // Arrange / Act
-    const labels = samplePlan().entries.map(PlanEntry.labelOf)
-
-    // Assert
-    expect(labels).toEqual(['Update', 'Create', 'LinkToExisting'])
-  })
-
-  it('should label a record the reviewer does not add DontAdd', () => {
-    // Arrange / Act
-    const chosen = ImportPlan.choose(samplePlan(), [prescriptionKey], RecordChoice.DontAdd())
-
-    // Assert
-    expect(PlanEntry.labelOf(entryUnder(chosen, prescriptionKey))).toBe('DontAdd')
-  })
-
-  it('should label a linking entry Update once it is edited', () => {
-    // Arrange / Act
-    const edited = ImportPlan.setEdit(samplePlan(), drBrownKey, Option.some(drBrown.resource))
-
-    // Assert
-    expect(PlanEntry.labelOf(entryUnder(edited, drBrownKey))).toBe('Update')
-  })
-
-  it('should label an entry whose choice is undecided Open', () => {
-    // Arrange
-    const undecided = entryOf(
-      [drBrown],
-      Suggestion.make(Option.none(), Suggestion.NameMatchReferenced())
-    )
-
-    // Act
-    const label = PlanEntry.labelOf(undecided)
-
-    // Assert
-    expect(label).toBe('Open')
-  })
-})
 
 describe('PlanEntry.needsDecision', () => {
   it('should list an entry under Needs a decision by its suggestion’s reason alone', () => {

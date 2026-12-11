@@ -10,25 +10,26 @@ import {
   type FhirResourceWithId,
   ResourceReferences,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Data, HashMap, Match, Option, pipe, Schema } from 'effect'
+import { Data, HashMap, Option, pipe } from 'effect'
 
 import { PlanEntry, RecordChoice, type RecordKey } from '../../domain/index.ts'
 import { Contribution } from '../../merging/index.ts'
 import type * as RecordKeyIndex from './record-key-index.ts'
 
 /**
- * How the plan counts a resolved record: its choice's label
- * (`PlanEntry.Label`), or `Unneeded` for a placeholder that nothing written
- * names, whose choice would write something (save it as new, or add a
- * field, an edit, an identifier or a link to the server record it merges
- * into), so nothing is written for it.
+ * Every label the plan counts a resolved record by ({@link Label}), in the
+ * order the plan's totals list them.
  */
-const LabelSchema = Schema.Literal(...PlanEntry.LabelSchema.literals, 'Unneeded')
+const labels = ['Create', 'Update', 'LinkToExisting', 'DontAdd', 'Open', 'Unneeded'] as const
 
-type Label = typeof LabelSchema.Type
-
-/** Every {@link Label}, in the order the plan's totals list them. */
-const labels: readonly Label[] = LabelSchema.literals
+/**
+ * How the plan counts a resolved record: by its choice ({@link labelOf}),
+ * or `Unneeded` for a placeholder that nothing written names, whose choice
+ * would write something (save it as new, or add a field, an edit, an
+ * identifier or a link to the server record it merges into), so nothing is
+ * written for it.
+ */
+type Label = (typeof labels)[number]
 
 /**
  * One reference of a record's resource as reviewed, once resolved, at its
@@ -157,20 +158,25 @@ const contributionIfMerged = ({ landedChoice }: LandedRecord): Option.Option<Con
 const isSavedAsNew = ({ landedChoice }: LandedRecord): boolean => $is('SavedAsNew')(landedChoice)
 
 /**
- * How `landed`'s record is counted, `written` written for it. A record that
- * merges into a server record is `Update` when something is written for
- * that server record (a taken field, an edit, an identifier or a link it
- * gains) and `LinkToExisting` when nothing is. Any other is counted by its
- * entry's choice (`PlanEntry.labelOf`).
+ * How `landed`'s record is counted, `written` written for it, by its
+ * entry's effective choice: save as new is `Create`; merge into existing is
+ * `Update` when something is written for the server record it merges into
+ * (a taken field, an edit, an identifier or a link it gains) and
+ * `LinkToExisting` when nothing is; don't add is `DontAdd`; no choice is
+ * `Open`.
  */
-const labelOf = (
-  { entry, landedChoice }: LandedRecord,
-  written: Option.Option<FhirResourceWithId>
-): Label =>
-  Match.value({ isMerged: $is('MergedIntoExisting')(landedChoice), written }).pipe(
-    Match.when({ isMerged: true, written: Option.isSome }, (): Label => 'Update'),
-    Match.when({ isMerged: true, written: Option.isNone }, (): Label => 'LinkToExisting'),
-    Match.orElse(() => PlanEntry.labelOf(entry))
+const labelOf = ({ entry }: LandedRecord, written: Option.Option<FhirResourceWithId>): Label =>
+  pipe(
+    PlanEntry.effectiveChoice(entry),
+    Option.map(
+      RecordChoice.match({
+        SaveAsNewRecord: (): Label => 'Create',
+        MergeIntoExistingRecord: (): Label =>
+          Option.isSome(written) ? 'Update' : 'LinkToExisting',
+        DontAdd: (): Label => 'DontAdd',
+      })
+    ),
+    Option.getOrElse((): Label => 'Open')
   )
 
 /** `landed`'s record resolved, labelled by what happens to it ({@link labelOf}), `written` written for it. */
@@ -198,7 +204,6 @@ export {
   contributionIfMerged,
   idIfAdded,
   isSavedAsNew,
-  LabelSchema,
   labels,
   makeLandedRecord,
   makeResolvedRecord,

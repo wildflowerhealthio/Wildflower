@@ -451,18 +451,17 @@ the page.
 #### `plan/` — the import plan and the batch it plans
 
 - **`RecordChoice`** (`record-choice.ts`) — **`MergeIntoExistingRecord`** `{ existing,
-  fieldsTaken }` (the top-level fields taken from the import; none taken
-  links), **`SaveAsNewRecord`** or **`DontAdd`**; **`existingIfMerge`**
+  fieldsTaken }` (the top-level fields taken from the import),
+  **`SaveAsNewRecord`** or **`DontAdd`**; **`existingIfMerge`**
   (the existing record a choice merges into, `None` for Save as new and Don't
-  add), **`takesNoField`** (a
-  merge taking no field; an edit can still replace the content) and an
+  add) and an
   **`equivalence`** (one server record by `fhir-r4`'s `sameStoredResource`,
   the same fields). Undecided is the absence of a choice. The three merges
   a reviewer moves between, from a record's `Difference`s with `existing`:
   **`mergeFillingGaps(existing, differences)`** (the fields that fill a
   gap, as `suggestRecord` suggests), **`mergeTakingEveryField(existing,
   differences)`** (every differing field) and
-  **`mergeTakingNoField(existing)`** (a link).
+  **`mergeTakingNoField(existing)`** (none).
 - **`Suggestion`** (`suggestion.ts`) — **`Type`** `{ choice, reason }`, the choice `None`
   when the record is left undecided; **`Reason`**, a closed tagged enum
   with one reason per rule of `suggestRecord`, in rule order
@@ -480,11 +479,8 @@ the page.
   `idIfSavedAsNew`, as Match gave them. **`make(matchedRecord,
   suggestion)`** takes a `MatchedRecord.Type`, with nothing chosen or
   edited. **`effectiveChoice`** is the reviewer's choice, else
-  the suggestion's. **`labelOf`** gives a **`Label`**, the label the choice
-  alone gives: `Create`, `Update` (a field taken or an edit),
-  `LinkToExisting`, `DontAdd` or `Open`. It is defined once as
-  **`LabelSchema`**, a `Schema.Literal`. `Update` and `LinkToExisting` are
-  both merges; the label says whether content is taken. It also has
+  the suggestion's; how the plan counts the entry is
+  `PlanResolution.Label`. It also has
   **`needsDecision`**, **`isChanged`** (a choice that differs from the
   suggestion's), **`reviewedResourceOf`** (the reviewer's edit, else the
   record's resource), **`reviewedResourceIfChosen(entry, choice)`** (the
@@ -1309,17 +1305,18 @@ own. `landReferences` is a step of resolving.
   record of the import it names as the record holds it,
   `namedRecordKey`, from `RecordKeyIndex.namedRecordKeysIn`) and what is `written` for it
   (records merging into one server record share its one write). Totals and the
-  write map over that list; nothing joins it by key. Its **`Label`**
-  (**`LabelSchema`**, whose literals are **`labels`**) is
-  `PlanEntry.Label` plus **`Unneeded`**: a placeholder that
+  write map over that list; nothing joins it by key. Its **`Label`**, the
+  type of the `as const` tuple **`labels`**, is `Create`, `Update`,
+  `LinkToExisting`, `DontAdd`, `Open` or **`Unneeded`**: a placeholder that
   nothing written names, whose choice would otherwise have
   written something (saved it as new, or added a field, an edit, an
   identifier or a link to the server record it merges into), so nothing is
   written for it. **`makeResolvedRecord(landed, written)`** labels a
-  record by what happens to it: one that merges into a server record is `Update`
-  when something is written for that server record (a taken field, an
-  edit, an identifier or a link it gains) and `LinkToExisting` when
-  nothing is, any other by its choice; **`makeUnneededRecord(landed)`** labels it
+  record by one exhaustive match on its entry's effective choice: save as
+  new is `Create`; merge into existing is `Update` when something is
+  written for that server record (a taken field, an edit, an identifier or
+  a link it gains) and `LinkToExisting` when nothing is; don't add is
+  `DontAdd`; no choice is `Open`. **`makeUnneededRecord(landed)`** labels it
   `Unneeded` and writes nothing, each from a **`LandedRecord`**
   `{ entry, references, landedChoice }`, a record of the plan once its
   references have landed, beside what its resolved resource gives: its
@@ -1334,8 +1331,7 @@ own. `landReferences` is a step of resolving.
   **`contributionIfMerged(landed)`** and **`isSavedAsNew(landed)`** read
   its landed choice, and **`idIfAdded(landed)`** reads off it the id the
   record is written under or links to: the existing record's, the new
-  record's, or none when it is not added. A resolved record's label reads
-  whether it merges off the landed choice too.
+  record's, or none when it is not added.
 - **`ImportWrite`** (`import-write.ts`) — **`Ready`** `{ resources }`, one transaction, each
   resource once in plan order (the first written under its literal
   reference), or **`Blocked`** `{ undecided }`, the keys
@@ -1347,8 +1343,8 @@ own. `landReferences` is a step of resolving.
   and those listed under Needs a decision; how many records there are is
   **`recordsOf`** (their sum) and how many are open the count under `Open`.
   A record nothing is written for though its choice would write something
-  counts under `Unneeded`, never `Create` or `Update`. **`makeCounts`** fills a
-  label no record has with zero. **`FileSetCounts`** `{ fileSetId, counts }`,
+  counts under `Unneeded`, never `Create` or `Update`. **`makeCounts`** holds
+  a count under every label, in `PlanResolution.labels` order. **`FileSetCounts`** `{ fileSetId, counts }`,
   the counts of the file set of that id, built by **`makeFileSetCounts`**; **`Type`** `{ overall, fileSets }`,
   built by **`make`**.
 - **`landReferences(now, plan, ids)`** (`land-references.ts`) —

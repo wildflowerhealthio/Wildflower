@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 import { type FhirResource, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Match, Option, Schema } from 'effect'
+import { Array as Arr, Option } from 'effect'
 
 import * as ExistingRecord from '../matches/existing-record.ts'
 import type * as MatchedRecord from '../matches/matched-record.ts'
@@ -31,15 +31,6 @@ interface Type extends MatchedRecord.Type {
   readonly chosen: Option.Option<RecordChoice.Type>
   readonly edit: Option.Option<FhirResource>
 }
-
-/**
- * An entry's label by its choice: `Create`, `Update`, `LinkToExisting`,
- * `DontAdd` or `Open` (no choice yet). The plan's totals count a resolved
- * record by `PlanResolution.Label`, which adds what resolving alone knows.
- */
-const LabelSchema = Schema.Literal('Create', 'Update', 'LinkToExisting', 'DontAdd', 'Open')
-
-type Label = typeof LabelSchema.Type
 
 /** The entry of `matchedRecord` as suggested `suggestion`: nothing chosen and nothing edited. */
 const make = (
@@ -146,32 +137,6 @@ const existingRecordsOf = (entry: Type): readonly ExistingRecord.Type[] =>
     (left, right) => sameStoredResource(left.resource, right.resource)
   )
 
-/**
- * `entry`'s label, by its effective choice: save as new is `Create`; merge
- * into existing is `Update` when it takes a field or the entry is edited,
- * else `LinkToExisting`; don't add is `DontAdd`; no choice is `Open`.
- *
- * @remarks
- * `Update` and `LinkToExisting` are both merges: the record's identity goes
- * into the existing record either way, and the label says whether content
- * is taken too.
- */
-const labelOf = (entry: Type): Label =>
-  Option.match(effectiveChoice(entry), {
-    onNone: (): Label => 'Open',
-    onSome: (choice) =>
-      Match.value(choice).pipe(
-        Match.tagsExhaustive({
-          SaveAsNewRecord: (): Label => 'Create',
-          DontAdd: (): Label => 'DontAdd',
-          MergeIntoExistingRecord: (merge): Label =>
-            RecordChoice.takesNoField(merge) && Option.isNone(entry.edit)
-              ? 'LinkToExisting'
-              : 'Update',
-        })
-      ),
-  })
-
 /** Whether `entry` is listed under Needs a decision, by its suggestion's reason. */
 const needsDecision = (entry: Type): boolean => Suggestion.needsDecision(entry.suggestion.reason)
 
@@ -190,8 +155,6 @@ export {
   existingRecordsOf,
   isChanged,
   keepsEdit,
-  LabelSchema,
-  labelOf,
   make,
   needsDecision,
   reviewedResourceIfChosen,
@@ -200,4 +163,4 @@ export {
   withChoiceCleared,
   withEdit,
 }
-export type { Label, Type }
+export type { Type }
