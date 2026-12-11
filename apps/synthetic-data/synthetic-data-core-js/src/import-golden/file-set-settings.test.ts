@@ -1,3 +1,4 @@
+import { makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import { HealthCardIdentifier } from '@wildflowerhealthio/fhir-ca-infoway'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { copiesOf, FileSet } from '@wildflowerhealthio/importer-core/domain'
@@ -12,6 +13,7 @@ import {
   readPickedFiles,
 } from '@wildflowerhealthio/importer-core/planning'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import { makeLifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
 import { PositionedTextExtractor } from '@wildflowerhealthio/positioned-text'
 import { Array as Arr, DateTime, Effect, Layer, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -36,10 +38,11 @@ const TOKYO = DateTime.zoneUnsafeMakeNamed('Asia/Tokyo')
 /** The LifeLabs settings with the health card province `healthCardProvince`, Ontario by default. */
 const lifeLabsSettingsIn = (
   healthCardProvince: FormatSettings['lifelabs-pdf']['healthCardProvince']
-): FormatSettings['lifelabs-pdf'] => ({
-  ...formatRegistry['lifelabs-pdf'].defaultSettings,
-  healthCardProvince,
-})
+): FormatSettings['lifelabs-pdf'] =>
+  makeLifeLabsPdfSettings({
+    ...formatRegistry['lifelabs-pdf'].defaultSettings,
+    healthCardProvince,
+  })
 
 /** The registry with DICOM's default time zone `timeZone` and LifeLabs' default province `healthCardProvince`. */
 const registryWithDefaults = (
@@ -47,7 +50,7 @@ const registryWithDefaults = (
   healthCardProvince: FormatSettings['lifelabs-pdf']['healthCardProvince']
 ): typeof formatRegistry => ({
   ...formatRegistry,
-  dicom: { ...formatRegistry.dicom, defaultSettings: { timeZone } },
+  dicom: { ...formatRegistry.dicom, defaultSettings: makeDicomSettings({ timeZone }) },
   'lifelabs-pdf': {
     ...formatRegistry['lifelabs-pdf'],
     defaultSettings: lifeLabsSettingsIn(healthCardProvince),
@@ -118,7 +121,7 @@ describe('file sets of one format read under different settings', () => {
     // Act — study b read again under Tokyo, report b under another province
     const [studyBInTokyo, reportBOther] = await run(
       Effect.all([
-        readFileSetAgain(registry, studyB.origin, { timeZone: TOKYO }),
+        readFileSetAgain(registry, studyB.origin, makeDicomSettings({ timeZone: TOKYO })),
         readFileSetAgain(registry, reportB.origin, lifeLabsSettingsIn('Other')),
       ])
     )
@@ -147,8 +150,8 @@ describe('file sets of one format read under different settings', () => {
     }).toEqual({
       read: [true, true, true, true],
       readUnder: [
-        { timeZone: TORONTO },
-        { timeZone: TOKYO },
+        makeDicomSettings({ timeZone: TORONTO }),
+        makeDicomSettings({ timeZone: TOKYO }),
         lifeLabsSettingsIn('ON'),
         lifeLabsSettingsIn('Other'),
       ],

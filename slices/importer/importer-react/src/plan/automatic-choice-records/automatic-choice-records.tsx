@@ -79,6 +79,7 @@ const AutomaticChoiceRecords = ({
           <FileSetSection
             key={FileSetOrigin.idOf(fileSet.placed.origin)}
             fileSet={fileSet}
+            batchFileSets={review.fileSets}
             requestedSettings={requestedSettings}
             now={review.readAt}
             plan={review.plan}

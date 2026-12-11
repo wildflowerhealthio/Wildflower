@@ -1,4 +1,5 @@
 import type { BatchEntryOutcome } from '@wildflowerhealthio/fhir-r4/clients'
+import { makeLifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
 import { DateTime } from 'effect'
 
 import * as FileSet from '../domain/batch/file-set.ts'
@@ -33,7 +34,7 @@ const LIFELABS_DEFAULT: FormatSettings['lifelabs-pdf'] =
 /** The LifeLabs settings with the time zone `timeZone`. */
 const lifeLabsSettingsInZone = (
   timeZone: DateTime.TimeZone.Named
-): FormatSettings['lifelabs-pdf'] => ({ ...LIFELABS_DEFAULT, timeZone })
+): FormatSettings['lifelabs-pdf'] => makeLifeLabsPdfSettings({ ...LIFELABS_DEFAULT, timeZone })
 
 /** The LifeLabs settings with the time zone Vancouver. */
 const LIFELABS_IN_VANCOUVER = lifeLabsSettingsInZone(VANCOUVER)
