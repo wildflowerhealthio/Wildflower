@@ -7,8 +7,8 @@ import {
   MatchedRecord,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
-import { possibleMergesOf, possibleMergesOfRecord } from '@wildflowerhealthio/importer-core/review'
-import { DateTime, Option } from 'effect'
+import { recordReviewOf } from '@wildflowerhealthio/importer-core/review'
+import { Array as Arr, Data, DateTime, Option } from 'effect'
 import type * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -20,6 +20,7 @@ import {
   incomingRecordOf,
   planOfEntries,
   needingDecision,
+  reviewedPlanOf,
   tyraWire,
   probableMatch,
   storedOf,
@@ -75,8 +76,8 @@ const renderCard = (
 }
 
 /**
- * The card of `entry`, referenced by `referrers` records, alone in its
- * plan, rendered under the page's contexts. It gives the `makeChoice` those
+ * The card of `entry`, alone in its plan but counted as referenced by
+ * `referrers` records, rendered under the page's contexts. It gives the `makeChoice` those
  * hold, its props, and a function that renders it again with `props` under
  * the same contexts.
  */
@@ -89,13 +90,15 @@ const renderEntry = (
   readonly renderAgain: (props: ManualInspectionRecordCardProps) => void
 } => {
   const plan = planOfEntries([entry])
+  const review = reviewedPlanOf(plan)
   const makeChoice = vi.fn<ImportActions['makeChoice']>()
   const props: ManualInspectionRecordCardProps = {
-    entry,
+    recordReview: Data.struct({
+      ...recordReviewOf(review, Option.getOrThrow(Arr.head(review.resolution))),
+      referrers,
+    }),
     now: NOW,
     fileTitle: RecordText.fileTitleOf(batchOf(plan), entry.record),
-    referrers,
-    possibleMerges: possibleMergesOfRecord(possibleMergesOf(plan), entry.record.key),
     domId: 'import-plan-record-0',
     writeInFlight: false,
     openExistingRecordPicker: vi.fn(),
