@@ -1093,10 +1093,12 @@ The importer has no HTTP wire union to derive, so there is no separate
     referrers; a record that is `Unneeded` adds that it is not written.
   - `row-detail-text.tsx` — `RowDetailText`, a row's detail as shown: its
     text, or an identifier's value in mono.
-  - `wording/row-text.ts` — a row's title (a person's name, else the resource's
-    one-line summary, `wording/describe-resource.ts`' `summaryIfDescribed`, else
-    the plan's title for it), an existing record's title in an option (the
-    same, else its literal reference), an existing record's subtitle in
+  - `wording/row-text.ts` — a record's title, which its row, its Needs a
+    decision card and its sheet all show (`rowTitleOf`, read off its resource
+    as reviewed: a person's name, else the resource's one-line summary,
+    `wording/describe-resource.ts`' `summaryIfDescribed`, else the plan's title
+    for it), an existing record's title in an option (`existingRecordTitleOf`:
+    the same, else its literal reference), an existing record's subtitle in
     the existing-record picker (`existingRecordSubtitleIfAny`, read off the
     stored resource), and a row's
     detail (`RowDetail`): a
@@ -1153,10 +1155,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`FormatDecode.titleOf`). A file set's section, an action-required
     notice's list and Import complete all title a set through it.
   - `wording/plan-text.ts` — every sentence, label and plural the page shows.
-    `wording/record-text.ts` — how a record or resource is named in a sentence:
-    `titleOf` (a record: a Patient's or Practitioner's name, else the plan's
-    title for it), `titleOfResource` (a stored resource: a person's name,
-    else its literal reference), `updatedOnOf` (when a stored resource was
+    `wording/record-text.ts` — `updatedOnOf` (when a stored resource was
     last updated), `fileTitleOf` (the names of the files of the file set a
     record is listed under, looked up in the batch by its id with
     `fileSetWithId`; a list computes it and hands it to a memoised card, the
@@ -1552,9 +1551,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   zone change says the choice it could not keep above the write bar, keeps
   the other, and stops saying so at the next choice.
 - `plan/wording/plan-text.test.ts` pins the page's sentences as whole values (the editor's refusals, both write failures' and a file's settings' among them), and as a property that a file set's line
-  leaves out exactly its zero parts and its parts sum to its records; `plan/wording/record-text.test.ts` pins a record's
-  and a stored resource's title in a sentence and the identity fields it
-  states; `plan/wording/field-value-text.test.ts` pins each field's text, and as
+  leaves out exactly its zero parts and its parts sum to its records; `plan/wording/record-text.test.ts` pins the file title
+  a record is listed under and the identity fields a resource states; `plan/wording/field-value-text.test.ts` pins each field's text, and as
   properties that a scalar reads as itself and a value of no common shape as
   compact JSON cut short at 80 characters, and the two sides of a difference
   that would read alike shown as JSON;
@@ -1630,8 +1628,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   chip, with Reset only for a changed choice;
   `plan/manual-inspection-records/manual-inspection-record-card/manual-inspection-record-card.test.tsx` renders a
   card not selected, with an existing record selected, with Don't add
-  selected, and for a record several existing records carry the identifier
-  of. Both pin that a row or card is not rendered again when its parent
+  selected, for a record several existing records carry the identifier
+  of, and for an Observation, which the card and its existing record's
+  option title by their summaries, as their rows do. Both pin that a row or card is not rendered again when its parent
   renders it with the same props, and is rendered again once a prop
   changes. `plan/manual-inspection-records/manual-inspection-records.test.tsx` pins that the list, rendered
   again with the same review under the same actions, renders no card again.
