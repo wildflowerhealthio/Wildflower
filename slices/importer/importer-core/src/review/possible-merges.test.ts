@@ -5,7 +5,7 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { differencesOf } from '../domain/differences/differences-of.ts'
-import * as RepresentativeLiteralMap from '../domain/differences/representative-literal-map.ts'
+import * as EquivalentLiteralReferences from '../domain/differences/equivalent-literal-references.ts'
 import {
   ExistingRecord,
   Difference,
@@ -334,7 +334,7 @@ const withContributionOfReviewed = (
  * merge order: the entries before it in merge order taken from the plan sorted
  * whole (`IncomingRecord.inMergeOrder`, `Arr.takeWhile`), their
  * contributions added one after another as reviewed
- * (`MergeSequencesByExistingRecord.withContribution`), and the representative literal map made of
+ * (`MergeSequencesByExistingRecord.withContribution`), and the equivalent literal references made of
  * the entries again. The entry brings its edit only to the merge it
  * already makes.
  */
@@ -369,7 +369,7 @@ const possibleMergeBuiltWhole = (
     differences: differencesOf(
       incoming,
       existingWithContributionsApplied,
-      RepresentativeLiteralMap.of(plan.entries)
+      EquivalentLiteralReferences.make(plan.entries)
     ),
   }
 }

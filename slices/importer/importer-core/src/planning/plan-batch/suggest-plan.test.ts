@@ -5,7 +5,7 @@ import { HashMap, HashSet, Match, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { differencesOf } from '../../domain/differences/differences-of.ts'
-import * as RepresentativeLiteralMap from '../../domain/differences/representative-literal-map.ts'
+import * as EquivalentLiteralReferences from '../../domain/differences/equivalent-literal-references.ts'
 import {
   Difference,
   ExternalReferenceCandidates,
@@ -113,7 +113,7 @@ describe('suggestPlan', () => {
     expect(suggestionsOf(plan)).toEqual(suggestionsOf(samplePlan()))
   })
 
-  it('should hold each record with its candidates, and a differences memo of the representative literal map of those records', () => {
+  it('should hold each record with its candidates, and a differences memo of the equivalent literal references of those records', () => {
     // Arrange
     const { records, recordReferences } = groupPlacedResources(SAMPLE_COPIES)
     const recordsWithCandidates = sampleServer()(records, recordReferences.external)
@@ -131,10 +131,10 @@ describe('suggestPlan', () => {
           idIfSavedAsNew,
         })
       ),
-      representativeLiteralMap: plan.differencesMemo.representativeLiteralMap,
+      equivalentLiteralReferences: plan.differencesMemo.equivalentLiteralReferences,
     }).toEqual({
       records: recordsWithCandidates.records,
-      representativeLiteralMap: RepresentativeLiteralMap.of(recordsWithCandidates.records),
+      equivalentLiteralReferences: EquivalentLiteralReferences.make(recordsWithCandidates.records),
     })
   })
 
@@ -164,7 +164,7 @@ describe('suggestPlan', () => {
       held: differencesOf(
         IncomingRecord.resourceOf(tyra.record),
         storedTyra,
-        RepresentativeLiteralMap.of(recordsWithCandidates.records)
+        EquivalentLiteralReferences.make(recordsWithCandidates.records)
       ),
       readByPossibleMerge: true,
     })

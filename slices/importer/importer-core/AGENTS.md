@@ -225,7 +225,7 @@ pipeline step: the step that makes a value is in the folder of the machine
 that runs it. It imports `formats/` alone.
 
 Exports every entity below as its namespace, and the batch's types flat.
-`RepresentativeLiteralMap` and the plain `differencesOf` stay inside
+`EquivalentLiteralReferences` and the plain `differencesOf` stay inside
 `differences/`: other folders read differences through `DifferencesMemo`.
 `fieldsRemovedBy` is exported for the page.
 `copiesOf`, `BatchAsRead` and `DifferencesMemo` are exported for the other
@@ -399,7 +399,7 @@ the page.
   existing record has no value) or **`Overwrites`** `{ field }`, with **`is`**.
   It carries no value: callers read values from the two records by field
   name. `differencesOf` computes them.
-- **`differencesOf(incoming, existing, representativeLiteralMap)`** (`differences-of.ts`) —
+- **`differencesOf(incoming, existing, equivalentLiteralReferences)`** (`differences-of.ts`) —
   the gap rule over two plain resources: the incoming record's, and the
   existing record as it stands. It knows nothing of plan order. A
   `Difference` fills a gap when the existing record has no value for its
@@ -420,30 +420,32 @@ the page.
   existing record's own; a narrative or the rest of `meta`, though never
   a difference, is removed like any field. The page reads it for an
   edited merge's changed fields.
-  `differencesOf` compares references by what they name: a reference
-  with a type and a qualified identifier drops its literal, and a reference
-  by a literal alone is read by that literal's representative. A reference
-  that names its target either way compares without its `display`, FHIR's
-  text alternative. So a stub written with a display reads the same as the
+  `differencesOf` compares references by what they name, not by how they
+  are spelt: a reference with a type and a qualified identifier drops its
+  literal, and a reference by a literal alone is read under the one
+  spelling of the literals equivalent to it. A reference that names its
+  target either way compares without its `display`, FHIR's text
+  alternative. So a stub written with a display reads the same as the
   import's reference without one. A reference that is only a display
   compares by it.
-  Beside it, **`RepresentativeLiteralMap`**
-  (`representative-literal-map.ts`) maps each literal naming one record of
-  the import to the one literal that record is compared by, its
-  provisional literal. A record is named by any of its copies' provisional
-  literals and by a server copy's literal
-  (`RecordWithCandidates.candidateServerResources`). A literal several records claim names
-  none. **`of(recordsWithCandidates)`**;
-  **`representativeLiteralOf(map, literal)`**, the literal itself when it
-  names no one record. `RepresentativeLiteralMap` is not exported from the folder.
+  Beside it, **`EquivalentLiteralReferences`**
+  (`equivalent-literal-references.ts`) holds, under each literal naming one
+  record of the import, the set of every literal naming that record. A
+  record is named by any of its copies' provisional literals and by a
+  server copy's literal (`RecordWithCandidates.candidateServerResources`).
+  Records under one provisional literal share a set, and a literal two sets
+  would claim is in neither. **`make(recordsWithCandidates)`**;
+  **`equivalentsOf(equivalentLiteralReferences, literal)`**, the literal
+  alone when it names no one record. `EquivalentLiteralReferences` is not
+  exported from the folder.
 - **`DifferencesMemo`** (`differences-memo.ts`) —
-  **`Type`** `{ representativeLiteralMap, differencesFound }`: the representative
-  literal map of an import's records, beside the differences found under
-  it. `differencesFound` is a kitchen-sink `WeakTupleMap` from
+  **`Type`** `{ equivalentLiteralReferences, differencesFound }`: the equivalent
+  literal references of an import's records, beside the differences found under
+  them. `differencesFound` is a kitchen-sink `WeakTupleMap` from
   `ComparedResources`, `[incoming, existing]`, to differences, each
   resource by identity. **`make(recordsWithCandidates)`**
   is the one place a memo is made. It makes both parts together, since
-  differences found under another representative literal map would be wrong.
+  differences found under other equivalent literal references would be wrong.
   **`differencesOf(memo, incoming, existing)`** reads the differences the
   memo holds for the two resources. When it holds none, it finds them
   (`differencesOf`) and holds them. The memo is the one mutable value a plan
@@ -514,7 +516,7 @@ the page.
   depend on the records alone, so `landReferences` and the page read them
   off the plan. `differencesMemo` is the `DifferencesMemo` they were
   suggested with. It depends on what Find candidates gave alone, so every difference
-  in the plan is measured by its representative literal map. Every copy of a
+  in the plan is measured by its equivalent literal references. Every copy of a
   plan shares it, and a read again makes a new one.
   `externalReferenceCandidates` holds each external reference beside the
   server records found for its target, one entry per `recordReferences`'
