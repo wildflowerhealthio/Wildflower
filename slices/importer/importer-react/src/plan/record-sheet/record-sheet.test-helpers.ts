@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 import {
-  MatchedRecord,
+  RecordWithCandidates,
   PlanEntry,
   RecordChoice,
   type RecordKey,
@@ -65,7 +65,7 @@ const referrerOf = (
 /** A weight observation titled `title`, its subject `subject`, saved as new. */
 const weightOf = (title: string, subject: object): PlanEntry.Type =>
   PlanEntry.make(
-    MatchedRecord.make(countingMinter(), {
+    RecordWithCandidates.make(countingMinter(), {
       record: incomingRecordOf(
         { resourceType: 'Observation', status: 'final', code: { text: title }, subject },
         title
@@ -92,7 +92,7 @@ const reviewOfReferenced = (
   return reviewedPlanOf(
     planOfEntries([
       PlanEntry.make(
-        MatchedRecord.make(countingMinter(), {
+        RecordWithCandidates.make(countingMinter(), {
           record: incomingRecordOf(
             { ...fields, resourceType, identifier: [{ system: SYSTEM, value: 'referenced' }] },
             title
@@ -157,7 +157,7 @@ const reviewOfSharedIdentifier = (): Review => {
         ),
       ].map((record) =>
         PlanEntry.make(
-          MatchedRecord.make(minter, {
+          RecordWithCandidates.make(minter, {
             record,
             candidates: [],
             serverRecordUnderDerivedId: Option.none(),

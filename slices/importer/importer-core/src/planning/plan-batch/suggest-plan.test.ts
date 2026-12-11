@@ -4,12 +4,12 @@ import { WeakTupleMap } from '@wildflowerhealthio/kitchen-sink'
 import { HashMap, HashSet, Match, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ComparableReferences from '../../domain/differences/comparable-references.ts'
 import { differencesOf } from '../../domain/differences/differences-of.ts'
+import * as EquivalentLiteralReferences from '../../domain/differences/equivalent-literal-references.ts'
 import {
   Difference,
-  MatchedExternalReference,
-  MatchedRecord,
+  ExternalReferenceCandidates,
+  RecordWithCandidates,
   ImportPlan,
   PlanEntry,
   RecordChoice,
@@ -23,7 +23,7 @@ import {
   detached,
   drBrownWire,
   keyByImporterAssignedKey,
-  type MatchedBy,
+  type CandidatesBy,
   OTHER_SOURCE,
   prescription,
   SAMPLE_COPIES,
@@ -37,8 +37,8 @@ import {
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
 import { resolutionOf } from '../../testing/resolve-plan.test-helpers.ts'
+import * as RecordsWithCandidates from './find-candidates/records-with-candidates.ts'
 import { groupPlacedResources } from './group-placed-resources.ts'
-import * as MatchedRecords from './match/matched-records.ts'
 import { suggestPlan } from './suggest-plan.ts'
 
 /**
@@ -48,11 +48,14 @@ import { suggestPlan } from './suggest-plan.ts'
  * entries in plan order.
  */
 
-/** The plan of `copies`, grouped into records as `planImport` groups them, matched by `matchedBy` and suggested. */
-const planOf = (copies: readonly PlacedResource.Type[], matchedBy: MatchedBy): ImportPlan.Type => {
+/** The plan of `copies`, grouped into records as `planImport` groups them, given candidates by `candidatesBy` and suggested. */
+const planOf = (
+  copies: readonly PlacedResource.Type[],
+  candidatesBy: CandidatesBy
+): ImportPlan.Type => {
   const { records, recordReferences } = groupPlacedResources(copies)
-  const matchedRecords = matchedBy(records, recordReferences.external)
-  return suggestPlan(matchedRecords, recordReferences)
+  const recordsWithCandidates = candidatesBy(records, recordReferences.external)
+  return suggestPlan(recordsWithCandidates, recordReferences)
 }
 
 /** A plan's entries by what a reviewer sees of their suggestion, labelled as the plan resolves. */
@@ -93,7 +96,7 @@ describe('suggestPlan', () => {
       copyOf(detached({ resourceType: 'Binary', contentType: 'text/plain' }), importerAssignedKey)
 
     // Act
-    const plan = planOf([binary('first'), binary('second')], MatchedRecords.unmatched)
+    const plan = planOf([binary('first'), binary('second')], RecordsWithCandidates.nothingFound)
 
     // Assert
     expect(plan.entries.map(({ record }) => record.key)).toEqual([
@@ -110,13 +113,13 @@ describe('suggestPlan', () => {
     expect(suggestionsOf(plan)).toEqual(suggestionsOf(samplePlan()))
   })
 
-  it('should hold each record as matched, and a differences memo of the comparable references of the records as matched', () => {
+  it('should hold each record with its candidates, and a differences memo of the equivalent literal references of those records', () => {
     // Arrange
     const { records, recordReferences } = groupPlacedResources(SAMPLE_COPIES)
-    const matched = sampleServer()(records, recordReferences.external)
+    const recordsWithCandidates = sampleServer()(records, recordReferences.external)
 
     // Act
-    const plan = suggestPlan(matched, recordReferences)
+    const plan = suggestPlan(recordsWithCandidates, recordReferences)
 
     // Assert
     expect({
@@ -128,18 +131,18 @@ describe('suggestPlan', () => {
           idIfSavedAsNew,
         })
       ),
-      comparableReferences: plan.differencesMemo.comparableReferences,
+      equivalentLiteralReferences: plan.differencesMemo.equivalentLiteralReferences,
     }).toEqual({
-      records: matched.records,
-      comparableReferences: ComparableReferences.of(matched.records),
+      records: recordsWithCandidates.records,
+      equivalentLiteralReferences: EquivalentLiteralReferences.make(recordsWithCandidates.records),
     })
   })
 
   it('should hold the differences memo it suggested with, so the first possible merges of the plan read the differences Suggest found', () => {
     // Arrange
     const { records, recordReferences } = groupPlacedResources(SAMPLE_COPIES)
-    const matched = sampleServer()(records, recordReferences.external)
-    const plan = suggestPlan(matched, recordReferences)
+    const recordsWithCandidates = sampleServer()(records, recordReferences.external)
+    const plan = suggestPlan(recordsWithCandidates, recordReferences)
     const tyra = Option.getOrThrow(ImportPlan.get(plan, PlacedResource.recordKeyOf(tyraA)))
     const notFoundBySuggest: readonly Difference.Type[] = []
 
@@ -161,7 +164,7 @@ describe('suggestPlan', () => {
       held: differencesOf(
         IncomingRecord.resourceOf(tyra.record),
         storedTyra,
-        ComparableReferences.of(matched.records)
+        EquivalentLiteralReferences.make(recordsWithCandidates.records)
       ),
       readByPossibleMerge: true,
     })
@@ -310,17 +313,15 @@ describe('suggestPlan', () => {
 
     // Act
     const plan = planOf([prescription], (records) =>
-      MatchedRecords.make({
-        records: records.map(MatchedRecord.unmatched),
-        externalReferences: [
-          MatchedExternalReference.make({ externalReference: tyraReference, candidates }),
-        ],
+      RecordsWithCandidates.make({
+        records: records.map(RecordWithCandidates.nothingFound),
+        externalReferences: ExternalReferenceCandidates.fromEntries([[tyraReference, candidates]]),
       })
     )
 
     // Assert
-    expect(plan.matchedExternalReferences).toEqual([
-      { externalReference: tyraReference, candidates },
-    ])
+    expect(plan.externalReferenceCandidates).toEqual(
+      ExternalReferenceCandidates.fromEntries([[tyraReference, candidates]])
+    )
   })
 })

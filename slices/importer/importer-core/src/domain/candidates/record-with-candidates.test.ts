@@ -3,7 +3,7 @@ import { LogicalReference, literalReferenceOf } from '@wildflowerhealthio/fhir-r
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { groupPlacedResources, MatchedRecords } from '../../planning/index.ts'
+import { groupPlacedResources, RecordsWithCandidates } from '../../planning/index.ts'
 import {
   candidate,
   countingMinter,
@@ -15,14 +15,13 @@ import {
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
 import * as IncomingRecord from '../records/incoming-record.ts'
-import * as MatchedExternalReference from './matched-external-reference.ts'
-import * as MatchedRecord from './matched-record.ts'
+import * as ExternalReferenceCandidates from './external-reference-candidates.ts'
+import * as RecordWithCandidates from './record-with-candidates.ts'
 
 /**
- * Covers a matched record and a matched external reference: nothing found
+ * Covers a record with candidates and external reference candidates: nothing found
  * for either, a record's id if saved as new, a record's server copies, the
- * look-alikes a suggestion counts, and an external reference's server
- * copies.
+ * candidates found by identifier, and the look-alikes a suggestion counts.
  */
 
 /** A minter that draws `drawn-1`, `drawn-2`, … and counts its calls in `calls`. */
@@ -45,16 +44,16 @@ const TYRA_REFERENCE = LogicalReference.make(
   Option.getOrThrow(DetachedResource.keyIdentifierOf(detached(tyraWire('tyra'))))
 )
 
-describe('MatchedRecords.unmatched', () => {
+describe('RecordsWithCandidates.nothingFound', () => {
   it('should give every record and every external reference nothing found, one each in their order', () => {
     // Arrange
     const records = groupPlacedResources([tyraA]).records
 
     // Act
-    const matched = MatchedRecords.unmatched(records, [TYRA_REFERENCE])
+    const withCandidates = RecordsWithCandidates.nothingFound(records, [TYRA_REFERENCE])
 
     // Assert
-    expect(matched).toEqual({
+    expect(withCandidates).toEqual({
       records: [
         {
           record: tyraRecord,
@@ -63,25 +62,25 @@ describe('MatchedRecords.unmatched', () => {
           idIfSavedAsNew: IncomingRecord.provisionalIdOf(tyraRecord).id,
         },
       ],
-      externalReferences: [{ externalReference: TYRA_REFERENCE, candidates: [] }],
+      externalReferences: ExternalReferenceCandidates.fromEntries([[TYRA_REFERENCE, []]]),
     })
   })
 })
 
-describe('MatchedRecord.make, the id if saved as new', () => {
+describe('RecordWithCandidates.make, the id if saved as new', () => {
   it('should give the provisional id, and draw no id, when nothing sits under the provisional id', () => {
     // Arrange
     const { mintId, calls } = spyingMinter()
 
     // Act
-    const matched = MatchedRecord.make(mintId, {
+    const withCandidates = RecordWithCandidates.make(mintId, {
       record: tyraRecord,
       candidates: [candidate(storedTyra, 'certain', 'identifier')],
       serverRecordUnderDerivedId: Option.none(),
     })
 
     // Assert
-    expect({ idIfSavedAsNew: matched.idIfSavedAsNew, calls: calls() }).toEqual({
+    expect({ idIfSavedAsNew: withCandidates.idIfSavedAsNew, calls: calls() }).toEqual({
       idIfSavedAsNew: IncomingRecord.provisionalIdOf(tyraRecord).id,
       calls: 0,
     })
@@ -92,14 +91,14 @@ describe('MatchedRecord.make, the id if saved as new', () => {
     const { mintId, calls } = spyingMinter()
 
     // Act
-    const matched = MatchedRecord.make(mintId, {
+    const withCandidates = RecordWithCandidates.make(mintId, {
       record: tyraRecord,
       candidates: [],
       serverRecordUnderDerivedId: Option.some(storedTyra),
     })
 
     // Assert
-    expect({ idIfSavedAsNew: matched.idIfSavedAsNew, calls: calls() }).toEqual({
+    expect({ idIfSavedAsNew: withCandidates.idIfSavedAsNew, calls: calls() }).toEqual({
       idIfSavedAsNew: 'drawn-1',
       calls: 1,
     })
@@ -107,18 +106,18 @@ describe('MatchedRecord.make, the id if saved as new', () => {
 
   it('should give a record with nothing found its provisional id', () => {
     // Arrange / Act
-    const matched = MatchedRecord.unmatched(tyraRecord)
+    const withCandidates = RecordWithCandidates.nothingFound(tyraRecord)
 
     // Assert
-    expect(matched.idIfSavedAsNew).toBe(IncomingRecord.provisionalIdOf(tyraRecord).id)
+    expect(withCandidates.idIfSavedAsNew).toBe(IncomingRecord.provisionalIdOf(tyraRecord).id)
   })
 })
 
-describe('MatchedRecord.serverCopiesOf', () => {
+describe('RecordWithCandidates.candidateServerResources', () => {
   it('should give the server records found by identifier and the one under the derived id, each once, and no look-alike', () => {
     // Arrange
     const otherTyra = { ...storedTyra, id: 'p-2' }
-    const matched = MatchedRecord.make(countingMinter(), {
+    const withCandidates = RecordWithCandidates.make(countingMinter(), {
       record: tyraRecord,
       candidates: [
         candidate(storedTyra, 'certain', 'identifier'),
@@ -126,7 +125,7 @@ describe('MatchedRecord.serverCopiesOf', () => {
       ],
       serverRecordUnderDerivedId: Option.some(storedTyra),
     })
-    const withAnother = MatchedRecord.make(countingMinter(), {
+    const withAnother = RecordWithCandidates.make(countingMinter(), {
       record: tyraRecord,
       candidates: [candidate(storedTyra, 'certain', 'identifier')],
       serverRecordUnderDerivedId: Option.some(otherTyra),
@@ -134,8 +133,10 @@ describe('MatchedRecord.serverCopiesOf', () => {
 
     // Act / Assert
     expect({
-      sameRecordTwice: MatchedRecord.serverCopiesOf(matched).map(literalReferenceOf),
-      anotherUnderDerivedId: MatchedRecord.serverCopiesOf(withAnother).map(literalReferenceOf),
+      sameRecordTwice:
+        RecordWithCandidates.candidateServerResources(withCandidates).map(literalReferenceOf),
+      anotherUnderDerivedId:
+        RecordWithCandidates.candidateServerResources(withAnother).map(literalReferenceOf),
     }).toEqual({
       sameRecordTwice: ['Patient/p-1'],
       anotherUnderDerivedId: ['Patient/p-1', 'Patient/p-2'],
@@ -143,29 +144,26 @@ describe('MatchedRecord.serverCopiesOf', () => {
   })
 })
 
-describe('MatchedExternalReference.serverCopiesOf', () => {
-  it('should give the server records found by identifier for an external reference, and no look-alike', () => {
+describe('RecordWithCandidates.resourceFoundByIdentifier', () => {
+  it('should give the server records found by identifier, and no look-alike', () => {
     // Arrange
-    const matched: MatchedExternalReference.Type = {
-      externalReference: TYRA_REFERENCE,
-      candidates: [
-        candidate(storedTyra, 'certain', 'identifier'),
-        candidate(storedBrown, 'probable', 'name'),
-      ],
-    }
+    const candidates = [
+      candidate(storedTyra, 'certain', 'identifier'),
+      candidate(storedBrown, 'probable', 'name'),
+    ]
 
     // Act
-    const serverCopies = MatchedExternalReference.serverCopiesOf(matched)
+    const resourceFoundByIdentifier = RecordWithCandidates.resourceFoundByIdentifier(candidates)
 
     // Assert
-    expect(serverCopies.map(literalReferenceOf)).toEqual(['Patient/p-1'])
+    expect(resourceFoundByIdentifier.map(literalReferenceOf)).toEqual(['Patient/p-1'])
   })
 })
 
-describe('MatchedRecord.probableLookAlikesOf', () => {
+describe('RecordWithCandidates.probableLookAlikesOf', () => {
   it('should give the server records found by name graded certain or probable, best first, and neither one found by identifier nor a possible one', () => {
     // Arrange
-    const matched = MatchedRecord.make(countingMinter(), {
+    const withCandidates = RecordWithCandidates.make(countingMinter(), {
       record: tyraRecord,
       candidates: [
         candidate(storedTyra, 'certain', 'identifier'),
@@ -177,7 +175,7 @@ describe('MatchedRecord.probableLookAlikesOf', () => {
     })
 
     // Act
-    const lookAlikes = MatchedRecord.probableLookAlikesOf(matched)
+    const lookAlikes = RecordWithCandidates.probableLookAlikesOf(withCandidates)
 
     // Assert
     expect(lookAlikes.map(literalReferenceOf)).toEqual(['Patient/p-2', 'Patient/p-3'])

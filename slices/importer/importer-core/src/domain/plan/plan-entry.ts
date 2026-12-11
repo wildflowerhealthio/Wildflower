@@ -8,33 +8,33 @@
 import { type FhirResource, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Option } from 'effect'
 
-import * as ExistingRecord from '../matches/existing-record.ts'
-import type * as MatchedRecord from '../matches/matched-record.ts'
+import * as ExistingRecord from '../candidates/existing-record.ts'
+import type * as RecordWithCandidates from '../candidates/record-with-candidates.ts'
 import * as IncomingRecord from '../records/incoming-record.ts'
 import * as RecordChoice from './record-choice.ts'
 import * as Suggestion from './suggestion.ts'
 
 /**
- * The plan's entry for one incoming record: the matched record, its
+ * The plan's entry for one incoming record: the record with candidates, its
  * suggestion, and what the reviewer made of it.
  *
  * @remarks
- * `record` is the incoming record whole, every copy of it, matched, suggested
+ * `record` is the incoming record whole, every copy of it, given candidates, suggested
  * and written by its resource (`IncomingRecord.resourceOf`).
  * `idIfSavedAsNew` is the id the record is written under if it is saved as
- * new. Match decides it (`MatchedRecord.make`). `chosen` is the reviewer's
+ * new. Find candidates decides it (`RecordWithCandidates.make`). `chosen` is the reviewer's
  * choice, over the suggestion's. `edit` is the reviewer's edit of the
  * record's resource, which replaces that resource as it stands.
  */
-interface Type extends MatchedRecord.Type {
+interface Type extends RecordWithCandidates.Type {
   readonly suggestion: Suggestion.Type
   readonly chosen: Option.Option<RecordChoice.Type>
   readonly edit: Option.Option<FhirResource>
 }
 
-/** The entry of `matchedRecord` as suggested `suggestion`: nothing chosen and nothing edited. */
+/** The entry of `recordWithCandidates` as suggested `suggestion`: nothing chosen and nothing edited. */
 const make = (
-  { record, candidates, serverRecordUnderDerivedId, idIfSavedAsNew }: MatchedRecord.Type,
+  { record, candidates, serverRecordUnderDerivedId, idIfSavedAsNew }: RecordWithCandidates.Type,
   suggestion: Suggestion.Type
 ): Type => ({
   record,
@@ -114,14 +114,14 @@ const effectiveChoice = (entry: Type): Option.Option<RecordChoice.Type> =>
  *
  * @remarks
  * A `possible` match is listed though no suggestion counts it
- * (`MatchedRecord.probableLookAlikesOf`).
+ * (`RecordWithCandidates.probableLookAlikesOf`).
  */
 const existingRecordsOf = (entry: Type): readonly ExistingRecord.Type[] =>
   Arr.dedupeWith(
     [
       ...entry.candidates.map(({ resource, grade, by }): ExistingRecord.Type => ({
         resource,
-        knownBy: ExistingRecord.MatchedBySearch({ grade, evidence: by }),
+        knownBy: ExistingRecord.FoundBySearch({ grade, evidence: by }),
       })),
       ...Option.toArray(entry.serverRecordUnderDerivedId).map((resource): ExistingRecord.Type => ({
         resource,
