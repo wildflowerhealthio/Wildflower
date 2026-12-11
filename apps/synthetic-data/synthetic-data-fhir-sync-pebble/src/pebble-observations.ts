@@ -126,8 +126,7 @@ const hoursOf = (
  *   token also seeds the sensor's minute-to-minute wobble
  * @param patientId - The id of the Patient the phone's settings name; every
  *   subject is `Patient/<patientId>`. To file the watch's data on the Patient
- *   a pharmacy import made, pass that Patient's stored id (the one in
- *   `rexallPatientReferenceOf` / `shoppersPatientReferenceOf`'s `reference`)
+ *   a pharmacy import made, pass that Patient's stored id
  * @returns The same Observations for the same inputs
  */
 const render = (
