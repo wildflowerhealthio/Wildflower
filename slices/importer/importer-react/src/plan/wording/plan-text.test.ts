@@ -787,7 +787,7 @@ describe('a record’s sheet on the references it makes', () => {
     ]).toEqual(['subject → Patient', 'subject'])
   })
 
-  it('says what the import does with the record a reference names, by how the plan counts it, and when a reference keeps its display alone', () => {
+  it('says what became of the record a reference names, by how the plan counts it, and when a reference keeps its display alone', () => {
     expect({
       ...Rec.map(LABEL_WORDING, ({ referencedState }) => referencedState),
       displayOnly: DISPLAY_ONLY_STATE,

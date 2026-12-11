@@ -806,7 +806,7 @@ describe('RecordSheet referrers', () => {
 })
 
 describe('RecordSheet references', () => {
-  it('lists each reference a record makes, by its field and the type it names, with what the import does with that record', () => {
+  it('lists each reference a record makes, by its field and the type it names, with what became of that record', () => {
     renderSheet(asRead(), 'Rx 1')
 
     expect(itemsOf('References')).toEqual([

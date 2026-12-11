@@ -28,7 +28,7 @@ import { outgoingReferencesOf } from './use-outgoing-references.ts'
 /**
  * Covers what **References** reads of a record: each reference it makes
  * with something to show, by its field, the type it names, what it shows,
- * what the import does with the record of the import it names, and which
+ * what became of the record of the import it names, and which
  * record that is; and that it is none for a record that makes none.
  */
 
@@ -163,7 +163,7 @@ describe('outgoingReferencesOf', () => {
     ])
   })
 
-  it('says what the import does with the record a reference names, whatever its choice, and is none for a record that makes no reference', () => {
+  it('says what became of the record a reference names, whatever its choice, and is none for a record that makes no reference', () => {
     const added = reviewOfReferenced(
       'Patient',
       tyraWire(),
