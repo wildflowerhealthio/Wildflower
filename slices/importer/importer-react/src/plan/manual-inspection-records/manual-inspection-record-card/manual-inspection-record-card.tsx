@@ -22,7 +22,7 @@ import {
   selectRecordTitle,
 } from '../../wording/plan-text.ts'
 import * as ReasonTag from '../../wording/reason-tag.ts'
-import * as RecordText from '../../wording/record-text.ts'
+import * as RowText from '../../wording/row-text.ts'
 import { Code } from './code.tsx'
 import { DontAddOptionRow } from './dont-add-option-row.tsx'
 import { MergeIntoThisExistingOptionCard } from './merge-into-this-existing-option-card.tsx'
@@ -93,7 +93,7 @@ const UnmemoisedManualInspectionRecordCard = ({
   const { record } = entry
   const choice = PlanEntry.effectiveChoice(entry)
   const isOpen = Option.isNone(choice)
-  const title = RecordText.titleOf(now, record)
+  const title = RowText.rowTitleOf(now, entry)
   const resourceType = IncomingRecord.resourceTypeOf(record)
   const fields = MergeDifferences.differingFieldsOf(possibleMerges).filter(
     (field) => field !== 'name'
