@@ -27,9 +27,6 @@ import {
   updatedOnText,
   USE_EXISTING_LINK_LABEL,
   applySettingsToAllLabel,
-  DICOM_PLURAL_TITLE,
-  HAR_PLURAL_TITLE,
-  LIFELABS_PLURAL_TITLE,
   dicomSettingsLine,
   lifeLabsSettingsLine,
   choicesNotKeptLine,
@@ -547,9 +544,9 @@ describe('a file’s settings’ text', () => {
 
   it('offers to apply a file set’s settings to every group of files of its format, counted, by the format’s title in the plural', () => {
     expect([
-      applySettingsToAllLabel(3, DICOM_PLURAL_TITLE),
-      applySettingsToAllLabel(2, LIFELABS_PLURAL_TITLE),
-      applySettingsToAllLabel(2, HAR_PLURAL_TITLE),
+      applySettingsToAllLabel(3, 'DICOM images'),
+      applySettingsToAllLabel(2, 'LifeLabs reports'),
+      applySettingsToAllLabel(2, 'HAR archives'),
     ]).toEqual([
       'Apply to all 3 groups of DICOM images',
       'Apply to all 2 groups of LifeLabs reports',

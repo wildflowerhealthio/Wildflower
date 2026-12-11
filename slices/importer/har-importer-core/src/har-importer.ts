@@ -144,6 +144,7 @@ const format = 'har'
 
 const display = {
   title: 'HAR archive',
+  pluralTitle: 'HAR archives',
   description: 'Import FHIR records from a captured browsing session.',
 }
 

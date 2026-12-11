@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { renderInPlanContexts } from '../../plan-contexts.test-helpers.tsx'
 import { readUnderDefaultSettings } from '../../plan.test-helpers.ts'
-import { applySettingsToAllLabel, DICOM_PLURAL_TITLE } from '../../wording/plan-text.ts'
+import { applySettingsToAllLabel } from '../../wording/plan-text.ts'
 import { FileSettings } from './file-settings.tsx'
 
 afterEach(cleanup)
@@ -71,7 +71,7 @@ describe('FileSettings', () => {
 
     // Act
     await userEvent.click(
-      screen.getByRole('button', { name: applySettingsToAllLabel(3, DICOM_PLURAL_TITLE) })
+      screen.getByRole('button', { name: applySettingsToAllLabel(3, 'DICOM images') })
     )
 
     // Assert

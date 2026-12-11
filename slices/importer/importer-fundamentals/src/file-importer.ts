@@ -61,7 +61,12 @@ class SourceFileNotFound extends Data.TaggedError('SourceFileNotFound')<{
  */
 interface Type<TSettings, TFormat extends string, R = never> {
   readonly format: TFormat
-  readonly display: { readonly title: string; readonly description: string }
+  /** How the page names the format: `title` for one file ("DICOM image"), `pluralTitle` for several ("DICOM images"). */
+  readonly display: {
+    readonly title: string
+    readonly pluralTitle: string
+    readonly description: string
+  }
   /** Claims a picked file — `format` and this together satisfy `FormatDetector.Type`. */
   readonly detect: (fileBytes: Uint8Array, fileName: string) => boolean
   readonly defaultSettings: TSettings

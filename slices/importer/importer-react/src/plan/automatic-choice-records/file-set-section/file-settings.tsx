@@ -56,7 +56,7 @@ const FileSettings = <K extends FormatKind>({
 }: FileSettingsProps<K>): JSX.Element | null => {
   const { changeSettings } = useImportActions()
   const { origin } = fileSet
-  const { pluralTitle } = formatRegistry[origin.format]
+  const { pluralTitle } = formatRegistry[origin.format].display
   const slot: FormatSettingsSlot<K> = formatRegistry[origin.format]
   const { SettingsPicker: Picker, settingsLineOf } = slot
   if (Picker === undefined || settingsLineOf === undefined) return null

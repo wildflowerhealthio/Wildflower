@@ -74,8 +74,7 @@ reimplements none.
 ## The registry
 
 `src/registry.ts` is `importer-core`'s closed `format → FileImporter` registry
-with the React part a format contributes — its title in the plural
-(`pluralTitle`, "DICOM images"), and its `SettingsPicker` and
+with the React part a format contributes — its `SettingsPicker` and
 `settingsLineOf`, what its settings say on one line, for a format that has
 settings (both words in `plan/wording/plan-text.ts`) — attached to each entry by `withComponents`, a
 **spread**, not a subclass: a
@@ -793,7 +792,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`RequestedSettings.settingsAreEqual`, by value), a
     `LinkButton`, "Apply to all 3 groups of DICOM images"
     (`applySettingsToAllLabel`: how many file sets of the format, this one
-    among them, and the registry's `pluralTitle`), makes one
+    among them, and the format's `display.pluralTitle`), makes one
     `changeSettings` call naming every file set of the format with this
     file set's requested settings; otherwise nothing is rendered. A file
     set already read under equal settings is not read again. It takes the file set (`FileSet.Of<K>`), the batch's file sets

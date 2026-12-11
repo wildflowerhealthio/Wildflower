@@ -23,7 +23,6 @@ import { ImporterScreen } from './importer-screen.tsx'
 import {
   applySettingsToAllLabel,
   choicesNotKeptLine,
-  DICOM_PLURAL_TITLE,
   DONT_ADD_LABEL,
   onImportLabel,
   READING_AGAIN_MESSAGE,
@@ -250,7 +249,7 @@ describe('ImporterScreen, one study’s settings applied to every study', () => 
     // Act
     await userEvent.click(
       within(firstStudy).getByRole('button', {
-        name: applySettingsToAllLabel(2, DICOM_PLURAL_TITLE),
+        name: applySettingsToAllLabel(2, 'DICOM images'),
       })
     )
     await waitFor(() => {
