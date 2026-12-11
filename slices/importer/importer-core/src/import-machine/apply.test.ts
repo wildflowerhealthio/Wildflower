@@ -51,7 +51,7 @@ describe('ImportMachine: an event for a phase the import is not at', () => {
 
     // Assert
     expect({
-      phases: states.map(({ phase }) => phase._tag),
+      phases: states.map(({ _tag }) => _tag),
       unchanged: answered.map(
         ({ state, after }) => after.destination === state && after.sideEffects.length === 0
       ),
@@ -98,7 +98,7 @@ describe('ImportMachine: an event for a phase the import is not at', () => {
 
     // Assert
     expect({
-      phase: whileWriting.phase._tag,
+      phase: whileWriting._tag,
       unchanged: after.destination === whileWriting,
     }).toEqual({
       phase: 'Writing',

@@ -7,7 +7,7 @@ import { apply } from './apply.ts'
 import { failedAnswerTo } from './handle-side-effect.ts'
 import { Event } from './import-event.ts'
 import { foldOf, PICKS, reviewing } from './import-state.test-helpers.ts'
-import { Phase } from './import-state.ts'
+import { State } from './import-state.ts'
 
 /**
  * Covers the answer to a side effect that failed or never ran, as the
@@ -32,8 +32,8 @@ describe('failedAnswerTo', () => {
     // Assert
     expect({
       given: planningSideEffects.map(({ sideEffect }) => sideEffect._tag),
-      phase: answered.phase,
-    }).toEqual({ given: ['ReadFiles'], phase: Phase.Failed() })
+      phase: answered,
+    }).toEqual({ given: ['ReadFiles'], phase: State.Failed() })
   })
 
   it('should take the planned batch back under review, the write unanswered, for the write it gave', () => {
@@ -52,9 +52,8 @@ describe('failedAnswerTo', () => {
     // Assert
     expect({
       given: asked.sideEffects.map(({ sideEffect }) => sideEffect._tag),
-      phase: answered.phase._tag,
-      lastWriteFailure:
-        answered.phase._tag === 'Reviewing' ? answered.phase.lastWriteFailure : Option.none(),
+      phase: answered._tag,
+      lastWriteFailure: answered._tag === 'Reviewing' ? answered.lastWriteFailure : Option.none(),
     }).toEqual({
       given: ['WriteResources'],
       phase: 'Reviewing',
