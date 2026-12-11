@@ -3033,21 +3033,9 @@ importers:
       '@types/node':
         specifier: ^26
         version: 26.6.12
-      '@wildflowerhealthio/fhir-ca-infoway':
-        specifier: workspace:*
-        version: link:../../../slices/fhir/fhir-ca-infoway
       '@wildflowerhealthio/fhir-r4':
         specifier: workspace:*
         version: link:../../../slices/fhir/fhir-r4
-      '@wildflowerhealthio/fhir-r4-adoption':
-        specifier: workspace:*
-        version: link:../../../slices/http-extraction/fhir-r4-adoption
-      '@wildflowerhealthio/har-importer-core':
-        specifier: workspace:*
-        version: link:../../../slices/importer/har-importer-core
-      '@wildflowerhealthio/importer-core':
-        specifier: workspace:*
-        version: link:../../../slices/importer/importer-core
       '@wildflowerhealthio/importer-fundamentals':
         specifier: workspace:*
         version: link:../../../slices/importer/importer-fundamentals
@@ -3060,12 +3048,6 @@ importers:
       '@wildflowerhealthio/synthetic-data-fundamentals':
         specifier: workspace:*
         version: link:../synthetic-data-fundamentals
-      '@wildflowerhealthio/synthetic-data-rexall-be-well':
-        specifier: workspace:*
-        version: link:../synthetic-data-rexall-be-well
-      '@wildflowerhealthio/synthetic-data-shoppers-drugmart':
-        specifier: workspace:*
-        version: link:../synthetic-data-shoppers-drugmart
       effect:
         specifier: 'catalog:'
         version: 3.22.6
