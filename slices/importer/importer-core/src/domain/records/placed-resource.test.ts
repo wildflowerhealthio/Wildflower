@@ -1,7 +1,8 @@
 import { withMandatoryId } from '@wildflowerhealthio/fhir-r4/data-types'
-import { DocumentReference } from '@wildflowerhealthio/fhir-r4/resources'
+import { DocumentReference, type FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   DecodedFileSet,
+  MetaSource,
   type PickedFile,
   Section,
   SectionedList,
@@ -22,10 +23,12 @@ const PICKED_FILE: PickedFile.Type = { id: '0:a.har', fileName: 'a.har', bytes: 
 
 const FILE_SET_ID = FileSet.idOf('har', [PICKED_FILE])
 
-/** The placed rows of the records `resources`, keyed under the file set's prefix, each id minted `minted-<n>`. */
-const placedRowsOf = (
+const KEY_PREFIX = FileSet.keyPrefixOf([PICKED_FILE])
+
+/** The placed records of the records `resources`, each keyless one's id minted `minted-<n>`. */
+const placedRecordsOf = (
   resources: readonly ReturnType<typeof detached>[]
-): readonly DecodedFileSet.PlacedRow[] => {
+): readonly DecodedFileSet.PlacedRecord[] => {
   let minted = 0
   const placed = Effect.runSync(
     DecodedFileSet.placedRecordsOf(
@@ -45,37 +48,58 @@ const placedRowsOf = (
       }
     )
   )
-  return SectionedList.rows(DecodedFileSet.placedRowsOf(placed, FileSet.keyPrefixOf([PICKED_FILE])))
+  return SectionedList.rows(placed)
 }
 
-describe('PlacedResource.fromPlacedRow', () => {
+/** The resource of `placed` under its provisional id, as the format's hooks are given it. */
+const underProvisionalId = ({
+  record,
+  provisionalId,
+}: DecodedFileSet.PlacedRecord): FhirResourceWithId => ({
+  ...record.resource,
+  id: provisionalId.id,
+})
+
+describe('PlacedResource.fromPlacedRecord', () => {
   it('should give a keyed record its derived id, its importer-assigned key, its literal as its title, and its resource detached', () => {
     // Arrange
-    const [row] = placedRowsOf([detached(tyraWire('tyra'))])
-    if (row === undefined) throw new Error('One record places one row')
+    const [placed] = placedRecordsOf([detached(tyraWire('tyra'))])
+    if (placed === undefined) throw new Error('One record places one record')
 
     // Act
-    const copy = PlacedResource.fromPlacedRow(FILE_SET_ID, row)
+    const copy = PlacedResource.fromPlacedRecord(
+      FILE_SET_ID,
+      KEY_PREFIX,
+      placed,
+      underProvisionalId(placed)
+    )
 
     // Assert
-    expect({ ...copy, resource: copy.resource.id }).toEqual({
+    expect(copy).toEqual({
       fileSetId: FILE_SET_ID,
       importerAssignedKey: '0:a.har/record-0',
-      title: `Patient/${row.placed.provisionalId.id}`,
+      title: `Patient/${placed.provisionalId.id}`,
       isPlaceholder: false,
-      resource: null,
+      resource: placed.record.resource,
       sourceUrl: Option.none(),
-      provisionalId: { _tag: 'Derived', id: row.placed.provisionalId.id },
+      provisionalId: { _tag: 'Derived', id: placed.provisionalId.id },
     })
   })
 
   it('should give a record with no key identifier a minted id, titled by its type and importer-assigned key', () => {
     // Arrange
-    const [row] = placedRowsOf([detached({ resourceType: 'Binary', contentType: 'text/plain' })])
-    if (row === undefined) throw new Error('One record places one row')
+    const [placed] = placedRecordsOf([
+      detached({ resourceType: 'Binary', contentType: 'text/plain' }),
+    ])
+    if (placed === undefined) throw new Error('One record places one record')
 
     // Act
-    const copy = PlacedResource.fromPlacedRow(FILE_SET_ID, row)
+    const copy = PlacedResource.fromPlacedRecord(
+      FILE_SET_ID,
+      KEY_PREFIX,
+      placed,
+      underProvisionalId(placed)
+    )
 
     // Assert
     expect({
@@ -87,6 +111,24 @@ describe('PlacedResource.fromPlacedRow', () => {
       title: 'Binary (0:a.har/record-0)',
       provisionalId: { _tag: 'Minted', id: 'minted-1' },
     })
+  })
+})
+
+describe('PlacedResource.fromPlacedRecord, the resource', () => {
+  it('should hold the resource as the hooks and the stamp left it, detached again', () => {
+    // Arrange
+    const [placed] = placedRecordsOf([detached(tyraWire('tyra'))])
+    if (placed === undefined) throw new Error('One record places one record')
+    const stamped = MetaSource.stamp(
+      underProvisionalId(placed),
+      MetaSource.makeReference('source-file-id')
+    )
+
+    // Act
+    const copy = PlacedResource.fromPlacedRecord(FILE_SET_ID, KEY_PREFIX, placed, stamped)
+
+    // Assert
+    expect(copy.resource).toEqual({ ...stamped, id: null })
   })
 })
 

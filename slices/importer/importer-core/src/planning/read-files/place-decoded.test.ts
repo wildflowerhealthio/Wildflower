@@ -293,10 +293,10 @@ const linkingDecode = decodeAndImport(
     sourceFileFormat,
     // The decode's own resources name the links, so a format never parses its
     // file twice to derive one.
-    linkSourceFile: (sourceFile, decoded): PickedFile.SourceFile => {
-      const first = SectionedList.rows(decoded.sectionedList)[0]
+    linkSourceFile: (sourceFile, fileSetResources): PickedFile.SourceFile => {
+      const first = SectionedList.rows(fileSetResources)[0]
       if (first === undefined) return sourceFile
-      const reference = referenceValue(`Patient/${first.resource.id}`)
+      const reference = referenceValue(`Patient/${first.id}`)
       return {
         ...sourceFile,
         subject: reference,
