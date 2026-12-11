@@ -69,7 +69,7 @@ that hands back a hand-written positioned-text document.
   `Practitioner.tryReferenceWireFromName` in
   `LifeLabsIdentifierSystem.PractitionerName` (the printed name, its
   whitespace collapsed, also its `display`), and Place adds one
-  placeholder Practitioner per name across the document (`DecodedFileSet.adopt`). The
+  placeholder Practitioner per name across the document (`DecodedFileSet.placedRecordsOf`). The
   keys: the Patient's printed `Patient ID`, else its `HC #` in the settings'
   province's health card system (decoded by `fhir-ca-infoway`'s
   `HealthCardIdentifier.FromPrinted`, spaces and hyphens stripped: an Ontario
@@ -118,7 +118,7 @@ that hands back a hand-written positioned-text document.
   `AttentionNeeded` note (`FileSetNote`) for each page skipped for printing
   no `Lab No`
   (`Page 3 prints no Lab No, so it was skipped.`). Place
-  adopts the records.
+  places the records.
   Both extraction failure (`UnreadablePdf`) and an unrecognized LifeLabs
   document surface as `ParseError` — the one error channel the format's decode keeps as that
   file's `unreadableFileSets` entry. It reads only the picked file's name and bytes: this

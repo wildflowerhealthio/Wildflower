@@ -113,8 +113,9 @@ decoder writes its records with it: the source packages' response kinds
 records, the rest writing them detached) and the file importers
 (`dicom-importer-core`, `lifelabs-pdf-importer-core`).
 `importer-fundamentals`' `ProvisionalId` keys a file set's records with it and
-`DecodedFileSet.adopt` builds the set's `LiteralReferenceMap`, puts it in force
-(`LiteralReferenceMap.InForce`) and adopts with it, and
+`DecodedFileSet.placedRecordsOf` builds the set's `LiteralReferenceMap` and
+puts it in force (`LiteralReferenceMap.InForce`) to tell which references call
+for a placeholder and to file its dispenses, and
 the synthetic-data generators spell references with it. It must never import
 from `slices/importer` or `http-extraction-fundamentals`, so `adopt` takes
 Place's decisions as plain inputs (an id, and the `LiteralReferenceMap` of plain

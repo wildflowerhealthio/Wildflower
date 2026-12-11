@@ -43,7 +43,7 @@ const reportSectionTitle = (report: Report.Type): string => {
  * @param options - The zone the reports' printed clock is in, and the province
  *   that issued the health card they print
  * @returns The set's decode but its picked files, which the format's decode
- *   pairs it with for Place to adopt; fails with a
+ *   pairs it with for Place to place; fails with a
  *   `ParseError` when a report's `HC #` is not the chosen province's shape,
  *   or a synthesized resource does not satisfy its `fhir-r4` schema
  *

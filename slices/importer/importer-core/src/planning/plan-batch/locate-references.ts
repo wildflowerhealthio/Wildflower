@@ -90,7 +90,7 @@ interface Located {
  *
  * @remarks
  * A logical reference names a record by any of its identifiers, as a FHIR
- * conditional reference does and as `DecodedFileSet.adopt` resolves one. The
+ * conditional reference does. The
  * identifiers of a record with no key identifier name it nowhere, whether it
  * is keyed by source URL or by an importer-assigned key.
  */

@@ -144,7 +144,7 @@ carrying the one `ImagingStudy` its files make up.
   no parsed-value passthrough. It yields one `DecodedFileSet.Type`: one section
   of FHIR records, each written detached and keyed by the identifier its files
   carry (`fhir-r4-adoption`'s `DetachedResource`), each record's local key fixed by its
-  type (`patient`, `service-request`, `imaging-study`), for Place to adopt
+  type (`patient`, `service-request`, `imaging-study`), for Place to place
   before it runs
   `linkToPatientAndStudy` and `addGridfsFileIds`, and its `pickedFiles`, each picked file paired with its SOP Instance UID
   (**`sopInstanceIdentifier`**: `{ system: 'urn:ietf:rfc:3986', value:

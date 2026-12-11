@@ -1,8 +1,8 @@
 /**
  * A file set row: one row of a file set once its records have ids — its
  * importer-assigned key, its title, whether it is a placeholder, and the
- * resource under its id. An `AdoptedFileSet` is sections of these rows after
- * `adopt`, and a `DecodedFileSet.PlacedRow` is one beside how it was placed.
+ * resource under its id. An `AdoptedFileSet` is sections of these rows, and a
+ * `DecodedFileSet.PlacedRow` is one beside how it was placed.
  *
  * @packageDocumentation
  */
@@ -11,8 +11,8 @@ import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 /**
  * One row of a file set as Place leaves it: the `importerAssignedKey` its
  * copy is keyed by in the import plan (`PlacedResource`), the `title` the plan
- * shows it under, whether it is a placeholder, and the record, with an id to be
- * written under.
+ * shows it under, whether it is a placeholder, and the record, under its
+ * provisional id.
  *
  * @remarks
  * `isPlaceholder`: Place built the record from a reference to a record no
