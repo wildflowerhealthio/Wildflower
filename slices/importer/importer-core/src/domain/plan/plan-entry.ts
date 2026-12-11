@@ -5,8 +5,9 @@
  *
  * @packageDocumentation
  */
+import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { type FhirResource, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Option } from 'effect'
+import { Array as Arr, Match, Option } from 'effect'
 
 import * as ExistingRecord from '../candidates/existing-record.ts'
 import type * as RecordWithCandidates from '../candidates/record-with-candidates.ts'
@@ -34,11 +35,11 @@ interface Type extends RecordWithCandidates.Type {
 
 /** The entry of `recordWithCandidates` as suggested `suggestion`: nothing chosen and nothing edited. */
 const make = (
-  { record, candidates, serverRecordUnderDerivedId, idIfSavedAsNew }: RecordWithCandidates.Type,
+  { record, searchResult, serverRecordUnderDerivedId, idIfSavedAsNew }: RecordWithCandidates.Type,
   suggestion: Suggestion.Type
 ): Type => ({
   record,
-  candidates,
+  searchResult,
   serverRecordUnderDerivedId,
   idIfSavedAsNew,
   suggestion,
@@ -126,24 +127,45 @@ const idIfAdded = (entry: Type): Option.Option<string> =>
   )
 
 /**
+ * The existing records `searchResult` found: each exact match at the grade
+ * exact matches take (`ResourceMatch.exactMatchGradeOf`), in the search's
+ * order, or each fuzzy match at its own grade, best grade first.
+ */
+const existingRecordsFoundBy = (
+  searchResult: ResourceMatch.SearchResult
+): readonly ExistingRecord.Type[] =>
+  Match.valueTags(searchResult, {
+    ExactMatches: ({ resources }) => {
+      const grade = ResourceMatch.exactMatchGradeOf(resources)
+      return resources.map((resource): ExistingRecord.Type => ({
+        resource,
+        knownBy: ExistingRecord.FoundBySearch({ grade }),
+      }))
+    },
+    FuzzyMatches: ({ matches }) =>
+      matches.map(({ resource, grade }): ExistingRecord.Type => ({
+        resource,
+        knownBy: ExistingRecord.FoundBySearch({ grade }),
+      })),
+    NothingFound: () => [],
+  })
+
+/**
  * Every existing record `entry`'s record could merge into, each stored resource once
- * (`sameStoredResource`, the first one listed): the search's candidates in the
- * search's order, best grade first, `possible` ones included; then the record
- * stored under its derived id, when no candidate is that stored resource;
+ * (`sameStoredResource`, the first one listed): what its search found
+ * ({@link existingRecordsFoundBy}), `possible` fuzzy matches included; then the record
+ * stored under its derived id, when the search did not find that stored resource;
  * then the existing record the reviewer's own choice merges into, when
  * none of those is it.
  *
  * @remarks
  * A `possible` match is listed though no suggestion counts it
- * (`RecordWithCandidates.probableLookAlikesOf`).
+ * (`RecordWithCandidates.probableFuzzyMatchesOf`).
  */
 const existingRecordsOf = (entry: Type): readonly ExistingRecord.Type[] =>
   Arr.dedupeWith(
     [
-      ...entry.candidates.map(({ resource, grade, by }): ExistingRecord.Type => ({
-        resource,
-        knownBy: ExistingRecord.FoundBySearch({ grade, evidence: by }),
-      })),
+      ...existingRecordsFoundBy(entry.searchResult),
       ...Option.toArray(entry.serverRecordUnderDerivedId).map((resource): ExistingRecord.Type => ({
         resource,
         knownBy: ExistingRecord.FoundUnderDerivedId(),

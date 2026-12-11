@@ -91,7 +91,7 @@ const suggestPlan = (
     entries: decideEntriesInMergeOrder(recordsWithCandidates.records, suggestNext),
     recordReferences,
     differencesMemo,
-    externalReferenceCandidates: recordsWithCandidates.externalReferences,
+    externalReferenceMatches: recordsWithCandidates.externalReferenceMatches,
   })
 }
 

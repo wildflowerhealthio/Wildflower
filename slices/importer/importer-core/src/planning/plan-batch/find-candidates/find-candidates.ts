@@ -1,5 +1,5 @@
 /**
- * Find candidates: an import's candidate queries answered, once, for the
+ * Find candidates: an import's queries answered, once, for the
  * plan's suggestions, by the server or by no server at all.
  *
  * @packageDocumentation
@@ -8,7 +8,6 @@ import {
   type BatchReadRejected,
   type BatchSubmitFailure,
   type FhirR4ResourcesHttpApiClient,
-  type MatchQuery,
   readInBatch,
   ResourceMatch,
 } from '@wildflowerhealthio/fhir-r4/clients'
@@ -17,6 +16,16 @@ import { Array as Arr, Effect, HashMap, Option, type ParseResult } from 'effect'
 
 import * as CandidateAnswers from './candidate-answers.ts'
 import * as CandidateQueries from './candidate-queries.ts'
+import * as ExternalReferenceLookups from './external-reference-lookups.ts'
+
+/**
+ * What a `FindCandidates` gives: one answer per record query and one per
+ * external reference query, each in its queries' order.
+ */
+interface Answers {
+  readonly candidateAnswers: CandidateAnswers.Type
+  readonly externalReferenceAnswers: readonly ExternalReferenceLookups.Answer[]
+}
 
 /**
  * How an import finds what the server holds of its records and of its
@@ -30,12 +39,16 @@ import * as CandidateQueries from './candidate-queries.ts'
  * (`attributeAnswers`).
  */
 type FindCandidates<out E, out R> = (
-  queries: CandidateQueries.Type
-) => Effect.Effect<CandidateAnswers.Type, E, R>
+  candidateQueries: CandidateQueries.Type,
+  externalReferenceQueries: readonly ExternalReferenceLookups.Query[]
+) => Effect.Effect<Answers, E, R>
 
 /** There is no server: nothing is found for any query, and nothing is sent. */
-const noServer: FindCandidates<never, never> = (queries) =>
-  Effect.succeed(CandidateAnswers.nothingFound(queries))
+const noServer: FindCandidates<never, never> = (candidateQueries, externalReferenceQueries) =>
+  Effect.succeed({
+    candidateAnswers: CandidateAnswers.nothingFound(candidateQueries),
+    externalReferenceAnswers: ExternalReferenceLookups.nothingFound(externalReferenceQueries),
+  })
 
 /** What finding candidates on the server can fail with: any failed search or read. A failed search is not "no match". */
 type FindCandidatesFailure =
@@ -45,27 +58,28 @@ type FindCandidatesFailure =
   | ParseResult.ParseError
 
 /**
- * The candidates of `searches`, the records' and the external references',
+ * The search results of `candidateQueries` and of `externalReferenceQueries`,
  * from one `ResourceMatch.findCandidates` over both, every grade.
  *
  * @remarks
  * The two lists are sent as one, the records' first, so what comes back
- * splits at the number of records' searches.
+ * splits at the number of records' queries.
  */
-const findCandidatesOf = (
-  searches: CandidateQueries.Searches<MatchQuery.Type>
+const searchResultsOf = (
+  candidateQueries: CandidateQueries.Type,
+  externalReferenceQueries: readonly ExternalReferenceLookups.Query[]
 ): Effect.Effect<
-  CandidateQueries.Searches<readonly ResourceMatch.Candidate[]>,
+  readonly [
+    records: readonly ResourceMatch.SearchResult[],
+    externalReferences: readonly ResourceMatch.SearchResult[],
+  ],
   ResourceMatch.Failure,
   FhirR4ResourcesHttpApiClient
 > =>
-  ResourceMatch.findCandidates([...searches.records, ...searches.externalReferences], {
-    onlyCertainMatches: false,
-    count: Option.none(),
-  }).pipe(
-    Effect.map(Arr.splitAt(searches.records.length)),
-    Effect.map(([records, externalReferences]) => ({ records, externalReferences }))
-  )
+  ResourceMatch.findCandidates(
+    [...candidateQueries, ...externalReferenceQueries].map(({ search }) => search),
+    { onlyCertainMatches: false }
+  ).pipe(Effect.map(Arr.splitAt(candidateQueries.length)))
 
 /**
  * The server records under `literalReferences`, each by its own literal
@@ -88,50 +102,57 @@ const readServerRecordsByLiteralReference = (
   )
 
 /**
- * The answers to `queries` from the FHIR server: the candidates of every
- * search ({@link findCandidatesOf}) and the server record under every
- * derived literal reference ({@link readServerRecordsByLiteralReference}),
- * the two sent at once, since neither needs the other's answer.
+ * The answers to `candidateQueries` and `externalReferenceQueries` from the
+ * FHIR server: the search result of every search ({@link searchResultsOf})
+ * and the server record under every derived literal reference
+ * ({@link readServerRecordsByLiteralReference}), the two sent at once, since
+ * neither needs the other's answer.
  *
  * @returns One answer per query, in the queries' order; fails when any
  *   search or read fails, since a failed search is not "no match"
  *
  * @remarks
- * The grading, certain, probable or possible, is `findCandidates`' own: it
- * searches by identifier, then by name for a Patient or a Practitioner
- * nothing was found for by identifier, and grades what it found.
+ * The search and its grading are `findCandidates`' own: exact matches by
+ * identifier, else fuzzy matches by name for a Patient or a Practitioner.
+ * An external reference's answer is its exact matches; its query carries no
+ * resource, so it has no fuzzy match.
  */
 const findCandidatesOnServer: FindCandidates<
   FindCandidatesFailure,
   FhirR4ResourcesHttpApiClient
-> = (queries) =>
+> = (candidateQueries, externalReferenceQueries) =>
   Effect.all(
     {
-      candidates: findCandidatesOf(CandidateQueries.searchesOf(queries)),
+      searchResults: searchResultsOf(candidateQueries, externalReferenceQueries),
       serverRecordsByLiteralReference: readServerRecordsByLiteralReference(
-        CandidateQueries.derivedLiteralReferencesOf(queries)
+        CandidateQueries.derivedLiteralReferencesOf(candidateQueries)
       ),
     },
     { concurrency: 'unbounded' }
   ).pipe(
-    Effect.map(({ candidates, serverRecordsByLiteralReference }) =>
-      CandidateAnswers.make({
-        records: Arr.zipWith(
-          queries.records,
-          candidates.records,
-          ({ derivedLiteralReference }, candidatesOfRecord) =>
+    Effect.map(
+      ({
+        searchResults: [recordResults, externalReferenceResults],
+        serverRecordsByLiteralReference,
+      }) => ({
+        candidateAnswers: Arr.zipWith(
+          candidateQueries,
+          recordResults,
+          ({ derivedLiteralReference }, searchResult) =>
             CandidateAnswers.makeRecordAnswer({
-              candidates: candidatesOfRecord,
+              searchResult,
               serverRecordUnderDerivedId: Option.flatMap(
                 derivedLiteralReference,
                 (literalReference) => HashMap.get(serverRecordsByLiteralReference, literalReference)
               ),
             })
         ),
-        externalReferences: candidates.externalReferences,
+        externalReferenceAnswers: externalReferenceResults.map(
+          ResourceMatch.resourcesFoundExactlyByIdentifierOf
+        ),
       })
     )
   )
 
 export { findCandidatesOnServer, noServer }
-export type { FindCandidates, FindCandidatesFailure }
+export type { Answers, FindCandidates, FindCandidatesFailure }
