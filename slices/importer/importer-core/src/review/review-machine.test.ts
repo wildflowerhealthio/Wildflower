@@ -371,3 +371,92 @@ describe('ReviewMachine.apply: Write asked', () => {
     expect(asked).toEqual([Machine.Outcome.Unchanged(), Machine.Outcome.Unchanged()])
   })
 })
+
+describe('ReviewMachine.editsRemovedBy', () => {
+  /** The Review machine on `plan` with Tyra, suggested a merge into her stored record, and the prescription, suggested Save as new, each edited. */
+  const withTyraAndPrescriptionEdited = (plan: ImportPlan.Type): ReviewMachine.State =>
+    ReviewMachine.startReviewing(
+      plannedBatchOf(
+        ImportPlan.setEdit(
+          ImportPlan.setEdit(plan, keyOf(tyraA), Option.some(tyraEdited)),
+          keyOf(prescription),
+          Option.some(prescription.resource)
+        )
+      )
+    )
+
+  it('should give the key of an edited record a choice moves into another merge or out of its merge, and none of one merged into the same existing record or kept among Save as new and Don’t add', () => {
+    // Arrange
+    const state = withTyraAndPrescriptionEdited(samplePlan())
+    const tyra = keyOf(tyraA)
+    const events = [
+      Event.ChoiceMade({
+        keys: [tyra],
+        choice: RecordChoice.mergeTakingNoField(storedTyraUnder('p-9')),
+      }),
+      Event.ChoiceMade({ keys: [tyra], choice: RecordChoice.mergeTakingNoField(storedTyra) }),
+      Event.ChoiceMade({ keys: [keyOf(prescription)], choice: RecordChoice.DontAdd() }),
+      Event.ChoiceMade({ keys: [tyra, keyOf(prescription)], choice: RecordChoice.DontAdd() }),
+    ]
+
+    // Act
+    const removed = events.map((event) => ReviewMachine.editsRemovedBy({ state, event }))
+
+    // Assert
+    expect(removed).toEqual([[tyra], [], [], [tyra]])
+  })
+
+  it('should give the key of an edited record a reset moves back into its merge, and none of one a reset keeps at Save as new', () => {
+    // Arrange — each not added, then edited
+    const notAdded = ImportPlan.choose(
+      samplePlan(),
+      [keyOf(tyraA), keyOf(prescription)],
+      RecordChoice.DontAdd()
+    )
+    const state = withTyraAndPrescriptionEdited(notAdded)
+
+    // Act
+    const removed = ReviewMachine.editsRemovedBy({
+      state,
+      event: Event.ChoicesReset({ keys: [keyOf(tyraA), keyOf(prescription)] }),
+    })
+
+    // Assert
+    expect(removed).toEqual([keyOf(tyraA)])
+  })
+
+  it('should give the key of an edited record merged into another existing record picked for it, and none when the one picked is the one it merges into', () => {
+    // Arrange
+    const state = withTyraAndPrescriptionEdited(samplePlan())
+    const tyra = keyOf(tyraA)
+
+    // Act
+    const removed = [storedTyraUnder('p-9'), storedTyra].map((existing) =>
+      ReviewMachine.editsRemovedBy({
+        state,
+        event: Event.ExistingRecordPicked({ key: tyra, existing }),
+      })
+    )
+
+    // Assert
+    expect(removed).toEqual([[tyra], []])
+  })
+
+  it('should give none for an event the machine is unchanged by, or finishes on', () => {
+    // Arrange — the prescription is not in the plan of Tyra alone
+    const tyraAlone = withTyraAndPrescriptionEdited(planOf([tyraA]))
+    const sample = withTyraAndPrescriptionEdited(samplePlan())
+
+    // Act
+    const removed = [
+      ReviewMachine.editsRemovedBy({
+        state: tyraAlone,
+        event: Event.ExistingRecordPicked({ key: keyOf(prescription), existing: storedTyra }),
+      }),
+      ReviewMachine.editsRemovedBy({ state: sample, event: Event.WriteAsked() }),
+    ]
+
+    // Assert
+    expect(removed).toEqual([[], []])
+  })
+})
