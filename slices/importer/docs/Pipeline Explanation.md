@@ -458,7 +458,7 @@ The contract a format implements, and the placing of one file set, are in `impor
 - **Minted ids are drawn again on every read.** A read again of its file set gives a resource with no key identifier a new provisional id. A record that only sits under its derived provisional id counts as an identifier match (#1467).
 - **A file picked twice is read twice** (#1555).
 - **A merge takes fields three ways only**: those that fill a gap, every differing field, or none. Choosing field by field is #1469.
-- **Two incoming records that are the same thing cannot be merged.** A reference several of them match names none, stays as it is, and the server is not asked about it (#1470).
+- **Two incoming records that are the same thing cannot be merged.** A reference by an identifier several of them carry names none, even when one of them is keyed by it, stays as it is, and the server is not asked about it (#1470).
 - **The server is read at Match and not checked again at Write.** A server that changes during the review is not noticed.
 
 ## Further Reading

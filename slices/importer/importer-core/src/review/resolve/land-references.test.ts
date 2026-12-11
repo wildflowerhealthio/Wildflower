@@ -218,10 +218,13 @@ describe('landReferences, a logical reference to a record of the import', () => 
       value
     )
 
-  it('should land a reference by an identifier two records of the import share on the one keyed by it', () => {
+  it('should leave a reference by an identifier two records of the import share, one keyed by it, as written', () => {
     // Arrange
     const twin = carryingTyra('twin')
     const plan = planWith([prescription, tyra, twin])
+    const subjectAsWritten = ResourceReferences.collect(prescription.resource).find(
+      ({ path }) => path === 'subject'
+    )?.reference
 
     // Act
     const subject = landedAt(
@@ -235,7 +238,7 @@ describe('landReferences, a logical reference to a record of the import', () => 
     )
 
     // Assert
-    expect(subject).toMatchObject({ reference: 'Patient/new-tyra' })
+    expect(subject).toEqual(subjectAsWritten)
   })
 
   it('should leave a reference by an identifier two records of the import share, neither keyed by it, logical', () => {

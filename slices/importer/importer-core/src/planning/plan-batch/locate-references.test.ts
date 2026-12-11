@@ -116,15 +116,16 @@ describe('groupPlacedResources, the references between records', () => {
     ])
   })
 
-  it('should name the record keyed by a reference’s identifier when another decoded record carries it too', () => {
+  it('should name neither of two decoded records carrying a reference’s identifier, though one is keyed by it, and not count it as external', () => {
     // Arrange
     const labTyra = tyraCarrying([hcn], 'patient', 'lab.pdf')
+    const bySourceTyra = observationAbout('in-import', { system: SOURCE, value: 'tyra' })
 
     // Act
-    const references = referencesOf([ehrTyra, labTyra, labObservation])
+    const references = referencesOf([ehrTyra, labTyra, labObservation, bySourceTyra])
 
     // Assert
-    expect(references).toEqual({ referenced: ['lab.pdf/patient'], external: 0 })
+    expect(references).toEqual({ referenced: ['ehr.har/tyra'], external: 0 })
   })
 
   it('should name the decoded record carrying a reference’s identifier over the placeholder the reference names', () => {
@@ -143,7 +144,7 @@ describe('groupPlacedResources, the references between records', () => {
     expect(references).toEqual({ referenced: ['ehr.har/tyra'], external: 0 })
   })
 
-  it('should name the record keyed by a reference’s identifier among several decoded records carrying it', () => {
+  it('should name none of several decoded records carrying a reference’s identifier, though one is keyed by it', () => {
     // Arrange
     const pharmacyTyra = tyraCarrying(
       [{ system: OTHER_SOURCE, value: 'tyra' }, hcn],
@@ -151,12 +152,13 @@ describe('groupPlacedResources, the references between records', () => {
       'pharmacy.har'
     )
     const labTyra = tyraCarrying([hcn], 'patient', 'lab.pdf')
+    const bySourceTyra = observationAbout('in-import', { system: SOURCE, value: 'tyra' })
 
     // Act
-    const references = referencesOf([ehrTyra, pharmacyTyra, labTyra, labObservation])
+    const references = referencesOf([ehrTyra, pharmacyTyra, labTyra, labObservation, bySourceTyra])
 
     // Assert
-    expect(references).toEqual({ referenced: ['lab.pdf/patient'], external: 0 })
+    expect(references).toEqual({ referenced: ['ehr.har/tyra'], external: 0 })
   })
 
   it('should name none of several decoded records carrying an identifier that is no record’s key, and not count it as external', () => {
@@ -174,20 +176,34 @@ describe('groupPlacedResources, the references between records', () => {
     expect(references).toEqual({ referenced: [], external: 0 })
   })
 
-  it('should not count a record as referenced by itself when the rule names it among several', () => {
+  it('should not count a record as referenced by itself when the rule names it over a placeholder', () => {
     // Arrange
-    const selfNamingLabTyra = tyraCarrying([hcn], 'patient', 'lab.pdf', {
-      link: [{ type: 'seealso', other: { type: 'Patient', identifier: hcn } }],
-    })
+    const selfNamingEhrTyra = tyraCarrying(
+      [{ system: SOURCE, value: 'tyra' }, hcn],
+      'tyra',
+      'ehr.har',
+      {
+        link: [{ type: 'seealso', other: { type: 'Patient', identifier: hcn } }],
+      }
+    )
+    const placeholderTyra = copyOf(
+      detached({ resourceType: 'Patient', identifier: [hcn], name: [{ text: 'Tyra Ashford' }] }),
+      'a1c-1#placeholder',
+      'lab.pdf',
+      { isPlaceholder: true }
+    )
+    const placedResources = [selfNamingEhrTyra, labObservation, placeholderTyra]
 
     // Act
-    const references = referencesOf([ehrTyra, selfNamingLabTyra])
+    const references = groupPlacedResources(placedResources).recordReferences
 
     // Assert
-    expect(references).toEqual({ referenced: [], external: 0 })
+    expect(
+      RecordReferences.referrersOf(references, PlacedResource.recordKeyOf(selfNamingEhrTyra))
+    ).toEqual([PlacedResource.recordKeyOf(labObservation)])
   })
 
-  it('should name each record by every qualified identifier its copies carry, a shared one the record keyed by it', () => {
+  it('should name each record by every qualified identifier only it carries, and neither record by one both carry', () => {
     // Arrange
     const tyra = copyOf(detached(tyraWire('tyra')), 'tyra')
     const twin = copyOf(
@@ -196,6 +212,7 @@ describe('groupPlacedResources, the references between records', () => {
           identifier: [
             { system: OTHER_SOURCE, value: 'twin' },
             { system: SOURCE, value: 'tyra' },
+            hcn,
           ],
         })
       ),
@@ -212,8 +229,8 @@ describe('groupPlacedResources, the references between records', () => {
         key,
       }))
     ).toEqual([
-      { value: 'tyra', key: PlacedResource.recordKeyOf(tyra) },
       { value: 'twin', key: PlacedResource.recordKeyOf(twin) },
+      { value: hcn.value, key: PlacedResource.recordKeyOf(twin) },
     ])
   })
 
@@ -412,8 +429,7 @@ const holdsReferenceTo = (
 
 /**
  * Whether `holder` holds an unlinked reference whose identifier `named`
- * carries and no other of `records` does, so it names `named` whatever the
- * naming rule decides between several carriers.
+ * carries and no other of `records` does, so it names `named`.
  */
 const holdsUnambiguousReferenceTo = (
   placedResources: readonly PlacedResource.Type[],
@@ -432,7 +448,12 @@ const holdsUnambiguousReferenceTo = (
   )
 }
 
-/** Copies an import may hold: Tyra naming herself, results, a prescription and the placeholder Dr. Brown it names. */
+/**
+ * Copies an import may hold: Tyra naming herself, results, a prescription
+ * and the placeholder Dr. Brown it names, and a lab Tyra keyed by the health
+ * card number the EHR's Tyra carries too. No placeholder carries an
+ * identifier a decoded record carries.
+ */
 const REFERRING_COPIES: readonly PlacedResource.Type[] = [
   selfNamingTyra,
   observationAbout('a1c-1', { system: SOURCE, value: 'tyra' }),
@@ -443,6 +464,7 @@ const REFERRING_COPIES: readonly PlacedResource.Type[] = [
   drBrown,
   labObservation,
   ehrTyra,
+  tyraCarrying([hcn], 'patient', 'lab.pdf'),
 ]
 
 describe('groupPlacedResources, the references between records, referrers', () => {
@@ -540,25 +562,26 @@ describe('groupPlacedResources, the references between records, referrers', () =
     )
   })
 
-  it('should make every other record holding a reference that names the record unambiguously one of its referrers', () => {
+  it('should make a record’s referrers exactly the other records holding a reference that names it unambiguously, in plan order', () => {
     fc.assert(
       fc.property(fc.shuffledSubarray([...REFERRING_COPIES]), (copies) => {
         // Act
         const { records, recordReferences: references } = groupPlacedResources(copies)
 
         // Assert
-        const missingReferrers = records.map((record) => {
-          const referrers = RecordReferences.referrersOf(references, record.key)
-          return records
-            .filter(
-              (holder) =>
-                !Equal.equals(holder.key, record.key) &&
-                holdsUnambiguousReferenceTo(copies, records, holder, record) &&
-                !referrers.some((key) => Equal.equals(key, holder.key))
-            )
-            .map(({ key }) => key)
-        })
-        expect(missingReferrers).toEqual(records.map(() => []))
+        expect(
+          records.map((record) => RecordReferences.referrersOf(references, record.key))
+        ).toEqual(
+          records.map((record) =>
+            records
+              .filter(
+                (holder) =>
+                  !Equal.equals(holder.key, record.key) &&
+                  holdsUnambiguousReferenceTo(copies, records, holder, record)
+              )
+              .map(({ key }) => key)
+          )
+        )
       }),
       { numRuns: numRunsFor({ base: 50 }) }
     )
