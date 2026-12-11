@@ -516,16 +516,16 @@ built, one search per record and per such reference and one read per record
 whose id is derived; the server answers them, one `fhir-r4/clients`
 `ResourceMatch` search over every query and one batch of reads under the
 derived ids, sent at once; and each answer is given to the record or
-reference that asked it, so every record comes out a **record with candidates**. A server record found by identifier, or
-sitting under the id the record's key derives, is a **server copy** of it.
+reference that asked it, so every record comes out a **record with candidates**. A server record found by identifier, an
+**exact match**, or one sitting under the id the record's key derives, is a **server copy** of it.
 
 No identifier is minted from a person's name and birth date. A record with
 no identifier the server already holds is matched by name instead
 (`ResourceMatch`, FHIR `$match`'s grades): a server Patient with the same
 birth date, family name and every given name is `probable`, one sharing less
 of the name `possible`; a server Practitioner with the same family name and
-given names is `probable`. Such a server record is a **look-alike**: it only
-resembles the record. A `possible` look-alike counts as none.
+given names is `probable`. Such a server record is a **fuzzy match**: it only
+resembles the record. A `possible` fuzzy match counts as none.
 
 A practitioner-name system is each source's own, persisted wire format like
 any key: `ShoppersIdentifierSystem.PractitionerName`,
@@ -547,10 +547,10 @@ record. Each record's suggestion comes from what the server holds of it:
 
 - several server copies: it needs a decision, with nothing chosen;
 - one server copy: merge into it, taking the fields that fill a gap;
-- no look-alike: save as new;
-- look-alikes, and another incoming record references it: it needs a
-  decision, the one look-alike chosen, nothing when there are several;
-- look-alikes, and nothing references it: save as new.
+- no fuzzy match: save as new;
+- fuzzy matches, and another incoming record references it: it needs a
+  decision, the one fuzzy match chosen, nothing when there are several;
+- fuzzy matches, and nothing references it: save as new.
 
 Resolving the plan (`resolvePlan`) gives every record the id it is written
 under and lands every reference to it where its choice puts it: on the

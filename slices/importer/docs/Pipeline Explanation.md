@@ -87,9 +87,9 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 - An **incoming record** is what the import says of one record, however many file sets brought it (`IncomingRecord`).
 - The **record references** say which records of the import name which (`RecordReferences`): each record's referrers, each identifier that names one record of the import, and the external references. An **external reference** is a reference by an identifier no record of the import carries. Find candidates asks the server about it.
 - **Plan order** is the order of the placed resources: format by format in registry order, file set by file set, each set's source files before its records. Records are in the order of their first copies. **Merge order** is the decoded records, then the placeholders, each group in plan order (`IncomingRecord.mergeOrder`).
-- A search's **candidates** are the server records it found for a record, each found by identifier or by name, and graded certain, probable or possible.
-- A **record with candidates** is an incoming record beside what the server holds of it (`RecordWithCandidates`): its candidates, the server record under its derived provisional id, and its `idIfSavedAsNew`.
-- A **server copy** is a server record that is the incoming record: found by an identifier, or sitting under its derived provisional id (`candidateServerResources`). A **look-alike** only resembles it by name, graded certain or probable (`probableLookAlikesOf`).
+- A search's **result** is what it found for a record: **exact matches**, server records carrying one of its identifiers (one is certain, each of several probable); **fuzzy matches**, server records its name and birth date resemble, graded certain, probable or possible; or nothing. Never both kinds: a record is searched by name only when nothing was found by identifier (`ResourceMatch.SearchResult`).
+- A **record with candidates** is an incoming record beside what the server holds of it (`RecordWithCandidates`): its search result, the server record under its derived provisional id, and its `idIfSavedAsNew`.
+- A **server copy** is a server record that is the incoming record: an exact match, or sitting under its derived provisional id (`candidateServerResources`). A fuzzy match only resembles it; a suggestion counts those graded certain or probable (`probableFuzzyMatchesOf`).
 - An **existing record** is a server record an incoming record could merge into, and how the plan knows of it (`ExistingRecord`): a search found it, it sits under the record's derived provisional id, or the reviewer chose it.
 
 ### The plan
@@ -195,8 +195,8 @@ A read again starts with `ReadFilesAgain` instead of `ReadFiles`. It decodes and
 ### Find candidates
 
 - **Takes**: the incoming records, and the external references.
-- **Gives**: the records with candidates: one record with candidates per incoming record, and the candidates of each external reference (`RecordsWithCandidates`, `ExternalReferenceCandidates`). A failed search or read fails the Planning machine: it is never read as "no match".
-- **Folder**: `planning/plan-batch/find-candidates/`. `buildCandidateQueries` builds the queries: a search for each record and for each external reference, and a read of each derived provisional id. A `FindCandidates` is any function from the queries to their answers (`CandidateAnswers`), one answer per query, in the queries' order. `findCandidatesOnServer` is the one that asks the server. `noServer` is Find candidates with no server: nothing is found for any query. `attributeAnswers` gives each answer to the record or the external reference whose query it answers.
+- **Gives**: the records with candidates: one record with candidates per incoming record, and the exact matches of each external reference (`RecordsWithCandidates`, `ExternalReferenceMatches`). An external reference carries no resource to grade, so its target is only ever found exactly. A failed search or read fails the Planning machine: it is never read as "no match".
+- **Folder**: `planning/plan-batch/find-candidates/`. `buildCandidateQueries` builds the records' queries: a search for each record and a read of each derived provisional id. `ExternalReferenceLookups.queryOf` builds each external reference's: the search for its target. A `FindCandidates` is any function from the two lists of queries to their answers (`Answers`: the `CandidateAnswers` and each external reference's exact matches), one answer per query, in the queries' order. `findCandidatesOnServer` is the one that asks the server. `noServer` is Find candidates with no server: nothing is found for any query. `attributeAnswers` gives each answer to the record or the external reference whose query it answers.
 - **Rule**: Find candidates decides each record's `idIfSavedAsNew`. It is the record's provisional id, unless a server record already sits under that id. Then it is a new random id.
 
 `planImport` builds the queries, has its `FindCandidates` answer them and attributes the answers, so a `FindCandidates` never handles the records: the answer at each position is the answer to the query at that position. `findCandidatesOnServer` sends its searches and its reads at once. A `FindCandidates` that gives more or fewer answers than it was asked queries is a defect, not a failure: `attributeAnswers` dies naming the list and the two counts.
@@ -209,9 +209,9 @@ A read again starts with `ReadFilesAgain` instead of `ReadFiles`. It decodes and
 - **Rule**: `suggestRecord` is the rule list, one reason each.
   1. Several server copies: undecided (`SeveralIdentifierMatches`).
   2. One server copy: merge into it, taking the fields that fill a gap (`OneIdentifierMatch`).
-  3. No look-alike: save as new (`NoMatch`).
-  4. Look-alikes, and another record names this one: merge into the one look-alike, taking the fields that fill a gap, or undecided with several (`NameMatchReferenced`).
-  5. Look-alikes, and no other record names this one: save as new (`NameMatchNotReferenced`).
+  3. No probable fuzzy match: save as new (`NoMatch`).
+  4. Fuzzy matches, and another record names this one: merge into the one fuzzy match, taking the fields that fill a gap, or undecided with several (`NameMatchReferenced`).
+  5. Fuzzy matches, and no other record names this one: save as new (`NameMatchNotReferenced`).
 
 Suggest takes the records in merge order (`decideEntriesInMergeOrder`). Each record is compared with its existing record with what has accumulated into it applied. So two suggestions never take one field twice. Whether fields differ changes which fields a merge takes, never the reason.
 
@@ -290,7 +290,7 @@ Where a reference lands:
 - A reference to a record that is written or linked lands on that record's id. The reference may name the record by an identifier, by its provisional literal (`<Type>/<provisional id>`), or by the URL a source served it at.
 - A reference to a record not added becomes a stub: the record's type, its key identifier when it has one, and a display.
 - A reference to a record with no choice stays as it is.
-- An external reference lands on the one server record found for it by identifier. With several or none, it stays as it is.
+- An external reference lands on the one server record found exactly for it by identifier. With several or none, it stays as it is.
 
 What is written for a record:
 
