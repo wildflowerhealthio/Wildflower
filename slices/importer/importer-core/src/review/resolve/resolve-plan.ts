@@ -218,7 +218,7 @@ const resolvePlanThrough = (
   memo: ResolutionMemo.Type,
   plan: ImportPlan.Type
 ): PlanResolution.Type => {
-  const table = landReferences(memo.resolvesAt, plan, idsOf(plan))
+  const table = landReferences(memo.resolvesAt, memo.recordKeyIndex, plan, idsOf(plan))
   const memoForPlan = ResolutionMemo.forPlan(memo, plan, table)
   const landedRecords = plan.entries.map((entry) =>
     ResolutionMemo.landedRecordOf(memoForPlan, entry)
