@@ -12,11 +12,10 @@ import {
   type FileImporter,
   type FormatDecode,
   PickedFile,
-  SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Effect, Order, type ParseResult } from 'effect'
 
-import { FileSet, PlacedResource } from '../../domain/index.ts'
+import { FileSet } from '../../domain/index.ts'
 import type { FormatKind, FormatSettings } from '../../formats/index.ts'
 import { linkAndStamp, mintSourceFiles, type PlacingFormat } from './place-decoded.ts'
 
@@ -28,7 +27,7 @@ import { linkAndStamp, mintSourceFiles, type PlacingFormat } from './place-decod
  * @remarks
  * Place's own steps: its source files are minted
  * (`mintSourceFiles`), its records placed (`DecodedFileSet.placedRecordsOf`,
- * each under the id its plan decided) and both linked and stamped
+ * each beside its provisional id) and both linked and stamped
  * (`linkAndStamp`), but no reference between the set's records is
  * resolved. Where a reference lands is the reviewer's choice of the record
  * it names, so each copy names the set's other records as decoded.
@@ -46,24 +45,18 @@ const placeFileSet = <K extends FormatKind>(
 > =>
   Effect.gen(function* () {
     const sourceFiles = yield* mintSourceFiles(fileSet)
-    const placed = yield* DecodedFileSet.placedRecordsOf(fileSet.sectionedList, randomResourceId)
-    const { sourceFiles: linked, records } = yield* linkAndStamp(importer, sourceFiles, {
-      sectionedList: DecodedFileSet.placedRowsOf(placed, FileSet.keyPrefixOf(pickedFiles)),
-      notes: fileSet.notes,
-    })
-    const fileSetId = FileSet.idOf(format, pickedFiles)
-    return FileSet.read({
-      format,
-      pickedFiles,
-      settings,
-      records: [
-        ...linked.map((sourceFile) => PlacedResource.fromSourceFile(fileSetId, sourceFile)),
-        ...SectionedList.rows(records.sectionedList).map((row) =>
-          PlacedResource.fromPlacedRow(fileSetId, row)
-        ),
-      ],
-      notes: records.notes,
-    })
+    const placedRecords = yield* DecodedFileSet.placedRecordsOf(
+      fileSet.sectionedList,
+      randomResourceId
+    )
+    const records = yield* linkAndStamp(
+      importer,
+      FileSet.idOf(format, pickedFiles),
+      FileSet.keyPrefixOf(pickedFiles),
+      sourceFiles,
+      placedRecords
+    )
+    return FileSet.read({ format, pickedFiles, settings, records, notes: fileSet.notes })
   })
 
 /**

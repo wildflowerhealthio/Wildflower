@@ -138,11 +138,11 @@ const tryFromLogicalReference = (
  *
  * @remarks
  * Only a key, stable and unique within the set, which the review tracks the
- * row by once Place makes it an importer-assigned key: stable across a
+ * record by once Place makes it an importer-assigned key: stable across a
  * settings re-decode, since it is read off the referencing record and the
  * reference, and unique within the set, since the referencing record's local
- * key is. Nothing reads it back: a row says it is a placeholder by its
- * `isPlaceholder` (`FileSetRow.Type`).
+ * key is. Nothing reads it back: a placed record says it is a placeholder by
+ * its `isPlaceholder` (`DecodedFileSet.PlacedRecord`).
  */
 const localKeyOf = (
   referencingLocalKey: string,
