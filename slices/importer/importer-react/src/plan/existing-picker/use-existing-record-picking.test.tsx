@@ -343,7 +343,8 @@ describe('the existing-record picker a list holds', () => {
 describe('useExistingRecordPicking, the picker it gives', () => {
   it('gives the picker for the record it is opened for, which picks for that record, and none while closed or for a record of a type no server query is made for', () => {
     // Arrange — a Patient and an Observation of the generated batch, the list's records
-    const { plan, readAt } = ReviewMachine.startReviewing(generatedBatchOf(6)).review
+    const review = ReviewMachine.startReviewing(generatedBatchOf(6)).review
+    const { plan, readAt } = review
     const entryOfType = (resourceType: string): PlanEntry.Type =>
       Option.getOrThrow(
         Option.fromNullable(
@@ -355,7 +356,7 @@ describe('useExistingRecordPicking, the picker it gives', () => {
     const pickExistingRecord = vi.fn()
     const actions = importActionsOf({ pickExistingRecord })
     const { result } = renderHook(
-      () => useExistingRecordPicking(createRef(), readAt, plan, [patient, observation]),
+      () => useExistingRecordPicking(createRef(), readAt, review, plan, [patient, observation]),
       {
         wrapper: ({ children }: { readonly children: ReactNode }) => (
           <PlanContexts actions={actions}>{children}</PlanContexts>

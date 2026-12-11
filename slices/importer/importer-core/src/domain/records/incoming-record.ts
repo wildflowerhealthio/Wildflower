@@ -8,10 +8,10 @@ import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { IdentifierUnion } from '@wildflowerhealthio/fhir-r4/clients'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import type { ResourceType } from '@wildflowerhealthio/fhir-r4/resources'
-import { dedupeInOrderBy } from '@wildflowerhealthio/kitchen-sink'
+import type { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Option, Order } from 'effect'
 
-import * as FileSetOrigin from './file-set-origin.ts'
+import type { FormatKind } from '../../formats/index.ts'
 import * as PlacedResource from './placed-resource.ts'
 import type * as RecordKey from './record-key.ts'
 
@@ -43,10 +43,10 @@ interface Type {
   readonly title: string
   /** The URL a source served the record at. */
   readonly sourceUrl: Option.Option<URL>
-  /** The file set the plan lists the record under: that of the placed resource that prevails. */
-  readonly listedUnder: FileSetOrigin.Type
-  /** Every file set that brought the record, each once, in plan order. */
-  readonly broughtBy: readonly FileSetOrigin.Type[]
+  /** The id of the file set the plan lists the record under: that of the placed resource that prevails. */
+  readonly listedUnder: FormatDecode.Id<FormatKind>
+  /** The id of every file set that brought the record, each once, in plan order. */
+  readonly broughtBy: readonly FormatDecode.Id<FormatKind>[]
   /**
    * The literal reference each placed resource of the record has under its
    * provisional id, `<Type>/<id>`, in plan order: how the other resources of
@@ -126,11 +126,8 @@ const fromPlacedResources = (
     provisionalId: prevailing.provisionalId,
     title: prevailing.title,
     sourceUrl: prevailing.sourceUrl,
-    listedUnder: prevailing.origin,
-    broughtBy: dedupeInOrderBy(
-      placedResources.map(({ origin }) => origin),
-      FileSetOrigin.idOf
-    ),
+    listedUnder: prevailing.fileSetId,
+    broughtBy: Arr.dedupe(placedResources.map(({ fileSetId }) => fileSetId)),
     provisionalLiterals: Arr.map(placedResources, PlacedResource.provisionalLiteralOf),
     importerAssignedKeys: Arr.map(
       placedResources,

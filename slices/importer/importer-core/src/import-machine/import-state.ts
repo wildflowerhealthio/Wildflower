@@ -9,7 +9,7 @@
  * failures of the last read again and the last write. It holds no list
  * of picks: they ride in `FilesPicked` and in the Planning machine's
  * `ReadFiles`, and once read, each file set holds its picks (its
- * `origin`).
+ * `pickedFiles`).
  *
  * @packageDocumentation
  */

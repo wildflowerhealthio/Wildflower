@@ -13,7 +13,7 @@ import {
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Data, Option } from 'effect'
 
-import type * as FileSetOrigin from './file-set-origin.ts'
+import type { FormatKind } from '../../formats/index.ts'
 import * as RecordKey from './record-key.ts'
 
 /**
@@ -46,8 +46,11 @@ const { Derived, Minted, $is: isProvisionalId } = Data.taggedEnum<ProvisionalId>
  * shows it, and the id Place gave it.
  */
 interface Type {
-  /** The file set the copy came from. */
-  readonly origin: FileSetOrigin.Type
+  /**
+   * The id of the file set the copy came from: a `FileSet.Id`, spelled
+   * `FormatDecode.Id` because `records/` comes before `batch/`.
+   */
+  readonly fileSetId: FormatDecode.Id<FormatKind>
   /** The copy's importer-assigned key, unique within the batch. */
   readonly importerAssignedKey: string
   /** The title the plan shows the copy under. */
@@ -61,15 +64,15 @@ interface Type {
 }
 
 /**
- * The copy of a record of the set `origin` names, from its row as Place
+ * The copy of a record of the file set of `fileSetId`, from its row as Place
  * finished it: given its importer-assigned key, titled and given its id as placing decided
  * (`DecodedFileSet.placedRowsOf`), then linked and stamped.
  */
 const fromPlacedRow = (
-  origin: FileSetOrigin.Type,
+  fileSetId: FormatDecode.Id<FormatKind>,
   { importerAssignedKey, title, isPlaceholder, resource, placed }: DecodedFileSet.PlacedRow
 ): Type => ({
-  origin,
+  fileSetId,
   importerAssignedKey,
   title,
   isPlaceholder,
@@ -82,16 +85,16 @@ const fromPlacedRow = (
 })
 
 /**
- * The copy of the source file one picked file of the set `origin` names is
+ * The copy of the source file one picked file of the file set of `fileSetId` is
  * stored as, as Place finished it (minted, carrying what the file
  * identified itself as, linked to the set's records), its content-derived id
  * its provisional id.
  */
 const fromSourceFile = (
-  origin: FileSetOrigin.Type,
+  fileSetId: FormatDecode.Id<FormatKind>,
   { pickedFile, sourceFile }: FileImporter.PickedSourceFile
 ): Type => ({
-  origin,
+  fileSetId,
   importerAssignedKey: FormatDecode.sourceFileKey(pickedFile),
   title: pickedFile.fileName,
   isPlaceholder: false,

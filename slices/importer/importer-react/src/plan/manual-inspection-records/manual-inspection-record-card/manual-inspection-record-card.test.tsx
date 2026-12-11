@@ -15,6 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import type { ImportActions } from '../../../use-import-machine.ts'
 import { renderInPlanContexts } from '../../plan-contexts.test-helpers.tsx'
 import {
+  batchOf,
   countingMinter,
   incomingRecordOf,
   planOfEntries,
@@ -24,6 +25,7 @@ import {
   storedOf,
 } from '../../plan.test-helpers.ts'
 import { rendersOf } from '../../render-counts.test-helpers.ts'
+import * as RecordText from '../../wording/record-text.ts'
 import {
   ManualInspectionRecordCard,
   type ManualInspectionRecordCardProps,
@@ -91,6 +93,7 @@ const renderEntry = (
   const props: ManualInspectionRecordCardProps = {
     entry,
     now: NOW,
+    fileTitle: RecordText.fileTitleOf(batchOf(plan), entry.record),
     referrers,
     possibleMerges: possibleMergesOfRecord(possibleMergesOf(plan), entry.record.key),
     domId: 'import-plan-record-0',

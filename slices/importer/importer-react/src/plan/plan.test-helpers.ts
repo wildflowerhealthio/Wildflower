@@ -13,7 +13,6 @@ import {
 import {
   type BatchAsRead,
   FileSet,
-  FileSetOrigin,
   type PlacedResource,
   type IncomingRecord,
   ImportPlan,
@@ -34,7 +33,7 @@ import {
   suggestPlan,
 } from '@wildflowerhealthio/importer-core/planning'
 import { type Review, reviewOf } from '@wildflowerhealthio/importer-core/review'
-import type { FileSetNote } from '@wildflowerhealthio/importer-fundamentals'
+import type { FileSetNote, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, DateTime, Option, Schema } from 'effect'
 
@@ -48,10 +47,47 @@ import { referencedRecordsOf } from './wording/row-text.ts'
  * record does not hold.
  *
  * @remarks
- * The one mutable value of the module, written only by
+ * One of the two mutable values of the module, written only by
  * {@link recordOfPlacedResources}.
  */
 const placedResourcesByRecord = new WeakMap<IncomingRecord.Type, readonly PlacedResource.Type[]>()
+
+/** A file set's format and picked files, which a copy, naming its file set by id, does not hold. */
+interface FileSetFiles<K extends FormatKind> {
+  readonly format: K
+  readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>
+}
+
+/**
+ * The format and picked files of each file set whose id {@link fileSetIdOf}
+ * gave, which {@link batchOf} builds the file set back from.
+ *
+ * @remarks
+ * The other mutable value of the module, written only by
+ * {@link fileSetIdOf}.
+ */
+const fileSetFilesById = new Map<string, FileSetFiles<FormatKind>>()
+
+/** The id of the file set of `pickedFiles`, read by `format`, remembered beside them for {@link batchOf}. */
+const fileSetIdOf = <K extends FormatKind>(
+  format: K,
+  pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>
+): FileSet.Id<K> => {
+  const fileSetId = FileSet.idOf(format, pickedFiles)
+  fileSetFilesById.set(fileSetId, { format, pickedFiles })
+  return fileSetId
+}
+
+/**
+ * The format and picked files of the file set of `fileSetId`.
+ *
+ * @throws For an id {@link fileSetIdOf} did not give.
+ */
+const fileSetFilesOf = (fileSetId: string): FileSetFiles<FormatKind> =>
+  Option.getOrThrowWith(
+    Option.fromNullable(fileSetFilesById.get(fileSetId)),
+    () => new Error(`${fileSetId} was not given by fileSetIdOf`)
+  )
 
 /** The one record `placedResources` make, remembered beside them for {@link placedResourcesOf}. */
 const recordOfPlacedResources = (
@@ -88,10 +124,7 @@ const incomingRecordOf = (
     id: null,
   }
   const copy: PlacedResource.Type = {
-    origin: {
-      format: 'har',
-      pickedFiles: [{ id: `0:${fileName}`, fileName, bytes: new Uint8Array() }],
-    },
+    fileSetId: fileSetIdOf('har', [{ id: `0:${fileName}`, fileName, bytes: new Uint8Array() }]),
     importerAssignedKey: `0:${fileName}/${title}`,
     title,
     isPlaceholder: false,
@@ -179,30 +212,31 @@ const DEFAULT_SETTINGS: {
   readonly [K in FormatKind]: { readonly defaultSettings: FormatSettings[K] }
 } = formatRegistry
 
-/** The file set of `origin` read under its format's default settings, bringing `records` and noting `notes`, nothing unless given. */
+/** The file set of `format` and `pickedFiles` read under its format's default settings, bringing `records` and noting `notes`, nothing unless given. */
 const readUnderDefaultSettings = <K extends FormatKind>(
-  origin: FileSetOrigin.Of<K>,
+  { format, pickedFiles }: FileSetFiles<K>,
   records: readonly PlacedResource.Type[],
   notes: readonly FileSetNote.Type[] = []
 ): FileSet.Of<K> =>
   FileSet.read({
-    origin,
-    settings: DEFAULT_SETTINGS[origin.format].defaultSettings,
+    format,
+    pickedFiles,
+    settings: DEFAULT_SETTINGS[format].defaultSettings,
     records,
     notes,
   })
 
 /**
  * The batch `plan`'s copies were read from, but for when: a file set per
- * origin its copies name, in the order they first come, each read under
+ * id its copies name, in the order they first come, each read under
  * its format's default settings, holding those copies and noting nothing,
  * and no file unread.
  */
 const batchOf = (plan: ImportPlan.Type): Omit<BatchAsRead, 'readAt'> => ({
   fileSets: groupInOrder(
     placedResourcesOf(plan.entries.map(({ record }) => record)),
-    ({ origin }) => FileSetOrigin.idOf(origin)
-  ).map(({ items }) => readUnderDefaultSettings(Arr.headNonEmpty(items).origin, items)),
+    ({ fileSetId }) => fileSetId
+  ).map(({ key: fileSetId, items }) => readUnderDefaultSettings(fileSetFilesOf(fileSetId), items)),
   unreadableFiles: [],
   unrecognizedFiles: [],
 })
@@ -278,6 +312,7 @@ export {
   automaticChoiceSectionsOf,
   batchOf,
   countingMinter,
+  fileSetIdOf,
   incomingRecordOf,
   needingDecision,
   newObservationOf,

@@ -255,11 +255,7 @@ const readAgainIfSettingsChanged = <K extends FormatKind, R>(
   fileSet: FileSet.Of<K>
 ): Effect.Effect<FileSet.Of<K>, never, R> =>
   RequestedSettings.hasSettingsChanged(settings, fileSet)
-    ? readFileSetAgain(
-        registry,
-        fileSet.origin,
-        RequestedSettings.requestedSettingsOf(settings, fileSet)
-      )
+    ? readFileSetAgain(registry, fileSet, RequestedSettings.requestedSettingsOf(settings, fileSet))
     : Effect.succeed(fileSet)
 
 /**

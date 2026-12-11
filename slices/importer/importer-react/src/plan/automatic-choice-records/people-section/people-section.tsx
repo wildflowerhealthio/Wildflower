@@ -1,4 +1,4 @@
-import type { ImportPlan } from '@wildflowerhealthio/importer-core/domain'
+import type { BatchAsRead, ImportPlan } from '@wildflowerhealthio/importer-core/domain'
 import type { DateTime } from 'effect'
 import { type JSX, useId } from 'react'
 
@@ -13,6 +13,8 @@ interface PeopleSectionProps {
   readonly rowsByResourceType: readonly ResourceTypeRows.Type[]
   /** The instant a person's name in use is judged at. */
   readonly now: DateTime.DateTime
+  /** The batch as read, whose file sets the existing-record picker names a record's file by. */
+  readonly batch: Pick<BatchAsRead, 'fileSets'>
   /** The plan under review, which the existing-record picker shows a merge's differences in. */
   readonly plan: ImportPlan.Type
 }
@@ -25,6 +27,7 @@ interface PeopleSectionProps {
 const PeopleSection = ({
   rowsByResourceType,
   now,
+  batch,
   plan,
 }: PeopleSectionProps): JSX.Element | null => {
   const headingDomId = useId()
@@ -38,7 +41,13 @@ const PeopleSection = ({
         <p className={styles['people-section__line']}>{PEOPLE_LINE}</p>
       </div>
       {rowsByResourceType.map((rows) => (
-        <ResourceTypeGroup key={rows.resourceType} rows={rows} now={now} plan={plan} />
+        <ResourceTypeGroup
+          key={rows.resourceType}
+          rows={rows}
+          now={now}
+          batch={batch}
+          plan={plan}
+        />
       ))}
     </section>
   )

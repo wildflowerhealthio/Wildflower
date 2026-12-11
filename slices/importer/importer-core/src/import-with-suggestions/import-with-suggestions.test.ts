@@ -250,7 +250,7 @@ describe('importWithSuggestions', () => {
     expect({
       unreadable: imported.fileSets
         .filter(Predicate.not(FileSet.isRead))
-        .flatMap(({ origin }) => origin.pickedFiles.map(({ fileName }) => fileName)),
+        .flatMap(({ pickedFiles }) => pickedFiles.map(({ fileName }) => fileName)),
       keys: imported.resolution.flatMap(({ entry }) => entry.record.importerAssignedKeys),
     }).toEqual({
       unreadable: ['lost.har'],
@@ -266,7 +266,7 @@ describe('importWithSuggestions', () => {
 
     // Assert
     expect({
-      formats: imported.fileSets.map(({ origin }) => origin.format),
+      formats: imported.fileSets.map(({ format }) => format),
       unrecognized: imported.unrecognizedFiles.map(({ title }) => title),
     }).toEqual({ formats: ['har'], unrecognized: ['notes.txt'] })
   })
