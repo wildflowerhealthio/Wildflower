@@ -196,11 +196,9 @@ describe('readPickedFiles', () => {
           )
         }
         expect(batch.unreadableFiles).toEqual([])
-        const expectedUnrecognized = picks.filter((pick) => kindOf(pick.fileName) === undefined)
-        expect(batch.unrecognizedFiles.length).toBe(expectedUnrecognized.length)
-        for (const [index, file] of batch.unrecognizedFiles.entries()) {
-          expect(file.title).toBe(expectedUnrecognized[index]?.fileName)
-        }
+        expect(batch.unrecognizedFiles).toEqual(
+          stamped.filter((pick) => kindOf(pick.fileName) === undefined)
+        )
       }),
       { numRuns: numRunsFor({ base: 60 }) }
     )
@@ -287,8 +285,7 @@ describe('readPickedFiles over the real registry', () => {
     expect(dicom.map(({ _tag, pickedFiles }) => [_tag, pickedFiles.length])).toEqual([['Read', 1]])
     expect(dicom.flatMap(FileSet.recordsOf)[0]?.resource.resourceType).toBe('DocumentReference')
     expect(recordCopiesOf(dicom).length).toBeGreaterThan(0)
-    expect(batch.unrecognizedFiles.length).toBe(1)
-    expect(batch.unrecognizedFiles[0]?.title).toBe('notes.txt')
+    expect(batch.unrecognizedFiles.map(({ fileName }) => fileName)).toEqual(['notes.txt'])
   })
 })
 
