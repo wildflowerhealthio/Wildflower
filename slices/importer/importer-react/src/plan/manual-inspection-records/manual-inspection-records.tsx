@@ -9,7 +9,7 @@ import {
   manualInspectionRecordCardDomId,
   recordKeyText,
 } from '../manual-inspection-record-card-ids.ts'
-import { CountLabel, NEEDS_A_DECISION_LINE } from '../wording/plan-text.ts'
+import { NEEDS_A_DECISION_HEADING, NEEDS_A_DECISION_LINE } from '../wording/plan-text.ts'
 import * as RecordText from '../wording/record-text.ts'
 import { ManualInspectionRecordCard } from './manual-inspection-record-card/manual-inspection-record-card.tsx'
 import styles from './manual-inspection-records.module.css'
@@ -47,10 +47,10 @@ const ManualInspectionRecords = ({
   )
   if (entriesNeedingDecision.length === 0) return null
   return (
-    <section aria-label={CountLabel.NeedsDecision} className={styles['manual-inspection-records']}>
+    <section aria-label={NEEDS_A_DECISION_HEADING} className={styles['manual-inspection-records']}>
       <div className={styles['manual-inspection-records__heading']}>
         <h2 ref={headingRef} tabIndex={-1} className={styles['manual-inspection-records__title']}>
-          {CountLabel.NeedsDecision}
+          {NEEDS_A_DECISION_HEADING}
         </h2>
         <p className={styles['manual-inspection-records__line']}>{NEEDS_A_DECISION_LINE}</p>
       </div>

@@ -6,7 +6,7 @@ import { PlanResolution, PlanTotals } from '@wildflowerhealthio/importer-core/re
 import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { makeLifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
-import { DateTime, Option } from 'effect'
+import { DateTime, Option, Record as Rec } from 'effect'
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -20,6 +20,7 @@ import {
   existingRecordsCutOffLine,
   GRADE_LABELS,
   GRADED_ON_LINES,
+  LABEL_WORDING,
   NO_FIELDS_DIFFER,
   noExistingRecords,
   noRecordsMatch,
@@ -80,7 +81,6 @@ import {
   changedFieldsHeadline,
   DISPLAY_ONLY_STATE,
   noLinkedPatientWarning,
-  REFERENCED_RECORD_STATES,
   referencedByField,
   referenceFieldLabel,
   referencingRecordLine,
@@ -134,6 +134,19 @@ describe('summaryTitle', () => {
       '47 records from 3 files',
       '0 records from 2 files',
     ])
+  })
+})
+
+describe('LABEL_WORDING', () => {
+  it('heads the summary card’s counts of new, updated and linked records, and of no other label', () => {
+    expect(Rec.map(LABEL_WORDING, ({ summaryHeading }) => summaryHeading)).toEqual({
+      Create: Option.some('Create'),
+      Update: Option.some('Update'),
+      LinkToExisting: Option.some('Link to existing'),
+      DontAdd: Option.none(),
+      Unneeded: Option.none(),
+      Open: Option.none(),
+    })
   })
 })
 
@@ -774,7 +787,10 @@ describe('a record’s sheet on the references it makes', () => {
   })
 
   it('says what the import does with the record a reference names, by how the plan counts it, and when a reference keeps its display alone', () => {
-    expect({ ...REFERENCED_RECORD_STATES, displayOnly: DISPLAY_ONLY_STATE }).toEqual({
+    expect({
+      ...Rec.map(LABEL_WORDING, ({ referencedState }) => referencedState),
+      displayOnly: DISPLAY_ONLY_STATE,
+    }).toEqual({
       Create: 'Save as a new record',
       Update: 'Use existing, updated',
       LinkToExisting: 'Use existing',
