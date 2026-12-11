@@ -172,10 +172,17 @@ The importer has no HTTP wire union to derive, so there is no separate
     import. What changes with a
     choice or a phase stays a prop: the review, the plan, the rows, groups
     and entries, the possible merges, the settings, their status, the
-    choices and edits not kept, the write's failure and `writeInFlight`. Rows and cards are memoised over props equal in value, and a
+    choices and edits not kept and the write's failure. Rows and cards are memoised over props equal in value, and a
     context whose value changed with a choice would render every row and
     card that reads it again; the actions object is the same from render to
-    render, so reading it renders none again. `ImportFilePicker`, before the
+    render, so reading it renders none again. Whether the write is in
+    flight changes with the phase alone: `ReviewedPlan` provides it
+    (`plan/write-in-flight-context.ts`'s `WriteInFlightContext`, `true` at
+    Writing), and each component that is disabled, busy or gone while the
+    write is in flight reads it with `useWriteInFlight()`, which throws
+    outside the screen's review: the summary's kicker, a card, the records
+    decided automatically, the write bar's Import, the record sheet's
+    choice, changed fields and edit links, and the page's Cancel import. `ImportFilePicker`, before the
     review, takes `pickFiles` as its `onContinue`.
     An action returns before its event is applied: the
     event is applied after the action returns, never inside it. The
@@ -269,7 +276,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     `write`, and its `possibleMerges`. The components read these off it
     and derive none of them. It renders the `ImportPlanPage` at Reviewing
     and Writing, and the `WriteCompleteNotice` at Done, with the screen's
-    Import more files (`onImportMoreFiles`). At Reviewing the
+    Import more files (`onImportMoreFiles`), under whether the write is in
+    flight (`WriteInFlightContext`): `false` at Reviewing, `true` at
+    Writing. At Reviewing the
     page's `writeFailure` is the phase's `lastWriteFailure`. At Reviewing
     and Writing its `choicesNotKept` is the count of the Review machine's
     `choicesNotKept`, and its `editsNotKept` the count of the machine's
@@ -646,7 +655,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     reference it, its possible merges), its DOM id (its
     index in the plan's entries, which a choice never changes;
     `manual-inspection-record-card-ids.ts`, which also gives its React key, its record key
-    as text) and whether the write is in flight.
+    as text).
   - `manual-inspection-records/manual-inspection-record-card/manual-inspection-record-card.tsx` — `ManualInspectionRecordCard`,
     one record that needs a decision: "Select a
     Patient record for Tyra Banks from `b.har`", a meta line ("Not
@@ -693,9 +702,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     takes none when every one is taken (a link), else every one. It is the
     parent of the per-field list #1469 adds.
   - `write-bar/write-section.tsx` — `WriteSection`, the **Import these
-    records** section, over the review, the write's failure, whether the
-    write is in flight, the settings' status and the choices and edits not
-    kept. Its heading, then, while there is an Import, its line ("The
+    records** section, over the review, the write's failure, the settings'
+    status and the choices and edits not kept. Its heading, then, while there is an Import, its line ("The
     records are written to the server together. If the server refuses any
     one of them, none are written."); then, full width, four lines, each in
     its own file in `write-bar/` and each only when it has something to
@@ -1662,8 +1670,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   again with the same review under the same actions, renders no card again.
   `plan/import-actions-context.test.tsx` pins that the two lists, rendered
   again by their parent under the same actions, render no row or card
-  again, and every one under new actions, and that `useImportActions` and
-  `useOpenRecordAction` throw outside their providers.
+  again, and every one under new actions, and that `useImportActions`,
+  `useOpenRecordAction` and `useWriteInFlight` throw outside their providers.
   `plan/automatic-choice-records/automatic-choice-records.test.tsx` pins, over the batch
   `plan/generated-batch.test-helpers.ts` builds, which rows and cards one
   step renders again, one test per case this file lists under
@@ -1773,8 +1781,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   `automaticChoiceSectionsOf` reads a review's automatic-choice sections with every
   record titled as the page titles it. A test that renders a
   component of the page without the screen or the page renders it under
-  the page's two contexts with `plan/plan-contexts.test-helpers.tsx`:
+  the page's three contexts with `plan/plan-contexts.test-helpers.tsx`:
   `renderInPlanContexts`, or `PlanContexts` over actions a test holds,
+  the write not in flight unless a test gives `writeInFlight`,
   where `importActionsOf` makes the actions a test gives and every other
   one a function that fails the test when called. A test that opens a
   `Dialog` jsdom cannot show stubs `showModal` and `close` for each of its
