@@ -7,9 +7,9 @@
  * @remarks
  * A plain data structure. It holds the entries it is given and decides
  * nothing about which identifiers or source URLs go in: that is its
- * builder's policy (Place's, for a file set). `adopt` resolves
- * each reference of the records it adopts through its rewrite
- * ({@link toRewrite}), and each attachment URL through
+ * builder's policy (Place's, for a file set; the import plan's, for a
+ * batch). `resolveReferences` resolves each reference of a resource through
+ * its rewrite ({@link toRewrite}), and each attachment URL through
  * {@link literalReferenceForSourceUrl}.
  *
  * @packageDocumentation
@@ -165,8 +165,8 @@ const holds = (literalReferenceMap: Type, logicalReference: LogicalReference.Typ
  * @remarks
  * As a FHIR server resolves a transaction bundle's references against the
  * bundle it processes: a literal one by an entry's `fullUrl`, a conditional
- * one by a match. `adopt` writes what it gives; Place also reads
- * it to ask whether a reference names a record of the set.
+ * one by a match. Place reads it to ask whether a reference names a record
+ * of the set.
  */
 const literalReferenceIfResolved = (
   literalReferenceMap: Type,
@@ -179,8 +179,9 @@ const literalReferenceIfResolved = (
     : literalReferenceForSourceUrl(literalReferenceMap, reference.reference)
 
 /**
- * The literal reference map the records being adopted resolve by: built once for a
- * file set, then read, never changed, by every step of its adoption.
+ * The literal reference map of the file set being placed: built once for
+ * the set, then read, never changed, by every step of its placing that asks
+ * what a reference names.
  */
 class InForce extends Context.Tag('fhir-r4-adoption/LiteralReferenceMap.InForce')<
   InForce,
