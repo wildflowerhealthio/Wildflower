@@ -1,3 +1,4 @@
+import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 /**
  * Why a record is suggested what it is, as the page says it: a row's reason
  * tag, the last line of the row of a record decided automatically; what a
@@ -94,8 +95,8 @@ const reasonTagOf = (
 /**
  * Why `entry` needs a decision, counted for its card's meta line: the
  * existing records that carry its identifier
- * (`RecordWithCandidates.candidateServerResources`) when several do, else the search's
- * candidates and the identity fields none of `possibleMerges` differs on.
+ * (`RecordWithCandidates.candidateServerResources`) when several do, else its
+ * fuzzy matches and the identity fields none of `possibleMerges` differs on.
  */
 const decisionMatchesOf = (
   entry: PlanEntry.Type,
@@ -109,7 +110,7 @@ const decisionMatchesOf = (
     ),
     Match.orElse(() =>
       DecisionMatches.NameMatches({
-        count: entry.candidates.length,
+        count: ResourceMatch.fuzzyMatchesOf(entry.searchResult).length,
         sameFields: MergeDifferences.sameIdentityFieldsOf(
           RecordText.statedIdentityFieldsOf(PlanEntry.reviewedResourceOf(entry)),
           possibleMerges

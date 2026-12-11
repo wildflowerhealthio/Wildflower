@@ -8,7 +8,7 @@
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Equal, HashSet, Option } from 'effect'
 
-import type * as ExternalReferenceCandidates from '../candidates/external-reference-candidates.ts'
+import type * as ExternalReferenceMatches from '../candidates/external-reference-matches.ts'
 import type * as DifferencesMemo from '../differences/differences-memo.ts'
 import type * as RecordKey from '../records/record-key.ts'
 import type * as RecordReferences from '../records/record-references.ts'
@@ -39,14 +39,14 @@ interface Type {
   readonly entries: readonly PlanEntry.Type[]
   readonly recordReferences: RecordReferences.Type
   readonly differencesMemo: DifferencesMemo.Type
-  readonly externalReferenceCandidates: ExternalReferenceCandidates.Type
+  readonly externalReferenceMatches: ExternalReferenceMatches.Type
 }
 
 /**
  * The plan of `entries`, in plan order, beside the references between their
  * records (`recordReferences`), the differences memo their differences are
  * measured by (`differencesMemo`) and the import's
- * `externalReferenceCandidates`, one entry per `recordReferences`' external
+ * `externalReferenceMatches`, one entry per `recordReferences`' external
  * reference.
  *
  * @remarks
@@ -59,12 +59,12 @@ const make = ({
   entries,
   recordReferences,
   differencesMemo,
-  externalReferenceCandidates,
+  externalReferenceMatches,
 }: Type): Type => ({
   entries,
   recordReferences,
   differencesMemo,
-  externalReferenceCandidates,
+  externalReferenceMatches,
 })
 
 /**
