@@ -1,5 +1,5 @@
 import { PlanEntry, RecordChoice, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
-import { type PossibleMerge } from '@wildflowerhealthio/importer-core/review'
+import { type RecordReview } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, type DateTime, Option } from 'effect'
 import { type JSX, useId } from 'react'
 
@@ -13,6 +13,7 @@ import {
   SAVE_AS_NEW_LABEL,
   saveAsNewConsequence,
 } from '../../wording/plan-text.ts'
+import * as ReasonTag from '../../wording/reason-tag.ts'
 import { ChoiceOption } from './choice-option.tsx'
 import { ChooseExistingRecordOption } from './choose-existing-record-option.tsx'
 import { MergeIntoThisExistingOption } from './merge-into-this-existing-option.tsx'
@@ -22,16 +23,10 @@ import styles from './record-choice-radio-group.module.css'
 interface RecordChoiceRadioGroupProps {
   /** The instant a person's name in use is judged at. */
   readonly now: DateTime.DateTime
-  /** The entry of the record chosen for. */
-  readonly entry: PlanEntry.Type
+  /** What the review says of the record chosen for (`recordReviewOf`). */
+  readonly recordReview: RecordReview
   /** The record's title in a sentence, which its referrers show it by. */
   readonly title: string
-  /** How many records of the import reference it. */
-  readonly referrers: number
-  /** The existing records it could merge into, with what merging into each would change. */
-  readonly possibleMerges: readonly PossibleMerge[]
-  /** Why the record is suggested what it is, said under the option its suggestion chose. */
-  readonly suggestionReason: string
   /** Whether the write is in flight: no choice can be made until it settles. */
   readonly writeInFlight: boolean
   /** Called with the record's own key: opens the existing-record picker the sheet shows. */
@@ -45,7 +40,7 @@ type ChoiceTag = RecordChoice.Type['_tag']
  * What the import does with one record, in its sheet: one radio group,
  * "On import", of use this existing record, save as a new record and don't
  * add, each with what choosing it does. The option the record's suggestion
- * chose carries a Suggested chip and why.
+ * chose carries a Suggested chip and why (`ReasonTag.suggestionReasonOf`).
  *
  * @remarks
  * "Use this existing record" is offered when the record has an existing
@@ -62,14 +57,13 @@ type ChoiceTag = RecordChoice.Type['_tag']
  */
 const RecordChoiceRadioGroup = ({
   now,
-  entry,
+  recordReview,
   title,
-  referrers,
-  possibleMerges,
-  suggestionReason,
   writeInFlight,
   openExistingRecordPicker,
 }: RecordChoiceRadioGroupProps): JSX.Element => {
+  const { entry, referrers, possibleMerges } = recordReview
+  const suggestionReason = ReasonTag.suggestionReasonOf(recordReview)
   const { makeChoice } = useImportActions()
   const radioName = useId()
   const { key } = entry.record
