@@ -49,7 +49,7 @@ const keyPrefix = (file: PickedFile.Type): string => `${file.id}/`
 /** The importer-assigned key of the record under `localKey` in a file set whose keys carry `prefix` ({@link keyPrefix}): the prefix before the local key. */
 const importerAssignedKey = (prefix: string, localKey: string): string => `${prefix}${localKey}`
 
-/** The importer-assigned key of a picked file's source file row, stable across a settings re-decode. */
+/** The importer-assigned key of a picked file's source file's copy, stable across a settings re-decode. */
 const sourceFileKey = (file: PickedFile.Type): string =>
   importerAssignedKey(keyPrefix(file), `source-file/${file.fileName}`)
 
