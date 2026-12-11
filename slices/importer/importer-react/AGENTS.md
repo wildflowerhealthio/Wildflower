@@ -147,7 +147,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     `ExistingRecordPicked`, `setRecordEdit(key, edit)` `RecordEditSet` (an
     edit, or `None` to take the record's edit away) and `askToWrite()`
     `WriteAsked`. The three choice actions are `choiceActionsOf`'s, the
-    one place their arguments become an event (`ChoiceChange`): each
+    one place their arguments become an event (`ChoiceChangeEvent`): each
     builds its event and delivers it through `changeChoices(change)`,
     which the actions also expose so the provider can deliver the event it
     asked about. They return a

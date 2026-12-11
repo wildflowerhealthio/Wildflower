@@ -73,7 +73,7 @@ const renderHost = (
     return null
   }
   const ui = (over: ImportPlan.Type): JSX.Element => (
-    <ImportActionsProvider actions={screenActions} reviewing={reviewingOf(over)}>
+    <ImportActionsProvider actions={screenActions} reviewMachineState={reviewingOf(over)}>
       <Probe />
     </ImportActionsProvider>
   )

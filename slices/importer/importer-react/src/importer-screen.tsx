@@ -80,13 +80,11 @@ const readStatusOf: (phase: PhaseChoosingFiles) => ReadStatus =
  * Reviewing's own, and at Writing and Done the machine back at the review
  * sent or written (`ReviewMachine.resumeReviewing`).
  */
-const reviewingOf: (phase: PhaseHoldingReview) => ReviewMachine.State =
+const reviewMachineStateOf: (phase: PhaseHoldingReview) => ReviewMachine.State =
   Match.type<PhaseHoldingReview>().pipe(
-    Match.tagsExhaustive({
-      Reviewing: ({ reviewing }) => reviewing,
-      Writing: ({ review }) => ReviewMachine.resumeReviewing(review),
-      Done: ({ review }) => ReviewMachine.resumeReviewing(review),
-    })
+    Match.tag('Reviewing', ({ reviewing }) => reviewing),
+    Match.tag('Writing', 'Done', ({ review }) => ReviewMachine.resumeReviewing(review)),
+    Match.exhaustive
   )
 
 /**
@@ -136,7 +134,7 @@ const ImporterScreen = (): JSX.Element => {
       />
     )),
     Match.tag('Reviewing', 'Writing', 'Done', (phase) => (
-      <ImportActionsProvider actions={actions} reviewing={reviewingOf(phase)}>
+      <ImportActionsProvider actions={actions} reviewMachineState={reviewMachineStateOf(phase)}>
         <ReviewedPlan phase={phase} onImportMoreFiles={handleImportMoreFiles} />
       </ImportActionsProvider>
     )),

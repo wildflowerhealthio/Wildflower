@@ -51,7 +51,7 @@ import { formatRegistry } from './registry.ts'
 type ChoiceChangeOutcome = 'Changed' | 'Cancelled'
 
 /** A Review machine event that changes choices: a choice made, choices reset, or an existing record picked. */
-type ChoiceChange = Data.TaggedEnum.Value<
+type ChoiceChangeEvent = Data.TaggedEnum.Value<
   ReviewMachine.Event,
   'ChoiceMade' | 'ChoicesReset' | 'ExistingRecordPicked'
 >
@@ -99,7 +99,7 @@ interface ImportActions {
    * ({@link choiceActionsOf}) and deliver it through this one. Taken only
    * at Reviewing.
    */
-  readonly changeChoices: (change: ChoiceChange) => Promise<ChoiceChangeOutcome>
+  readonly changeChoices: (change: ChoiceChangeEvent) => Promise<ChoiceChangeOutcome>
   /**
    * Deliver `SettingsChanged`: make `formatSettings` the settings of the
    * file sets of `fileSetIds`, each of `format`, at Reviewing and Writing. At
@@ -265,7 +265,7 @@ const actionsOf = (
   const deliverToReview = (event: ReviewMachine.Event): void => {
     deliver(ImportMachine.Event.ReviewMachine({ event }))
   }
-  const changeChoices = (change: ChoiceChange): Promise<ChoiceChangeOutcome> => {
+  const changeChoices = (change: ChoiceChangeEvent): Promise<ChoiceChangeOutcome> => {
     deliverToReview(change)
     return CHANGED
   }
@@ -382,4 +382,4 @@ const useImportMachine = (): {
 }
 
 export { choiceActionsOf, useImportMachine }
-export type { ChoiceChange, ChoiceChangeOutcome, ImportActions }
+export type { ChoiceChangeEvent, ChoiceChangeOutcome, ImportActions }

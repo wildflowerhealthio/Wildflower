@@ -7,11 +7,19 @@
  */
 import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import { Match, Option } from 'effect'
-import { type JSX, type ReactNode, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  type JSX,
+  type ReactNode,
+  type RefObject,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { flushSync } from 'react-dom'
 
 import {
-  type ChoiceChange,
+  type ChoiceChangeEvent,
   type ChoiceChangeOutcome,
   choiceActionsOf,
   type ImportActions,
@@ -30,19 +38,31 @@ interface AskedChoiceChange {
 }
 
 /** How many records `change` names: its keys, or the one an existing record is picked for. */
-const recordCountOf = (change: ChoiceChange): number =>
+const recordCountOf = (change: ChoiceChangeEvent): number =>
   Match.valueTags(change, {
     ChoiceMade: ({ keys }) => keys.length,
     ChoicesReset: ({ keys }) => keys.length,
     ExistingRecordPicked: () => 1,
   })
 
+/**
+ * A ref that holds `value` as of the latest render, for a callback that is
+ * made once and must read the value as it is when called.
+ */
+const useLatest = <Value,>(value: Value): RefObject<Value> => {
+  const latest = useRef(value)
+  useLayoutEffect(() => {
+    latest.current = value
+  }, [value])
+  return latest
+}
+
 /** What {@link ImportActionsProvider} provides, and over which review. */
 interface ImportActionsProviderProps {
   /** The screen's actions (`useImportMachine`), which deliver each event as it is asked. */
   readonly actions: ImportActions
-  /** The Review machine at the review on screen, whose plan's edits a choice change may remove. */
-  readonly reviewing: ReviewMachine.State
+  /** The Review machine's state at the review on screen, whose plan's edits a choice change may remove. */
+  readonly reviewMachineState: ReviewMachine.State
   /** The review on screen, whose components read the actions with `useImportActions`. */
   readonly children: ReactNode
 }
@@ -74,19 +94,16 @@ interface ImportActionsProviderProps {
  */
 const ImportActionsProvider = ({
   actions,
-  reviewing,
+  reviewMachineState,
   children,
 }: ImportActionsProviderProps): JSX.Element => {
   const [asked, setAsked] = useState<Option.Option<AskedChoiceChange>>(Option.none())
-  const reviewingRef = useRef(reviewing)
-  useLayoutEffect(() => {
-    reviewingRef.current = reviewing
-  }, [reviewing])
+  const latestReviewMachineState = useLatest(reviewMachineState)
   const confirmingActions = useMemo((): ImportActions => {
     /** Deliver `change` (`actions.changeChoices`), at once when it removes no edit, else on the reviewer's yes. */
-    const changeChoices = (change: ChoiceChange): Promise<ChoiceChangeOutcome> => {
+    const changeChoices = (change: ChoiceChangeEvent): Promise<ChoiceChangeOutcome> => {
       const editsRemoved = ReviewMachine.editsRemovedBy({
-        state: reviewingRef.current,
+        state: latestReviewMachineState.current,
         event: change,
       })
       if (editsRemoved.length === 0) return actions.changeChoices(change)
@@ -107,17 +124,8 @@ const ImportActionsProvider = ({
         )
       })
     }
-    // Each choice action builds its event when called (`choiceActionsOf`), not
-    // during render, as `changeChoices` reads the latest review from a ref.
-    return {
-      ...actions,
-      makeChoice: (keys, choice) => choiceActionsOf(changeChoices).makeChoice(keys, choice),
-      pickExistingRecord: (key, existing) =>
-        choiceActionsOf(changeChoices).pickExistingRecord(key, existing),
-      resetChoices: (keys) => choiceActionsOf(changeChoices).resetChoices(keys),
-      changeChoices,
-    }
-  }, [actions])
+    return { ...actions, ...choiceActionsOf(changeChoices), changeChoices }
+  }, [actions, latestReviewMachineState])
   return (
     <ImportActionsContext value={confirmingActions}>
       {children}
