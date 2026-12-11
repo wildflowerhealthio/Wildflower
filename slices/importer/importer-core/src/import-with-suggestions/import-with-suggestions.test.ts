@@ -1,4 +1,4 @@
-import { DetachedResource, randomResourceId } from '@wildflowerhealthio/fhir-r4-adoption'
+import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
@@ -22,7 +22,6 @@ import {
   DifferencesMemo,
   FileSet,
   MatchedExternalReference,
-  MatchedRecord,
   ImportPlan,
   PlanEntry,
   RecordChoice,
@@ -31,7 +30,7 @@ import {
 import { formatRegistry } from '../formats/index.ts'
 import {
   groupPlacedResources,
-  MatchedRecords,
+  MatchAnswers,
   matchAgainstServer,
   type Matcher,
   noServer,
@@ -155,18 +154,18 @@ const namesake = (id: string): ResourceMatch.Candidate => ({
 })
 
 /** A server in which two Patients match every Patient of the import by name, and nothing else matches. */
-const twoNamesakes: Matcher<never, never> = (records, externalReferences) =>
+const twoNamesakes: Matcher<never, never> = (queries) =>
   Effect.succeed(
-    MatchedRecords.make({
-      externalReferences: externalReferences.map(MatchedExternalReference.unmatched),
-      records: records.map((record) =>
-        IncomingRecord.resourceOf(record).resourceType === 'Patient'
-          ? MatchedRecord.make(randomResourceId, {
-              record,
-              candidates: [namesake('p-1'), namesake('p-2')],
-              serverRecordUnderDerivedId: Option.none(),
-            })
-          : MatchedRecord.unmatched(record)
+    MatchAnswers.make({
+      externalReferences: queries.externalReferences.map(() => []),
+      records: queries.records.map(({ record }) =>
+        MatchAnswers.makeRecordAnswer({
+          candidates:
+            IncomingRecord.resourceOf(record).resourceType === 'Patient'
+              ? [namesake('p-1'), namesake('p-2')]
+              : [],
+          serverRecordUnderDerivedId: Option.none(),
+        })
       ),
     })
   )

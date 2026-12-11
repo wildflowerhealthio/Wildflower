@@ -24,14 +24,14 @@ import {
 import { groupPlacedResources } from '../group-placed-resources.ts'
 import { attributeAnswers } from './attribute-answers.ts'
 import { buildMatchQueries } from './build-match-queries.ts'
+import * as MatchAnswers from './match-answers.ts'
 import * as MatchQueries from './match-queries.ts'
 import type * as MatchedRecords from './matched-records.ts'
 import { matchAgainstServer, noServer } from './matcher.ts'
 
 /**
- * Covers Match: its three parts (the queries built, the server asked, the
- * answers attributed) and its two implementations, against an in-memory
- * server and against none.
+ * Covers Match: the queries built, the answers attributed, and the two
+ * matchers that answer them, against an in-memory server and against none.
  */
 
 /** Matched records as literal references, for a whole-value assertion. */
@@ -50,6 +50,21 @@ const summaryOf = (matchedRecords: MatchedRecords.Type): unknown => ({
       externalReference: LogicalReference.key(externalReference),
       candidates: candidates.map(({ resource }) => literalReferenceOf(resource)),
     })
+  ),
+})
+
+/** Match answers as literal references, for a whole-value assertion. */
+const answersSummaryOf = (answers: MatchAnswers.Type): unknown => ({
+  records: answers.records.map(({ candidates, serverRecordUnderDerivedId }) => ({
+    candidates: candidates.map(({ resource, grade, by }) => [
+      literalReferenceOf(resource),
+      grade,
+      by,
+    ]),
+    serverRecordUnderDerivedId: Option.map(serverRecordUnderDerivedId, literalReferenceOf),
+  })),
+  externalReferences: answers.externalReferences.map((candidates) =>
+    candidates.map(({ resource }) => literalReferenceOf(resource))
   ),
 })
 
@@ -128,7 +143,7 @@ describe('buildMatchQueries', () => {
 })
 
 describe('attributeAnswers', () => {
-  it('should give each record its search’s candidates and, when its id is derived, the next read, and each external reference the searches after the records’', () => {
+  it('should give each record and each external reference the answer at its query’s position', () => {
     // Arrange
     const records = groupPlacedResources([
       copyOf(detached(tyraWire), 'tyra'),
@@ -141,15 +156,29 @@ describe('attributeAnswers', () => {
     const storedBrown = stored({ resourceType: 'Practitioner', id: 'pr-1' })
 
     // Act
-    const matched = attributeAnswers(countingMinter(), queries, {
-      candidates: [
-        [{ resource: storedTyra, grade: 'certain', by: 'identifier' }],
-        [],
-        [],
-        [{ resource: storedBrown, grade: 'certain', by: 'identifier' }],
-      ],
-      serverRecordsUnderDerivedIds: [Option.none(), Option.some(storedObservation)],
-    })
+    const matched = Effect.runSync(
+      attributeAnswers(
+        countingMinter(),
+        queries,
+        MatchAnswers.make({
+          records: [
+            MatchAnswers.makeRecordAnswer({
+              candidates: [{ resource: storedTyra, grade: 'certain', by: 'identifier' }],
+              serverRecordUnderDerivedId: Option.none(),
+            }),
+            MatchAnswers.makeRecordAnswer({
+              candidates: [],
+              serverRecordUnderDerivedId: Option.none(),
+            }),
+            MatchAnswers.makeRecordAnswer({
+              candidates: [],
+              serverRecordUnderDerivedId: Option.some(storedObservation),
+            }),
+          ],
+          externalReferences: [[{ resource: storedBrown, grade: 'certain', by: 'identifier' }]],
+        })
+      )
+    )
 
     // Assert
     expect(summaryOf(matched)).toEqual({
@@ -184,16 +213,32 @@ describe('attributeAnswers', () => {
       copyOf(detached(prescriptionWire), 'rx-1'),
     ]).records
     const queries = buildMatchQueries(records, [])
+    const underDerivedId = (wire: object, id: string): MatchAnswers.RecordAnswer =>
+      MatchAnswers.makeRecordAnswer({
+        candidates: [],
+        serverRecordUnderDerivedId: Option.some(stored({ ...wire, id })),
+      })
+    const nothingThere = MatchAnswers.makeRecordAnswer({
+      candidates: [],
+      serverRecordUnderDerivedId: Option.none(),
+    })
 
     // Act
-    const matched = attributeAnswers(countingMinter(), queries, {
-      candidates: records.map(() => []),
-      serverRecordsUnderDerivedIds: [
-        Option.some(stored({ ...tyraWire, id: 't-1' })),
-        Option.none(),
-        Option.some(stored({ ...prescriptionWire, id: 'rx-1' })),
-      ],
-    })
+    const matched = Effect.runSync(
+      attributeAnswers(
+        countingMinter(),
+        queries,
+        MatchAnswers.make({
+          records: [
+            underDerivedId(tyraWire, 't-1'),
+            nothingThere,
+            nothingThere,
+            underDerivedId(prescriptionWire, 'rx-1'),
+          ],
+          externalReferences: [],
+        })
+      )
+    )
 
     // Assert
     expect(matched.records.map(({ idIfSavedAsNew }) => idIfSavedAsNew)).toEqual([
@@ -220,14 +265,14 @@ describe('matchAgainstServer', () => {
 
     // Act
     const { result, requests } = await runAgainst(
-      matchAgainstServer(records, external),
+      matchAgainstServer(buildMatchQueries(records, external)),
       storedResources
     )
 
     // Assert
     expect({
       requests: [...requests].toSorted(),
-      matched: summaryOf(result),
+      answers: answersSummaryOf(result),
     }).toEqual({
       requests: [
         `MedicationRequest ${SOURCE}|rx-1`,
@@ -236,29 +281,64 @@ describe('matchAgainstServer', () => {
         `Practitioner ${NAMES}|Dr. Brown`,
         `read Patient/${derivedId('Patient', 'tyra')}, Observation/${derivedId('Observation', 'a1c-1')}, MedicationRequest/${derivedId('MedicationRequest', 'rx-1')}`,
       ],
-      matched: {
+      answers: {
         records: [
           {
-            record: 'tyra',
             candidates: [['Patient/p-1', 'certain', 'identifier']],
             serverRecordUnderDerivedId: Option.none(),
           },
           {
-            record: 'a1c-1',
             candidates: [],
             serverRecordUnderDerivedId: Option.some(
               `Observation/${derivedId('Observation', 'a1c-1')}`
             ),
           },
-          { record: 'rx-1', candidates: [], serverRecordUnderDerivedId: Option.none() },
+          { candidates: [], serverRecordUnderDerivedId: Option.none() },
         ],
-        externalReferences: [
-          {
-            externalReference: LogicalReference.key(BROWN_REFERENCE),
-            candidates: ['Practitioner/pr-1'],
-          },
-        ],
+        externalReferences: [['Practitioner/pr-1']],
       },
+    })
+  })
+
+  it('should answer each record query with its search’s candidates and, when its id is derived, its own read, and each external reference query after the records’', async () => {
+    // Arrange
+    const records = groupPlacedResources([
+      copyOf(detached(tyraWire), 'tyra'),
+      KEYLESS_BINARY,
+      copyOf(detached(observationWire), 'a1c-1'),
+    ]).records
+    const storedResources = [
+      stored({ ...tyraWire, id: 'p-1' }),
+      stored({ ...observationWire, identifier: [], id: derivedId('Observation', 'a1c-1') }),
+      stored({
+        resourceType: 'Practitioner',
+        id: 'pr-1',
+        identifier: [{ system: NAMES, value: 'Dr. Brown' }],
+      }),
+    ]
+
+    // Act
+    const { result } = await runAgainst(
+      matchAgainstServer(buildMatchQueries(records, [BROWN_REFERENCE])),
+      storedResources
+    )
+
+    // Assert
+    expect(answersSummaryOf(result)).toEqual({
+      records: [
+        {
+          candidates: [['Patient/p-1', 'certain', 'identifier']],
+          serverRecordUnderDerivedId: Option.none(),
+        },
+        { candidates: [], serverRecordUnderDerivedId: Option.none() },
+        {
+          candidates: [],
+          serverRecordUnderDerivedId: Option.some(
+            `Observation/${derivedId('Observation', 'a1c-1')}`
+          ),
+        },
+      ],
+      externalReferences: [['Practitioner/pr-1']],
     })
   })
 
@@ -267,7 +347,7 @@ describe('matchAgainstServer', () => {
     const records = groupPlacedResources([copyOf(detached(tyraWire), 'tyra')]).records
 
     // Act
-    const { requests } = await runAgainst(matchAgainstServer(records, []), [
+    const { requests } = await runAgainst(matchAgainstServer(buildMatchQueries(records, [])), [
       stored({ ...tyraWire, id: 'p-1' }),
     ])
 
@@ -283,13 +363,16 @@ describe('matchAgainstServer', () => {
     const records = groupPlacedResources([KEYLESS_BINARY]).records
 
     // Act
-    const { result, requests } = await runAgainst(matchAgainstServer(records, []), [])
+    const { result, requests } = await runAgainst(
+      matchAgainstServer(buildMatchQueries(records, [])),
+      []
+    )
 
     // Assert
-    expect({ requests, matched: summaryOf(result) }).toEqual({
+    expect({ requests, answers: answersSummaryOf(result) }).toEqual({
       requests: [],
-      matched: {
-        records: [{ record: 'binary', candidates: [], serverRecordUnderDerivedId: Option.none() }],
+      answers: {
+        records: [{ candidates: [], serverRecordUnderDerivedId: Option.none() }],
         externalReferences: [],
       },
     })
@@ -305,10 +388,14 @@ describe('matchAgainstServer', () => {
       const { records, external } = sampleImport()
 
       // Act
-      const { exit } = await exitAgainst(matchAgainstServer(records, external), [], {
-        ...ANSWERS_AT_ONCE,
-        refuses: Option.some(refused),
-      })
+      const { exit } = await exitAgainst(
+        matchAgainstServer(buildMatchQueries(records, external)),
+        [],
+        {
+          ...ANSWERS_AT_ONCE,
+          refuses: Option.some(refused),
+        }
+      )
 
       // Assert
       expect(
@@ -333,21 +420,25 @@ describe('matchAgainstServer', () => {
     const { records, external } = sampleImport()
 
     // Act
-    const { exit, requests } = await exitAgainst(matchAgainstServer(records, external), [], {
-      ...ANSWERS_AT_ONCE,
-      beforeAnswering: (kind) =>
-        Effect.zipRight(
-          Deferred.succeed(sent[kind], undefined),
-          Deferred.await(sent[otherKind[kind]]).pipe(
-            Effect.timeoutFail({
-              duration: '500 millis',
-              onTimeout: () =>
-                new Error(`the ${kind} was answered before any ${otherKind[kind]} was sent`),
-            }),
-            Effect.orDie
-          )
-        ),
-    })
+    const { exit, requests } = await exitAgainst(
+      matchAgainstServer(buildMatchQueries(records, external)),
+      [],
+      {
+        ...ANSWERS_AT_ONCE,
+        beforeAnswering: (kind) =>
+          Effect.zipRight(
+            Deferred.succeed(sent[kind], undefined),
+            Deferred.await(sent[otherKind[kind]]).pipe(
+              Effect.timeoutFail({
+                duration: '500 millis',
+                onTimeout: () =>
+                  new Error(`the ${kind} was answered before any ${otherKind[kind]} was sent`),
+              }),
+              Effect.orDie
+            )
+          ),
+      }
+    )
 
     // Assert
     expect({
@@ -364,26 +455,21 @@ describe('matchAgainstServer', () => {
 })
 
 describe('noServer', () => {
-  it('should give one record with nothing found per record and one entry with no candidate per external reference, in their order, and send nothing', async () => {
+  it('should answer every record query and every external reference query with nothing found, in their order, and send nothing', async () => {
     // Arrange
     const { records, external } = sampleImport()
 
     // Act
-    const matched = await Effect.runPromise(noServer(records, external))
+    const answers = await Effect.runPromise(noServer(buildMatchQueries(records, external)))
 
     // Assert
-    expect(summaryOf(matched)).toEqual({
+    expect(answersSummaryOf(answers)).toEqual({
       records: [
-        { record: 'tyra', candidates: [], serverRecordUnderDerivedId: Option.none() },
-        { record: 'a1c-1', candidates: [], serverRecordUnderDerivedId: Option.none() },
-        { record: 'rx-1', candidates: [], serverRecordUnderDerivedId: Option.none() },
+        { candidates: [], serverRecordUnderDerivedId: Option.none() },
+        { candidates: [], serverRecordUnderDerivedId: Option.none() },
+        { candidates: [], serverRecordUnderDerivedId: Option.none() },
       ],
-      externalReferences: [
-        {
-          externalReference: LogicalReference.key(BROWN_REFERENCE),
-          candidates: [],
-        },
-      ],
+      externalReferences: [[]],
     })
   })
 })

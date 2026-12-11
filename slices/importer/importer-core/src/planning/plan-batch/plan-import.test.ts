@@ -32,7 +32,8 @@ import {
   stored,
   tyraWire,
 } from '../../testing/plan-import.test-helpers.ts'
-import * as MatchedRecords from './match/matched-records.ts'
+import * as MatchAnswers from './match/match-answers.ts'
+import type * as MatchQueries from './match/match-queries.ts'
 import { matchAgainstServer, type Matcher, noServer } from './match/matcher.ts'
 import { planImport } from './plan-import.ts'
 
@@ -301,7 +302,33 @@ describe('planImport', () => {
     }).toEqual({ requests: [], reasons: Array.from({ length: 4 }, () => 'NoMatch') })
   })
 
-  it('should die when its matcher answers about other records than the ones asked', async () => {
+  it.each<{
+    readonly miscounted: string
+    readonly answersOf: (queries: MatchQueries.Type) => MatchAnswers.Type
+    readonly defect: string
+  }>([
+    {
+      miscounted: 'one answer too few to its record queries',
+      answersOf: (queries) => {
+        const nothingFound = MatchAnswers.nothingFound(queries)
+        return MatchAnswers.make({ ...nothingFound, records: nothingFound.records.slice(0, -1) })
+      },
+      defect:
+        'The matcher gave the wrong number of answers to the record queries: 4 asked, 3 answered',
+    },
+    {
+      miscounted: 'one answer too many to its external reference queries',
+      answersOf: (queries) => {
+        const nothingFound = MatchAnswers.nothingFound(queries)
+        return MatchAnswers.make({
+          ...nothingFound,
+          externalReferences: [...nothingFound.externalReferences, []],
+        })
+      },
+      defect:
+        'The matcher gave the wrong number of answers to the external reference queries: 0 asked, 1 answered',
+    },
+  ])('should die when its matcher gives $miscounted', async ({ answersOf, defect }) => {
     // Arrange
     const copies = await Effect.runPromise(
       placedCopiesOf(
@@ -312,13 +339,10 @@ describe('planImport', () => {
         ])
       )
     )
-    const withoutLastRecord: Matcher<never, never> = (records, externalReferences) =>
-      Effect.map(noServer(records, externalReferences), (matched) =>
-        MatchedRecords.make({ ...matched, records: matched.records.slice(0, -1) })
-      )
+    const miscounting: Matcher<never, never> = (queries) => Effect.succeed(answersOf(queries))
 
     // Act
-    const exit = await Effect.runPromiseExit(planImport(copies, withoutLastRecord))
+    const exit = await Effect.runPromiseExit(planImport(copies, miscounting))
 
     // Assert
     expect(
@@ -327,9 +351,9 @@ describe('planImport', () => {
         onFailure: (cause) =>
           Option.match(Cause.dieOption(cause), {
             onNone: () => 'another ending',
-            onSome: (defect) => (defect instanceof Error ? defect.message : 'not an Error'),
+            onSome: (died) => (died instanceof Error ? died.message : 'not an Error'),
           }),
       })
-    ).toMatch(/^The matcher's records are not the ones asked: /u)
+    ).toEqual(defect)
   })
 })
