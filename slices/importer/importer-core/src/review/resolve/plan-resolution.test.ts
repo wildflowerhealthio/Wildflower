@@ -111,15 +111,7 @@ describe('PlanResolution.idIfAdded', () => {
     const notAdded = PlanEntry.withChoice(tyra, RecordChoice.DontAdd())
 
     // Act
-    const ids = [...entries, notAdded].map((entry) =>
-      PlanResolution.idIfAdded(
-        PlanResolution.makeLandedRecord(
-          entry,
-          HashMap.empty(),
-          IncomingRecord.resourceOf(entry.record)
-        )
-      )
-    )
+    const ids = [...entries, notAdded].map(PlanResolution.idIfAdded)
 
     // Assert
     expect(ids).toEqual([
