@@ -1,77 +1,68 @@
 /**
- * Attribute the answers: the third part of Match, each of the server's
- * answers given to the record or the external reference that asked it.
+ * Attribute the answers: each of a matcher's answers given to the record or
+ * the external reference whose query it answers.
  *
  * @packageDocumentation
  */
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Option } from 'effect'
+import { Array as Arr, Effect } from 'effect'
 
 import { MatchedExternalReference, MatchedRecord } from '../../../domain/index.ts'
-import type { ServerAnswers } from './ask-server.ts'
+import type * as MatchAnswers from './match-answers.ts'
 import type * as MatchQueries from './match-queries.ts'
 import * as MatchedRecords from './matched-records.ts'
 
 /**
- * What the read of a record's derived id (`derivedIdRead`) found, taken from
- * the front of the reads not yet given, and the reads left: nothing, and
- * every read left, when it has no derived id.
+ * Each of `queriesOfList` beside the answer at its position by `attribute`,
+ * in order; dies, naming `listName` and the two counts, when there are not as
+ * many answers as queries.
  */
-const takeUnderDerivedId = (
-  readsLeft: readonly Option.Option<FhirResourceWithId>[],
-  derivedIdRead: Option.Option<string>
-): [readonly Option.Option<FhirResourceWithId>[], Option.Option<FhirResourceWithId>] =>
-  Option.isSome(derivedIdRead)
-    ? [Arr.drop(readsLeft, 1), Option.flatten(Arr.head(readsLeft))]
-    : [readsLeft, Option.none()]
+const attributeInOrder = <Query, Answer, Matched>(
+  listName: string,
+  queriesOfList: readonly Query[],
+  answersOfList: readonly Answer[],
+  attribute: (query: Query, answer: Answer) => Matched
+): Effect.Effect<readonly Matched[]> =>
+  queriesOfList.length === answersOfList.length
+    ? Effect.sync(() => Arr.zipWith(queriesOfList, answersOfList, attribute))
+    : Effect.dieMessage(
+        `The matcher gave the wrong number of answers to the ${listName} queries: ${queriesOfList.length} asked, ${answersOfList.length} answered`
+      )
 
 /**
- * The matched records of `queries` from the server's `answers`: each record
- * beside its search's candidates, what the read of its derived id found and
- * its id if saved as new (`MatchedRecord.make`), each external reference
- * beside its search's candidates.
+ * The matched records of `queries` from a matcher's `answers`: each record
+ * beside its answer's candidates, the server record under its derived id
+ * and its id if saved as new (`MatchedRecord.make`), each external reference
+ * beside its answer's candidates.
  *
  * @param mintId - Draws the id of each record a server record sits under
  *   the provisional id of, in plan order; `randomResourceId` outside tests
  * @param queries - What was asked (`buildMatchQueries`)
- * @param answers - The server's answers, one per search
- *   (`MatchQueries.searchesOf`) and one per read
- *   (`MatchQueries.derivedIdReadsOf`), each in the order it was asked, as
- *   `ResourceMatch.findCandidates` and `readInBatch` give them (`askServer`)
- *
- * @remarks
- * The searches were asked records first, so their answers split at the
- * number of records. The reads were asked only for the records with a
- * derived id, in record order, so each such record takes the next.
+ * @param answers - What the matcher found, one answer per query, in the
+ *   queries' order
+ * @returns The matched records; dies when a matcher gives more or fewer
+ *   answers than its queries, for the records or for the external
+ *   references, since only a matcher with a mistake in it does
  */
 const attributeAnswers = (
   mintId: () => string,
   queries: MatchQueries.Type,
-  answers: ServerAnswers
-): MatchedRecords.Type => {
-  const [candidatesOfRecords, candidatesOfExternalReferences] = Arr.splitAt(
-    answers.candidates,
-    queries.records.length
-  )
-  const [, serverRecordsUnderDerivedIds] = Arr.mapAccum(
-    queries.records.map(({ derivedIdRead }) => derivedIdRead),
-    answers.serverRecordsUnderDerivedIds,
-    takeUnderDerivedId
-  )
-  return MatchedRecords.make({
-    records: Arr.zipWith(
+  answers: MatchAnswers.Type
+): Effect.Effect<MatchedRecords.Type> =>
+  Effect.all({
+    records: attributeInOrder(
+      'record',
       queries.records,
-      Arr.zip(candidatesOfRecords, serverRecordsUnderDerivedIds),
-      ({ record }, [candidates, serverRecordUnderDerivedId]) =>
+      answers.records,
+      ({ record }, { candidates, serverRecordUnderDerivedId }) =>
         MatchedRecord.make(mintId, { record, candidates, serverRecordUnderDerivedId })
     ),
-    externalReferences: Arr.zipWith(
+    externalReferences: attributeInOrder(
+      'external reference',
       queries.externalReferences,
-      candidatesOfExternalReferences,
+      answers.externalReferences,
       ({ externalReference }, candidates) =>
         MatchedExternalReference.make({ externalReference, candidates })
     ),
-  })
-}
+  }).pipe(Effect.map(MatchedRecords.make))
 
 export { attributeAnswers }

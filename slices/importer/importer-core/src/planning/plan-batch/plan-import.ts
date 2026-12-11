@@ -4,34 +4,39 @@
  *
  * @packageDocumentation
  */
+import { randomResourceId } from '@wildflowerhealthio/fhir-r4-adoption'
 import { Effect } from 'effect'
 
 import type { ImportPlan, PlacedResource } from '../../domain/index.ts'
 import { groupPlacedResources } from './group-placed-resources.ts'
+import { attributeAnswers } from './match/attribute-answers.ts'
+import { buildMatchQueries } from './match/build-match-queries.ts'
 import type { Matcher } from './match/matcher.ts'
-import { thatThrowsIfAnswersDifferFromInput } from './match/that-throws-if-answers-differ-from-input.ts'
 import { suggestPlan } from './suggest-plan.ts'
 
 /**
- * The import plan of `copies`. Their records (`groupPlacedResources`) are
- * matched by `matcher`, which gives each its id if saved as new. The
- * records are then suggested from what `matcher` found ({@link suggestPlan}).
+ * The import plan of `copies`. Their records (`groupPlacedResources`) and
+ * external references are asked about (`buildMatchQueries`), `matcher`
+ * answers, and each answer is given to the record or the reference that
+ * asked it (`attributeAnswers`), each record with its id if saved as new, a
+ * random one (`randomResourceId`) when a server record sits under its
+ * provisional id. The records are then suggested from what was found
+ * ({@link suggestPlan}).
  *
  * @param copies - Every copy of every record of the import, in plan order
  * @param matcher - `matchAgainstServer` to match against the FHIR
  *   server, or `noServer` for an import with no server
  * @returns The plan; fails with whatever `matcher` fails with, and dies
- *   when the matcher answers about other records or external references
- *   than the ones it was asked about
- *   (`thatThrowsIfAnswersDifferFromInput`): a plan is of the records it was
- *   asked to plan
+ *   when the matcher gives more or fewer answers than it was asked queries
  */
 const planImport = <E, R>(
   copies: readonly PlacedResource.Type[],
   matcher: Matcher<E, R>
 ): Effect.Effect<ImportPlan.Type, E, R> => {
   const { records, recordReferences } = groupPlacedResources(copies)
-  return thatThrowsIfAnswersDifferFromInput(matcher)(records, recordReferences.external).pipe(
+  const queries = buildMatchQueries(records, recordReferences.external)
+  return matcher(queries).pipe(
+    Effect.flatMap((answers) => attributeAnswers(randomResourceId, queries, answers)),
     Effect.map((matchedRecords) => suggestPlan(matchedRecords, recordReferences))
   )
 }
