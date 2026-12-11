@@ -2,7 +2,7 @@
 import { DateTime, Equal, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { ImportPlan, RecordChoice, RequestedSettings } from '../domain/index.ts'
+import { ImportPlan, RecordChoice } from '../domain/index.ts'
 import { PlanningMachine } from '../planning/index.ts'
 import { chooseExisting } from '../review/choose-existing.ts'
 import { ReviewMachine, reviewOf } from '../review/index.ts'
@@ -485,18 +485,15 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
     })
   })
 
-  it('should overtake a read again with the settings changed back to those the file set was read under, reading no file set again and planning the batch as read', () => {
+  it('should drop a read again when the settings change back to those the file set was read under, its answer then changing nothing', () => {
     // Arrange — the settings change back to the default while the read again runs
-    const readingAgain = afterEvents(reviewing(), [
-      lifeLabsZoneChanged(),
-      lifeLabsZoneChanged(LIFELABS_DEFAULT),
-    ])
-
+    const readingAgain = afterEvents(reviewing(), [lifeLabsZoneChanged()])
     const readFilesAgain = waitingOn(readingAgain, 'ReadFilesAgain')
+    const setBack = afterEvents(readingAgain, [lifeLabsZoneChanged(LIFELABS_DEFAULT)])
 
     // Act
-    const read = apply({
-      state: readingAgain,
+    const answered = apply({
+      state: setBack,
       event: planningEvent(
         PlanningMachine.Event.FilesWereReadAgain({
           answers: readFilesAgain,
@@ -507,21 +504,10 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
 
     // Assert
     expect({
-      readAgain: readFilesAgain,
-      planBatch: read.sideEffects.map(({ sideEffect }) => sideEffect),
-    }).toEqual({
-      readAgain: PlanningMachine.SideEffect.ReadFilesAgain({
-        batch: { ...BATCH, readAt: READ_AT },
-        settings: RequestedSettings.withSettingsChanged(SETTINGS_BY_ORIGIN_WITH_VANCOUVER, {
-          format: 'lifelabs-pdf',
-          origins: [REPORT_ORIGIN],
-          formatSettings: LIFELABS_DEFAULT,
-        }),
-      }),
-      planBatch: [
-        PlanningMachine.SideEffect.PlanBatch({ batch: { ...BATCH_READ_AGAIN, readAt: READ_AT } }),
-      ],
-    })
+      summary: summaryOf(setBack),
+      unchanged: answered.destination === setBack,
+      sideEffects: answered.sideEffects,
+    }).toEqual({ summary: SETTLED, unchanged: true, sideEffects: [] })
   })
 
   it('should keep a choice made while the files are read again on the batch read again', () => {

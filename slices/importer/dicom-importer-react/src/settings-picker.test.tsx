@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import type { DicomSettings } from '@wildflowerhealthio/dicom-importer-core'
+import { type DicomSettings, makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import { TIME_ZONE_COMMIT_DELAY_MS } from '@wildflowerhealthio/react-tundraish'
 import { DateTime, Option } from 'effect'
 import { type JSX, useState } from 'react'
@@ -69,7 +69,10 @@ describe('DicomSettingsPicker', () => {
   it('reports a recognized equipment zone a wait after the last keystroke, and no half-typed one', () => {
     const changes: WithZoneId[] = []
     render(
-      <Harness initial={{ timeZone: zone('UTC') }} onChange={(s) => changes.push(withZoneId(s))} />
+      <Harness
+        initial={makeDicomSettings({ timeZone: zone('UTC') })}
+        onChange={(s) => changes.push(withZoneId(s))}
+      />
     )
     const input = screen.getByLabelText<HTMLInputElement>(ZONE_FIELD)
 
@@ -84,7 +87,7 @@ describe('DicomSettingsPicker', () => {
   })
 
   it('offers every suggestion as a datalist option', () => {
-    render(<Harness initial={{ timeZone: zone('UTC') }} onChange={() => {}} />)
+    render(<Harness initial={makeDicomSettings({ timeZone: zone('UTC') })} onChange={() => {}} />)
     const input = screen.getByLabelText<HTMLInputElement>(ZONE_FIELD)
     const list = document.getElementById(input.getAttribute('list') ?? '')
 

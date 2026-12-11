@@ -1,5 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import type { LifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
+import {
+  type LifeLabsPdfSettings,
+  makeLifeLabsPdfSettings,
+} from '@wildflowerhealthio/lifelabs-pdf-importer-core'
 import { TIME_ZONE_COMMIT_DELAY_MS } from '@wildflowerhealthio/react-tundraish'
 import { DateTime } from 'effect'
 import { type JSX, useState } from 'react'
@@ -71,7 +74,10 @@ describe('LifeLabsPdfSettingsPicker', () => {
     const changes: WithZoneId[] = []
     render(
       <Harness
-        initial={{ timeZone: zone('America/Vancouver'), healthCardProvince: 'ON' }}
+        initial={makeLifeLabsPdfSettings({
+          timeZone: zone('America/Vancouver'),
+          healthCardProvince: 'ON',
+        })}
         onChange={(s) => changes.push(withZoneId(s))}
       />
     )
@@ -89,7 +95,10 @@ describe('LifeLabsPdfSettingsPicker', () => {
     const changes: WithZoneId[] = []
     render(
       <Harness
-        initial={{ timeZone: zone('America/Vancouver'), healthCardProvince: 'ON' }}
+        initial={makeLifeLabsPdfSettings({
+          timeZone: zone('America/Vancouver'),
+          healthCardProvince: 'ON',
+        })}
         onChange={(s) => changes.push(withZoneId(s))}
       />
     )
@@ -108,7 +117,10 @@ describe('LifeLabsPdfSettingsPicker', () => {
     const changes: WithZoneId[] = []
     render(
       <Harness
-        initial={{ timeZone: zone('America/Toronto'), healthCardProvince: 'ON' }}
+        initial={makeLifeLabsPdfSettings({
+          timeZone: zone('America/Toronto'),
+          healthCardProvince: 'ON',
+        })}
         onChange={(s) => changes.push(withZoneId(s))}
       />
     )
@@ -122,15 +134,18 @@ describe('LifeLabsPdfSettingsPicker', () => {
 
   it('shows a zone set from outside', () => {
     const Outer = (): JSX.Element => {
-      const [settings, setSettings] = useState<LifeLabsPdfSettings>({
-        timeZone: zone('America/Toronto'),
-        healthCardProvince: 'ON',
-      })
+      const [settings, setSettings] = useState<LifeLabsPdfSettings>(
+        makeLifeLabsPdfSettings({ timeZone: zone('America/Toronto'), healthCardProvince: 'ON' })
+      )
       return (
         <>
           <button
             type="button"
-            onClick={() => setSettings({ ...settings, timeZone: zone('America/Vancouver') })}
+            onClick={() =>
+              setSettings(
+                makeLifeLabsPdfSettings({ ...settings, timeZone: zone('America/Vancouver') })
+              )
+            }
           >
             set elsewhere
           </button>
@@ -149,7 +164,10 @@ describe('LifeLabsPdfSettingsPicker', () => {
     const changes: WithZoneId[] = []
     render(
       <Harness
-        initial={{ timeZone: zone('America/Vancouver'), healthCardProvince: 'ON' }}
+        initial={makeLifeLabsPdfSettings({
+          timeZone: zone('America/Vancouver'),
+          healthCardProvince: 'ON',
+        })}
         onChange={(s) => changes.push(withZoneId(s))}
       />
     )
@@ -175,7 +193,10 @@ describe('LifeLabsPdfSettingsPicker', () => {
     const changes: WithZoneId[] = []
     render(
       <Harness
-        initial={{ timeZone: zone('America/Vancouver'), healthCardProvince: 'ON' }}
+        initial={makeLifeLabsPdfSettings({
+          timeZone: zone('America/Vancouver'),
+          healthCardProvince: 'ON',
+        })}
         onChange={(s) => changes.push(withZoneId(s))}
       />
     )

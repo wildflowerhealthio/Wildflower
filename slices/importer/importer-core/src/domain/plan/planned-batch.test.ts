@@ -1,4 +1,4 @@
-import { sharedStudyNote } from '@wildflowerhealthio/dicom-importer-core'
+import { makeDicomSettings, sharedStudyNote } from '@wildflowerhealthio/dicom-importer-core'
 import { writeDicom } from '@wildflowerhealthio/dicom/test-helpers'
 import { FileSetNote, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { PositionedTextExtractor } from '@wildflowerhealthio/positioned-text'
@@ -75,9 +75,11 @@ describe('notesOf', () => {
 
     // Act
     const firstReadAgain = await Effect.runPromise(
-      readFileSetAgain(formatRegistry, first.origin, {
-        timeZone: DateTime.zoneUnsafeMakeNamed('Asia/Tokyo'),
-      }).pipe(Effect.provide(noExtractor))
+      readFileSetAgain(
+        formatRegistry,
+        first.origin,
+        makeDicomSettings({ timeZone: DateTime.zoneUnsafeMakeNamed('Asia/Tokyo') })
+      ).pipe(Effect.provide(noExtractor))
     )
     const readAgain = { fileSets: [firstReadAgain, second] }
 

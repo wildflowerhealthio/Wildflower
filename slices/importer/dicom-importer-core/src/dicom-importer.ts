@@ -26,6 +26,7 @@ const format = 'dicom'
 
 const display = {
   title: 'DICOM image',
+  pluralTitle: 'DICOM images',
   description: 'Import a DICOM (.dcm) study — pick every file of it, or its folder.',
 }
 const sourceFileFormat = {

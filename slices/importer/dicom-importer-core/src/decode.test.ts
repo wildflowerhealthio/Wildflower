@@ -41,7 +41,7 @@ import {
   studyKey,
 } from './decode.ts'
 import { dicomImporter } from './dicom-importer.ts'
-import { type DicomSettings } from './settings.ts'
+import { type DicomSettings, makeDicomSettings } from './settings.ts'
 import { DICOM_PRACTITIONER_NAME_SYSTEM, DicomIdentifierSystem } from './source-system.ts'
 
 /**
@@ -49,9 +49,9 @@ import { DICOM_PRACTITIONER_NAME_SYSTEM, DicomIdentifierSystem } from './source-
  * an assertion on a resolved `started` has to name the zone it was resolved
  * against or it passes only on the machine that wrote it.
  */
-const defaultDicomSettings: DicomSettings = {
+const defaultDicomSettings: DicomSettings = makeDicomSettings({
   timeZone: DateTime.zoneUnsafeMakeNamed('America/Toronto'),
-}
+})
 
 /**
  * A stored source file with the given id — the shape Place hands
@@ -126,7 +126,7 @@ describe('decodeStudy', () => {
   it('reads the same file as a different instant under a different zone', async () => {
     const startedIn = async (name: string): Promise<string | null | undefined> => {
       const result = await Effect.runPromise(
-        decodeStudy(sample(), { timeZone: DateTime.zoneUnsafeMakeNamed(name) })
+        decodeStudy(sample(), makeDicomSettings({ timeZone: DateTime.zoneUnsafeMakeNamed(name) }))
       )
       const study = adoptedOf(result).sectionedList.sections[0].rows.find(
         (r) => r.importerAssignedKey === importerAssignedKeyOf(result, 'imaging-study')
@@ -514,7 +514,9 @@ describe('sectionTitle', () => {
  */
 const decode = dicomImporter.decode
 
-const SETTINGS: DicomSettings = { timeZone: DateTime.zoneUnsafeMakeNamed('America/Toronto') }
+const SETTINGS: DicomSettings = makeDicomSettings({
+  timeZone: DateTime.zoneUnsafeMakeNamed('America/Toronto'),
+})
 
 /** The picks with the ids `claimPicks` stamps them with, in pick order. */
 const asBatch = (files: readonly PickedFile.NamedBytes[]): readonly PickedFile.Type[] =>

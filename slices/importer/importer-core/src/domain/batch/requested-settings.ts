@@ -11,7 +11,7 @@
  * @packageDocumentation
  */
 import { TextKeyedMap } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Option } from 'effect'
+import { Array as Arr, Equal, Option } from 'effect'
 
 import type { FormatKind, FormatSettings } from '../../formats/index.ts'
 import * as FileSetOrigin from '../records/file-set-origin.ts'
@@ -55,11 +55,21 @@ const requestedSettingsOf = <K extends FormatKind>(
     () => fileSet.settings
   )
 
+/**
+ * Whether two settings values are the same settings: equal by value
+ * (`Equal.equals`), as each format's settings constructor builds them, so
+ * settings set back to those a file set was read under are its own again.
+ */
+const settingsAreEqual = (
+  left: FormatSettings[FormatKind],
+  right: FormatSettings[FormatKind]
+): boolean => Equal.equals(left, right)
+
 /** Whether `fileSet`'s requested settings are not the ones it was read under. */
 const hasSettingsChanged = <K extends FormatKind>(
   requestedSettings: Type,
   fileSet: FileSet.Of<K>
-): boolean => requestedSettingsOf(requestedSettings, fileSet) !== fileSet.settings
+): boolean => !settingsAreEqual(requestedSettingsOf(requestedSettings, fileSet), fileSet.settings)
 
 /** What a settings change sets: the settings of the file sets of `origins`, each of `format`, to `formatSettings`. */
 interface SettingsChange<K extends FormatKind> {
@@ -90,5 +100,5 @@ const withSettingsChanged = <K extends FormatKind>(
   }
 }
 
-export { empty, hasSettingsChanged, requestedSettingsOf, withSettingsChanged }
+export { empty, hasSettingsChanged, requestedSettingsOf, settingsAreEqual, withSettingsChanged }
 export type { Type }

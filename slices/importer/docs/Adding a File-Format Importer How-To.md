@@ -347,7 +347,7 @@ reads that set as unreadable. Left out, every record is stored as it is.
 ## 5. Assemble the importer
 
 ```ts
-const display = { title: '…', description: '…' }
+const display = { title: '…', pluralTitle: '…', description: '…' }
 
 const sourceFileFormat = {
   coding: { system: MY_SYSTEM, code: MY_SOURCE_FILE_CODE },
