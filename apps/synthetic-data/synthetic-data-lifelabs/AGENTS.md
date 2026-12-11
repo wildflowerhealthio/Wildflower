@@ -1,11 +1,9 @@
 # AGENTS.md — apps/synthetic-data/synthetic-data-lifelabs
 
 The **LifeLabs generator**: a `synthetic-data-fundamentals/story` `Story`'s lab
-draws as the reports a LifeLabs laboratory prints, and as the FHIR R4
-resources the LifeLabs PDF import makes of them, filed on the Patient the
-person's pharmacy import made. The reports are `lifelabs-pdf-importer-core`'s
-`Report` model and the resources its own synthesis makes, adopted as Place
-adopts them; nothing here restates either. No PDF is written. No DOM, no `fs`,
+draws as the reports a LifeLabs laboratory prints. The reports are
+`lifelabs-pdf-importer-core`'s `Report` model; nothing here restates it. No
+PDF is written. No DOM, no `fs`,
 no React.
 
 ## Shape
@@ -39,11 +37,6 @@ module as in `synthetic-data-fundamentals/story`:
   fails with `UncataloguedLabTest` for a draw the laboratory does not print.
   `LifeLabs.HEALTH_CARD_PROVINCE` (`'ON'`) is the province that number is
   read in.
-  `LifeLabs.render(…, pharmacyPatient)`: those reports through the importer's
-  `decodedReportsOf`, adopted with `importer-fundamentals`'
-  `DecodedFileSet.adopt` (the adoption Place runs), without the
-  report's `Patient`, every `Observation` and `DiagnosticReport` filed on
-  `pharmacyPatient` (`fhir-r4/resources`' `withSubject`).
 
 `synthetic-data-lifelabs/test-helpers` (`src/test-helpers.ts`) holds
 `laboratoryArbitrary`, `labDrawsArbitrary`, `labStoryArbitrary` and
@@ -54,32 +47,24 @@ and read back is the same report.
 
 Depends on `synthetic-data-fundamentals` (the story model and `StoryDay` from
 `/story`, `Seeding` from `/seeding`), `lifelabs-pdf-importer-core/synthesis`
-(the `Report` types, `decodedReportsOf`), `importer-fundamentals`
-(`DecodedFileSet.adopt`, `SectionedList`) and
-`fhir-r4` (`AdministrativeGender`, the resource and `Reference` types). The
-`/synthesis` subpath is the synthesis alone, without the importer's decode. The tests also use
-`lifelabs-pdf-importer-core`'s main entry and `/test-helpers` (to print a
-report and read it back), `har-importer-core`, `importer-core`, and
-the Rexall and Shoppers generators, as dev dependencies only. Never imports a
+(the `Report` types and `LabNumber`) and `fhir-r4` (`AdministrativeGender`).
+The `/synthesis` subpath is the synthesis alone, without the importer's
+decode. The tests also use `lifelabs-pdf-importer-core`'s main entry and
+`/test-helpers` (to print a report and read it back) and
+`importer-fundamentals` (`SectionedList`, to read the decode's records), as
+dev dependencies only. Never imports a
 `-react`, `-node` or `-tauri` package.
 
 ## Rules
 
-- **Results are filed on the pharmacy Patient.** `render` takes the reference
-  a pharmacy generator gives for the person (`rexallPatientReferenceOf`,
-  `shoppersPatientReferenceOf`), so the results and the prescriptions of one
-  person land on one Patient. `lifelabs.round-trip.test.ts` pins that through
-  the real HAR importer, and that each Shoppers person's results name their
-  own Patient.
 - **The importer is the proof.** `lifelabs.test.ts` prints each generated
   report with the importer's `layoutDocument`, reads it back with
-  `Report.tryFromDocument`, and checks the read-back equals the report and
-  `render` equals `decodeLifeLabsPdfDocument` of the print, apart from the
-  Patient and the subject.
-- **The printed clock is the laboratory's, the health card Ontario's**:
-  `render` synthesizes with `{ timeZone: laboratory.timeZone,
-  healthCardProvince: HEALTH_CARD_PROVINCE }`, the settings the importer would
-  be given to read the print, and the tests decode the print with the same.
+  `Report.tryFromDocument`, and checks the read-back equals the report.
+- **The printed clock is the laboratory's, the health card Ontario's**: the
+  tests decode the print with `{ timeZone: laboratory.timeZone,
+  healthCardProvince: HEALTH_CARD_PROVINCE }`, the settings the importer
+  would be given to read it, and read the person's health card number back
+  off the decoded Patient.
 
 ## Traps
 
@@ -96,5 +81,3 @@ the Rexall and Shoppers generators, as dev dependencies only. Never imports a
 - [apps/synthetic-data/AGENTS.md](../AGENTS.md) — the slice and its packages.
 - [lifelabs-pdf-importer-core AGENTS.md](../../../slices/importer/lifelabs-pdf-importer-core/AGENTS.md)
   — the report model, the synthesis and the `/synthesis` subpath.
-- [Source Identity Explanation](../../../slices/http-extraction/fhir-r4-adoption/docs/Source%20Identity%20Explanation.md)
-  — how adoption keys a Patient, and `adoptedReferenceOf`.

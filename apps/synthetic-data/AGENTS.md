@@ -57,10 +57,9 @@ importer output, and the browser layer that loads a published snapshot.
   `./test-helpers` subpath holds `shoppersCaseArbitrary`. See its
   [AGENTS.md](./synthetic-data-shoppers-drugmart/AGENTS.md).
 
-- **`synthetic-data-lifelabs`** (pure) — `LifeLabs.render`: a `Story`'s lab
-  draws, printed by a `Laboratory`, as the FHIR resources the LifeLabs PDF
-  import makes of the reports (`lifelabs-pdf-importer-core/synthesis`), filed
-  on the Patient the person's pharmacy import made. Its `./story` subpath
+- **`synthetic-data-lifelabs`** (pure) — `LifeLabs.reportsOf`: a `Story`'s
+  lab draws, printed by a `Laboratory`, as the reports it prints, in
+  `lifelabs-pdf-importer-core/synthesis`' `Report` model. Its `./story` subpath
   holds the `Laboratory`, `PrintedRange` and `LabRequisition` a data set
   writes beside the story; its `./test-helpers` subpath holds
   `laboratoryArbitrary` and the lab-draw arbitraries. See its
@@ -112,7 +111,7 @@ account on that source, and writes the source's own wire shape, spelled from
 that source package's constants.
 A pharmacy generator also names the Patient its import makes of a person
 (`rexallPatientReferenceOf`, `shoppersPatientReferenceOf`), so another
-source's results — lab results — are filed on the same Patient.
+source's records — a DICOM image — are filed on the same Patient.
 
 ## Rules
 
