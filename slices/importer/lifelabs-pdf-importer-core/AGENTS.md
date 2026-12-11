@@ -137,8 +137,7 @@ that hands back a hand-written positioned-text document.
   and the
   `ReportResources` / `SynthesisOptions` types, none of which requires an
   extractor. For callers that build reports themselves
-  (`synthetic-data-lifelabs`, which adopts `decodedReportsOf`'s decode with
-  `DecodedFileSet.adopt`, as Place does). The main entry re-exports only
+  (`synthetic-data-lifelabs`, which generates them). The main entry re-exports only
   `reportSectionTitle`: it carries the importer's own surface (decode,
   detect, the importer, `Report`, the settings and the source-system
   constants).
