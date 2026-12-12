@@ -184,17 +184,19 @@ const withSourceLanded = <TResource extends FhirResource>(
   )
 
 /**
- * The literal reference `table` lands `logicalReference` on: the literal
- * target of the record it names, else the link of the external reference
- * it is. `None` when it lands on a stub or nowhere.
+ * The literal reference `table` lands `logicalReference` on: when it names
+ * a record, that record's literal target; otherwise the link of the
+ * external reference it is. `None` when it lands on a stub or nowhere.
  */
 const literalReferenceFor = (
   table: Type,
   logicalReference: LogicalReference.Type
 ): Option.Option<string> =>
   RecordKeyIndex.recordKeyNamedByLogicalReference(table.recordKeyIndex, logicalReference).pipe(
-    Option.flatMap((key) => literalReferenceOfRecord(table, key)),
-    Option.orElse(() => HashMap.get(table.externalLinks, LogicalReference.key(logicalReference)))
+    Option.match({
+      onSome: (key) => literalReferenceOfRecord(table, key),
+      onNone: () => HashMap.get(table.externalLinks, LogicalReference.key(logicalReference)),
+    })
   )
 
 /**
