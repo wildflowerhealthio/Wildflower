@@ -4,16 +4,13 @@ import {
   type IdentifierType,
   type ReferenceType,
 } from '@wildflowerhealthio/fhir-r4/data-types'
-import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import {
   Binary,
   CarePlan,
   type CarePlanActivityDetail,
   DiagnosticReport,
   DocumentReference,
-  LogicalReference,
   type FhirResource,
-  type FhirResourceWithId,
   Goal,
   ImagingStudy,
   MedicationDispense,
@@ -27,19 +24,16 @@ import {
   ServiceRequest,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Arbitrary, Array as Arr, Effect, FastCheck as fc, Option, Schema, SchemaAST } from 'effect'
+import { Arbitrary, Effect, FastCheck as fc, Option, Schema, SchemaAST } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
-import { adoptedReferenceOf, originalIdOf, resolveReferences } from './adopt-resource.ts'
+import { adoptedReferenceOf, originalIdOf } from './adopt-resource.ts'
 import * as DetachedResource from './detached-resource.ts'
-import * as LiteralReferenceMap from './literal-reference-map.ts'
 
 /**
  * Covers detaching a single resource from its source (no id, keyed by its
- * first identifier, its references logical) and resolving a detached one's
- * references by a file set's literal reference map (`resolveReferences`).
- * Three failure modes this suite exists to catch, each of which loses data
- * silently:
+ * first identifier, its references logical). Three failure modes this suite
+ * exists to catch, each of which loses data silently:
  *
  * - identifiers the source already carried being clobbered (asserted by value,
  *   never by reference);
@@ -50,7 +44,7 @@ import * as LiteralReferenceMap from './literal-reference-map.ts'
  *
  * Resources come from each schema's own arbitrary rather than hand-rolled
  * shapes, so every field is populated with something — a hand-built shell would
- * leave the "did detach or resolve blank it?" question unasked for whatever the
+ * leave the "did detach blank it?" question unasked for whatever the
  * author forgot to fill in.
  */
 
@@ -65,48 +59,6 @@ const SYSTEM = 'https://wildflowerhealth.io/fhir/sid/example-portal'
 
 /** {@link BASE}'s `fromServerRecord`. */
 const detachFhir = DetachedResource.fromServerRecord(BASE)
-
-/** The id a keyless record here is stored under. */
-const KEYLESS_ID = 'keyless-1'
-
-/**
- * Each record of `fileSet` as a store of it holds it: a keyed record under
- * the id its key derives and a keyless one under {@link KEYLESS_ID}, its
- * references resolved by the set's literal reference map
- * (`resolveReferences`), so a logical reference resolves when `fileSet`
- * holds the record of its type keyed by its identifier.
- */
-const storedOver = (
-  fileSet: readonly DetachedResource.Type[]
-): ((record: DetachedResource.Type) => FhirResourceWithId) => {
-  const idOf = (record: DetachedResource.Type): string =>
-    Option.match(DetachedResource.keyOf(record), {
-      onSome: ({ system, value }) => localResourceId(system, record.resourceType, value),
-      onNone: () => KEYLESS_ID,
-    })
-  const literalReferenceMap = LiteralReferenceMap.of(
-    Arr.filterMap(fileSet, (record) =>
-      Option.map(DetachedResource.keyIdentifierOf(record), (identifier) => ({
-        logicalReference: LogicalReference.make(record.resourceType, identifier),
-        literalReference: `${record.resourceType}/${idOf(record)}`,
-      }))
-    ),
-    []
-  )
-  return (record) => ({ ...resolveReferences(literalReferenceMap, record), id: idOf(record) })
-}
-
-/**
- * `resource` detached from {@link BASE} and stored in a file set of it and
- * `others`, all detached from {@link BASE} ({@link storedOver}).
- */
-const detachThenStore = (
-  resource: FhirResource,
-  ...others: readonly FhirResource[]
-): FhirResourceWithId => {
-  const detached = detachFhir(resource)
-  return storedOver([detached, ...others.map(detachFhir)])(detached)
-}
 
 const reference = (overrides: Partial<ReferenceType> = {}): ReferenceType => ({
   id: null,
@@ -138,7 +90,7 @@ const sample = <A, I>(schema: Schema.Schema<A, I>, seed: number): A => {
 }
 
 /**
- * Every field detach or resolveReferences is permitted to touch, per resource type. This
+ * Every field detach is permitted to touch, per resource type. This
  * table is the contract; the "no collateral change" properties below diff
  * everything *not* named here.
  */
@@ -305,9 +257,9 @@ const TOUCHED_FIELDS = {
 // Schema-derived reference coverage.
 //
 // The complement diff below cannot catch a `Reference` missing from *both* the
-// implementation and `TOUCHED_FIELDS`: detach and resolveReferences leave it alone, and
-// that property asserts precisely that it was left alone. The guard below closes that
-// hole by deriving the truth from the schemas. It found `note.authorReference`,
+// implementation and `TOUCHED_FIELDS`: detach leaves it alone, and that property
+// asserts precisely that it was left alone. The guard below closes that hole by
+// deriving the truth from the schemas. It found `note.authorReference`,
 // which a manual walk of the same six original schemas had missed.
 // ---------------------------------------------------------------------------
 
@@ -570,8 +522,8 @@ const REWRITTEN_REFERENCE_PATHS = {
 } as const satisfies Record<FhirResource['resourceType'], readonly string[]>
 
 /**
- * Every `Attachment` the schemas declare, whose `url` detach and resolveReferences
- * rewrite (`ResourceAttachments.mapUrls`), as a dotted path.
+ * Every `Attachment` the schemas declare, whose `url` detach rewrites
+ * (`ResourceAttachments.mapUrls`), as a dotted path.
  */
 const ATTACHMENT_URL_PATHS = {
   Binary: [],
@@ -639,7 +591,7 @@ describe('reference coverage is derived from the schemas, not asserted by hand',
 
     // Ties the dotted lists to the flat table, so the "no collateral change"
     // properties below cannot go stale against them.
-    test(`${resourceType}: every rewritten path is rooted in a field detach or resolveReferences touches`, () => {
+    test(`${resourceType}: every rewritten path is rooted in a field detach touches`, () => {
       const roots = new Set(
         [...REWRITTEN_REFERENCE_PATHS[resourceType], ...ATTACHMENT_URL_PATHS[resourceType]].map(
           (path) => path.split('.')[0]
@@ -661,7 +613,7 @@ describe('reference coverage is derived from the schemas, not asserted by hand',
   })
 })
 
-/** Every own field of `resource` except the ones detach or resolveReferences may rewrite. */
+/** Every own field of `resource` except the ones detach may rewrite. */
 const untouchedFields = (resource: FhirResource): Record<string, unknown> =>
   Object.fromEntries(
     Object.entries(resource).filter(
@@ -975,245 +927,11 @@ describe('detaching references', () => {
       identifier: identifier({ value: 'org-2', system: new URL(fhirSystem('Organization')) }),
     })
     expect(asPatient(detachFhir(resource)).identifier[1]?.assigner).toEqual(detachedAssigner)
-    expect(asPatient(detachThenStore(resource)).identifier[1]?.assigner).toEqual(detachedAssigner)
-  })
-})
-
-describe('resolveReferences over a file set', () => {
-  for (const resource of resources) {
-    const { resourceType } = resource
-    test(`${resourceType}: changes nothing outside its reference fields`, () => {
-      const detached = detachFhir(resource)
-      const stored = storedOver([detached])(detached)
-      expect(Object.keys(stored).toSorted()).toEqual(Object.keys(detached).toSorted())
-      expect(untouchedFields(stored)).toEqual(untouchedFields(detached))
-      if (DetachedResource.hasIdentifier(stored) && DetachedResource.hasIdentifier(detached)) {
-        expect(stored.identifier).toEqual(detached.identifier)
-      }
-    })
-  }
-
-  // The cornerstone: a reference has to land on exactly the id its target gets,
-  // or `$everything` (`?subject=Patient/{id}`) stops resolving.
-  test('a subject reference lands on the id its Patient, in the file set, is stored under', () => {
-    const patientSource = { ...sample(Patient.Schema, 12), id: 'pat-7' }
-    const patient = detachThenStore(patientSource)
-    const observation = asObservation(
-      detachThenStore(
-        {
-          ...sample(Observation.Schema, 13),
-          id: 'obs-1',
-          subject: reference({ reference: 'Patient/pat-7' }),
-        },
-        patientSource
-      )
-    )
-    expect(observation.subject).toEqual(
-      reference({
-        reference: `Patient/${patient.id}`,
-        type: 'Patient',
-        identifier: identifier({ value: 'pat-7', system: new URL(fhirSystem('Patient')) }),
-      })
-    )
-  })
-
-  // Rexall's shape: a MedicationRequest and its MedicationDispense share one
-  // source id, and the dispense links back to the request.
-  test('a cross-type link resolves even when both sides share a source id', () => {
-    const requestSource = { ...sample(MedicationRequest.Schema, 14), id: 'rx-1' }
-    const request = detachThenStore(requestSource)
-    const dispense = detachThenStore(
-      {
-        ...sample(MedicationDispense.Schema, 15),
-        id: 'rx-1',
-        authorizingPrescription: [reference({ reference: 'MedicationRequest/rx-1' })],
-      },
-      requestSource
-    )
-    if (dispense.resourceType !== 'MedicationDispense') {
-      throw new Error('unreachable: stored a MedicationDispense')
-    }
-    expect(dispense.id).not.toBe(request.id)
-    expect(dispense.authorizingPrescription[0]?.reference).toBe(`MedicationRequest/${request.id}`)
-  })
-
-  // As a FHIR server leaves a conditional reference that matches nothing in
-  // the transaction: the target was never served, so nothing is stored under
-  // the id its key would derive, and the import plan lands the reference.
-  test('leaves a reference to a record the file set does not hold logical', () => {
-    const observation = asObservation(
-      detachThenStore({
-        ...sample(Observation.Schema, 13),
-        id: 'obs-1',
-        subject: reference({ reference: 'Patient/pat-9' }),
-      })
-    )
-    expect(observation.subject).toEqual(
-      reference({
-        type: 'Patient',
-        identifier: identifier({ value: 'pat-9', system: new URL(fhirSystem('Patient')) }),
-      })
-    )
-  })
-
-  test('leaves a logical reference by an identifier no record of the file set is keyed by as it is', () => {
-    const account = reference({
-      type: 'Patient',
-      identifier: identifier({
-        value: 'account-1',
-        system: new URL('https://portal.example/fhir/identifier/customer-id'),
-      }),
-    })
-    const person = detachFhir({ ...sample(Patient.Schema, 12), id: 'pat-7' })
-    const observation = detachFhir({
-      ...sample(Observation.Schema, 13),
-      id: 'obs-1',
-      subject: account,
-    })
-    expect(asObservation(storedOver([person, observation])(observation)).subject).toEqual(account)
-  })
-
-  for (const [label, logical] of [
-    [
-      'states no type',
-      reference({
-        identifier: identifier({ value: 'pat-7', system: new URL(fhirSystem('Patient')) }),
-      }),
-    ],
-    [
-      'states a type R4 does not define',
-      reference({
-        type: 'PrescriptionOrder',
-        identifier: identifier({ value: 'pat-7', system: new URL(fhirSystem('Patient')) }),
-      }),
-    ],
-    [
-      'states a type that is a URI, not a resource type',
-      reference({
-        type: 'https://profiles.example/StructureDefinition/Thing',
-        identifier: identifier({ value: 'pat-7', system: new URL(fhirSystem('Patient')) }),
-      }),
-    ],
-    [
-      'names its target by an identifier with no system',
-      reference({ type: 'Patient', identifier: identifier({ value: 'pat-7' }) }),
-    ],
-    [
-      'names its target by an identifier with no value',
-      reference({
-        type: 'Patient',
-        identifier: identifier({ system: new URL(fhirSystem('Patient')) }),
-      }),
-    ],
-  ] as const) {
-    test(`leaves a logical reference that ${label} as it is`, () => {
-      const person = detachFhir({ ...sample(Patient.Schema, 12), id: 'pat-7' })
-      const observation = detachFhir({
-        ...sample(Observation.Schema, 13),
-        id: 'obs-1',
-        subject: logical,
-      })
-      expect(asObservation(storedOver([person, observation])(observation)).subject).toEqual(logical)
-    })
-  }
-
-  test('resolves a logical reference the source wrote by key, when the file set holds its target', () => {
-    const byKey = reference({
-      type: 'Patient',
-      identifier: identifier({ value: 'pat-7', system: new URL(fhirSystem('Patient')) }),
-    })
-    const person = detachFhir({ ...sample(Patient.Schema, 12), id: 'pat-7' })
-    const observation = detachFhir({
-      ...sample(Observation.Schema, 13),
-      id: 'obs-1',
-      subject: byKey,
-    })
-    expect(asObservation(storedOver([person, observation])(observation)).subject).toEqual({
-      ...byKey,
-      reference: `Patient/${localResourceId(fhirSystem('Patient'), 'Patient', 'pat-7')}`,
-    })
-  })
-
-  // A CarePlan's `goal` and the Goal it names must land on the same local id,
-  // or the plan loses its objectives on import.
-  test('a CarePlan goal reference lands on the id its Goal is stored under', () => {
-    const goalSource = { ...sample(Goal.Schema, 22), id: 'goal-7' }
-    const goal = detachThenStore(goalSource)
-    const plan = detachThenStore(
-      {
-        ...sample(CarePlan.Schema, 21),
-        id: 'plan-1',
-        goal: [reference({ reference: 'Goal/goal-7' })],
-      },
-      goalSource
-    )
-    if (plan.resourceType !== 'CarePlan') throw new Error('unreachable: stored a CarePlan')
-
-    expect(plan.goal[0]?.reference).toBe(`Goal/${goal.id}`)
-  })
-
-  // A workout `Procedure` carries out `ServiceRequest`s; its `basedOn` must
-  // land on the ids those requests are stored under. Its performer's
-  // organization and its device were never served, so they stay logical.
-  test('resolves the references nested in a Procedure to records of the file set, and only those', () => {
-    const requestSource = { ...sample(ServiceRequest.Schema, 19), id: 'sr-1' }
-    const practitionerSource = { ...sample(Practitioner.Schema, 18), id: 'prac-1' }
-    const procedure = detachThenStore(
-      {
-        ...sample(Procedure.Schema, 24),
-        id: 'proc-1',
-        basedOn: [reference({ reference: 'ServiceRequest/sr-1' })],
-        performer: [
-          {
-            id: null,
-            extension: [],
-            modifierExtension: [],
-            function: null,
-            actor: reference({ reference: 'Practitioner/prac-1' }),
-            onBehalfOf: reference({ reference: 'Organization/org-1' }),
-          },
-        ],
-        focalDevice: [
-          {
-            id: null,
-            extension: [],
-            modifierExtension: [],
-            action: null,
-            manipulated: reference({ reference: 'Device/dev-1' }),
-          },
-        ],
-      },
-      requestSource,
-      practitionerSource
-    )
-    if (procedure.resourceType !== 'Procedure') throw new Error('unreachable: stored a Procedure')
-
-    expect(procedure.basedOn[0]?.reference).toBe(
-      `ServiceRequest/${detachThenStore(requestSource).id}`
-    )
-    expect(procedure.performer[0]?.actor.reference).toBe(
-      `Practitioner/${detachThenStore(practitionerSource).id}`
-    )
-    expect(procedure.performer[0]?.onBehalfOf?.reference).toBeNull()
-    expect(procedure.focalDevice[0]?.manipulated.reference).toBeNull()
   })
 })
 
 /** {@link BASE}'s absolute URL for its Binary `bin-1`, what a reference or an attachment naming it detaches to. */
 const BINARY_URL = `${BASE}/Binary/bin-1`
-
-/** The literal reference the Binary at {@link BINARY_URL} is stored under in the file sets below. */
-const MINTED_BINARY = 'Binary/minted-1'
-
-/** The map of a file set holding the Binary at {@link BINARY_URL}, named by it as its source URL. */
-const binaryFileSetMap = LiteralReferenceMap.of(
-  [],
-  [{ sourceUrl: new URL(BINARY_URL), literalReference: MINTED_BINARY }]
-)
-
-/** `record` with its references resolved by {@link binaryFileSetMap}. */
-const resolvedByBinaryMap = (record: DetachedResource.Type): DetachedResource.Type =>
-  resolveReferences(binaryFileSetMap, record)
 
 /** An `Attachment` with only `url` set. */
 const attachmentAt = (url: string | null): typeof Attachment.Schema.Type => ({
@@ -1312,57 +1030,6 @@ describe('naming a Binary by its server URL', () => {
     ['a fragment', '#bin-1'],
   ])('leaves an attachment URL that is %s as it is', (_, url) => {
     expect(binaryLinksOf(detachFhir(documentNaming(url, 'Binary/bin-1'))).attachmentUrl).toBe(url)
-  })
-
-  test('resolves the attachment URL and the reference to the Binary the file set holds', () => {
-    const detached = detachFhir(documentNaming('Binary/bin-1', 'Binary/bin-1'))
-    expect(binaryLinksOf(resolvedByBinaryMap(detached))).toEqual({
-      attachmentUrl: MINTED_BINARY,
-      target: reference({ reference: MINTED_BINARY }),
-    })
-  })
-
-  test('resolves another spelling of the same absolute URL', () => {
-    const detached = detachFhir(
-      documentNaming(
-        'HTTPS://SOURCE.EXAMPLE:443/baseR4/Binary/bin-1',
-        'HTTPS://SOURCE.EXAMPLE:443/baseR4/Binary/bin-1'
-      )
-    )
-    expect(binaryLinksOf(resolvedByBinaryMap(detached))).toEqual({
-      attachmentUrl: MINTED_BINARY,
-      target: reference({ reference: MINTED_BINARY }),
-    })
-  })
-
-  test('writes a Binary the file set does not hold as the server URL', () => {
-    const detached = detachFhir(documentNaming('Binary/bin-2', 'Binary/bin-2'))
-    expect(binaryLinksOf(resolvedByBinaryMap(detached))).toEqual({
-      attachmentUrl: `${BASE}/Binary/bin-2`,
-      target: reference({ reference: `${BASE}/Binary/bin-2` }),
-    })
-  })
-
-  test('resolves an attachment on every type that carries one', () => {
-    const named = attachmentAt(BINARY_URL)
-    const resolved = attachmentAt(MINTED_BINARY)
-    const patient = resolvedByBinaryMap(
-      detachFhir({ ...sample(Patient.Schema, 12), id: 'pat-1', photo: [named] })
-    )
-    const practitioner = resolvedByBinaryMap(
-      detachFhir({ ...sample(Practitioner.Schema, 18), id: 'prac-1', photo: [named] })
-    )
-    const report = resolvedByBinaryMap(
-      detachFhir({ ...sample(DiagnosticReport.Schema, 17), id: 'rep-1', presentedForm: [named] })
-    )
-    expect([patient, practitioner, report].map((resource) => resource.resourceType)).toEqual([
-      'Patient',
-      'Practitioner',
-      'DiagnosticReport',
-    ])
-    expect(patient.resourceType === 'Patient' && patient.photo).toEqual([resolved])
-    expect(practitioner.resourceType === 'Practitioner' && practitioner.photo).toEqual([resolved])
-    expect(report.resourceType === 'DiagnosticReport' && report.presentedForm).toEqual([resolved])
   })
 })
 
@@ -1532,27 +1199,6 @@ describe('writing a record detached', () => {
       _tag: 'Left',
     })
   })
-
-  test('a logical reference to a record of the file set resolves to its stored reference', () => {
-    const decodePatient = DetachedResource.decodeUnknown(Patient.Schema)
-    const key = { system: SYSTEM, value: 'pat-7' }
-    const patient = Effect.runSync(
-      decodePatient({
-        resourceType: 'Patient',
-        identifier: [DetachedResource.keyIdentifierWire(key)],
-      })
-    )
-    const observation = Effect.runSync(
-      decodeDetachedObservation(
-        observationWire(sample(Observation.Schema, 13), {
-          subject: DetachedResource.logicalReferenceWire('Patient', key),
-        })
-      )
-    )
-    expect(asObservation(storedOver([patient, observation])(observation)).subject?.reference).toBe(
-      DetachedResource.storedReferenceOf('Patient', key)
-    )
-  })
 })
 
 describe('adoptedReferenceOf', () => {
@@ -1562,7 +1208,7 @@ describe('adoptedReferenceOf', () => {
       ? { ...sample(Patient.Schema, 12), id }
       : { ...sample(Practitioner.Schema, 18), id }
 
-  test('property: spells a reference as resolveReferences resolves one to a record of the file set', () => {
+  test('property: spells the logical reference detach writes, its target’s stored reference as its literal', () => {
     fc.assert(
       fc.property(
         fc.constantFrom(BASE, 'https://other.example/fhir'),
@@ -1579,7 +1225,13 @@ describe('adoptedReferenceOf', () => {
           })
           expect(
             adoptedReferenceOf(`${baseUrl}/${resourceType}`, resourceType, originalId)
-          ).toEqual(asObservation(storedOver([target, observation])(observation)).subject)
+          ).toEqual({
+            ...asObservation(observation).subject,
+            reference: DetachedResource.storedReferenceOf(
+              resourceType,
+              Option.getOrThrow(DetachedResource.keyOf(target))
+            ),
+          })
         }
       ),
       { numRuns: numRunsFor({ base: 100 }) }
@@ -1591,53 +1243,19 @@ describe('originalIdOf', () => {
   test('reads the id a source gave a record back off it, in the system its server gives the type', () => {
     for (const resource of resources) {
       if (resource.resourceType === 'Binary') continue
-      expect(originalIdOf(fhirSystem(resource.resourceType), detachThenStore(resource))).toBe(
-        'src-1'
-      )
+      expect(originalIdOf(fhirSystem(resource.resourceType), detachFhir(resource))).toBe('src-1')
     }
   })
 
   test('reads nothing off a Binary, which carries no identifiers', () => {
     expect(
-      originalIdOf(
-        fhirSystem('Binary'),
-        detachThenStore({ ...sample(Binary.Schema, 11), id: 'src-1' })
-      )
+      originalIdOf(fhirSystem('Binary'), detachFhir({ ...sample(Binary.Schema, 11), id: 'src-1' }))
     ).toBeNull()
   })
 
   test('reads nothing off a record with no identifier in the system', () => {
     expect(
-      originalIdOf(SYSTEM, detachThenStore({ ...sample(Observation.Schema, 13), id: 'src-1' }))
+      originalIdOf(SYSTEM, detachFhir({ ...sample(Observation.Schema, 13), id: 'src-1' }))
     ).toBeNull()
-  })
-})
-
-describe('resolveReferences', () => {
-  test('resolves a record’s references by the map, the record kept detached', () => {
-    const patientSource = { ...sample(Patient.Schema, 12), id: 'pat-7' }
-    const detachedPatient = detachFhir(patientSource)
-    const observation: DetachedResource.Type = detachFhir({
-      ...sample(Observation.Schema, 13),
-      id: 'obs-1',
-      subject: reference({ reference: 'Patient/pat-7' }),
-    })
-    const literalReferenceMap = LiteralReferenceMap.of(
-      [
-        {
-          logicalReference: LogicalReference.make(
-            'Patient',
-            Option.getOrThrow(DetachedResource.keyIdentifierOf(detachedPatient))
-          ),
-          literalReference: 'Patient/p-1',
-        },
-      ],
-      []
-    )
-    const resolved = resolveReferences(literalReferenceMap, observation)
-    expect({ id: resolved.id, subject: asObservation(resolved).subject?.reference }).toEqual({
-      id: null,
-      subject: 'Patient/p-1',
-    })
   })
 })
