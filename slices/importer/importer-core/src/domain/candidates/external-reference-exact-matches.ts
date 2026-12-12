@@ -1,5 +1,5 @@
 /**
- * External reference matches: the server resources found exactly, by
+ * External reference exact matches: the server resources found exactly, by
  * identifier, for the target of each external reference of an import.
  *
  * @remarks
@@ -19,10 +19,10 @@ type Entry = readonly [
   resourcesFoundExactlyByIdentifier: readonly FhirResourceWithId[],
 ]
 
-/** The matches of each external reference of an import, in the references' order. */
+/** The exact matches of each external reference of an import, in the references' order. */
 type Type = readonly Entry[]
 
-/** The external reference matches of `entries`: each external reference beside its matches. */
+/** The external reference exact matches of `entries`: each external reference beside its exact matches. */
 const fromEntries = (entries: Iterable<Entry>): Type => Arr.fromIterable(entries)
 
 export { fromEntries }

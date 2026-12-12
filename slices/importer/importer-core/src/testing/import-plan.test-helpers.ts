@@ -15,7 +15,7 @@ import * as DifferencesMemo from '../domain/differences/differences-memo.ts'
 import {
   type IncomingRecord,
   RecordKey,
-  ExternalReferenceMatches,
+  ExternalReferenceExactMatches,
   RecordWithCandidates,
 } from '../domain/index.ts'
 import * as ImportPlan from '../domain/plan/import-plan.ts'
@@ -167,7 +167,7 @@ const serverHolding =
           serverRecordUnderDerivedId: Option.none(),
         })
       ),
-      externalReferenceMatches: ExternalReferenceMatches.fromEntries(
+      externalReferenceExactMatches: ExternalReferenceExactMatches.fromEntries(
         externalReferences.map((externalReference) => [externalReference, []])
       ),
     })
@@ -262,7 +262,7 @@ const samplePlan = (): ImportPlan.Type => {
     entries,
     differencesMemo: DifferencesMemo.make(entries),
     recordReferences,
-    externalReferenceMatches: ExternalReferenceMatches.fromEntries(
+    externalReferenceExactMatches: ExternalReferenceExactMatches.fromEntries(
       recordReferences.external.map((externalReference) => [externalReference, []])
     ),
   })

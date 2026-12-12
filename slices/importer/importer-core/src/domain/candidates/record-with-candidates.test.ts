@@ -17,11 +17,11 @@ import {
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
 import * as IncomingRecord from '../records/incoming-record.ts'
-import * as ExternalReferenceMatches from './external-reference-matches.ts'
+import * as ExternalReferenceExactMatches from './external-reference-exact-matches.ts'
 import * as RecordWithCandidates from './record-with-candidates.ts'
 
 /**
- * Covers a record with candidates and external reference matches: nothing found
+ * Covers a record with candidates and external reference exact matches: nothing found
  * for either, a record's id if saved as new, a record's server copies, the
  * resources found exactly by identifier, and the fuzzy matches a suggestion counts.
  */
@@ -64,7 +64,9 @@ describe('RecordsWithCandidates.nothingFound', () => {
           idIfSavedAsNew: IncomingRecord.provisionalIdOf(tyraRecord).id,
         },
       ],
-      externalReferenceMatches: ExternalReferenceMatches.fromEntries([[TYRA_REFERENCE, []]]),
+      externalReferenceExactMatches: ExternalReferenceExactMatches.fromEntries([
+        [TYRA_REFERENCE, []],
+      ]),
     })
   })
 })

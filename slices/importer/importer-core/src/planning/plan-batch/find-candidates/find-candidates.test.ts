@@ -57,7 +57,7 @@ const summaryOf = (recordsWithCandidates: RecordsWithCandidates.Type): unknown =
       serverRecordUnderDerivedId: Option.map(serverRecordUnderDerivedId, literalReferenceOf),
     })
   ),
-  externalReferenceMatches: recordsWithCandidates.externalReferenceMatches.map(
+  externalReferenceExactMatches: recordsWithCandidates.externalReferenceExactMatches.map(
     ([externalReference, resourcesFoundExactlyByIdentifier]) => ({
       externalReference: LogicalReference.key(externalReference),
       resourcesFoundExactlyByIdentifier: resourcesFoundExactlyByIdentifier.map(literalReferenceOf),
@@ -235,7 +235,7 @@ describe('attributeAnswers', () => {
           serverRecordUnderDerivedId: Option.some('Observation/o-1'),
         },
       ],
-      externalReferenceMatches: [
+      externalReferenceExactMatches: [
         {
           externalReference: LogicalReference.key(BROWN_REFERENCE),
           resourcesFoundExactlyByIdentifier: ['Practitioner/pr-1'],

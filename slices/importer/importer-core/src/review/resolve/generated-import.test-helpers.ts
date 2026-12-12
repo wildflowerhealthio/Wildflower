@@ -11,7 +11,7 @@ import fc from 'fast-check'
 import {
   ImportPlan,
   IncomingRecord,
-  ExternalReferenceMatches,
+  ExternalReferenceExactMatches,
   RecordWithCandidates,
   PlacedResource,
   RecordChoice,
@@ -328,7 +328,7 @@ const candidatesByGenerated =
               : Option.none(),
         })
       ),
-      externalReferenceMatches: ExternalReferenceMatches.fromEntries(
+      externalReferenceExactMatches: ExternalReferenceExactMatches.fromEntries(
         externalReferences.map((externalReference) => [
           externalReference,
           server.elsewhereFound && LogicalReference.key(externalReference) === elsewhereKey

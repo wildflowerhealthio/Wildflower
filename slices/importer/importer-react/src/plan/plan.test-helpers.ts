@@ -16,7 +16,7 @@ import {
   type PlacedResource,
   type IncomingRecord,
   ImportPlan,
-  ExternalReferenceMatches,
+  ExternalReferenceExactMatches,
   PlanEntry,
   RecordChoice,
   RecordWithCandidates,
@@ -211,7 +211,7 @@ const planOfEntries = (entries: readonly PlanEntry.Type[]): ImportPlan.Type => {
   const suggested = suggestPlan(
     RecordsWithCandidates.make({
       records: entries,
-      externalReferenceMatches: ExternalReferenceMatches.fromEntries(
+      externalReferenceExactMatches: ExternalReferenceExactMatches.fromEntries(
         recordReferences.external.map((externalReference) => [externalReference, []])
       ),
     }),

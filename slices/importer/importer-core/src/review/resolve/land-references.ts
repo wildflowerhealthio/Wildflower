@@ -10,7 +10,7 @@ import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, type DateTime, HashMap, Match, Option } from 'effect'
 
 import {
-  type ExternalReferenceMatches,
+  type ExternalReferenceExactMatches,
   type ImportPlan,
   PlanEntry,
   IncomingRecord,
@@ -95,11 +95,11 @@ const targetOf = (
  * found exactly for it by identifier; absent when there are several or none.
  */
 const externalLinksOf = (
-  externalReferenceMatches: ExternalReferenceMatches.Type
+  externalReferenceExactMatches: ExternalReferenceExactMatches.Type
 ): HashMap.HashMap<LogicalReference.Key, string> =>
   HashMap.fromIterable(
     Arr.filterMap(
-      externalReferenceMatches,
+      externalReferenceExactMatches,
       ([externalReference, resourcesFoundExactlyByIdentifier]) =>
         Option.map(
           onlyElement(resourcesFoundExactlyByIdentifier),
@@ -130,7 +130,7 @@ const externalLinksOf = (
  *   holds, for a record a source served (a `Binary`); a record not added
  *   keeps the source's URL.
  *
- * An external reference (the plan's external reference candidates) lands
+ * An external reference (the plan's external reference exact matches) lands
  * on the one server record found for it by identifier.
  */
 const landReferences = (
@@ -145,7 +145,7 @@ const landReferences = (
       Option.map(targetOf(now, ids, entry), (target) => [entry.record.key, target] as const)
     )
   ),
-  externalLinks: externalLinksOf(plan.externalReferenceMatches),
+  externalLinks: externalLinksOf(plan.externalReferenceExactMatches),
 })
 
 export { landReferences }

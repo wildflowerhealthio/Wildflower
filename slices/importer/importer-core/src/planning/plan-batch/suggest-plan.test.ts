@@ -8,7 +8,7 @@ import { differencesOf } from '../../domain/differences/differences-of.ts'
 import * as EquivalentLiteralReferences from '../../domain/differences/equivalent-literal-references.ts'
 import {
   Difference,
-  ExternalReferenceMatches,
+  ExternalReferenceExactMatches,
   RecordWithCandidates,
   ImportPlan,
   PlanEntry,
@@ -309,15 +309,17 @@ describe('suggestPlan', () => {
     const plan = planOf([prescription], (records) =>
       RecordsWithCandidates.make({
         records: records.map(RecordWithCandidates.nothingFound),
-        externalReferenceMatches: ExternalReferenceMatches.fromEntries([
+        externalReferenceExactMatches: ExternalReferenceExactMatches.fromEntries([
           [tyraReference, resourcesFoundExactlyByIdentifier],
         ]),
       })
     )
 
     // Assert
-    expect(plan.externalReferenceMatches).toEqual(
-      ExternalReferenceMatches.fromEntries([[tyraReference, resourcesFoundExactlyByIdentifier]])
+    expect(plan.externalReferenceExactMatches).toEqual(
+      ExternalReferenceExactMatches.fromEntries([
+        [tyraReference, resourcesFoundExactlyByIdentifier],
+      ])
     )
   })
 })

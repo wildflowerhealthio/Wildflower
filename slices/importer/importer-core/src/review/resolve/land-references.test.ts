@@ -4,7 +4,7 @@ import { DateTime, HashMap, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
-  ExternalReferenceMatches,
+  ExternalReferenceExactMatches,
   RecordWithCandidates,
   type ImportPlan,
   RecordChoice,
@@ -283,7 +283,7 @@ describe('landReferences, a logical reference naming no record of the import', (
     const plan = planWith([prescription], [], (records) =>
       RecordsWithCandidates.make({
         records: records.map(RecordWithCandidates.nothingFound),
-        externalReferenceMatches: ExternalReferenceMatches.fromEntries([
+        externalReferenceExactMatches: ExternalReferenceExactMatches.fromEntries([
           [tyraReference, resourcesFoundExactlyByIdentifier],
         ]),
       })

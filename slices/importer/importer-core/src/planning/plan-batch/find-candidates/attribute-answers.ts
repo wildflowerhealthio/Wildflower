@@ -6,7 +6,7 @@
  */
 import { Array as Arr, Effect } from 'effect'
 
-import { ExternalReferenceMatches, RecordWithCandidates } from '../../../domain/index.ts'
+import { ExternalReferenceExactMatches, RecordWithCandidates } from '../../../domain/index.ts'
 import type * as CandidateQueries from './candidate-queries.ts'
 import type * as ExternalReferenceLookups from './external-reference-lookups.ts'
 import type * as FindCandidates from './find-candidates.ts'
@@ -59,13 +59,13 @@ const attributeAnswers = (
       ({ record }, { searchResult, serverRecordUnderDerivedId }) =>
         RecordWithCandidates.make(mintId, { record, searchResult, serverRecordUnderDerivedId })
     ),
-    externalReferenceMatches: attributeInOrder(
+    externalReferenceExactMatches: attributeInOrder(
       'external reference',
       externalReferenceQueries,
       answers.externalReferenceAnswers,
       ({ externalReference }, resourcesFoundExactlyByIdentifier) =>
         [externalReference, resourcesFoundExactlyByIdentifier] as const
-    ).pipe(Effect.map(ExternalReferenceMatches.fromEntries)),
+    ).pipe(Effect.map(ExternalReferenceExactMatches.fromEntries)),
   }).pipe(Effect.map(RecordsWithCandidates.make))
 
 export { attributeAnswers }

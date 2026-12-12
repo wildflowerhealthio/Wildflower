@@ -12,7 +12,7 @@ import {
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  ExternalReferenceMatches,
+  ExternalReferenceExactMatches,
   RecordWithCandidates,
   type PlacedResource,
   type PlannedBatch,
@@ -259,7 +259,7 @@ const generatedBatchOf = (
   const plan = suggestPlan(
     RecordsWithCandidates.make({
       records: recordsWithCandidates,
-      externalReferenceMatches: ExternalReferenceMatches.fromEntries(
+      externalReferenceExactMatches: ExternalReferenceExactMatches.fromEntries(
         recordReferences.external.map((externalReference) => [externalReference, []])
       ),
     }),
