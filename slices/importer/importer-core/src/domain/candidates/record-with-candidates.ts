@@ -17,7 +17,7 @@ import * as IncomingRecord from '../records/incoming-record.ts'
  * is written under if it is saved as new.
  *
  * @remarks
- * `searchResult` is what `ResourceMatch.findCandidates` found for it:
+ * `searchResult` is what `ResourceMatch.search` found for it:
  * exact matches by identifier, fuzzy matches by name, or nothing.
  * `serverRecordUnderDerivedId` is read for every record whose provisional id
  * is derived (`PlacedResource.ProvisionalId`), whatever was found for it by

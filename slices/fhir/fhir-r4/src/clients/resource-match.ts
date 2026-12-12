@@ -426,7 +426,7 @@ const makeSearchResult = (
  * Searches of different types run {@link SEARCH_CONCURRENCY} at a time. Any
  * failed search fails the match: it is not "no match".
  */
-const findCandidates = (
+const search = (
   queries: readonly MatchQuery.Type[],
   options: Options
 ): Effect.Effect<readonly SearchResult[], Failure, FhirR4ResourcesHttpApiClient> =>
@@ -473,7 +473,7 @@ const fuzzyMatchesOf = (searchResult: SearchResult): readonly FuzzyMatch[] =>
 export {
   ExactMatches,
   exactMatchGradeOf,
-  findCandidates,
+  search,
   FuzzyMatches,
   fuzzyMatchesOf,
   NothingFound,
