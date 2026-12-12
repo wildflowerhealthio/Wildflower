@@ -1,19 +1,18 @@
 # AGENTS.md — slices/http-extraction/fhir-r4-adoption
 
 The **FHIR R4 side of extraction**: a resource a source decoded, detached
-from that source, and a detached resource's references resolved by its file
-set's literal reference map.
+from that source, and a file set's literal reference map, which tells what
+a detached resource's references name within the set.
 A detached resource has no id (FHIR's logical id only means something on the
 server that assigned it), is keyed by its first identifier — FHIR's
 `Identifier.system` and `value` — and names every other decoded record by a
 logical reference; a `Binary`, which has no identifier, is named by the
-server's absolute URL for it, its source URL. Resolving one
-(`resolveReferences`) points each logical reference to a record of its file
-set at a literal one, as a FHIR server resolves a conditional
-reference against a transaction bundle, and each literal reference or
-`Attachment.url` spelling a record's source URL to that record's literal
-reference, as it resolves a reference to an entry with no identifier by its
-`fullUrl`. It sits above `fhir-r4` (the resource schemas and
+server's absolute URL for it, its source URL. The map resolves each
+logical reference to a record of its file set to a literal one, as a FHIR
+server resolves a conditional reference against a transaction bundle, and
+each literal reference or `Attachment.url` spelling a record's source URL to
+that record's literal reference, as it resolves a reference to an entry with
+no identifier by its `fullUrl`. It sits above `fhir-r4` (the resource schemas and
 `localResourceId`); `http-extraction-fundamentals` (the response-kind
 vocabulary) stays FHIR-free and below it.
 
@@ -49,8 +48,7 @@ vocabulary) stays FHIR-free and below it.
   URL, the source URL a decoder gives the Binary, so the two are built in one
   place. `fromServerRecord` walks a record's references with `fhir-r4`'s
   `ResourceReferences.mapReferences` and its attachments with
-  `ResourceAttachments.mapUrls`, and `resolveReferences` with `ReferenceRewrite.apply` and
-  `ResourceAttachments.mapUrls`; both reach every reference and attachment at
+  `ResourceAttachments.mapUrls`, which reach every reference and attachment at
   any depth (an `Identifier.assigner` included), and Place reads
   references with `ResourceReferences.collect`.
 - `src/literal-reference-map.ts` — the **`LiteralReferenceMap`** namespace, a plain data
@@ -79,23 +77,11 @@ vocabulary) stays FHIR-free and below it.
   resolves its literal to; otherwise `None` unless it is a logical reference
   (`LogicalReference.tryFromReference`) `literalReferenceFor` resolves; Place
   reads it to ask whether a reference names a record of the set.
-  **`toRewrite(literalReferenceMap)`** is the map as a `fhir-r4` `ReferenceRewrite`: each
-  reference it resolves pointed at its literal reference, every other left;
-  `resolveReferences` rewrites by it. Its literal references are keyed by
+  Its literal references are keyed by
   `LogicalReference.Key`. **`InForce`** is the `Context.Tag` of the map of
   the file set being placed: Place builds the map once and provides it, and
   its placeholder and dispense steps read it from the environment.
-- `src/adopt-resource.ts` — `resolveReferences(literalReferenceMap, resource)`
-  rewrites a resource's references by `LiteralReferenceMap.toRewrite` of the
-  map it is given: a reference the map resolves gets the literal reference
-  it gives, keeping `type` and `identifier`, and an `Attachment.url` the one
-  `LiteralReferenceMap.literalReferenceForSourceUrl` gives it; a logical
-  reference the map does not resolve stays logical, and a literal one or an
-  attachment URL keeps its spelling, the server's URL for its target. The
-  resource is kept as it is otherwise, its `id` included. The importer
-  does not call it: its `ReferenceTable` lands references off the import
-  plan's record key index.
-  `randomResourceId` is a fresh UUID, the id Place mints for a keyless
+- `src/adopt-resource.ts` — `randomResourceId` is a fresh UUID, the id Place mints for a keyless
   record.
   `adoptedReferenceOf(system, Type, id)` is the literal reference the
   import stores the record with that key under, for a resource written
@@ -116,8 +102,8 @@ puts it in force (`LiteralReferenceMap.InForce`) to tell which references call
 for a placeholder and to file its dispenses, and
 the synthetic-data generators spell references with it. It must never import
 from `slices/importer` or `http-extraction-fundamentals`, so
-`resolveReferences` takes Place's decisions as a plain input (the
-`LiteralReferenceMap` of plain entries). Nothing on the import side takes a base URL or a system:
+`LiteralReferenceMap` takes Place's decisions as a plain input (plain
+entries). Nothing on the import side takes a base URL or a system:
 everything is read off the records.
 
 ## Traps
@@ -131,8 +117,8 @@ everything is read off the records.
   its source URL (a FHIR server's `Binary`) names it within its file set.
 - **A server's `Binary` reference detaches absolute, not logical.** Detaching
   makes a `Binary/<id>` reference or attachment URL absolute,
-  `<baseUrl>/Binary/<id>`, because `resolveReferences` takes no base URL to resolve a
-  relative one against; the Binary's record must carry that same URL as its
+  `<baseUrl>/Binary/<id>`, because nothing on the import side takes a base URL
+  to resolve a relative one against; the Binary's record must carry that same URL as its
   source URL for it to resolve.
 - **A logical reference only resolves against its file set.** One naming a record
   the file set does not hold stays logical here, by design: nothing is stored
