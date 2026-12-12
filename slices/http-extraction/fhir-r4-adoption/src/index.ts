@@ -7,11 +7,6 @@
  *
  * @packageDocumentation
  */
-export {
-  adoptedReferenceOf,
-  originalIdOf,
-  randomResourceId,
-  resolveReferences,
-} from './adopt-resource.ts'
+export { adoptedReferenceOf, originalIdOf, randomResourceId } from './adopt-resource.ts'
 export * as DetachedResource from './detached-resource.ts'
 export * as LiteralReferenceMap from './literal-reference-map.ts'
