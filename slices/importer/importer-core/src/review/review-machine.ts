@@ -7,8 +7,8 @@
  * machine: its state is the review of the batch (`reviewOf`), made again
  * after each choice through the review's resolution memo
  * (`reviewWithPlan`). When a write is asked and it is ready, the
- * machine hands on the review and the resources its write sends. It gives
- * no side effect.
+ * machine hands on the resources its write sends: the import keeps the
+ * review, as it holds the machine's state. It gives no side effect.
  *
  * @packageDocumentation
  */
@@ -64,14 +64,8 @@ interface State {
   readonly editsNotKept: readonly RecordKey.Type[]
 }
 
-/** What the Review machine hands on when a write is asked: the review, and the resources its write sends. */
-interface ReadyToWrite {
-  readonly review: Review
-  readonly resources: readonly FhirResourceWithId[]
-}
-
-/** What the Review machine's apply gives the import: it is unchanged, continues, or hands on the batch ready to write. */
-type Outcome = Machine.Outcome<State, never, ReadyToWrite, never>
+/** What the Review machine's apply gives the import: it is unchanged, continues, or hands on the resources of the write asked. */
+type Outcome = Machine.Outcome<State, never, readonly FhirResourceWithId[], never>
 
 /** The Review machine started reviewing `plannedBatch`, as read: its review (`reviewOf`), with no choices or edits not kept. */
 const startReviewing = (plannedBatch: PlannedBatch): State => ({
@@ -82,8 +76,7 @@ const startReviewing = (plannedBatch: PlannedBatch): State => ({
 
 /**
  * The Review machine back at `review`, with no choices or edits not kept: a
- * write that failed goes back to the review it was handed on from, as it
- * was.
+ * write that failed goes back to the review it was asked from, as it was.
  */
 const resumeReviewing = (review: Review): State => ({
   review,
@@ -198,10 +191,9 @@ const planChangedBy = ({
   })
 
 /**
- * A write was asked: hand on the review and its write's resources when the
- * write is ready and writes something (`writeToSendOf`). Else nothing
- * changes. The write is the one the review holds: nothing is resolved
- * again.
+ * A write was asked: hand on its write's resources when the write is ready
+ * and writes something (`writeToSendOf`). Else nothing changes. The write
+ * is the one the review holds: nothing is resolved again.
  */
 const applyWriteAsked = ({
   state,
@@ -211,9 +203,7 @@ const applyWriteAsked = ({
 }): Outcome =>
   pipe(
     writeToSendOf(state.review),
-    Option.map(({ resources }) =>
-      Machine.Outcome.Finished({ handedOn: { review: state.review, resources } })
-    ),
+    Option.map(({ resources }) => Machine.Outcome.Finished({ handedOn: resources })),
     Option.getOrElse(() => Machine.Outcome.Unchanged())
   )
 
@@ -224,7 +214,7 @@ const applyWriteAsked = ({
  *   plan it changes to ({@link planChangedBy}), the choices and edits not
  *   kept cleared ({@link applyPlanChanged}). One that changes no plan
  *   changes nothing.
- * - Write asked: hand on the batch ready to write, when it is.
+ * - Write asked: hand on the resources of the write, when it is ready.
  */
 const apply = ({ state, event }: { readonly state: State; readonly event: Event }): Outcome =>
   event._tag === 'WriteAsked'
@@ -268,4 +258,4 @@ export {
   resumeReviewing,
   startReviewing,
 }
-export type { ReadyToWrite, State }
+export type { State }

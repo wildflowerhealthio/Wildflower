@@ -1,5 +1,4 @@
 import type { ImportMachine } from '@wildflowerhealthio/importer-core/import-machine'
-import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import { useValueChangeEffect } from '@wildflowerhealthio/react-kitchen-sink'
 import { StepIndicator } from '@wildflowerhealthio/react-tundraish'
 import { type Data, Match, Option } from 'effect'
@@ -12,7 +11,7 @@ import {
   STEPS_LABEL,
 } from './importer-screen-text.ts'
 import { ImportActionsProvider } from './plan/import-actions-provider.tsx'
-import { type PhaseHoldingReview, ReviewedPlan } from './plan/reviewed-plan.tsx'
+import { ReviewedPlan } from './plan/reviewed-plan.tsx'
 import {
   ImportFilePicker,
   type ReadStatus,
@@ -76,18 +75,6 @@ const readStatusOf: (phase: PhaseChoosingFiles) => ReadStatus =
   )
 
 /**
- * The Review machine at the review a phase that holds one holds:
- * Reviewing's own, and at Writing and Done the machine back at the review
- * sent or written (`ReviewMachine.resumeReviewing`).
- */
-const reviewMachineStateOf: (phase: PhaseHoldingReview) => ReviewMachine.State =
-  Match.type<PhaseHoldingReview>().pipe(
-    Match.tag('Reviewing', ({ reviewing }) => reviewing),
-    Match.tag('Writing', 'Done', ({ review }) => ReviewMachine.resumeReviewing(review)),
-    Match.exhaustive
-  )
-
-/**
  * The importer flow. Takes no props — it reads everything from router context.
  *
  * @remarks
@@ -134,7 +121,7 @@ const ImporterScreen = (): JSX.Element => {
       />
     )),
     Match.tag('Reviewing', 'Writing', 'Done', (phase) => (
-      <ImportActionsProvider actions={actions} reviewMachineState={reviewMachineStateOf(phase)}>
+      <ImportActionsProvider actions={actions} reviewMachineState={phase.reviewing}>
         <ReviewedPlan phase={phase} onImportMoreFiles={handleImportMoreFiles} />
       </ImportActionsProvider>
     )),

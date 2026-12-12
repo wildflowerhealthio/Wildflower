@@ -114,8 +114,7 @@ const lastOf = (pages: readonly ImportOnScreen[]): ImportOnScreen =>
 /** The review the last answer of `useImportMachine` holds; `None` at a phase that holds none. */
 const reviewIn = (pages: readonly ImportOnScreen[]): Option.Option<Review> =>
   Match.value(lastOf(pages).state).pipe(
-    Match.tag('Reviewing', ({ reviewing }) => Option.some(reviewing.review)),
-    Match.tag('Writing', 'Done', ({ review }) => Option.some(review)),
+    Match.tag('Reviewing', 'Writing', 'Done', ({ reviewing }) => Option.some(reviewing.review)),
     Match.orElse(() => Option.none())
   )
 

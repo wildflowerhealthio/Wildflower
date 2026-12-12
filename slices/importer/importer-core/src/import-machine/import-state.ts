@@ -18,7 +18,7 @@ import { Data, type Option } from 'effect'
 
 import type { RequestedSettings } from '../domain/index.ts'
 import type { PlanningMachine } from '../planning/index.ts'
-import type { Review, ReviewMachine } from '../review/index.ts'
+import type { ReviewMachine } from '../review/index.ts'
 import type { WriteFailure, WritingMachine } from '../writing/index.ts'
 import type { SideEffect } from './import-side-effect.ts'
 
@@ -34,10 +34,14 @@ import type { SideEffect } from './import-side-effect.ts'
  *   again that failed, until the next one starts; and why the last write
  *   did not end in an import.
  * - `Writing`: the review's write is sent, and its answer awaited, by the
- *   Writing machine. It keeps the review the write was handed on from, each
- *   file set's requested settings, and the last read again's failure, for
- *   the review a failed write goes back to.
- * - `Done`: the review's write is written. It keeps the review.
+ *   Writing machine. It keeps the Review machine's state the write was
+ *   asked from, each file set's requested settings, and the last read
+ *   again's failure, for the review a failed write goes back to.
+ * - `Done`: the review's write is written. It keeps the Review machine's
+ *   state the write was asked from.
+ *
+ * The three phases that hold a review hold it alike: the Review machine's
+ * state, under `reviewing`.
  */
 type State = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
@@ -53,12 +57,12 @@ type State = Data.TaggedEnum<{
     readonly lastWriteFailure: Option.Option<WriteFailure.Type>
   }
   Writing: {
-    readonly review: Review
+    readonly reviewing: ReviewMachine.State
     readonly writing: WritingMachine.State
     readonly requestedSettings: RequestedSettings.Type
     readonly lastReadAgainFailure: Option.Option<PlanningMachine.SideEffect>
   }
-  Done: { readonly review: Review }
+  Done: { readonly reviewing: ReviewMachine.State }
 }>
 
 const State = Data.taggedEnum<State>()
