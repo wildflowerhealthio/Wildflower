@@ -97,6 +97,39 @@ describe('ReferenceTable.resolve', () => {
     })
   })
 
+  it('should leave a source URL that two records were read from, landing on two literals, as it is, as a literal or an attachment URL', () => {
+    // Arrange
+    const servedAt = { sourceUrl: Option.some(new URL(SOURCE_URL)) }
+    const tyraServed = stagedCopyOf('tyra-a', tyraWire('tyra-a'), servedAt)
+    const tyraServedAgain = stagedCopyOf('tyra-b', tyraWire('tyra-b'), servedAt)
+    const copies = [tyraServed, tyraServedAgain]
+    const table = tableOf(
+      planWith(
+        copies,
+        copies.map((copy) => [copy, RecordChoice.SaveAsNewRecord()] as const)
+      ),
+      [
+        [tyraServed, 'p-1'],
+        [tyraServedAgain, 'p-2'],
+      ]
+    )
+    const naming = detached({
+      resourceType: 'DocumentReference',
+      status: 'current',
+      author: [{ reference: SOURCE_URL }],
+      content: [{ attachment: { contentType: 'text/plain', url: SOURCE_URL } }],
+    })
+
+    // Act
+    const resolved = ReferenceTable.resolve(table, naming)
+
+    // Assert
+    expect(resolved).toMatchObject({
+      author: [{ reference: SOURCE_URL }],
+      content: [{ attachment: { url: SOURCE_URL } }],
+    })
+  })
+
   it('should make a provisional literal a stub by the record’s type and key, by its type and display alone with no key identifier, and leave a source URL and meta.source with a stub target as they are', () => {
     // Arrange
     const table = tableOf(notAdding([tyra, binary, sourceFile]))
