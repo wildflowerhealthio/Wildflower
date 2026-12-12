@@ -365,7 +365,7 @@ the page.
 
 - **`RecordWithCandidates`** (`record-with-candidates.ts`) — **`Type`** `{ record,
   searchResult, serverRecordUnderDerivedId, idIfSavedAsNew }`: the incoming
-  record, what `fhir-r4`'s `ResourceMatch.findCandidates` found for it (a
+  record, what `fhir-r4`'s `ResourceMatch.search` found for it (a
   `ResourceMatch.SearchResult`: **exact matches** by identifier, **fuzzy
   matches** by name, best grade first, or nothing; never both kinds), the
   server record under its derived id, read for every record whose
@@ -909,7 +909,7 @@ Find candidates (`find-candidates/`) is three parts, and only the
   never sees the records themselves. `planImport` and the imports with no
   reviewer take one. There are two:
   - **`findCandidatesOnServer(candidateQueries, externalReferenceQueries)`**
-    (`find-candidates.ts`): one `ResourceMatch.findCandidates` over every
+    (`find-candidates.ts`): one `ResourceMatch.search` over every
     search, the records' and the external references', every grade, and
     one `readInBatch` of every derived literal reference
     (`CandidateQueries.derivedLiteralReferencesOf`), sent at once
@@ -920,9 +920,9 @@ Find candidates (`find-candidates/`) is three parts, and only the
     (`ResourceMatch.resourcesFoundExactlyByIdentifierOf`). The server
     records the reads found are held by literal reference, and each record
     looks up its own. There is one search result per search by
-    `fhir-r4`'s contract: `findCandidates` answers every query.
-    The grading, certain, probable or possible, is `fhir-r4`'s
-    `findCandidates`' own: exact matches by identifier, else fuzzy matches
+    `fhir-r4`'s contract: `ResourceMatch.search` answers every query.
+    The grading, certain, probable or possible, is `ResourceMatch.search`'s
+    own: exact matches by identifier, else fuzzy matches
     by name for a Patient or a Practitioner. Any failed search or
     read fails it (**`FindCandidatesFailure`**): a failed search is not "no match".
   - **`noServer`** is Find candidates with no server: nothing found for any
