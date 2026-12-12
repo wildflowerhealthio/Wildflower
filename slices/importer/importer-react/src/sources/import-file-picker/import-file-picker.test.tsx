@@ -20,7 +20,7 @@ import {
   HAR_ARCHIVE_CODE,
   WEB_TRACE_CODE_SYSTEM,
 } from '@wildflowerhealthio/har-importer-core/source-file'
-import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import { type PickedFile, sha256Base64 } from '@wildflowerhealthio/importer-fundamentals'
 import {
   LIFELABS_PDF_SOURCE_FILE_CODE,
   LIFELABS_SYSTEM,
@@ -320,6 +320,33 @@ describe('ImportFilePicker', () => {
     expect(stagedNames()).toEqual(['one.har', 'two.har'])
   })
 
+  it('should leave a server row unticked and say so when it is the same file as one staged from this device', async () => {
+    // Arrange — the server's source file carries the hash of the file chosen
+    const chosenHar = harTextOf('chosen.har')
+    const chosenHash = await Effect.runPromise(sha256Base64(new TextEncoder().encode(chosenHar)))
+    serveArchives({
+      pages: [{ sourceFiles: [{ id: 'archive-1', fileName: 'uploaded.har', hash: chosenHash }] }],
+      harTextById: { 'archive-1': chosenHar },
+    })
+    const sent = renderPicker()
+    const row = await screen.findByRole('checkbox', { name: 'Select uploaded.har' })
+    await userEvent.upload(screen.getByLabelText('Import file'), harFile('chosen.har'))
+    await screen.findByRole('button', { name: continueLabel(1) })
+
+    // Act
+    await userEvent.click(row)
+    const skipped = await screen.findByRole('status')
+    await userEvent.click(screen.getByRole('button', { name: continueLabel(1) }))
+
+    // Assert
+    expect(skipped.textContent).toContain(skippedDuplicatesMessage(['uploaded.har']))
+    expect(row).toHaveProperty('checked', false)
+    await waitFor(() => {
+      expect(sent).toHaveLength(1)
+    })
+    expect(sent[0]?.map(({ fileName }) => fileName)).toEqual(['chosen.har'])
+  })
+
   it('should send every server row ticked in the one batch', async () => {
     // Arrange
     serveArchives({
@@ -540,6 +567,7 @@ const sourceFileWire = (fields: {
   readonly fileName: string
   readonly date?: string
   readonly harText?: string
+  readonly hash?: string
 }): unknown => {
   const coding = [{ system: WEB_TRACE_CODE_SYSTEM, code: HAR_ARCHIVE_CODE }]
   const iso = DateTime.formatIso(
@@ -558,6 +586,7 @@ const sourceFileWire = (fields: {
           contentType: 'application/json',
           data: base64(fields.harText ?? '{"log":{"version":"1.2","entries":[]}}'),
           title: fields.fileName,
+          ...(fields.hash === undefined ? {} : { hash: fields.hash }),
         },
       },
     ],
@@ -598,6 +627,8 @@ interface ArchivePageSpec {
     readonly id: string
     readonly fileName: string
     readonly date?: string
+    /** The attachment's `hash`, when the source file carries one. */
+    readonly hash?: string
   }>
   readonly nextCursor?: string
 }

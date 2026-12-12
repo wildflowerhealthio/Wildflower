@@ -52,6 +52,7 @@ import {
   NO_MATCH_TAG,
   NO_RECORDS_READ_SENTENCE,
   NOT_RECOGNISED_LINE,
+  skippedAsSameFileLine,
   NOTHING_TO_WRITE_SENTENCE,
   noRecordsMatch,
   onImportLabel,
@@ -85,6 +86,7 @@ import {
   SERVER_A,
   SERVER_B,
   storedSourceFile,
+  storedSourceFileWithNoHash,
   tyraBanksHar,
 } from './screen-fixtures.ts'
 import {
@@ -799,7 +801,7 @@ describe('ImporterScreen', () => {
     const broken = await storedSourceFile(
       formatRegistry.har.sourceFileFormat,
       'broken.har',
-      'words'
+      'not a HAR'
     )
     currentRunAuthed = routingServer({ sourceFiles: [notes, broken] })
     render(<ImporterScreen />, { wrapper: withQueryClient })
@@ -818,6 +820,35 @@ describe('ImporterScreen', () => {
     ])
     expect(statusLine()).toBe(NO_RECORDS_READ_SENTENCE)
     expect(screen.queryByRole('button', { name: 'Import' })).toBeNull()
+  })
+
+  it('reads the first of two source files of the same bytes, and says the second was skipped as the same file', async () => {
+    // Arrange — two uploads of one HAR whose rows carry no hash, so Choose
+    // files cannot tell them apart before their bytes are read
+    const first = await storedSourceFileWithNoHash(
+      formatRegistry.har.sourceFileFormat,
+      'portal.har',
+      RECOGNIZED_HAR
+    )
+    const copy = await storedSourceFileWithNoHash(
+      formatRegistry.har.sourceFileFormat,
+      'portal (1).har',
+      RECOGNIZED_HAR
+    )
+    currentRunAuthed = routingServer({ sourceFiles: [first, copy] })
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+
+    // Act
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Select portal.har' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select portal (1).har' }))
+    await userEvent.click(screen.getByRole('button', { name: continueLabel(2) }))
+
+    // Assert — both files counted, the copy on its own line naming the first
+    const summary = await screen.findByRole('region', { name: 'Summary' })
+    expect(within(summary).getByRole('heading').textContent).toMatch(/from 2 files$/u)
+    expect(fileLinesIn(summary).slice(1)).toEqual([
+      ['portal (1).har', skippedAsSameFileLine('portal.har')],
+    ])
   })
 
   it('says the files could not be planned when the runner rejects the read, keeping them to try again', async () => {
