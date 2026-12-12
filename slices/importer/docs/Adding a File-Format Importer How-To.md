@@ -137,8 +137,9 @@ over every format's `decode`) then, per set:
   hash, so the stamp is the same however the files were picked;
 - gives each record its copy (`PlacedResource.fromPlacedRecord`), its
   importer-assigned key the set's first picked file's prefix
-  (`FormatDecode.keyPrefix`) before its local key, so two sets cannot collide
-  on a key (see the obligations below);
+  (`FormatDecode.keyPrefix`) before its local key
+  (`FormatDecode.importerAssignedKey`), so two sets cannot collide on a key
+  (see the obligations below);
 - reads a set as unreadable when its source files cannot be built or
   `linkToSourceFiles` fails (`FileImporter.SourceFileNotFound`), leaving the
   other sets in the plan.
