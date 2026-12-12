@@ -1,6 +1,7 @@
 /**
  * Summary files: the files the top of the import plan lists, one line per
- * file set, then one per picked file nothing was read from, and how many
+ * file set, then one per picked file nothing was read from, then one per
+ * picked file skipped as the same file as an earlier one, and how many
  * files were picked.
  *
  * @packageDocumentation
@@ -11,7 +12,11 @@ import { FormatDecode, type PickedFile } from '@wildflowerhealthio/importer-fund
 import { Number as Num, Predicate } from 'effect'
 
 import { fileSetLinesOf } from '../file-set-lines.ts'
-import { NOT_RECOGNISED_LINE, UNREADABLE_LINE } from '../wording/plan-text.ts'
+import {
+  NOT_RECOGNISED_LINE,
+  skippedAsSameFileLine,
+  UNREADABLE_LINE,
+} from '../wording/plan-text.ts'
 
 /** One file's line: its title and what became of it, and whether nothing could be read from it. */
 interface FileLine {
@@ -44,19 +49,22 @@ const unreadableFileLinesOf = ({ fileSets, unreadableFiles }: BatchAsRead): read
 
 /**
  * How many files were picked: those of every file set a record came from,
- * every file that could not be read, and every file no format recognised.
+ * every file that could not be read, every file no format recognised, and
+ * every file skipped as the same file as an earlier one.
  */
 const pickedFileCountOf = (totals: PlanTotals.Type, batch: BatchAsRead): number =>
   Num.sumAll([
     ...totals.fileSets.map(({ fileSetId }) => fileSetWithId(batch, fileSetId).pickedFiles.length),
     unreadableFileLinesOf(batch).length,
     batch.unrecognizedFiles.length,
+    batch.duplicateFiles.length,
   ])
 
 /**
  * The lines of the picked files: one per file set of `totals` with what its
  * records became, then one per file of `batch` that could not be read,
- * then one per file no format recognised.
+ * then one per file no format recognised, then one per file skipped as the
+ * same file as an earlier one, naming that one.
  */
 const fileLinesFromBatch = (totals: PlanTotals.Type, batch: BatchAsRead): readonly FileLine[] => [
   ...fileSetLinesOf(totals, batch).map(({ key, title, line }): FileLine => ({
@@ -69,6 +77,12 @@ const fileLinesFromBatch = (totals: PlanTotals.Type, batch: BatchAsRead): readon
   ...batch.unrecognizedFiles.map((pickedFile) =>
     failedFileLineOf(NOT_RECOGNISED_LINE, 'unrecognized', pickedFile)
   ),
+  ...batch.duplicateFiles.map(({ pickedFile, sameFileAs }): FileLine => ({
+    key: FormatDecode.makeFileId('duplicate', pickedFile),
+    title: pickedFile.fileName,
+    line: skippedAsSameFileLine(sameFileAs.fileName),
+    failed: false,
+  })),
 ]
 
 export { fileLinesFromBatch, pickedFileCountOf }

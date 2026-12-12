@@ -25,6 +25,7 @@ export * as ImportPlan from './plan/import-plan.ts'
 export {
   type BatchAsRead,
   copiesOf,
+  type DuplicateFile,
   fileSetWithId,
   notesOf,
   type NotesRegistry,

@@ -19,6 +19,17 @@ import * as FileSet from '../batch/file-set.ts'
 import type * as PlacedResource from '../records/placed-resource.ts'
 import type * as ImportPlan from './import-plan.ts'
 
+/**
+ * A pick no format was handed, because it is the same file as an earlier
+ * pick of its batch: their bytes are the same, whatever their names.
+ */
+interface DuplicateFile {
+  /** The pick set aside. */
+  readonly pickedFile: PickedFile.Type
+  /** The earlier pick it is the same file as: the one read. */
+  readonly sameFileAs: PickedFile.Type
+}
+
 /** A batch as read: its file sets, the picks in none, and when it was first read. */
 interface BatchAsRead {
   /** Every file set, read or unreadable, in plan order. Each holds the settings it was read under. */
@@ -27,6 +38,8 @@ interface BatchAsRead {
   readonly unreadableFiles: readonly FormatDecode.UnreadableFile[]
   /** The picks no registered format claimed, in pick order. */
   readonly unrecognizedFiles: readonly PickedFile.Type[]
+  /** The picks that are the same file as an earlier pick, in pick order: none was read. */
+  readonly duplicateFiles: readonly DuplicateFile[]
   /**
    * When the files were first read. A person's name in use is judged at
    * this instant, so the page names a person the same way after a read
@@ -104,4 +117,4 @@ const fileSetWithId = (
   )
 
 export { copiesOf, fileSetWithId, notesOf }
-export type { BatchAsRead, NotesRegistry, PlannedBatch }
+export type { BatchAsRead, DuplicateFile, NotesRegistry, PlannedBatch }
