@@ -30,6 +30,7 @@ import {
   NOTHING_TO_CONTINUE_LABEL,
   READ_FAILED_MESSAGE,
   READING_LABEL,
+  skippedDuplicatesMessage,
   SUPPORTED_FORMATS_LINE,
 } from '../sources-text.ts'
 import * as StagedBatch from '../staged-batch.ts'
@@ -51,7 +52,8 @@ import styles from './import-file-picker.module.css'
  * them by hand is the kind of thing a folder pick exists for. Every file a
  * drop or a dialog yields is identified against the registered formats'
  * detectors and staged, a file no format claims included, which the list
- * shows as not recognised. The server rows come from
+ * shows as not recognised; a file already staged is skipped, and a notice
+ * above the list names it. The server rows come from
  * `ServerSourceFileRows`, their selection the batch's.
  *
  * Presentation and interaction only. Nothing here parses HAR or opens a PDF:
@@ -105,9 +107,10 @@ const useDirectoryInput = (): RefObject<HTMLInputElement | null> => {
 }
 
 /**
- * The picker: the drop zone and the dialog it opens, Choose a folder and its dialog, the
- * read failure, the files staged from this device, the server source file
- * rows, and Continue.
+ * The picker: the drop zone and the dialog it opens, Choose a folder and
+ * its dialog, the read failure, the files the latest drop or dialog
+ * skipped, the files staged from this device, the server source file rows,
+ * and Continue.
  *
  * @remarks
  * Continue fetches the ticked source files, then sends them with the
@@ -231,6 +234,9 @@ const ImportFilePicker = ({
         />
       </div>
       {readStatus === 'Failed' ? <Notice tone="danger">{READ_FAILED_MESSAGE}</Notice> : null}
+      {batch.skippedDuplicateFileNames.length > 0 ? (
+        <Notice tone="warning">{skippedDuplicatesMessage(batch.skippedDuplicateFileNames)}</Notice>
+      ) : null}
       {batch.localFiles.length > 0 ? (
         <div className={styles['import-file-picker__list']}>
           <h3 className={styles['import-file-picker__heading']}>{LOCAL_FILES_HEADING}</h3>

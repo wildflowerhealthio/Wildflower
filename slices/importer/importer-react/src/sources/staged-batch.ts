@@ -16,6 +16,15 @@
  * in the list as not recognised, so the reviewer sees which of the files
  * they brought are left out. It is never sent, and holds no bytes.
  *
+ * A file from this device is the same file as another when their contents
+ * are, whatever their names: the same file chosen twice, or a copy of it
+ * under another name. One is staged at most once. A drop or a dialog that
+ * brings a file already staged, or two of one file, stages the first and
+ * skips the rest, and the batch names the files it skipped until its next
+ * change. Two copies of one file would be read as two file sets whose
+ * records share their provisional ids, and a choice made on one copy's
+ * record could land on the other's.
+ *
  * An uploaded source file is staged as the server's row of it. Its bytes
  * are fetched when Continue sends the batch, never while it is ticked.
  *
@@ -27,24 +36,37 @@ import { Array as Arr, Data, Option } from 'effect'
 
 import * as SourceFileSelection from './server-source-file-list/source-file-selection.ts'
 
-/** A file from this device, identified: claimed by a format, with its bytes, or by none, its name alone. */
+/**
+ * A file from this device, identified: claimed by a format, with its bytes,
+ * or by none, its name alone. Either way with its `contentHash`, the base64
+ * SHA-256 of its bytes, the digest a source file's `Attachment.hash`
+ * carries: two files with one `contentHash` are the same file.
+ */
 type LocalFile = Data.TaggedEnum<{
   Recognised: {
     readonly file: PickedFile.NamedBytes
     /** The registered format that claimed it, which keys the registry that names it. */
     readonly format: FormatKind
+    readonly contentHash: string
   }
-  Unrecognised: { readonly fileName: string }
+  Unrecognised: { readonly fileName: string; readonly contentHash: string }
 }>
 
 const LocalFile = Data.taggedEnum<LocalFile>()
+
+/** The name of a file from this device, as the reviewer's device named it. */
+const fileNameOf = (localFile: LocalFile): string =>
+  LocalFile.$match(localFile, {
+    Recognised: ({ file }) => file.fileName,
+    Unrecognised: ({ fileName }) => fileName,
+  })
 
 /**
  * A file from this device in the batch; `id` is what Remove names.
  *
  * @remarks
  * `id` tells it from every other file staged from this device since the
- * batch was empty, two drops of the same file included.
+ * batch was empty, a file staged again after its Remove included.
  */
 interface StagedLocalFile {
   readonly id: number
@@ -59,6 +81,13 @@ interface Type {
   readonly localFilesEverStaged: number
   /** The uploaded source files ticked. */
   readonly serverFiles: SourceFileSelection.Type
+  /**
+   * The names of the files from this device the latest change skipped, in
+   * the order the drop or dialog gave them: each the same file as one
+   * already staged, or as one before it in that drop or dialog. Empty after
+   * any other change.
+   */
+  readonly skippedDuplicateFileNames: readonly string[]
 }
 
 /** Nothing staged. */
@@ -66,31 +95,48 @@ const empty: Type = {
   localFiles: [],
   localFilesEverStaged: 0,
   serverFiles: SourceFileSelection.empty,
+  skippedDuplicateFileNames: [],
 }
 
-/** `batch` with `files` staged after the files from this device it already holds. */
-const withLocalFiles = (batch: Type, files: readonly LocalFile[]): Type => ({
-  ...batch,
-  localFiles: [
-    ...batch.localFiles,
-    ...files.map((localFile, index): StagedLocalFile => ({
-      id: batch.localFilesEverStaged + index,
-      localFile,
-    })),
-  ],
-  localFilesEverStaged: batch.localFilesEverStaged + files.length,
-})
+/**
+ * `batch` with `files` staged after the files from this device it already
+ * holds, but for each that is the same file as one it holds or one before
+ * it in `files`: those it skips, and names.
+ */
+const withLocalFiles = (batch: Type, files: readonly LocalFile[]): Type => {
+  const stagedContentHashes = new Set(
+    batch.localFiles.map(({ localFile }) => localFile.contentHash)
+  )
+  const isSameFileAsOneBefore = (localFile: LocalFile, index: number): boolean =>
+    stagedContentHashes.has(localFile.contentHash) ||
+    files.findIndex((earlier) => earlier.contentHash === localFile.contentHash) < index
+  const [newFiles, duplicateFiles] = Arr.partition(files, isSameFileAsOneBefore)
+  return {
+    ...batch,
+    localFiles: [
+      ...batch.localFiles,
+      ...newFiles.map((localFile, index): StagedLocalFile => ({
+        id: batch.localFilesEverStaged + index,
+        localFile,
+      })),
+    ],
+    localFilesEverStaged: batch.localFilesEverStaged + newFiles.length,
+    skippedDuplicateFileNames: duplicateFiles.map(fileNameOf),
+  }
+}
 
 /** `batch` without the file from this device under `id`. */
 const withoutLocalFile = (batch: Type, id: number): Type => ({
   ...batch,
   localFiles: batch.localFiles.filter((stagedFile) => stagedFile.id !== id),
+  skippedDuplicateFileNames: [],
 })
 
 /** `batch` with `serverFiles` as the uploaded source files ticked. */
 const withServerFiles = (batch: Type, serverFiles: SourceFileSelection.Type): Type => ({
   ...batch,
   serverFiles,
+  skippedDuplicateFileNames: [],
 })
 
 /** The files from this device Continue sends: the recognised ones, in the order staged. */
@@ -109,6 +155,7 @@ const countToRead = (batch: Type): number =>
 export {
   countToRead,
   empty,
+  fileNameOf,
   LocalFile,
   localFilesToRead,
   withLocalFiles,
