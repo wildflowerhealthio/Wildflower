@@ -1,3 +1,4 @@
+import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, Option } from 'effect'
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
@@ -188,7 +189,8 @@ describe('StagedBatch', () => {
           ({ skippedDuplicateFileNames }) => skippedDuplicateFileNames
         ).length
         expect(skippedCount).toBe(brought.length - firstOfEachContent.length)
-      })
+      }),
+      { numRuns: numRunsFor({ base: 100 }) }
     )
   })
 
