@@ -394,9 +394,9 @@ the page.
 - **`ExistingRecord`** (`existing-record.ts`) — an existing record an incoming record could merge
   into: **`Type`** `{ resource, knownBy }`, its server resource and how the
   plan knows of it, a **`KnownBy`**: **`FoundBySearch`**
-  `{ grade }` (the search's grade: an exact match's is
-  `ResourceMatch.exactMatchGradeOf`, certain for one and probable for each
-  of several; a fuzzy match's is its own),
+  `{ grade }` (the grade the search gave it, `ResourceMatch.gradedMatchesOf`:
+  for an exact match, certain for one and probable for each of several; a
+  fuzzy match's own),
   **`FoundUnderDerivedId`** (the server holds it under the id Place derived
   for the record; no search found it) or **`ChosenByReviewer`** (nothing
   the plan read from the server offered it).
