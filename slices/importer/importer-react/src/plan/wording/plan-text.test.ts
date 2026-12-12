@@ -6,9 +6,9 @@ import { PlanResolution, PlanTotals } from '@wildflowerhealthio/importer-core/re
 import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { makeLifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
-import { DateTime, Option, Record as Rec } from 'effect'
+import { Array as Arr, DateTime, Option, Record as Rec, Struct } from 'effect'
 import * as fc from 'fast-check'
-import { describe, expect, it } from 'vite-plus/test'
+import { describe, expect, expectTypeOf, it } from 'vite-plus/test'
 
 import type { FileSetTitle } from '../file-set-title.ts'
 import { storedOf } from '../plan.test-helpers.ts'
@@ -20,6 +20,7 @@ import {
   existingRecordsCutOffLine,
   GRADE_LABELS,
   GRADED_ON_LINES,
+  isCountedOnSummaryCard,
   LABEL_WORDING,
   NO_FIELDS_DIFFER,
   noExistingRecords,
@@ -74,6 +75,7 @@ import {
   saveAsNewOutcome,
   selectRecordLead,
   selectRecordTitle,
+  summaryHeadingOf,
   summaryTitle,
   updateWithImportLabel,
   writeFailureMessage,
@@ -137,16 +139,14 @@ describe('summaryTitle', () => {
   })
 })
 
-describe('LABEL_WORDING', () => {
+describe('summaryHeadingOf', () => {
   it('heads the summary card’s counts of new, updated and linked records, and of no other label', () => {
-    expect(Rec.map(LABEL_WORDING, ({ summaryHeading }) => summaryHeading)).toEqual({
-      Create: Option.some('Create'),
-      Update: Option.some('Update'),
-      LinkToExisting: Option.some('Link to existing'),
-      DontAdd: Option.none(),
-      Unneeded: Option.none(),
-      Open: Option.none(),
-    })
+    expectTypeOf(summaryHeadingOf)
+      .parameter(0)
+      .toEqualTypeOf<'Create' | 'Update' | 'LinkToExisting'>()
+    expect(
+      Arr.filter(Struct.keys(LABEL_WORDING), isCountedOnSummaryCard).map(summaryHeadingOf)
+    ).toEqual(['New', 'Updated', 'Linked'])
   })
 })
 
@@ -786,15 +786,15 @@ describe('a record’s sheet on the references it makes', () => {
     ]).toEqual(['subject → Patient', 'subject'])
   })
 
-  it('says what the import does with the record a reference names, by how the plan counts it, and when a reference keeps its display alone', () => {
+  it('says what became of the record a reference names, by how the plan counts it, and when a reference keeps its display alone', () => {
     expect({
       ...Rec.map(LABEL_WORDING, ({ referencedState }) => referencedState),
       displayOnly: DISPLAY_ONLY_STATE,
     }).toEqual({
-      Create: 'Save as a new record',
-      Update: 'Use existing, updated',
-      LinkToExisting: 'Use existing',
-      DontAdd: "Don't add",
+      Create: 'New',
+      Update: 'Updated',
+      LinkToExisting: 'Linked',
+      DontAdd: 'Not added',
       Unneeded: 'Not needed',
       Open: 'Select…',
       displayOnly: 'Display only',
