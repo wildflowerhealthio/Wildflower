@@ -1,8 +1,9 @@
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
-import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
+import { IdentifierAndReference, type ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   FhirResourceSchema,
+  type FhirResourceWithId,
   literalReferenceOf,
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
@@ -10,6 +11,7 @@ import {
   DecodedFileSet,
   DecodeFunction,
   FileImporter,
+  type FileSetRecord,
   type PickedFile,
   Section,
   SectionedList,
@@ -37,8 +39,13 @@ import {
   type ReadRegistry,
 } from '../planning/index.ts'
 import { possibleMergeIntoPicked, ImportWrite } from '../review/index.ts'
-import { runAgainst } from '../testing/plan-import.test-helpers.ts'
 import {
+  decodedOfRecords,
+  placedCopiesOf,
+  runAgainst,
+} from '../testing/plan-import.test-helpers.ts'
+import {
+  importCopiesWithSuggestions,
   importWithSuggestions,
   type SuggestedImport,
   UndecidedRecords,
@@ -47,7 +54,9 @@ import {
 /**
  * Covers the import with every suggestion taken over a fake registry: each
  * pick a HAR of one person and one result, read as copies, planned against a
- * server the test names, resolved and written.
+ * server the test names, resolved and written. Then the copies of one file
+ * set as Place finishes it (`fileSetsOf`), imported with no server: where
+ * each reference between its records lands.
  */
 
 const SOURCE = 'https://source.example/id'
@@ -296,5 +305,241 @@ describe('importWithSuggestions', () => {
         differences: Option.some([]),
       })),
     })
+  })
+})
+
+/** A record of the set under `localKey`, of the wire `fields`, served at `sourceUrl` when given. */
+const recordOf = (localKey: string, fields: object, sourceUrl?: string): FileSetRecord.Type => ({
+  localKey,
+  resource: detached(fields),
+  sourceUrl: Option.map(Option.fromNullable(sourceUrl), (url) => new URL(url)),
+})
+
+/**
+ * What an import of `records`, one file set of the test format as Place
+ * finishes it (`fileSetsOf`), writes with every suggestion taken and no
+ * server: its source file and every record saved as new.
+ */
+const writtenOf = (
+  records: readonly FileSetRecord.Type[]
+): Promise<readonly FhirResourceWithId[]> =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const copies = yield* placedCopiesOf({ sourceFileFormat }, decodedOfRecords(records))
+      const { resources } = yield* importCopiesWithSuggestions(copies, noServer)
+      return resources
+    })
+  )
+
+const HEALTH_CARD = 'https://health.example/health-card-number'
+
+/** Tyra's wire, carrying `identifier`. */
+const tyraCarrying = (identifier: readonly object[]): object => ({
+  resourceType: 'Patient',
+  identifier,
+  name: [{ family: 'Ashford', given: ['Tyra'] }],
+})
+
+/** A result keyed by `value` on `subject`. */
+const resultOn = (value: string, subject: object): object => ({
+  resourceType: 'Observation',
+  identifier: [{ system: SOURCE, value }],
+  status: 'final',
+  code: { text: 'A1c' },
+  subject,
+})
+
+/** The `subject` of the written result keyed by `value`. */
+const subjectOfResult = (
+  written: readonly FhirResourceWithId[],
+  value: string
+): ReferenceType | null | undefined => {
+  const result = written.find(
+    (resource) => resource.resourceType === 'Observation' && resource.identifier[0]?.value === value
+  )
+  return result?.resourceType === 'Observation' ? result.subject : undefined
+}
+
+/** The literal of the written resource of `resourceType`, the first. */
+const literalOfWritten = (
+  written: readonly FhirResourceWithId[],
+  resourceType: FhirResourceWithId['resourceType']
+): string => {
+  const resource = written.find((one) => one.resourceType === resourceType)
+  if (resource === undefined) throw new Error(`expected a written ${resourceType}`)
+  return literalReferenceOf(resource)
+}
+
+const BINARY_URL = 'https://source.example/fhir/Binary/bin-1'
+
+/** A DocumentReference whose attachment `url` and `context.related` both spell `literal`. */
+const documentNaming = (literal: string): object => ({
+  resourceType: 'DocumentReference',
+  identifier: [{ system: SOURCE, value: 'doc-1' }],
+  status: 'current',
+  content: [{ attachment: { contentType: 'application/pdf', url: literal } }],
+  context: { related: [{ reference: literal }] },
+})
+
+/** The attachment `url` and the `context.related` reference of the written {@link documentNaming} document. */
+const binaryLinksOf = (written: readonly FhirResourceWithId[]): readonly (string | null)[] => {
+  const document = written.find(
+    (resource) =>
+      resource.resourceType === 'DocumentReference' && resource.identifier[0]?.value === 'doc-1'
+  )
+  return document?.resourceType === 'DocumentReference'
+    ? [document.content[0]?.attachment.url ?? null, document.context?.related[0]?.reference ?? null]
+    : []
+}
+
+const binaryWire = { resourceType: 'Binary', contentType: 'application/pdf' }
+
+describe('importCopiesWithSuggestions over one file set Place finished, the references between its records', () => {
+  it('should land a reference by an identifier of a record other than its key on that record', async () => {
+    // Arrange
+    const records = [
+      recordOf(
+        'tyra',
+        tyraCarrying([
+          { system: SOURCE, value: 'tyra' },
+          { system: HEALTH_CARD, value: '1234' },
+        ])
+      ),
+      recordOf(
+        'a1c',
+        resultOn('a1c', { type: 'Patient', identifier: { system: HEALTH_CARD, value: '1234' } })
+      ),
+    ]
+
+    // Act
+    const written = await writtenOf(records)
+
+    // Assert
+    expect(subjectOfResult(written, 'a1c')?.reference).toBe(literalOfWritten(written, 'Patient'))
+  })
+
+  it('should land a reference on a record listing its key, or another identifier, twice', async () => {
+    // Arrange
+    const key = { system: SOURCE, value: 'tyra' }
+    const card = { system: HEALTH_CARD, value: '1234' }
+    const records = [
+      recordOf('tyra', tyraCarrying([key, card, key, card])),
+      recordOf('by-card', resultOn('by-card', { type: 'Patient', identifier: card })),
+      recordOf('by-key', resultOn('by-key', { type: 'Patient', identifier: key })),
+    ]
+
+    // Act
+    const written = await writtenOf(records)
+
+    // Assert
+    const tyraLiteral = literalOfWritten(written, 'Patient')
+    expect([
+      subjectOfResult(written, 'by-card')?.reference,
+      subjectOfResult(written, 'by-key')?.reference,
+    ]).toEqual([tyraLiteral, tyraLiteral])
+  })
+
+  it('should leave a reference to a record with no key identifier logical, whatever identifiers it carries', async () => {
+    // Arrange
+    const records = [
+      recordOf('tyra', tyraCarrying([{ value: 'unqualified' }, { system: SOURCE, value: 'tyra' }])),
+      recordOf(
+        'a1c',
+        resultOn('a1c', { type: 'Patient', identifier: { system: SOURCE, value: 'tyra' } })
+      ),
+    ]
+
+    // Act
+    const written = await writtenOf(records)
+
+    // Assert
+    expect(subjectOfResult(written, 'a1c')).toMatchObject({
+      reference: null,
+      type: 'Patient',
+      identifier: { value: 'tyra' },
+    })
+  })
+
+  it('should land a reference on the placeholder it calls for, written with the name it shows', async () => {
+    // Arrange
+    const records = [
+      recordOf(
+        'a1c',
+        resultOn('a1c', {
+          type: 'Patient',
+          identifier: { system: HEALTH_CARD, value: '1234' },
+          display: 'Tyra Banks',
+        })
+      ),
+    ]
+
+    // Act
+    const written = await writtenOf(records)
+
+    // Assert
+    const placeholder = written.find(({ resourceType }) => resourceType === 'Patient')
+    expect({
+      subject: subjectOfResult(written, 'a1c')?.reference,
+      name: placeholder?.resourceType === 'Patient' ? placeholder.name[0]?.text : placeholder,
+    }).toEqual({ subject: literalOfWritten(written, 'Patient'), name: 'Tyra Banks' })
+  })
+
+  it('should land an attachment URL and a reference spelling a Binary’s source URL on the Binary', async () => {
+    // Arrange
+    const records = [
+      recordOf('document', documentNaming(BINARY_URL)),
+      recordOf('binary', binaryWire, BINARY_URL),
+    ]
+
+    // Act
+    const written = await writtenOf(records)
+
+    // Assert
+    const binaryLiteral = literalOfWritten(written, 'Binary')
+    expect(binaryLinksOf(written)).toEqual([binaryLiteral, binaryLiteral])
+  })
+
+  it('should leave a reference to a Binary the set does not hold on the source’s URL for it', async () => {
+    // Arrange
+    const otherUrl = 'https://source.example/fhir/Binary/bin-2'
+    const records = [
+      recordOf('document', documentNaming(otherUrl)),
+      recordOf('binary', binaryWire, BINARY_URL),
+    ]
+
+    // Act
+    const written = await writtenOf(records)
+
+    // Assert
+    expect(binaryLinksOf(written)).toEqual([otherUrl, otherUrl])
+  })
+
+  it('should land nothing on a record with no key identifier and no source URL', async () => {
+    // Arrange
+    const records = [
+      recordOf('document', documentNaming(BINARY_URL)),
+      recordOf('binary', binaryWire),
+    ]
+
+    // Act
+    const written = await writtenOf(records)
+
+    // Assert
+    expect(binaryLinksOf(written)).toEqual([BINARY_URL, BINARY_URL])
+  })
+
+  it('should land a literal spelling the source URL of a keyed record on that record', async () => {
+    // Arrange
+    const servedAt = 'https://elsewhere.example/fhir/Patient/pat-1'
+    const records = [
+      recordOf('a1c', resultOn('a1c', { reference: servedAt })),
+      recordOf('tyra', tyraCarrying([{ system: SOURCE, value: 'tyra' }]), servedAt),
+    ]
+
+    // Act
+    const written = await writtenOf(records)
+
+    // Assert
+    expect(subjectOfResult(written, 'a1c')?.reference).toBe(literalOfWritten(written, 'Patient'))
   })
 })
