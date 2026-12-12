@@ -315,7 +315,7 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
 })
 
 describe('ReviewMachine.apply: Write asked', () => {
-  it('should hand on the review and its ready write’s resources', () => {
+  it('should hand on its ready write’s resources', () => {
     // Arrange
     const before = withNotKept()
     const { write } = before.review
@@ -324,18 +324,9 @@ describe('ReviewMachine.apply: Write asked', () => {
     const asked = ReviewMachine.apply({ state: before, event: Event.WriteAsked() })
 
     // Assert
-    expect({
-      asked,
-      sameReview: asked._tag === 'Finished' && asked.handedOn.review === before.review,
-    }).toEqual({
-      asked: Machine.Outcome.Finished({
-        handedOn: {
-          review: before.review,
-          resources: write._tag === 'Ready' ? write.resources : [],
-        },
-      }),
-      sameReview: true,
-    })
+    expect(asked).toEqual(
+      Machine.Outcome.Finished({ handedOn: write._tag === 'Ready' ? write.resources : [] })
+    )
   })
 
   it('should hand on the resources of the write the review holds, resolving nothing again', () => {
@@ -349,7 +340,7 @@ describe('ReviewMachine.apply: Write asked', () => {
     expect(
       asked._tag === 'Finished' &&
         before.review.write._tag === 'Ready' &&
-        asked.handedOn.resources === before.review.write.resources
+        asked.handedOn === before.review.write.resources
     ).toBe(true)
   })
 
