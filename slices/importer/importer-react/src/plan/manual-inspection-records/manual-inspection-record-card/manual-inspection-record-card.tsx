@@ -23,6 +23,7 @@ import {
 } from '../../wording/plan-text.ts'
 import * as ReasonTag from '../../wording/reason-tag.ts'
 import * as RowText from '../../wording/row-text.ts'
+import { useWriteInFlight } from '../../write-in-flight-context.ts'
 import { Code } from './code.tsx'
 import { DontAddOptionRow } from './dont-add-option-row.tsx'
 import { MergeIntoThisExistingOptionCard } from './merge-into-this-existing-option-card.tsx'
@@ -42,8 +43,6 @@ interface ManualInspectionRecordCardProps {
   readonly fileTitle: string
   /** The card's DOM id, which the write bar scrolls to. */
   readonly domId: string
-  /** Whether the write is in flight: every control is disabled until it settles. */
-  readonly writeInFlight: boolean
   /** Called with the card's own record's key: opens the existing-record picker its list shows. */
   readonly openExistingRecordPicker: (key: RecordKey.Type) => void
 }
@@ -71,17 +70,19 @@ interface ManualInspectionRecordCardProps {
  * review is a `Data` value, equal while its parts are, and its list's
  * `openExistingRecordPicker` is the same function on every render. It reads the import's
  * actions from context (`useImportActions`), the same on every render, and
- * calls them, as `openExistingRecordPicker`, with its record's key.
+ * calls them, as `openExistingRecordPicker`, with its record's key. It
+ * reads whether the write is in flight from context too
+ * (`useWriteInFlight`), which changes only with the phase.
  */
 const UnmemoisedManualInspectionRecordCard = ({
   recordReview,
   now,
   fileTitle,
   domId,
-  writeInFlight,
   openExistingRecordPicker,
 }: ManualInspectionRecordCardProps): JSX.Element => {
   const { entry, referrers, possibleMerges } = recordReview
+  const writeInFlight = useWriteInFlight()
   const { makeChoice } = useImportActions()
   const radioName = useId()
   const titleDomId = useId()
