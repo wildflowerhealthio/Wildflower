@@ -5,24 +5,15 @@
  *
  * @packageDocumentation
  */
-import {
-  adopt as adoptRecord,
-  DetachedResource,
-  randomResourceId,
-  LiteralReferenceMap,
-} from '@wildflowerhealthio/fhir-r4-adoption'
+import { DetachedResource, LiteralReferenceMap } from '@wildflowerhealthio/fhir-r4-adoption'
 import { IdentifierAndReference, type ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
-import {
-  type FhirResourceWithId,
-  LogicalReference,
-  ResourceReferences,
-} from '@wildflowerhealthio/fhir-r4/resources'
+import { LogicalReference, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Effect, Either, Option, type ParseResult, pipe } from 'effect'
 
-import type * as AdoptedFileSet from './adopted-file-set.ts'
 import type * as FileSetNote from './file-set-note.ts'
 import type * as FileSetRecord from './file-set-record.ts'
 import type * as FileSetRow from './file-set-row.ts'
+import * as FormatDecode from './format-decode.ts'
 import type * as PickedFile from './picked-file.ts'
 import * as Placeholder from './placeholder.ts'
 import * as ProvisionalId from './provisional-id.ts'
@@ -91,8 +82,8 @@ const unidentified = (pickedFile: PickedFile.Type): PickedFileIdentity => ({
 /**
  * The entries a placed record gives its set's literal reference map: one for each
  * qualified identifier of a keyed record, its key and every other, each
- * resolving to the literal reference the record is written under; none for a
- * keyless record, which no identifier names.
+ * resolving to the record's provisional literal (`<Type>/<provisional id>`);
+ * none for a keyless record, which no identifier names.
  *
  * @remarks
  * A FHIR conditional reference matches a record by any of its identifiers,
@@ -121,8 +112,8 @@ const literalReferenceEntriesOf = (
   })
 
 /**
- * One record of a set beside its provisional id, decided before any record of the set is
- * adopted, and whether it is a placeholder the set's references call for (no decoder read it).
+ * One record of a set beside its provisional id, decided before anything is chosen for it,
+ * and whether it is a placeholder the set's references call for (no decoder read it).
  */
 interface PlacedRecord {
   readonly record: FileSetRecord.Type
@@ -133,8 +124,8 @@ interface PlacedRecord {
 /**
  * The source URL entry a placed record gives its set's literal reference map: one
  * for a keyless record a source served at a URL (`FileSetRecord.sourceUrl`),
- * resolving to the literal reference it is written under; none for a keyed
- * record, which its identifiers name, or one with no source URL.
+ * resolving to its provisional literal; none for a keyed record, which its
+ * identifiers name, or one with no source URL.
  */
 const sourceUrlEntryOf = ({
   record,
@@ -152,7 +143,9 @@ const sourceUrlEntryOf = ({
 /**
  * The literal reference map of a set's placed records: each record's entries by
  * identifier ({@link literalReferenceEntriesOf}) and by source URL
- * ({@link sourceUrlEntryOf}).
+ * ({@link sourceUrlEntryOf}). It says which records a reference names no
+ * record of the set for ({@link placeholderTargetsOf}), and which Patient a
+ * dispense's prescriptions name ({@link fileDispenses}).
  */
 const literalReferenceMapOf = (placedRecords: readonly PlacedRecord[]): LiteralReferenceMap.Type =>
   LiteralReferenceMap.of(
@@ -432,9 +425,9 @@ const fileDispenses = (
  * records the set's references name and no record of the set is, in a
  * section of their own, last ({@link placeholderSectionOf}); and, with the
  * literal reference map over every record in force ({@link literalReferenceMapOf}), file
- * each dispense with no `subject` ({@link fileDispenses}). Both {@link adopt}
- * and the import plan's file sets (`importer-core`'s `fileSetsOf`) read a set's
- * records through it.
+ * each dispense with no `subject` ({@link fileDispenses}). No reference is
+ * resolved: where one lands is the import plan's to decide. The import plan's
+ * file sets (`importer-core`'s `fileSetsOf`) read a set's records through it.
  */
 const placedRecordsOf = (
   sectionedList: SectionedList.Type<FileSetRecord.Type>,
@@ -456,109 +449,34 @@ const placedRecordsOf = (
   })
 
 /**
- * The row of `placed` holding `resource`: keyed by its importer-assigned key (the
- * set's `keyPrefix` and its local key), titled by {@link writtenReferenceTitle}
- * and saying whether it is a placeholder.
- */
-const rowOf = (
-  keyPrefix: string,
-  { record, provisionalId, isPlaceholder }: PlacedRecord,
-  resource: FhirResourceWithId
-): FileSetRow.Type => {
-  const importerAssignedKey = `${keyPrefix}${record.localKey}`
-  return {
-    importerAssignedKey,
-    title: writtenReferenceTitle(provisionalId, importerAssignedKey),
-    isPlaceholder,
-    resource,
-  }
-}
-
-/**
- * Adopt: each placed record of `allPlaced` given its provisional id, its logical
- * references the literal reference map in force resolves made literal, in its
- * row ({@link rowOf}).
- */
-const adoptRecords = (
-  allPlaced: SectionedList.Type<PlacedRecord>,
-  keyPrefix: string
-): Effect.Effect<SectionedList.Type<FileSetRow.Type>, never, LiteralReferenceMap.InForce> =>
-  SectionedList.forEach(allPlaced, (placed) =>
-    Effect.map(adoptRecord(placed.record.resource, placed.provisionalId.id), (resource) =>
-      rowOf(keyPrefix, placed, resource)
-    )
-  )
-
-/**
  * A placed record in its row (a `FileSetRow`), under its provisional id and with
- * its references as decoded: what a format's hooks are given when the import
- * plan, not the set, decides where each reference lands.
+ * its references as decoded: what a format's hooks are given. Where each
+ * reference lands is the import plan's to decide.
  */
 interface PlacedRow extends FileSetRow.Type {
   readonly placed: PlacedRecord
 }
 
 /**
- * Each placed record of `allPlaced` in its row ({@link rowOf}), its
+ * Each placed record of `allPlaced` in its row: keyed by its
+ * importer-assigned key (`FormatDecode.importerAssignedKey`), titled by
+ * {@link writtenReferenceTitle}, saying whether it is a placeholder, and its
  * record given its provisional id and nothing else: no reference is resolved.
  */
 const placedRowsOf = (
   allPlaced: SectionedList.Type<PlacedRecord>,
   keyPrefix: string
 ): SectionedList.Type<PlacedRow> =>
-  SectionedList.map(allPlaced, (placed) => ({
-    ...rowOf(keyPrefix, placed, { ...placed.record.resource, id: placed.provisionalId.id }),
-    placed,
-  }))
-
-/**
- * A file set's records adopted beside its notes: the set read on its own, as
- * one transaction of it alone would write it, each record under its
- * provisional id and its references to records of the set resolved. The import
- * plan reads a set through {@link placedRecordsOf} instead and lands its
- * references across the whole batch.
- *
- * @param decoded - The set's records and notes, as its format decoded them
- * @param keyPrefix - What every importer-assigned key of the set starts with
- * @param mintId - Mints the id of a keyless record; random outside tests
- * @returns The adopted file set, or the `ParseError` a placeholder's schema
- *   rejects it with
- *
- * @remarks
- * As a FHIR server processes one transaction bundle: place every record
- * ({@link placedRecordsOf}: each record given its provisional id, the records the set's
- * references call for added, each `MedicationDispense` with no `subject` filed
- * on the Patient of the prescriptions of the set it names); build the
- * literal reference map over every record, the placeholders included
- * ({@link literalReferenceMapOf}), and put it in force (`LiteralReferenceMap.InForce`);
- * and adopt each record ({@link adoptRecords}). A logical reference resolves
- * when the set holds a keyed record it names by any of that record's
- * identifiers, whichever section holds it. One that names a record the set
- * does not hold and calls for no placeholder, a keyless one, or an identifier two
- * records of the set share, stays logical. A literal
- * reference or an `Attachment.url` resolves when it spells the source URL of
- * a keyless record of the set ({@link sourceUrlEntryOf}): a `Binary` a
- * FHIR server served, by the server's URL for it.
- *
- * Each row's importer-assigned key is `keyPrefix` before the record's local key; the
- * prefix of the set's first picked file (`FormatDecode.keyPrefix`) keeps one
- * set's keys from colliding with another's.
- */
-const adopt = (
-  decoded: Pick<Type, 'sectionedList' | 'notes'>,
-  keyPrefix: string,
-  mintId: () => string = randomResourceId
-): Effect.Effect<AdoptedFileSet.Type, ParseResult.ParseError> =>
-  Effect.gen(function* () {
-    const allPlaced = yield* placedRecordsOf(decoded.sectionedList, mintId)
-    const sectionedList = yield* adoptRecords(allPlaced, keyPrefix).pipe(
-      Effect.provideService(
-        LiteralReferenceMap.InForce,
-        literalReferenceMapOf(SectionedList.rows(allPlaced))
-      )
-    )
-    return { sectionedList, notes: decoded.notes }
+  SectionedList.map(allPlaced, (placed) => {
+    const importerAssignedKey = FormatDecode.importerAssignedKey(keyPrefix, placed.record.localKey)
+    return {
+      importerAssignedKey,
+      title: writtenReferenceTitle(placed.provisionalId, importerAssignedKey),
+      isPlaceholder: placed.isPlaceholder,
+      resource: { ...placed.record.resource, id: placed.provisionalId.id },
+      placed,
+    }
   })
 
-export { adopt, placedRecordsOf, placedRowsOf, unidentified, writtenReferenceTitle }
+export { placedRecordsOf, placedRowsOf, unidentified, writtenReferenceTitle }
 export type { PickedFileIdentity, PlacedRecord, PlacedRow, Type }
