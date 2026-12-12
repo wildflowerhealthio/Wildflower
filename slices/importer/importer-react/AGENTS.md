@@ -1243,8 +1243,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     staged batch it is given (`batch`, `applyBatchChange`): the drop zone (a
     button that opens the file dialog), a line naming the formats read,
     **Choose a folder** (a browser opens a folder in a dialog of its own),
-    the read failure, a warning naming the files the latest drop or
-    dialog skipped as already added, the files staged **From this device**
+    the read failure, a warning naming the files the latest drop, dialog
+    or tick skipped as already added, the files staged **From this device**
     (`staged-local-file-item.tsx`'s `StagedLocalFileItem`: titled by the
     format's registry title over the file name, with **Remove**; an
     unrecognised one titled by its name, tinted and saying so), the server source file rows (`ServerSourceFileRows`,

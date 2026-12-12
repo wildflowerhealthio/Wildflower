@@ -108,7 +108,7 @@ const useDirectoryInput = (): RefObject<HTMLInputElement | null> => {
 
 /**
  * The picker: the drop zone and the dialog it opens, Choose a folder and
- * its dialog, the read failure, the files the latest drop or dialog
+ * its dialog, the read failure, the files the latest drop, dialog or tick
  * skipped, the files staged from this device, the server source file rows,
  * and Continue.
  *
