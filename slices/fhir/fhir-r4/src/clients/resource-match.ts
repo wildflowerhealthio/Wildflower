@@ -382,7 +382,7 @@ const fuzzyMatchesAmong = (
  * The search result of one query: its exact matches if any, else its fuzzy
  * matches if any, else nothing.
  */
-const searchResultOf = (
+const makeSearchResult = (
   exactMatches: readonly FhirResourceWithId[],
   fuzzyMatches: readonly FuzzyMatch[]
 ): SearchResult => {
@@ -440,7 +440,7 @@ const findCandidates = (
       identifierStage.filter(({ toNameStage }) => toNameStage).map(({ query }) => query)
     )
     return identifierStage.map(({ query, exactMatches, toNameStage }) =>
-      searchResultOf(
+      makeSearchResult(
         exactMatches,
         toNameStage
           ? fuzzyMatchesAmong(
