@@ -421,7 +421,7 @@ interface LabelWording {
 }
 
 /** How the page words each label of the plan, in the order the summary card and a line of counts list them. */
-const LABEL_WORDING: { readonly [Label in PlanResolution.Label]: LabelWording } = {
+const LABEL_WORDING = {
   Create: { countWord: 'new', isCountedOnSummaryCard: true, referencedState: 'New' },
   Update: { countWord: 'updated', isCountedOnSummaryCard: true, referencedState: 'Updated' },
   LinkToExisting: { countWord: 'linked', isCountedOnSummaryCard: true, referencedState: 'Linked' },
@@ -432,13 +432,22 @@ const LABEL_WORDING: { readonly [Label in PlanResolution.Label]: LabelWording } 
     referencedState: 'Not needed',
   },
   Open: { countWord: 'open', isCountedOnSummaryCard: false, referencedState: SELECT_PLACEHOLDER },
-}
+} as const satisfies { readonly [Label in PlanResolution.Label]: LabelWording }
 
-/** The summary card's heading over how many records carry `label`: its count word, capitalised; `None` when the card does not count it. */
-const summaryHeadingOf = (label: PlanResolution.Label): Option.Option<string> => {
-  const { countWord, isCountedOnSummaryCard } = LABEL_WORDING[label]
-  return Option.liftPredicate(Str.capitalize(countWord), () => isCountedOnSummaryCard)
-}
+/** A label the summary card counts the records of (`isCountedOnSummaryCard` in {@link LABEL_WORDING}). */
+type SummaryCardLabel = {
+  readonly [
+    Label in PlanResolution.Label
+  ]: (typeof LABEL_WORDING)[Label]['isCountedOnSummaryCard'] extends true ? Label : never
+}[PlanResolution.Label]
+
+/** Whether the summary card counts the records that carry `label`. */
+const isCountedOnSummaryCard = (label: PlanResolution.Label): label is SummaryCardLabel =>
+  LABEL_WORDING[label].isCountedOnSummaryCard
+
+/** The summary card's heading over how many records carry `label`: its count word, capitalised. */
+const summaryHeadingOf = (label: SummaryCardLabel): string =>
+  Str.capitalize(LABEL_WORDING[label].countWord)
 
 /**
  * A row's option that merges into an existing record: "Use Tyra Banks",
@@ -1156,6 +1165,7 @@ export {
   IMPORTING_PLAN_KICKER,
   IMPORTED_KICKER,
   KICKER_SEPARATOR,
+  isCountedOnSummaryCard,
   LABEL_WORDING,
   lifeLabsSettingsLine,
   NEEDS_A_DECISION_HEADING,

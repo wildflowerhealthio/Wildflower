@@ -1,12 +1,13 @@
 import type { BatchAsRead } from '@wildflowerhealthio/importer-core/domain'
 import { PlanTotals } from '@wildflowerhealthio/importer-core/review'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
-import { Array as Arr, Option, Struct } from 'effect'
+import { Array as Arr, Struct } from 'effect'
 import type { JSX } from 'react'
 
 import {
   IMPORT_PLAN_KICKER,
   IMPORTING_PLAN_KICKER,
+  isCountedOnSummaryCard,
   LABEL_WORDING,
   NEEDS_A_DECISION_HEADING,
   openLine,
@@ -72,11 +73,9 @@ const SummaryCard = ({ totals, batch, writeInFlight }: SummaryCardProps): JSX.El
         <h2 className={styles['summary-card__title']}>{title}</h2>
       </div>
       <dl className={styles['summary-card__counts']}>
-        {Arr.filterMap(Struct.keys(LABEL_WORDING), (label) =>
-          Option.map(summaryHeadingOf(label), (heading) => (
-            <Count key={label} label={heading} count={overall.byLabel[label]} />
-          ))
-        )}
+        {Arr.filter(Struct.keys(LABEL_WORDING), isCountedOnSummaryCard).map((label) => (
+          <Count key={label} label={summaryHeadingOf(label)} count={overall.byLabel[label]} />
+        ))}
         <div
           className={cn(
             styles['summary-card__count'],
