@@ -246,8 +246,9 @@ the page.
   **`fromPlacedRecord(fileSetId, keyPrefix, placed, finishedResource)`**
   builds a record's from its `DecodedFileSet.PlacedRecord` and its resource
   as the format's hooks linked it and Place stamped it: its importer-assigned
-  key is `keyPrefix` before the record's local key, and its title, the one
-  every record is reviewed under, is read off its provisional id
+  key is `keyPrefix` before the record's local key
+  (`FormatDecode.importerAssignedKey`), and its title, the one every record
+  is reviewed under, is read off its provisional id
   (`writtenReferenceTitle`: `<Type>/<id>` for a `Derived` one, or
   `<Type> (<importerAssignedKey>)` for a `Minted` one, whose id changes on
   every re-decode), so no decoder titles its records.
