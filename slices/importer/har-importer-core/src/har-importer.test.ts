@@ -2,11 +2,9 @@ import { DetachedResource, randomResourceId } from '@wildflowerhealthio/fhir-r4-
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResource, LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { HarFromJson, HttpArchive, emitHar } from '@wildflowerhealthio/http-archive'
-import type { AdoptedFileSet } from '@wildflowerhealthio/importer-fundamentals'
 import {
   DecodedFileSet,
   FileSetNote,
-  FormatDecode,
   PickedFile,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
@@ -142,17 +140,21 @@ const decodeOne = async (file: PickedFile.Type): Promise<DecodedFileSet.Type> =>
   return fileSet
 }
 
+/** One file set's records as Place places them, in sections, beside its notes. */
+interface PlacedFileSet {
+  readonly sectionedList: SectionedList.Type<DecodedFileSet.PlacedRecord>
+  readonly notes: readonly FileSetNote.Type[]
+}
+
 /**
  * Decode one pick into its one file set's sections and notes, every record
- * placed in its row under its provisional id as Place places it
- * (`DecodedFileSet.placedRecordsOf`, `placedRowsOf`), its references as
- * decoded.
+ * placed beside its provisional id as Place places it
+ * (`DecodedFileSet.placedRecordsOf`), detached, its references as decoded.
  */
-const readOne = async (file: PickedFile.Type): Promise<AdoptedFileSet.Type> => {
+const readOne = async (file: PickedFile.Type): Promise<PlacedFileSet> => {
   const { sectionedList, notes } = await decodeOne(file)
-  const placed = Effect.runSync(DecodedFileSet.placedRecordsOf(sectionedList, randomResourceId))
   return {
-    sectionedList: DecodedFileSet.placedRowsOf(placed, FormatDecode.keyPrefix(file)),
+    sectionedList: Effect.runSync(DecodedFileSet.placedRecordsOf(sectionedList, randomResourceId)),
     notes,
   }
 }
@@ -165,13 +167,11 @@ describe('harImporter.decode', () => {
       PATIENT_URL,
       OBSERVATION_URL,
     ])
-    expect(decoded.sectionedList.sections[0]?.rows.map((row) => row.title)).toEqual([
-      expect.stringMatching(/^Patient\//),
-    ])
-    expect(decoded.sectionedList.sections[1]?.rows.map((row) => row.title)).toEqual([
-      expect.stringMatching(/^Observation\//),
-      expect.stringMatching(/^Observation\//),
-    ])
+    expect(
+      decoded.sectionedList.sections.map((section) =>
+        section.rows.map(({ record }) => record.resource.resourceType)
+      )
+    ).toEqual([['Patient'], ['Observation', 'Observation']])
   })
 
   it("should hand every record over detached, keyed by the server's own id", async () => {
@@ -186,14 +186,12 @@ describe('harImporter.decode', () => {
     ])
   })
 
-  it('should title each record by the reference Place writes it under', async () => {
+  it('should give every record, keyed by its server id, a derived provisional id', async () => {
     const decoded = await readOne(pickedHar())
 
-    for (const { title, resource } of decoded.sectionedList.sections.flatMap(
-      (section) => section.rows
-    )) {
-      expect(title).toBe(`${resource.resourceType}/${resource.id}`)
-    }
+    expect(
+      SectionedList.rows(decoded.sectionedList).map(({ provisionalId }) => provisionalId._tag)
+    ).toEqual(['Derived', 'Derived', 'Derived'])
   })
 
   it('should hold every record of one URL in its one section, whichever response brought it', async () => {
@@ -227,7 +225,7 @@ describe('harImporter.decode', () => {
     expect(
       decoded.sectionedList.sections.map((section) => [
         section.title,
-        section.rows.map(({ resource }) =>
+        section.rows.map(({ record: { resource } }) =>
           resource.resourceType === 'Observation' || resource.resourceType === 'Patient'
             ? resource.identifier[0]?.value
             : null
@@ -386,7 +384,7 @@ const shoppersResourcesOf = async (
       fileName: 'shoppers.har',
       bytes: harBytesOf(exchanges),
     })
-  ).sectionedList.sections.flatMap((section) => section.rows.map((row) => row.resource))
+  ).sectionedList.sections.flatMap((section) => section.rows.map(({ record }) => record.resource))
 
 const BINARY_URL = `${ROOT}/Binary/bin-1`
 
@@ -486,7 +484,7 @@ describe('harImporter.decode over a capture of a DocumentReference and its Binar
   it("should name a Binary in the attachment and the reference by the server's URL for it, read or not", async () => {
     const document = SectionedList.rows(
       (await readOne(pickedDocumentWithBinary())).sectionedList
-    ).find(({ resource }) => resource.resourceType === 'DocumentReference')?.resource
+    ).find(({ record }) => record.resource.resourceType === 'DocumentReference')?.record.resource
     if (document?.resourceType !== 'DocumentReference') {
       throw new Error('expected a DocumentReference')
     }
@@ -657,9 +655,9 @@ const REXALL_PRACTITIONER_NAME_SYSTEM =
   'https://wildflowerhealth.io/fhir/sid/rexall-be-well/practitioner-name'
 
 /** The Patients and Practitioners of `result`, once each, as `[type, system, value]` of their `identifier[0]`. */
-const personKeysOf = (result: AdoptedFileSet.Type): readonly (readonly string[])[] =>
+const personKeysOf = (result: PlacedFileSet): readonly (readonly string[])[] =>
   Arr.dedupeWith(
-    SectionedList.rows(result.sectionedList).flatMap(({ resource }) => {
+    SectionedList.rows(result.sectionedList).flatMap(({ record: { resource } }) => {
       if (resource.resourceType !== 'Patient' && resource.resourceType !== 'Practitioner') return []
       const [key] = resource.identifier
       return key?.system == null || key.value == null
@@ -670,10 +668,10 @@ const personKeysOf = (result: AdoptedFileSet.Type): readonly (readonly string[])
   )
 
 /** The `requester` of `result`'s MedicationRequest. */
-const requesterIn = (result: AdoptedFileSet.Type): ReferenceType | null | undefined => {
+const requesterIn = (result: PlacedFileSet): ReferenceType | null | undefined => {
   const request = SectionedList.rows(result.sectionedList).find(
-    ({ resource }) => resource.resourceType === 'MedicationRequest'
-  )?.resource
+    ({ record }) => record.resource.resourceType === 'MedicationRequest'
+  )?.record.resource
   return request?.resourceType === 'MedicationRequest' ? request.requester : undefined
 }
 
@@ -690,8 +688,8 @@ describe('harImporter.decode over a Rexall capture', () => {
       ['Practitioner', REXALL_PRACTITIONER_NAME_SYSTEM, 'DR PATEL'],
     ])
     const prescriber = SectionedList.rows(result.sectionedList).find(
-      ({ resource }) => resource.resourceType === 'Practitioner'
-    )?.resource
+      ({ record }) => record.resource.resourceType === 'Practitioner'
+    )?.record.resource
     const requester = requesterIn(result)
     expect({ named: logicalKeyOfHeld(requester), display: requester?.display }).toEqual({
       named: logicalKeyOfResource(prescriber),
@@ -715,8 +713,8 @@ describe('harImporter.decode over a Rexall capture naming a prescriber carebook 
     })
 
     const prescriber = SectionedList.rows(result.sectionedList).find(
-      ({ resource }) => resource.resourceType === 'Practitioner'
-    )?.resource
+      ({ record }) => record.resource.resourceType === 'Practitioner'
+    )?.record.resource
     expect(
       prescriber?.resourceType === 'Practitioner' ? prescriber.name.map(({ text }) => text) : []
     ).toEqual(['Dr. Jonathan Brown'])

@@ -3,7 +3,6 @@ import { IdentifierAndReference, type ReferenceType } from '@wildflowerhealthio/
 import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import {
   Binary,
-  type FhirResourceWithId,
   MedicationDispense,
   MedicationRequest,
   Observation,
@@ -16,17 +15,14 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import * as DecodedFileSet from './decoded-file-set.ts'
 import type * as FileSetRecord from './file-set-record.ts'
-import type * as FileSetRow from './file-set-row.ts'
-import * as FormatDecode from './format-decode.ts'
 import type * as PickedFile from './picked-file.ts'
 import * as Section from './section.ts'
 import * as SectionedList from './sectioned-list.ts'
 
 /**
  * Covers Place's half of a decoded set: placing every section's detached
- * records (provisional ids, placeholders, a dispense's subject) and putting
- * them in their rows (importer-assigned keys and titles), every reference as
- * decoded.
+ * records (provisional ids, placeholders, a dispense's subject), every
+ * reference as decoded.
  */
 
 const BASE_URL = 'https://source.example/fhir'
@@ -104,9 +100,6 @@ const sectionOf = (
 /** The one picked file every set here was read from. */
 const PICKED_FILE: PickedFile.Type = { id: '0:a.har', fileName: 'a.har', bytes: new Uint8Array() }
 
-/** The prefix of every importer-assigned key of a set read from {@link PICKED_FILE}. */
-const KEY_PREFIX = FormatDecode.keyPrefix(PICKED_FILE)
-
 /** The file set of `sections`, read from {@link PICKED_FILE}, with no notes. */
 const fileSetOf = (sections: readonly Section.Type<FileSetRecord.Type>[]): DecodedFileSet.Type => ({
   pickedFiles: [DecodedFileSet.unidentified(PICKED_FILE)],
@@ -124,36 +117,45 @@ const countingMinter = (): (() => string) => {
 }
 
 /**
- * The rows of the set of `sections`, read from {@link PICKED_FILE}: each record
- * placed and in its row, under its provisional id, keyless ids counted.
+ * The placed records of the set of `sections`, read from {@link PICKED_FILE}:
+ * each beside its provisional id, keyless ids counted.
  */
 const placedSectionsIn = (
   sections: readonly Section.Type<FileSetRecord.Type>[]
-): SectionedList.Type<DecodedFileSet.PlacedRow> =>
-  DecodedFileSet.placedRowsOf(
-    Effect.runSync(
-      DecodedFileSet.placedRecordsOf(fileSetOf(sections).sectionedList, countingMinter())
-    ),
-    KEY_PREFIX
+): SectionedList.Type<DecodedFileSet.PlacedRecord> =>
+  Effect.runSync(
+    DecodedFileSet.placedRecordsOf(fileSetOf(sections).sectionedList, countingMinter())
   )
 
-/** The resources of the rows of the set of `sections`, in order. */
+/** The placed records of the set of `sections`, in order. */
 const placedIn = (
   sections: readonly Section.Type<FileSetRecord.Type>[]
-): readonly FhirResourceWithId[] =>
-  SectionedList.rows(placedSectionsIn(sections)).map(({ resource }) => resource)
+): readonly DecodedFileSet.PlacedRecord[] => SectionedList.rows(placedSectionsIn(sections))
 
-describe('DecodedFileSet.placedRowsOf, provisional ids', () => {
-  it('stores a keyed record under the id its key derives', () => {
+/** The resources of the placed records of the set of `sections`, detached, in order. */
+const placedResourcesIn = (
+  sections: readonly Section.Type<FileSetRecord.Type>[]
+): readonly DetachedResource.Type[] => placedIn(sections).map(({ record }) => record.resource)
+
+describe('DecodedFileSet.placedRecordsOf, provisional ids', () => {
+  it('gives a keyed record the id its key derives', () => {
     const [placed] = placedIn([sectionOf('people', [patient('pat-7')])])
-    expect(placed?.id).toBe(localResourceId(`${BASE_URL}/Patient`, 'Patient', 'pat-7'))
+    expect(placed?.provisionalId).toEqual({
+      _tag: 'Derived',
+      id: localResourceId(`${BASE_URL}/Patient`, 'Patient', 'pat-7'),
+    })
   })
 
-  it('stores each keyless record under an id the injected minter mints, in review order', () => {
+  it('gives each keyless record an id the injected minter mints, in review order', () => {
     const binary = detachTest(decodeBinary({ resourceType: 'Binary', contentType: 'text/plain' }))
     expect(
-      placedIn([sectionOf('a', [patient(null)]), sectionOf('b', [binary])]).map(({ id }) => id)
-    ).toEqual(['minted-1', 'minted-2'])
+      placedIn([sectionOf('a', [patient(null)]), sectionOf('b', [binary])]).map(
+        ({ provisionalId }) => provisionalId
+      )
+    ).toEqual([
+      { _tag: 'Minted', id: 'minted-1' },
+      { _tag: 'Minted', id: 'minted-2' },
+    ])
   })
 })
 
@@ -211,10 +213,10 @@ describe("DecodedFileSet.placedRecordsOf, a dispense's subject and its prescript
   const placedFill = (
     records: readonly DetachedResource.Type[]
   ): {
-    readonly dispense: FhirResourceWithId | undefined
+    readonly dispense: DetachedResource.Type | undefined
     readonly onPrescription: ReferenceType | null | undefined
   } => {
-    const placed = placedIn([sectionOf('records', records)])
+    const placed = placedResourcesIn([sectionOf('records', records)])
     const request = placed.find(({ resourceType }) => resourceType === 'MedicationRequest')
     return {
       dispense: placed.find(({ resourceType }) => resourceType === 'MedicationDispense'),
@@ -223,7 +225,7 @@ describe("DecodedFileSet.placedRecordsOf, a dispense's subject and its prescript
   }
 
   const subjectOfDispense = (
-    dispense: FhirResourceWithId | undefined
+    dispense: DetachedResource.Type | undefined
   ): ReferenceType | null | undefined =>
     dispense?.resourceType === 'MedicationDispense' ? dispense.subject : undefined
 
@@ -456,22 +458,25 @@ describe('DecodedFileSet.placedRecordsOf, the placeholders its references call f
       })
     )
 
-  /** Every placed row of `sections`, with its section's title. */
+  /** Every placed record of `sections`, its resource detached, with its section's title. */
   const rowsIn = (
     sections: readonly Section.Type<FileSetRecord.Type>[]
-  ): readonly (FileSetRow.Type & { readonly section: string })[] =>
+  ): readonly (DecodedFileSet.PlacedRecord & {
+    readonly section: string
+    readonly resource: DetachedResource.Type
+  })[] =>
     placedSectionsIn(sections).sections.flatMap(({ title, rows }) =>
-      rows.map((row) => ({ ...row, section: title }))
+      rows.map((placed) => ({ ...placed, section: title, resource: placed.record.resource }))
     )
 
   const requesterOf = (
-    resource: FhirResourceWithId | undefined
+    resource: DetachedResource.Type | undefined
   ): ReferenceType | null | undefined =>
     resource?.resourceType === 'MedicationRequest' ? resource.requester : undefined
 
   const practitionersIn = (
-    rows: readonly FileSetRow.Type[]
-  ): readonly Extract<FhirResourceWithId, { readonly resourceType: 'Practitioner' }>[] =>
+    rows: readonly { readonly resource: DetachedResource.Type }[]
+  ): readonly Extract<DetachedResource.Type, { readonly resourceType: 'Practitioner' }>[] =>
     rows.flatMap(({ resource }) => (resource.resourceType === 'Practitioner' ? [resource] : []))
 
   it('adds one placeholder Practitioner for three prescriptions naming one provider, named by the display, each naming it by its key', () => {
@@ -486,20 +491,18 @@ describe('DecodedFileSet.placedRecordsOf, the placeholders its references call f
 
     const practitionerId = localResourceId(NAME_SYSTEM, 'Practitioner', 'Dr. A Smith')
     const [placeholder] = practitionersIn(rows)
+    const placeholderRow = rows.find(({ resource }) => resource.resourceType === 'Practitioner')
     expect(practitionersIn(rows)).toHaveLength(1)
     expect({
-      id: placeholder?.id,
       identifier: placeholder?.identifier.map(({ system, value }) => [system?.href, value]),
       name: placeholder?.name.map(({ text, family, given }) => ({ text, family, given })),
     }).toEqual({
-      id: practitionerId,
       identifier: [[NAME_SYSTEM, 'Dr. A Smith']],
       name: [{ text: 'Dr. A Smith', family: 'Smith', given: ['A'] }],
     })
-    const placeholderRow = rows.find(({ resource }) => resource.resourceType === 'Practitioner')
-    expect([placeholderRow?.importerAssignedKey, placeholderRow?.title]).toEqual([
-      `${KEY_PREFIX}prescriptions:1#placeholder:Practitioner|${NAME_SYSTEM}|Dr. A Smith`,
-      `Practitioner/${practitionerId}`,
+    expect([placeholderRow?.record.localKey, placeholderRow?.provisionalId]).toEqual([
+      `prescriptions:1#placeholder:Practitioner|${NAME_SYSTEM}|Dr. A Smith`,
+      { _tag: 'Derived', id: practitionerId },
     ])
     expect(
       rows.flatMap(({ resource }) =>
@@ -538,12 +541,13 @@ describe('DecodedFileSet.placedRecordsOf, the placeholders its references call f
   it('adds a placeholder Patient a reference names with a display, keyed by its identifier', () => {
     const rows = rowsIn([sectionOf('results', [observationOn(tyraByHealthCard)])])
 
-    const [, placeholder] = rows.map(({ resource }) => resource)
+    const [, placeholderRow] = rows
+    const placeholder = placeholderRow?.resource
     expect(
       placeholder?.resourceType === 'Patient'
         ? {
             name: placeholder.name.map(({ text }) => text),
-            id: placeholder.id,
+            id: placeholderRow?.provisionalId.id,
             identifier: placeholder.identifier.map(({ system, value }) => [system?.href, value]),
           }
         : placeholder
@@ -652,15 +656,15 @@ describe('DecodedFileSet.placedRecordsOf, the placeholders its references call f
 
     const placeholderRow = rows.find(({ isPlaceholder }) => isPlaceholder)
     expect([
-      placeholderRow?.importerAssignedKey,
+      placeholderRow?.record.localKey,
       practitionersIn(rows).map(({ name }) => name[0]?.text),
     ]).toEqual([
-      `${KEY_PREFIX}prescriptions:1#placeholder:Practitioner|${NAME_SYSTEM}|Dr. A Smith`,
+      `prescriptions:1#placeholder:Practitioner|${NAME_SYSTEM}|Dr. A Smith`,
       ['DR A SMITH'],
     ])
   })
 
-  it('marks each placeholder row a placeholder and no decoded row', () => {
+  it('marks each placeholder a placeholder and no decoded record', () => {
     const rows = rowsIn([
       sectionOf('prescriptions', [patient('pat-7'), prescriptionBy('rx-1', byName('Dr. A Smith'))]),
     ])
@@ -730,33 +734,5 @@ describe('DecodedFileSet.placedRecordsOf, the placeholders its references call f
       ),
       { numRuns: numRunsFor({ base: 50 }) }
     )
-  })
-})
-
-describe('DecodedFileSet.writtenReferenceTitle', () => {
-  it('names a keyed record by the reference Place writes it under', () => {
-    const [section] = placedSectionsIn([sectionOf('people', [patient('pat-7')])]).sections
-    expect(section?.rows.map(({ title }) => title)).toEqual([
-      `Patient/${localResourceId(`${BASE_URL}/Patient`, 'Patient', 'pat-7')}`,
-    ])
-  })
-
-  it('names a keyless record by its type and its importer-assigned key, which a re-decode keeps', () => {
-    const [section] = placedSectionsIn([sectionOf('people', [patient(null)])]).sections
-    expect(section?.rows.map(({ title, resource }) => [title, resource.id])).toEqual([
-      [`Patient (${KEY_PREFIX}people:0)`, 'minted-1'],
-    ])
-  })
-})
-
-describe('DecodedFileSet.placedRowsOf, importer-assigned keys', () => {
-  it('keys each row by the key prefix before its local key', () => {
-    const [section] = placedSectionsIn([
-      sectionOf('people', [patient('pat-7'), patient(null)]),
-    ]).sections
-    expect(section?.rows.map(({ importerAssignedKey }) => importerAssignedKey)).toEqual([
-      '0:a.har/people:0',
-      '0:a.har/people:1',
-    ])
   })
 })

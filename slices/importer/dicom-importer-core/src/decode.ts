@@ -8,9 +8,11 @@
 import { DicomHeader } from '@wildflowerhealthio/dicom'
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import { DocumentReferenceContext } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  type AdoptedFileSet,
+  DocumentReferenceContext,
+  type FhirResourceWithId,
+} from '@wildflowerhealthio/fhir-r4/resources'
+import {
   type DecodedFileSet,
   FileSetNote,
   type FileSetRecord,
@@ -223,27 +225,27 @@ const referenceValue = (reference: string): typeof IdentifierAndReference.Refere
   reference,
 })
 
-/** The reference to the adopted `Patient`, when the decode produced one. */
+/** The reference to the study's `Patient` under its provisional id, when the decode produced one. */
 const patientReferenceOf = (
-  adopted: AdoptedFileSet.Type
+  studyResources: SectionedList.Type<FhirResourceWithId>
 ): Option.Option<typeof IdentifierAndReference.ReferenceSchema.Type> =>
   Arr.findFirst(
-    SectionedList.rows(adopted.sectionedList),
-    ({ resource }) => resource.resourceType === 'Patient'
-  ).pipe(Option.map(({ resource }) => referenceValue(`Patient/${resource.id}`)))
+    SectionedList.rows(studyResources),
+    (resource) => resource.resourceType === 'Patient'
+  ).pipe(Option.map((patient) => referenceValue(`Patient/${patient.id}`)))
 
 /**
- * The reference to the adopted `ImagingStudy`, when the decode produced one,
- * displayed as the title of the study's section ({@link sectionTitle}):
- * `CT Chest · 2024-03-02`.
+ * The reference to the study's `ImagingStudy` under its provisional id, when
+ * the decode produced one, displayed as the title of the study's section
+ * ({@link sectionTitle}): `CT Chest · 2024-03-02`.
  */
 const studyReferenceOf = (
-  adopted: AdoptedFileSet.Type
+  studyResources: SectionedList.Type<FhirResourceWithId>
 ): Option.Option<typeof IdentifierAndReference.ReferenceSchema.Type> =>
-  Arr.findFirst(adopted.sectionedList.sections, ({ title, rows }) =>
-    Arr.findFirst(rows, ({ resource }) => resource.resourceType === 'ImagingStudy').pipe(
-      Option.map(({ resource }) => ({
-        ...referenceValue(`ImagingStudy/${resource.id}`),
+  Arr.findFirst(studyResources.sections, ({ title, rows }) =>
+    Arr.findFirst(rows, (resource) => resource.resourceType === 'ImagingStudy').pipe(
+      Option.map((study) => ({
+        ...referenceValue(`ImagingStudy/${study.id}`),
         display: title,
       }))
     )
@@ -257,7 +259,8 @@ const emptyContext = Schema.decodeSync(DocumentReferenceContext.Schema)({})
  * read into.
  *
  * @param sourceFile - The source file as `PickedFile.FromDocumentReference` minted it
- * @param adopted - The whole study's records, adopted
+ * @param studyResources - The resource of every record of the study, under
+ *   its provisional id, in the study's sections
  * @returns The source file to write and list, with the same id it was minted under
  *
  * @remarks
@@ -275,10 +278,10 @@ const emptyContext = Schema.decodeSync(DocumentReferenceContext.Schema)({})
  */
 const linkToPatientAndStudy = (
   sourceFile: PickedFile.SourceFile,
-  adopted: AdoptedFileSet.Type
+  studyResources: SectionedList.Type<FhirResourceWithId>
 ): PickedFile.SourceFile => {
-  const patientReference = patientReferenceOf(adopted)
-  const studyReference = studyReferenceOf(adopted)
+  const patientReference = patientReferenceOf(studyResources)
+  const studyReference = studyReferenceOf(studyResources)
   return {
     ...sourceFile,
     subject: Option.getOrElse(patientReference, () => sourceFile.subject),

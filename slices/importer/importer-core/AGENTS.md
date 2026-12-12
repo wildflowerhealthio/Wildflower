@@ -243,9 +243,17 @@ the page.
   **`Derived`**, the same on every import, from the key of a record keyed by
   identifier or from a source file's content, or **`Minted`** for a decoded
   record with no key identifier.
-  **`fromPlacedRow(fileSetId, row)`** (a `DecodedFileSet.PlacedRow`, linked
-  and stamped) and **`fromSourceFile(fileSetId, pickedSourceFile)`** build
-  one, composing its importer-assigned key, which is unique within the batch;
+  **`fromPlacedRecord(fileSetId, keyPrefix, placed, finishedResource)`**
+  builds a record's from its `DecodedFileSet.PlacedRecord` and its resource
+  as the format's hooks linked it and Place stamped it: its importer-assigned
+  key is `keyPrefix` before the record's local key
+  (`FormatDecode.importerAssignedKey`), and its title, the one every record
+  is reviewed under, is read off its provisional id
+  (`writtenReferenceTitle`: `<Type>/<id>` for a `Derived` one, or
+  `<Type> (<importerAssignedKey>)` for a `Minted` one, whose id changes on
+  every re-decode), so no decoder titles its records.
+  **`fromSourceFile(fileSetId, pickedSourceFile)`** builds a source file's.
+  Each composes its importer-assigned key, which is unique within the batch;
   **`provisionalLiteralOf`**, `<Type>/<id>` under its
   provisional id; **`recordKeyOf`**, from its resource, `sourceUrl` and importer-assigned
   key.
@@ -780,29 +788,32 @@ and Place finishes each file set.
   `linkToSourceFiles`). **`mintSourceFiles`** mints a source file for
   **every** picked file (`Schema.encode(PickedFile.FromDocumentReference)`,
   its `masterIdentifier` what the picked file identified itself as).
-  **`linkAndStamp`** runs `linkSourceFile` over each source file with the
-  set's records, then `linkToSourceFiles` over every record with each picked
-  file and its linked source file, then stamps every record's `meta.source`
-  with the set's **representative**, the picked file whose source file id
-  is lexicographically smallest (a source file id is a content hash, so the
-  stamp is independent of the order the files were picked in,
-  `MetaSource.stampAdopted`). The copies keep each set's records as they
-  are; the copies of one record across sets and files are grouped into one
-  record by the plan (`planImport`).
+  **`linkAndStamp`** gives each placed record its resource under its
+  provisional id, the ids the hooks read, and runs `linkSourceFile` over
+  each source file with the set's resources in their sections, then
+  `linkToSourceFiles` over every record with each picked file and its
+  linked source file, then stamps every record's `meta.source`
+  (`MetaSource.stamp`) with the set's **representative**, the picked file
+  whose source file id is lexicographically smallest (a source file id is a
+  content hash, so the stamp is independent of the order the files were
+  picked in). It gives the set's copies, its source files
+  (`PlacedResource.fromSourceFile`) then its records
+  (`PlacedResource.fromPlacedRecord`, each detached again), keeping each
+  set's records as they are; the copies of one record across sets and files
+  are grouped into one record by the plan (`planImport`).
 - `file-sets-of.ts` — **`fileSetsOf(importer, settings, decoded)`** reads
   one format's decode, run under `settings`, as `FileSet`s, in the order of
   their first picked files. Each set it decoded goes through Place's steps,
   concurrently and each on its own: its source files minted
   (`mintSourceFiles`), its records placed (`DecodedFileSet.placedRecordsOf`:
-  placeholders added, dispenses filed) and put in their rows under the ids
-  placing decided with their references as decoded
-  (`DecodedFileSet.placedRowsOf`), then linked and stamped (`linkAndStamp`),
-  so a format's hooks see the ids they read and `meta.source` is the set's
+  provisional ids given, placeholders added, dispenses filed) with their
+  references as decoded, then linked and stamped (`linkAndStamp`), under the
+  set's id (`FileSet.idOf`) and key prefix (`FileSet.keyPrefixOf`), so a
+  format's hooks see the ids they read and `meta.source` is the set's
   representative. No reference between a set's records is resolved: where
   it lands is the reviewer's choice of the record it names. A `Read` file
-  set's records are its source files (`PlacedResource.fromSourceFile`), then
-  its records (`PlacedResource.fromPlacedRow`), beside the notes its decode
-  left. A set Place cannot finish (a source file that cannot be minted, a
+  set's records are the copies `linkAndStamp` gives, its source files then
+  its records, beside the notes its decode left. A set Place cannot finish (a source file that cannot be minted, a
   placeholder its schema rejects, `FileImporter.SourceFileNotFound` from a
   hook) is `Unreadable`, and so is each set the decode rejected
   (`unreadableFileSets`). It never fails. The picks the format's `groupBy`

@@ -5,8 +5,7 @@ import {
   DecodedFileSet,
   FileSetNote,
   type FileSetRecord,
-  FormatDecode,
-  type PickedFile,
+  ProvisionalId,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
@@ -84,24 +83,14 @@ type DocumentDecode = Omit<DecodedFileSet.Type, 'pickedFiles'>
 const recordsOf = (decoded: DocumentDecode): readonly FileSetRecord.Type[] =>
   SectionedList.rows(decoded.sectionedList)
 
-/** The picked PDF a decoded document stands for here. */
-const PICKED_PDF: PickedFile.Type = {
-  id: '0:Reports.pdf',
-  fileName: 'Reports.pdf',
-  bytes: new Uint8Array(),
-}
-
 /**
- * A document's decode placed in its rows as Place places a picked PDF's
- * (`DecodedFileSet.placedRecordsOf`, `placedRowsOf`): each record under its
+ * A document's decode placed as Place places a picked PDF's
+ * (`DecodedFileSet.placedRecordsOf`): each record detached, beside its
  * provisional id, its references as decoded.
  */
-const placedRowsOf = (decoded: DocumentDecode): readonly DecodedFileSet.PlacedRow[] =>
+const placedRecordsOf = (decoded: DocumentDecode): readonly DecodedFileSet.PlacedRecord[] =>
   SectionedList.rows(
-    DecodedFileSet.placedRowsOf(
-      Effect.runSync(DecodedFileSet.placedRecordsOf(decoded.sectionedList, randomResourceId)),
-      FormatDecode.keyPrefix(PICKED_PDF)
-    )
+    Effect.runSync(DecodedFileSet.placedRecordsOf(decoded.sectionedList, randomResourceId))
   )
 
 /** One or two reports, each printing its own Lab No. */
@@ -129,7 +118,7 @@ describe('decodeLifeLabsPdfDocument', () => {
     )
   })
 
-  it('property: each local key is {resourceType}/{key value}, and its row titled by the reference it is written under', () => {
+  it('property: each local key is {resourceType}/{key value}', () => {
     fc.assert(
       fc.property(reportsArbitrary, (reports) => {
         const document = layoutDocument(reports)
@@ -143,14 +132,6 @@ describe('decodeLifeLabsPdfDocument', () => {
               DetachedResource.keyOf(resource),
               ({ value }) => `${resource.resourceType}/${value}`
             )
-          )
-        )
-        const placed = placedRowsOf(decoded)
-        expect(placed.map(({ title }) => title)).toEqual(
-          placed.map(({ importerAssignedKey, resource }) =>
-            Option.isSome(DetachedResource.keyOf({ ...resource, id: null }))
-              ? `${resource.resourceType}/${resource.id}`
-              : `${resource.resourceType} (${importerAssignedKey})`
           )
         )
       }),
@@ -189,8 +170,8 @@ describe('decodeLifeLabsPdfDocument', () => {
           )
         )
 
-        const placedReferences = placedRowsOf(decoded).map(
-          ({ resource }) => `${resource.resourceType}/${resource.id}`
+        const placedReferences = placedRecordsOf(decoded).map(({ record, provisionalId }) =>
+          ProvisionalId.literalReference(record.resource.resourceType, provisionalId)
         )
         for (const reference of keyedReferences) {
           expect(reference).toMatch(/^[A-Za-z]+\/wf-[0-9a-f]{32}$/)
@@ -227,7 +208,7 @@ describe('decodeLifeLabsPdfDocument', () => {
         ]
 
         const decoded = Effect.runSync(decodeLifeLabsPdfDocument(document, SETTINGS))
-        const placed = placedRowsOf(decoded)
+        const placed = placedRecordsOf(decoded).map(({ record }) => record)
 
         const practitioners = placed.flatMap(({ resource }) =>
           resource.resourceType === 'Practitioner' ? [resource] : []
