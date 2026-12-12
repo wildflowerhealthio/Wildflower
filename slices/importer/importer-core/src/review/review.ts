@@ -49,13 +49,14 @@ interface Review extends PlannedBatch {
  */
 const reviewThrough = (
   resolutionMemo: ResolutionMemo.Type,
-  { fileSets, unreadableFiles, unrecognizedFiles, readAt, plan }: PlannedBatch
+  { fileSets, unreadableFiles, unrecognizedFiles, duplicateFiles, readAt, plan }: PlannedBatch
 ): Review => {
   const resolution = resolvePlanThrough(resolutionMemo, plan)
   return {
     fileSets,
     unreadableFiles,
     unrecognizedFiles,
+    duplicateFiles,
     readAt,
     plan,
     resolution,
@@ -94,6 +95,7 @@ const reviewWithPlan = (review: Review, plan: ImportPlan.Type): Review =>
     fileSets: review.fileSets,
     unreadableFiles: review.unreadableFiles,
     unrecognizedFiles: review.unrecognizedFiles,
+    duplicateFiles: review.duplicateFiles,
     readAt: review.readAt,
     plan,
   })

@@ -54,7 +54,7 @@ const FileLine = ({ title, line, failed }: Omit<SummaryFiles.FileLine, 'key'>): 
  * gone),
  * how many records from how many files, what becomes of them
  * (New, Updated, Linked, Needs a decision), and one line per
- * file set, then one per picked file nothing was read from.
+ * file set, then one per picked file nothing was read from or skipped.
  */
 const SummaryCard = ({ totals, batch }: SummaryCardProps): JSX.Element => {
   const writeInFlight = useWriteInFlight()
