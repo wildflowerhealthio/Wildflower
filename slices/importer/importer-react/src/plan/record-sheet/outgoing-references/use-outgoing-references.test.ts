@@ -16,7 +16,6 @@ import {
   reviewedPlanOf,
   tyraWire,
 } from '../../plan.test-helpers.ts'
-import { DONT_ADD_LABEL, SAVE_AS_NEW_LABEL } from '../../wording/plan-text.ts'
 import { referencedRecordsOf } from '../../wording/row-text.ts'
 import {
   asRead,
@@ -29,7 +28,7 @@ import { outgoingReferencesOf } from './use-outgoing-references.ts'
 /**
  * Covers what **References** reads of a record: each reference it makes
  * with something to show, by its field, the type it names, what it shows,
- * what the import does with the record of the import it names, and which
+ * what became of the record of the import it names, and which
  * record that is; and that it is none for a record that makes none.
  */
 
@@ -63,7 +62,7 @@ describe('outgoingReferencesOf', () => {
         field: 'subject',
         referencedType: 'Patient',
         display: 'Tyra Banks',
-        state: 'Use existing, updated',
+        state: 'Updated',
         record: { title: 'Tyra Banks', label: 'Update' },
       },
       {
@@ -71,7 +70,7 @@ describe('outgoingReferencesOf', () => {
         field: 'requester',
         referencedType: 'Practitioner',
         display: 'Bo Bell',
-        state: 'Save as a new record',
+        state: 'New',
         record: { title: 'Bo Bell', label: 'Create' },
       },
     ])
@@ -164,7 +163,7 @@ describe('outgoingReferencesOf', () => {
     ])
   })
 
-  it('says what the import does with the record a reference names, whatever its choice, and is none for a record that makes no reference', () => {
+  it('says what became of the record a reference names, whatever its choice, and is none for a record that makes no reference', () => {
     const added = reviewOfReferenced(
       'Patient',
       tyraWire(),
@@ -179,8 +178,8 @@ describe('outgoingReferencesOf', () => {
       notAdded: referencesShownOf(notAdded, 'Weight 0'),
       makesNone: referencesShownOf(added, 'Tyra'),
     }).toMatchObject({
-      added: [{ field: 'subject', display: 'Tyra Banks', state: SAVE_AS_NEW_LABEL }],
-      notAdded: [{ field: 'subject', display: 'Tyra Banks', state: DONT_ADD_LABEL }],
+      added: [{ field: 'subject', display: 'Tyra Banks', state: 'New' }],
+      notAdded: [{ field: 'subject', display: 'Tyra Banks', state: 'Not added' }],
       makesNone: null,
     })
   })

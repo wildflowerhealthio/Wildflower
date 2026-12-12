@@ -1,15 +1,17 @@
 import type { BatchAsRead } from '@wildflowerhealthio/importer-core/domain'
 import { PlanTotals } from '@wildflowerhealthio/importer-core/review'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
-import { Array as Arr, Option, Struct } from 'effect'
+import { Array as Arr, Struct } from 'effect'
 import type { JSX } from 'react'
 
 import {
   IMPORT_PLAN_KICKER,
   IMPORTING_PLAN_KICKER,
+  isCountedOnSummaryCard,
   LABEL_WORDING,
   NEEDS_A_DECISION_HEADING,
   openLine,
+  summaryHeadingOf,
   summaryTitle,
 } from '../wording/plan-text.ts'
 import * as SummaryFiles from './summary-files.ts'
@@ -51,8 +53,8 @@ const FileLine = ({ title, line, failed }: Omit<SummaryFiles.FileLine, 'key'>): 
  * The top of the import plan: whether it is not imported yet or importing
  * (live, so a screen reader hears the write start once Import's focus is
  * gone),
- * how many records from how many files, what the plan does with them
- * (Create, Update, Link to existing, Needs a decision), and one line per
+ * how many records from how many files, what becomes of them
+ * (New, Updated, Linked, Needs a decision), and one line per
  * file set, then one per picked file nothing was read from.
  */
 const SummaryCard = ({ totals, batch, writeInFlight }: SummaryCardProps): JSX.Element => {
@@ -71,11 +73,9 @@ const SummaryCard = ({ totals, batch, writeInFlight }: SummaryCardProps): JSX.El
         <h2 className={styles['summary-card__title']}>{title}</h2>
       </div>
       <dl className={styles['summary-card__counts']}>
-        {Arr.filterMap(Struct.keys(LABEL_WORDING), (label) =>
-          Option.map(LABEL_WORDING[label].summaryHeading, (heading) => (
-            <Count key={label} label={heading} count={overall.byLabel[label]} />
-          ))
-        )}
+        {Arr.filter(Struct.keys(LABEL_WORDING), isCountedOnSummaryCard).map((label) => (
+          <Count key={label} label={summaryHeadingOf(label)} count={overall.byLabel[label]} />
+        ))}
         <div
           className={cn(
             styles['summary-card__count'],
