@@ -13,7 +13,7 @@ import { ReadAgainFailure } from '@wildflowerhealthio/importer-core/import-machi
 import { type PlanResolution, PlanTotals } from '@wildflowerhealthio/importer-core/review'
 import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import type { LifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
-import { Array as Arr, Data, Match, Option, Struct } from 'effect'
+import { Array as Arr, Data, Match, Option, String as Str, Struct } from 'effect'
 
 import type * as ExistingRecordQuery from '../existing-picker/existing-record-query.ts'
 import type { FileSetTitle } from '../file-set-title.ts'
@@ -412,43 +412,42 @@ const SELECT_PLACEHOLDER = 'Select…'
 
 /** What the page calls the records that carry one label of the plan (`PlanResolution.Label`). */
 interface LabelWording {
-  /** The summary card's heading over how many records carry it; `None` for a label the card does not count. */
-  readonly summaryHeading: Option.Option<string>
-  /** The word after how many records carry it, in a line of counts and in what a write did: "12 new". */
+  /** What became of a record that carries it, said after how many: "12 new", "47 new, 2 updated". */
   readonly countWord: string
-  /** What a record's sheet says the import does with a record it references that carries it. */
+  /** Whether the summary card counts the records that carry it, headed by its count word ({@link summaryHeadingOf}). */
+  readonly isCountedOnSummaryCard: boolean
+  /** What a record's sheet says became of a record it references that carries it. */
   readonly referencedState: string
 }
 
 /** How the page words each label of the plan, in the order the summary card and a line of counts list them. */
-const LABEL_WORDING: { readonly [Label in PlanResolution.Label]: LabelWording } = {
-  Create: {
-    summaryHeading: Option.some('Create'),
-    countWord: 'new',
-    referencedState: SAVE_AS_NEW_LABEL,
-  },
-  Update: {
-    summaryHeading: Option.some('Update'),
-    countWord: 'updated',
-    referencedState: 'Use existing, updated',
-  },
-  LinkToExisting: {
-    summaryHeading: Option.some('Link to existing'),
-    countWord: 'linked',
-    referencedState: 'Use existing',
-  },
-  DontAdd: {
-    summaryHeading: Option.none(),
-    countWord: 'not added',
-    referencedState: DONT_ADD_LABEL,
-  },
+const LABEL_WORDING = {
+  Create: { countWord: 'new', isCountedOnSummaryCard: true, referencedState: 'New' },
+  Update: { countWord: 'updated', isCountedOnSummaryCard: true, referencedState: 'Updated' },
+  LinkToExisting: { countWord: 'linked', isCountedOnSummaryCard: true, referencedState: 'Linked' },
+  DontAdd: { countWord: 'not added', isCountedOnSummaryCard: false, referencedState: 'Not added' },
   Unneeded: {
-    summaryHeading: Option.none(),
     countWord: 'not needed',
+    isCountedOnSummaryCard: false,
     referencedState: 'Not needed',
   },
-  Open: { summaryHeading: Option.none(), countWord: 'open', referencedState: SELECT_PLACEHOLDER },
-}
+  Open: { countWord: 'open', isCountedOnSummaryCard: false, referencedState: SELECT_PLACEHOLDER },
+} as const satisfies { readonly [Label in PlanResolution.Label]: LabelWording }
+
+/** A label the summary card counts the records of (`isCountedOnSummaryCard` in {@link LABEL_WORDING}). */
+type SummaryCardLabel = {
+  readonly [
+    Label in PlanResolution.Label
+  ]: (typeof LABEL_WORDING)[Label]['isCountedOnSummaryCard'] extends true ? Label : never
+}[PlanResolution.Label]
+
+/** Whether the summary card counts the records that carry `label`. */
+const isCountedOnSummaryCard = (label: PlanResolution.Label): label is SummaryCardLabel =>
+  LABEL_WORDING[label].isCountedOnSummaryCard
+
+/** The summary card's heading over how many records carry `label`: its count word, capitalised. */
+const summaryHeadingOf = (label: SummaryCardLabel): string =>
+  Str.capitalize(LABEL_WORDING[label].countWord)
 
 /**
  * A row's option that merges into an existing record: "Use Tyra Banks",
@@ -1166,6 +1165,7 @@ export {
   IMPORTING_PLAN_KICKER,
   IMPORTED_KICKER,
   KICKER_SEPARATOR,
+  isCountedOnSummaryCard,
   LABEL_WORDING,
   lifeLabsSettingsLine,
   NEEDS_A_DECISION_HEADING,
@@ -1218,6 +1218,7 @@ export {
   showMoreLabel,
   SIMILAR_RECORDS_HEADING,
   SUGGESTED_CHIP,
+  summaryHeadingOf,
   summaryTitle,
   TRY_AGAIN_LABEL,
   needsADecisionLabel,
