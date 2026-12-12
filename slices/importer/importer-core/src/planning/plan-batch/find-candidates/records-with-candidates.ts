@@ -14,7 +14,7 @@ import {
 
 /**
  * One record with candidates per incoming record, in plan order, and the
- * matches of each external reference (`RecordReferences.Type`'s
+ * exact matches of each external reference (`RecordReferences.Type`'s
  * `external`), in its order.
  */
 interface Type {

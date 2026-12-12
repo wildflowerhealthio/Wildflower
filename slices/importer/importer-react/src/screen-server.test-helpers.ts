@@ -293,9 +293,9 @@ const routingServer = (config: {
 
     const segments = path.split('/').filter((segment) => segment !== '')
     // A `POST <Type>/_search` is the typed client's search, its parameters
-    // a form body: `FindCandidates.findCandidatesOnServer`'s identifier and name-stage searches, and
-    // the existing-record picker's lists and searches. Recorded as a read,
-    // its parameters in its URL.
+    // a form body: `FindCandidates.findCandidatesOnServer`'s identifier and
+    // name-stage searches, and the existing-record picker's lists and
+    // searches. Recorded as a read, its parameters in its URL.
     if (request.method === 'POST' && segments.at(-1) === '_search') {
       const form = new URLSearchParams(body)
       recorded.push({ method: 'SEARCH', url: `${path}?${form.toString()}`, body: '' })
