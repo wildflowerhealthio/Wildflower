@@ -7,7 +7,7 @@
  */
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { type FhirResource, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Match, Option } from 'effect'
+import { Array as Arr, Option } from 'effect'
 
 import * as ExistingRecord from '../candidates/existing-record.ts'
 import type * as RecordWithCandidates from '../candidates/record-with-candidates.ts'
@@ -127,28 +127,16 @@ const idIfAdded = (entry: Type): Option.Option<string> =>
   )
 
 /**
- * The existing records `searchResult` found: each exact match at the grade
- * exact matches take (`ResourceMatch.exactMatchGradeOf`), in the search's
- * order, or each fuzzy match at its own grade, best grade first.
+ * The existing records `searchResult` found, each at the grade the search
+ * gave it (`ResourceMatch.gradedMatchesOf`), in the search's order.
  */
 const existingRecordsFoundBy = (
   searchResult: ResourceMatch.SearchResult
 ): readonly ExistingRecord.Type[] =>
-  Match.valueTags(searchResult, {
-    ExactMatches: ({ resources }) => {
-      const grade = ResourceMatch.exactMatchGradeOf(resources)
-      return resources.map((resource): ExistingRecord.Type => ({
-        resource,
-        knownBy: ExistingRecord.FoundBySearch({ grade }),
-      }))
-    },
-    FuzzyMatches: ({ matches }) =>
-      matches.map(({ resource, grade }): ExistingRecord.Type => ({
-        resource,
-        knownBy: ExistingRecord.FoundBySearch({ grade }),
-      })),
-    NothingFound: () => [],
-  })
+  ResourceMatch.gradedMatchesOf(searchResult).map(({ resource, grade }): ExistingRecord.Type => ({
+    resource,
+    knownBy: ExistingRecord.FoundBySearch({ grade }),
+  }))
 
 /**
  * Every existing record `entry`'s record could merge into, each stored resource once

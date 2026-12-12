@@ -27,8 +27,12 @@ import type { MatchWithoutResource, PageTokenRepeated } from './search-pages.ts'
  * @packageDocumentation
  */
 
-/** A stored resource found by name, and the grade its type's rule gives it as a match of the query's resource. */
-interface FuzzyMatch {
+/**
+ * A stored resource a search found, and its grade as a match of the query's
+ * resource: a fuzzy match's from its type's rule, an exact match's from
+ * {@link exactMatchGradeOf}.
+ */
+interface GradedMatch {
   readonly resource: FhirResourceWithId
   readonly grade: MatchGrade.Type
 }
@@ -43,7 +47,7 @@ type SearchResult = Data.TaggedEnum<{
   /** Stored resources carrying an identifier of the query, each once, in the order the identifier search found them. */
   ExactMatches: { readonly resources: Array.NonEmptyReadonlyArray<FhirResourceWithId> }
   /** Stored resources its type's rule grades as matches of the query's resource, best grade first. */
-  FuzzyMatches: { readonly matches: Array.NonEmptyReadonlyArray<FuzzyMatch> }
+  FuzzyMatches: { readonly matches: Array.NonEmptyReadonlyArray<GradedMatch> }
   /** Nothing, by identifier or by name. */
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NothingFound: Record<never, never>
@@ -360,7 +364,7 @@ const searchGradableByType = (
 const fuzzyMatchesAmong = (
   query: MatchQuery.Type,
   storedOfType: readonly FhirResourceWithId[]
-): readonly FuzzyMatch[] => {
+): readonly GradedMatch[] => {
   const { resourceType } = query
   return Option.match(query.resource, {
     onNone: () => [],
@@ -384,7 +388,7 @@ const fuzzyMatchesAmong = (
  */
 const makeSearchResult = (
   exactMatches: readonly FhirResourceWithId[],
-  fuzzyMatches: readonly FuzzyMatch[]
+  fuzzyMatches: readonly GradedMatch[]
 ): SearchResult => {
   if (Array.isNonEmptyReadonlyArray(exactMatches)) return ExactMatches({ resources: exactMatches })
   if (Array.isNonEmptyReadonlyArray(fuzzyMatches)) return FuzzyMatches({ matches: fuzzyMatches })
@@ -462,8 +466,24 @@ const resourcesFoundExactlyByIdentifierOf = (
     NothingFound: () => [],
   })
 
+/**
+ * Every stored resource `searchResult` found, each with its grade: its exact
+ * matches in the search's order, each at the grade exact matches take
+ * ({@link exactMatchGradeOf}), or its fuzzy matches, best grade first; none
+ * for nothing found.
+ */
+const gradedMatchesOf = (searchResult: SearchResult): readonly GradedMatch[] =>
+  $match(searchResult, {
+    ExactMatches: ({ resources }) => {
+      const grade = exactMatchGradeOf(resources)
+      return resources.map((resource) => ({ resource, grade }))
+    },
+    FuzzyMatches: ({ matches }) => matches,
+    NothingFound: () => [],
+  })
+
 /** The fuzzy matches of `searchResult`, best grade first; none when it found exact matches or nothing. */
-const fuzzyMatchesOf = (searchResult: SearchResult): readonly FuzzyMatch[] =>
+const fuzzyMatchesOf = (searchResult: SearchResult): readonly GradedMatch[] =>
   $match(searchResult, {
     ExactMatches: () => [],
     FuzzyMatches: ({ matches }) => matches,
@@ -472,11 +492,11 @@ const fuzzyMatchesOf = (searchResult: SearchResult): readonly FuzzyMatch[] =>
 
 export {
   ExactMatches,
-  exactMatchGradeOf,
-  search,
   FuzzyMatches,
   fuzzyMatchesOf,
+  gradedMatchesOf,
+  search,
   NothingFound,
   resourcesFoundExactlyByIdentifierOf,
 }
-export type { Failure, FuzzyMatch, Options, SearchResult }
+export type { Failure, GradedMatch, Options, SearchResult }
