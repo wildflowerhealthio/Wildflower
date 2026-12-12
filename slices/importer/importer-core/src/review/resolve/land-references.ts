@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 import { HumanName } from '@wildflowerhealthio/fhir-r4/data-types'
-import { type LogicalReference, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
+import { LogicalReference, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, type DateTime, HashMap, Match, Option } from 'effect'
 
@@ -15,9 +15,9 @@ import {
   PlanEntry,
   IncomingRecord,
   type RecordKey,
-  type RecordReferences,
   RecordWithCandidates,
 } from '../../domain/index.ts'
+import type * as RecordKeyIndex from './record-key-index.ts'
 import * as ReferenceTable from './reference-table.ts'
 
 /**
@@ -90,57 +90,32 @@ const targetOf = (
     )
   )
 
-/** A record of the plan beside the target a reference to it lands on. */
-interface RecordTarget {
-  readonly record: IncomingRecord.Type
-  readonly target: ReferenceTable.Target
-}
-
-/** A logical reference beside the target it lands on. */
-interface LogicalReferenceTarget {
-  readonly logicalReference: LogicalReference.Type
-  readonly target: ReferenceTable.Target
-}
-
 /**
- * The target of each logical reference naming a record of the import
- * (`RecordReferences.Type`'s `named`): where that record lands.
+ * The link of each external reference, by `LogicalReference.key`: the
+ * literal of the one server copy of the record it names, its one candidate
+ * found by identifier (`RecordWithCandidates.resourceFoundByIdentifier`);
+ * absent when there are several or none.
  */
-const namedTargetsOf = (
-  recordReferences: RecordReferences.Type,
-  recordTargets: readonly RecordTarget[]
-): readonly LogicalReferenceTarget[] => {
-  const targetsByKey = HashMap.fromIterable(
-    recordTargets.map(({ record, target }) => [record.key, target] as const)
-  )
-  return Arr.filterMap(recordReferences.named, ({ logicalReference, key }) =>
-    Option.map(HashMap.get(targetsByKey, key), (target) => ({ logicalReference, target }))
-  )
-}
-
-/**
- * The target of each external reference: a literal to the one server copy of
- * the record it names, its one candidate found by identifier
- * (`RecordWithCandidates.resourceFoundByIdentifier`), none when there are several or
- * none.
- */
-const externalTargetsOf = (
+const externalLinksOf = (
   externalReferenceCandidates: ExternalReferenceCandidates.Type
-): readonly LogicalReferenceTarget[] =>
-  Arr.filterMap(externalReferenceCandidates, ([externalReference, candidates]) =>
-    Option.map(
-      onlyElement(RecordWithCandidates.resourceFoundByIdentifier(candidates)),
-      (serverCopy) => ({
-        logicalReference: externalReference,
-        target: ReferenceTable.Literal({ literalReference: literalReferenceOf(serverCopy) }),
-      })
+): HashMap.HashMap<LogicalReference.Key, string> =>
+  HashMap.fromIterable(
+    Arr.filterMap(externalReferenceCandidates, ([externalReference, candidates]) =>
+      Option.map(
+        onlyElement(RecordWithCandidates.resourceFoundByIdentifier(candidates)),
+        (serverCopy) =>
+          [LogicalReference.key(externalReference), literalReferenceOf(serverCopy)] as const
+      )
     )
   )
 
 /**
- * Where a reference to each record of `plan` lands, as a reference table.
+ * Where a reference to each record of `plan` lands, as a reference table
+ * read through `recordKeyIndex`.
  *
  * @param now - The instant the name a stub shows a person by is judged at
+ * @param recordKeyIndex - The record key index of the plan `plan` is with
+ *   other choices (`ResolutionMemo.Type`'s)
  * @param plan - The plan, its choices made
  * @param ids - The id each record that is written or linked is written under
  *   or links to
@@ -160,27 +135,17 @@ const externalTargetsOf = (
  */
 const landReferences = (
   now: DateTime.DateTime,
+  recordKeyIndex: RecordKeyIndex.Type,
   plan: ImportPlan.Type,
   ids: HashMap.HashMap<RecordKey.Type, string>
-): ReferenceTable.Type => {
-  const recordTargets = Arr.filterMap(plan.entries, (entry) =>
-    Option.map(targetOf(now, ids, entry), (target): RecordTarget => ({
-      record: entry.record,
-      target,
-    }))
-  )
-  return ReferenceTable.make({
-    logicalReferences: [
-      ...namedTargetsOf(plan.recordReferences, recordTargets),
-      ...externalTargetsOf(plan.externalReferenceCandidates),
-    ],
-    provisionalLiterals: recordTargets.flatMap(({ record, target }) =>
-      record.provisionalLiterals.map((provisionalLiteral) => ({ provisionalLiteral, target }))
-    ),
-    sourceUrls: Arr.filterMap(recordTargets, ({ record, target }) =>
-      Option.map(IncomingRecord.sourceUrlOf(record), (sourceUrl) => ({ sourceUrl, target }))
-    ),
-  })
-}
+): ReferenceTable.Type => ({
+  recordKeyIndex,
+  targets: HashMap.fromIterable(
+    Arr.filterMap(plan.entries, (entry) =>
+      Option.map(targetOf(now, ids, entry), (target) => [entry.record.key, target] as const)
+    )
+  ),
+  externalLinks: externalLinksOf(plan.externalReferenceCandidates),
+})
 
 export { landReferences }

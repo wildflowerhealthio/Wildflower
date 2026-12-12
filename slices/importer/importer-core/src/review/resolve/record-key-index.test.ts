@@ -284,6 +284,23 @@ describe('RecordKeyIndex.namedRecordKeysIn', () => {
     expect(named).toEqual({ 'author[0]': keyOf(sourceFile) })
   })
 
+  it('should name the first record written under a provisional literal two records share, one file picked twice', () => {
+    // Arrange
+    const pickedAgain = copyOf(sourceFile.resource, 'source-file', 'b.har', {
+      provisionalId: sourceFile.provisionalId,
+    })
+    const sharingIndex = RecordKeyIndex.fromPlan(planOf([sourceFile, pickedAgain]))
+
+    // Act
+    const named = namedBy(
+      prescriptionNaming({ subject: { reference: SOURCE_FILE_LITERAL } }),
+      sharingIndex
+    )
+
+    // Assert
+    expect(named).toEqual({ subject: keyOf(sourceFile) })
+  })
+
   it('should name nothing by a literal no record is written under or read from', () => {
     // Act
     const named = namedBy(prescriptionNaming({ subject: { reference: 'Patient/elsewhere' } }))

@@ -1,9 +1,13 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
-import { LogicalReference, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
-import { Option } from 'effect'
+import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import { ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
+import { DateTime, HashMap, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { detached, SOURCE, tyraWire } from '../../testing/import-plan.test-helpers.ts'
+import { type ImportPlan, PlacedResource, RecordChoice } from '../../domain/index.ts'
+import { copyOf, detached, SOURCE, tyraWire } from '../../testing/import-plan.test-helpers.ts'
+import { planWith } from '../../testing/resolve-plan.test-helpers.ts'
+import { landReferences } from './land-references.ts'
+import * as RecordKeyIndex from './record-key-index.ts'
 import * as ReferenceTable from './reference-table.ts'
 
 /**
@@ -11,88 +15,127 @@ import * as ReferenceTable from './reference-table.ts'
  * record landed on its target, a stub's display, and what a stub leaves.
  */
 
+/** The instant a stub's name for a person is judged at. */
+const NOW = DateTime.unsafeMake('2026-01-01T00:00:00Z')
+
 const SOURCE_URL = 'https://source.example/fhir/Binary/b-1'
 
-const tyraReference = LogicalReference.make(
-  'Patient',
-  Option.getOrThrow(DetachedResource.keyIdentifierOf(detached(tyraWire('tyra'))))
-)
-
-/** The stub of Tyra, by her key identifier, showing `display`. */
-const tyraStub = (display: Option.Option<string>): ReferenceTable.Target =>
-  ReferenceTable.Stub({
-    resourceType: 'Patient',
-    keyIdentifier: Option.some(tyraReference.identifier[0]),
-    display,
+/** A copy of `wire` under the provisional id `stage-<name>`, titled `Lab report`, with `overrides` over it. */
+const stagedCopyOf = (
+  name: string,
+  wire: object,
+  overrides: Partial<PlacedResource.Type> = {}
+): PlacedResource.Type =>
+  copyOf(detached(wire), name, 'a.har', {
+    title: 'Lab report',
+    provisionalId: { _tag: 'Minted', id: `stage-${name}` },
+    ...overrides,
   })
 
-/** A source file naming Tyra by her provisional literal, its attachment by the source's URL, read from `source`. */
-const sourceFile = detached({
+const tyra = stagedCopyOf('tyra', tyraWire('tyra'))
+const binary = stagedCopyOf(
+  'binary',
+  { resourceType: 'Binary', contentType: 'text/plain' },
+  { sourceUrl: Option.some(new URL(SOURCE_URL)) }
+)
+
+/** A source file naming Tyra and the Binary by their provisional literals, its attachment by the source's URL, read from itself. */
+const sourceFileWire = {
   resourceType: 'DocumentReference',
   status: 'current',
   meta: { source: 'DocumentReference/stage-file' },
   subject: { reference: 'Patient/stage-tyra' },
   author: [{ reference: 'Binary/stage-binary' }],
   content: [{ attachment: { contentType: 'text/plain', url: SOURCE_URL } }],
-})
+}
+const sourceFile = stagedCopyOf('file', sourceFileWire)
+
+/** The table `plan` lands, each record written under the id `ids` gives it by its copy. */
+const tableOf = (
+  plan: ImportPlan.Type,
+  ids: readonly (readonly [PlacedResource.Type, string])[] = []
+): ReferenceTable.Type =>
+  landReferences(
+    NOW,
+    RecordKeyIndex.fromPlan(plan),
+    plan,
+    HashMap.fromIterable(ids.map(([copy, id]) => [PlacedResource.recordKeyOf(copy), id] as const))
+  )
+
+/** `copies`, none of them added. */
+const notAdding = (copies: readonly PlacedResource.Type[]): ImportPlan.Type =>
+  planWith(
+    copies,
+    copies.map((copy) => [copy, RecordChoice.DontAdd()] as const)
+  )
 
 describe('ReferenceTable.resolve', () => {
   it('should land each way of naming a record with a literal target on its literal', () => {
     // Arrange
-    const table = ReferenceTable.make({
-      logicalReferences: [],
-      provisionalLiterals: [
-        {
-          provisionalLiteral: 'Patient/stage-tyra',
-          target: ReferenceTable.Literal({ literalReference: 'Patient/p-1' }),
-        },
-        {
-          provisionalLiteral: 'DocumentReference/stage-file',
-          target: ReferenceTable.Literal({ literalReference: 'DocumentReference/f-1' }),
-        },
-      ],
-      sourceUrls: [
-        {
-          sourceUrl: new URL(SOURCE_URL),
-          target: ReferenceTable.Literal({ literalReference: 'Binary/b-new' }),
-        },
-      ],
-    })
+    const copies = [tyra, binary, sourceFile]
+    const table = tableOf(
+      planWith(
+        copies,
+        copies.map((copy) => [copy, RecordChoice.SaveAsNewRecord()] as const)
+      ),
+      [
+        [tyra, 'p-1'],
+        [binary, 'b-new'],
+        [sourceFile, 'f-1'],
+      ]
+    )
 
     // Act
-    const resolved = ReferenceTable.resolve(table, sourceFile)
+    const resolved = ReferenceTable.resolve(table, sourceFile.resource)
 
     // Assert
     expect(resolved).toMatchObject({
       meta: { source: 'DocumentReference/f-1' },
       subject: { reference: 'Patient/p-1' },
+      author: [{ reference: 'Binary/b-new' }],
       content: [{ attachment: { url: 'Binary/b-new' } }],
+    })
+  })
+
+  it('should leave a source URL that two records were read from, landing on two literals, as it is, as a literal or an attachment URL', () => {
+    // Arrange
+    const servedAt = { sourceUrl: Option.some(new URL(SOURCE_URL)) }
+    const tyraServed = stagedCopyOf('tyra-a', tyraWire('tyra-a'), servedAt)
+    const tyraServedAgain = stagedCopyOf('tyra-b', tyraWire('tyra-b'), servedAt)
+    const copies = [tyraServed, tyraServedAgain]
+    const table = tableOf(
+      planWith(
+        copies,
+        copies.map((copy) => [copy, RecordChoice.SaveAsNewRecord()] as const)
+      ),
+      [
+        [tyraServed, 'p-1'],
+        [tyraServedAgain, 'p-2'],
+      ]
+    )
+    const naming = detached({
+      resourceType: 'DocumentReference',
+      status: 'current',
+      author: [{ reference: SOURCE_URL }],
+      content: [{ attachment: { contentType: 'text/plain', url: SOURCE_URL } }],
+    })
+
+    // Act
+    const resolved = ReferenceTable.resolve(table, naming)
+
+    // Assert
+    expect(resolved).toMatchObject({
+      author: [{ reference: SOURCE_URL }],
+      content: [{ attachment: { url: SOURCE_URL } }],
     })
   })
 
   it('should make a provisional literal a stub by the record’s type and key, by its type and display alone with no key identifier, and leave a source URL and meta.source with a stub target as they are', () => {
     // Arrange
-    const keylessStub = (resourceType: 'Binary' | 'DocumentReference'): ReferenceTable.Target =>
-      ReferenceTable.Stub({
-        resourceType,
-        keyIdentifier: Option.none(),
-        display: Option.some('Lab report'),
-      })
-    const table = ReferenceTable.make({
-      logicalReferences: [],
-      provisionalLiterals: [
-        { provisionalLiteral: 'Patient/stage-tyra', target: tyraStub(Option.some('Tyra Ashford')) },
-        { provisionalLiteral: 'Binary/stage-binary', target: keylessStub('Binary') },
-        {
-          provisionalLiteral: 'DocumentReference/stage-file',
-          target: keylessStub('DocumentReference'),
-        },
-      ],
-      sourceUrls: [{ sourceUrl: new URL(SOURCE_URL), target: keylessStub('Binary') }],
-    })
+    const table = tableOf(notAdding([tyra, binary, sourceFile]))
 
     // Act
-    const resolved = ReferenceTable.resolve(table, sourceFile)
+    const resolved = ReferenceTable.resolve(table, sourceFile.resource)
 
     // Assert
     expect(resolved).toMatchObject({
@@ -110,16 +153,7 @@ describe('ReferenceTable.resolve', () => {
 
   it('should give a logical reference to a stub the stub’s display only when it has none of its own', () => {
     // Arrange
-    const table = ReferenceTable.make({
-      logicalReferences: [
-        {
-          logicalReference: tyraReference,
-          target: tyraStub(Option.some('Tyra Ashford')),
-        },
-      ],
-      provisionalLiterals: [],
-      sourceUrls: [],
-    })
+    const table = tableOf(notAdding([tyra]))
     const named = (display: string | null): DetachedResource.Type =>
       detached({
         resourceType: 'Observation',
@@ -141,12 +175,7 @@ describe('ReferenceTable.resolve', () => {
 
   it('should write no display on a stub that has none, by a logical reference or a provisional literal', () => {
     // Arrange
-    const noDisplay = tyraStub(Option.none())
-    const table = ReferenceTable.make({
-      logicalReferences: [{ logicalReference: tyraReference, target: noDisplay }],
-      provisionalLiterals: [{ provisionalLiteral: 'Patient/stage-tyra', target: noDisplay }],
-      sourceUrls: [],
-    })
+    const table = tableOf(notAdding([stagedCopyOf('tyra', tyraWire('tyra', { name: [] }))]))
     const naming = (subject: object): DetachedResource.Type =>
       detached({ resourceType: 'Observation', status: 'final', code: { text: 'A1c' }, subject })
 

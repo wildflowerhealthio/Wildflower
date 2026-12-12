@@ -43,20 +43,22 @@ const recordKeysUnderEach = <IndexKey>(
  * choices, so these do not either.
  *
  * @remarks
- * A provisional literal gives its record's key and the keys of the records
- * its key identifier names. A reference that lands on the record's stub
- * is looked up again by that identifier, under the reference's own type.
  * An identifier gives the keys of the records it names, whatever their
  * type. A logical reference gives the key of the one record the plan says
  * it names (`RecordReferences.Type`'s `named`).
  */
 interface Type {
-  /** Under each provisional literal, the key of the record Place wrote under it, then the keys of the records its key identifier names. */
+  /** Under each provisional literal, the keys of the records Place wrote under it, in plan order. */
   readonly byProvisionalLiteral: RecordKeysBy<string>
   readonly byIdentifier: RecordKeysBy<IdentifierAndReference.QualifiedIdentifierType>
   readonly bySourceUrl: RecordKeysBy<URL>
   /** The key of the record each logical reference names, by `LogicalReference.key`. */
   readonly byLogicalReference: HashMap.HashMap<LogicalReference.Key, RecordKey.Type>
+  /** Each record's key identifier, by its key; a record with none is absent. */
+  readonly keyIdentifiers: HashMap.HashMap<
+    RecordKey.Type,
+    IdentifierAndReference.QualifiedIdentifierType
+  >
 }
 
 /**
@@ -78,46 +80,80 @@ const sourceUrlTextOf = ({ href }: URL): string => href
 
 /**
  * The record key index of `plan`: the keys of its records by each
- * provisional literal, identifier and source URL that names them.
+ * provisional literal, identifier and source URL that names them, and each
+ * record's key identifier.
  */
-const fromPlan = (plan: ImportPlan.Type): Type => {
-  const byIdentifier = TextKeyedMap.fromGroupedEntries({
+const fromPlan = (plan: ImportPlan.Type): Type => ({
+  byProvisionalLiteral: TextKeyedMap.fromGroupedEntries({
+    textOf: Function.identity,
+    entries: plan.entries.flatMap(({ record }) =>
+      record.provisionalLiterals.map(
+        (provisionalLiteral) => [provisionalLiteral, record.key] as const
+      )
+    ),
+  }),
+  byIdentifier: TextKeyedMap.fromGroupedEntries({
     textOf: identifierTextOf,
     entries: plan.recordReferences.named.map(
       ({ logicalReference, key }) => [logicalReference.identifier[0], key] as const
     ),
-  })
-  /** The keys held under each provisional literal of `record`: its key, then the keys of the records its key identifier names. */
-  const keysUnderProvisionalLiteralsOf = (
-    record: IncomingRecord.Type
-  ): readonly RecordKey.Type[] => [
-    record.key,
-    ...recordKeysUnderEach(byIdentifier, Option.toArray(IncomingRecord.keyIdentifierOf(record))),
-  ]
-  return {
-    byProvisionalLiteral: TextKeyedMap.fromGroupedEntries({
-      textOf: Function.identity,
-      entries: plan.entries.flatMap(({ record }) =>
-        Arr.cartesian(record.provisionalLiterals, keysUnderProvisionalLiteralsOf(record))
-      ),
-    }),
-    byIdentifier,
-    bySourceUrl: TextKeyedMap.fromGroupedEntries({
-      textOf: sourceUrlTextOf,
-      entries: Arr.filterMap(plan.entries, ({ record }) =>
-        Option.map(
-          IncomingRecord.sourceUrlOf(record),
-          (sourceUrl) => [sourceUrl, record.key] as const
-        )
-      ),
-    }),
-    byLogicalReference: HashMap.fromIterable(
-      plan.recordReferences.named.map(
-        ({ logicalReference, key }) => [LogicalReference.key(logicalReference), key] as const
+  }),
+  bySourceUrl: TextKeyedMap.fromGroupedEntries({
+    textOf: sourceUrlTextOf,
+    entries: Arr.filterMap(plan.entries, ({ record }) =>
+      Option.map(
+        IncomingRecord.sourceUrlOf(record),
+        (sourceUrl) => [sourceUrl, record.key] as const
       )
     ),
-  }
-}
+  }),
+  byLogicalReference: HashMap.fromIterable(
+    plan.recordReferences.named.map(
+      ({ logicalReference, key }) => [LogicalReference.key(logicalReference), key] as const
+    )
+  ),
+  keyIdentifiers: HashMap.fromIterable(
+    Arr.filterMap(plan.entries, ({ record }) =>
+      Option.map(
+        IncomingRecord.keyIdentifierOf(record),
+        (identifier) => [record.key, identifier] as const
+      )
+    )
+  ),
+})
+
+/**
+ * The keys of the records Place wrote under `provisionalLiteral`, in plan
+ * order: one, unless two records share it (one file picked twice, #1555).
+ */
+const recordKeysUnderProvisionalLiteral = (
+  { byProvisionalLiteral }: Type,
+  provisionalLiteral: string
+): readonly RecordKey.Type[] => TextKeyedMap.listAt(byProvisionalLiteral, provisionalLiteral)
+
+/**
+ * The keys of the records read from `url`, a literal or an
+ * `Attachment.url`, as their source URL, in plan order; none when it is
+ * not an absolute URL.
+ *
+ * @remarks
+ * When no record has a source URL, as in most groups of files, `url` is
+ * not parsed.
+ */
+const recordKeysUnderSourceUrl = ({ bySourceUrl }: Type, url: string): readonly RecordKey.Type[] =>
+  TextKeyedMap.isEmpty(bySourceUrl)
+    ? []
+    : Option.fromNullable(URL.parse(url)).pipe(
+        Option.map((sourceUrl) => TextKeyedMap.listAt(bySourceUrl, sourceUrl)),
+        Option.getOrElse(() => [])
+      )
+
+/** The key of the one record the plan says `unlinkedReference` names (`RecordReferences.Type`'s `named`). */
+const recordKeyNamedByLogicalReference = (
+  { byLogicalReference }: Type,
+  unlinkedReference: LogicalReference.Type
+): Option.Option<RecordKey.Type> =>
+  HashMap.get(byLogicalReference, LogicalReference.key(unlinkedReference))
 
 /**
  * The keys of the records `resource` can reach, each once. Its references
@@ -125,7 +161,10 @@ const fromPlan = (plan: ImportPlan.Type): Type => {
  * `meta.source`.
  *
  * - A reference's literal can be a record's provisional literal or its
- *   source URL.
+ *   source URL. A provisional literal also reaches the records its
+ *   record's key identifier names, whatever their type: a reference that
+ *   lands on that record's stub is looked up again by that identifier,
+ *   under the reference's own type.
  * - A reference's identifier, when qualified, can name records.
  * - An attachment's URL can be a record's source URL.
  * - `meta.source` can be a record's provisional literal.
@@ -140,7 +179,7 @@ const fromPlan = (plan: ImportPlan.Type): Type => {
  * can be more than the ones it names (`RecordReferences.Type`'s `named`).
  */
 const reachableFrom = (
-  { byProvisionalLiteral, byIdentifier, bySourceUrl }: Type,
+  { byProvisionalLiteral, byIdentifier, bySourceUrl, keyIdentifiers }: Type,
   resource: FhirResource
 ): readonly RecordKey.Type[] => {
   const references = ResourceReferences.collect(resource).map(({ reference }) => reference)
@@ -158,9 +197,16 @@ const reachableFrom = (
     [...referenceLiterals, ...ResourceAttachments.collectUrls(resource)],
     (text) => Option.fromNullable(URL.parse(text))
   )
+  /** `key`, then the keys of the records its record's key identifier names. */
+  const withKeyIdentifierNames = (key: RecordKey.Type): readonly RecordKey.Type[] => [
+    key,
+    ...recordKeysUnderEach(byIdentifier, Option.toArray(HashMap.get(keyIdentifiers, key))),
+  ]
   return dedupeInOrderBy(
     [
-      ...recordKeysUnderEach(byProvisionalLiteral, possibleProvisionalLiterals),
+      ...recordKeysUnderEach(byProvisionalLiteral, possibleProvisionalLiterals).flatMap(
+        withKeyIdentifierNames
+      ),
       ...recordKeysUnderEach(byIdentifier, referenceIdentifiers),
       ...recordKeysUnderEach(bySourceUrl, possibleSourceUrls),
     ],
@@ -169,19 +215,16 @@ const reachableFrom = (
 }
 
 /**
- * The key of the record `literal` names: the record written under it, as
- * a provisional literal, else the record read from it, as a source URL.
+ * The key of the record `literal` names: the first record written under
+ * it, as a provisional literal, else the first record read from it, as a
+ * source URL.
  */
 const recordKeyUnderLiteral = (
-  { byProvisionalLiteral, bySourceUrl }: Type,
+  recordKeyIndex: Type,
   literal: string
 ): Option.Option<RecordKey.Type> =>
-  Arr.head(TextKeyedMap.listAt(byProvisionalLiteral, literal)).pipe(
-    Option.orElse(() =>
-      Option.fromNullable(URL.parse(literal)).pipe(
-        Option.flatMap((sourceUrl) => Arr.head(TextKeyedMap.listAt(bySourceUrl, sourceUrl)))
-      )
-    )
+  Arr.head(recordKeysUnderProvisionalLiteral(recordKeyIndex, literal)).pipe(
+    Option.orElse(() => Arr.head(recordKeysUnderSourceUrl(recordKeyIndex, literal)))
   )
 
 /**
@@ -191,9 +234,12 @@ const recordKeyUnderLiteral = (
  * record the plan says it names. `None` when it names none of them.
  *
  * @remarks
- * It follows where resolving lands a reference (`landReferences`), so the
- * record a reference names is the one it is resolved to. Several records
- * can carry one identifier: the plan names at most one of them by it.
+ * It reads the index as the reference table does when it lands a
+ * reference (`ReferenceTable.resolve`), so the record a reference names is
+ * the one it is resolved to. Several records can carry one identifier: the
+ * plan names at most one of them by it. Where two records share a
+ * provisional literal (#1555), it names the first, and the table lands on
+ * the last with a target.
  */
 const recordKeyNamedBy = (
   recordKeyIndex: Type,
@@ -204,7 +250,7 @@ const recordKeyNamedBy = (
     Option.orElse(() =>
       LogicalReference.tryFromReference(heldReference).pipe(
         Option.flatMap((unlinkedReference) =>
-          HashMap.get(recordKeyIndex.byLogicalReference, LogicalReference.key(unlinkedReference))
+          recordKeyNamedByLogicalReference(recordKeyIndex, unlinkedReference)
         )
       )
     )
@@ -221,5 +267,12 @@ const namedRecordKeysIn = (recordKeyIndex: Type, resource: FhirResource): NamedR
     )
   )
 
-export { fromPlan, namedRecordKeysIn, reachableFrom }
+export {
+  fromPlan,
+  namedRecordKeysIn,
+  reachableFrom,
+  recordKeyNamedByLogicalReference,
+  recordKeysUnderProvisionalLiteral,
+  recordKeysUnderSourceUrl,
+}
 export type { NamedRecordKeys, Type }
