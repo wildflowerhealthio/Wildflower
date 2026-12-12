@@ -36,6 +36,7 @@ describe('TextKeyedMap', () => {
 
     // Assert
     expect(read).toEqual([Option.some('x'), Option.some('y'), Option.none()])
+    expect(TextKeyedMap.isEmpty(map)).toBe(false)
   })
 
   it('should hold nothing when empty', () => {
@@ -44,9 +45,10 @@ describe('TextKeyedMap', () => {
 
     // Assert
     expect({
+      isEmpty: TextKeyedMap.isEmpty(map),
       values: TextKeyedMap.toValues(map),
       read: TextKeyedMap.get(map, new URL('https://a.example/x')),
-    }).toEqual({ values: [], read: Option.none() })
+    }).toEqual({ isEmpty: true, values: [], read: Option.none() })
   })
 
   it('should set, change and remove the value under a key by what modify gives', () => {

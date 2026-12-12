@@ -1,16 +1,21 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import {
   type FhirResource,
   type FhirResourceWithId,
   literalReferenceOf,
-  LogicalReference,
   ResourceReferences,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { HashSet, Option } from 'effect'
+import { DateTime, HashMap, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import {
+  type ImportPlan,
+  PlacedResource,
+  RecordChoice,
+  type RecordKey,
+} from '../../domain/index.ts'
 import { Contribution } from '../../merging/index.ts'
 import {
+  copyOf,
   detached,
   OTHER_SOURCE,
   SOURCE,
@@ -18,8 +23,11 @@ import {
   storedTyra,
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
+import { planWith } from '../../testing/resolve-plan.test-helpers.ts'
 import * as ExistingWrites from './existing-writes.ts'
-import * as ReferenceTable from './reference-table.ts'
+import { landReferences } from './land-references.ts'
+import * as RecordKeyIndex from './record-key-index.ts'
+import type * as ReferenceTable from './reference-table.ts'
 
 /**
  * Covers what is written for one existing record an import contributes to,
@@ -33,12 +41,20 @@ const contributionTo = (
   fieldsTaken: HashSet.HashSet<string>
 ): Contribution.Type => Contribution.TakenFields({ existing, incomingResource, fieldsTaken })
 
-/** A reference table landing nothing, so no reference gains a link. */
-const NO_LINKS = ReferenceTable.make({
-  logicalReferences: [],
-  provisionalLiterals: [],
-  sourceUrls: [],
-})
+/** The table `plan` lands, each record written under the id `ids` holds under its key. */
+const tableOf = (
+  plan: ImportPlan.Type,
+  ids: HashMap.HashMap<RecordKey.Type, string> = HashMap.empty()
+): ReferenceTable.Type =>
+  landReferences(
+    DateTime.unsafeMake('2026-01-01T00:00:00Z'),
+    RecordKeyIndex.fromPlan(plan),
+    plan,
+    ids
+  )
+
+/** A reference table of a plan with no records, so no reference gains a link. */
+const NO_LINKS = tableOf(planWith([]))
 
 describe('ExistingWrites.writeOfOneExisting', () => {
   it.each([
@@ -99,31 +115,28 @@ describe('ExistingWrites.writeOfOneExisting, an unlinked reference of the existi
       { type: 'Practitioner', identifier: { system: SOURCE, value: 'dr-brown' }, display: 'Dr. B' },
     ],
   })
-  const drBrownReference = LogicalReference.make(
-    'Practitioner',
-    Option.getOrThrow(
-      DetachedResource.keyIdentifierOf(
-        detached({
-          resourceType: 'Practitioner',
-          identifier: [{ system: SOURCE, value: 'dr-brown' }],
-        })
-      )
-    )
+  /** Dr. Brown, keyed by the identifier the server record names him by. */
+  const drBrown = copyOf(
+    detached({
+      resourceType: 'Practitioner',
+      identifier: [{ system: SOURCE, value: 'dr-brown' }],
+    }),
+    'dr-brown'
   )
   /** A contribution that takes nothing and adds no identifier, so only a link can cause a write. */
   const takingNothing = [
     contributionTo(storedWithUnlinked, detached(tyraWire('tyra')), HashSet.empty()),
   ] as const
-  const tableLanding = (target: ReferenceTable.Target): ReferenceTable.Type =>
-    ReferenceTable.make({
-      logicalReferences: [{ logicalReference: drBrownReference, target }],
-      provisionalLiterals: [],
-      sourceUrls: [],
-    })
+  /** The table of a plan with Dr. Brown given `choice`, saved as new or merged under `pr-1`. */
+  const tableChoosing = (choice: RecordChoice.Type): ReferenceTable.Type =>
+    tableOf(
+      planWith([drBrown], [[drBrown, choice]]),
+      HashMap.make([PlacedResource.recordKeyOf(drBrown), 'pr-1'])
+    )
 
   it('should write the existing record with the reference linked, its type, identifier and display kept, when the table lands it on a literal', () => {
     // Arrange
-    const table = tableLanding(ReferenceTable.Literal({ literalReference: 'Practitioner/pr-1' }))
+    const table = tableChoosing(RecordChoice.SaveAsNewRecord())
 
     // Act
     const written = Option.map(
@@ -155,13 +168,7 @@ describe('ExistingWrites.writeOfOneExisting, an unlinked reference of the existi
 
   it('should write nothing when the table lands the reference on a stub', () => {
     // Arrange
-    const table = tableLanding(
-      ReferenceTable.Stub({
-        resourceType: 'Practitioner',
-        keyIdentifier: Option.some(drBrownReference.identifier[0]),
-        display: Option.some('Dr. Brown'),
-      })
-    )
+    const table = tableChoosing(RecordChoice.DontAdd())
 
     // Act
     const written = Option.map(
