@@ -126,7 +126,6 @@ const renderPage = (initial: Review): ((step: (review: Review) => Review) => voi
         <ImportPlanPage
           review={review}
           writeFailure={Option.none()}
-          writeInFlight={false}
           requestedSettings={RequestedSettings.empty}
           settingsStatus={SettingsStatus.Applied()}
           choicesNotKept={0}
