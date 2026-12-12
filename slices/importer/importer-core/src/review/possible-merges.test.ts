@@ -512,16 +512,16 @@ const storedBare = stored({ ...tyraWire('tyra'), id: 's-2' })
 /** A stored Tyra stating her gender as {@link tyraWithPhone} does, which no search finds. */
 const storedPicked = stored({ ...tyraWire('tyra', { gender: 'female' }), id: 's-3' })
 
-/** The plan of `tyraWithPhone` alone, matched by name, as probable, to each of `matchedByName`. */
-const planOfTyraMatchedByName = (
-  ...matchedByName: Arr.NonEmptyReadonlyArray<FhirResourceWithId>
+/** The plan of `tyraWithPhone` alone, fuzzy matched, as probable, to each of `fuzzyMatched`. */
+const planOfTyraFuzzyMatched = (
+  ...fuzzyMatched: Arr.NonEmptyReadonlyArray<FhirResourceWithId>
 ): ImportPlan.Type =>
   planOf(
     [tyraWithPhone],
     serverHolding([
       [
         PlacedResource.recordKeyOf(tyraWithPhone),
-        fuzzyMatches(...Arr.map(matchedByName, (resource) => [resource, 'probable'] as const)),
+        fuzzyMatches(...Arr.map(fuzzyMatched, (resource) => [resource, 'probable'] as const)),
       ],
     ])
   )
@@ -529,7 +529,7 @@ const planOfTyraMatchedByName = (
 describe('possibleMergesOfRecord', () => {
   it('should give a record that does not need a decision its possible merges too', () => {
     // Arrange
-    const plan = planOfTyraMatchedByName(storedWithPhone)
+    const plan = planOfTyraFuzzyMatched(storedWithPhone)
     const key = PlacedResource.recordKeyOf(tyraWithPhone)
 
     // Act
@@ -569,7 +569,7 @@ describe('possibleMergesOfRecord', () => {
 describe('possibleMergeInto', () => {
   it('should find the possible merge into a server record, and none for a server record that is not one', () => {
     // Arrange
-    const possibleMerges = possibleMergesOf(planOfTyraMatchedByName(storedWithPhone))
+    const possibleMerges = possibleMergesOf(planOfTyraFuzzyMatched(storedWithPhone))
     const key = PlacedResource.recordKeyOf(tyraWithPhone)
 
     // Act

@@ -64,7 +64,7 @@ const stepArbitrary: fc.Arbitrary<Step> = fc.oneof(
   fc.record({ _tag: fc.constant('ReadAgain' as const), nameSuffix: fc.constantFrom('', ' Jr') })
 )
 
-/** The server resources `searchResult` found, exactly or by name, in its order. */
+/** The server resources `searchResult` found, as exact or fuzzy matches, in its order. */
 const resourcesFoundBy = (
   searchResult: ResourceMatch.SearchResult
 ): readonly FhirResourceWithId[] => [

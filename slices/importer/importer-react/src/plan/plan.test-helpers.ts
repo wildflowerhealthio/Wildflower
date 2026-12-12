@@ -156,19 +156,19 @@ const probableMatch = (resource: FhirResourceWithId): ResourceMatch.FuzzyMatch =
 })
 
 /**
- * `record` as it needs a decision: matched by name to `matchesByName`, others
+ * `record` as it needs a decision: fuzzy matched to `fuzzyMatchesFound`, others
  * referencing it, and suggested `suggested` (`None` to leave it undecided).
  */
 const needingDecision = (
   record: IncomingRecord.Type,
-  matchesByName: readonly ResourceMatch.FuzzyMatch[],
+  fuzzyMatchesFound: readonly ResourceMatch.FuzzyMatch[],
   suggested: Option.Option<RecordChoice.Type> = Option.none()
 ): PlanEntry.Type =>
   PlanEntry.make(
     RecordWithCandidates.make(countingMinter(), {
       record: record,
-      searchResult: Arr.isNonEmptyReadonlyArray(matchesByName)
-        ? fuzzyMatches(...matchesByName)
+      searchResult: Arr.isNonEmptyReadonlyArray(fuzzyMatchesFound)
+        ? fuzzyMatches(...fuzzyMatchesFound)
         : ResourceMatch.NothingFound(),
       serverRecordUnderDerivedId: Option.none(),
     }),
