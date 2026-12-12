@@ -257,7 +257,9 @@ sits above `http-extraction` and below every binding.
   mints the source file it came from, because the id is a hash of its bytes and its
   name. The picker runs each registered format's `detect` on every file
   staged, and stages it as recognised by the first format that claims it
-  (a file none claims is staged by name and never sent), so
+  (a file none claims is staged by name and never sent; a file from this
+  device whose bytes are already staged is skipped, and the picker says
+  so), so
   a batch may span formats — `importer-core`'s `readPickedFiles` splits the batch by
   the format that claims each pick, runs each format's `decode` on the picks
   it claimed under that format's default settings, and places what it decoded:
