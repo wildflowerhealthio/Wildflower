@@ -237,7 +237,7 @@ kept beside its record.
 - **A keyed record** is `Derived`: stored under
   `localResourceId(key.system, resourceType, key.value)`, the derivation
   above, so a re-import of the same record lands on the same id. Its provisional
-  id derives it once, and carries the key as a qualified identifier.
+  id derives it once.
 - **A keyless record** is `Minted`: stored under an id minted for it, a random
   UUID (`randomResourceId`, injected so a test can count). A re-import of it
   is a second record.

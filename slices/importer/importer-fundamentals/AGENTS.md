@@ -158,7 +158,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   decoder builds one section per report, study or response URL and writes or
   detaches its own records, so a section carries no source base URL or
   system. A set's source files are minted by Place, never
-  decoded. **`writtenReferenceTitle(provisionalId, importerAssignedKey)`** is every decoded
+  decoded. **`writtenReferenceTitle(resourceType, provisionalId, importerAssignedKey)`** is every decoded
   record's review title, read off its `ProvisionalId`: for a `Derived` one
   the literal reference Place writes it under, `<Type>/<id>`, or
   `<Type> (<importerAssignedKey>)` for a `Minted` one, whose id changes on every
@@ -239,24 +239,21 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   referencing record's local key is. Nothing reads it back; a row says it is
   a placeholder by its `isPlaceholder`.
 - `src/provisional-id.ts` — the **`ProvisionalId`** namespace: where one
-  decoded record is written, decided by Place before anything is chosen for
-  any record of its set, as a FHIR server decides each transaction entry's id
-  before rewriting the references between them. **`Type`** is **`Derived`**
-  (`{ resourceType, id, identifier }`: a keyed record, the same location on
-  every import, its `id` `localResourceId(key.system, Type, key.value)` and
-  its `identifier` its key alone, `[identifier[0]]` as a
-  `QualifiedIdentifier`, so a `Derived` provisional id is the `LogicalReference` to its
-  record)
-  or **`Minted`** (`{ resourceType, id }`: a keyless record, a new location
-  every import), matched with `ProvisionalId.match`.
+  resource of a file set is written, decided by Place before anything is
+  chosen for any record of its set, as a FHIR server decides each transaction
+  entry's id before rewriting the references between them. **`Type`** is
+  **`Derived`** (`{ id }`: the same location on every import, a keyed
+  record's `localResourceId(key.system, Type, key.value)` or a source file's
+  content-derived id) or **`Minted`** (`{ id }`: a keyless record, a new
+  location every import), matched with `ProvisionalId.match`. It holds no
+  type: whoever reads one has the resource beside it.
   **`derived(resourceType, identifier)`** is the provisional id of a record keyed by
   `identifier`, its id derived there, once; **`make(resource, mintId)`** gives
   one record its own, `derived` from its key or minting a keyless one's id; a
   placeholder's provisional id is `derived` from the identifier of the reference that
-  calls for it. **`literalReference(provisionalId)`** is `<Type>/<id>`.
-  `importer-core`'s `PlacedResource.ProvisionalId` is the provisional id of any placed
-  resource, a source file included; a decoded record's is this one without
-  its key.
+  calls for it. **`literalReference(resourceType, provisionalId)`** is
+  `<Type>/<id>`. `importer-core`'s `PlacedResource` holds one for every placed
+  resource, a source file included.
 - `src/decode-function.ts` — the **`DecodeFunction`** namespace: a format's
   decode's signature **and the one constructor that builds it**. **`Type`** is
   the signature a `FileImporter` exposes (files and settings in, one

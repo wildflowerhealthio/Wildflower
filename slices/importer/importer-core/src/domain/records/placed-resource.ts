@@ -9,35 +9,12 @@ import {
   type DecodedFileSet,
   type FileImporter,
   FormatDecode,
-  ProvisionalId as DecodedRecordProvisionalId,
+  ProvisionalId,
 } from '@wildflowerhealthio/importer-fundamentals'
-import { Data, Option } from 'effect'
+import { Option } from 'effect'
 
 import type { FormatKind } from '../../formats/index.ts'
 import * as RecordKey from './record-key.ts'
-
-/**
- * A placed resource's provisional id, the id Place gave a copy: `Derived`,
- * the same on every import, from the key of a record keyed by identifier or
- * from a source file's content, so a server copy of the record from an
- * earlier import sits under it; or `Minted` for a decoded record with no key
- * identifier, new on every import.
- *
- * @remarks
- * Not `importer-fundamentals`' `ProvisionalId.Type`, imported here as
- * `DecodedRecordProvisionalId`: a decoded record's provisional id, which a
- * `Derived` one also carries the key identifier of. A source file's id is
- * derived from its content and has no key identifier to make a
- * `DecodedRecordProvisionalId.Derived` of, yet it is as stable across imports
- * as the id of a record keyed by identifier. A decoded record's
- * `ProvisionalId` here is its `DecodedRecordProvisionalId` without the key.
- */
-type ProvisionalId = Data.TaggedEnum<{
-  Derived: { readonly id: string }
-  Minted: { readonly id: string }
-}>
-
-const { Derived, Minted, $is: isProvisionalId } = Data.taggedEnum<ProvisionalId>()
 
 /**
  * One copy of a record, from one file set: the record as Place
@@ -60,7 +37,8 @@ interface Type {
   readonly resource: DetachedResource.Type
   /** The URL a source served the record at (`FileSetRecord.Type`'s `sourceUrl`). */
   readonly sourceUrl: Option.Option<URL>
-  readonly provisionalId: ProvisionalId
+  /** The id Place gave the copy (`ProvisionalId`). */
+  readonly provisionalId: ProvisionalId.Type
 }
 
 /**
@@ -78,10 +56,7 @@ const fromPlacedRow = (
   isPlaceholder,
   resource: { ...resource, id: null },
   sourceUrl: placed.record.sourceUrl,
-  provisionalId: DecodedRecordProvisionalId.match(placed.provisionalId, {
-    Derived: ({ id }) => Derived({ id }),
-    Minted: ({ id }) => Minted({ id }),
-  }),
+  provisionalId: placed.provisionalId,
 })
 
 /**
@@ -100,20 +75,16 @@ const fromSourceFile = (
   isPlaceholder: false,
   resource: { ...sourceFile, id: null },
   sourceUrl: Option.none(),
-  provisionalId: Derived({ id: sourceFile.id }),
+  provisionalId: ProvisionalId.Derived({ id: sourceFile.id }),
 })
-
-/** Whether Place derived `copy`'s id ({@link ProvisionalId}), so it is the same on every import. */
-const hasDerivedProvisionalId = (copy: Type): boolean =>
-  isProvisionalId('Derived')(copy.provisionalId)
 
 /** The literal reference Place gives `copy`, `<Type>/<id>` under its provisional id. */
 const provisionalLiteralOf = ({ resource, provisionalId }: Type): string =>
-  `${resource.resourceType}/${provisionalId.id}`
+  ProvisionalId.literalReference(resource.resourceType, provisionalId)
 
 /** The key of the record `copy` is a copy of (`RecordKey.make`). */
 const recordKeyOf = ({ resource, sourceUrl, importerAssignedKey }: Type): RecordKey.Type =>
   RecordKey.make({ resource, sourceUrl, importerAssignedKey })
 
-export { fromPlacedRow, fromSourceFile, hasDerivedProvisionalId, recordKeyOf, provisionalLiteralOf }
-export type { ProvisionalId, Type }
+export { fromPlacedRow, fromSourceFile, recordKeyOf, provisionalLiteralOf }
+export type { Type }

@@ -45,8 +45,7 @@ Part of the offline FHIR HAR importer epic (#489).
   the file set from what the reference says of it (`Placeholder`,
   `isPlaceholder`).
 - **Provisional id**: the id Place gives a resource before it is written,
-  derived from its key or its content, or minted (`ProvisionalId`,
-  `PlacedResource.ProvisionalId`).
+  derived from its key or its content, or minted (`ProvisionalId`).
 - **Importer-assigned key**: the key the importer gives each copy in a batch,
   its file set's prefix before the decoder's local key
   (`importerAssignedKey`, `RecordKey.ByImporterAssignedKey`).

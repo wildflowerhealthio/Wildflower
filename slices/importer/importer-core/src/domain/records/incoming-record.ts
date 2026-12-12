@@ -8,7 +8,7 @@ import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { IdentifierUnion } from '@wildflowerhealthio/fhir-r4/clients'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import type { ResourceType } from '@wildflowerhealthio/fhir-r4/resources'
-import type { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
+import type { FormatDecode, ProvisionalId } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Option, Order } from 'effect'
 
 import type { FormatKind } from '../../formats/index.ts'
@@ -38,7 +38,7 @@ interface Type {
   /** Whether no file brought the record: every placed resource of it is a placeholder, built from a reference to it. */
   readonly isPlaceholder: boolean
   /** The id Place gave the record: that of the placed resource that prevails. */
-  readonly provisionalId: PlacedResource.ProvisionalId
+  readonly provisionalId: ProvisionalId.Type
   /** The title the plan shows the record under. */
   readonly title: string
   /** The URL a source served the record at. */
@@ -137,7 +137,7 @@ const fromPlacedResources = (
 }
 
 /** The id Place gave the record. */
-const provisionalIdOf = (record: Type): PlacedResource.ProvisionalId => record.provisionalId
+const provisionalIdOf = (record: Type): ProvisionalId.Type => record.provisionalId
 
 /** Whether no file brought the record: a reference only named it. */
 const isPlaceholder = (record: Type): boolean => record.isPlaceholder
