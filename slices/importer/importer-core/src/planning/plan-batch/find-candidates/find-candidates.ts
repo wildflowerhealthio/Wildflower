@@ -106,20 +106,20 @@ const readServerRecordsByLiteralReference = (
 
 /**
  * The answers to an import's queries from what the server gave: each record
- * query's from its search result in `records` and the server record under
- * its derived literal reference, each external reference query's from the
- * exact matches of its search result in `externalReferences`.
+ * query's from its search result and the server record under its derived
+ * literal reference, each external reference query's from the exact matches
+ * of its search result.
  *
  * @returns One answer per query, in the queries' order
  */
 const answersOf = (
   candidateQueries: CandidateQueries.Type,
   serverRecordsByLiteralReference: HashMap.HashMap<string, FhirResourceWithId>,
-  { records, externalReferences }: SearchResults
+  searchResults: SearchResults
 ): Answers => ({
   candidateAnswers: Arr.zipWith(
     candidateQueries,
-    records,
+    searchResults.records,
     ({ derivedLiteralReference }, searchResult) =>
       CandidateAnswers.makeRecordAnswer({
         searchResult,
@@ -128,7 +128,7 @@ const answersOf = (
         ),
       })
   ),
-  externalReferenceAnswers: externalReferences.map(
+  externalReferenceAnswers: searchResults.externalReferences.map(
     ResourceMatch.resourcesFoundExactlyByIdentifierOf
   ),
 })
