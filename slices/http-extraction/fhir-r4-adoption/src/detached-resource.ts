@@ -47,7 +47,7 @@ type Detached<TResource extends FhirResource> = TResource extends unknown
  * literal). A `Binary` has no identifier to be named by: a reference or an
  * `Attachment.url` to one a FHIR server served is the server's absolute URL
  * for it, and its decoder gives the Binary that URL as its source URL. Place
- * (`adopt`) gives it the id it is stored under.
+ * gives it its provisional id.
  */
 type Type = Detached<FhirResource>
 
@@ -147,8 +147,8 @@ const keyIdentifier = (system: URL, value: string): IdentifierType => ({
  *
  * @remarks
  * How a decoder writing its records detached names another record it decodes:
- * `adopt` resolves it to the literal reference that record is stored under
- * when the record is in its file set.
+ * `resolveReferences` resolves it to the literal reference that record is
+ * stored under when the map it is given holds the record.
  */
 const logicalReferenceWire = (
   resourceType: FhirResource['resourceType'],
