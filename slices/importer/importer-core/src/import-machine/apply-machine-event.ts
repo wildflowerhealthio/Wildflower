@@ -134,8 +134,8 @@ const applyPlanningEventAtReviewing = ({
 /**
  * The Review machine's event, the import being at Reviewing. Write asked
  * while a read again is under way changes nothing. Finished, the import is
- * at Writing with the review handed on, the Writing machine started on
- * the resources of its write.
+ * at Writing, keeping the Review machine's state, the Writing machine
+ * started on the resources handed on.
  */
 const applyReviewEventAtReviewing = ({
   state,
@@ -152,12 +152,12 @@ const applyReviewEventAtReviewing = ({
         destinationWhenContinues: (reviewing) => State.Reviewing({ ...state, reviewing }),
         sideEffectWrapper: ({ sideEffect }: { readonly sideEffect: never }) =>
           Function.absurd(sideEffect),
-        transitionWhenFinished: ({ review, resources }) => {
+        transitionWhenFinished: (resources) => {
           const { destination: writingDestination, sideEffects: writingSideEffects } =
             WritingMachine.startWritingResources(resources)
           return {
             destination: State.Writing({
-              review,
+              reviewing: state.reviewing,
               writing: writingDestination,
               requestedSettings: state.requestedSettings,
               lastReadAgainFailure: state.lastReadAgainFailure,
@@ -170,7 +170,7 @@ const applyReviewEventAtReviewing = ({
         transitionWhenFailed: (failure: never) => Function.absurd(failure),
       })
 
-/** The Writing machine's event, the import being at Writing. Finished, the import is done. Failed, the review the write was handed on from is under review again, as it was, with why, and with each file set's requested settings and the last read again's failure as they were. */
+/** The Writing machine's event, the import being at Writing. Finished, the import is done, keeping the Review machine's state. Failed, the review the write was asked from is under review again, as it was, with why, and with each file set's requested settings and the last read again's failure as they were. */
 const applyWritingEventAtWriting = ({
   state,
   event: { event: writingEvent },
@@ -184,12 +184,12 @@ const applyWritingEventAtWriting = ({
     destinationWhenContinues: (writing) => State.Writing({ ...state, writing }),
     sideEffectWrapper: SideEffect.WritingMachine,
     transitionWhenFinished: () => ({
-      destination: State.Done({ review: state.review }),
+      destination: State.Done({ reviewing: state.reviewing }),
       sideEffects: [],
     }),
     transitionWhenFailed: (failure) => ({
       destination: State.Reviewing({
-        reviewing: ReviewMachine.resumeReviewing(state.review),
+        reviewing: ReviewMachine.resumeReviewing(state.reviewing.review),
         requestedSettings: state.requestedSettings,
         readAgain: Option.none(),
         lastReadAgainFailure: state.lastReadAgainFailure,

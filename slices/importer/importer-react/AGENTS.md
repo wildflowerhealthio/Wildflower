@@ -260,9 +260,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     The screen renders it for the `Reviewing`, `Writing` and `Done`
     phases, at the same place, so it stays mounted from Reviewing to
     Writing to Done. It takes that phase; the components under it read the
-    actions from the screen's context. Each
-    phase's case reads the `Review` the phase holds:
-    Reviewing's `reviewing.review`, and Writing's and Done's `review`. The import's machine makes the review, so the page resolves
+    actions from the screen's context. Each of the three
+    phases holds the Review machine's state alike, as `reviewing`, and the
+    page reads the `Review` off it (`reviewing.review`). The import's machine makes the review, so the page resolves
     nothing: a settings change, a write failure or the move to Writing
     keeps the same review. The `Review` holds the batch as read (its file
     sets, each with the settings it was read under), `readAt`, the `plan`, its `resolution`, `totals` and
@@ -270,9 +270,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     and derive none of them. It renders the `ImportPlanPage` at Reviewing
     and Writing, and the `WriteCompleteNotice` at Done, with the screen's
     Import more files (`onImportMoreFiles`). At Reviewing the
-    page's `writeFailure` is the phase's `lastWriteFailure` and its
-    `choicesNotKept` the count of the Review machine's `choicesNotKept`,
-    and its `editsNotKept` the count of the machine's `editsNotKept`.
+    page's `writeFailure` is the phase's `lastWriteFailure`. At Reviewing
+    and Writing its `choicesNotKept` is the count of the Review machine's
+    `choicesNotKept`, and its `editsNotKept` the count of the machine's
+    `editsNotKept`, so the lines stay through a write asked right after a
+    read again. At Writing it has no write failure.
     `settingsStatusOf({ requestedSettings, fileSets, isReadingAgain,
     lastReadAgainFailure })` gives the page's `SettingsStatus`:
     `ReadingAgain`, `Applied` or `NotApplied { fileSetIds, readAgainFailure }`,
@@ -955,8 +957,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     its element when the row moves among the changed rows.
   - `import-actions-provider.tsx` — `ImportActionsProvider`, which
     `ImporterScreen` puts around the review on screen with the screen's
-    actions and the Review machine at that review (its own at Reviewing,
-    `ReviewMachine.resumeReviewing` of the review at Writing and Done). A record's edit is made over where it starts, so a choice,
+    actions and the Review machine's state the phase holds (`reviewing`). A record's edit is made over where it starts, so a choice,
     a reset or a pick that moves where an edited record's edit starts
     removes the edit (importer-core's `PlanEntry.withChoice`, `PlanEntry.keepsEdit`):
     one into, out of, or between merges into different existing records.
