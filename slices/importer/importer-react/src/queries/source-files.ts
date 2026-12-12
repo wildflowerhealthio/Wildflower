@@ -89,6 +89,12 @@ interface SourceFileRow {
   /** The source file's title — its original file name — when it carries one. */
   readonly title: Option.Option<string>
   /**
+   * The base64 SHA-256 of the source file's bytes, its attachment's `hash`,
+   * when it carries one: what tells it is the same file as another the
+   * reviewer stages, without fetching its bytes.
+   */
+  readonly contentHash: Option.Option<string>
+  /**
    * When the stored resource was last written, when it states an instant.
    *
    * @remarks
@@ -153,7 +159,7 @@ const classifySourceFile = (resource: DocumentReference.Type): FormatKind | unde
  * search returned it (the coding matched), but the format is not
  * registered here, so the shell has no reader for it. A source file with no
  * logical id is dropped too: a row exists to be selected, and a selection
- * needs an id to fetch by. The title comes off the attachment and the date off
+ * needs an id to fetch by. The title and the hash come off the attachment and the date off
  * the resource's own `meta`; neither decodes the bytes, so listing a page never
  * pulls a single source file's contents onto the device.
  */
@@ -167,6 +173,7 @@ const rowsOf = (resources: readonly DocumentReference.Type[]): readonly SourceFi
       id: resource.id,
       format,
       title: Option.fromNullable(attachment?.title),
+      contentHash: Option.fromNullable(attachment?.hash),
       lastUpdated: Option.fromNullable(resource.meta?.lastUpdated),
       relatedReference: Option.fromNullable(resource.context?.related[0]),
     })
