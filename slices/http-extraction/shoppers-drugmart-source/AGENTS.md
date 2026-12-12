@@ -107,7 +107,7 @@ and `rexall-be-well-source` alike:
   Patient stands for the account. Place files it on the person its
   `authorizingPrescription` is for when that `MedicationRequest` is in the
   same import and its `subject` names a Patient there
-  (`importer-fundamentals`' `DecodedFileSet.adopt`). An
+  (`importer-fundamentals`' `DecodedFileSet.placedRecordsOf`). An
   `authorizingPrescription` naming a prescription the import does not hold
   stays logical: a `MedicationRequest` needs a `subject` a reference cannot
   supply, so Place adds no placeholder for it.
