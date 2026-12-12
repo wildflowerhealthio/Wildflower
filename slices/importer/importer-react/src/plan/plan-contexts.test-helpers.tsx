@@ -2,9 +2,10 @@
   Test helpers, never fast-refreshed: the contexts' component and the
   functions that build and render what they hold are exported together. */
 /**
- * The import plan page's two contexts, for a test that renders one of its
- * components without the page: the import's actions (`ImportActionsContext`)
- * and the `RecordSheetHost`'s `openRecord` (`OpenRecordActionContext`).
+ * The import plan page's three contexts, for a test that renders one of its
+ * components without the page: the import's actions (`ImportActionsContext`),
+ * whether the write is in flight (`WriteInFlightContext`) and the
+ * `RecordSheetHost`'s `openRecord` (`OpenRecordActionContext`).
  *
  * @packageDocumentation
  */
@@ -15,6 +16,7 @@ import type { JSX, ReactNode } from 'react'
 import type { ImportActions } from '../use-import-machine.ts'
 import { ImportActionsContext } from './import-actions-context.ts'
 import { OpenRecordActionContext } from './open-record-action-context.ts'
+import { WriteInFlightContext } from './write-in-flight-context.ts'
 
 /** A function the test does not expect called, named `name`: calling it throws, which fails the test. */
 const unexpected = (name: string) => (): never => {
@@ -46,41 +48,48 @@ const importActionsOf = (given: Partial<ImportActions> = {}): ImportActions => (
 interface PlanContextsProps {
   /** The import's actions, provided as they are: the same object on every render keeps a memoised row or card from rendering again. */
   readonly actions: ImportActions
+  /** Whether the write is in flight; not in flight if not given. */
+  readonly writeInFlight?: boolean
   /** The `RecordSheetHost`'s `openRecord`, provided as it is; one that fails the test when called if none is given. */
   readonly openRecord?: (key: RecordKey.Type) => void
   readonly children: ReactNode
 }
 
-/** `children` under the import plan page's two contexts, which hold `actions` and `openRecord`. */
+/** `children` under the import plan page's three contexts, which hold `actions`, `writeInFlight` and `openRecord`. */
 const PlanContexts = ({
   actions,
+  writeInFlight = false,
   openRecord = unexpectedOpenRecord,
   children,
 }: PlanContextsProps): JSX.Element => (
   <ImportActionsContext value={actions}>
-    <OpenRecordActionContext value={openRecord}>{children}</OpenRecordActionContext>
+    <WriteInFlightContext value={writeInFlight}>
+      <OpenRecordActionContext value={openRecord}>{children}</OpenRecordActionContext>
+    </WriteInFlightContext>
   </ImportActionsContext>
 )
 
 /**
  * `ui` rendered under {@link PlanContexts}, which hold the actions `actions`
- * gives (`importActionsOf`) and `openRecord`. The contexts are built once,
- * so the result's `rerender` renders again under the same actions and
- * `openRecord`.
+ * gives (`importActionsOf`), `writeInFlight` and `openRecord`. The contexts
+ * are built once, so the result's `rerender` renders again under the same
+ * actions, `writeInFlight` and `openRecord`.
  */
 const renderInPlanContexts = (
   ui: ReactNode,
   {
     actions = {},
+    writeInFlight,
     openRecord,
   }: {
     readonly actions?: Partial<ImportActions>
+    readonly writeInFlight?: boolean
     readonly openRecord?: (key: RecordKey.Type) => void
   } = {}
 ): RenderResult => {
   const providedActions = importActionsOf(actions)
   const InPlanContexts = ({ children }: { readonly children: ReactNode }): JSX.Element => (
-    <PlanContexts actions={providedActions} openRecord={openRecord}>
+    <PlanContexts actions={providedActions} writeInFlight={writeInFlight} openRecord={openRecord}>
       {children}
     </PlanContexts>
   )

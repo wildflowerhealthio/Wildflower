@@ -14,6 +14,7 @@ import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
 import { ManualInspectionRecords } from '../manual-inspection-records/manual-inspection-records.tsx'
 import { renderInPlanContexts } from '../plan-contexts.test-helpers.tsx'
 import { referencedRecordsOf } from '../wording/row-text.ts'
+import { WriteInFlightContext } from '../write-in-flight-context.ts'
 import type * as RowChoiceSelectModule from './automatic-choice-record-row/row-choice-select/row-choice-select.tsx'
 import { AutomaticChoiceRecords } from './automatic-choice-records.tsx'
 
@@ -67,16 +68,17 @@ afterEach(() => {
 
 /** The two lists of the plan page for `review`, the write in flight when `writeInFlight`. */
 const pageOf = (review: Review, writeInFlight = false): JSX.Element => (
-  <div>
-    <ManualInspectionRecords review={review} writeInFlight={writeInFlight} />
-    <AutomaticChoiceRecords
-      review={review}
-      referencedRecords={referencedRecordsOf(review.readAt, review.resolution)}
-      writeInFlight={writeInFlight}
-      requestedSettings={RequestedSettings.empty}
-      headingRef={createRef()}
-    />
-  </div>
+  <WriteInFlightContext value={writeInFlight}>
+    <div>
+      <ManualInspectionRecords review={review} />
+      <AutomaticChoiceRecords
+        review={review}
+        referencedRecords={referencedRecordsOf(review.readAt, review.resolution)}
+        requestedSettings={RequestedSettings.empty}
+        headingRef={createRef()}
+      />
+    </div>
+  </WriteInFlightContext>
 )
 
 /** `review` with `choice` made for the record titled `title`, as the Review machine makes it. */

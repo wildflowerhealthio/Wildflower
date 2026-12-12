@@ -18,8 +18,6 @@ interface RecordChoiceSectionProps {
   readonly resolved: PlanResolution.ResolvedRecord
   /** The record's title in a sentence, which its referrers show it by. */
   readonly title: string
-  /** Whether the write is in flight: no choice can be made until it settles. */
-  readonly writeInFlight: boolean
   /** Called with the record's own key: opens the existing-record picker the sheet shows. */
   readonly openExistingRecordPicker: (key: RecordKey.Type) => void
 }
@@ -33,7 +31,6 @@ const RecordChoiceSection = ({
   review,
   resolved,
   title,
-  writeInFlight,
   openExistingRecordPicker,
 }: RecordChoiceSectionProps): JSX.Element => {
   return (
@@ -42,7 +39,6 @@ const RecordChoiceSection = ({
         now={review.readAt}
         recordReview={recordReviewOf(review, resolved)}
         title={title}
-        writeInFlight={writeInFlight}
         openExistingRecordPicker={openExistingRecordPicker}
       />
     </RecordSheetSection>

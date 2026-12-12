@@ -1,6 +1,7 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
+import { renderInPlanContexts } from '../plan-contexts.test-helpers.tsx'
 import {
   incomingRecordOf,
   needingDecision,
@@ -30,7 +31,7 @@ describe('SummaryCard', () => {
     const withNoneOpen = reviewedPlanOf(planOfEntries([newObservationOf(0)]))
 
     const shown = [withOpen, withNoneOpen].map((review) => {
-      render(<SummaryCard totals={review.totals} batch={review} writeInFlight={false} />)
+      renderInPlanContexts(<SummaryCard totals={review.totals} batch={review} />)
       const read = {
         title: screen.getByRole('heading').textContent,
         open: screen.queryByText(openLine(1)) !== null,
@@ -49,7 +50,9 @@ describe('SummaryCard', () => {
     const review = reviewedPlanOf(planOfEntries([newObservationOf(0)]))
 
     const kickers = [false, true].map((writeInFlight) => {
-      render(<SummaryCard totals={review.totals} batch={review} writeInFlight={writeInFlight} />)
+      renderInPlanContexts(<SummaryCard totals={review.totals} batch={review} />, {
+        writeInFlight,
+      })
       const kicker = screen.getByText(writeInFlight ? IMPORTING_PLAN_KICKER : IMPORT_PLAN_KICKER)
       const live = kicker.getAttribute('aria-live')
       cleanup()

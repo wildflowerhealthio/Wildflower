@@ -8,6 +8,7 @@ import {
   decidedAutomaticallyLine,
 } from '../wording/plan-text.ts'
 import type { ReferencedRecords } from '../wording/row-text.ts'
+import { useWriteInFlight } from '../write-in-flight-context.ts'
 import * as AutomaticChoiceSections from './automatic-choice-sections.ts'
 import { FileSetSection } from './file-set-section/file-set-section.tsx'
 import { PeopleSection } from './people-section/people-section.tsx'
@@ -19,8 +20,6 @@ interface AutomaticChoiceRecordsProps {
   readonly review: Review
   /** Every record of the review's resolution, titled once (`useReferencedRecords`). */
   readonly referencedRecords: ReferencedRecords
-  /** Whether the write is in flight: nothing can be changed until it settles. */
-  readonly writeInFlight: boolean
   /** Each file set's settings as the reviewer last set them. */
   readonly requestedSettings: RequestedSettings.Type
   /** Put on the section's heading, which is focusable from script: where focus goes when a record's sheet closes and its row is no longer shown. */
@@ -38,10 +37,10 @@ interface AutomaticChoiceRecordsProps {
 const AutomaticChoiceRecords = ({
   review,
   referencedRecords,
-  writeInFlight,
   requestedSettings,
   headingRef,
 }: AutomaticChoiceRecordsProps): JSX.Element | null => {
+  const writeInFlight = useWriteInFlight()
   const { sections, recordCount } = useAutomaticChoiceRecords(review, referencedRecords)
   const headingDomId = useId()
   if (AutomaticChoiceSections.isEmpty(sections)) return null

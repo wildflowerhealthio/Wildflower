@@ -14,6 +14,7 @@ import {
   summaryHeadingOf,
   summaryTitle,
 } from '../wording/plan-text.ts'
+import { useWriteInFlight } from '../write-in-flight-context.ts'
 import * as SummaryFiles from './summary-files.ts'
 import styles from './summary-card.module.css'
 
@@ -23,8 +24,6 @@ interface SummaryCardProps {
   readonly totals: PlanTotals.Type
   /** The picked files as read, for the files no record came from. */
   readonly batch: BatchAsRead
-  /** Whether the plan's write is in flight, which the kicker says. */
-  readonly writeInFlight: boolean
 }
 
 /** One of the card's four counts: its label and its number, shown number first. */
@@ -57,7 +56,8 @@ const FileLine = ({ title, line, failed }: Omit<SummaryFiles.FileLine, 'key'>): 
  * (New, Updated, Linked, Needs a decision), and one line per
  * file set, then one per picked file nothing was read from.
  */
-const SummaryCard = ({ totals, batch, writeInFlight }: SummaryCardProps): JSX.Element => {
+const SummaryCard = ({ totals, batch }: SummaryCardProps): JSX.Element => {
+  const writeInFlight = useWriteInFlight()
   const { overall } = totals
   const openCount = overall.byLabel.Open
   const title = summaryTitle(

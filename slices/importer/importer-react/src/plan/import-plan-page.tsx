@@ -15,6 +15,7 @@ import { SummaryCard } from './summary-card/summary-card.tsx'
 import { useReferencedRecords } from './use-referenced-records.ts'
 import { CANCEL_IMPORT_LABEL } from './wording/plan-text.ts'
 import { WriteSection } from './write-bar/write-section.tsx'
+import { useWriteInFlight } from './write-in-flight-context.ts'
 import styles from './import-plan-page.module.css'
 
 /** What {@link ImportPlanPage} shows and does. */
@@ -22,8 +23,6 @@ interface ImportPlanPageProps {
   readonly review: Review
   /** Why the last write did not end in an import, when one was sent. */
   readonly writeFailure: Option.Option<WriteFailure.Type>
-  /** Whether the write is in flight: there is no way to leave the page until it settles. */
-  readonly writeInFlight: boolean
   /** Each file set's settings as the reviewer last set them. */
   readonly requestedSettings: RequestedSettings.Type
   /** Whether the plan shown was read under `requestedSettings`: Import waits while it is read again. */
@@ -51,24 +50,23 @@ interface ImportPlanPageProps {
 const ImportPlanPage = ({
   review,
   writeFailure,
-  writeInFlight,
   requestedSettings,
   settingsStatus,
   choicesNotKept,
   editsNotKept,
 }: ImportPlanPageProps): JSX.Element => {
+  const writeInFlight = useWriteInFlight()
   const { startOver } = useImportActions()
   const automaticChoiceRecordsHeadingRef = useRef<HTMLHeadingElement>(null)
   const referencedRecords = useReferencedRecords(review)
   const isReadingAgain = settingsStatus._tag === 'ReadingAgain'
   return (
     <section aria-label="Import plan" className={styles['import-plan-page']}>
-      <SummaryCard totals={review.totals} batch={review} writeInFlight={writeInFlight} />
-      <ManualInspectionRecords review={review} writeInFlight={writeInFlight} />
+      <SummaryCard totals={review.totals} batch={review} />
+      <ManualInspectionRecords review={review} />
       <WriteSection
         review={review}
         writeFailure={writeFailure}
-        writeInFlight={writeInFlight}
         settingsStatus={settingsStatus}
         choicesNotKept={choicesNotKept}
         editsNotKept={editsNotKept}
@@ -76,14 +74,12 @@ const ImportPlanPage = ({
       <RecordSheetHost
         review={review}
         referencedRecords={referencedRecords}
-        writeInFlight={writeInFlight}
         isReadingAgain={isReadingAgain}
         fallbackFocus={automaticChoiceRecordsHeadingRef}
       >
         <AutomaticChoiceRecords
           review={review}
           referencedRecords={referencedRecords}
-          writeInFlight={writeInFlight}
           requestedSettings={requestedSettings}
           headingRef={automaticChoiceRecordsHeadingRef}
         />

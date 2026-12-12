@@ -118,11 +118,10 @@ const renderPage = (initial: Review): ((step: (review: Review) => Review) => voi
     return (
       <PlanContexts actions={actions}>
         <div>
-          <ManualInspectionRecords review={review} writeInFlight={false} />
+          <ManualInspectionRecords review={review} />
           <AutomaticChoiceRecords
             review={review}
             referencedRecords={referencedRecords}
-            writeInFlight={false}
             requestedSettings={RequestedSettings.empty}
             headingRef={createRef()}
           />

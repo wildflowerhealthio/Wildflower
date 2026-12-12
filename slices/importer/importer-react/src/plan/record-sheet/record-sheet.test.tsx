@@ -146,7 +146,6 @@ const renderSheet = (initial: Review, title: string, isReadingAgain = false): Re
           resolved={Option.getOrThrow(
             Arr.findFirst(review.resolution, ({ entry }) => Equal.equals(entry.record.key, key))
           )}
-          writeInFlight={false}
           isReadingAgain={isReadingAgain}
           switchActiveRecord={setKey}
           onClosed={onClosed}

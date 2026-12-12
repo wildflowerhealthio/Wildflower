@@ -100,7 +100,6 @@ const renderEntry = (
     now: NOW,
     fileTitle: RecordText.fileTitleOf(batchOf(plan), entry.record),
     domId: 'import-plan-record-0',
-    writeInFlight: false,
     openExistingRecordPicker: vi.fn(),
   }
   const { rerender } = renderInPlanContexts(<ManualInspectionRecordCard {...props} />, {

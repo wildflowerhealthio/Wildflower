@@ -12,6 +12,7 @@ import type { JSX } from 'react'
 
 import { ImportPlanPage } from './import-plan-page.tsx'
 import { WriteCompleteNotice } from './write-complete-notice.tsx'
+import { WriteInFlightContext } from './write-in-flight-context.ts'
 
 /** A phase that holds a review: Reviewing, Writing or Done. */
 type PhaseHoldingReview = Data.TaggedEnum.Value<
@@ -34,9 +35,12 @@ interface ReviewedPlanProps {
  * It exists only while the phase holds a review, so it always has one to
  * show. The import's machine makes the review: the page resolves nothing.
  * The components under it that call the import's actions read them with
- * `useImportActions`, so the screen provides them above it. At Writing
- * the page still says the choices and edits the last read again did not
- * keep, from the Review machine's state the write was asked from.
+ * `useImportActions`, so the screen provides them above it. It provides
+ * whether the write is in flight (`WriteInFlightContext`), true at
+ * Writing, to the components under the page that read it with
+ * `useWriteInFlight`. At Writing the page still says the choices and
+ * edits the last read again did not keep, from the Review machine's
+ * state the write was asked from.
  */
 const ReviewedPlan = ({ phase, onImportMoreFiles }: ReviewedPlanProps): JSX.Element =>
   Match.value(phase).pipe(
@@ -48,40 +52,42 @@ const ReviewedPlan = ({ phase, onImportMoreFiles }: ReviewedPlanProps): JSX.Elem
         lastReadAgainFailure,
         lastWriteFailure,
       }) => (
-        <ImportPlanPage
-          review={review}
-          writeFailure={lastWriteFailure}
-          writeInFlight={false}
-          requestedSettings={requestedSettings}
-          settingsStatus={settingsStatusOf({
-            requestedSettings,
-            fileSets: review.fileSets,
-            isReadingAgain: Option.isSome(readAgain),
-            lastReadAgainFailure,
-          })}
-          choicesNotKept={choicesNotKept.length}
-          editsNotKept={editsNotKept.length}
-        />
+        <WriteInFlightContext value={false}>
+          <ImportPlanPage
+            review={review}
+            writeFailure={lastWriteFailure}
+            requestedSettings={requestedSettings}
+            settingsStatus={settingsStatusOf({
+              requestedSettings,
+              fileSets: review.fileSets,
+              isReadingAgain: Option.isSome(readAgain),
+              lastReadAgainFailure,
+            })}
+            choicesNotKept={choicesNotKept.length}
+            editsNotKept={editsNotKept.length}
+          />
+        </WriteInFlightContext>
       ),
       Writing: ({
         reviewing: { review, choicesNotKept, editsNotKept },
         requestedSettings,
         lastReadAgainFailure,
       }) => (
-        <ImportPlanPage
-          review={review}
-          writeFailure={Option.none()}
-          writeInFlight
-          requestedSettings={requestedSettings}
-          settingsStatus={settingsStatusOf({
-            requestedSettings,
-            fileSets: review.fileSets,
-            isReadingAgain: false,
-            lastReadAgainFailure,
-          })}
-          choicesNotKept={choicesNotKept.length}
-          editsNotKept={editsNotKept.length}
-        />
+        <WriteInFlightContext value>
+          <ImportPlanPage
+            review={review}
+            writeFailure={Option.none()}
+            requestedSettings={requestedSettings}
+            settingsStatus={settingsStatusOf({
+              requestedSettings,
+              fileSets: review.fileSets,
+              isReadingAgain: false,
+              lastReadAgainFailure,
+            })}
+            choicesNotKept={choicesNotKept.length}
+            editsNotKept={editsNotKept.length}
+          />
+        </WriteInFlightContext>
       ),
       Done: ({ reviewing: { review } }) => (
         <WriteCompleteNotice

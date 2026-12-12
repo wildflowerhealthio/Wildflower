@@ -14,6 +14,7 @@ import {
   saveAsNewConsequence,
 } from '../../wording/plan-text.ts'
 import * as ReasonTag from '../../wording/reason-tag.ts'
+import { useWriteInFlight } from '../../write-in-flight-context.ts'
 import { ChoiceOption } from './choice-option.tsx'
 import { ChooseExistingRecordOption } from './choose-existing-record-option.tsx'
 import { MergeIntoThisExistingOption } from './merge-into-this-existing-option.tsx'
@@ -27,8 +28,6 @@ interface RecordChoiceRadioGroupProps {
   readonly recordReview: RecordReview
   /** The record's title in a sentence, which its referrers show it by. */
   readonly title: string
-  /** Whether the write is in flight: no choice can be made until it settles. */
-  readonly writeInFlight: boolean
   /** Called with the record's own key: opens the existing-record picker the sheet shows. */
   readonly openExistingRecordPicker: (key: RecordKey.Type) => void
 }
@@ -59,11 +58,11 @@ const RecordChoiceRadioGroup = ({
   now,
   recordReview,
   title,
-  writeInFlight,
   openExistingRecordPicker,
 }: RecordChoiceRadioGroupProps): JSX.Element => {
   const { entry, referrers, possibleMerges } = recordReview
   const suggestionReason = ReasonTag.suggestionReasonOf(recordReview)
+  const writeInFlight = useWriteInFlight()
   const { makeChoice } = useImportActions()
   const radioName = useId()
   const { key } = entry.record
