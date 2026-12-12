@@ -135,12 +135,18 @@ const recordKeysUnderProvisionalLiteral = (
  * The keys of the records read from `url`, a literal or an
  * `Attachment.url`, as their source URL, in plan order; none when it is
  * not an absolute URL.
+ *
+ * @remarks
+ * When no record has a source URL, as in most groups of files, `url` is
+ * not parsed.
  */
 const recordKeysUnderSourceUrl = ({ bySourceUrl }: Type, url: string): readonly RecordKey.Type[] =>
-  Option.fromNullable(URL.parse(url)).pipe(
-    Option.map((sourceUrl) => TextKeyedMap.listAt(bySourceUrl, sourceUrl)),
-    Option.getOrElse(() => [])
-  )
+  TextKeyedMap.isEmpty(bySourceUrl)
+    ? []
+    : Option.fromNullable(URL.parse(url)).pipe(
+        Option.map((sourceUrl) => TextKeyedMap.listAt(bySourceUrl, sourceUrl)),
+        Option.getOrElse(() => [])
+      )
 
 /** The key of the one record the plan says `unlinkedReference` names (`RecordReferences.Type`'s `named`). */
 const recordKeyNamedByLogicalReference = (

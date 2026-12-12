@@ -59,6 +59,9 @@ const modifyAt = <K, V>(
   valuesByText: HashMap.modifyAt(valuesByText, textOf(key), modify),
 })
 
+/** Whether `map` holds nothing. */
+const isEmpty = <K, V>({ valuesByText }: Type<K, V>): boolean => HashMap.isEmpty(valuesByText)
+
 /** Every value `map` holds. */
 const toValues = <K, V>({ valuesByText }: Type<K, V>): readonly V[] =>
   HashMap.toValues(valuesByText)
@@ -117,5 +120,5 @@ const appendAt = <K, V>(
 const listAt = <K, V>(map: Type<K, Arr.NonEmptyReadonlyArray<V>>, key: K): readonly V[] =>
   Option.getOrElse(get(map, key), () => [])
 
-export { appendAt, empty, filterMap, fromGroupedEntries, get, listAt, modifyAt, toValues }
+export { appendAt, empty, filterMap, fromGroupedEntries, get, isEmpty, listAt, modifyAt, toValues }
 export type { Type }
