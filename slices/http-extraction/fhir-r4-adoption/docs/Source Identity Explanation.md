@@ -250,18 +250,18 @@ qualified identifier), the literal reference it resolves to, and for each source
 URL, the literal reference a literal reference or an `Attachment.url` spelling
 it resolves to. The literal reference map is a plain data structure that holds
 what it is given; which identifiers go in is the caller's choice, and
-`DecodedFileSet.placedRecordsOf` puts in every qualified identifier of each keyed record,
-its key and every other, each resolving to its record's provisional literal,
-as a FHIR conditional reference matches a record by any of its
-identifiers. A keyless record's id is minted at import, so it puts no identifier
+`DecodedFileSet.placedRecordsOf` puts in every qualified identifier of each
+keyed record, its key and every other, each resolving to its record's
+provisional literal, as a FHIR conditional reference matches a record by any
+of its identifiers. A keyless record's id is minted at import, so it puts no identifier
 in for one, whatever identifiers it carries; a keyless record a source served at
 a URL (a FHIR server's `Binary`) gets a source URL entry instead, resolving to
 its provisional literal. A keyed record is named by its identifiers alone.
 
 `DecodedFileSet.placedRecordsOf` puts that literal reference map in force
 (`LiteralReferenceMap.InForce`) while it files the set's dispenses, and asks
-it which references call for a placeholder; it resolves no reference. The import plan builds its reference table through
-a literal reference map too, over every record of the whole import
+it which references call for a placeholder; it resolves no reference. The
+import plan builds its reference table through a literal reference map too, over every record of the whole import
 (`importer-core`'s `ReferenceTable`), and resolves each resource it
 writes by it. `adopt(record, id)` stores `record` under the id its
 provisional id gave it, and resolves each reference and attachment URL

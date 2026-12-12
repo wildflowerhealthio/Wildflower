@@ -112,8 +112,8 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   `localKey` is the decoder's stable name for the record within its set: it
   only has to be unique within the set and stable across a settings
   re-decode, and its one job is to become the record's importer-assigned key, which Place
-  builds from it (`DecodedFileSet.placedRowsOf`). `sourceUrl` is the URL a source served the record at, for a record
-  nothing else names: a FHIR server's `Binary`, at the server's URL for it,
+  builds from it (`DecodedFileSet.placedRowsOf`). `sourceUrl` is the URL a
+  source served the record at, for a record nothing else names: a FHIR server's `Binary`, at the server's URL for it,
   which a reference or an `Attachment.url` naming it is detached to; `None` for
   every other record.
 - `src/file-set-row.ts` — the **`FileSetRow`** namespace: **`Type`**, one row
@@ -184,7 +184,8 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   in a section of their own titled `Placeholders`, the last of the set's
   sections, added only when the set calls for a placeholder. So a provider a
   source names only by a printed name, or a Rexall prescriber carebook names
-  as `Practitioner/<id>` and never serves, is a row of its own. It builds the set's
+  as `Practitioner/<id>` and never serves, is a row of its own. It builds the
+  set's
   `fhir-r4-adoption` `LiteralReferenceMap` from the `Derived` provisional ids
   (`literalReferenceMapOf`; one entry for each qualified identifier of a keyed
   record, its key and every other, each resolving to its provisional literal;
@@ -237,8 +238,8 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   a placeholder by its `isPlaceholder`.
 - `src/provisional-id.ts` — the **`ProvisionalId`** namespace: where one
   decoded record is written, decided by Place before anything is chosen for
-  any record of its set, as a FHIR server decides each transaction entry's id before
-  rewriting the references between them. **`Type`** is **`Derived`**
+  any record of its set, as a FHIR server decides each transaction entry's id
+  before rewriting the references between them. **`Type`** is **`Derived`**
   (`{ resourceType, id, identifier }`: a keyed record, the same location on
   every import, its `id` `localResourceId(key.system, Type, key.value)` and
   its `identifier` its key alone, `[identifier[0]]` as a
@@ -320,7 +321,8 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
 Depends on `effect`, `kitchen-sink` (its test helpers alone), `fhir-r4-adoption` for
 `DetachedResource` and `LiteralReferenceMap` alone (a
 `FileSetRecord`'s record, `ProvisionalId`'s keys,
-`DecodedFileSet.placedRecordsOf` and the records `Placeholder` builds; it depends on no importer package), plus `fhir-r4` for the
+`DecodedFileSet.placedRecordsOf` and the records `Placeholder` builds; it
+depends on no importer package), plus `fhir-r4` for the
 `DocumentReference` schema and the `Identifier` a picked file identifies itself
 as, `fhir-r4/resources` for
 `FhirResourceWithId` (`file-set-row.ts` is concrete over

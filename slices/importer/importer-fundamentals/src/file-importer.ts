@@ -87,8 +87,7 @@ interface Type<TSettings, TFormat extends string, R = never> {
    * Place calls it once for each picked file, after it has decoded
    * the file's set and built the file's source-file `DocumentReference`. It is
    * given that `DocumentReference` and every record of the set, under its
-   * provisional id, and
-   * returns the `DocumentReference` to write. DICOM's sets `subject` to the
+   * provisional id, and returns the `DocumentReference` to write. DICOM's sets `subject` to the
    * study's `Patient` and `context.related` to its `ImagingStudy`, so the
    * stored file sits in the patient's record beside the study it holds.
    *

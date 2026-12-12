@@ -98,9 +98,9 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   that gives each record its id and adds the placeholders the set's references
   call for; its row (`FileSetRow`) is keyed by the set's key prefix before
   its local key, so one set's keys cannot collide with another's. No
-  reference is resolved there: the import plan's Resolve lands each. Also the `PickedFile` vocabulary and the codec that stores a
-  pick as a source file and reads it back, the `FormatDetector` seam the picker
-  sniffs with.
+  reference is resolved there: the import plan's Resolve lands each. Also the
+  `PickedFile` vocabulary and the codec that stores a pick as a source file
+  and reads it back, the `FormatDetector` seam the picker sniffs with.
 - **[`har-importer-core`](./har-importer-core/AGENTS.md)** (the HAR binding) —
   `harImporter` for format `'har'`: HAR decode through the
   FHIR response-kind pool into per-URL sections of detached records (with a
