@@ -37,11 +37,7 @@ interface Type {
   readonly resource: DetachedResource.Type
   /** The URL a source served the record at (`FileSetRecord.Type`'s `sourceUrl`). */
   readonly sourceUrl: Option.Option<URL>
-  /**
-   * The id Place gave the copy: `Derived` from the key of a record keyed by
-   * identifier or from a source file's content, so a server copy of the
-   * record from an earlier import sits under it; or `Minted`.
-   */
+  /** The id Place gave the copy (`ProvisionalId`). */
   readonly provisionalId: ProvisionalId.Type
 }
 
