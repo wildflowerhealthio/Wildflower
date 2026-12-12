@@ -1,6 +1,6 @@
 /**
  * A provisional id: where one decoded record is written, decided by Place
- * before any record of its set is adopted.
+ * before anything is chosen for any record of its set.
  *
  * @remarks
  * This is a decoded record's provisional id, made from its key
