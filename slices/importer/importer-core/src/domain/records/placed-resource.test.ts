@@ -67,7 +67,6 @@ describe('PlacedResource.fromPlacedRow', () => {
       sourceUrl: Option.none(),
       provisionalId: { _tag: 'Derived', id: row.placed.provisionalId.id },
     })
-    expect(PlacedResource.hasDerivedProvisionalId(copy)).toBe(true)
   })
 
   it('should give a record with no key identifier a minted id, titled by its type and importer-assigned key', () => {
@@ -83,12 +82,10 @@ describe('PlacedResource.fromPlacedRow', () => {
       importerAssignedKey: copy.importerAssignedKey,
       title: copy.title,
       provisionalId: copy.provisionalId,
-      hasDerivedProvisionalId: PlacedResource.hasDerivedProvisionalId(copy),
     }).toEqual({
       importerAssignedKey: '0:a.har/record-0',
       title: 'Binary (0:a.har/record-0)',
       provisionalId: { _tag: 'Minted', id: 'minted-1' },
-      hasDerivedProvisionalId: false,
     })
   })
 })
@@ -116,6 +113,5 @@ describe('PlacedResource.fromSourceFile', () => {
       sourceUrl: Option.none(),
       provisionalId: { _tag: 'Derived', id: 'content-hash' },
     })
-    expect(PlacedResource.hasDerivedProvisionalId(copy)).toBe(true)
   })
 })
