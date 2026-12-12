@@ -16,35 +16,63 @@
  * in the list as not recognised, so the reviewer sees which of the files
  * they brought are left out. It is never sent, and holds no bytes.
  *
+ * A file is the same file as another when their contents are, whatever
+ * their names: the same file chosen twice, a copy of it under another
+ * name, or a file from this device and an uploaded source file of the same
+ * bytes. One is staged at most once. A drop, a dialog or a tick that brings
+ * a file already staged, or two of one file, stages the first and skips the
+ * rest, and the batch names the files it skipped until its next change.
+ * Two copies of one file would be read as two file sets whose records share
+ * their provisional ids, and a choice made on one copy's record could land
+ * on the other's.
+ *
  * An uploaded source file is staged as the server's row of it. Its bytes
- * are fetched when Continue sends the batch, never while it is ticked.
+ * are fetched when Continue sends the batch, never while it is ticked, so
+ * it is known by the hash its row carries; a row that carries none is
+ * staged, and the read sets aside a pick that is the same file as an
+ * earlier one (`importer-core`'s `claimPicks`).
  *
  * @packageDocumentation
  */
 import type { FormatKind } from '@wildflowerhealthio/importer-core/formats'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, Data, Option } from 'effect'
+import { Array as Arr, Data, Option, Predicate } from 'effect'
 
+import type { SourceFileRow } from '../queries/source-files.ts'
 import * as SourceFileSelection from './server-source-file-list/source-file-selection.ts'
+import { UNTITLED_LABEL } from './sources-text.ts'
 
-/** A file from this device, identified: claimed by a format, with its bytes, or by none, its name alone. */
+/**
+ * A file from this device, identified: claimed by a format, with its bytes,
+ * or by none, its name alone. Either way with its `contentHash`, the base64
+ * SHA-256 of its bytes, the digest a source file's `Attachment.hash`
+ * carries: two files with one `contentHash` are the same file.
+ */
 type LocalFile = Data.TaggedEnum<{
   Recognised: {
     readonly file: PickedFile.NamedBytes
     /** The registered format that claimed it, which keys the registry that names it. */
     readonly format: FormatKind
+    readonly contentHash: string
   }
-  Unrecognised: { readonly fileName: string }
+  Unrecognised: { readonly fileName: string; readonly contentHash: string }
 }>
 
 const LocalFile = Data.taggedEnum<LocalFile>()
+
+/** The name of a file from this device, as the reviewer's device named it. */
+const fileNameOf = (localFile: LocalFile): string =>
+  LocalFile.$match(localFile, {
+    Recognised: ({ file }) => file.fileName,
+    Unrecognised: ({ fileName }) => fileName,
+  })
 
 /**
  * A file from this device in the batch; `id` is what Remove names.
  *
  * @remarks
  * `id` tells it from every other file staged from this device since the
- * batch was empty, two drops of the same file included.
+ * batch was empty, a file staged again after its Remove included.
  */
 interface StagedLocalFile {
   readonly id: number
@@ -59,6 +87,12 @@ interface Type {
   readonly localFilesEverStaged: number
   /** The uploaded source files ticked. */
   readonly serverFiles: SourceFileSelection.Type
+  /**
+   * The names of the files the latest drop, dialog or tick skipped, in the
+   * order it gave them: each the same file as one already staged, or as one
+   * before it in that drop, dialog or tick. Empty after a Remove.
+   */
+  readonly skippedDuplicateFileNames: readonly string[]
 }
 
 /** Nothing staged. */
@@ -66,32 +100,93 @@ const empty: Type = {
   localFiles: [],
   localFilesEverStaged: 0,
   serverFiles: SourceFileSelection.empty,
+  skippedDuplicateFileNames: [],
 }
 
-/** `batch` with `files` staged after the files from this device it already holds. */
-const withLocalFiles = (batch: Type, files: readonly LocalFile[]): Type => ({
-  ...batch,
-  localFiles: [
-    ...batch.localFiles,
-    ...files.map((localFile, index): StagedLocalFile => ({
-      id: batch.localFilesEverStaged + index,
-      localFile,
-    })),
-  ],
-  localFilesEverStaged: batch.localFilesEverStaged + files.length,
-})
+/** The hashes of the files `batch` stages: each from this device's, and each ticked row's that carries one. */
+const stagedContentHashesOf = ({ localFiles, serverFiles }: Type): ReadonlySet<string> =>
+  new Set([
+    ...localFiles.map(({ localFile }) => localFile.contentHash),
+    ...Arr.getSomes(serverFiles.map(({ contentHash }) => contentHash)),
+  ])
+
+/**
+ * `candidates` split into the files new to a batch that stages files of
+ * `stagedContentHashes`, and the rest: each the same file as one staged or
+ * as a candidate before it. A candidate with no hash is new.
+ */
+const partitionByNewContent = <A>(
+  stagedContentHashes: ReadonlySet<string>,
+  contentHashOf: (candidate: A) => Option.Option<string>,
+  candidates: readonly A[]
+): readonly [newFiles: readonly A[], duplicateFiles: readonly A[]] => {
+  const isSameFileAsOneBefore = (candidate: A, index: number): boolean =>
+    Option.exists(
+      contentHashOf(candidate),
+      (contentHash) =>
+        stagedContentHashes.has(contentHash) ||
+        candidates.findIndex((earlier) => Option.contains(contentHashOf(earlier), contentHash)) <
+          index
+    )
+  return Arr.partition(candidates, isSameFileAsOneBefore)
+}
+
+/** The name a ticked row is shown under: its title, else the words for a source file with none. */
+const rowFileNameOf = ({ title }: SourceFileRow): string =>
+  Option.getOrElse(title, () => UNTITLED_LABEL)
+
+/**
+ * `batch` with `files` staged after the files from this device it already
+ * holds, but for each that is the same file as one it stages or one before
+ * it in `files`: those it skips, and names.
+ */
+const withLocalFiles = (batch: Type, files: readonly LocalFile[]): Type => {
+  const [newFiles, duplicateFiles] = partitionByNewContent(
+    stagedContentHashesOf(batch),
+    ({ contentHash }: LocalFile) => Option.some(contentHash),
+    files
+  )
+  return {
+    ...batch,
+    localFiles: [
+      ...batch.localFiles,
+      ...newFiles.map((localFile, index): StagedLocalFile => ({
+        id: batch.localFilesEverStaged + index,
+        localFile,
+      })),
+    ],
+    localFilesEverStaged: batch.localFilesEverStaged + newFiles.length,
+    skippedDuplicateFileNames: duplicateFiles.map(fileNameOf),
+  }
+}
 
 /** `batch` without the file from this device under `id`. */
 const withoutLocalFile = (batch: Type, id: number): Type => ({
   ...batch,
   localFiles: batch.localFiles.filter((stagedFile) => stagedFile.id !== id),
+  skippedDuplicateFileNames: [],
 })
 
-/** `batch` with `serverFiles` as the uploaded source files ticked. */
-const withServerFiles = (batch: Type, serverFiles: SourceFileSelection.Type): Type => ({
-  ...batch,
-  serverFiles,
-})
+/**
+ * `batch` with `serverFiles` as the uploaded source files ticked, but for
+ * each row newly ticked that is the same file as one `batch` stages or a
+ * row newly ticked before it: those it leaves unticked, and names.
+ */
+const withServerFiles = (batch: Type, serverFiles: SourceFileSelection.Type): Type => {
+  const wasTicked = (row: SourceFileRow): boolean =>
+    SourceFileSelection.isSelected(batch.serverFiles, row.id)
+  const stillTicked = serverFiles.filter(wasTicked)
+  const [, duplicateRows] = partitionByNewContent(
+    stagedContentHashesOf({ ...batch, serverFiles: stillTicked }),
+    ({ contentHash }: SourceFileRow) => contentHash,
+    serverFiles.filter(Predicate.not(wasTicked))
+  )
+  return {
+    ...batch,
+    serverFiles: serverFiles.filter((row) => !duplicateRows.includes(row)),
+    skippedDuplicateFileNames: duplicateRows.map(rowFileNameOf),
+  }
+}
 
 /** The files from this device Continue sends: the recognised ones, in the order staged. */
 const localFilesToRead = (batch: Type): readonly PickedFile.NamedBytes[] =>
@@ -109,6 +204,7 @@ const countToRead = (batch: Type): number =>
 export {
   countToRead,
   empty,
+  fileNameOf,
   LocalFile,
   localFilesToRead,
   withLocalFiles,

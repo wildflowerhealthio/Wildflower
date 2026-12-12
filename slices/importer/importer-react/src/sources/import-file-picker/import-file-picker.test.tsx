@@ -20,7 +20,7 @@ import {
   HAR_ARCHIVE_CODE,
   WEB_TRACE_CODE_SYSTEM,
 } from '@wildflowerhealthio/har-importer-core/source-file'
-import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import { type PickedFile, sha256Base64 } from '@wildflowerhealthio/importer-fundamentals'
 import {
   LIFELABS_PDF_SOURCE_FILE_CODE,
   LIFELABS_SYSTEM,
@@ -39,6 +39,7 @@ import {
   READING_LABEL,
   removeFileLabel,
   SERVER_READ_ERROR,
+  skippedDuplicatesMessage,
 } from '../sources-text.ts'
 import * as StagedBatch from '../staged-batch.ts'
 import { ImportFilePicker, type ReadStatus } from './import-file-picker.tsx'
@@ -54,8 +55,8 @@ import { ImportFilePicker, type ReadStatus } from './import-file-picker.tsx'
  * The picker is driven as the screen drives it, holding its staged batch
  * above it ({@link StagingPicker}). The load-bearing observation is
  * convergence: a file dropped, a file chosen, and a server source file ticked
- * are staged into one batch, and Continue sends them together with the same
- * HAR text.
+ * are staged into one batch, and Continue sends them together, each with
+ * its own HAR text.
  */
 
 vi.mock('@wildflowerhealthio/fhir-r4-react', async (importOriginal) => {
@@ -71,20 +72,27 @@ vi.mock('@wildflowerhealthio/fhir-r4-react/smart', async (importOriginal) => {
 const SERVER_URL = 'http://127.0.0.1:8080'
 const ACCESS_TOKEN = 'tok-abc'
 
-/** A minimal but complete HAR 1.2 source file, shared by every source in a test. */
-const VALID_HAR = JSON.stringify({
-  log: {
-    version: '1.2',
-    creator: { name: 'WebInspector', version: '537.36' },
-    entries: [
-      {
-        startedDateTime: '2026-08-13T10:00:00.000Z',
-        request: { method: 'GET', url: 'https://portal.example.org/api/v2/patients' },
-        response: { status: 200, content: { size: 0, mimeType: 'application/json' } },
-      },
-    ],
-  },
-})
+/**
+ * A minimal but complete HAR 1.2 source file, its creator named
+ * `creatorName`: files of different creators are different files.
+ */
+const harTextOf = (creatorName: string): string =>
+  JSON.stringify({
+    log: {
+      version: '1.2',
+      creator: { name: creatorName, version: '537.36' },
+      entries: [
+        {
+          startedDateTime: '2026-08-13T10:00:00.000Z',
+          request: { method: 'GET', url: 'https://portal.example.org/api/v2/patients' },
+          response: { status: 200, content: { size: 0, mimeType: 'application/json' } },
+        },
+      ],
+    },
+  })
+
+/** The HAR the server's source files carry. */
+const VALID_HAR = harTextOf('WebInspector')
 
 let currentRunAuthed: RunSmart
 let sentRequests: HttpClientRequest.HttpClientRequest[] = []
@@ -133,8 +141,8 @@ const captureIntersectionObservers = (): readonly { readonly trigger: () => void
 }
 
 describe('ImportFilePicker', () => {
-  it('should send a dropped file, a chosen file, and a ticked server source file as one batch of the same HAR text', async () => {
-    // Arrange — one source file on the server, carrying the same HAR the local file does
+  it('should send a dropped file, a chosen file, and a ticked server source file as one batch, each with its own HAR text', async () => {
+    // Arrange — one source file on the server
     serveArchives({
       pages: [{ sourceFiles: [{ id: 'archive-1', fileName: 'portal-session.har' }] }],
       harTextById: { 'archive-1': VALID_HAR },
@@ -155,8 +163,8 @@ describe('ImportFilePicker', () => {
     })
     const decode = (bytes: Uint8Array): string => new TextDecoder().decode(bytes)
     expect(sent[0]?.map(({ fileName, bytes }) => [fileName, decode(bytes)])).toEqual([
-      ['chosen.har', VALID_HAR],
-      ['dropped.har', VALID_HAR],
+      ['chosen.har', harTextOf('chosen.har')],
+      ['dropped.har', harTextOf('dropped.har')],
       ['archive-1.har', VALID_HAR],
     ])
   })
@@ -245,25 +253,31 @@ describe('ImportFilePicker', () => {
     expect(screen.getByLabelText('Import file')).toBeDefined()
   })
 
-  it('should stage files over two picks, a file chosen twice as two files, and send them in the order staged', async () => {
+  it('should stage files over two picks, skip a file already added and say so, and send each file once in the order staged', async () => {
     // Arrange
     serveArchives({ pages: [{ sourceFiles: [] }], harTextById: {} })
     const sent = renderPicker()
 
-    // Act — two files in one dialog, then the first of them again in a second
+    // Act — two files in one dialog, then the first again and a renamed copy of it in a second
     await userEvent.upload(screen.getByLabelText('Import file'), [
       harFile('one.har'),
       harFile('two.har'),
     ])
-    await userEvent.upload(screen.getByLabelText('Import file'), harFile('one.har'))
-    await userEvent.click(await screen.findByRole('button', { name: continueLabel(3) }))
+    await screen.findByRole('button', { name: continueLabel(2) })
+    await userEvent.upload(screen.getByLabelText('Import file'), [
+      harFile('one.har'),
+      harFile('one (1).har', 'one.har'),
+    ])
+    const skipped = await screen.findByRole('status')
+    await userEvent.click(screen.getByRole('button', { name: continueLabel(2) }))
 
-    // Assert — one batch of all three, in order
-    expect(stagedNames()).toEqual(['one.har', 'two.har', 'one.har'])
+    // Assert — the second dialog's files are skipped and named, and the batch sent holds each once
+    expect(skipped.textContent).toContain(skippedDuplicatesMessage(['one.har', 'one (1).har']))
+    expect(stagedNames()).toEqual(['one.har', 'two.har'])
     await waitFor(() => {
       expect(sent).toHaveLength(1)
     })
-    expect(sent[0]?.map(({ fileName }) => fileName)).toEqual(['one.har', 'two.har', 'one.har'])
+    expect(sent[0]?.map(({ fileName }) => fileName)).toEqual(['one.har', 'two.har'])
   })
 
   it('should take away only the file whose Remove is pressed', async () => {
@@ -304,6 +318,33 @@ describe('ImportFilePicker', () => {
     // Assert — staged as a multi-file pick is
     await screen.findByRole('button', { name: continueLabel(2) })
     expect(stagedNames()).toEqual(['one.har', 'two.har'])
+  })
+
+  it('should leave a server row unticked and say so when it is the same file as one staged from this device', async () => {
+    // Arrange — the server's source file carries the hash of the file chosen
+    const chosenHar = harTextOf('chosen.har')
+    const chosenHash = await Effect.runPromise(sha256Base64(new TextEncoder().encode(chosenHar)))
+    serveArchives({
+      pages: [{ sourceFiles: [{ id: 'archive-1', fileName: 'uploaded.har', hash: chosenHash }] }],
+      harTextById: { 'archive-1': chosenHar },
+    })
+    const sent = renderPicker()
+    const row = await screen.findByRole('checkbox', { name: 'Select uploaded.har' })
+    await userEvent.upload(screen.getByLabelText('Import file'), harFile('chosen.har'))
+    await screen.findByRole('button', { name: continueLabel(1) })
+
+    // Act
+    await userEvent.click(row)
+    const skipped = await screen.findByRole('status')
+    await userEvent.click(screen.getByRole('button', { name: continueLabel(1) }))
+
+    // Assert
+    expect(skipped.textContent).toContain(skippedDuplicatesMessage(['uploaded.har']))
+    expect(row).toHaveProperty('checked', false)
+    await waitFor(() => {
+      expect(sent).toHaveLength(1)
+    })
+    expect(sent[0]?.map(({ fileName }) => fileName)).toEqual(['chosen.har'])
   })
 
   it('should send every server row ticked in the one batch', async () => {
@@ -441,8 +482,13 @@ describe('ImportFilePicker', () => {
 /** Text as base64, the way the source file codec stores the file's bytes. */
 const base64 = Schema.encodeSync(Schema.StringFromBase64)
 
-/** A real HAR `File`, for the OS-picker (`upload`) and drop paths. */
-const harFile = (name: string): File => new File([VALID_HAR], name, { type: 'application/json' })
+/**
+ * A real HAR `File`, for the OS-picker (`upload`) and drop paths, its HAR
+ * created by `creatorName`, by default its name: files of different names
+ * are different files unless they share a creator.
+ */
+const harFile = (name: string, creatorName: string = name): File =>
+  new File([harTextOf(creatorName)], name, { type: 'application/json' })
 
 /**
  * The picker as the screen holds it: the staged batch in state above it, at
@@ -521,6 +567,7 @@ const sourceFileWire = (fields: {
   readonly fileName: string
   readonly date?: string
   readonly harText?: string
+  readonly hash?: string
 }): unknown => {
   const coding = [{ system: WEB_TRACE_CODE_SYSTEM, code: HAR_ARCHIVE_CODE }]
   const iso = DateTime.formatIso(
@@ -539,6 +586,7 @@ const sourceFileWire = (fields: {
           contentType: 'application/json',
           data: base64(fields.harText ?? '{"log":{"version":"1.2","entries":[]}}'),
           title: fields.fileName,
+          ...(fields.hash === undefined ? {} : { hash: fields.hash }),
         },
       },
     ],
@@ -579,6 +627,8 @@ interface ArchivePageSpec {
     readonly id: string
     readonly fileName: string
     readonly date?: string
+    /** The attachment's `hash`, when the source file carries one. */
+    readonly hash?: string
   }>
   readonly nextCursor?: string
 }

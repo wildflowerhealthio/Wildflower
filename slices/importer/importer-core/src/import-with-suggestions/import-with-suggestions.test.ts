@@ -281,6 +281,34 @@ describe('importWithSuggestions', () => {
     }).toEqual({ formats: ['har'], unrecognized: ['notes.txt'] })
   })
 
+  it('should write a file picked twice, under its name and another, as it writes the file picked once, and report the second pick', async () => {
+    // Arrange
+    const copy = { ...pick('a.har'), fileName: 'a (1).har' }
+
+    // Act
+    const [once, twice] = await Promise.all([
+      Effect.runPromise(importWithSuggestions(registry, [pick('a.har')], noServer)),
+      Effect.runPromise(
+        importWithSuggestions(registry, [pick('a.har'), pick('a.har'), copy], noServer)
+      ),
+    ])
+
+    // Assert
+    expect({
+      resources: twice.resources,
+      duplicates: twice.duplicateFiles.map(({ pickedFile, sameFileAs }) => [
+        pickedFile.id,
+        sameFileAs.id,
+      ]),
+    }).toEqual({
+      resources: once.resources,
+      duplicates: [
+        ['1:a.har', '0:a.har'],
+        ['2:a (1).har', '0:a.har'],
+      ],
+    })
+  })
+
   it('should find every record the same as existing, results naming their Patient, when run again against a server holding the first run’s writes', async () => {
     // Arrange
     const picks = [pick('a.har'), pick('b.har')]

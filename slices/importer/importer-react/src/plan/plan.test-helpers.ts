@@ -241,6 +241,7 @@ const batchOf = (plan: ImportPlan.Type): Omit<BatchAsRead, 'readAt'> => ({
   ).map(({ key: fileSetId, items }) => readUnderDefaultSettings(fileSetFilesOf(fileSetId), items)),
   unreadableFiles: [],
   unrecognizedFiles: [],
+  duplicateFiles: [],
 })
 
 /** `plan` reviewed as the import's machine reviews it (`reviewOf`), read from {@link batchOf} at {@link READ_AT}. */

@@ -73,8 +73,9 @@ Part of the offline FHIR HAR importer epic (#489).
 - **Keeping choices**: the reviewer's choices on a plan kept on the plan of
   the same batch read again under other settings (`keepChoices`).
 
-A batch holds picks; each format claims its picks (`claimPicks`) into file
-sets; each file set is read, under its own settings, as copies of records
+A batch holds picks, each file once: a pick whose bytes are an earlier
+pick's is a duplicate, read by no format. Each format claims its picks
+(`claimPicks`) into file sets; each file set is read, under its own settings, as copies of records
 (`fileSetsOf`), and the batch's copies are planned together as one import
 plan.
 
@@ -257,7 +258,9 @@ sits above `http-extraction` and below every binding.
   mints the source file it came from, because the id is a hash of its bytes and its
   name. The picker runs each registered format's `detect` on every file
   staged, and stages it as recognised by the first format that claims it
-  (a file none claims is staged by name and never sent), so
+  (a file none claims is staged by name and never sent; a file whose bytes
+  are already staged, from this device or by a ticked row's hash, is
+  skipped, and the picker says so), so
   a batch may span formats — `importer-core`'s `readPickedFiles` splits the batch by
   the format that claims each pick, runs each format's `decode` on the picks
   it claimed under that format's default settings, and places what it decoded:

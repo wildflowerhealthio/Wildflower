@@ -269,8 +269,8 @@ describe('ImporterScreen, one study’s settings applied to every study', () => 
     currentRunAuthed = routingServer({})
     render(<ImporterScreen />, { wrapper: withQueryClient })
     await userEvent.upload(screen.getByLabelText('Import file'), [
-      dicomFile('I1.dcm', {}),
-      dicomFile('I2.dcm', {}),
+      dicomFile('I1.dcm', { SOPInstanceUID: 'I1' }),
+      dicomFile('I2.dcm', { SOPInstanceUID: 'I2' }),
     ])
     await userEvent.click(await screen.findByRole('button', { name: continueLabel(2) }))
     await screen.findAllByRole('combobox', { name: onImportLabel('Zone reading') })
@@ -307,8 +307,8 @@ describe('ImporterScreen, two studies set one at a time to one time zone', () =>
     currentRunAuthed = routingServer({})
     render(<ImporterScreen />, { wrapper: withQueryClient })
     await userEvent.upload(screen.getByLabelText('Import file'), [
-      dicomFile('I1.dcm', {}),
-      dicomFile('I2.dcm', {}),
+      dicomFile('I1.dcm', { SOPInstanceUID: 'I1' }),
+      dicomFile('I2.dcm', { SOPInstanceUID: 'I2' }),
     ])
     await userEvent.click(await screen.findByRole('button', { name: continueLabel(2) }))
     await screen.findAllByRole('combobox', { name: onImportLabel('Zone reading') })

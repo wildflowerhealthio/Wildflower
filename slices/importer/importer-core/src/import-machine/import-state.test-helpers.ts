@@ -194,13 +194,17 @@ const reviewIn = (state: State): Option.Option<Review> =>
 
 /** The planned batch of the review `state` holds: its batch as read, and its plan; `None` at a phase that holds none. */
 const plannedBatchIn = (state: State): Option.Option<PlannedBatch> =>
-  Option.map(reviewIn(state), ({ fileSets, unreadableFiles, unrecognizedFiles, readAt, plan }) => ({
-    fileSets,
-    unreadableFiles,
-    unrecognizedFiles,
-    readAt,
-    plan,
-  }))
+  Option.map(
+    reviewIn(state),
+    ({ fileSets, unreadableFiles, unrecognizedFiles, duplicateFiles, readAt, plan }) => ({
+      fileSets,
+      unreadableFiles,
+      unrecognizedFiles,
+      duplicateFiles,
+      readAt,
+      plan,
+    })
+  )
 
 /** Whether `state`'s planned batch was read under its requested settings; `None` at a phase that shows no settings. */
 const settingsStatusIn = (state: State): Option.Option<SettingsStatus> => {

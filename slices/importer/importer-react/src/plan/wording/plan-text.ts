@@ -39,6 +39,10 @@ const NOT_RECOGNISED_LINE = 'Not a recognised format'
 /** The line of a picked file its format could not read. */
 const UNREADABLE_LINE = 'Could not be read'
 
+/** The line of a picked file skipped because it is the same file as `firstFileName`, picked before it. */
+const skippedAsSameFileLine = (firstFileName: string): string =>
+  `Skipped: the same file as ${firstFileName}`
+
 /** The Import these records section's sentence, with no Import, when every record is the same as an existing one. */
 const NOTHING_TO_WRITE_SENTENCE =
   'Nothing to import. Every record is the same as an existing record.'
@@ -1218,6 +1222,7 @@ export {
   showMoreLabel,
   SIMILAR_RECORDS_HEADING,
   SUGGESTED_CHIP,
+  skippedAsSameFileLine,
   summaryHeadingOf,
   summaryTitle,
   TRY_AGAIN_LABEL,

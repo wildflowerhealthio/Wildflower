@@ -24,10 +24,7 @@ const StagedLocalFileItem = ({
   stagedFile: { id, localFile },
   unstageFileById,
 }: StagedLocalFileItemProps): JSX.Element => {
-  const fileName = StagedBatch.LocalFile.$match(localFile, {
-    Recognised: ({ file }) => file.fileName,
-    Unrecognised: (unrecognised) => unrecognised.fileName,
-  })
+  const fileName = StagedBatch.fileNameOf(localFile)
   const title = StagedBatch.LocalFile.$match(localFile, {
     Recognised: ({ format }) => formatRegistry[format].display.title,
     Unrecognised: () => fileName,

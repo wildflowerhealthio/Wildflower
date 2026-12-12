@@ -542,7 +542,10 @@ the page.
   read or unreadable, in plan order (`fileSets`), each holding the settings
   it was read under; the picks a format claimed that are in no file set,
   because its `groupBy` rejected them (`unreadableFiles`); the picks no
-  format claimed, the picked files themselves (`unrecognizedFiles`); and when it was first read
+  format claimed, the picked files themselves (`unrecognizedFiles`); the
+  picks that are the same file as an earlier pick, none read, each a
+  **`DuplicateFile`** naming the pick it is the same file as
+  (`duplicateFiles`); and when it was first read
   (`readAt`). The Planning machine's side effects take it and its reads
   answer with it. **`copiesOf(batch)`** is every copy its file sets bring,
   file set by file set: the plan's order. **`notesOf(registry, batch,
@@ -748,7 +751,7 @@ and Place finishes each file set.
   `Match` branch), reading each decode as file sets (`fileSetsOf`). It
   gives the file sets, format by format in registry order; the picks a
   format's `groupBy` put in no file set (the decodes' `unreadableFiles`);
-  and the picks no format claimed. **`readFileSetAgain(registry, fileSet,
+  the picks no format claimed; and the duplicates. **`readFileSetAgain(registry, fileSet,
   settings)`** reads one file set again under `settings`: its format's
   `decode` on its own picked files, then Place. A format's `decode` groups
   the files it is given, and its `groupBy` takes no settings, so given one
@@ -757,7 +760,7 @@ and Place finishes each file set.
   importer-assigned key, and every record key built on one, comes out as
   before. Decoding a PDF's text or a study's headers is the cost, so
   nothing else is decoded.
-- `claim-picks.ts` — the read half's claiming, as pure functions over a
+- `claim-picks.ts` — the read half's claiming, over a
   **`ReadRegistry<R>`** (`format`, `detect`, `defaultSettings` and
   `decode` of each format's `FileImporter`, its decodes requiring `R`, the
   `sourceFileFormat`, `linkSourceFile` and `linkToSourceFiles` Place reads,
@@ -767,9 +770,15 @@ and Place finishes each file set.
   `DecodeRequirements` for `formatRegistry`, `never` for a fake whose
   decodes read their bytes themselves. **`claimPicks`** splits the picker's
   `PickedFile.NamedBytes` by the format that claims each, a
-  **`ClaimedPicks`**: the picks each format `claimed`, keyed by format, and
-  the `unrecognized` ones; and **`claimedEntries`** walks the claimed formats in
-  registry order.
+  **`ClaimedPicks`**: the picks each format `claimed`, keyed by format, the
+  `unrecognized` ones, and the `duplicates`; and **`claimedEntries`** walks
+  the claimed formats in registry order. It is an `Effect`, since it hashes
+  every pick's bytes (`sha256Base64`, the digest a source file's
+  `Attachment.hash` carries): a pick whose bytes are an earlier pick's,
+  whatever its name or where it was picked from, is handed to no format
+  and is a `DuplicateFile` of the first, since two copies of one file would
+  be two file sets whose records share their provisional ids. A runtime
+  that cannot digest is a defect.
   **`claimPicks` is the one place a pick's id is minted** — its position in
   the whole batch and its file name, so two `report.pdf`s out of two folders
   stay distinct and a settings re-decode, which hands the same files back,
