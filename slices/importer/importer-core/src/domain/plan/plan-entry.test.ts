@@ -98,6 +98,28 @@ describe('PlanEntry.withChoice, withChoiceCleared and withEdit', () => {
   })
 })
 
+describe('PlanEntry.idIfAdded', () => {
+  it('should give the existing record’s id for a merge, the id if saved as new for a record saved as new, and none for one not added', () => {
+    // Arrange — Tyra merges, the prescription is saved as new, Dr. Brown merges, and Tyra again, not added
+    const { entries } = samplePlan()
+    const [tyra, prescriptionEntry] = entries
+    if (tyra === undefined || prescriptionEntry === undefined)
+      throw new Error('The sample plan has three records')
+    const notAdded = PlanEntry.withChoice(tyra, RecordChoice.DontAdd())
+
+    // Act
+    const ids = [...entries, notAdded].map(PlanEntry.idIfAdded)
+
+    // Assert
+    expect(ids).toEqual([
+      Option.some('p-1'),
+      Option.some(prescriptionEntry.idIfSavedAsNew),
+      Option.some('pr-1'),
+      Option.none(),
+    ])
+  })
+})
+
 describe('PlanEntry.reviewedResourceOf', () => {
   it('should be the reviewer’s edit when there is one, else the record’s resource', () => {
     // Arrange

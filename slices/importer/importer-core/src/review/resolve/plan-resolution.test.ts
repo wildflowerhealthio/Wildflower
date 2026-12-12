@@ -101,28 +101,6 @@ describe('PlanResolution.contributionIfMerged', () => {
   })
 })
 
-describe('PlanResolution.idIfAdded', () => {
-  it('should give the existing record’s id for a merge, the id if saved as new for a record saved as new, and none for one not added', () => {
-    // Arrange — Tyra merges, the prescription is saved as new, Dr. Brown merges, and Tyra again, not added
-    const { entries } = samplePlan()
-    const [tyra, prescription] = entries
-    if (tyra === undefined || prescription === undefined)
-      throw new Error('The sample plan has three records')
-    const notAdded = PlanEntry.withChoice(tyra, RecordChoice.DontAdd())
-
-    // Act
-    const ids = [...entries, notAdded].map(PlanResolution.idIfAdded)
-
-    // Assert
-    expect(ids).toEqual([
-      Option.some('p-1'),
-      Option.some(prescription.idIfSavedAsNew),
-      Option.some('pr-1'),
-      Option.none(),
-    ])
-  })
-})
-
 describe('PlanResolution.isSavedAsNew', () => {
   it('should hold only for a record saved as new', () => {
     // Arrange — Tyra merges, the prescription is saved as new, Dr. Brown merges
