@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+import { sentenceJoin } from '@wildflowerhealthio/kitchen-sink'
 import { Option } from 'effect'
 
 import { NOT_RECOGNISED_LINE as PLAN_NOT_RECOGNISED_LINE } from '../plan/wording/plan-text.ts'
@@ -51,6 +52,15 @@ const READING_LABEL = 'Reading…'
 /** Said when the batch could not be read and planned against the existing records. */
 const READ_FAILED_MESSAGE =
   'These files could not be planned against the existing records. Nothing was imported.'
+
+/**
+ * Said when a drop or a dialog brought files already added, by the names
+ * it brought them under: each was skipped.
+ */
+const skippedDuplicatesMessage = (fileNames: readonly string[]): string =>
+  fileNames.length === 1
+    ? `Skipped ${sentenceJoin(fileNames)}: the same file is already added.`
+    : `Skipped ${sentenceJoin(fileNames)}: the same files are already added.`
 
 /** The server source file list's heading. */
 const SERVER_SOURCE_FILES_HEADING = 'Uploaded source files on the FHIR server'
@@ -158,6 +168,7 @@ export {
   selectRowLabel,
   SERVER_READ_ERROR,
   SERVER_SOURCE_FILES_HEADING,
+  skippedDuplicatesMessage,
   sourceOfLine,
   SUPPORTED_FORMATS_LINE,
   tooLargeToPreviewNotice,
