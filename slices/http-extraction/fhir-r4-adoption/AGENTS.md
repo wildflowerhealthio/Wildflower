@@ -92,8 +92,9 @@ vocabulary) stays FHIR-free and below it.
   `LiteralReferenceMap.literalReferenceForSourceUrl` gives it; a logical
   reference the map does not resolve stays logical, and a literal one or an
   attachment URL keeps its spelling, the server's URL for its target. The
-  resource is kept as it is otherwise, its `id` included. The importer's
-  `ReferenceTable` resolves every resource it writes with it.
+  resource is kept as it is otherwise, its `id` included. The importer
+  does not call it: its `ReferenceTable` lands references off the import
+  plan's record key index.
   `randomResourceId` is a fresh UUID, the id Place mints for a keyless
   record.
   `adoptedReferenceOf(system, Type, id)` is the literal reference the
@@ -115,8 +116,8 @@ puts it in force (`LiteralReferenceMap.InForce`) to tell which references call
 for a placeholder and to file its dispenses, and
 the synthetic-data generators spell references with it. It must never import
 from `slices/importer` or `http-extraction-fundamentals`, so
-`resolveReferences` takes Place's and the import plan's decisions as a plain
-input (the `LiteralReferenceMap` of plain entries). Nothing on the import side takes a base URL or a system:
+`resolveReferences` takes Place's decisions as a plain input (the
+`LiteralReferenceMap` of plain entries). Nothing on the import side takes a base URL or a system:
 everything is read off the records.
 
 ## Traps

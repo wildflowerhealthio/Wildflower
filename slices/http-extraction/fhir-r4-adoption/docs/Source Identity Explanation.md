@@ -262,9 +262,9 @@ its provisional literal. A keyed record is named by its identifiers alone.
 `DecodedFileSet.placedRecordsOf` puts that literal reference map in force
 (`LiteralReferenceMap.InForce`) while it files the set's dispenses, and asks
 it which references call for a placeholder; it resolves no reference. The
-import plan builds its reference table through a literal reference map too, over every record of the whole import
-(`importer-core`'s `ReferenceTable`), and resolves each resource it
-writes by it. `resolveReferences(literalReferenceMap, resource)` resolves
+import plan lands references through its own reference table
+(`importer-core`'s `ReferenceTable`), which reads the plan's record key index
+rather than a literal reference map. `resolveReferences(literalReferenceMap, resource)` resolves
 each reference and attachment URL of `resource` through the map, the
 resource otherwise kept as it is. A literal reference or an
 `Attachment.url` that spells a record's source URL (matched on the URL's
