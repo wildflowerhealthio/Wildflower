@@ -4,7 +4,8 @@ Why an imported resource is not stored under the id its source gave it, what
 replaces that id, and how an import decides which of the records already on
 the device each record its sources name is. The derivation is `fhir-r4`'s
 (`fhir-r4/identity`); detaching a decoded resource from its source and
-adopting it into the store under that derivation are this package's; the
+resolving its references by a file set's literal reference map are this
+package's; the
 import plan is `importer-core`'s, stated here as a model.
 
 ## Why a source's id is not the store's id
@@ -46,7 +47,7 @@ rendering.
 
 Properties that matter:
 
-- **Synchronous.** Adoption, and a review title computed from a key, stay
+- **Synchronous.** Placing, and a review title computed from a key, stay
   runnable with `Effect.runSync`; Web Crypto's digest is async and would force
   every decode path to be async too.
 - **Non-cryptographic is fine.** Nothing here defends against an adversary
@@ -190,8 +191,8 @@ otherwise → reference  := null
 
 A `Binary` is the one R4 type with no `identifier` element, so nothing could
 resolve a logical reference to one: the server's absolute URL names it
-instead. It is absolute, not relative, because `adopt` takes no base URL to
-resolve a relative literal against. Its id is any one URL path segment, not
+instead. It is absolute, not relative, because `resolveReferences` takes no
+base URL to resolve a relative literal against. Its id is any one URL path segment, not
 R4's id grammar: a Binary is named by its URL and stored under a minted id,
 so an id past 64 characters still names it, as the read kinds claim a
 `Binary/<id>` URL by any segment. An `Attachment.url` follows the same rule:
@@ -222,11 +223,11 @@ of itself is not lost when it is decoded too. Shoppers' history feed writes the
 prescription number on a fill's `MedicationRequest/<id>` link, and the number
 stays on the request.
 
-## Adopting a detached resource
+## Resolving a detached resource's references
 
-A detached record is stored with `adopt`, which takes no base URL or system:
-everything it needs is on the records, the id each is stored under, and the
-literal reference map in force.
+A detached record's references are resolved with `resolveReferences`, which
+takes no base URL or system: everything it needs is on the records and in the
+literal reference map it is given.
 
 A file set is placed as one: before any of its records is written Place
 (`importer-fundamentals`' `DecodedFileSet.placedRecordsOf`) decides where each
@@ -261,11 +262,11 @@ its provisional literal. A keyed record is named by its identifiers alone.
 `DecodedFileSet.placedRecordsOf` puts that literal reference map in force
 (`LiteralReferenceMap.InForce`) while it files the set's dispenses, and asks
 it which references call for a placeholder; it resolves no reference. The
-import plan builds its reference table through a literal reference map too, over every record of the whole import
-(`importer-core`'s `ReferenceTable`), and resolves each resource it
-writes by it. `adopt(record, id)` stores `record` under the id its
-provisional id gave it, and resolves each reference and attachment URL
-through the literal reference map in force. A literal reference or an
+import plan lands references through its own reference table
+(`importer-core`'s `ReferenceTable`), which reads the plan's record key index
+rather than a literal reference map. `resolveReferences(literalReferenceMap, resource)` resolves
+each reference and attachment URL of `resource` through the map, the
+resource otherwise kept as it is. A literal reference or an
 `Attachment.url` that spells a record's source URL (matched on the URL's
 `href`, so two spellings of one URL match) becomes the literal reference
 that record is written under; one that spells none keeps its literal, the
@@ -306,7 +307,7 @@ it by. A reference to a `Binary` the source never served keeps the source's
 absolute URL for it: it points at the server's real record rather than at a
 local id nothing is stored under.
 
-One record is filed before it is adopted. A source can know who a
+One record is filed as it is placed. A source can know who a
 prescription is for and not who one of its fills was for: Shoppers' history
 feed names only the account, so its fills have no `subject`. A
 `MedicationDispense` with no `subject` takes the `subject` of its
@@ -324,7 +325,7 @@ FHIR server's record, not the base). Anything that needs the source's id after
 import (to build a source-server URL, say) reads it there, never off
 `resource.id`. `adoptedReferenceOf(system, Type, id)` is the literal
 reference the import stores the record with that key under, spelled as
-`adopt` resolves one, for a resource written outside that source that must point at what
+`resolveReferences` resolves one, for a resource written outside that source that must point at what
 its import stores (a synthetic DICOM image filed on the Patient a
 pharmacy import made); `fhir-r4/resources`' `withSubject` files such a
 resource on it.
@@ -372,7 +373,7 @@ batch, is the record over it (`IncomingRecord`).
 ### The reference walk
 
 `fromServerRecord` rewrites a resource's references with `fhir-r4`'s
-`ResourceReferences.mapReferences`; `adopt` with a `ReferenceRewrite` (the
+`ResourceReferences.mapReferences`; `resolveReferences` with a `ReferenceRewrite` (the
 literal reference map's, `LiteralReferenceMap.toRewrite`), which gives each reference only
 its new literal reference and walks with `mapReferences` too. Place reads them
 with `ResourceReferences.collect`. It is a structural walk: it finds every
@@ -390,7 +391,7 @@ with what the rewrite returns for it, so a resource keeps its own shape; the
 type system cannot follow that, so `fromServerRecord` casts back to the
 resource's own type once. `adopt-resource.test.ts` diffs every field that
 holds no reference on generated resources, through both `fromServerRecord`
-and `adopt`, so a field touched outside the references and attachments
+and `resolveReferences`, so a field touched outside the references and attachments
 fails, and walks each resource schema's AST so the lists of reference and
 attachment fields it diffs around stay complete.
 
@@ -462,14 +463,14 @@ render body costs ~24 ms per keystroke over a thousand-exchange session.
 A stored resource's id is either the derivation over its key (`wf-` and 32
 hex) or, for a record its source gave nothing to key it by, a random UUID.
 Nothing reads an id to learn which: a record's key, when it has one, is its
-`identifier[0]`. Detaching and adopting each run exactly once per record, at
+`identifier[0]`. Detaching and placing each run exactly once per record, at
 one choke point each, so there is deliberately no "already detached?" or
-"already adopted?" guard: such a guard has to guess, and the type says it
+"already placed?" guard: such a guard has to guess, and the type says it
 instead (`DetachedResource` has no id).
 
 ## The import plan
 
-A record's key is its source's identifier for it, so adoption cannot tell
+A record's key is its source's identifier for it, so placing cannot tell
 that two sources name one person. One human with a Shoppers account, a Rexall account
 and a LifeLabs report arrives as three Patients, each source's `subject`
 pointing at its own; a provider a lab report names and the same provider on a

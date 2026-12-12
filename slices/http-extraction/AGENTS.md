@@ -28,8 +28,8 @@ persistence, HAR, files, or apps.
   `DetachedResource.fromServerRecord(baseUrl)`, which takes a FHIR server's
   record (its ids and literal references as the server spelled them) to a
   detached one keyed in `<baseUrl>/<Type>`, for the kinds whose responses are
-  a FHIR server's; and `adopt`, which stores a detached record
-  under the id its key derives, or a minted one when it has no key. See its
+  a FHIR server's; and `resolveReferences`, which resolves a detached
+  record's references by a file set's literal reference map. See its
   [AGENTS.md](./fhir-r4-adoption/AGENTS.md).
 - **`fhir-r4-source`** — the first per-source package: `fhirR4Source`, a
   `SourceDescriptor` whose `responseKinds` parse a FHIR R4 server's resources
@@ -84,5 +84,5 @@ which is exactly what keeps the dependency graph acyclic.
   consumer.
 - [Source Identity Explanation](./fhir-r4-adoption/docs/Source%20Identity%20Explanation.md)
   — how each source package's response kinds key their records, and what
-  detaching and adopting do.
+  detaching and resolving do.
 - [slices/AGENTS.md](../AGENTS.md) — slice layering rules this slice follows.
