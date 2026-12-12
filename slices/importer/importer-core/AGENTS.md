@@ -238,20 +238,15 @@ the page.
   file set, as Place finished it: its file set's id (`fileSetId`, a
   `FileSet.Id`, spelled `FormatDecode.Id` here since `records/` comes before
   `batch/`), importer-assigned key, title,
-  `isPlaceholder`, the resource detached, `sourceUrl` and its **`ProvisionalId`**, the
-  id Place gave it: **`Derived`**, the same on every import,
-  from the key of a record keyed by identifier or from a source file's content,
-  or **`Minted`** for a decoded record with no key identifier. Not
-  `importer-fundamentals`' `ProvisionalId.Type` (imported as
-  `DecodedRecordProvisionalId`), a decoded record's provisional id with its
-  key, because a source file's id has no key
-  identifier yet is as stable as the id of a record keyed by identifier; a
-  decoded record's `PlacedResource.ProvisionalId` is its fundamentals
-  `ProvisionalId` without the key.
+  `isPlaceholder`, the resource detached, `sourceUrl` and its provisional id
+  (`importer-fundamentals`' `ProvisionalId.Type`), the id Place gave it:
+  **`Derived`**, the same on every import, from the key of a record keyed by
+  identifier or from a source file's content, or **`Minted`** for a decoded
+  record with no key identifier.
   **`fromPlacedRow(fileSetId, row)`** (a `DecodedFileSet.PlacedRow`, linked
   and stamped) and **`fromSourceFile(fileSetId, pickedSourceFile)`** build
   one, composing its importer-assigned key, which is unique within the batch;
-  **`hasDerivedProvisionalId`**; **`provisionalLiteralOf`**, `<Type>/<id>` under its
+  **`provisionalLiteralOf`**, `<Type>/<id>` under its
   provisional id; **`recordKeyOf`**, from its resource, `sourceUrl` and importer-assigned
   key.
 - **`RecordKey`** (`record-key.ts`) — what the plan addresses a record by, so one key covers
