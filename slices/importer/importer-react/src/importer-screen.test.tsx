@@ -220,9 +220,9 @@ describe('ImporterScreen', () => {
     const summary = await screen.findByRole('region', { name: 'Summary' })
     expect(within(summary).getByRole('heading').textContent).toBe('4 records from 1 file')
     expect(countsIn(summary)).toEqual({
-      Create: ['4'],
-      Update: ['0'],
-      'Link to existing': ['0'],
+      New: ['4'],
+      Updated: ['0'],
+      Linked: ['0'],
       'Needs a decision': ['0'],
     })
     expect(fileLinesIn(summary)).toEqual([['portal-session.har', '4 records · 4 new']])
@@ -1048,7 +1048,7 @@ describe('ImporterScreen', () => {
       // Assert — the row changed, the counts moved, the Observations name her by display only
       expect(rowTextOf(tyra)[0]).toBe(`Tyra Banks${CHANGED_CHIP}`)
       const summary = screen.getByRole('region', { name: 'Summary' })
-      expect(countsIn(summary)['Create']).toEqual(['3'])
+      expect(countsIn(summary)['New']).toEqual(['3'])
       expect(fileLinesIn(summary)).toEqual([['a.har', '4 records · 3 new · 1 not added']])
       const observations = groupOf('Observation')
       expect(
@@ -2061,7 +2061,7 @@ describe('ImporterScreen', () => {
       )
 
       // Assert
-      expect(countsIn(summary)['Update']).toEqual(['1'])
+      expect(countsIn(summary)['Updated']).toEqual(['1'])
 
       // Act — back on Chatham's clock, where the start is the stored one's
       await setTimeZone('DICOM image I1.dcm', CHATHAM)
@@ -2071,7 +2071,7 @@ describe('ImporterScreen', () => {
       expect(
         within(card).queryByRole('checkbox', { name: /^Update with import details/u })
       ).toBeNull()
-      expect(countsIn(summary)['Update']).toEqual(['0'])
+      expect(countsIn(summary)['Updated']).toEqual(['0'])
     })
 
     it('sets the time zone of the one DICOM study whose Settings change it, the other study keeping its own', async () => {

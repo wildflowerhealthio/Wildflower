@@ -547,10 +547,10 @@ The importer has no HTTP wire union to derive, so there is no separate
       shows. A reference to a record of the import is a button, with a
       chevron, that shows that record in the sheet, a record that needs a
       decision included; any other is a plain row. Each says its state when
-      it has one: what the import does with the record it names, by its
-      label (`LABEL_WORDING`'s `referencedState`: "Save as a
-      new record", "Use existing", "Use existing, updated", "Don't add", "Not
-      needed", "Select…" while it has no choice), or "Display only".
+      it has one: what became of the record it names, by its label
+      (`LABEL_WORDING`'s `referencedState`: "New", "Updated", "Linked", "Not
+      added", "Not needed", "Select…" while it has no choice), or "Display
+      only".
     - `record-edit/record-edit-links.tsx` — `RecordEditLinks`: under a
       divider, the link **Edit JSON**, which reads **Change edit** once the
       record is edited, beside **Remove edit**
@@ -625,8 +625,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     "N records from M files" (M counts every picked file, those nothing was
     read from included; `summary-files.ts`' `pickedFileCountOf`), the four
     counts
-    (Create, Update, Link to existing, each the summary heading of its
-    label in `LABEL_WORDING`, then Needs a decision, the last
+    (New, Updated, Linked, each the count word of its label in
+    `LABEL_WORDING` capitalised, `summaryHeadingOf`, then Needs a decision, the last
     warning-coloured with "N open" while any record has no choice; two
     columns below 768px, four from it), one line per file set
     (`file-set-lines.ts`' `fileSetLinesOf`: each count's file set, looked
@@ -1172,11 +1172,14 @@ The importer has no HTTP wire union to derive, so there is no separate
   - `wording/plan-text.ts` — every sentence, label and plural the page shows.
     `LABEL_WORDING` holds how the page words each label of the plan
     (`PlanResolution.Label`), one row per label, in the order the summary
-    card and a line of counts list them: its summary card heading (`None`
-    for a label the card does not count), its count word ("new",
-    "updated", "linked", "not added", "not needed", "open"), which a file
-    set's line, a group's line and Import complete say after a count, and
-    the state a record's sheet gives a reference to a record with it. The
+    card and a line of counts list them: its count word, what became of a
+    record ("new", "updated", "linked", "not added", "not needed", "open"),
+    which a file set's line, a group's line and Import complete say after a
+    count; whether the summary card counts it (`isCountedOnSummaryCard`),
+    headed by its count word capitalised (`summaryHeadingOf`); and the state
+    a record's sheet gives a reference to a record with it. Counts and states
+    say what became of a record; only the choices a reviewer clicks ("Save as
+    a new record", "Use Tyra Banks", "Don't add") use action words. The
     order of the listed rows by label is not wording, so it stays beside
     its rule (`ResourceTypeRows`' `rowOrder`).
     `wording/record-text.ts` — `updatedOnOf` (when a stored resource was
