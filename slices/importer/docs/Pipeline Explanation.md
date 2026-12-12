@@ -279,7 +279,7 @@ In an import with a reviewer, Resolve runs only in the Review machine. It runs:
 Resolve works in this order:
 
 1. Every record that is written or linked gets its id: the existing record's id for a merge, its `idIfSavedAsNew` for a record saved as new.
-2. The plan's choices say where a reference to each record lands (`landReferences`, a `ReferenceTable`).
+2. The plan's choices say where a reference to each record lands (`landReferences`, a `ReferenceTable`). The table holds what a choice changes: each record's target and each external reference's link. Which record a reference names, it reads off the record key index (below).
 3. Each record's resource as reviewed has its references resolved by that table. That is the record landed (`LandedRecord`).
 4. The decoded records' writes are made alone. A placeholder is left out unless one of those writes names it.
 5. The writes are made again, of every record not left out.
@@ -308,21 +308,22 @@ A choice changes one entry or a few. Most records of the plan resolve as they di
 
 A review holds a **resolution memo** (`ResolutionMemo`). `reviewOf(plannedBatch)` makes it, for the plan and the instant the files were first read. `reviewWithPlan(review, plan)` resolves another plan of the same read through it (`resolvePlanThrough`). Every review made from one `reviewOf` shares the memo. A read again makes a new one.
 
-The memo holds what resolving found, each answer by the objects it was found from. So an answer is reused only while those objects are the same. Beside its tables, the memo holds the instant it resolves at (`resolvesAt`), and the plan's **record key index** (`RecordKeyIndex`): the keys of the plan's records under each provisional literal, identifier and source URL that names them. Neither changes with a choice.
+The memo holds what resolving found, each answer by the objects it was found from. So an answer is reused only while those objects are the same. Beside its tables, the memo holds the instant it resolves at (`resolvesAt`), and the plan's **record key index** (`RecordKeyIndex`): the keys of the plan's records under each provisional literal, identifier and source URL that names them. Neither changes with a choice. Resolve reads the index both for the record a reference names and for where it lands.
 
 A resource **can reach** a record when resolving the resource reads where a reference to that record lands (`RecordKeyIndex.reachableFrom`). A resource reaches a record through its references, by a literal or by an identifier. It also reaches one through an attachment's URL or its `meta.source`. A resource can reach more records than it names: a provisional literal reaches its own record, and every record named by that record's key identifier.
 
-The memo holds five tables:
+The memo holds six tables:
 
 | Table                      | Holds                                                | By                                                                                |
 | -------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------- |
 | `reachableRecordKeysFound` | the keys of the records a resource can reach         | the resource                                                                      |
+| `namedRecordKeysFound`     | the key of the record each of its references names   | the resource                                                                      |
 | `landedRecordsFound`       | a record with its references landed (`LandedRecord`) | its entry, then the entries of the records its resource as reviewed can reach     |
 | `existingWritesFound`      | what is written for one existing record              | its merge sequence, then the entries of the records the existing record can reach |
 | `resolvedRecordsFound`     | a record resolved (`ResolvedRecord`)                 | its landed record, then what is written for it                                    |
 | `unneededRecordsFound`     | a record resolved as `Unneeded`                      | its landed record                                                                 |
 
-Resolve reads the tables through the memo for one plan (`ResolutionMemo.ForPlan`): the memo, that plan's reference table, and its entries by record key. One is made on each resolving.
+Resolve reads the tables through the memo for one plan (`ResolutionMemo.ForPlan`): the memo, that plan's reference table (each record's target and each external reference's link, over the memo's record key index), and its entries by record key. One is made on each resolving.
 
 A caller may rely on this. Take two plans resolved through one memo. A record's `ResolvedRecord` is the same object in both when these are the same objects in both:
 

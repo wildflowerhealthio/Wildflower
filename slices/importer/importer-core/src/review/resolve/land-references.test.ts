@@ -22,6 +22,7 @@ import {
   OTHER_SOURCE,
   prescription,
   SOURCE,
+  stored,
   storedBrown,
   storedTyra,
   tyraA as tyra,
@@ -29,6 +30,7 @@ import {
 } from '../../testing/import-plan.test-helpers.ts'
 import { planWith } from '../../testing/resolve-plan.test-helpers.ts'
 import { landReferences } from './land-references.ts'
+import * as RecordKeyIndex from './record-key-index.ts'
 import * as ReferenceTable from './reference-table.ts'
 
 /**
@@ -50,7 +52,11 @@ const resolvedBy = <TResource extends DetachedResource.Type>(
   plan: ImportPlan.Type,
   ids: Ids,
   resource: TResource
-): TResource => ReferenceTable.resolve(landReferences(NOW, plan, idsOf(ids)), resource)
+): TResource =>
+  ReferenceTable.resolve(
+    landReferences(NOW, RecordKeyIndex.fromPlan(plan), plan, idsOf(ids)),
+    resource
+  )
 
 /** The reference `resource` holds at `path` once resolved by the table `plan` lands. */
 const landedAt = (
@@ -397,6 +403,48 @@ describe('landReferences, a record’s provisional literal, source URL and meta.
 
     // Assert
     expect(target).toMatchObject({ reference: 'Binary/new-binary' })
+  })
+
+  it('should land a provisional literal two records share, one file picked twice, and `meta.source` by it, on the last of them with a choice', () => {
+    // Arrange
+    const pickedAgain = copyOf(sourceFile.resource, 'source-file', 'b.har', {
+      provisionalId: sourceFile.provisionalId,
+    })
+    const derived = detached({
+      resourceType: 'Observation',
+      meta: { source: 'DocumentReference/source-file-id' },
+      status: 'final',
+      code: { text: 'A1c' },
+      derivedFrom: [{ reference: 'DocumentReference/source-file-id' }],
+    })
+    const twoLookAlikes = serverHolding([
+      [
+        PlacedResource.recordKeyOf(pickedAgain),
+        [
+          candidate(stored({ ...sourceFile.resource, id: 'f-1' }), 'probable', 'name'),
+          candidate(stored({ ...sourceFile.resource, id: 'f-2' }), 'probable', 'name'),
+        ],
+      ],
+    ])
+    const saveFirst = [sourceFile, RecordChoice.SaveAsNewRecord()] as const
+
+    // Act
+    const resolved = [
+      planWith([sourceFile, pickedAgain], [saveFirst, [pickedAgain, RecordChoice.DontAdd()]]),
+      planWith([sourceFile, pickedAgain], [saveFirst], twoLookAlikes),
+    ].map((plan) => resolvedBy(plan, [[sourceFile, 'minted-1']], derived))
+
+    // Assert
+    expect(resolved).toMatchObject([
+      {
+        meta: { source: 'DocumentReference/source-file-id' },
+        derivedFrom: [{ reference: null, type: 'DocumentReference' }],
+      },
+      {
+        meta: { source: 'DocumentReference/minted-1' },
+        derivedFrom: [{ reference: 'DocumentReference/minted-1' }],
+      },
+    ])
   })
 
   it('should point `meta.source` at its source file where the source file is written', () => {
