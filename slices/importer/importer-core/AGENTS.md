@@ -485,7 +485,12 @@ the page.
   suggestion)`** takes a `RecordWithCandidates.Type`, with nothing chosen or
   edited. **`effectiveChoice`** is the reviewer's choice, else
   the suggestion's; how the plan counts the entry is
-  `PlanResolution.Label`. It also has
+  `PlanResolution.Label`. **`idIfAdded(entry)`** is the id the record is
+  written under or links to, by the effective choice: the existing
+  record's for a merge, the entry's `idIfSavedAsNew` for save as new, none
+  for don't add and for no choice. It reads the entry alone, so resolving
+  has every id before any record lands, and a resolved record's `id` is
+  the same one. It also has
   **`needsDecision`**, **`isChanged`** (a choice that differs from the
   suggestion's), **`reviewedResourceOf`** (the reviewer's edit, else the
   record's resource), **`reviewedResourceIfChosen(entry, choice)`** (the
@@ -1353,12 +1358,8 @@ own. `landReferences` is a step of resolving.
   reference of the resolved resource beside the record `namedRecordKeys`
   holds under its path.
   **`contributionIfMerged(landed)`** and **`isSavedAsNew(landed)`** read
-  its landed choice. **`idIfAdded(entry)`** is the id a record is written
-  under or links to, by the entry's effective choice: the existing
-  record's for a merge, the entry's `idIfSavedAsNew` for save as new, none
-  for don't add and for no choice. It reads the entry alone, so resolving
-  has every id before any record lands, and a resolved record's `id` is
-  the same one.
+  its landed choice. A resolved record's `id` is its entry's
+  (`PlanEntry.idIfAdded`).
 - **`ImportWrite`** (`import-write.ts`) — **`Ready`** `{ resources }`, one transaction, each
   resource once in plan order (the first written under its literal
   reference), or **`Blocked`** `{ undecided }`, the keys
@@ -1402,7 +1403,7 @@ own. `landReferences` is a step of resolving.
   through a memo of its own, for a caller that resolves a plan once.
   In order:
   1. Each record that is written or linked gets its id
-     (`PlanResolution.idIfAdded`), read off its entry, since the reference
+     (`PlanEntry.idIfAdded`), read off its entry, since the reference
      table needs every id before any record lands.
   2. `landReferences` says where a reference to each record lands.
   3. Each entry's resource as reviewed (`PlanEntry.reviewedResourceOf`),
