@@ -63,23 +63,27 @@ type FindCandidatesFailure =
  *
  * @remarks
  * The two lists are sent as one, the records' first, so what comes back
- * splits at the number of records' queries.
+ * splits at the number of records' queries: `records` before it,
+ * `externalReferences` after.
  */
 const searchResultsOf = (
   candidateQueries: CandidateQueries.Type,
   externalReferenceQueries: readonly ExternalReferenceLookups.Query[]
 ): Effect.Effect<
-  readonly [
-    records: readonly ResourceMatch.SearchResult[],
-    externalReferences: readonly ResourceMatch.SearchResult[],
-  ],
+  {
+    readonly records: readonly ResourceMatch.SearchResult[]
+    readonly externalReferences: readonly ResourceMatch.SearchResult[]
+  },
   ResourceMatch.Failure,
   FhirR4ResourcesHttpApiClient
 > =>
   ResourceMatch.findCandidates(
     [...candidateQueries, ...externalReferenceQueries].map(({ search }) => search),
     { onlyCertainMatches: false }
-  ).pipe(Effect.map(Arr.splitAt(candidateQueries.length)))
+  ).pipe(
+    Effect.map(Arr.splitAt(candidateQueries.length)),
+    Effect.map(([records, externalReferences]) => ({ records, externalReferences }))
+  )
 
 /**
  * The server records under `literalReferences`, each by its own literal
@@ -132,7 +136,7 @@ const findCandidatesOnServer: FindCandidates<
   ).pipe(
     Effect.map(
       ({
-        searchResults: [recordResults, externalReferenceResults],
+        searchResults: { records: recordResults, externalReferences: externalReferenceResults },
         serverRecordsByLiteralReference,
       }) => ({
         candidateAnswers: Arr.zipWith(
