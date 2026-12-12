@@ -1,53 +1,10 @@
 import { IdentifierAndReference, type ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
-import {
-  type FhirResource,
-  ReferenceRewrite,
-  ResourceAttachments,
-} from '@wildflowerhealthio/fhir-r4/resources'
-import { Option } from 'effect'
+import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 
 import * as DetachedResource from './detached-resource.ts'
-import * as LiteralReferenceMap from './literal-reference-map.ts'
 
 /** A fresh random id for a keyless record: a v4 UUID, a legal FHIR id. */
 const randomResourceId = (): string => crypto.randomUUID()
-
-/**
- * `resource` with each `Attachment.url` that is the source URL of a record of
- * the set (`LiteralReferenceMap.literalReferenceForSourceUrl`) pointed at the
- * literal reference that record is stored under; every other URL as it is.
- */
-const resolveAttachmentUrls = <TResource extends FhirResource>(
-  resource: TResource,
-  literalReferenceMap: LiteralReferenceMap.Type
-): TResource =>
-  ResourceAttachments.mapUrls(resource, (url) =>
-    Option.getOrElse(
-      LiteralReferenceMap.literalReferenceForSourceUrl(literalReferenceMap, url),
-      () => url
-    )
-  )
-
-/**
- * `resource` with each of its references and attachment URLs that
- * `literalReferenceMap` resolves made literal, still detached.
- *
- * @remarks
- * Every reference the resource carries, at any depth, is rewritten by the
- * map's rewrite (`LiteralReferenceMap.toRewrite`): a reference the map resolves
- * gets the literal reference the map gives it, `type` and `identifier`
- * kept. A logical one it does not resolve stays logical; a literal one keeps
- * its literal. Every `Attachment.url` resolves the same way
- * ({@link resolveAttachmentUrls}). Nothing else changes.
- */
-const resolveReferences = <TResource extends FhirResource>(
-  literalReferenceMap: LiteralReferenceMap.Type,
-  resource: TResource
-): TResource =>
-  resolveAttachmentUrls(
-    ReferenceRewrite.apply(resource, LiteralReferenceMap.toRewrite(literalReferenceMap)),
-    literalReferenceMap
-  )
 
 /**
  * The id a source gave a stored resource: the value of its identifier in
@@ -83,9 +40,7 @@ const originalIdOf = (system: string, resource: FhirResource): string | null =>
  * @remarks
  * For a resource written outside that source that has to point at what its
  * import stores — a lab result filed on the Patient a pharmacy import made.
- * It is the spelling {@link resolveReferences} gives a reference it
- * resolves, with nothing to resolve against: the caller states that the
- * record is stored.
+ * Nothing is resolved: the caller states that the record is stored.
  */
 const adoptedReferenceOf = (
   system: string,
@@ -98,4 +53,4 @@ const adoptedReferenceOf = (
   identifier: DetachedResource.keyIdentifier(new URL(system), originalId),
 })
 
-export { adoptedReferenceOf, originalIdOf, randomResourceId, resolveReferences }
+export { adoptedReferenceOf, originalIdOf, randomResourceId }

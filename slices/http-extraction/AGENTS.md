@@ -28,8 +28,8 @@ persistence, HAR, files, or apps.
   `DetachedResource.fromServerRecord(baseUrl)`, which takes a FHIR server's
   record (its ids and literal references as the server spelled them) to a
   detached one keyed in `<baseUrl>/<Type>`, for the kinds whose responses are
-  a FHIR server's; and `resolveReferences`, which resolves a detached
-  record's references by a file set's literal reference map. See its
+  a FHIR server's; and `LiteralReferenceMap`, which tells what a reference
+  names within a file set. See its
   [AGENTS.md](./fhir-r4-adoption/AGENTS.md).
 - **`fhir-r4-source`** — the first per-source package: `fhirR4Source`, a
   `SourceDescriptor` whose `responseKinds` parse a FHIR R4 server's resources

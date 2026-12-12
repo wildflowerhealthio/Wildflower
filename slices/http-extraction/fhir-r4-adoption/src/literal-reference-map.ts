@@ -7,14 +7,14 @@
  * @remarks
  * A plain data structure. It holds the entries it is given and decides
  * nothing about which identifiers or source URLs go in: that is its
- * builder's policy (Place's, for a file set). `resolveReferences` resolves
- * each reference of a resource through its rewrite ({@link toRewrite}), and
- * each attachment URL through {@link literalReferenceForSourceUrl}.
+ * builder's policy (Place's, for a file set). It resolves a reference by
+ * {@link literalReferenceIfResolved}, and an attachment URL by
+ * {@link literalReferenceForSourceUrl}.
  *
  * @packageDocumentation
  */
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
-import { LogicalReference, ReferenceRewrite } from '@wildflowerhealthio/fhir-r4/resources'
+import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Context, Option, pipe, Record } from 'effect'
 
 /** One entry of a map: `logicalReference` resolves to `literalReference`. */
@@ -187,16 +187,6 @@ class InForce extends Context.Tag('fhir-r4-adoption/LiteralReferenceMap.InForce'
   Type
 >() {}
 
-/**
- * `literalReferenceMap` as a reference rewrite: each reference it resolves
- * ({@link literalReferenceIfResolved}) pointed at its literal reference,
- * every other reference left as it is.
- */
-const toRewrite = (literalReferenceMap: Type): ReferenceRewrite.Type =>
-  ReferenceRewrite.fromLookup((reference) =>
-    literalReferenceIfResolved(literalReferenceMap, reference)
-  )
-
 export {
   holds,
   InForce,
@@ -204,6 +194,5 @@ export {
   literalReferenceForSourceUrl,
   literalReferenceIfResolved,
   of,
-  toRewrite,
 }
 export type { Entry, SourceUrlEntry, Type }

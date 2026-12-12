@@ -147,8 +147,8 @@ const keyIdentifier = (system: URL, value: string): IdentifierType => ({
  *
  * @remarks
  * How a decoder writing its records detached names another record it decodes:
- * `resolveReferences` resolves it to the literal reference that record is
- * stored under when the map it is given holds the record.
+ * a file set's literal reference map resolves it to the literal reference
+ * that record is stored under when the set holds the record.
  */
 const logicalReferenceWire = (
   resourceType: FhirResource['resourceType'],
