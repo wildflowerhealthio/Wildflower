@@ -416,6 +416,8 @@ Whether the plan shown was read under the requested settings is derived, never h
 
 The plan page shows the review. Its summary reads the totals. Its cards, rows and record sheet read each record's record review. Its write bar reads the write. `ReviewedPlan` takes the phase, which holds the review as `reviewing` at each of the three phases, so the page resolves nothing. At Writing it says no choices or edits not kept, whatever the Review machine's state holds.
 
+Whether the write is in flight is the phase's too: `ReviewedPlan` provides it (`WriteInFlightContext`), and each control that waits for the write reads it (`useWriteInFlight`). It changes only between Reviewing and Writing, so a choice renders nothing again by it.
+
 After a choice, a row or a card renders again only when what it shows changes:
 
 - A row is a value of what it shows (`AutomaticChoiceRecordRows.Row`). A record review, which a card takes, is a value too, and so is a possible merge.

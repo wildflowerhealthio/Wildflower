@@ -17,8 +17,6 @@ import styles from './manual-inspection-records.module.css'
 /** What {@link ManualInspectionRecords} shows and does. */
 interface ManualInspectionRecordsProps {
   readonly review: Review
-  /** Whether the write is in flight: no choice can be made until it settles. */
-  readonly writeInFlight: boolean
 }
 
 /**
@@ -32,10 +30,7 @@ interface ManualInspectionRecordsProps {
  * which it asks before it shows nothing, so a record that stops needing a
  * decision closes its picker for good.
  */
-const ManualInspectionRecords = ({
-  review,
-  writeInFlight,
-}: ManualInspectionRecordsProps): JSX.Element | null => {
+const ManualInspectionRecords = ({ review }: ManualInspectionRecordsProps): JSX.Element | null => {
   const headingRef = useRef<HTMLHeadingElement>(null)
   const entriesNeedingDecision = review.plan.entries.filter(PlanEntry.needsDecision)
   const { openExistingRecordPicker, existingRecordPicker } = useExistingRecordPicking(
@@ -62,7 +57,6 @@ const ManualInspectionRecords = ({
             now={review.readAt}
             fileTitle={RecordText.fileTitleOf(review, resolved.entry.record)}
             domId={manualInspectionRecordCardDomId(index)}
-            writeInFlight={writeInFlight}
             openExistingRecordPicker={openExistingRecordPicker}
           />
         ) : null

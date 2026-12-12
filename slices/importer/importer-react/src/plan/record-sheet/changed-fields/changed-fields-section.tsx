@@ -14,6 +14,7 @@ import {
   TAKE_LABEL,
   takeFieldLabel,
 } from '../../wording/plan-text.ts'
+import { useWriteInFlight } from '../../write-in-flight-context.ts'
 import { RemoveEditButton } from '../record-edit/remove-edit-button.tsx'
 import { RecordSheetSection } from '../record-sheet-section.tsx'
 import { ChosenContributionHeadline } from './chosen-contribution-headline.tsx'
@@ -30,8 +31,6 @@ interface ChangedFieldsSectionProps {
   readonly review: Review
   /** The record the sheet is open for, as `review` resolves it: the record whose merge the fields are taken into. */
   readonly resolved: PlanResolution.ResolvedRecord
-  /** Whether the write is in flight: no field can be taken until it settles. */
-  readonly writeInFlight: boolean
   /** The sheet's title, focusable from script: where focus goes once an edit is removed when no checkbox is left. */
   readonly titleRef: { readonly current: HTMLElement | null }
 }
@@ -161,9 +160,9 @@ const RemovedFieldItem = ({
 const ChangedFieldsSection = ({
   review,
   resolved,
-  writeInFlight,
   titleRef,
 }: ChangedFieldsSectionProps): JSX.Element | null => {
+  const writeInFlight = useWriteInFlight()
   const { makeChoice } = useImportActions()
   const fieldsRef = useRef<HTMLFieldSetElement>(null)
   const isFocusOwedRef = useRef(false)
