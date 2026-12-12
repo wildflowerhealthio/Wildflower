@@ -1,4 +1,3 @@
-import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 /**
  * Why a record is suggested what it is, as the page says it: a row's reason
  * tag, the last line of the row of a record decided automatically; what a
@@ -7,6 +6,7 @@ import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
  *
  * @packageDocumentation
  */
+import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   type Difference,
   RecordWithCandidates,

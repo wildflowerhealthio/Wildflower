@@ -17,11 +17,11 @@ import { suggestPlan } from './suggest-plan.ts'
 
 /**
  * The import plan of `copies`. Their records (`buildCandidateQueries`) and
- * external references (`ExternalReferenceLookups.queryOf`) are asked about, `findCandidates`
- * answers, and each answer is given to the record or the reference that
- * asked it (`attributeAnswers`), each record with its id if saved as new, a
- * random one (`randomResourceId`) when a server record sits under its
- * provisional id. The records are then suggested from what was found
+ * external references (`ExternalReferenceLookups.queryOf`) are asked about,
+ * `findCandidates` answers, and each answer is given to the record or the
+ * reference that asked it (`attributeAnswers`), each record with its id if
+ * saved as new, a random one (`randomResourceId`) when a server record sits
+ * under its provisional id. The records are then suggested from what was found
  * ({@link suggestPlan}).
  *
  * @param copies - Every copy of every record of the import, in plan order
