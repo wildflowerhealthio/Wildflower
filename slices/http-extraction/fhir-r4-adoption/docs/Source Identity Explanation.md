@@ -191,8 +191,8 @@ otherwise → reference  := null
 
 A `Binary` is the one R4 type with no `identifier` element, so nothing could
 resolve a logical reference to one: the server's absolute URL names it
-instead. It is absolute, not relative, because `resolveReferences` takes no
-base URL to resolve a relative literal against. Its id is any one URL path segment, not
+instead. It is absolute, not relative, because nothing on the import side
+takes a base URL to resolve a relative literal against. Its id is any one URL path segment, not
 R4's id grammar: a Binary is named by its URL and stored under a minted id,
 so an id past 64 characters still names it, as the read kinds claim a
 `Binary/<id>` URL by any segment. An `Attachment.url` follows the same rule:
@@ -225,9 +225,8 @@ stays on the request.
 
 ## Resolving a detached resource's references
 
-A detached record's references are resolved with `resolveReferences`, which
-takes no base URL or system: everything it needs is on the records and in the
-literal reference map it is given.
+A detached record's references are resolved with no base URL or system:
+everything needed is on the records.
 
 A file set is placed as one: before any of its records is written Place
 (`importer-fundamentals`' `DecodedFileSet.placedRecordsOf`) decides where each
@@ -264,14 +263,13 @@ its provisional literal. A keyed record is named by its identifiers alone.
 it which references call for a placeholder; it resolves no reference. The
 import plan lands references through its own reference table
 (`importer-core`'s `ReferenceTable`), which reads the plan's record key index
-rather than a literal reference map. `resolveReferences(literalReferenceMap, resource)` resolves
-each reference and attachment URL of `resource` through the map, the
-resource otherwise kept as it is. A literal reference or an
-`Attachment.url` that spells a record's source URL (matched on the URL's
-`href`, so two spellings of one URL match) becomes the literal reference
-that record is written under; one that spells none keeps its literal, the
-server's URL for a record the set does not hold. A logical reference
-resolves by its type and its own qualified identifier:
+rather than a literal reference map. The map resolves a reference
+(`LiteralReferenceMap.literalReferenceIfResolved`) as follows. A literal
+reference or an `Attachment.url` that spells a record's source URL (matched
+on the URL's `href`, so two spellings of one URL match) resolves to the
+literal reference that record is written under; one that spells none, such
+as the server's URL for a record the set does not hold, resolves to nothing.
+A logical reference resolves by its type and its own qualified identifier:
 
 - **A logical reference the literal reference map resolves** becomes the literal
   reference the map gives it, its `type` and `identifier` kept:
@@ -324,8 +322,8 @@ resource: the value of its identifier in `system` (`<baseUrl>/<Type>` for a
 FHIR server's record, not the base). Anything that needs the source's id after
 import (to build a source-server URL, say) reads it there, never off
 `resource.id`. `adoptedReferenceOf(system, Type, id)` is the literal
-reference the import stores the record with that key under, spelled as
-`resolveReferences` resolves one, for a resource written outside that source that must point at what
+reference the import stores the record with that key under, beside the
+logical reference to it, for a resource written outside that source that must point at what
 its import stores (a synthetic DICOM image filed on the Patient a
 pharmacy import made); `fhir-r4/resources`' `withSubject` files such a
 resource on it.
@@ -373,9 +371,7 @@ batch, is the record over it (`IncomingRecord`).
 ### The reference walk
 
 `fromServerRecord` rewrites a resource's references with `fhir-r4`'s
-`ResourceReferences.mapReferences`; `resolveReferences` with a `ReferenceRewrite` (the
-literal reference map's, `LiteralReferenceMap.toRewrite`), which gives each reference only
-its new literal reference and walks with `mapReferences` too. Place reads them
+`ResourceReferences.mapReferences`. Place reads them
 with `ResourceReferences.collect`. It is a structural walk: it finds every
 decoded `Reference` by `fhir-r4`'s own `Reference` schema, at any depth, so
 `note[].authorReference` (`Annotation.author[x]`, one level down inside an
@@ -390,8 +386,8 @@ The walk rebuilds only what a rewrite changed and replaces a `Reference` only
 with what the rewrite returns for it, so a resource keeps its own shape; the
 type system cannot follow that, so `fromServerRecord` casts back to the
 resource's own type once. `adopt-resource.test.ts` diffs every field that
-holds no reference on generated resources, through both `fromServerRecord`
-and `resolveReferences`, so a field touched outside the references and attachments
+holds no reference on generated resources, through `fromServerRecord`, so a
+field touched outside the references and attachments
 fails, and walks each resource schema's AST so the lists of reference and
 attachment fields it diffs around stay complete.
 

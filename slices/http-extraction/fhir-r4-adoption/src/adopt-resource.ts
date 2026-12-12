@@ -40,9 +40,7 @@ const originalIdOf = (system: string, resource: FhirResource): string | null =>
  * @remarks
  * For a resource written outside that source that has to point at what its
  * import stores — a lab result filed on the Patient a pharmacy import made.
- * It is the spelling {@link resolveReferences} gives a reference it
- * resolves, with nothing to resolve against: the caller states that the
- * record is stored.
+ * Nothing is resolved: the caller states that the record is stored.
  */
 const adoptedReferenceOf = (
   system: string,

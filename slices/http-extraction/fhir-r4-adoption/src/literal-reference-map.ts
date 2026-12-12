@@ -7,9 +7,9 @@
  * @remarks
  * A plain data structure. It holds the entries it is given and decides
  * nothing about which identifiers or source URLs go in: that is its
- * builder's policy (Place's, for a file set). `resolveReferences` resolves
- * each reference of a resource through its rewrite ({@link toRewrite}), and
- * each attachment URL through {@link literalReferenceForSourceUrl}.
+ * builder's policy (Place's, for a file set). It resolves a reference by
+ * {@link literalReferenceIfResolved}, and an attachment URL by
+ * {@link literalReferenceForSourceUrl}.
  *
  * @packageDocumentation
  */
