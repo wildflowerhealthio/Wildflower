@@ -59,7 +59,7 @@ type FindCandidatesFailure =
 
 /**
  * The search results of `candidateQueries` and of `externalReferenceQueries`,
- * from one `ResourceMatch.findCandidates` over both, every grade.
+ * from one `ResourceMatch.search` over both, every grade.
  *
  * @remarks
  * The two lists are sent as one, the records' first, so what comes back
@@ -77,7 +77,7 @@ const searchResultsOf = (
   ResourceMatch.Failure,
   FhirR4ResourcesHttpApiClient
 > =>
-  ResourceMatch.findCandidates(
+  ResourceMatch.search(
     [...candidateQueries, ...externalReferenceQueries].map(({ search }) => search),
     { onlyCertainMatches: false }
   ).pipe(
@@ -116,7 +116,7 @@ const readServerRecordsByLiteralReference = (
  *   search or read fails, since a failed search is not "no match"
  *
  * @remarks
- * The search and its grading are `findCandidates`' own: exact matches by
+ * The search and its grading are `ResourceMatch.search`'s own: exact matches by
  * identifier, else fuzzy matches by name for a Patient or a Practitioner.
  * An external reference's answer is its exact matches; its query carries no
  * resource, so it has no fuzzy match.
