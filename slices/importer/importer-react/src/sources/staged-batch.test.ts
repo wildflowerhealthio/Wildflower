@@ -1,19 +1,24 @@
-import { Option } from 'effect'
+import { Array as Arr, Option } from 'effect'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
 import type { SourceFileRow } from '../queries/source-files.ts'
 import * as StagedBatch from './staged-batch.ts'
 
-/** A HAR file from this device, recognised, its bytes its name's. */
-const recognisedHar = (fileName: string): StagedBatch.LocalFile =>
+/** A stand-in for the hash of `content`: the batch only compares hashes. */
+const contentHashOf = (content: string): string => `sha256-of-${content}`
+
+/** A HAR file from this device, recognised, its bytes `content`, by default its name. */
+const recognisedHar = (fileName: string, content: string = fileName): StagedBatch.LocalFile =>
   StagedBatch.LocalFile.Recognised({
-    file: { fileName, bytes: new TextEncoder().encode(fileName) },
+    file: { fileName, bytes: new TextEncoder().encode(content) },
     format: 'har',
+    contentHash: contentHashOf(content),
   })
 
-/** A file from this device no format recognises. */
+/** A file from this device no format recognises, its bytes its name. */
 const unrecognised = (fileName: string): StagedBatch.LocalFile =>
-  StagedBatch.LocalFile.Unrecognised({ fileName })
+  StagedBatch.LocalFile.Unrecognised({ fileName, contentHash: contentHashOf(fileName) })
 
 /** A HAR source file's row on the server under `id`. */
 const rowOf = (id: string): SourceFileRow => ({
@@ -26,16 +31,20 @@ const rowOf = (id: string): SourceFileRow => ({
 
 /** The names of the files from this device `batch` holds, in order, each with its id. */
 const localFilesOf = (batch: StagedBatch.Type): readonly (readonly [number, string])[] =>
-  batch.localFiles.map(({ id, localFile }) => [
-    id,
-    StagedBatch.LocalFile.$match(localFile, {
-      Recognised: ({ file }) => file.fileName,
-      Unrecognised: (unrecognisedFile) => unrecognisedFile.fileName,
-    }),
-  ])
+  batch.localFiles.map(({ id, localFile }) => [id, StagedBatch.fileNameOf(localFile)])
+
+/** A drop or dialog of files of `content` under `fileName`, staged into `batch`. */
+const stagePick = (
+  batch: StagedBatch.Type,
+  pick: readonly { readonly fileName: string; readonly content: string }[]
+): StagedBatch.Type =>
+  StagedBatch.withLocalFiles(
+    batch,
+    pick.map(({ fileName, content }) => recognisedHar(fileName, content))
+  )
 
 describe('StagedBatch', () => {
-  it('should stage files over two picks in order, the same file twice as two files', () => {
+  it('should stage files over two picks in order, and name none skipped', () => {
     // Arrange
     const once = StagedBatch.withLocalFiles(StagedBatch.empty, [
       recognisedHar('a.har'),
@@ -43,31 +52,121 @@ describe('StagedBatch', () => {
     ])
 
     // Act
-    const twice = StagedBatch.withLocalFiles(once, [recognisedHar('a.har')])
+    const twice = StagedBatch.withLocalFiles(once, [recognisedHar('b.har')])
 
     // Assert
     expect(localFilesOf(twice)).toEqual([
       [0, 'a.har'],
       [1, 'notes.txt'],
-      [2, 'a.har'],
+      [2, 'b.har'],
     ])
+    expect(twice.skippedDuplicateFileNames).toEqual([])
+  })
+
+  it('should skip and name a file staged again, under its own name or another', () => {
+    // Arrange
+    const once = StagedBatch.withLocalFiles(StagedBatch.empty, [
+      recognisedHar('a.har'),
+      unrecognised('notes.txt'),
+    ])
+
+    // Act
+    const twice = StagedBatch.withLocalFiles(once, [
+      recognisedHar('a.har'),
+      recognisedHar('b.har'),
+      recognisedHar('a copy.har', 'a.har'),
+      unrecognised('notes.txt'),
+    ])
+
+    // Assert
+    expect(localFilesOf(twice)).toEqual([
+      [0, 'a.har'],
+      [1, 'notes.txt'],
+      [2, 'b.har'],
+    ])
+    expect(twice.skippedDuplicateFileNames).toEqual(['a.har', 'a copy.har', 'notes.txt'])
+  })
+
+  it('should stage the first of two copies of a file in one pick, and skip the second', () => {
+    // Act
+    const batch = StagedBatch.withLocalFiles(StagedBatch.empty, [
+      recognisedHar('a.har'),
+      recognisedHar('b.har', 'a.har'),
+    ])
+
+    // Assert
+    expect(localFilesOf(batch)).toEqual([[0, 'a.har']])
+    expect(batch.skippedDuplicateFileNames).toEqual(['b.har'])
+  })
+
+  it('should stage a file again once its copy is removed, and name nothing skipped after a Remove or a tick', () => {
+    // Arrange
+    const skipped = StagedBatch.withLocalFiles(
+      StagedBatch.withLocalFiles(StagedBatch.empty, [recognisedHar('a.har')]),
+      [recognisedHar('a.har')]
+    )
+
+    // Act
+    const removed = StagedBatch.withoutLocalFile(skipped, 0)
+    const restaged = StagedBatch.withLocalFiles(removed, [recognisedHar('a.har')])
+    const ticked = StagedBatch.withServerFiles(skipped, [rowOf('s-1')])
+
+    // Assert
+    expect(skipped.skippedDuplicateFileNames).toEqual(['a.har'])
+    expect(removed.skippedDuplicateFileNames).toEqual([])
+    expect(localFilesOf(restaged)).toEqual([[1, 'a.har']])
+    expect(restaged.skippedDuplicateFileNames).toEqual([])
+    expect(ticked.skippedDuplicateFileNames).toEqual([])
+  })
+
+  it('should stage each content once over any picks, and skip every other file brought', () => {
+    // Arrange — picks of files drawn from a few contents, so copies are common
+    const picksArbitrary = fc.array(
+      fc.array(fc.record({ fileName: fc.string(), content: fc.constantFrom('x', 'y', 'z') }), {
+        maxLength: 4,
+      }),
+      { maxLength: 4 }
+    )
+
+    fc.assert(
+      fc.property(picksArbitrary, (picks) => {
+        // Act — the batch after each pick, from the empty one
+        const batches = Arr.scan(picks, StagedBatch.empty, stagePick)
+
+        // Assert — every content brought is staged once, by the first file that brought it
+        const batch = Arr.lastNonEmpty(batches)
+        const brought = picks.flat()
+        const firstOfEachContent = Arr.dedupeWith(
+          brought,
+          (one, other) => one.content === other.content
+        )
+        expect(localFilesOf(batch).map(([, fileName]) => fileName)).toEqual(
+          firstOfEachContent.map(({ fileName }) => fileName)
+        )
+        // and the picks name every other file they brought as skipped
+        const skippedCount = batches.flatMap(
+          ({ skippedDuplicateFileNames }) => skippedDuplicateFileNames
+        ).length
+        expect(skippedCount).toBe(brought.length - firstOfEachContent.length)
+      })
+    )
   })
 
   it('should remove only the file under the id named, and never give its id again', () => {
     // Arrange
     const staged = StagedBatch.withLocalFiles(StagedBatch.empty, [
       recognisedHar('a.har'),
-      recognisedHar('a.har'),
+      recognisedHar('b.har'),
     ])
 
     // Act
     const removed = StagedBatch.withoutLocalFile(staged, 0)
-    const restaged = StagedBatch.withLocalFiles(removed, [recognisedHar('b.har')])
+    const restaged = StagedBatch.withLocalFiles(removed, [recognisedHar('c.har')])
 
     // Assert
     expect(localFilesOf(restaged)).toEqual([
-      [1, 'a.har'],
-      [2, 'b.har'],
+      [1, 'b.har'],
+      [2, 'c.har'],
     ])
   })
 
