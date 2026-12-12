@@ -57,6 +57,12 @@ type FindCandidatesFailure =
   | BatchReadRejected
   | ParseResult.ParseError
 
+/** The search results of an import's queries: the records' and the external references', each in its queries' order. */
+interface SearchResults {
+  readonly records: readonly ResourceMatch.SearchResult[]
+  readonly externalReferences: readonly ResourceMatch.SearchResult[]
+}
+
 /**
  * The search results of `candidateQueries` and of `externalReferenceQueries`,
  * from one `ResourceMatch.search` over both, every grade.
@@ -66,19 +72,12 @@ type FindCandidatesFailure =
  * splits at the number of records' queries: `records` before it,
  * `externalReferences` after.
  */
-const searchResultsOf = (
+const search = (
   candidateQueries: CandidateQueries.Type,
   externalReferenceQueries: readonly ExternalReferenceLookups.Query[]
-): Effect.Effect<
-  {
-    readonly records: readonly ResourceMatch.SearchResult[]
-    readonly externalReferences: readonly ResourceMatch.SearchResult[]
-  },
-  ResourceMatch.Failure,
-  FhirR4ResourcesHttpApiClient
-> =>
+): Effect.Effect<SearchResults, ResourceMatch.Failure, FhirR4ResourcesHttpApiClient> =>
   ResourceMatch.search(
-    [...candidateQueries, ...externalReferenceQueries].map(({ search }) => search),
+    [...candidateQueries, ...externalReferenceQueries].map((query) => query.search),
     { onlyCertainMatches: false }
   ).pipe(
     Effect.map(Arr.splitAt(candidateQueries.length)),
@@ -106,11 +105,41 @@ const readServerRecordsByLiteralReference = (
   )
 
 /**
+ * The answers to an import's queries from what the server gave: each record
+ * query's from its search result in `records` and the server record under
+ * its derived literal reference, each external reference query's from the
+ * exact matches of its search result in `externalReferences`.
+ *
+ * @returns One answer per query, in the queries' order
+ */
+const answersOf = (
+  candidateQueries: CandidateQueries.Type,
+  serverRecordsByLiteralReference: HashMap.HashMap<string, FhirResourceWithId>,
+  { records, externalReferences }: SearchResults
+): Answers => ({
+  candidateAnswers: Arr.zipWith(
+    candidateQueries,
+    records,
+    ({ derivedLiteralReference }, searchResult) =>
+      CandidateAnswers.makeRecordAnswer({
+        searchResult,
+        serverRecordUnderDerivedId: Option.flatMap(derivedLiteralReference, (literalReference) =>
+          HashMap.get(serverRecordsByLiteralReference, literalReference)
+        ),
+      })
+  ),
+  externalReferenceAnswers: externalReferences.map(
+    ResourceMatch.resourcesFoundExactlyByIdentifierOf
+  ),
+})
+
+/**
  * The answers to `candidateQueries` and `externalReferenceQueries` from the
- * FHIR server: the search result of every search ({@link searchResultsOf})
- * and the server record under every derived literal reference
+ * FHIR server: the search result of every search ({@link search}) and the
+ * server record under every derived literal reference
  * ({@link readServerRecordsByLiteralReference}), the two sent at once, since
- * neither needs the other's answer.
+ * neither needs the other's answer, then read as one answer per query
+ * ({@link answersOf}).
  *
  * @returns One answer per query, in the queries' order; fails when any
  *   search or read fails, since a failed search is not "no match"
@@ -127,34 +156,15 @@ const findCandidatesOnServer: FindCandidates<
 > = (candidateQueries, externalReferenceQueries) =>
   Effect.all(
     {
-      searchResults: searchResultsOf(candidateQueries, externalReferenceQueries),
+      searchResults: search(candidateQueries, externalReferenceQueries),
       serverRecordsByLiteralReference: readServerRecordsByLiteralReference(
         CandidateQueries.derivedLiteralReferencesOf(candidateQueries)
       ),
     },
     { concurrency: 'unbounded' }
   ).pipe(
-    Effect.map(
-      ({
-        searchResults: { records: recordResults, externalReferences: externalReferenceResults },
-        serverRecordsByLiteralReference,
-      }) => ({
-        candidateAnswers: Arr.zipWith(
-          candidateQueries,
-          recordResults,
-          ({ derivedLiteralReference }, searchResult) =>
-            CandidateAnswers.makeRecordAnswer({
-              searchResult,
-              serverRecordUnderDerivedId: Option.flatMap(
-                derivedLiteralReference,
-                (literalReference) => HashMap.get(serverRecordsByLiteralReference, literalReference)
-              ),
-            })
-        ),
-        externalReferenceAnswers: externalReferenceResults.map(
-          ResourceMatch.resourcesFoundExactlyByIdentifierOf
-        ),
-      })
+    Effect.map(({ searchResults, serverRecordsByLiteralReference }) =>
+      answersOf(candidateQueries, serverRecordsByLiteralReference, searchResults)
     )
   )
 
