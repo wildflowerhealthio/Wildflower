@@ -26,8 +26,8 @@ interface OutgoingReference {
   readonly referencedType: Option.Option<string>
   readonly display: string
   /**
-   * What the import does with what it names: the label of the record of
-   * the import it names (`LABEL_WORDING`'s `referencedState`); "Display
+   * What became of what it names: the label of the record of the import
+   * it names (`LABEL_WORDING`'s `referencedState`); "Display
    * only" when it names none and keeps its display alone; `None` otherwise.
    */
   readonly state: Option.Option<string>

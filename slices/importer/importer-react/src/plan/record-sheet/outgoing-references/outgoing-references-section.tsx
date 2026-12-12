@@ -19,7 +19,7 @@ interface OutgoingReferencesSectionProps {
   readonly switchActiveRecord: (key: RecordKey.Type) => void
 }
 
-/** A reference's field and the type it names, over what it shows, then what the import does with it. */
+/** A reference's field and the type it names, over what it shows, then what became of it. */
 const ReferenceText = ({
   reference: { field, referencedType, display, state },
 }: {
@@ -47,7 +47,7 @@ const ReferenceText = ({
  * The **References** of a record's sheet: one row per reference the record
  * makes, its field and the type it names over what it shows. A reference
  * to a record of the import is a button that shows that record in the
- * sheet, saying what the import does with it; any other is a plain row,
+ * sheet, saying what became of it; any other is a plain row,
  * which says so when it keeps its display alone. Nothing while the record
  * makes no reference with something to show (`outgoingReferencesOf`).
  */
