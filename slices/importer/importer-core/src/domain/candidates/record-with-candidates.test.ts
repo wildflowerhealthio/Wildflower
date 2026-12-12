@@ -162,7 +162,7 @@ describe('RecordWithCandidates.resourcesFoundExactlyByIdentifier', () => {
     // Arrange
     const found = {
       exactly: tyraFound(exactMatches(storedTyra, storedTyraUnder('p-2'))),
-      byName: tyraFound(fuzzyMatches([storedBrown, 'probable'])),
+      fuzzy: tyraFound(fuzzyMatches([storedBrown, 'probable'])),
       nothing: tyraFound(ResourceMatch.NothingFound()),
     }
 
@@ -174,7 +174,7 @@ describe('RecordWithCandidates.resourcesFoundExactlyByIdentifier', () => {
     // Assert
     expect(resourcesFound).toEqual({
       exactly: ['Patient/p-1', 'Patient/p-2'],
-      byName: [],
+      fuzzy: [],
       nothing: [],
     })
   })
