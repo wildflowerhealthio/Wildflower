@@ -508,7 +508,7 @@ Smith".
 
 The plan's records, and the references that name a record outside the
 import, have their candidates found once on the server (`importer-core`'s
-`planImport` with `findCandidatesOnServer`), in three parts: the queries are
+`planImport` with `FindCandidates.findCandidatesOnServer`), in three parts: the queries are
 built, one search per record and per such reference and one read per record
 whose id is derived; the server answers them, one `fhir-r4/clients`
 `ResourceMatch` search over every query and one batch of reads under the
