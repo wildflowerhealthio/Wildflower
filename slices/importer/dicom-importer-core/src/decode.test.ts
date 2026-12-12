@@ -144,7 +144,10 @@ const localKeysOf = (decoded: DecodedFileSet.Type): readonly string[] =>
 
 /** The importer-assigned key Place gives the record of `decoded` under `localKey`. */
 const importerAssignedKeyOf = (decoded: DecodedFileSet.Type, localKey: string): string =>
-  `${FormatDecode.keyPrefix(decoded.pickedFiles[0].pickedFile)}${localKey}`
+  FormatDecode.importerAssignedKey(
+    FormatDecode.keyPrefix(decoded.pickedFiles[0].pickedFile),
+    localKey
+  )
 
 describe('decodeStudy', () => {
   it('resolves ImagingStudy.started against the settings time zone', async () => {
