@@ -149,19 +149,9 @@ describe('PlanEntry.existingRecordsOf', () => {
         }),
         (withCandidates, chosenExisting) => {
           // Arrange
-          const gradedLiterals = Match.valueTags(withCandidates.searchResult, {
-            ExactMatches: ({ resources }) =>
-              resources.map((resource) => ({
-                literal: literalReferenceOf(resource),
-                grade: ResourceMatch.exactMatchGradeOf(resources),
-              })),
-            FuzzyMatches: ({ matches }) =>
-              matches.map(({ resource, grade }) => ({
-                literal: literalReferenceOf(resource),
-                grade,
-              })),
-            NothingFound: () => [],
-          })
+          const gradedLiterals = ResourceMatch.gradedMatchesOf(withCandidates.searchResult).map(
+            ({ resource, grade }) => ({ literal: literalReferenceOf(resource), grade })
+          )
           const searched = Arr.dedupe(gradedLiterals.map(({ literal }) => literal))
           const underDerivedId = Option.toArray(withCandidates.serverRecordUnderDerivedId)
             .map(literalReferenceOf)

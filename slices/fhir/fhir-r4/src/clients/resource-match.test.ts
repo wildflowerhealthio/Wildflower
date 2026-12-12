@@ -1,6 +1,6 @@
 import { HttpClient, HttpClientRequest, HttpClientResponse } from '@effect/platform'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array, Effect, Either, Layer, Match, Option, Schema } from 'effect'
+import { Array, Effect, Either, Layer, Option, Schema } from 'effect'
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -458,20 +458,15 @@ const logicalReference = (
 
 /**
  * What `searchResult` found, one line per stored resource: its literal
- * reference, its grade (an exact match's from `exactMatchGradeOf`), and
- * `exact` or `fuzzy`; nothing for nothing found.
+ * reference, its grade (`gradedMatchesOf`), and `exact` or `fuzzy`; nothing
+ * for nothing found.
  */
-const foundRefs = (searchResult: ResourceMatch.SearchResult): readonly string[] =>
-  Match.valueTags(searchResult, {
-    ExactMatches: ({ resources }) =>
-      resources.map(
-        (resource) =>
-          `${literalReferenceOf(resource)} ${ResourceMatch.exactMatchGradeOf(resources)} exact`
-      ),
-    FuzzyMatches: ({ matches }) =>
-      matches.map(({ resource, grade }) => `${literalReferenceOf(resource)} ${grade} fuzzy`),
-    NothingFound: () => [],
-  })
+const foundRefs = (searchResult: ResourceMatch.SearchResult): readonly string[] => {
+  const howFound = searchResult._tag === 'ExactMatches' ? 'exact' : 'fuzzy'
+  return ResourceMatch.gradedMatchesOf(searchResult).map(
+    ({ resource, grade }) => `${literalReferenceOf(resource)} ${grade} ${howFound}`
+  )
+}
 
 // The in-memory server: a type's _search by identifier, birthdate or name, as HFS answers it
 
