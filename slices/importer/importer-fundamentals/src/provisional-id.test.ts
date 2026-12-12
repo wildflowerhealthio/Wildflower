@@ -3,7 +3,7 @@ import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-ty
 import type * as Identity from '@wildflowerhealthio/fhir-r4/identity'
 import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import { Binary, Patient } from '@wildflowerhealthio/fhir-r4/resources'
-import { Effect, Option } from 'effect'
+import { Effect } from 'effect'
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import * as ProvisionalId from './provisional-id.ts'
@@ -58,17 +58,13 @@ const unusedMinter = (): string => {
 }
 
 describe('ProvisionalId.make', () => {
-  it('gives a keyed record the id its key derives, derived once, with its key', () => {
+  it('gives a keyed record the id its key derives, derived once', () => {
     const patient = patientKeyedBy(KEY)
     const provisionalId = ProvisionalId.make(patient, unusedMinter)
 
     expect(vi.mocked(localResourceId).mock.calls).toEqual([[KEY.system, 'Patient', KEY.value]])
     expect(provisionalId).toEqual(
-      ProvisionalId.Derived({
-        resourceType: 'Patient',
-        id: localResourceId(KEY.system, 'Patient', KEY.value),
-        identifier: [Option.getOrThrow(DetachedResource.keyIdentifierOf(patient))],
-      })
+      ProvisionalId.Derived({ id: localResourceId(KEY.system, 'Patient', KEY.value) })
     )
   })
 
@@ -83,8 +79,8 @@ describe('ProvisionalId.make', () => {
     ].map((resource) => ProvisionalId.make(resource, mintId))
 
     expect([provisionalIds[0], provisionalIds[2]]).toEqual([
-      ProvisionalId.Minted({ resourceType: 'Binary', id: 'minted-1' }),
-      ProvisionalId.Minted({ resourceType: 'Patient', id: 'minted-2' }),
+      ProvisionalId.Minted({ id: 'minted-1' }),
+      ProvisionalId.Minted({ id: 'minted-2' }),
     ])
     expect(provisionalIds[1]?._tag).toBe('Derived')
   })
@@ -93,8 +89,14 @@ describe('ProvisionalId.make', () => {
 describe('ProvisionalId.literalReference', () => {
   it('is the type and id the record is written under, derived or minted', () => {
     expect([
-      ProvisionalId.literalReference(ProvisionalId.make(patientKeyedBy(KEY), unusedMinter)),
-      ProvisionalId.literalReference(ProvisionalId.make(binary(), () => 'minted-1')),
+      ProvisionalId.literalReference(
+        'Patient',
+        ProvisionalId.make(patientKeyedBy(KEY), unusedMinter)
+      ),
+      ProvisionalId.literalReference(
+        'Binary',
+        ProvisionalId.make(binary(), () => 'minted-1')
+      ),
     ]).toEqual([DetachedResource.storedReferenceOf('Patient', KEY), 'Binary/minted-1'])
   })
 })
