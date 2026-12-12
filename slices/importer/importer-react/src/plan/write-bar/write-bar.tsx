@@ -13,8 +13,6 @@ import styles from './write-bar.module.css'
 interface WriteBarProps {
   /** The review, whose write is blocked or writes something. */
   readonly review: Review
-  /** Whether the write is in flight: Import is busy. */
-  readonly writeInFlight: boolean
   /** Whether the plan shown was read under the reviewer's settings: while it is read again Import waits. */
   readonly settingsStatus: SettingsStatus
 }
@@ -70,7 +68,6 @@ const StatusLine = ({ id, announcesChanges, children }: StatusLineProps): JSX.El
  */
 const WriteBarContent = ({
   review,
-  writeInFlight,
   settingsStatus,
   announcesChanges,
 }: WriteBarContentProps): JSX.Element => {
@@ -102,7 +99,6 @@ const WriteBarContent = ({
       )}
       <WriteButton
         disabled={isReadingAgain || review.write._tag === 'Blocked'}
-        writeInFlight={writeInFlight}
         descriptionId={descriptionId}
       />
     </>
@@ -189,26 +185,16 @@ const DockedWriteBar = ({ isShown, card, children }: DockedWriteBarProps): JSX.E
  * document, and leaves once all of the card is back in the window. Only the card's
  * text is announced as it changes.
  */
-const WriteBar = ({ review, writeInFlight, settingsStatus }: WriteBarProps): JSX.Element => {
+const WriteBar = ({ review, settingsStatus }: WriteBarProps): JSX.Element => {
   const [card, setCard] = useState<HTMLDivElement | null>(null)
   const isCardTopScrolledPast = useIsTopAboveViewport(card)
   return (
     <>
       <div ref={setCard} className={styles['write-bar']}>
-        <WriteBarContent
-          review={review}
-          writeInFlight={writeInFlight}
-          settingsStatus={settingsStatus}
-          announcesChanges
-        />
+        <WriteBarContent review={review} settingsStatus={settingsStatus} announcesChanges />
       </div>
       <DockedWriteBar isShown={isCardTopScrolledPast} card={card}>
-        <WriteBarContent
-          review={review}
-          writeInFlight={writeInFlight}
-          settingsStatus={settingsStatus}
-          announcesChanges={false}
-        />
+        <WriteBarContent review={review} settingsStatus={settingsStatus} announcesChanges={false} />
       </DockedWriteBar>
     </>
   )

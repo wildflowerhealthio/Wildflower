@@ -19,8 +19,6 @@ interface WriteSectionProps {
   readonly review: Review
   /** Why the last write did not end in an import, when one was sent. */
   readonly writeFailure: Option.Option<WriteFailure.Type>
-  /** Whether the write is in flight: Import is busy. */
-  readonly writeInFlight: boolean
   /** Whether the plan shown was read under the reviewer's settings. */
   readonly settingsStatus: SettingsStatus
   /** How many of the reviewer's choices the last read again could not keep. */
@@ -41,7 +39,6 @@ interface WriteSectionProps {
 const WriteSection = ({
   review,
   writeFailure,
-  writeInFlight,
   settingsStatus,
   choicesNotKept,
   editsNotKept,
@@ -69,7 +66,7 @@ const WriteSection = ({
       {isNothingToWrite ? (
         <NothingToWriteSentence overall={review.totals.overall} />
       ) : (
-        <WriteBar review={review} writeInFlight={writeInFlight} settingsStatus={settingsStatus} />
+        <WriteBar review={review} settingsStatus={settingsStatus} />
       )}
     </section>
   )

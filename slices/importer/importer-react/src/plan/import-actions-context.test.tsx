@@ -18,12 +18,13 @@ import { useOpenRecordAction } from './open-record-action-context.ts'
 import { importActionsOf, PlanContexts } from './plan-contexts.test-helpers.tsx'
 import { rendersOf } from './render-counts.test-helpers.ts'
 import { referencedRecordsOf } from './wording/row-text.ts'
+import { useWriteInFlight } from './write-in-flight-context.ts'
 
 /**
  * Covers why the import's actions reach the rows and cards through a
  * context: the screen rendering the review again under the same actions
  * renders no memoised row or card again, while new actions render every
- * one; and the hooks that read the plan page's two contexts throw outside
+ * one; and the hooks that read the plan page's three contexts throw outside
  * them.
  */
 
@@ -43,11 +44,10 @@ const referencedRecords = referencedRecordsOf(review.readAt, review.resolution)
 /** The two lists of the plan page under `actions`, as the screen renders them, each time a new element with the same props. */
 const listsUnder = (actions: ImportActions): JSX.Element => (
   <PlanContexts actions={actions}>
-    <ManualInspectionRecords review={review} writeInFlight={false} />
+    <ManualInspectionRecords review={review} />
     <AutomaticChoiceRecords
       review={review}
       referencedRecords={referencedRecords}
-      writeInFlight={false}
       requestedSettings={RequestedSettings.empty}
       headingRef={createRef()}
     />
@@ -82,7 +82,7 @@ describe('ImportActionsContext', () => {
     })
   })
 
-  it('throws from useImportActions and useOpenRecordAction outside their providers', () => {
+  it('throws from useImportActions, useOpenRecordAction and useWriteInFlight outside their providers', () => {
     // Arrange — React reports the error it rethrows
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
@@ -90,6 +90,7 @@ describe('ImportActionsContext', () => {
       // Act and assert
       expect(() => renderHook(useImportActions)).toThrow(NoContextException)
       expect(() => renderHook(useOpenRecordAction)).toThrow(NoContextException)
+      expect(() => renderHook(useWriteInFlight)).toThrow(NoContextException)
     } finally {
       consoleError.mockRestore()
     }

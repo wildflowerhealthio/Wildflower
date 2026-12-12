@@ -20,8 +20,6 @@ interface RecordSheetHostProps {
   readonly review: Review
   /** Every record of the review's resolution, titled once (`useReferencedRecords`). */
   readonly referencedRecords: ReferencedRecords
-  /** Whether the write is in flight. */
-  readonly writeInFlight: boolean
   /** Whether the files are read again under changed settings: no edit can be started until that settles. */
   readonly isReadingAgain: boolean
   /** Where focus goes when the sheet closes and the row that opened it is gone: a heading of the page, focusable from script (`tabIndex={-1}`). */
@@ -58,7 +56,6 @@ interface RecordSheetHostProps {
 const RecordSheetHost = ({
   review,
   referencedRecords,
-  writeInFlight,
   isReadingAgain,
   fallbackFocus,
   children,
@@ -79,7 +76,6 @@ const RecordSheetHost = ({
             review={review}
             referencedRecords={referencedRecords}
             resolved={resolved}
-            writeInFlight={writeInFlight}
             isReadingAgain={isReadingAgain}
             switchActiveRecord={switchActiveRecordInSheet}
             onClosed={closeRecordSheet}
