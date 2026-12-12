@@ -24,6 +24,7 @@ import {
   applySettingsToAllLabel,
   choicesNotKeptLine,
   DONT_ADD_LABEL,
+  IMPORTING_LABEL,
   onImportLabel,
   READING_AGAIN_MESSAGE,
   SAVE_AS_NEW_LABEL,
@@ -43,7 +44,8 @@ import { clearRecorded, routingServer } from './screen-server.test-helpers.ts'
 /**
  * The import plan page when a settings change changes a record's key, as the
  * LifeLabs health card province changes a Patient's identifier: the
- * reviewer's choice on it is not kept, and the page says so; and when it
+ * reviewer's choice on it is not kept, and the page says so, through a
+ * write asked right after; and when it
  * makes a file set unreadable, as the wrong province makes a LifeLabs
  * report. No real format a jsdom test can read does that, so the DICOM
  * decode is replaced by one that reads each file as one Patient keyed by the
@@ -191,6 +193,36 @@ describe('ImporterScreen, a settings change that changes a record’s key', () =
 
     // Assert
     expect(screen.queryByText(choicesNotKeptLine(1))).toBeNull()
+  })
+  it('still says the choices it could not keep while an import asked right after is writing', async () => {
+    // Arrange — the server holds the transaction, so the page stays at Writing
+    currentRunAuthed = routingServer({ transactionsHeldUntil: new Promise<never>(() => {}) })
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+    await userEvent.upload(screen.getByLabelText('Import file'), dicomFile('I1.dcm', {}))
+    await userEvent.click(await screen.findByRole('button', { name: continueLabel(1) }))
+    await userEvent.selectOptions(
+      await screen.findByRole<HTMLSelectElement>('combobox', {
+        name: onImportLabel('Zone Patient'),
+      }),
+      DONT_ADD_LABEL
+    )
+    const section = screen.getByRole('region', { name: 'DICOM image I1.dcm' })
+    await userEvent.click(within(section).getByText(SETTINGS_LABEL))
+    const zoneInput = within(section).getByLabelText('Equipment time zone')
+    await userEvent.clear(zoneInput)
+    await userEvent.type(zoneInput, 'Pacific/Chatham{Enter}')
+    await waitFor(() => {
+      expect(statusLine()).not.toBe(READING_AGAIN_MESSAGE)
+    })
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Import' }))
+
+    // Assert
+    expect({
+      writing: screen.queryByRole('button', { name: IMPORTING_LABEL }) !== null,
+      said: screen.queryByText(choicesNotKeptLine(1)) !== null,
+    }).toEqual({ writing: true, said: true })
   })
 })
 

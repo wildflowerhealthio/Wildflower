@@ -177,16 +177,20 @@ const readAgainPlannedAs = (state: State, plan: ImportPlan.Type): State =>
 const reviewing = (plan: ImportPlan.Type = samplePlan()): State =>
   readAndPlannedAs(foldOf([Event.FilesPicked({ picks: PICKS })]), plan)
 
-/** The review `state` holds; `None` at a phase that holds none. */
-const reviewIn = (state: State): Option.Option<Review> =>
+/** The Review machine's state `state` holds; `None` at a phase that holds none. */
+const reviewingIn = (state: State): Option.Option<ReviewMachine.State> =>
   State.$match(state, {
     Picking: () => Option.none(),
     Planning: () => Option.none(),
     Failed: () => Option.none(),
-    Reviewing: ({ reviewing: { review } }) => Option.some(review),
-    Writing: ({ review }) => Option.some(review),
-    Done: ({ review }) => Option.some(review),
+    Reviewing: (phase) => Option.some(phase.reviewing),
+    Writing: (phase) => Option.some(phase.reviewing),
+    Done: (phase) => Option.some(phase.reviewing),
   })
+
+/** The review `state` holds; `None` at a phase that holds none. */
+const reviewIn = (state: State): Option.Option<Review> =>
+  Option.map(reviewingIn(state), ({ review }) => review)
 
 /** The planned batch of the review `state` holds: its batch as read, and its plan; `None` at a phase that holds none. */
 const plannedBatchIn = (state: State): Option.Option<PlannedBatch> =>
@@ -312,7 +316,10 @@ const summaryOf = (state: State): Summary => ({
       ? state.lastReadAgainFailure
       : Option.none(),
   lastWriteFailure: state._tag === 'Reviewing' ? state.lastWriteFailure : Option.none(),
-  choicesNotKept: state._tag === 'Reviewing' ? state.reviewing.choicesNotKept : [],
+  choicesNotKept: reviewingIn(state).pipe(
+    Option.map(({ choicesNotKept }) => choicesNotKept),
+    Option.getOrElse(() => [])
+  ),
   waitingOn: waitingOnTagOf(state),
 })
 

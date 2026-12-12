@@ -34,8 +34,8 @@ flowchart LR
 - **Planning**: the Planning machine reads the files, then plans them against the server. It hands on a planned batch, and the import moves to Reviewing. If it fails, the import moves to Failed.
 - **Failed**: the files could not be planned. Nothing is held.
 - **Reviewing**: the Review machine waits on the reviewer's choices. Beside it, a read again may be under way. When a write is asked and it is ready, the import moves to Writing.
-- **Writing**: the Writing machine sends the review's write and waits on the server's answer. The import keeps the review. If every entry is written, the import moves to Done. If the write fails, the import goes back to Reviewing, at the same review, with the failure.
-- **Done**: the review's write is written. The import keeps the review.
+- **Writing**: the Writing machine sends the review's write and waits on the server's answer. The import keeps the Review machine's state. If every entry is written, the import moves to Done. If the write fails, the import goes back to Reviewing, at the same review, with the failure.
+- **Done**: the review's write is written. The import keeps the Review machine's state.
 
 The diagram leaves out two moves that every phase takes:
 
@@ -49,7 +49,7 @@ The import's own machine, `ImportMachine`, owns what is between and beyond the t
 - starting over;
 - the last read again's failure, and the last write's failure.
 
-Its state is its phase (`ImportMachine.State`). Each phase holds its machine's state, and Reviewing and Writing hold each file set's requested settings (`RequestedSettings`). So the import holds no list of picks: they ride in `FilesPicked` and in the Planning machine's `ReadFiles`, and after the read each file set holds its own picks (its `pickedFiles`).
+Its state is its phase (`ImportMachine.State`). Each phase holds its machine's state, and Reviewing and Writing hold each file set's requested settings (`RequestedSettings`). So the import holds no list of picks: they ride in `FilesPicked` and in the Planning machine's `ReadFiles`, and after the read each file set holds its own picks (its `pickedFiles`). Reviewing, Writing and Done hold the review alike: the Review machine's state, as `reviewing`, kept at Writing and Done as it was when the write was asked.
 
 ## Words
 
@@ -219,7 +219,7 @@ A record suggested for `SeveralIdentifierMatches` or `NameMatchReferenced` is li
 
 ## Review
 
-The Review machine holds the review of the batch under review, the keys of the records whose choice the last read again could not keep, and the keys of the records whose edit it did not keep (`{ review, choicesNotKept, editsNotKept }`). The import holds that state in its Reviewing phase, as `reviewing`. The machine waits on the reviewer. It gives no side effect and never fails.
+The Review machine holds the review of the batch under review, the keys of the records whose choice the last read again could not keep, and the keys of the records whose edit it did not keep (`{ review, choicesNotKept, editsNotKept }`). The import holds that state in its Reviewing phase, as `reviewing`, and keeps it at Writing and Done. The machine waits on the reviewer. It gives no side effect and never fails.
 
 ```mermaid
 flowchart TB
@@ -231,12 +231,12 @@ flowchart TB
         resolve --> theReview
     end
     reviewer(["the reviewer, on the plan page"])
-    handedOn["<b>handed on</b><br/>the review,<br/>and its write's resources"]
+    handedOn["<b>handed on</b><br/>the write's resources"]
     subgraph writingMachine ["the Writing machine: waits on the server's write"]
         write("<b>Write</b>")
     end
     server{{"the server"}}
-    done["<b>Done</b><br/>the review kept"]
+    done["<b>Done</b><br/>the Review machine's state kept"]
     reviewingAgain["<b>Reviewing</b><br/>the same review,<br/>with the last write's failure"]
 
     planned -- "startReviewing" --> resolve
@@ -267,7 +267,7 @@ In an import with a reviewer, Resolve runs only in the Review machine. It runs:
 - on each choice, reset or existing record picked, on the plan with that choice (`reviewWithPlan`);
 - when a read again lands, on the planned batch read again (`applyReadAgainFinished`, `reviewOf`).
 
-`WriteAsked` resolves nothing. When the review's write is `Ready` and writes something (`writeToSendOf`), the machine hands on the review and the write's resources. Otherwise nothing changes. Write asked while a read again is under way changes nothing either: the import does not pass it to the machine.
+`WriteAsked` resolves nothing. When the review's write is `Ready` and writes something (`writeToSendOf`), the machine hands on the write's resources. The import keeps the review, as it holds the machine's state. Otherwise nothing changes. Write asked while a read again is under way changes nothing either: the import does not pass it to the machine.
 
 ### Resolve
 
@@ -414,7 +414,7 @@ Whether the plan shown was read under the requested settings is derived, never h
 - **Failed**: a notice that the files could not be planned, with Choose other files.
 - **Reviewing**, **Writing** and **Done**: the review (`ReviewedPlan`), at one place, so it stays mounted from Reviewing to Done. At Reviewing and Writing it is the plan page (`ImportPlanPage`). At Done it is the totals written, with Import more files.
 
-The plan page shows the review. Its summary reads the totals. Its cards, rows and record sheet read each record's record review. Its write bar reads the write. `ReviewedPlan` takes the phase, which holds the review, so the page resolves nothing.
+The plan page shows the review. Its summary reads the totals. Its cards, rows and record sheet read each record's record review. Its write bar reads the write. `ReviewedPlan` takes the phase, which holds the review as `reviewing` at each of the three phases, so the page resolves nothing. At Writing it says no choices or edits not kept, whatever the Review machine's state holds.
 
 After a choice, a row or a card renders again only when what it shows changes:
 
