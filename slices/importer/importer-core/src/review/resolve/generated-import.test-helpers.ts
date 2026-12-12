@@ -1,5 +1,5 @@
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
-import type { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   type FhirResource,
   type FhirResourceWithId,
@@ -11,14 +11,15 @@ import fc from 'fast-check'
 import {
   ImportPlan,
   IncomingRecord,
-  ExternalReferenceCandidates,
+  ExternalReferenceMatches,
   RecordWithCandidates,
   PlacedResource,
   RecordChoice,
 } from '../../domain/index.ts'
 import { RecordsWithCandidates } from '../../planning/index.ts'
 import {
-  candidate,
+  exactMatches,
+  fuzzyMatches,
   copyOf,
   countingMinter,
   detached,
@@ -265,8 +266,8 @@ const EDITS: Record.ReadonlyRecord<string, readonly FhirResource[]> = {
 
 /** What the server holds of a generated import. */
 interface GeneratedServer {
-  readonly tyraCandidates: readonly FhirResourceWithId[]
-  readonly otherPatientCandidates: readonly FhirResourceWithId[]
+  readonly tyraExactMatches: readonly FhirResourceWithId[]
+  readonly otherPatientExactMatches: readonly FhirResourceWithId[]
   readonly brownFound: boolean
   readonly prescriptionFound: boolean
   readonly sourceFileUnderDerivedId: boolean
@@ -283,24 +284,25 @@ interface GeneratedImport {
 const isRecordOf = (record: IncomingRecord.Type, copy: PlacedResource.Type): boolean =>
   Equal.equals(record.key, PlacedResource.recordKeyOf(copy))
 
-/** The candidates `server` finds for `record`. */
-const candidatesFor = (
+/** What `server`'s search finds for `record`: the Patients it holds of it exactly, Dr. Brown by name, the prescription exactly, or nothing. */
+const searchResultFor = (
   server: GeneratedServer,
   record: IncomingRecord.Type
-): readonly ResourceMatch.Candidate[] => {
+): ResourceMatch.SearchResult => {
   const patients = [
-    ...(isRecordOf(record, generatedTyra) ? server.tyraCandidates : []),
-    ...(isRecordOf(record, generatedOtherPatient) ? server.otherPatientCandidates : []),
-  ].map((resource) => candidate(resource, 'certain', 'identifier'))
-  const brown =
-    server.brownFound && isRecordOf(record, generatedBrown)
-      ? [candidate(storedBrown, 'probable', 'name')]
-      : []
-  const prescription =
-    server.prescriptionFound && isRecordOf(record, generatedPrescription)
-      ? [candidate(storedPrescriptionWithStub, 'certain', 'identifier')]
-      : []
-  return [...patients, ...brown, ...prescription]
+    ...(isRecordOf(record, generatedTyra) ? server.tyraExactMatches : []),
+    ...(isRecordOf(record, generatedOtherPatient) ? server.otherPatientExactMatches : []),
+  ]
+  if (Arr.isNonEmptyReadonlyArray(patients)) {
+    return ResourceMatch.ExactMatches({ resources: patients })
+  }
+  if (server.brownFound && isRecordOf(record, generatedBrown)) {
+    return fuzzyMatches([storedBrown, 'probable'])
+  }
+  if (server.prescriptionFound && isRecordOf(record, generatedPrescription)) {
+    return exactMatches(storedPrescriptionWithStub)
+  }
+  return ResourceMatch.NothingFound()
 }
 
 const elsewhereKey = LogicalReference.key(
@@ -319,18 +321,18 @@ const candidatesByGenerated =
       records: records.map((record) =>
         RecordWithCandidates.make(mintId, {
           record,
-          candidates: candidatesFor(server, record),
+          searchResult: searchResultFor(server, record),
           serverRecordUnderDerivedId:
             server.sourceFileUnderDerivedId && isRecordOf(record, generatedSourceFile)
               ? Option.some(storedSourceFile)
               : Option.none(),
         })
       ),
-      externalReferences: ExternalReferenceCandidates.fromEntries(
+      externalReferenceMatches: ExternalReferenceMatches.fromEntries(
         externalReferences.map((externalReference) => [
           externalReference,
           server.elsewhereFound && LogicalReference.key(externalReference) === elsewhereKey
-            ? [candidate(storedElsewhere, 'certain', 'identifier')]
+            ? [storedElsewhere]
             : [],
         ])
       ),
@@ -345,8 +347,8 @@ const generatedImportArbitrary: fc.Arbitrary<GeneratedImport> = fc.record({
       GENERATED_COPIES.filter((copy) => ALWAYS_BROUGHT.includes(copy) || brought.includes(copy))
     ),
   server: fc.record({
-    tyraCandidates: fc.subarray([...(SERVER_RECORDS['Patient'] ?? [])]),
-    otherPatientCandidates: fc.subarray([...(SERVER_RECORDS['Patient'] ?? [])]),
+    tyraExactMatches: fc.subarray([...(SERVER_RECORDS['Patient'] ?? [])]),
+    otherPatientExactMatches: fc.subarray([...(SERVER_RECORDS['Patient'] ?? [])]),
     brownFound: fc.boolean(),
     prescriptionFound: fc.boolean(),
     sourceFileUnderDerivedId: fc.boolean(),

@@ -1,4 +1,4 @@
-import { Array, Effect, Equivalence, HashMap, Option, pipe, Record, Schema } from 'effect'
+import { Array, Data, Effect, Equivalence, HashMap, Option, pipe, Record, Schema } from 'effect'
 
 import type { IdentifierAndReference } from '../data-types/index.ts'
 import { type FhirResourceWithId, sameStoredResource } from '../resources/fhir-resource-with-id.ts'
@@ -21,36 +21,40 @@ import type { MatchWithoutResource, PageTokenRepeated } from './search-pages.ts'
 
 /**
  * Matching resources against the store as FHIR's `$match` does, client side
- * and for every searchable type: queries in, graded candidates out, a whole
- * batch at once.
+ * and for every searchable type: queries in, one search result per query
+ * out, a whole batch at once.
  *
  * @packageDocumentation
  */
 
-/**
- * What a candidate was found by: `identifier`, a stored resource carrying
- * one of the query's identifiers, or `name`, a stored resource its type's
- * rule graded against the query's resource.
- */
-type Evidence = 'identifier' | 'name'
+/** A stored resource found by name, and the grade its type's rule gives it as a match of the query's resource. */
+interface FuzzyMatch {
+  readonly resource: FhirResourceWithId
+  readonly grade: MatchGrade.Type
+}
 
 /**
- * A stored resource a query matched, how well, and what it was found by.
- *
- * @typeParam TResourceType - The type of resource the query was for
+ * What a match found for one query: stored resources carrying one of its
+ * identifiers, stored resources its type's rule grades as matching its
+ * resource, or nothing. Never both kinds: a query goes to the name stage
+ * only when nothing was found for it by identifier.
  */
-interface Candidate<TResourceType extends ResourceType.Type = ResourceType.Type> {
-  readonly resource: Extract<FhirResourceWithId, { readonly resourceType: TResourceType }>
-  readonly grade: MatchGrade.Type
-  readonly by: Evidence
-}
+type SearchResult = Data.TaggedEnum<{
+  /** Stored resources carrying an identifier of the query, each once, in the order the identifier search found them. */
+  ExactMatches: { readonly resources: Array.NonEmptyReadonlyArray<FhirResourceWithId> }
+  /** Stored resources its type's rule grades as matches of the query's resource, best grade first. */
+  FuzzyMatches: { readonly matches: Array.NonEmptyReadonlyArray<FuzzyMatch> }
+  /** Nothing, by identifier or by name. */
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  NothingFound: Record<never, never>
+}>
+
+const { ExactMatches, FuzzyMatches, NothingFound, $match } = Data.taggedEnum<SearchResult>()
 
 /** What a match is asked for, as `$match` names its parameters. */
 interface Options {
-  /** Give candidates found by identifier only: no stored resource is fetched to grade by name. */
+  /** Give exact matches only: no stored resource is fetched to grade by name. */
   readonly onlyCertainMatches: boolean
-  /** The most candidates given for one query, best grade first; `None` for every one. */
-  readonly count: Option.Option<number>
 }
 
 /** What a match can fail with: any failed search. A failed search is not "no match". */
@@ -244,23 +248,20 @@ const indexByIdentifier = (stored: readonly FhirResourceWithId[]): IdentifierInd
   )
 
 /**
- * The grade a candidate found by identifier takes: `certain` when it is the
- * only one its query has, `probable` when the query's identifiers name
- * several stored resources, since a record has one stored copy and the store
- * cannot say which it is.
+ * The grade each of `exactMatches` takes as a match: `certain` when it is the
+ * only one, `probable` when there are several, since a record has one stored
+ * copy and the store cannot say which it is.
  */
-const identifierGradeOf = (candidateCount: number): MatchGrade.Type =>
-  candidateCount > 1 ? 'probable' : 'certain'
+const exactMatchGradeOf = (
+  exactMatches: Array.NonEmptyReadonlyArray<FhirResourceWithId>
+): MatchGrade.Type => (exactMatches.length > 1 ? 'probable' : 'certain')
 
-/**
- * The stored resources of `index` carrying any of `query`'s identifiers, each
- * once, graded by how many there are ({@link identifierGradeOf}).
- */
-const identifierCandidatesOf = <TResourceType extends ResourceType.Type>(
-  query: MatchQuery.Type<TResourceType>,
+/** The stored resources of `index` carrying any of `query`'s identifiers, each once. */
+const exactMatchesOf = (
+  query: MatchQuery.Type,
   index: IdentifierIndex
-): readonly Candidate<TResourceType>[] => {
-  const found = pipe(
+): readonly FhirResourceWithId[] =>
+  pipe(
     query.identifier,
     Array.flatMap((identifier) =>
       Record.get(index, identifierKey(query.resourceType, identifier)).pipe(
@@ -270,9 +271,6 @@ const identifierCandidatesOf = <TResourceType extends ResourceType.Type>(
     Array.dedupeWith(sameStoredResource),
     Array.filter(isOfType(query.resourceType))
   )
-  const grade = identifierGradeOf(found.length)
-  return found.map((resource) => ({ resource, grade, by: 'identifier' }))
-}
 
 /**
  * The grade `storedResource` takes as a match of `queryResource` by the rule of
@@ -308,15 +306,15 @@ const canGradeByName = <TResourceType extends NameRuledResourceType>(
  * a resource that rule can grade by, nothing was found for it by identifier,
  * and more than certain matches were asked for.
  */
-const goesToNameStage = <TResourceType extends ResourceType.Type>(
-  query: MatchQuery.Type<TResourceType>,
-  identifierCandidates: readonly Candidate<TResourceType>[],
+const goesToNameStage = (
+  query: MatchQuery.Type,
+  exactMatches: readonly FhirResourceWithId[],
   options: Options
 ): boolean => {
   const { resourceType } = query
   return (
     !options.onlyCertainMatches &&
-    identifierCandidates.length === 0 &&
+    exactMatches.length === 0 &&
     isNameRuledResourceType(resourceType) &&
     Option.exists(query.resource, (queryResource) => canGradeByName(resourceType, queryResource))
   )
@@ -358,105 +356,127 @@ const searchGradableByType = (
     { concurrency: SEARCH_CONCURRENCY }
   ).pipe(Effect.map(HashMap.fromIterable))
 
-/** The resources of `storedOfType` its type's rule grades as matches of `query`'s resource, `by: 'name'`. */
-const nameCandidatesOf = <TResourceType extends ResourceType.Type>(
-  query: MatchQuery.Type<TResourceType>,
+/** The resources of `storedOfType` its type's rule grades as matches of `query`'s resource, best grade first. */
+const fuzzyMatchesAmong = (
+  query: MatchQuery.Type,
   storedOfType: readonly FhirResourceWithId[]
-): readonly Candidate<TResourceType>[] => {
+): readonly FuzzyMatch[] => {
   const { resourceType } = query
   return Option.match(query.resource, {
     onNone: () => [],
     onSome: (queryResource) =>
       isNameRuledResourceType(resourceType)
-        ? Array.filterMap(storedOfType.filter(isOfType(query.resourceType)), (resource) =>
-            nameGradeOf(resourceType, queryResource, resource).pipe(
-              Option.map((grade) => ({ resource, grade, by: 'name' }))
-            )
+        ? pipe(
+            Array.filterMap(storedOfType.filter(isOfType(resourceType)), (resource) =>
+              nameGradeOf(resourceType, queryResource, resource).pipe(
+                Option.map((grade) => ({ resource, grade }))
+              )
+            ),
+            Array.sortWith(({ grade }) => grade, MatchGrade.bestFirst)
           )
         : [],
   })
 }
 
-/** `candidates` best grade first, as many as `count` allows. */
-const bestCandidates = <TResourceType extends ResourceType.Type>(
-  candidates: readonly Candidate<TResourceType>[],
-  count: Option.Option<number>
-): readonly Candidate<TResourceType>[] => {
-  const ranked = Array.sortWith(candidates, ({ grade }) => grade, MatchGrade.bestFirst)
-  return Option.match(count, { onNone: () => ranked, onSome: (most) => Array.take(ranked, most) })
+/**
+ * The search result of one query: its exact matches if any, else its fuzzy
+ * matches if any, else nothing.
+ */
+const searchResultOf = (
+  exactMatches: readonly FhirResourceWithId[],
+  fuzzyMatches: readonly FuzzyMatch[]
+): SearchResult => {
+  if (Array.isNonEmptyReadonlyArray(exactMatches)) return ExactMatches({ resources: exactMatches })
+  if (Array.isNonEmptyReadonlyArray(fuzzyMatches)) return FuzzyMatches({ matches: fuzzyMatches })
+  return NothingFound()
 }
 
 /**
- * The stored resources each of `queries` matches, graded, as `$match` answers,
- * in two stages: by identifier for every searchable type, then by name for a
- * query of a type with a rule ({@link nameRulesByType}) nothing was found
- * for by identifier.
+ * What each of `queries` matches in the store, as `$match` answers, in two
+ * stages: by identifier for every searchable type, then by name for a query
+ * of a type with a rule ({@link nameRulesByType}) nothing was found for by
+ * identifier.
+ *
+ * @param queries - The resources to match
+ * @param options - `onlyCertainMatches`, as `$match` takes it
+ * @returns One search result per query, in the order of `queries`
  *
  * @remarks
  * The identifier stage takes one `searchByIdentifiers` per resource type for
  * the whole batch, every qualified identifier of every query of the type in
- * it, and a stored resource is a `certain` candidate of every query whose
- * identifiers it carries; a query whose identifiers name several stored
- * resources has each as a `probable` candidate instead. A query with no
- * qualified identifier, and a type with no identifier search (`Binary`), has
- * no candidate by identifier and sends nothing.
+ * it. A stored resource carrying any of a query's identifiers is one of its
+ * exact matches; one exact match is `certain`, each of several is `probable`
+ * ({@link exactMatchGradeOf}). A query with no qualified identifier, and a
+ * type with no identifier search (`Binary`), has no exact match and sends
+ * nothing.
  *
  * Unless `onlyCertainMatches`, a query that carries its resource, of a type
  * with a rule that can grade by it (a Patient with a birth date and a
- * family name, a Practitioner with a family name), with no candidate by
- * identifier goes on to the name stage:
+ * family name, a Practitioner with a family name), with no exact match goes
+ * on to the name stage:
  * its type's row searches the stored resources it can grade against, one
  * search set per type for the whole batch built from every such query of the
  * type (Patients by any of their birth dates, Practitioners by any of their
  * family name words), and the type's rule grades each found resource against
- * the query's resource, client side; one that grades as no match is dropped.
+ * the query's resource, client side; one that grades as no match is dropped,
+ * and the rest are its fuzzy matches, best grade first.
  * Only Patient and Practitioner have a rule; any other type is matched by
  * identifier only.
  *
  * Searches of different types run {@link SEARCH_CONCURRENCY} at a time. Any
  * failed search fails the match: it is not "no match".
- *
- * @param queries - The resources to match
- * @param options - `onlyCertainMatches` and `count`, as `$match` takes them
- * @returns Each query's candidates, best grade first, then cut to `count`,
- *   in the order of `queries`
  */
-const findCandidates = <TResourceType extends ResourceType.Type>(
-  queries: readonly MatchQuery.Type<TResourceType>[],
+const findCandidates = (
+  queries: readonly MatchQuery.Type[],
   options: Options
-): Effect.Effect<
-  readonly (readonly Candidate<TResourceType>[])[],
-  Failure,
-  FhirR4ResourcesHttpApiClient
-> =>
+): Effect.Effect<readonly SearchResult[], Failure, FhirR4ResourcesHttpApiClient> =>
   Effect.gen(function* () {
     const storedByIdentifier = indexByIdentifier(yield* fetchStoredByIdentifiers(queries))
     const identifierStage = queries.map((query) => {
-      const identifierCandidates = identifierCandidatesOf(query, storedByIdentifier)
-      return {
-        query,
-        identifierCandidates,
-        toNameStage: goesToNameStage(query, identifierCandidates, options),
-      }
+      const exactMatches = exactMatchesOf(query, storedByIdentifier)
+      return { query, exactMatches, toNameStage: goesToNameStage(query, exactMatches, options) }
     })
     const storedByType = yield* searchGradableByType(
       identifierStage.filter(({ toNameStage }) => toNameStage).map(({ query }) => query)
     )
-    return identifierStage.map(({ query, identifierCandidates, toNameStage }) =>
-      bestCandidates(
-        [
-          ...identifierCandidates,
-          ...(toNameStage
-            ? nameCandidatesOf(
-                query,
-                HashMap.get(storedByType, query.resourceType).pipe(Option.getOrElse(() => []))
-              )
-            : []),
-        ],
-        options.count
+    return identifierStage.map(({ query, exactMatches, toNameStage }) =>
+      searchResultOf(
+        exactMatches,
+        toNameStage
+          ? fuzzyMatchesAmong(
+              query,
+              HashMap.get(storedByType, query.resourceType).pipe(Option.getOrElse(() => []))
+            )
+          : []
       )
     )
   })
 
-export { findCandidates }
-export type { Candidate, Evidence, Failure, Options }
+/** The stored resources `searchResult` found exactly, by identifier; none when it found fuzzy matches or nothing. */
+const resourcesFoundExactlyByIdentifierOf = (
+  searchResult: SearchResult
+): readonly FhirResourceWithId[] =>
+  $match(searchResult, {
+    ExactMatches: ({ resources }) => resources,
+    FuzzyMatches: () => [],
+    NothingFound: () => [],
+  })
+
+/** The fuzzy matches of `searchResult`, best grade first; none when it found exact matches or nothing. */
+const fuzzyMatchesOf = (searchResult: SearchResult): readonly FuzzyMatch[] =>
+  $match(searchResult, {
+    ExactMatches: () => [],
+    FuzzyMatches: ({ matches }) => matches,
+    NothingFound: () => [],
+  })
+
+export {
+  ExactMatches,
+  exactMatchGradeOf,
+  findCandidates,
+  FuzzyMatches,
+  fuzzyMatchesOf,
+  NothingFound,
+  resourcesFoundExactlyByIdentifierOf,
+}
+export type { Failure, FuzzyMatch, Options, SearchResult }

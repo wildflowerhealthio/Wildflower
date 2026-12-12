@@ -1,4 +1,5 @@
 import { act, cleanup } from '@testing-library/react'
+import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   PlanEntry,
   RecordChoice,
@@ -6,7 +7,7 @@ import {
 } from '@wildflowerhealthio/importer-core/domain'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import type * as ReactTundraish from '@wildflowerhealthio/react-tundraish'
-import { Option } from 'effect'
+import { Array as Arr, Option } from 'effect'
 import { createRef, type JSX } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -189,10 +190,13 @@ describe('the plan page after one step', () => {
     // Arrange
     const before = reviewAsRead()
     const sharedPatient = Option.getOrThrow(
-      Option.fromNullable(
-        before.plan.entries
-          .find(({ record }) => record.title === 'U0')
-          ?.candidates.find(({ resource }) => resource.id === 's-u-shared')
+      Option.fromNullable(before.plan.entries.find(({ record }) => record.title === 'U0')).pipe(
+        Option.flatMap(({ searchResult }) =>
+          Arr.findFirst(
+            ResourceMatch.fuzzyMatchesOf(searchResult),
+            ({ resource }) => resource.id === 's-u-shared'
+          )
+        )
       )
     ).resource
 

@@ -1,5 +1,6 @@
 import { cleanup, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
+import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   Difference,
   PlanEntry,
@@ -45,7 +46,9 @@ const entryOf = (suggestion: Suggestion.Type, isFound: boolean): PlanEntry.Type 
   PlanEntry.make(
     RecordWithCandidates.make(countingMinter(), {
       record: tyra,
-      candidates: isFound ? [{ resource: stored, grade: 'certain', by: 'identifier' }] : [],
+      searchResult: isFound
+        ? ResourceMatch.ExactMatches({ resources: [stored] })
+        : ResourceMatch.NothingFound(),
       serverRecordUnderDerivedId: Option.none(),
     }),
     suggestion

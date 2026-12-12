@@ -5,13 +5,14 @@
  *
  * @packageDocumentation
  */
+import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   FhirResourceSchema,
   type FhirResourceWithId,
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  ExternalReferenceCandidates,
+  ExternalReferenceMatches,
   RecordWithCandidates,
   type PlacedResource,
   type PlannedBatch,
@@ -21,7 +22,7 @@ import {
   RecordsWithCandidates,
   suggestPlan,
 } from '@wildflowerhealthio/importer-core/planning'
-import { Option, Schema } from 'effect'
+import { Array as Arr, Option, Schema } from 'effect'
 
 import { fileSetIdOf, READ_AT, readUnderDefaultSettings } from './plan.test-helpers.ts'
 
@@ -65,12 +66,6 @@ const personWire = (
   ...fields,
 })
 
-/** What one copy is matched to: the server records found for it, and how. */
-interface Found {
-  readonly byIdentifier: readonly FhirResourceWithId[]
-  readonly byName: readonly FhirResourceWithId[]
-}
-
 /**
  * The batch of one HAR, `a.har`, read at `READ_AT`:
  *
@@ -110,7 +105,10 @@ const generatedBatchOf = (
     name: [{ family: 'Other', given: ['U'] }],
     birthDate: '1980-01-01',
   })
-  const allCopies: { readonly copy: PlacedResource.Type; readonly found: Found }[] = [
+  const allCopies: {
+    readonly copy: PlacedResource.Type
+    readonly searchResult: ResourceMatch.SearchResult
+  }[] = [
     {
       copy: copyOf(
         personWire('Patient', 'pat', 'Tyra', 'Banks', {
@@ -120,16 +118,15 @@ const generatedBatchOf = (
         'pat',
         'Tyra'
       ),
-      found: {
-        byIdentifier: [
+      searchResult: ResourceMatch.ExactMatches({
+        resources: [
           storedOf({
             ...personWire('Patient', 'pat', 'Tyra', 'Banks'),
             id: 's-pat',
             birthDate: '1990-01-02',
           }),
         ],
-        byName: [],
-      },
+      }),
     },
     {
       copy: copyOf(
@@ -137,15 +134,14 @@ const generatedBatchOf = (
         'ames',
         'Dr Ames'
       ),
-      found: {
-        byIdentifier: [
+      searchResult: ResourceMatch.ExactMatches({
+        resources: [
           storedOf({
             ...personWire('Practitioner', 'ames', 'Ann', `Ames${nameSuffix}`),
             id: 's-ames',
           }),
         ],
-        byName: [],
-      },
+      }),
     },
     {
       copy: copyOf(
@@ -153,7 +149,7 @@ const generatedBatchOf = (
         'bell',
         'Dr Bell'
       ),
-      found: { byIdentifier: [], byName: [] },
+      searchResult: ResourceMatch.NothingFound(),
     },
     {
       copy: copyOf(
@@ -161,7 +157,7 @@ const generatedBatchOf = (
         'cole',
         'Dr Cole'
       ),
-      found: { byIdentifier: [sharedPractitioner], byName: [] },
+      searchResult: ResourceMatch.ExactMatches({ resources: [sharedPractitioner] }),
     },
     {
       copy: copyOf(
@@ -171,7 +167,7 @@ const generatedBatchOf = (
         'dunn',
         'Dr Dunn'
       ),
-      found: { byIdentifier: [sharedPractitioner], byName: [] },
+      searchResult: ResourceMatch.ExactMatches({ resources: [sharedPractitioner] }),
     },
     {
       copy: copyOf(
@@ -180,7 +176,7 @@ const generatedBatchOf = (
         'Dr Unnamed',
         true
       ),
-      found: { byIdentifier: [], byName: [] },
+      searchResult: ResourceMatch.NothingFound(),
     },
     ...[0, 1, 2].flatMap((index) => [
       {
@@ -189,19 +185,21 @@ const generatedBatchOf = (
           `u-${index}`,
           `U${index}`
         ),
-        found: {
-          byIdentifier: [],
-          byName: [
-            ...(index < 2 ? [sharedPatient] : []),
-            storedOf({
-              resourceType: 'Patient',
-              id: `s-u-${index}`,
-              name: [{ family: 'Other', given: [`U${index}`] }],
-              birthDate: '1980-01-01',
-              gender: 'male',
-            }),
-          ],
-        },
+        searchResult: ResourceMatch.FuzzyMatches({
+          matches: Arr.map(
+            Arr.append(
+              index < 2 ? [sharedPatient] : [],
+              storedOf({
+                resourceType: 'Patient',
+                id: `s-u-${index}`,
+                name: [{ family: 'Other', given: [`U${index}`] }],
+                birthDate: '1980-01-01',
+                gender: 'male',
+              })
+            ),
+            (resource) => ({ resource, grade: 'probable' as const })
+          ),
+        }),
       },
       {
         copy: copyOf(
@@ -214,7 +212,7 @@ const generatedBatchOf = (
           `obs-${index}`,
           `Weight ${index}`
         ),
-        found: { byIdentifier: [], byName: [] },
+        searchResult: ResourceMatch.NothingFound(),
       },
     ]),
     ...Array.from({ length: otherPractitioners }, (_, index) => ({
@@ -223,7 +221,7 @@ const generatedBatchOf = (
         `other-${index}`,
         `Dr Other ${index}`
       ),
-      found: { byIdentifier: [], byName: [] },
+      searchResult: ResourceMatch.NothingFound(),
     })),
     ...Array.from({ length: prescriptions }, (_, index) => ({
       copy: copyOf(
@@ -243,35 +241,25 @@ const generatedBatchOf = (
         `rx-${index}`,
         `Rx ${index}`
       ),
-      found: { byIdentifier: [], byName: [] },
+      searchResult: ResourceMatch.NothingFound(),
     })),
   ]
   const copies = allCopies.filter(({ copy }) => !leftOut.includes(copy.title))
   const { records, recordReferences } = groupPlacedResources(copies.map(({ copy }) => copy))
-  const foundByTitle = new Map(copies.map(({ copy, found }) => [copy.title, found]))
-  const recordsWithCandidates = records.map((record, index) => {
-    const found = foundByTitle.get(record.title) ?? { byIdentifier: [], byName: [] }
-    return RecordWithCandidates.make(() => `minted-${index}`, {
+  const searchResultByTitle = new Map(
+    copies.map(({ copy, searchResult }) => [copy.title, searchResult])
+  )
+  const recordsWithCandidates = records.map((record, index) =>
+    RecordWithCandidates.make(() => `minted-${index}`, {
       record,
-      candidates: [
-        ...found.byIdentifier.map((resource) => ({
-          resource,
-          grade: 'certain' as const,
-          by: 'identifier' as const,
-        })),
-        ...found.byName.map((resource) => ({
-          resource,
-          grade: 'probable' as const,
-          by: 'name' as const,
-        })),
-      ],
+      searchResult: searchResultByTitle.get(record.title) ?? ResourceMatch.NothingFound(),
       serverRecordUnderDerivedId: Option.none(),
     })
-  })
+  )
   const plan = suggestPlan(
     RecordsWithCandidates.make({
       records: recordsWithCandidates,
-      externalReferences: ExternalReferenceCandidates.fromEntries(
+      externalReferenceMatches: ExternalReferenceMatches.fromEntries(
         recordReferences.external.map((externalReference) => [externalReference, []])
       ),
     }),

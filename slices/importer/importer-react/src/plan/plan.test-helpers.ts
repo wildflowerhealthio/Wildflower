@@ -4,7 +4,7 @@
  *
  * @packageDocumentation
  */
-import type { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   FhirResourceSchema,
   type FhirResourceWithId,
@@ -16,7 +16,7 @@ import {
   type PlacedResource,
   type IncomingRecord,
   ImportPlan,
-  ExternalReferenceCandidates,
+  ExternalReferenceMatches,
   PlanEntry,
   RecordChoice,
   RecordWithCandidates,
@@ -139,26 +139,37 @@ const incomingRecordOf = (
 const storedOf = (fields: object): FhirResourceWithId =>
   Schema.decodeUnknownSync(StoredResourceSchema)(fields)
 
-/** `resource` as a `probable` match found by name. */
-const probableMatch = (resource: FhirResourceWithId): ResourceMatch.Candidate => ({
+/** A search that found `resources` exactly, by identifier. */
+const exactMatches = (
+  ...resources: Arr.NonEmptyReadonlyArray<FhirResourceWithId>
+): ResourceMatch.SearchResult => ResourceMatch.ExactMatches({ resources })
+
+/** A search that found `matches` by name. */
+const fuzzyMatches = (
+  ...matches: Arr.NonEmptyReadonlyArray<ResourceMatch.FuzzyMatch>
+): ResourceMatch.SearchResult => ResourceMatch.FuzzyMatches({ matches })
+
+/** `resource` as a `probable` fuzzy match, found by name. */
+const probableMatch = (resource: FhirResourceWithId): ResourceMatch.FuzzyMatch => ({
   resource,
   grade: 'probable',
-  by: 'name',
 })
 
 /**
- * `record` as it needs a decision: matched by name to `candidates`, others
+ * `record` as it needs a decision: matched by name to `matchesByName`, others
  * referencing it, and suggested `suggested` (`None` to leave it undecided).
  */
 const needingDecision = (
   record: IncomingRecord.Type,
-  candidates: readonly ResourceMatch.Candidate[],
+  matchesByName: readonly ResourceMatch.FuzzyMatch[],
   suggested: Option.Option<RecordChoice.Type> = Option.none()
 ): PlanEntry.Type =>
   PlanEntry.make(
     RecordWithCandidates.make(countingMinter(), {
       record: record,
-      candidates: candidates,
+      searchResult: Arr.isNonEmptyReadonlyArray(matchesByName)
+        ? fuzzyMatches(...matchesByName)
+        : ResourceMatch.NothingFound(),
       serverRecordUnderDerivedId: Option.none(),
     }),
     Suggestion.make(suggested, Suggestion.NameMatchReferenced())
@@ -200,7 +211,7 @@ const planOfEntries = (entries: readonly PlanEntry.Type[]): ImportPlan.Type => {
   const suggested = suggestPlan(
     RecordsWithCandidates.make({
       records: entries,
-      externalReferences: ExternalReferenceCandidates.fromEntries(
+      externalReferenceMatches: ExternalReferenceMatches.fromEntries(
         recordReferences.external.map((externalReference) => [externalReference, []])
       ),
     }),
@@ -278,7 +289,7 @@ const storedObservationOf = (index: number): PlanEntry.Type => {
   return PlanEntry.make(
     RecordWithCandidates.make(countingMinter(), {
       record: incomingRecordOf(observationWire(index), `Observation/same-${index}`),
-      candidates: [{ resource: stored, grade: 'certain', by: 'identifier' }],
+      searchResult: ResourceMatch.ExactMatches({ resources: [stored] }),
       serverRecordUnderDerivedId: Option.none(),
     }),
     Suggestion.make(
@@ -316,7 +327,9 @@ export {
   automaticChoiceSectionsOf,
   batchOf,
   countingMinter,
+  exactMatches,
   fileSetIdOf,
+  fuzzyMatches,
   incomingRecordOf,
   needingDecision,
   newObservationOf,

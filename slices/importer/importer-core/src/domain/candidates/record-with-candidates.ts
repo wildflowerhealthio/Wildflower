@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import { MatchGrade, type ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { MatchGrade, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import { dedupeInOrderBy } from '@wildflowerhealthio/kitchen-sink'
 import { Option } from 'effect'
@@ -17,22 +17,22 @@ import * as IncomingRecord from '../records/incoming-record.ts'
  * is written under if it is saved as new.
  *
  * @remarks
- * `candidates` are the server records `ResourceMatch.findCandidates` found
- * for it, in its order, best grade first. `serverRecordUnderDerivedId` is
- * read for every record whose provisional id is derived
- * (`PlacedResource.ProvisionalId`), whatever was found for it by identifier;
- * `None` when its id is minted or the server holds nothing there.
+ * `searchResult` is what `ResourceMatch.findCandidates` found for it:
+ * exact matches by identifier, fuzzy matches by name, or nothing.
+ * `serverRecordUnderDerivedId` is read for every record whose provisional id
+ * is derived (`PlacedResource.ProvisionalId`), whatever was found for it by
+ * identifier; `None` when its id is minted or the server holds nothing there.
  * `idIfSavedAsNew` follows from it ({@link make}).
  */
 interface Type {
   readonly record: IncomingRecord.Type
-  readonly candidates: readonly ResourceMatch.Candidate[]
+  readonly searchResult: ResourceMatch.SearchResult
   readonly serverRecordUnderDerivedId: Option.Option<FhirResourceWithId>
   readonly idIfSavedAsNew: string
 }
 
 /**
- * `record` beside what was found for it: its `candidates`, the server record under its derived
+ * `record` beside what was found for it: its `searchResult`, the server record under its derived
  * id, and its id if saved as new.
  *
  * @param mintId - Draws one id each time it is called; `randomResourceId`
@@ -46,10 +46,10 @@ interface Type {
  */
 const make = (
   mintId: () => string,
-  { record, candidates, serverRecordUnderDerivedId }: Omit<Type, 'idIfSavedAsNew'>
+  { record, searchResult, serverRecordUnderDerivedId }: Omit<Type, 'idIfSavedAsNew'>
 ): Type => ({
   record,
-  candidates,
+  searchResult,
   serverRecordUnderDerivedId,
   idIfSavedAsNew: Option.match(serverRecordUnderDerivedId, {
     onNone: () => IncomingRecord.provisionalIdOf(record).id,
@@ -58,52 +58,51 @@ const make = (
 })
 
 /**
- * `record` with nothing found: no candidate, and nothing under its derived
+ * `record` with nothing found: nothing by search, and nothing under its derived
  * id. Nothing sits under its provisional id, so that is its id if saved as
  * new ({@link make}'s rule), and no id is drawn.
  */
 const nothingFound = (record: IncomingRecord.Type): Type => ({
   record,
-  candidates: [],
+  searchResult: ResourceMatch.NothingFound(),
   serverRecordUnderDerivedId: Option.none(),
   idIfSavedAsNew: IncomingRecord.provisionalIdOf(record).id,
 })
 
-/** The server records among `candidates` found by identifier: each carries an identifier of the record. */
-const resourceFoundByIdentifier = (
-  candidates: readonly ResourceMatch.Candidate[]
+/** The server resources the record's search found exactly, by identifier: each carries an identifier of the record. */
+const resourcesFoundExactlyByIdentifier = (
+  recordWithCandidates: Type
 ): readonly FhirResourceWithId[] =>
-  candidates.filter(({ by }) => by === 'identifier').map(({ resource }) => resource)
+  ResourceMatch.resourcesFoundExactlyByIdentifierOf(recordWithCandidates.searchResult)
 
 /**
- * The server records that are the record, its server copies: the candidates
- * found by identifier and the one under its derived id, each once by literal
- * reference.
+ * The server records that are the record, its server copies: the resources
+ * found exactly by identifier and the one under its derived id, each once by
+ * literal reference.
  */
 const candidateServerResources = (recordWithCandidates: Type): readonly FhirResourceWithId[] =>
   dedupeInOrderBy(
     [
-      ...resourceFoundByIdentifier(recordWithCandidates.candidates),
+      ...resourcesFoundExactlyByIdentifier(recordWithCandidates),
       ...Option.toArray(recordWithCandidates.serverRecordUnderDerivedId),
     ],
     literalReferenceOf
   )
 
 /**
- * The look-alikes a suggestion counts: the server records found by name
- * graded so they may not need more review
- * (`MatchGrade.mayNotNeedAdditionalReview`), best grade first. A `possible`
- * match is not one.
+ * The fuzzy matches a suggestion counts: those graded so they may not need
+ * more review (`MatchGrade.mayNotNeedAdditionalReview`), best grade first. A
+ * `possible` match is not one.
  */
-const probableLookAlikesOf = (recordWithCandidates: Type): readonly FhirResourceWithId[] =>
-  recordWithCandidates.candidates
-    .filter(({ by, grade }) => by === 'name' && MatchGrade.mayNotNeedAdditionalReview(grade))
+const probableFuzzyMatchesOf = (recordWithCandidates: Type): readonly FhirResourceWithId[] =>
+  ResourceMatch.fuzzyMatchesOf(recordWithCandidates.searchResult)
+    .filter(({ grade }) => MatchGrade.mayNotNeedAdditionalReview(grade))
     .map(({ resource }) => resource)
 
 export {
-  resourceFoundByIdentifier,
+  resourcesFoundExactlyByIdentifier,
   make,
-  probableLookAlikesOf,
+  probableFuzzyMatchesOf,
   candidateServerResources,
   nothingFound,
 }

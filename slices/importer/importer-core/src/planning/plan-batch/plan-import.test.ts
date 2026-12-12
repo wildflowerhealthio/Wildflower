@@ -35,8 +35,10 @@ import {
 import { resolutionOf } from '../../testing/resolve-plan.test-helpers.ts'
 import * as CandidateAnswers from './find-candidates/candidate-answers.ts'
 import type * as CandidateQueries from './find-candidates/candidate-queries.ts'
+import * as ExternalReferenceLookups from './find-candidates/external-reference-lookups.ts'
 import {
   findCandidatesOnServer,
+  type Answers,
   type FindCandidates,
   noServer,
 } from './find-candidates/find-candidates.ts'
@@ -309,30 +311,30 @@ describe('planImport', () => {
 
   it.each<{
     readonly miscounted: string
-    readonly answersOf: (queries: CandidateQueries.Type) => CandidateAnswers.Type
+    readonly answersOf: (
+      candidateQueries: CandidateQueries.Type,
+      externalReferenceQueries: readonly ExternalReferenceLookups.Query[]
+    ) => Answers
     readonly defect: string
   }>([
     {
       miscounted: 'one answer too few to its record queries',
-      answersOf: (queries) => {
-        const nothingFound = CandidateAnswers.nothingFound(queries)
-        return CandidateAnswers.make({
-          ...nothingFound,
-          records: nothingFound.records.slice(0, -1),
-        })
-      },
+      answersOf: (candidateQueries, externalReferenceQueries) => ({
+        candidateAnswers: CandidateAnswers.nothingFound(candidateQueries).slice(0, -1),
+        externalReferenceAnswers: ExternalReferenceLookups.nothingFound(externalReferenceQueries),
+      }),
       defect:
         'Find candidates gave the wrong number of answers to the record queries: 4 asked, 3 answered',
     },
     {
       miscounted: 'one answer too many to its external reference queries',
-      answersOf: (queries) => {
-        const nothingFound = CandidateAnswers.nothingFound(queries)
-        return CandidateAnswers.make({
-          ...nothingFound,
-          externalReferences: [...nothingFound.externalReferences, []],
-        })
-      },
+      answersOf: (candidateQueries, externalReferenceQueries) => ({
+        candidateAnswers: CandidateAnswers.nothingFound(candidateQueries),
+        externalReferenceAnswers: [
+          ...ExternalReferenceLookups.nothingFound(externalReferenceQueries),
+          [],
+        ],
+      }),
       defect:
         'Find candidates gave the wrong number of answers to the external reference queries: 0 asked, 1 answered',
     },
@@ -347,8 +349,10 @@ describe('planImport', () => {
         ])
       )
     )
-    const miscounting: FindCandidates<never, never> = (queries) =>
-      Effect.succeed(answersOf(queries))
+    const miscounting: FindCandidates<never, never> = (
+      candidateQueries,
+      externalReferenceQueries
+    ) => Effect.succeed(answersOf(candidateQueries, externalReferenceQueries))
 
     // Act
     const exit = await Effect.runPromiseExit(planImport(copies, miscounting))

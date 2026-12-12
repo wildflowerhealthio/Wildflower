@@ -1,5 +1,6 @@
 import { cleanup, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
+import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   Difference,
   PlanEntry,
@@ -239,11 +240,7 @@ describe('ManualInspectionRecordCard', () => {
     const entry = PlanEntry.make(
       RecordWithCandidates.make(countingMinter(), {
         record: tyra,
-        candidates: [carrying('s-3'), carrying('s-4')].map((resource) => ({
-          resource,
-          grade: 'certain' as const,
-          by: 'identifier' as const,
-        })),
+        searchResult: ResourceMatch.ExactMatches({ resources: [carrying('s-3'), carrying('s-4')] }),
         serverRecordUnderDerivedId: Option.none(),
       }),
       Suggestion.make(Option.none(), Suggestion.SeveralIdentifierMatches())

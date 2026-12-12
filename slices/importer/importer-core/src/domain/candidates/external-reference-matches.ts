@@ -1,0 +1,29 @@
+/**
+ * External reference matches: the server resources found exactly, by
+ * identifier, for the target of each external reference of an import.
+ *
+ * @remarks
+ * An external reference names its target by an identifier no record of the
+ * import carries (`RecordReferences.Type`'s `external`), so the server is
+ * asked whether it holds that target. A logical reference carries no
+ * resource to grade, so its target is only ever found exactly.
+ *
+ * @packageDocumentation
+ */
+import type { FhirResourceWithId, LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
+import { Array as Arr } from 'effect'
+
+/** One external reference beside the server resources found exactly for its target, by identifier. */
+type Entry = readonly [
+  externalReference: LogicalReference.Type,
+  resourcesFoundExactlyByIdentifier: readonly FhirResourceWithId[],
+]
+
+/** The matches of each external reference of an import, in the references' order. */
+type Type = readonly Entry[]
+
+/** The external reference matches of `entries`: each external reference beside its matches. */
+const fromEntries = (entries: Iterable<Entry>): Type => Arr.fromIterable(entries)
+
+export { fromEntries }
+export type { Entry, Type }
