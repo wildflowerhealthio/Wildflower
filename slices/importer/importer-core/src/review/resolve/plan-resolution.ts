@@ -80,14 +80,13 @@ type LandedChoice = Data.TaggedEnum<{
   NotAdded: Record<never, never>
 }>
 
-const { MergedIntoExisting, SavedAsNew, NotAdded, $is, $match } = Data.taggedEnum<LandedChoice>()
+const { MergedIntoExisting, SavedAsNew, NotAdded, $is } = Data.taggedEnum<LandedChoice>()
 
 /**
  * A record of the plan once its references have landed: its entry, and
  * what the entry's resource as reviewed (its edit, else the record's
  * resource) gives once its references are resolved: that resolved
- * resource's references, and what the entry's choice makes of it. The id
- * it is written under or links to is read off that ({@link idIfAdded}).
+ * resource's references, and what the entry's choice makes of it.
  */
 interface LandedRecord {
   readonly entry: PlanEntry.Type
@@ -138,18 +137,6 @@ const makeLandedRecord = (
   landedChoice: landedChoiceOf(entry, resolvedResource),
 })
 
-/**
- * The id `landed`'s record is written under or links to, by what its choice
- * made of its resource: the existing record's when it is merged into one,
- * the new record's when it is saved as new. `None` when it is not added.
- */
-const idIfAdded = ({ landedChoice }: LandedRecord): Option.Option<string> =>
-  $match(landedChoice, {
-    MergedIntoExisting: ({ contribution }) => Option.some(contribution.existing.id),
-    SavedAsNew: ({ newRecord }) => Option.some(newRecord.id),
-    NotAdded: () => Option.none(),
-  })
-
 /** What `landed`'s record contributes to the existing record it merges into; `None` when its choice is not a merge. */
 const contributionIfMerged = ({ landedChoice }: LandedRecord): Option.Option<Contribution.Type> =>
   $is('MergedIntoExisting')(landedChoice) ? Option.some(landedChoice.contribution) : Option.none()
@@ -186,7 +173,7 @@ const makeResolvedRecord = (
 ): ResolvedRecord => ({
   entry: landed.entry,
   label: labelOf(landed, written),
-  id: idIfAdded(landed),
+  id: PlanEntry.idIfAdded(landed.entry),
   resolvedReferences: landed.references,
   written,
 })
@@ -195,14 +182,13 @@ const makeResolvedRecord = (
 const makeUnneededRecord = (landed: LandedRecord): ResolvedRecord => ({
   entry: landed.entry,
   label: 'Unneeded',
-  id: idIfAdded(landed),
+  id: PlanEntry.idIfAdded(landed.entry),
   resolvedReferences: landed.references,
   written: Option.none(),
 })
 
 export {
   contributionIfMerged,
-  idIfAdded,
   isSavedAsNew,
   labels,
   makeLandedRecord,

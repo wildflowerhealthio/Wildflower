@@ -7,40 +7,18 @@
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, type DateTime, HashMap, HashSet, Match, Option } from 'effect'
 
-import { type ImportPlan, PlanEntry, IncomingRecord, type RecordKey } from '../../domain/index.ts'
+import { type ImportPlan, IncomingRecord, PlanEntry, type RecordKey } from '../../domain/index.ts'
 import { MergeSequencesByExistingRecord } from '../../merging/index.ts'
 import * as ExistingWrites from './existing-writes.ts'
 import { landReferences } from './land-references.ts'
 import * as PlanResolution from './plan-resolution.ts'
 import * as ResolutionMemo from './resolution-memo.ts'
 
-/**
- * The id `entry`'s record is written under or links to, by its effective
- * choice: the server record's for merge into existing, its id if saved as
- * new for save as new (`PlanEntry.idIfSavedAsNew`). `None` for don't add,
- * and for no choice.
- *
- * @remarks
- * Read off the entry, since the reference table needs every record's id
- * before any record lands ({@link idsOf}). Once a record has landed, the
- * same id is read off what its choice made (`PlanResolution.idIfAdded`).
- */
-const idOf = (entry: PlanEntry.Type): Option.Option<string> =>
-  Option.flatMap(PlanEntry.effectiveChoice(entry), (choice) =>
-    Match.value(choice).pipe(
-      Match.tagsExhaustive({
-        MergeIntoExistingRecord: ({ existing }) => Option.some(existing.id),
-        SaveAsNewRecord: () => Option.some(entry.idIfSavedAsNew),
-        DontAdd: () => Option.none(),
-      })
-    )
-  )
-
-/** The id of each record of `plan` that is written or linked ({@link idOf}), by its key. */
+/** The id of each record of `plan` that is written or linked (`PlanEntry.idIfAdded`), by its key. */
 const idsOf = (plan: ImportPlan.Type): HashMap.HashMap<RecordKey.Type, string> =>
   HashMap.fromIterable(
     Arr.filterMap(plan.entries, (entry) =>
-      Option.map(idOf(entry), (id) => [entry.record.key, id] as const)
+      Option.map(PlanEntry.idIfAdded(entry), (id) => [entry.record.key, id] as const)
     )
   )
 
@@ -96,7 +74,7 @@ const isLeftOut = (
 ): boolean =>
   IncomingRecord.isPlaceholder(landed.entry.record) &&
   Option.exists(
-    PlanResolution.idIfAdded(landed),
+    PlanEntry.idIfAdded(landed.entry),
     (recordId) =>
       !HashSet.has(
         namedByDecodedWrites,
