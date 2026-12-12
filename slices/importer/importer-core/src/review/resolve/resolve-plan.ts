@@ -7,18 +7,18 @@
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, type DateTime, HashMap, HashSet, Match, Option } from 'effect'
 
-import { type ImportPlan, IncomingRecord, type RecordKey } from '../../domain/index.ts'
+import { type ImportPlan, IncomingRecord, PlanEntry, type RecordKey } from '../../domain/index.ts'
 import { MergeSequencesByExistingRecord } from '../../merging/index.ts'
 import * as ExistingWrites from './existing-writes.ts'
 import { landReferences } from './land-references.ts'
 import * as PlanResolution from './plan-resolution.ts'
 import * as ResolutionMemo from './resolution-memo.ts'
 
-/** The id of each record of `plan` that is written or linked (`PlanResolution.idIfAdded`), by its key. */
+/** The id of each record of `plan` that is written or linked (`PlanEntry.idIfAdded`), by its key. */
 const idsOf = (plan: ImportPlan.Type): HashMap.HashMap<RecordKey.Type, string> =>
   HashMap.fromIterable(
     Arr.filterMap(plan.entries, (entry) =>
-      Option.map(PlanResolution.idIfAdded(entry), (id) => [entry.record.key, id] as const)
+      Option.map(PlanEntry.idIfAdded(entry), (id) => [entry.record.key, id] as const)
     )
   )
 
@@ -74,7 +74,7 @@ const isLeftOut = (
 ): boolean =>
   IncomingRecord.isPlaceholder(landed.entry.record) &&
   Option.exists(
-    PlanResolution.idIfAdded(landed.entry),
+    PlanEntry.idIfAdded(landed.entry),
     (recordId) =>
       !HashSet.has(
         namedByDecodedWrites,

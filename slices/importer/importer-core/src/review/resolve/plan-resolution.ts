@@ -137,27 +137,6 @@ const makeLandedRecord = (
   landedChoice: landedChoiceOf(entry, resolvedResource),
 })
 
-/**
- * The id `entry`'s record is written under or links to, by its effective
- * choice: the existing record's for merge into existing, its id if saved
- * as new (`PlanEntry.idIfSavedAsNew`) for save as new. `None` for don't
- * add, and for no choice.
- *
- * @remarks
- * Read off the entry alone, so every record's id is known before any
- * record lands (`resolvePlan`), and a landed record's choice writes or
- * links under the same id.
- */
-const idIfAdded = (entry: PlanEntry.Type): Option.Option<string> =>
-  Option.flatMap(
-    PlanEntry.effectiveChoice(entry),
-    RecordChoice.match({
-      MergeIntoExistingRecord: ({ existing }) => Option.some(existing.id),
-      SaveAsNewRecord: () => Option.some(entry.idIfSavedAsNew),
-      DontAdd: () => Option.none(),
-    })
-  )
-
 /** What `landed`'s record contributes to the existing record it merges into; `None` when its choice is not a merge. */
 const contributionIfMerged = ({ landedChoice }: LandedRecord): Option.Option<Contribution.Type> =>
   $is('MergedIntoExisting')(landedChoice) ? Option.some(landedChoice.contribution) : Option.none()
@@ -194,7 +173,7 @@ const makeResolvedRecord = (
 ): ResolvedRecord => ({
   entry: landed.entry,
   label: labelOf(landed, written),
-  id: idIfAdded(landed.entry),
+  id: PlanEntry.idIfAdded(landed.entry),
   resolvedReferences: landed.references,
   written,
 })
@@ -203,14 +182,13 @@ const makeResolvedRecord = (
 const makeUnneededRecord = (landed: LandedRecord): ResolvedRecord => ({
   entry: landed.entry,
   label: 'Unneeded',
-  id: idIfAdded(landed.entry),
+  id: PlanEntry.idIfAdded(landed.entry),
   resolvedReferences: landed.references,
   written: Option.none(),
 })
 
 export {
   contributionIfMerged,
-  idIfAdded,
   isSavedAsNew,
   labels,
   makeLandedRecord,
