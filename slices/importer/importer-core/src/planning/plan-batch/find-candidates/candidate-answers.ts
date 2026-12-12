@@ -1,5 +1,5 @@
 /**
- * Candidate answers: what a `FindCandidates` found for an import's candidate
+ * Candidate answers: what a `FindCandidates.Type` found for an import's candidate
  * queries, one answer per record query, in the queries' order.
  *
  * @packageDocumentation

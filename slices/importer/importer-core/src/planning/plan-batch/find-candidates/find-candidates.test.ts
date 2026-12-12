@@ -23,11 +23,9 @@ import {
 } from '../../../testing/plan-import.test-helpers.ts'
 import {
   type RecordsWithCandidates,
-  type Answers,
   CandidateAnswers,
-  findCandidatesOnServer,
+  FindCandidates,
   groupPlacedResources,
-  noServer,
 } from '../../index.ts'
 import { attributeAnswers } from './attribute-answers.ts'
 import { buildCandidateQueries } from './build-candidate-queries.ts'
@@ -35,8 +33,9 @@ import * as CandidateQueries from './candidate-queries.ts'
 import * as ExternalReferenceLookups from './external-reference-lookups.ts'
 
 /**
- * Covers Find candidates: the queries built, the answers attributed, and the two
- * `FindCandidates` that answer them, against an in-memory server and against none.
+ * Covers Find candidates: the queries built, the answers attributed, and what
+ * answers them: `FindCandidates.findCandidatesOnServer` against an in-memory
+ * server, and `FindCandidates.nothingFound`.
  */
 
 /** A search result as literal references, for a whole-value assertion: each exact match, each fuzzy match with its grade, or nothing. */
@@ -66,8 +65,8 @@ const summaryOf = (recordsWithCandidates: RecordsWithCandidates.Type): unknown =
   ),
 })
 
-/** A `FindCandidates`' answers as literal references, for a whole-value assertion. */
-const answersSummaryOf = (answers: Answers): unknown => ({
+/** A `FindCandidates.Type`'s answers as literal references, for a whole-value assertion. */
+const answersSummaryOf = (answers: FindCandidates.Answers): unknown => ({
   candidateAnswers: answers.candidateAnswers.map(
     ({ searchResult, serverRecordUnderDerivedId }) => ({
       searchResult: searchResultSummaryOf(searchResult),
@@ -91,13 +90,13 @@ const queriesOf = (
   externalReferenceQueries: externalReferences.map(ExternalReferenceLookups.queryOf),
 })
 
-/** `findCandidatesOnServer` asked about `records` and `externalReferences`. */
+/** `FindCandidates.findCandidatesOnServer` asked about `records` and `externalReferences`. */
 const findOnServer = (
   records: readonly IncomingRecord.Type[],
   externalReferences: readonly LogicalReference.Type[]
-): ReturnType<typeof findCandidatesOnServer> => {
+): ReturnType<typeof FindCandidates.findCandidatesOnServer> => {
   const { candidateQueries, externalReferenceQueries } = queriesOf(records, externalReferences)
-  return findCandidatesOnServer(candidateQueries, externalReferenceQueries)
+  return FindCandidates.findCandidatesOnServer(candidateQueries, externalReferenceQueries)
 }
 
 /**
@@ -286,7 +285,7 @@ describe('attributeAnswers', () => {
   })
 })
 
-describe('findCandidatesOnServer', () => {
+describe('FindCandidates.findCandidatesOnServer', () => {
   it('should match every record and every external reference in one batch of searches, and read every derived id in one batch', async () => {
     // Arrange
     const { records, external } = sampleImport()
@@ -474,14 +473,16 @@ describe('findCandidatesOnServer', () => {
   })
 })
 
-describe('noServer', () => {
+describe('FindCandidates.nothingFound', () => {
   it('should answer every record query and every external reference query with nothing found, in their order, and send nothing', async () => {
     // Arrange
     const { records, external } = sampleImport()
 
     // Act
     const { candidateQueries, externalReferenceQueries } = queriesOf(records, external)
-    const answers = await Effect.runPromise(noServer(candidateQueries, externalReferenceQueries))
+    const answers = await Effect.runPromise(
+      FindCandidates.nothingFound(candidateQueries, externalReferenceQueries)
+    )
 
     // Assert
     expect(answersSummaryOf(answers)).toEqual({

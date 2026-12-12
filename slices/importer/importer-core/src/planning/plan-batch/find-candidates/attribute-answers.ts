@@ -1,5 +1,5 @@
 /**
- * Attribute the answers: each of a `FindCandidates`' answers given to the record or
+ * Attribute the answers: each of a `FindCandidates.Type`'s answers given to the record or
  * the external reference whose query it answers.
  *
  * @packageDocumentation
@@ -9,7 +9,7 @@ import { Array as Arr, Effect } from 'effect'
 import { ExternalReferenceMatches, RecordWithCandidates } from '../../../domain/index.ts'
 import type * as CandidateQueries from './candidate-queries.ts'
 import type * as ExternalReferenceLookups from './external-reference-lookups.ts'
-import type { Answers } from './find-candidates.ts'
+import type * as FindCandidates from './find-candidates.ts'
 import * as RecordsWithCandidates from './records-with-candidates.ts'
 
 /**
@@ -30,7 +30,7 @@ const attributeInOrder = <Query, Answer, Matched>(
       )
 
 /**
- * The records with candidates of the queries from a `FindCandidates`' `answers`: each record
+ * The records with candidates of the queries from a `FindCandidates.Type`'s `answers`: each record
  * beside its search result, the server record under its derived id
  * and its id if saved as new (`RecordWithCandidates.make`), each external reference
  * beside the resources found exactly for it.
@@ -39,17 +39,17 @@ const attributeInOrder = <Query, Answer, Matched>(
  *   the provisional id of, in plan order; `randomResourceId` outside tests
  * @param candidateQueries - What was asked about the records (`buildCandidateQueries`)
  * @param externalReferenceQueries - What was asked about the external references
- * @param answers - What the `FindCandidates` found, one answer per query, in the
+ * @param answers - What the `FindCandidates.Type` found, one answer per query, in the
  *   queries' order
- * @returns The records with candidates; dies when a `FindCandidates` gives more or fewer
+ * @returns The records with candidates; dies when a `FindCandidates.Type` gives more or fewer
  *   answers than its queries, for the records or for the external
- *   references, since only a `FindCandidates` with a mistake in it does
+ *   references, since only a `FindCandidates.Type` with a mistake in it does
  */
 const attributeAnswers = (
   mintId: () => string,
   candidateQueries: CandidateQueries.Type,
   externalReferenceQueries: readonly ExternalReferenceLookups.Query[],
-  answers: Answers
+  answers: FindCandidates.Answers
 ): Effect.Effect<RecordsWithCandidates.Type> =>
   Effect.all({
     records: attributeInOrder(

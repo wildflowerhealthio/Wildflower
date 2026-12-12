@@ -33,9 +33,7 @@ import { formatRegistry } from '../formats/index.ts'
 import {
   groupPlacedResources,
   CandidateAnswers,
-  findCandidatesOnServer,
-  type FindCandidates,
-  noServer,
+  FindCandidates,
   type ReadRegistry,
 } from '../planning/index.ts'
 import { possibleMergeIntoPicked, ImportWrite } from '../review/index.ts'
@@ -162,7 +160,10 @@ const namesake = (id: string): ResourceMatch.GradedMatch => ({
 })
 
 /** A server in which two Patients match every Patient of the import by name, and nothing else matches. */
-const twoNamesakes: FindCandidates<never, never> = (candidateQueries, externalReferenceQueries) =>
+const twoNamesakes: FindCandidates.Type<never, never> = (
+  candidateQueries,
+  externalReferenceQueries
+) =>
   Effect.succeed({
     candidateAnswers: candidateQueries.map(({ record }) =>
       CandidateAnswers.makeRecordAnswer({
@@ -224,7 +225,7 @@ describe('importWithSuggestions', () => {
   it('should save every record as new with no server, writing each', async () => {
     // Arrange / Act
     const imported = await Effect.runPromise(
-      importWithSuggestions(registry, [pick('a.har')], noServer)
+      importWithSuggestions(registry, [pick('a.har')], FindCandidates.nothingFound)
     )
 
     // Assert
@@ -250,7 +251,11 @@ describe('importWithSuggestions', () => {
   it('should read a file set Place cannot finish as unreadable, the other sets written', async () => {
     // Arrange / Act
     const imported = await Effect.runPromise(
-      importWithSuggestions(registry, [pick('a.har'), pick('lost.har')], noServer)
+      importWithSuggestions(
+        registry,
+        [pick('a.har'), pick('lost.har')],
+        FindCandidates.nothingFound
+      )
     )
 
     // Assert
@@ -268,7 +273,11 @@ describe('importWithSuggestions', () => {
   it('should report the picks no format claimed beside what the claimed formats read', async () => {
     // Arrange / Act
     const imported = await Effect.runPromise(
-      importWithSuggestions(registry, [pick('a.har'), pick('notes.txt')], noServer)
+      importWithSuggestions(
+        registry,
+        [pick('a.har'), pick('notes.txt')],
+        FindCandidates.nothingFound
+      )
     )
 
     // Assert
@@ -281,11 +290,13 @@ describe('importWithSuggestions', () => {
   it('should find every record the same as existing, results naming their Patient, when run again against a server holding the first run’s writes', async () => {
     // Arrange
     const picks = [pick('a.har'), pick('b.har')]
-    const first = await Effect.runPromise(importWithSuggestions(registry, picks, noServer))
+    const first = await Effect.runPromise(
+      importWithSuggestions(registry, picks, FindCandidates.nothingFound)
+    )
 
     // Act
     const { result: again } = await runAgainst(
-      importWithSuggestions(registry, picks, findCandidatesOnServer),
+      importWithSuggestions(registry, picks, FindCandidates.findCandidatesOnServer),
       first.resources
     )
 
@@ -323,7 +334,7 @@ const writtenOf = (
   Effect.runPromise(
     Effect.gen(function* () {
       const copies = yield* placedCopiesOf({ sourceFileFormat }, decodedOfRecords(records))
-      const { resources } = yield* importCopiesWithSuggestions(copies, noServer)
+      const { resources } = yield* importCopiesWithSuggestions(copies, FindCandidates.nothingFound)
       return resources
     })
   )

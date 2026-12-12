@@ -19,7 +19,7 @@ import * as CandidateQueries from './candidate-queries.ts'
 import * as ExternalReferenceLookups from './external-reference-lookups.ts'
 
 /**
- * What a `FindCandidates` gives: one answer per record query and one per
+ * What a `FindCandidates.Type` gives: one answer per record query and one per
  * external reference query, each in its queries' order.
  */
 interface Answers {
@@ -31,27 +31,27 @@ interface Answers {
  * How an import finds what the server holds of its records and of its
  * external references (`RecordReferences.Type`'s `external`): given their
  * queries, one answer per query, in the queries' order
- * ({@link findCandidatesOnServer}, or {@link noServer}).
+ * ({@link findCandidatesOnServer}, or {@link nothingFound}).
  *
  * @remarks
  * It never sees the records themselves: `planImport` builds the queries and
  * gives each answer to the record or the reference that asked it
  * (`attributeAnswers`).
  */
-type FindCandidates<out E, out R> = (
+type Type<out E, out R> = (
   candidateQueries: CandidateQueries.Type,
   externalReferenceQueries: readonly ExternalReferenceLookups.Query[]
 ) => Effect.Effect<Answers, E, R>
 
-/** There is no server: nothing is found for any query, and nothing is sent. */
-const noServer: FindCandidates<never, never> = (candidateQueries, externalReferenceQueries) =>
+/** Nothing is found for any query, and nothing is sent: an import with no server. */
+const nothingFound: Type<never, never> = (candidateQueries, externalReferenceQueries) =>
   Effect.succeed({
     candidateAnswers: CandidateAnswers.nothingFound(candidateQueries),
     externalReferenceAnswers: ExternalReferenceLookups.nothingFound(externalReferenceQueries),
   })
 
 /** What finding candidates on the server can fail with: any failed search or read. A failed search is not "no match". */
-type FindCandidatesFailure =
+type Failure =
   | ResourceMatch.Failure
   | BatchSubmitFailure
   | BatchReadRejected
@@ -150,10 +150,10 @@ const answersOf = (
  * An external reference's answer is its exact matches; its query carries no
  * resource, so it has no fuzzy match.
  */
-const findCandidatesOnServer: FindCandidates<
-  FindCandidatesFailure,
-  FhirR4ResourcesHttpApiClient
-> = (candidateQueries, externalReferenceQueries) =>
+const findCandidatesOnServer: Type<Failure, FhirR4ResourcesHttpApiClient> = (
+  candidateQueries,
+  externalReferenceQueries
+) =>
   Effect.all(
     {
       searchResults: search(candidateQueries, externalReferenceQueries),
@@ -168,5 +168,5 @@ const findCandidatesOnServer: FindCandidates<
     )
   )
 
-export { findCandidatesOnServer, noServer }
-export type { Answers, FindCandidates, FindCandidatesFailure }
+export { findCandidatesOnServer, nothingFound }
+export type { Answers, Failure, Type }

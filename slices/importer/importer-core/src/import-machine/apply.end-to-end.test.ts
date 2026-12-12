@@ -5,7 +5,7 @@ import { Array as Arr, Deferred, Effect, Fiber, Layer, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { ImportPlan, RecordChoice, IncomingRecord, type RecordKey } from '../domain/index.ts'
-import { findCandidatesOnServer } from '../planning/index.ts'
+import { FindCandidates } from '../planning/index.ts'
 import { ReviewMachine } from '../review/index.ts'
 import {
   patientsPlannedIn,
@@ -89,7 +89,7 @@ const emptyServer = (): {
 const handle = (
   sideEffect: SideEffect
 ): Effect.Effect<Event, never, FhirR4ResourcesHttpApiClient> =>
-  handleSideEffect({ registry, findCandidates: findCandidatesOnServer }, sideEffect)
+  handleSideEffect({ registry, findCandidates: FindCandidates.findCandidatesOnServer }, sideEffect)
 
 /** The plan under review at `state`'s phase, while it reviews. */
 const reviewedPlanOf = (state: State): Option.Option<ImportPlan.Type> =>

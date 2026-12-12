@@ -29,11 +29,7 @@ import {
   REPORT_PICKS,
 } from '../testing/read-picked-files.test-helpers.ts'
 import { planOf } from '../testing/resolve-plan.test-helpers.ts'
-import {
-  findCandidatesOnServer,
-  type FindCandidates,
-  noServer,
-} from './plan-batch/find-candidates/find-candidates.ts'
+import * as FindCandidates from './plan-batch/find-candidates/find-candidates.ts'
 import { planImport } from './plan-batch/plan-import.ts'
 import * as PlanningMachine from './planning-machine.ts'
 import type { ReadRegistry } from './read-files/claim-picks.ts'
@@ -481,13 +477,13 @@ describe('PlanningMachine.handlePlanBatchSideEffect', () => {
   it('should plan the side effect’s batch against the server, answering that very side effect', async () => {
     // Arrange
     const { result: expected } = await runAgainst(
-      planImport(SAMPLE_COPIES, findCandidatesOnServer),
+      planImport(SAMPLE_COPIES, FindCandidates.findCandidatesOnServer),
       [storedTyra]
     )
 
     // Act
     const { result: answer } = await runAgainst(
-      PlanningMachine.handlePlanBatchSideEffect(findCandidatesOnServer, PLAN_BATCH),
+      PlanningMachine.handlePlanBatchSideEffect(FindCandidates.findCandidatesOnServer, PLAN_BATCH),
       [storedTyra]
     )
 
@@ -500,9 +496,9 @@ describe('PlanningMachine.handlePlanBatchSideEffect', () => {
 
   it('should log and answer as failed a PlanBatch that fails, one that dies and one that is interrupted', async () => {
     // Arrange
-    const unreachable: FindCandidates<string, never> = () => Effect.fail('unreachable')
-    const dies: FindCandidates<never, never> = () => Effect.dieMessage('the server vanished')
-    const interrupted: FindCandidates<never, never> = () => Effect.interrupt
+    const unreachable: FindCandidates.Type<string, never> = () => Effect.fail('unreachable')
+    const dies: FindCandidates.Type<never, never> = () => Effect.dieMessage('the server vanished')
+    const interrupted: FindCandidates.Type<never, never> = () => Effect.interrupt
     const { layer, logSink } = LoggingLayerTest.make()
 
     // Act
@@ -533,7 +529,7 @@ describe('PlanningMachine.handlePlanBatchSideEffect', () => {
 describe('PlanningMachine.handleSideEffect', () => {
   it('should read again and plan the batch under the read again’s settings, at the instant the batch was first read, through each side effect’s own handler', async () => {
     // Arrange
-    const environment = { registry, findCandidates: noServer }
+    const environment = { registry, findCandidates: FindCandidates.nothingFound }
     const read = await Effect.runPromise(
       PlanningMachine.handleReadFilesSideEffect(registry, readOf())
     )
