@@ -293,8 +293,9 @@ const searchResultFor = (
     ...(isRecordOf(record, generatedTyra) ? server.tyraExactMatches : []),
     ...(isRecordOf(record, generatedOtherPatient) ? server.otherPatientExactMatches : []),
   ]
-  if (Arr.isNonEmptyReadonlyArray(patients))
+  if (Arr.isNonEmptyReadonlyArray(patients)) {
     return ResourceMatch.ExactMatches({ resources: patients })
+  }
   if (server.brownFound && isRecordOf(record, generatedBrown)) {
     return fuzzyMatches([storedBrown, 'probable'])
   }
