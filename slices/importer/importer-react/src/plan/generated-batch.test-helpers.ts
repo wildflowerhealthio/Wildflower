@@ -286,6 +286,7 @@ const generatedBatchOf = (
     ],
     unreadableFiles: [],
     unrecognizedFiles: [],
+    duplicateFiles: [],
     readAt: READ_AT,
     plan,
   }

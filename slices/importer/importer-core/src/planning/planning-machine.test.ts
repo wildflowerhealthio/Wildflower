@@ -60,6 +60,7 @@ const SAMPLE_BATCH: Omit<BatchAsRead, 'readAt'> = {
   ],
   unreadableFiles: [],
   unrecognizedFiles: [],
+  duplicateFiles: [],
 }
 
 /** The read of the tests' pick. */

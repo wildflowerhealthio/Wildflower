@@ -641,11 +641,14 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`file-set-lines.ts`' `fileSetLinesOf`: each count's file set, looked
     up in the batch by its id (`fileSetWithId`), titled, beside
     `fileSetLine`, which Import complete lists too; the card shows the
-    title's file names), and one red line per
+    title's file names), one red line per
     unreadable or unrecognised file (`fileLinesFromBatch`): each pick in no
     file set, then each picked file of a file set that could not be read,
-    then each pick no format claimed, each keyed by `FormatDecode.makeFileId`
-    under its format (`unrecognized` for the last) and titled by its file name.
+    then each pick no format claimed, and then one line per duplicate,
+    "Skipped: the same file as" the pick it duplicates
+    (`skippedAsSameFileLine`), each keyed by `FormatDecode.makeFileId`
+    under its format (`unrecognized` and `duplicate` for the last two) and
+    titled by its file name.
   - `manual-inspection-records/manual-inspection-records.tsx` — `ManualInspectionRecords`, the **Needs a decision** section, only when a
     record needs one (`PlanEntry.needsDecision`, read off its
     suggestion, so a decided record stays listed): the heading, why these
@@ -1223,12 +1226,16 @@ The importer has no HTTP wire union to derive, so there is no separate
     file's `Attachment.hash` carries), and a
     `StagedLocalFile` in the batch: that `LocalFile` under an `id` no other
     file staged since the batch was empty has, each with its own Remove.
-    Two files with one `contentHash` are the same file, whatever their
-    names: `withLocalFiles` stages a file at most once, skips one already
-    staged or brought earlier in the same drop or dialog, and names the
-    files it skipped in `skippedDuplicateFileNames` until the batch's next
-    change. Two copies of one file would be read as two file sets whose
-    records share their provisional ids. The ticked source files are a
+    Two files with one hash are the same file, whatever their names or
+    sources: a ticked row is known by its `SourceFileRow.contentHash`, when
+    it carries one. `withLocalFiles` stages a file at most once, and
+    `withServerFiles` ticks a row only if it is a new file: each skips a
+    file already staged or brought earlier in the same drop, dialog or
+    tick, and names the files it skipped in `skippedDuplicateFileNames`
+    until the batch's next change. Two copies of one file would be read as
+    two file sets whose records share their provisional ids; a row with no
+    hash is staged, and the read sets aside a pick that is the same file as
+    an earlier one (`importer-core`'s `claimPicks`). The ticked source files are a
     `SourceFileSelection`. `localFilesToRead` is the recognised files in the
     order staged, and `countToRead` how many files Continue sends: an
     unrecognised file is never sent and never counted.
@@ -1384,7 +1391,8 @@ The importer has no HTTP wire union to derive, so there is no separate
 - **The list carries rows, not source files.** A source file's bytes are the whole
   file, potentially megabytes (a multi-MB HAR, a PDF); `SourceFileRow` holds
   only the id, its classified format, and, each as an `Option`, the title,
-  the reference to what it is a source of, and the stored resource's
+  the attachment's `hash` (`contentHash`, which Choose files compares a tick
+  by), the reference to what it is a source of, and the stored resource's
   `meta.lastUpdated`.
   `fetchSourceFile` reads a file the reviewer selected or previewed. Listing
   the bytes to render a title would pull every source file onto the device to

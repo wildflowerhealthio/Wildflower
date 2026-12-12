@@ -53,7 +53,13 @@ const readAgainFailedUnder = (
 ): Option.Option<PlanningMachine.SideEffect> =>
   Option.some(
     PlanningMachine.SideEffect.ReadFilesAgain({
-      batch: { fileSets: FILE_SETS, unreadableFiles: [], unrecognizedFiles: [], readAt: READ_AT },
+      batch: {
+        fileSets: FILE_SETS,
+        unreadableFiles: [],
+        unrecognizedFiles: [],
+        duplicateFiles: [],
+        readAt: READ_AT,
+      },
       settings,
     })
   )

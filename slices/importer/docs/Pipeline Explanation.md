@@ -167,9 +167,9 @@ A read again starts with `ReadFilesAgain` instead of `ReadFiles`. It decodes and
 ### Batch
 
 - **Takes**: the picks.
-- **Gives**: each format's claimed picks, and the unrecognized files (`ClaimedPicks`).
+- **Gives**: each format's claimed picks, the unrecognized files, and the duplicates (`ClaimedPicks`).
 - **Folder**: `planning/read-files/`, `claimPicks`.
-- **Rule**: Batch is the one place a pick gets its id: its position in the batch and its file name. So a read again of the same files gives the same ids. A pick goes to the first format, in registry order, whose `detect` claims it.
+- **Rule**: Batch is the one place a pick gets its id: its position in the batch and its file name. So a read again of the same files gives the same ids. A pick whose bytes are an earlier pick's is the same file, whatever its name: it goes to no format, and the batch reports it as a duplicate of the first. Every other pick goes to the first format, in registry order, whose `detect` claims it.
 
 ### Decode
 
@@ -460,7 +460,6 @@ The contract a format implements, and the placing of one file set, are in `impor
 ## Known gaps
 
 - **Minted ids are drawn again on every read.** A read again of its file set gives a resource with no key identifier a new provisional id. A record that only sits under its derived provisional id counts as an identifier match (#1467).
-- **A ticked server source file is read twice when another pick has its bytes** (#1555). Choose files stages a file from this device at most once, by the hash of its bytes, and says which it skipped; a ticked source file is not compared.
 - **A merge takes fields three ways only**: those that fill a gap, every differing field, or none. Choosing field by field is #1469.
 - **Two incoming records that are the same thing cannot be merged.** A reference by an identifier several of them carry names none, even when one of them is keyed by it, stays as it is, and the server is not asked about it (#1470).
 - **The server is read at Find candidates and not checked again at Write.** A server that changes during the review is not noticed.

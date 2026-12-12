@@ -166,6 +166,7 @@ const coldHtmlOf = (review: Review): string => {
     fileSets: review.fileSets,
     unreadableFiles: review.unreadableFiles,
     unrecognizedFiles: review.unrecognizedFiles,
+    duplicateFiles: review.duplicateFiles,
     readAt: review.readAt,
     plan: review.plan,
   }).review
