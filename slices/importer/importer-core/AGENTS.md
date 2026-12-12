@@ -1782,7 +1782,9 @@ Depends on `importer-fundamentals` (the contract, `PickedFile`, a file set's
 decode and its placing), the three `*-importer-core` bindings (the importers the
 registry lists), `fhir-r4` (the `FhirResource` types, and from `fhir-r4/resources`
 `LogicalReference`, `ResourceReferences` and `literalReferenceOf`, which the
-import plan keys, walks and names records by), `fhir-r4-adoption`
+import plan keys, walks and names records by, and `ReferenceRewrite` and
+`ResourceAttachments`, by which the reference table makes references and
+attachment URLs literal), `fhir-r4-adoption`
 (`DetachedResource`, and `randomResourceId` for Place's minted
 ids and the ids `planImport` draws for records saved as new),
 `kitchen-sink` (`onlyElement`, `groupInOrder`, `dedupeInOrderBy`, `WeakTupleMap`, `TextKeyedMap`, `Machine`, and its test helpers), and
