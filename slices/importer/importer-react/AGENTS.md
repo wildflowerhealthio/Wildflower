@@ -270,11 +270,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     and derive none of them. It renders the `ImportPlanPage` at Reviewing
     and Writing, and the `WriteCompleteNotice` at Done, with the screen's
     Import more files (`onImportMoreFiles`). At Reviewing the
-    page's `writeFailure` is the phase's `lastWriteFailure` and its
-    `choicesNotKept` the count of the Review machine's `choicesNotKept`,
-    and its `editsNotKept` the count of the machine's `editsNotKept`. At
-    Writing it has no write failure and no choices or edits not kept,
-    whatever the Review machine's state the write was asked from holds.
+    page's `writeFailure` is the phase's `lastWriteFailure`. At Reviewing
+    and Writing its `choicesNotKept` is the count of the Review machine's
+    `choicesNotKept`, and its `editsNotKept` the count of the machine's
+    `editsNotKept`, so the lines stay through a write asked right after a
+    read again. At Writing it has no write failure.
     `settingsStatusOf({ requestedSettings, fileSets, isReadingAgain,
     lastReadAgainFailure })` gives the page's `SettingsStatus`:
     `ReadingAgain`, `Applied` or `NotApplied { fileSetIds, readAgainFailure }`,
@@ -957,8 +957,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     its element when the row moves among the changed rows.
   - `import-actions-provider.tsx` — `ImportActionsProvider`, which
     `ImporterScreen` puts around the review on screen with the screen's
-    actions and the Review machine at that review (its own at Reviewing,
-    `ReviewMachine.resumeReviewing` of the review at Writing and Done). A record's edit is made over where it starts, so a choice,
+    actions and the Review machine's state the phase holds (`reviewing`). A record's edit is made over where it starts, so a choice,
     a reset or a pick that moves where an edited record's edit starts
     removes the edit (importer-core's `PlanEntry.withChoice`, `PlanEntry.keepsEdit`):
     one into, out of, or between merges into different existing records.
