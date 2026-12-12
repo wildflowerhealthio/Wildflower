@@ -46,9 +46,12 @@ const makeFileId = (format: string, file: PickedFile.Type): string => `${format}
 /** The namespace every importer-assigned key decoded out of one file set carries — see the module remarks. */
 const keyPrefix = (file: PickedFile.Type): string => `${file.id}/`
 
+/** The importer-assigned key of the record under `localKey` in a file set whose keys carry `prefix` ({@link keyPrefix}): the prefix before the local key. */
+const importerAssignedKey = (prefix: string, localKey: string): string => `${prefix}${localKey}`
+
 /** The importer-assigned key of a picked file's source file row, stable across a settings re-decode. */
 const sourceFileKey = (file: PickedFile.Type): string =>
-  `${keyPrefix(file)}source-file/${file.fileName}`
+  importerAssignedKey(keyPrefix(file), `source-file/${file.fileName}`)
 
 /**
  * One format's decode, file set by file set, as its `decode` returns it:
@@ -89,5 +92,13 @@ const makeUnreadableFile = (
   error: ParseResult.ParseError
 ): UnreadableFile => ({ format, pickedFile, error })
 
-export { keyPrefix, makeFileId, makeId, makeUnreadableFile, sourceFileKey, titleOf }
+export {
+  importerAssignedKey,
+  keyPrefix,
+  makeFileId,
+  makeId,
+  makeUnreadableFile,
+  sourceFileKey,
+  titleOf,
+}
 export type { Decoded, Id, UnreadableFile, UnreadableFileSet }

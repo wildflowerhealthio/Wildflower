@@ -13,6 +13,7 @@ import { Array as Arr, Effect, Either, Option, type ParseResult, pipe } from 'ef
 import type * as FileSetNote from './file-set-note.ts'
 import type * as FileSetRecord from './file-set-record.ts'
 import type * as FileSetRow from './file-set-row.ts'
+import * as FormatDecode from './format-decode.ts'
 import type * as PickedFile from './picked-file.ts'
 import * as Placeholder from './placeholder.ts'
 import * as ProvisionalId from './provisional-id.ts'
@@ -458,7 +459,7 @@ interface PlacedRow extends FileSetRow.Type {
 
 /**
  * Each placed record of `allPlaced` in its row: keyed by its
- * importer-assigned key (`keyPrefix` before its local key), titled by
+ * importer-assigned key (`FormatDecode.importerAssignedKey`), titled by
  * {@link writtenReferenceTitle}, saying whether it is a placeholder, and its
  * record given its provisional id and nothing else: no reference is resolved.
  */
@@ -467,7 +468,7 @@ const placedRowsOf = (
   keyPrefix: string
 ): SectionedList.Type<PlacedRow> =>
   SectionedList.map(allPlaced, (placed) => {
-    const importerAssignedKey = `${keyPrefix}${placed.record.localKey}`
+    const importerAssignedKey = FormatDecode.importerAssignedKey(keyPrefix, placed.record.localKey)
     return {
       importerAssignedKey,
       title: writtenReferenceTitle(placed.provisionalId, importerAssignedKey),
