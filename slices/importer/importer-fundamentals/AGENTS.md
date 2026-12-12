@@ -88,7 +88,9 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   text is, so what is keyed by it can be typed by its format; **`makeFileId`**
   one pick among them, and **`keyPrefix`** is the namespace every importer-assigned key of
   one file set carries: Place builds each row's importer-assigned key as the
-  prefix of the set's first picked file before the record's local key, which
+  prefix of the set's first picked file before the record's local key
+  (**`importerAssignedKey(prefix, localKey)`**, the one rule for it, which
+  `sourceFileKey` uses too), which
   is what keeps a fixed local key like DICOM's `patient`, or HAR's per-archive
   `har-entry-<index>`, from colliding across the file sets one format claimed.
   **`sourceFileKey`** is the importer-assigned key of a picked file's source file
@@ -393,7 +395,7 @@ but `fhir-r4-adoption`.
   file set of the batch together, and a copy's importer-assigned key is what
   a keyless record's `RecordKey` and the reviewer's choices fall back to. Place builds each importer-assigned key as the prefix
   of the set's first picked file (`FormatDecode.keyPrefix`) before the local
-  key (`DecodedFileSet.placedRowsOf`), which is what makes a
+  key (`FormatDecode.importerAssignedKey`, in `DecodedFileSet.placedRowsOf`), which is what makes a
   fixed local key safe. Do not push that obligation down into a
   `decodeFileSet` — one that tries to be unique across its format's file sets
   cannot be, since it is given one set.
