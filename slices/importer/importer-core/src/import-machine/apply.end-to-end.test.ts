@@ -125,7 +125,7 @@ const practitionerKeyIn = (plan: ImportPlan.Type): RecordKey.Type =>
     Option.getOrThrow(
       Arr.findFirst(
         plan.entries,
-        ({ record }) => IncomingResource.resourceOf(record).resourceType === 'Practitioner'
+        (entry) => IncomingResource.resourceTypeOf(entry) === 'Practitioner'
       )
     )
   )

@@ -167,7 +167,7 @@ const twoNamesakes: FindCandidates.Type<never, never> = (candidateQueries) =>
     candidateQueries.map(({ record }) =>
       CandidateAnswers.makeRecordAnswer({
         searchResult:
-          IncomingResource.resourceOf(record).resourceType === 'Patient'
+          IncomingResource.resourceTypeOf(record) === 'Patient'
             ? ResourceMatch.FuzzyMatches({ matches: [namesake('p-1'), namesake('p-2')] })
             : ResourceMatch.NothingFound(),
         serverRecordUnderDerivedId: Option.none(),
