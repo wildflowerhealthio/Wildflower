@@ -71,6 +71,21 @@ class ResolvedRecord
   }
 }
 
+/**
+ * The resolved record with exactly these parts, taken as given: nothing here
+ * checks that `label`, `id` and `written` are what `entry`'s choice makes of
+ * it. The resolver's two makers ({@link makeResolvedRecord},
+ * {@link makeUnneededRecord}) decide them; a test that needs a resolved
+ * record under a label of its choosing builds it here.
+ */
+const resolvedRecordFromParts = (parts: {
+  readonly entry: PlanEntry.Type
+  readonly label: Label
+  readonly id: Option.Option<string>
+  readonly resolvedReferences: readonly ResolvedReference[]
+  readonly written: Option.Option<FhirResourceWithId>
+}): ResolvedRecord => new ResolvedRecord(parts)
+
 /** Every record of a plan resolved, in plan order. */
 type Type = readonly ResolvedRecord[]
 
@@ -182,7 +197,7 @@ const makeResolvedRecord = (
   landed: LandedRecord,
   written: Option.Option<FhirResourceWithId>
 ): ResolvedRecord =>
-  new ResolvedRecord({
+  resolvedRecordFromParts({
     entry: landed.entry,
     label: labelOf(landed, written),
     id: PlanEntry.idIfAdded(landed.entry),
@@ -192,7 +207,7 @@ const makeResolvedRecord = (
 
 /** The record of `entry` resolved as unneeded: its choice would write something, but nothing written names it, so nothing is written for it. */
 const makeUnneededRecord = (landed: LandedRecord): ResolvedRecord =>
-  new ResolvedRecord({
+  resolvedRecordFromParts({
     entry: landed.entry,
     label: 'Unneeded',
     id: PlanEntry.idIfAdded(landed.entry),
@@ -207,5 +222,6 @@ export {
   makeLandedRecord,
   makeResolvedRecord,
   makeUnneededRecord,
+  resolvedRecordFromParts,
 }
 export type { Label, LandedChoice, LandedRecord, ResolvedRecord, ResolvedReference, Type }

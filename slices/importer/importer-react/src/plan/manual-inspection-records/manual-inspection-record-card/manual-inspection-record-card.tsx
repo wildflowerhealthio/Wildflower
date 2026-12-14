@@ -5,6 +5,7 @@ import {
   PlanEntry,
   RecordChoice,
   type RecordKey,
+  RecordKeyed,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type RecordReview } from '@wildflowerhealthio/importer-core/review'
 import { cn, propsAreEffectTsEqual } from '@wildflowerhealthio/react-kitchen-sink'
@@ -95,10 +96,10 @@ const UnmemoisedManualInspectionRecordCard = ({
     (field) => field !== 'name'
   )
   const handleChoose = (chosen: RecordChoice.Type): void => {
-    void makeChoice([record.key], chosen)
+    void makeChoice([RecordKeyed.keyOf(record)], chosen)
   }
   const handlePickExisting = (): void => {
-    openExistingRecordPicker(record.key)
+    openExistingRecordPicker(RecordKeyed.keyOf(record))
   }
   const queriableType = ExistingRecordQuery.queriableResourceTypeOf(record)
   return (

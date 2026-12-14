@@ -126,11 +126,13 @@ const keysWithEditRemoved = ({
   readonly before: Type
   readonly after: Type
 }): readonly RecordKey.Type[] =>
-  Arr.filterMap(before.entries, ({ record: { key }, edit }) =>
-    Option.isSome(edit) && Option.exists(get(after, key), (changed) => Option.isNone(changed.edit))
+  Arr.filterMap(before.entries, (entry) => {
+    const key = RecordKeyed.keyOf(entry)
+    return Option.isSome(entry.edit) &&
+      Option.exists(get(after, key), (changed) => Option.isNone(changed.edit))
       ? Option.some(key)
       : Option.none()
-  )
+  })
 
 export { choose, get, has, keysWithEditRemoved, make, reset, setEdit, withEntries }
 export type { Type }

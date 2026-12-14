@@ -4,7 +4,13 @@ import { Array as Arr, DateTime, Option } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { ImportPlan, RecordChoice, type PlacedResource, type RecordKey } from '../domain/index.ts'
+import {
+  ImportPlan,
+  type PlacedResource,
+  RecordChoice,
+  type RecordKey,
+  RecordKeyed,
+} from '../domain/index.ts'
 import type { PlanningMachine } from '../planning/index.ts'
 import { possibleMergeIntoPicked, ReviewMachine, type Review, reviewOf } from '../review/index.ts'
 import { keepChoices } from '../review/keep-choices.ts'
@@ -118,7 +124,9 @@ const reviewerEventArbitrary: fc.Arbitrary<ReviewerEvent> = fc.oneof(
 
 /** `event` on `plan`: its import event, and what the model does with it. */
 const reviewerEventOn = (plan: ImportPlan.Type, event: ReviewerEvent): ReturnType<ReviewerEvent> =>
-  event((index) => Option.getOrThrow(Arr.get(plan.entries, index % plan.entries.length)).record.key)
+  event((index) =>
+    RecordKeyed.keyOf(Option.getOrThrow(Arr.get(plan.entries, index % plan.entries.length)))
+  )
 
 /** Tyra's Patient from `b.pdf`, which states her gender. */
 const tyraB = copyOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra', 'b.pdf')
@@ -216,7 +224,7 @@ const rebuiltOf = (firstPlan: ImportPlan.Type, followed: Followed): State => {
     Arr.filterMap(followed.plan.entries, ({ record, chosen }) =>
       Option.map(chosen, (choice) =>
         Event.ReviewMachine({
-          event: ReviewMachine.Event.ChoiceMade({ keys: [record.key], choice }),
+          event: ReviewMachine.Event.ChoiceMade({ keys: [RecordKeyed.keyOf(record)], choice }),
         })
       )
     )

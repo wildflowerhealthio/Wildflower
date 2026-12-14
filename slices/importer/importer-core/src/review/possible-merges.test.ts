@@ -7,13 +7,14 @@ import { describe, expect, it } from 'vite-plus/test'
 import { differencesOf } from '../domain/differences/differences-of.ts'
 import * as EquivalentLiteralReferences from '../domain/differences/equivalent-literal-references.ts'
 import {
-  ExistingRecord,
   Difference,
+  ExistingRecord,
   ImportPlan,
-  PlanEntry,
-  RecordChoice,
   IncomingRecord,
   PlacedResource,
+  PlanEntry,
+  RecordChoice,
+  RecordKeyed,
 } from '../domain/index.ts'
 import { Contribution, MergeSequencesByExistingRecord } from '../merging/index.ts'
 import {
@@ -298,11 +299,11 @@ const reviewedPlanArbitrary: fc.Arbitrary<ImportPlan.Type> = fc
       const chosen =
         review.choice === null
           ? reviewed
-          : ImportPlan.choose(reviewed, [entry.record.key], review.choice)
+          : ImportPlan.choose(reviewed, [RecordKeyed.keyOf(entry)], review.choice)
       return review.isEdited
         ? ImportPlan.setEdit(
             chosen,
-            entry.record.key,
+            RecordKeyed.keyOf(entry),
             Option.some(detached({ ...tyraWire('edited'), gender: 'other' }))
           )
         : chosen
@@ -336,7 +337,7 @@ const possibleMergeBuiltWhole = (
 ): PossibleMerge => {
   const entriesBefore = Arr.takeWhile(
     IncomingRecord.inMergeOrder(plan.entries, ({ record }) => record),
-    ({ record }) => !Equal.equals(record.key, entry.record.key)
+    ({ record }) => !RecordKeyed.sameKey(record, entry)
   )
   // The edit only for a merge into the existing record the entry already
   // merges into: a merge anywhere else removes it.
@@ -370,7 +371,9 @@ describe('possibleMergesOf', () => {
     fc.assert(
       fc.property(reviewedPlanArbitrary, (plan) => {
         const possibleMerges = possibleMergesOf(plan)
-        expect(plan.entries.map(({ record }) => HashMap.get(possibleMerges, record.key))).toEqual(
+        expect(
+          plan.entries.map(({ record }) => HashMap.get(possibleMerges, RecordKeyed.keyOf(record)))
+        ).toEqual(
           plan.entries.map((entry) =>
             Option.map(
               Option.liftPredicate(PlanEntry.existingRecordsOf(entry), Arr.isNonEmptyReadonlyArray),
@@ -674,7 +677,7 @@ describe('suggestedDifferencesOf', () => {
         possibleMerges,
         Option.getOrThrow(
           Arr.findFirst(plan.entries, ({ record }) =>
-            Equal.equals(record.key, PlacedResource.recordKeyOf(copy))
+            RecordKeyed.sameKey(record, PlacedResource.recordKeyOf(copy))
           )
         )
       )

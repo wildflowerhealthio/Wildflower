@@ -14,6 +14,7 @@ import {
   PlanEntry,
   RecordChoice,
   type RecordKey,
+  RecordKeyed,
 } from '../domain/index.ts'
 import { type MergeSequencesByExistingRecord, decideEntriesInMergeOrder } from '../merging/index.ts'
 import { possibleMergeOf } from './possible-merges.ts'
@@ -38,7 +39,7 @@ const reviewerChoicesOf = (
 ): HashMap.HashMap<RecordKey.Type, RecordChoice.Type> =>
   HashMap.fromIterable(
     Arr.filterMap(plan.entries, ({ record, chosen }) =>
-      Option.map(chosen, (choice) => [record.key, choice] as const)
+      Option.map(chosen, (choice) => [RecordKeyed.keyOf(record), choice] as const)
     )
   )
 
@@ -107,8 +108,8 @@ const keysNoLongerInPlanOf = (
   onto: ImportPlan.Type
 ): readonly RecordKey.Type[] =>
   Arr.filterMap(from.entries, ({ record, chosen }) =>
-    Option.isSome(chosen) && Option.isNone(ImportPlan.get(onto, record.key))
-      ? Option.some(record.key)
+    Option.isSome(chosen) && Option.isNone(ImportPlan.get(onto, RecordKeyed.keyOf(record)))
+      ? Option.some(RecordKeyed.keyOf(record))
       : Option.none()
   )
 
@@ -163,7 +164,7 @@ const keepChoices = ({
     entry: PlanEntry.Type
   ): PlanEntry.Type =>
     pipe(
-      HashMap.get(reviewerChoices, entry.record.key),
+      HashMap.get(reviewerChoices, RecordKeyed.keyOf(entry)),
       Option.map((choice) =>
         keptChoiceOf(onto.differencesMemo, mergeSequencesBeforeEntry, entry, choice)
       ),
@@ -175,7 +176,7 @@ const keepChoices = ({
     keysNoLongerInPlan: keysNoLongerInPlanOf(from, onto),
     keysOfEditsNotKept: from.entries
       .filter(({ edit }) => Option.isSome(edit))
-      .map(({ record }) => record.key),
+      .map(RecordKeyed.keyOf),
   }
 }
 

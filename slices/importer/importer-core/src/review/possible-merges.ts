@@ -124,7 +124,7 @@ const possibleMergesOf = (plan: ImportPlan.Type): PossibleMerges =>
           possibleMergeOf(plan.differencesMemo, accumulatedIntoExisting, entry, existingRecord)
         )
         return Arr.isNonEmptyReadonlyArray(possibleMerges)
-          ? Option.some([entry.record.key, Data.array(possibleMerges)] as const)
+          ? Option.some([RecordKeyed.keyOf(entry), Data.array(possibleMerges)] as const)
           : Option.none()
       }
     )
@@ -183,7 +183,9 @@ const suggestedDifferencesOf = (
 ): readonly Difference.Type[] =>
   entry.suggestion.choice.pipe(
     Option.filter(RecordChoice.is('MergeIntoExistingRecord')),
-    Option.flatMap(({ existing }) => possibleMergeInto(possibleMerges, entry.record.key, existing)),
+    Option.flatMap(({ existing }) =>
+      possibleMergeInto(possibleMerges, RecordKeyed.keyOf(entry), existing)
+    ),
     Option.map(({ differences }) => differences),
     Option.getOrElse(() => NO_DIFFERENCES)
   )
@@ -244,7 +246,7 @@ const mergedResourceOf = (
   merge: Contribution.MergeChoice
 ): FhirResourceWithId => {
   const { existingWithContributionsApplied } = Option.getOrThrowWith(
-    possibleMergeInto(possibleMerges, entry.record.key, merge.existing),
+    possibleMergeInto(possibleMerges, RecordKeyed.keyOf(entry), merge.existing),
     () => new Error('A merge into an existing record the entry has no possible merge into')
   )
   return MergeSequence.existingWithContributionsApplied(

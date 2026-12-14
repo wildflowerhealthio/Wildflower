@@ -1,5 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Equal, Option } from 'effect'
+import { Array as Arr, Option } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -15,6 +15,7 @@ import {
 import { resolutionOf } from '../../testing/resolve-plan.test-helpers.ts'
 import * as PlacedResource from '../records/placed-resource.ts'
 import type * as RecordKey from '../records/record-key.ts'
+import * as RecordKeyed from '../records/record-keyed.ts'
 import * as ImportPlan from './import-plan.ts'
 import * as PlanEntry from './plan-entry.ts'
 import * as RecordChoice from './record-choice.ts'
@@ -154,10 +155,7 @@ describe('ImportPlan properties', () => {
         const reviewed = afterSteps(suggested, steps)
 
         // Act
-        const reset = ImportPlan.reset(
-          reviewed,
-          reviewed.entries.map(({ record }) => record.key)
-        )
+        const reset = ImportPlan.reset(reviewed, reviewed.entries.map(RecordKeyed.keyOf))
 
         // Assert
         expect(
@@ -165,7 +163,9 @@ describe('ImportPlan properties', () => {
             (entry, index) =>
               Option.isNone(entry.chosen) &&
               !PlanEntry.isChanged(entry) &&
-              Equal.equals(entry.record.key, suggested.entries[index]?.record.key)
+              Option.exists(Arr.get(suggested.entries, index), (suggestedEntry) =>
+                RecordKeyed.sameKey(entry, suggestedEntry)
+              )
           )
         ).toBe(true)
         expect(labelsOf(reset)).toEqual(labelsOf(suggested))

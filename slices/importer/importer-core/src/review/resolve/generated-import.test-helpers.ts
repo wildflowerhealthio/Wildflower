@@ -5,16 +5,17 @@ import {
   type FhirResourceWithId,
   LogicalReference,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Equal, HashSet, Option, type Record } from 'effect'
+import { Array as Arr, HashSet, Option, type Record } from 'effect'
 import fc from 'fast-check'
 
 import {
+  ExternalReferenceExactMatches,
   ImportPlan,
   IncomingRecord,
-  ExternalReferenceExactMatches,
-  RecordWithCandidates,
   PlacedResource,
   RecordChoice,
+  RecordKeyed,
+  RecordWithCandidates,
 } from '../../domain/index.ts'
 import {
   exactMatches,
@@ -282,7 +283,7 @@ interface GeneratedImport {
 
 /** Whether `record` is the record `copy` brings. */
 const isRecordOf = (record: IncomingRecord.Type, copy: PlacedResource.Type): boolean =>
-  Equal.equals(record.key, PlacedResource.recordKeyOf(copy))
+  RecordKeyed.sameKey(record, PlacedResource.recordKeyOf(copy))
 
 /** What `server`'s search finds for `record`: the Patients it holds of it exactly, Dr. Brown by name, the prescription exactly, or nothing. */
 const searchResultFor = (
@@ -408,15 +409,24 @@ const afterPlanStep = (
     onNone: () => plan,
     onSome: ({ record }) => {
       const resourceType = IncomingRecord.resourceTypeOf(record)
-      if (change === 'reset') return ImportPlan.reset(plan, [record.key])
-      if (change === 'clearEdit') return ImportPlan.setEdit(plan, record.key, Option.none())
+      if (change === 'reset') return ImportPlan.reset(plan, [RecordKeyed.keyOf(record)])
+      if (change === 'clearEdit')
+        return ImportPlan.setEdit(plan, RecordKeyed.keyOf(record), Option.none())
       if (change === 'editAsItIs')
-        return ImportPlan.setEdit(plan, record.key, Option.some(IncomingRecord.resourceOf(record)))
+        return ImportPlan.setEdit(
+          plan,
+          RecordKeyed.keyOf(record),
+          Option.some(IncomingRecord.resourceOf(record))
+        )
       if (change === 'edit')
-        return ImportPlan.setEdit(plan, record.key, pickOf(EDITS[resourceType] ?? [], option))
+        return ImportPlan.setEdit(
+          plan,
+          RecordKeyed.keyOf(record),
+          pickOf(EDITS[resourceType] ?? [], option)
+        )
       return Option.match(pickOf(choicesFor(resourceType), option), {
         onNone: () => plan,
-        onSome: (choice) => ImportPlan.choose(plan, [record.key], choice),
+        onSome: (choice) => ImportPlan.choose(plan, [RecordKeyed.keyOf(record)], choice),
       })
     },
   })

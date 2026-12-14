@@ -81,7 +81,7 @@ const useExistingRecordPicking = (
           entry,
           fileTitle: RecordText.fileTitleOf(batch, entry.record),
           resourceType,
-          onPick: (existing) => pickExistingRecord(entry.record.key, existing),
+          onPick: (existing) => pickExistingRecord(RecordKeyed.keyOf(entry), existing),
           onClosed: closeExistingRecordPicker,
         })
       )

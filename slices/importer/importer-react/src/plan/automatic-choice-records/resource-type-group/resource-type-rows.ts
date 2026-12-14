@@ -6,7 +6,11 @@
  *
  * @packageDocumentation
  */
-import type { PlanEntry, RecordKey } from '@wildflowerhealthio/importer-core/domain'
+import {
+  type PlanEntry,
+  type RecordKey,
+  RecordKeyed,
+} from '@wildflowerhealthio/importer-core/domain'
 import { PlanTotals } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Order } from 'effect'
 
@@ -87,7 +91,7 @@ const recordCountOf = (rows: Type): number => rows.listed.length + rows.folded.l
 
 /** The key of every record of `rows`, folded ones included: what setting every record acts on. */
 const keysOf = (rows: Type): readonly RecordKey.Type[] =>
-  everyRowOf(rows).map(({ entry }) => entry.record.key)
+  everyRowOf(rows).map(({ entry }) => RecordKeyed.keyOf(entry))
 
 /** The plan entry of every record of `rows`, folded ones included. */
 const entriesOf = (rows: Type): readonly PlanEntry.Type[] =>

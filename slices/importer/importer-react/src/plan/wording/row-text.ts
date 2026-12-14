@@ -10,7 +10,12 @@ import {
   type FhirResourceWithId,
   literalReferenceOf,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { IncomingRecord, PlanEntry, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
+import {
+  IncomingRecord,
+  PlanEntry,
+  type RecordKey,
+  RecordKeyed,
+} from '@wildflowerhealthio/importer-core/domain'
 import { type PlanResolution } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Data, DateTime, HashMap, Match, Option, pipe } from 'effect'
 
@@ -79,9 +84,9 @@ const referencedRecordsOf = (
 ): ReferencedRecords =>
   HashMap.fromIterable(
     resolution.map(({ entry, label }) => [
-      entry.record.key,
+      RecordKeyed.keyOf(entry),
       {
-        key: entry.record.key,
+        key: RecordKeyed.keyOf(entry),
         resourceType: IncomingRecord.resourceTypeOf(entry.record),
         title: rowTitleOf(now, entry),
         label,

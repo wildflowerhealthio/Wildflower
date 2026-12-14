@@ -159,7 +159,12 @@ describe('PlanEntry.keepsEdit', () => {
       ],
       [Option.some(RecordChoice.mergeTakingNoField(storedTyra)), 'Tyra merged'],
     ]
-    const entries = choices.map(([chosen]) => ({ ...undecided, chosen }))
+    const entries = choices.map(([chosen]) =>
+      Option.match(chosen, {
+        onNone: () => undecided,
+        onSome: (choice) => PlanEntry.withChoice(undecided, choice),
+      })
+    )
 
     // Act
     const keepsEdit = entries.map((before) =>
@@ -183,10 +188,10 @@ describe('PlanEntry, an edit when the choice changes', () => {
   it('should keep the edit when the choice moves among no choice, Save as new and Don’t add, each of which starts it from the record’s own resource', () => {
     // Arrange — the prescription, suggested Save as new, edited; and edited with no choice
     const edited = editedUnder(prescriptionKey)
-    const unchosen: PlanEntry.Type = {
-      ...edited,
-      suggestion: Suggestion.make(Option.none(), edited.suggestion.reason),
-    }
+    const unchosen = PlanEntry.withEdit(
+      PlanEntry.make(edited, Suggestion.make(Option.none(), edited.suggestion.reason)),
+      edited.edit
+    )
 
     // Act
     const notAdded = PlanEntry.withChoice(edited, RecordChoice.DontAdd())

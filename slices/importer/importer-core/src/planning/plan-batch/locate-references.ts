@@ -136,7 +136,7 @@ const heldBy = ({ record, placedResources }: GroupedRecord): readonly Held[] =>
   placedResources.flatMap(({ resource }) =>
     Arr.filterMap(ResourceReferences.collect(resource), ({ reference: heldReference }) =>
       Option.map(LogicalReference.tryFromReference(heldReference), (unlinkedReference): Held => ({
-        holder: record.key,
+        holder: RecordKeyed.keyOf(record),
         unlinkedReference,
       }))
     )
