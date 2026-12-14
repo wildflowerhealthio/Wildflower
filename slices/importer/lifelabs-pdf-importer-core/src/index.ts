@@ -17,7 +17,7 @@ export { decodeLifeLabsPdf, decodeLifeLabsPdfDocument } from './decode.ts'
 export { reportSectionTitle } from './synthesis.ts'
 export { detectLifeLabsPdf } from './detect.ts'
 export { lifeLabsPdfImporter } from './lifelabs-pdf-importer.ts'
-export * as Report from './entities/report.ts'
+export * as Report from './models/report.ts'
 export {
   defaultLifeLabsPdfSettings,
   type LifeLabsPdfSettings,

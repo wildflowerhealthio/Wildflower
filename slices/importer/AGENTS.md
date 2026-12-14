@@ -33,6 +33,10 @@ Part of the offline FHIR HAR importer epic (#489).
   single file for HAR and LifeLabs, a study's files for DICOM. As Place
   gives it (`FileSet`), it is read or unreadable, and holds the settings it
   was read under.
+- **Entity**: the real thing: a person, a prescription, a result.
+- **Record**: one system's account of an entity: a file set's, the import's,
+  the server's.
+- **Resource**: the FHIR data a record holds.
 - **Copy**: one record as one file set brought it; the copies of one record,
   across every file of the batch, have one entry in the import plan. "Copy"
   is the role word: the value is a placed resource.
