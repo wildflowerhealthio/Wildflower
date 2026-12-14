@@ -15,6 +15,7 @@ import * as RecordKeyed from '../records/record-keyed.ts'
 import type * as RecordReferences from '../records/record-references.ts'
 import * as PlanEntry from './plan-entry.ts'
 import type * as RecordChoice from './record-choice.ts'
+import * as RecordReviewed from './record-reviewed.ts'
 
 /**
  * One entry per record of an import, in plan order, each holding what the
@@ -128,8 +129,8 @@ const keysWithEditRemoved = ({
 }): readonly RecordKey.Type[] =>
   Arr.filterMap(before.entries, (entry) => {
     const key = RecordKeyed.keyOf(entry)
-    return Option.isSome(entry.edit) &&
-      Option.exists(get(after, key), (changed) => Option.isNone(changed.edit))
+    return RecordReviewed.isEdited(entry) &&
+      Option.exists(get(after, key), (changed) => !RecordReviewed.isEdited(changed))
       ? Option.some(key)
       : Option.none()
   })

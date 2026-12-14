@@ -1,8 +1,9 @@
 import {
   Difference,
   type ImportPlan,
-  PlanEntry,
+  type PlanEntry,
   RecordChoice,
+  RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
 import { possibleMergesOf, possibleMergesOfRecord } from '@wildflowerhealthio/importer-core/review'
 import { HashSet, Option } from 'effect'
@@ -251,7 +252,7 @@ describe('MergeDifferences.identifiersAddedBy', () => {
     })
     const entry = needingDecision(tyra, [probableMatch(bare), probableMatch(carrying)])
     const possibleMerges = possibleMergesOfRecord(possibleMergesOf(planOf(entry)), tyra.key)
-    const incoming = PlanEntry.reviewedResourceOf(entry)
+    const incoming = RecordReviewed.reviewedResourceOf(entry)
 
     expect(
       possibleMerges.map((possibleMerge) =>

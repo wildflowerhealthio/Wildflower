@@ -8,7 +8,7 @@
 import {
   IncomingResource,
   RecordChoice,
-  RecordDecision,
+  RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
 import type { PlanResolution } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Option } from 'effect'
@@ -43,7 +43,7 @@ const stubbedReferrersOf = (
   referrers: readonly Referrer[]
 ): Option.Option<StubbedReferrers> => {
   const isNotAdded = Option.exists(
-    RecordDecision.effectiveChoiceOf(resolved),
+    RecordReviewed.effectiveChoiceOf(resolved),
     RecordChoice.is('DontAdd')
   )
   const leavesReferrersStubbed = isNotAdded && Arr.isNonEmptyReadonlyArray(referrers)

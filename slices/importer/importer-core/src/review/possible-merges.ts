@@ -21,7 +21,7 @@ import {
   type ImportPlan,
   PlanEntry,
   RecordChoice,
-  RecordDecision,
+  RecordReviewed,
   type RecordKey,
   RecordKeyed,
   IncomingResource,
@@ -182,7 +182,7 @@ const suggestedDifferencesOf = (
   possibleMerges: PossibleMerges,
   entry: PlanEntry.Type
 ): readonly Difference.Type[] =>
-  RecordDecision.suggestedChoiceOf(entry).pipe(
+  RecordReviewed.suggestedChoiceOf(entry).pipe(
     Option.filter(RecordChoice.is('MergeIntoExistingRecord')),
     Option.flatMap(({ existing }) =>
       possibleMergeInto(possibleMerges, RecordKeyed.keyOf(entry), existing)
@@ -278,8 +278,8 @@ const resourceEditStartsFrom = (
   possibleMerges: PossibleMerges,
   entry: PlanEntry.Type
 ): FhirResource =>
-  Option.getOrElse(entry.edit, () =>
-    RecordDecision.effectiveChoiceIfMerge(entry).pipe(
+  Option.getOrElse(RecordReviewed.editIfAny(entry), () =>
+    RecordReviewed.effectiveChoiceIfMerge(entry).pipe(
       Option.map((merge) => mergedResourceOf(possibleMerges, entry, merge)),
       Option.getOrElse(() => IncomingResource.resourceOf(entry))
     )
