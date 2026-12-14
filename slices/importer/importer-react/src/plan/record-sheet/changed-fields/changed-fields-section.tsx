@@ -1,3 +1,4 @@
+import { RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
 import type { PlanResolution, Review } from '@wildflowerhealthio/importer-core/review'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { Checkbox } from '@wildflowerhealthio/react-tundraish'
@@ -167,7 +168,7 @@ const ChangedFieldsSection = ({
   const fieldsRef = useRef<HTMLFieldSetElement>(null)
   const isFocusOwedRef = useRef(false)
   const chosenContribution = useChosenContribution(review, resolved)
-  const recordKey = resolved.entry.record.key
+  const recordKey = RecordKeyed.keyOf(resolved)
   const isEdited = Option.isSome(resolved.entry.edit)
   useEffect(() => {
     if (isEdited || !isFocusOwedRef.current) return

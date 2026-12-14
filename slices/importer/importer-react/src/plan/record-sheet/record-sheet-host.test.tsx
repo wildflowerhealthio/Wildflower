@@ -3,7 +3,11 @@ import { act, cleanup, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
-import { RecordChoice, RequestedSettings } from '@wildflowerhealthio/importer-core/domain'
+import {
+  RecordChoice,
+  RecordKeyed,
+  RequestedSettings,
+} from '@wildflowerhealthio/importer-core/domain'
 import { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
@@ -241,9 +245,11 @@ describe('the record sheet the import plan page’s RecordSheetHost holds', () =
   it('puts focus on the Decided automatically heading when a choice made in it folded away the row that opened it', async () => {
     // Arrange — Dr Ames, the same as his stored record, set to Don't add, so he is listed
     const asRead = ReviewMachine.startReviewing(generatedBatchOf(6)).review
-    const ames = Option.getOrThrow(
-      Option.fromNullable(asRead.plan.entries.find(({ record }) => record.title === 'Dr Ames'))
-    ).record.key
+    const ames = RecordKeyed.keyOf(
+      Option.getOrThrow(
+        Option.fromNullable(asRead.plan.entries.find(({ record }) => record.title === 'Dr Ames'))
+      )
+    )
     renderPage(
       afterEvent(
         asRead,

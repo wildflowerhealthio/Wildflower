@@ -3,6 +3,7 @@ import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   PlanEntry,
   RecordChoice,
+  RecordKeyed,
   RequestedSettings,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
@@ -89,7 +90,7 @@ const withChoice = (review: Review, title: string, choice: RecordChoice.Type): R
   )
   const outcome = ReviewMachine.apply({
     state: { review, choicesNotKept: [], editsNotKept: [] },
-    event: ReviewMachine.Event.ChoiceMade({ keys: [entry.record.key], choice }),
+    event: ReviewMachine.Event.ChoiceMade({ keys: [RecordKeyed.keyOf(entry)], choice }),
   })
   if (outcome._tag !== 'Continues') throw new Error('A choice continues the review')
   return outcome.destination.review
