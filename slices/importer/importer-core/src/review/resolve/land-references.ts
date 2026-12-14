@@ -14,7 +14,7 @@ import {
   type ImportPlan,
   RecordDesignation,
   type PlanEntry,
-  RecordDecision,
+  RecordReviewed,
   type RecordKey,
   RecordKeyed,
   IncomingResource,
@@ -75,7 +75,7 @@ const targetOf = (
   entry: PlanEntry.Type
 ): Option.Option<ReferenceTable.Target> =>
   Option.flatMap(
-    RecordDecision.effectiveChoiceOf(entry),
+    RecordReviewed.effectiveChoiceOf(entry),
     (choice): Option.Option<ReferenceTable.Target> =>
       Match.value(choice).pipe(
         Match.tag('DontAdd', () =>

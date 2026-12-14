@@ -15,7 +15,7 @@ import {
   type PlacedResource,
   PlanEntry,
   RecordChoice,
-  RecordDecision,
+  RecordReviewed,
   RecordKeyed,
 } from '../domain/index.ts'
 import { Contribution, MergeSequencesByExistingRecord } from '../merging/index.ts'
@@ -313,7 +313,7 @@ const withContributionOfReviewed = (
   mergeSequencesByExistingRecord: MergeSequencesByExistingRecord.Type,
   entry: PlanEntry.Type
 ): MergeSequencesByExistingRecord.Type =>
-  Option.match(Contribution.fromEntryIfMerge(entry, PlanEntry.reviewedResourceOf(entry)), {
+  Option.match(Contribution.fromEntryIfMerge(entry, RecordReviewed.reviewedResourceOf(entry)), {
     onNone: () => mergeSequencesByExistingRecord,
     onSome: (contribution) =>
       MergeSequencesByExistingRecord.withContribution(mergeSequencesByExistingRecord, contribution),
@@ -340,13 +340,13 @@ const possibleMergeBuiltWhole = (
   // The edit only for a merge into the existing record the entry already
   // merges into: a merge anywhere else removes it.
   const mergesIntoExisting = Option.exists(
-    RecordDecision.effectiveChoiceOf(entry),
+    RecordReviewed.effectiveChoiceOf(entry),
     (choice) =>
       RecordChoice.is('MergeIntoExistingRecord')(choice) &&
       sameStoredResource(choice.existing, existing)
   )
   const incoming = mergesIntoExisting
-    ? PlanEntry.reviewedResourceOf(entry)
+    ? RecordReviewed.reviewedResourceOf(entry)
     : IncomingResource.resourceOf(entry)
   const existingWithContributionsApplied = MergeSequencesByExistingRecord.applyTo(
     Arr.reduce(entriesBefore, MergeSequencesByExistingRecord.empty, withContributionOfReviewed),
@@ -534,7 +534,7 @@ describe('possibleMergesOfRecord', () => {
 
     // Assert
     expect({
-      needsDecision: plan.entries.map(RecordDecision.isAskedOfReviewer),
+      needsDecision: plan.entries.map(RecordReviewed.isAskedOfReviewer),
       differences: possibleMerges.map(({ differences }) => differences),
     }).toEqual({
       needsDecision: [false],

@@ -6,7 +6,7 @@
  */
 import {
   type BatchAsRead,
-  RecordDecision,
+  RecordReviewed,
   RecordKeyed,
   IncomingResource,
 } from '@wildflowerhealthio/importer-core/domain'
@@ -17,7 +17,7 @@ import {
   recordReviewOf,
   type Review,
 } from '@wildflowerhealthio/importer-core/review'
-import { Data, Option } from 'effect'
+import { Data } from 'effect'
 
 import { personReasonLine, recordReasonLine } from '../../wording/plan-text.ts'
 import * as ReasonTag from '../../wording/reason-tag.ts'
@@ -71,11 +71,11 @@ interface RowPossibleMerge {
 /** Why the record a row shows was suggested what it was: its entry's suggestion's reason. */
 const reasonOf = (row: Pick<Row, 'entry'>): ReasonTag.DecidedReason => row.entry.suggestion.reason
 
-/** Whether the reviewer chose something other than the row's suggestion (`RecordDecision.isChanged`). */
-const isChanged = (row: Pick<Row, 'entry'>): boolean => RecordDecision.isChanged(row.entry)
+/** Whether the reviewer chose something other than the row's suggestion (`RecordReviewed.isChanged`). */
+const isChanged = (row: Pick<Row, 'entry'>): boolean => RecordReviewed.isChanged(row.entry)
 
-/** Whether the reviewer edited the record a row shows (`PlanEntry.edit`). */
-const isEdited = (row: Pick<Row, 'entry'>): boolean => Option.isSome(row.entry.edit)
+/** Whether the reviewer edited the record a row shows (`RecordReviewed.isEdited`). */
+const isEdited = (row: Pick<Row, 'entry'>): boolean => RecordReviewed.isEdited(row.entry)
 
 /** The resource type of the record a row shows. */
 const resourceTypeOf = (row: Pick<Row, 'entry'>): string =>

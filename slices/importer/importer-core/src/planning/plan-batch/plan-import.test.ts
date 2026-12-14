@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import {
   type ImportPlan,
   IncomingRecord,
-  RecordDecision,
+  RecordReviewed,
   RecordKeyed,
   RecordReferences,
   IncomingResource,
@@ -54,7 +54,7 @@ const reasonsAndDifferencesOf = (plan: ImportPlan.Type): readonly unknown[] =>
   plan.entries.map((entry) => ({
     reason: entry.suggestion.reason._tag,
     differences: Option.map(
-      RecordDecision.effectiveChoiceIfMerge(entry),
+      RecordReviewed.effectiveChoiceIfMerge(entry),
       ({ existing }) =>
         Option.getOrThrow(possibleMergeIntoPicked(plan, RecordKeyed.keyOf(entry), existing))
           .differences

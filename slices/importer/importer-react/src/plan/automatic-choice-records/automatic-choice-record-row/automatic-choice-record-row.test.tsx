@@ -8,6 +8,7 @@ import {
   type RecordKey,
   RecordWithCandidates,
   Suggestion,
+  RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
 import { Array as Arr, Option } from 'effect'
 import type * as React from 'react'
@@ -179,7 +180,7 @@ describe('AutomaticChoiceRecordRow', () => {
     )
     const edited = PlanEntry.withEdit(
       suggestedNew,
-      Option.some(PlanEntry.reviewedResourceOf(suggestedNew))
+      Option.some(RecordReviewed.reviewedResourceOf(suggestedNew))
     )
     /** The row's chips and whether it offers Reset. */
     const marks = (): unknown => ({
@@ -193,7 +194,7 @@ describe('AutomaticChoiceRecordRow', () => {
     renderRow(
       PlanEntry.withEdit(
         PlanEntry.withChoice(suggestedNew, RecordChoice.DontAdd()),
-        Option.some(PlanEntry.reviewedResourceOf(suggestedNew))
+        Option.some(RecordReviewed.reviewedResourceOf(suggestedNew))
       )
     )
 

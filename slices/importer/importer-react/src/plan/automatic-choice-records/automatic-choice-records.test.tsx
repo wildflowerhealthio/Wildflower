@@ -2,7 +2,7 @@ import { act, cleanup } from '@testing-library/react'
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   RecordChoice,
-  RecordDecision,
+  RecordReviewed,
   RecordKeyed,
   RequestedSettings,
 } from '@wildflowerhealthio/importer-core/domain'
@@ -232,7 +232,7 @@ describe('the plan page after one step', () => {
       'Select a Patient record for U1 Other from a.har',
       'Select a Patient record for U2 Other from a.har',
     ])
-    expect(review.plan.entries.filter(RecordDecision.isAskedOfReviewer)).toHaveLength(3)
+    expect(review.plan.entries.filter(RecordReviewed.isAskedOfReviewer)).toHaveLength(3)
   })
 
   it('renders every card and no row when a write that failed settles back at the review it was sent from', () => {

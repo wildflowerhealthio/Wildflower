@@ -9,7 +9,7 @@
  * @packageDocumentation
  */
 import {
-  RecordDecision,
+  RecordReviewed,
   type RecordKey,
   RecordKeyed,
   IncomingResource,
@@ -100,7 +100,7 @@ const useRecordSheetModel = (
   const resourceEditor: Option.Option<ResourceEditorProps> = isResourceEditorOpen
     ? Option.some({
         title,
-        consequence: editConsequenceOf(RecordDecision.effectiveChoiceOf(entry)),
+        consequence: editConsequenceOf(RecordReviewed.effectiveChoiceOf(entry)),
         resource: resourceEditStartsFrom(possibleMerges, entry),
         onEdit: (edit) => {
           setRecordEdit(RecordKeyed.keyOf(entry), Option.some(edit))
