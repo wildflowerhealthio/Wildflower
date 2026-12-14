@@ -4,7 +4,7 @@ import { type FhirResource, hasId } from '@wildflowerhealthio/fhir-r4/resources'
 import { harImporter } from '@wildflowerhealthio/har-importer-core'
 import { copiesOf } from '@wildflowerhealthio/importer-core/domain'
 import { importCopiesWithSuggestions } from '@wildflowerhealthio/importer-core/import-with-suggestions'
-import { fileSetsOf, noServer } from '@wildflowerhealthio/importer-core/planning'
+import { fileSetsOf, FindCandidates } from '@wildflowerhealthio/importer-core/planning'
 import { sha256Base64 } from '@wildflowerhealthio/importer-fundamentals'
 import type { DateTime } from 'effect'
 import { Array as Arr, Effect, Either, FastCheck as fc, Option, pipe } from 'effect'
@@ -37,13 +37,15 @@ import * as Reader from './snapshot-reader.ts'
  * Every resource the one transaction writes when `bytes`, picked as
  * `fileName`, is read through the HAR importer and imported with every
  * suggestion taken onto a server that holds nothing (`fileSetsOf`, then
- * `importCopiesWithSuggestions` with `noServer`).
+ * `importCopiesWithSuggestions` with `FindCandidates.nothingFound`).
  */
 const importHar = (bytes: Uint8Array, fileName: string): Promise<readonly FhirResource[]> =>
   Effect.runPromise(
     harImporter.decode([{ id: `0:${fileName}`, fileName, bytes }], null).pipe(
       Effect.flatMap((decoded) => fileSetsOf(harImporter, null, decoded)),
-      Effect.flatMap((fileSets) => importCopiesWithSuggestions(copiesOf({ fileSets }), noServer))
+      Effect.flatMap((fileSets) =>
+        importCopiesWithSuggestions(copiesOf({ fileSets }), FindCandidates.nothingFound)
+      )
     )
   ).then(({ resources }) => resources)
 

@@ -1,14 +1,15 @@
 /**
- * Attribute the answers: each of a `FindCandidates`' answers given to the record or
+ * Attribute the answers: each of a `FindCandidates.Type`'s answers given to the record or
  * the external reference whose query it answers.
  *
  * @packageDocumentation
  */
 import { Array as Arr, Effect } from 'effect'
 
-import { ExternalReferenceCandidates, RecordWithCandidates } from '../../../domain/index.ts'
-import type * as CandidateAnswers from './candidate-answers.ts'
+import { ExternalReferenceExactMatches, RecordWithCandidates } from '../../../domain/index.ts'
 import type * as CandidateQueries from './candidate-queries.ts'
+import type * as ExternalReferenceLookups from './external-reference-lookups.ts'
+import type * as FindCandidates from './find-candidates.ts'
 import * as RecordsWithCandidates from './records-with-candidates.ts'
 
 /**
@@ -29,39 +30,42 @@ const attributeInOrder = <Query, Answer, Matched>(
       )
 
 /**
- * The records with candidates of `queries` from a `FindCandidates`' `answers`: each record
- * beside its answer's candidates, the server record under its derived id
+ * The records with candidates of the queries from a `FindCandidates.Type`'s `answers`: each record
+ * beside its search result, the server record under its derived id
  * and its id if saved as new (`RecordWithCandidates.make`), each external reference
- * beside its answer's candidates.
+ * beside the resources found exactly for it.
  *
  * @param mintId - Draws the id of each record a server record sits under
  *   the provisional id of, in plan order; `randomResourceId` outside tests
- * @param queries - What was asked (`buildCandidateQueries`)
- * @param answers - What the `FindCandidates` found, one answer per query, in the
+ * @param candidateQueries - What was asked about the records (`buildCandidateQueries`)
+ * @param externalReferenceQueries - What was asked about the external references
+ * @param answers - What the `FindCandidates.Type` found, one answer per query, in the
  *   queries' order
- * @returns The records with candidates; dies when a `FindCandidates` gives more or fewer
+ * @returns The records with candidates; dies when a `FindCandidates.Type` gives more or fewer
  *   answers than its queries, for the records or for the external
- *   references, since only a `FindCandidates` with a mistake in it does
+ *   references, since only a `FindCandidates.Type` with a mistake in it does
  */
 const attributeAnswers = (
   mintId: () => string,
-  queries: CandidateQueries.Type,
-  answers: CandidateAnswers.Type
+  candidateQueries: CandidateQueries.Type,
+  externalReferenceQueries: readonly ExternalReferenceLookups.Query[],
+  answers: FindCandidates.Answers
 ): Effect.Effect<RecordsWithCandidates.Type> =>
   Effect.all({
     records: attributeInOrder(
       'record',
-      queries.records,
-      answers.records,
-      ({ record }, { candidates, serverRecordUnderDerivedId }) =>
-        RecordWithCandidates.make(mintId, { record, candidates, serverRecordUnderDerivedId })
+      candidateQueries,
+      answers.candidateAnswers,
+      ({ record }, { searchResult, serverRecordUnderDerivedId }) =>
+        RecordWithCandidates.make(mintId, { record, searchResult, serverRecordUnderDerivedId })
     ),
-    externalReferences: attributeInOrder(
+    externalReferenceExactMatches: attributeInOrder(
       'external reference',
-      queries.externalReferences,
-      answers.externalReferences,
-      ({ externalReference }, candidates) => [externalReference, candidates] as const
-    ).pipe(Effect.map(ExternalReferenceCandidates.fromEntries)),
+      externalReferenceQueries,
+      answers.externalReferenceAnswers,
+      ({ externalReference }, resourcesFoundExactlyByIdentifier) =>
+        [externalReference, resourcesFoundExactlyByIdentifier] as const
+    ).pipe(Effect.map(ExternalReferenceExactMatches.fromEntries)),
   }).pipe(Effect.map(RecordsWithCandidates.make))
 
 export { attributeAnswers }

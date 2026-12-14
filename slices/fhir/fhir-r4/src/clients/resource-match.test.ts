@@ -10,10 +10,10 @@ import { OR_VALUES_PER_SEARCH } from './search-by-type.ts'
 
 const RUNS = numRunsFor({ base: 50 })
 
-const CERTAIN_ONLY: ResourceMatch.Options = { onlyCertainMatches: true, count: Option.none() }
-const EVERY_GRADE: ResourceMatch.Options = { onlyCertainMatches: false, count: Option.none() }
+const CERTAIN_ONLY: ResourceMatch.Options = { onlyCertainMatches: true }
+const EVERY_GRADE: ResourceMatch.Options = { onlyCertainMatches: false }
 
-describe('ResourceMatch.findCandidates: the identifier stage', () => {
+describe('ResourceMatch.search: the identifier stage', () => {
   it('should search each type once, every identifier of every query of it, and nothing for a type with none', async () => {
     // Arrange
     const queries = [
@@ -31,10 +31,7 @@ describe('ResourceMatch.findCandidates: the identifier stage', () => {
     ])
 
     // Act
-    const { requests, result } = await runWith(
-      ResourceMatch.findCandidates(queries, CERTAIN_ONLY),
-      server
-    )
+    const { requests, result } = await runWith(ResourceMatch.search(queries, CERTAIN_ONLY), server)
 
     // Assert
     // The searches of different types run concurrently, so their order is not pinned.
@@ -55,23 +52,23 @@ describe('ResourceMatch.findCandidates: the identifier stage', () => {
         },
       ])
     )
-    expect(result.map(candidateRefs)).toEqual([
-      ['Patient/p-1 certain by identifier'],
-      ['Patient/p-2 certain by identifier'],
+    expect(result.map(foundRefs)).toEqual([
+      ['Patient/p-1 certain exact'],
+      ['Patient/p-2 certain exact'],
       [],
-      ['Practitioner/d-7 certain by identifier'],
-      ['Practitioner/d-7 certain by identifier'],
+      ['Practitioner/d-7 certain exact'],
+      ['Practitioner/d-7 certain exact'],
       [],
     ])
   })
 
   it('should send nothing for no query with an identifier', async () => {
     const { requests, result } = await runWith(
-      ResourceMatch.findCandidates([queryOf(patientWire({}))], CERTAIN_ONLY),
+      ResourceMatch.search([queryOf(patientWire({}))], CERTAIN_ONLY),
       inMemoryServer([])
     )
 
-    expect({ requests, result }).toEqual({ requests: [], result: [[]] })
+    expect({ requests, result: result.map(foundRefs) }).toEqual({ requests: [], result: [[]] })
   })
 
   it('should give a hit to every query whose identifier it carries, and one carrying none to nobody', async () => {
@@ -84,18 +81,18 @@ describe('ResourceMatch.findCandidates: the identifier stage', () => {
     const unrelated = patientWire({ id: 'unrelated', identifier: [SHOPPERS_2] })
 
     // Act
-    const { result } = await runWith(ResourceMatch.findCandidates(queries, CERTAIN_ONLY), () =>
+    const { result } = await runWith(ResourceMatch.search(queries, CERTAIN_ONLY), () =>
       searchset([shared, unrelated])
     )
 
     // Assert
-    expect(result.map(candidateRefs)).toEqual([
-      ['Patient/shared certain by identifier'],
-      ['Patient/shared certain by identifier'],
+    expect(result.map(foundRefs)).toEqual([
+      ['Patient/shared certain exact'],
+      ['Patient/shared certain exact'],
     ])
   })
 
-  it('should demote every candidate of a query whose identifiers name several stored resources to probable, before count', async () => {
+  it('should grade each exact match of a query whose identifiers name several stored resources probable', async () => {
     // Arrange
     const query = queryOf(patientWire({ identifier: [SHOPPERS_1, SHOPPERS_2] }))
     const server = inMemoryServer([
@@ -104,26 +101,17 @@ describe('ResourceMatch.findCandidates: the identifier stage', () => {
     ])
 
     // Act
-    const every = await runWith(ResourceMatch.findCandidates([query], EVERY_GRADE), server)
-    const one = await runWith(
-      ResourceMatch.findCandidates([query], { ...EVERY_GRADE, count: Option.some(1) }),
-      server
-    )
+    const { requests, result } = await runWith(ResourceMatch.search([query], EVERY_GRADE), server)
 
     // Assert: still found by identifier, so no name stage
-    expect({
-      every: every.result.map(candidateRefs),
-      one: one.result.map(candidateRefs),
-      urls: [...every.requests, ...one.requests].map(({ url }) => url),
-    }).toEqual({
-      every: [['Patient/p-1 probable by identifier', 'Patient/p-2 probable by identifier']],
-      one: [['Patient/p-1 probable by identifier']],
-      urls: ['/Patient/_search', '/Patient/_search'],
+    expect({ found: result.map(foundRefs), urls: requests.map(({ url }) => url) }).toEqual({
+      found: [['Patient/p-1 probable exact', 'Patient/p-2 probable exact']],
+      urls: ['/Patient/_search'],
     })
   })
 })
 
-describe('ResourceMatch.findCandidates: the name stage', () => {
+describe('ResourceMatch.search: the name stage', () => {
   it('should search each person type once, by the queries nothing was found for by identifier', async () => {
     // Arrange
     const queries = [
@@ -151,10 +139,7 @@ describe('ResourceMatch.findCandidates: the name stage', () => {
     ])
 
     // Act
-    const { requests, result } = await runWith(
-      ResourceMatch.findCandidates(queries, EVERY_GRADE),
-      server
-    )
+    const { requests, result } = await runWith(ResourceMatch.search(queries, EVERY_GRADE), server)
 
     // Assert
     const [identifierSearch, ...nameSearches] = requests
@@ -170,17 +155,17 @@ describe('ResourceMatch.findCandidates: the name stage', () => {
         { url: '/Practitioner/_search', form: { name: 'brown', _count: '1000' } },
       ])
     )
-    expect(result.map(candidateRefs)).toEqual([
-      ['Patient/p-1 certain by identifier'],
+    expect(result.map(foundRefs)).toEqual([
+      ['Patient/p-1 certain exact'],
       [
-        'Patient/p-1 probable by name',
-        'Patient/p-ann probable by name',
-        'Patient/p-browning possible by name',
+        'Patient/p-1 probable fuzzy',
+        'Patient/p-ann probable fuzzy',
+        'Patient/p-browning possible fuzzy',
       ],
-      ['Patient/p-1 possible by name', 'Patient/p-ann possible by name'],
+      ['Patient/p-1 possible fuzzy', 'Patient/p-ann possible fuzzy'],
       [],
-      ['Practitioner/d-jon possible by name'],
-      ['Practitioner/d-jon probable by name'],
+      ['Practitioner/d-jon possible fuzzy'],
+      ['Practitioner/d-jon probable fuzzy'],
     ])
   })
 
@@ -197,19 +182,16 @@ describe('ResourceMatch.findCandidates: the name stage', () => {
     )
 
     // Act
-    const { requests, result } = await runWith(
-      ResourceMatch.findCandidates([query], EVERY_GRADE),
-      server
-    )
+    const { requests, result } = await runWith(ResourceMatch.search([query], EVERY_GRADE), server)
 
     // Assert
-    expect({ forms: requests.map(({ form }) => form), result: result.map(candidateRefs) }).toEqual({
+    expect({ forms: requests.map(({ form }) => form), result: result.map(foundRefs) }).toEqual({
       forms: [
         { birthdate: BORN, _count: '1000' },
         { birthdate: BORN, _count: '1000', _cursor: '1' },
         { birthdate: BORN, _count: '1000', _cursor: '2' },
       ],
-      result: [['Patient/p-ann probable by name']],
+      result: [['Patient/p-ann probable fuzzy']],
     })
   })
 
@@ -223,7 +205,7 @@ describe('ResourceMatch.findCandidates: the name stage', () => {
 
     // Act
     const { requests } = await runWith(
-      ResourceMatch.findCandidates(queries, EVERY_GRADE),
+      ResourceMatch.search(queries, EVERY_GRADE),
       inMemoryServer([])
     )
 
@@ -248,7 +230,7 @@ describe('ResourceMatch.findCandidates: the name stage', () => {
 
     // Act
     const { requests } = await runWith(
-      ResourceMatch.findCandidates(queries, EVERY_GRADE),
+      ResourceMatch.search(queries, EVERY_GRADE),
       inMemoryServer([])
     )
 
@@ -265,11 +247,11 @@ describe('ResourceMatch.findCandidates: the name stage', () => {
     const query = queryOf(practitionerWire({ name: [{ family: 'J', given: ['Liz'] }] }))
 
     const { requests, result } = await runWith(
-      ResourceMatch.findCandidates([query], EVERY_GRADE),
+      ResourceMatch.search([query], EVERY_GRADE),
       inMemoryServer([practitionerWire({ id: 'd-j', name: [{ family: 'J', given: ['Liz'] }] })])
     )
 
-    expect({ requests, result }).toEqual({ requests: [], result: [[]] })
+    expect({ requests, result: result.map(foundRefs) }).toEqual({ requests: [], result: [[]] })
   })
 
   it('should search a chunk of values at a time, giving a resource two chunks find once', async () => {
@@ -284,20 +266,19 @@ describe('ResourceMatch.findCandidates: the name stage', () => {
     const ann = patientWire({ id: 'p-ann', name: [ANN_BROWN], birthDate: lastBirthDate })
 
     // Act: the server finds p-ann in both chunks
-    const { requests, result } = await runWith(
-      ResourceMatch.findCandidates(queries, EVERY_GRADE),
-      () => searchset([ann])
+    const { requests, result } = await runWith(ResourceMatch.search(queries, EVERY_GRADE), () =>
+      searchset([ann])
     )
 
     // Assert
     expect({
       chunkSizes: requests.map(({ form }) => form['birthdate']?.split(',').length),
       lastChunk: requests.at(-1)?.form['birthdate'],
-      found: result.flatMap(candidateRefs),
+      found: result.flatMap(foundRefs),
     }).toEqual({
       chunkSizes: [OR_VALUES_PER_SEARCH, 1],
       lastChunk: lastBirthDate,
-      found: ['Patient/p-ann probable by name'],
+      found: ['Patient/p-ann probable fuzzy'],
     })
   })
 
@@ -307,7 +288,7 @@ describe('ResourceMatch.findCandidates: the name stage', () => {
     )
     const server = inMemoryServer([patientWire({ id: 'p-1', identifier: [SHOPPERS_1] })])
 
-    const { requests } = await runWith(ResourceMatch.findCandidates([query], EVERY_GRADE), server)
+    const { requests } = await runWith(ResourceMatch.search([query], EVERY_GRADE), server)
 
     expect(requests.map(({ form }) => form)).toEqual([
       { identifier: 'https://shoppers.example/customer|1', _count: '1000' },
@@ -322,12 +303,9 @@ describe('ResourceMatch.findCandidates: the name stage', () => {
       patientWire({ id: 'p-ann', name: [ANN_BROWN], birthDate: BORN }),
     ])
 
-    const { requests, result } = await runWith(
-      ResourceMatch.findCandidates([query], CERTAIN_ONLY),
-      server
-    )
+    const { requests, result } = await runWith(ResourceMatch.search([query], CERTAIN_ONLY), server)
 
-    expect({ forms: requests.map(({ form }) => form), result }).toEqual({
+    expect({ forms: requests.map(({ form }) => form), result: result.map(foundRefs) }).toEqual({
       forms: [{ identifier: 'https://shoppers.example/customer|1', _count: '1000' }],
       result: [[]],
     })
@@ -341,18 +319,21 @@ describe('ResourceMatch.findCandidates: the name stage', () => {
     ]
 
     const { requests, result } = await runWith(
-      ResourceMatch.findCandidates(queries, EVERY_GRADE),
+      ResourceMatch.search(queries, EVERY_GRADE),
       inMemoryServer([patientWire({ id: 'p-ann', name: [ANN_BROWN], birthDate: BORN })])
     )
 
-    expect({ requests, result }).toEqual({ requests: [], result: [[], [], []] })
+    expect({ requests, result: result.map(foundRefs) }).toEqual({
+      requests: [],
+      result: [[], [], []],
+    })
   })
 
   it('should search nothing by name for a logical reference, which carries no resource', async () => {
     const query = MatchQuery.fromLogicalReference(logicalReference('Patient', SHOPPERS_1))
 
     const { requests } = await runWith(
-      ResourceMatch.findCandidates([query], EVERY_GRADE),
+      ResourceMatch.search([query], EVERY_GRADE),
       inMemoryServer([patientWire({ id: 'p-ann', name: [ANN_BROWN], birthDate: BORN })])
     )
 
@@ -361,7 +342,7 @@ describe('ResourceMatch.findCandidates: the name stage', () => {
     ])
   })
 
-  it('should give the best grades first, as many as count allows', async () => {
+  it('should give fuzzy matches best grade first', async () => {
     // Arrange
     const query = queryOf(patientWire({ name: [ANN_BROWN], birthDate: BORN }))
     const server = inMemoryServer([
@@ -370,26 +351,21 @@ describe('ResourceMatch.findCandidates: the name stage', () => {
     ])
 
     // Act
-    const every = await runWith(ResourceMatch.findCandidates([query], EVERY_GRADE), server)
-    const best = await runWith(
-      ResourceMatch.findCandidates([query], { ...EVERY_GRADE, count: Option.some(1) }),
-      server
-    )
+    const { result } = await runWith(ResourceMatch.search([query], EVERY_GRADE), server)
 
     // Assert
-    expect([every.result.map(candidateRefs), best.result.map(candidateRefs)]).toEqual([
-      [['Patient/p-ann probable by name', 'Patient/p-beth possible by name']],
-      [['Patient/p-ann probable by name']],
+    expect(result.map(foundRefs)).toEqual([
+      ['Patient/p-ann probable fuzzy', 'Patient/p-beth possible fuzzy'],
     ])
   })
 })
 
-describe('ResourceMatch.findCandidates: failures', () => {
+describe('ResourceMatch.search: failures', () => {
   it('should fail with a failed identifier search, not find no match', async () => {
     const query = MatchQuery.fromLogicalReference(logicalReference('Patient', SHOPPERS_1))
 
     const outcome = await failureOf(
-      ResourceMatch.findCandidates([query], CERTAIN_ONLY),
+      ResourceMatch.search([query], CERTAIN_ONLY),
       () => new Response('', { status: 503 })
     )
 
@@ -400,7 +376,7 @@ describe('ResourceMatch.findCandidates: failures', () => {
     const query = queryOf(patientWire({ name: [ANN_BROWN], birthDate: BORN }))
 
     const outcome = await failureOf(
-      ResourceMatch.findCandidates([query], EVERY_GRADE),
+      ResourceMatch.search([query], EVERY_GRADE),
       () => new Response('', { status: 503 })
     )
 
@@ -408,7 +384,7 @@ describe('ResourceMatch.findCandidates: failures', () => {
   })
 })
 
-describe('ResourceMatch.findCandidates: batching', () => {
+describe('ResourceMatch.search: batching', () => {
   it('property: matching a batch gives each query what matching it alone gives', async () => {
     await fc.assert(
       fc.asyncProperty(
@@ -420,13 +396,13 @@ describe('ResourceMatch.findCandidates: batching', () => {
             storedWithoutIds.map((stored, index) => ({ ...stored, id: `s-${index}` }))
           )
 
-          const batched = await runWith(ResourceMatch.findCandidates(queries, options), server)
+          const batched = await runWith(ResourceMatch.search(queries, options), server)
           const alone = await Promise.all(
-            queries.map((query) => runWith(ResourceMatch.findCandidates([query], options), server))
+            queries.map((query) => runWith(ResourceMatch.search([query], options), server))
           )
 
-          expect(batched.result.map(candidateRefs)).toEqual(
-            alone.map(({ result }) => result.flatMap(candidateRefs))
+          expect(batched.result.map(foundRefs)).toEqual(
+            alone.map(({ result }) => result.flatMap(foundRefs))
           )
         }
       ),
@@ -479,8 +455,17 @@ const logicalReference = (
   return LogicalReference.make(resourceType, decoded)
 }
 
-const candidateRefs = (candidates: readonly ResourceMatch.Candidate[]): readonly string[] =>
-  candidates.map(({ resource, grade, by }) => `${literalReferenceOf(resource)} ${grade} by ${by}`)
+/**
+ * What `searchResult` found, one line per stored resource: its literal
+ * reference, its grade (`gradedMatchesOf`), and `exact` or `fuzzy`; nothing
+ * for nothing found.
+ */
+const foundRefs = (searchResult: ResourceMatch.SearchResult): readonly string[] => {
+  const howFound = searchResult._tag === 'ExactMatches' ? 'exact' : 'fuzzy'
+  return ResourceMatch.gradedMatchesOf(searchResult).map(
+    ({ resource, grade }) => `${literalReferenceOf(resource)} ${grade} ${howFound}`
+  )
+}
 
 // The in-memory server: a type's _search by identifier, birthdate or name, as HFS answers it
 
@@ -678,5 +663,4 @@ const queryArbitrary: fc.Arbitrary<MatchQuery.Type> = fc.oneof(
 
 const optionsArbitrary: fc.Arbitrary<ResourceMatch.Options> = fc.record({
   onlyCertainMatches: fc.boolean(),
-  count: fc.option(fc.integer({ min: 1, max: 3 }), { nil: undefined }).map(Option.fromNullable),
 })
